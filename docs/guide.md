@@ -569,6 +569,12 @@ joint influences. Do not bake a blended rest-pose correction into the vertices
 as well: that applies the correction twice around blended joints. Omitting
 `inverse_bind` preserves the existing translation-only bind convention.
 
+Bodies with unshaded textures or solid materials can set `"ambient_shading": true`.
+With dynamic lighting enabled, ambient light varies between the sky and ground
+hemispheres so curved surfaces retain volume in shadow. Direct lights are unchanged.
+Modern High/Ultra enable dynamic lighting; Original and bodies that omit this
+option retain their previous appearance.
+
 **Smooth model lighting** generates crease-aware normals for dynamic lighting.
 **Character contours** optionally rounds original actor silhouettes, with
 Subtle/Rounded settings. It uses

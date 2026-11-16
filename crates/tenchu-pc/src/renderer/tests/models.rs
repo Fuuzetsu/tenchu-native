@@ -2,6 +2,80 @@ use super::*;
 use glam::Vec3;
 
 #[test]
+#[ignore = "requires a graphics adapter; authored ambient shading preserves volume without changing legacy, unlit or foliage surfaces"]
+fn authored_ambient_shading_respects_normals_and_opt_in() {
+    let (mut renderer, target) = fixture(&Vram::default());
+    let view = target.create_view(&Default::default());
+    let camera = Mat4::orthographic_rh(-1000.0, 1000.0, -1000.0, 1000.0, 1.0, 5000.0)
+        * Mat4::look_to_rh(Vec3::new(0.0, 0.0, -2000.0), Vec3::Z, Vec3::NEG_Y);
+    let mut mesh = |flags, y| {
+        let points = [
+            [-1000.0, -1000.0, 0.0],
+            [1000.0, -1000.0, 0.0],
+            [-1000.0, 1000.0, 0.0],
+            [1000.0, 1000.0, 0.0],
+        ];
+        renderer.upload(&[0, 1, 2, 1, 3, 2].map(|i| Vertex {
+            position: points[i],
+            normal: [0.0, y, -0.6],
+            color: [0.7; 3],
+            opacity: 1.0,
+            flags: flags | render_mesh::DOUBLE_SIDED,
+            ..bytemuck::Zeroable::zeroed()
+        }))
+    };
+    let authored = [
+        mesh(render_mesh::AMBIENT_SHADING, -0.8),
+        mesh(render_mesh::AMBIENT_SHADING, 0.8),
+    ];
+    let legacy = [mesh(0, -0.8), mesh(0, 0.8)];
+    let foliage = mesh(
+        render_mesh::FOLIAGE | 255 << render_mesh::WIND_WEIGHT_SHIFT,
+        0.8,
+    );
+    let unlit = mesh(render_mesh::AMBIENT_SHADING | render_mesh::UNLIT, 0.8);
+    let draw = |renderer: &mut Renderer, mesh: &Mesh| {
+        renderer
+            .draw_lit(
+                &view,
+                camera,
+                SceneMeshes::new(&[], &[mesh]),
+                None,
+                &[],
+                &[],
+            )
+            .unwrap();
+        read_pixels(renderer, &target)
+    };
+    let mut graphics = crate::settings::Graphics::default();
+    renderer.configure(&graphics);
+    let original = draw(&mut renderer, &legacy[0]);
+    for mesh in &authored {
+        assert_eq!(draw(&mut renderer, mesh), original);
+    }
+    graphics.lighting.enabled = true;
+    graphics.lighting.ambient = 70;
+    graphics.lighting.directional.intensity = 0;
+    graphics.lighting.shadows = false;
+    for hdr in [false, true] {
+        graphics.post.enabled = hdr;
+        renderer.configure(&graphics);
+        let reference = draw(&mut renderer, &legacy[0]);
+        assert_eq!(draw(&mut renderer, &legacy[1]), reference);
+        assert_eq!(draw(&mut renderer, &foliage), reference);
+        let upper = draw(&mut renderer, &authored[0]);
+        let lower = draw(&mut renderer, &authored[1]);
+        let channel = |pixels: &[u8]| {
+            pixels.chunks_exact(4).map(|p| f32::from(p[0])).sum::<f32>() / (pixels.len() / 4) as f32
+        };
+        assert!(channel(&upper) > channel(&lower) + 15.0);
+    }
+    graphics.post.enabled = false;
+    renderer.configure(&graphics);
+    assert_eq!(draw(&mut renderer, &unlit), original);
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC, TENCHU_MODEL_REVIEW and a GPU; reviews refinement and foliage in actual missions without changing gameplay"]
 fn refined_characters_and_foliage_preserve_game_state() {
     let disc = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");

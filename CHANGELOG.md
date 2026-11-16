@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Custom player bodies can opt into ambient shading, retaining curved surface
+  detail in shadow under dynamic lighting. Existing packs and Original are unchanged.
 - Custom skinned player models can supply per-joint inverse bind transforms,
   preserving authored arm poses and smooth joints when retargeted to the retail
   animation skeleton. This affects presentation only; existing packs retain

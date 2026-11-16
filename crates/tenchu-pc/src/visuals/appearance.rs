@@ -27,6 +27,8 @@ pub struct Body {
     pub parts: Vec<BodyPart>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inverse_bind: Option<Vec<skin::InverseBind>>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ambient_shading: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -327,6 +329,9 @@ impl Appearance {
         let mut meshes = Meshes::build(vram, pack, &options, sources, true)?;
         meshes.skin(&parts);
         meshes.inverse_bind(body.inverse_bind.as_deref());
+        if body.ambient_shading {
+            meshes.ambient_shading();
+        }
         Ok(Self {
             parents: parents(&parts),
             parts,
@@ -738,6 +743,7 @@ pub fn exported(mission: &MissionAssets) -> BTreeMap<String, Body> {
             let body = Body {
                 name,
                 inverse_bind: None,
+                ambient_shading: false,
                 parts: parts
                     .iter()
                     .zip(parents(parts))

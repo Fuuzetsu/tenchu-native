@@ -711,6 +711,16 @@ impl Meshes {
         }
     }
 
+    pub fn ambient_shading(&mut self) {
+        for mesh in self.meshes.values_mut() {
+            mesh.flags |= render_mesh::AMBIENT_SHADING;
+            for vertex in &mut mesh.vertices {
+                vertex.flags |= render_mesh::AMBIENT_SHADING;
+            }
+            mesh.pose_source.take();
+        }
+    }
+
     #[cfg(test)]
     pub fn skin_pose(&self) -> Option<&skin::Pose> {
         self.skin.as_ref()

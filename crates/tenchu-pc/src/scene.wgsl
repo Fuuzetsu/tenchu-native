@@ -6,6 +6,7 @@ const DOUBLE_SIDED: u32 = 16u;
 const FOG: u32 = 32u;
 const BAKED_FOG: u32 = 268435456u;
 const BLEND_ALL: u32 = 536870912u;
+const AMBIENT_SHADING: u32 = 1073741824u;
 const DEBUG: u32 = 64u;
 const XRAY: u32 = 128u;
 const UI: u32 = 256u;
@@ -247,6 +248,12 @@ fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only
     if !screen {
         if !unlit {
             light = illumination(v.world, normal, surface_normal, WEATHER_ENABLED && (v.flags & ALPHA) == 0u) + storm_light(v.world, normal, surface_normal, precomputed_weather);
+            if LIGHTING_ENABLED && lighting.options.w != 0.0 && (v.flags & (AMBIENT_SHADING | FOLIAGE)) == AMBIENT_SHADING {
+                // Authored surfaces can use sky/ground ambient instead of baked shading.
+                let ambient = lighting.options.x * mix(vec3(1.0), vec3(0.6, 0.75, 1.0), lighting.lamps.z);
+                let sky = clamp(0.5 - 0.5 * normal.y, 0.0, 1.0);
+                light -= ambient * (1.0 - mix(0.25, 1.0, sky));
+            }
         }
         color = mix(color * material.cavity * light, material.emission.rgb, material.emission.a);
         color = water_color(v, color, normal, surface_normal, light, linear_lighting);

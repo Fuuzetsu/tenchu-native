@@ -705,6 +705,17 @@ impl Meshes {
         self.skin.is_some()
     }
 
+    pub fn inverse_bind(&mut self, bind: Option<&[skin::InverseBind]>) {
+        if let (Some(pose), Some(bind)) = (&mut self.skin, bind) {
+            pose.inverse_bind(bind);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn skin_pose(&self) -> Option<&skin::Pose> {
+        self.skin.as_ref()
+    }
+
     pub fn pose_skin(&self, matrices: &[Matrix], severed: Option<(usize, Matrix)>) {
         if let Some(skin) = &self.skin {
             skin.set(matrices, severed);

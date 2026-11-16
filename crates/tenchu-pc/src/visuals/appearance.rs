@@ -25,6 +25,8 @@ pub mod skin;
 pub struct Body {
     pub name: String,
     pub parts: Vec<BodyPart>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inverse_bind: Option<Vec<skin::InverseBind>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -52,6 +54,14 @@ impl Body {
     pub fn validate(&self) -> Result<()> {
         if self.name.trim().is_empty() || self.name.len() > 100 || self.parts.len() != 15 {
             return Err("A player body needs a name and fifteen rig parts".into());
+        }
+        if let Some(bind) = &self.inverse_bind {
+            if bind.len() != self.parts.len() {
+                return Err("Inverse bind needs one transform for each rig part".into());
+            }
+            for transform in bind {
+                transform.validate()?;
+            }
         }
         for (index, part) in self.parts.iter().enumerate() {
             if part.skin.is_some() && part.file.is_none() {
@@ -316,6 +326,7 @@ impl Appearance {
         options.asset_pack = true;
         let mut meshes = Meshes::build(vram, pack, &options, sources, true)?;
         meshes.skin(&parts);
+        meshes.inverse_bind(body.inverse_bind.as_deref());
         Ok(Self {
             parents: parents(&parts),
             parts,
@@ -726,6 +737,7 @@ pub fn exported(mission: &MissionAssets) -> BTreeMap<String, Body> {
                 .clone();
             let body = Body {
                 name,
+                inverse_bind: None,
                 parts: parts
                     .iter()
                     .zip(parents(parts))

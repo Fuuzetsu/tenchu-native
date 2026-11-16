@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Custom skinned player models can supply per-joint inverse bind transforms,
+  preserving authored arm poses and smooth joints when retargeted to the retail
+  animation skeleton. This affects presentation only; existing packs retain
+  their previous bind convention.
 - Add **Secondary motion → Body motion** for explicitly authored custom model
   regions, with bounded inertia, fixed boundaries and matching CPU/GPU poses.
   Original remains off; Modern presets enable supported regions. Retail bodies,

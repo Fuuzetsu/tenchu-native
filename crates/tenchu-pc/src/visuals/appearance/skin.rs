@@ -72,6 +72,39 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Influence>> {
     Ok(weights)
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct InverseBind {
+    /// Row-major transform from authored model coordinates to this joint's local space.
+    pub rotation: [[f32; 3]; 3],
+    pub translation: [f32; 3],
+}
+
+impl InverseBind {
+    fn affine(self) -> Affine3A {
+        Affine3A::from_mat3_translation(
+            Mat3::from_cols_array_2d(&self.rotation).transpose(),
+            Vec3::from(self.translation),
+        )
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        let affine = self.affine();
+        let rotation = Mat3::from(affine.matrix3);
+        if !affine.is_finite()
+            || !rotation
+                .transpose()
+                .mul_mat3(&rotation)
+                .abs_diff_eq(Mat3::IDENTITY, 0.001)
+            || (rotation.determinant() - 1.0).abs() > 0.001
+            || affine.translation.abs().max_element() > 100_000.0
+        {
+            return Err("Inverse bind needs a finite rigid transform in model units".into());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Transform {
     pub(crate) point: Affine3A,
@@ -87,6 +120,7 @@ impl Transform {
 
 pub struct Pose {
     pub roots: Vec<Vec3>,
+    inverse_bind: Vec<Affine3A>,
     parents: Vec<Option<usize>>,
     detached: Cell<u64>,
     // Refreshed before each body, shadow or gallery traversal; never simulation state.
@@ -95,7 +129,7 @@ pub struct Pose {
 
 impl Pose {
     pub fn new(parts: &[model::Part]) -> Self {
-        let roots = (0..parts.len())
+        let roots: Vec<Vec3> = (0..parts.len())
             .map(|i| {
                 let mut root = Vec3::from(parts[i].position.map(f32::from));
                 let mut parent = parts[i].parent;
@@ -108,11 +142,19 @@ impl Pose {
             })
             .collect();
         Self {
+            inverse_bind: roots
+                .iter()
+                .map(|&root| Affine3A::from_translation(-root))
+                .collect(),
             roots,
             parents: super::parents(parts),
             detached: Cell::new(0),
             transforms: RefCell::new(vec![Transform::IDENTITY; parts.len()]),
         }
+    }
+
+    pub fn inverse_bind(&mut self, bind: &[InverseBind]) {
+        self.inverse_bind = bind.iter().map(|b| b.affine()).collect();
     }
 
     pub fn set(&self, matrices: &[Matrix], severed: Option<(usize, Matrix)>) {
@@ -142,13 +184,10 @@ impl Pose {
             if detached & (1 << i) != 0 {
                 matrix = attached.unwrap() * matrix;
             }
-            let rotation = Mat3::from(matrix.matrix3);
-            let position = Vec3::from(matrix.translation);
+            let point = matrix * self.inverse_bind[i];
+            let rotation = Mat3::from(point.matrix3);
             *transform = Transform {
-                point: Affine3A::from_mat3_translation(
-                    rotation,
-                    position - rotation * self.roots[i],
-                ),
+                point,
                 normal: rotation.inverse().transpose(),
             };
         }
@@ -184,6 +223,66 @@ pub fn vertex(vertex: &mut Vertex, weights: Influence, root: Vec3, pose: &[Trans
 mod tests {
     use super::*;
     use bytemuck::Zeroable;
+
+    #[test]
+    fn authored_bind_rotations_round_trip_before_joint_blending() {
+        let parts: Vec<_> = (0..15)
+            .map(|i| model::Part {
+                parent: if i == 0 { -1 } else { 0 },
+                child: i,
+                position: if i == 1 { [10, 0, 0] } else { [0; 3] },
+                geometry: vec![],
+            })
+            .collect();
+        let mut bind = vec![
+            InverseBind {
+                rotation: Mat3::IDENTITY.to_cols_array_2d(),
+                translation: [0.0; 3],
+            };
+            15
+        ];
+        bind[1] = InverseBind {
+            rotation: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [0.0, 10.0, 0.0],
+        };
+        for b in &bind {
+            b.validate().unwrap();
+        }
+        let mut pose = Pose::new(&parts);
+        pose.inverse_bind(&bind);
+        let mut matrices = [Matrix::default(); 15];
+        matrices[1].rotation = [[0, -4096, 0], [4096, 0, 0], [0, 0, 4096]];
+        matrices[1].translation = [10, 0, 0].into();
+        pose.set(&matrices, None);
+        let weights = Influence {
+            joints: [0, 1, 0, 0],
+            weights: [0.5, 0.5, 0.0, 0.0],
+        };
+        let original = Vertex {
+            position: [10.0, 2.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            ..Vertex::zeroed()
+        };
+        let mut v = original;
+        vertex(&mut v, weights, Vec3::ZERO, &pose.transforms());
+        assert_eq!(v.position, original.position);
+        assert_eq!(v.normal, original.normal);
+        matrices[1].rotation = Matrix::default().rotation;
+        pose.set(&matrices, None);
+        vertex(&mut v, weights, Vec3::ZERO, &pose.transforms());
+        assert_eq!(v.position, [11.0, 1.0, 0.0]);
+        assert!(Vec3::from(v.normal).abs_diff_eq(Vec3::new(1.0, 1.0, 0.0).normalize(), 1e-6));
+
+        let mut invalid = bind[1];
+        invalid.rotation[0][1] = 2.0;
+        assert!(invalid.validate().is_err());
+        invalid = bind[1];
+        invalid.translation[2] = f32::NAN;
+        assert!(invalid.validate().is_err());
+        invalid = bind[1];
+        invalid.rotation[2][2] = -1.0;
+        assert!(invalid.validate().is_err());
+    }
 
     #[test]
     fn blended_joint_keeps_seams_closed_across_separate_parts() {
@@ -279,11 +378,14 @@ mod tests {
             let mut moved = false;
             let mut previous = None;
             for tick in 0..180 {
-                game.step(match tick % 60 {
-                    0..20 => tenchu_core::input::UP,
-                    25 => tenchu_core::input::SQUARE,
-                    45 => tenchu_core::input::CROSS,
-                    _ => 0,
+                game.step(match tick {
+                    120..160 => tenchu_core::input::R1,
+                    _ => match tick % 60 {
+                        0..20 => tenchu_core::input::UP,
+                        25 => tenchu_core::input::SQUARE,
+                        45 => tenchu_core::input::CROSS,
+                        _ => 0,
+                    },
                 })
                 .unwrap();
                 history.tick(&game);
@@ -318,6 +420,27 @@ mod tests {
                     },
                 );
                 assert!(!positions.is_empty());
+                if character == 1
+                    && [0, 18, 26, 32, 46, 52, 100, 149].contains(&tick)
+                    && let Some(path) = std::env::var_os("TENCHU_SKIN_REVIEW")
+                {
+                    let path = std::path::Path::new(&path);
+                    std::fs::create_dir_all(path).unwrap();
+                    let appearance = models.player.as_ref().unwrap();
+                    let pose = appearance.meshes.skin_pose().unwrap();
+                    let transforms: Vec<_> = pose
+                        .transforms()
+                        .iter()
+                        .map(|t| t.point.to_cols_array())
+                        .collect();
+                    let record = serde_json::json!({"tick": tick, "positions": positions,
+                        "transforms": transforms, "player": game.player().position.to_array()});
+                    std::fs::write(
+                        path.join(format!("pose-{tick:03}.json")),
+                        serde_json::to_vec(&record).unwrap(),
+                    )
+                    .unwrap();
+                }
                 if let Some(previous) = &previous {
                     moved |= *previous != positions;
                 }

@@ -559,6 +559,16 @@ part stays rigid. Skinning uses the presented pose for bodies, shadows and galle
 previews, without changing gameplay, weapon anchors or collision. A 2048-pixel
 side requires a GPU supporting an atlas at least 4096 pixels wide.
 
+For meshes authored in a different rest pose, a body can include `inverse_bind`:
+fifteen objects with a row-major `rotation: [[x, y, z], ...]` and
+`translation: [x, y, z]`. Each rigid transform maps authored model coordinates
+into that joint's local animation space. Store OBJ positions as authored model
+positions minus the owning part's accumulated hierarchy position; keep normals
+in authored model space. The renderer applies each inverse bind before blending
+joint influences. Do not bake a blended rest-pose correction into the vertices
+as well: that applies the correction twice around blended joints. Omitting
+`inverse_bind` preserves the existing translation-only bind convention.
+
 **Smooth model lighting** generates crease-aware normals for dynamic lighting.
 **Character contours** optionally rounds original actor silhouettes, with
 Subtle/Rounded settings. It uses

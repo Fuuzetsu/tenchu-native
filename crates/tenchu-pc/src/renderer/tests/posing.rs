@@ -128,7 +128,27 @@ fn verify_moving_poses(weighted: bool, custom: bool) {
                     assert_eq!(state.unwrap(), crate::session::tests::state(&game));
                 }
                 geometry.poses = match tick {
-                    44 => Some(crate::visuals::posing::Frame::new(262144, 64)),
+                    44 => {
+                        let first = &geometry.poses.as_ref().unwrap().parts[0];
+                        let jobs = first
+                            .source
+                            .vertices
+                            .len()
+                            .div_ceil(crate::visuals::posing::WORKGROUP_SIZE);
+                        let bytes = [
+                            first.source.vertices.len() * size_of::<crate::visuals::posing::Rest>(),
+                            first.end() * size_of::<render_mesh::Pose>(),
+                            (1 + first.skin.len()) * size_of::<crate::visuals::posing::Transform>(),
+                            jobs * 16,
+                        ]
+                        .into_iter()
+                        .max()
+                        .unwrap();
+                        Some(crate::visuals::posing::Frame::new(
+                            bytes as u64,
+                            jobs as u32,
+                        ))
+                    }
                     60 => None,
                     _ => renderer.pose_frame(),
                 };

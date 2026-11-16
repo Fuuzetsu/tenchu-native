@@ -1314,13 +1314,14 @@ mesh when a budget is exhausted. The new botanical geometry reuses the current
 artwork; character refinement remains a bounded change to the supplied mesh.
 `demo --clips vegetation,character-refinement` shows the choices.
 
-**F1 → Secondary motion** independently enables hair, loose cloth and carried
-equipment flex, with strength and spring stiffness controls. Reviewed regions of
+**F1 → Secondary motion** independently enables hair, loose cloth, carried
+equipment and authored custom-model body motion, with strength and spring stiffness controls. Reviewed regions of
 Rikimaru and Ayame react to their original animations; attachment regions stay
 fixed. Equipped weapon transforms, hitboxes and gameplay remain unchanged. These
 are bounded spring deformations of existing surfaces, without strand simulation,
-cloth collision or anatomical deformation. Original is the default: all three
-switches are off. Changing bodies, teleporting or reloading resets the springs.
+cloth collision or volumetric soft-body simulation. Body motion requires explicit
+custom-pack regions; retail bodies have none. Original is the default: all four
+switches are off. Modern presets enable supported regions. Changing bodies, teleporting or reloading resets the springs.
 Attached blood stains and shadow geometry follow the same deformed surfaces.
 
 **Breeze** keeps roots anchored, gives trunks restrained motion and adds separate
@@ -1336,10 +1337,17 @@ provide a `"motion"` map in `pack.json`, keyed by model-part ID such as
 `"actors/0001/2"` or `"player/my-body/2"`. Each part supports up to four rules:
 `kind` (`"hair"`, `"cloth"`, `"equipment"`), a unit `axis`, `start`/`end` coordinates
 along it, a local `anchor`, a bounded `limit`, optional `absolute` axis distance,
-and optional texture-ID `materials`. The influence ramps smoothly from fixed to
+and optional material-ID `materials`. The influence ramps smoothly from fixed to
 flexible across that interval; `limit` cannot exceed one quarter of its length.
 Replacement geometry needs its own explicit rules; original-body masks are not
-silently applied to custom meshes. Metadata is included in browser exports.
+silently applied to custom meshes. A `"body"` rule additionally requires a
+`"region": {"center": [x,y,z], "radii": [rx,ry,rz]}` ellipsoid in local model
+coordinates (millimetres). Its smooth influence is one at the center and zero at
+and outside the boundary. Body limits are at most 10 mm and one quarter of the
+smallest radius; breeze does not drive them. Keep regions clear of rigid armour,
+neck joins, hands and equipment, and inside their owning mesh part to avoid
+seams. CPU and GPU posing use the same deformation and normal correction.
+Metadata is included in browser exports.
 
 Preferences save separately from progress in
 `$XDG_CONFIG_HOME/tenchu-shinobi-gaisen-pc/settings.json` (normally
@@ -2316,3 +2324,8 @@ practice, so it cannot replace a record. Visual settings do not affect eligibili
 Browser deployments made before this port need `prepare-web` run again to include
 TRIAL.EXE. Remaining assets and Japanese audio load in the background; the editor
 reports when they are not ready yet. No loading is required once a trial starts.
+
+Custom demo catalogs can set `"player_model": "pack:<model-id>"` to hold a
+specific installed appearance for a clip, alongside an existing camera path.
+The recorder reports an unavailable selection instead of silently substituting
+the original. Without this field the Player models demo keeps cycling choices.

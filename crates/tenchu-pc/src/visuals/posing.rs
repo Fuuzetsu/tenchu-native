@@ -79,7 +79,7 @@ impl Source {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Transform {
     columns: [[f32; 4]; 6],
-    rules: [[[f32; 4]; 2]; 4],
+    rules: [[[f32; 4]; 4]; 4],
     control: [u32; 4],
 }
 
@@ -100,7 +100,7 @@ impl Transform {
                     })
                     .to_array()
             }),
-            rules: [[[0.0; 4]; 2]; 4],
+            rules: [[[0.0; 4]; 4]; 4],
             control: [0; 4],
         }
     }
@@ -125,7 +125,7 @@ impl Transform {
                     .extend(if i < 3 { translation[i] as f32 } else { 0.0 })
                     .to_array()
             }),
-            rules: [[[0.0; 4]; 2]; 4],
+            rules: [[[0.0; 4]; 4]; 4],
             control: [0; 4],
         };
         if let Some(deformation) = deformation {
@@ -139,6 +139,12 @@ impl Transform {
                 out.rules[i] = [
                     [rule.axis[0], rule.axis[1], rule.axis[2], rule.start],
                     [offset.x, offset.y, offset.z, rule.end],
+                    rule.region
+                        .as_ref()
+                        .map_or([0.0; 4], |r| [r.center[0], r.center[1], r.center[2], 1.0]),
+                    rule.region
+                        .as_ref()
+                        .map_or([1.0; 4], |r| [r.radii[0], r.radii[1], r.radii[2], 0.0]),
                 ];
                 out.control[0] |= u32::from(rule.absolute) << i;
                 out.control[1] += 1;

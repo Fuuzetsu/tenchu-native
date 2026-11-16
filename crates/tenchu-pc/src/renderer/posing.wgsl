@@ -5,6 +5,8 @@ struct Vertex {
 struct Rule {
     axis_start: vec4<f32>,
     delta_end: vec4<f32>,
+    center_region: vec4<f32>,
+    radii: vec4<f32>,
 }
 struct Source {
     pose: Vertex,
@@ -66,10 +68,17 @@ fn main(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index
             let absolute = (t.control.x & (1u << i)) != 0u;
             let distance = select(projection, abs(projection), absolute);
             let range = rule.delta_end.w - rule.axis_start.w;
-            let weight = clamp((distance - rule.axis_start.w) / range, 0.0, 1.0);
+            var weight = clamp((distance - rule.axis_start.w) / range, 0.0, 1.0);
             // Rust signum distinguishes negative zero.
             let direction = select(1.0, select(1.0, -1.0, (bitcast<u32>(projection) & 0x80000000u) != 0u), absolute);
-            let gradient = normal_matrix * (rule.axis_start.xyz * (6.0 * weight * (1.0 - weight) / range) * direction);
+            var local_gradient = rule.axis_start.xyz * (6.0 * weight * (1.0 - weight) / range) * direction;
+            if rule.center_region.w > 0.0 {
+                let relative = (local - rule.center_region.xyz) / rule.radii.xyz;
+                let radius = length(relative);
+                weight = clamp(1.0 - radius, 0.0, 1.0);
+                local_gradient = -relative / (rule.radii.xyz * max(radius, 0.000001)) * (6.0 * weight * (1.0 - weight));
+            }
+            let gradient = normal_matrix * local_gradient;
             position += delta * (weight * weight * (3.0 - 2.0 * weight));
             normal -= gradient * (dot(normal, delta) / max(1.0 + dot(gradient, delta), 0.25));
         }

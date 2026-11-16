@@ -6,6 +6,7 @@ pub struct Motion {
     pub hair: bool,
     pub cloth: bool,
     pub equipment: bool,
+    pub body: bool,
     pub strength: u16,
     pub response: u16,
     pub wind: u16,
@@ -17,6 +18,7 @@ impl Default for Motion {
             hair: false,
             cloth: false,
             equipment: false,
+            body: false,
             strength: 100,
             response: 50,
             wind: 0,
@@ -26,7 +28,7 @@ impl Default for Motion {
 
 impl Motion {
     pub fn actors(&self) -> bool {
-        self.strength != 0 && (self.hair || self.cloth || self.equipment)
+        self.strength != 0 && (self.hair || self.cloth || self.equipment || self.body)
     }
 
     pub fn validate(&mut self) {

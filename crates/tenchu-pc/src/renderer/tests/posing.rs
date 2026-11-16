@@ -4,16 +4,22 @@ use crate::visuals::{models::Models, motion::Motion, pack::Pack};
 #[test]
 #[ignore = "requires TENCHU_DISC and a compute-capable GPU; compare actual moving character poses, motion, cache replacements and CPU fallbacks"]
 fn gpu_poses_preserve_moving_characters_and_cpu_fallbacks() {
-    verify_moving_poses(false);
+    verify_moving_poses(false, false);
 }
 
 #[test]
 #[ignore = "requires both discs and a compute-capable GPU; native weighted models must match CPU poses, motion and conservative shadow bounds"]
 fn gpu_weighted_poses_preserve_moving_characters_and_cpu_fallbacks() {
-    verify_moving_poses(true);
+    verify_moving_poses(true, false);
 }
 
-fn verify_moving_poses(weighted: bool) {
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_MODEL_DIR and a GPU; authored body/hair motion must match CPU poses and shadow bounds"]
+fn gpu_custom_body_motion_matches_cpu_poses() {
+    verify_moving_poses(false, true);
+}
+
+fn verify_moving_poses(weighted: bool, custom: bool) {
     let disc = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");
     let assets =
         tenchu_assets::game::GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap())
@@ -22,6 +28,9 @@ fn verify_moving_poses(weighted: bool) {
     let mut worst_normal = 0.0_f32;
     let mut checked = 0;
     let mut skinned = 0;
+    let mut body_displacement = 0.0_f32;
+    let bodies =
+        custom.then(|| Pack::load(std::env::var_os("TENCHU_MODEL_DIR").unwrap().as_ref()).unwrap());
     let library = weighted.then(|| {
         let mut library = crate::visuals::appearance::library::Library::load(&assets).unwrap();
         let disc =
@@ -61,6 +70,12 @@ fn verify_moving_poses(weighted: bool) {
                     )
                     .unwrap();
             }
+            if let Some(bodies) = &bodies {
+                let id = bodies.player_models.keys().next().unwrap();
+                models = models
+                    .with_player(&game, &format!("pack:{id}"), &pack, bodies, &graphics, None)
+                    .unwrap();
+            }
             renderer.bind_models(&mut models);
             let mut motion = Motion::default();
             let mut geometry = render_mesh::Indexed::default();
@@ -77,10 +92,40 @@ fn verify_moving_poses(weighted: bool) {
                     0
                 };
                 game.step(buttons).unwrap();
+                let state = custom.then(|| crate::session::tests::state(&game));
                 motion.tick(&game, &models, &graphics.motion, None);
                 models.motion = motion.sample(0.75);
                 if ![0, 1, 15, 44, 60, 89].contains(&tick) {
                     continue;
+                }
+                if custom {
+                    let complete = std::mem::take(&mut models.motion);
+                    let rigid = render_mesh::characters_presented(&game, Some(&models), true, None);
+                    models.motion = complete
+                        .iter()
+                        .map(|(&key, pose)| {
+                            let mut body = pose.clone();
+                            if let Some(rules) = models.motion_rules(pose.geometry) {
+                                for (offset, rule) in body.offsets.iter_mut().zip(rules) {
+                                    if !matches!(rule.rule.kind, crate::visuals::motion::Kind::Body)
+                                    {
+                                        *offset = glam::Vec3::ZERO;
+                                    }
+                                }
+                            }
+                            (key, body)
+                        })
+                        .collect();
+                    let flexed =
+                        render_mesh::characters_presented(&game, Some(&models), true, None);
+                    assert_eq!(rigid.len(), flexed.len());
+                    for (a, b) in rigid.iter().zip(&flexed) {
+                        body_displacement = body_displacement.max(
+                            glam::Vec3::from(a.position).distance(glam::Vec3::from(b.position)),
+                        );
+                    }
+                    models.motion = complete;
+                    assert_eq!(state.unwrap(), crate::session::tests::state(&game));
                 }
                 geometry.poses = match tick {
                     44 => Some(crate::visuals::posing::Frame::new(262144, 64)),
@@ -214,8 +259,17 @@ fn verify_moving_poses(weighted: bool) {
     eprintln!(
         "Compared {checked} posed vertices; maximum position error {worst_position}, normal error {worst_normal}"
     );
+    if custom {
+        assert!(
+            body_displacement > 0.01 && body_displacement <= 20.0,
+            "Body regions must actually deform: {body_displacement}"
+        );
+        eprintln!(
+            "Maximum observed body-only displacement: {body_displacement} mm; gameplay state unchanged"
+        );
+    }
     assert!(
-        !weighted || skinned > 0,
+        !(weighted || custom) || skinned > 0,
         "fixture did not exercise weighted GPU posing"
     );
 }

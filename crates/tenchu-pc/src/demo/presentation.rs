@@ -364,6 +364,7 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
         Feature::SecondaryMotion => {
             let enabled = section(p, 4) % 2 == 1;
             g.motion.hair = enabled;
+            g.motion.body = enabled;
             g.motion.cloth = enabled;
             g.motion.equipment = enabled;
             g.motion.strength = 150;
@@ -577,7 +578,7 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
         Feature::Interpolation => {
             g.interpolation = section(p, 4) % 2 == 1;
         }
-        Feature::PlayerModels => {
+        Feature::PlayerModels if player.clip().player_model.is_none() => {
             let count = player.scene.bodies.len().min(4);
             settings
                 .player_model
@@ -800,7 +801,7 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             settings.show_hud = stage != 2;
             settings.show_fps = stage > 0;
         }
-        Feature::FreeCamera | Feature::Step => {}
+        Feature::FreeCamera | Feature::Step | Feature::PlayerModels => {}
     }
 }
 

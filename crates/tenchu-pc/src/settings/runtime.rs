@@ -289,8 +289,8 @@ impl Runtime {
             | UseBandage | MedicineBleeding => None,
             ReloadModels | ReloadAssets | SmoothModels | ModelDetail | CharacterRefinement
             | HeroModels | WeaponReflections => None,
-            HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse
-            | MotionWind => None,
+            BodyMotion | HairMotion | ClothMotion | EquipmentMotion | MotionStrength
+            | MotionResponse | MotionWind => None,
             SaveState | LoadState | StateSlot => None,
             Rewind | RewindHistory | RewindSpeed => None,
             Randomizer => None,

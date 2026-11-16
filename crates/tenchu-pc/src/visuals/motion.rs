@@ -17,6 +17,7 @@ pub enum Kind {
     Hair,
     Cloth,
     Equipment,
+    Body,
 }
 
 impl Kind {
@@ -25,8 +26,16 @@ impl Kind {
             Self::Hair => options.hair,
             Self::Cloth => options.cloth,
             Self::Equipment => options.equipment,
+            Self::Body => options.body,
         }
     }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Region {
+    pub center: [f32; 3],
+    pub radii: [f32; 3],
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -42,10 +51,26 @@ pub struct Rule {
     pub absolute: bool,
     #[serde(default)]
     pub materials: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<Region>,
 }
 
 impl Rule {
     pub fn validate(&self) -> Result<()> {
+        if matches!(self.kind, Kind::Body) != self.region.is_some()
+            || self.region.as_ref().is_some_and(|region| {
+                region
+                    .center
+                    .iter()
+                    .any(|v| !v.is_finite() || v.abs() > 100000.0)
+                    || region.radii.iter().any(|v| {
+                        !v.is_finite() || !(1.0..=10000.0).contains(v) || self.limit > v * 0.25
+                    })
+                    || self.limit > 10.0
+            })
+        {
+            return Err("Body motion needs a finite ellipsoid with a displacement limit of at most 10 mm and one quarter of its smallest radius".into());
+        }
         if self
             .axis
             .iter()
@@ -68,6 +93,14 @@ impl Rule {
     }
 
     fn influence(&self, position: Vec3) -> (f32, Vec3) {
+        if let Some(region) = &self.region {
+            let radii = Vec3::from(region.radii);
+            let relative = (position - Vec3::from(region.center)) / radii;
+            let distance = relative.length();
+            let t = (1.0 - distance).clamp(0.0, 1.0);
+            let gradient = -relative / (radii * distance.max(0.000001)) * (6.0 * t * (1.0 - t));
+            return (t * t * (3.0 - 2.0 * t), gradient);
+        }
         let axis = Vec3::from(self.axis);
         let signed = position.dot(axis);
         let distance = if self.absolute { signed.abs() } else { signed };
@@ -175,6 +208,7 @@ pub(crate) struct Input {
     geometry: usize,
     anchor: Vec3,
     limit: f32,
+    wind: bool,
 }
 
 impl Input {
@@ -199,6 +233,7 @@ impl Input {
                     geometry,
                     anchor: orientation * Vec3::from(bound.rule.anchor) + translation,
                     limit: bound.rule.limit * f32::from(options.strength) / 100.0,
+                    wind: !matches!(bound.rule.kind, Kind::Body),
                 }),
         );
     }
@@ -361,7 +396,8 @@ impl Motion {
                 (time * 1.3 + f64::from(phase)).sin() as f32,
                 0.0,
                 (time * 0.9 + f64::from(phase)).cos() as f32,
-            ) * (input.limit * f32::from(options.wind) / 400.0);
+            ) * (input.limit * f32::from(if input.wind { options.wind } else { 0 })
+                / 400.0);
             self.springs
                 .entry(input.key)
                 .or_insert_with(|| Spring::new(input))

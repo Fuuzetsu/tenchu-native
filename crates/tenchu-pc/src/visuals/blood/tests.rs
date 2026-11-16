@@ -130,6 +130,7 @@ fn attached_bounds_keep_transformed_deformed_and_wind_shifted_vertices() {
     let serialized = postcard::to_allocvec(&patch).unwrap();
     let rules = [super::super::motion::BoundRule::new(
         &super::super::motion::Rule {
+            region: None,
             kind: super::super::motion::Kind::Cloth,
             axis: [0.0, 1.0, 0.0],
             start: -70.0,

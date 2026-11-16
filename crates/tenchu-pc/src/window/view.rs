@@ -906,14 +906,19 @@ impl View {
         self.dirty = true;
         let motion = &settings.graphics.motion;
         let previous = &self.motion_options;
-        if (motion.hair, motion.cloth, motion.equipment, motion.actors())
-            != (
-                previous.hair,
-                previous.cloth,
-                previous.equipment,
-                previous.actors(),
-            )
-        {
+        if (
+            motion.hair,
+            motion.cloth,
+            motion.equipment,
+            motion.body,
+            motion.actors(),
+        ) != (
+            previous.hair,
+            previous.cloth,
+            previous.equipment,
+            previous.body,
+            previous.actors(),
+        ) {
             self.motion = Default::default();
             self.models.motion.clear();
         }

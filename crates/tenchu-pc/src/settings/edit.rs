@@ -184,6 +184,7 @@ impl Item {
             Self::ContactSplashes => &mut settings.graphics.effects.splashes,
             Self::ContactScatter => &mut settings.graphics.effects.scatter,
             Self::FallingLeaves => &mut settings.graphics.effects.leaves,
+            Self::BodyMotion => &mut settings.graphics.motion.body,
             Self::HairMotion => &mut settings.graphics.motion.hair,
             Self::ClothMotion => &mut settings.graphics.motion.cloth,
             Self::EquipmentMotion => &mut settings.graphics.motion.equipment,

@@ -69,6 +69,7 @@ pub enum Item {
     ClearItems,
     Armor,
     HairMotion,
+    BodyMotion,
     ClothMotion,
     EquipmentMotion,
     MotionStrength,
@@ -845,6 +846,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     "Bounded inertia on authored hair regions. The original pose, face, collision and gameplay stay unchanged.",
                 ),
                 (
+                    Item::BodyMotion,
+                    "Body motion",
+                    on(motion.body),
+                    "Bounded cosmetic inertia in custom model body regions. Fixed attachments and armour remain rigid; requires an authored model pack.",
+                ),
+                (
                     Item::ClothMotion,
                     "Loose cloth",
                     on(motion.cloth),
@@ -860,7 +867,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::MotionStrength,
                     "Motion strength",
                     format!("{}%", motion.strength),
-                    "Scales the bounded displacement. Hair, clothing and equipment use separate authored limits.",
+                    "Scales the bounded displacement. Body, hair, clothing and equipment use separate authored limits.",
                 ),
                 (
                     Item::MotionResponse,

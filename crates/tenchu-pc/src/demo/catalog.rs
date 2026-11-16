@@ -111,6 +111,7 @@ pub struct Clip {
     pub character: i16,
     #[serde(default)]
     pub alternate_outfit: bool,
+    pub player_model: Option<String>,
     pub preset: u16,
     pub feature: Feature,
     pub shot: Shot,
@@ -195,6 +196,12 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
                 "Demo '{}' must pair the cinematics feature and cinematic shot",
                 c.id
             ));
+        }
+        if c.player_model
+            .as_ref()
+            .is_some_and(|id| id.len() > 256 || id.chars().any(char::is_control))
+        {
+            return Err(format!("Invalid player model in demo {}", c.id));
         }
         if let Some(camera) = &c.camera {
             camera

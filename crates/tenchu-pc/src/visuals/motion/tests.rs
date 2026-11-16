@@ -34,6 +34,7 @@ fn springs_are_bounded_cadence_independent_and_reset_on_discontinuities() {
                 geometry: if tick >= 200 { 9 } else { 4 },
                 anchor: Vec3::new(base + phase, 0.0, 0.0),
                 limit: 15.0,
+                wind: true,
             };
             motion.update(tick, &[input], &options);
             for sample in 0..samples {
@@ -61,6 +62,7 @@ fn springs_are_bounded_cadence_independent_and_reset_on_discontinuities() {
                 geometry: 9,
                 anchor: Vec3::ZERO,
                 limit: 15.0,
+                wind: true,
             }],
             &options,
         );
@@ -89,6 +91,7 @@ fn deformation_keeps_anchors_uvs_materials_and_normals_valid() {
         limit: 20.0,
         absolute: false,
         materials: vec![],
+        region: None,
     };
     let rules = vec![BoundRule {
         rule: rule.clone(),
@@ -130,6 +133,73 @@ fn deformation_keeps_anchors_uvs_materials_and_normals_valid() {
     assert_eq!(weapon.position, [0.0, 100.0, 0.0]);
     let mut invalid = rule;
     invalid.limit = 100.0;
+    assert!(invalid.validate().is_err());
+}
+
+#[test]
+fn body_regions_pin_the_boundary_and_ignore_wind() {
+    let rule = Rule {
+        kind: Kind::Body,
+        axis: [0.0, 1.0, 0.0],
+        start: 0.0,
+        end: 100.0,
+        anchor: [0.0; 3],
+        limit: 4.0,
+        absolute: false,
+        materials: vec![],
+        region: Some(Region {
+            center: [0.0; 3],
+            radii: [60.0, 80.0, 50.0],
+        }),
+    };
+    rule.validate().unwrap();
+    assert!(!rule.kind.enabled(&settings::Motion::default()));
+    for (position, expected) in [
+        (Vec3::ZERO, 1.0),
+        (Vec3::X * 30.0, 0.5),
+        (Vec3::Y * 80.0, 0.0),
+        (Vec3::Z * 75.0, 0.0),
+    ] {
+        let (weight, gradient) = rule.influence(position);
+        assert_eq!(weight, expected);
+        assert!(gradient.is_finite());
+        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+            let derivative = (rule.influence(position + axis * 0.01).0
+                - rule.influence(position - axis * 0.01).0)
+                / 0.02;
+            assert!((derivative - gradient.dot(axis)).abs() < 0.00001);
+        }
+    }
+    let bound = BoundRule::new(&rule, &[]).unwrap();
+    let options = settings::Motion {
+        body: true,
+        wind: 100,
+        ..Default::default()
+    };
+    let mut inputs = Vec::new();
+    Input::append(
+        &mut inputs,
+        key(1).0,
+        0,
+        Matrix::default(),
+        &[bound],
+        &options,
+    );
+    assert_eq!(inputs.len(), 1);
+    assert!(!inputs[0].wind);
+    let mut motion = Motion::default();
+    for tick in 0..120 {
+        motion.update(tick, &inputs, &options);
+    }
+    assert_eq!(motion.sample(1.0)[&key(1).0].offsets, [Vec3::ZERO; 4]);
+    let mut invalid = rule.clone();
+    invalid.region.as_mut().unwrap().radii[0] = 0.0;
+    assert!(invalid.validate().is_err());
+    invalid = rule.clone();
+    invalid.region = None;
+    assert!(invalid.validate().is_err());
+    invalid = rule;
+    invalid.limit = 11.0;
     assert!(invalid.validate().is_err());
 }
 

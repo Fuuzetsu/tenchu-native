@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **Secondary motion → Body motion** for explicitly authored custom model
+  regions, with bounded inertia, fixed boundaries and matching CPU/GPU poses.
+  Original remains off; Modern presets enable supported regions. Retail bodies,
+  gameplay, collisions and equipped weapon transforms are unchanged.
+- Demo catalogs can select a named player model for each clip, including
+  deterministic 4K/60 fps videos of custom appearance options.
+
 ## 0.35.14 — 2026-11-15
 
 - Add **Movement → Unarmed style → Wang Xiaohai (Tenchu 2)**: his five-strike

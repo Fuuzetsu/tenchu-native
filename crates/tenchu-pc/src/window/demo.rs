@@ -41,6 +41,7 @@ impl Application {
             volume: self.settings.volume,
             model_directory: self.settings.model_directory.clone(),
             show_hud: clip.hud,
+            player_model: clip.player_model.clone().unwrap_or_default(),
             sharp_text: clip.sharp_text,
             pause_on_defocus: false,
             ..Default::default()
@@ -65,6 +66,14 @@ impl Application {
         view.randomizer_player = player
             .randomizer_plan()
             .map(|plan| plan.player_model.clone().unwrap_or_default());
+        if let Some(id) = &clip.player_model
+            && !view.player_models.iter().any(|(choice, _)| choice == id)
+        {
+            return Err(format!(
+                "Demo {} needs unavailable player model {}",
+                clip.id, id
+            ));
+        }
         view.reload(&game, &self.settings)?;
         let geometry = render_mesh::stage(
             &game.mission,

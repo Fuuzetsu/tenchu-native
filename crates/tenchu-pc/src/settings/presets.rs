@@ -219,6 +219,7 @@ fn modern(ultra: bool) -> Graphics {
     g.effects.leaves = true;
     g.effects.leaf_density = if ultra { 100 } else { 70 };
     g.motion.hair = true;
+    g.motion.body = true;
     g.motion.cloth = true;
     g.motion.equipment = true;
     g.motion.strength = 80;

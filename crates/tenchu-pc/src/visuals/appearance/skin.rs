@@ -377,8 +377,9 @@ mod tests {
             history.reset(&game);
             let mut moved = false;
             let mut previous = None;
-            for tick in 0..180 {
+            for tick in 0..240 {
                 game.step(match tick {
+                    180..240 => 0,
                     120..160 => tenchu_core::input::R1,
                     _ => match tick % 60 {
                         0..20 => tenchu_core::input::UP,
@@ -421,7 +422,7 @@ mod tests {
                 );
                 assert!(!positions.is_empty());
                 if character == 1
-                    && [0, 18, 26, 32, 46, 52, 100, 149].contains(&tick)
+                    && [0, 18, 26, 32, 46, 52, 100, 149, 239].contains(&tick)
                     && let Some(path) = std::env::var_os("TENCHU_SKIN_REVIEW")
                 {
                     let path = std::path::Path::new(&path);

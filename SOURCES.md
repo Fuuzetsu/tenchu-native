@@ -4681,3 +4681,28 @@ Imported T2 hero death/fall playback in the T1 host remains a separate routing
 boundary: its character cue maps to the empty VAB 15 slot and its global fatal
 fall cannot currently select the imported hero's XA. This native correction
 does not claim that remaining #156 scope.
+
+## Imported-stage actor refresh (2026-12-03)
+
+The native T2/T1-stage presentation now reuses its prepared native scenery and
+original cinematic stage while replacing both sets of actor meshes. It reuses
+the existing `native/render/gaisen/{player,cast}.rs` rig/equipment conversions,
+ordinary `visuals::models` preparation and material binding. The original
+director's `Game` does not receive the selected native moveset or body: its
+source geometry identities are checked before reuse, and imported source worlds
+retain the full preparation fallback. Temporary cinematic equipment meshes are
+replaced as one overlay, retaining no obsolete pointer-keyed copies.
+The native actor GPU posing frame is renewed with those meshes so its rest-pose
+cache cannot reuse an old source allocation's address for a different body.
+
+The read-only `tenchu-decomp` model constructors and coordinate ownership in
+`src/main.exe/model.h` (78c1d9725eb5bd7da87b974ab87a3395f36619d8), the viewer's
+MAD/TMD part transforms in `src/mesh.rs` and original trigger units in
+`src/scene.rs` (677cdc1f37710eec17b0479e7714dc3be09f2003), and the research
+worker's scalar `tools/tenchu-worker/src/terrain.rs` probes
+(05b3cf5a0d0f468f94cc44197bf6e79e8c9dd511) were rechecked. None supplies a
+PC presentation cache to import. No source-game code, collision policy, AI,
+animation, input, RNG, table or asset was changed/imported for this optimization.
+The paired director/native-state, full-geometry and authored cinematic-handoff
+fixtures remain isolated presentation checks. Original and Modern High/Ultra,
+and the existing demo catalog, need no new setting or gameplay change.

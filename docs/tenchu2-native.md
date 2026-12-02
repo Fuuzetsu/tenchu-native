@@ -662,6 +662,9 @@ models used in either game. These options also apply to 3D cutscene characters.
 **Weapon reflections** uses the shared metal shader. Modern presets select their
 usual quality levels; Original retains the source geometry. Live changes rebuild
 only when mesh preparation settings change and preserve weather/footprints.
+Combat-style and actor-selection changes reuse prepared stage geometry, including
+the gameplay/cinematic terrain pair on imported T1 stages. Changed source meshes
+still receive full preparation; these presentation updates do not step either game.
 High-detail hero rebuilding, foliage refinement and vegetation variation use
 the shared mesh pipeline. The native environment supplies foliage emitters for
 leaves and contact scatter; these follow the corresponding F1 controls.

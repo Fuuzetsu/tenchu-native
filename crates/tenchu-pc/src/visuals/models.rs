@@ -343,6 +343,24 @@ impl Models {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn replace_original_actors(&mut self, mut actors: Self) {
+        // Original cinematic worlds have no imported base geometry. Replace the
+        // entire overlay so temporary equipment copies do not accumulate.
+        self.player = actors.player.take();
+        self.equipment = actors.equipment.take();
+        self.cast = std::mem::take(&mut actors.cast);
+        self.imported = actors.imported;
+        self.imported_geometry = actors.imported_geometry;
+        self.pose_generation = Arc::default();
+        self.motion.clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn imported_mesh_count(&self) -> usize {
+        self.imported.len()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn with_appearance(mut self, player: Option<super::appearance::Appearance>) -> Self {
         self.player = player;
         self.pose_generation = Arc::default();

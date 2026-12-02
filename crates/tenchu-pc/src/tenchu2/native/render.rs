@@ -213,7 +213,16 @@ impl Drawing {
         session: &super::Session,
         graphics: &Graphics,
         renderer: &mut Renderer,
-    ) -> Result<()> {
+    ) -> Result<bool> {
+        match (&self.gaisen, &session.gaisen) {
+            (Some(drawing), Some(scene)) => {
+                if !drawing.can_refresh_actors(&scene.director.source) {
+                    return Ok(false);
+                }
+            }
+            (None, None) => {}
+            _ => return Ok(false),
+        }
         self.models
             .refresh_actors(&session.assets, &session.world, graphics, renderer)?;
         self.models.player = None;
@@ -221,11 +230,15 @@ impl Drawing {
             self.models
                 .custom(&custom.id, &custom.pack, session, graphics, renderer)?;
         }
+        if let Some(drawing) = &mut self.gaisen {
+            drawing.refresh_actors(session, graphics, renderer)?;
+        }
+        self.scene.actor_vertices.poses = renderer.pose_frame();
         self.motion.invalidate();
         if let Some(environment) = &mut self.scene.environment {
             environment.blood.invalidate_models();
         }
-        Ok(())
+        Ok(true)
     }
 
     fn prepare_environment(
@@ -776,6 +789,16 @@ fn capture_frame(
     let mut renderer = pollster::block_on(Renderer::new(&adapter, format, [1280, 720], vram))?;
     renderer.configure(graphics);
     let (drawing, view, texts) = build(&mut renderer)?;
+    capture_scene(&drawing, view, &texts, &mut renderer, path)
+}
+
+fn capture_scene(
+    drawing: &SceneDrawing,
+    view: Matrix,
+    texts: &[crate::fonts::Text],
+    renderer: &mut Renderer,
+    path: &std::path::Path,
+) -> Result<()> {
     let texture = renderer.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Native JP capture"),
         size: wgpu::Extent3d {
@@ -786,19 +809,15 @@ fn capture_frame(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format,
+        format: renderer.format(),
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
-    drawing.draw(
-        view,
-        &texture.create_view(&Default::default()),
-        &mut renderer,
-    )?;
+    drawing.draw(view, &texture.create_view(&Default::default()), renderer)?;
     if !texts.is_empty() {
-        crate::fonts::capture(&renderer, &texture, &texts);
+        crate::fonts::capture(renderer, &texture, texts);
     }
-    crate::capture::read_texture(&renderer, &texture, path)
+    crate::capture::read_texture(renderer, &texture, path)
 }
 
 pub struct Models {

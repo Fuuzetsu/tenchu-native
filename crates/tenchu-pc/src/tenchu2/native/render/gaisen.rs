@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 use tenchu_core::game::Game;
 
 mod cast;
@@ -7,9 +8,18 @@ mod cast_tests;
 mod player;
 #[cfg(test)]
 mod player_tests;
+#[cfg(test)]
+mod styles_tests;
 
 pub(super) struct Drawing {
     models: crate::visuals::models::Models,
+    source_map: Arc<Vec<Part>>,
+    source_objects: Arc<Vec<Part>>,
+    source_actors: Arc<BTreeMap<i16, Vec<Part>>>,
+    source_weapons: Arc<BTreeMap<i16, Vec<tenchu_assets::model::Geometry>>>,
+    source_grips: Arc<BTreeMap<i16, Vec<tenchu_assets::model::Geometry>>>,
+    source_common: Arc<BTreeMap<usize, Vec<tenchu_assets::model::Geometry>>>,
+    original: bool,
     pub(super) terrain: crate::renderer::Mesh,
     vram_revision: Option<u64>,
     sprites: sprites::Sprites,
@@ -62,11 +72,48 @@ impl Drawing {
         );
         Ok(Self {
             models,
+            source_map: game.mission.map.clone(),
+            source_objects: game.mission.objects.clone(),
+            source_actors: game.mission.models.clone(),
+            source_weapons: game.mission.weapons.models.clone(),
+            source_grips: game.mission.weapons.grips.clone(),
+            source_common: game.mission.common_models.clone(),
+            original: game.mission.imported_models.is_empty()
+                && game.mission.weapons.imported_models.is_empty()
+                && game.mission.world_vram.is_none(),
             terrain,
             vram_revision: None,
             sprites,
             ambient,
         })
+    }
+
+    pub fn can_refresh_actors(&self, game: &Game) -> bool {
+        self.original
+            && game.mission.imported_models.is_empty()
+            && game.mission.weapons.imported_models.is_empty()
+            && game.mission.world_vram.is_none()
+            && Arc::ptr_eq(&self.source_map, &game.mission.map)
+            && Arc::ptr_eq(&self.source_objects, &game.mission.objects)
+            && Arc::ptr_eq(&self.source_actors, &game.mission.models)
+            && Arc::ptr_eq(&self.source_weapons, &game.mission.weapons.models)
+            && Arc::ptr_eq(&self.source_grips, &game.mission.weapons.grips)
+            && Arc::ptr_eq(&self.source_common, &game.mission.common_models)
+    }
+
+    pub fn refresh_actors(
+        &mut self,
+        session: &super::super::Session,
+        graphics: &Graphics,
+        renderer: &mut Renderer,
+    ) -> Result<()> {
+        let mut actors = crate::visuals::models::Models::default()
+            .with_appearance(player::appearance(session, graphics)?)
+            .with_equipment(player::equipment(session)?, graphics)?
+            .with_cast(cast::prepare(session, graphics)?, graphics)?;
+        actors.bind(|material| renderer.bind_material(material));
+        self.models.replace_original_actors(actors);
+        Ok(())
     }
 }
 

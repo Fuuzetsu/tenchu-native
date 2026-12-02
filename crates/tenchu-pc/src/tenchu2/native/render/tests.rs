@@ -1,4 +1,43 @@
 use super::*;
+
+pub(super) fn assert_actor_frame(actual: &SceneDrawing, expected: &SceneDrawing) {
+    let actual = &actual.actor_vertices;
+    let expected = &expected.actor_vertices;
+    assert!(
+        bytemuck::cast_slice::<_, u8>(&actual.vertices)
+            == bytemuck::cast_slice::<_, u8>(&expected.vertices),
+        "uploaded actor vertices differ"
+    );
+    assert_eq!(actual.indices, expected.indices);
+    let (actual, expected) = (
+        actual.poses.as_ref().unwrap(),
+        expected.poses.as_ref().unwrap(),
+    );
+    assert_eq!(actual.parts.len(), expected.parts.len());
+    for (actual, expected) in actual.parts.iter().zip(&expected.parts) {
+        assert_eq!(actual.start, expected.start);
+        assert!(
+            bytemuck::cast_slice::<_, u8>(&actual.source.vertices)
+                == bytemuck::cast_slice::<_, u8>(&expected.source.vertices),
+            "GPU rest poses differ"
+        );
+        assert!(
+            bytemuck::bytes_of(&actual.transform) == bytemuck::bytes_of(&expected.transform),
+            "GPU pose transforms differ"
+        );
+        assert_eq!(actual.skin.len(), expected.skin.len());
+        for (actual, expected) in actual.skin.iter().zip(&expected.skin) {
+            assert_eq!(
+                actual.point.to_cols_array().map(f32::to_bits),
+                expected.point.to_cols_array().map(f32::to_bits)
+            );
+            assert_eq!(
+                actual.normal.to_cols_array().map(f32::to_bits),
+                expected.normal.to_cols_array().map(f32::to_bits)
+            );
+        }
+    }
+}
 use glam::Vec3;
 mod gaisen;
 mod ground;

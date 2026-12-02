@@ -1711,6 +1711,26 @@ restore. No ordinary-play or arbitrary imported-moveset parity claim is made.
 Modern High/Ultra and the visual demo catalog retain their existing gameplay;
 the shortcut is discoverable in the Player model and Controls pages.
 
+The imported-stage presentation fixtures compare actor-only refreshes with full
+preparation on Missions 1 and 10, all three native heroes, Original and Modern
+High. Repeated style changes include first-use T1/T2 weapon imports; bound native
+actor/terrain/prop/effect geometry and original cinematic actor/stage geometry
+must match byte for byte. Full native worlds and original directors remain
+unchanged by preparation, while scenery/items, environmental state and wounds
+are retained. The current cinematic equipment mesh count must match a fresh
+build, preventing old cloned equipment from accumulating.
+
+An authored Mission 10 cinematic covers selected T1/T2/custom bodies, independent
+and empty equipment, natural scene exit, checkpoint restoration, and the current
+cinematic/VRAM ownership. Replacing any original map/object/actor/weapon/grip/common
+geometry allocation must reject the incremental path before changing it. Matched
+1280×720 full/incremental captures use the same material-binding history and
+retained secondary motion as the real full-rebuild path. Uploaded actor vertices,
+GPU rest poses, transforms and skin matrices are compared as well, including on
+native T2 stages. Preparation timings are isolated debug measurements, not an
+end-to-end FPS or ordinary-play claim; the original report's hardware and style
+workload remain unidentified.
+
 
 ## Complete native T2 unarmed counter presentation
 

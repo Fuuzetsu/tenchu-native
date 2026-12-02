@@ -526,9 +526,8 @@ impl ContentDrawing {
         renderer: &mut Renderer,
     ) -> Result<bool> {
         match (self, content) {
-            (Self::Gameplay(drawing), Content::Gameplay(session)) if session.gaisen.is_none() => {
-                drawing.refresh_actors(session, graphics, renderer)?;
-                Ok(true)
+            (Self::Gameplay(drawing), Content::Gameplay(session)) => {
+                drawing.refresh_actors(session, graphics, renderer)
             }
             _ => Ok(false),
         }

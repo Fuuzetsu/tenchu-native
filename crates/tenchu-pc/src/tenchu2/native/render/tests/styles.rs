@@ -3,7 +3,7 @@ use crate::{settings, tenchu2::native::sheathing_tests, visuals::appearance::lib
 use std::{sync::Arc, time::Instant};
 
 #[test]
-#[ignore = "requires both discs, TENCHU_MODEL_REVIEW and GPU; compare native actor refresh with full preparation and preserve scenery/environment"]
+#[ignore = "requires both discs, TENCHU_MODEL_REVIEW and GPU posing; compare native actor refresh with full preparation and preserve scenery/environment"]
 fn native_style_refresh_preserves_geometry_and_prepared_scenery() {
     let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc = sheathing_tests::disc();
@@ -32,8 +32,10 @@ fn native_style_refresh_preserves_geometry_and_prepared_scenery() {
             let graphics = settings.graphics.clone();
             let vram = session.assets.sprites.vram.clone();
             let path = output.join(format!("native-style-{sequence}-{preset}.png"));
+            let reference_path = output.join(format!("native-style-{sequence}-{preset}-full.png"));
             capture_frame(&vram, &graphics, &path, |renderer| {
                 let mut drawing = Drawing::new(&session, &graphics, renderer)?;
+                assert!(drawing.scene.actor_vertices.poses.is_some());
                 drawing.update(&session, renderer, None)?;
                 drawing.seek_weather(90, &graphics.weather);
                 for _ in 0..6 {
@@ -50,7 +52,7 @@ fn native_style_refresh_preserves_geometry_and_prepared_scenery() {
                         postcard::to_allocvec(&drawing.scene.capture_state()).unwrap();
                     let wounds = postcard::to_allocvec(&drawing.wounds).unwrap();
                     let phase = Instant::now();
-                    drawing.refresh_actors(&session, &graphics, renderer)?;
+                    assert!(drawing.refresh_actors(&session, &graphics, renderer)?);
                     incremental += phase.elapsed();
                     assert_eq!(pointers(&drawing.models.scenery), scenery);
                     assert_eq!(pointers(&drawing.models.items), items);
@@ -94,10 +96,30 @@ fn native_style_refresh_preserves_geometry_and_prepared_scenery() {
                     assert_eq!(postcard::to_allocvec(&session.world).unwrap(), state);
                     switches += 1;
                 }
+                let mut reference = Drawing::new(&session, &graphics, renderer)?;
+                reference.motion = drawing.motion.clone();
+                reference.seek_weather(90, &graphics.weather);
+                reference.update(&session, renderer, None)?;
+                capture_scene(
+                    &reference.scene,
+                    reference.view,
+                    &reference.texts,
+                    renderer,
+                    &reference_path,
+                )?;
                 drawing.update(&session, renderer, None)?;
+                assert_actor_frame(&drawing.scene, &reference.scene);
+                assert_eq!(
+                    postcard::to_allocvec(&drawing.motion).unwrap(),
+                    postcard::to_allocvec(&reference.motion).unwrap()
+                );
                 Ok((drawing.scene, drawing.view, drawing.texts))
             })
             .unwrap();
+            assert!(
+                std::fs::read(path).unwrap() == std::fs::read(reference_path).unwrap(),
+                "native actor refresh changed the rendered frame"
+            );
         }
     }
     eprintln!(

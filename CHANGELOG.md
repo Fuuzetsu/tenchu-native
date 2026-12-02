@@ -40,8 +40,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - Reduce native T2 combat-style and actor-selection stalls by retaining prepared
   terrain, scenery, items, HUD artwork and environmental effects while refreshing
-  actor meshes. Scene/graphics changes and imported T1 cinematic stages retain
-  full preparation.
+  actor meshes, including both gameplay and cinematic actors on imported T1
+  stages. Scene, mesh-setting and source-resource changes retain full preparation.
+  Refresh the GPU pose cache with the actor meshes to avoid reusing obsolete body
+  geometry after a selection change.
 - Add Android native gamepad input for buttons, D-pad, sticks and triggers through
   the existing controls editor, menus and diagnostics. Keep touch available and
   suppress held inputs across focus changes/disconnections. Physical USB/Bluetooth

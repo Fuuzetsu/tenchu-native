@@ -517,7 +517,8 @@ fn native_story_presentation_matches_original_timers_and_draw_skips() {
             let mut expected = expected.as_object().unwrap().clone();
             let frame = expected.remove("frame").unwrap().as_i64().unwrap() as i16;
             let draw = expected.remove("draw").unwrap().as_bool().unwrap();
-            let output = presentation.update(&script, frame, draw);
+            let output =
+                presentation.update(&script, frame, draw, tenchu_assets::tenchu2::Edition::Japan);
             let actual = serde_json::json!({
                 "fade": presentation.fade,
                 "tint": presentation.tint,

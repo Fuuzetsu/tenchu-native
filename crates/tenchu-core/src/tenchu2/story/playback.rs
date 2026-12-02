@@ -129,7 +129,9 @@ impl Playback {
         self.view = self
             .camera
             .camera_view(i32::from(self.presentation.camera_roll), math)?;
-        self.overlay = self.presentation.update(script, self.frame, draw);
+        self.overlay = self
+            .presentation
+            .update(script, self.frame, draw, resources.edition);
         for &index in &self.overlay.effects {
             self.effects.dispatch(
                 &script.commands[index].command,

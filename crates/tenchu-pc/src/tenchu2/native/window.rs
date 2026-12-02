@@ -140,7 +140,7 @@ impl View {
             .draw(&session.content, &target, &mut self.renderer)?;
         timing.draw.submit += phase.elapsed().as_secs_f32() * 1000.0;
         let phase = Instant::now();
-        menu.sync_difficulty(session);
+        menu.sync_campaign(session);
         let mut action = preferences::Action::default();
         let output = self
             .context
@@ -756,6 +756,13 @@ impl Application {
             }
             if let Some(difficulty) = action.difficulty {
                 self.session.set_difficulty(difficulty);
+            }
+            if let Some(enabled) = action.english_cinematics {
+                self.menu
+                    .notice(match self.session.set_english_cinematics(enabled) {
+                        Ok(()) => "Cutscene language saved; applies to the next 3D scene.".into(),
+                        Err(error) => error,
+                    });
             }
             save_diagnostics = action.save_diagnostics;
             export_unarmed = action.export_unarmed;

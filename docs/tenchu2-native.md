@@ -23,6 +23,24 @@ now use the native JP runtime. The sequence determines the original player and
 cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
+**F1 → Tenchu 2 → 3D cutscene language** selects **Japanese · Original** or
+**English · Europe** for the next 3D scene. Connect your own European English
+disc through F6 first; both discs remain remembered. English uses the complete
+European scene, including its camera, facial animation, dialogue, regional edits
+and 25 Hz timing. This includes the uncensored Toda execution. Scene effects can
+advance RNG differently; gameplay still uses the Japanese rules at 30 Hz.
+The choice is separate from Player voice and graphics presets and persists
+between launches. Changing it leaves the active scene intact. New scenes fall
+back to Japanese if the European disc or scene cannot be loaded. Restoring a
+saved European scene requires that disc, preserving its exact tracks and audio
+position even if the current language preference has changed.
+
+European scenes contain no subtitle text. English subtitles and timed Japanese
+captions over English scenes are not included. Opening/ending movies, training
+narration and gameplay voices still use their existing settings and disc. No
+game dialogue is bundled. Native T2 demo playback remains pending; the language
+choice is available in the native F1 menu, including the title screen.
+
 **F1 → Tenchu 2 → Difficulty** shows the current **Easy / Normal / Hard** choice
 and changes it during gameplay, title/mission/equipment menus or cutscenes.
 **Normal** is the default; F6 and explicit launch arguments can choose another
@@ -474,7 +492,9 @@ European T2 disc through **F6 → Connect another disc…**, then start Japanese
 native play and enable the option before the scene. Both discs stay remembered.
 The option uses the complete EU event with English audio, no Japanese captions
 and its original 25 Hz scene timing. Gameplay and the rest of the campaign retain
-the Japanese source and 30 Hz updates. The option starts off, and an unconnected
+the Japanese source and 30 Hz updates when **3D cutscene language** is Japanese.
+The English language option already selects this regional event. The execution
+option starts off, and an unconnected
 or moved EU disc keeps the Japanese scene. Restoring an EU-scene checkpoint in
 a fresh session requires reconnecting that disc; changing the option mid-scene
 does not replace its active tracks. Graphics presets do not enable the option.

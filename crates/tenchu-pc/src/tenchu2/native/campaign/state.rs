@@ -98,6 +98,7 @@ impl<S: ReadAt> Playback<S> {
             circle_action,
             bleeding,
             execution_scene: _,
+            english_cinematics: _,
             gaisen,
             gaisen_water_depth,
             randomizer,

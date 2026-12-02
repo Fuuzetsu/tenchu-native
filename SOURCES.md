@@ -1,5 +1,63 @@
 # Source provenance
 
+## Optional European English cinematics (2026-12-03)
+
+This extends the existing EU Toda event importer to the 141 event IDs reachable
+from the JP campaign starts through next/failure links. The user's JP and EU
+`GAME.EXE` sequence records have identical event identities and link topology;
+the one differing gameplay objective coordinate remains owned by the JP game.
+Every reachable EVT has the same explicit area in both editions. Only 14 scenes
+have equal wall durations at 30/25 Hz, and only two camera tracks are identical.
+Consequently the option uses the complete EU scene and its own XA descriptor,
+rather than stretching English dialogue over Japanese tracks. EU scripts have
+zero caption commands/text offsets; JP has 1,339 captions across 133 of these
+scenes. English subtitles, movies and training dialogue are not supplied.
+
+Read-only `tenchu-2-decomp` revision
+`cb50ec5389466a2ae97ea638f875da8720c42f5d` supplies the existing scalar story
+and map references. Comparing its compiled objects' relocation masks against
+retail EU instructions confirms `map_object_load` and `map_load` at EU executable
+file offsets `0x3a2d0`/`0x3574c` differ only by relocated references. Their event
+sequence/variant selection is therefore shared. Story rotation, spline-control
+and face-update routines also match after relocation. Model names retain the
+existing EU catalog mapping that omits JP SAKI, and the five particle rule tables
+used by the existing EU importer remain byte-identical. No sibling repository
+or source architecture was changed or copied.
+
+The expanded effect comparison also confirms relocation-only code for the
+effect dispatcher/pool, sprite and smoke updates, trail/explosion creation,
+airborne/submerged blood, particle and water creation, weather controls and
+initialization, snow updates, wind/leaf creation and movement, and story flames.
+The PAL differences found in rain, blood/pool, quad, point and ripple drawing
+are eight-pixel vertical culling limits, not effect timers. The existing host
+renderer remains shared; exact PAL clipping/pixel parity is not established.
+Actor-paper Rising/Burst transitions have PAL-specific lifetimes, but cinematic
+dispatch uses the separate Leaves effect and does not create actor paper.
+
+EU `EVENT.BIN` SHA-256 is
+`d05cd65b510dc71029bf933a61f592b73038043d0169b42fadecbe016c97fd5b`;
+JP is `2e53ea10431b94e7a9c8aa14aa625de4b400e815b121c2dca5885846c25a6b4a`.
+EU `UpdateStoryCommands` at `800d1ff8` writes portrait Y plus 16, starts a hide
+at age 67, and stores picture total as raw duration times 5 while remaining is
+signed `(raw * 25) / 6`, then narrowed to 16 bits. EU draw/step at
+`800d2944`/`800d2ef8` end portraits after 75 updates, fading after age 67;
+the eight-update fade-in is unchanged. JP retains Y, hide82 and lifetime90.
+These values are selected from the scene edition without adding serialized
+presentation fields. The optional choice lives in the existing host disc JSON;
+old JSON defaults to Japanese. Settings, postcard/rewind schemas and the existing
+story edition/phase checkpoint format remain unchanged. Restore uses the saved
+edition, while the current preference selects subsequent scenes.
+
+Private verification reuses `tools/check_story_commands.py`'s instruction
+machine, overlay recorder and supplied GPU/effect boundaries with reviewed EU
+addresses. It executes the retail command/draw/step instructions for all 141
+scenes, including draw skips; records remain outside Git. Full native loading
+also decodes every scene's XA stream and advances all authored tracks. These
+are isolated instruction/resource fixtures, not ordinary-play recordings or a
+claim of complete EU gameplay. Existing JP instruction fixtures remain the
+default behavior reference. Modern High/Ultra and the demo catalog do not select
+a language; the option is discoverable in the native F1 page.
+
 ## Android physical controller adapter (2026-12-02)
 
 The adapter follows Android's documented [controller event sources, keys and

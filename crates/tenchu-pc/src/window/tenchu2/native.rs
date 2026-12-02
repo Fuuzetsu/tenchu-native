@@ -694,7 +694,7 @@ impl Application {
                     false,
                 );
             }
-            native.menu.sync_difficulty(&native.playback);
+            native.menu.sync_campaign(&native.playback);
             let actions = native.menu.show(
                 ctx,
                 &mut preferences::State {
@@ -729,6 +729,14 @@ impl Application {
             );
             if let Some(difficulty) = actions.difficulty {
                 native.playback.set_difficulty(difficulty);
+            }
+            if let Some(enabled) = actions.english_cinematics {
+                native
+                    .menu
+                    .notice(match native.playback.set_english_cinematics(enabled) {
+                        Ok(()) => "Cutscene language saved; applies to the next 3D scene.".into(),
+                        Err(error) => error,
+                    });
             }
             if let Some(event) = actions.combat_sound {
                 native

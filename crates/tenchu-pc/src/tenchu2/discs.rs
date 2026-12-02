@@ -5,9 +5,18 @@ use tenchu_assets::{Result, tenchu2::Edition};
 struct Discs {
     selected: Option<PathBuf>,
     entries: Vec<(Edition, PathBuf)>,
+    #[serde(default)]
+    english_cinematics: bool,
 }
 
 impl Discs {
+    fn save(&self) -> Result<()> {
+        crate::storage::atomic_write(
+            &crate::storage::UserFile::Tenchu2.path()?,
+            &serde_json::to_vec(self).map_err(|e| e.to_string())?,
+        )
+    }
+
     fn read() -> Self {
         let mut discs = crate::storage::UserFile::Tenchu2
             .path()
@@ -60,6 +69,16 @@ pub fn known_discs() -> Vec<(Edition, PathBuf)> {
     entries
 }
 
+pub fn english_cinematics() -> bool {
+    Discs::read().english_cinematics
+}
+
+pub fn set_english_cinematics(enabled: bool) -> Result<()> {
+    let mut discs = Discs::read();
+    discs.english_cinematics = enabled;
+    discs.save()
+}
+
 pub fn connect(path: &Path) -> Result<PathBuf> {
     let path = std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let disc = crate::source::open_disc(&path)?;
@@ -77,8 +96,5 @@ pub fn remember(path: &Path) -> Result<()> {
     discs.entries.retain(|(old, _)| *old != edition);
     discs.entries.push((edition, path.into()));
     discs.selected = Some(path.into());
-    crate::storage::atomic_write(
-        &crate::storage::UserFile::Tenchu2.path()?,
-        &serde_json::to_vec(&discs).map_err(|e| e.to_string())?,
-    )
+    discs.save()
 }

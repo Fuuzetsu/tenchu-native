@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **F1 → Tenchu 2 → 3D cutscene language** to play English dialogue from
+  your connected European disc during the Japanese native campaign. Use each
+  complete European scene, with its authored camera, regional edits and 25 Hz
+  timing; retain Japanese as the default and missing-disc fallback. The next
+  scene uses the current preference, while saved scenes retain their edition.
+  English subtitles, movies and training narration remain unsupported.
 - Reduce native T2 combat-style and actor-selection stalls by retaining prepared
   terrain, scenery, items, HUD artwork and environmental effects while refreshing
   actor meshes. Scene/graphics changes and imported T1 cinematic stages retain

@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
-use tenchu_assets::tenchu2::story::{Command, Script};
+use tenchu_assets::tenchu2::{
+    Edition,
+    story::{Command, Script},
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Presentation {
@@ -86,8 +89,15 @@ pub struct PresentationFrame {
 }
 
 impl Presentation {
-    pub fn update(&mut self, script: &Script, frame: i16, draw: bool) -> PresentationFrame {
+    pub fn update(
+        &mut self,
+        script: &Script,
+        frame: i16,
+        draw: bool,
+        edition: Edition,
+    ) -> PresentationFrame {
         let mut output = PresentationFrame::default();
+        let portrait_duration = if edition == Edition::Europe { 75 } else { 90 };
         // Pictures precede command dispatch, so a new picture starts next draw.
         if draw && let Some(picture) = &mut self.picture {
             let intensity = if picture.remaining < 8 {
@@ -151,12 +161,18 @@ impl Presentation {
                             age: 1,
                         }
                     }
-                    Command::HidePortrait(index) => self.portraits[*index].age = 82,
-                    Command::Picture { index, duration } => {
+                    Command::HidePortrait(index) => {
+                        self.portraits[*index].age = portrait_duration - 8
+                    }
+                    Command::Picture {
+                        index,
+                        duration,
+                        remaining,
+                    } => {
                         self.picture = Some(Picture {
                             index: *index,
                             duration: *duration,
-                            remaining: *duration,
+                            remaining: *remaining,
                         })
                     }
                     Command::CameraRoll(value) => self.camera_roll = *value,
@@ -203,16 +219,17 @@ impl Presentation {
             if draw {
                 let intensity = match portrait.age {
                     1..=8 => portrait.age * 16 - 1,
-                    9..=82 => 128,
-                    _ => (90 - portrait.age) * 16,
+                    age if age <= portrait_duration - 8 => 128,
+                    _ => portrait_duration
+                        .wrapping_sub(portrait.age)
+                        .wrapping_mul(16),
                 };
                 output.portraits.push((index, *portrait, intensity));
             }
-            portrait.age = if portrait.age == 90 {
-                0
-            } else {
-                portrait.age + 1
-            };
+            portrait.age = portrait.age.wrapping_add(1);
+            if portrait.age > portrait_duration {
+                portrait.age = 0;
+            }
         }
         if draw
             && i32::from(frame) < script.duration

@@ -62,10 +62,19 @@ impl Level {
     }
 
     pub fn european_execution(disc: &Disc<impl ReadAt>) -> Result<Self> {
+        Self::european_scene(disc, 8, 0)
+    }
+
+    pub fn european_scene(disc: &Disc<impl ReadAt>, map: usize, sequence: usize) -> Result<Self> {
         if super::Edition::detect(disc)? != super::Edition::Europe {
-            return Err("Toda execution restoration requires the European disc".into());
+            return Err("European story playback requires the European disc".into());
         }
-        Self::load_variant(disc, 8, Variant::Event, None)
+        Self::load_variant(
+            disc,
+            map,
+            Variant::japanese(map, sequence, true),
+            Some(sequence),
+        )
     }
 
     pub fn japanese_sequence(

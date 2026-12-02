@@ -1,3 +1,4 @@
+use super::Edition;
 use crate::{Result, i16_le, slice, u32_le};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +38,7 @@ pub enum Command {
     Picture {
         index: usize,
         duration: i16,
+        remaining: i16,
     },
     CameraRoll(i16),
     Weather(bool),
@@ -91,7 +93,7 @@ impl TryFrom<u8> for EffectKind {
     }
 }
 
-pub(super) fn parse(data: &[u8]) -> Result<Vec<TimedCommand>> {
+pub(super) fn parse(data: &[u8], edition: Edition) -> Result<Vec<TimedCommand>> {
     let mut at = u32_le(data, 80)? as usize;
     let mut caption = u32_le(data, 60)? as usize;
     let mut commands: Vec<TimedCommand> = Vec::new();
@@ -130,12 +132,20 @@ pub(super) fn parse(data: &[u8]) -> Result<Vec<TimedCommand>> {
             10 => Command::ClearFadeAndWarp,
             15 => Command::Portrait {
                 index: index(value, 7)?,
-                position: [i16_le(row, 4)?, i16_le(row, 8)?],
+                position: [
+                    i16_le(row, 4)?,
+                    i16_le(row, 8)?.wrapping_add(if edition == Edition::Europe { 16 } else { 0 }),
+                ],
             },
             16 => Command::HidePortrait(index(value, 7)?),
             21 => Command::Picture {
                 index: index(value as i16 as i32, 8)?,
                 duration: duration.wrapping_mul(5),
+                remaining: if edition == Edition::Europe {
+                    (i32::from(duration) * 25 / 6) as i16
+                } else {
+                    duration.wrapping_mul(5)
+                },
             },
             23 => Command::CameraRoll(heading),
             27 => Command::Tint {

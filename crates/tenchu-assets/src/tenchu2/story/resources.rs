@@ -101,15 +101,11 @@ impl Resources {
     pub fn load(disc: &Disc<impl ReadAt>, event: u16) -> Result<Self> {
         let volume = Volume::open(disc)?;
         let edition = volume.edition;
-        if edition == Edition::Europe && event != 113 {
-            return Err("Only the optional Toda execution supports European story assets".into());
-        }
         let cab = volume.read(r"o:\cdimage\game\cab\event", &format!("E{event}.CAB"))?;
-        let mut script = Script::parse(cab_member(
-            &cab,
-            r"o:\cdimage\game\event",
-            &format!("E{event}.EVT"),
-        )?)?;
+        let mut script = Script::parse_edition(
+            cab_member(&cab, r"o:\cdimage\game\event", &format!("E{event}.EVT"))?,
+            edition,
+        )?;
         if edition == Edition::Europe {
             // EVENT.BIN's EU catalog omits SAKI (JP 267). Keep shared rendering IDs.
             let canonical = |id: i16| {
@@ -163,7 +159,7 @@ impl Resources {
                 .and_then(|row| usize::try_from(i16_le(row, 2).ok()?).ok())
                 .filter(|&area| area < 24)
                 .ok_or("Missing Tenchu 2 story area")?,
-            None => return Err("Missing European Toda execution area".into()),
+            None => return Err("Missing European story area".into()),
         };
         let textures = volume.read(r"o:\cdimage\game\cab\event", &format!("E{event}.ARC"))?;
         let count = u32_le(&textures, 0)? as usize;

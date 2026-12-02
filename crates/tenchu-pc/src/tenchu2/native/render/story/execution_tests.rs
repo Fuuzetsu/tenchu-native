@@ -19,7 +19,7 @@ fn european_execution_renders_source_head_fire_and_throw() {
         })
         .unwrap();
     for enabled in [false, true] {
-        let mut story = Story::load_optional_execution(&disc, sequence, 113, 17, enabled).unwrap();
+        let mut story = Story::load_preferred(&disc, sequence, 113, 17, enabled, false).unwrap();
         for (shot, frame) in if enabled {
             [("cut", 420), ("head", 550), ("fire", 1000), ("throw", 1120)]
         } else {

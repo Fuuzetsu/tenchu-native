@@ -86,12 +86,23 @@ pub struct Playback<S> {
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
     execution_scene: bool,
+    english_cinematics: bool,
     pub(super) gaisen: Option<super::gaisen::Source>,
     pub(super) gaisen_water_depth: i16,
     pub(super) randomizer: super::randomizer::Runtime,
 }
 
 impl<S: ReadAt> Playback<S> {
+    pub fn english_cinematics(&self) -> bool {
+        self.english_cinematics
+    }
+
+    pub fn set_english_cinematics(&mut self, enabled: bool) -> Result<()> {
+        crate::tenchu2::discs::set_english_cinematics(enabled)?;
+        self.english_cinematics = enabled;
+        Ok(())
+    }
+
     pub fn difficulty(&self) -> tenchu_core::ai::Difficulty {
         match self.run.difficulty {
             1 => tenchu_core::ai::Difficulty::Easy,
@@ -119,6 +130,7 @@ impl<S: ReadAt> Playback<S> {
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
         self.execution_scene = settings.dismemberment.execution_scene;
         if execution_changed
+            && !self.english_cinematics
             && matches!(&self.content, Content::Story { story, .. }
                 if story.event == 113 && story.state.frame <= 0 && story.state.ending.is_none()
                     && (story.resources.edition == tenchu_assets::tenchu2::Edition::Europe)
@@ -336,6 +348,7 @@ impl<S: ReadAt> Playback<S> {
             circle_action: Default::default(),
             bleeding: Default::default(),
             execution_scene: false,
+            english_cinematics: crate::tenchu2::discs::english_cinematics(),
             gaisen: None,
             gaisen_water_depth: tenchu_assets::tenchu2::collision::Gaisen::DEFAULT_WATER_DEPTH,
             randomizer: Default::default(),
@@ -437,12 +450,13 @@ impl<S: ReadAt> Playback<S> {
                     Content::Gameplay(Box::new(session))
                 }
                 Kind::Event => {
-                    let mut story = Story::load_optional_execution(
+                    let mut story = Story::load_preferred(
                         &self.disc,
                         self.run.sequence,
                         descriptor.resource,
                         self.run.random.seed,
                         self.execution_scene,
+                        self.english_cinematics,
                     )?;
                     story.state.random = self.run.random;
                     if let Some(weather) = &mut story.state.effects.particles.weather {

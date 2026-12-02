@@ -14,6 +14,8 @@ mod behavior;
 #[cfg(test)]
 mod behavior_tests;
 #[cfg(test)]
+mod cinematics_tests;
+#[cfg(test)]
 mod difficulty_tests;
 #[cfg(test)]
 mod gameplay_tests;
@@ -97,6 +99,7 @@ pub struct State<'a> {
 pub struct Action {
     pub combat_sound: Option<crate::audio::replacements::Event>,
     pub difficulty: Option<tenchu_core::ai::Difficulty>,
+    pub english_cinematics: Option<bool>,
     pub campaign: Option<u64>,
     pub spawn: Option<super::spawning::Request>,
     pub leave: bool,
@@ -118,11 +121,12 @@ pub struct Action {
 }
 
 impl Menu {
-    pub fn sync_difficulty(
+    pub fn sync_campaign(
         &mut self,
         playback: &super::campaign::Playback<impl tenchu_assets::ReadAt>,
     ) {
         self.tools.debug.tenchu2_difficulty = playback.difficulty();
+        self.tools.debug.tenchu2_english_cinematics = playback.english_cinematics();
     }
 
     pub fn modal_open(&self) -> bool {
@@ -688,6 +692,17 @@ impl Menu {
                 self.tools.debug.tenchu2_difficulty =
                     self.tools.debug.tenchu2_difficulty.cycle(delta);
                 action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
+                Ok(())
+            }
+            Edit::Change(Item::Tenchu2Cinematics, _) => {
+                self.tools.debug.tenchu2_english_cinematics =
+                    !self.tools.debug.tenchu2_english_cinematics;
+                action.english_cinematics = Some(self.tools.debug.tenchu2_english_cinematics);
+                Ok(())
+            }
+            Edit::Reset(Item::Tenchu2Cinematics) => {
+                self.tools.debug.tenchu2_english_cinematics = false;
+                action.english_cinematics = Some(false);
                 Ok(())
             }
             Edit::Reset(Item::Tenchu2Difficulty) => {

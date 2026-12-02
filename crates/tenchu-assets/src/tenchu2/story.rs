@@ -65,18 +65,18 @@ pub struct Weapon {
 impl Script {
     pub fn load(disc: &Disc<impl ReadAt>, event: u16) -> Result<Self> {
         let volume = Volume::open(disc)?;
-        if volume.edition != Edition::Japan {
-            return Err("Native Tenchu 2 story requires the Japanese disc".into());
-        }
         let cab = volume.read(r"o:\cdimage\game\cab\event", &format!("E{event}.CAB"))?;
-        Self::parse(cab_member(
-            &cab,
-            r"o:\cdimage\game\event",
-            &format!("E{event}.EVT"),
-        )?)
+        Self::parse_edition(
+            cab_member(&cab, r"o:\cdimage\game\event", &format!("E{event}.EVT"))?,
+            volume.edition,
+        )
     }
 
     pub fn parse(data: &[u8]) -> Result<Self> {
+        Self::parse_edition(data, Edition::Japan)
+    }
+
+    pub fn parse_edition(data: &[u8], edition: Edition) -> Result<Self> {
         let count = u32_le(data, 0)? as usize;
         let duration = u32_le(data, 8)? as i32;
         if !(1..=33).contains(&count) || !(1..=8191).contains(&duration) {
@@ -116,7 +116,7 @@ impl Script {
             }
             pictures.push(picture);
         }
-        let commands = commands::parse(data)?;
+        let commands = commands::parse(data, edition)?;
         let mut weapons = Vec::new();
         let mut at = u32_le(data, 72)? as usize;
         loop {

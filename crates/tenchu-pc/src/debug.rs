@@ -23,6 +23,7 @@ pub struct InventorySlot {
 
 pub struct Debug {
     pub tenchu2_difficulty: tenchu_core::ai::Difficulty,
+    pub tenchu2_english_cinematics: bool,
     pub state_slot: u8,
     pub rewind: Option<crate::rewind::Timeline>,
     pub rewind_bytes: usize,
@@ -80,6 +81,7 @@ impl Default for Debug {
     fn default() -> Self {
         Self {
             tenchu2_difficulty: Default::default(),
+            tenchu2_english_cinematics: false,
             state_slot: 0,
             rewind: None,
             rewind_bytes: 0,

@@ -47,7 +47,7 @@ fn european_execution_preserves_authored_scene_and_restores() {
     let sequence = sequence(&disc);
     let config = crate::storage::UserFile::Tenchu2.path().unwrap();
     crate::storage::atomic_write(&config, b"{}").unwrap();
-    let fallback = Story::load_optional_execution(&disc, sequence, 113, 17, true).unwrap();
+    let fallback = Story::load_preferred(&disc, sequence, 113, 17, true, false).unwrap();
     assert_eq!(fallback.resources.edition, Edition::Japan);
     assert_eq!(fallback.resources.script.duration, 3000);
     let missing = config.with_file_name("missing-execution-data.cue");
@@ -62,7 +62,7 @@ fn european_execution_preserves_authored_scene_and_restores() {
     )
     .unwrap();
     assert_eq!(
-        Story::load_optional_execution(&disc, sequence, 113, 17, true)
+        Story::load_preferred(&disc, sequence, 113, 17, true, false)
             .unwrap()
             .resources
             .edition,
@@ -70,7 +70,7 @@ fn european_execution_preserves_authored_scene_and_restores() {
     );
     std::fs::remove_file(missing).unwrap();
     crate::tenchu2::menu::remember(&europe).unwrap();
-    let mut original = Story::load_optional_execution(&disc, sequence, 113, 17, false).unwrap();
+    let mut original = Story::load_preferred(&disc, sequence, 113, 17, false, false).unwrap();
     assert_eq!(original.resources.edition, Edition::Japan);
     assert!(!original.resources.models.contains_key(&274));
     let mut source = tenchu_core::tenchu2::story::Playback::new(&original.resources, 17);
@@ -96,7 +96,7 @@ fn european_execution_preserves_authored_scene_and_restores() {
         postcard::to_allocvec(&original.state).unwrap(),
         postcard::to_allocvec(&source).unwrap()
     );
-    let mut story = Story::load_optional_execution(&disc, sequence, 113, 17, true).unwrap();
+    let mut story = Story::load_preferred(&disc, sequence, 113, 17, true, false).unwrap();
     assert_eq!(story.resources.edition, Edition::Europe);
     assert_eq!(story.resources.script.duration, 2000);
     assert_eq!(story.resources.script.actors.len(), 14);
@@ -254,11 +254,75 @@ fn european_execution_preserves_authored_scene_and_restores() {
         panic!()
     };
     assert_eq!(session.world.tick - initial_tick, 30);
-    let other = Story::load_optional_execution(&fresh.disc, 202, 114, 17, true).unwrap();
+    let other = Story::load_preferred(&fresh.disc, 202, 114, 17, true, false).unwrap();
     assert_eq!(other.resources.edition, Edition::Japan);
     assert_eq!(other.frames_per_second(), 30);
     assert_eq!(other.phase, 0);
     eprintln!(
         "E113 sequence {sequence}: JP3000/30 Hz unchanged; EU2000/25 Hz, 14 source tracks, English audio, full/reused restore, missing-disc fallback and seek verified"
     );
+}
+
+#[test]
+#[ignore = "requires TENCHU2_DISC and TENCHU2_EU_DISC; every reachable regional story's authored assets, 25 Hz tracks and audio"]
+fn european_campaign_scenes_load_with_authored_tracks_and_audio() {
+    let japan =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let europe =
+        crate::source::open_disc(std::env::var_os("TENCHU2_EU_DISC").unwrap().as_ref()).unwrap();
+    shared_particle_tables(&japan, &europe);
+    let campaign = tenchu_assets::tenchu2::campaign::Campaign::load(&japan).unwrap();
+    let mut pending: Vec<_> = campaign
+        .starts
+        .iter()
+        .flatten()
+        .flatten()
+        .copied()
+        .collect();
+    let mut visited = std::collections::BTreeSet::new();
+    let mut events = std::collections::BTreeMap::new();
+    while let Some(index) = pending.pop() {
+        if !visited.insert(index) {
+            continue;
+        }
+        let row = campaign.sequences[index];
+        if row.kind == tenchu_assets::tenchu2::campaign::Kind::Event {
+            events.entry(row.resource).or_insert(index);
+        }
+        pending.extend(row.next);
+        pending.extend(row.failure);
+    }
+    assert_eq!(events.len(), 141);
+    let mut frames = 0;
+    let mut samples = 0;
+    for (event, sequence) in events {
+        let mut story = Story::european_story(&japan, &europe, sequence, event, 17)
+            .unwrap_or_else(|e| panic!("E{event} sequence{sequence}: {e}"));
+        assert_eq!(story.frames_per_second(), 25);
+        assert!(!story.resources.script.commands.iter().any(|c| matches!(
+            c.command,
+            tenchu_assets::tenchu2::story::Command::Caption { .. }
+        )));
+        let jp = tenchu_assets::tenchu2::story::Script::load(&japan, event).unwrap();
+        assert_eq!(jp.area, story.resources.script.area);
+        let clip = Clip::load(&europe, story.resources.audio.as_ref().unwrap()).unwrap();
+        assert!(!clip.frames.is_empty());
+        samples += clip.frames.len();
+        let duration = story.resources.script.duration;
+        let audio_seconds = clip.frames.len() as f64 / f64::from(clip.rate);
+        eprintln!(
+            "E{event} seq{sequence} area{} frames{duration} audio{audio_seconds:.3}s actors{}",
+            story.resources.area,
+            story.resources.script.actors.len()
+        );
+        for tick in 0..=(duration * 30 / 25 + 2) {
+            story
+                .step(tick % 7 != 3)
+                .unwrap_or_else(|e| panic!("E{event} tick{tick}: {e}"));
+            assert_eq!(i32::from(story.state.frame), (tick * 25 / 30).min(duration));
+        }
+        assert!(story.state.finished(&story.resources.script));
+        frames += duration;
+    }
+    eprintln!("141 complete EU stories, {frames} authored frames, {samples} decoded stereo frames");
 }

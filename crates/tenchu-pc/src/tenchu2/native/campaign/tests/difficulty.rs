@@ -25,7 +25,7 @@ fn native_difficulty_changes_keep_running_state_and_campaign_transitions() {
         (Difficulty::Normal, 2),
     ] {
         playback.set_difficulty(difficulty);
-        menu.sync_difficulty(&playback);
+        menu.sync_campaign(&playback);
         assert_eq!(menu.tools.debug.tenchu2_difficulty, difficulty);
         assert_eq!(playback.generation, generation);
         let mut expected_world = original_world.clone();
@@ -45,7 +45,7 @@ fn native_difficulty_changes_keep_running_state_and_campaign_transitions() {
     let saved = playback.capture_state().unwrap();
     playback.set_difficulty(Difficulty::Hard);
     playback.restore_state(&saved).unwrap();
-    menu.sync_difficulty(&playback);
+    menu.sync_campaign(&playback);
     assert_eq!(menu.tools.debug.tenchu2_difficulty, Difficulty::Easy);
     assert_eq!(world(&playback).difficulty, 1);
 

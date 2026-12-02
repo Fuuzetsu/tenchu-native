@@ -69,6 +69,14 @@ pub fn known_discs() -> Vec<(Edition, PathBuf)> {
     entries
 }
 
+pub fn open(edition: Edition) -> Option<tenchu_assets::disc::Disc<crate::source::DiscSource>> {
+    let (_, path) = known_discs()
+        .into_iter()
+        .find(|(known, _)| *known == edition)?;
+    let disc = crate::source::open_disc(&path).ok()?;
+    (Edition::detect(&disc).ok()? == edition).then_some(disc)
+}
+
 pub fn english_cinematics() -> bool {
     Discs::read().english_cinematics
 }

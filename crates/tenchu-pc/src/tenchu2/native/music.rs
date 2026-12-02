@@ -1,7 +1,11 @@
 use std::{collections::BTreeMap, sync::Arc};
 use tenchu_assets::{
     ReadAt, Result,
-    audio::stream::{Clip, Track},
+    audio::{
+        bank::Bank,
+        stream::{Clip, Track},
+        voice::{Dialect, VoiceSet},
+    },
     disc::Disc,
 };
 use tenchu_core::tenchu2::world::World;
@@ -12,6 +16,11 @@ pub(super) struct Music {
     playing: Option<(u16, u32)>,
     pending: bool,
     clip: Option<Arc<Clip>>,
+}
+
+pub(super) struct DeathVoice {
+    pub source: Option<(Arc<Bank>, u8)>,
+    pub clip: Arc<Clip>,
 }
 
 impl Music {
@@ -57,6 +66,49 @@ impl Music {
         }
         self.pending = false;
         Ok(self.clip.clone())
+    }
+
+    pub fn death_voice(&self, cue: u16, voice: &VoiceSet) -> Option<DeathVoice> {
+        if !(14..=19).contains(&cue) {
+            return None;
+        }
+        let track = self.tracks.get(&cue)?;
+        let frames = usize::try_from(u64::from((track.end - track.start) / 5) * 1470).ok()?;
+        let cue = if cue % 2 == 1 && voice.gaisen_player_cue(0x49) {
+            0x49
+        } else {
+            voice.cue(Dialect::Tenchu2, 15, true) as u8
+        };
+        Some(DeathVoice {
+            clip: Arc::new(tenchu_audio::voice_clip(
+                &voice.bank,
+                i16::from(cue),
+                frames,
+            )?),
+            source: Some((voice.bank.clone(), cue)),
+        })
+    }
+
+    pub fn set_death_voice(&mut self, event: Option<u16>, voice: Option<DeathVoice>) {
+        if event.is_some_and(|cue| (14..=19).contains(&cue) && self.cue() == Some(cue)) {
+            // A fresh death can follow a voice preference change with the same
+            // source cue. Never reuse the previous selection's decoded clip.
+            self.clip = voice.map(|voice| voice.clip);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn european_death_voice(&self, cue: u16, hero: u8) -> Option<DeathVoice> {
+        if !(14..=19).contains(&cue) || !self.tracks.contains_key(&cue) {
+            return None;
+        }
+        let disc = crate::tenchu2::discs::open(tenchu_assets::tenchu2::Edition::Europe)?;
+        let tracks = tenchu_assets::tenchu2::music::cues(&disc).ok()?;
+        let track = tracks.get(&(14 + u16::from(hero) * 2 + cue % 2))?;
+        Some(DeathVoice {
+            clip: Arc::new(Clip::load(&disc, track).ok()?),
+            source: None,
+        })
     }
 
     pub fn interrupt(&mut self) {

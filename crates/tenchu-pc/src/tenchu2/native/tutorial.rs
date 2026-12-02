@@ -58,6 +58,14 @@ impl Training {
     }
 }
 impl Session {
+    pub(super) fn training_audio_pending(&self) -> bool {
+        self.world.tutorial.is_some()
+            && self
+                .training
+                .as_ref()
+                .is_some_and(|training| training.pending || self.frame.tutorial.cue.is_some())
+    }
+
     pub(super) fn training_step(&mut self) -> Option<tenchu_core::tenchu2::audio::Sound> {
         let Some(training) = &mut self.training else {
             return None;

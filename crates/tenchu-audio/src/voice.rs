@@ -1,6 +1,34 @@
 use super::envelope::Envelope;
 use std::sync::Arc;
-use tenchu_assets::audio::bank::Bank;
+use tenchu_assets::audio::{bank::Bank, stream::Clip};
+
+/// Render a source voice with its pitch, gains and envelope. Only looping samples
+/// are limited to the cue window; unusable or excessively long voices return None.
+pub fn clip(bank: &Arc<Bank>, id: i16, loop_frames: usize) -> Option<Clip> {
+    let mut voice = Voice::stereo(bank, id, [127; 2], 36, 44_100)?;
+    let sample = &bank.samples[voice.sample];
+    let length = sample.frames.len();
+    let limit = if sample.loop_start.is_some_and(|start| start < length) {
+        loop_frames as f64
+    } else {
+        (length as f64 / voice.step).ceil() + 1.0
+    };
+    if limit > 44_100.0 * 30.0 {
+        return None;
+    }
+    let frames: Vec<_> = (0..limit as usize)
+        .map_while(|_| voice.frame(1))
+        .map(|frame| frame.map(|sample| (sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16))
+        .collect();
+    frames
+        .iter()
+        .flatten()
+        .any(|&sample| sample != 0)
+        .then_some(Clip {
+            rate: 44_100,
+            frames,
+        })
+}
 
 pub(super) struct Voice {
     bank: Arc<Bank>,

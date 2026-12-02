@@ -9,6 +9,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
   and retain authored body-motion regions.
 
+- Honor selected T1 and NPC player voices for native T2 deaths and fatal falls,
+  including **Follow moveset**. Selected European heroes use their own death
+  recordings from the connected European disc. Keep distinct hurt cries, avoid
+  duplicate fatal vocals, and preserve selected playback through saves and rewind.
+  Unavailable source audio retains the campaign fallback.
 - Add own-file **Native T2 boss battle music** and **Native T2 final battle music**
   in **Custom audio**. Replace the authored cues across all 24 campaign battles,
   retaining their original playback windows, restarts and voice interruptions.

@@ -16,7 +16,7 @@ use tenchu_core::{
 };
 
 #[derive(Default)]
-pub(super) struct Recorded(Vec<Event>);
+pub(super) struct Recorded(pub(super) Vec<Event>);
 impl tenchu_core::tenchu2::ai::behavior::Events for Recorded {
     fn voice(&mut self, _: &tenchu_core::tenchu2::actor::Actor, id: u8) -> Result<()> {
         self.0.push(Event::Voice(id));
@@ -110,6 +110,22 @@ pub(super) fn strike_with_weapon(
     object: Option<(u8, Option<usize>)>,
     drawn: bool,
 ) -> Recorded {
+    prepare_strike(session, guard, held, object, drawn);
+    let world = &mut session.world;
+    let mut events = Recorded::default();
+    world
+        .control_actor(world.player, &mut session.assets, &mut events)
+        .unwrap();
+    events
+}
+
+pub(super) fn prepare_strike(
+    session: &mut Session,
+    guard: usize,
+    held: u16,
+    object: Option<(u8, Option<usize>)>,
+    drawn: bool,
+) {
     let world = &mut session.world;
     let assets = &mut session.assets;
     for who in [world.player, guard] {
@@ -170,11 +186,6 @@ pub(super) fn strike_with_weapon(
     }
     world.actors[world.player].actor.flags |= HIT;
     world.actors[world.player].actor.hit = Some(index);
-    let mut events = Recorded::default();
-    world
-        .control_actor(world.player, assets, &mut events)
-        .unwrap();
-    events
 }
 
 fn recover(session: &mut Session) {

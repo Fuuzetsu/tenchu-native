@@ -4506,3 +4506,64 @@ Source scheduler, full campaign-row, save/resume and generated PCM fixtures are
 isolated checks, not a new ordinary-play claim. Original/Modern High/Ultra and
 the demo catalog continue to use disc audio unless explicitly configured by the
 user; no preset or bundled demo audio changes are needed.
+
+### Selected native death and fall voices (2026-12-03)
+
+The native T2 death stream requests remain the source `kind * 2 + 14/15`
+ordinary/fall events, including the already supported selected Japanese hero
+mapping. `tenchu-2-decomp` at 74131a72d0223bd2572e8933c1cfdf8ff821918f,
+`src/shared/actor_damage.inc`, `src/shared/actor_control_status.inc`,
+`src/shared/actor_physics.inc` and the existing
+verified world movement/status controls establish their scheduling. The source
+also emits character fatal effects during damage, while status/fall paths can
+emit only the stream request. NPC death vocals use the owned VAB's character
+cue 15; the existing Gaisen translation resolves that to character cue 8.
+
+Gaisen heroes' distinct fatal-fall vocal is **0x49**, confirmed against
+`HUMAN.C` and `sound.h` in read-only `tenchu-decomp`
+78c1d9725eb5bd7da87b974ab87a3395f36619d8 and research
+05b3cf5a0d0f468f94cc44197bf6e79e8c9dd511, and the port's existing
+`selected_hero_voice_includes_global_player_vocals` fixture. Cue 0x4c is item use,
+not fatal fall. All four Gaisen regional hero packs retain their source program 4
+slots. No sibling code was imported; viewer 677cdc1f37710eec17b0479e7714dc3be09f2003
+has no additional campaign death-routing implementation to reuse.
+
+Selected VAB vocals are rendered using the existing scalar `Voice` pitch,
+gains, interpolation and ADSR at 44100 Hz, with at most half a PCM unit of rounding.
+Nonlooping samples retain their natural duration, including NPC cries longer
+than the native 90-tick death stream window. Looping banks use that source window;
+a 30-second rendering limit rejects extreme optional banks before any platform
+usize conversion. Missing, empty or silent cues retain campaign XA. European
+heroes have empty VAB 15 slots; their actual XA 14..19 are decoded through the
+existing connected-disc/edition and `Clip::load` boundary. Missing or wrong-edition
+discs retain the campaign fallback. No audio assets are embedded in the port.
+
+The actual selected clip occupies the existing serialized `Music.clip`; source
+cue/start/scheduler fields and checkpoint layout remain unchanged. Preference
+changes do not replace a playing death; each fresh death request clears the
+previous selection's cached clip, including when its source cue is unchanged.
+Save/rewind resumes the saved PCM at the original 30 Hz playhead without requiring
+an imported disc again. A same-update player fatal effect is muted only when its
+resolved bank and cue exactly match a successfully rendered replacement, after
+original source slot allocation, so the old mixer slot is still replaced.
+Distinct hurt effects remain audible. Pending/new tutorial narration retains
+its existing priority and leaves the fatal effect audible when it wins the
+stream handoff. Campaign identity, damage, collision, RNG and update order are
+unchanged. No graphical preset or demo changes are appropriate for this repair
+of the existing independent voice selector.
+
+Disc-backed isolated checks cover the regional pack pitch/envelope/loop scan,
+real poison/fall updates with complete world-state equality, source fatal weapon
+contacts, Ayame body/moveset/explicit or Follow voice on the Rikimaru campaign
+from all three supported libraries, Japanese and European hero selection,
+exact original XA comparison,
+same-cue retries, disconnected-disc save continuation, cached serialization,
+PCM seek, precise fatal-effect suppression and old-slot eviction. A prepared
+weapon contact plus queued tutorial narration is exercised through actual
+`Playback::step` and `Update::play_audio`. These are isolated behavior/audio
+fixtures, not new ordinary-play evidence; existing capture/replay tools retain
+that role. Local before/after WAVs and source/settings metadata stay outside Git.
+Imported T2 hero death/fall playback in the T1 host remains a separate routing
+boundary: its character cue maps to the empty VAB 15 slot and its global fatal
+fall cannot currently select the imported hero's XA. This native correction
+does not claim that remaining #156 scope.

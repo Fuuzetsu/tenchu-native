@@ -155,6 +155,55 @@ fn bank(loop_start: Option<usize>) -> Arc<Bank> {
 }
 
 #[test]
+fn source_voice_clips_preserve_pitch_envelope_and_gains_with_finite_loop_limits() {
+    for loop_start in [None, Some(0), Some(70)] {
+        for (center, fine, adsr) in [(36, 0, [0x000f, 0x1fc0]), (43, 71, [0x820f, 0x4000])] {
+            let mut bank = bank(loop_start);
+            let source = Arc::get_mut(&mut bank).unwrap();
+            source.volume = 93;
+            let program = source.programs[0].as_mut().unwrap();
+            program.volume = 104;
+            let tone = &mut program.tones[0];
+            tone.volume = 99;
+            tone.center = center;
+            tone.fine = fine;
+            tone.adsr = adsr;
+            let clip = voice_clip(&bank, 0, 900).unwrap();
+            assert!(clip.frames.len() <= 900);
+            let mut mixer = Mixer::new(44_100);
+            mixer.volume = 1.0;
+            mixer.play_at_from(&bank, 0, 0, [127; 2], 36);
+            for frame in &clip.frames {
+                for (actual, expected) in frame.iter().zip(mixer.frame()) {
+                    assert!((f32::from(*actual) / 32768.0 - expected).abs() <= 0.5 / 32768.0);
+                }
+            }
+            if clip.frames.len() < 900 {
+                assert_eq!(mixer.frame(), [0.0; 2]);
+            }
+        }
+    }
+    let mut source = bank(None);
+    assert!(voice_clip(&source, 16, 900).is_none());
+    assert_eq!(voice_clip(&source, 0, 1).unwrap().frames.len(), 200);
+    assert!(voice_clip(&bank(Some(0)), 0, 0).is_none());
+    assert!(voice_clip(&bank(Some(0)), 0, 44_100 * 31).is_none());
+    let mut excessive = bank(None);
+    Arc::get_mut(&mut excessive).unwrap().programs[0]
+        .as_mut()
+        .unwrap()
+        .tones[0]
+        .center = 255;
+    assert!(voice_clip(&excessive, 0, 900).is_none());
+    Arc::get_mut(&mut source).unwrap().programs[0]
+        .as_mut()
+        .unwrap()
+        .tones[0]
+        .volume = 0;
+    assert!(voice_clip(&source, 0, 900).is_none());
+}
+
+#[test]
 fn replacement_effects_share_source_slots_and_keep_pause_spatial_levels_and_lifetimes() {
     let clip = Arc::new(Clip {
         rate: 8000,

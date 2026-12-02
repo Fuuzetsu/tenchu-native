@@ -347,6 +347,7 @@ impl Session {
                 source: None,
                 extra_voice: None,
                 combat: None,
+                fatal_voice: false,
                 id: 29,
                 listener: self.world.listener(),
                 position: Some(position),
@@ -354,8 +355,10 @@ impl Session {
             });
         }
         let music = events.music;
+        let requests = events.requests;
+        let death_voice = self.death_voice(music.filter(|_| !observing_death));
         let mut sounds: Vec<_> = self.frame.ambience.into_iter().map(Sourced::from).collect();
-        for request in events.requests {
+        for request in requests {
             if let Some((direction, volume)) = request
                 .listener
                 .parameters(request.position, &self.assets.resources.math)?
@@ -372,15 +375,7 @@ impl Session {
                     &self.assets.resources.math,
                 )
             {
-                let mut sound = sound;
-                if let Some((_, id)) = &request.source {
-                    sound.id = *id;
-                }
-                sounds.push(Sourced {
-                    sound,
-                    bank: request.source.map(|(bank, _)| bank),
-                    combat: request.combat,
-                });
+                sounds.push(request.resolve(sound, death_voice.as_ref()));
             }
         }
         if self.frame.effects.weather.thunder {
@@ -400,6 +395,7 @@ impl Session {
         sounds.extend(self.training_step().into_iter().map(Sourced::from));
         if !observing_death {
             self.music.step(&self.world, music);
+            self.music.set_death_voice(music, death_voice);
             sounds.extend(
                 self.world
                     .advance_mission(&self.assets)?
@@ -412,6 +408,29 @@ impl Session {
             history.record(interpolation::gameplay(&self.world, &self.assets)?);
         }
         Ok(sounds)
+    }
+
+    fn death_voice(&self, music: Option<u16>) -> Option<music::DeathVoice> {
+        if self.training_audio_pending() {
+            return None;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let selected_voice = self
+            .models
+            .voice
+            .as_ref()
+            .filter(|_| self.models.death_voice_hero().is_none());
+        #[cfg(target_arch = "wasm32")]
+        let selected_voice: Option<&Arc<VoiceSet>> = None;
+        music.zip(selected_voice).and_then(|(cue, voice)| {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some((tenchu_assets::tenchu2::Edition::Europe, hero)) =
+                self.models.death_voice_source()
+            {
+                return self.music.european_death_voice(cue, hero);
+            }
+            self.music.death_voice(cue, voice)
+        })
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -506,10 +525,33 @@ struct SoundRequest {
     source: Option<(Arc<tenchu_assets::audio::bank::Bank>, u8)>,
     extra_voice: Option<i16>,
     combat: Option<CombatSound>,
+    fatal_voice: bool,
     id: u8,
     listener: Listener,
     position: Option<Position>,
     volume: Option<u8>,
+}
+
+impl SoundRequest {
+    fn resolve(self, mut sound: Sound, death: Option<&music::DeathVoice>) -> Sourced<Sound> {
+        if let Some((_, id)) = &self.source {
+            sound.id = *id;
+        }
+        if self.fatal_voice
+            && death.is_some_and(|voice| {
+                self.source.as_ref().zip(voice.source.as_ref()).is_some_and(
+                    |((bank, cue), (other, selected))| Arc::ptr_eq(bank, other) && cue == selected,
+                )
+            })
+        {
+            sound.volume = [0; 2];
+        }
+        Sourced {
+            sound,
+            bank: self.source.map(|(bank, _)| bank),
+            combat: self.combat,
+        }
+    }
 }
 
 impl Output<'_> {
@@ -564,6 +606,7 @@ impl Events for Output<'_> {
         let mut volume = None;
         let mut bank = None;
         let mut extra_voice = None;
+        let mut fatal_voice = false;
         let (id, position) = match event {
             Event::DeathMusic | Event::FallDeathMusic => {
                 let first = if event == Event::FallDeathMusic {
@@ -605,6 +648,9 @@ impl Events for Output<'_> {
                 return Ok(());
             }
             Event::Voice(id) | Event::Combat(CombatCue::Voice(id)) => {
+                fatal_voice = source.index == self.player
+                    && source.actor.health == 0
+                    && matches!(id, 13..=15);
                 let voice = if id < 16 {
                     if let Some(voice) = self.actor_voices.get(&source.index) {
                         let Some(voice) = voice else { return Ok(()) };
@@ -668,6 +714,7 @@ impl Events for Output<'_> {
             source: bank,
             extra_voice,
             combat,
+            fatal_voice,
             id,
             listener: source.listener,
             position,
@@ -684,6 +731,7 @@ impl environment::Events for Output<'_> {
                 source: None,
                 extra_voice: None,
                 combat: None,
+                fatal_voice: false,
                 id,
                 listener: self.listener,
                 position: Some(position),

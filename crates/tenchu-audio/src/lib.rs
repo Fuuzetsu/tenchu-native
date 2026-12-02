@@ -9,6 +9,7 @@ mod voice;
 use std::sync::Arc;
 use tenchu_assets::audio::{bank::Bank, stream::Clip};
 use voice::Voice;
+pub use voice::clip as voice_clip;
 
 struct Music {
     clip: Arc<Clip>,

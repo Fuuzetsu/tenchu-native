@@ -548,6 +548,14 @@ option after an execution finishes. It is off by default and independent of
 Original and Modern graphical presets. Native T2 keeps its campaign's paired
 executions, including when only the player body changes.
 
+**Player voice**, including **Follow moveset**, also controls native T2 death
+and fatal-fall vocals. T1 heroes retain their separate fall cry; NPCs use their
+authored death sample. European hero voices read their original XA recordings
+from the connected European disc. Missing discs or unavailable voice samples
+keep the campaign death recording. A voice change applies to the next death;
+saved or rewound playback retains the recording already in progress. Body-only
+changes and graphical presets leave voice selection unchanged.
+
 **Combat style slots 1–3** select a small cycle of complete movesets, including
 **Campaign original**; **Unused** removes a slot. Choose at least two different
 available styles, then bind **Next combat style** under **F1 → General → Controls**.

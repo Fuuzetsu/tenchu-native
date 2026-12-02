@@ -201,14 +201,25 @@ impl Override {
     }
 
     pub(super) fn death_voice_hero(&self) -> Option<u8> {
+        self.death_voice_source()
+            .filter(|(edition, _)| *edition == tenchu_assets::tenchu2::Edition::Japan)
+            .map(|(_, hero)| hero)
+    }
+
+    pub(super) fn death_voice_source(&self) -> Option<(tenchu_assets::tenchu2::Edition, u8)> {
+        use tenchu_assets::tenchu2::Edition;
         self.voice.as_ref()?;
         let id = if self.voice_id.is_empty() {
             &self.applied.moveset
         } else {
             &self.voice_id
         };
-        let name = id.strip_prefix("tenchu2-jp:")?;
-        tenchu_assets::tenchu2::characters::hero(name).map(|hero| hero as u8)
+        [Edition::Japan, Edition::Europe]
+            .into_iter()
+            .find_map(|edition| {
+                let name = id.strip_prefix(edition.model_prefix())?;
+                tenchu_assets::tenchu2::characters::hero(name).map(|hero| (edition, hero as u8))
+            })
     }
 
     pub fn sync(

@@ -4,11 +4,7 @@ use tenchu_assets::audio::stream::Clip;
 use tenchu_assets::tenchu2::Edition;
 
 fn european_disc() -> Option<Disc<crate::source::DiscSource>> {
-    let (_, path) = crate::tenchu2::menu::known_discs()
-        .into_iter()
-        .find(|(edition, _)| *edition == Edition::Europe)?;
-    let disc = crate::source::open_disc(&path).ok()?;
-    (Edition::detect(&disc).ok()? == Edition::Europe).then_some(disc)
+    crate::tenchu2::discs::open(Edition::Europe)
 }
 
 impl Story {

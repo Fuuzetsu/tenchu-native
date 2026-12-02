@@ -7,6 +7,8 @@ use crate::audio::output::{Command, Output};
 use tenchu_assets::tenchu2::campaign::{Kind, Objective, Region, Sequence};
 use tenchu_core::tenchu2::mission::{Mission, Outcome, Phase};
 
+mod voices;
+
 fn disc() -> Disc<crate::source::DiscSource> {
     crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap()
 }

@@ -93,6 +93,7 @@ pub struct Settings {
     pub rewind_speed: u16,
     pub player_model: String,
     pub model_moveset: bool,
+    pub model_stealth_kills: bool,
     pub moveset_model: String,
     pub combat_styles: [Option<String>; 3],
     pub weapon_model: String,
@@ -158,6 +159,7 @@ impl Default for Settings {
             rewind_speed: 200,
             player_model: String::new(),
             model_moveset: false,
+            model_stealth_kills: false,
             moveset_model: String::new(),
             combat_styles: Default::default(),
             weapon_model: String::new(),
@@ -193,6 +195,7 @@ impl Settings {
         self.cutscene_speed = saved.cutscene_speed;
         self.player_model.clone_from(&saved.player_model);
         self.model_moveset = saved.model_moveset;
+        self.model_stealth_kills = saved.model_stealth_kills;
         self.moveset_model.clone_from(&saved.moveset_model);
         self.combat_styles.clone_from(&saved.combat_styles);
         self.weapon_model.clone_from(&saved.weapon_model);

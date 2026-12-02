@@ -176,6 +176,12 @@ impl Library {
             }
         }
         let mut changed_language = false;
+        let changed_kills = game.set_imported_player_kills(
+            moveset
+                .filter(|_| settings.model_stealth_kills)
+                .and_then(|b| b.imported_moveset.as_ref())
+                .and_then(|m| m.stealth.as_ref()),
+        )?;
         if let Some(body) = moveset.filter(|b| !b.is_tenchu2() && b.voice_set.is_some())
             && let Some(kind) = game.moveset.kind
             && let Some(localized) = self.voice_in(&body.id, language)?
@@ -215,7 +221,7 @@ impl Library {
                 voices.insert(tenchu_core::game::moveset::SELECTED_VOICE, voice.clone());
             }
         }
-        Ok(changed_moves || changed_weapon || changed_voice || changed_language)
+        Ok(changed_moves || changed_weapon || changed_voice || changed_language || changed_kills)
     }
 }
 

@@ -214,6 +214,24 @@ impl Game {
     ) -> Result<Vec<Sourced<Sound>>> {
         let mut sounds = Vec::new();
         for event in &self.intelligence.voices {
+            if event.id & crate::game::moveset::stealth::SOUND_EVENT != 0 {
+                if let Some(sound) = override_listener.unwrap_or(event.listener).sound(
+                    &self.math,
+                    (event.actor != self.player_id).then_some(event.position),
+                    event.id & !crate::game::moveset::stealth::SOUND_EVENT,
+                )? {
+                    sounds.push(Sourced {
+                        sound,
+                        bank: self
+                            .mission
+                            .moveset_voices
+                            .get(&crate::game::moveset::stealth::SOUND_BANK)
+                            .map(|v| v.bank.clone()),
+                        combat: None,
+                    });
+                }
+                continue;
+            }
             let id = event.actor;
             let unarmed = event.id & UNARMED_IMPACT != 0;
             let mut sound = event.id & !UNARMED_IMPACT;

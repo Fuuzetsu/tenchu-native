@@ -274,11 +274,13 @@ impl Game {
         if self.cinematic.active {
             self.cinematic_camera(input)?;
         } else {
+            let focus = self.imported_kill_focus();
             self.camera.advance(
                 self.roster.get(
                     self.trial
                         .as_ref()
                         .and_then(|s| s.focus)
+                        .or(focus)
                         .unwrap_or(self.player_id),
                 ),
                 input,

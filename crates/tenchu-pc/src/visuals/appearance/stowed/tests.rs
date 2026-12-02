@@ -1,5 +1,6 @@
 use super::*;
 use crate::visuals::{interpolation::History, models::Models, pack::Pack};
+mod paired;
 
 fn fixture(
     assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>,

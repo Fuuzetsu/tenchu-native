@@ -404,6 +404,7 @@ impl Application {
             self.release_pointer();
         }
         if (self.settings.model_moveset != previous.model_moveset
+            || self.settings.model_stealth_kills != previous.model_stealth_kills
             || self.settings.moveset_model != previous.moveset_model
             || self.settings.weapon_model != previous.weapon_model
             || self.settings.voice_model != previous.voice_model

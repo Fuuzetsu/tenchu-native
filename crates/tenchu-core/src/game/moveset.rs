@@ -2,6 +2,7 @@ use super::Game;
 use crate::{Result, actor::Context, ids::*, motion::Motion, scene::ModelId};
 use tenchu_assets::{executable::Character, motion::Clip};
 mod equipment;
+pub mod stealth;
 pub const SELECTED_WEAPON_VOICE: i16 = -1;
 pub const SELECTED_VOICE: i16 = -2;
 pub const UNARMED_VOICE: i16 = -3;
@@ -16,6 +17,7 @@ pub struct Imported {
         tenchu_assets::weapon::ImportedAttack,
     )>,
     pub equipment: tenchu_assets::weapon::Equipment,
+    pub stealth: Option<stealth::Imported>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -147,7 +149,11 @@ impl Game {
         if self.moveset.matches(kind, options) {
             return Ok(());
         }
-        if self.cinematic.active || self.player().scripted || self.player().health <= 0 {
+        if self.cinematic.active
+            || self.player().scripted
+            || self.player().health <= 0
+            || self.imported_kill_active()
+        {
             return Err("Change movesets with a living player outside a cutscene".into());
         }
         let original = *self

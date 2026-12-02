@@ -71,21 +71,54 @@ impl Effects {
     ) -> Result<()> {
         let matrix = scene.world(parent)?;
         let world_position = matrix.transform(position);
-        self.emitting_gore = Some(parent);
-        let slot = self.allocate();
-        let sprite = (rng.next15() % 2) as u8;
-        let rotation = (rng.next15() % 360) * 4096;
         let velocity = Matrix {
             translation: Position::ZERO,
             ..matrix
         }
         .transform(velocity)
-        .map(|v| v as i16);
+        .map(|v| v as i16)
+        .to_array();
+        self.gore_at(parent, position, world_position, velocity, clock, rng);
+        Ok(())
+    }
+
+    pub fn gore_world(
+        &mut self,
+        parent: ModelId,
+        velocity: [i16; 3],
+        clock: i32,
+        rng: &mut Random,
+        scene: &mut Scene,
+    ) -> Result<()> {
+        self.gore_at(
+            parent,
+            [0; 3],
+            scene.world(parent)?.translation,
+            velocity,
+            clock,
+            rng,
+        );
+        Ok(())
+    }
+
+    fn gore_at(
+        &mut self,
+        parent: ModelId,
+        position: [i16; 3],
+        world_position: Position,
+        velocity: [i16; 3],
+        clock: i32,
+        rng: &mut Random,
+    ) {
+        self.emitting_gore = Some(parent);
+        let slot = self.allocate();
+        let sprite = (rng.next15() % 2) as u8;
+        let rotation = (rng.next15() % 360) * 4096;
         let time = (rng.next15() % 15 + 10) as i16;
         self.slots[slot] = Some(Effect::Blood(Blood {
             hint: None,
             position: world_position,
-            velocity: velocity.to_array(),
+            velocity,
             scale: 8192,
             rotation,
             time,
@@ -108,7 +141,6 @@ impl Effects {
             });
         }
         self.emitting_gore = None;
-        Ok(())
     }
 
     pub(super) fn update_blood(

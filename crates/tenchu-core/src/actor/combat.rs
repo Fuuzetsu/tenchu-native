@@ -237,17 +237,51 @@ impl Actor {
                         1
                     } else {
                         2
-                    } + if self.kind == 1 { 3 } else { 0 };
+                    };
+                    let style = match variant {
+                        0 => 1,
+                        1 => 0,
+                        _ => {
+                            if victim_angle > 0 {
+                                2
+                            } else {
+                                3
+                            }
+                        }
+                    };
+                    let imported = self.id == world.player
+                        && self.registered(ctx, MOT_ATTACK_IMPORTED_FRONT + style)
+                        && self.registered(ctx, MOT_DEAD_IMPORTED_FRONT + style);
+                    let variant = variant + if self.kind == 1 { 3 } else { 0 };
                     victim.rotation[1] = self.rotation[1];
                     victim.position.x = self.position.x;
                     victim.position.z = self.position.z;
                     ctx.scene
                         .set_translation(victim.root_model, victim.position);
                     victim.health = 0;
-                    victim.enter(ctx, MOT_DEAD_STEALTH_BACK + variant, true);
+                    if imported {
+                        victim.clear_attack(ctx, 3)?;
+                        victim.target = Some(self.root_model);
+                        victim.enter_definition(
+                            ctx,
+                            self.definition,
+                            MOT_DEAD_IMPORTED_FRONT + style,
+                            true,
+                            None,
+                        );
+                    } else {
+                        victim.enter(ctx, MOT_DEAD_STEALTH_BACK + variant, true);
+                    }
                     ctx.collision.remove(ctx.scene, victim.parts[0]);
                     world.statistics.criticals = world.statistics.criticals.wrapping_add(1);
-                    return Ok(Some((MOT_ATTACK_STEALTH_BACK + variant, true)));
+                    return Ok(Some((
+                        if imported {
+                            MOT_ATTACK_IMPORTED_FRONT + style
+                        } else {
+                            MOT_ATTACK_STEALTH_BACK + variant
+                        },
+                        true,
+                    )));
                 }
             }
         }
@@ -401,6 +435,9 @@ impl Actor {
         world: &mut ActionContext,
         held: u16,
     ) -> Result<Option<(i16, bool)>> {
+        if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&self.motion.action) {
+            return self.imported_stealth_attack(ctx, world);
+        }
         if self.motion.count == 1 {
             if self.health == 0 {
                 return Ok(Some((MOT_DEAD, true)));
@@ -736,6 +773,9 @@ impl Actor {
     }
 
     pub(super) fn sync_imported_weapon(&mut self, ctx: &Context) {
+        if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&self.motion.action) {
+            return;
+        }
         let holster = self
             .imported_attack(ctx)
             .and_then(|a| a.holster)

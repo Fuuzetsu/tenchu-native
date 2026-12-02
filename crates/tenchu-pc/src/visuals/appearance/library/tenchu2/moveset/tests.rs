@@ -904,6 +904,7 @@ fn imported_sheathed_movement_review() {
                 game.step(0).unwrap();
             }
             let mut selection = Imported {
+                stealth: None,
                 character: source.character.clone(),
                 clips: source.clips.clone(),
                 voice: source.voice.clone(),

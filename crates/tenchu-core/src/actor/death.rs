@@ -93,6 +93,11 @@ impl Actor {
         if ctx.scene.models[self.parts[0]].conflict.is_none() && self.motion.loops < 0 {
             return Ok(None);
         }
+        if (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&self.motion.action)
+            && self.motion.loops >= 0
+        {
+            return self.imported_stealth_death(ctx, world);
+        }
         self.advance_severed(ctx, world)?;
         if self.motion.count != 0 || self.motion.loops != 0 {
             if self.motion.count == 0 {

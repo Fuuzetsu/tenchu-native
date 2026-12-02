@@ -91,6 +91,24 @@ fixture covers authored held/stowed states. `TENCHU_MODEL_REVIEW` writes private
 captures; these are optional-selection checks, not ordinary-play parity or a
 claim that every Hanbe moveset sequence is implemented in native T2.
 
+The optional T1 paired-import fixtures use the filter `imported_paired_kills_`
+with `TENCHU_DISC`, a JP or EU `TENCHU2_DISC`, and `--include-ignored
+--test-threads=1`. Each disc exercises 24 complete executions: both original T1
+hero bodies, three T2 hero movesets and four existing host directions. Checks
+cover both source clips, all event frames, blood joint/world angle, common sound
+bank routing, weapon hold/release, frozen victim root, finish and host recovery.
+The off path compares the complete serialized game state and RNG with the
+ordinary importer in 18 cases. Held/frozen checkpoints use full saves and cached
+rewind, with and without rendering, imported bodies and independently selected
+equipment. Actual collision hits, unequal-floor interruption, first-frame player
+death and a completed corpse with a reintroduced collision body exercise the T1
+recovery boundary. A portable settings check verifies the off default, JSON
+round-trip, playback preferences and independence from visual presets.
+`TENCHU_MODEL_REVIEW` additionally captures matched off/on rear-execution images
+on both original T1 bodies with Original graphics, no fog/artwork pack and fixed
+camera settings. These direct optional-mode fixtures do not establish retail
+ordinary-play parity or native T2 physics/particle/abort parity in T1.
+
 The optional European Toda execution fixture loads both retail E113 events and
 checks unchanged JP playback against the existing source update, EU head/body/fire
 assets and audio, 25 Hz source steps through natural completion, monotonic

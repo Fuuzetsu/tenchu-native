@@ -218,7 +218,9 @@ impl Actor {
             self.clear_attack(ctx, 3)?;
             return Ok(None);
         }
-        if (MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME).contains(&self.motion.action) {
+        if (MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME).contains(&self.motion.action)
+            || (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&self.motion.action)
+        {
             world.intelligence.action_halt = crate::ai::Halt::Running;
             let action = self.return_normal(ctx, world.player)?;
             self.position.y = self.position.y.wrapping_sub(1);

@@ -177,6 +177,7 @@ impl Item {
             Self::ModelMoveset => &mut settings.model_moveset,
             Self::ModelPlayerMovement => &mut settings.model_moveset_options.player_movement,
             Self::ModelNoIdleTaunts => &mut settings.model_moveset_options.no_idle_taunts,
+            Self::ModelStealthKills => &mut settings.model_stealth_kills,
             Self::Vibration => &mut settings.frontend.rumble,
             Self::GrappleDetail => &mut settings.graphics.models.grapple,
             Self::HeroModels => &mut settings.graphics.models.heroes,

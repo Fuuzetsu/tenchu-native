@@ -1,0 +1,168 @@
+use super::*;
+use std::sync::Arc;
+use tenchu_assets::{
+    audio::voice::VoiceSet,
+    executable::{DeathEvent, MotionRegistration},
+    tenchu2::registry::{StealthEffect, StealthEvent},
+};
+
+pub const SOUND_BANK: i16 = -4;
+pub const SOUND_EVENT: i16 = 0x2000;
+const TABLES: usize = 6;
+const VICTIM_VOICE: i16 = 0x20;
+const BLOOD: i16 = 0x21;
+const ATTACKER_CUE: i16 = 0x22;
+const HOLD: i16 = 0x23;
+const RELEASE: i16 = 0x24;
+const FREEZE: i16 = 0x25;
+const FINISH: i16 = 0x26;
+const FOCUS: i16 = 0x27;
+
+pub struct Imported {
+    pub motions: Vec<MotionRegistration>,
+    pub clips: Vec<Clip>,
+    pub events: [Vec<StealthEvent>; 4],
+    pub sound: Arc<VoiceSet>,
+}
+
+fn stored(event: StealthEvent) -> DeathEvent {
+    let (action, payload) = match event.effect {
+        StealthEffect::VictimVoice(id) => (VICTIM_VOICE, [i16::from(id), 0]),
+        StealthEffect::Blood { joint, turn } => (BLOOD, [joint as i16, turn]),
+        StealthEffect::AttackerCue(id) => (ATTACKER_CUE, [i16::from(id), 0]),
+        StealthEffect::HoldWeapon => (HOLD, [0; 2]),
+        StealthEffect::ReleaseWeapon => (RELEASE, [0; 2]),
+        StealthEffect::FreezeRoot => (FREEZE, [0; 2]),
+        StealthEffect::Finish => (FINISH, [0; 2]),
+        StealthEffect::FocusVictim => (FOCUS, [0; 2]),
+    };
+    DeathEvent {
+        frame: event.frame,
+        action,
+        payload,
+    }
+}
+
+pub(crate) fn events(
+    mission: &tenchu_assets::stage::MissionAssets,
+    action: i16,
+) -> Option<&[DeathEvent]> {
+    (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT)
+        .contains(&action)
+        .then(|| {
+            mission
+                .death_events
+                .get(TABLES + (action - MOT_DEAD_IMPORTED_FRONT) as usize)
+        })
+        .flatten()
+        .map(Vec::as_slice)
+}
+
+pub(crate) fn effect(event: &DeathEvent) -> Result<StealthEffect> {
+    Ok(match event.action {
+        VICTIM_VOICE => StealthEffect::VictimVoice(event.payload[0] as u8),
+        BLOOD => StealthEffect::Blood {
+            joint: event.payload[0] as usize,
+            turn: event.payload[1],
+        },
+        ATTACKER_CUE => StealthEffect::AttackerCue(event.payload[0] as u8),
+        HOLD => StealthEffect::HoldWeapon,
+        RELEASE => StealthEffect::ReleaseWeapon,
+        FREEZE => StealthEffect::FreezeRoot,
+        FINISH => StealthEffect::Finish,
+        FOCUS => StealthEffect::FocusVictim,
+        _ => return Err("Unknown imported stealth event".into()),
+    })
+}
+
+impl Game {
+    pub fn imported_kill_active(&self) -> bool {
+        (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+            .contains(&self.player().motion.action)
+            || self.roster.order.iter().any(|&id| {
+                let actor = self.roster.get(id);
+                (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&actor.motion.action)
+                    && actor.motion.loops >= 0
+            })
+    }
+
+    pub fn set_imported_player_kills(&mut self, source: Option<&Imported>) -> Result<bool> {
+        let motions = &self.mission.characters[self.player().definition].motions;
+        let current = motions
+            .iter()
+            .find(|m| m.action == MOT_ATTACK_IMPORTED_FRONT)
+            .map(|m| m.clip);
+        let desired = source
+            .and_then(|s| {
+                s.motions
+                    .iter()
+                    .find(|m| m.action == MOT_ATTACK_IMPORTED_FRONT)
+            })
+            .map(|m| m.clip);
+        if current == desired {
+            return Ok(false);
+        }
+        if self.cinematic.active
+            || self.player().scripted
+            || self.player().health <= 0
+            || self.imported_kill_active()
+        {
+            return Err(
+                "Change imported stealth kills after the current execution and outside a cutscene"
+                    .into(),
+            );
+        }
+        let definition = self.player().definition;
+        let original = *self.moveset.original.get_or_insert(definition);
+        let index = *self.moveset.definition.get_or_insert_with(|| {
+            self.mission
+                .characters
+                .push(self.mission.characters[original].clone());
+            self.mission.characters.len() - 1
+        });
+        if definition != index {
+            self.mission.characters[index] = self.mission.characters[definition].clone();
+        }
+        let motions = &mut self.mission.characters[index].motions;
+        motions.retain(|m| {
+            !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&m.action)
+                && !(MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&m.action)
+        });
+        if let Some(source) = source {
+            motions.extend(source.motions.iter().cloned());
+            for clip in &source.clips {
+                if !self.mission.clips.iter().any(|c| c.id == clip.id) {
+                    Arc::make_mut(&mut self.mission.clips).push(clip.clone());
+                }
+            }
+            self.mission.death_events.resize_with(TABLES + 4, Vec::new);
+            for (index, events) in source.events.iter().enumerate() {
+                self.mission.death_events[TABLES + index] =
+                    events.iter().copied().map(stored).collect();
+            }
+            Arc::make_mut(&mut self.mission.moveset_voices)
+                .insert(SOUND_BANK, source.sound.clone());
+        }
+        self.roster.get_mut(self.player_id).definition = index;
+        Ok(true)
+    }
+
+    pub(crate) fn imported_kill_focus(&self) -> Option<usize> {
+        if !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+            .contains(&self.player().motion.action)
+        {
+            return None;
+        }
+        let target = self.player().target?;
+        self.roster.order.iter().copied().find(|&id| {
+            let actor = self.roster.get(id);
+            actor.root_model == target
+                && actor.motion.loops >= 0
+                && events(&self.mission, actor.motion.action).is_some_and(|events| {
+                    events
+                        .iter()
+                        .any(|event| event.action == FOCUS && event.frame < actor.motion.count)
+                })
+        })
+    }
+}

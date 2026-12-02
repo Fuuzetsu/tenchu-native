@@ -69,7 +69,11 @@ impl Game {
         if self.moveset.weapon_model == selection {
             return Ok(false);
         }
-        if self.cinematic.active || self.player().scripted || self.player().health <= 0 {
+        if self.cinematic.active
+            || self.player().scripted
+            || self.player().health <= 0
+            || self.imported_kill_active()
+        {
             return Err("Change equipment with a living player outside a cutscene".into());
         }
         let actor = self.roster.get_mut(self.player_id);

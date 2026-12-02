@@ -164,6 +164,9 @@ impl Runtime {
             return None;
         }
         match item {
+            ModelStealthKills => Some(
+                "This imports T2 hero executions into the T1 runtime. Native T2 retains its campaign's paired kills.",
+            ),
             RikimaruSheath => Some(
                 "This replaces the built-in sheath on T1 Rikimaru during Gaisen play. Native T2 already uses its own sheath.",
             ),

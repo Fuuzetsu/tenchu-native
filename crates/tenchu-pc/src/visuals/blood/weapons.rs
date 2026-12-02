@@ -22,7 +22,10 @@ pub(super) struct Weapons {
 }
 
 pub(super) fn contacts(game: &Game, blood: &[Contact]) -> BTreeSet<usize> {
-    use tenchu_core::ids::{MOT_ATTACK_STEALTH_BACK, MOT_ATTACK_STEALTH_SIDE_AYAME};
+    use tenchu_core::ids::{
+        MOT_ATTACK_IMPORTED_FRONT, MOT_ATTACK_IMPORTED_LEFT, MOT_ATTACK_STEALTH_BACK,
+        MOT_ATTACK_STEALTH_SIDE_AYAME,
+    };
     let mut hits: BTreeSet<_> = game
         .effects
         .rumble
@@ -31,7 +34,8 @@ pub(super) fn contacts(game: &Game, blood: &[Contact]) -> BTreeSet<usize> {
         .map(|r| r.actor)
         .collect();
     let player = game.player();
-    if (MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME).contains(&player.motion.action)
+    if ((MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME).contains(&player.motion.action)
+        || (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&player.motion.action))
         && let Some(victim) = game
             .roster
             .actors

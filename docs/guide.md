@@ -535,6 +535,19 @@ existing stowed equipment and follows interpolation and body overrides. Kill pos
 same. Original and Modern High/Ultra presets leave this preference off; the
 `unarmed-kill-rikimaru` and `unarmed-kill-ayame` demos show the enabled option.
 
+**Import T2 stealth kills** on **F1 → Player model** uses a selected T2 hero
+moveset's paired execution animations in T1, including Tatsumaru's weapon
+transitions. Import a JP or EU T2 disc through F6, enable the moveset override,
+select Rikimaru, Ayame or Tatsumaru, then enable this option. The original T1
+body can stay selected. Both attacker and victim use the matching source tracks
+for T1's existing front, back and side opportunities; source sounds and blood
+events follow their authored animation frames. T1's eligibility, collision and
+terrain interruptions, recovery and blood effects still apply. This does not
+add native T2 crouching, falling or drawing-counter opportunities. Change the
+option after an execution finishes. It is off by default and independent of
+Original and Modern graphical presets. Native T2 keeps its campaign's paired
+executions, including when only the player body changes.
+
 **Combat style slots 1–3** select a small cycle of complete movesets, including
 **Campaign original**; **Unused** removes a slot. Choose at least two different
 available styles, then bind **Next combat style** under **F1 → General → Controls**.

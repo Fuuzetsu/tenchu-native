@@ -14,6 +14,7 @@ pub mod patrol;
 mod ranged;
 mod shadow;
 pub mod sight;
+mod stealth;
 #[cfg(test)]
 mod tests;
 mod tracking;

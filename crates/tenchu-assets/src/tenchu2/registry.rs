@@ -155,6 +155,12 @@ impl Registry {
         Some(self.stealth.get(hero)?.get(style)?.as_slice())
     }
 
+    /// Authored event frames for a 30 Hz host, before PAL's runtime conversion.
+    pub fn stealth_events_30hz(disc: &Disc<impl ReadAt>) -> Result<[[Vec<StealthEvent>; 7]; 3]> {
+        let volume = Volume::open(disc)?;
+        stealth::read_timed(&volume.game_module()?, volume.edition, false)
+    }
+
     pub fn weapon_frame(&self, clip: i16, duration: i16) -> i16 {
         if let Some(event) = self.imported_weapon_events.get(&clip) {
             return event.frame;

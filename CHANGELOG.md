@@ -24,6 +24,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   attack with weapons drawn to use the selected moveset's authored backslash
   without a backward dodge. Off preserves source controls; guard, crouch,
   stealth attacks and committed actions retain their existing priority.
+- Add optional **Import T2 stealth kills** for T1 heroes using a T2 Rikimaru,
+  Ayame or Tatsumaru moveset. Import both actors' front, back and side execution
+  tracks, authored sound/blood cues and Tatsumaru's weapon transitions. T1
+  eligibility, interruption, recovery and blood effects remain; default behavior
+  and graphical presets are unchanged.
+
 - Keep Rikimaru's sword stowed through his complete native T2 bone-breaking
   counter when **Stow blades for unarmed kills** is enabled. Restore the drawn
   appearance after the execution; source timing, damage and weapon state are unchanged.

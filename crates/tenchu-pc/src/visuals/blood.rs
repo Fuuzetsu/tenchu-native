@@ -700,9 +700,12 @@ impl Blood {
                 .is_some_and(|&old| old > actor.health);
             let stealth = actor.health == 0
                 && actor.motion.loops >= 0
-                && (tenchu_core::ids::MOT_DEAD_STEALTH_BACK
+                && ((tenchu_core::ids::MOT_DEAD_STEALTH_BACK
                     ..=tenchu_core::ids::MOT_DEAD_STEALTH_SIDE_AYAME)
-                    .contains(&actor.motion.action);
+                    .contains(&actor.motion.action)
+                    || (tenchu_core::ids::MOT_DEAD_IMPORTED_FRONT
+                        ..=tenchu_core::ids::MOT_DEAD_IMPORTED_LEFT)
+                        .contains(&actor.motion.action));
             if !stealth {
                 self.pending_wounds.remove(&actor.root_model);
             } else if wounds && damaged {

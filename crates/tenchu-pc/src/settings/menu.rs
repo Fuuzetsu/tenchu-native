@@ -172,6 +172,7 @@ pub enum Item {
     VoiceModel,
     ModelPlayerMovement,
     ModelNoIdleTaunts,
+    ModelStealthKills,
     AlternateDeathChance,
     ReloadModels,
     Preset,
@@ -1562,7 +1563,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::MovesetModel,
                 "Moveset source",
                 s.moveset_model.clone(),
-                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Paired kills, items and unmapped actions stay with the mission's protagonist. T2 scripted/projectile attacks and custom-body moves are not imported.",
+                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
             ),
             (
                 Item::CombatStyle(0),
@@ -1602,6 +1603,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Player voice",
                 s.voice_model.clone(),
                 "Choose gameplay attack, injury and other vocal cues independently of body, weapons and moveset. T1 voices offer English, French, Italian and Japanese; Game language follows T1 dialogue settings (Japanese in native T2). Follow moveset restores its voice. Cutscene dialogue keeps the original recording.",
+            ),
+            (
+                Item::ModelStealthKills,
+                "Import T2 stealth kills",
+                on(s.model_stealth_kills),
+                "GAMEPLAY EDIT: in T1, a selected T2 hero moveset supplies both execution tracks and authored events for the existing front, back and side kills. Includes Tatsumaru's weapon cues. T1 eligibility, terrain interruption, recovery and blood effects remain in use; this does not add T2's crouching, falling or drawing kills. Body and campaign identity stay selected. Off by default; change after an execution finishes.",
             ),
             (
                 Item::ModelPlayerMovement,

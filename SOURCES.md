@@ -148,6 +148,46 @@ F1 panel is available with every preset; no bundled asset or demo soundtrack
 is introduced. The research model and viewer were reviewed read-only; no
 sibling source code or game assets were imported.
 
+## Optional T2 paired executions in T1 (2026-12-03)
+
+The opt-in T1 adapter reads each T2 hero's attacker registrations `0x920..0x923`,
+victim registrations `0xb10..0xb13` and front/back/right/left event tables from
+the user's JP or EU disc. Both tracks use the existing `gaisen_pose` bone mapping;
+the raw 30 Hz event counts are retained before the EU runtime's 25 Hz conversion.
+The ordinary moveset importer and default six T1 executions are unchanged.
+
+Read-only source review used `tenchu-2-decomp` at
+`6f9cc1537dd597912ab58d9a8aeb2031835cd5ac`, especially
+`src/game/datamng.bin/actor_motion_players.c` (SHA-256
+`58086c5ff61c2163ec8464de6ec0b0b99e00a568bd835862f53e79ab75035d4d`),
+`stealth_events.c` (`36f1173b21528f4675e01a0381d40985c9d59cb47e1aec031ad777fba1c607d5`)
+and `src/shared/actor_death.inc`
+(`f90a9c8a6024afcf4772fb70ba0cea38c18507ac14a4c2ee34ce74d8d1d1220e`).
+The existing native scalar controls verify source event order, voice cues,
+blood joints/angles, grip swaps, root freezing, camera focus and finish events.
+Tatsumaru's back sequence draws at frame 41 and restores at 218. The T1 decomp's
+`MOTION.C` supplies host eligibility, placement and paired interruption/recovery;
+the research restoration model and viewer bone/weapon mapping were checked
+read-only. No sibling repository or game asset was modified or copied into Git.
+
+This is a bounded T1 animation/event import, not native T2 gameplay emulation.
+The source tracks share the T1 eligibility snap and host collision body. Source
+blood events feed the existing T1 particle backend at their authored joint,
+world angle and frame; native T2 particle/abort parity, falling/crouching/counter
+eligibility, and source dismemberment are not claimed. Damage and terrain
+interruptions release any held weapon and use the host recovery/death paths.
+Completed corpses retain the host collision/settlement boundary.
+
+The option uses a host JSON preference, reserved action IDs and typed entries in
+the existing serialized death-event table; no positional save/checkpoint field
+was added or repurposed. Existing weapon-slot restoration state carries the
+source grip changes. Full save and cached rewind continuation are checked while
+the sword is held and the victim root is frozen. Defaults remain off; Modern
+High/Ultra and Original preserve the gameplay preference. The existing demo
+catalog was reviewed: built-in T1 clips do not require an imported T2 disc, so
+the prerequisite and opt-in workflow are exposed in F1 help and the guide rather
+than silently changing those clips.
+
 ## Independently selected Hanbe and Izayoi swords (2026-12-02)
 
 Read-only review of `tenchu-decomp/src/main.exe/APPEAR.C:SetupWeapon` and
@@ -3927,7 +3967,8 @@ distinction. Synthetic definitions and clips use reserved negative IDs, outside
 the native source's clip-specific event dispatch. The default path is unchanged.
 
 This remains a player override, not a cross-game AI replacement: source scripts,
-paired kills, items and voices remain host behavior. Native T2 projectile/extra
+items and voices remain host behavior. Paired kills remain host behavior unless
+the separate T1-only paired import above is enabled. Native T2 projectile/extra
 boss-script adapters remain separate work. Both runtimes now carry imported T2
 weapon geometry and its VRAM through the same moveset adapter. Each edition's
 weapon registry specifies bones, contact eligibility, draw rules and the three
@@ -3957,7 +3998,8 @@ T2 hurt/death 13/14/15 become Gaisen hurt/heavy variants, rather than interpreti
 those numbers as Gaisen alert barks. The presentation adapter leaves source
 simulation event timing, audio allocation and RNG calls intact; it does not claim
 that every imported motion has acquired its original game's event script.
-Global world effects and paired-kill event scheduling remain host-owned.
+Global world effects remain host-owned; paired-kill event scheduling is also
+host-owned unless the separate T1-only paired import above is enabled.
 
 ### Cross-game draw/sheath transitions (2026-11-10)
 

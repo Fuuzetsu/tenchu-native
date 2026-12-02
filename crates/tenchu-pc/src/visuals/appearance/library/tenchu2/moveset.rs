@@ -11,6 +11,7 @@ use tenchu_assets::{
 use tenchu_core::{game::moveset::Imported, ids::*};
 
 use tenchu_core::game::moveset::T2_ACTIONS as ACTIONS;
+mod stealth;
 
 pub fn hero(name: &str) -> Option<i16> {
     match name {
@@ -29,6 +30,7 @@ pub fn load(
     // Both discs store authored 30 Hz tracks. PAL's 25 Hz load-time patch is
     // inappropriate for Gaisen's 30 Hz controller (as in the Tatsumaru importer).
     let weapons = Weapons::load(disc)?;
+    let mut paired = stealth::load(disc, registry)?;
     let clips = motions::collect(
         disc,
         registry
@@ -230,6 +232,7 @@ pub fn load(
                 weapon_frames,
                 attacks,
                 equipment: equipment(disc, &weapons, actor.weapon, &vram, &mut models)?,
+                stealth: paired.remove(&kind),
             }),
         );
     }

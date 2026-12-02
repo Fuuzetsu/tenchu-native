@@ -22,6 +22,10 @@ pub enum StealthEffect {
 pub(super) type Events = [[Vec<StealthEvent>; 7]; 3];
 
 pub(super) fn read(data: &[u8], edition: super::Edition) -> Result<Events> {
+    read_timed(data, edition, edition == super::Edition::Europe)
+}
+
+pub(super) fn read_timed(data: &[u8], edition: super::Edition, pal: bool) -> Result<Events> {
     let addresses = edition.addresses();
     let mut events: Events = std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
     for (hero, styles) in events.iter_mut().enumerate() {
@@ -39,7 +43,7 @@ pub(super) fn read(data: &[u8], edition: super::Edition) -> Result<Events> {
                 if frame < 0 {
                     return Err("Invalid Tenchu 2 stealth event frame".into());
                 }
-                if edition == super::Edition::Europe {
+                if pal {
                     frame = (i32::from(frame) * 5 / 6) as i16;
                     if events.last().is_some_and(|event| event.frame == frame) {
                         frame += 1;

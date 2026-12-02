@@ -171,6 +171,7 @@ impl<S: ReadAt> Playback<S> {
             session.world.controls.unarmed_guard = settings.unarmed_guard;
             session.world.controls.back_special = settings.back_special;
             session.world.controls.dismemberment = settings.dismemberment;
+            session.world.controls.stealth_heads = settings.native_stealth_heads;
             if let Some(scene) = &mut session.gaisen {
                 scene.director.source.combat.dismemberment = settings.dismemberment;
             }

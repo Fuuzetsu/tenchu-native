@@ -662,6 +662,7 @@ impl Menu {
         settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
         settings.bleeding = defaults.bleeding;
         settings.dismemberment = defaults.dismemberment;
+        settings.native_stealth_heads = defaults.native_stealth_heads;
         settings.damage_escalation = defaults.damage_escalation;
         settings.multi_target_attacks = defaults.multi_target_attacks;
         settings.full_enemy_melee_damage = defaults.full_enemy_melee_damage;
@@ -1032,6 +1033,7 @@ impl Menu {
                                 state.settings.sheathing = defaults.sheathing;
                                 state.settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
                                 state.settings.dismemberment = defaults.dismemberment;
+                                state.settings.native_stealth_heads = defaults.native_stealth_heads;
                                 state.settings.bleeding = defaults.bleeding;
                                 state.settings.sight_percent = defaults.sight_percent;
                                 state.settings.quick_shuriken_dodge = defaults.quick_shuriken_dodge;
@@ -1467,6 +1469,10 @@ mod tests {
             Item::HeadRest,
             Item::SaExecutionScene,
             Item::SeverStealth,
+            Item::NativeStealthHead(0),
+            Item::NativeStealthHead(1),
+            Item::NativeStealthHead(2),
+            Item::NativeStealthHead(3),
             Item::SeverDive,
             Item::SeverArms,
             Item::SeverSide,
@@ -1506,6 +1512,14 @@ mod tests {
             assert!(menu.panel.notice.is_empty(), "{}", menu.panel.notice);
         }
         assert_eq!(state.settings.dismemberment, Default::default());
+        assert_eq!(state.settings.native_stealth_heads, [0; 4]);
+        for index in 0..4 {
+            assert!(
+                Runtime::Gaisen
+                    .unavailable(Item::NativeStealthHead(index))
+                    .is_some()
+            );
+        }
         assert_eq!(
             state.settings.graphics.blood.severed,
             Settings::default().graphics.blood.severed

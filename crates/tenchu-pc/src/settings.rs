@@ -65,6 +65,7 @@ pub struct Settings {
     pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
+    pub native_stealth_heads: [u16; 4],
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub multi_target_attacks: bool,
     pub full_enemy_melee_damage: bool,
@@ -131,6 +132,7 @@ impl Default for Settings {
             hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
             dismemberment: Default::default(),
+            native_stealth_heads: [0; 4],
             damage_escalation: Default::default(),
             multi_target_attacks: false,
             full_enemy_melee_damage: false,
@@ -244,6 +246,7 @@ impl Settings {
     pub(crate) fn validate(&mut self) {
         self.bleeding.validate();
         self.dismemberment.validate();
+        self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
@@ -551,6 +554,7 @@ mod tests {
             keep_enemies_active: true,
             full_enemy_melee_damage: true,
             back_special: true,
+            native_stealth_heads: [17, 34, 51, 68],
             sight_percent: 125,
             cutscene_speed: 4,
             subtitle_language: Some(tenchu_assets::script::Language::English),
@@ -598,6 +602,7 @@ mod tests {
         assert_eq!(original.sheathing, selected.sheathing);
         assert!(original.full_enemy_melee_damage);
         assert!(original.back_special);
+        assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(original.hero_unarmed_styles, selected.hero_unarmed_styles);
         assert_eq!(original.alternate_death_chance, 0);
         assert_eq!(
@@ -609,6 +614,7 @@ mod tests {
         assert_eq!(settings.sheathing, selected.sheathing);
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
+        assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.hero_unarmed_styles, selected.hero_unarmed_styles);
         settings.retro = false;
         assert_eq!(settings, selected);
@@ -620,6 +626,7 @@ mod tests {
         assert_eq!(settings.sheathing, selected.sheathing);
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
+        assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.hero_unarmed_styles, selected.hero_unarmed_styles);
         assert_eq!(settings.graphics.weather.mode, WeatherMode::Snow);
         assert_eq!(settings.sight_percent, 125);
@@ -656,9 +663,10 @@ mod tests {
         assert_eq!(loaded.subtitle_language, None);
         assert_eq!(loaded.graphics.lighting, Lighting::default());
         assert_eq!(loaded.reinforcement_call, Default::default());
+        assert_eq!(loaded.native_stealth_heads, [0; 4]);
         fs::write(
             &store.path,
-            br#"{"reinforcement_call":{"count":65535,"random":true}}"#,
+            br#"{"reinforcement_call":{"count":65535,"random":true},"native_stealth_heads":[0,1,100,65535]}"#,
         )
         .unwrap();
         let loaded = store.load().unwrap();
@@ -667,6 +675,7 @@ mod tests {
             tenchu_core::roster::ReinforcementCall::MAX_COUNT
         );
         assert!(loaded.reinforcement_call.random);
+        assert_eq!(loaded.native_stealth_heads, [0, 1, 100, 100]);
         fs::write(&store.path, br#"{"cutscene_speed":7,"graphics":{"lighting":{"enabled":true,"count":99,"radius":0,"intensity":65535,"ambient":200,"resolution":99999}}}"#).unwrap();
         let loaded = store.load().unwrap();
         assert_eq!(loaded.cutscene_speed, 1);

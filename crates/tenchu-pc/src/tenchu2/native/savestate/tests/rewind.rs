@@ -109,6 +109,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             full_enemy_melee_damage: true,
             attack_assist: true,
             back_special: true,
+            native_stealth_heads: [17, 34, 51, 68],
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
                 maximum: 200,
@@ -174,6 +175,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             settings.full_enemy_melee_damage = false;
             settings.attack_assist = false;
             settings.back_special = false;
+            settings.native_stealth_heads = [0; 4];
             settings.damage_escalation = Default::default();
             settings.behavior_profiles = Default::default();
             settings.reinforcement_call = Default::default();
@@ -195,6 +197,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             assert!(settings.full_enemy_melee_damage);
             assert!(settings.attack_assist);
             assert!(settings.back_special);
+            assert_eq!(settings.native_stealth_heads, [17, 34, 51, 68]);
             assert_eq!(settings.damage_escalation.increment, 50);
             assert_eq!(settings.damage_escalation.maximum, 200);
             assert!(settings.behavior_profiles.enabled);
@@ -211,6 +214,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             playback.configure(&settings).unwrap();
             if let Content::Gameplay(session) = &playback.content {
                 assert!(session.world.controls.back_special);
+                assert_eq!(session.world.controls.stealth_heads, [17, 34, 51, 68]);
             }
             assert_eq!(geometry(&playback), pointers, "scene geometry was replaced");
             assert!(

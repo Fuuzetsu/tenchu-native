@@ -2654,6 +2654,37 @@ fn distant_scenery_fixture(training: bool) {
     assert!(postcard::to_allocvec(&session.world).unwrap() == before);
 }
 
+pub(in crate::tenchu2::native) fn capture_stealth_heads(
+    s: &crate::tenchu2::native::Session,
+    path: &std::path::Path,
+) {
+    let graphics = Graphics {
+        fog: false,
+        asset_pack: false,
+        ..Default::default()
+    };
+    let camera = crate::demo::framing::Path {
+        eye: [4000.0, -2600.0, 5000.0],
+        target: [0.0, -1000.0, 0.0],
+        end_eye: None,
+        end_target: None,
+        follow_player: false,
+        fov: 42.0,
+    }
+    .sample(0.0);
+    super::capture_frame(&s.assets.sprites.vram, &graphics, path, |renderer| {
+        let mut drawing = Drawing::new(s, &graphics, renderer)?;
+        drawing.camera = Some(camera);
+        drawing.show_hud = false;
+        drawing.update(s, renderer, None)?;
+        drawing.scene.backgrounds.clear();
+        drawing.scene.terrain = renderer.upload(&[]);
+        drawing.scene.props = renderer.upload(&[]);
+        Ok((drawing.scene, camera.source_view(), Vec::new()))
+    })
+    .unwrap();
+}
+
 pub(in crate::tenchu2::native) fn capture_unarmed_death(
     s: &crate::tenchu2::native::Session,
     guard: usize,

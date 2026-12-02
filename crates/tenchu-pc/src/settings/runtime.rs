@@ -56,7 +56,7 @@ impl Runtime {
         } else if self == Self::Tenchu2 && item == Item::Dismemberment {
             "GAMEPLAY EDIT: adapts the optional Stealth Assassins head/forearm rules to T2's skeleton and terrain. Rear stealth kills roll at their first authored blood event; combat deaths roll during recovery. Excludes bosses and animals. Changes gameplay RNG; off by default."
         } else if self == Self::Tenchu2 && item == Item::SeverStealth {
-            "Chance at the first source blood event in a rear stealth kill. Default 4%; other stealth-kill directions do not sever limbs."
+            "Chance at the first source blood event in a rear stealth kill. Default 4%. The four extra native T2 execution options below have independent chances and default to 0%."
         } else if self == Self::Tenchu2 && item == Item::SaExecutionScene {
             "Restore Kagami's Toda execution from your connected European T2 disc: source head, body, blood, fire and throw tracks, English audio and original scene timing. Connect the EU disc through F6 or --tenchu2 before starting native JP play; a missing EU disc keeps the Japanese scene. Also restores Kataoka's execution in imported T1 Mission 5. Enable before the scene starts."
         } else if self == Self::Tenchu2 && item == Item::UnarmedAttacks {
@@ -155,6 +155,7 @@ impl Runtime {
                 | Tenchu2Missions
                 | Tenchu2Diagnostics
                 | Tenchu2Launcher
+                | NativeStealthHead(_)
         ) {
             return (self != Self::Tenchu2).then_some(
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
@@ -240,9 +241,11 @@ impl Runtime {
             | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial => None,
             Sheathing | UnarmedAttacks | UnarmedStyle | HeroUnarmedStyle(_) | UnarmedGuard
             | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
-            Dismemberment | HeadRest | SaExecutionScene | SeverStealth | SeverDive | SeverArms
-            | SeverSide | PlayerDismemberment | PlayerSeverHead | PlayerSeverArms
-            | PlayerSeverSide | SeveredBlood | SeveredStyle | SeveredSeconds => None,
+            Dismemberment | HeadRest | SaExecutionScene | SeverStealth | NativeStealthHead(_)
+            | SeverDive | SeverArms | SeverSide | PlayerDismemberment | PlayerSeverHead
+            | PlayerSeverArms | PlayerSeverSide | SeveredBlood | SeveredStyle | SeveredSeconds => {
+                None
+            }
             GodMode | Armor | SightDistance | Stealth | KeepEnemiesActive | GiveItems
             | ClearItems | Inventory(_) | Reset | ResetTweaks | GameplayPreset
             | QuickShurikenDodge | StrictCorpseSight | MultiTargetAttacks

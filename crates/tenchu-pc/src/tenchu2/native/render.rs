@@ -50,6 +50,8 @@ mod story;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+pub(super) use tests::capture_stealth_heads;
+#[cfg(test)]
 pub(super) use tests::capture_unarmed_death;
 mod weapons;
 mod weather;

@@ -2215,6 +2215,25 @@ the existing Gaisen director and SA command adapter above. The three sibling
 research/decomp/viewer repositories were searched read-only; no additional code
 or asset data was imported.
 
+The four extra native T2 execution head chances (#164) follow the variants named
+by Pretty_Criticism_154 in the [USA cheat showcase](https://www.reddit.com/r/tenchu/comments/1y9n6d0/my_tenchu_2_100_decapitationsdismemberments_cheats/)
+(read 2026-12-03): Rikimaru left, Ayame falling, Tatsumaru left and Tatsumaru front.
+The owned Japanese DATAMNG event tables match the read-only `tenchu-2-decomp`
+`src/game/datamng.bin/stealth_events.c` at
+`6f9cc1537dd597912ab58d9a8aeb2031835cd5ac`. The first three have joint 2 blood
+events at frames 20, 11 and 33. Tatsumaru front has attacker cue 14 at frame 105,
+followed by victim voices 23/24 at frames 148/169. The extension uses these events
+and the existing detached-head math, keeping all original events. It does not copy the
+cheat's code patches, focus event or deleted voice row. A constant 0x2598 relocation
+suggests correspondence with the published USA addresses, but no owned USA
+binary was available to verify that inference; this is not a regional-parity
+claim. The active native paired hero/style chooses the option, independent of
+appearance and imported combat movesets, which retain host paired registrations.
+The T1 research scalar stealth model, Gaisen `MOTION.C` and viewer motion parser
+were reread as boundary references; they do not establish T2 events, and none of
+their code or assets was copied. New chances live in host JSON preferences and
+transient native controls, leaving positional core checkpoint layouts unchanged.
+
 ## Optional Tatsumaru moves (2026-11-07)
 
 Local analysis of Tenchu 2 Europe SLES-02452, GAME.EXE SHA-256

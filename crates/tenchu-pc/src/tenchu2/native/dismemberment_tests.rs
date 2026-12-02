@@ -8,6 +8,8 @@ use tenchu_core::{
     },
 };
 
+mod variants;
+
 pub(super) fn fixture(hero: usize) -> (Session, usize) {
     let mut session = Session::with_options(
         &sheathing_tests::disc(),

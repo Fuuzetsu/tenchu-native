@@ -21,6 +21,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   timing; retain Japanese as the default and missing-disc fallback. The next
   scene uses the current preference, while saved scenes retain their edition.
   English subtitles, movies and training narration remain unsupported.
+
+- Add independent optional native T2 head-removal chances for Rikimaru's left,
+  Ayame's falling, and Tatsumaru's left/front executions under **F1 → Persistent
+  effects**. Each defaults to 0% and requires dismemberment; original paired
+  motions, sounds and weapon events remain. Settings survive saves and rewind,
+  separately from graphics presets.
+
 - Reduce native T2 combat-style and actor-selection stalls by retaining prepared
   terrain, scenery, items, HUD artwork and environmental effects while refreshing
   actor meshes. Scene/graphics changes and imported T1 cinematic stages retain

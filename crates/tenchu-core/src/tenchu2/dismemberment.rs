@@ -1,5 +1,6 @@
 use super::{
     actor::{Actor, Resources},
+    control::StealthPlayback,
     terrain::{self, Cursor, Probe, Query},
     world::{Assets, World},
 };
@@ -21,6 +22,11 @@ pub enum Cause {
 pub struct Death {
     pub pending: Option<Cause>,
     pub part: Option<Part>,
+}
+
+pub(crate) enum Severing {
+    Original,
+    Head { chance: u16, event: StealthPlayback },
 }
 
 impl Actor {
@@ -53,11 +59,54 @@ impl Actor {
 }
 
 impl World {
-    pub(crate) fn severing_frame(&mut self, index: usize, resources: &Resources) -> bool {
-        let actor = &mut self.actors[index].actor;
-        if actor.health != 0 {
-            return false;
+    fn extra_stealth_head(&self, index: usize, resources: &Resources) -> Option<Severing> {
+        let actor = &self.actors[index].actor;
+        if !self.controls.dismemberment.enabled
+            || actor.dismemberment.is_some()
+            || self.actors[self.player].actor.target != Some(index)
+            || !actor.can_sever(self.controls.dismemberment, index == self.player)
+        {
+            return None;
         }
+        let playback = &self.controls.stealth.as_ref()?.playback;
+        let (option, action) = match (playback.hero, playback.style) {
+            (0, 6) => (0, 0xb13),
+            (1, 1) => (1, 0xb14),
+            (2, 6) => (2, 0xb13),
+            (2, 3) => (3, 0xb10),
+            _ => return None,
+        };
+        let chance = self.controls.stealth_heads[option];
+        if chance == 0 || actor.motion.action != action {
+            return None;
+        }
+        let event = resources
+            .registry
+            .stealth_events(playback.hero, playback.style)?
+            .get(playback.next)?;
+        let contact = if option == 3 {
+            event.effect == StealthEffect::AttackerCue(14)
+        } else {
+            matches!(event.effect, StealthEffect::Blood { joint: 2, .. })
+        };
+        (event.frame == actor.motion.frame && contact).then_some(Severing::Head {
+            chance,
+            event: *playback,
+        })
+    }
+
+    pub(crate) fn severing_frame(
+        &mut self,
+        index: usize,
+        resources: &Resources,
+    ) -> Option<Severing> {
+        if self.actors[index].actor.health != 0 {
+            return None;
+        }
+        if let Some(severing) = self.extra_stealth_head(index, resources) {
+            return Some(severing);
+        }
+        let actor = &mut self.actors[index].actor;
         if actor.dismemberment.is_none()
             && actor.motion.action == 0xb11
             && actor.can_sever(self.controls.dismemberment, index == self.player)
@@ -67,7 +116,7 @@ impl World {
                 part: None,
             });
         }
-        match actor.dismemberment.as_ref().and_then(|d| d.pending) {
+        let original = match actor.dismemberment.as_ref().and_then(|d| d.pending) {
             Some(Cause::Combat { .. }) => {
                 matches!(actor.motion.action, 0xa21..=0xa25 | 0xb00..=0xb05)
                     && actor.motion.frame == 5
@@ -86,30 +135,57 @@ impl World {
                     e.frame == actor.motion.frame && matches!(e.effect, StealthEffect::Blood { .. })
                 }),
             _ => false,
-        }
+        };
+        original.then_some(Severing::Original)
     }
 
     pub(crate) fn update_dismemberment(
         &mut self,
         index: usize,
         assets: &Assets,
-        severing: bool,
+        severing: Option<Severing>,
     ) -> Result<()> {
         self.advance_severed(index, assets)?;
         let actor = &mut self.actors[index].actor;
         let settings = self.controls.dismemberment;
-        if !severing || actor.health != 0 {
+        if actor.health != 0 {
             return Ok(());
         }
-        let Some(cause) = actor.dismemberment.as_mut().and_then(|d| d.pending.take()) else {
+        let Some(severing) = severing else {
             return Ok(());
+        };
+        let (head, dive) = match severing {
+            Severing::Head { chance, event } => {
+                if !self.controls.stealth.as_ref().is_some_and(|session| {
+                    session.playback.hero == event.hero
+                        && session.playback.style == event.style
+                        && session.playback.next == event.next + 1
+                }) {
+                    return Ok(());
+                }
+                actor.dismemberment = Some(Death {
+                    pending: None,
+                    part: None,
+                });
+                (Some(chance), false)
+            }
+            Severing::Original => {
+                let Some(cause) = actor.dismemberment.as_mut().and_then(|d| d.pending.take())
+                else {
+                    return Ok(());
+                };
+                match cause {
+                    Cause::RearStealth => (Some(settings.stealth_head), false),
+                    Cause::Combat { dive } => (None, dive),
+                }
+            }
         };
         if !actor.can_sever(settings, index == self.player) || actor.motion.pose.rotation.len() < 15
         {
             return Ok(());
         }
-        let part = if matches!(cause, Cause::RearStealth) {
-            Settings::head(settings.stealth_head, &mut self.random).then_some(2)
+        let part = if let Some(chance) = head {
+            Settings::head(chance, &mut self.random).then_some(2)
         } else {
             let (head, arms, side) = if index == self.player {
                 (
@@ -119,7 +195,7 @@ impl World {
                 )
             } else {
                 (
-                    matches!(cause, Cause::Combat { dive: true }).then_some(settings.dive_head),
+                    dive.then_some(settings.dive_head),
                     settings.arms,
                     settings.right_arm,
                 )

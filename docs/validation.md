@@ -427,6 +427,18 @@ restore. Review captures use a plain receiver floor and live under
 `private/two-releases-20261110/native-dismemberment`. These are controlled optional
 feature tests, not additional ordinary-play or campaign coverage.
 
+The #164 extra-execution fixtures start all four named native pairs through the
+source controller, including the descending-jump requirement for Ayame's falling
+kill. Disabled full-world/RNG traces are compared with 240 updates per pair from
+the pre-extension implementation. Enabled cases check one decision at the
+consumed authored event, interrupted/finished pairs, failed-roll persistence,
+body masks, retained weapon ownership,
+paired finishing, terrain settling and checkpoints immediately before/after
+contact. Host state/rewind tests restore each independent choice before stepping.
+Matched Original captures and pre-extension checkpoints remain outside Git under
+`/tmp/tenchu-issues-dismemberment-20261203`; these isolated optional-mode fixtures
+do not establish ordinary-play or USA-cheat parity.
+
 ## Native T2 cutscene replacement contact
 
 The #116 regression reproduces replacement knees/feet below the courtyard in

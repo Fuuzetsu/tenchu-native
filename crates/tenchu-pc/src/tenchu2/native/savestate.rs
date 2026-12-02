@@ -207,6 +207,7 @@ fn restore_snapshot(
     settings.walking = saved.preferences.walking;
     settings.sheathing = saved.preferences.sheathing;
     settings.dismemberment = saved.preferences.dismemberment;
+    settings.native_stealth_heads = saved.preferences.native_stealth_heads;
     settings.quick_shuriken_dodge = saved.preferences.quick_shuriken_dodge;
     settings.strict_corpse_sight = saved.preferences.strict_corpse_sight;
     settings.multi_target_attacks = saved.preferences.multi_target_attacks;

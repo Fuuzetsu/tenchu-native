@@ -480,6 +480,18 @@ presets do not enable them. Parts bounce against T2's terrain and retain their
 detached position through animation, saves and rewind. **Severed head resting
 pose** changes the next landing without consuming RNG.
 
+Four extra execution chances appear in **F1 → Persistent effects**: Rikimaru
+left, Ayame falling, Tatsumaru left and Tatsumaru front. Each is independent,
+defaults to 0%, and requires **Stealth Assassins dismemberment**. The first three
+decide at their authored neck-blood event; Tatsumaru front decides at the authored
+punch-impact sound. Every original sound and victim voice remains. These are
+optional extensions, not restored regional rules or a direct implementation of
+the USA cheat codes. Zero chances and a disabled master consume no extra RNG.
+The choice follows the native paired execution actually playing. Appearance and
+cross-game combat movesets retain those host paired executions; selecting a
+different body or combat style does not change which execution chance applies.
+Saves and rewind retain the choices, pending decisions and detached parts.
+
 **Severed blood style**, strength and duration use the shared finite droplets
 and body-wound jets, including imported/custom player bodies. They advance on
 logic ticks and respect Clear blood. Modern High/Ultra already enable this

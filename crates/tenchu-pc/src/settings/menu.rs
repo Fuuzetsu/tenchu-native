@@ -16,6 +16,7 @@ pub enum Item {
     HeadRest,
     SaExecutionScene,
     SeverStealth,
+    NativeStealthHead(usize),
     SeverDive,
     SeverArms,
     SeverSide,
@@ -1316,6 +1317,30 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Rear stealth kill: head",
                 format!("{}%", s.dismemberment.stealth_head),
                 "Chance at the original SA animation frame. Default 4%; other stealth-kill directions never sever limbs.",
+            ),
+            (
+                Item::NativeStealthHead(0),
+                "T2 Rikimaru left: head",
+                format!("{}%", s.native_stealth_heads[0]),
+                "Optional head removal at Rikimaru's native left execution neck-blood event. Requires dismemberment; 0% keeps the source outcome and RNG.",
+            ),
+            (
+                Item::NativeStealthHead(1),
+                "T2 Ayame falling: head",
+                format!("{}%", s.native_stealth_heads[1]),
+                "Optional head removal at Ayame's native falling execution neck-blood event. Requires dismemberment; 0% keeps the source outcome and RNG.",
+            ),
+            (
+                Item::NativeStealthHead(2),
+                "T2 Tatsumaru left: head",
+                format!("{}%", s.native_stealth_heads[2]),
+                "Optional head removal at Tatsumaru's native left execution neck-blood event. Requires dismemberment; 0% keeps the source outcome and RNG.",
+            ),
+            (
+                Item::NativeStealthHead(3),
+                "T2 Tatsumaru front: head",
+                format!("{}%", s.native_stealth_heads[3]),
+                "Optional head removal at Tatsumaru's native front execution punch impact. Keeps all source voices and sounds. Requires dismemberment; 0% keeps the source outcome and RNG.",
             ),
             (
                 Item::SeverDive,

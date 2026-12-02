@@ -52,6 +52,7 @@ impl Item {
             Self::BurningRange => (500, 30000, 500, 1),
             Self::BleedChance => (0, 100, 5, 1),
             Self::SeverStealth
+            | Self::NativeStealthHead(_)
             | Self::SeverDive
             | Self::SeverArms
             | Self::SeverSide
@@ -246,6 +247,7 @@ impl Item {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
             Self::SeverStealth => &mut settings.dismemberment.stealth_head,
+            Self::NativeStealthHead(index) => settings.native_stealth_heads.get_mut(index)?,
             Self::PlayerSeverHead => &mut settings.dismemberment.player_head,
             Self::PlayerSeverArms => &mut settings.dismemberment.player_arms,
             Self::PlayerSeverSide => &mut settings.dismemberment.player_right_arm,

@@ -54,6 +54,9 @@ pub struct Controls {
     /// Restored from the host's saved preferences before the next logic tick.
     #[serde(skip)]
     pub back_special: bool,
+    /// Optional Rikimaru left / Ayame falling / Tatsumaru left / front head chances.
+    #[serde(skip)]
+    pub stealth_heads: [u16; 4],
 }
 
 impl Default for Controls {
@@ -81,6 +84,7 @@ impl Default for Controls {
             full_enemy_melee_damage: false,
             attack_assist: false,
             back_special: false,
+            stealth_heads: [0; 4],
         }
     }
 }

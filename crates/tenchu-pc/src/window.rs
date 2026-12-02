@@ -1895,6 +1895,7 @@ pub fn run(
         use winit::platform::android::EventLoopBuilderExtAndroid;
         EventLoop::builder()
             .with_android_app(startup.android.ok_or("Android activity unavailable")?)
+            .with_input_event_handler(crate::controls::android::input)
             .build()
             .map_err(|e| e.to_string())?
     };

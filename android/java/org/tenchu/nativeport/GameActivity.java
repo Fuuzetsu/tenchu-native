@@ -27,6 +27,7 @@ public final class GameActivity extends NativeActivity {
 
   private String requestKind, exportPath;
   private AlertDialog graphicsDialog;
+  private ControllerInput controllers;
 
   public void preparingGraphics(boolean preparing) {
     runOnUiThread(
@@ -82,7 +83,20 @@ public final class GameActivity extends NativeActivity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    controllers = new ControllerInput(this);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }
+
+  @Override
+  public void onPause() {
+    ControllerInput.focus(false);
+    super.onPause();
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    ControllerInput.focus(hasWindowFocus());
   }
 
   @Override
@@ -92,6 +106,7 @@ public final class GameActivity extends NativeActivity {
 
   @Override
   public void onDestroy() {
+    if (controllers != null) controllers.close();
     super.onDestroy();
     // winit permits one event loop per process; only this activity uses :game.
     android.os.Process.killProcess(android.os.Process.myPid());
@@ -100,6 +115,7 @@ public final class GameActivity extends NativeActivity {
   @Override
   public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
+    ControllerInput.focus(focused);
     if (focused)
       getWindow()
           .getDecorView()

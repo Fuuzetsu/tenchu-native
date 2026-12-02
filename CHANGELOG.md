@@ -9,6 +9,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   terrain, scenery, items, HUD artwork and environmental effects while refreshing
   actor meshes. Scene/graphics changes and imported T1 cinematic stages retain
   full preparation.
+- Add Android native gamepad input for buttons, D-pad, sticks and triggers through
+  the existing controls editor, menus and diagnostics. Keep touch available and
+  suppress held inputs across focus changes/disconnections. Physical USB/Bluetooth
+  controller verification remains open; Android controller vibration is unavailable.
+
 - Extend **Movement → Back + attack special** to native T2. Hold Back and press
   attack with weapons drawn to use the selected moveset's authored backslash
   without a backward dodge. Off preserves source controls; guard, crouch,

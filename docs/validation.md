@@ -42,7 +42,20 @@ freecam receive centered input, while diagnostics retain raw offsets. Existing
 short-tap, focus, selection, trigger and disconnect checks run through the same
 adapter. Radial deadzone, jitter, endpoint and release checks cover the filter
 separately. This is an input-adapter fixture, not physical PS4/PS5 validation or
-a retail ordinary-play replay; gilrs remains the unchanged default.
+a retail ordinary-play replay; gilrs remains the desktop/browser default.
+
+Android `android_controller` fixtures route standard Android key/axis values
+through the actual controller backend and shared `Controls::poll`, including
+short taps and repeats, rebound gameplay versus physical menu positions, both
+sticks, range/flat-zone handling, trigger/hat key-axis overlap, focus barriers,
+disconnect/reconnect, device selection, optional actions and concurrent touch.
+Non-controller sources retain the existing event path. The Android Java bridge
+is compiled against SDK 35 and the Rust library is cross-built with the pinned
+`.#android` toolchain. These are boundary fixtures, not hardware or ordinary-play
+validation. USB/Bluetooth devices, phone lifecycle behavior and controller
+vibration remain unverified (vibration is not implemented). See
+[Android physical controllers](android.md#physical-controllers) for device-report
+scope; #162 remains open for that acceptance work.
 
 The Player Model report has disc-backed cross-hero sheathing and voice fixtures:
 `cross_hero_sheathing_follows_the_selected_moveset` and

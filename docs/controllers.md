@@ -2,11 +2,12 @@
 
 Open **F1 → General → Controls → Controller connection and input test**.
 The backend selector applies immediately and remembers the choice for the next
-launch. **gilrs** remains the default. The same panel is available in native T2.
+launch. **gilrs** remains the desktop/browser default. The same panel is available in native T2.
 
 | Backend | Purpose |
 | --- | --- |
-| gilrs | Existing input path; Windows uses Windows Gaming Input (WGI). |
+| gilrs | Existing desktop/browser input path; Windows uses Windows Gaming Input (WGI). |
+| Android (native) | Android's standard gamepad input, with the existing touch controls. Physical-device verification remains open; vibration is unavailable. |
 | SDL automatic | SDL's normal device selection, including HIDAPI and Windows XInput. Start here when gilrs fails. |
 | SDL XInput only (Windows) | Isolates the Xbox-compatible input path used by Steam Input gamepad emulation. Direct non-XInput controllers may disappear. |
 | SDL WGI only (Windows) | Compares SDL's WGI implementation with gilrs; other physical Windows drivers are disabled. |
@@ -19,12 +20,17 @@ are local to the current backend attempt and are not saved across launches.
 **Retry connection** reinitializes the selected backend.
 **Release stuck input** suppresses current controller holds until they release.
 
-Both backends filter stick noise before gameplay, menus and freecam receive it.
+Desktop backends filter stick noise before gameplay, menus and freecam receive it.
 gilrs retains its existing device deadzones and filters. SDL uses gilrs' fallback
 10% radial deadzone, rescales the remaining travel and suppresses changes smaller
 than 1%, while always passing center and full travel. Triggers retain their
 digital press/release thresholds. Movement and orbit-camera deadzone settings
 still apply on top, as they already did with gilrs.
+
+Android uses the device's reported joystick ranges and flat zones. Button/hat
+and key/axis trigger aliases feed the same bindings without duplicate presses.
+See [Android controllers](android.md#physical-controllers) for touch coexistence,
+focus/reconnect behavior and physical-device reporting.
 
 The live readings show filtered inputs before gameplay/overlay suppression.
 They continue while Controls pauses gameplay. Positive stick Y means up; trigger

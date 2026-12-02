@@ -7,19 +7,30 @@ use serde_json::{Value, json};
 #[path = "sdl.rs"]
 pub(super) mod sdl;
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub(super) enum Kind {
-    #[default]
     Gilrs,
     Sdl,
     SdlXInput,
     SdlWgi,
+    Android,
+}
+
+impl Default for Kind {
+    fn default() -> Self {
+        if cfg!(target_os = "android") {
+            Self::Android
+        } else {
+            Self::Gilrs
+        }
+    }
 }
 
 impl Kind {
     pub fn parse(name: &str) -> Option<Self> {
         let kind = match name {
             "gilrs" => Self::Gilrs,
+            "android" => Self::Android,
             "sdl" => Self::Sdl,
             "sdl-xinput" => Self::SdlXInput,
             "sdl-wgi" => Self::SdlWgi,
@@ -37,13 +48,16 @@ impl Kind {
             not(target_os = "android")
         ))]
         return &[Self::Gilrs, Self::Sdl];
-        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+        #[cfg(target_os = "android")]
+        return &[Self::Android];
+        #[cfg(target_arch = "wasm32")]
         &[Self::Gilrs]
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Gilrs => "gilrs (default)",
+            Self::Android => "Android (native)",
             Self::Sdl => "SDL automatic",
             Self::SdlXInput => "SDL XInput only",
             Self::SdlWgi => "SDL WGI only",
@@ -134,6 +148,19 @@ pub(super) enum Change {
     Button(Button, bool),
     Axis(usize),
     Other,
+    // A platform focus barrier, also used for input received while unfocused.
+    #[cfg(any(target_os = "android", test))]
+    Suppressed,
+}
+
+impl Change {
+    pub fn suppressed(self) -> bool {
+        #[cfg(any(target_os = "android", test))]
+        if matches!(self, Self::Suppressed) {
+            return true;
+        }
+        false
+    }
 }
 
 pub(super) struct Event {
@@ -158,6 +185,10 @@ impl Controls {
         self.controller_history.devices(self.devices());
         self.stop_rumble();
         self.gilrs = None;
+        #[cfg(any(target_os = "android", test))]
+        {
+            self.android = None;
+        }
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         {
             self.sdl = None;
@@ -168,7 +199,17 @@ impl Controls {
         self.backend = kind;
         self.vibration_error = None;
         super::diagnostic::install_logger();
-        let result = if kind == Kind::Gilrs {
+        let result = if kind == Kind::Android {
+            #[cfg(target_os = "android")]
+            {
+                self.android = Some(super::android::Backend::new());
+                Ok(())
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                Err("Android controller input is available on Android only".into())
+            }
+        } else if kind == Kind::Gilrs {
             gilrs::Gilrs::new()
                 .map(|g| self.gilrs = Some(g))
                 .map_err(|e| e.to_string())
@@ -230,6 +271,10 @@ impl Controls {
     }
 
     pub(super) fn devices(&self) -> Vec<Device> {
+        #[cfg(any(target_os = "android", test))]
+        if let Some(android) = &self.android {
+            return android.devices();
+        }
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if let Some(sdl) = &self.sdl {
             return sdl.devices();
@@ -253,6 +298,10 @@ impl Controls {
     }
 
     pub(super) fn next_controller_event(&mut self) -> Option<Event> {
+        #[cfg(any(target_os = "android", test))]
+        if let Some(android) = &mut self.android {
+            return android.next_event();
+        }
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if let Some(sdl) = &mut self.sdl {
             return sdl.next_event();

@@ -263,7 +263,7 @@ impl Controls {
             "bindings": self.bindings, "controllers": devices.iter().map(|d| &d.name).collect::<Vec<_>>(),
             "controller_details": details, "controller_backend": self.backend,
             "controller_backend_available": self.backend_available(), "initialization_error": self.backend_error,
-            "gilrs_version": "0.11.2", "gilrs_patch": "5c38dfd3684114dba10ad281e6b3714e8334bf56 (worker shutdown only)", "gilrs_platform": if cfg!(target_os = "windows") { "WGI" } else if cfg!(target_arch = "wasm32") { "Web Gamepad API" } else if cfg!(target_os = "macos") { "IOKit" } else { "evdev" },
+            "gilrs_version": "0.11.2", "gilrs_patch": "5c38dfd3684114dba10ad281e6b3714e8334bf56 (worker shutdown only)", "gilrs_platform": if cfg!(target_os = "windows") { "WGI" } else if cfg!(target_arch = "wasm32") { "Web Gamepad API" } else if cfg!(target_os = "macos") { "IOKit" } else if cfg!(target_os = "android") { "unsupported (unused)" } else { "evdev" },
             "driver": self.driver_details(), "selected_device": self.selected_device, "active_device": self.pad.active,
             "gameplay_mask": self.pad.buttons(), "keyboard_action_mask": self.keys.iter().fold(0, |bits, key| bits | self.bindings.key(*key)),
             "input_test_open": self.editor.open, "vibration_error": self.vibration_error,
@@ -276,6 +276,10 @@ impl Controls {
     }
 
     fn backend_available(&self) -> bool {
+        #[cfg(any(target_os = "android", test))]
+        if self.android.is_some() {
+            return true;
+        }
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if self.sdl.is_some() {
             return true;
@@ -284,6 +288,10 @@ impl Controls {
     }
 
     pub(super) fn driver_details(&self) -> Value {
+        #[cfg(any(target_os = "android", test))]
+        if self.android.is_some() {
+            return json!({"library": "Android native input", "mapping": "Android standard gamepad", "vibration_supported": false});
+        }
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if let Some(sdl) = &self.sdl {
             return sdl.hints();

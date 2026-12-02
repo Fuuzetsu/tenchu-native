@@ -1,5 +1,32 @@
 # Source provenance
 
+## Android physical controller adapter (2026-12-02)
+
+The adapter follows Android's documented [controller event sources, keys and
+axes](https://developer.android.com/games/sdk/game-controller/controller-input),
+[device IDs and connection changes](https://developer.android.com/games/sdk/game-controller/multiple-controllers),
+and [MotionRange calibration](https://developer.android.com/reference/android/view/InputDevice.MotionRange).
+InputManager supplies device descriptions and joystick ranges; the existing
+NativeActivity queue supplies KeyEvent and historical/current MotionEvent samples.
+Standard X/Y and Z/RZ sticks, RX/RY fallback, HAT_X/Y, and the L/RTRIGGER and
+BRAKE/GAS aliases map to the existing controller readings. Separate key/axis
+reports are combined before binding, menu-edge and focus handling.
+
+Pinned Winit 0.30.13 translates joystick motion as touch and provides no native
+input hook. Android's [ViewRootImpl native input stage](https://android.googlesource.com/platform/frameworks/base/+/26e6cc9ec782d183ef564cdad5f14b59fa9db3e9/core/java/android/view/ViewRootImpl.java)
+precedes Java view dispatch, so a Java Activity override cannot recover an event
+already consumed there. The narrow [vendor patch](vendor/winit/PORT-PATCH.md)
+adds an optional handler before the unchanged Winit translation. Exact published
+archive hash, upstream revision and licensing are recorded alongside the copy.
+The event loop, touch/keyboard translation and Android activity glue are reused.
+
+The existing Tenchu bindings, pad sampling, navigation and menu adapters are
+reused. Read-only review of the decomp/research input references and viewer found
+no Android backend to import; this change does not alter any source gameplay
+algorithm or bring in another input/replay framework. Desktop/WASM backend choices
+and graphical presets/demo defaults are unchanged. Android adapter fixtures and
+cross-compilation do not establish physical USB/Bluetooth or ordinary-play parity.
+
 ## Optional native T2 Back + attack backslash (2026-12-02)
 
 Read-only `tenchu-2-decomp` revision

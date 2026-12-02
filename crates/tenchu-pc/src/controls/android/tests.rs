@@ -1,0 +1,404 @@
+use super::*;
+use crate::controls::{
+    Command, Controls,
+    bindings::{Bindings, PadInput, Target},
+};
+use tenchu_core::input;
+
+fn pad() -> (Controls, Arc<Mutex<State>>) {
+    let backend = Backend::default();
+    let state = backend.state.clone();
+    let mut ranges = Vec::new();
+    for (i, axis) in AXES.into_iter().enumerate() {
+        ranges.push(Range {
+            axis,
+            min: if i >= 8 { 0.0 } else { -1.0 },
+            max: 1.0,
+            flat: 0.08,
+        });
+    }
+    let info = Info {
+        name: "Android fixture pad".into(),
+        vendor_id: 0x45e,
+        product_id: 0x2fd,
+        sources: GAMEPAD | JOYSTICK | DPAD,
+        ranges,
+    };
+    state
+        .lock()
+        .unwrap()
+        .device(7, &serde_json::to_string(&info).unwrap())
+        .unwrap();
+    state.lock().unwrap().focus(true);
+    let mut controls = Controls {
+        android: Some(backend),
+        backend: super::super::backend::Kind::Android,
+        ..Default::default()
+    };
+    controls.poll(true);
+    (controls, state)
+}
+
+fn key(state: &Arc<Mutex<State>>, code: u32, pressed: bool) {
+    assert!(
+        state
+            .lock()
+            .unwrap()
+            .key(7, GAMEPAD, code, u32::from(!pressed))
+    );
+}
+
+fn motion(state: &Arc<Mutex<State>>, values: [f32; 12]) {
+    assert!(state.lock().unwrap().motion(7, JOYSTICK, Some(values)));
+}
+
+#[test]
+fn android_controller_buttons_preserve_short_taps_bindings_and_menu_positions() {
+    let (mut controls, state) = pad();
+    for (code, expected) in [
+        (19, input::UP),
+        (20, input::DOWN),
+        (21, input::LEFT),
+        (22, input::RIGHT),
+        (96, input::CROSS),
+        (97, input::CIRCLE),
+        (99, input::SQUARE),
+        (100, input::TRIANGLE),
+        (102, input::L1),
+        (103, input::R1),
+        (104, input::L2),
+        (105, input::R2),
+        (108, input::START),
+        (109, input::SELECT),
+    ] {
+        key(&state, code, true);
+        key(&state, code, false);
+        let update = controls.poll(true);
+        assert_eq!(update.pressed, expected, "code {code}");
+        assert_eq!(update.menu_pressed, expected, "menu code {code}");
+        assert_eq!(controls.buttons(), expected);
+        assert_eq!(controls.buttons(), 0);
+    }
+    // Android repeats do not become fresh presses.
+    key(&state, 99, true);
+    assert_eq!(controls.poll(true).pressed, input::SQUARE);
+    controls.buttons();
+    for _ in 0..3 {
+        key(&state, 99, true);
+        assert_eq!(controls.poll(true).pressed, 0);
+    }
+    key(&state, 99, false);
+    controls.poll(true);
+    controls
+        .bindings
+        .bind_controller(Target::Square, 0, PadInput::Button(Button::South));
+    controls.bindings = Bindings::decode(&serde_json::to_vec(&controls.bindings).unwrap()).unwrap();
+    key(&state, 96, true);
+    let update = controls.poll(true);
+    assert_eq!(update.pressed, input::SQUARE);
+    assert_eq!(update.menu_pressed, input::CROSS);
+    assert!(matches!(
+        crate::controls::gamepad_command(update.menu_pressed, false, false, Default::default()),
+        Some(Command::Menu(crate::campaign::Action::Confirm))
+    ));
+    assert_eq!(controls.buttons(), input::SQUARE);
+    key(&state, 108, true);
+    let update = controls.poll(true);
+    assert!(matches!(
+        crate::controls::gamepad_command(update.menu_pressed, true, false, Default::default()),
+        Some(Command::Pause)
+    ));
+    let report = controls.diagnostic_settings();
+    assert_eq!(report["controller_backend"], "Android");
+    assert_eq!(report["controller_backend_available"], true);
+    assert_eq!(
+        report["controller_details"][0]["name"],
+        "Android fixture pad"
+    );
+    assert_eq!(
+        report["controller_details"][0]["vibration_supported"],
+        false
+    );
+}
+
+#[test]
+fn android_controller_axes_hats_and_trigger_aliases_share_existing_controls() {
+    let (mut controls, state) = pad();
+    let mut axes = [0.0; 12];
+    axes[0] = 0.07;
+    axes[1] = -0.75;
+    axes[2] = -0.5;
+    axes[3] = 0.25;
+    axes[6] = 1.0;
+    axes[8] = 0.8;
+    axes[10] = 0.8;
+    motion(&state, axes);
+    let update = controls.poll(true);
+    assert_eq!(update.pressed, input::UP | input::RIGHT | input::L2);
+    assert_eq!(
+        controls.sticks(),
+        [glam::vec2(0.0, 0.75), glam::vec2(-0.5, -0.25)]
+    );
+    assert_eq!(controls.buttons(), input::UP | input::RIGHT | input::L2);
+    // Axis and key reports for one physical trigger/hat must not release or
+    // retrigger each other until both representations are neutral.
+    key(&state, 104, true);
+    key(&state, 22, true);
+    assert_eq!(controls.poll(true).pressed, 0);
+    axes[8] = 0.0;
+    axes[10] = 0.0;
+    axes[6] = 0.0;
+    motion(&state, axes);
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), input::UP | input::RIGHT | input::L2);
+    key(&state, 104, false);
+    key(&state, 22, false);
+    controls.poll(true);
+    assert_eq!(controls.buttons(), input::UP);
+    assert!(state.lock().unwrap().motion(7, JOYSTICK, None));
+    controls.poll(true);
+    assert_eq!(controls.buttons(), 0);
+    assert_eq!(controls.sticks(), [glam::Vec2::ZERO; 2]);
+    // New presses can use the BRAKE/GAS aliases without L/RTRIGGER.
+    axes = [0.0; 12];
+    axes[11] = 0.8;
+    motion(&state, axes);
+    assert_eq!(controls.poll(true).pressed, input::R2);
+    controls.buttons();
+    axes[11] = 0.45;
+    motion(&state, axes);
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), input::R2);
+    axes[11] = 0.4;
+    motion(&state, axes);
+    controls.poll(true);
+    assert_eq!(controls.buttons(), 0);
+}
+
+#[test]
+fn android_controller_respects_motion_ranges_and_rejects_other_sources() {
+    let (mut controls, state) = pad();
+    {
+        let mut state = state.lock().unwrap();
+        let info = &mut state.devices.get_mut(&7).unwrap().info;
+        info.ranges.retain(|r| ![11, 14].contains(&r.axis));
+        for range in &mut info.ranges {
+            if range.axis == 0 {
+                range.min = -128.0;
+                range.max = 128.0;
+                range.flat = 10.0;
+            }
+            if range.axis == 17 {
+                range.min = -1.0;
+            }
+        }
+        assert!(!state.key(4, 0x101, 96, 0), "keyboard is not a gamepad");
+        assert!(
+            !state.key(4, DPAD, 19, 0),
+            "unregistered remote D-pad is not a gamepad"
+        );
+        assert!(
+            !state.key(7, GAMEPAD, 4, 0),
+            "Android Back retains its normal route"
+        );
+        assert!(
+            !state.motion(7, 0x1002, Some([1.0; 12])),
+            "touch is not joystick motion"
+        );
+        assert!(
+            !state.motion(7, 0x2002, Some([1.0; 12])),
+            "mouse is not joystick motion"
+        );
+    }
+    let mut axes = [0.0; 12];
+    axes[0] = 64.0;
+    axes[4] = -1.0;
+    axes[5] = -0.7;
+    axes[8] = -1.0;
+    motion(&state, axes);
+    controls.poll(true);
+    assert_eq!(
+        controls.sticks(),
+        [glam::vec2(0.5, 0.0), glam::vec2(-1.0, 0.7)]
+    );
+    assert!(
+        !controls
+            .current_reading()
+            .unwrap()
+            .pressed(Button::LeftTrigger2)
+    );
+    axes[0] = 9.0;
+    axes[1] = f32::NAN;
+    axes[4] = f32::INFINITY;
+    axes[8] = 1.0;
+    motion(&state, axes);
+    assert_eq!(controls.poll(true).pressed, input::L2);
+    assert_eq!(controls.sticks()[0], glam::Vec2::ZERO);
+    assert_eq!(controls.sticks()[1].x, 0.0);
+    // Late enumeration enriches the existing native-event device.
+    let mut state = state.lock().unwrap();
+    assert!(state.key(9, GAMEPAD, 96, 0));
+    assert!(state.devices[&9].reading.pressed(Button::South));
+    let mut info = state.devices[&7].info.clone();
+    info.name = "Late metadata".into();
+    state
+        .device(9, &serde_json::to_string(&info).unwrap())
+        .unwrap();
+    assert!(state.devices[&9].reading.pressed(Button::South));
+    assert_eq!(state.devices[&9].info.name, "Late metadata");
+}
+
+#[test]
+fn android_controller_focus_disconnect_reconnect_and_touch_do_not_stick() {
+    let (mut controls, state) = pad();
+    key(&state, 99, true);
+    motion(
+        &state,
+        [-0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    );
+    // Focus changed on the Java thread before this queued press was polled.
+    state.lock().unwrap().focus(false);
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), 0);
+    assert_eq!(controls.sticks(), [glam::Vec2::ZERO; 2]);
+    key(&state, 96, true);
+    state.lock().unwrap().focus(true);
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), 0);
+    motion(
+        &state,
+        [-0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    );
+    controls.poll(true);
+    assert_eq!(controls.sticks(), [glam::Vec2::ZERO; 2]);
+    key(&state, 99, false);
+    key(&state, 96, false);
+    motion(&state, [0.0; 12]);
+    controls.poll(true);
+    key(&state, 99, true);
+    assert_eq!(controls.poll(true).pressed, input::SQUARE);
+    controls.buttons();
+    controls.touch(crate::touch::Sample {
+        buttons: input::CROSS.into(),
+        sticks: [glam::Vec2::Y, glam::Vec2::ZERO],
+    });
+    assert_eq!(controls.buttons(), input::SQUARE | input::CROSS | input::UP);
+    state.lock().unwrap().device(7, "").unwrap();
+    let update = controls.poll(true);
+    assert!(update.disconnected);
+    assert_eq!(controls.buttons(), input::CROSS | input::UP);
+    controls.touch(Default::default());
+    controls.poll(true);
+    assert_eq!(controls.buttons(), 0);
+    key(&state, 96, true); // Reconnection is a fresh device, selected by deliberate input.
+    assert_eq!(controls.poll(true).pressed, input::CROSS);
+    assert_eq!(controls.buttons(), input::CROSS);
+    key(&state, 96, false);
+    controls.poll(true);
+    assert_eq!(controls.buttons(), 0);
+    // A second controller cannot take over an active controller.
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 99, 0));
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), 0);
+}
+
+#[test]
+fn android_controller_editor_and_optional_bindings_suppress_gameplay() {
+    let (mut controls, state) = pad();
+    controls.editor.open = true;
+    key(&state, 99, true);
+    assert_eq!(controls.poll(true).pressed, 0);
+    assert_eq!(controls.buttons(), 0);
+    controls.editor.open = false;
+    assert_eq!(controls.buttons(), 0);
+    key(&state, 99, false);
+    controls.poll(true);
+    controls
+        .bindings
+        .bind_controller(Target::NextStyle, 0, PadInput::Button(Button::RightThumb));
+    key(&state, 107, true);
+    controls.poll(true);
+    assert!(controls.take_style_switch());
+    assert!(!controls.take_style_switch());
+    assert_eq!(controls.buttons(), 0);
+    // Unbound optional actions remain optional on a standard controller.
+    assert!(
+        controls.bindings.0[&Target::Sheathe]
+            .controller
+            .iter()
+            .all(Option::is_none)
+    );
+    assert!(
+        controls.bindings.0[&Target::Bandage]
+            .controller
+            .iter()
+            .all(Option::is_none)
+    );
+}
+
+#[test]
+fn android_controller_focus_requires_neutral_before_selecting_an_inactive_pad() {
+    let (mut controls, state) = pad();
+    state.lock().unwrap().focus(false);
+    key(&state, 99, true);
+    controls.touch(crate::touch::Sample {
+        buttons: input::CROSS.into(),
+        ..Default::default()
+    });
+    assert_eq!(controls.poll(false).pressed, 0);
+    controls.touch(Default::default());
+    assert_eq!(controls.pad.active, None);
+    state.lock().unwrap().focus(true);
+    controls.poll(true);
+    motion(
+        &state,
+        [0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    );
+    controls.touch(crate::touch::Sample {
+        buttons: input::CROSS.into(),
+        ..Default::default()
+    });
+    let update = controls.poll(true);
+    assert_eq!(update.pressed, input::CROSS);
+    assert_eq!(controls.buttons(), input::CROSS);
+    assert_eq!(controls.pad.active, None);
+    key(&state, 99, false);
+    motion(&state, [0.0; 12]);
+    controls.touch(Default::default());
+    controls.poll(true);
+    key(&state, 99, true);
+    assert_eq!(controls.poll(true).pressed, input::SQUARE);
+    assert_eq!(controls.pad.active, Some(7));
+    assert_eq!(controls.buttons(), input::SQUARE);
+    // A second pad held across focus cannot suppress fresh input on the active pad.
+    state.lock().unwrap().focus(false);
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 96, 0));
+    controls.poll(false);
+    state.lock().unwrap().focus(true);
+    key(&state, 99, false);
+    controls.poll(true);
+    key(&state, 99, true);
+    assert!(state.lock().unwrap().motion(8, JOYSTICK, Some([0.8; 12])));
+    assert_eq!(controls.poll(true).pressed, input::SQUARE);
+    assert_eq!(controls.buttons(), input::SQUARE);
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 96, 1));
+    assert!(state.lock().unwrap().motion(8, JOYSTICK, None));
+    controls.poll(true);
+    // Explicit selection suppresses already-held inputs as on other backends.
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 96, 0));
+    controls.poll(true);
+    controls.select_device(Some(8));
+    assert_eq!(controls.buttons(), 0);
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 96, 1));
+    controls.poll(true);
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 96, 0));
+    assert_eq!(controls.poll(true).pressed, input::CROSS);
+    assert_eq!(controls.buttons(), input::CROSS);
+    // InputManager's changed callback is a remove/add pair; holds are released.
+    state.lock().unwrap().device(8, "").unwrap();
+    let data = serde_json::to_string(&state.lock().unwrap().devices[&7].info).unwrap();
+    state.lock().unwrap().device(8, &data).unwrap();
+    assert!(controls.poll(true).disconnected);
+    assert_eq!(controls.buttons(), 0);
+    assert_eq!(controls.selected_device, Some(8));
+}

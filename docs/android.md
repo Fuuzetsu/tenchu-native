@@ -1,7 +1,7 @@
 # Android preview
 
 The native port targets **64-bit ARM phones/tablets running Android 9 or newer**.
-It uses the same Rust game logic and renderer as desktop, with a touch controller
+It uses the same Rust game logic and renderer as desktop, with touch controls, a native gamepad adapter
 and Android file pickers. APKs are published alongside the desktop downloads; this is not a Google Play release.
 
 ## Download and install
@@ -74,6 +74,34 @@ Original files remain untouched. Preferences, campaign progress, custom presets,
 TRIAL missions and imports live in Android's app storage; uninstalling the app
 removes them. The usual F1 diagnostic/rewind/TRIAL/seed exports use Android's
 Save dialog so you can put those files outside app storage.
+
+## Physical controllers
+
+Connect an Android-recognized USB or Bluetooth gamepad before or during play.
+**Settings → General → Controls…** uses the **Android (native)** backend and the
+same controller binding format as desktop. The connection/input test shows
+controller names, button states, both sticks and triggers; diagnostic exports
+include device IDs and motion ranges. The first deliberate input selects a pad;
+the device selector can choose one explicitly when several are connected.
+
+Default controls follow the desktop pad layout: D-pad/left stick move, south
+jumps, west attacks, east/R1 provide the original stance inputs, north uses an
+item, L1 looks, L2/R2 change items, Select opens the map and Start pauses. Menu
+confirm/back keep their physical positions and the selected menu convention
+when gameplay buttons are rebound. Camera-relative controls use the right stick;
+clicking it recenters the camera. Optional draw/sheathe, bandage and style actions
+can be rebound or left unassigned.
+
+Touch remains available alongside a controller. The Settings/Pause/Back touch
+strip remains accessible when the other touch controls are hidden. After a focus
+change, release held buttons and center the sticks before continuing; a removed
+controller releases its gameplay input. Controller vibration is not implemented
+on Android.
+
+This adapter has source-based input fixtures and an ARM64 cross-build. Physical
+USB/Bluetooth devices have not yet been verified. A useful device report includes
+the phone/tablet, Android version, controller, connection type and a controller
+input diagnostic, plus gameplay, menus, reconnect and Home/resume observations.
 
 ## Touch controls
 

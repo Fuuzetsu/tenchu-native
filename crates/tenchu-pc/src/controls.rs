@@ -4,6 +4,8 @@ use gilrs::{Button, Gilrs};
 use std::{collections::HashSet, mem, path::PathBuf};
 use tenchu_core::input;
 use winit::keyboard::KeyCode;
+#[cfg(any(target_os = "android", test))]
+pub(crate) mod android;
 mod backend;
 mod bindings;
 mod diagnostic;
@@ -216,6 +218,8 @@ pub struct Controls {
     gilrs: Option<Gilrs>,
     #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     sdl: Option<backend::sdl::Backend>,
+    #[cfg(any(target_os = "android", test))]
+    android: Option<android::Backend>,
     backend: Kind,
     backend_error: Option<String>,
     selected_device: Option<usize>,
@@ -482,6 +486,7 @@ impl Controls {
 
     pub fn poll(&mut self, focused: bool) -> Update {
         let pressed = mem::take(&mut self.touch.pressed);
+        let pressed = if focused { pressed } else { 0 };
         let mut update = Update {
             pressed,
             menu_pressed: pressed,
@@ -500,6 +505,7 @@ impl Controls {
         while let Some(event) = self.next_controller_event() {
             self.controller_history.event(&event);
             let id = event.id;
+            let focused = focused && !event.change.suppressed();
             if matches!(event.change, Change::Connected | Change::Disconnected) {
                 self.controller_history.devices(self.devices());
             }
@@ -514,6 +520,13 @@ impl Controls {
                 || self.pad.active.is_some_and(|active| active != id)
             {
                 continue;
+            }
+            if event.change.suppressed() {
+                captured = None;
+                self.pad.suppress();
+                self.stop_rumble();
+                update.pressed = pressed;
+                update.menu_pressed = pressed;
             }
             let reading = event.reading;
             // Ignore idle drift when choosing between physical/virtual devices.

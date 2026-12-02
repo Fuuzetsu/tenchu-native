@@ -2159,8 +2159,11 @@ Broader presentation upgrades are tracked in `CONFIGURATION.md`.
 The first controller used is selected until disconnected. Keyboard and controller
 can be used together. Disconnecting the active controller pauses gameplay.
 Held controls must be released after menu or focus changes. Losing focus freezes
-simulation and audio. Controller mappings use [gilrs](https://docs.rs/gilrs/0.11.2/gilrs/)
-and accept its `SDL_GAMECONTROLLERCONFIG` environment override.
+simulation and audio. Desktop mappings default to
+[gilrs](https://docs.rs/gilrs/0.11.2/gilrs/) and accept its
+`SDL_GAMECONTROLLERCONFIG` environment override. Android uses its native gamepad
+API alongside touch; see [Android controllers](android.md#physical-controllers)
+for the current verification limits.
 
 The game supports movement,
 jumping, crouching, wall hugging/sliding, ledge control, swimming, melee combos, guard/damage reactions, stealth
@@ -2534,4 +2537,6 @@ between gilrs (the default) and SDL on desktop. Windows additionally offers
 XInput-only and WGI-only comparisons. Select a device explicitly if several are
 listed, test its buttons/sticks, and save one report after comparing backends.
 Existing bindings work with either backend and keyboard shortcuts remain active.
+Android uses **Android (native)** in this panel, with device/button/axis diagnostics
+and the same binding editor; its physical-device acceptance is still open.
 See [controller setup and the reporting checklist](controllers.md).

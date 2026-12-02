@@ -102,11 +102,12 @@ impl Music {
         if !(14..=19).contains(&cue) || !self.tracks.contains_key(&cue) {
             return None;
         }
-        let disc = crate::tenchu2::discs::open(tenchu_assets::tenchu2::Edition::Europe)?;
-        let tracks = tenchu_assets::tenchu2::music::cues(&disc).ok()?;
-        let track = tracks.get(&(14 + u16::from(hero) * 2 + cue % 2))?;
         Some(DeathVoice {
-            clip: Arc::new(Clip::load(&disc, track).ok()?),
+            clip: crate::tenchu2::voices::death_clip(
+                tenchu_assets::tenchu2::Edition::Europe,
+                hero,
+                cue % 2 == 1,
+            )?,
             source: None,
         })
     }

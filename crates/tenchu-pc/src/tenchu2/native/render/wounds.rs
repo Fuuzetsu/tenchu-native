@@ -274,6 +274,7 @@ impl Wounds {
                     sound,
                     bank: Some(session.bank.clone()),
                     combat: None,
+                    player_death: None,
                 });
             }
         }

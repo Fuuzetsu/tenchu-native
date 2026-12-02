@@ -75,15 +75,19 @@ impl Sound {
         burning: tenchu_core::audio::BurningSound,
         extra: impl IntoIterator<Item = (tenchu_core::math::Position, i16)>,
     ) -> Result<()> {
-        for event in game.audio_with_burning(
+        for mut event in game.audio_with_burning(
             crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
             Some(burning),
         )? {
-            let sound = event.sound;
-            if let Some(bank) = event.bank {
+            if let Some(clip) = crate::audio::voices::selected_death(game, &mut event) {
+                self.mixer
+                    .replace_effect(clip, event.sound.volume, event.sound.pan);
+            } else if let Some(bank) = event.bank {
+                let sound = event.sound;
                 self.mixer
                     .play_from(&bank, sound.id, sound.volume, sound.pan);
             } else {
+                let sound = event.sound;
                 self.mixer.play(sound.id, sound.volume, sound.pan);
             }
         }

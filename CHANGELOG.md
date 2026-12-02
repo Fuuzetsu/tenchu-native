@@ -9,6 +9,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
   and retain authored body-motion regions.
 
+- Use the selected T2 hero's death recordings for T1 player voice events,
+  including **Follow moveset**, saved games and video export. NPC fatal-fall
+  events use their own death vocal. Missing or unusable selected audio retains
+  the original campaign voice; existing sound slots and music remain unchanged.
 - Honor selected T1 and NPC player voices for native T2 deaths and fatal falls,
   including **Follow moveset**. Selected European heroes use their own death
   recordings from the connected European disc. Keep distinct hurt cries, avoid

@@ -9,6 +9,8 @@ use std::{
 use tenchu_assets::Result;
 
 mod sound;
+#[cfg(test)]
+pub(crate) use sound::Sound as ExportSound;
 
 pub const SIZE: [u32; 2] = [3840, 2160];
 pub const FPS: u64 = 60;

@@ -4682,6 +4682,49 @@ boundary: its character cue maps to the empty VAB 15 slot and its global fatal
 fall cannot currently select the imported hero's XA. This native correction
 does not claim that remaining #156 scope.
 
+### Selected death voices in the Gaisen host (#156)
+
+The T1 host follow-up uses the same source references and owned XA decode path
+above. `HUMAN.C` emits global player fatal-fall cue 0x49 and NPC character
+heavy-death cue 8; `MOTION.C` emits character cue 8 on fatal weapon damage.
+`SEMNG.C`/`AUDIO.C` retain the campaign program and round-robin effect slot.
+T2 hero death recordings are XA cues 14..19; their VAB cue 15 is empty. Before
+the correction, all eight JP/EU Ayame explicit/Follow ordinary/fall routing
+cases failed: ordinary deaths were silent and fatal-fall events used campaign
+Rikimaru. Local before/after WAVs retain the precise source/settings metadata.
+
+An unsaved `Sourced.player_death` marker retains the original T1 cue before voice
+translation. Only player global 0x49 and dead-player character 8 are marked;
+NPC, world, hurt and imported paired-kill sound events keep their previous
+routing. The PC boundary resolves selected hero XA from the connected owned
+edition, placing it in the existing effect slot with source volume/pan. Both
+live output and video export use that same resolver. NPC fall events retain
+their authored VAB pitch/envelope/loop behavior through the existing character
+8/15 translation; missing, empty or silent selected data restores the campaign
+bank and original cue. No source event, allocation, music or gameplay state is
+reordered, and no assets are embedded.
+
+Explicit voice identity already lives in saved `moveset.voice_model`. Follow
+identity is recovered from the saved importer's reserved `moveset.kind` ranges
+(JP hero 0x3000/0x3801/0x4002, EU 0x4800/0x5001/0x5802, NPC ranges 0x6800 and
+0x7400) and the owned source registry. A visual body's native actor can differ
+from its imported motion donor; the chosen imported character is authoritative.
+Campaign character/model identity and every serialized field remain unchanged.
+T1 saves clear sound effects as before; subsequent source events resolve the
+restored selection. This does not introduce mid-vocal seeking or music-stream
+replacement. Active effect clips retain their existing pause and slot-eviction
+lifetime.
+
+Disc-backed fixtures cover every selectable JP/EU hero voice alias, explicit
+and Follow selection, named Ayame body/moveset on Rikimaru, real fatal weapon
+contacts through `Game::step`, saved/cached continuation, original regional T1
+vocals, NPC fall events, unavailable/invalid banks, disc disconnect/reconnect,
+unmarked event identity, exact 48 kHz live/export PCM and source slot eviction.
+These remain isolated source-state/audio checks, not ordinary-play validation.
+The audit also found that T1 terrain contact currently omits the authored fall
+event itself; restoring that source emission is a separate follow-up and is
+not claimed by these injected fatal-fall routing checks.
+
 ## Imported-stage actor refresh (2026-12-03)
 
 The native T2/T1-stage presentation now reuses its prepared native scenery and

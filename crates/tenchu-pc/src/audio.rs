@@ -4,6 +4,7 @@ pub(crate) mod output;
 pub(crate) mod replacements;
 mod state;
 pub(crate) mod theme;
+pub(crate) mod voices;
 use output::Command;
 pub use state::State;
 use state::{SandboxState, Source};
@@ -61,6 +62,7 @@ impl Audio {
             bank: Some(bank),
             sound,
             combat: None,
+            player_death: None,
         };
         self.output.send(if preview {
             Command::PreviewFrom(event)
@@ -353,11 +355,17 @@ impl Audio {
         extra: impl IntoIterator<Item = (tenchu_core::math::Position, i16)>,
     ) -> Result<()> {
         if !self.fast_forward {
-            for sound in game.audio_with_burning(
+            for mut sound in game.audio_with_burning(
                 crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
                 Some(burning),
             )? {
-                self.output.send(output::Command::Effect(sound));
+                self.output.send(
+                    if let Some(clip) = voices::selected_death(game, &mut sound) {
+                        Command::EffectClip(sound.sound, clip)
+                    } else {
+                        Command::Effect(sound)
+                    },
+                );
             }
         }
         if let Some((index, repeat)) = game.trial.as_ref().and_then(|s| s.music) {

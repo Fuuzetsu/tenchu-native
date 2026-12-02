@@ -5,6 +5,8 @@ use tenchu_assets::audio::{
     voice::{CombatSound, Sourced},
 };
 
+mod voices;
+
 fn bank() -> Arc<Bank> {
     Arc::new(Bank {
         volume: 127,
@@ -76,6 +78,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                             },
                             bank: Some(source.clone()),
                             combat: marker,
+                            player_death: None,
                         }))
                         .unwrap();
                     if let Some(clip) = clip {
@@ -93,6 +96,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                             },
                             bank: Some(source.clone()),
                             combat: marker,
+                            player_death: None,
                         }))
                         .unwrap();
                     if let Some(clip) = clip {
@@ -113,6 +117,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                         sound: Sound::local(3),
                         bank: None,
                         combat: marker,
+                        player_death: None,
                     }))
                     .unwrap();
                 expected.set_bank(source.clone());

@@ -228,6 +228,7 @@ impl Game {
                             .get(&crate::game::moveset::stealth::SOUND_BANK)
                             .map(|v| v.bank.clone()),
                         combat: None,
+                        player_death: None,
                     });
                 }
                 continue;
@@ -235,6 +236,7 @@ impl Game {
             let id = event.actor;
             let unarmed = event.id & UNARMED_IMPACT != 0;
             let mut sound = event.id & !UNARMED_IMPACT;
+            let mut player_death = (id == self.player_id && sound == 0x49).then_some(sound);
             let Some(actor) = self.roster.actors.get(id).and_then(Option::as_ref) else {
                 continue;
             };
@@ -281,6 +283,9 @@ impl Game {
                         .position(|&kind| kind == actor.kind)
                         .unwrap_or(self.sound_appearance.len()) as i16
                 };
+                if id == self.player_id && sound == 8 && actor.health == 0 {
+                    player_death = Some(sound | program << 4);
+                }
                 sound = if let Some(voice) = voice {
                     voice.cue(Dialect::Gaisen, sound as u8, actor.health == 0)
                 } else {
@@ -298,6 +303,7 @@ impl Game {
                     combat: event
                         .combat
                         .or((event.id == 0x36).then_some(CombatSound::Clash)),
+                    player_death,
                 });
             }
         }
@@ -326,6 +332,7 @@ impl Game {
                     sound,
                     bank: voice.map(|v| v.bank.clone()),
                     combat: (sound.id == 0x36).then_some(CombatSound::Clash),
+                    player_death: None,
                 });
             }
         }

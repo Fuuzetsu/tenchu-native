@@ -22,6 +22,7 @@ mod tests;
 pub enum Command {
     Bank(Arc<Bank>),
     Effect(tenchu_assets::audio::voice::Sourced<Sound>),
+    EffectClip(Sound, Arc<Clip>),
     Tenchu2Effect(tenchu_assets::audio::voice::Sourced<tenchu_core::tenchu2::audio::Sound>),
     UiEffect(i16),
     Music(Option<Arc<Clip>>, bool),
@@ -163,6 +164,9 @@ impl Playback {
         while let Ok(command) = self.commands.try_recv() {
             match command {
                 Command::Bank(bank) => self.mixer.set_bank(bank),
+                Command::EffectClip(sound, clip) => {
+                    self.mixer.replace_effect(clip, sound.volume, sound.pan);
+                }
                 Command::Effect(event) => {
                     let sound = event.sound;
                     if let Some(clip) = self.replacement(event.combat) {

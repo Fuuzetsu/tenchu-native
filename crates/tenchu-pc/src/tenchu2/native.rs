@@ -550,6 +550,7 @@ impl SoundRequest {
             sound,
             bank: self.source.map(|(bank, _)| bank),
             combat: self.combat,
+            player_death: None,
         }
     }
 }

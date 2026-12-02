@@ -109,7 +109,7 @@ fn death_observation_preserves_audio_until_confirmation() {
     }
 }
 
-fn recording(
+pub(super) fn recording(
     disc: &Path,
     assets: &GameAssets<DiscSource>,
 ) -> (Audio, std::sync::mpsc::Receiver<Command>) {

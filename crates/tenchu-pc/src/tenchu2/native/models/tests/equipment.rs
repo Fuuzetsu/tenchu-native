@@ -2,6 +2,8 @@ use super::*;
 use crate::tenchu2::native::{Output, Session};
 use tenchu_core::tenchu2::world::controls::{Event, EventSource, Events};
 
+mod hanbe;
+
 #[test]
 #[ignore = "requires both discs; explicit parked swords preserve native/imported Tatsumaru's fists and temporary sword attacks"]
 fn selected_swords_preserve_native_tatsumaru_equipment() {

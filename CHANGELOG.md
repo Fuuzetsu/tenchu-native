@@ -101,6 +101,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Restore temporary sword draws during imported T2 attacks in T1, including
   Tatsumaru's left attack. Follow moveset and independently selected swords use
   the same source draw window without changing motion or attack contacts.
+- Restore Hanbe's four temporary sword draws when using his moveset in native
+  T2. Imported Hanbe and Tatsumaru blades also recover when damage interrupts
+  an attack on any hero. Existing Hanbe saves fill missing draw metadata from
+  the connected model library while retaining their saved pose and timing.
 
 ## 0.37.2 — 2026-11-27
 

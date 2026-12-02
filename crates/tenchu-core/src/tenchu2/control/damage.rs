@@ -239,10 +239,19 @@ impl Damage<'_, '_> {
         self.actor.rotation.x = 0;
         self.actor.rotation.z = 0;
         if self.actor.flags & 0x200000 != 0 {
-            let slots = match self.actor.kind {
-                2 | 0xed | 0xf5 => Some((0, 3)),
-                0xf1 => Some((1, 4)),
-                _ => None,
+            let slots = if self.actor.moveset.as_ref().is_some_and(|moveset| {
+                moveset
+                    .attacks
+                    .values()
+                    .any(|attack| attack.holster.is_some())
+            }) {
+                Some((0, 3))
+            } else {
+                match self.actor.kind {
+                    2 | 0xed | 0xf5 => Some((0, 3)),
+                    0xf1 => Some((1, 4)),
+                    _ => None,
+                }
             };
             if let Some((first, second)) = slots {
                 self.emit(DamageCue::ReleaseGrip { first, second })?;

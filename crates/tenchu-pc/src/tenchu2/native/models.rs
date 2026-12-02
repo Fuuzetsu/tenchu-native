@@ -51,6 +51,8 @@ pub struct Override {
     original: Option<Original>,
     weapon_pool: Vec<Vec<usize>>,
     voice_id: String,
+    #[serde(skip)]
+    holsters_checked: bool,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -243,6 +245,14 @@ impl Override {
         bodies: &Arc<Pack>,
         settings: &Settings,
     ) -> Result<bool> {
+        if !self.holsters_checked {
+            if let Some(body) = library.get(&self.applied.moveset) {
+                convert::restore_holsters(body, world, assets);
+                self.holsters_checked = true;
+            } else if !self.applied.moveset.starts_with("disc:") {
+                self.holsters_checked = true;
+            }
+        }
         let custom = Custom::selected(&settings.player_model, bodies)?;
         let custom_changed = !Custom::same(self.custom.as_ref(), custom.as_ref());
         let body_id = if custom.is_some() {
@@ -574,6 +584,7 @@ impl Override {
         self.voice_id.clone_from(&settings.voice_model);
         self.custom = custom;
         self.applied = selection;
+        self.holsters_checked = true;
         Ok(true)
     }
 }

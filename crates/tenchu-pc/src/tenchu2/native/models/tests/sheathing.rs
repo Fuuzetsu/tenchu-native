@@ -148,7 +148,7 @@ fn native_t1_heroes_keep_sheathed_idle_fallback() {
     }
 }
 
-fn capture(session: &Session, donor: &Game, path: &std::path::Path) {
+pub(super) fn capture(session: &Session, donor: &Game, path: &std::path::Path) {
     use glam::{Mat4, Vec3};
     let graphics = crate::settings::Graphics {
         fog: false,

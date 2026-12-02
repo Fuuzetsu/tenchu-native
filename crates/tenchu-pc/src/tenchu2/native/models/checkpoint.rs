@@ -22,6 +22,7 @@ impl Override {
             original,
             weapon_pool,
             voice_id,
+            holsters_checked: _,
         } = self;
         out.value(applied)?;
         out.value(&custom.is_some())?;

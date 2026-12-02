@@ -261,6 +261,35 @@ window nor source contacts are changed. The T1 decomp, research restoration mode
 and viewer remain read-only references for native Hanbe's separate blade swaps.
 No sibling code, game assets or new rendering-cadence policy is imported.
 
+The native T2 follow-up extracts Hanbe's four ordinary attack windows from
+`tenchu-decomp/src/main.exe/MOTION.C::ActATTACK` (revision
+`78c1d9725eb5bd7da87b974ab87a3395f36619d8`, SHA-256
+`7d5cddc279921e20a9e1e0066370d08b1f0dd8e81a2b047d46e0995ef5df7a82`), also
+checked against the research copy and the existing scalar T1 implementation.
+The first attack requires source clip `0xf1`; the second, right and left cases
+require `KATANAL`. Their held windows are `[6,42]`, `[1,52]`, `[16,52]` and
+`[13,43]`. These use the existing imported attack metadata and mapped native
+slots 0/3; generic draw classes, contacts, attack clocks and combo rules remain.
+
+Imported temporary main-hand grips now use native T2's existing damage-release
+point, verified against `tenchu-2-decomp/src/shared/actor_damage.inc` (revision
+`51b048d32364294d9153b047c0da806b70b3491d`, SHA-256
+`47b42248257fd9432a4c07b9e2a6f7806c3b8e20d6873fdd11bad56aaeacce72`). Original
+actor-specific main/off-hand restoration and T1 Hanbe's later recovery are
+unchanged. This applies the host damage rule to optional imports rather than
+claiming native Hanbe boss behavior.
+
+Missing-only legacy metadata hydration uses the loaded model library once
+after restoration; it preserves explicit windows and never synthesizes a past
+draw event or changes the saved pose, attachments or RNG. Without the source
+library, the saved resources remain usable and hydration waits for reconnection.
+The cache flag is omitted from both Serde and custom checkpoints; existing
+positional layouts are unchanged. Disc-backed isolated fixtures exercise all
+four windows on three hosts, native/imported bodies and Follow/explicit gear,
+frozen one-shot cues, full checkpoint continuation and real weapon damage.
+This is not an ordinary-play or native boss-AI validation claim. No assets or
+sibling code were copied. Existing F1 choices and graphical presets are unchanged.
+
 ## Optional T2 sheath on T1 Rikimaru (2026-11-15)
 
 Reuses the existing T2 equipment importer and its edition-qualified weapon

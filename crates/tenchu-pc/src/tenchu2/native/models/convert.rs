@@ -195,7 +195,7 @@ pub(super) fn convert_moves(
                         a.and_then(|a| T2_ACTIONS.iter().find(|&&(_, n)| n == a).map(|&(g, _)| g))
                     }),
                     turn_on_exit: true,
-                    holster: None,
+                    holster: gaisen_holster(gaisen, clip.id, weapon_kind),
                 }
             };
             for contact in metadata.contacts.iter_mut().flatten() {
@@ -237,6 +237,50 @@ pub(super) fn convert_moves(
         .registry
         .replace_imported_weapon_events(weapon_frames);
     Ok(attacks)
+}
+
+fn gaisen_holster(action: i16, clip: i16, weapon: i16) -> Option<[i16; 2]> {
+    use tenchu_core::ids::*;
+    match action {
+        MOT_ATTACK if clip == 0xf1 => Some([6, 42]),
+        MOT_ATTACK_SLASH2 if weapon == kind::KATANAL => Some([1, 52]),
+        MOT_ATTACK_RIGHT1 if weapon == kind::KATANAL => Some([16, 52]),
+        MOT_ATTACK_LEFT1 if weapon == kind::KATANAL => Some([13, 43]),
+        _ => None,
+    }
+}
+
+pub(super) fn restore_holsters(body: &Body, world: &mut World, assets: &Assets) {
+    if body.imported_moveset.is_some() {
+        return;
+    }
+    let Some(character) = body.moveset_character() else {
+        return;
+    };
+    let Some(moveset) = &mut world.actors[world.player].actor.moveset else {
+        return;
+    };
+    for registration in &character.motions {
+        let Some(holster) =
+            gaisen_holster(registration.action, registration.clip, character.weapon)
+        else {
+            continue;
+        };
+        let Some(&(_, action)) = T2_ACTIONS
+            .iter()
+            .find(|&&(source, _)| source == registration.action)
+        else {
+            continue;
+        };
+        let Some(clip) = assets.resources.registry.clip(moveset.definition, action) else {
+            continue;
+        };
+        if let Some(attack) = moveset.attacks.get_mut(&clip)
+            && attack.holster.is_none()
+        {
+            attack.holster = Some(holster);
+        }
+    }
 }
 
 pub(in crate::tenchu2::native) fn gaisen_clip(

@@ -21,6 +21,30 @@ For individual controls, see the [graphics setting cost breakdown](graphics-perf
 4K measurements with one option changed at a time, plus the cost model for the
 remaining sliders and event-driven effects.
 
+## Native T2 model changes (2026-12-02)
+
+Combat-style changes, player appearance changes and added actors now refresh only
+actor resources in a native T2 mission. Prepared terrain, props, items, HUD
+artwork and environmental state remain in place. The refreshed meshes receive
+fresh material bindings and weapon attachments; obsolete secondary-motion and
+body-stain caches are invalidated. Both native hosts use this path. Scene changes,
+mesh-affecting graphics changes, story scenes and imported T1 stages with linked
+cinematic casts retain full preparation.
+
+The disc-backed `native_style_refresh_preserves_geometry_and_prepared_scenery`
+fixture cycles all three campaign heroes through native and imported movesets in
+Original and Modern High, without artwork overrides. All 36 switches match full
+preparation byte for byte for actor, terrain, prop and effect vertices, including
+material handles. Scenery/item texture allocations, environmental state, wound
+tracking and serialized gameplay state remain unchanged by the refresh. The
+existing actor-placement fixture also uses this path and compares the scene
+before placement and after removal.
+
+This is a presentation preparation change. It does not change logic cadence or
+establish the unidentified reporter workload's end-to-end FPS. Run these isolated
+checks with both discs, a GPU and `TENCHU_MODEL_REVIEW` pointing outside Git;
+`native_spawn_menu_render_and_retry` covers placement and retry.
+
 ## Level Studio authoring (2026-11-14)
 
 Texture preparation now resolves repeated face/image queries once per pass and

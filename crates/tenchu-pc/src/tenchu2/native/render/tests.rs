@@ -7,6 +7,7 @@ mod indexed;
 mod invisibility;
 mod items;
 mod stowed_kills;
+mod styles;
 mod weather;
 
 #[test]

@@ -501,6 +501,21 @@ impl ContentDrawing {
         }
     }
 
+    pub fn refresh_models(
+        &mut self,
+        content: &Content,
+        graphics: &Graphics,
+        renderer: &mut Renderer,
+    ) -> Result<bool> {
+        match (self, content) {
+            (Self::Gameplay(drawing), Content::Gameplay(session)) if session.gaisen.is_none() => {
+                drawing.refresh_actors(session, graphics, renderer)?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     pub fn replace(
         &mut self,
         content: &Content,

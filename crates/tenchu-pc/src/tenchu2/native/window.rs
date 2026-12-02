@@ -662,17 +662,23 @@ impl Application {
                 || models_changed
             {
                 view.renderer.configure(&graphics);
-                if view.generation != self.session.generation
+                let same_scene = view.generation == self.session.generation;
+                if !same_scene
                     || crate::visuals::models::Options::from(&view.graphics)
                         != crate::visuals::models::Options::from(&graphics)
-                    || models_changed
+                    || (models_changed
+                        && !view.drawing.refresh_models(
+                            &self.session.content,
+                            &graphics,
+                            &mut view.renderer,
+                        )?)
                 {
                     view.drawing.replace(
                         &self.session.content,
                         self.session.vram(),
                         &graphics,
                         &mut view.renderer,
-                        view.generation == self.session.generation,
+                        same_scene,
                     )?;
                 }
                 view.generation = self.session.generation;

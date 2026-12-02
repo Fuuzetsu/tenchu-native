@@ -205,6 +205,27 @@ impl Drawing {
         Ok(drawing)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn refresh_actors(
+        &mut self,
+        session: &super::Session,
+        graphics: &Graphics,
+        renderer: &mut Renderer,
+    ) -> Result<()> {
+        self.models
+            .refresh_actors(&session.assets, &session.world, graphics, renderer)?;
+        self.models.player = None;
+        if let Some(custom) = &session.models.custom {
+            self.models
+                .custom(&custom.id, &custom.pack, session, graphics, renderer)?;
+        }
+        self.motion.invalidate();
+        if let Some(environment) = &mut self.scene.environment {
+            environment.blood.invalidate_models();
+        }
+        Ok(())
+    }
+
     fn prepare_environment(
         &mut self,
         session: &super::Session,
@@ -956,6 +977,44 @@ impl Models {
         renderer.set_emitters(&lamps);
         let scrolling =
             scrolling::Scrolling::bind(&mut scenery, &world.environment.texture_scrolls, renderer);
+        let item_sources = assets
+            .items
+            .models()
+            .flat_map(|(id, parts)| {
+                sources(
+                    &format!("items/{id}"),
+                    parts,
+                    if id == 0 { Role::Grapple } else { Role::Other },
+                )
+            })
+            .collect();
+        let mut items = build(&assets.items.vram, item_sources, graphics)?;
+        renderer.bind_meshes(&mut items);
+        let mut models = Self {
+            player: None,
+            scenery,
+            lamps,
+            scrolling,
+            bodies: BTreeMap::new(),
+            weapons: Meshes::default(),
+            imported_weapons: BTreeMap::new(),
+            items,
+            weapon_names: BTreeMap::new(),
+            weapon_actors: 0,
+            stow_unarmed_kills: graphics.models.stow_unarmed_kills,
+            hud: hud::Artwork::new(&assets.sprites, graphics, renderer)?,
+        };
+        models.refresh_actors(assets, world, graphics, renderer)?;
+        Ok(models)
+    }
+
+    fn refresh_actors(
+        &mut self,
+        assets: &Assets,
+        world: &World,
+        graphics: &Graphics,
+        renderer: &mut Renderer,
+    ) -> Result<()> {
         let mut bodies = BTreeMap::new();
         for (name, model) in &assets.models {
             let mut model_sources = sources(&format!("actors/{name}"), &model.parts, Role::Actor);
@@ -989,35 +1048,10 @@ impl Models {
             renderer.bind_meshes(&mut meshes);
             imported_weapons.insert(name.clone(), meshes);
         }
-        let item_sources = assets
-            .items
-            .models()
-            .flat_map(|(id, parts)| {
-                sources(
-                    &format!("items/{id}"),
-                    parts,
-                    if id == 0 { Role::Grapple } else { Role::Other },
-                )
-            })
-            .collect();
-        let mut items = build(&assets.items.vram, item_sources, graphics)?;
-        renderer.bind_meshes(&mut items);
-        let mut models = Self {
-            player: None,
-            scenery,
-            lamps,
-            scrolling,
-            bodies,
-            weapons,
-            imported_weapons,
-            items,
-            weapon_names: BTreeMap::new(),
-            weapon_actors: 0,
-            stow_unarmed_kills: graphics.models.stow_unarmed_kills,
-            hud: hud::Artwork::new(&assets.sprites, graphics, renderer)?,
-        };
-        models.rebind_weapons(assets, world)?;
-        Ok(models)
+        self.bodies = bodies;
+        self.weapons = weapons;
+        self.imported_weapons = imported_weapons;
+        self.rebind_weapons(assets, world)
     }
 
     fn rebind_weapons(&mut self, assets: &Assets, world: &World) -> Result<()> {

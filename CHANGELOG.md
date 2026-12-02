@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reduce native T2 combat-style and actor-selection stalls by retaining prepared
+  terrain, scenery, items, HUD artwork and environmental effects while refreshing
+  actor meshes. Scene/graphics changes and imported T1 cinematic stages retain
+  full preparation.
+
 - Custom player bodies can opt into ambient shading, retaining curved surface
   detail in shadow under dynamic lighting. Existing packs and Original are unchanged.
 - Custom skinned player models can supply per-joint inverse bind transforms,

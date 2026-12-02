@@ -579,21 +579,25 @@ impl Application {
             }
             #[cfg(not(target_os = "android"))]
             view.renderer.configure(&graphics);
-            if native.generation != Some(native.playback.generation)
+            let same_scene = native.generation == Some(native.playback.generation);
+            let drawing = native.drawing.get_or_insert(ContentDrawing::Empty);
+            if !same_scene
                 || crate::visuals::models::Options::from(&native.graphics)
                     != crate::visuals::models::Options::from(&graphics)
-                || models_changed
-            {
-                native
-                    .drawing
-                    .get_or_insert(ContentDrawing::Empty)
-                    .replace(
+                || (models_changed
+                    && !drawing.refresh_models(
                         &native.playback.content,
-                        native.playback.vram(),
                         &graphics,
                         &mut view.renderer,
-                        native.generation == Some(native.playback.generation),
-                    )?;
+                    )?)
+            {
+                drawing.replace(
+                    &native.playback.content,
+                    native.playback.vram(),
+                    &graphics,
+                    &mut view.renderer,
+                    same_scene,
+                )?;
             }
             native.generation = Some(native.playback.generation);
             native.graphics.clone_from(&graphics);

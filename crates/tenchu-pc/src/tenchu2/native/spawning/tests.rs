@@ -165,15 +165,11 @@ fn native_spawn_menu_render_and_retry() {
             assert!(menu.tools.debug.actors_edited);
             assert_eq!(menu.tools.debug.selected_actor, count);
             assert_eq!(playback.generation, generation);
-            drawing
-                .replace(
-                    &playback.content,
-                    playback.vram(),
-                    &graphics,
-                    &mut renderer,
-                    true,
-                )
-                .unwrap();
+            assert!(
+                drawing
+                    .refresh_models(&playback.content, &graphics, &mut renderer)
+                    .unwrap()
+            );
         } else if mode == "removed" {
             let Content::Gameplay(session) = &mut playback.content else {
                 unreachable!()
@@ -211,6 +207,11 @@ fn native_spawn_menu_render_and_retry() {
         "removing the new actor did not restore the scene"
     );
     playback.content = Content::Failed;
+    assert!(
+        !drawing
+            .refresh_models(&playback.content, &graphics, &mut renderer)
+            .unwrap()
+    );
     playback.action = Some(Action::Retry);
     playback.step(0).unwrap();
     let Content::Gameplay(session) = &playback.content else {

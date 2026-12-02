@@ -43,6 +43,22 @@ keep their original banks. `TENCHU_SHEATH_REVIEW` captures the sheathing pose
 with Original graphics, fog disabled and no artwork pack. These fixtures cover
 optional Gaisen model/moveset selection, not new ordinary-play parity.
 
+The explicit sword regression for #152 uses the existing equipment and offscreen
+capture fixtures with both discs. `cross_game_swords_follow_host_draw_state`
+checks Hanbe and both Suzaku / Izayoi choices on both T1 heroes, two actual
+draw/stow transitions, rendering without state mutation, unchanged raw catalogs,
+and 300 ticks per moveset of matching original/explicit Hanbe blade swaps and
+Tatsumaru fist-combo equipment, pose and position, including cross-paired swords.
+`selected_swords_preserve_native_tatsumaru_equipment` compares the same sword
+choices for 450 ticks on native and imported Tatsumaru source movesets, covering
+the forward combo and the left attack's temporary blade. The existing
+`independent_equipment_and_voice` fixtures retain attack contacts, registrations,
+controls, health, RNG and saved resources, and native T2 checks right-hand and
+stowed attachment parents under native/T1/T2 movesets. The native story equipment
+fixture covers authored held/stowed states. `TENCHU_MODEL_REVIEW` writes private
+captures; these are optional-selection checks, not ordinary-play parity or a
+claim that every Hanbe moveset sequence is implemented in native T2.
+
 The optional European Toda execution fixture loads both retail E113 events and
 checks unchanged JP playback against the existing source update, EU head/body/fire
 assets and audio, 25 Hz source steps through natural completion, monotonic

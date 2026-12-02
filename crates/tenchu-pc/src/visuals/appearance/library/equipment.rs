@@ -1,6 +1,49 @@
 use super::*;
 use crate::settings::Settings;
+use std::borrow::Cow;
+use tenchu_assets::weapon::{Draw, Equipment, kind};
 use tenchu_core::game::Game;
+
+impl Body {
+    pub(crate) fn selected_equipment(&self, moveset: Option<&Body>) -> Option<Cow<'_, Equipment>> {
+        let equipment = self.equipment.as_deref()?;
+        let hanbe = self
+            .moveset_character()
+            .is_some_and(|character| character.weapon == kind::KATANAL);
+        let izayoi = matches!(
+            self.resource.as_str(),
+            "tenchu2/actors/tatu2" | "tenchu2/actors/tatu2_m"
+        );
+        let hanbe_moves = moveset.is_some_and(|body| {
+            body.moveset_character()
+                .is_some_and(|character| character.weapon == kind::KATANAL)
+        });
+        let izayoi_moves = moveset.is_some_and(|body| {
+            body.imported_moveset.as_ref().is_some_and(|moves| {
+                matches!(moves.equipment.draw, Draw::Fixed)
+                    && moves.equipment.attachments.iter().any(|attachment| {
+                        attachment.slot == 2
+                            && attachment.model.source_id == "tenchu2/weapons/izaA/0"
+                    })
+            })
+        });
+        if !(hanbe || izayoi) || hanbe_moves || izayoi_moves {
+            return Some(Cow::Borrowed(equipment));
+        }
+        // These source rigs park the blade until a character-specific sequence.
+        // An independent sword choice instead follows the host's draw/stow state.
+        let mut equipment = equipment.clone();
+        equipment.draw = Draw::Single;
+        if izayoi {
+            for attachment in &mut equipment.attachments {
+                if attachment.slot == 2 {
+                    attachment.melee = true;
+                }
+            }
+        }
+        Some(Cow::Owned(equipment))
+    }
+}
 
 impl Library {
     pub(super) fn load_equipment(&mut self, assets: &GameAssets<impl ReadAt>) -> Result<()> {
@@ -145,8 +188,9 @@ impl Library {
             Arc::make_mut(&mut game.mission.moveset_voices).insert(kind, localized.clone());
             changed_language = true;
         }
-        let equipment = weapon
-            .and_then(|b| b.equipment.as_deref())
+        let selected = weapon.and_then(|body| body.selected_equipment(moveset));
+        let equipment = selected
+            .as_deref()
             .or_else(|| moveset.and_then(|b| b.imported_moveset.as_ref().map(|m| &m.equipment)));
         let changed_weapon = game.set_player_equipment(
             &settings.weapon_model,

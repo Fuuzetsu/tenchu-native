@@ -90,6 +90,7 @@ fn native_story_equipment_follows_selection_and_authored_state() {
                         .collect::<Vec<_>>()
                 );
                 for selected in [
+                    "disc:129",
                     "disc:1",
                     "tenchu2-jp:kagami",
                     "tenchu2-jp:yorojyu",
@@ -102,7 +103,7 @@ fn native_story_equipment_follows_selection_and_authored_state() {
                         ..Default::default()
                     };
                     let source = library.weapon(selected).unwrap().unwrap();
-                    let gear = source.equipment.as_ref().unwrap();
+                    let gear = source.selected_equipment(None).unwrap();
                     let mut model = Override::default();
                     assert!(
                         model
@@ -138,7 +139,13 @@ fn native_story_equipment_follows_selection_and_authored_state() {
                         .count();
                     assert_eq!(attached.len(), visible, "{selected}, held {held}");
                     if selected == "disc:1" {
-                        assert_eq!(attached.len(), if held { 2 } else { 0 });
+                        assert_eq!(attached.len(), 2);
+                        let source = if held {
+                            "weapons/0004"
+                        } else {
+                            "weapons/0004/grip"
+                        };
+                        assert!(attached.iter().all(|a| a.model.source_id == source));
                     }
                     let restored: Override =
                         postcard::from_bytes(&postcard::to_allocvec(&model).unwrap()).unwrap();

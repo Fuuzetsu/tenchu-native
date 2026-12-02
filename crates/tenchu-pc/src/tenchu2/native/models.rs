@@ -343,7 +343,14 @@ impl Override {
             assets.resources.registry.replace_imported_weapon_events([]);
         }
         if let Some(weapon) = weapon {
-            let equipment = weapon.equipment.as_ref().unwrap();
+            let equipment_moveset = moveset.or_else(|| {
+                library.get(&format!(
+                    "{}{}",
+                    assets.resources.registry.edition.model_prefix(),
+                    original.definition.model
+                ))
+            });
+            let equipment = weapon.selected_equipment(equipment_moveset).unwrap();
             let contacts = assets
                 .resources
                 .weapons
@@ -357,7 +364,7 @@ impl Override {
                 tenchu_assets::weapon::Draw::Dual => i16::MIN + 0x200,
             };
             weapon_parts = Some(convert_equipment(
-                equipment,
+                &equipment,
                 definition.weapon,
                 contacts,
                 assets,

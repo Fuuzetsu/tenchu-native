@@ -1,5 +1,32 @@
 # Source provenance
 
+## Independently selected Hanbe and Izayoi swords (2026-12-02)
+
+Read-only review of `tenchu-decomp/src/main.exe/APPEAR.C:SetupWeapon` and
+`MOTION.C:ActATTACK`, the research model's `reaction.rs` restoration boundary,
+and `tenchu-viewer/src/weapons.rs` confirms that Hanbe's `KATANAL` blade parks
+in inactive slot 2. Its hilt and scabbard occupy active slots 0/1; four attack
+sequences temporarily expose the blade without using the normal draw class.
+The existing source actor code retains those swaps.
+
+The existing T2 disc weapon registry imports Tatsumaru's `izaA` blade from native
+slot 3 into Gaisen slot 2, alongside the waist-mounted `izaB` grip and `izaC`
+scabbard. The source fist equipment is fixed, and the blade has no normal melee
+contact: character-specific sequences expose it. Merely exporting that parked
+equipment made the separate Suzaku / Izayoi sword choice remain hidden when
+another moveset controlled the player.
+
+The new selection adapter copies only these explicit equipment choices and
+assigns the existing single-sword draw/stow mapping. Izayoi's explicitly selected
+blade is marked as a melee presentation surface; contacts and damage still come
+from the host moveset. Raw equipment catalogs and imported movesets are retained;
+Hanbe and Tatsumaru movesets keep their attack-controlled slots, including when
+their explicit swords are exchanged. Native story equipment
+uses the authored track's held/stowed state for an explicit choice. No sibling
+repository, source algorithm or game asset was copied or modified. Original and
+Modern preset defaults and the existing equipment selection UI are unchanged;
+this is a correction to an existing option, with no new demo or preset switch.
+
 ## Optional T2 sheath on T1 Rikimaru (2026-11-15)
 
 Reuses the existing T2 equipment importer and its edition-qualified weapon

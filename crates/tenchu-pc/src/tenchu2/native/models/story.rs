@@ -180,7 +180,11 @@ impl Override {
         };
         let mut equipment = BTreeMap::new();
         if let Some(weapon) = weapon
-            && let Some(gear) = &weapon.equipment
+            && let Some(gear) = if settings.weapon_model.is_empty() {
+                weapon.equipment.as_deref().map(std::borrow::Cow::Borrowed)
+            } else {
+                weapon.selected_equipment(None)
+            }
         {
             for (slot, track) in resources.script.actors.iter().enumerate() {
                 let Some(actor) = resources.models.get(&track.model) else {

@@ -20,6 +20,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Use the selected native T2 hero voice for streamed death and fatal-fall
   vocals, including **Follow moveset**, without changing the campaign hero.
   Imported T1 and NPC voices retain the campaign's streamed death audio.
+- Fix independently selected Hanbe and Tatsumaru (Suzaku) / Izayoi swords
+  staying hidden with other movesets in T1 and native T2. The selected swords
+  follow draw/stow state; attack contacts, damage and source movesets stay intact.
 
 ## 0.37.2 — 2026-11-27
 

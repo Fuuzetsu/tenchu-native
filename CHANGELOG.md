@@ -27,7 +27,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   scene uses the current preference, while saved scenes retain their edition.
   Campaign movies also use the complete European video and audio at their encoded
   timing. The active movie retains its source when the preference changes.
-  English subtitles and chapter/prologue/training narration remain unsupported;
+  Chapter introductions and the prologue also use the European narration, artwork
+  and source timing, retaining the campaign controls. English subtitles and
+  training narration remain unsupported;
   title/attract movies retain the Japanese source.
 
 - Add independent optional native T2 head-removal chances for Rikimaru's left,

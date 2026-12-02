@@ -1,12 +1,21 @@
+use tenchu_assets::tenchu2::Edition;
 use tenchu_core::tenchu2::introduction::{Introduction, Outcome, Phase};
 
 #[test]
 #[ignore = "requires TENCHU2_INTRO_ORACLE; original chapter-title, narration scrolling, fades and skip timing"]
 fn native_introductions_match_original_draw_sequence() {
+    introduction_draw_sequence("TENCHU2_INTRO_ORACLE", Edition::Japan);
+}
+
+#[test]
+#[ignore = "requires TENCHU2_EU_INTRO_ORACLE; European chapter title, narration scrolling, fades and input timing"]
+fn european_introductions_match_original_draw_sequence() {
+    introduction_draw_sequence("TENCHU2_EU_INTRO_ORACLE", Edition::Europe);
+}
+
+fn introduction_draw_sequence(variable: &str, edition: Edition) {
     let mut checked = 0;
-    for (index, case) in
-        super::source_control::cases::<serde_json::Value>("TENCHU2_INTRO_ORACLE").enumerate()
-    {
+    for (index, case) in super::source_control::cases::<serde_json::Value>(variable).enumerate() {
         let mut state = Introduction::new(case["resource"] != 9);
         for expected in case["states"].as_array().unwrap() {
             let phase = expected["phase"].as_u64().unwrap();
@@ -19,8 +28,18 @@ fn native_introductions_match_original_draw_sequence() {
             } else {
                 0
             };
-            assert_eq!(state.vblanks(), if phase == 0 { 1 } else { 4 });
-            state.step(
+            assert_eq!(
+                state.regional_vblanks(edition),
+                if phase == 0 {
+                    1
+                } else if edition == Edition::Europe {
+                    3
+                } else {
+                    4
+                }
+            );
+            state.step_regional(
+                edition,
                 buttons,
                 phase == 1 && tick >= case["audio_end"].as_u64().unwrap(),
             );
@@ -60,7 +79,7 @@ fn native_introductions_match_original_draw_sequence() {
             }
         );
     }
-    eprintln!("{checked} original JP introduction draws");
+    eprintln!("{checked} original {edition:?} introduction draws");
 }
 
 #[test]
@@ -123,16 +142,27 @@ fn native_introduction_and_movie_resources_load_from_disc() {
 #[test]
 #[ignore = "requires TENCHU2_PROLOGUE_ORACLE; original MENU.EXE pre-training narration, fade, text sheets and skip timing"]
 fn native_prologue_matches_original_draw_sequence() {
+    prologue_draw_sequence("TENCHU2_PROLOGUE_ORACLE", Edition::Japan);
+}
+
+#[test]
+#[ignore = "requires TENCHU2_EU_PROLOGUE_ORACLE; European pre-training narration, fade, column launch and input timing"]
+fn european_prologue_matches_original_draw_sequence() {
+    prologue_draw_sequence("TENCHU2_EU_PROLOGUE_ORACLE", Edition::Europe);
+}
+
+fn prologue_draw_sequence(variable: &str, edition: Edition) {
     use tenchu_core::tenchu2::introduction::Prologue;
     let mut checked = 0;
     for (case_index, case) in
-        super::source_control::cases::<serde_json::Value>("TENCHU2_PROLOGUE_ORACLE").enumerate()
+        super::source_control::cases::<serde_json::Value>(variable).enumerate()
     {
         let mut state = Prologue::default();
         let frames = case["states"].as_array().unwrap();
         let audio_end = case["audio_end"].as_u64().unwrap() as usize;
         for (tick, expected) in frames.iter().enumerate() {
-            state.step(
+            state.step_regional(
+                edition,
                 case["inputs"][tick].as_u64().unwrap() as u16,
                 tick >= audio_end,
             );
@@ -168,11 +198,12 @@ fn native_prologue_matches_original_draw_sequence() {
             }
             checked += 1;
         }
-        state.step(
+        state.step_regional(
+            edition,
             case["inputs"][frames.len()].as_u64().unwrap() as u16,
             frames.len() >= audio_end,
         );
         assert!(state.finished, "case {case_index}");
     }
-    eprintln!("{checked} original JP prologue draws");
+    eprintln!("{checked} original {edition:?} prologue draws");
 }

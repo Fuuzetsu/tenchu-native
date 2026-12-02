@@ -432,7 +432,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     "Japanese · Original"
                 }
                 .into(),
-                "Choose before the next scene or campaign movie. English requires your connected European T2 disc. 3D scenes use its camera, dialogue, regional edits and 25 Hz timing, including the uncensored Toda execution. Campaign movies use their own complete video, audio and encoded timing. Missing or unsupported resources fall back to Japanese. English subtitles, Japanese captions over English scenes, title movies and chapter/training narration are not included. Gameplay Player voice is independent; graphics presets do not change this choice.",
+                "Choose before the next scene, campaign movie or narration. English requires your connected European T2 disc. 3D scenes use its camera, dialogue, regional edits and 25 Hz timing, including the uncensored Toda execution. Campaign movies use their own complete video, audio and encoded timing. Missing or unsupported resources fall back to Japanese. Chapter introductions and the prologue use the European narration, artwork and timing; their calligraphy remains Japanese. English subtitles, Japanese captions over English scenes, title movies and training narration are not included. Gameplay Player voice is independent; graphics presets do not change this choice.",
             ),
             (
                 Item::Tenchu2Difficulty,

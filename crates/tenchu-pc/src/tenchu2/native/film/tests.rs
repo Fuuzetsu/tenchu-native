@@ -2,6 +2,8 @@ use super::*;
 use crate::tenchu2::native::campaign::{Content, Playback};
 use tenchu_assets::tenchu2::campaign::{Campaign, Kind};
 
+mod introductions;
+
 fn disc(variable: &str) -> Disc<crate::source::DiscSource> {
     crate::source::open_disc(std::env::var_os(variable).unwrap().as_ref()).unwrap()
 }

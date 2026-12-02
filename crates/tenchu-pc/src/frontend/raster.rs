@@ -86,9 +86,13 @@ pub struct Vertex {
 
 impl Canvas {
     pub fn new(width: usize) -> Self {
+        Self::with_size([width, 240])
+    }
+
+    pub fn with_size(size: [usize; 2]) -> Self {
         Self {
-            size: [width, 240],
-            pixels: vec![0; width * 240 * 4],
+            size,
+            pixels: vec![0; size[0] * size[1] * 4],
             frame: None,
             sharp_text: false,
             text: Vec::new(),
@@ -191,7 +195,7 @@ impl Canvas {
         } = sprite;
         let rotation = Vec2::from_angle(angle);
         let half = Vec2::new(w as f32, h as f32) * 0.5;
-        let center = center + Vec2::new(self.size[0] as f32 / 2.0, 120.0);
+        let center = center + Vec2::from_array(self.size.map(|v| v as f32)) * 0.5;
         if let Some(frame) = &mut self.frame {
             let corners = [
                 Vec2::ZERO,
@@ -219,7 +223,7 @@ impl Canvas {
         let lo = (center - radius).floor().max(Vec2::ZERO);
         let hi = (center + radius)
             .ceil()
-            .min(Vec2::new(self.size[0] as f32, 240.0));
+            .min(Vec2::from_array(self.size.map(|v| v as f32)));
         for y in lo.y as usize..hi.y as usize {
             for x in lo.x as usize..hi.x as usize {
                 let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - center;
@@ -253,7 +257,7 @@ impl Canvas {
             .max(b.position)
             .max(c.position)
             .ceil()
-            .min(Vec2::new(self.size[0] as f32, 240.0));
+            .min(Vec2::from_array(self.size.map(|v| v as f32)));
         for y in lo.y as usize..hi.y as usize {
             for x in lo.x as usize..hi.x as usize {
                 let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);

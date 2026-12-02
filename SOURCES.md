@@ -1,5 +1,56 @@
 # Source provenance
 
+## European chapter and prologue narration (2026-12-03)
+
+The optional cutscene language also selects complete chapter/prologue resources
+from the user's European disc. The hash-verified regional `GAME.EXE` introduction
+bodies are JP `0x80062b90..0x8006320c` and EU `0x80061484..0x80061b60`;
+`MENU.EXE` prologues are JP `0x80110dac..0x8011123c` and EU
+`0x8010fdcc..0x8011025c`. The recovered Japanese C in read-only
+`tenchu-2-decomp/src/game.exe/introduction.c` and `src/menu.exe/prologue.c`
+was reviewed at `2e2218f30a5383eb437b344f54d5cdbc52e03974`. European MENU.EXE
+SHA-256 is `0fa5e5de3e77aafba47c50fa5d61bd0f6f2327387da3d4fd88f5fd171652f82f`.
+Existing native menu parsing remains restricted to the Japanese executable;
+only the prologue accepts the separately verified European menu image.
+
+The European GAME/MENU narration tables at `0x8007f3f4`/`0x8012ddc8` are
+identical, including cue117 for the prologue. The existing BCD sector reader
+selects `NARAT_E.XA`; Japanese `NARAT_J.XA` and tables remain unchanged.
+All narration audio and images are owned by the loaded content. A later language
+or disc-list change does not replace active resources. Missing regional resources
+fall back as a whole at construction. Neither introduction state nor prologue
+state gains serialized fields; these campaign presentation phases remain outside
+gameplay/story checkpoint coverage.
+
+European chapter titles draw both halves of each heading slice: the source
+Y positions are -50 and90, retaining the original full-slice pivot. Narration
+uses the same16 reversed columns but launches at floor((index+1)*100/3), versus
+Japanese40-tick intervals. PAL narration presents every3 nominal50Hz vblanks;
+prologue columns launch every25 updates and present every2 vblanks. Japanese
+narration and prologue remain15Hz. A rational host accumulator preserves these
+rates independently of rendering. Audio completion and resume use the selected
+source's elapsed time. The source control-bit difference is translated at the
+presentation boundary so Start/Circle and Start+Select retain their existing
+Japanese campaign meaning. Campaign identity, objectives, inventory and RNG
+are not replaced by the narration option.
+European GAME/MENU graphics initialize320×256 with a160/128 drawing center.
+The shared canvas now accepts this regional extent; its existing320×240 default
+and160/120 center are unchanged. Full source background quads reach all four
+viewport edges, retaining the existing4:3 presentation rectangle.
+
+Private checks adapt the existing introduction/prologue Unicorn recorders to
+reviewed European addresses, retaining their supplied resource, input, XA and
+draw boundaries. These execute original instructions, including fades, column
+launch/expiry, held/released inputs and exits. They are isolated source fixtures,
+not retail ordinary-play recordings. The existing JP traces remain regressions.
+Regional asset/host checks compare decoded PCM, full unskipped playback,
+load/fallback, active-language ownership, exact nominal clocks and campaign
+transitions. Matched disc-artwork captures remain outside Git. Calligraphy is
+still Japanese; no translated subtitle asset or generated dialogue is bundled.
+Training lessons are separate: source table layouts, two target coordinates and
+22 of28 used narration durations differ. They retain the Japanese source.
+Graphics presets and demo selection do not change the language preference.
+
 ## European campaign movies (2026-12-03)
 
 The user's hash-verified European `GAME.EXE` has the campaign movie frame table
@@ -44,7 +95,8 @@ have equal wall durations at 30/25 Hz, and only two camera tracks are identical.
 Consequently the option uses the complete EU scene and its own XA descriptor,
 rather than stretching English dialogue over Japanese tracks. EU scripts have
 zero caption commands/text offsets; JP has 1,339 captions across 133 of these
-scenes. English subtitles and chapter/prologue/training dialogue are not supplied.
+scenes. English subtitles and training dialogue are not supplied. Chapter/prologue
+resources are covered by the later regional narration work above.
 
 Read-only `tenchu-2-decomp` revision
 `cb50ec5389466a2ae97ea638f875da8720c42f5d` supplies the existing scalar story

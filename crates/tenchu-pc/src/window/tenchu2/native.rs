@@ -734,9 +734,12 @@ impl Application {
                 native
                     .menu
                     .notice(match native.playback.set_english_cinematics(enabled) {
-                        Ok(()) => "Cutscene language saved; applies to the next 3D scene.".into(),
-                        Err(error) => error,
-                    });
+                    Ok(()) => {
+                        "Cutscene language saved; applies to the next scene, movie or narration."
+                            .into()
+                    }
+                    Err(error) => error,
+                });
             }
             if let Some(event) = actions.combat_sound {
                 native

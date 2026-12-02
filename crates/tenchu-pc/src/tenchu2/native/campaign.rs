@@ -383,107 +383,111 @@ impl<S: ReadAt> Playback<S> {
     pub(super) fn load_current(&mut self) -> Result<()> {
         self.death.clear();
         let descriptor = *self.run.descriptor(&self.campaign)?;
-        self.content =
-            match descriptor.kind {
-                Kind::Gameplay(_) => {
-                    let carry = self
-                        .randomizer
-                        .active
-                        .as_ref()
-                        .map(|_| self.run.carry.clone());
-                    let equipment = self.run.prepare_area(&self.campaign)?;
-                    if let Some(carry) = carry {
-                        self.run.carry = carry;
-                    }
-                    if let Some(active) = &self.randomizer.active {
-                        self.run.carry.health = active.health.clamp(0, 255) as u8;
-                    }
-                    if equipment && self.randomizer.active.is_none() {
-                        if let Some(items) = self.loadout.or_else(|| {
-                            tenchu_core::tenchu2::equipment::training(descriptor.resource)
-                        }) {
-                            self.run.carry.inventory = items;
-                            self.run.carry.alternate = items[19] != 0;
-                            self.run.carry.inventory[19] = 0;
-                        } else {
-                            self.content =
-                                Content::Equipment(Box::new(super::equipment::Selection::load(
-                                    &self.disc,
-                                    self.run.hero,
-                                    if self.gaisen.is_some() {
-                                        8
-                                    } else {
-                                        usize::from(descriptor.resource)
-                                    },
-                                    self.run.progress.stock[self.run.hero].clone(),
-                                )?));
-                            self.generation += 1;
-                            return Ok(());
-                        }
-                    }
-                    let mut session = if let Some(source) = &self.gaisen {
-                        let mut session = source.session(
-                            &self.disc,
-                            tenchu_core::tenchu2::world::Options {
-                                hero: self.run.hero,
-                                difficulty: self.run.difficulty,
-                                seed: self.run.random.seed,
-                                inventory: tenchu_core::tenchu2::inventory::Inventory::from_amounts(
-                                    self.run.carry.inventory,
-                                ),
-                            },
-                            self.run.carry.alternate,
-                            self.gaisen_water_depth,
-                        )?;
-                        self.run
-                            .restore_area(&mut session.world, &session.assets, true)?;
-                        session
+        self.content = match descriptor.kind {
+            Kind::Gameplay(_) => {
+                let carry = self
+                    .randomizer
+                    .active
+                    .as_ref()
+                    .map(|_| self.run.carry.clone());
+                let equipment = self.run.prepare_area(&self.campaign)?;
+                if let Some(carry) = carry {
+                    self.run.carry = carry;
+                }
+                if let Some(active) = &self.randomizer.active {
+                    self.run.carry.health = active.health.clamp(0, 255) as u8;
+                }
+                if equipment && self.randomizer.active.is_none() {
+                    if let Some(items) = self
+                        .loadout
+                        .or_else(|| tenchu_core::tenchu2::equipment::training(descriptor.resource))
+                    {
+                        self.run.carry.inventory = items;
+                        self.run.carry.alternate = items[19] != 0;
+                        self.run.carry.inventory[19] = 0;
                     } else {
-                        Session::for_run(&self.disc, &self.run)?
-                    };
-                    session.world.set_bleeding(self.bleeding);
-                    if let Some(active) = &self.randomizer.active {
-                        self.randomizer
-                            .resources
-                            .as_mut()
-                            .ok_or("Missing native randomizer resources")?
-                            .apply(&self.disc, &mut session, active)?;
+                        self.content =
+                            Content::Equipment(Box::new(super::equipment::Selection::load(
+                                &self.disc,
+                                self.run.hero,
+                                if self.gaisen.is_some() {
+                                    8
+                                } else {
+                                    usize::from(descriptor.resource)
+                                },
+                                self.run.progress.stock[self.run.hero].clone(),
+                            )?));
+                        self.generation += 1;
+                        return Ok(());
                     }
-                    Content::Gameplay(Box::new(session))
                 }
-                Kind::Event => {
-                    let mut story = Story::load_preferred(
+                let mut session = if let Some(source) = &self.gaisen {
+                    let mut session = source.session(
                         &self.disc,
-                        self.run.sequence,
-                        descriptor.resource,
-                        self.run.random.seed,
-                        self.execution_scene,
-                        self.english_cinematics,
+                        tenchu_core::tenchu2::world::Options {
+                            hero: self.run.hero,
+                            difficulty: self.run.difficulty,
+                            seed: self.run.random.seed,
+                            inventory: tenchu_core::tenchu2::inventory::Inventory::from_amounts(
+                                self.run.carry.inventory,
+                            ),
+                        },
+                        self.run.carry.alternate,
+                        self.gaisen_water_depth,
                     )?;
-                    story.state.random = self.run.random;
-                    if let Some(weather) = &mut story.state.effects.particles.weather {
-                        [weather.thunder_time, weather.thunder_delay] = self.run.weather_thunder;
-                    }
-                    story.step(true)?;
-                    let audio = story.audio(&self.disc)?;
-                    Content::Story {
-                        story: Box::new(story),
-                        audio,
-                    }
+                    self.run
+                        .restore_area(&mut session.world, &session.assets, true)?;
+                    session
+                } else {
+                    Session::for_run(&self.disc, &self.run)?
+                };
+                session.world.set_bleeding(self.bleeding);
+                if let Some(active) = &self.randomizer.active {
+                    self.randomizer
+                        .resources
+                        .as_mut()
+                        .ok_or("Missing native randomizer resources")?
+                        .apply(&self.disc, &mut session, active)?;
                 }
-                Kind::Results => {
-                    let values = self.run.enter_results(&self.campaign)?.clone();
-                    Content::Results(Box::new(super::results::Results::load(&self.disc, values)?))
+                Content::Gameplay(Box::new(session))
+            }
+            Kind::Event => {
+                let mut story = Story::load_preferred(
+                    &self.disc,
+                    self.run.sequence,
+                    descriptor.resource,
+                    self.run.random.seed,
+                    self.execution_scene,
+                    self.english_cinematics,
+                )?;
+                story.state.random = self.run.random;
+                if let Some(weather) = &mut story.state.effects.particles.weather {
+                    [weather.thunder_time, weather.thunder_delay] = self.run.weather_thunder;
                 }
-                Kind::Introduction => Content::Introduction(Box::new(
-                    super::film::Introduction::load(&self.disc, descriptor.resource)?,
-                )),
-                Kind::Movie => Content::Movie(Box::new(super::film::Movie::load_preferred(
+                story.step(true)?;
+                let audio = story.audio(&self.disc)?;
+                Content::Story {
+                    story: Box::new(story),
+                    audio,
+                }
+            }
+            Kind::Results => {
+                let values = self.run.enter_results(&self.campaign)?.clone();
+                Content::Results(Box::new(super::results::Results::load(&self.disc, values)?))
+            }
+            Kind::Introduction => {
+                Content::Introduction(Box::new(super::film::Introduction::load_preferred(
                     &self.disc,
                     descriptor.resource,
                     self.english_cinematics,
-                )?)),
-            };
+                )?))
+            }
+            Kind::Movie => Content::Movie(Box::new(super::film::Movie::load_preferred(
+                &self.disc,
+                descriptor.resource,
+                self.english_cinematics,
+            )?)),
+        };
         self.generation += 1;
         if matches!(self.content, Content::Results(_))
             && self.randomizer.active.is_none()
@@ -615,9 +619,11 @@ impl<S: ReadAt> Playback<S> {
                         run.weather_thunder = self.run.weather_thunder;
                         self.run = run;
                         if hero != 2 && self.run.progress.records[hero][0].time_tenths == 59999 {
-                            self.content = Content::Prologue(Box::new(
-                                super::film::Prologue::load(&self.disc)?,
-                            ));
+                            self.content =
+                                Content::Prologue(Box::new(super::film::Prologue::load_preferred(
+                                    &self.disc,
+                                    self.english_cinematics,
+                                )?));
                             self.generation += 1;
                             update.stop_music = true;
                             None

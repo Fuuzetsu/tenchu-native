@@ -24,7 +24,7 @@ cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
 **F1 → Tenchu 2 → Cutscene language** selects **Japanese · Original** or
-**English · Europe** for the next 3D scene or campaign movie. Connect your own European English
+**English · Europe** for the next 3D scene, campaign movie, chapter introduction or prologue. Connect your own European English
 disc through F6 first; both discs remain remembered. English uses the complete
 European scene, including its camera, facial animation, dialogue, regional edits
 and 25 Hz timing. This includes the uncensored Toda execution. Scene effects can
@@ -42,8 +42,11 @@ Start+Select retain the Japanese campaign controls; the next scene follows the
 Japanese campaign sequence.
 
 European scenes contain no subtitle text. English subtitles and timed Japanese
-captions over English scenes are not included. Title/attract movies and chapter,
-prologue and training narration retain the Japanese source. Gameplay voices use
+captions over English scenes are not included. Chapter introductions and the prologue use the European narration, artwork and
+original scrolling rates. The chapter cards also display their English heading
+strip; their other calligraphy remains Japanese. Active narration keeps its
+loaded language, and audio resume uses that source clock. Title/attract movies
+and training lessons retain the Japanese source. Gameplay voices use
 their separate setting. No game dialogue is bundled. Native T2 demo playback remains pending; the language
 choice is available in the native F1 menu, including the title screen.
 

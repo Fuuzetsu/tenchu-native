@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use tenchu_assets::tenchu2::Edition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
@@ -55,12 +56,26 @@ impl Introduction {
     }
 
     pub fn vblanks(&self) -> u8 {
-        if self.phase == Phase::Narration { 4 } else { 1 }
+        self.regional_vblanks(Edition::Japan)
+    }
+
+    pub fn regional_vblanks(&self, edition: Edition) -> u8 {
+        if self.phase != Phase::Narration {
+            1
+        } else if edition == Edition::Europe {
+            3
+        } else {
+            4
+        }
     }
 
     pub fn step(&mut self, buttons: u16, audio_finished: bool) {
+        self.step_regional(Edition::Japan, buttons, audio_finished);
+    }
+
+    pub fn step_regional(&mut self, edition: Edition, buttons: u16, audio_finished: bool) {
         let quit = buttons == 9;
-        let skip = self.previous == 0 && matches!(buttons, 8 | 0x2000);
+        let skip = self.previous == 0 && (buttons == 8 || buttons == confirm(edition));
         self.previous = buttons;
         self.frame.columns.clear();
         match self.phase {
@@ -98,7 +113,11 @@ impl Introduction {
                     }
                 }
                 for (index, age) in self.columns.iter_mut().enumerate() {
-                    if self.tick == (index as u32 + 1) * 40 {
+                    let launch = match edition {
+                        Edition::Japan => (index as u32 + 1) * 40,
+                        Edition::Europe => (index as u32 + 1) * 100 / 3,
+                    };
+                    if self.tick == launch {
                         *age = 1;
                     } else if *age != 0 {
                         let x = *age - 160;
@@ -157,12 +176,17 @@ impl Default for Prologue {
 
 impl Prologue {
     pub fn step(&mut self, buttons: u16, audio_finished: bool) {
+        self.step_regional(Edition::Japan, buttons, audio_finished);
+    }
+
+    pub fn step_regional(&mut self, edition: Edition, buttons: u16, audio_finished: bool) {
         if self.finished {
             return;
         }
         let mut fade = 0;
         if self.fade == 0 {
-            if audio_finished || self.previous == 0 && matches!(buttons, 8 | 0x2000) {
+            if audio_finished || self.previous == 0 && (buttons == 8 || buttons == confirm(edition))
+            {
                 self.fade = -8;
             }
         } else {
@@ -174,8 +198,9 @@ impl Prologue {
             fade = self.fade.abs();
         }
         self.frame.fade = fade;
-        if self.tick.is_multiple_of(30) && self.tick / 30 < 20 {
-            self.columns[(self.tick / 30) as usize] = -160;
+        let interval = edition.ticks_per_second();
+        if self.tick.is_multiple_of(interval) && self.tick / interval < 20 {
+            self.columns[(self.tick / interval) as usize] = -160;
         }
         self.frame.columns.clear();
         for (index, x) in self.columns.iter_mut().enumerate() {
@@ -190,5 +215,12 @@ impl Prologue {
         }
         self.previous = buttons;
         self.tick += 1;
+    }
+}
+
+fn confirm(edition: Edition) -> u16 {
+    match edition {
+        Edition::Japan => 0x2000,
+        Edition::Europe => 0x4000,
     }
 }

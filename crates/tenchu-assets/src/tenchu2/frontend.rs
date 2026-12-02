@@ -5,6 +5,7 @@ use crate::{
 };
 
 pub struct Introduction {
+    pub edition: Edition,
     pub heading: Image,
     pub subtitle: Image,
     pub section: usize,
@@ -57,9 +58,6 @@ pub struct Narration {
 impl Introduction {
     pub fn load(disc: &Disc<impl ReadAt>, resource: u16) -> Result<Self> {
         let (edition, bytes) = executable(disc)?;
-        if edition != Edition::Japan {
-            return Err("Native Tenchu 2 introductions require the Japanese disc".into());
-        }
         let exe = Executable::new(&bytes)?;
         let (section, cue) = match resource {
             2 => (0, Some(1)),
@@ -69,7 +67,7 @@ impl Introduction {
             9 => (0, None),
             10 => (1, Some(5)),
             11 => (2, Some(6)),
-            _ => return Err(format!("Unknown Japanese Tenchu 2 introduction {resource}")),
+            _ => return Err(format!("Unknown Tenchu 2 introduction {resource}")),
         };
         let volume = Volume::open(disc)?;
         let image = |name: &str| -> Result<Image> {
@@ -78,22 +76,32 @@ impl Introduction {
         let heading = image("introx.tim")?;
         let subtitle = image("introxx.tim")?;
         if heading.size[1] % 6 != 0 || subtitle.size[1] % 3 != 0 {
-            return Err("Invalid Japanese Tenchu 2 title sheet".into());
+            return Err("Invalid Tenchu 2 title sheet".into());
         }
         let narration = if let Some(cue) = cue {
             let text = image(&format!("intro{resource}.tim"))?;
             if text.size[0] != 256 {
-                return Err("Invalid Japanese Tenchu 2 narration columns".into());
+                return Err("Invalid Tenchu 2 narration columns".into());
             }
             Some(Narration {
                 background: image(&format!("nback{resource}.tim"))?,
                 text,
-                audio: narration_track(disc, &exe, 0x800812e4, cue)?,
+                audio: narration_track(
+                    disc,
+                    &exe,
+                    edition,
+                    match edition {
+                        Edition::Japan => 0x800812e4,
+                        Edition::Europe => 0x8007f3f4,
+                    },
+                    cue,
+                )?,
             })
         } else {
             None
         };
         Ok(Self {
+            edition,
             heading,
             subtitle,
             section,
@@ -167,10 +175,14 @@ impl Movie {
 fn narration_track(
     disc: &Disc<impl ReadAt>,
     exe: &Executable<'_>,
+    edition: Edition,
     table: u32,
     cue: u16,
 ) -> Result<Track> {
-    let path = "TENCHU2/XA/NARAT_J.XA";
+    let path = match edition {
+        Edition::Japan => "TENCHU2/XA/NARAT_J.XA",
+        Edition::Europe => "TENCHU2/XA/NARAT_E.XA",
+    };
     let file = disc.find(path)?;
     for i in 0..64 {
         let row = exe.bytes(table + i * 8, 8)?;
@@ -182,7 +194,7 @@ fn narration_track(
             let start = music::time(&row[4..6])?;
             let end = music::time(&row[6..8])?;
             if row[3] > 31 || start >= end || end > file.size.div_ceil(2048) {
-                return Err("Invalid Japanese Tenchu 2 narration cue".into());
+                return Err("Invalid Tenchu 2 narration cue".into());
             }
             return Ok(Track {
                 path: path.into(),
@@ -193,10 +205,11 @@ fn narration_track(
             });
         }
     }
-    Err("Missing Japanese Tenchu 2 narration cue".into())
+    Err("Missing Tenchu 2 narration cue".into())
 }
 
 pub struct Prologue {
+    pub edition: Edition,
     pub background: Image,
     pub text: [Image; 2],
     pub audio: Track,
@@ -204,19 +217,29 @@ pub struct Prologue {
 
 impl Prologue {
     pub fn load(disc: &Disc<impl ReadAt>) -> Result<Self> {
-        let bytes = super::selection::executable(disc)?;
+        let (edition, bytes) = super::selection::regional_executable(disc)?;
         let exe = Executable::new(&bytes)?;
         let volume = Volume::open(disc)?;
         let image =
             |name: &str| super::texture::image(&volume.read(r"o:\cdimage\menu\image", name)?);
         let text = [image("kmozi01.tim")?, image("kmozi02.tim")?];
         if text[0].size[0] != 256 || text[1].size[0] != 64 {
-            return Err("Invalid Japanese prologue columns".into());
+            return Err("Invalid Tenchu 2 prologue columns".into());
         }
         Ok(Self {
+            edition,
             background: image("katari.tim")?,
             text,
-            audio: narration_track(disc, &exe, 0x8012f3d8, 0x75)?,
+            audio: narration_track(
+                disc,
+                &exe,
+                edition,
+                match edition {
+                    Edition::Japan => 0x8012f3d8,
+                    Edition::Europe => 0x8012ddc8,
+                },
+                0x75,
+            )?,
         })
     }
 }

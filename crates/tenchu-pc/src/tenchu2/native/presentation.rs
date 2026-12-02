@@ -134,8 +134,8 @@ impl Content {
     pub fn resume_audio(&self, output: &Output) {
         self.start_audio(output);
         let seconds = match self {
-            Self::Prologue(intro) => f64::from(intro.state.tick) / 15.0,
-            Self::Introduction(intro) => f64::from(intro.state.tick) / 15.0,
+            Self::Prologue(intro) => intro.seconds(),
+            Self::Introduction(intro) => intro.seconds(),
             Self::Movie(movie) | Self::TitleMovie { movie, .. } => movie.seconds(),
             Self::Story { story, .. } => story.seconds(),
             _ => return,

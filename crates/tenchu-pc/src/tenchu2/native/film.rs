@@ -1,12 +1,17 @@
 use std::sync::Arc;
-use tenchu_assets::{ReadAt, Result, audio::stream::Clip, disc::Disc, tenchu2::frontend};
+use tenchu_assets::{
+    ReadAt, Result,
+    audio::stream::Clip,
+    disc::Disc,
+    tenchu2::{Edition, frontend},
+};
 use tenchu_core::tenchu2::introduction::{Introduction as State, Phase};
 
 pub struct Introduction {
     pub resources: frontend::Introduction,
     pub state: State,
     pub audio: Option<Arc<Clip>>,
-    vblanks: u8,
+    clock: u32,
 }
 
 impl Introduction {
@@ -22,20 +27,51 @@ impl Introduction {
             resources,
             state,
             audio,
-            vblanks: 0,
+            clock: 0,
         })
+    }
+
+    pub fn load_preferred(disc: &Disc<impl ReadAt>, resource: u16, english: bool) -> Result<Self> {
+        if english && let Some(europe) = crate::tenchu2::discs::open(Edition::Europe) {
+            match Self::load(&europe, resource) {
+                Ok(intro) => return Ok(intro),
+                Err(error) => eprintln!(
+                    "European introduction {resource} unavailable; using Japanese: {error}"
+                ),
+            }
+        }
+        Self::load(disc, resource)
+    }
+
+    pub fn seconds(&self) -> f64 {
+        f64::from(self.state.tick) * f64::from(self.narration_vblanks())
+            / f64::from(self.resources.edition.ticks_per_second() * 2)
+    }
+
+    fn narration_vblanks(&self) -> u32 {
+        if self.resources.edition == Edition::Europe {
+            3
+        } else {
+            4
+        }
     }
 
     pub fn step(&mut self, buttons: u16) -> bool {
         let mut start_audio = false;
-        self.vblanks += 2;
-        while self.state.phase != Phase::Finished && self.vblanks >= self.state.vblanks() {
-            self.vblanks -= self.state.vblanks();
+        let edition = self.resources.edition;
+        let rate = edition.ticks_per_second() * 2;
+        self.clock += rate;
+        while self.state.phase != Phase::Finished
+            && self.clock >= u32::from(self.state.regional_vblanks(edition)) * 30
+        {
+            self.clock -= u32::from(self.state.regional_vblanks(edition)) * 30;
             let previous = self.state.phase;
             let finished = self.audio.as_ref().is_none_or(|a| {
-                u64::from(self.state.tick) * u64::from(a.rate) >= a.frames.len() as u64 * 15
+                u64::from(self.state.tick) * u64::from(self.narration_vblanks()) * u64::from(a.rate)
+                    >= a.frames.len() as u64 * u64::from(rate)
             });
-            self.state.step(buttons, finished);
+            self.state
+                .step_regional(edition, regional_buttons(edition, buttons), finished);
             start_audio |= previous == Phase::Title && self.state.phase == Phase::Narration;
         }
         start_audio
@@ -156,7 +192,7 @@ pub struct Prologue {
     pub resources: frontend::Prologue,
     pub state: tenchu_core::tenchu2::introduction::Prologue,
     pub audio: Arc<Clip>,
-    vblanks: u8,
+    clock: u32,
     skip: bool,
 }
 
@@ -168,24 +204,60 @@ impl Prologue {
             resources,
             state: Default::default(),
             audio,
-            vblanks: 0,
+            clock: 0,
             skip: false,
         })
     }
 
+    pub fn load_preferred(disc: &Disc<impl ReadAt>, english: bool) -> Result<Self> {
+        if english && let Some(europe) = crate::tenchu2::discs::open(Edition::Europe) {
+            match Self::load(&europe) {
+                Ok(prologue) => return Ok(prologue),
+                Err(error) => eprintln!("European prologue unavailable; using Japanese: {error}"),
+            }
+        }
+        Self::load(disc)
+    }
+
+    fn vblanks(&self) -> u32 {
+        if self.resources.edition == Edition::Europe {
+            2
+        } else {
+            4
+        }
+    }
+
+    pub fn seconds(&self) -> f64 {
+        f64::from(self.state.tick) * f64::from(self.vblanks())
+            / f64::from(self.resources.edition.ticks_per_second() * 2)
+    }
+
     pub fn step(&mut self, buttons: u16, skip: bool) {
         self.skip |= skip;
-        self.vblanks += 2;
-        if self.vblanks >= 4 {
-            self.vblanks -= 4;
-            let finished = u64::from(self.state.tick) * u64::from(self.audio.rate)
-                >= self.audio.frames.len() as u64 * 15;
+        let edition = self.resources.edition;
+        let rate = edition.ticks_per_second() * 2;
+        self.clock += rate;
+        if self.clock >= self.vblanks() * 30 {
+            self.clock -= self.vblanks() * 30;
+            let finished =
+                u64::from(self.state.tick) * u64::from(self.vblanks()) * u64::from(self.audio.rate)
+                    >= self.audio.frames.len() as u64 * u64::from(rate);
             let buttons = if std::mem::take(&mut self.skip) {
                 8
             } else {
                 buttons
             };
-            self.state.step(buttons, finished);
+            self.state
+                .step_regional(edition, regional_buttons(edition, buttons), finished);
         }
+    }
+}
+
+fn regional_buttons(edition: Edition, buttons: u16) -> u16 {
+    // Presentation follows the selected disc; controls still belong to the JP campaign.
+    if edition == Edition::Europe {
+        (buttons & !0x6000) | ((buttons & 0x2000) << 1) | ((buttons & 0x4000) >> 1)
+    } else {
+        buttons
     }
 }

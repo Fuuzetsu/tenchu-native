@@ -91,9 +91,9 @@ fn introduction(
     columns: Option<&[Image]>,
     artwork: Arc<Artwork>,
 ) -> Arc<Frame> {
-    let mut canvas = Canvas::new(320);
-    canvas.frame = Some(Frame::new([320, 240], artwork));
     let resources = &intro.resources;
+    let mut canvas = Canvas::with_size([320, height(resources.edition)]);
+    canvas.frame = Some(Frame::new(canvas.size, artwork));
     if intro.state.frame.title {
         canvas.sprite(Sprite::new(&resources.subtitle, 0.0, 0.0).row(resources.section, 3));
         let h = resources.heading.size[1] / 3;
@@ -105,6 +105,16 @@ fn introduction(
                 h / 2,
             ]),
         );
+        if resources.edition == tenchu_assets::tenchu2::Edition::Europe {
+            canvas.sprite(
+                Sprite::new(&resources.heading, 0.0, 90.0 - h as f32 / 4.0).region([
+                    0,
+                    resources.section * h + h / 2,
+                    resources.heading.size[0],
+                    h / 2,
+                ]),
+            );
+        }
     } else if let Some(narration) = &resources.narration {
         canvas.sprite(Sprite::new(&narration.background, 0.0, 0.0));
         for &(index, x, intensity) in intro.state.frame.columns.iter().rev() {
@@ -133,8 +143,8 @@ fn prologue(
     columns: Option<&[Vec<Image>]>,
     artwork: Arc<Artwork>,
 ) -> Arc<Frame> {
-    let mut canvas = Canvas::new(320);
-    canvas.frame = Some(Frame::new([320, 240], artwork));
+    let mut canvas = Canvas::with_size([320, height(intro.resources.edition)]);
+    canvas.frame = Some(Frame::new(canvas.size, artwork));
     canvas.sprite(Sprite::new(&intro.resources.background, 0.0, 0.0));
     for &(index, x, intensity) in intro.state.frame.columns.iter().rev() {
         let sheet = usize::from(index >= 16);
@@ -151,6 +161,14 @@ fn prologue(
     }
     canvas.fade((i32::from(intro.state.frame.fade) + 1) / 2);
     Arc::new(canvas.frame.unwrap())
+}
+
+fn height(edition: tenchu_assets::tenchu2::Edition) -> usize {
+    if edition == tenchu_assets::tenchu2::Edition::Europe {
+        256
+    } else {
+        240
+    }
 }
 
 fn column(

@@ -45,6 +45,115 @@ fn capture(
 }
 
 #[test]
+#[ignore = "requires JP/EU discs, TENCHU2_NARRATION_REVIEW and GPU; matched regional title halves, PAL background and narration column captures"]
+fn regional_narration_artwork_uses_the_source_layout() {
+    use tenchu_assets::tenchu2::Edition;
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU2_NARRATION_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let instance = wgpu::Instance::new(&Default::default());
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+    let mut renderer = pollster::block_on(Renderer::new(
+        &adapter,
+        wgpu::TextureFormat::Rgba8Unorm,
+        [960, 720],
+        &Default::default(),
+    ))
+    .unwrap();
+    let mut settings = Settings::default();
+    settings.graphics.asset_pack = false;
+    settings.sharp_text = false;
+    let mut receipt = Vec::new();
+    for (region, variable) in [("jp", "TENCHU2_DISC"), ("eu", "TENCHU2_EU_DISC")] {
+        let disc = crate::source::open_disc(std::env::var_os(variable).unwrap().as_ref()).unwrap();
+        let mut cases = Vec::new();
+        for resource in [2, 3, 4] {
+            let mut intro = native::film::Introduction::load(&disc, resource).unwrap();
+            for _ in 0..257 {
+                intro.state.step_regional(intro.resources.edition, 0, false);
+            }
+            assert!(intro.state.frame.title);
+            assert_eq!(intro.state.frame.fade, 0);
+            cases.push((
+                format!("{region}-chapter-{resource}"),
+                Content::Introduction(Box::new(intro)),
+            ));
+        }
+        let mut intro = native::film::Introduction::load(&disc, 2).unwrap();
+        for _ in 0..712 {
+            intro.state.step_regional(intro.resources.edition, 0, false);
+        }
+        assert_eq!(intro.state.tick, 200);
+        cases.push((
+            format!("{region}-narration-200"),
+            Content::Introduction(Box::new(intro)),
+        ));
+        let mut prologue = native::film::Prologue::load(&disc).unwrap();
+        for _ in 0..200 {
+            prologue
+                .state
+                .step_regional(prologue.resources.edition, 0, false);
+        }
+        cases.push((
+            format!("{region}-prologue-200"),
+            Content::Prologue(Box::new(prologue)),
+        ));
+        for (name, content) in cases {
+            let before = state(&content);
+            let mut drawing =
+                ContentDrawing::new(&content, &settings.graphics, &mut renderer).unwrap();
+            drawing
+                .update(&content, &mut renderer, &Default::default(), &settings)
+                .unwrap();
+            let (ContentDrawing::Introduction(frame) | ContentDrawing::Prologue(frame)) = &drawing
+            else {
+                unreachable!()
+            };
+            if name.contains("chapter") {
+                let Content::Introduction(intro) = &content else {
+                    unreachable!()
+                };
+                assert_eq!(
+                    frame.frame.draws.len(),
+                    if intro.resources.edition == Edition::Europe {
+                        3
+                    } else {
+                        2
+                    }
+                );
+            }
+            if name.contains("narration") {
+                let vertices: &[f32] = bytemuck::cast_slice(&frame.frame.vertices[..6]);
+                let stride = std::mem::size_of::<crate::frontend::draw::GpuVertex>() / 4;
+                let positions: Vec<_> = vertices
+                    .chunks_exact(stride)
+                    .map(|v| [v[0], v[1]])
+                    .collect();
+                assert_eq!(
+                    positions,
+                    [
+                        [-1.0, 1.0],
+                        [1.0, 1.0],
+                        [1.0, -1.0],
+                        [-1.0, 1.0],
+                        [1.0, -1.0],
+                        [-1.0, -1.0]
+                    ]
+                );
+            }
+            let path = output.join(format!("{name}.png"));
+            capture(&mut drawing, &content, &mut renderer, &path);
+            assert_eq!(state(&content), before);
+            receipt.push(serde_json::json!({"name":name,"path":path,"settings":"Original; asset pack off; sharp text off", "state":match &content {Content::Introduction(i) => &i.state.frame, Content::Prologue(p) => &p.state.frame, _ => unreachable!()}}));
+        }
+    }
+    std::fs::write(
+        output.join("captures.json"),
+        serde_json::to_vec_pretty(&receipt).unwrap(),
+    )
+    .unwrap();
+}
+
+#[test]
 #[ignore = "requires TENCHU2_DISC, TENCHU2_ASSET_PACK, TENCHU2_UI_REVIEW and GPU; HD menus, both button conventions, paused rebuilds and exact original restoration"]
 fn native_hd_interface_restores_original_and_preserves_state() {
     let disc =

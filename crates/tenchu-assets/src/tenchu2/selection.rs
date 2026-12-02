@@ -62,17 +62,24 @@ pub(super) fn executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
     if Edition::detect(disc)? != Edition::Japan {
         return Err("Native Tenchu 2 menus require the Japanese disc".into());
     }
+    regional_executable(disc).map(|(_, bytes)| bytes)
+}
+
+pub(super) fn regional_executable(disc: &Disc<impl ReadAt>) -> Result<(Edition, Vec<u8>)> {
+    let edition = Edition::detect(disc)?;
     let entry = disc.find("TENCHU2/MENU.EXE")?;
     if entry.size > 2 * 1024 * 1024 {
         return Err("Excessive Tenchu 2 menu executable size".into());
     }
     let bytes = disc.file(&entry).read(0, entry.size as usize)?;
-    if format!("{:x}", Sha256::digest(&bytes))
-        != "11ce0de09c116e1efc6b22bba13844953f45a65693dca09a11edba7989aa77a8"
-    {
-        return Err("Unsupported Japanese Tenchu 2 MENU.EXE revision".into());
+    let expected = match edition {
+        Edition::Japan => "11ce0de09c116e1efc6b22bba13844953f45a65693dca09a11edba7989aa77a8",
+        Edition::Europe => "0fa5e5de3e77aafba47c50fa5d61bd0f6f2327387da3d4fd88f5fd171652f82f",
+    };
+    if format!("{:x}", Sha256::digest(&bytes)) != expected {
+        return Err(format!("Unsupported {} MENU.EXE revision", edition.name()));
     }
-    Ok(bytes)
+    Ok((edition, bytes))
 }
 
 impl Rules {

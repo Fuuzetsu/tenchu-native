@@ -760,12 +760,12 @@ impl Application {
             if let Some(enabled) = action.english_cinematics {
                 self.menu
                     .notice(match self.session.set_english_cinematics(enabled) {
-                        Ok(()) => {
-                            "Cutscene language saved; applies to the next scene or campaign movie."
-                                .into()
-                        }
-                        Err(error) => error,
-                    });
+                    Ok(()) => {
+                        "Cutscene language saved; applies to the next scene, movie or narration."
+                            .into()
+                    }
+                    Err(error) => error,
+                });
             }
             save_diagnostics = action.save_diagnostics;
             export_unarmed = action.export_unarmed;

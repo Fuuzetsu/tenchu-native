@@ -221,7 +221,7 @@ pub fn show(
                             action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
-                            if ui.button("Combat sounds…").clicked() { menu.combat_sounds.open(); }
+                            if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(); }
                             if ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)

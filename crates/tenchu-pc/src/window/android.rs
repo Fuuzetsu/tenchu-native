@@ -13,11 +13,13 @@ impl Application {
                 return Ok(());
             };
             match response.kind.as_str() {
-                "combat-block" | "combat-clash" => {
+                "combat-block" | "combat-clash" | "native-music" => {
                     let sound = if response.kind == "combat-block" {
-                        tenchu_assets::audio::voice::CombatSound::Block
+                        crate::audio::replacements::Slot::Block
+                    } else if response.kind == "combat-clash" {
+                        crate::audio::replacements::Slot::Clash
                     } else {
-                        tenchu_assets::audio::voice::CombatSound::Clash
+                        crate::audio::replacements::Slot::NativeMusic
                     };
                     let editor = if let Some(native) = &mut self.native_tenchu2 {
                         &mut native.menu.panel.combat_sounds

@@ -75,6 +75,13 @@ impl<S> Playback<S> {
 }
 
 impl Content {
+    pub(super) fn background_music(&self) -> bool {
+        matches!(self, Self::Gameplay(session)
+            if session.gaisen.is_none()
+                && !session.cinematic()
+                && session.world.actors[session.world.player].actor.health > 0)
+    }
+
     pub fn feedback(&self) -> Option<&tenchu_core::tenchu2::feedback::Feedback> {
         match self {
             Self::Gameplay(session) if !session.cinematic() => Some(&session.feedback),
@@ -180,6 +187,13 @@ impl Content {
             }
             _ => {}
         }
+        output.send(Command::BackgroundMusic(
+            self.background_music(),
+            match self {
+                Self::Gameplay(session) => Some(f64::from(session.world.tick) / 30.0),
+                _ => None,
+            },
+        ));
     }
 
     fn controls(

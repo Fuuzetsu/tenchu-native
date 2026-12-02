@@ -20,7 +20,7 @@ thread_local! {
 
 #[derive(Clone, Copy)]
 pub enum Kind {
-    CombatSound(tenchu_assets::audio::voice::CombatSound),
+    CombatSound(crate::audio::replacements::Slot),
     Recording,
     Unarmed,
     Studio,

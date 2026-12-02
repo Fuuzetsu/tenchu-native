@@ -1,5 +1,6 @@
 use super::*;
 use crate::level_editor::custom::tests::wav;
+use tenchu_assets::audio::voice::CombatSound;
 
 #[test]
 fn combat_presentation_metadata_preserves_the_legacy_voice_checkpoint_layout() {
@@ -64,6 +65,7 @@ fn combat_sound_store_retains_owned_files_and_disc_fallbacks() {
     let mut sounds = Replacements {
         block: Some(sound("Block.wav")),
         clash: Some(sound("Clash.wav")),
+        native_music: Some(sound("Theme.wav")),
     };
     sounds.save(&path).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -73,7 +75,16 @@ fn combat_sound_store_retains_owned_files_and_disc_fallbacks() {
     for clip in sounds.clips().into_iter().flatten() {
         assert_eq!((clip.rate, clip.frames.len()), (8000, 800));
     }
-    sounds.set(CombatSound::Block, None);
+    assert_eq!(sounds.native_music().unwrap().frames.len(), 800);
+    let mut legacy = json.clone();
+    legacy.as_object_mut().unwrap().remove("native_music");
+    std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    let (loaded, notice) = Replacements::load(&path);
+    assert!(notice.is_none());
+    assert!(loaded.native_music().is_none());
+    assert_eq!(loaded.block, sounds.block);
+    assert_eq!(loaded.clash, sounds.clash);
+    sounds.set(Slot::Block, None);
     sounds.save(&path).unwrap();
     assert_eq!(Replacements::load(&path), (sounds.clone(), None));
     assert!(sounds.clips()[0].is_none());
@@ -89,6 +100,7 @@ fn corrupt_or_unavailable_combat_sound_store_uses_the_disc() {
     let sounds = Replacements {
         block: Some(sound("Block.wav")),
         clash: None,
+        native_music: None,
     };
     sounds.save(&path).unwrap();
     let valid: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();

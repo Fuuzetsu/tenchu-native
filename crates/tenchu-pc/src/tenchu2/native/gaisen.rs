@@ -383,5 +383,6 @@ mod tests {
             ));
             assert!(audio.current.is_none() && audio.clip.is_none());
         }
+        assert!(!super::super::campaign::Content::Gameplay(Box::new(session)).background_music());
     }
 }

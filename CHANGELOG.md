@@ -17,11 +17,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   counter when **Stow blades for unarmed kills** is enabled. Restore the drawn
   appearance after the execution; source timing, damage and weapon state are unchanged.
 
-- Add **F1 → General → Combat sounds** to import your own block and weapon-clash
+- Add **F1 → General → Custom audio** to import your own block and weapon-clash
   audio for players and enemies in T1 and native T2. Each sound can be previewed
   or restored to the disc version; original event timing, sound channels,
   spatial levels and volume/pause controls are retained. Local audio preferences
   are independent of graphical presets and compatible with existing saves.
+- Add an optional own-file background theme for native T2 in **Custom audio**.
+  Loop during ordinary gameplay, yielding to authored music and streamed speech. Menus,
+  story scenes, death and imported T1 stages retain their audio; pause, music
+  volume and restored scene time are respected. Disc audio remains the default.
 - Custom player bodies can opt into ambient shading, retaining curved surface
   detail in shadow under dynamic lighting. Existing packs and Original are unchanged.
 - Custom skinned player models can supply per-joint inverse bind transforms,

@@ -4314,3 +4314,21 @@ T1 hero demos and off defaults in Original/Modern High/Ultra remain in use.
 No new source-game code or assets were imported; the previously reviewed T1
 `MOTION.C`, research actor/equipment code and viewer weapon mounts remain the
 references for the unchanged T1 adapter. All sibling repositories are read-only.
+
+## Optional native T2 background music (2026-12-02)
+
+Reuses the existing bounded Symphonia importer, local atomic audio preferences,
+scalar mixer and native content/transport lifecycle. The original JP cue table,
+`Music::step` boss/death scheduler, source channel allocation and tutorial/story
+tracks remain unchanged. The mixer adds a separate optional loop behind authored
+XA playback; its host presentation clock continues while a source cue has
+priority, pauses with the existing music preference and seeks from the restored
+30Hz scene tick. It never advances gameplay or estimates original frame costs.
+
+The existing source scheduling references in `tenchu-2-decomp` and read-only T1
+`AUDIO.C`/`MOTION.C` remain the references for disc fallback. The research
+repository's campaign audio replay tooling and viewer asset readers remain
+unchanged; no separate playback/capture framework is introduced. No source-game
+code, assets or generated audio were imported. Modern High/Ultra and Original
+remain independent of user-owned audio;
+the demo catalog keeps its existing disc-backed soundtracks.

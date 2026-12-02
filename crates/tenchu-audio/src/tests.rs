@@ -4,6 +4,84 @@ use tenchu_assets::audio::{
     bank::{Program, Tone},
 };
 
+#[test]
+fn background_music_loops_yields_to_authored_audio_and_obeys_pause_preview_and_seek() {
+    let background = Arc::new(Clip {
+        rate: 8000,
+        frames: vec![[1000, -1000], [2000, -2000], [3000, -3000]],
+    });
+    let source = Arc::new(Clip {
+        rate: 8000,
+        frames: vec![[4000; 2], [5000; 2]],
+    });
+    let mut mixer = Mixer::new(8000);
+    mixer.volume = 1.0;
+    mixer.music_volume = 0.5;
+    mixer.effects_volume = 0.0;
+    mixer.background_music(Some(background.clone()));
+    assert_eq!(mixer.frame(), [0.0; 2]);
+    mixer.background_active(true, Some(1.0 / 8000.0));
+    let scaled = |values: [i16; 2]| values.map(|n| f32::from(n) / 65536.0);
+    assert_eq!(mixer.frame(), scaled([2000, -2000]));
+    mixer.music(Some(source.clone()), false);
+    assert_eq!(mixer.frame(), scaled([4000; 2]));
+    assert_eq!(mixer.frame(), scaled([5000; 2]));
+    assert_eq!(mixer.frame(), scaled([2000, -2000]));
+    mixer.paused = true;
+    let time = mixer.background_seconds;
+    for _ in 0..8000 {
+        assert_eq!(mixer.frame(), [0.0; 2]);
+    }
+    assert_eq!(mixer.background_seconds, time);
+    mixer.music_while_paused = true;
+    assert_eq!(mixer.frame(), scaled([3000, -3000]));
+    mixer.preview(Some(source));
+    assert_eq!(mixer.frame(), scaled([4000; 2]));
+    assert_eq!(mixer.frame(), scaled([5000; 2]));
+    assert_eq!(mixer.frame(), scaled([3000, -3000]));
+    mixer.clear_effects();
+    assert_eq!(mixer.frame(), [0.0; 2]);
+    mixer.background_active(true, Some(0.0));
+    assert_eq!(mixer.frame(), scaled([1000, -1000]));
+    // Re-importing preferences or removing/reinstalling the file keeps the
+    // presentation clock rather than restarting the background after an edit.
+    mixer.background_music(None);
+    assert_eq!(mixer.frame(), [0.0; 2]);
+    mixer.background_music(Some(background));
+    assert_eq!(mixer.frame(), scaled([3000, -3000]));
+    mixer.background_active(true, Some(1.0));
+    mixer.stereo = false;
+    assert_eq!(mixer.frame(), [0.0; 2]);
+    mixer.background_active(true, Some(f64::INFINITY));
+    mixer.stereo = true;
+    assert_eq!(mixer.frame(), scaled([1000, -1000]));
+}
+
+#[test]
+fn disabled_background_music_preserves_source_pcm_at_both_device_rates() {
+    for rate in [44100, 48000] {
+        let mut original = Mixer::new(rate);
+        let mut configured = Mixer::new(rate);
+        let bank = bank(Some(14));
+        let clip = Arc::new(Clip {
+            rate: 37800,
+            frames: vec![[2000, -4000]; 1000],
+        });
+        configured.background_music(Some(clip.clone()));
+        for mixer in [&mut original, &mut configured] {
+            mixer.set_bank(bank.clone());
+            mixer.play(0, 70, 95);
+            mixer.music(Some(clip.clone()), true);
+        }
+        for frame in 0..rate {
+            for mixer in [&mut original, &mut configured] {
+                mixer.paused = (100..700).contains(&frame);
+            }
+            assert_eq!(configured.frame(), original.frame());
+        }
+    }
+}
+
 fn bank(loop_start: Option<usize>) -> Arc<Bank> {
     Arc::new(Bank {
         volume: 127,

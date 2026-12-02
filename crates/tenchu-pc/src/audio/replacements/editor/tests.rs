@@ -11,24 +11,23 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
     let mut editor = Editor::default();
     editor.open();
     editor
-        .import_bytes(
-            CombatSound::Block,
-            "Own block.wav".into(),
-            wav(),
-            Some(&output),
-        )
+        .import_bytes(Slot::Block, "Own block.wav".into(), wav(), Some(&output))
         .unwrap();
     assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
     assert!(matches!(
         receiver.recv().unwrap(),
         Command::CombatSounds([Some(_), None])
     ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BackgroundTrack(None)
+    ));
     let before = std::fs::read(&path).unwrap();
     let sounds = editor.sounds.clone();
     assert!(
         editor
             .import_bytes(
-                CombatSound::Block,
+                Slot::Block,
                 "broken.mp3".into(),
                 b"bad".to_vec(),
                 Some(&output)
@@ -42,7 +41,7 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
     let backup = path.with_extension("backup");
     std::fs::rename(&path, &backup).unwrap();
     std::fs::create_dir(&path).unwrap();
-    editor.apply(Event::Remove(CombatSound::Block), Some(&output));
+    editor.apply(Event::Remove(Slot::Block), Some(&output));
     assert!(!editor.notice.is_empty());
     assert_eq!(editor.sounds, sounds);
     assert!(receiver.try_recv().is_err());
@@ -50,24 +49,57 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
     std::fs::rename(&backup, &path).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), before);
     editor
-        .import_bytes(CombatSound::Clash, "Own clash.wav".into(), wav(), None)
+        .import_bytes(Slot::Clash, "Own clash.wav".into(), wav(), None)
         .unwrap();
     assert_eq!(load().0, editor.sounds);
     assert!(load().0.clips().iter().all(Option::is_some));
-    editor.apply(Event::Preview(CombatSound::Block), Some(&output));
+    editor.apply(Event::Preview(Slot::Block), Some(&output));
     assert!(matches!(
         receiver.recv().unwrap(),
         Command::Clip(_, 127, 64, true)
     ));
-    editor.apply(Event::Remove(CombatSound::Block), Some(&output));
+    editor.apply(Event::Remove(Slot::Block), Some(&output));
     assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
     assert!(matches!(
         receiver.recv().unwrap(),
         Command::CombatSounds([None, Some(_)])
     ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BackgroundTrack(None)
+    ));
     assert_eq!(load().0, editor.sounds);
-    editor.apply(Event::Remove(CombatSound::Clash), None);
+    editor.apply(Event::Remove(Slot::Clash), None);
     assert_eq!(load().0, Replacements::default());
+    editor
+        .import_bytes(Slot::NativeMusic, "Theme.wav".into(), wav(), Some(&output))
+        .unwrap();
+    assert!(load().0.native_music().is_some());
+    assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::CombatSounds([None, None])
+    ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BackgroundTrack(Some(_))
+    ));
+    editor.apply(Event::Preview(Slot::NativeMusic), Some(&output));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::Preview(Some(_))
+    ));
+    editor.apply(Event::Remove(Slot::NativeMusic), Some(&output));
+    assert_eq!(load().0, Replacements::default());
+    assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::CombatSounds([None, None])
+    ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BackgroundTrack(None)
+    ));
     std::fs::remove_file(path).unwrap();
 }
 
@@ -94,7 +126,7 @@ fn labels(output: egui::FullOutput) -> String {
 }
 
 #[test]
-fn combat_sound_panel_exposes_both_slots_and_original_fallback_in_shared_settings() {
+fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
     use crate::settings::{overlay, runtime::Runtime};
     for runtime in [Runtime::Gaisen, Runtime::Tenchu2] {
         let ctx = egui::Context::default();
@@ -130,7 +162,7 @@ fn combat_sound_panel_exposes_both_slots_and_original_fallback_in_shared_setting
                 );
             }));
         }
-        assert!(text.contains("Combat sounds…"));
+        assert!(text.contains("Custom audio…"));
         for size in [
             egui::vec2(960.0, 720.0),
             egui::vec2(540.0, 960.0),
@@ -163,6 +195,7 @@ fn combat_sound_panel_exposes_both_slots_and_original_fallback_in_shared_setting
             }
             assert!(text.contains("Blocked strike"));
             assert!(text.contains("Weapon clash"));
+            assert!(text.contains("Native T2 background music"));
             assert!(text.contains("Original disc sound"));
         }
         let (page, row) = (menu.page, menu.row);

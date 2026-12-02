@@ -6,9 +6,9 @@ mod tests;
 
 #[derive(Clone, Copy)]
 pub enum Event {
-    Import(CombatSound),
-    Remove(CombatSound),
-    Preview(CombatSound),
+    Import(Slot),
+    Remove(Slot),
+    Preview(Slot),
     Stop,
 }
 
@@ -34,16 +34,23 @@ impl Editor {
             egui::ScrollArea::vertical()
                 .max_height((ctx.screen_rect().height() - 96.0).max(120.0))
                 .show(ui, |ui| {
-                    ui.heading("Combat sounds");
+                    ui.heading("Custom audio");
                     ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
                     for (sound, label) in [
-                        (CombatSound::Block, "Blocked strike"),
-                        (CombatSound::Clash, "Weapon clash"),
+                        (Slot::Block, "Blocked strike"),
+                        (Slot::Clash, "Weapon clash"),
+                        (Slot::NativeMusic, "Native T2 background music"),
                     ] {
+                        if sound == Slot::NativeMusic && cfg!(target_arch = "wasm32") {
+                            continue;
+                        }
                         ui.separator();
                         ui.strong(label);
                         let asset = self.sounds.asset(sound);
                         ui.label(asset.as_ref().map_or("Original disc sound", |a| &a.name));
+                        if sound == Slot::NativeMusic {
+                            ui.small("Loops during normal native T2 play. Authored music and voices take priority; menus, cutscenes, death and imported T1 stages keep their own audio.");
+                        }
                         if let Some(asset) = asset {
                             ui.weak(asset.description());
                         }
@@ -60,7 +67,7 @@ impl Editor {
                         });
                     }
                     ui.separator();
-                    ui.weak("WAV, Ogg/Vorbis, MP3 or FLAC · up to 32 MiB per file · mono/stereo, 8–96 kHz. Plays once with normal effect volume, spatial levels and pause behavior.");
+                    ui.weak("WAV, Ogg/Vorbis, MP3 or FLAC · up to 32 MiB per file · mono/stereo, 8–96 kHz. Combat sounds play once with normal spatial levels. Music loops with the music volume and pause controls.");
                     ui.weak("Files are copied into your local audio preferences. These choices apply to current playback, including loaded saves and replays; graphical presets do not change them.");
                     if !self.notice.is_empty() {
                         ui.label(&self.notice);
@@ -98,7 +105,11 @@ impl Editor {
                     if let Some(clip) = clip
                         && let Some(output) = output
                     {
-                        output.send(Command::Clip(clip, 127, 64, true));
+                        output.send(if sound == Slot::NativeMusic {
+                            Command::Preview(Some(clip))
+                        } else {
+                            Command::Clip(clip, 127, 64, true)
+                        });
                     }
                 }),
             Event::Stop => {
@@ -118,6 +129,7 @@ impl Editor {
         if let Some(output) = output {
             output.send(Command::Preview(None));
             output.send(Command::CombatSounds(sounds.clips()));
+            output.send(Command::BackgroundTrack(sounds.native_music()));
         }
         self.sounds = sounds;
         Ok(())
@@ -125,7 +137,7 @@ impl Editor {
 
     pub fn import_bytes(
         &mut self,
-        sound: CombatSound,
+        sound: Slot,
         name: String,
         bytes: Vec<u8>,
         output: Option<&Output>,
@@ -137,19 +149,14 @@ impl Editor {
             self.install(sounds, output)
         })();
         self.notice = match &result {
-            Ok(()) => "Custom sound installed. Restore disc sound to remove it.".into(),
+            Ok(()) => "Custom audio installed. Restore disc sound to remove it.".into(),
             Err(error) => error.clone(),
         };
         result
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn import_path(
-        &mut self,
-        sound: CombatSound,
-        path: &Path,
-        output: Option<&Output>,
-    ) -> Result<()> {
+    pub fn import_path(&mut self, sound: Slot, path: &Path, output: Option<&Output>) -> Result<()> {
         use std::io::Read;
         let result = (|| {
             let mut bytes = Vec::new();
@@ -171,11 +178,11 @@ impl Editor {
         result
     }
 
-    fn import(&mut self, sound: CombatSound, output: Option<&Output>) -> Result<()> {
+    fn import(&mut self, sound: Slot, output: Option<&Output>) -> Result<()> {
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         {
             let Some(path) = rfd::FileDialog::new()
-                .set_title("Import your combat sound")
+                .set_title("Import your audio")
                 .add_filter("Audio", &["wav", "ogg", "mp3", "flac"])
                 .pick_file()
             else {
@@ -187,8 +194,9 @@ impl Editor {
         let _ = output;
         #[cfg(target_os = "android")]
         return crate::android::import(match sound {
-            CombatSound::Block => "combat-block",
-            CombatSound::Clash => "combat-clash",
+            Slot::Block => "combat-block",
+            Slot::Clash => "combat-clash",
+            Slot::NativeMusic => "native-music",
         });
         #[cfg(target_arch = "wasm32")]
         crate::web::recording::start(crate::web::recording::Kind::CombatSound(sound))

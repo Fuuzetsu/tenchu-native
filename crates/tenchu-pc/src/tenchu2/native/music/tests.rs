@@ -593,3 +593,57 @@ fn native_boss_music_survives_story_transitions_and_restores() {
         Some(Command::Music(None, false))
     ));
 }
+
+#[test]
+#[ignore = "requires TENCHU2_DISC; native background music follows content, death, rewind preview and restored scene time without changing state"]
+fn native_background_music_follows_content_and_restored_time() {
+    use super::super::transport::Transport;
+    let mut playback = start(9);
+    for _ in 0..43 {
+        playback.step(0).unwrap();
+    }
+    let saved = playback.capture_state().unwrap();
+    let seconds = f64::from(session(&mut playback).world.tick) / 30.0;
+    let (output, receiver) = Output::recording();
+    playback.content.resume_audio(&output);
+    let commands: Vec<_> = receiver.try_iter().collect();
+    assert!(
+        matches!(commands.last(), Some(Command::BackgroundMusic(true, Some(t))) if *t == seconds)
+    );
+    assert_eq!(playback.capture_state().unwrap(), saved);
+    let current = session(&mut playback);
+    current.world.actors[current.world.player].actor.health = 0;
+    playback.content.start_audio(&output);
+    assert!(matches!(
+        receiver.try_iter().last(),
+        Some(Command::BackgroundMusic(false, _))
+    ));
+    playback.restore_state(&saved).unwrap();
+    let mut transport = Transport::default();
+    transport.restored(&mut playback, Some(&output));
+    assert!(
+        receiver
+            .try_iter()
+            .any(|c| matches!(c, Command::BackgroundMusic(true, Some(t)) if t == seconds))
+    );
+    assert_eq!(playback.capture_state().unwrap(), saved);
+    transport.preview(&mut playback, Some(&output));
+    assert!(matches!(
+        receiver.try_iter().last(),
+        Some(Command::BackgroundMusic(false, _))
+    ));
+    assert_eq!(playback.capture_state().unwrap(), saved);
+    transport.restored(&mut playback, Some(&output));
+    assert!(matches!(
+        receiver.try_iter().last(),
+        Some(Command::BackgroundMusic(true, _))
+    ));
+    assert_eq!(playback.capture_state().unwrap(), saved);
+    for content in [start(10).content, Content::Failed, Content::Complete] {
+        content.start_audio(&output);
+        assert!(matches!(
+            receiver.try_iter().last(),
+            Some(Command::BackgroundMusic(false, _))
+        ));
+    }
+}

@@ -2207,7 +2207,7 @@ An unavailable audio device is reported without preventing play. Linux uses
 PulseAudio/PipeWire's PulseAudio service when available, with ALSA as fallback.
 Set `TENCHU_AUDIO_TRACE=1` to log music/dialogue requests and decoded clips.
 
-**F1 → General → Combat sounds…** accepts your own replacements for **Blocked
+**F1 → General → Custom audio…** accepts your own replacements for **Blocked
 strike** and **Weapon clash**, for both players and enemies in T1 and native T2.
 Import WAV, Ogg/Vorbis, MP3 or FLAC, preview the selected file, or choose **Restore
 disc sound** separately for each event. The importer accepts mono/stereo audio
@@ -2226,8 +2226,21 @@ These are current playback preferences shared across campaigns, saved games and
 replays. Original and Modern graphics presets do not select them. Existing save
 formats remain unchanged: a T1 block event already queued inside a saved state
 uses its disc sound once on restore; newly simulated blocks use the selection.
-Native campaign music/voice replacement and arbitrary effect mappings remain
-separate work.
+Replacing individual authored campaign cues or voices and mapping arbitrary
+effects remain separate work.
+
+The same panel offers **Native T2 background music** on desktop and Android.
+Import one owned audio file to loop during normal native T2 gameplay. Authored
+boss music, tutorial speech and other streamed cues take priority; the background
+continues its playhead silently until they finish. Menus, story scenes, death and
+T1 stages under T2 rules keep their own audio. The F6 scenery sandbox retains its
+separate theme selection. **Restore disc sound** removes the added background.
+
+The theme follows Music volume, stereo and **Music while paused**. Fast-forward
+and rewind previews mute it with the other audio. Loading a save or returning from rewind
+seeks the current file using the restored scene tick; user audio preferences stay
+local and are not embedded in gameplay saves. Preview uses the music volume and
+stops when the panel closes. Graphical presets do not enable or replace the theme.
 
 The quick launcher lets you choose character, difficulty, mission and layout. Results
 show the original score/rank, award items and update each character's records.

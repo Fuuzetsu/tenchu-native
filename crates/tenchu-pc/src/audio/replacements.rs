@@ -4,18 +4,24 @@ pub(crate) use editor::{Editor, Event};
 use crate::level_editor::custom::{Asset, FILE_LIMIT, Kind};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Arc};
-use tenchu_assets::{
-    Result,
-    audio::{stream::Clip, voice::CombatSound},
-};
+use tenchu_assets::{Result, audio::stream::Clip};
 
 const VERSION: u32 = 1;
-const STORE_LIMIT: usize = 2 * FILE_LIMIT.div_ceil(3) * 4 + 4096;
+const STORE_LIMIT: usize = 3 * FILE_LIMIT.div_ceil(3) * 4 + 4096;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Slot {
+    Block,
+    Clash,
+    NativeMusic,
+}
 
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Replacements {
     block: Option<Arc<Asset>>,
     clash: Option<Arc<Asset>>,
+    #[serde(default)]
+    native_music: Option<Arc<Asset>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -26,17 +32,19 @@ struct Stored {
 }
 
 impl Replacements {
-    fn asset(&self, sound: CombatSound) -> &Option<Arc<Asset>> {
+    fn asset(&self, sound: Slot) -> &Option<Arc<Asset>> {
         match sound {
-            CombatSound::Block => &self.block,
-            CombatSound::Clash => &self.clash,
+            Slot::Block => &self.block,
+            Slot::Clash => &self.clash,
+            Slot::NativeMusic => &self.native_music,
         }
     }
 
-    fn set(&mut self, sound: CombatSound, asset: Option<Arc<Asset>>) {
+    fn set(&mut self, sound: Slot, asset: Option<Arc<Asset>>) {
         *match sound {
-            CombatSound::Block => &mut self.block,
-            CombatSound::Clash => &mut self.clash,
+            Slot::Block => &mut self.block,
+            Slot::Clash => &mut self.clash,
+            Slot::NativeMusic => &mut self.native_music,
         } = asset;
     }
 
@@ -44,8 +52,15 @@ impl Replacements {
         [&self.block, &self.clash].map(|asset| asset.as_ref().and_then(|a| a.clip().ok()))
     }
 
+    pub fn native_music(&self) -> Option<Arc<Clip>> {
+        self.native_music.as_ref().and_then(|a| a.clip().ok())
+    }
+
     fn validate(&self) -> Result<()> {
-        for asset in [&self.block, &self.clash].into_iter().flatten() {
+        for asset in [&self.block, &self.clash, &self.native_music]
+            .into_iter()
+            .flatten()
+        {
             super::theme::validate(asset)?;
         }
         Ok(())
@@ -62,7 +77,7 @@ impl Replacements {
             };
             let stored: Stored = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             if stored.version != VERSION {
-                return Err("Unsupported combat sound preferences".into());
+                return Err("Unsupported custom audio preferences".into());
             }
             stored.sounds.validate()?;
             Ok(stored.sounds)
@@ -72,7 +87,7 @@ impl Replacements {
             Err(error) => (
                 Self::default(),
                 Some(format!(
-                    "Custom combat sounds unavailable; using the disc sounds: {error}"
+                    "Custom audio unavailable; using the disc sounds: {error}"
                 )),
             ),
         }
@@ -86,7 +101,7 @@ impl Replacements {
         })
         .map_err(|e| e.to_string())?;
         if bytes.len() > STORE_LIMIT {
-            return Err("Combat sound preferences are too large".into());
+            return Err("Custom audio preferences are too large".into());
         }
         crate::storage::atomic_write(path, &bytes)
     }
@@ -101,7 +116,7 @@ fn read(path: &Path) -> std::io::Result<Vec<u8>> {
         .read_to_end(&mut bytes)?;
     if bytes.len() > STORE_LIMIT {
         return Err(std::io::Error::other(
-            "Combat sound preferences are too large",
+            "Custom audio preferences are too large",
         ));
     }
     Ok(bytes)
@@ -112,7 +127,7 @@ fn read(path: &Path) -> std::io::Result<Vec<u8>> {
     let bytes = crate::storage::read(path)?;
     if bytes.len() > STORE_LIMIT {
         return Err(std::io::Error::other(
-            "Combat sound preferences are too large",
+            "Custom audio preferences are too large",
         ));
     }
     Ok(bytes)

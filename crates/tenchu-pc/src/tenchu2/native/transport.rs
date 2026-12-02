@@ -109,6 +109,12 @@ impl Transport {
         {
             scene.audio.synchronize(output, accelerated, restart);
         }
+        if let Some(output) = output {
+            output.send(Command::BackgroundMusic(
+                !accelerated && playback.content.background_music(),
+                None,
+            ));
+        }
         self.generation = Some(playback.generation);
         self.accelerated = accelerated;
     }
@@ -155,6 +161,10 @@ impl Transport {
             && let Some(output) = output
         {
             update.play_audio(output, self.weather);
+            output.send(Command::BackgroundMusic(
+                playback.content.background_music(),
+                None,
+            ));
         }
         if changed {
             self.clock.discard_host_backlog();

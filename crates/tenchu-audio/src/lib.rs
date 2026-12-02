@@ -94,6 +94,9 @@ pub struct Mixer {
     voices: [Option<Effect>; 24],
     next_voice: usize,
     music: Option<Music>,
+    background_music: Option<Music>,
+    background_active: bool,
+    background_seconds: f64,
     preview: Option<Preview>,
     clips: Vec<ClipVoice>,
     thunder: [Option<thunder::Thunder>; 2],
@@ -118,6 +121,9 @@ impl Mixer {
             voices: std::array::from_fn(|_| None),
             next_voice: 0,
             music: None,
+            background_music: None,
+            background_active: false,
+            background_seconds: 0.0,
             preview: None,
             clips: Vec::new(),
             thunder: [None, None],
@@ -141,6 +147,7 @@ impl Mixer {
     }
 
     pub fn clear_effects(&mut self) {
+        self.background_active = false;
         self.voices = std::array::from_fn(|_| None);
         self.preview = None;
         self.clips.clear();
@@ -260,6 +267,34 @@ impl Mixer {
 
     pub fn music(&mut self, clip: Option<Arc<Clip>>, repeat: bool) {
         self.music = clip.and_then(|clip| Music::new(clip, self.rate, repeat));
+    }
+
+    pub fn background_music(&mut self, clip: Option<Arc<Clip>>) {
+        if match (&self.background_music, &clip) {
+            (None, None) => true,
+            (Some(music), Some(clip)) => Arc::ptr_eq(&music.clip, clip),
+            _ => false,
+        } {
+            return;
+        }
+        self.background_music = clip.and_then(|clip| Music::new(clip, self.rate, true));
+        if let Some(music) = &mut self.background_music {
+            music.position = self.background_seconds * f64::from(music.clip.rate);
+        }
+    }
+
+    pub fn background_active(&mut self, active: bool, seconds: Option<f64>) {
+        self.background_active = active;
+        if let Some(seconds) = seconds {
+            self.background_seconds = if seconds.is_finite() {
+                seconds.max(0.0)
+            } else {
+                0.0
+            };
+            if let Some(music) = &mut self.background_music {
+                music.position = self.background_seconds * f64::from(music.clip.rate);
+            }
+        }
     }
 
     pub fn preview(&mut self, clip: Option<Arc<Clip>>) {
@@ -407,6 +442,18 @@ impl Mixer {
                 }
             } else {
                 self.music = None;
+            }
+        }
+        if self.background_active && (!self.paused || self.music_while_paused) {
+            self.background_seconds += 1.0 / f64::from(self.rate);
+            if let Some(music) = &mut self.background_music
+                && let Some(frame) = music.frame()
+                && self.music.is_none()
+                && (!mute_music || preview.is_none())
+            {
+                for (out, sample) in output.iter_mut().zip(frame) {
+                    *out += sample * self.music_volume;
+                }
             }
         }
         if let Some(frame) = preview {

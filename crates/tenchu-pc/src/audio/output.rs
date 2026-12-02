@@ -27,6 +27,9 @@ pub enum Command {
     Music(Option<Arc<Clip>>, bool),
     Clip(Arc<Clip>, u8, u8, bool),
     CombatSounds([Option<Arc<Clip>>; 2]),
+    BackgroundTrack(Option<Arc<Clip>>),
+    #[cfg(not(target_arch = "wasm32"))]
+    BackgroundMusic(bool, Option<f64>),
     Preview(Option<Arc<Clip>>),
     PreviewEffect(i16),
     PreviewFrom(tenchu_assets::audio::voice::Sourced<Sound>),
@@ -81,6 +84,7 @@ impl Output {
             eprintln!("{notice}");
         }
         output.send(Command::CombatSounds(sounds.clips()));
+        output.send(Command::BackgroundTrack(sounds.native_music()));
         Ok(output)
     }
 
@@ -193,6 +197,11 @@ impl Playback {
                     self.mixer.play_clip(clip, volume, pan, preview)
                 }
                 Command::CombatSounds(sounds) => self.combat_sounds = sounds,
+                Command::BackgroundTrack(clip) => self.mixer.background_music(clip),
+                #[cfg(not(target_arch = "wasm32"))]
+                Command::BackgroundMusic(active, seconds) => {
+                    self.mixer.background_active(active, seconds);
+                }
                 Command::Preview(clip) => self.mixer.preview(clip),
                 Command::PreviewEffect(id) => self.mixer.preview_effect(id),
                 Command::PreviewFrom(event) => {

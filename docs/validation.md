@@ -1688,3 +1688,16 @@ never changes gameplay weapon state. Off/On geometry becomes identical on recove
 Existing T1 third-kill and legacy-setting fixtures cover the unchanged host path
 and default preferences. These are isolated optional-presentation fixtures, not
 ordinary-play recordings or retail pixel-parity claims.
+
+### Optional native T2 background theme
+
+`tenchu-audio`'s `background_music_loops_yields_to_authored_audio_and_obeys_pause_preview_and_seek`
+checks source-audio priority, looping, music gain/stereo, pause, preview, removal,
+reimport and restored playhead. `disabled_background_music_preserves_source_pcm_at_both_device_rates`
+compares unchanged disc music/effects at44.1/48kHz. The existing custom-audio
+storage and actual import tests cover the third slot and old two-slot preferences.
+`native_background_music_follows_content_and_restored_time` requires TENCHU2_DISC
+and checks native gameplay/death/story/menu transitions, rewind previews and saved
+state preservation through the existing transport. Boss/tutorial scheduling
+fixtures remain the source controls. These are isolated presentation checks, not
+ordinary-play parity or a claim that arbitrary user files fit a scene musically.

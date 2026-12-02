@@ -157,6 +157,7 @@ impl Application {
                 return Err("Preparing this savestate's language and audio; load again once the download finishes".into());
             }
         }
+        crate::sheathing::restore_impacts(&mut state.game, &self.assets)?;
         let reuse = rewind
             && self.settings.player_model == state.preferences.player_model
             && state.game.same_scene(&self.campaign.game);

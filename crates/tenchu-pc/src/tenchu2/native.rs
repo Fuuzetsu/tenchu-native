@@ -286,6 +286,7 @@ impl Session {
         let mut events = Output {
             player: self.world.player,
             feedback: &mut self.feedback,
+            bank: Some(&self.bank),
             #[cfg(not(target_arch = "wasm32"))]
             voice: self.models.voice.as_ref(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -478,9 +479,12 @@ fn gaisen_bank(
     Ok(bank)
 }
 
+const UNARMED_IMPACT_PROGRAM: usize = 128;
+
 struct Output<'a> {
     player: usize,
     feedback: &'a mut tenchu_core::tenchu2::feedback::Feedback,
+    bank: Option<&'a tenchu_assets::audio::bank::Bank>,
     voice: Option<&'a Arc<VoiceSet>>,
     death_voice_hero: Option<u8>,
     weapon_voice: Option<&'a Arc<VoiceSet>>,
@@ -603,7 +607,20 @@ impl Events for Output<'_> {
                 } else {
                     None
                 };
-                if let Some(voice) = voice {
+                if source.index == self.player
+                    && source.actor.unarmed_attack()
+                    && matches!(id, 4 | 5)
+                    && let Some(source) = self.bank.filter(|bank| {
+                        bank.programs
+                            .get(UNARMED_IMPACT_PROGRAM)
+                            .is_some_and(Option::is_some)
+                    })
+                {
+                    bank = Some((
+                        VoiceSet::extract(source, UNARMED_IMPACT_PROGRAM, Dialect::Tenchu2)?.bank,
+                        id,
+                    ));
+                } else if let Some(voice) = voice {
                     bank = Some((
                         voice.bank.clone(),
                         voice.cue(Dialect::Tenchu2, id, source.actor.health == 0) as u8,

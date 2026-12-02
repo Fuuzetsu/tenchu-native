@@ -22,7 +22,7 @@ pub struct Program {
     pub tones: Vec<Tone>,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bank {
     pub volume: u8,
     pub pan: u8,

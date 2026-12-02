@@ -4,6 +4,7 @@ use tenchu_assets::{executable::Character, motion::Clip};
 mod equipment;
 pub const SELECTED_WEAPON_VOICE: i16 = -1;
 pub const SELECTED_VOICE: i16 = -2;
+pub const UNARMED_VOICE: i16 = -3;
 
 pub struct Imported {
     pub voice: Option<std::sync::Arc<tenchu_assets::audio::voice::VoiceSet>>,

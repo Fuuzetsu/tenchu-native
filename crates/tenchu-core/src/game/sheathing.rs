@@ -434,6 +434,12 @@ impl Game {
                 .rest_yaw
                 .unwrap_or(moves.attacks[0].clip.bones[0][0].value[1]),
         );
+        if let Some(impacts) = &moves.impacts {
+            std::sync::Arc::make_mut(&mut self.mission.moveset_voices).insert(
+                super::moveset::UNARMED_VOICE,
+                std::sync::Arc::new(impacts.clone()),
+            );
+        }
         Ok(())
     }
 }

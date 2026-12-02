@@ -149,6 +149,7 @@ fn independent_equipment_and_voice_in_native_t2() {
             let mut output = Output {
                 player: owner,
                 feedback: &mut session.feedback,
+                bank: None,
                 voice: session.models.voice.as_ref(),
                 death_voice_hero: None,
                 weapon_voice: session.models.weapon_voice.as_ref(),
@@ -326,6 +327,7 @@ fn native_t2_uses_explicit_english_t1_voices() {
         let mut output = Output {
             player,
             feedback: &mut session.feedback,
+            bank: None,
             voice: session.models.voice.as_ref(),
             death_voice_hero: None,
             weapon_voice: session.models.weapon_voice.as_ref(),

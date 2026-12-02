@@ -1729,6 +1729,12 @@ chosen armed moveset. Turning the unarmed option off lets a kick finish; turning
 sheathing off entirely cancels it and clears its hitboxes. Try `unarmed-ayame`
 and `unarmed-rikimaru` for the Gaisen style.
 
+Unarmed impacts use fist sounds independently of the equipped weapon or selected
+voice. Native T2 and newly imported/exported T2 moves use Tatsumaru's original
+impact sounds. T1's Onikage style and older imports without audio use the available
+fist pack, falling back to Onikage's sounds. Reimport moves from your T2 disc to
+include Tatsumaru's impacts in a portable `.t2moves` export.
+
 **Default unarmed style** retains the shared choice. **Rikimaru unarmed style**,
 **Ayame unarmed style** and **Tatsumaru unarmed style** can override it separately;
 all start at **Follow default**. Choices follow the named campaign hero, shared

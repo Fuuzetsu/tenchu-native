@@ -2,6 +2,9 @@ use crate::math::Position;
 use crate::{Result, camera::Mode, game::Game, ids::ATTR_SUSPEND, math::Math};
 use tenchu_assets::audio::voice::{Dialect, Sourced};
 
+// Retain the attack's sound source when it ends before audio is presented.
+const UNARMED_IMPACT: i16 = 0x4000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sound {
     pub id: i16,
@@ -143,7 +146,11 @@ impl Voice {
     ) -> Self {
         Self {
             actor: actor.id,
-            id,
+            id: if actor.id == player.id && actor.unarmed_attack() && matches!(id, 4 | 5) {
+                id | UNARMED_IMPACT
+            } else {
+                id
+            },
             position: actor.position,
             listener: Listener::new(player.position, player.rotation[1], camera),
         }
@@ -204,13 +211,16 @@ impl Game {
         let mut sounds = Vec::new();
         for event in &self.intelligence.voices {
             let id = event.actor;
-            let mut sound = event.id;
+            let unarmed = event.id & UNARMED_IMPACT != 0;
+            let mut sound = event.id & !UNARMED_IMPACT;
             let Some(actor) = self.roster.actors.get(id).and_then(Option::as_ref) else {
                 continue;
             };
             let voice = (id == self.player_id)
                 .then(|| {
-                    let key = if sound <= 5 {
+                    let key = if unarmed {
+                        crate::game::moveset::UNARMED_VOICE
+                    } else if sound <= 5 {
                         crate::game::moveset::SELECTED_WEAPON_VOICE
                     } else {
                         crate::game::moveset::SELECTED_VOICE

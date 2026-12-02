@@ -9,7 +9,7 @@ pub enum Dialect {
     Tenchu2,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct VoiceSet {
     pub bank: Arc<Bank>,
     pub dialect: Dialect,
@@ -49,6 +49,73 @@ impl VoiceSet {
             dialect,
             weapon_cue_program: None,
         })
+    }
+
+    pub fn extract_impacts(source: &Bank, program: usize, dialect: Dialect) -> Result<Self> {
+        let mut program = source
+            .programs
+            .get(program)
+            .and_then(Option::as_ref)
+            .filter(|p| p.tones.len() == 16)
+            .ok_or("Missing unarmed impact sounds")?
+            .clone();
+        let mut samples = vec![super::adpcm::Sample {
+            frames: Vec::new(),
+            loop_start: None,
+        }];
+        for (id, tone) in program.tones.iter_mut().enumerate() {
+            if matches!(id, 4 | 5) {
+                samples.push(
+                    source
+                        .samples
+                        .get(tone.sample)
+                        .ok_or("Invalid unarmed impact sample")?
+                        .clone(),
+                );
+                tone.sample = samples.len() - 1;
+            } else {
+                tone.sample = 0;
+                tone.volume = 0;
+            }
+        }
+        let voice = Self {
+            bank: Arc::new(Bank {
+                volume: source.volume,
+                pan: source.pan,
+                programs: vec![Some(program)],
+                samples,
+            }),
+            dialect,
+            weapon_cue_program: None,
+        };
+        voice.validate_impacts()?;
+        Ok(voice)
+    }
+
+    pub fn validate_impacts(&self) -> Result<()> {
+        let bank = &self.bank;
+        let valid = bank.programs.len() == 1
+            && bank.samples.len() == 3
+            && bank.samples[0].frames.is_empty()
+            && self.weapon_cue_program.is_none()
+            && bank.programs[0].as_ref().is_some_and(|program| {
+                program.tones.len() == 16
+                    && program.tones.iter().enumerate().all(|(id, tone)| {
+                        if matches!(id, 4 | 5) {
+                            tone.sample == id - 3 && !bank.samples[tone.sample].frames.is_empty()
+                        } else {
+                            tone.sample == 0 && tone.volume == 0
+                        }
+                    })
+            })
+            && bank.samples.iter().all(|sample| {
+                sample.frames.len() <= 44100 * 5
+                    && sample.loop_start.is_none_or(|at| at < sample.frames.len())
+            });
+        if !valid {
+            return Err("Invalid unarmed impact sounds".into());
+        }
+        Ok(())
     }
 
     pub fn cue(&self, host: Dialect, id: u8, dead: bool) -> i16 {

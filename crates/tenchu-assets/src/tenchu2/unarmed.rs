@@ -67,6 +67,7 @@ pub fn import_wang(disc: &Disc<impl ReadAt>) -> Result<Moves> {
     let moves = Moves {
         format: "tenchu2-wang-xiaohai-v1".into(),
         attacks,
+        impacts: Some(super::audio::fist_impacts(disc)?),
         rest_yaw: Some(
             clips
                 .get(&idle)

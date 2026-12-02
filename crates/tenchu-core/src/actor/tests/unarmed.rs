@@ -74,6 +74,7 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
         let mut actions = std::collections::BTreeSet::new();
         let mut hit = false;
         let mut limbs = false;
+        let mut impacts = 0;
         for _ in 0..160 {
             let a = game.player();
             let button = if matches!(a.motion.action, MOT_ATTACK | MOT_ATTACK_SLASH2)
@@ -84,6 +85,12 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
                 0
             };
             game.step(button).unwrap();
+            for event in &game.intelligence.voices {
+                if event.actor == game.player_id && matches!(event.id & 15, 4 | 5) {
+                    assert_ne!(event.id & !15, 0, "unarmed hit lost its sound source");
+                    impacts += 1;
+                }
+            }
             let a = game.player();
             if a.unarmed_attack() {
                 actions.insert(a.motion.action);
@@ -112,6 +119,7 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
             hit && limbs,
             "hero {character}: hit={hit}, limb collision={limbs}"
         );
+        assert!(impacts > 0, "hero {character}: no unarmed impact sound");
         assert_eq!(game.player().motion.action, MOT_NORMAL);
         for part in [8, 11, 13, 14] {
             assert!(

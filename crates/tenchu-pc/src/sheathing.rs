@@ -20,6 +20,7 @@ pub(crate) fn preload(assets: &GameAssets<impl ReadAt>) -> Result<()> {
     for path in [NINJA_MOTIONS, ONIKAGE_MOTIONS] {
         assets.asset(path)?;
     }
+    onikage_impacts(assets)?;
     Ok(())
 }
 
@@ -135,6 +136,39 @@ pub(crate) fn onikage_attacks(
         .collect()
 }
 
+fn onikage_impacts(
+    assets: &GameAssets<impl ReadAt>,
+) -> Result<tenchu_assets::audio::voice::VoiceSet> {
+    use tenchu_assets::audio::{
+        bank::Bank,
+        voice::{Dialect, VoiceSet},
+    };
+    let exe = Executable::new(&assets.executable)?;
+    for stage in 0..11 {
+        if let Some(program) = exe.appearance(stage)?.iter().position(|&kind| kind == 0x87) {
+            let bank = Bank::load(assets, stage, 0, tenchu_assets::script::Language::Japanese)?;
+            return VoiceSet::extract_impacts(&bank, program + 6, Dialect::Gaisen);
+        }
+    }
+    Err("Missing Onikage impact sounds".into())
+}
+
+pub(crate) fn restore_impacts(game: &mut Game, assets: &GameAssets<impl ReadAt>) -> Result<()> {
+    let key = tenchu_core::game::moveset::UNARMED_VOICE;
+    if game
+        .player()
+        .sheathing
+        .as_ref()
+        .is_some_and(|s| !s.needs_unarmed_motions(s.settings.unarmed_style))
+        && !game.mission.moveset_voices.contains_key(&key)
+    {
+        let impacts = onikage_impacts(assets)?;
+        std::sync::Arc::make_mut(&mut game.mission.moveset_voices)
+            .insert(key, std::sync::Arc::new(impacts));
+    }
+    Ok(())
+}
+
 pub fn configure(
     game: &mut Game,
     assets: &GameAssets<impl ReadAt>,
@@ -156,6 +190,15 @@ pub fn configure(
     let imported = (needs_attacks && settings.unarmed_style.tenchu2_kind().is_some())
         .then(|| imports::load(settings.unarmed_style))
         .transpose()?;
+    let impacts = (settings.enabled
+        && settings.unarmed
+        && (needs_attacks
+            || !game
+                .mission
+                .moveset_voices
+                .contains_key(&tenchu_core::game::moveset::UNARMED_VOICE)))
+    .then(|| onikage_impacts(assets))
+    .transpose()?;
     let motions = if settings.enabled && game.player().sheathing.is_none() {
         let kind = fallback_kind(game);
         let characters = Executable::new(&assets.executable)?.characters()?;
@@ -212,6 +255,12 @@ pub fn configure(
     if let Some(attacks) = attacks {
         game.set_player_unarmed(&attacks)?;
     }
+    if let Some(impacts) = impacts {
+        std::sync::Arc::make_mut(&mut game.mission.moveset_voices).insert(
+            tenchu_core::game::moveset::UNARMED_VOICE,
+            std::sync::Arc::new(impacts),
+        );
+    }
     if let Some(moves) = imported {
         game.set_player_t2_unarmed(&moves)?;
     }
@@ -252,6 +301,7 @@ pub(crate) fn fallback_motions(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    pub(crate) mod audio;
 
     #[test]
     #[ignore = "requires TENCHU_DISC; saved unarmed controls must start from the browser boot cache without background pages"]

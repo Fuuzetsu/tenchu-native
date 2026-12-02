@@ -29,6 +29,7 @@ fn death_event(session: &mut Session, falling: bool) -> Option<u16> {
     let mut output = super::super::Output {
         player: index,
         feedback: &mut session.feedback,
+        bank: None,
         voice: session.models.voice.as_ref(),
         death_voice_hero: session.models.death_voice_hero(),
         weapon_voice: None,

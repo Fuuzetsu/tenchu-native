@@ -13,6 +13,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   choice and retain changes across areas, retries and savestates; Normal remains
   the default. Existing actor state is preserved and graphical presets remain
   independent. Randomizer retries keep changes; new rolls use seeded difficulty.
+- Give optional unarmed hits their own fist impacts instead of the equipped
+  weapon's sound. Native T2 and new T2 move imports use Tatsumaru's samples;
+  T1 uses Onikage's fist sounds when imported impact audio is unavailable.
+  Existing moveset imports, savestates and replay formats remain readable.
 - Use the selected native T2 hero voice for streamed death and fatal-fall
   vocals, including **Follow moveset**, without changing the campaign hero.
   Imported T1 and NPC voices retain the campaign's streamed death audio.

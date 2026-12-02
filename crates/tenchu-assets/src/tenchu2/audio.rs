@@ -18,6 +18,11 @@ pub fn sound_bank(disc: &Disc<impl ReadAt>, hero: usize, map: usize) -> Result<B
     Bank::parse(&Volume::open(disc)?.read(r"o:\cdimage\game\sound", &name)?)
 }
 
+pub fn fist_impacts(disc: &Disc<impl ReadAt>) -> Result<crate::audio::voice::VoiceSet> {
+    use crate::audio::voice::{Dialect, VoiceSet};
+    VoiceSet::extract_impacts(&sound_bank(disc, 2, 0)?, 4, Dialect::Tenchu2)
+}
+
 pub fn interval(disc: &Disc<impl ReadAt>, map: usize) -> Result<i16> {
     if map >= 24 {
         return Err("Invalid Tenchu 2 ambience map".into());

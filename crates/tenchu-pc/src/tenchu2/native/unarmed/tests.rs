@@ -5,6 +5,7 @@ use tenchu_core::tenchu2::{
     input::*,
     world::Options,
 };
+mod audio;
 
 fn gaisen() -> GameAssets<crate::source::DiscSource> {
     crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap()
@@ -248,8 +249,13 @@ fn native_unarmed_armed_fallback_and_setting_changes() {
             configure(&mut s, &gaisen, style);
             for tick in 0..150 {
                 let input = if tick == 0 { ATTACK | RIGHT } else { 0 };
-                original.step(input).unwrap();
-                s.step(input).unwrap();
+                let expected = original.step(input).unwrap();
+                let actual = s.step(input).unwrap();
+                assert_eq!(
+                    actual.iter().map(|s| s.sound).collect::<Vec<_>>(),
+                    expected.iter().map(|s| s.sound).collect::<Vec<_>>()
+                );
+                assert!(actual.iter().chain(&expected).all(|s| s.bank.is_none()));
                 let mut world = s.world.clone();
                 world.actors[world.player].actor.sheathing = None;
                 world.actors[world.player].actor.unarmed = None;
@@ -310,6 +316,7 @@ fn native_unarmed_attacks_damage_actors() {
     use tenchu_core::tenchu2::rig::WeaponMode;
     let gaisen = gaisen();
     let (floor, floor_assets, _) = crate::tenchu2::tests::native_world::fixture();
+    let impacts = Arc::new(tenchu_assets::tenchu2::audio::sound_bank(&disc(), 2, 0).unwrap());
     for hero in 0..3 {
         for style in UnarmedStyle::ALL {
             let mut s = ready(hero);
@@ -385,6 +392,7 @@ fn native_unarmed_attacks_damage_actors() {
             s.step(ATTACK).unwrap();
             assert!(s.world.actors[id].actor.unarmed_attack());
             let mut placed = false;
+            let mut heard = 0;
             for _ in 0..180 {
                 let a = &s.world.actors[id].actor;
                 let press = a.unarmed_attack()
@@ -417,12 +425,25 @@ fn native_unarmed_attacks_damage_actors() {
                         .unwrap();
                     placed = true;
                 }
-                s.step(if press { ATTACK } else { 0 }).unwrap();
+                for sound in s.step(if press { ATTACK } else { 0 }).unwrap() {
+                    if matches!(sound.sound.id, 4 | 5)
+                        && let Some(bank) = sound.bank
+                    {
+                        crate::sheathing::tests::audio::assert_impact(
+                            &bank,
+                            i16::from(sound.sound.id),
+                            &impacts,
+                            0x40 | i16::from(sound.sound.id),
+                        );
+                        heard += 1;
+                    }
+                }
             }
             assert!(
                 s.world.actors[guard].actor.health < 30000,
                 "hero {hero}, {style:?}: no unarmed damage"
             );
+            assert!(heard > 0, "hero {hero}, {style:?}: no fist impact sound");
             eprintln!(
                 "hero {hero}, {style:?}: {} damage",
                 30000 - s.world.actors[guard].actor.health

@@ -23,12 +23,18 @@ impl Application {
         if view.model_library.is_none() {
             view.load_model_library(&self.assets, &self.campaign.game, &self.settings)?;
         }
+        // First-use imports can replace the geometry identities held by prepared meshes.
+        let weapons = self.campaign.game.mission.weapons.models.clone();
         let notice = settings::styles::switch_gaisen(
             &mut self.campaign.game,
             &mut self.settings,
             view.model_library.as_ref().unwrap(),
         )?;
-        view.refresh_actor_assets(&self.campaign.game, &self.settings)?;
+        if std::sync::Arc::ptr_eq(&weapons, &self.campaign.game.mission.weapons.models) {
+            view.refresh_player_assets(&self.campaign.game, &self.settings)?;
+        } else {
+            view.refresh_actor_assets(&self.campaign.game, &self.settings)?;
+        }
         self.trial_record_check();
         if let Err(error) = self.settings_store.write(&self.settings) {
             return Ok(format!("{notice} · could not save preference: {error}"));

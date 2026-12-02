@@ -1,5 +1,7 @@
 mod options;
 pub use options::Options;
+#[cfg(test)]
+mod styles;
 
 use super::appearance::skin;
 use super::{catalog, pack::Pack, pixels::Image, smooth};
@@ -323,6 +325,21 @@ impl Models {
         }
         self.pose_generation = Arc::default();
         Ok(self)
+    }
+
+    pub(crate) fn replace_player(&mut self, mut player: Self) {
+        self.player = player.player.take();
+        for (key, index) in player.imported_geometry {
+            let meshes = std::mem::take(&mut player.imported[index]);
+            if let Some(&existing) = self.imported_geometry.get(&key) {
+                self.imported[existing] = meshes;
+            } else {
+                self.imported_geometry.insert(key, self.imported.len());
+                self.imported.push(meshes);
+            }
+        }
+        self.pose_generation = Arc::default();
+        self.motion.clear();
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reduce T1 combat-style switching stalls by retaining prepared terrain and
+  other unchanged meshes. Refresh the selected appearance and sheath, and keep
+  full preparation when a style first imports new weapon geometry.
+
 ## 0.37.2 — 2026-11-27
 
 - Filter SDL controller stick drift and jitter before all input consumers,

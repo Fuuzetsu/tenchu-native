@@ -601,6 +601,23 @@ impl View {
         Ok(())
     }
 
+    pub(super) fn refresh_player_assets(&mut self, game: &Game, settings: &Settings) -> Result<()> {
+        let rendered = settings.rendering();
+        let mut player = Models::default().with_player(
+            game,
+            self.selected_player(&rendered),
+            &self.pack,
+            &self.bodies,
+            &rendered.graphics,
+            self.model_library.as_ref(),
+        )?;
+        self.renderer.bind_models(&mut player);
+        self.models.replace_player(player);
+        self.reset_interpolation(game);
+        self.dirty = true;
+        Ok(())
+    }
+
     fn build_models(&self, game: &Game, settings: &Settings) -> Result<Models> {
         let rendered = settings.rendering();
         let settings = &*rendered;

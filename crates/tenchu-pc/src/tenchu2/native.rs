@@ -289,6 +289,10 @@ impl Session {
             #[cfg(not(target_arch = "wasm32"))]
             voice: self.models.voice.as_ref(),
             #[cfg(not(target_arch = "wasm32"))]
+            death_voice_hero: self.models.death_voice_hero(),
+            #[cfg(target_arch = "wasm32")]
+            death_voice_hero: None,
+            #[cfg(not(target_arch = "wasm32"))]
             weapon_voice: self.models.weapon_voice.as_ref(),
             #[cfg(target_arch = "wasm32")]
             weapon_voice: None,
@@ -478,6 +482,7 @@ struct Output<'a> {
     player: usize,
     feedback: &'a mut tenchu_core::tenchu2::feedback::Feedback,
     voice: Option<&'a Arc<VoiceSet>>,
+    death_voice_hero: Option<u8>,
     weapon_voice: Option<&'a Arc<VoiceSet>>,
     actor_voices: &'a BTreeMap<usize, Option<Arc<VoiceSet>>>,
     listener: Listener,
@@ -547,7 +552,11 @@ impl Events for Output<'_> {
                 } else {
                     14
                 };
-                self.music = Some(u16::from(source.actor.kind as u8) * 2 + first);
+                let hero = (source.index == self.player)
+                    .then_some(self.death_voice_hero)
+                    .flatten()
+                    .unwrap_or(source.actor.kind as u8);
+                self.music = Some(u16::from(hero) * 2 + first);
                 return Ok(());
             }
             Event::Rumble {

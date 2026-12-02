@@ -200,6 +200,17 @@ impl Override {
             "source_voice": self.voice.as_ref().map(|v| format!("{:?}", v.dialect))})
     }
 
+    pub(super) fn death_voice_hero(&self) -> Option<u8> {
+        self.voice.as_ref()?;
+        let id = if self.voice_id.is_empty() {
+            &self.applied.moveset
+        } else {
+            &self.voice_id
+        };
+        let name = id.strip_prefix("tenchu2-jp:")?;
+        tenchu_assets::tenchu2::characters::hero(name).map(|hero| hero as u8)
+    }
+
     pub fn sync(
         &mut self,
         world: &mut World,

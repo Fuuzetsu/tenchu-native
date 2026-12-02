@@ -13,6 +13,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   choice and retain changes across areas, retries and savestates; Normal remains
   the default. Existing actor state is preserved and graphical presets remain
   independent. Randomizer retries keep changes; new rolls use seeded difficulty.
+- Use the selected native T2 hero voice for streamed death and fatal-fall
+  vocals, including **Follow moveset**, without changing the campaign hero.
+  Imported T1 and NPC voices retain the campaign's streamed death audio.
 
 ## 0.37.2 — 2026-11-27
 

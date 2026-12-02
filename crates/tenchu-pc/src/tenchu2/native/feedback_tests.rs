@@ -30,6 +30,7 @@ fn native_feedback_matches_original_motor_instructions() {
             player: 0,
             feedback: &mut feedback,
             voice: None,
+            death_voice_hero: None,
             weapon_voice: None,
             actor_voices: &voices,
             listener: Listener {
@@ -96,6 +97,7 @@ fn native_feedback_routes_gameplay_events_and_preserves_rng() {
         player: world.player,
         feedback: &mut feedback,
         voice: None,
+        death_voice_hero: None,
         weapon_voice: None,
         actor_voices: &voices,
         listener: world.listener(),

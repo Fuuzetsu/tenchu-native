@@ -29,7 +29,8 @@ fn death_event(session: &mut Session, falling: bool) -> Option<u16> {
     let mut output = super::super::Output {
         player: index,
         feedback: &mut session.feedback,
-        voice: None,
+        voice: session.models.voice.as_ref(),
+        death_voice_hero: session.models.death_voice_hero(),
         weapon_voice: None,
         actor_voices: &session.actor_voices,
         listener,
@@ -59,6 +60,123 @@ fn death_event(session: &mut Session, falling: bool) -> Option<u16> {
         )
         .unwrap();
     output.music
+}
+
+#[test]
+#[ignore = "requires both discs; native T2 hero death streams follow explicit and moveset voices without changing campaign identity"]
+fn selected_hero_death_streams_follow_voice_choice() {
+    use crate::{settings::Settings, visuals::appearance::library::Library};
+    use tenchu_core::tenchu2::world::Options;
+
+    let disc = disc();
+    let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&gaisen).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut donor = crate::session::Options::default().load(&gaisen).unwrap();
+    let bodies = Arc::default();
+    for hero in 0..3 {
+        let mut session = Session::with_options(
+            &disc,
+            9,
+            Options {
+                hero,
+                difficulty: 2,
+                seed: 17,
+                inventory: Default::default(),
+            },
+            false,
+        )
+        .unwrap();
+        for _ in 0..30 {
+            session.step(0).unwrap();
+        }
+        for (voice_hero, name) in ["rikimaru", "ayame", "tatumaru"].into_iter().enumerate() {
+            for explicit in [false, true] {
+                let id = format!("tenchu2-jp:{name}");
+                let settings = Settings {
+                    player_model: id.clone(),
+                    model_moveset: true,
+                    moveset_model: if explicit {
+                        "tenchu2-jp:rikimaru".into()
+                    } else {
+                        id.clone()
+                    },
+                    voice_model: if explicit { id } else { String::new() },
+                    ..Default::default()
+                };
+                session
+                    .models
+                    .sync(
+                        &mut session.world,
+                        &mut session.assets,
+                        &mut donor,
+                        &library,
+                        &bodies,
+                        &settings,
+                    )
+                    .unwrap();
+                let state = session.capture_state().unwrap();
+                session.restore_state(&state).unwrap();
+                let before = postcard::to_allocvec(&session.world).unwrap();
+                for falling in [false, true] {
+                    let expected = 14 + voice_hero as u16 * 2 + u16::from(falling);
+                    let event = death_event(&mut session, falling);
+                    assert_eq!(
+                        event,
+                        Some(expected),
+                        "campaign={hero}, voice={name}, explicit={explicit}, falling={falling}"
+                    );
+                    assert_eq!(session.assets.hero, hero);
+                    assert_eq!(
+                        session.world.actors[session.world.player].actor.kind,
+                        hero as i16
+                    );
+                    assert_eq!(postcard::to_allocvec(&session.world).unwrap(), before);
+                    session.music.step(&session.world, event);
+                    let actual = session.music.audio(&disc).unwrap().unwrap();
+                    let source = Clip::load(&disc, &session.music.tracks[&expected]).unwrap();
+                    assert_eq!(actual.rate, source.rate);
+                    assert_eq!(actual.frames, source.frames);
+                    assert!(
+                        actual
+                            .frames
+                            .iter()
+                            .flatten()
+                            .any(|sample| sample.unsigned_abs() > 100)
+                    );
+                }
+            }
+        }
+        for settings in [
+            Settings::default(),
+            Settings {
+                player_model: "tenchu2-jp:ayame".into(),
+                ..Default::default()
+            },
+            Settings {
+                voice_model: "voice:en:disc:1".into(),
+                ..Default::default()
+            },
+            Settings {
+                voice_model: "tenchu2-jp:kagami".into(),
+                ..Default::default()
+            },
+        ] {
+            session
+                .models
+                .sync(
+                    &mut session.world,
+                    &mut session.assets,
+                    &mut donor,
+                    &library,
+                    &bodies,
+                    &settings,
+                )
+                .unwrap();
+            assert_eq!(death_event(&mut session, false), Some(14 + hero as u16 * 2));
+            assert_eq!(death_event(&mut session, true), Some(15 + hero as u16 * 2));
+        }
+    }
 }
 
 #[test]

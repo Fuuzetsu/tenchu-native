@@ -344,6 +344,7 @@ fn native_spawn_voice_banks_are_independent_of_stage_slots() {
         player: session.world.player,
         feedback: &mut session.feedback,
         voice: None,
+        death_voice_hero: None,
         weapon_voice: None,
         actor_voices: &session.actor_voices,
         listener: session.world.listener(),

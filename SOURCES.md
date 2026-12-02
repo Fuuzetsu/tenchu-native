@@ -4259,3 +4259,25 @@ were imported or modified. Validation uses disc imports and the existing
 isolated optional-mode combo/contact/save fixtures; it does not establish new
 ordinary-play parity. Graphics presets remain independent of gameplay styles;
 the existing Onikage demos continue to work without a second disc.
+
+
+## Complete native T2 unarmed counter presentation (2026-12-02)
+
+The optional stowed-blade renderer continues to use the authored held/stowed
+slots and body mounts. Rikimaru's action `0x926`, source clip120, performs a
+shoulder throw and final arm lock after its opening strikes. The previous
+frame66 cutoff incorrectly treated the later blood event as a sword finish.
+Read-only `tenchu-2-decomp/src/game/datamng.bin/actor_motion_players.c` maps
+that action to clip120; `stealth_events.c` supplies the same attacker cue14
+at frames16/41/66/129, blood at130 and Finish at161. Source-pose inspection from
+the owned JP disc confirms the sword points away during the final arm lock.
+The blood cue is preserved; it does not select equipment visibility.
+
+The preference now covers the complete original Rikimaru/Ayame counter while
+retaining the active source-clip, actor-state and target guards. It changes only
+which existing weapon attachments are drawn. Source motions, weapon flags,
+contacts, event order, kill timing and RNG are unchanged. The existing setting,
+T1 hero demos and off defaults in Original/Modern High/Ultra remain in use.
+No new source-game code or assets were imported; the previously reviewed T1
+`MOTION.C`, research actor/equipment code and viewer weapon mounts remain the
+references for the unchanged T1 adapter. All sibling repositories are read-only.

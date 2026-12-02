@@ -529,9 +529,9 @@ the demo library for a before/after comparison.
 **Stow blades for unarmed kills** on **F1 → Player model** keeps the weapons in
 place on the body during T1 Rikimaru's third bone-breaking kill and Ayame's third
 leg-lock kill. In native T2 it covers Ayame's leg throw against a drawing enemy
-and Rikimaru's opening unarmed strikes in that counter; his later sword finish
-remains armed. It uses the existing stowed equipment and follows interpolation
-and body overrides. Kill poses, timing, damage and actual weapon state stay the
+and Rikimaru's full bone-breaking counter, including the throw and final arm
+lock. The normal drawn appearance returns when the execution ends. It uses the
+existing stowed equipment and follows interpolation and body overrides. Kill poses, timing, damage and actual weapon state stay the
 same. Original and Modern High/Ultra presets leave this preference off; the
 `unarmed-kill-rikimaru` and `unarmed-kill-ayame` demos show the enabled option.
 

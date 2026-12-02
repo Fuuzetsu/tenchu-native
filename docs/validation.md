@@ -1654,3 +1654,24 @@ settings checks cover duplicate aliases, missing sources, presets and save/rewin
 restore. No ordinary-play or arbitrary imported-moveset parity claim is made.
 Modern High/Ultra and the visual demo catalog retain their existing gameplay;
 the shortcut is discoverable in the Player model and Controls pages.
+
+
+## Complete native T2 unarmed counter presentation
+
+The disc-backed native counter fixture checks Rikimaru at source frames45,66,
+67,95,129,130,150 and Ayame through frame130 (her counter ends before150). It
+compares five interpolation fractions, preserves body/victim geometry and checks
+stowed attachments against their authored scene mounts. Matched Off/On captures
+retain the original settings and camera; source World serialization, including
+collision/RNG/weapon state, is unchanged by each render. Saved continuations
+finish with one dead victim and the original drawn state.
+
+The companion fixture checks unchanged Rikimaru front/back/left/right executions,
+Ayame's rear execution and Tatsumaru's source Drawing-to-Back fallback. Mixed T1
+bodies/equipment, native single/dual equipment and explicitly selected Hanbe and
+Izayoi swords use the core's existing sheathe operation as an attachment oracle
+through the late counter frames. The oracle is immediately restored; presentation
+never changes gameplay weapon state. Off/On geometry becomes identical on recovery.
+Existing T1 third-kill and legacy-setting fixtures cover the unchanged host path
+and default preferences. These are isolated optional-presentation fixtures, not
+ordinary-play recordings or retail pixel-parity claims.

@@ -13,6 +13,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   attack with weapons drawn to use the selected moveset's authored backslash
   without a backward dodge. Off preserves source controls; guard, crouch,
   stealth attacks and committed actions retain their existing priority.
+- Keep Rikimaru's sword stowed through his complete native T2 bone-breaking
+  counter when **Stow blades for unarmed kills** is enabled. Restore the drawn
+  appearance after the execution; source timing, damage and weapon state are unchanged.
+
 - Custom player bodies can opt into ambient shading, retaining curved surface
   detail in shadow under dynamic lighting. Existing packs and Original are unchanged.
 - Custom skinned player models can supply per-joint inverse bind transforms,

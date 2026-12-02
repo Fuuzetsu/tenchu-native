@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix custom-model saves and rewind failing to reload when the model pack has
+  hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
+  and retain authored body-motion regions.
+
 - Add own-file **Native T2 boss battle music** and **Native T2 final battle music**
   in **Custom audio**. Replace the authored cues across all 24 campaign battles,
   retaining their original playback windows, restarts and voice interruptions.

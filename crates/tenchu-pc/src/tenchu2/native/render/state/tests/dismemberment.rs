@@ -6,8 +6,23 @@ use crate::{
 use glam::Vec3;
 
 #[test]
-#[ignore = "requires TENCHU_DISC, Japanese TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; source lethal hits, native/imported/custom detached rendering, finite blood and presentation restore"]
+#[ignore = "requires TENCHU_DISC, Japanese TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; source lethal hits, native/imported detached rendering, finite blood and presentation restore"]
 fn native_dismemberment_rendering_blood_and_restore() {
+    check_dismemberment_rendering(&[
+        (0, "", 100, 100),
+        (1, "", 0, 100),
+        (2, "", 0, 0),
+        (0, "disc:1", 100, 100),
+    ]);
+}
+
+#[test]
+#[ignore = "requires both discs, TENCHU_MODEL_REVIEW and GPU; custom motion pack checkpoint, detached rendering and restored blood"]
+fn native_custom_dismemberment_rendering_blood_and_restore() {
+    check_dismemberment_rendering(&[(1, "pack:0000", 100, 100)]);
+}
+
+fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
     let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
@@ -27,13 +42,7 @@ fn native_dismemberment_rendering_blood_and_restore() {
     )
     .unwrap();
     let custom = Pack::bodies(folder.to_str().unwrap()).unwrap();
-    for (hero, model, head, side) in [
-        (0, "", 100, 100),
-        (1, "", 0, 100),
-        (2, "", 0, 0),
-        (0, "disc:1", 100, 100),
-        (1, "pack:0000", 100, 100),
-    ] {
+    for &(hero, model, head, side) in cases {
         let (mut session, guard) = fixture::fixture(hero);
         let player = session.world.player;
         let mut settings = Settings {

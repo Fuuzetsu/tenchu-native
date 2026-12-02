@@ -1,6 +1,48 @@
 use super::*;
 use bytemuck::Zeroable;
 
+#[test]
+fn motion_rules_keep_legacy_checkpoint_bytes_and_pack_boundaries() {
+    // v0.37.2 Hair rule: Y axis, 0..100, limit 20, material "strand".
+    let legacy = [
+        0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200, 66, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 160, 65, 0, 1, 6, 115, 116, 114, 97, 110, 100,
+    ];
+    let hair: Rule = postcard::from_bytes(&legacy).unwrap();
+    hair.validate().unwrap();
+    assert_eq!(hair.materials, ["strand"]);
+    assert!(hair.region.is_none());
+    assert_eq!(postcard::to_allocvec(&hair).unwrap(), legacy);
+
+    let body: Rule = serde_json::from_str(
+        r#"{"kind":"body","axis":[0,1,0],"start":0,"end":100,"anchor":[0,0,0],"limit":5,"region":{"center":[1,2,3],"radii":[40,50,60]}}"#,
+    ).unwrap();
+    body.validate().unwrap();
+    let mut pack = Pack::default();
+    pack.motion.insert("player/test/2".into(), vec![hair, body]);
+    pack.images.insert(
+        "after-motion".into(),
+        std::sync::Arc::new(crate::visuals::pixels::Image {
+            size: [1, 1],
+            rgba: vec![1, 2, 3, 4],
+        }),
+    );
+    let bytes = crate::savestate::encode(&pack).unwrap();
+    let restored: Pack = crate::savestate::decode(&bytes).unwrap();
+    assert_eq!(restored.images["after-motion"].rgba, [1, 2, 3, 4]);
+    let rules = &restored.motion["player/test/2"];
+    assert!(rules[0].region.is_none());
+    assert_eq!(rules[1].region.as_ref().unwrap().center, [1.0, 2.0, 3.0]);
+    assert_eq!(rules[1].region.as_ref().unwrap().radii, [40.0, 50.0, 60.0]);
+    assert_eq!(crate::savestate::encode(&restored).unwrap(), bytes);
+    assert!(
+        serde_json::to_value(&rules[0])
+            .unwrap()
+            .get("region")
+            .is_none()
+    );
+}
+
 fn key(root: usize) -> (Part, usize) {
     (
         Part::Actor {

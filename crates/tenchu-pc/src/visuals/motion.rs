@@ -39,7 +39,7 @@ pub struct Region {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, remote = "Self")]
 pub struct Rule {
     pub kind: Kind,
     pub axis: [f32; 3],
@@ -54,6 +54,8 @@ pub struct Rule {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<Region>,
 }
+
+mod serialization;
 
 impl Rule {
     pub fn validate(&self) -> Result<()> {

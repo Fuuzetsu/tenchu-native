@@ -125,3 +125,139 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
         }
     }
 }
+
+fn stream(rate: u32, length: usize, base: i16) -> Arc<Clip> {
+    Arc::new(Clip {
+        rate,
+        frames: (0..length)
+            .map(|i| [base + (i % 3000) as i16, -base])
+            .collect(),
+    })
+}
+
+#[test]
+fn native_battle_edits_and_resumes_use_current_files_without_restarting_the_cue() {
+    for cue in [9, 10] {
+        let source = stream(8000, 1200, 1000);
+        let short = stream(8000, 31, 4000);
+        let long = stream(8000, 6000, 8000);
+        let (sender, receiver) = mpsc::channel();
+        let mut playback = Playback::new(8000, receiver);
+        playback.mixer.volume = 1.0;
+        let send = |command| sender.send(command).unwrap();
+        let tracks = |clip| {
+            let mut tracks = [None, None];
+            tracks[usize::from(cue - 9)] = clip;
+            Command::BattleTracks(tracks)
+        };
+        send(Command::NativeMusic(cue, source.clone()));
+        playback.update();
+        let check = |playback: &mut Playback, clip: &Clip, start: usize, count: usize| {
+            for time in start..start + count {
+                let expected = if time < source.frames.len() {
+                    clip.frames[time % clip.frames.len()].map(|v| f32::from(v) / 32768.0)
+                } else {
+                    [0.0; 2]
+                };
+                let actual = playback.mixer.frame();
+                for channel in 0..2 {
+                    assert!((actual[channel] - expected[channel]).abs() < 0.000001);
+                }
+            }
+        };
+        check(&mut playback, &source, 0, 173);
+        send(tracks(Some(short.clone())));
+        playback.update();
+        check(&mut playback, &short, 173, 223);
+        send(Command::Pause {
+            paused: true,
+            music_while_paused: false,
+        });
+        send(tracks(Some(long.clone())));
+        playback.update();
+        for _ in 0..500 {
+            assert_eq!(playback.mixer.frame(), [0.0; 2]);
+        }
+        send(Command::Pause {
+            paused: false,
+            music_while_paused: false,
+        });
+        playback.update();
+        check(&mut playback, &long, 396, 319);
+        send(tracks(None));
+        playback.update();
+        check(&mut playback, &source, 715, 500);
+        send(tracks(Some(short.clone())));
+        playback.update();
+        assert_eq!(
+            playback.mixer.frame(),
+            [0.0; 2],
+            "an expired source cue stays stopped"
+        );
+
+        // A saved source cue seeks the currently selected local file, even when
+        // it has looped many times or the old source cue is already exhausted.
+        send(Command::NativeMusic(cue, source.clone()));
+        send(Command::SeekMusic(0.1));
+        playback.update();
+        check(&mut playback, &short, 800, 420);
+        send(Command::NativeMusic(cue, source.clone()));
+        send(Command::SeekMusic(0.2));
+        playback.update();
+        assert_eq!(playback.mixer.frame(), [0.0; 2]);
+        send(tracks(None));
+        playback.update();
+        assert_eq!(playback.mixer.frame(), [0.0; 2]);
+    }
+}
+
+#[test]
+fn battle_tracks_leave_other_cues_and_streamed_voice_priority_unchanged() {
+    let source = stream(37_800, 1890, 1500);
+    let custom = stream(8000, 20, 8000);
+    for rate in [44_100, 48_000] {
+        for cue in 1..=19 {
+            let (sender, receiver) = mpsc::channel();
+            let mut playback = Playback::new(rate, receiver);
+            let mut expected = Mixer::new(rate);
+            sender
+                .send(Command::BattleTracks([
+                    Some(custom.clone()),
+                    Some(custom.clone()),
+                ]))
+                .unwrap();
+            sender
+                .send(Command::NativeMusic(9, source.clone()))
+                .unwrap();
+            // Another native request (death/fall included), or a generic
+            // tutorial/story stream, replaces the previous battle immediately.
+            if [9, 10].contains(&cue) {
+                sender
+                    .send(Command::Music(Some(source.clone()), false))
+                    .unwrap();
+            } else {
+                sender
+                    .send(Command::NativeMusic(cue, source.clone()))
+                    .unwrap();
+            }
+            expected.music(Some(source.clone()), false);
+            playback.update();
+            for frame in 0..rate / 10 {
+                if frame == 73 {
+                    sender.send(Command::BattleTracks([None, None])).unwrap();
+                    playback.update();
+                }
+                assert_eq!(playback.mixer.frame(), expected.frame());
+            }
+            sender.send(Command::Music(None, false)).unwrap();
+            sender
+                .send(Command::BattleTracks([
+                    Some(custom.clone()),
+                    Some(custom.clone()),
+                ]))
+                .unwrap();
+            playback.update();
+            assert_eq!(playback.mixer.frame(), [0.0; 2]);
+        }
+    }
+}

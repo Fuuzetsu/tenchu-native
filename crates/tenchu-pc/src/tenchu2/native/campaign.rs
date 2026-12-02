@@ -65,6 +65,7 @@ pub struct Update {
     pub original_sounds: Vec<tenchu_assets::audio::voice::Sourced<tenchu_core::audio::Sound>>,
     pub stop_music: bool,
     pub music: Option<Arc<Clip>>,
+    pub music_cue: Option<u16>,
     pub quit: bool,
     pub settings: bool,
 }
@@ -718,12 +719,14 @@ impl<S: ReadAt> Playback<S> {
                     update.sounds = session.step(buttons)?;
                     update.weather_sound = session.weather_sound;
                     update.music = session.music.audio(&self.disc)?;
+                    update.music_cue = session.music.cue();
                     if let (Some(training), Some(state)) =
                         (&mut session.training, &session.world.tutorial)
                         && let Some(clip) = training.audio(&self.disc, state)?
                     {
                         session.music.interrupt();
                         update.music = Some(clip);
+                        update.music_cue = None;
                     }
                     if let Some(active) = &mut self.randomizer.active {
                         active.replenish(session);

@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add own-file **Native T2 boss battle music** and **Native T2 final battle music**
+  in **Custom audio**. Replace the authored cues across all 24 campaign battles,
+  retaining their original playback windows, restarts and voice interruptions.
+  Short files loop and long files stop at the source endpoint. Live edits and
+  restored saves use the current local selection at the existing cue position;
+  restoring disc sound keeps that position. Save formats remain unchanged.
 - Add **F1 → Tenchu 2 → 3D cutscene language** to play English dialogue from
   your connected European disc during the Japanese native campaign. Use each
   complete European scene, with its authored camera, regional edits and 25 Hz

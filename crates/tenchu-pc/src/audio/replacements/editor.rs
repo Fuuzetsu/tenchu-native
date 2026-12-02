@@ -40,8 +40,10 @@ impl Editor {
                         (Slot::Block, "Blocked strike"),
                         (Slot::Clash, "Weapon clash"),
                         (Slot::NativeMusic, "Native T2 background music"),
+                        (Slot::NativeBoss, "Native T2 boss battle music"),
+                        (Slot::NativeFinal, "Native T2 final battle music"),
                     ] {
-                        if sound == Slot::NativeMusic && cfg!(target_arch = "wasm32") {
+                        if sound.music() && cfg!(target_arch = "wasm32") {
                             continue;
                         }
                         ui.separator();
@@ -50,6 +52,8 @@ impl Editor {
                         ui.label(asset.as_ref().map_or("Original disc sound", |a| &a.name));
                         if sound == Slot::NativeMusic {
                             ui.small("Loops during normal native T2 play. Authored music and voices take priority; menus, cutscenes, death and imported T1 stages keep their own audio.");
+                        } else if sound.music() {
+                            ui.small("Replaces this authored battle cue. Short files loop and long files stop at the original cue's length; source restarts, pauses and voice interruptions are retained.");
                         }
                         if let Some(asset) = asset {
                             ui.weak(asset.description());
@@ -105,7 +109,7 @@ impl Editor {
                     if let Some(clip) = clip
                         && let Some(output) = output
                     {
-                        output.send(if sound == Slot::NativeMusic {
+                        output.send(if sound.music() {
                             Command::Preview(Some(clip))
                         } else {
                             Command::Clip(clip, 127, 64, true)
@@ -130,6 +134,7 @@ impl Editor {
             output.send(Command::Preview(None));
             output.send(Command::CombatSounds(sounds.clips()));
             output.send(Command::BackgroundTrack(sounds.native_music()));
+            output.send(Command::BattleTracks(sounds.battle_music()));
         }
         self.sounds = sounds;
         Ok(())
@@ -197,6 +202,8 @@ impl Editor {
             Slot::Block => "combat-block",
             Slot::Clash => "combat-clash",
             Slot::NativeMusic => "native-music",
+            Slot::NativeBoss => "native-boss",
+            Slot::NativeFinal => "native-final",
         });
         #[cfg(target_arch = "wasm32")]
         crate::web::recording::start(crate::web::recording::Kind::CombatSound(sound))

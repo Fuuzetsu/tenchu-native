@@ -5,6 +5,54 @@ use tenchu_assets::audio::{
 };
 
 #[test]
+fn music_replacements_loop_and_end_at_the_source_window_across_rates_and_restores() {
+    for rate in [44_100, 48_000] {
+        for (clip_rate, length) in [(8000, 31), (96_000, 9600)] {
+            let clip = Arc::new(Clip {
+                rate: clip_rate,
+                frames: (0..length).map(|i| [1000 + i as i16, -2000]).collect(),
+            });
+            let frames = rate / 20;
+            let mut mixer = Mixer::new(rate);
+            mixer.volume = 1.0;
+            mixer.music_volume = 0.5;
+            mixer.music_window(clip.clone(), 0.05);
+            for frame in 0..frames {
+                if frame == 73 {
+                    mixer.paused = true;
+                    for _ in 0..197 {
+                        assert_eq!(mixer.frame(), [0.0; 2]);
+                    }
+                    assert_eq!(mixer.music_seconds(), Some(73.0 / f64::from(rate)));
+                    mixer.music_while_paused = true;
+                }
+                if frame == 251 {
+                    let seconds = mixer.music_seconds().unwrap();
+                    mixer.music_window(clip.clone(), 0.05);
+                    mixer.seek_music(seconds);
+                }
+                let position = f64::from(frame) * f64::from(clip_rate) / f64::from(rate);
+                let index = position as usize % length;
+                let fraction = position.fract() as f32;
+                let a = f32::from(clip.frames[index][0]);
+                let b = f32::from(clip.frames[(index + 1) % length][0]);
+                let actual = mixer.frame();
+                assert!((actual[0] - (a + (b - a) * fraction) / 65536.0).abs() < 0.000001);
+                assert_eq!(actual[1], -2000.0 / 65536.0);
+            }
+            assert!(mixer.music_seconds().is_none());
+            assert_eq!(mixer.frame(), [0.0; 2]);
+            mixer.music_window(clip.clone(), 0.05);
+            mixer.seek_music(0.05);
+            assert_eq!(mixer.frame(), [0.0; 2]);
+            mixer.music_window(clip, 0.05);
+            mixer.seek_music(0.08);
+            assert_eq!(mixer.frame(), [0.0; 2]);
+        }
+    }
+}
+
+#[test]
 fn background_music_loops_yields_to_authored_audio_and_obeys_pause_preview_and_seek() {
     let background = Arc::new(Clip {
         rate: 8000,

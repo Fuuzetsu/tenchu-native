@@ -4459,3 +4459,31 @@ unchanged; no separate playback/capture framework is introduced. No source-game
 code, assets or generated audio were imported. Modern High/Ultra and Original
 remain independent of user-owned audio;
 the demo catalog keeps its existing disc-backed soundtracks.
+
+## Optional native T2 battle cue replacements (2026-12-03)
+
+The two user-owned battle slots reuse the current bounded importer, version-1
+local JSON preferences and portable scalar mixer. Cue identity comes from the
+unchanged native source scheduler, whose JP `GAME.EXE` instruction comparison
+at `0x80065b6c..0x80065cb4` covers 18,432 objective/target/health/busy cases.
+All 24 authored battle rows request cue9 or cue10 (four final battles). The
+read-only `tenchu-2-decomp/src/game.exe/mission.c`, `music_tracks.c`, `xa_play.c`
+and `xa_update.c` establish the catalogue, interruption and end-sector rules.
+
+Only presentation PCM changes. A short replacement loops inside the decoded
+source clip window; a longer replacement stops there. The existing sector/tick
+scheduler retains its restart gap and later voice requests. The source clip,
+cue/start tick and checkpoint fields remain unchanged; a transient output
+command carries the cue identity. Resume and live preference edits select the
+current local replacement at the existing elapsed position. Tutorial/story and
+other native cues bypass the two slots. No additional source-game code, tables
+or assets were imported, and all sibling repositories stayed read-only.
+
+The previously verified T1 `AUDIO.C`/`music.h` in `tenchu-decomp` and research
+copies retain their separate channel/cue namespaces; the viewer's disc/model
+readers offer no native campaign music replacement logic to reuse. Existing
+capture/replay tooling remains authoritative for ordinary-play comparisons.
+Source scheduler, full campaign-row, save/resume and generated PCM fixtures are
+isolated checks, not a new ordinary-play claim. Original/Modern High/Ultra and
+the demo catalog continue to use disc audio unless explicitly configured by the
+user; no preset or bundled demo audio changes are needed.

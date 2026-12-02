@@ -65,10 +65,14 @@ impl Music {
         self.clip = None;
     }
 
+    pub fn cue(&self) -> Option<u16> {
+        self.playing.map(|(cue, _)| cue)
+    }
+
     pub fn resume(&self, tick: u32, output: &crate::audio::output::Output) {
         use crate::audio::output::Command;
-        if let (Some((_, start)), Some(clip)) = (self.playing, &self.clip) {
-            output.send(Command::Music(Some(clip.clone()), false));
+        if let (Some((cue, start)), Some(clip)) = (self.playing, &self.clip) {
+            output.send(Command::NativeMusic(cue, clip.clone()));
             output.send(Command::SeekMusic(
                 f64::from(tick.wrapping_sub(start)) / 30.0,
             ));

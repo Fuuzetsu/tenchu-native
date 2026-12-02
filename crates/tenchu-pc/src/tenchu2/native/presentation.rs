@@ -46,7 +46,11 @@ impl Update {
             output.send(Command::Music(None, false));
         }
         if let Some(music) = &self.music {
-            output.send(Command::Music(Some(music.clone()), false));
+            output.send(if let Some(cue) = self.music_cue {
+                Command::NativeMusic(cue, music.clone())
+            } else {
+                Command::Music(Some(music.clone()), false)
+            });
         }
         for sound in &self.sounds {
             output.send(Command::Tenchu2Effect(sound.clone()));

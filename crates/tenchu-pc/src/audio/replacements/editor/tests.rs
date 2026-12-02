@@ -22,6 +22,10 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
         receiver.recv().unwrap(),
         Command::BackgroundTrack(None)
     ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BattleTracks([None, None])
+    ));
     let before = std::fs::read(&path).unwrap();
     let sounds = editor.sounds.clone();
     assert!(
@@ -68,6 +72,10 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
         receiver.recv().unwrap(),
         Command::BackgroundTrack(None)
     ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BattleTracks([None, None])
+    ));
     assert_eq!(load().0, editor.sounds);
     editor.apply(Event::Remove(Slot::Clash), None);
     assert_eq!(load().0, Replacements::default());
@@ -83,6 +91,10 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
     assert!(matches!(
         receiver.recv().unwrap(),
         Command::BackgroundTrack(Some(_))
+    ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BattleTracks([None, None])
     ));
     editor.apply(Event::Preview(Slot::NativeMusic), Some(&output));
     assert!(matches!(
@@ -100,6 +112,39 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
         receiver.recv().unwrap(),
         Command::BackgroundTrack(None)
     ));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::BattleTracks([None, None])
+    ));
+    for slot in [Slot::NativeBoss, Slot::NativeFinal] {
+        editor
+            .import_bytes(slot, "Battle.wav".into(), wav(), Some(&output))
+            .unwrap();
+        assert_eq!(load().0, editor.sounds);
+        let commands: Vec<_> = receiver.try_iter().collect();
+        assert!(
+            matches!(commands.last(), Some(Command::BattleTracks(tracks)) if tracks[usize::from(slot == Slot::NativeFinal)].is_some())
+        );
+        let before = std::fs::read(&path).unwrap();
+        assert!(
+            editor
+                .import_bytes(slot, "broken.wav".into(), vec![0; 40], Some(&output))
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert!(receiver.try_recv().is_err());
+        editor.apply(Event::Preview(slot), Some(&output));
+        assert!(matches!(
+            receiver.recv().unwrap(),
+            Command::Preview(Some(_))
+        ));
+        editor.apply(Event::Remove(slot), Some(&output));
+        assert_eq!(load().0, Replacements::default());
+        assert!(matches!(
+            receiver.try_iter().last(),
+            Some(Command::BattleTracks([None, None]))
+        ));
+    }
     std::fs::remove_file(path).unwrap();
 }
 
@@ -164,6 +209,7 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
         }
         assert!(text.contains("Custom audio…"));
         for size in [
+            egui::vec2(960.0, 1200.0),
             egui::vec2(960.0, 720.0),
             egui::vec2(540.0, 960.0),
             egui::vec2(640.0, 360.0),
@@ -196,6 +242,10 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
             assert!(text.contains("Blocked strike"));
             assert!(text.contains("Weapon clash"));
             assert!(text.contains("Native T2 background music"));
+            if size.y == 1200.0 {
+                assert!(text.contains("Native T2 boss battle music"));
+                assert!(text.contains("Native T2 final battle music"));
+            }
             assert!(text.contains("Original disc sound"));
         }
         let (page, row) = (menu.page, menu.row);

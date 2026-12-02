@@ -13,6 +13,8 @@ use voice::Voice;
 struct Music {
     clip: Arc<Clip>,
     position: f64,
+    elapsed: f64,
+    end: Option<f64>,
     step: f64,
     repeat: bool,
 }
@@ -23,15 +25,22 @@ impl Music {
             step: f64::from(clip.rate) / f64::from(rate),
             clip,
             position: 0.0,
+            elapsed: 0.0,
+            end: None,
             repeat,
         })
     }
 
+    fn finished(&self) -> bool {
+        self.end.is_some_and(|end| self.elapsed >= end)
+            || !self.repeat && self.position >= self.clip.frames.len() as f64
+    }
+
     fn frame(&mut self) -> Option<[f32; 2]> {
-        let length = self.clip.frames.len();
-        if self.position >= length as f64 && !self.repeat {
+        if self.finished() {
             return None;
         }
+        let length = self.clip.frames.len();
         self.position %= length as f64;
         let index = self.position as usize;
         let next = if index + 1 < length {
@@ -48,6 +57,7 @@ impl Music {
             (a + (b - a) * fraction) / 32768.0
         });
         self.position += self.step;
+        self.elapsed += 1.0;
         Some(frame)
     }
 }
@@ -269,6 +279,21 @@ impl Mixer {
         self.music = clip.and_then(|clip| Music::new(clip, self.rate, repeat));
     }
 
+    /// Loop a replacement only within the original cue's decoded playback window.
+    pub fn music_window(&mut self, clip: Arc<Clip>, seconds: f64) {
+        self.music(Some(clip), true);
+        if let Some(music) = &mut self.music {
+            music.end = Some(seconds.max(0.0) * f64::from(self.rate));
+        }
+    }
+
+    pub fn music_seconds(&self) -> Option<f64> {
+        self.music
+            .as_ref()
+            .filter(|music| !music.finished())
+            .map(|music| music.elapsed / f64::from(self.rate))
+    }
+
     pub fn background_music(&mut self, clip: Option<Arc<Clip>>) {
         if match (&self.background_music, &clip) {
             (None, None) => true,
@@ -342,6 +367,7 @@ impl Mixer {
         if let Some(music) = &mut self.music {
             let position = seconds.max(0.0) * f64::from(music.clip.rate);
             music.position = if position.is_finite() { position } else { 0.0 };
+            music.elapsed = music.position / f64::from(music.clip.rate) * f64::from(self.rate);
         }
     }
 

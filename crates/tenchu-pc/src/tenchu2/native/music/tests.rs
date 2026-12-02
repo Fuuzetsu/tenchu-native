@@ -64,6 +64,49 @@ fn death_event(session: &mut Session, falling: bool) -> Option<u16> {
 }
 
 #[test]
+fn native_music_keeps_the_legacy_checkpoint_layout_and_original_clip() {
+    #[derive(serde::Serialize)]
+    struct LegacyMusic {
+        tracks: BTreeMap<u16, Track>,
+        playing: Option<(u16, u32)>,
+        pending: bool,
+        clip: Option<Arc<Clip>>,
+    }
+    let legacy = LegacyMusic {
+        tracks: [(
+            9,
+            Track {
+                path: "MUSIC.XA".into(),
+                channel: 3,
+                start: 150,
+                end: 9150,
+                repeat: false,
+            },
+        )]
+        .into(),
+        playing: Some((9, 1234)),
+        pending: false,
+        clip: Some(Arc::new(Clip {
+            rate: 37800,
+            frames: vec![[123, -456]; 50],
+        })),
+    };
+    let bytes = postcard::to_allocvec(&legacy).unwrap();
+    let restored: Music = postcard::from_bytes(&bytes).unwrap();
+    restored.validate().unwrap();
+    assert_eq!(postcard::to_allocvec(&restored).unwrap(), bytes);
+    let (output, receiver) = Output::recording();
+    restored.resume(1239, &output);
+    assert!(
+        matches!(receiver.recv().unwrap(), Command::NativeMusic(9, clip) if clip.frames == legacy.clip.as_ref().unwrap().frames)
+    );
+    assert!(
+        matches!(receiver.recv().unwrap(), Command::SeekMusic(seconds) if seconds == 5.0 / 30.0)
+    );
+    assert_eq!(postcard::to_allocvec(&restored).unwrap(), bytes);
+}
+
+#[test]
 #[ignore = "requires both discs; native T2 hero death streams follow explicit and moveset voices without changing campaign identity"]
 fn selected_hero_death_streams_follow_voice_choice() {
     use crate::{settings::Settings, visuals::appearance::library::Library};
@@ -294,6 +337,7 @@ fn native_boss_music_covers_every_campaign_battle() {
             layout.sequence
         );
         assert_eq!(update.music.is_some(), expected.is_some());
+        assert_eq!(update.music_cue, expected);
         if let Some(cue) = expected {
             let clip = update.music.as_ref().unwrap();
             assert!(
@@ -307,7 +351,7 @@ fn native_boss_music_covers_every_campaign_battle() {
             assert_eq!(
                 receiver
                     .try_iter()
-                    .filter(|command| matches!(command, Command::Music(Some(_), false)))
+                    .filter(|command| matches!(command, Command::NativeMusic(id, actual) if *id == cue && Arc::ptr_eq(actual, clip)))
                     .count(),
                 1
             );
@@ -484,6 +528,7 @@ fn native_music_and_training_resume_the_latest_cue() {
     let last = receiver
         .try_iter()
         .filter_map(|command| match command {
+            Command::NativeMusic(_, clip) => Some(clip),
             Command::Music(clip, _) => clip,
             _ => None,
         })
@@ -509,6 +554,7 @@ fn native_music_and_training_resume_the_latest_cue() {
     let last = receiver
         .try_iter()
         .filter_map(|command| match command {
+            Command::NativeMusic(_, clip) => Some(clip),
             Command::Music(clip, _) => clip,
             _ => None,
         })
@@ -564,7 +610,7 @@ fn native_boss_music_survives_story_transitions_and_restores() {
         assert_eq!(
             commands
                 .iter()
-                .filter(|command| matches!(command, Command::Music(Some(_), false)))
+                .filter(|command| matches!(command, Command::NativeMusic(9, _)))
                 .count(),
             1
         );

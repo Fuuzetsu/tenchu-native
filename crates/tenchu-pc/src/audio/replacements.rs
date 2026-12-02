@@ -7,13 +7,24 @@ use std::{path::Path, sync::Arc};
 use tenchu_assets::{Result, audio::stream::Clip};
 
 const VERSION: u32 = 1;
-const STORE_LIMIT: usize = 3 * FILE_LIMIT.div_ceil(3) * 4 + 4096;
+const STORE_LIMIT: usize = 5 * FILE_LIMIT.div_ceil(3) * 4 + 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Slot {
     Block,
     Clash,
     NativeMusic,
+    NativeBoss,
+    NativeFinal,
+}
+
+impl Slot {
+    fn music(self) -> bool {
+        matches!(
+            self,
+            Self::NativeMusic | Self::NativeBoss | Self::NativeFinal
+        )
+    }
 }
 
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +33,10 @@ pub(crate) struct Replacements {
     clash: Option<Arc<Asset>>,
     #[serde(default)]
     native_music: Option<Arc<Asset>>,
+    #[serde(default)]
+    native_boss: Option<Arc<Asset>>,
+    #[serde(default)]
+    native_final: Option<Arc<Asset>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -37,6 +52,8 @@ impl Replacements {
             Slot::Block => &self.block,
             Slot::Clash => &self.clash,
             Slot::NativeMusic => &self.native_music,
+            Slot::NativeBoss => &self.native_boss,
+            Slot::NativeFinal => &self.native_final,
         }
     }
 
@@ -45,6 +62,8 @@ impl Replacements {
             Slot::Block => &mut self.block,
             Slot::Clash => &mut self.clash,
             Slot::NativeMusic => &mut self.native_music,
+            Slot::NativeBoss => &mut self.native_boss,
+            Slot::NativeFinal => &mut self.native_final,
         } = asset;
     }
 
@@ -56,10 +75,21 @@ impl Replacements {
         self.native_music.as_ref().and_then(|a| a.clip().ok())
     }
 
+    pub fn battle_music(&self) -> [Option<Arc<Clip>>; 2] {
+        [&self.native_boss, &self.native_final]
+            .map(|asset| asset.as_ref().and_then(|a| a.clip().ok()))
+    }
+
     fn validate(&self) -> Result<()> {
-        for asset in [&self.block, &self.clash, &self.native_music]
-            .into_iter()
-            .flatten()
+        for asset in [
+            &self.block,
+            &self.clash,
+            &self.native_music,
+            &self.native_boss,
+            &self.native_final,
+        ]
+        .into_iter()
+        .flatten()
         {
             super::theme::validate(asset)?;
         }

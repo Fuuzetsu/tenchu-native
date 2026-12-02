@@ -25,9 +25,12 @@ pub enum Command {
     Tenchu2Effect(tenchu_assets::audio::voice::Sourced<tenchu_core::tenchu2::audio::Sound>),
     UiEffect(i16),
     Music(Option<Arc<Clip>>, bool),
+    #[cfg(not(target_arch = "wasm32"))]
+    NativeMusic(u16, Arc<Clip>),
     Clip(Arc<Clip>, u8, u8, bool),
     CombatSounds([Option<Arc<Clip>>; 2]),
     BackgroundTrack(Option<Arc<Clip>>),
+    BattleTracks([Option<Arc<Clip>>; 2]),
     #[cfg(not(target_arch = "wasm32"))]
     BackgroundMusic(bool, Option<f64>),
     Preview(Option<Arc<Clip>>),
@@ -85,6 +88,7 @@ impl Output {
         }
         output.send(Command::CombatSounds(sounds.clips()));
         output.send(Command::BackgroundTrack(sounds.native_music()));
+        output.send(Command::BattleTracks(sounds.battle_music()));
         Ok(output)
     }
 
@@ -139,6 +143,8 @@ struct Playback {
     commands: Receiver<Command>,
     volume: f32,
     combat_sounds: [Option<Arc<Clip>>; 2],
+    battle_tracks: [Option<Arc<Clip>>; 2],
+    native_music: Option<(u16, Arc<Clip>)>,
 }
 
 impl Playback {
@@ -148,6 +154,8 @@ impl Playback {
             commands,
             volume: 1.0,
             combat_sounds: [None, None],
+            battle_tracks: [None, None],
+            native_music: None,
         }
     }
 
@@ -192,12 +200,38 @@ impl Playback {
                     }
                 }
                 Command::UiEffect(id) => self.mixer.play_ui(id, 127, 64),
-                Command::Music(clip, repeat) => self.mixer.music(clip, repeat),
+                Command::Music(clip, repeat) => {
+                    self.native_music = None;
+                    self.mixer.music(clip, repeat);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                Command::NativeMusic(cue, clip) => {
+                    self.native_music = Some((cue, clip));
+                    self.play_native_music();
+                }
                 Command::Clip(clip, volume, pan, preview) => {
                     self.mixer.play_clip(clip, volume, pan, preview)
                 }
                 Command::CombatSounds(sounds) => self.combat_sounds = sounds,
                 Command::BackgroundTrack(clip) => self.mixer.background_music(clip),
+                Command::BattleTracks(tracks) => {
+                    let changed = match &self.native_music {
+                        Some((cue, _)) if (9..=10).contains(cue) => {
+                            let index = usize::from(*cue - 9);
+                            match (&self.battle_tracks[index], &tracks[index]) {
+                                (None, None) => false,
+                                (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+                                _ => true,
+                            }
+                        }
+                        _ => false,
+                    };
+                    self.battle_tracks = tracks;
+                    if changed && let Some(seconds) = self.mixer.music_seconds() {
+                        self.play_native_music();
+                        self.mixer.seek_music(seconds);
+                    }
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 Command::BackgroundMusic(active, seconds) => {
                     self.mixer.background_active(active, seconds);
@@ -249,6 +283,24 @@ impl Playback {
             }]
             .clone()
         })
+    }
+
+    fn play_native_music(&mut self) {
+        let Some((cue, source)) = &self.native_music else {
+            return;
+        };
+        let replacement = cue
+            .checked_sub(9)
+            .and_then(|index| self.battle_tracks.get(usize::from(index)))
+            .and_then(Option::as_ref);
+        if let Some(clip) = replacement {
+            self.mixer.music_window(
+                clip.clone(),
+                source.frames.len() as f64 / f64::from(source.rate),
+            );
+        } else {
+            self.mixer.music(Some(source.clone()), false);
+        }
     }
 }
 

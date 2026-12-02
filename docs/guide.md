@@ -2242,8 +2242,7 @@ These are current playback preferences shared across campaigns, saved games and
 replays. Original and Modern graphics presets do not select them. Existing save
 formats remain unchanged: a T1 block event already queued inside a saved state
 uses its disc sound once on restore; newly simulated blocks use the selection.
-Replacing individual authored campaign cues or voices and mapping arbitrary
-effects remain separate work.
+Other sound effects and individual voice lines retain their authored audio.
 
 The same panel offers **Native T2 background music** on desktop and Android.
 Import one owned audio file to loop during normal native T2 gameplay. Authored
@@ -2257,6 +2256,20 @@ and rewind previews mute it with the other audio. Loading a save or returning fr
 seeks the current file using the restored scene tick; user audio preferences stay
 local and are not embedded in gameplay saves. Preview uses the music volume and
 stops when the panel closes. Graphical presets do not enable or replace the theme.
+
+**Native T2 boss battle music** and **Native T2 final battle music** replace the
+two authored battle cues across all 24 native campaign battles. Each slot accepts
+one file using the same importer and preview controls. Short files repeat within
+the original decoded cue's duration; longer files stop at that endpoint. The game
+still decides when the cue starts, restarts or is interrupted by voices. Any
+original quiet gap before a restart remains. Music volume, stereo and pause apply
+normally; story, training, death and menu streams keep their authored audio.
+
+Replacing or removing a battle track while it plays keeps the cue's elapsed
+position. Loading a save selects the current local file and seeks to the restored
+cue position, looping short files as needed. An expired cue stays stopped until
+the game requests it again. **Restore disc sound** returns that slot to its
+original music; these preferences do not add data to gameplay saves or replays.
 
 The quick launcher lets you choose character, difficulty, mission and layout. Results
 show the original score/rank, award items and update each character's records.

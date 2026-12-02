@@ -380,6 +380,7 @@ pub struct Row {
 
 #[derive(Default)]
 pub struct Menu {
+    pub(crate) combat_sounds: crate::audio::replacements::Editor,
     pub weather_preview_seconds: u16,
     pub campaigns: crate::campaign_saves::Manager,
     pub touch_controls: bool,
@@ -2611,6 +2612,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
 
 impl Menu {
     pub fn page(&mut self, direction: i32) {
+        if self.combat_sounds.open {
+            return;
+        }
         self.select_page(self.page.offset(direction));
     }
 
@@ -2624,6 +2628,12 @@ impl Menu {
     }
 
     pub fn action(&mut self, action: Action, count: usize) -> Option<i32> {
+        if self.combat_sounds.open {
+            if matches!(action, Action::Back) {
+                self.open = false;
+            }
+            return None;
+        }
         if self.campaigns.open {
             if matches!(action, Action::Back) {
                 self.campaigns.open = false;

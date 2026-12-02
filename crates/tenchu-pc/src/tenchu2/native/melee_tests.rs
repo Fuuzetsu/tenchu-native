@@ -1,3 +1,4 @@
+mod audio;
 mod friendly_fire;
 
 use super::*;
@@ -179,6 +180,10 @@ fn contact(s: &mut Session, victim: usize) -> bool {
 }
 
 fn resolve(s: &mut Session, victim: usize) -> bool {
+    resolve_with(s, victim, &mut bleeding_tests::Recorded::default())
+}
+
+fn resolve_with(s: &mut Session, victim: usize, events: &mut impl Events) -> bool {
     let others: Vec<_> = s
         .world
         .actors
@@ -213,11 +218,7 @@ fn resolve(s: &mut Session, victim: usize) -> bool {
     let hit = actor.flags & HIT != 0;
     if hit {
         s.world
-            .control_actor(
-                victim,
-                &mut s.assets,
-                &mut bleeding_tests::Recorded::default(),
-            )
+            .control_actor(victim, &mut s.assets, events)
             .unwrap();
     }
     hit

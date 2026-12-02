@@ -98,6 +98,12 @@ impl ActionContext<'_> {
             .voices
             .push(crate::audio::Voice::new(actor, player, ctx.camera, id));
     }
+
+    fn blocked_strike(&mut self, current: &Actor, ctx: &Context) {
+        self.voice(current, ctx, current.id, 3);
+        self.intelligence.voices.last_mut().unwrap().combat =
+            Some(tenchu_assets::audio::voice::CombatSound::Block);
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

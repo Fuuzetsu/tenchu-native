@@ -12,6 +12,7 @@ use egui::{Color32, RichText, Ui};
 pub use super::edit::Preference;
 
 pub enum Edit {
+    CombatSound(crate::audio::replacements::Event),
     WeatherPreview(u16),
     Campaign(u64),
     Preference(Preference),
@@ -74,10 +75,22 @@ pub fn show(
     }
     menu.hovered = None;
     if !menu.open {
+        if menu.combat_sounds.open {
+            menu.combat_sounds.open = false;
+            edits.push(Edit::CombatSound(crate::audio::replacements::Event::Stop));
+        }
         if runtime.unavailable(Item::Rewind).is_none() {
             rewind::overlay(ctx, debug, &mut edits);
         }
         return edits;
+    }
+    if menu.combat_sounds.open {
+        return menu
+            .combat_sounds
+            .show(ctx)
+            .into_iter()
+            .map(Edit::CombatSound)
+            .collect();
     }
     if menu.model_picker && runtime.unavailable(Item::PlayerModel).is_none() {
         egui::Modal::new("player-model-gallery".into()).show(ctx, |ui| {
@@ -208,6 +221,7 @@ pub fn show(
                             action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
+                            if ui.button("Combat sounds…").clicked() { menu.combat_sounds.open(); }
                             if ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)

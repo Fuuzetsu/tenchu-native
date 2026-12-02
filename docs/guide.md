@@ -2207,6 +2207,28 @@ An unavailable audio device is reported without preventing play. Linux uses
 PulseAudio/PipeWire's PulseAudio service when available, with ALSA as fallback.
 Set `TENCHU_AUDIO_TRACE=1` to log music/dialogue requests and decoded clips.
 
+**F1 → General → Combat sounds…** accepts your own replacements for **Blocked
+strike** and **Weapon clash**, for both players and enemies in T1 and native T2.
+Import WAV, Ogg/Vorbis, MP3 or FLAC, preview the selected file, or choose **Restore
+disc sound** separately for each event. The importer accepts mono/stereo audio
+at 8–96 kHz, up to 32 MiB per file and 64 MiB of decoded audio. Files play once;
+choose short effects suitable for combat. The source event still determines
+when it plays, its spatial levels, and which of the original sound channels it
+replaces. Master/effects volume, stereo/mono and pause apply normally. Bow
+firing/nocking, weapon swishes and other effects keep their source sounds.
+
+Imported bytes are stored locally in `combat-sounds.json` beside other user
+data (`TENCHU_COMBAT_SOUNDS` overrides its path on desktop). Browser and Android
+use their normal local storage and file chooser. No replacement audio is
+included with the port. Invalid imports or failed saves preserve the previous
+selection; invalid stored preferences at startup fall back to the disc sounds.
+These are current playback preferences shared across campaigns, saved games and
+replays. Original and Modern graphics presets do not select them. Existing save
+formats remain unchanged: a T1 block event already queued inside a saved state
+uses its disc sound once on restore; newly simulated blocks use the selection.
+Native campaign music/voice replacement and arbitrary effect mappings remain
+separate work.
+
 The quick launcher lets you choose character, difficulty, mission and layout. Results
 show the original score/rank, award items and update each character's records.
 Enter advances (or retries training), R replays, and Escape returns to the menu.

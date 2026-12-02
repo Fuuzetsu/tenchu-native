@@ -273,6 +273,7 @@ impl Wounds {
                 sounds.push(tenchu_assets::audio::voice::Sourced {
                     sound,
                     bank: Some(session.bank.clone()),
+                    combat: None,
                 });
             }
         }

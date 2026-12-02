@@ -48,6 +48,7 @@ fn multi_target_melee_consumes_each_body_once_and_resets_for_the_next_swing() {
                 game.intelligence.difficulty = crate::ai::Difficulty::Easy;
                 game.combat.multi_target = enabled;
                 for blocked in [false, true] {
+                    game.intelligence.voices.clear();
                     let weapon = swing(&mut game, player, hand);
                     game.scene.finish_tick();
                     game.collision.compute(&mut game.scene).unwrap();
@@ -94,6 +95,18 @@ fn multi_target_melee_consumes_each_body_once_and_resets_for_the_next_swing() {
                     assert_eq!(contact(&mut game, second), enabled);
                     let health = [first, second].map(|id| game.roster.get(id).health);
                     assert_eq!(health[0] == 999, blocked);
+                    let blocks: Vec<_> = game
+                        .intelligence
+                        .voices
+                        .iter()
+                        .filter(|v| {
+                            v.combat == Some(tenchu_assets::audio::voice::CombatSound::Block)
+                        })
+                        .collect();
+                    assert_eq!(blocks.len(), usize::from(blocked));
+                    if blocked {
+                        assert_eq!((blocks[0].actor, blocks[0].id), (first, 3));
+                    }
                     assert_eq!(health[1] < 999, enabled);
                     let calls = game.random.calls;
                     for _ in 0..10 {

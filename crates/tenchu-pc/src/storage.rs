@@ -65,6 +65,7 @@ pub enum UserFile {
     Trials,
     Studio,
     SandboxMusic,
+    CombatSounds,
     Tatsumaru,
     WangXiaohai,
     #[cfg(not(target_arch = "wasm32"))]
@@ -90,6 +91,7 @@ impl UserFile {
             Self::Trials => "trials.json",
             Self::Studio => "level-studio.json",
             Self::SandboxMusic => "sandbox-music.json",
+            Self::CombatSounds => "combat-sounds.json",
             Self::Tatsumaru => "tatsumaru.t2moves",
             Self::WangXiaohai => "wang-xiaohai.t2moves",
         }
@@ -164,6 +166,12 @@ impl UserFile {
             Self::SandboxMusic => (
                 "sandbox-music.json",
                 "TENCHU_SANDBOX_MUSIC",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            Self::CombatSounds => (
+                "combat-sounds.json",
+                "TENCHU_COMBAT_SOUNDS",
                 "XDG_DATA_HOME",
                 ".local/share",
             ),

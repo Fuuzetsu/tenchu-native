@@ -116,6 +116,19 @@ fn guard_controls_block_melee_with_original_recoil() {
                     assert!(hit && !blocked);
                 } else {
                     assert!(blocked && !hit && recoiled);
+                    let event = game
+                        .intelligence
+                        .voices
+                        .iter()
+                        .find(|v| v.combat == Some(tenchu_assets::audio::voice::CombatSound::Block))
+                        .unwrap();
+                    assert_eq!((event.actor, event.id), (game.player_id, 3));
+                    assert!(
+                        game.audio_with_burning([], None)
+                            .unwrap()
+                            .iter()
+                            .any(|s| s.combat == event.combat)
+                    );
                     assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN == 0, stowed);
                     let before = game.player().motion.action;
                     game.step(held | crate::input::RIGHT).unwrap();

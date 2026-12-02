@@ -1,6 +1,6 @@
 use crate::math::Position;
 use crate::{Result, camera::Mode, game::Game, ids::ATTR_SUSPEND, math::Math};
-use tenchu_assets::audio::voice::{Dialect, Sourced};
+use tenchu_assets::audio::voice::{CombatSound, Dialect, Sourced};
 
 // Retain the attack's sound source when it ends before audio is presented.
 const UNARMED_IMPACT: i16 = 0x4000;
@@ -135,6 +135,9 @@ pub struct Voice {
     pub id: i16,
     pub position: Position,
     pub listener: Listener,
+    // Presentation metadata is not part of the source event or checkpoint format.
+    #[serde(skip)]
+    pub combat: Option<CombatSound>,
 }
 
 impl Voice {
@@ -153,6 +156,7 @@ impl Voice {
             },
             position: actor.position,
             listener: Listener::new(player.position, player.rotation[1], camera),
+            combat: None,
         }
     }
 }
@@ -273,6 +277,9 @@ impl Game {
                 sounds.push(Sourced {
                     sound,
                     bank: voice.map(|v| v.bank.clone()),
+                    combat: event
+                        .combat
+                        .or((event.id == 0x36).then_some(CombatSound::Clash)),
                 });
             }
         }
@@ -300,6 +307,7 @@ impl Game {
                 sounds.push(Sourced {
                     sound,
                     bank: voice.map(|v| v.bank.clone()),
+                    combat: (sound.id == 0x36).then_some(CombatSound::Clash),
                 });
             }
         }

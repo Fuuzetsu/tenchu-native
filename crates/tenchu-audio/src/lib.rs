@@ -63,6 +63,24 @@ struct ClipVoice {
     gain: [f32; 2],
 }
 
+enum Effect {
+    Source(Voice),
+    Clip(ClipVoice),
+}
+
+impl Effect {
+    fn during_pause(&self) -> bool {
+        matches!(self, Self::Source(voice) if voice.during_pause)
+    }
+
+    fn frame(&mut self, ticks: u64) -> Option<[f32; 2]> {
+        match self {
+            Self::Source(voice) => voice.frame(ticks),
+            Self::Clip(voice) => voice.frame(),
+        }
+    }
+}
+
 impl ClipVoice {
     fn frame(&mut self) -> Option<[f32; 2]> {
         self.music
@@ -73,7 +91,7 @@ impl ClipVoice {
 
 pub struct Mixer {
     bank: Option<Arc<Bank>>,
-    voices: [Option<Voice>; 24],
+    voices: [Option<Effect>; 24],
     next_voice: usize,
     music: Option<Music>,
     preview: Option<Preview>,
@@ -163,7 +181,7 @@ impl Mixer {
     pub fn play_from(&mut self, bank: &Arc<Bank>, id: i16, volume: u8, pan: u8) {
         self.next_voice = (self.next_voice + 1) % self.voices.len();
         if let Some(voice) = Voice::new(bank, id, volume, pan, 36, self.rate, false) {
-            self.voices[self.next_voice] = Some(voice);
+            self.voices[self.next_voice] = Some(Effect::Source(voice));
         }
     }
 
@@ -182,7 +200,7 @@ impl Mixer {
                 .as_ref()
                 .and_then(|bank| Voice::stereo(bank, id, volume, note, self.rate))
         {
-            *slot = Some(voice);
+            *slot = Some(Effect::Source(voice));
         }
     }
 
@@ -197,7 +215,7 @@ impl Mixer {
         if let Some(slot) = self.voices.get_mut(slot)
             && let Some(voice) = Voice::stereo(bank, id, volume, note, self.rate)
         {
-            *slot = Some(voice);
+            *slot = Some(Effect::Source(voice));
         }
     }
 
@@ -208,7 +226,35 @@ impl Mixer {
             .as_ref()
             .and_then(|bank| Voice::new(bank, id, volume, pan, note, self.rate, during_pause))
         {
-            self.voices[self.next_voice] = Some(voice);
+            self.voices[self.next_voice] = Some(Effect::Source(voice));
+        }
+    }
+
+    /// Replace one T1 event, retaining the source's round-robin voice allocation.
+    pub fn replace_effect(&mut self, clip: Arc<Clip>, volume: u8, pan: u8) {
+        self.next_voice = (self.next_voice + 1) % self.voices.len();
+        let volume = f32::from(volume.min(127)) / 127.0;
+        let pan = pan.min(127);
+        self.replace_effect_at(
+            self.next_voice,
+            clip,
+            [
+                volume * (f32::from(127 - pan) / 63.0).min(1.0),
+                volume * (f32::from(pan) / 64.0).min(1.0),
+            ],
+        );
+    }
+
+    /// Replace one T2 event in its already allocated source voice.
+    pub fn replace_effect_stereo(&mut self, slot: usize, clip: Arc<Clip>, volume: [u8; 2]) {
+        self.replace_effect_at(slot, clip, volume.map(|v| f32::from(v.min(127)) / 127.0));
+    }
+
+    fn replace_effect_at(&mut self, slot: usize, clip: Arc<Clip>, gain: [f32; 2]) {
+        if let Some(slot) = self.voices.get_mut(slot)
+            && let Some(music) = Music::new(clip, self.rate, false)
+        {
+            *slot = Some(Effect::Clip(ClipVoice { music, gain }));
         }
     }
 
@@ -278,7 +324,7 @@ impl Mixer {
             let Some(voice) = slot else {
                 continue;
             };
-            if self.paused && !voice.during_pause {
+            if self.paused && !voice.during_pause() {
                 continue;
             }
             if let Some(frame) = voice.frame(ticks) {

@@ -17,7 +17,7 @@ pub(in crate::window) struct Native {
     generation: Option<u64>,
     graphics: settings::Graphics,
     pub menu: preferences::Menu,
-    transport: Transport,
+    pub(in crate::window) transport: Transport,
     pub rewind: crate::tenchu2::native::rewind::Rewind,
     pub error: Option<String>,
     donor: Option<Game>,
@@ -729,6 +729,15 @@ impl Application {
             );
             if let Some(difficulty) = actions.difficulty {
                 native.playback.set_difficulty(difficulty);
+            }
+            if let Some(event) = actions.combat_sound {
+                native
+                    .menu
+                    .panel
+                    .combat_sounds
+                    .apply(event, self.audio.as_ref().map(|audio| audio.output()));
+                native.transport.discard_backlog();
+                self.last_frame = Instant::now();
             }
             if let Some(bodies) = actions.models {
                 view.bodies = bodies;

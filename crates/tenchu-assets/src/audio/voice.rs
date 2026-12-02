@@ -20,11 +20,22 @@ pub struct VoiceSet {
 pub struct Sourced<T> {
     pub sound: T,
     pub bank: Option<Arc<Bank>>,
+    pub combat: Option<CombatSound>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CombatSound {
+    Block,
+    Clash,
 }
 
 impl<T> From<T> for Sourced<T> {
     fn from(sound: T) -> Self {
-        Self { sound, bank: None }
+        Self {
+            sound,
+            bank: None,
+            combat: None,
+        }
     }
 }
 

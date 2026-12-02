@@ -128,6 +128,14 @@ impl Application {
                 Ok(())
             } else {
                 match kind {
+                    crate::web::recording::Kind::CombatSound(sound) => {
+                        self.menu.combat_sounds.import_bytes(
+                            sound,
+                            "Imported combat sound".into(),
+                            bytes,
+                            self.audio.as_ref().map(|audio| audio.output()),
+                        )
+                    }
                     crate::web::recording::Kind::Recording => self.load_recording(&bytes),
                     crate::web::recording::Kind::Unarmed => {
                         self.install_unarmed(crate::sheathing::imports::decode(&bytes)?)
@@ -154,6 +162,10 @@ impl Application {
             } else {
                 self.state_notice(error);
             }
+        }
+        if matches!(kind, crate::web::recording::Kind::CombatSound(_)) {
+            self.clock.discard_host_backlog();
+            self.last_frame = Instant::now();
         }
         self.update_view();
     }

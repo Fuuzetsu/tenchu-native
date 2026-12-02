@@ -338,7 +338,7 @@ impl Actor {
                 world.voice(self, ctx, self.id, 10);
             }
             if enemy_kind & 0xf0 != 0xa0 {
-                world.voice(self, ctx, self.id, 3);
+                world.blocked_strike(self, ctx);
             }
             return Ok(None);
         }

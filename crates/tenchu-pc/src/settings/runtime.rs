@@ -317,7 +317,7 @@ impl Runtime {
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
             Edit::Coordinate(axis, _) => self.unavailable(Item::Target(*axis)),
             Edit::Benchmark | Edit::WeatherPreview(_) => None,
-            Edit::Diagnostics => None,
+            Edit::Diagnostics | Edit::CombatSound(_) => None,
             Edit::ImportUnarmed | Edit::ImportWang => Some(
                 "This imports Tenchu 2 unarmed moves into T1. Native T2 already reads Tatsumaru and Wang Xiaohai from the running JP disc; select either under Unarmed style. Export is available here for use in T1 on other devices.",
             ),

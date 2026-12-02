@@ -1,0 +1,204 @@
+use super::*;
+use crate::level_editor::custom::tests::wav;
+
+#[test]
+#[ignore = "requires private TENCHU_COMBAT_SOUNDS; real import/removal failures must preserve the previous local preferences and audio"]
+fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
+    assert!(std::env::var_os("TENCHU_COMBAT_SOUNDS").is_some());
+    let path = crate::storage::UserFile::CombatSounds.path().unwrap();
+    Replacements::default().save(&path).unwrap();
+    let (output, receiver) = Output::recording();
+    let mut editor = Editor::default();
+    editor.open();
+    editor
+        .import_bytes(
+            CombatSound::Block,
+            "Own block.wav".into(),
+            wav(),
+            Some(&output),
+        )
+        .unwrap();
+    assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::CombatSounds([Some(_), None])
+    ));
+    let before = std::fs::read(&path).unwrap();
+    let sounds = editor.sounds.clone();
+    assert!(
+        editor
+            .import_bytes(
+                CombatSound::Block,
+                "broken.mp3".into(),
+                b"bad".to_vec(),
+                Some(&output)
+            )
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(editor.sounds, sounds);
+    assert!(!editor.notice.is_empty());
+    assert!(receiver.try_recv().is_err());
+    let backup = path.with_extension("backup");
+    std::fs::rename(&path, &backup).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    editor.apply(Event::Remove(CombatSound::Block), Some(&output));
+    assert!(!editor.notice.is_empty());
+    assert_eq!(editor.sounds, sounds);
+    assert!(receiver.try_recv().is_err());
+    std::fs::remove_dir(&path).unwrap();
+    std::fs::rename(&backup, &path).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    editor
+        .import_bytes(CombatSound::Clash, "Own clash.wav".into(), wav(), None)
+        .unwrap();
+    assert_eq!(load().0, editor.sounds);
+    assert!(load().0.clips().iter().all(Option::is_some));
+    editor.apply(Event::Preview(CombatSound::Block), Some(&output));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::Clip(_, 127, 64, true)
+    ));
+    editor.apply(Event::Remove(CombatSound::Block), Some(&output));
+    assert!(matches!(receiver.recv().unwrap(), Command::Preview(None)));
+    assert!(matches!(
+        receiver.recv().unwrap(),
+        Command::CombatSounds([None, Some(_)])
+    ));
+    assert_eq!(load().0, editor.sounds);
+    editor.apply(Event::Remove(CombatSound::Clash), None);
+    assert_eq!(load().0, Replacements::default());
+    std::fs::remove_file(path).unwrap();
+}
+
+fn labels(output: egui::FullOutput) -> String {
+    fn collect(shape: &egui::Shape, text: &mut String) {
+        match shape {
+            egui::Shape::Text(t) => {
+                text.push_str(&t.galley.job.text);
+                text.push('\n');
+            }
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    collect(shape, text);
+                }
+            }
+            _ => (),
+        }
+    }
+    let mut text = String::new();
+    for shape in output.shapes {
+        collect(&shape.shape, &mut text);
+    }
+    text
+}
+
+#[test]
+fn combat_sound_panel_exposes_both_slots_and_original_fallback_in_shared_settings() {
+    use crate::settings::{overlay, runtime::Runtime};
+    for runtime in [Runtime::Gaisen, Runtime::Tenchu2] {
+        let ctx = egui::Context::default();
+        let mut menu = crate::settings::menu::Menu {
+            open: true,
+            ..Default::default()
+        };
+        let settings = crate::settings::Settings::default();
+        let debug = crate::debug::Debug::default();
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(960.0, 720.0),
+            )),
+            ..Default::default()
+        };
+        let mut text = String::new();
+        for _ in 0..3 {
+            text = labels(ctx.run(input(), |ctx| {
+                overlay::show(
+                    ctx,
+                    &mut menu,
+                    overlay::State {
+                        runtime,
+                        settings: &settings,
+                        debug: &debug,
+                        paused: true,
+                        lights: 0,
+                        samples: &[],
+                    },
+                    None,
+                    None,
+                );
+            }));
+        }
+        assert!(text.contains("Combat sounds…"));
+        for size in [
+            egui::vec2(960.0, 720.0),
+            egui::vec2(540.0, 960.0),
+            egui::vec2(640.0, 360.0),
+        ] {
+            menu.combat_sounds.open = true;
+            for _ in 0..3 {
+                text = labels(ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        overlay::show(
+                            ctx,
+                            &mut menu,
+                            overlay::State {
+                                runtime,
+                                settings: &settings,
+                                debug: &debug,
+                                paused: true,
+                                lights: 0,
+                                samples: &[],
+                            },
+                            None,
+                            None,
+                        );
+                    },
+                ));
+            }
+            assert!(text.contains("Blocked strike"));
+            assert!(text.contains("Weapon clash"));
+            assert!(text.contains("Original disc sound"));
+        }
+        let (page, row) = (menu.page, menu.row);
+        menu.page(1);
+        assert_eq!(menu.page, page);
+        for action in [
+            crate::campaign::Action::Up,
+            crate::campaign::Action::Down,
+            crate::campaign::Action::Left,
+            crate::campaign::Action::Right,
+            crate::campaign::Action::Confirm,
+            crate::campaign::Action::Replay,
+        ] {
+            assert!(menu.action(action, 10).is_none());
+        }
+        assert_eq!(menu.row, row);
+        menu.action(crate::campaign::Action::Back, 10);
+        assert!(!menu.open);
+        let edits = overlay::show(
+            &ctx,
+            &mut menu,
+            overlay::State {
+                runtime,
+                settings: &settings,
+                debug: &debug,
+                paused: true,
+                lights: 0,
+                samples: &[],
+            },
+            None,
+            None,
+        );
+        assert!(matches!(
+            edits.first(),
+            Some(overlay::Edit::CombatSound(Event::Stop))
+        ));
+        assert!(!menu.combat_sounds.open);
+    }
+}

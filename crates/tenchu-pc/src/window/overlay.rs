@@ -197,6 +197,7 @@ impl Overlay {
         if !self.editing()
             && menu.edit.is_none()
             && !menu.campaigns.open
+            && !menu.combat_sounds.open
             && !extras.trial.as_ref().is_some_and(|(e, _, _)| e.open)
             && !extras.studio.as_ref().is_some_and(|(e, _, _)| e.open)
             && !extras.controls.as_ref().is_some_and(|c| c.editor.open)
@@ -721,6 +722,14 @@ impl super::Application {
                     | Edit::ImportRewind
             );
             let result = match edit {
+                Edit::CombatSound(event) => {
+                    self.menu
+                        .combat_sounds
+                        .apply(event, self.audio.as_ref().map(|audio| audio.output()));
+                    self.clock.discard_host_backlog();
+                    self.last_frame = web_time::Instant::now();
+                    Ok(())
+                }
                 Edit::Campaign(id) => self.select_campaign(id),
                 Edit::Preference(change) => {
                     change.apply(&mut self.settings);

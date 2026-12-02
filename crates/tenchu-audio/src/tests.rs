@@ -29,6 +29,55 @@ fn bank(loop_start: Option<usize>) -> Arc<Bank> {
 }
 
 #[test]
+fn replacement_effects_share_source_slots_and_keep_pause_spatial_levels_and_lifetimes() {
+    let clip = Arc::new(Clip {
+        rate: 8000,
+        frames: vec![[8192, -4096]; 800],
+    });
+    for rate in [44100, 48000] {
+        let mut mixer = Mixer::new(rate);
+        mixer.set_bank(bank(Some(0)));
+        mixer.volume = 0.8;
+        mixer.effects_volume = 0.5;
+        mixer.replace_effect(clip.clone(), 127, 0);
+        assert_eq!(mixer.frame(), [0.1, 0.0]);
+        mixer.paused = true;
+        for _ in 0..rate {
+            assert_eq!(mixer.frame(), [0.0; 2]);
+        }
+        mixer.paused = false;
+        assert_eq!(mixer.frame(), [0.1, 0.0]);
+        // Twenty-three effects keep the replacement; the next source event reuses its slot.
+        for _ in 0..23 {
+            mixer.play(0, 0, 64);
+        }
+        assert_eq!(mixer.frame(), [0.1, 0.0]);
+        mixer.play(0, 0, 64);
+        assert_eq!(mixer.frame(), [0.0; 2]);
+        mixer.clear_effects();
+        mixer.play_at(7, 0, [127; 2], 36);
+        mixer.replace_effect_stereo(7, clip.clone(), [0, 127]);
+        assert_eq!(mixer.frame(), [0.0, -0.05]);
+        mixer.stereo = false;
+        assert_eq!(mixer.frame(), [-0.025; 2]);
+        mixer.play_at(7, 0, [0; 2], 36);
+        assert_eq!(mixer.frame(), [0.0; 2]);
+        mixer.replace_effect_stereo(7, clip.clone(), [127; 2]);
+        for _ in 0..rate / 10 - 1 {
+            mixer.frame();
+        }
+        assert_ne!(mixer.frame(), [0.0; 2]);
+        // A resampling rounding boundary may retain at most one final frame.
+        mixer.frame();
+        assert_eq!(mixer.frame(), [0.0; 2]);
+        mixer.replace_effect_stereo(7, clip.clone(), [127; 2]);
+        mixer.clear_effects();
+        assert_eq!(mixer.frame(), [0.0; 2]);
+        assert_eq!(Arc::strong_count(&clip), 1);
+    }
+}
+
+#[test]
 fn imported_voices_keep_their_samples_without_replacing_the_mission_bank() {
     for rate in [44100, 48000] {
         let host = bank(Some(14));
@@ -429,7 +478,7 @@ fn effects_end_loop_pan_and_replace_the_oldest_of_twenty_four_voices() {
             .voices
             .iter()
             .flatten()
-            .filter(|v| v.position == 0.0)
+            .filter(|v| matches!(v, Effect::Source(voice) if voice.position == 0.0))
             .count(),
         1
     );

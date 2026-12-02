@@ -13,6 +13,29 @@ impl Application {
                 return Ok(());
             };
             match response.kind.as_str() {
+                "combat-block" | "combat-clash" => {
+                    let sound = if response.kind == "combat-block" {
+                        tenchu_assets::audio::voice::CombatSound::Block
+                    } else {
+                        tenchu_assets::audio::voice::CombatSound::Clash
+                    };
+                    let editor = if let Some(native) = &mut self.native_tenchu2 {
+                        &mut native.menu.panel.combat_sounds
+                    } else {
+                        &mut self.menu.combat_sounds
+                    };
+                    let result = editor.import_path(
+                        sound,
+                        &path,
+                        self.audio.as_ref().map(|audio| audio.output()),
+                    );
+                    self.clock.discard_host_backlog();
+                    self.last_frame = Instant::now();
+                    if let Some(native) = &mut self.native_tenchu2 {
+                        native.transport.discard_backlog();
+                    }
+                    result
+                }
                 "tenchu2" => {
                     self.tenchu2.path = path.to_string_lossy().into();
                     self.tenchu2_action(crate::tenchu2::menu::Event::Connect);

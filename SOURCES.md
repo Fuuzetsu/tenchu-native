@@ -30,6 +30,39 @@ shortcut and drawn equipment. Gaisen selection remains unchanged. The shared
 Movement setting is reused; graphical presets and the demo catalog retain their
 defaults because this is an optional control change, not a rendering feature.
 
+## User-provided block and clash sounds (2026-12-02)
+
+Read-only comparison of T1 `tenchu-decomp/src/main.exe/MOTION.C` at
+`78c1d9725eb5bd7da87b974ab87a3395f36619d8` confirms `DamageControl` emits
+character cue 3 after a successful melee block, while `ActBOW` uses that same
+cue for firing. `ActATTACK` emits direct cue `0x36` for a weapon clash. The
+optional replacement therefore marks only the successful block dispatch, rather
+than replacing every character cue with that numeric ID. No source cue ID,
+arithmetic, event order, RNG call or game tick changes.
+
+The native T2 comparison uses `tenchu-2-decomp` at
+`cb50ec5389466a2ae97ea638f875da8720c42f5d`,
+`src/shared/actor_damage.inc::ControlCurrentActorDamage` and
+`src/shared/actor_attack.inc::ControlCurrentActorAttack`: successful melee or
+projectile parries emit character cue 3, bow nocking also uses cue 3, and weapon
+clashes emit `ACTOR_SOUND_WEAPON_CLASH` (31, `include/actor.h`). The port's
+existing damage and attack adapters retain those cue/position/bank requests and
+attach nonserialized presentation metadata only at the verified dispatches.
+T1 transient block metadata is omitted from both JSON and postcard; its old
+four-field voice event remains byte-compatible. A pending saved T1 block cue
+uses the source sample on restore, rather than inferring its cause from later
+actor state. New blocks receive metadata normally.
+
+The portable scalar mixer plays user PCM in the original 24-channel pool:
+T1 still advances round-robin before each effect; native T2 uses the slot already
+allocated by source audio. User files play once, with normal spatial levels,
+effect/master gain and pause behavior. File decoding and bounded storage reuse
+the existing Level Studio importer and Symphonia; file access remains in the
+host. Settings, gameplay snapshots and replay formats are unchanged. The shared
+F1 panel is available with every preset; no bundled asset or demo soundtrack
+is introduced. The research model and viewer were reviewed read-only; no
+sibling source code or game assets were imported.
+
 ## Independently selected Hanbe and Izayoi swords (2026-12-02)
 
 Read-only review of `tenchu-decomp/src/main.exe/APPEAR.C:SetupWeapon` and

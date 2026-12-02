@@ -200,6 +200,10 @@ fn weapon_clash_uses_collision_index_for_stun_and_keeps_the_slot() {
             [(player, 0x36)]
         );
         assert_eq!(
+            game.audio_with_burning([], None).unwrap()[0].combat,
+            Some(tenchu_assets::audio::voice::CombatSound::Clash)
+        );
+        assert_eq!(
             game.effects.rumble.last().unwrap().action,
             RumbleAction::WeaponClash
         );

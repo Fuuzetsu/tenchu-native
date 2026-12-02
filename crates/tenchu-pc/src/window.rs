@@ -1146,6 +1146,16 @@ impl ApplicationHandler for Application {
                     }
                     return;
                 }
+                if self.menu.combat_sounds.open {
+                    if event.state == ElementState::Pressed {
+                        if matches!(code, KeyCode::Escape | KeyCode::F1) {
+                            self.settings_action(crate::campaign::Action::Back);
+                        } else if code == KeyCode::F9 {
+                            self.screenshot = true;
+                        }
+                    }
+                    return;
+                }
                 if event.state == ElementState::Pressed
                     && code == KeyCode::F10
                     && !self.campaign.playing()

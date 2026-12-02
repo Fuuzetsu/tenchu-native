@@ -319,6 +319,7 @@ impl<'a, 'b> Controller<'a, 'b> {
         self.state.voices.push(crate::audio::Voice {
             actor: actor.id,
             id,
+            combat: None,
             position: actor.position,
             listener: crate::audio::Listener::new(
                 self.player.position,

@@ -3,7 +3,7 @@ use std::{
     path::Path,
     sync::Arc,
 };
-use tenchu_assets::audio::voice::{Dialect, Sourced, VoiceSet};
+use tenchu_assets::audio::voice::{CombatSound, Dialect, Sourced, VoiceSet};
 use tenchu_assets::{
     ReadAt, Result,
     disc::Disc,
@@ -346,6 +346,7 @@ impl Session {
             events.requests.push(SoundRequest {
                 source: None,
                 extra_voice: None,
+                combat: None,
                 id: 29,
                 listener: self.world.listener(),
                 position: Some(position),
@@ -378,6 +379,7 @@ impl Session {
                 sounds.push(Sourced {
                     sound,
                     bank: request.source.map(|(bank, _)| bank),
+                    combat: request.combat,
                 });
             }
         }
@@ -503,6 +505,7 @@ struct Output<'a> {
 struct SoundRequest {
     source: Option<(Arc<tenchu_assets::audio::bank::Bank>, u8)>,
     extra_voice: Option<i16>,
+    combat: Option<CombatSound>,
     id: u8,
     listener: Listener,
     position: Option<Position>,
@@ -547,6 +550,16 @@ impl Events for Output<'_> {
 
     fn emit(&mut self, source: EventSource<'_>, event: Event, _: &mut Random) -> Result<()> {
         self.listener = source.listener;
+        let combat = match event {
+            Event::BlockedStrike => Some(CombatSound::Block),
+            Event::Combat(CombatCue::Voice(31)) => Some(CombatSound::Clash),
+            _ => None,
+        };
+        let event = if event == Event::BlockedStrike {
+            Event::Voice(3)
+        } else {
+            event
+        };
         let position = (source.index != source.listener.actor).then_some(source.actor.position);
         let mut volume = None;
         let mut bank = None;
@@ -654,6 +667,7 @@ impl Events for Output<'_> {
         self.requests.push(SoundRequest {
             source: bank,
             extra_voice,
+            combat,
             id,
             listener: source.listener,
             position,
@@ -669,6 +683,7 @@ impl environment::Events for Output<'_> {
             self.requests.push(SoundRequest {
                 source: None,
                 extra_voice: None,
+                combat: None,
                 id,
                 listener: self.listener,
                 position: Some(position),

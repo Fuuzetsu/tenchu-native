@@ -12,6 +12,19 @@ sent to the native window is not an ordinary-play comparison. Direct state
 fixtures remain useful for isolated behavior and optional modes. Recorded retail
 skips are reference inputs, never inferred from the PC renderer's performance.
 
+Combat-sound overrides use isolated PCM, serialization and UI fixtures under
+`combat_`, plus `native_combat_sound_replacements_match_only_blocks_and_clashes`
+with `TENCHU2_DISC`. The native contact fixture checks player and enemy blocks,
+selected voice banks, bow cue 3, clash cue 31 and unchanged source slot/state
+allocation. T1 guard, multi-target, clash and owned-projectile fixtures require
+`TENCHU_DISC` and distinguish successful blocks from bow firing. Mixer tests cover
+replacement interruption, spatial gain, pause and resampling. The ignored
+`combat_sound_imports_are_atomic_with_and_without_an_audio_device` fixture needs
+an isolated `TENCHU_COMBAT_SOUNDS` path; it tests invalid files and failed writes
+without changing the previous selection. These optional fixtures do not establish
+new ordinary-play parity. The existing recorded cultist route still matches all
+55 source sound requests, including the original scream's channel interruption.
+
 The native T2 difficulty fixtures exercise F1 controller navigation, visual-preset
 independence and disc-backed runtime transitions. The disc checks compare the
 complete world and campaign state before/after selection, allowing only source

@@ -16,6 +16,9 @@ use tenchu_core::audio::Sound;
 #[cfg(target_os = "linux")]
 mod pulse;
 
+#[cfg(test)]
+mod tests;
+
 pub enum Command {
     Bank(Arc<Bank>),
     Effect(tenchu_assets::audio::voice::Sourced<Sound>),
@@ -23,6 +26,7 @@ pub enum Command {
     UiEffect(i16),
     Music(Option<Arc<Clip>>, bool),
     Clip(Arc<Clip>, u8, u8, bool),
+    CombatSounds([Option<Arc<Clip>>; 2]),
     Preview(Option<Arc<Clip>>),
     PreviewEffect(i16),
     PreviewFrom(tenchu_assets::audio::voice::Sourced<Sound>),
@@ -71,6 +75,16 @@ impl Output {
     }
 
     pub fn new() -> Result<Self> {
+        let output = Self::open()?;
+        let (sounds, notice) = super::replacements::load();
+        if let Some(notice) = notice {
+            eprintln!("{notice}");
+        }
+        output.send(Command::CombatSounds(sounds.clips()));
+        Ok(output)
+    }
+
+    fn open() -> Result<Self> {
         #[cfg(target_os = "linux")]
         if pulseaudio::socket_path_from_env().is_some() {
             match pulse::open() {
@@ -120,6 +134,7 @@ struct Playback {
     mixer: Mixer,
     commands: Receiver<Command>,
     volume: f32,
+    combat_sounds: [Option<Arc<Clip>>; 2],
 }
 
 impl Playback {
@@ -128,6 +143,7 @@ impl Playback {
             mixer: Mixer::new(rate),
             commands,
             volume: 1.0,
+            combat_sounds: [None, None],
         }
     }
 
@@ -137,7 +153,9 @@ impl Playback {
                 Command::Bank(bank) => self.mixer.set_bank(bank),
                 Command::Effect(event) => {
                     let sound = event.sound;
-                    if let Some(bank) = event.bank {
+                    if let Some(clip) = self.replacement(event.combat) {
+                        self.mixer.replace_effect(clip, sound.volume, sound.pan);
+                    } else if let Some(bank) = event.bank {
                         self.mixer
                             .play_from(&bank, sound.id, sound.volume, sound.pan);
                     } else {
@@ -146,7 +164,13 @@ impl Playback {
                 }
                 Command::Tenchu2Effect(event) => {
                     let sound = event.sound;
-                    if let Some(bank) = event.bank {
+                    if let Some(clip) = self.replacement(event.combat) {
+                        self.mixer.replace_effect_stereo(
+                            usize::from(sound.slot),
+                            clip,
+                            sound.volume,
+                        );
+                    } else if let Some(bank) = event.bank {
                         self.mixer.play_at_from(
                             &bank,
                             usize::from(sound.slot),
@@ -168,6 +192,7 @@ impl Playback {
                 Command::Clip(clip, volume, pan, preview) => {
                     self.mixer.play_clip(clip, volume, pan, preview)
                 }
+                Command::CombatSounds(sounds) => self.combat_sounds = sounds,
                 Command::Preview(clip) => self.mixer.preview(clip),
                 Command::PreviewEffect(id) => self.mixer.preview_effect(id),
                 Command::PreviewFrom(event) => {
@@ -201,6 +226,20 @@ impl Playback {
                 Command::Tenchu2Ambience(ambience) => self.mixer.tenchu2_ambience(ambience),
             }
         }
+    }
+
+    fn replacement(
+        &self,
+        sound: Option<tenchu_assets::audio::voice::CombatSound>,
+    ) -> Option<Arc<Clip>> {
+        use tenchu_assets::audio::voice::CombatSound;
+        sound.and_then(|sound| {
+            self.combat_sounds[match sound {
+                CombatSound::Block => 0,
+                CombatSound::Clash => 1,
+            }]
+            .clone()
+        })
     }
 }
 

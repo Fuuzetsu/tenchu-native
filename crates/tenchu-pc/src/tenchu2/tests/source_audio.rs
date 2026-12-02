@@ -76,7 +76,8 @@ fn native_audio_matches_spatial_voices_cooldowns_and_ambient_rng() {
         );
         assert_eq!(
             serde_json::to_value(audio).unwrap(),
-            row["after"],
+            serde_json::to_value(serde_json::from_value::<Audio>(row["after"].clone()).unwrap())
+                .unwrap(),
             "state case {case}"
         );
         assert_eq!(

@@ -746,6 +746,14 @@ impl Application {
                 &mut timing,
             )?;
             let prepare = Instant::now();
+            if let Some(event) = action.combat_sound {
+                self.menu
+                    .panel
+                    .combat_sounds
+                    .apply(event, self.audio.as_ref());
+                self.transport.discard_backlog();
+                self.last = Instant::now();
+            }
             if let Some(difficulty) = action.difficulty {
                 self.session.set_difficulty(difficulty);
             }

@@ -111,6 +111,7 @@ impl Controls {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     Voice(u8),
+    BlockedStrike,
     Sound(u8),
     SoundVolume {
         id: u8,

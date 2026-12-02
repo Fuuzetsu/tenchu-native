@@ -95,6 +95,7 @@ pub struct State<'a> {
 
 #[derive(Default)]
 pub struct Action {
+    pub combat_sound: Option<crate::audio::replacements::Event>,
     pub difficulty: Option<tenchu_core::ai::Difficulty>,
     pub campaign: Option<u64>,
     pub spawn: Option<super::spawning::Request>,
@@ -126,6 +127,7 @@ impl Menu {
 
     pub fn modal_open(&self) -> bool {
         self.panel.campaigns.open
+            || self.panel.combat_sounds.open
             || self.randomizer_open()
             || self.benchmarks.open()
             || self.benchmarks.running()
@@ -485,7 +487,11 @@ impl Menu {
             self.back(state.controls, state.presets);
             return None;
         }
-        if state.controls.editor.open || state.presets.open || self.panel.touch_controls {
+        if state.controls.editor.open
+            || state.presets.open
+            || self.panel.touch_controls
+            || self.panel.combat_sounds.open
+        {
             return None;
         }
         let rows = settings::menu::rows(
@@ -575,6 +581,7 @@ impl Menu {
             && !state.presets.open
             && !self.panel.touch_controls
             && !self.panel.campaigns.open
+            && !self.panel.combat_sounds.open
         {
             ctx.input_mut(|input| {
                 if input.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab) {
@@ -673,6 +680,10 @@ impl Menu {
             return;
         }
         let result = match edit {
+            Edit::CombatSound(event) => {
+                action.combat_sound = Some(event);
+                Ok(())
+            }
             Edit::Change(Item::Tenchu2Difficulty, delta) => {
                 self.tools.debug.tenchu2_difficulty =
                     self.tools.debug.tenchu2_difficulty.cycle(delta);

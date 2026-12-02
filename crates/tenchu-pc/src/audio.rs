@@ -1,6 +1,7 @@
 #[cfg_attr(target_arch = "wasm32", path = "web/audio_loader.rs")]
 pub(crate) mod loader;
 pub(crate) mod output;
+pub(crate) mod replacements;
 mod state;
 pub(crate) mod theme;
 use output::Command;
@@ -59,6 +60,7 @@ impl Audio {
         let event = tenchu_assets::audio::voice::Sourced {
             bank: Some(bank),
             sound,
+            combat: None,
         };
         self.output.send(if preview {
             Command::PreviewFrom(event)
@@ -87,7 +89,6 @@ impl Audio {
         self.screen = None;
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn output(&self) -> &output::Output {
         &self.output
     }

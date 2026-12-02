@@ -20,6 +20,7 @@ thread_local! {
 
 #[derive(Clone, Copy)]
 pub enum Kind {
+    CombatSound(tenchu_assets::audio::voice::CombatSound),
     Recording,
     Unarmed,
     Studio,
@@ -36,6 +37,10 @@ pub fn start(kind: Kind) -> Result<()> {
     }
     wasm_bindgen_futures::spawn_local(async move {
         let (extension, limit) = match kind {
+            Kind::CombatSound(_) => (
+                ".wav,.ogg,.mp3,.flac",
+                crate::level_editor::custom::FILE_LIMIT,
+            ),
             Kind::Recording => (".treplay", 128 * 1024 * 1024),
             Kind::Unarmed => (".t2moves", crate::sheathing::imports::LIMIT),
             Kind::StudioAsset(kind) => (

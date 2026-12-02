@@ -185,9 +185,17 @@ impl<E: Events> Driver<'_, E> {
                 DamageCue::Sparks { position, parried } => {
                     c.emit(actor, Event::Sparks { position, parried }, random)
                 }
-                DamageCue::Voice { target, id } => {
-                    c.damage_event(actor, damage, target, Event::Voice(id), random)
-                }
+                DamageCue::Voice { target, id } => c.damage_event(
+                    actor,
+                    damage,
+                    target,
+                    if id == 3 {
+                        Event::BlockedStrike
+                    } else {
+                        Event::Voice(id)
+                    },
+                    random,
+                ),
                 DamageCue::Rumble {
                     target,
                     kind,

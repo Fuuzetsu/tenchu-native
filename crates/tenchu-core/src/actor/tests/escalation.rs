@@ -159,6 +159,10 @@ fn escalation_applies_to_owned_projectiles() {
         let mut launched = false;
         for _ in 0..220 {
             game.step(0).unwrap();
+            assert!(
+                game.intelligence.voices.iter().all(|v| v.combat.is_none()),
+                "Bow firing was classified as a block"
+            );
             launched |= game
                 .items
                 .slots

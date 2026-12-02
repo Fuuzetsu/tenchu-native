@@ -352,6 +352,13 @@ impl Application {
     }
 
     pub(super) fn settings_action(&mut self, action: Action) {
+        if self.menu.combat_sounds.open {
+            self.menu.action(action, 0);
+            self.controls.clear();
+            self.sync_pause();
+            self.update_view();
+            return;
+        }
         let rows = settings::menu::rows(self.menu.page, &self.settings, &self.debug, self.paused);
         let item = rows[self.menu.row].item;
         if matches!(action, Action::Confirm)

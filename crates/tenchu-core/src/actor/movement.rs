@@ -134,6 +134,7 @@ impl Actor {
         }
         let pose = visible || self.status == ActorState::Attack || world.roster.keep_all_active;
         let animated = pose && self.motion.loops >= 0;
+        self.sync_imported_weapon(ctx);
         self.motion
             .play(&ctx.mission.clips, &ctx.math.tables.hermite, pose)?;
         if animated {

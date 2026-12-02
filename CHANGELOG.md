@@ -35,6 +35,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Fix independently selected Hanbe and Tatsumaru (Suzaku) / Izayoi swords
   staying hidden with other movesets in T1 and native T2. The selected swords
   follow draw/stow state; attack contacts, damage and source movesets stay intact.
+- Restore temporary sword draws during imported T2 attacks in T1, including
+  Tatsumaru's left attack. Follow moveset and independently selected swords use
+  the same source draw window without changing motion or attack contacts.
 
 ## 0.37.2 — 2026-11-27
 

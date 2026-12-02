@@ -134,7 +134,11 @@ fn cross_game_swords_follow_host_draw_state() {
         let weapon = game.player().weapons[0].as_ref().unwrap();
         game.scene.models[weapon.model].parent == Some(game.player().parts[13])
     };
-    for moves in ["disc:129", "tenchu2-jp:tatumaru"] {
+    for (moves, skipped) in [
+        ("disc:129", false),
+        ("tenchu2-jp:tatumaru", false),
+        ("tenchu2-jp:tatumaru", true),
+    ] {
         let mut original: Game =
             postcard::from_bytes(&postcard::to_allocvec(&base).unwrap()).unwrap();
         let mut settings = Settings {
@@ -143,6 +147,18 @@ fn cross_game_swords_follow_host_draw_state() {
             ..Default::default()
         };
         library.apply_player(&mut original, &settings).unwrap();
+        let mut without_window = (moves == "tenchu2-jp:tatumaru").then(|| {
+            let mut game: Game =
+                postcard::from_bytes(&postcard::to_allocvec(&original).unwrap()).unwrap();
+            let attack = game
+                .mission
+                .weapons
+                .imported_attacks
+                .get_mut(&0x40bc)
+                .unwrap();
+            assert_eq!(attack.holster.take(), Some([5, 31]));
+            game
+        });
         let mut selected = Vec::new();
         for id in ["disc:129", "tenchu2-jp:tatu2", "tenchu2-jp:tatu2_m"] {
             let mut game: Game =
@@ -153,25 +169,97 @@ fn cross_game_swords_follow_host_draw_state() {
         }
         let mut states = std::collections::BTreeSet::new();
         let mut clips = std::collections::BTreeSet::new();
-        for tick in 0..300 {
+        let mut window = std::collections::BTreeMap::new();
+        let mut contacts = std::collections::BTreeSet::new();
+        for tick in 0..450 {
             let player = original.player();
+            let before = (
+                player.motion.clip.map(|i| original.mission.clips[i].id),
+                player.motion.count,
+            );
             let battle = &original.mission.weapons.attacks[player.attack];
             let press = tick == 0
                 || player.status == tenchu_core::actor::State::Attack
                     && player.motion.count == battle.combo;
-            let input = if press { tenchu_core::input::SQUARE } else { 0 };
-            original.step(input).unwrap();
+            let input = if tick == 300 && moves == "tenchu2-jp:tatumaru" {
+                tenchu_core::input::LEFT | tenchu_core::input::SQUARE
+            } else if press {
+                tenchu_core::input::SQUARE
+            } else {
+                0
+            };
+            let skip = skipped && tick % 3 == 0;
+            let cadence = tenchu_core::drawing::Cadence {
+                step: if skip {
+                    tenchu_core::drawing::Step::Skipped
+                } else {
+                    tenchu_core::drawing::Step::Normal
+                },
+                display_swap: !skip,
+            };
+            original.step_recorded(input, cadence).unwrap();
             states.insert(held(&original));
-            clips.insert((
-                original.player().motion.action,
-                original
-                    .player()
-                    .motion
-                    .clip
-                    .map(|i| original.mission.clips[i].id),
-            ));
+            let clip = original
+                .player()
+                .motion
+                .clip
+                .map(|i| original.mission.clips[i].id);
+            clips.insert((original.player().motion.action, clip));
+            if before.0 == Some(0x40bc) && clip == before.0 {
+                window.insert(before.1, held(&original));
+                for (part, &model) in original.player().parts.iter().enumerate() {
+                    if let Some(slot) = original.scene.models[model].conflict
+                        && original.collision.slots[slot].class == tenchu_core::collision::HIT
+                    {
+                        contacts.insert(part);
+                    }
+                }
+            }
+            if let Some(game) = &mut without_window {
+                game.step_recorded(input, cadence).unwrap();
+                assert_eq!(
+                    game.random, original.random,
+                    "tick {tick} skipped {skipped}"
+                );
+                let actual = game.player();
+                let expected = original.player();
+                assert_eq!(
+                    (
+                        actual.position,
+                        actual.previous,
+                        actual.velocity,
+                        actual.rotation,
+                        actual.health,
+                        actual.attribute,
+                        actual.status,
+                        actual.attack,
+                    ),
+                    (
+                        expected.position,
+                        expected.previous,
+                        expected.velocity,
+                        expected.rotation,
+                        expected.health,
+                        expected.attribute,
+                        expected.status,
+                        expected.attack,
+                    ),
+                    "tick {tick} skipped {skipped}"
+                );
+                assert_eq!(
+                    postcard::to_allocvec(&actual.motion).unwrap(),
+                    postcard::to_allocvec(&expected.motion).unwrap(),
+                    "tick {tick} skipped {skipped}"
+                );
+                assert_eq!(
+                    postcard::to_allocvec(&game.collision).unwrap(),
+                    postcard::to_allocvec(&original.collision).unwrap(),
+                    "tick {tick} skipped {skipped}"
+                );
+                assert!(!held(game), "source fists without a sword window");
+            }
             for (id, game) in &mut selected {
-                game.step(input).unwrap();
+                game.step_recorded(input, cadence).unwrap();
                 assert_eq!(held(&original), held(game), "{moves} {id} tick {tick}");
                 assert_eq!(game.player().position, original.player().position);
                 let actual = &game.player().motion;
@@ -191,18 +279,55 @@ fn cross_game_swords_follow_host_draw_state() {
                     postcard::to_allocvec(&expected.pose).unwrap(),
                     "{moves} {id} tick {tick}"
                 );
+                if moves == "tenchu2-jp:tatumaru" {
+                    assert_eq!(game.random, original.random);
+                    assert_eq!(
+                        postcard::to_allocvec(&game.collision).unwrap(),
+                        postcard::to_allocvec(&original.collision).unwrap(),
+                        "{moves} {id} tick {tick} skipped {skipped}"
+                    );
+                }
+            }
+            if !skipped
+                && clip == Some(0x40bc)
+                && original.player().motion.count == 12
+                && let Some(directory) = std::env::var_os("TENCHU_MODEL_REVIEW")
+            {
+                let path = std::path::PathBuf::from(directory);
+                for (id, game) in std::iter::once(("follow", &original))
+                    .chain(selected.iter().map(|(id, game)| (*id, game)))
+                {
+                    let state = postcard::to_allocvec(game).unwrap();
+                    crate::sheathing::tests::capture_pose(
+                        game,
+                        &path.join(format!(
+                            "t1-tatsumaru-left-count12-{}.png",
+                            id.replace(':', "-")
+                        )),
+                    );
+                    assert!(state == postcard::to_allocvec(game).unwrap());
+                }
             }
         }
-        let expected = if moves == "disc:129" {
-            vec![false, true]
-        } else {
-            vec![false]
-        };
-        assert_eq!(states, expected.into_iter().collect(), "{moves}");
+        assert_eq!(states, [false, true].into_iter().collect(), "{moves}");
         assert!(
             clips.iter().any(|(action, _)| *action == MOT_ATTACK_SLASH2),
             "{moves}: {clips:x?}"
         );
+        if moves == "tenchu2-jp:tatumaru" {
+            assert!(clips.contains(&(MOT_ATTACK_LEFT1, Some(0x40bc))));
+            for frame in [4, 5, 30, 31] {
+                assert_eq!(
+                    window.get(&frame),
+                    Some(&(5..31).contains(&frame)),
+                    "imported clip 0xbc source frame {frame}, skipped {skipped}: {window:?}"
+                );
+            }
+            for (frame, drawn) in window {
+                assert_eq!(drawn, (5..31).contains(&frame), "frame {frame}");
+            }
+            assert!(!contacts.is_empty(), "left attack retains source contacts");
+        }
     }
 }
 

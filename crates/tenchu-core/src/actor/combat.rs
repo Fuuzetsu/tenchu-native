@@ -735,7 +735,7 @@ impl Actor {
         Ok(pending)
     }
 
-    pub(crate) fn play_pose(&mut self, ctx: &mut Context) -> Result<()> {
+    pub(super) fn sync_imported_weapon(&mut self, ctx: &Context) {
         let holster = self
             .imported_attack(ctx)
             .and_then(|a| a.holster)
@@ -744,6 +744,10 @@ impl Actor {
             self.weapons.swap(0, 2);
             self.imported_holster = holster;
         }
+    }
+
+    pub(crate) fn play_pose(&mut self, ctx: &mut Context) -> Result<()> {
+        self.sync_imported_weapon(ctx);
         let animate = self.motion.loops >= 0;
         self.motion
             .play(&ctx.mission.clips, &ctx.math.tables.hermite, true)?;

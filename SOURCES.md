@@ -27,6 +27,19 @@ repository, source algorithm or game asset was copied or modified. Original and
 Modern preset defaults and the existing equipment selection UI are unchanged;
 this is a correction to an existing option, with no new demo or preset switch.
 
+The imported-source follow-up reuses the existing attack `holster` metadata and
+slot 0/2 synchronization. Normal T1 actor control previously bypassed that update
+in `play_pose`; both callers now synchronize before advancing the motion, keeping
+their separate visibility, animation and pose-publication rules. Read-only review
+of `tenchu-2-decomp/src/shared/actor_attack.inc::ControlCurrentActorAttack`
+(revision `9ffc16f3771867aa6097aa2a33354a9b962710db`, file SHA-256
+`528117bdd1d20bc14b97c756dfe7d0584831d102465f655696633e721d3db68d`)
+confirms clip `0xbc` swaps native slots 0/3 at source counts 5 and 31. The existing
+T2 importer maps that blade to T1 slot 2 and already records `[5,31]`; neither the
+window nor source contacts are changed. The T1 decomp, research restoration model
+and viewer remain read-only references for native Hanbe's separate blade swaps.
+No sibling code, game assets or new rendering-cadence policy is imported.
+
 ## Optional T2 sheath on T1 Rikimaru (2026-11-15)
 
 Reuses the existing T2 equipment importer and its edition-qualified weapon

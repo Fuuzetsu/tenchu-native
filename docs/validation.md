@@ -47,8 +47,14 @@ The explicit sword regression for #152 uses the existing equipment and offscreen
 capture fixtures with both discs. `cross_game_swords_follow_host_draw_state`
 checks Hanbe and both Suzaku / Izayoi choices on both T1 heroes, two actual
 draw/stow transitions, rendering without state mutation, unchanged raw catalogs,
-and 300 ticks per moveset of matching original/explicit Hanbe blade swaps and
-Tatsumaru fist-combo equipment, pose and position, including cross-paired swords.
+and 450 ticks per moveset of matching original/explicit Hanbe blade swaps and
+Tatsumaru forward-combo/left-attack equipment, pose and position, including
+cross-paired swords. Imported clip `0x40bc` draws/restows at source counts 5/31
+with normal cadence and with every third update using the draw-skip replay path.
+An otherwise identical session with only that window disabled retains identical
+motion, position, velocity, status, health, RNG and serialized collision state;
+the left attack must activate source limb contacts. Rendering the source and all
+three selected swords inside the window leaves the complete game state unchanged.
 `selected_swords_preserve_native_tatsumaru_equipment` compares the same sword
 choices for 450 ticks on native and imported Tatsumaru source movesets, covering
 the forward combo and the left attack's temporary blade. The existing

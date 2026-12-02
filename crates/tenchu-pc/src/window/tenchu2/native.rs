@@ -207,6 +207,11 @@ impl Application {
     }
 
     fn leave_native_tenchu2(&mut self) -> Result<()> {
+        if let Some(native) = &self.native_tenchu2
+            && native.playback.randomized().is_none()
+        {
+            self.campaign.options.difficulty = native.playback.difficulty();
+        }
         self.controls.stop_rumble();
         self.native_tenchu2 = None;
         self.performance = Default::default();
@@ -685,6 +690,7 @@ impl Application {
                     false,
                 );
             }
+            native.menu.sync_difficulty(&native.playback);
             let actions = native.menu.show(
                 ctx,
                 &mut preferences::State {
@@ -717,6 +723,9 @@ impl Application {
                     }),
                 },
             );
+            if let Some(difficulty) = actions.difficulty {
+                native.playback.set_difficulty(difficulty);
+            }
             if let Some(bodies) = actions.models {
                 view.bodies = bodies;
                 view.model_picker.clear();
@@ -1448,15 +1457,28 @@ mod tests {
         assert!(native.playback.capture_state().unwrap() == normal);
         assert_eq!(app.settings, preferences);
         std::fs::remove_file(seed_path).unwrap();
+        app.native_tenchu2
+            .as_mut()
+            .unwrap()
+            .playback
+            .set_difficulty(tenchu_core::ai::Difficulty::Easy);
         app.native_tenchu2_touch(crate::touch::Action::QuickMenu)
             .unwrap();
         assert!(app.native_tenchu2.is_none());
         assert!(matches!(app.campaign.screen, Screen::Launcher));
         assert!(app.campaign.quick_launcher);
+        assert_eq!(
+            app.campaign.options.difficulty,
+            tenchu_core::ai::Difficulty::Easy
+        );
         assert_eq!(app.campaign.saved.as_ref().unwrap().encode(), save);
         assert!(app.campaign.save_request.is_none());
         assert_eq!(app.campaign.game.tick, 0);
         app.apply_tenchu2(Event::MissionSelection).unwrap();
+        assert_eq!(
+            app.native_tenchu2.as_ref().unwrap().playback.difficulty(),
+            tenchu_core::ai::Difficulty::Easy
+        );
         assert!(matches!(
             app.native_tenchu2.as_ref().unwrap().playback.content,
             Content::MissionSelection(_)

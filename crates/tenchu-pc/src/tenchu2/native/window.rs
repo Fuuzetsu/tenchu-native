@@ -140,6 +140,7 @@ impl View {
             .draw(&session.content, &target, &mut self.renderer)?;
         timing.draw.submit += phase.elapsed().as_secs_f32() * 1000.0;
         let phase = Instant::now();
+        menu.sync_difficulty(session);
         let mut action = preferences::Action::default();
         let output = self
             .context
@@ -739,6 +740,9 @@ impl Application {
                 &mut timing,
             )?;
             let prepare = Instant::now();
+            if let Some(difficulty) = action.difficulty {
+                self.session.set_difficulty(difficulty);
+            }
             save_diagnostics = action.save_diagnostics;
             export_unarmed = action.export_unarmed;
             state_action = action.state;

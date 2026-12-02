@@ -8,6 +8,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Reduce T1 combat-style switching stalls by retaining prepared terrain and
   other unchanged meshes. Refresh the selected appearance and sheath, and keep
   full preparation when a style first imports new weapon geometry.
+- Add **F1 → Tenchu 2 → Difficulty** with Easy, Normal and Hard during native
+  T2 gameplay and menus, including T1 stages using T2 rules. Show the current
+  choice and retain changes across areas, retries and savestates; Normal remains
+  the default. Existing actor state is preserved and graphical presets remain
+  independent. Randomizer retries keep changes; new rolls use seeded difficulty.
 
 ## 0.37.2 — 2026-11-27
 

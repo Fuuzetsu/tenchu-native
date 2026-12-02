@@ -14,6 +14,8 @@ mod behavior;
 #[cfg(test)]
 mod behavior_tests;
 #[cfg(test)]
+mod difficulty_tests;
+#[cfg(test)]
 mod gameplay_tests;
 
 pub fn graphics(settings: &Settings) -> crate::settings::Graphics {
@@ -93,6 +95,7 @@ pub struct State<'a> {
 
 #[derive(Default)]
 pub struct Action {
+    pub difficulty: Option<tenchu_core::ai::Difficulty>,
     pub campaign: Option<u64>,
     pub spawn: Option<super::spawning::Request>,
     pub leave: bool,
@@ -114,6 +117,13 @@ pub struct Action {
 }
 
 impl Menu {
+    pub fn sync_difficulty(
+        &mut self,
+        playback: &super::campaign::Playback<impl tenchu_assets::ReadAt>,
+    ) {
+        self.tools.debug.tenchu2_difficulty = playback.difficulty();
+    }
+
     pub fn modal_open(&self) -> bool {
         self.panel.campaigns.open
             || self.randomizer_open()
@@ -663,6 +673,17 @@ impl Menu {
             return;
         }
         let result = match edit {
+            Edit::Change(Item::Tenchu2Difficulty, delta) => {
+                self.tools.debug.tenchu2_difficulty =
+                    self.tools.debug.tenchu2_difficulty.cycle(delta);
+                action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
+                Ok(())
+            }
+            Edit::Reset(Item::Tenchu2Difficulty) => {
+                self.tools.debug.tenchu2_difficulty = Default::default();
+                action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
+                Ok(())
+            }
             Edit::Campaign(id) => {
                 action.campaign = Some(id);
                 Ok(())

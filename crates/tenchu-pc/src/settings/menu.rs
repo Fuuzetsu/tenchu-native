@@ -7,6 +7,7 @@ use tenchu_core::effects::RumbleAction;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Item {
+    Tenchu2Difficulty,
     Tenchu2Missions,
     Tenchu2Diagnostics,
     Tenchu2Launcher,
@@ -417,6 +418,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
     };
     let entries = match page {
         Page::Tenchu2 => vec![
+            (
+                Item::Tenchu2Difficulty,
+                "Difficulty",
+                format!("{:?}", d.tenchu2_difficulty),
+                "Change native T2 difficulty now, in a mission or menu. Normal is the default. Keeps health, positions, current AI assignments and timers; later decisions use the chosen source difficulty. Retained through areas, retries and saved states. New randomizer rolls use their seeded difficulty. Graphics presets do not change it.",
+            ),
             (
                 Item::Tenchu2Missions,
                 "JP mission selection",

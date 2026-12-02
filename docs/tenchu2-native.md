@@ -23,6 +23,19 @@ now use the native JP runtime. The sequence determines the original player and
 cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
+**F1 → Tenchu 2 → Difficulty** shows the current **Easy / Normal / Hard** choice
+and changes it during gameplay, title/mission/equipment menus or cutscenes.
+**Normal** is the default; F6 and explicit launch arguments can choose another
+starting difficulty. Changes apply immediately to later source AI and damage
+calculations. Current health, positions, patrol/sleep assignments, alert timers
+and RNG state are preserved; newly created actors use the new difficulty.
+The choice carries across areas and retries. Savestates and rewind restore their
+recorded difficulty. F6 retains the live choice for subsequent launches in the
+same app session; changing difficulty does not create a new saved global
+preference. Graphical presets and F8 keep it.
+Randomizer retries retain the change, while the next roll uses its seeded choice;
+ending the randomizer restores the previous campaign's difficulty.
+
 For T1 stages with native T2 gameplay, select **Shinobi Gaisen → Gameplay rules →
 Tenchu 2 (JP)** in F6. Both discs must be connected. Choose the stage, placement
 layout, difficulty and any of the three T2 heroes, then use the native equipment

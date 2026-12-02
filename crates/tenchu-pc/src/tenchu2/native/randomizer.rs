@@ -337,12 +337,19 @@ impl Active {
 
 impl<S: ReadAt> Playback<S> {
     pub fn start_randomizer(&mut self, run: Run) -> Result<()> {
+        let difficulty = self
+            .randomizer
+            .active
+            .as_ref()
+            .filter(|active| active.run == run)
+            .map(|_| self.run.difficulty);
         let resources = self
             .randomizer
             .resources
             .as_mut()
             .ok_or("Load the native randomizer catalog first")?;
         let plan = run.plan(&resources.catalog)?;
+        let difficulty = difficulty.unwrap_or(plan.difficulty + 1);
         let source = resources.source(&plan, run.document.rules.language.game())?;
         let mut amounts: [u8; 21] = plan
             .inventory
@@ -356,7 +363,7 @@ impl<S: ReadAt> Playback<S> {
                 &self.disc,
                 tenchu_core::tenchu2::world::Options {
                     hero: plan.character as usize,
-                    difficulty: plan.difficulty + 1,
+                    difficulty,
                     seed: plan.seed,
                     inventory: Inventory::from_amounts(amounts),
                 },
@@ -367,7 +374,7 @@ impl<S: ReadAt> Playback<S> {
                 &session.assets.campaign,
                 plan.character as usize,
                 0,
-                plan.difficulty + 1,
+                difficulty,
                 plan.seed,
             )?;
             (run, session)
@@ -377,13 +384,8 @@ impl<S: ReadAt> Playback<S> {
                 .campaign
                 .first_gameplay(hero, plan.mission % 11)
                 .ok_or("Missing native mission gameplay")?;
-            let mut run = CampaignRun::new(
-                &resources.campaign,
-                hero,
-                sequence,
-                plan.difficulty + 1,
-                plan.seed,
-            )?;
+            let mut run =
+                CampaignRun::new(&resources.campaign, hero, sequence, difficulty, plan.seed)?;
             run.prepare_area(&resources.campaign)?;
             run.carry.inventory = amounts;
             run.carry.alternate = alternate;

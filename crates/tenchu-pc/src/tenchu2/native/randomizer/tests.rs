@@ -375,3 +375,44 @@ fn native_randomizer_unlimited_items_follow_native_throws() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC; live difficulty survives seeded retries and states without changing the generated plan or the previous campaign"]
+fn native_randomizer_difficulty_change_keeps_seed_and_retry() {
+    use tenchu_core::ai::Difficulty;
+    let mut playback = Playback::load(disc(), 9, 2, 17, Some([0; 21]), None).unwrap();
+    let original = playback.capture_state().unwrap();
+    playback.prepare_randomizer(None).unwrap();
+    playback
+        .start_randomizer(Run::new(Document::for_source(Source::Tenchu2)))
+        .unwrap();
+    let active = playback.randomizer.active.as_ref().unwrap().clone();
+    let difficulty = if playback.difficulty() == Difficulty::Easy {
+        Difficulty::Hard
+    } else {
+        Difficulty::Easy
+    };
+    playback.set_difficulty(difficulty);
+    let source = playback.run.difficulty;
+    let saved = playback.capture_state().unwrap();
+    playback.action = Some(super::super::campaign::Action::Retry);
+    playback.step(0).unwrap();
+    assert_eq!(playback.difficulty(), difficulty);
+    assert_eq!(gameplay(&mut playback).world.difficulty, source);
+    assert_eq!(*playback.randomizer.active.as_ref().unwrap(), active);
+    playback.start_randomizer(active.run.clone()).unwrap();
+    assert_eq!(playback.difficulty(), difficulty);
+    assert_eq!(gameplay(&mut playback).world.difficulty, source);
+    playback
+        .start_randomizer(active.run.next().unwrap())
+        .unwrap();
+    assert_eq!(
+        playback.run.difficulty,
+        playback.randomizer.active.as_ref().unwrap().plan.difficulty + 1
+    );
+    playback.set_difficulty(Difficulty::Normal);
+    playback.restore_state(&saved).unwrap();
+    assert_eq!(playback.difficulty(), difficulty);
+    playback.end_randomizer();
+    assert_eq!(playback.capture_state().unwrap(), original);
+}

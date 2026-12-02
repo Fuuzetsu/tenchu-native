@@ -653,6 +653,7 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::Tenchu2Difficulty => strings(&["Easy", "Normal", "Hard"]),
         Item::HeadRest => tenchu_core::game::dismemberment::HeadRest::ALL
             .iter()
             .map(|s| s.name().into())

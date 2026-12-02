@@ -92,6 +92,29 @@ pub struct Playback<S> {
 }
 
 impl<S: ReadAt> Playback<S> {
+    pub fn difficulty(&self) -> tenchu_core::ai::Difficulty {
+        match self.run.difficulty {
+            1 => tenchu_core::ai::Difficulty::Easy,
+            3 => tenchu_core::ai::Difficulty::Hard,
+            _ => tenchu_core::ai::Difficulty::Normal,
+        }
+    }
+
+    pub fn set_difficulty(&mut self, difficulty: tenchu_core::ai::Difficulty) {
+        let difficulty = match difficulty {
+            tenchu_core::ai::Difficulty::Easy => 1,
+            tenchu_core::ai::Difficulty::Normal => 2,
+            tenchu_core::ai::Difficulty::Hard => 3,
+        };
+        self.run.difficulty = difficulty;
+        if let Content::Gameplay(session) = &mut self.content {
+            session.world.difficulty = difficulty;
+        }
+        if let Some((next, _)) = &mut self.death.pending {
+            next.difficulty = difficulty;
+        }
+    }
+
     pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
         self.execution_scene = settings.dismemberment.execution_scene;

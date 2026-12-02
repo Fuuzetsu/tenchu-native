@@ -415,3 +415,20 @@ remain outside Git in `~/.local/share/tenchu-discord-audit/fixes-20261124/147`.
 These checks validate the optional scene, not a native EU campaign or new retail
 ordinary-play parity. Original and Modern High/Ultra presets remain independent
 of the execution option; the native T2 demo catalog remains pending.
+
+
+## Live native difficulty
+
+F1 uses the existing native `Run` and `World` difficulty values: Easy = 1,
+Normal = 2, Hard = 3. `tenchu_core::tenchu2::ai::{Programs, combat, perception}`
+and `control::damage` remain the scalar behavior authority. A live selection
+updates that value in the run, world and pending death continuation without
+reassigning actors or restarting timers. Reassigning `Programs` would reroll
+source sleep choices and consume RNG, so existing assignments remain until
+normal source initialization. New areas and retry actors use the selected value.
+
+The read-only Gaisen decomp's `src/main.exe/game_types.h` and research model's
+`tools/tenchu-sim/src/ai.rs` use T1's different 0/1/2 scale and cached engagement
+behavior; these mechanics were not imported. The sibling viewer's actor/live
+paths provide no T2 difficulty controls. Only the existing Easy/Normal/Hard UI
+enum and shared F1 widgets are reused; no sibling code or game assets were copied.

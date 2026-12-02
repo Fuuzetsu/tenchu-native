@@ -12,6 +12,17 @@ sent to the native window is not an ordinary-play comparison. Direct state
 fixtures remain useful for isolated behavior and optional modes. Recorded retail
 skips are reference inputs, never inferred from the PC renderer's performance.
 
+The native T2 difficulty fixtures exercise F1 controller navigation, visual-preset
+independence and disc-backed runtime transitions. The disc checks compare the
+complete world and campaign state before/after selection, allowing only source
+difficulty to change; they also cover title/mission/equipment menus, an area
+transition through a cutscene, saved-state restoration, held-death continuation,
+randomizer retry/save isolation, and imported T1 stages. Run `native_difficulty`
+normally for the portable menu check, then with `TENCHU_DISC`, `TENCHU2_DISC` and
+`--ignored`. Run `native_randomizer_difficulty_change_keeps_seed_and_retry`
+with the same T2 disc.
+These are isolated optional-control fixtures, not ordinary-play parity evidence.
+
 The 0.37.1 controller regression uses an SDL virtual device with the reported
 DualSense resting offsets. It checks that gameplay, walking and ten seconds of
 freecam receive centered input, while diagnostics retain raw offsets. Existing

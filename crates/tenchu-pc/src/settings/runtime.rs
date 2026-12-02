@@ -148,7 +148,10 @@ impl Runtime {
         {
             return Some("This source vibration event is specific to native Tenchu 2.");
         }
-        if matches!(item, Tenchu2Missions | Tenchu2Diagnostics | Tenchu2Launcher) {
+        if matches!(
+            item,
+            Tenchu2Difficulty | Tenchu2Missions | Tenchu2Diagnostics | Tenchu2Launcher
+        ) {
             return (self != Self::Tenchu2).then_some(
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
             );

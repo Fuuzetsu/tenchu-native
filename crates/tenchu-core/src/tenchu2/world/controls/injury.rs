@@ -110,6 +110,7 @@ impl<E: Events> Driver<'_, E> {
             difficulty: i16::from(c.difficulty),
             armor: c.controls.armor,
             unarmed_guard: c.controls.unarmed_guard,
+            full_enemy_melee_damage: c.controls.full_enemy_melee_damage,
             drain_attack: c.controls.drain_attack,
             drain_uses: c.controls.drain_uses,
             story_triggered: c.controls.story_triggered,
@@ -135,6 +136,10 @@ impl<E: Events> Driver<'_, E> {
                 0
             },
         };
+        let unarmed = damage.hit == Hit::Weapon
+            && owner
+                .and_then(|id| c.others.get(id, actor))
+                .is_some_and(Actor::unarmed_attack);
         let mut resurrect = false;
         let health = actor.health;
         actor.apply_damage(
@@ -238,7 +243,7 @@ impl<E: Events> Driver<'_, E> {
         {
             c.events.melee_hit(owner);
         }
-        if health > 0 && actor.health == 0 && !resurrect && *c.script == 0 {
+        if health > 0 && actor.health == 0 && !resurrect && !unarmed && *c.script == 0 {
             let dive = owner
                 .and_then(|id| c.others.get(id, actor))
                 .is_some_and(|a| matches!(a.motion.action, 0x911 | 0x912));

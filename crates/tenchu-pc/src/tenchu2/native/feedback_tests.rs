@@ -29,7 +29,9 @@ fn native_feedback_matches_original_motor_instructions() {
         let mut output = Output {
             player: 0,
             feedback: &mut feedback,
+            bank: None,
             voice: None,
+            death_voice_hero: None,
             weapon_voice: None,
             actor_voices: &voices,
             listener: Listener {
@@ -42,6 +44,7 @@ fn native_feedback_matches_original_motor_instructions() {
             wounds: Vec::new(),
             melee_hits: BTreeSet::new(),
             gunshots: Vec::new(),
+            music: None,
             pending: &mut pending,
         };
         if case.direct {
@@ -94,7 +97,9 @@ fn native_feedback_routes_gameplay_events_and_preserves_rng() {
     let mut output = Output {
         player: world.player,
         feedback: &mut feedback,
+        bank: None,
         voice: None,
+        death_voice_hero: None,
         weapon_voice: None,
         actor_voices: &voices,
         listener: world.listener(),
@@ -102,6 +107,7 @@ fn native_feedback_routes_gameplay_events_and_preserves_rng() {
         wounds: Vec::new(),
         melee_hits: BTreeSet::new(),
         gunshots: Vec::new(),
+        music: None,
         pending: &mut pending,
     };
 

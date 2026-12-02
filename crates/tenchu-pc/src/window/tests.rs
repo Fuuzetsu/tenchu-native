@@ -10,6 +10,7 @@ mod death;
 mod rewind;
 mod savestate;
 mod sheathing;
+mod styles;
 mod tracking;
 mod walking;
 
@@ -116,7 +117,7 @@ fn quick_launcher_touch_drag_moves_one_row_until_recentered() {
         app.controls.touch(app.touch.sample());
         let update = app.controls.poll(true);
         if let Some(Command::Menu(action)) =
-            controls::gamepad_command(update.menu_pressed, false, false, false)
+            controls::gamepad_command(update.menu_pressed, false, false, false.into())
         {
             app.action(action);
         }
@@ -130,7 +131,7 @@ fn quick_launcher_touch_drag_moves_one_row_until_recentered() {
     app.controls.touch(app.touch.sample());
     let update = app.controls.poll(true);
     let Some(Command::Menu(action)) =
-        controls::gamepad_command(update.menu_pressed, false, false, false)
+        controls::gamepad_command(update.menu_pressed, false, false, false.into())
     else {
         panic!("recentered stick must select again")
     };
@@ -147,21 +148,21 @@ fn results_start_retries_while_confirm_advances() {
         for (command, retry) in [
             (controls::keyboard_command(KeyCode::Space, false), true),
             (
-                controls::gamepad_command(input::START, false, false, false),
+                controls::gamepad_command(input::START, false, false, false.into()),
                 true,
             ),
             (controls::keyboard_command(KeyCode::F5, false), true),
             (controls::keyboard_command(KeyCode::Enter, false), false),
             (
-                controls::gamepad_command(input::START, false, false, true),
+                controls::gamepad_command(input::START, false, false, true.into()),
                 true,
             ),
             (
-                controls::gamepad_command(input::CIRCLE, false, false, true),
+                controls::gamepad_command(input::CIRCLE, false, false, true.into()),
                 false,
             ),
             (
-                controls::gamepad_command(input::CROSS, false, false, false),
+                controls::gamepad_command(input::CROSS, false, false, false.into()),
                 false,
             ),
         ] {
@@ -769,8 +770,11 @@ fn combat_settings_apply_and_reset() {
     for (index, item) in [
         Item::IndependentAttacks,
         Item::MultiTargetAttacks,
+        Item::FullEnemyMeleeDamage,
+        Item::BackSpecial,
         Item::AttackAssist,
         Item::BehaviorProfiles,
+        Item::BehaviorShuriken,
         Item::QuickShurikenDodge,
         Item::StrictCorpseSight,
         Item::GuardControls,
@@ -787,7 +791,10 @@ fn combat_settings_apply_and_reset() {
         let enabled = |app: &Application| match item {
             Item::IndependentAttacks => app.campaign.game.intelligence.independent_attacks,
             Item::AttackAssist => app.campaign.game.combat.attack_assist,
+            Item::FullEnemyMeleeDamage => app.campaign.game.combat.full_enemy_melee_damage,
+            Item::BackSpecial => app.campaign.game.combat.back_special,
             Item::BehaviorProfiles => app.campaign.game.intelligence.profiles.enabled,
+            Item::BehaviorShuriken => app.campaign.game.intelligence.profiles.watchman_shuriken,
             Item::QuickShurikenDodge => app.campaign.game.intelligence.quick_shuriken_dodge,
             Item::StrictCorpseSight => app.campaign.game.intelligence.strict_corpse_sight,
             Item::GuardControls => app.campaign.game.intelligence.guard_controls,
@@ -804,7 +811,10 @@ fn combat_settings_apply_and_reset() {
         let selected = |settings: &Settings| match item {
             Item::IndependentAttacks => settings.independent_attacks,
             Item::AttackAssist => settings.attack_assist,
+            Item::FullEnemyMeleeDamage => settings.full_enemy_melee_damage,
+            Item::BackSpecial => settings.back_special,
             Item::BehaviorProfiles => settings.behavior_profiles.enabled,
+            Item::BehaviorShuriken => settings.behavior_profiles.watchman_shuriken,
             Item::QuickShurikenDodge => settings.quick_shuriken_dodge,
             Item::StrictCorpseSight => settings.strict_corpse_sight,
             Item::GuardControls => settings.guard_controls,
@@ -816,6 +826,12 @@ fn combat_settings_apply_and_reset() {
             _ => settings.multi_target_attacks,
         };
         let mut app = application(Options::default());
+        if item == Item::BehaviorShuriken {
+            app.set_behavior_profiles(tenchu_core::ai::profiles::Settings {
+                enabled: true,
+                ..Default::default()
+            });
+        }
         let directory = std::env::temp_dir().join(format!(
             "tenchu-combat-options-recording-{}-{index}",
             std::process::id()
@@ -856,6 +872,23 @@ fn combat_settings_apply_and_reset() {
         let recordings: Vec<_> = std::fs::read_dir(&directory).unwrap().collect();
         assert_eq!(recordings.len(), 1);
         std::fs::remove_dir_all(directory).unwrap();
+        if matches!(
+            item,
+            Item::FullEnemyMeleeDamage | Item::BackSpecial | Item::BehaviorShuriken
+        ) {
+            let state = app.capture_state().unwrap();
+            let rewind = app.capture_rewind().unwrap();
+            for bytes in [Some(state.as_slice()), None] {
+                app.reset_item(item).unwrap();
+                if let Some(bytes) = bytes {
+                    app.restore_state(bytes).unwrap();
+                } else {
+                    app.restore_rewind(&rewind).unwrap();
+                }
+                assert!(enabled(&app));
+                assert!(selected(&app.settings));
+            }
+        }
     }
 }
 #[test]

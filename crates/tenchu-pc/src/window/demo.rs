@@ -149,7 +149,7 @@ impl Application {
                     scene.pitch = -0.75;
                     scene.distance = 9000.0;
                 }
-                if clip.feature == Feature::FlameMotion {
+                if matches!(clip.feature, Feature::FlameMotion | Feature::FireSparks) {
                     scene.target = lamp.light.position - Vec3::Y * 350.0;
                     scene.distance = 4200.0;
                     scene.pitch = -0.12;
@@ -166,6 +166,10 @@ impl Application {
                     .filter(|&id| {
                         let actor = game.roster.get(id);
                         id != game.player_id
+                            && (clip.feature != Feature::UnarmedKills
+                                || ((0x10..0x80).contains(&actor.kind)
+                                    && game.editable_actor(id).is_ok()
+                                    && actor.attribute & tenchu_core::ids::ATTR_WEAPON_DRAWN == 0))
                             && actor.health > 0
                             && actor.patrol.is_some()
                             && (clip.randomizer.is_some() && actor.script_kind.is_some()
@@ -201,6 +205,7 @@ impl Application {
                         | Feature::BloodSnow
                         | Feature::DeathGush
                         | Feature::Dismemberment
+                        | Feature::UnarmedKills
                         | Feature::WeaponSparks
                         | Feature::GuardControls
                         | Feature::UnarmedAttacks
@@ -214,6 +219,7 @@ impl Application {
                         Feature::GuardControls
                             | Feature::DeathGush
                             | Feature::Dismemberment
+                            | Feature::UnarmedKills
                             | Feature::UnarmedAttacks
                     ) {
                         let facing = game.player().rotation[1];
@@ -235,7 +241,9 @@ impl Application {
                                     1300
                                 } else if matches!(
                                     clip.feature,
-                                    Feature::DeathGush | Feature::Dismemberment
+                                    Feature::DeathGush
+                                        | Feature::Dismemberment
+                                        | Feature::UnarmedKills
                                 ) {
                                     -800
                                 } else {
@@ -257,6 +265,7 @@ impl Application {
                                 | Feature::WoundSpurts
                                 | Feature::DeathGush
                                 | Feature::Dismemberment
+                                | Feature::UnarmedKills
                                 | Feature::GuardControls
                                 | Feature::UnarmedAttacks
                         )
@@ -304,8 +313,14 @@ impl Application {
                             player.max_health = 9999;
                         }
                     }
-                    if matches!(clip.feature, Feature::DeathGush | Feature::Dismemberment) {
+                    if matches!(
+                        clip.feature,
+                        Feature::DeathGush | Feature::Dismemberment | Feature::UnarmedKills
+                    ) {
                         game.roster.get_mut(actor).setup_think(0)?;
+                    }
+                    if clip.feature == Feature::UnarmedKills {
+                        demo::unarmed_kill(&mut game, actor)?;
                     }
                     scene.player_start = game.player().position;
                     scene.actor = Some(actor);
@@ -324,6 +339,7 @@ impl Application {
                         Feature::GuardControls
                             | Feature::DeathGush
                             | Feature::Dismemberment
+                            | Feature::UnarmedKills
                             | Feature::UnarmedAttacks
                     ) {
                         scene.distance = 5600.0;
@@ -341,6 +357,7 @@ impl Application {
                             | Feature::UnarmedAttacks
                             | Feature::DeathGush
                             | Feature::Dismemberment
+                            | Feature::UnarmedKills
                     )
                 {
                     self.settings.keep_enemies_active = true;
@@ -474,11 +491,14 @@ impl Application {
         game.intelligence.unarmed_guard = self.settings.unarmed_guard;
         game.intelligence.circle_action = self.settings.circle_action;
         crate::walking::configure(&mut game, &self.assets, self.settings.walking.enabled)?;
-        crate::sheathing::configure(&mut game, &self.assets, self.settings.sheathing)?;
+        let sheathing = self.settings.sheathing_for(game.player().kind as usize);
+        crate::sheathing::configure(&mut game, &self.assets, sheathing)?;
         game.set_bleeding(self.settings.bleeding);
         game.combat.dismemberment = self.settings.dismemberment;
         game.set_damage_escalation(self.settings.damage_escalation);
         game.combat.multi_target = self.settings.multi_target_attacks;
+        game.combat.full_enemy_melee_damage = self.settings.full_enemy_melee_damage;
+        game.combat.back_special = self.settings.back_special;
         game.combat.attack_assist = self.settings.attack_assist;
         game.set_behavior_profiles(self.settings.behavior_profiles);
         self.campaign.game = game;
@@ -624,6 +644,9 @@ impl Application {
                 .game
                 .set_damage_escalation(self.settings.damage_escalation);
             self.campaign.game.combat.multi_target = self.settings.multi_target_attacks;
+            self.campaign.game.combat.full_enemy_melee_damage =
+                self.settings.full_enemy_melee_damage;
+            self.campaign.game.combat.back_special = self.settings.back_special;
             self.campaign.game.combat.attack_assist = self.settings.attack_assist;
             self.campaign
                 .game

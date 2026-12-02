@@ -24,6 +24,7 @@ impl Actor {
         }
         self.clear_attack(ctx, 3)?;
         self.health = 0;
+        self.unarmed_death = false;
         self.attribute &= !ATTR_SUSPEND;
         ctx.scene.models[self.parts[0]].attribute |= crate::scene::COLLIDE;
         self.hit = None;
@@ -163,6 +164,7 @@ impl Actor {
         if self.health < 1 || world.intelligence.cinematic || self.motion.action == MOT_SWIM_EXIT {
             return Ok(None);
         }
+        self.unarmed_death = false;
         let hit = self.hit.ok_or("Hit actor has no collision slot")?;
         if self.id == world.player {
             ctx.camera.normal(self, ctx.math)?;
@@ -240,6 +242,7 @@ impl Actor {
         }
         let enemy_position = enemy.position;
         let enemy_kind = enemy.kind;
+        let unarmed = enemy.unarmed_attack();
         let protection = enemy.active_item == 12;
         let power = ctx.mission.weapons.attacks[enemy.attack_id(ctx, enemy.motion.action)].power;
         let delta =
@@ -346,7 +349,7 @@ impl Actor {
                 self.health = 0;
             }
             damage = damage.wrapping_add(world.intelligence.difficulty.damage_bonus());
-        } else if self.id != world.player {
+        } else if self.id != world.player && !world.combat.full_enemy_melee_damage {
             damage /= 3;
         }
         if enemy_kind == 0xa9 {
@@ -401,6 +404,7 @@ impl Actor {
         let (mut next, movement);
         if self.health <= 0 {
             self.health = 0;
+            self.unarmed_death = unarmed;
             world.combat.death_sound = Some(self.id);
             if tier != 3 {
                 next = MOT_DEAD;

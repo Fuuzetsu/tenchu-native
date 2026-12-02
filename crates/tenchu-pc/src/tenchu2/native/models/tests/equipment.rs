@@ -3,6 +3,105 @@ use crate::tenchu2::native::{Output, Session};
 use tenchu_core::tenchu2::world::controls::{Event, EventSource, Events};
 
 #[test]
+#[ignore = "requires both discs; explicit parked swords preserve native/imported Tatsumaru's fists and temporary sword attacks"]
+fn selected_swords_preserve_native_tatsumaru_equipment() {
+    let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&gaisen).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut donor = donor(&gaisen).unwrap();
+    let held = |session: &Session| {
+        let rig = &session.world.instances[session.world.player].rig;
+        session.world.scene.models[rig.weapons[0].unwrap()].parent == Some(rig.joints[BONES[13]])
+    };
+    for moves in ["", "tenchu2-jp:tatumaru"] {
+        let mut sessions = Vec::new();
+        for id in ["", "disc:129", "tenchu2-jp:tatu2", "tenchu2-jp:tatu2_m"] {
+            let mut session = Session::with_options(
+                &disc,
+                9,
+                tenchu_core::tenchu2::world::Options {
+                    hero: 2,
+                    difficulty: 2,
+                    seed: 17,
+                    inventory: Default::default(),
+                },
+                false,
+            )
+            .unwrap();
+            for _ in 0..30 {
+                session.step(0).unwrap();
+            }
+            let settings = Settings {
+                model_moveset: !moves.is_empty(),
+                moveset_model: moves.into(),
+                weapon_model: id.into(),
+                ..Default::default()
+            };
+            session
+                .models
+                .sync(
+                    &mut session.world,
+                    &mut session.assets,
+                    &mut donor,
+                    &library,
+                    &Arc::default(),
+                    &settings,
+                )
+                .unwrap();
+            crate::tenchu2::native::sheathing_tests::weapon(&mut session, true);
+            assert!(session.world.mission.input_allowed());
+            sessions.push((id, session));
+        }
+        let ((_, original), selected) = sessions.split_first_mut().unwrap();
+        let mut states = BTreeSet::new();
+        let mut clips = BTreeSet::new();
+        for tick in 0..450 {
+            let player = &original.world.actors[original.world.player].actor;
+            let combo = player
+                .motion
+                .clip
+                .and_then(|clip| original.assets.resources.weapons.attack(clip));
+            let press = tick == 0
+                || player.state == State::Attack
+                    && combo.is_some_and(|attack| player.motion.frame == i16::from(attack.combo));
+            let input = if tick == 300 {
+                ATTACK | tenchu_core::tenchu2::input::LEFT
+            } else if press {
+                ATTACK
+            } else {
+                0
+            };
+            original.step(input).unwrap();
+            states.insert(held(original));
+            let motion = &original.world.actors[original.world.player].actor.motion;
+            clips.insert((motion.action, motion.clip));
+            for (id, session) in &mut *selected {
+                session.step(input).unwrap();
+                assert_eq!(held(original), held(session), "{moves} {id} tick {tick}");
+                let actual = &session.world.actors[session.world.player].actor;
+                let expected = &original.world.actors[original.world.player].actor;
+                assert_eq!(actual.position, expected.position);
+                assert_eq!(
+                    postcard::to_allocvec(&actual.motion).unwrap(),
+                    postcard::to_allocvec(&expected.motion).unwrap()
+                );
+            }
+        }
+        assert_eq!(states, [false, true].into_iter().collect(), "{moves}");
+        assert!(
+            clips.iter().any(|(action, _)| *action == 0x901),
+            "{moves}: {clips:x?}"
+        );
+        assert!(
+            clips.iter().any(|(action, _)| *action == 0x90a),
+            "{moves}: {clips:x?}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires both discs; independent native equipment retains attack contacts and separates weapon/voice audio"]
 fn independent_equipment_and_voice_in_native_t2() {
     let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
@@ -54,6 +153,7 @@ fn independent_equipment_and_voice_in_native_t2() {
         let original = actor.kind;
         let rng = session.world.random;
         for selected in [
+            "disc:129",
             "tenchu2-jp:kagami",
             "tenchu2-jp:yorojyu",
             "tenchu2-jp:tatu2",
@@ -143,13 +243,30 @@ fn independent_equipment_and_voice_in_native_t2() {
                     )
                     .unwrap();
                 assert_eq!(actor.weapon_drawn(), drawn);
+                if matches!(selected, "disc:129" | "tenchu2-jp:tatu2") {
+                    let rig = &session.world.instances[owner].rig;
+                    let part = if drawn {
+                        13
+                    } else if selected == "disc:129" {
+                        14
+                    } else {
+                        0
+                    };
+                    assert_eq!(
+                        session.world.scene.models[rig.weapons[0].unwrap()].parent,
+                        Some(rig.joints[BONES[part]]),
+                        "{moves} {selected} {drawn}"
+                    );
+                }
             }
             let listener = session.world.listener();
             let mut pending = BTreeSet::new();
             let mut output = Output {
                 player: owner,
                 feedback: &mut session.feedback,
+                bank: None,
                 voice: session.models.voice.as_ref(),
+                death_voice_hero: None,
                 weapon_voice: session.models.weapon_voice.as_ref(),
                 actor_voices: &session.actor_voices,
                 listener,
@@ -157,6 +274,7 @@ fn independent_equipment_and_voice_in_native_t2() {
                 wounds: Vec::new(),
                 melee_hits: BTreeSet::new(),
                 gunshots: Vec::new(),
+                music: None,
                 pending: &mut pending,
             };
             for cue in [0, 1, 2, 10, 13, 15] {
@@ -324,7 +442,9 @@ fn native_t2_uses_explicit_english_t1_voices() {
         let mut output = Output {
             player,
             feedback: &mut session.feedback,
+            bank: None,
             voice: session.models.voice.as_ref(),
+            death_voice_hero: None,
             weapon_voice: session.models.weapon_voice.as_ref(),
             actor_voices: &session.actor_voices,
             listener,
@@ -332,6 +452,7 @@ fn native_t2_uses_explicit_english_t1_voices() {
             wounds: Vec::new(),
             melee_hits: BTreeSet::new(),
             gunshots: Vec::new(),
+            music: None,
             pending: &mut pending,
         };
         for cue in [0, 1, 2, 6, 10, 13, 14, 15] {
@@ -355,8 +476,12 @@ fn native_t2_uses_explicit_english_t1_voices() {
             } else {
                 &Arc::new(expected.clone())
             };
+            let mut original: Bank =
+                postcard::from_bytes(&postcard::to_allocvec(&bank).unwrap()).unwrap();
+            original.programs.truncate(voice.bank.programs.len());
+            original.samples.truncate(voice.bank.samples.len());
             assert!(
-                postcard::to_allocvec(&bank).unwrap()
+                postcard::to_allocvec(&original).unwrap()
                     == postcard::to_allocvec(&voice.bank).unwrap()
             );
             assert_eq!(i16::from(sound), voice.cue(Dialect::Tenchu2, cue, false));

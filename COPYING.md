@@ -8,13 +8,18 @@ is provided as is, without warranty; see LICENSE for the full terms.
 
 Third-party components retain their respective licenses. Binary downloads carry
 their notices in `licenses/`; the Nix package installs them under
-`share/doc/tenchu-shinobi-gaisen-pc/`. The separate dependency-sources download
+`share/doc/tenchu-native/`. The separate dependency-sources download
 contains matching source, patches and build recipes for the copyleft shared
 libraries in the portable Linux download, plus the unmodified MPL-2.0 Symphonia
 audio decoder crates used on all platforms. Keep it available beside game bundles.
 `bundled-libraries.json` identifies the shipped libraries and their source entries.
 Permissively licensed components retain their notices without a duplicate source
 download; the archive excludes the Rust compiler and permissive Cargo dependencies.
+
+The vendored gilrs 0.11.2 carries its MIT/Apache-2.0 licenses and the targeted
+upstream vibration-worker shutdown fix. See [vendor/gilrs/PORT-PATCH.md](vendor/gilrs/PORT-PATCH.md)
+for the source checksum, exact upstream commit and local changes. SDL's zlib
+notice is included with the native dependency notices.
 
 The outline and Japanese bitmap fonts are modified, renamed/subsetted OFL fonts;
 their provenance and upstream notices are in their respective data directories.

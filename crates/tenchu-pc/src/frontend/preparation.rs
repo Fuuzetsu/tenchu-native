@@ -366,7 +366,7 @@ impl Frontend {
         }
         self.canvas.text_label(
             Sprite::new(&self.mission_art.shop, -64.0, 97.0).region([0, 207, 192, 12]),
-            labels::shop_buttons(self.language, self.circle_confirm),
+            labels::shop_buttons(self.language, self.menu_buttons),
             egui::Color32::LIGHT_GRAY,
         );
         for (&item, &[x, y]) in campaign.shop.order.iter().zip(&campaign.shop.positions) {
@@ -401,7 +401,7 @@ impl Frontend {
                     color: egui::Color32::from_rgb(65, 167, 190),
                     size: 14.0,
                     width: image.size[0] as f32,
-                    centered: false,
+                    align: crate::fonts::Align::Left,
                 });
                 17.min(image.size[1])
             } else {

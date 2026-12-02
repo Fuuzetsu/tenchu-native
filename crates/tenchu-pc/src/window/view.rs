@@ -288,7 +288,7 @@ impl View {
 
     fn window_attributes() -> winit::window::WindowAttributes {
         let attributes = Window::default_attributes()
-            .with_title("Tenchu — gameplay preview")
+            .with_title("Tenchu Native — gameplay preview")
             .with_inner_size(LogicalSize::new(1280, 720));
         #[cfg(target_arch = "wasm32")]
         {
@@ -596,6 +596,23 @@ impl View {
         let mut models = self.build_models(game, settings)?;
         self.renderer.bind_models(&mut models);
         self.models = models;
+        self.reset_interpolation(game);
+        self.dirty = true;
+        Ok(())
+    }
+
+    pub(super) fn refresh_player_assets(&mut self, game: &Game, settings: &Settings) -> Result<()> {
+        let rendered = settings.rendering();
+        let mut player = Models::default().with_player(
+            game,
+            self.selected_player(&rendered),
+            &self.pack,
+            &self.bodies,
+            &rendered.graphics,
+            self.model_library.as_ref(),
+        )?;
+        self.renderer.bind_models(&mut player);
+        self.models.replace_player(player);
         self.reset_interpolation(game);
         self.dirty = true;
         Ok(())
@@ -1166,7 +1183,7 @@ impl View {
             ui::build(
                 campaign,
                 paused,
-                settings.circle_confirm,
+                settings.menu_buttons(),
                 error,
                 settings.sharp_text.then_some(&mut self.text),
             )
@@ -1296,7 +1313,7 @@ impl View {
                 crate::debug::Anchor::BottomLeft([12.0, 20.0]),
                 format!(
                     "Enter / {} / Start: continue",
-                    crate::controls::menu_labels(settings.circle_confirm).0
+                    crate::controls::menu_labels(settings.menu_buttons()).0
                 ),
                 [1.0, 0.85, 0.35],
             ));
@@ -1311,10 +1328,10 @@ impl View {
         }
         self.effect_vertices = self.renderer.update_effects(&mut self.effects, geometry);
         if self.studio_time.is_some() {
-            self.window.set_title("Tenchu — Level Studio");
+            self.window.set_title("Tenchu Native — Level Studio");
         } else {
             self.window.set_title(&format!(
-                "Tenchu — gameplay preview | tick {} | HP {} | motion {:04x}",
+                "Tenchu Native — gameplay preview | tick {} | HP {} | motion {:04x}",
                 game.tick,
                 game.player().health,
                 game.player().motion.action

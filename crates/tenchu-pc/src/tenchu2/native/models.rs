@@ -200,6 +200,17 @@ impl Override {
             "source_voice": self.voice.as_ref().map(|v| format!("{:?}", v.dialect))})
     }
 
+    pub(super) fn death_voice_hero(&self) -> Option<u8> {
+        self.voice.as_ref()?;
+        let id = if self.voice_id.is_empty() {
+            &self.applied.moveset
+        } else {
+            &self.voice_id
+        };
+        let name = id.strip_prefix("tenchu2-jp:")?;
+        tenchu_assets::tenchu2::characters::hero(name).map(|hero| hero as u8)
+    }
+
     pub fn sync(
         &mut self,
         world: &mut World,
@@ -296,7 +307,7 @@ impl Override {
             turn: actor.turn,
             drawn: actor.weapon_drawn(),
         });
-        let replacement_parts = body
+        let mut replacement_parts = body
             .map(|body| native_parts(body, &assets.models[&original.definition.model].parts))
             .transpose()?;
         let mut definition = original.definition.clone();
@@ -332,7 +343,14 @@ impl Override {
             assets.resources.registry.replace_imported_weapon_events([]);
         }
         if let Some(weapon) = weapon {
-            let equipment = weapon.equipment.as_ref().unwrap();
+            let equipment_moveset = moveset.or_else(|| {
+                library.get(&format!(
+                    "{}{}",
+                    assets.resources.registry.edition.model_prefix(),
+                    original.definition.model
+                ))
+            });
+            let equipment = weapon.selected_equipment(equipment_moveset).unwrap();
             let contacts = assets
                 .resources
                 .weapons
@@ -346,13 +364,34 @@ impl Override {
                 tenchu_assets::weapon::Draw::Dual => i16::MIN + 0x200,
             };
             weapon_parts = Some(convert_equipment(
-                equipment,
+                &equipment,
                 definition.weapon,
                 contacts,
                 assets,
             ));
         }
         if let Some(body) = body {
+            if matches!(
+                body.resource.as_str(),
+                "HUMAN/RIKIMARU.MAD" | "HUMAN/RIKIMAUA.MAD"
+            ) && assets
+                .resources
+                .weapons
+                .parts(definition.weapon)
+                .any(|part| {
+                    part.model.as_ref().is_some_and(|name| {
+                        name == "ninC"
+                            || assets
+                                .weapon_imports
+                                .get(name)
+                                .is_some_and(|model| model.source_id == "tenchu2/weapons/ninC/0")
+                    })
+                })
+            {
+                crate::visuals::appearance::sheath::remove_torso(
+                    &mut replacement_parts.as_mut().unwrap()[BONES[1]],
+                );
+            }
             let name = "override-player".to_owned();
             let parts = replacement_parts.unwrap();
             assets

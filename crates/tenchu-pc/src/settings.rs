@@ -1,3 +1,5 @@
+mod menu_buttons;
+pub use menu_buttons::MenuButtons;
 mod blood;
 pub(crate) mod edit;
 pub mod menu;
@@ -29,6 +31,8 @@ mod navigation;
 pub use navigation::Navigation;
 mod walking;
 pub use walking::Walking;
+pub(crate) mod styles;
+pub(crate) mod unarmed;
 
 use serde::{Deserialize, Serialize};
 mod store;
@@ -45,6 +49,7 @@ pub struct Settings {
     pub pause_in_menu: bool,
     pub music_while_paused: bool,
     pub circle_confirm: bool,
+    pub triangle_cancel: bool,
     pub wait_after_death: bool,
     pub live_death_scene: bool,
     pub keep_enemies_active: bool,
@@ -57,10 +62,13 @@ pub struct Settings {
     pub circle_action: tenchu_core::input::CircleAction,
     pub walking: Walking,
     pub sheathing: tenchu_core::game::sheathing::Settings,
+    pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub multi_target_attacks: bool,
+    pub full_enemy_melee_damage: bool,
+    pub back_special: bool,
     pub attack_assist: bool,
     pub behavior_profiles: tenchu_core::ai::profiles::Settings,
     pub reinforcement_limit: u16,
@@ -72,6 +80,7 @@ pub struct Settings {
     pub show_hud: bool,
     pub show_trial_timer: bool,
     pub sharp_text: bool,
+    pub bleeding_details: bool,
     pub subtitle_language: Option<tenchu_assets::script::Language>,
     pub english_shuriken: bool,
     pub volume: u16,
@@ -85,6 +94,7 @@ pub struct Settings {
     pub player_model: String,
     pub model_moveset: bool,
     pub moveset_model: String,
+    pub combat_styles: [Option<String>; 3],
     pub weapon_model: String,
     pub voice_model: String,
     pub alternate_death_chance: u16,
@@ -104,6 +114,7 @@ impl Default for Settings {
             pause_in_menu: true,
             music_while_paused: false,
             circle_confirm: false,
+            triangle_cancel: false,
             wait_after_death: false,
             live_death_scene: false,
             keep_enemies_active: false,
@@ -116,10 +127,13 @@ impl Default for Settings {
             circle_action: Default::default(),
             walking: Walking::default(),
             sheathing: Default::default(),
+            hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
             dismemberment: Default::default(),
             damage_escalation: Default::default(),
             multi_target_attacks: false,
+            full_enemy_melee_damage: false,
+            back_special: false,
             attack_assist: false,
             behavior_profiles: Default::default(),
             reinforcement_limit: 0,
@@ -131,6 +145,7 @@ impl Default for Settings {
             show_hud: true,
             show_trial_timer: true,
             sharp_text: false,
+            bleeding_details: false,
             subtitle_language: None,
             english_shuriken: false,
             volume: 100,
@@ -144,6 +159,7 @@ impl Default for Settings {
             player_model: String::new(),
             model_moveset: false,
             moveset_model: String::new(),
+            combat_styles: Default::default(),
             weapon_model: String::new(),
             voice_model: String::new(),
             alternate_death_chance: 0,
@@ -170,6 +186,7 @@ impl Settings {
     }
 
     pub(crate) fn restore_playback_preferences(&mut self, saved: &Self) {
+        self.hero_unarmed_styles = saved.hero_unarmed_styles;
         self.wait_after_death = saved.wait_after_death;
         self.live_death_scene = saved.live_death_scene;
         self.navigation.clone_from(&saved.navigation);
@@ -177,6 +194,7 @@ impl Settings {
         self.player_model.clone_from(&saved.player_model);
         self.model_moveset = saved.model_moveset;
         self.moveset_model.clone_from(&saved.moveset_model);
+        self.combat_styles.clone_from(&saved.combat_styles);
         self.weapon_model.clone_from(&saved.weapon_model);
         self.voice_model.clone_from(&saved.voice_model);
         self.model_moveset_options = saved.model_moveset_options;
@@ -200,6 +218,7 @@ impl Settings {
             },
             |s| s.settings,
         );
+        self.sheathing.unarmed_style = saved.sheathing.unarmed_style;
         self.bleeding = game.player().bleeding.as_ref().map_or(
             tenchu_core::game::bleeding::Settings {
                 enabled: false,
@@ -212,6 +231,8 @@ impl Settings {
         self.walking.enabled = game.walking.is_some();
         self.damage_escalation = game.intelligence.damage_escalation;
         self.multi_target_attacks = game.combat.multi_target;
+        self.full_enemy_melee_damage = game.combat.full_enemy_melee_damage;
+        self.back_special = game.combat.back_special;
         self.attack_assist = game.combat.attack_assist;
         self.behavior_profiles = game.intelligence.profiles;
         self.sight_percent = game.intelligence.sight_percent;
@@ -525,6 +546,8 @@ mod tests {
     fn retro_is_a_rendering_view_and_restores_all_preferences() {
         let mut settings = Settings {
             keep_enemies_active: true,
+            full_enemy_melee_damage: true,
+            back_special: true,
             sight_percent: 125,
             cutscene_speed: 4,
             subtitle_language: Some(tenchu_assets::script::Language::English),
@@ -538,6 +561,11 @@ mod tests {
                 unarmed_style: tenchu_core::game::sheathing::UnarmedStyle::WangXiaohai,
                 ..Default::default()
             },
+            hero_unarmed_styles: [
+                Some(tenchu_core::game::sheathing::UnarmedStyle::Tatsumaru),
+                Some(tenchu_core::game::sheathing::UnarmedStyle::Onikage),
+                None,
+            ],
             alternate_death_chance: 50,
             model_moveset_options: tenchu_core::game::moveset::Options {
                 player_movement: true,
@@ -565,6 +593,9 @@ mod tests {
         assert!(original.player_model.is_empty());
         assert_eq!(original.moveset_model, settings.moveset_model);
         assert_eq!(original.sheathing, selected.sheathing);
+        assert!(original.full_enemy_melee_damage);
+        assert!(original.back_special);
+        assert_eq!(original.hero_unarmed_styles, selected.hero_unarmed_styles);
         assert_eq!(original.alternate_death_chance, 0);
         assert_eq!(
             original.model_moveset_options,
@@ -573,6 +604,9 @@ mod tests {
         let stored = serde_json::to_vec(&settings).unwrap();
         settings = serde_json::from_slice(&stored).unwrap();
         assert_eq!(settings.sheathing, selected.sheathing);
+        assert!(settings.full_enemy_melee_damage);
+        assert!(settings.back_special);
+        assert_eq!(settings.hero_unarmed_styles, selected.hero_unarmed_styles);
         settings.retro = false;
         assert_eq!(settings, selected);
         assert!(matches!(
@@ -581,6 +615,9 @@ mod tests {
         ));
         settings.set_visual_preset(presets::MODERN_ULTRA);
         assert_eq!(settings.sheathing, selected.sheathing);
+        assert!(settings.full_enemy_melee_damage);
+        assert!(settings.back_special);
+        assert_eq!(settings.hero_unarmed_styles, selected.hero_unarmed_styles);
         assert_eq!(settings.graphics.weather.mode, WeatherMode::Snow);
         assert_eq!(settings.sight_percent, 125);
         assert_eq!(settings.subtitle_language, selected.subtitle_language);

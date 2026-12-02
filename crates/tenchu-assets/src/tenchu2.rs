@@ -70,6 +70,8 @@ pub struct Moves {
     pub attacks: Vec<Move>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_yaw: Option<i16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impacts: Option<crate::audio::voice::VoiceSet>,
 }
 
 impl Moves {
@@ -78,6 +80,9 @@ impl Moves {
     }
 
     pub fn validate(&self) -> Result<()> {
+        if let Some(impacts) = &self.impacts {
+            impacts.validate_impacts()?;
+        }
         let ids: &[i16] = if self.is_wang() {
             if self.rest_yaw.is_none() {
                 return Err("Missing Wang Xiaohai stance heading".into());
@@ -221,6 +226,7 @@ pub fn import(disc: &Disc<impl ReadAt>) -> Result<Moves> {
     let moves = Moves {
         format: "tenchu2-tatsumaru-v1".into(),
         attacks,
+        impacts: Some(audio::fist_impacts(disc)?),
         rest_yaw: Some({
             let idle = offsets
                 .iter()

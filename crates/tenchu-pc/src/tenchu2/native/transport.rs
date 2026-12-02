@@ -6,6 +6,7 @@ use tenchu_core::clock::GameClock;
 
 #[derive(Default)]
 pub struct Transport {
+    pub weather: crate::settings::WeatherMode,
     pub recent: crate::diagnostics::Recent<super::diagnostics::Input>,
     clock: GameClock,
     generation: Option<u64>,
@@ -80,6 +81,8 @@ impl Transport {
     pub fn interpolation(&self, playback: &Playback<impl ReadAt>, input: Input) -> f32 {
         if input.paused || input.pacing(&playback.content).0 == 0.0 || playback.death.frozen() {
             1.0
+        } else if let Content::Story { story, .. } = &playback.content {
+            story.interpolation_alpha(self.clock.interpolation())
         } else {
             self.clock.interpolation()
         }
@@ -151,7 +154,7 @@ impl Transport {
             && !self.accelerated
             && let Some(output) = output
         {
-            update.play_audio(output);
+            update.play_audio(output, self.weather);
         }
         if changed {
             self.clock.discard_host_backlog();

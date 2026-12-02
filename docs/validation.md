@@ -12,6 +12,79 @@ sent to the native window is not an ordinary-play comparison. Direct state
 fixtures remain useful for isolated behavior and optional modes. Recorded retail
 skips are reference inputs, never inferred from the PC renderer's performance.
 
+The native T2 difficulty fixtures exercise F1 controller navigation, visual-preset
+independence and disc-backed runtime transitions. The disc checks compare the
+complete world and campaign state before/after selection, allowing only source
+difficulty to change; they also cover title/mission/equipment menus, an area
+transition through a cutscene, saved-state restoration, held-death continuation,
+randomizer retry/save isolation, and imported T1 stages. Run `native_difficulty`
+normally for the portable menu check, then with `TENCHU_DISC`, `TENCHU2_DISC` and
+`--ignored`. Run `native_randomizer_difficulty_change_keeps_seed_and_retry`
+with the same T2 disc.
+These are isolated optional-control fixtures, not ordinary-play parity evidence.
+
+The 0.37.1 controller regression uses an SDL virtual device with the reported
+DualSense resting offsets. It checks that gameplay, walking and ten seconds of
+freecam receive centered input, while diagnostics retain raw offsets. Existing
+short-tap, focus, selection, trigger and disconnect checks run through the same
+adapter. Radial deadzone, jitter, endpoint and release checks cover the filter
+separately. This is an input-adapter fixture, not physical PS4/PS5 validation or
+a retail ordinary-play replay; gilrs remains the unchanged default.
+
+The Player Model report has disc-backed cross-hero sheathing and voice fixtures:
+`cross_hero_sheathing_follows_the_selected_moveset` and
+`selected_hero_voice_includes_global_player_vocals`, both requiring `TENCHU_DISC`.
+They cover both T1 heroes, configuring sheathing before/after selection, live
+switches while stowed, retained movement/unarmed preferences, saved continuation,
+and explicit/follow-moveset English/Japanese voices. Fallback clips come from the
+existing NINJAB/NINJAC catalogs; global vocals are the selected hero's program 4
+cues `0x48`, `0x49` and `0x4c` (`sound.h` in `tenchu-decomp`). NPC/world sounds
+keep their original banks. `TENCHU_SHEATH_REVIEW` captures the sheathing pose
+with Original graphics, fog disabled and no artwork pack. These fixtures cover
+optional Gaisen model/moveset selection, not new ordinary-play parity.
+
+The explicit sword regression for #152 uses the existing equipment and offscreen
+capture fixtures with both discs. `cross_game_swords_follow_host_draw_state`
+checks Hanbe and both Suzaku / Izayoi choices on both T1 heroes, two actual
+draw/stow transitions, rendering without state mutation, unchanged raw catalogs,
+and 300 ticks per moveset of matching original/explicit Hanbe blade swaps and
+Tatsumaru fist-combo equipment, pose and position, including cross-paired swords.
+`selected_swords_preserve_native_tatsumaru_equipment` compares the same sword
+choices for 450 ticks on native and imported Tatsumaru source movesets, covering
+the forward combo and the left attack's temporary blade. The existing
+`independent_equipment_and_voice` fixtures retain attack contacts, registrations,
+controls, health, RNG and saved resources, and native T2 checks right-hand and
+stowed attachment parents under native/T1/T2 movesets. The native story equipment
+fixture covers authored held/stowed states. `TENCHU_MODEL_REVIEW` writes private
+captures; these are optional-selection checks, not ordinary-play parity or a
+claim that every Hanbe moveset sequence is implemented in native T2.
+
+The optional European Toda execution fixture loads both retail E113 events and
+checks unchanged JP playback against the existing source update, EU head/body/fire
+assets and audio, 25 Hz source steps through natural completion, monotonic
+interpolation across held/source ticks, draw-skip replay,
+checkpoint/rewind capture and reused/full restores, audio seeking, missing-disc
+fallback, transactional restore failure, skipping to the source campaign link
+and unchanged 30 Hz gameplay afterward. Run the ignored
+`european_execution_preserves_authored_scene_and_restores` with `TENCHU2_DISC`,
+`TENCHU2_EU_DISC`, an isolated `TENCHU_T2_CONFIG` and `--test-threads=1`. The companion
+`european_execution_renders_source_head_fire_and_throw` uses a GPU and
+`TENCHU_EXECUTION_REVIEW` for matched JP/EU source shots under Original and Modern
+High, checking that rendering preserves state. These are isolated optional-scene
+fixtures and actual disc assets, not an ordinary-play recording or a claim of
+native EU campaign support. Source provenance is in
+[T2 reuse](tenchu2-reuse.md#optional-european-toda-execution).
+
+The native T2 reinforcement renderer regression (#130) keeps one renderer alive
+while Seeded Mix callers add groups of 1 and 32, repeats a call, and restores
+checkpoints from before and after recruitment. Original, Modern High and Modern
+Ultra cover interpolated weapon bindings and unchanged serialized gameplay.
+The unfixed renderer returns `Missing native weapon instance` after recruitment;
+simulation-only fixtures did not expose the stale presentation cache. Run
+`native_reinforcements_keep_live_weapon_bindings` with `TENCHU2_DISC`,
+`TENCHU_MODEL_REVIEW` and a GPU. This is an isolated optional-mode reproduction,
+not a replay of the reporter's unavailable save or an ordinary-play comparison.
+
 The optional T2 Rikimaru sheath fixture loads both retail equipment catalogs and
 checks T1's original/armoured Rikimaru and unaffected Ayame, drawn/stowed states,
 Original/Ultra geometry, interpolated attachments, torso filtering, missing-disc
@@ -21,6 +94,28 @@ original vertices. Private GPU before/after captures cover both outfits from
 three angles. This validates the optional presentation swap, not ordinary-play
 parity or native EU gameplay. Run the ignored `rikimaru_sheath_preserves` test
 with `TENCHU_DISC` and `TENCHU2_DISC`; `TENCHU_SHEATH_REVIEW` enables captures.
+
+The mixed-equipment regression (#127) additionally checks the real T1 sword's
+missing hand-covered grip span, the fitted optional sheath, duplicate built-in
+scabbard removal and independently selected stowed grips. T1 and native T2
+fixtures exercise actual draw/stow transitions, nonzero decoded PCM and saved
+continuation; the native fixture covers all three heroes. Original T1 hero voice
+programs and samples remain byte-identical while an additional source ninja
+program supplies their optional draw/stow cues. Presentation checks cover normal
+and armoured T1 Rikimaru, a T2 body, Original/Modern High/Modern Ultra, both sheath
+settings, source/HD artwork and explicit geometry overrides. Use the ignored
+`mixed_rikimaru_swords` and `mixed_rikimaru_presentation_choices` filters; the
+latter requires configured `TENCHU_ASSET_PACK` and `TENCHU2_ASSET_PACK`.
+`TENCHU_SHEATH_REVIEW` writes controlled GPU captures outside Git. This is
+optional equipment/presentation validation, not an ordinary-play parity claim.
+
+The fitting uses the original `NINJA` (`0x13`) guard and handle vertices and the
+T2 `ninB` grip / `ninC` scabbard, retaining the existing optional 60-unit back
+offset. Only the stowed T1 mesh fills its hand-covered gap; the held sword and
+source animation tracks are unchanged. The added transition samples come from
+the Mission 1 appearance-table programs for NinjaB (`0x21`) and NinjaC (`0x22`),
+the same source banks used by the existing optional sheathing feature. No source
+draw/stow callbacks, combat contacts or RNG order change.
 
 The T2 guard/wall-roll review runs 72 focused damage cases through each retail
 edition's original instructions: all three heroes, drawn/stowed state, guard and
@@ -212,6 +307,23 @@ the imported texture and active VRAM contradictory snow masks to verify that
 tracks sample the terrain actually being drawn. Before/after captures and logs
 remain in `private/two-releases-20261110/native-vegetation`. These controlled
 fixtures do not add ordinary-play or campaign coverage.
+
+The optional Blizzard revision (#103) has matched roof/street captures from
+Mission 1 at maximum amount, wind and detail, with mist at 0 and 100. Before the
+change, both mist values produced identical pixels: the setting only affected
+rain. The revised shared renderer adds cold mist along exposed view segments,
+while a fully covered fixture must remain pixel-identical to clear air. A GPU
+fixture compares the cached view volume with the direct portable shader under
+opposite winds; existing rain/snow shelter fixtures remain separate regressions.
+Particle checks cover wind changes, source-independent interpolation, shelter,
+bounded counts and absence of thunder. Native T2's stage fixture includes Blizzard,
+preserves serialized gameplay state and retains weather/tracks through a visual
+rebuild. Original, Snow and Rain captures are compared with the unchanged build.
+Use `TENCHU_DISC`, `TENCHU_BLIZZARD_REVIEW` and a GPU with the ignored
+`blizzard_on_actual_roofs_and_streets` test to reproduce the T1 views. These are
+optional presentation fixtures, not a retail Blizzard algorithm or new
+ordinary-play verification; original weather and its source update code are
+unchanged.
 
 Optional native T2 walking has controlled fixtures for all three heroes, selected
 Gaisen/T2 moveset overrides and an imported T1 stage after its cinematic. They
@@ -738,7 +850,7 @@ also pass 300 updates on every mission/layout combination, including training.
 The option remains separate from original gameplay, whose seven reference tapes
 still match.
 
-The later [reinforcement report (#42)](https://github.com/Fuuzetsu/tenchu-shinobi-gaisen-pc/issues/42)
+The later [reinforcement report (#42)](https://github.com/Fuuzetsu/tenchu-native/issues/42)
 has a confirmed all-active failure mode. In the [reported video from 4:34](https://www.youtube.com/watch?v=iPSbiNP1Ga4&t=274s),
 successive callers accumulate near a wall. Retail's `think_alarm_reaction_`
 returns both a caller and its new guard to the approach/search state. Reaching
@@ -865,6 +977,21 @@ is not synthesized for another language. Native T2 JP has no translated caption
 assets and remains Japanese. Campaign saves are unchanged; mid-mission states
 include the caption tracks and use format 41.
 
+## Optional unarmed lethal hits
+
+The optional unarmed regression kills a guard with Onikage's limb contacts for
+both T1 heroes and with all three unarmed styles for all three native T2 heroes.
+Arm severing is forced to 100 percent. The death is saved immediately after the
+hit and resumed through the corpse animation; both limbs must stay attached.
+T1 also draws the blades after the lethal kick and compares RNG against the same
+fight with dismemberment disabled. The existing blade, dive, rear stealth and
+execution fixtures retain their separate severing checks.
+
+These are isolated optional-mode fixtures, not ordinary-play parity evidence.
+Native captures can be requested with `TENCHU_MODEL_REVIEW`; they use an isolated
+flat floor, default graphics with fog/artwork disabled and a fixed corpse view.
+The additional lethal-hit state uses mid-mission format 42.
+
 ## Persistent mid-mission states
 
 The savestate regression compares every serialized simulation field before/after
@@ -951,6 +1078,22 @@ Focused disc-backed checks cover density limits, pause/render cadence, flash
 expiry and clustering, discarded pool slots, blood/lightning/gunfire independence
 and unchanged serialized game state. Native captures and logs are kept outside
 Git in `private/issues/impact-jitter`.
+
+T1 bonfire sparks: `MISC.C::proc_misc_bonfire_` emits ten `[100, 100, 60]`
+particles every 16 source ticks with velocity `[0, -60, 0]`, spread 100 and
+randomized lifetime below 30 ticks. `EFFECT.C` damage flames use the same color.
+Modern sparks recognizes that source color separately from weapon/lightning
+sparks and draws small warm embers with soft trails. Interpolation reconstructs
+the previous position using the velocity before `DrawBleed` adds gravity.
+Both emitters start with vertical velocity -60; bonfire slots created after the
+effect pass wait for their first source update before drawing modern embers.
+It changes no effect allocation, emitter, source timing or RNG. Disc fixtures
+cover source expiry, interpolation endpoints, density/overflow bounds, both
+camera paths, unchanged serialized state, the actual Mission 5 execution and
+live bonfire particles in both halves of the `fire-sparks` demo. The optional
+`TENCHU_FIRE_SPARK_REVIEW` directory records matched execution frames using the
+same Modern High settings with Modern sparks off/on. These are isolated source
+scene and presentation checks, not a new ordinary-play capture.
 
 Camera interpolation: Mission 1 forward/run-stop traces for both heroes measured
 an interpolated eye displacement of up to 14.97 game units from independent
@@ -1381,3 +1524,101 @@ do not obscure geometry changes. The combined/split model-preparation fixture
 prints a geometry/material hash; `TENCHU_MODEL_PROFILE_REPEATS=20` additionally
 measures repeated Modern Ultra preparation after two warm-up builds.
 See [performance measurements](performance.md) for the comparison and its scope.
+
+
+`native_story_override_faces_match_source_archives` loads both owned discs and
+checks compatible hero/NPC facial patches against the JP story loader, including
+the source atlas relocation. It also loads the EU override catalogue when
+`TENCHU2_DISC` selects that edition. The fixture rejects the assumption that a
+T1 body supplies facial patches.
+
+`native_story_override_faces_follow_authored_cues_and_restore` uses JP events
+201, 2011 and 102 with Kagami, Matsunoshin and Toda body overrides. It compares
+source blink/mouth cues with a static-material control, checks unchanged
+serialized playback against an unmodified scene, and restores earlier expressions
+into already updated textures. Original, Modern High and Modern Ultra are
+captured under `TENCHU_MODEL_REVIEW`, with replacement artwork, fog and dynamic
+lighting disabled for a clear face comparison. Existing story checkpoint and
+body/custom-mesh override fixtures cover saved continuations and unsupported
+static materials. These isolated cutscene fixtures do not establish ordinary-play
+campaign parity.
+
+### T2 boss sheathed idle fallback
+
+The optional T2 moveset importer omits the shared zero-duration neutral clip 1
+used by bosses such as Kagami, Toda and armoured Jubei. This is a bind pose,
+not an authored idle. T1 then retains its existing ninja sheathed idle; native
+T2 retains the selected campaign hero's idle. Other zero-duration poses remain
+valid, and original native NPC registrations are not modified.
+
+The disc-backed `imported_t2_idle_catalog_matches_source` fixture compares every
+supported imported idle with the JP/EU source archive. The `placeholder_idles`
+fixtures cover both T1 heroes and all three native heroes, Kagami/Toda/armoured
+Jubei moves, an authored Todanin idle, and body-only overrides. They verify
+stowed/armed transitions, selected attacks, saved continuation and unchanged
+native NPC definitions. Paired captures use the same controlled state and
+camera before/after the fix. These isolated optional-mode checks do not replace
+recorded ordinary-play validation.
+
+## Optional Gaisen Back + attack special
+
+The default-off shortcut selects existing `MOT_ATTACK_LUNGE_BACK` (`0x712`)
+inside Gaisen's player attack selector. The original MAIN.EXE command table at
+`8008686c` maps command `0x22` to Up, Down, Square; `MOTION.C`'s engage/chase
+handlers supply the source action. The standard Back attack is `0x711`, which
+some movesets do not register. Missing special registrations retain that source
+behavior. No imported motion, hit window, damage or original command is changed.
+The existing T2 importer maps `0x712` to authored T2 action `0x913`.
+
+Native T2 JP tables at `GAME.EXE` `80083410`/`800834b0` contain directional double
+taps and forward-plus-attack, but no Up–Down–Square command. Its controllers remain
+unchanged and the shortcut row explains that it is unavailable there. Provenance:
+read-only `tenchu-decomp/disks/tenchu/main.exe`, `src/main.exe/MOTION.C`, and
+`tenchu-2-decomp/discs/jp/game.exe`; existing table parsers/action maps are reused.
+
+Controlled tests compare the shortcut with the original command's authored
+continuation, scene, hitboxes and RNG for both original heroes. Separate fixtures
+exercise held backward movement, unavailable moves and NPC/crouch/guard/dash/
+air/script exclusions, plus committed attack/jump/injury actions. Imported
+movesets run on both T1 hero bodies with camera-relative Back at four view angles.
+These are isolated optional-control checks, not ordinary-play recordings.
+
+## Menu confirm/back conventions
+
+The host preference supports Cross/Circle, Circle/Cross and Cross/Triangle without
+changing gameplay bindings. Existing JSON Circle-confirm settings retain their
+meaning. Native menu input maps the physical choice to the source Circle/Cross
+interface only at menu boundaries; gameplay and cutscene inputs are untouched.
+The Triangle artwork is taken from the owned JP disc's existing 16×80 button
+sheet, using the same row as mission selection, including HD replacements.
+
+The controller fixture covers all three face-button conventions independently of
+remapped gameplay controls, keyboard actions and pending touch input. Native
+menu fixtures check selection, equipment, results and retry actions, F1 navigation,
+preference persistence, source-state equality and exact restoration of the old
+artwork. Disc/GPU fixtures capture the three conventions with source and HD menus;
+T1 additionally covers all four languages and character/mission/options pages.
+These are isolated menu tests, not an ordinary-play recording or a port of a
+regional frontend's complete layout.
+
+## Optional combat style cycle
+
+The host-only **Next combat style** binding cycles three defaulted JSON slots;
+it does not add a PS1 pad bit, change source command tables or select a different
+simulation runtime. Gaisen reuses `Library::apply_player` and the existing
+`Game::set_player_moveset`/imported-moveset path. Native T2 reuses `models::Override`
+and its existing compatibility filter and equipment conversion. Shortcuts require
+a grounded, living, free standing/moving stance before applying those paths;
+committed actions are never cancelled and rejected presses are not queued.
+
+Controlled fixtures exercise both Gaisen heroes and all three native T2 heroes,
+with original/T1/T2 styles, drawn and stowed equipment, independent body/weapon/
+voice selections and optional unarmed attacks. They check campaign identity,
+health, effective world position, NPC state and RNG preservation across repeated
+switches, removal of old attack contacts, and unchanged state when attacking or
+otherwise busy. Native saved-state and cached-rewind continuations remain exact.
+Binding tests cover migration, keyboard/controller/touch edges and focus clearing;
+settings checks cover duplicate aliases, missing sources, presets and save/rewind
+restore. No ordinary-play or arbitrary imported-moveset parity claim is made.
+Modern High/Ultra and the visual demo catalog retain their existing gameplay;
+the shortcut is discoverable in the Player model and Controls pages.

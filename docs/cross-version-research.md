@@ -1,5 +1,19 @@
 # Stealth Assassins and Tenchu 2
 
+T1's optional English title/options text uses the existing portable HD font.
+The overlapping option labels, choices, controller actions and record headings
+were checked against Gaisen's `DEMO/MENU/MENU_E.ARC` and USA Rev 1's equivalent
+using the existing disc, AFS and frontend image readers. Gaisen's English archive
+is present on disc even though its options load `MENU_J.ARC`; its “Vibration”
+label takes precedence over SA's “Feedback.” Gaisen-only choices and title actions
+retain the port's established English descriptions. `tenchu-decomp`'s `menu.exe/options.h`
+and `OPTIONS.C` identify the original strips and action order; no source code or
+artwork was imported. This translates separate labels only when English and
+High-definition text are selected. The controller panel's small button legend
+is covered with its adjacent unlettered border and redrawn with the chosen
+confirm/back buttons. Original sprites, other languages, remaining baked
+backgrounds, briefings and movie lettering keep their existing presentation.
+
 The optional dismemberment setting follows **Stealth Assassins USA Rev 1**.
 Enable it in F1 → Persistent effects. It is off by default and is a gameplay setting: visual
 presets and Retro mode do not change it. It changes RNG consumption when enabled;
@@ -47,13 +61,20 @@ byte-identical between PAL SA and Gaisen. Of 57 shared HUMAN MAD models, 54 had
 identical decoded geometry after ignoring texture addresses/UVs, including both
 heroes and Kataoka. Detached parts therefore require no SA assets at runtime.
 
-**SA Kataoka execution scene** is a separate, off-by-default option on the same
+**Uncensored execution scenes** is a separate, off-by-default option on the same
 page. Enable it before Rikimaru's Mission 5 ending to restore SA's actor placement,
 execution shots and guaranteed head detachment. It needs no SA disc: the motion
 data already exists in Gaisen. The port adapts the SA camera units by a factor of
 ten and retains Gaisen's captions, voice/music schedule and scene duration in all
 four languages. It does not alter Ayame's ending or TRIAL missions. Random enemy
 and player dismemberment can remain disabled.
+
+In native T2, this option imports the complete European Kagami/Toda execution
+from a connected EU disc. The Japanese event lacks the detached-head animation;
+the EU event supplies the body, head, fire, throw, camera and English soundtrack.
+It retains the EU scene's 25 Hz timing and returns to the Japanese campaign.
+Other T2 events and the disabled/missing-disc fallback use the Japanese source.
+See [source details](tenchu2-reuse.md#optional-european-toda-execution).
 
 Severed-wound presentation follows the detached part, including scripted actors
 whose life remains `-1`. The local decomp's `src/main.exe/CHRANIM.C`

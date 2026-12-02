@@ -1,5 +1,7 @@
 mod options;
 pub use options::Options;
+#[cfg(test)]
+mod styles;
 
 use super::appearance::skin;
 use super::{catalog, pack::Pack, pixels::Image, smooth};
@@ -52,6 +54,7 @@ pub struct Models {
     imported_geometry: BTreeMap<usize, usize>,
     pub(super) player: Option<super::appearance::Appearance>,
     pub(super) equipment: Option<tenchu_assets::weapon::Equipment>,
+    pub(super) stow_unarmed_kills: bool,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) cast: super::appearance::cast::Cast,
     pub replacements: usize,
@@ -229,6 +232,7 @@ impl Models {
             imported_geometry,
             player: None,
             equipment: None,
+            stow_unarmed_kills: graphics.models.stow_unarmed_kills,
             #[cfg(not(target_arch = "wasm32"))]
             cast: Default::default(),
             motion: Default::default(),
@@ -321,6 +325,21 @@ impl Models {
         }
         self.pose_generation = Arc::default();
         Ok(self)
+    }
+
+    pub(crate) fn replace_player(&mut self, mut player: Self) {
+        self.player = player.player.take();
+        for (key, index) in player.imported_geometry {
+            let meshes = std::mem::take(&mut player.imported[index]);
+            if let Some(&existing) = self.imported_geometry.get(&key) {
+                self.imported[existing] = meshes;
+            } else {
+                self.imported_geometry.insert(key, self.imported.len());
+                self.imported.push(meshes);
+            }
+        }
+        self.pose_generation = Arc::default();
+        self.motion.clear();
     }
 
     #[cfg(not(target_arch = "wasm32"))]

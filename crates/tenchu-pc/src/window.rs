@@ -16,6 +16,7 @@ mod rewind;
 mod savestate;
 mod settings_reset;
 mod studio;
+mod styles;
 mod tenchu2;
 #[cfg(test)]
 mod tests;
@@ -209,6 +210,7 @@ impl Application {
                 alpha,
             });
             if self.settings.show_hud
+                && self.settings.bleeding_details
                 && !self.debug.photo_mode
                 && self.campaign.playing()
                 && !self.campaign.game.cinematic.active
@@ -254,7 +256,7 @@ impl Application {
             }
             if let Some(demo) = &self.demo {
                 view.window.set_title(&format!(
-                    "Tenchu — showcase | {} | {:.1} / {}s | tick {}",
+                    "Tenchu Native — showcase | {} | {:.1} / {}s | tick {}",
                     demo.clip().id,
                     demo.time(),
                     demo.clip().seconds,
@@ -476,6 +478,8 @@ impl Application {
             && !self.settings.attack_assist
             && !self.settings.behavior_profiles.enabled
             && !self.settings.multi_target_attacks
+            && !self.settings.full_enemy_melee_damage
+            && !self.settings.back_special
             && !self.settings.model_moveset
             && matches!(action, Action::Confirm)
             && let Screen::Inventory(loadout) = &self.campaign.screen
@@ -527,7 +531,9 @@ impl Application {
                         || self.settings.damage_escalation.enabled()
                         || self.settings.attack_assist
                         || self.settings.behavior_profiles.enabled
-                        || self.settings.multi_target_attacks)
+                        || self.settings.multi_target_attacks
+                        || self.settings.full_enemy_melee_damage
+                        || self.settings.back_special)
                 {
                     self.menu.notice = "Recording disabled: gameplay modified".into();
                     eprintln!("{}", self.menu.notice);
@@ -901,6 +907,18 @@ impl ApplicationHandler for Application {
                 events.exit();
             }
             return;
+        }
+        if self.focused
+            && let WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } = &event
+            && !event.repeat
+            && let PhysicalKey::Code(code) = event.physical_key
+        {
+            self.controls
+                .observe_test_key(code, event.state == ElementState::Pressed);
         }
         if self.menu.open
             && self.controls.capturing()
@@ -1369,7 +1387,7 @@ impl ApplicationHandler for Application {
                         update.menu_pressed,
                         false,
                         false,
-                        self.settings.circle_confirm,
+                        self.settings.menu_buttons(),
                     ) && let Some(event) = self.trial.controller(action, &self.assets)
                     {
                         self.trial_action(event);
@@ -1390,7 +1408,7 @@ impl ApplicationHandler for Application {
                         update.menu_pressed,
                         false,
                         false,
-                        self.settings.circle_confirm,
+                        self.settings.menu_buttons(),
                     ) {
                         self.settings_action(action);
                     }
@@ -1405,7 +1423,7 @@ impl ApplicationHandler for Application {
                         },
                         self.campaign.playing(),
                         self.paused,
-                        self.settings.circle_confirm,
+                        self.settings.menu_buttons(),
                     )
                 {
                     self.command(command, events);
@@ -1655,12 +1673,6 @@ pub fn run(
             )
         }
     };
-    if settings.sheathing.unarmed_style.tenchu2_kind().is_some()
-        && let Err(error) = crate::sheathing::imports::load(settings.sheathing.unarmed_style)
-    {
-        settings.sheathing.unarmed_style = Default::default();
-        notice = error;
-    }
     #[cfg(target_arch = "wasm32")]
     {
         settings.fullscreen = false;
@@ -1707,13 +1719,30 @@ pub fn run(
     campaign.game.intelligence.unarmed_guard = settings.unarmed_guard;
     campaign.game.intelligence.circle_action = settings.circle_action;
     crate::walking::configure(&mut campaign.game, &assets, settings.walking.enabled)?;
-    crate::sheathing::configure(&mut campaign.game, &assets, settings.sheathing)?;
+    if !native_tenchu2 {
+        let hero = campaign.game.player().kind as usize;
+        let style = settings.sheathing_for(hero).unarmed_style;
+        if style.tenchu2_kind().is_some()
+            && let Err(error) = crate::sheathing::imports::load(style)
+        {
+            if settings.hero_unarmed_styles[hero].is_some() {
+                settings.sheathing.unarmed = false;
+            } else {
+                settings.sheathing.unarmed_style = Default::default();
+            }
+            notice = error;
+        }
+        let sheathing = settings.sheathing_for(hero);
+        crate::sheathing::configure(&mut campaign.game, &assets, sheathing)?;
+    }
     campaign.game.set_bleeding(settings.bleeding);
     campaign.game.combat.dismemberment = settings.dismemberment;
     campaign
         .game
         .set_damage_escalation(settings.damage_escalation);
     campaign.game.combat.multi_target = settings.multi_target_attacks;
+    campaign.game.combat.full_enemy_melee_damage = settings.full_enemy_melee_damage;
+    campaign.game.combat.back_special = settings.back_special;
     campaign.game.combat.attack_assist = settings.attack_assist;
     campaign
         .game

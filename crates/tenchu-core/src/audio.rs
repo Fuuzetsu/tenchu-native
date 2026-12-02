@@ -2,6 +2,9 @@ use crate::math::Position;
 use crate::{Result, camera::Mode, game::Game, ids::ATTR_SUSPEND, math::Math};
 use tenchu_assets::audio::voice::{Dialect, Sourced};
 
+// Retain the attack's sound source when it ends before audio is presented.
+const UNARMED_IMPACT: i16 = 0x4000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sound {
     pub id: i16,
@@ -143,7 +146,11 @@ impl Voice {
     ) -> Self {
         Self {
             actor: actor.id,
-            id,
+            id: if actor.id == player.id && actor.unarmed_attack() && matches!(id, 4 | 5) {
+                id | UNARMED_IMPACT
+            } else {
+                id
+            },
             position: actor.position,
             listener: Listener::new(player.position, player.rotation[1], camera),
         }
@@ -204,13 +211,16 @@ impl Game {
         let mut sounds = Vec::new();
         for event in &self.intelligence.voices {
             let id = event.actor;
-            let mut sound = event.id;
+            let unarmed = event.id & UNARMED_IMPACT != 0;
+            let mut sound = event.id & !UNARMED_IMPACT;
             let Some(actor) = self.roster.actors.get(id).and_then(Option::as_ref) else {
                 continue;
             };
-            let voice = (id == self.player_id && sound & 0xf0 == 0)
+            let voice = (id == self.player_id)
                 .then(|| {
-                    let key = if sound <= 5 {
+                    let key = if unarmed {
+                        crate::game::moveset::UNARMED_VOICE
+                    } else if sound <= 5 {
                         crate::game::moveset::SELECTED_WEAPON_VOICE
                     } else {
                         crate::game::moveset::SELECTED_VOICE
@@ -221,7 +231,8 @@ impl Game {
                             .and_then(|kind| self.mission.moveset_voices.get(&kind))
                     })
                 })
-                .flatten();
+                .flatten()
+                .filter(|voice| sound & 0xf0 == 0 || voice.gaisen_player_cue(sound));
             if sound & 0xf0 == 0 {
                 if sound > 5 && (self.cinematic.frame || actor.attribute & ATTR_SUSPEND != 0) {
                     continue;
@@ -276,7 +287,20 @@ impl Game {
             let position =
                 (!matches!(sound, 0x0b | 0x0e | 0x27 | 0x39 | 0x41 | 0x43)).then_some(position);
             if let Some(sound) = listener.sound(&self.math, position, sound)? {
-                sounds.push(sound.into());
+                let voice = self
+                    .mission
+                    .moveset_voices
+                    .get(&crate::game::moveset::SELECTED_VOICE)
+                    .or_else(|| {
+                        self.moveset
+                            .kind
+                            .and_then(|kind| self.mission.moveset_voices.get(&kind))
+                    })
+                    .filter(|voice| voice.gaisen_player_cue(sound.id));
+                sounds.push(Sourced {
+                    sound,
+                    bank: voice.map(|v| v.bank.clone()),
+                });
             }
         }
         for &position in &self.effects.burning_sounds {

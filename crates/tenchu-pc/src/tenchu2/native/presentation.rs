@@ -1,5 +1,5 @@
 use super::{
-    campaign::{Action, Content, Update},
+    campaign::{Action, Content, Playback, Update},
     render::{Drawing, StoryDrawing},
 };
 use crate::{
@@ -12,6 +12,8 @@ use tenchu_assets::Result;
 use tenchu_core::tenchu2::campaign::Run;
 
 mod artwork;
+#[cfg(test)]
+mod controls_tests;
 mod equipment;
 mod film;
 mod results;
@@ -39,7 +41,7 @@ fn swap_menu_icons(
 }
 
 impl Update {
-    pub fn play_audio(&self, output: &Output) {
+    pub fn play_audio(&self, output: &Output, weather: crate::settings::WeatherMode) {
         if self.stop_music {
             output.send(Command::Music(None, false));
         }
@@ -49,9 +51,26 @@ impl Update {
         for sound in &self.sounds {
             output.send(Command::Tenchu2Effect(sound.clone()));
         }
+        if weather == crate::settings::WeatherMode::Original
+            && let Some(sound) = self.weather_sound
+        {
+            output.send(Command::Tenchu2Effect(sound.into()));
+        }
         for sound in &self.original_sounds {
             output.send(Command::Effect(sound.clone()));
         }
+    }
+}
+
+impl<S> Playback<S> {
+    pub fn controls(
+        &self,
+        ctx: &egui::Context,
+        menu_buttons: crate::settings::MenuButtons,
+        switch_games: bool,
+    ) -> Option<Action> {
+        self.content
+            .controls(ctx, menu_buttons, switch_games, self.gaisen.is_some())
     }
 }
 
@@ -107,7 +126,7 @@ impl Content {
             Self::Prologue(intro) => f64::from(intro.state.tick) / 15.0,
             Self::Introduction(intro) => f64::from(intro.state.tick) / 15.0,
             Self::Movie(movie) | Self::TitleMovie { movie, .. } => movie.seconds(),
-            Self::Story { story, .. } => f64::from(story.state.frame.max(0)) / 30.0,
+            Self::Story { story, .. } => story.seconds(),
             _ => return,
         };
         output.send(Command::SeekMusic(seconds));
@@ -144,6 +163,7 @@ impl Content {
                 if let Some(training) = &session.training {
                     training.resume(session.world.tick, output);
                 }
+                session.music.resume(session.world.tick, output);
             }
             Self::Equipment(selection) => output.send(Command::Bank(selection.bank.clone())),
             Self::Results(results) => output.send(Command::Bank(results.bank.clone())),
@@ -162,18 +182,15 @@ impl Content {
         }
     }
 
-    pub fn controls(
+    fn controls(
         &self,
         ctx: &egui::Context,
-        circle_confirm: bool,
+        menu_buttons: crate::settings::MenuButtons,
         switch_games: bool,
+        single_stage: bool,
     ) -> Option<Action> {
         let mut action = None;
-        let (confirm, back) = if circle_confirm {
-            ("Circle", "Cross")
-        } else {
-            ("Cross", "Circle")
-        };
+        let (confirm, back) = menu_buttons.names();
         if let Self::Title(title) = self {
             action = title::controls(title, ctx, confirm, switch_games);
         } else if let Self::MissionSelection(selection) = self {
@@ -216,29 +233,38 @@ impl Content {
                     });
                 });
         } else if matches!(self, Self::Failed | Self::Complete) {
-            egui::Window::new(if matches!(self, Self::Failed) {
-                "Mission failed"
+            let title = match (single_stage, matches!(self, Self::Failed)) {
+                (true, true) => "Stage failed",
+                (true, false) => "Stage complete",
+                (false, true) => "Mission failed",
+                (false, false) => "Campaign complete",
+            };
+            let retry = if single_stage {
+                "Retry stage"
             } else {
-                "Campaign complete"
-            })
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                if ui
-                    .button(format!("Retry mission · Enter / {confirm}"))
-                    .clicked()
-                {
-                    action = Some(Action::Retry);
-                }
-                if ui.button("Mission selection").clicked() {
-                    action = Some(Action::SelectMission);
-                }
-                if ui.button(format!("Back · {back}")).clicked() {
-                    action = Some(Action::Quit);
-                }
-                ui.label("Esc: leave preview");
-            });
+                "Retry mission"
+            };
+            let selection = match (single_stage, switch_games) {
+                (true, true) => "Quick launcher (F6)",
+                (true, false) => "Close preview",
+                (false, _) => "Mission selection",
+            };
+            egui::Window::new(title)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    if ui.button(format!("{retry} · Enter / {confirm}")).clicked() {
+                        action = Some(Action::Retry);
+                    }
+                    if ui.button(selection).clicked() {
+                        action = Some(Action::SelectMission);
+                    }
+                    if ui.button(format!("Back · {back}")).clicked() {
+                        action = Some(Action::Quit);
+                    }
+                    ui.label("Esc: leave preview");
+                });
         }
         action
     }
@@ -520,20 +546,21 @@ impl ContentDrawing {
                 Ok(())
             }
             (Self::MissionSelection(drawing), Content::MissionSelection(selection)) => {
-                drawing.update(selection, settings.circle_confirm)
+                drawing.update(selection, settings.menu_buttons())
             }
             (Self::Prologue(drawing), Content::Prologue(intro)) => {
                 drawing.update_prologue(intro, settings.sharp_text);
                 Ok(())
             }
             (Self::Equipment(drawing), Content::Equipment(selection)) => {
-                drawing.update(selection, settings.sharp_text, settings.circle_confirm);
+                drawing.update(selection, settings.sharp_text, settings.menu_buttons());
                 Ok(())
             }
             (Self::Gameplay(drawing), Content::Gameplay(session)) => {
                 drawing.camera = debug.camera.or(debug.follow_camera);
                 drawing.show_hud = settings.show_hud && !debug.photo_mode;
                 drawing.sharp_text = settings.sharp_text;
+                drawing.bleeding_details = settings.bleeding_details;
                 drawing.subtitle_language = settings.subtitle_language;
                 drawing.update(session, renderer, Some(debug))
             }
@@ -547,7 +574,7 @@ impl ContentDrawing {
             }
             (Self::Movie { .. }, Content::Movie(_) | Content::TitleMovie { .. }) => Ok(()),
             (Self::Results(drawing), Content::Results(results)) => {
-                drawing.update(results, settings.sharp_text, settings.circle_confirm);
+                drawing.update(results, settings.sharp_text, settings.menu_buttons());
                 Ok(())
             }
             (Self::Empty, Content::Failed | Content::Complete) => Ok(()),

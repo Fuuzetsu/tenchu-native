@@ -75,6 +75,7 @@ impl Application {
             Item::QuickShurikenDodge => self.set_quick_shuriken_dodge(s.quick_shuriken_dodge),
             Item::StrictCorpseSight => self.set_strict_corpse_sight(s.strict_corpse_sight),
             Item::Sheathing
+            | Item::DoubleGuard
             | Item::UnarmedAttacks
             | Item::UnarmedStyle
             | Item::SheathedSpeed
@@ -85,6 +86,7 @@ impl Application {
                 let mut settings = self.settings.sheathing;
                 match item {
                     Item::Sheathing => settings.enabled = s.sheathing.enabled,
+                    Item::DoubleGuard => settings.double_guard = s.sheathing.double_guard,
                     Item::UnarmedAttacks => settings.unarmed = s.sheathing.unarmed,
                     Item::UnarmedStyle => settings.unarmed_style = s.sheathing.unarmed_style,
                     Item::SheathedSpeed => settings.speed = s.sheathing.speed,
@@ -95,6 +97,7 @@ impl Application {
                 }
                 self.set_sheathing(settings)?;
             }
+            Item::HeroUnarmedStyle(hero) => self.set_hero_unarmed_style(hero, None)?,
             Item::AnalogWalking => self.set_walking(s.walking.enabled)?,
             Item::GuardDraw => {
                 self.stop_edited_recording();
@@ -119,12 +122,17 @@ impl Application {
             | Item::BehaviorCombat
             | Item::BehaviorIdle
             | Item::BehaviorQuickTurns
+            | Item::BehaviorShuriken
             | Item::BehaviorProgression
             | Item::BehaviorSeed
             | Item::ActorCombat
             | Item::ActorIdle => self.edit_behavior(item, 0, true)?,
+            Item::BackSpecial => self.set_back_special(s.back_special),
             Item::AttackAssist => self.set_attack_assist(s.attack_assist),
             Item::MultiTargetAttacks => self.set_multi_target_attacks(s.multi_target_attacks),
+            Item::FullEnemyMeleeDamage => {
+                self.set_full_enemy_melee_damage(s.full_enemy_melee_damage)
+            }
             Item::ReinforcementsPerCall => {
                 self.set_reinforcement_call(tenchu_core::roster::ReinforcementCall {
                     count: s.reinforcement_call.count,

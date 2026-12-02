@@ -1,9 +1,10 @@
 [workspace]
 members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-pc"]
 resolver = "3"
+exclude = ["vendor/gilrs"]
 
 [workspace.package]
-version = "0.35.14"
+version = "0.37.2"
 edition = "2024"
 publish = false
 license = "MIT"
@@ -33,3 +34,6 @@ lz4_flex = { version = "0.14", default-features = false, features = ["std", "saf
 
 [profile.release]
 lto = "thin"
+
+[patch.crates-io]
+gilrs = { path = "vendor/gilrs" }

@@ -14,8 +14,9 @@ pub(crate) struct Drawing {
     tick: u32,
     artwork: Arc<Artwork>,
     sharp_text: bool,
-    circle_confirm: bool,
+    menu_buttons: crate::settings::MenuButtons,
     western_background: tenchu_assets::frontend::Image,
+    triangle_background: tenchu_assets::frontend::Image,
 }
 
 impl Drawing {
@@ -30,6 +31,7 @@ impl Drawing {
                 &images.names,
                 &images.capacity,
                 &images.digits,
+                &selection.buttons,
             ]
             .into_iter()
             .chain(&images.rings)
@@ -38,6 +40,13 @@ impl Drawing {
         )?;
         let western_background =
             super::artwork::swap_icons(&images.background, &mut artwork, [7, 55], 197, [16, 16]);
+        let triangle_background = super::artwork::triangle_icon(
+            &western_background,
+            &mut artwork,
+            [55, 197],
+            [16, 16],
+            &selection.buttons,
+        );
         let artwork = Arc::new(artwork);
         let (frame, text) = build(selection, false, &images.background, artwork.clone());
         Ok(Self {
@@ -46,26 +55,32 @@ impl Drawing {
             artwork,
             tick: selection.state.tick,
             sharp_text: false,
-            circle_confirm: true,
+            menu_buttons: crate::settings::MenuButtons::CircleCross,
             western_background,
+            triangle_background,
         })
     }
 
-    pub fn update(&mut self, selection: &Selection, sharp_text: bool, circle_confirm: bool) {
+    pub fn update(
+        &mut self,
+        selection: &Selection,
+        sharp_text: bool,
+        menu_buttons: crate::settings::MenuButtons,
+    ) {
         if self.tick != selection.state.tick
             || self.sharp_text != sharp_text
-            || self.circle_confirm != circle_confirm
+            || self.menu_buttons != menu_buttons
         {
-            let background = if circle_confirm {
-                &selection.images.background
-            } else {
-                &self.western_background
+            let background = match menu_buttons {
+                crate::settings::MenuButtons::CircleCross => &selection.images.background,
+                crate::settings::MenuButtons::CrossCircle => &self.western_background,
+                crate::settings::MenuButtons::CrossTriangle => &self.triangle_background,
             };
             (self.frame, self.text) =
                 build(selection, sharp_text, background, self.artwork.clone());
             self.tick = selection.state.tick;
             self.sharp_text = sharp_text;
-            self.circle_confirm = circle_confirm;
+            self.menu_buttons = menu_buttons;
         }
     }
 }
@@ -119,6 +134,7 @@ fn build(
         }
         canvas.sprite(Sprite::new(&images.items[slot.item], x, 90.0));
     }
+    let first = canvas.text.len();
     for (x, row) in [(44.0, state.remaining / 10), (54.0, state.remaining % 10)] {
         canvas.label(
             Sprite::new(&images.capacity, x, -73.0).row(usize::from(row), 10),
@@ -126,6 +142,10 @@ fn build(
             egui::Color32::WHITE,
         );
     }
+    let capacity = canvas.text.split_off(first);
+    canvas
+        .text
+        .extend(crate::fonts::compact_numbers(capacity, 10.0));
     if state.stock.items[selection.rules.cells[state.selected].item].is_some() {
         if state.description >= 3 {
             let name = selection.rules.cells[state.selected].name;
@@ -143,7 +163,7 @@ fn build(
             color: egui::Color32::WHITE,
             size: 15.0,
             width: 256.0,
-            centered: false,
+            align: crate::fonts::Align::Left,
         });
     }
     canvas.fade((i32::from(state.fade).abs() + 1) / 2);
@@ -160,12 +180,12 @@ fn quantity(
     let digits = value.to_string();
     if canvas.sharp_text {
         canvas.text.push(crate::fonts::Text {
-            position: egui::pos2(x - 5.0 * (digits.len() - 1) as f32 - 2.0, y - 5.0),
+            position: egui::pos2(x, y - 5.0),
             width: 5.0 * digits.len() as f32,
             text: digits,
             color: egui::Color32::WHITE,
             size: 6.75,
-            centered: false,
+            align: crate::fonts::Align::LastDigit,
         });
         return;
     }

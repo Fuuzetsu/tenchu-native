@@ -5,6 +5,7 @@ use tenchu_core::tenchu2::{
     input::*,
     world::Options,
 };
+mod audio;
 
 fn gaisen() -> GameAssets<crate::source::DiscSource> {
     crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap()
@@ -248,8 +249,13 @@ fn native_unarmed_armed_fallback_and_setting_changes() {
             configure(&mut s, &gaisen, style);
             for tick in 0..150 {
                 let input = if tick == 0 { ATTACK | RIGHT } else { 0 };
-                original.step(input).unwrap();
-                s.step(input).unwrap();
+                let expected = original.step(input).unwrap();
+                let actual = s.step(input).unwrap();
+                assert_eq!(
+                    actual.iter().map(|s| s.sound).collect::<Vec<_>>(),
+                    expected.iter().map(|s| s.sound).collect::<Vec<_>>()
+                );
+                assert!(actual.iter().chain(&expected).all(|s| s.bank.is_none()));
                 let mut world = s.world.clone();
                 world.actors[world.player].actor.sheathing = None;
                 world.actors[world.player].actor.unarmed = None;
@@ -310,6 +316,7 @@ fn native_unarmed_attacks_damage_actors() {
     use tenchu_core::tenchu2::rig::WeaponMode;
     let gaisen = gaisen();
     let (floor, floor_assets, _) = crate::tenchu2::tests::native_world::fixture();
+    let impacts = Arc::new(tenchu_assets::tenchu2::audio::sound_bank(&disc(), 2, 0).unwrap());
     for hero in 0..3 {
         for style in UnarmedStyle::ALL {
             let mut s = ready(hero);
@@ -385,6 +392,7 @@ fn native_unarmed_attacks_damage_actors() {
             s.step(ATTACK).unwrap();
             assert!(s.world.actors[id].actor.unarmed_attack());
             let mut placed = false;
+            let mut heard = 0;
             for _ in 0..180 {
                 let a = &s.world.actors[id].actor;
                 let press = a.unarmed_attack()
@@ -417,16 +425,123 @@ fn native_unarmed_attacks_damage_actors() {
                         .unwrap();
                     placed = true;
                 }
-                s.step(if press { ATTACK } else { 0 }).unwrap();
+                for sound in s.step(if press { ATTACK } else { 0 }).unwrap() {
+                    if matches!(sound.sound.id, 4 | 5)
+                        && let Some(bank) = sound.bank
+                    {
+                        crate::sheathing::tests::audio::assert_impact(
+                            &bank,
+                            i16::from(sound.sound.id),
+                            &impacts,
+                            0x40 | i16::from(sound.sound.id),
+                        );
+                        heard += 1;
+                    }
+                }
             }
             assert!(
                 s.world.actors[guard].actor.health < 30000,
                 "hero {hero}, {style:?}: no unarmed damage"
             );
+            assert!(heard > 0, "hero {hero}, {style:?}: no fist impact sound");
             eprintln!(
                 "hero {hero}, {style:?}: {} damage",
                 30000 - s.world.actors[guard].actor.health
             );
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC and Japanese TENCHU2_DISC; lethal optional punches/kicks must not sever limbs, including checkpoint continuation"]
+fn native_unarmed_lethal_hits_keep_limbs_attached() {
+    use tenchu_core::tenchu2::rig::WeaponMode;
+    let gaisen = gaisen();
+    for hero in 0..3 {
+        for style in UnarmedStyle::ALL {
+            let (mut s, guard) = super::super::dismemberment_tests::fixture(hero);
+            configure(&mut s, &gaisen, style);
+            weapon(&mut s, false);
+            s.world.controls.dismemberment = tenchu_core::game::dismemberment::Settings {
+                enabled: true,
+                arms: 100,
+                right_arm: 100,
+                ..Default::default()
+            };
+            let player = s.world.player;
+            let actor = &mut s.world.actors[guard].actor;
+            actor.position = Position::new(2000, 0, -2000);
+            actor.previous = actor.position;
+            actor.health = 1;
+            actor
+                .set_weapon(
+                    &mut s.world.instances[guard].rig,
+                    guard,
+                    &mut s.world.collision,
+                    &s.assets.resources,
+                    WeaponMode::Draw,
+                )
+                .unwrap();
+            actor
+                .set_body_collision(
+                    s.world.instances[guard].rig.joints[0],
+                    guard,
+                    &mut s.world.collision,
+                    true,
+                )
+                .unwrap();
+            s.world.publish(guard, &s.assets);
+            s.step(ATTACK).unwrap();
+            assert!(s.world.actors[player].actor.unarmed_attack());
+            let mut placed = false;
+            let mut saved = false;
+            for _ in 0..200 {
+                if !placed && s.world.actors[player].actor.attack.contacts != 0 {
+                    let contact = s
+                        .world
+                        .collision
+                        .slots()
+                        .iter()
+                        .find(|c| {
+                            c.owner == Some(player)
+                                && c.flags == tenchu_core::tenchu2::collision::WEAPON
+                                && c.position.y < -400
+                        })
+                        .unwrap()
+                        .position;
+                    let actor = &mut s.world.actors[guard].actor;
+                    actor.position.x = contact.x;
+                    actor.position.z = contact.z;
+                    actor.previous = actor.position;
+                    s.world.publish(guard, &s.assets);
+                    s.world
+                        .collision
+                        .compute(|m| s.world.scene.world(m))
+                        .unwrap();
+                    placed = true;
+                }
+                s.step(0).unwrap();
+                if !saved && s.world.actors[guard].actor.health == 0 {
+                    let checkpoint = s.capture_state().unwrap();
+                    s.restore_state(&checkpoint).unwrap();
+                    saved = true;
+                }
+            }
+            assert!(saved, "hero {hero}, {style:?}: no lethal hit");
+            if let Some(out) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+                let out = std::path::PathBuf::from(out);
+                std::fs::create_dir_all(&out).unwrap();
+                super::super::render::capture_unarmed_death(
+                    &s,
+                    guard,
+                    &out.join(format!("unarmed-death-{hero}-{style:?}.png")),
+                );
+            }
+            assert!(
+                s.world.actors[guard].actor.severed().is_none(),
+                "hero {hero}, {style:?}"
+            );
+            assert!(!s.world.actors[player].actor.unarmed_attack());
         }
     }
 }
@@ -569,5 +684,112 @@ fn native_unarmed_script_and_air_controls_stay_native() {
                 "{style:?}, action {action:x}, script {script}"
             );
         }
+    }
+}
+
+#[test]
+#[ignore = "requires both discs; all three campaign heroes retain individual unarmed styles through body/armed-moveset replacement and reload"]
+fn native_per_hero_unarmed_styles_ignore_body_and_armed_moveset() {
+    use crate::visuals::appearance::library::Library;
+    use campaign::{Content, Playback};
+    let gaisen = gaisen();
+    let library = Library::load(&gaisen).unwrap();
+    let mut donor = super::super::models::donor(&gaisen).unwrap();
+    let settings = crate::settings::Settings {
+        sheathing: Settings {
+            enabled: true,
+            unarmed: true,
+            unarmed_style: UnarmedStyle::WangXiaohai,
+            ..Default::default()
+        },
+        hero_unarmed_styles: [
+            Some(UnarmedStyle::Tatsumaru),
+            Some(UnarmedStyle::Onikage),
+            None,
+        ],
+        player_model: "disc:1".into(),
+        model_moveset: true,
+        moveset_model: "disc:135".into(),
+        ..Default::default()
+    };
+    for (hero, sequence) in [9, 119, 191].into_iter().enumerate() {
+        let mut playback = Playback::load(disc(), sequence, 2, 17, Some([0; 21]), None).unwrap();
+        for replaced in [false, true] {
+            if replaced {
+                let Content::Gameplay(s) = &mut playback.content else {
+                    unreachable!()
+                };
+                s.models
+                    .sync(
+                        &mut s.world,
+                        &mut s.assets,
+                        &mut donor,
+                        &library,
+                        &Arc::default(),
+                        &settings,
+                    )
+                    .unwrap();
+            }
+            playback.configure_onikage(&gaisen, &settings).unwrap();
+            playback.configure(&settings).unwrap();
+            let Content::Gameplay(s) = &mut playback.content else {
+                unreachable!()
+            };
+            assert_eq!(s.assets.hero, hero);
+            let actor = &s.world.actors[s.world.player].actor;
+            let expected = settings.sheathing_for(hero).unarmed_style;
+            assert_eq!(actor.sheathing.unwrap().settings.unarmed_style, expected);
+            assert_eq!(actor.unarmed.as_ref().unwrap().moves.style, expected);
+            for _ in 0..30 {
+                s.step(0).unwrap();
+            }
+            weapon(s, false);
+            s.step(ATTACK).unwrap();
+            assert!(s.world.actors[s.world.player].actor.unarmed_attack());
+            for _ in 0..90 {
+                s.step(0).unwrap();
+            }
+            let kind = s.world.actors[s.world.player].actor.definition_kind();
+            let armed = s
+                .assets
+                .resources
+                .registry
+                .actor(kind)
+                .unwrap()
+                .motions
+                .clone();
+            let mut changed = settings.clone();
+            changed.hero_unarmed_styles[hero] = Some(if expected == UnarmedStyle::Onikage {
+                UnarmedStyle::Tatsumaru
+            } else {
+                UnarmedStyle::Onikage
+            });
+            playback.configure_onikage(&gaisen, &changed).unwrap();
+            playback.configure(&changed).unwrap();
+            let Content::Gameplay(s) = &playback.content else {
+                unreachable!()
+            };
+            assert_eq!(s.world.actors[s.world.player].actor.definition_kind(), kind);
+            assert_eq!(
+                s.assets.resources.registry.actor(kind).unwrap().motions,
+                armed
+            );
+            playback.load_current().unwrap();
+        }
+        playback.configure_onikage(&gaisen, &settings).unwrap();
+        playback.configure(&settings).unwrap();
+        let Content::Gameplay(s) = &playback.content else {
+            unreachable!()
+        };
+        assert_eq!(
+            s.world.actors[s.world.player]
+                .actor
+                .unarmed
+                .as_ref()
+                .unwrap()
+                .moves
+                .style,
+            settings.sheathing_for(hero).unarmed_style
+        );
     }
 }

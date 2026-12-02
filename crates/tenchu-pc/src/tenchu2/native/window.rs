@@ -140,6 +140,7 @@ impl View {
             .draw(&session.content, &target, &mut self.renderer)?;
         timing.draw.submit += phase.elapsed().as_secs_f32() * 1000.0;
         let phase = Instant::now();
+        menu.sync_difficulty(session);
         let mut action = preferences::Action::default();
         let output = self
             .context
@@ -148,8 +149,7 @@ impl View {
                 self.drawing.paint(&session.content, ctx);
                 if !menu.panel.open && !menu.modal_open() {
                     session.action = session
-                        .content
-                        .controls(ctx, state.settings.circle_confirm, false)
+                        .controls(ctx, state.settings.menu_buttons(), false)
                         .or(session.action);
                     session.content.inspect(
                         ctx,
@@ -267,6 +267,35 @@ struct Application {
 }
 
 impl Application {
+    fn switch_combat_style(&mut self) -> Result<String> {
+        if self.rewind.active || self.rewind.preview || self.session.randomized().is_some() {
+            return Err(
+                "Combat style switching is unavailable in rewind preview and randomized runs."
+                    .into(),
+            );
+        }
+        let Content::Gameplay(session) = &mut self.session.content else {
+            return Err("Combat style switching requires an active mission.".into());
+        };
+        if self.gallery.is_none() {
+            self.gallery = Some(super::models::Gallery::remembered(
+                &self.settings.model_directory,
+            )?);
+        }
+        let gallery = self.gallery.as_mut().unwrap();
+        let message = session.switch_combat_style(
+            &mut self.settings,
+            &mut gallery.game,
+            &gallery.library,
+            &gallery.bodies,
+        )?;
+        self.menu.actor_assets_changed = true;
+        if let Err(error) = self.store.write(&self.settings) {
+            return Ok(format!("{message} · could not save preference: {error}"));
+        }
+        Ok(message)
+    }
+
     fn toggle_randomizer(&mut self) -> Result<()> {
         let saved = crate::storage::UserFile::LastDisc.path()?;
         let gaisen = crate::startup::remembered_path(&saved).filter(|p| p.exists());
@@ -281,21 +310,22 @@ impl Application {
 
     fn configure_gameplay(&mut self) -> Result<()> {
         use tenchu_core::game::sheathing::UnarmedStyle;
-        if let Content::Gameplay(session) = &mut self.session.content
-            && self.settings.sheathing.unarmed_style == UnarmedStyle::Onikage
-            && session.needs_unarmed(self.settings.sheathing)
-        {
-            let mut load = || {
-                let saved = crate::storage::UserFile::LastDisc.path()?;
-                let path = crate::startup::remembered_path(&saved)
+        if let Content::Gameplay(session) = &mut self.session.content {
+            let sheathing = self.settings.sheathing_for(session.assets.hero);
+            if sheathing.unarmed_style == UnarmedStyle::Onikage && session.needs_unarmed(sheathing)
+            {
+                let mut load = || {
+                    let saved = crate::storage::UserFile::LastDisc.path()?;
+                    let path = crate::startup::remembered_path(&saved)
                     .ok_or("Open Gaisen once with play to connect its disc for Onikage attacks. Tatsumaru uses the current T2 disc.")?;
-                let assets = crate::startup::open(&path)?;
-                session.configure_onikage(&assets, self.settings.sheathing)
-            };
-            if let Err(error) = load() {
-                self.settings.sheathing.unarmed = false;
-                self.store.write(&self.settings)?;
-                self.menu.panel.notice = error;
+                    let assets = crate::startup::open(&path)?;
+                    session.configure_onikage(&assets, sheathing)
+                };
+                if let Err(error) = load() {
+                    self.settings.sheathing.unarmed = false;
+                    self.store.write(&self.settings)?;
+                    self.menu.panel.notice = error;
+                }
             }
         }
         self.session.configure(&self.settings)
@@ -319,6 +349,7 @@ impl Application {
             .as_mut()
             .filter(|v| v.generation == self.session.generation && !self.menu.actor_assets_changed);
         let graphics = self.settings.rendering().graphics.clone();
+        self.transport.weather = graphics.weather.mode;
         let update = self.transport.frame_step(
             &mut self.session,
             buttons,
@@ -379,12 +410,12 @@ impl Application {
             self.paused = true;
         }
         self.menu
-            .controller(polled.menu_pressed, self.settings.circle_confirm);
+            .controller(polled.menu_pressed, self.settings.menu_buttons());
         if !self.menu.panel.open
             && !self.menu.modal_open()
             && self
                 .session
-                .controller_pause(polled.menu_pressed, self.settings.circle_confirm)
+                .controller_pause(polled.menu_pressed, self.settings.menu_buttons())
         {
             self.paused = !self.paused;
         }
@@ -404,6 +435,16 @@ impl Application {
             || self.presets.open;
         if !self.rewind.preview {
             self.configure_gameplay()?;
+        }
+        if self.controls.take_style_switch()
+            && !paused
+            && self.focused
+            && !self.menu.panel.open
+            && !self.menu.modal_open()
+            && self.menu.tools.debug.camera.is_none()
+        {
+            let notice = self.switch_combat_style().unwrap_or_else(|error| error);
+            self.menu.notice(notice);
         }
         let input = PlaybackInput {
             buttons: if self.rewind.preview {
@@ -429,6 +470,7 @@ impl Application {
             .as_mut()
             .filter(|v| v.generation == self.session.generation && !self.menu.actor_assets_changed);
         let graphics = self.settings.rendering().graphics.clone();
+        self.transport.weather = graphics.weather.mode;
         let feedback_enabled = self.focused
             && !input.paused
             && !input.pacing(&self.session.content).1
@@ -515,6 +557,12 @@ impl Application {
         let randomized = self.session.randomized().is_some();
         let wants_models = !randomized
             && ((self.menu.panel.open && self.menu.panel.page.uses_models())
+                || self
+                    .settings
+                    .combat_styles
+                    .iter()
+                    .flatten()
+                    .any(|id| !id.is_empty())
                 || !self
                     .session
                     .content
@@ -692,6 +740,9 @@ impl Application {
                 &mut timing,
             )?;
             let prepare = Instant::now();
+            if let Some(difficulty) = action.difficulty {
+                self.session.set_difficulty(difficulty);
+            }
             save_diagnostics = action.save_diagnostics;
             export_unarmed = action.export_unarmed;
             state_action = action.state;
@@ -765,7 +816,7 @@ impl Application {
                 self.presets.open = false;
             }
         }
-        if save_diagnostics {
+        if save_diagnostics || self.controls.take_report_request() {
             if let Err(error) = self.save_diagnostics(paused) {
                 self.menu.panel.notice = error;
             }
@@ -801,8 +852,12 @@ impl Application {
             self.last = Instant::now();
         }
         if export_unarmed {
-            self.menu
-                .export_unarmed(&self.session, self.settings.sheathing.unarmed_style);
+            self.menu.export_unarmed(
+                &self.session,
+                self.settings
+                    .sheathing_for(self.session.run.hero)
+                    .unarmed_style,
+            );
             self.transport.discard_backlog();
             self.last = Instant::now();
         }
@@ -932,6 +987,18 @@ impl ApplicationHandler for Application {
         };
         if self.menu.benchmarks.event(&view.window, &event) {
             return;
+        }
+        if self.focused
+            && let WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } = &event
+            && !event.repeat
+            && let PhysicalKey::Code(code) = event.physical_key
+        {
+            self.controls
+                .observe_test_key(code, event.state == ElementState::Pressed);
         }
         let consumed = view.state.on_window_event(&view.window, &event).consumed;
         self.menu.tools.event(

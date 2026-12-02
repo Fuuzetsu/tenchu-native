@@ -20,6 +20,7 @@ pub(crate) fn preload(assets: &GameAssets<impl ReadAt>) -> Result<()> {
     for path in [NINJA_MOTIONS, ONIKAGE_MOTIONS] {
         assets.asset(path)?;
     }
+    onikage_impacts(assets)?;
     Ok(())
 }
 
@@ -38,9 +39,16 @@ pub(crate) fn stowed_mount(
         return None;
     }
     actor.sheathing.as_ref()?;
+    stowed_transform(actor.kind, slot)
+}
+
+pub(crate) fn stowed_transform(
+    hero: i16,
+    slot: usize,
+) -> Option<(usize, tenchu_core::math::Matrix)> {
     // Bind to the mouths of the heroes' built-in scabbards, not the ninja
     // animation's hand positions (its swords are carried in different places).
-    let (part, rotation, translation) = match (actor.kind, slot) {
+    let (part, rotation, translation) = match (hero, slot) {
         (0, 2) => (
             1,
             [[3439, 20, -2225], [-2225, 30, -3439], [0, 4096, 36]],
@@ -67,6 +75,52 @@ pub(crate) fn stowed_mount(
     ))
 }
 
+pub(crate) fn equipment(
+    game: &Game,
+    hero: i16,
+    vram: &std::sync::Arc<tenchu_assets::texture::Vram>,
+) -> Result<tenchu_assets::weapon::Equipment> {
+    use tenchu_assets::weapon::{Attachment, ImportedModel};
+    let mut equipment = game.player_equipment(vram)?;
+    if !(0..2).contains(&hero) {
+        return Ok(equipment);
+    }
+    let kind = if hero == 0 {
+        tenchu_assets::weapon::kind::NINJA
+    } else {
+        tenchu_assets::weapon::kind::KODATI
+    };
+    for slot in 2..4 {
+        if !equipment.attachments.iter().any(|part| part.slot == slot) {
+            continue;
+        }
+        let Some((part, mut mount)) = stowed_transform(hero, slot) else {
+            continue;
+        };
+        let position = mount.translation.to_array().map(|v| v as i16);
+        mount.translation = Default::default();
+        let mut geometry = game.mission.weapons.grips[&kind].clone();
+        for part in &mut geometry {
+            for vertex in part.vertices.iter_mut().chain(&mut part.normals) {
+                *vertex = mount.transform(*vertex).to_array().map(|v| v as i16);
+            }
+        }
+        equipment.attachments.push(Attachment {
+            part,
+            position,
+            slot: slot - 2,
+            melee: false,
+            model: std::sync::Arc::new(ImportedModel {
+                id: format!("gaisen:weapons/{kind}/grip"),
+                source_id: format!("weapons/{kind:04x}/grip"),
+                geometry,
+                vram: vram.clone(),
+            }),
+        });
+    }
+    Ok(equipment)
+}
+
 pub(crate) fn onikage_attacks(
     assets: &GameAssets<impl ReadAt>,
 ) -> Result<Vec<(i16, tenchu_assets::motion::Clip)>> {
@@ -80,6 +134,39 @@ pub(crate) fn onikage_attacks(
         .filter(|m| matches!(m.action, MOT_ATTACK..=MOT_ATTACK_LUNGE | MOT_ATTACK_BACK..=MOT_ATTACK_LUNGE_BACK))
         .map(|m| clips.iter().find(|c| c.id == m.clip).cloned().map(|c| (m.action, c)).ok_or("Missing Onikage attack motion".to_string()))
         .collect()
+}
+
+fn onikage_impacts(
+    assets: &GameAssets<impl ReadAt>,
+) -> Result<tenchu_assets::audio::voice::VoiceSet> {
+    use tenchu_assets::audio::{
+        bank::Bank,
+        voice::{Dialect, VoiceSet},
+    };
+    let exe = Executable::new(&assets.executable)?;
+    for stage in 0..11 {
+        if let Some(program) = exe.appearance(stage)?.iter().position(|&kind| kind == 0x87) {
+            let bank = Bank::load(assets, stage, 0, tenchu_assets::script::Language::Japanese)?;
+            return VoiceSet::extract_impacts(&bank, program + 6, Dialect::Gaisen);
+        }
+    }
+    Err("Missing Onikage impact sounds".into())
+}
+
+pub(crate) fn restore_impacts(game: &mut Game, assets: &GameAssets<impl ReadAt>) -> Result<()> {
+    let key = tenchu_core::game::moveset::UNARMED_VOICE;
+    if game
+        .player()
+        .sheathing
+        .as_ref()
+        .is_some_and(|s| !s.needs_unarmed_motions(s.settings.unarmed_style))
+        && !game.mission.moveset_voices.contains_key(&key)
+    {
+        let impacts = onikage_impacts(assets)?;
+        std::sync::Arc::make_mut(&mut game.mission.moveset_voices)
+            .insert(key, std::sync::Arc::new(impacts));
+    }
+    Ok(())
 }
 
 pub fn configure(
@@ -103,30 +190,24 @@ pub fn configure(
     let imported = (needs_attacks && settings.unarmed_style.tenchu2_kind().is_some())
         .then(|| imports::load(settings.unarmed_style))
         .transpose()?;
+    let impacts = (settings.enabled
+        && settings.unarmed
+        && (needs_attacks
+            || !game
+                .mission
+                .moveset_voices
+                .contains_key(&tenchu_core::game::moveset::UNARMED_VOICE)))
+    .then(|| onikage_impacts(assets))
+    .transpose()?;
     let motions = if settings.enabled && game.player().sheathing.is_none() {
-        // NINJAB carries a sword; NINJAA's motions are for claws.
-        let kind = if game.player().kind == 0 { 0x21 } else { 0x22 };
+        let kind = fallback_kind(game);
         let characters = Executable::new(&assets.executable)?.characters()?;
         let character = characters
             .iter()
             .find(|c| c.kind == kind)
             .ok_or("Missing ninja character")?;
         let clips = tenchu_assets::motion::parse(&assets.asset(NINJA_MOTIONS)?)?;
-        let find = |action| {
-            character
-                .motions
-                .iter()
-                .find(|r| r.action == action)
-                .and_then(|r| clips.iter().find(|c| c.id == r.clip))
-                .cloned()
-                .ok_or_else(|| format!("Missing ninja sheathing motion {action:#x}"))
-        };
-        Some(Motions {
-            idle: find(MOT_NORMAL)?,
-            turn: find(MOT_NORMAL_TURN_L)?,
-            draw: find(MOT_STATE_DRAW)?,
-            sheathe: find(MOT_STATE_SHEATHE)?,
-        })
+        Some(fallback_motions(character, &clips)?)
     } else {
         None
     };
@@ -174,15 +255,53 @@ pub fn configure(
     if let Some(attacks) = attacks {
         game.set_player_unarmed(&attacks)?;
     }
+    if let Some(impacts) = impacts {
+        std::sync::Arc::make_mut(&mut game.mission.moveset_voices).insert(
+            tenchu_core::game::moveset::UNARMED_VOICE,
+            std::sync::Arc::new(impacts),
+        );
+    }
     if let Some(moves) = imported {
         game.set_player_t2_unarmed(&moves)?;
     }
     Ok(())
 }
 
+pub(crate) fn fallback_kind(game: &Game) -> i16 {
+    let hero = game
+        .moveset
+        .kind
+        .filter(|kind| (0..2).contains(kind))
+        .unwrap_or(game.player().kind);
+    // NINJAB carries a sword; NINJAA's motions are for claws.
+    if hero == 0 { 0x21 } else { 0x22 }
+}
+
+pub(crate) fn fallback_motions(
+    character: &tenchu_assets::executable::Character,
+    clips: &[tenchu_assets::motion::Clip],
+) -> Result<Motions<tenchu_assets::motion::Clip>> {
+    let find = |action| {
+        character
+            .motions
+            .iter()
+            .find(|r| r.action == action)
+            .and_then(|r| clips.iter().find(|c| c.id == r.clip))
+            .cloned()
+            .ok_or_else(|| format!("Missing ninja sheathing motion {action:#x}"))
+    };
+    Ok(Motions {
+        idle: find(MOT_NORMAL)?,
+        turn: find(MOT_NORMAL_TURN_L)?,
+        draw: find(MOT_STATE_DRAW)?,
+        sheathe: find(MOT_STATE_SHEATHE)?,
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    pub(crate) mod audio;
 
     #[test]
     #[ignore = "requires TENCHU_DISC; saved unarmed controls must start from the browser boot cache without background pages"]

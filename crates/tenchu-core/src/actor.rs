@@ -123,6 +123,8 @@ pub struct Actor {
     pub sheathing: Option<crate::game::sheathing::State>,
     pub bleeding: Option<crate::game::bleeding::State>,
     pub severed: Option<crate::game::dismemberment::Part>,
+    #[serde(default)]
+    pub(crate) unarmed_death: bool,
     pub(crate) suppress_idle_taunts: bool,
     #[serde(default)]
     pub(crate) imported_holster: bool,
@@ -148,6 +150,8 @@ pub struct Actor {
     pub encounters: crate::ai::escalation::Encounters,
     pub active_item: i16,
     pub inventory: [u8; crate::items::KINDS],
+    #[serde(default)]
+    pub profile_shuriken: Option<crate::ai::profiles::Shuriken>,
     pub aiming: bool,
     pub attack: usize,
     pub patrol: Option<patrol::Patrol>,
@@ -246,6 +250,7 @@ impl Actor {
             sheathing: None,
             bleeding: None,
             severed: None,
+            unarmed_death: false,
             suppress_idle_taunts: false,
             imported_holster: false,
             sheathing_motions: Vec::new(),
@@ -265,6 +270,7 @@ impl Actor {
             encounters: Default::default(),
             active_item: 0,
             inventory: [0; crate::items::KINDS],
+            profile_shuriken: None,
             aiming: false,
             attack: 0,
             patrol: None,
@@ -620,6 +626,11 @@ impl Actor {
             return false;
         }
         self.status = ActorState::from_motion(action);
+        if !matches!(action, MOT_SYURI | MOT_SYURI_RECOVER)
+            && let Some(stock) = &mut self.profile_shuriken
+        {
+            stock.pending = false;
+        }
         if movement {
             self.motion_velocity(ctx);
         }

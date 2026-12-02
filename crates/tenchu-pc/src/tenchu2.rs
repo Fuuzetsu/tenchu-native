@@ -42,6 +42,7 @@ pub struct Music {
     pub disc: std::path::PathBuf,
     pub tracks: Vec<Track>,
     pub selected: Option<usize>,
+    pub custom: Option<Arc<crate::level_editor::custom::Asset>>,
     pub ambience: tenchu_assets::tenchu2::music::Ambience,
 }
 
@@ -103,6 +104,7 @@ impl Sandbox {
                 disc: path.to_owned(),
                 tracks: tenchu_assets::tenchu2::music::tracks(disc)?,
                 selected: None,
+                custom: None,
                 ambience: tenchu_assets::tenchu2::music::ambience(disc, map)?,
             },
         })
@@ -359,7 +361,7 @@ fn spawn(mission: &MissionAssets, math: &Math) -> Result<[i32; 3]> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn command(args: &[std::ffi::OsString]) -> Result<()> {
-    let help = "tenchu-pc inspect-t2 TENCHU2.cue\ntenchu-pc play-t2 GAISEN.cue TENCHU2.cue [--map ID] [--sequence ID] [--mode native|sandbox] [--difficulty easy|normal|hard]\ntenchu-pc render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\nJapan play defaults to native JP actors, AI, voices, swimming and campaign progression. The selected sequence determines the original character. F1 opens settings; F6 returns to the launcher. Original HUD/equipment presentation and some effects are still in development.\nEurope and render-t2 use the Gaisen scenery sandbox. Japan can opt in with --mode sandbox. Sandbox options: --guards sword|spear|archer, --character rikimaru|ayame, --music off|1..8. Map 7 is empty.";
+    let help = "tenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID] [--sequence ID] [--mode native|sandbox] [--difficulty easy|normal|hard]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\nJapan play defaults to native JP actors, AI, voices, swimming and campaign progression. The selected sequence determines the original character. F1 opens settings; F6 returns to the launcher. Original HUD/equipment presentation and some effects are still in development.\nEurope and render-t2 use the Gaisen scenery sandbox. Japan can opt in with --mode sandbox. Sandbox options: --guards sword|spear|archer, --character rikimaru|ayame, --music off|1..8. Map 7 is empty.";
     if args.len() < 2 || args[1] == "--help" {
         println!("{help}\nSandbox music (repeats the selected theme):");
         for (index, (_, name)) in tenchu_assets::tenchu2::music::THEMES.iter().enumerate() {

@@ -17,8 +17,9 @@ use tenchu_core::{game::Game, math::Matrix};
 pub(crate) mod cast;
 pub mod library;
 pub mod picker;
-mod sheath;
+pub(crate) mod sheath;
 pub mod skin;
+mod stowed;
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -205,7 +206,8 @@ impl Appearance {
             .models
             .rikimaru_sheath
             .then(|| sheath::replacement(game, selection, library?))
-            .flatten();
+            .flatten()
+            .or_else(|| sheath::equipped(game));
         if selection.is_empty() && sheath.is_none() {
             return Ok(None);
         }
@@ -505,6 +507,8 @@ pub(super) fn visit_parts_filtered(
     });
     let sheath = appearance.and_then(|a| a.sheath.as_ref());
     let equipment = models.and_then(|m| m.equipment.as_ref());
+    let stowed =
+        models.is_some_and(|m| m.stow_unarmed_kills) && stowed::unarmed_kill(game.player());
     let compatible = appearance.is_none_or(|a| {
         a.parents == parents(&game.mission.models[&game.player().rendered_mesh_kind])
     });
@@ -517,7 +521,8 @@ pub(super) fn visit_parts_filtered(
     let posed_player = transforms
         .as_ref()
         .map(|_| rendered_player(game, inspection));
-    let player_matrices = (equipment.is_some()
+    let player_matrices = (stowed
+        || equipment.is_some()
         || sheath.is_some()
         || appearance.is_some_and(|a| a.meshes.has_skin()))
     .then(|| {
@@ -559,7 +564,7 @@ pub(super) fn visit_parts_filtered(
         {
             player_submitted = true;
             torso_submitted |= game.player().parts.get(1) == Some(&model);
-            if equipment.is_some() && !game.player().parts.contains(&model) {
+            if (equipment.is_some() || stowed) && !game.player().parts.contains(&model) {
                 return;
             }
         }
@@ -614,12 +619,46 @@ pub(super) fn visit_parts_filtered(
                     .as_ref()
                     .filter(|w| w.model == model)
                 && weapon.kind == tenchu_assets::weapon::kind::NINJA
-                && let Some((part, mut mount)) = crate::sheathing::stowed_mount(game.player(), 2)
+                && crate::sheathing::stowed_mount(game.player(), 2).is_some()
             {
-                mount.translation =
-                    std::array::from_fn(|i| [-144, -439, 149][i] + i32::from(sheath.position[i]))
-                        .into();
-                matrix = player_matrices.as_ref().unwrap()[part].compose(&mount);
+                matrix = player_matrices.as_ref().unwrap()[1]
+                    .compose(&sheath::grip_mount(sheath.position));
+            }
+            if sheath.is_some()
+                && game.player().weapons.iter().flatten().any(|weapon| {
+                    weapon.model == model
+                        && game
+                            .mission
+                            .weapons
+                            .imported_models
+                            .get(&weapon.kind)
+                            .is_some_and(|source| {
+                                matches!(
+                                    source.source_id.as_str(),
+                                    "tenchu2/weapons/ninB/0" | "tenchu2/weapons/ninC/0"
+                                )
+                            })
+                })
+            {
+                matrix.translation = matrix.translation.wrapping_add(
+                    player_matrices.as_ref().unwrap()[1].apply_large([0, 0, 60].into()),
+                );
+            }
+            if let Some(sheath) = sheath
+                && game.player().weapons.iter().flatten().any(|weapon| {
+                    weapon.model == model
+                        && game
+                            .mission
+                            .weapons
+                            .imported_models
+                            .get(&weapon.kind)
+                            .is_some_and(|source| source.source_id == "weapons/0013/grip")
+                })
+            {
+                matrix = player_matrices.as_ref().unwrap()[1].compose(&Matrix {
+                    translation: sheath::grip_mount(sheath.position).translation,
+                    ..Default::default()
+                });
             }
         }
         if let Part::Actor { root, .. } = key
@@ -662,6 +701,17 @@ pub(super) fn visit_parts_filtered(
         visit_equipment(
             game.player(),
             equipment,
+            stowed,
+            player_matrices.as_ref().unwrap(),
+            inspection,
+            &include,
+            &mut visit,
+        );
+    }
+    if stowed && player_submitted && equipment.is_none() {
+        stowed::visit(
+            game,
+            sheath,
             player_matrices.as_ref().unwrap(),
             inspection,
             &include,
@@ -698,13 +748,14 @@ pub(super) fn visit_parts_filtered(
 fn visit_equipment(
     player: &tenchu_core::actor::Actor,
     equipment: &tenchu_assets::weapon::Equipment,
+    stowed: bool,
     matrices: &[Matrix],
     inspection: bool,
     include: impl Fn(Part) -> bool,
     mut visit: impl FnMut(Part, &[model::Geometry], Matrix),
 ) {
     let mut slots = [0, 1, 2, 3, 4];
-    if player.attribute & tenchu_core::ids::ATTR_WEAPON_DRAWN != 0 {
+    if !stowed && player.attribute & tenchu_core::ids::ATTR_WEAPON_DRAWN != 0 {
         equipment.draw.swap(&mut slots);
     }
     for (attachment, part) in equipment.attachments.iter().enumerate() {

@@ -24,7 +24,7 @@ fn profiles(combat: Combat) -> Settings {
     }
 }
 
-fn fixture() -> (Session, usize) {
+pub(super) fn fixture() -> (Session, usize) {
     let (mut s, guard) = bleeding_tests::fixture();
     s.world.keep_all_active = true;
     for index in 0..s.world.actors.len() {
@@ -86,7 +86,7 @@ fn decide(s: &mut Session, id: usize) -> u16 {
         .unwrap()
 }
 
-fn cover(s: &mut Session) {
+pub(super) fn cover(s: &mut Session) {
     let node = s.world.terrain.cells[0].nodes[0];
     let [left, near, right, far] = node.bounds;
     s.world.terrain.cells[0].nodes = vec![
@@ -108,7 +108,7 @@ fn cover(s: &mut Session) {
     s.world.cursor = Default::default();
 }
 
-fn pending(s: &mut Session, guard: usize) {
+pub(super) fn pending(s: &mut Session, guard: usize) {
     ready(s, guard, Position::new(0, 0, 22000));
     s.world.actors[guard].actor.flags |= 3;
     s.world.actors[guard].behavior.profile.recruitment = Recruitment::Requested;
@@ -229,6 +229,49 @@ fn native_profiles_preserve_default_ai_and_run_native_combat() {
             );
         }
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU2_DISC; the Gaisen-only stock option cannot change native Watchman decisions or RNG"]
+fn native_profiles_ignore_gaisen_shuriken_option() {
+    let (mut s, _) = fixture();
+    let mut control = s.world.clone();
+    let mut assets = postcard::from_bytes(&postcard::to_allocvec(&s.assets).unwrap()).unwrap();
+    let settings = profiles(Combat::Watchman);
+    control.configure_profiles(settings, &assets);
+    s.world.configure_profiles(
+        Settings {
+            watchman_shuriken: true,
+            ..settings
+        },
+        &s.assets,
+    );
+    for _ in 0..180 {
+        s.world
+            .step(
+                [0; 2],
+                &mut s.assets,
+                &mut bleeding_tests::Recorded::default(),
+            )
+            .unwrap();
+        control
+            .step(
+                [0; 2],
+                &mut assets,
+                &mut bleeding_tests::Recorded::default(),
+            )
+            .unwrap();
+        s.world.ai.profiles.watchman_shuriken = false;
+        assert_eq!(
+            postcard::to_allocvec(&s.world).unwrap(),
+            postcard::to_allocvec(&control).unwrap()
+        );
+        s.world.ai.profiles.watchman_shuriken = true;
+    }
+    assert_eq!(
+        postcard::to_allocvec(&s.assets).unwrap(),
+        postcard::to_allocvec(&assets).unwrap()
+    );
 }
 
 #[test]

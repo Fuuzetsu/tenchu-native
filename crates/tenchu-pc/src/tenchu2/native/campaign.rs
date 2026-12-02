@@ -60,6 +60,7 @@ pub(super) enum Origin {
 
 #[derive(Default)]
 pub struct Update {
+    pub weather_sound: Option<Sound>,
     pub sounds: Vec<tenchu_assets::audio::voice::Sourced<Sound>>,
     pub original_sounds: Vec<tenchu_assets::audio::voice::Sourced<tenchu_core::audio::Sound>>,
     pub stop_music: bool,
@@ -84,13 +85,47 @@ pub struct Playback<S> {
     pub(super) keep_all_active: bool,
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
+    execution_scene: bool,
     pub(super) gaisen: Option<super::gaisen::Source>,
     pub(super) gaisen_water_depth: i16,
     pub(super) randomizer: super::randomizer::Runtime,
 }
 
 impl<S: ReadAt> Playback<S> {
+    pub fn difficulty(&self) -> tenchu_core::ai::Difficulty {
+        match self.run.difficulty {
+            1 => tenchu_core::ai::Difficulty::Easy,
+            3 => tenchu_core::ai::Difficulty::Hard,
+            _ => tenchu_core::ai::Difficulty::Normal,
+        }
+    }
+
+    pub fn set_difficulty(&mut self, difficulty: tenchu_core::ai::Difficulty) {
+        let difficulty = match difficulty {
+            tenchu_core::ai::Difficulty::Easy => 1,
+            tenchu_core::ai::Difficulty::Normal => 2,
+            tenchu_core::ai::Difficulty::Hard => 3,
+        };
+        self.run.difficulty = difficulty;
+        if let Content::Gameplay(session) = &mut self.content {
+            session.world.difficulty = difficulty;
+        }
+        if let Some((next, _)) = &mut self.death.pending {
+            next.difficulty = difficulty;
+        }
+    }
+
     pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
+        let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
+        self.execution_scene = settings.dismemberment.execution_scene;
+        if execution_changed
+            && matches!(&self.content, Content::Story { story, .. }
+                if story.event == 113 && story.state.frame <= 0 && story.state.ending.is_none()
+                    && (story.resources.edition == tenchu_assets::tenchu2::Edition::Europe)
+                        != self.execution_scene)
+        {
+            self.load_current()?;
+        }
         self.death.configure(settings);
         self.keep_all_active = self
             .randomizer
@@ -118,6 +153,7 @@ impl<S: ReadAt> Playback<S> {
                 .world
                 .set_damage_escalation(settings.damage_escalation);
             session.world.controls.multi_target_attacks = settings.multi_target_attacks;
+            session.world.controls.full_enemy_melee_damage = settings.full_enemy_melee_damage;
             session.world.controls.attack_assist = settings.attack_assist;
             session.world.controls.unarmed_guard = settings.unarmed_guard;
             session.world.controls.dismemberment = settings.dismemberment;
@@ -126,10 +162,11 @@ impl<S: ReadAt> Playback<S> {
             }
             session.world.set_bleeding(self.bleeding);
             session.configure_walking(&self.disc, settings.walking.enabled)?;
-            session.configure_t2_unarmed(&self.disc, settings.sheathing)?;
+            let sheathing = settings.sheathing_for(session.assets.hero);
+            session.configure_t2_unarmed(&self.disc, sheathing)?;
             session
                 .world
-                .set_player_sheathing(settings.sheathing, &session.assets)?;
+                .set_player_sheathing(sheathing, &session.assets)?;
         }
         Ok(())
     }
@@ -297,6 +334,7 @@ impl<S: ReadAt> Playback<S> {
             keep_all_active: false,
             circle_action: Default::default(),
             bleeding: Default::default(),
+            execution_scene: false,
             gaisen: None,
             gaisen_water_depth: tenchu_assets::tenchu2::collision::Gaisen::DEFAULT_WATER_DEPTH,
             randomizer: Default::default(),
@@ -398,20 +436,19 @@ impl<S: ReadAt> Playback<S> {
                     Content::Gameplay(Box::new(session))
                 }
                 Kind::Event => {
-                    let mut story = Story::load(
+                    let mut story = Story::load_optional_execution(
                         &self.disc,
                         self.run.sequence,
                         descriptor.resource,
                         self.run.random.seed,
+                        self.execution_scene,
                     )?;
                     story.state.random = self.run.random;
+                    if let Some(weather) = &mut story.state.effects.particles.weather {
+                        [weather.thunder_time, weather.thunder_delay] = self.run.weather_thunder;
+                    }
                     story.step(true)?;
-                    let audio = story
-                        .resources
-                        .audio
-                        .as_ref()
-                        .map(|track| Clip::load(&self.disc, track).map(Arc::new))
-                        .transpose()?;
+                    let audio = story.audio(&self.disc)?;
                     Content::Story {
                         story: Box::new(story),
                         audio,
@@ -557,6 +594,7 @@ impl<S: ReadAt> Playback<S> {
                         )?;
                         run.progress.clone_from(&self.run.progress);
                         run.random = self.run.random;
+                        run.weather_thunder = self.run.weather_thunder;
                         self.run = run;
                         if hero != 2 && self.run.progress.records[hero][0].time_tenths == 59999 {
                             self.content = Content::Prologue(Box::new(
@@ -651,6 +689,7 @@ impl<S: ReadAt> Playback<S> {
                     } else {
                         if self.death.live() {
                             update.sounds = session.observe_death()?;
+                            update.weather_sound = session.weather_sound;
                         }
                         session.frame.transition_fade = None;
                         None
@@ -662,10 +701,14 @@ impl<S: ReadAt> Playback<S> {
                     Some(self.run.finish_area(&session.world, &self.campaign)?)
                 } else {
                     update.sounds = session.step(buttons)?;
+                    update.weather_sound = session.weather_sound;
+                    update.music = session.music.audio(&self.disc)?;
                     if let (Some(training), Some(state)) =
                         (&mut session.training, &session.world.tutorial)
+                        && let Some(clip) = training.audio(&self.disc, state)?
                     {
-                        update.music = training.audio(&self.disc, state)?;
+                        session.music.interrupt();
+                        update.music = Some(clip);
                     }
                     if let Some(active) = &mut self.randomizer.active {
                         active.replenish(session);
@@ -681,6 +724,9 @@ impl<S: ReadAt> Playback<S> {
             Content::Story { story, .. } => {
                 if let Some(ending) = story.state.ending.filter(|e| e.complete) {
                     self.run.random = story.state.random;
+                    if let Some(weather) = &story.state.effects.particles.weather {
+                        self.run.weather_thunder = [weather.thunder_time, weather.thunder_delay];
+                    }
                     Some(self.run.advance(&self.campaign, ending.skip)?)
                 } else {
                     story.step(true)?;

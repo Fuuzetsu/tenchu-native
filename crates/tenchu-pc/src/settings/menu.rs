@@ -7,6 +7,7 @@ use tenchu_core::effects::RumbleAction;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Item {
+    Tenchu2Difficulty,
     Tenchu2Missions,
     Tenchu2Diagnostics,
     Tenchu2Launcher,
@@ -25,6 +26,7 @@ pub enum Item {
     SeveredStyle,
     SeveredSeconds,
     Bleeding,
+    BleedingDetails,
     BleedChance,
     BleedSeconds,
     BleedDamage,
@@ -41,13 +43,16 @@ pub enum Item {
     CameraRelative,
     CircleAction,
     GuardControls,
+    BackSpecial,
     GuardDraw,
     UnarmedGuard,
     AnalogWalking,
     WalkThreshold,
     Sheathing,
+    DoubleGuard,
     UnarmedAttacks,
     UnarmedStyle,
+    HeroUnarmedStyle(usize),
     SheathedSpeed,
     SheathedVisibility,
     SheathedDamage,
@@ -78,6 +83,7 @@ pub enum Item {
     CharacterRefinement,
     HeroModels,
     RikimaruSheath,
+    StowUnarmedKills,
     FoliageDetail,
     GrappleDetail,
     ContactSparks,
@@ -160,6 +166,7 @@ pub enum Item {
     PlayerModel,
     ModelMoveset,
     MovesetModel,
+    CombatStyle(usize),
     WeaponModel,
     VoiceModel,
     ModelPlayerMovement,
@@ -176,7 +183,7 @@ pub enum Item {
     Focus,
     MenuPause,
     MusicWhilePaused,
-    CircleConfirm,
+    MenuButtons,
     WaitAfterDeath,
     LiveDeathScene,
     ShopLighting,
@@ -249,9 +256,11 @@ pub enum Item {
     DetectionDamage,
     DetectionDamageLimit,
     MultiTargetAttacks,
+    FullEnemyMeleeDamage,
     AttackAssist,
     BehaviorProfiles,
     BehaviorCombat,
+    BehaviorShuriken,
     BehaviorIdle,
     BehaviorQuickTurns,
     BehaviorProgression,
@@ -411,6 +420,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
     let entries = match page {
         Page::Tenchu2 => vec![
             (
+                Item::Tenchu2Difficulty,
+                "Difficulty",
+                format!("{:?}", d.tenchu2_difficulty),
+                "Change native T2 difficulty now, in a mission or menu. Normal is the default. Keeps health, positions, current AI assignments and timers; later decisions use the chosen source difficulty. Retained through areas, retries and saved states. New randomizer rolls use their seeded difficulty. Graphics presets do not change it.",
+            ),
+            (
                 Item::Tenchu2Missions,
                 "JP mission selection",
                 "Open".into(),
@@ -435,6 +450,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Player bleeding",
                 on(s.bleeding.enabled),
                 "Optional gameplay: enemy melee and piercing projectiles can cause blood loss. Refreshes duration instead of stacking, leaves at least 1 HP, and pauses during scripted scenes. Cosmetic blood settings are independent. Disables input-only recordings and TRIAL records.",
+            ),
+            (
+                Item::BleedingDetails,
+                "Detailed bleeding status",
+                on(s.bleeding_details),
+                "Off: a red drop beside health appears only while bleeding. On: show the detailed status and countdown. Bandage stock stays in the item selector; select with L2/R2 and use Triangle, or quick-use with B (rebind in Controls).",
             ),
             (
                 Item::BleedChance,
@@ -495,7 +516,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::BehaviorCombat,
                 "Combat profile",
                 s.behavior_profiles.combat.name().into(),
-                "Coward retreats to seek one bounded reinforcement group per alert. Reckless rushes and attacks; Cautious retreats and waits for openings; Flanker sidesteps; Watchman adapts to distance, health and attacks. Seeded mix chooses per actor. These profiles use no items.",
+                "Coward retreats to seek one bounded reinforcement group per alert. Reckless rushes and attacks; Cautious retreats and waits for openings; Flanker sidesteps; Watchman adapts to distance, health and attacks. Seeded mix chooses per actor. Watchman shuriken is a separate option.",
+            ),
+            (
+                Item::BehaviorShuriken,
+                "Watchman shuriken",
+                on(s.behavior_profiles.watchman_shuriken),
+                "Gaisen only: eligible Watchman guards receive three separate shuriken, once per actor. Requires profiles; also applies to Watchmen in Seeded mix. Uses source aim, throw motions and projectiles outside melee reach, with the existing attack cooldown. Settings changes do not refill stock; a committed throw finishes if disabled. Saves and rewind restore the historical budget. Off by default.",
             ),
             (
                 Item::BehaviorIdle,
@@ -584,6 +611,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "GAMEPLAY EDIT: press the rebindable Draw / sheathe action (H by default; assign a controller button under General > Controls). Uses NinjaB/Kunoichi animations; cannot interrupt attacks, injuries or jumps. Grounded attacks draw first; stealth kills and air attacks equip automatically. Off by default; disables input recording and TRIAL records.",
             ),
             (
+                Item::DoubleGuard,
+                "Double guard draws / sheathes",
+                on(s.sheathing.double_guard),
+                "GAMEPLAY EDIT: in Gaisen, tap guard twice quickly with no other buttons to draw or stow weapons. Requires Draw / sheathe weapons and Circle Block / dodge or R1 guard controls. Uses the original six-tick input window from a free standing, moving or guarding stance. Held guard and directional dodges remain unchanged; crouching or unsafe presses are discarded. Off by default. Native T2 keeps its original stow-only shortcut and character restrictions.",
+            ),
+            (
                 Item::UnarmedAttacks,
                 "Unarmed attacks while sheathed",
                 on(s.sheathing.unarmed),
@@ -591,9 +624,33 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
             (
                 Item::UnarmedStyle,
-                "Unarmed style",
+                "Default unarmed style",
                 s.sheathing.unarmed_style.name().into(),
                 "Onikage uses your Gaisen disc. Tatsumaru and Wang Xiaohai import punches and kicks from Tenchu 2 Europe or Japan, with that edition's hit frames and striking limbs adapted to Gaisen combat. Import below first. All styles work with either hero; finish an unarmed attack before switching styles.",
+            ),
+            (
+                Item::HeroUnarmedStyle(0),
+                "Rikimaru unarmed style",
+                s.hero_unarmed_styles[0]
+                    .map_or("Follow default", |style| style.name())
+                    .into(),
+                "Remember this style for Rikimaru's campaign in both games, independent of his selected body or armed moveset. Follow default uses Default unarmed style. Import T2 moves below before using them in T1.",
+            ),
+            (
+                Item::HeroUnarmedStyle(1),
+                "Ayame unarmed style",
+                s.hero_unarmed_styles[1]
+                    .map_or("Follow default", |style| style.name())
+                    .into(),
+                "Remember this style for Ayame's campaign in both games, independent of her selected body or armed moveset. Follow default uses Default unarmed style. Import T2 moves below before using them in T1.",
+            ),
+            (
+                Item::HeroUnarmedStyle(2),
+                "Tatsumaru unarmed style",
+                s.hero_unarmed_styles[2]
+                    .map_or("Follow default", |style| style.name())
+                    .into(),
+                "Remember this style for Tatsumaru's native T2 campaign, independent of his selected body or armed moveset. Follow default uses Default unarmed style. This preference does not apply to a Tatsumaru body selected for another hero.",
             ),
             (
                 Item::SheathedSpeed,
@@ -648,6 +705,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Allow unarmed blocking",
                 on(s.unarmed_guard),
                 "GAMEPLAY EDIT: block frontal melee hits in the guard stance with weapons stowed. Uses the active moveset's block reaction and recoil; does not draw weapons or protect against rear hits or projectiles. Works with T2 Block / dodge controls and T1's optional R1 guard. Independent of Unarmed attacks and Draw / sheathe weapons. Off preserves retail behavior; disables T1 input recording and TRIAL records.",
+            ),
+            (
+                Item::BackSpecial,
+                "Back + attack special",
+                on(s.back_special),
+                "In Gaisen, hold Back and press attack with weapons drawn to use the selected moveset's original Up–Down–Square special. Replaces normal Back + attack behavior while standing or moving on the ground; unsupported movesets keep their original Back input. Guard dodges, crouching, stealth kills and committed actions retain priority. Back is relative to the character after camera-relative mapping. Native T2 keeps its source commands. Off by default; disables input recording and TRIAL records.",
             ),
             (
                 Item::CameraRelative,
@@ -733,9 +796,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
             (
                 Item::ContactSparks,
-                "Modern impact sparks",
+                "Modern sparks",
                 on(s.graphics.effects.sparks),
-                "Sharp impact bursts and hot trails for weapon blocks, clashes, metal impacts and grappling. Moving sparks illuminate nearby surfaces when dynamic lighting is on. Cosmetic only.",
+                "Sharp impact bursts and hot trails for weapon blocks, clashes, metal impacts and grappling. T1 bonfires and burning characters gain small warm embers with soft fading trails. Moving impact sparks illuminate nearby surfaces when dynamic lighting is on. Cosmetic only.",
             ),
             (
                 Item::Gunfire,
@@ -977,7 +1040,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::Weather,
                     "Weather",
                     weather.mode.name().into(),
-                    "Original retains the mission weather. Other choices replace presentation only. Rainstorm and Snowstorm add lightning and delayed thunder. Blizzard adds dense, strongly wind-driven snow and howling wind without lightning; gameplay is unchanged.",
+                    "Original retains the mission weather. Other choices replace presentation only. Rainstorm and Snowstorm add lightning and delayed thunder. Blizzard adds dense, strongly wind-driven snow trails, cold mist and howling wind without lightning; gameplay is unchanged.",
                 ),
                 (
                     Item::ClearWeather,
@@ -1089,9 +1152,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 ),
                 (
                     Item::RainHaze,
-                    "Rain haze",
+                    "Weather mist",
                     format!("{}%", weather.haze),
-                    "Rain obscures distant views, independently of black fog. Sheltered sections of the view stay clearer. Visual only: enemy detection is unchanged.",
+                    "Rain haze or dense cold mist in Blizzard mode obscures distant views independently of black fog. Sheltered sections of the view stay clearer. 0 keeps the air clear. Visual only: enemy detection is unchanged.",
                 ),
                 (
                     Item::RainStreaks,
@@ -1290,9 +1353,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
             (
                 Item::SaExecutionScene,
-                "SA Kataoka execution scene",
+                "Uncensored execution scenes",
                 on(s.dismemberment.execution_scene),
-                "Restore Stealth Assassins' Rikimaru/Kataoka execution camera sequence in Mission 5, including the severed head. Keeps Gaisen's localized dialogue and audio; no additional disc required. Enable before the scene starts; off by default. Independent of random enemy/player severing chances.",
+                "Restore Stealth Assassins' Rikimaru/Kataoka execution in T1 Mission 5 with Gaisen dialogue and audio. In native T2, use the connected European disc's complete Kagami/Toda execution, including English audio and original scene timing; without that disc the Japanese scene remains. Enable before the scene starts; off by default and independent of severing chances.",
             ),
             (
                 Item::SeveredStyle,
@@ -1453,6 +1516,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
         ],
         Page::PlayerModel => vec![
             (
+                Item::StowUnarmedKills,
+                "Stow blades for unarmed kills",
+                on(s.graphics.models.stow_unarmed_kills),
+                "Keep blades in their scabbards during T1 Rikimaru's bone break and Ayame's leg lock. In native T2, covers Ayame's leg throw and Rikimaru's opening unarmed strikes against a drawing enemy; his sword finish remains armed. Visual only; timing, damage and weapon state are unchanged. Off by default.",
+            ),
+            (
                 Item::RikimaruSheath,
                 "Tenchu 2 Rikimaru sheath",
                 on(s.graphics.models.rikimaru_sheath),
@@ -1481,6 +1550,33 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Moveset source",
                 s.moveset_model.clone(),
                 "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Paired kills, items and unmapped actions stay with the mission's protagonist. T2 scripted/projectile attacks and custom-body moves are not imported.",
+            ),
+            (
+                Item::CombatStyle(0),
+                "Combat style slot 1",
+                s.combat_styles[0]
+                    .as_deref()
+                    .unwrap_or(super::styles::UNUSED)
+                    .into(),
+                super::styles::HELP,
+            ),
+            (
+                Item::CombatStyle(1),
+                "Combat style slot 2",
+                s.combat_styles[1]
+                    .as_deref()
+                    .unwrap_or(super::styles::UNUSED)
+                    .into(),
+                super::styles::HELP,
+            ),
+            (
+                Item::CombatStyle(2),
+                "Combat style slot 3",
+                s.combat_styles[2]
+                    .as_deref()
+                    .unwrap_or(super::styles::UNUSED)
+                    .into(),
+                super::styles::HELP,
             ),
             (
                 Item::WeaponModel,
@@ -1662,7 +1758,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::SharpText,
                 "High-definition text",
                 on(s.sharp_text),
-                "Sharp HUD, subtitles, menu labels and clearer disc-derived briefing calligraphy.",
+                "Sharp HUD with compact numbers, subtitles, menu labels and clearer disc-derived briefing calligraphy. English game language also translates T1 title/options labels.",
             ),
             (
                 Item::AssetPack,
@@ -1715,10 +1811,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Choose T1 cinematic subtitles independently of the game's Language option, which keeps selecting dialogue audio and scene/camera presentation. Uses the selected subtitle script's own timing and readable text. Follow game language preserves the linked original behavior. Also applies to movies and T1 scenes imported into T2; native T2 JP only has Japanese subtitles.",
             ),
             (
-                Item::CircleConfirm,
-                "Circle confirms in menus",
-                on(s.circle_confirm),
-                "Japanese: East / Circle confirms, South / Cross goes back. Off: Western (South confirms). Gameplay bindings and Enter/Esc stay unchanged. Menu buttons use their physical positions, independently of gameplay remapping.",
+                Item::MenuButtons,
+                "Menu buttons",
+                {
+                    let (confirm, back) = s.menu_buttons().names();
+                    format!("{confirm} / {back}")
+                },
+                "Confirm / back: Cross / Circle, Circle / Cross, or Stealth Assassins-style Cross / Triangle. Physical controller positions and matching prompts; independent of gameplay remapping. Enter/Esc keep their keyboard actions.",
             ),
             (
                 Item::Randomizer,
@@ -2218,6 +2317,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Independent enemy attacks",
                 on(s.independent_attacks),
                 "GAMEPLAY EDIT: each enemy uses its own attack cooldown instead of sharing a timer. More enemies can attack together; individual attack speed is unchanged. Ends recording.",
+            ),
+            (
+                Item::FullEnemyMeleeDamage,
+                "Full enemy melee damage",
+                on(s.full_enemy_melee_damage),
+                "Remove the original reduction to one-third damage when one NPC hits another with a melee weapon. Retains other source modifiers, blocking and damage reactions; does not copy player armor, sheathed penalties or detection bonuses to NPCs. Player attacks, projectiles and special damage are unchanged. Gameplay option; off by default; disables input recording and TRIAL records.",
             ),
             (
                 Item::MultiTargetAttacks,

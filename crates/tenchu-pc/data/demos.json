@@ -44,6 +44,18 @@
     "shot": "lamp"
   },
   {
+    "id": "fire-sparks",
+    "title": "Bonfire sparks: original / modern",
+    "description": "Compare the original square sparks with small warm embers and soft fading trails at a Mission 5 bonfire. Uses the source particle positions and lifetimes without changing gameplay or RNG.",
+    "seconds": 12,
+    "mission": 5,
+    "character": 0,
+    "preset": 8,
+    "feature": "fire-sparks",
+    "shot": "fire",
+    "sharp_text": true
+  },
+  {
     "id": "fires",
     "title": "Warmth from authored fires",
     "description": "The original fire and bonfire placements become real light sources. Compare their effect on nearby surfaces with fire lighting disabled and enabled.",
@@ -354,7 +366,7 @@
   {
     "id": "interface",
     "title": "Keep useful information close",
-    "description": "The HUD, FPS display and F1 menu can be toggled independently. Campaign saves on the title or at the top of F1 manages named campaigns and shows progress. F1 General also lets you hide the custom map timer. Left/Right on the title switches between Shinobi Gaisen and Tenchu 2. Menu/focus pause, audio, fullscreen and vsync remain host preferences.",
+    "description": "The HUD, FPS display and F1 menu can be toggled independently. High-definition text keeps HUD numbers compact and aligned. Campaign saves on the title or at the top of F1 manages named campaigns and shows progress. F1 General also lets you hide the custom map timer. Left/Right on the title switches between Shinobi Gaisen and Tenchu 2. Menu/focus pause, audio, fullscreen and vsync remain host preferences.",
     "seconds": 12,
     "mission": 1,
     "character": 0,
@@ -808,6 +820,28 @@
     "shot": "player"
   },
   {
+    "id": "double-guard-rikimaru",
+    "title": "Rikimaru: double guard draws and sheathes",
+    "description": "Optional Gaisen shortcut: two quick guard taps stow, then two more draw. Holding guard does not repeat. Requires weapon sheathing and enhanced guard controls; off by default. Native T2 keeps its original stow-only command.",
+    "seconds": 10,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "double-guard",
+    "shot": "player"
+  },
+  {
+    "id": "double-guard-ayame",
+    "title": "Ayame: double guard draws and sheathes",
+    "description": "Optional Gaisen shortcut: two quick guard taps stow, then two more draw. Holding guard does not repeat. Requires weapon sheathing and enhanced guard controls; off by default. Native T2 keeps its original stow-only command.",
+    "seconds": 10,
+    "mission": 1,
+    "character": 1,
+    "preset": 4,
+    "feature": "double-guard",
+    "shot": "player"
+  },
+  {
     "id": "sheathe-rikimaru",
     "title": "Rikimaru: draw and sheathe",
     "description": "NinjaA's motions let Rikimaru put away and draw his own blade. Attacks still use the original hero moveset. Off by default; H or a chosen controller binding toggles weapons.",
@@ -888,6 +922,34 @@
     "sharp_text": true
   },
   {
+    "id": "english-title",
+    "title": "English title labels",
+    "description": "English title actions with High-definition text. The original title artwork and navigation remain; Original retains its disc lettering.",
+    "seconds": 6,
+    "mission": 1,
+    "character": 0,
+    "preset": 11,
+    "feature": "artwork",
+    "shot": "wide",
+    "artwork": false,
+    "sharp_text": true,
+    "frontend": {"page": "title", "language": "en"}
+  },
+  {
+    "id": "english-options",
+    "title": "English options labels",
+    "description": "English options with High-definition text, including choices, controller layouts and records. No artwork pack is needed; movie and baked background lettering stay unchanged.",
+    "seconds": 6,
+    "mission": 1,
+    "character": 0,
+    "preset": 11,
+    "feature": "artwork",
+    "shot": "wide",
+    "artwork": false,
+    "sharp_text": true,
+    "frontend": {"page": "options", "language": "en"}
+  },
+  {
     "id": "briefing-lettering-before",
     "title": "Briefing lettering · previous",
     "description": "Original brush lettering over Mission 5 artwork. High-definition text is off; the HD pack uses its previous resampling.",
@@ -934,6 +996,28 @@
     "artwork": true,
     "sharp_text": true,
     "frontend": {"page": "shop", "language": "en"}
+  },
+  {
+    "id": "unarmed-kill-rikimaru",
+    "title": "Rikimaru: blades stowed during the unarmed kill",
+    "description": "Optional presentation: keep the blades in their scabbards for the third T1 stealth kill. Source poses, kill timing, damage and weapon state stay unchanged. Also supports native T2 unarmed counter phases. Off by default.",
+    "seconds": 10,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "unarmed-kills",
+    "shot": "guard"
+  },
+  {
+    "id": "unarmed-kill-ayame",
+    "title": "Ayame: blades stowed during the unarmed kill",
+    "description": "Optional presentation: keep the blades in their scabbards for the third T1 stealth kill. Source poses, kill timing, damage and weapon state stay unchanged. Also supports native T2 unarmed counter phases. Off by default.",
+    "seconds": 10,
+    "mission": 1,
+    "character": 1,
+    "preset": 4,
+    "feature": "unarmed-kills",
+    "shot": "guard"
   },
   {
     "id": "dismemberment",
@@ -1569,7 +1653,7 @@
   {
     "id": "blizzard",
     "title": "A howling blizzard",
-    "description": "Dense wind-driven snow and a changing wind howl. Shelter muffles the ambience; Blizzard has no lightning or thunder.",
+    "description": "Dense blowing snow, long wind-driven trails and cold mist sweep from clear air to a harsh blizzard. Roofs and walls shelter particles and mist, and muffle the wind howl. Blizzard has no lightning or thunder.",
     "seconds": 18,
     "mission": 1,
     "character": 1,

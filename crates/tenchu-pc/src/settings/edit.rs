@@ -5,6 +5,7 @@ pub enum Preference {
     Touch(crate::touch::Settings),
     PlayerModel(String),
     MovesetModel(String),
+    CombatStyle(usize, Option<String>),
     WeaponModel(String),
     VoiceModel(String),
 }
@@ -19,6 +20,7 @@ impl Preference {
                 settings.moveset_model = id;
                 settings.model_moveset = true;
             }
+            Self::CombatStyle(slot, id) => settings.combat_styles[slot] = id,
             Self::WeaponModel(id) => settings.weapon_model = id,
             Self::VoiceModel(id) => settings.voice_model = id,
         }
@@ -29,6 +31,7 @@ impl Preference {
             Self::CheckForUpdates(_) | Self::Touch(_) => None,
             Self::PlayerModel(_)
             | Self::MovesetModel(_)
+            | Self::CombatStyle(..)
             | Self::WeaponModel(_)
             | Self::VoiceModel(_) => Some(Item::PlayerModel),
         }
@@ -163,6 +166,7 @@ impl Item {
         Some(match self {
             Self::BurningSpatial => &mut settings.burning_sound.spatial,
             Self::Bleeding => &mut settings.bleeding.enabled,
+            Self::BleedingDetails => &mut settings.bleeding_details,
             Self::Dismemberment => &mut settings.dismemberment.enabled,
             Self::SaExecutionScene => &mut settings.dismemberment.execution_scene,
             Self::PlayerDismemberment => &mut settings.dismemberment.player,
@@ -177,6 +181,7 @@ impl Item {
             Self::GrappleDetail => &mut settings.graphics.models.grapple,
             Self::HeroModels => &mut settings.graphics.models.heroes,
             Self::RikimaruSheath => &mut settings.graphics.models.rikimaru_sheath,
+            Self::StowUnarmedKills => &mut settings.graphics.models.stow_unarmed_kills,
             Self::ContactSparks => &mut settings.graphics.effects.sparks,
             Self::Lightning => &mut settings.graphics.effects.lightning,
             Self::StormBolts => &mut settings.graphics.weather.storm_bolts,
@@ -221,7 +226,6 @@ impl Item {
             Self::Focus => &mut settings.pause_on_defocus,
             Self::MenuPause => &mut settings.pause_in_menu,
             Self::MusicWhilePaused => &mut settings.music_while_paused,
-            Self::CircleConfirm => &mut settings.circle_confirm,
             Self::WaitAfterDeath => &mut settings.wait_after_death,
             Self::LiveDeathScene => &mut settings.live_death_scene,
             Self::ShopLighting => &mut settings.graphics.shop_lighting,
@@ -363,6 +367,11 @@ impl Item {
             } as u16;
         } else {
             match self {
+                Item::MenuButtons => settings.set_menu_buttons(cycle(
+                    settings.menu_buttons(),
+                    &super::MenuButtons::ALL,
+                    direction,
+                )),
                 Item::SubtitleLanguage => {
                     use tenchu_assets::script::Language::*;
                     settings.subtitle_language = cycle(
@@ -496,6 +505,10 @@ impl Item {
     }
 
     pub fn reset_setting(self, settings: &mut Settings) -> bool {
+        if let Self::CombatStyle(slot) = self {
+            settings.combat_styles[slot] = None;
+            return true;
+        }
         let selection = match self {
             Self::PlayerModel => Some(&mut settings.player_model),
             Self::MovesetModel => Some(&mut settings.moveset_model),
@@ -520,6 +533,7 @@ impl Item {
             *value = *self.number(&mut defaults).unwrap();
         } else {
             match self {
+                Item::MenuButtons => settings.set_menu_buttons(Default::default()),
                 Item::CircleAction => settings.circle_action = defaults.circle_action,
                 Item::SubtitleLanguage => settings.subtitle_language = defaults.subtitle_language,
                 Item::DirectionalColor => {

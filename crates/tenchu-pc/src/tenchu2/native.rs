@@ -58,6 +58,7 @@ mod interpolation;
 mod melee_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod models;
+mod music;
 mod navigation;
 #[cfg(not(target_arch = "wasm32"))]
 mod randomizer;
@@ -86,6 +87,8 @@ mod spawning;
 #[cfg(not(target_arch = "wasm32"))]
 mod state;
 mod story;
+#[cfg(not(target_arch = "wasm32"))]
+mod styles;
 #[cfg(test)]
 mod tests;
 #[cfg(not(target_arch = "wasm32"))]
@@ -102,6 +105,7 @@ mod walking;
 mod window;
 
 pub struct Session {
+    pub weather_sound: Option<Sound>,
     pub world: World,
     pub assets: Assets,
     pub frame: Frame,
@@ -111,6 +115,7 @@ pub struct Session {
     actor_voices: BTreeMap<usize, Option<Arc<VoiceSet>>>,
     pub pending: BTreeSet<String>,
     training: Option<tutorial::Training>,
+    music: music::Music,
     pub interpolation: Option<crate::visuals::interpolation::History>,
     pub navigation: Option<navigation::Input>,
     pub circle_action: tenchu_core::input::CircleAction,
@@ -173,6 +178,7 @@ impl Session {
         let world = World::new(&layout, options, &assets)?;
         let bank = Arc::new(Audio::load(disc, hero, layout.map)?.bank);
         let mut session = Self::from_parts(world, assets, bank);
+        session.music = music::Music::load(disc)?;
         if layout.map == 0 {
             session.world.tutorial = Some(tenchu_core::tenchu2::tutorial::Training::new(
                 tenchu_assets::tenchu2::tutorial::Tutorial::load(disc)?,
@@ -219,6 +225,7 @@ impl Session {
         bank: Arc<tenchu_assets::audio::bank::Bank>,
     ) -> Self {
         Self {
+            weather_sound: None,
             world,
             assets,
             frame: Frame::default(),
@@ -228,6 +235,7 @@ impl Session {
             actor_voices: BTreeMap::new(),
             pending: BTreeSet::new(),
             training: None,
+            music: Default::default(),
             interpolation: None,
             navigation: None,
             circle_action: Default::default(),
@@ -250,6 +258,7 @@ impl Session {
     }
 
     fn step_world(&mut self, buttons: u16, observing_death: bool) -> Result<Vec<Sourced<Sound>>> {
+        self.weather_sound = None;
         self.feedback.poll();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(scene) = &mut self.gaisen {
@@ -277,8 +286,13 @@ impl Session {
         let mut events = Output {
             player: self.world.player,
             feedback: &mut self.feedback,
+            bank: Some(&self.bank),
             #[cfg(not(target_arch = "wasm32"))]
             voice: self.models.voice.as_ref(),
+            #[cfg(not(target_arch = "wasm32"))]
+            death_voice_hero: self.models.death_voice_hero(),
+            #[cfg(target_arch = "wasm32")]
+            death_voice_hero: None,
             #[cfg(not(target_arch = "wasm32"))]
             weapon_voice: self.models.weapon_voice.as_ref(),
             #[cfg(target_arch = "wasm32")]
@@ -291,6 +305,7 @@ impl Session {
             wounds: Vec::new(),
             melee_hits: BTreeSet::new(),
             gunshots: Vec::new(),
+            music: None,
             pending: &mut self.pending,
         };
         let tick = self.world.tick;
@@ -335,6 +350,7 @@ impl Session {
                 volume: None,
             });
         }
+        let music = events.music;
         let mut sounds: Vec<_> = self.frame.ambience.into_iter().map(Sourced::from).collect();
         for request in events.requests {
             if let Some((direction, volume)) = request
@@ -363,6 +379,12 @@ impl Session {
                 });
             }
         }
+        if self.frame.effects.weather.thunder {
+            self.weather_sound =
+                self.world
+                    .audio
+                    .play(43, 0, 127, tick, &self.assets.resources.math);
+        }
         for index in actors..self.world.actors.len() {
             if let Some(caller) = self.world.actors[index].behavior.profile.recruited_by
                 && let Some(voice) = self.actor_voices.get(&caller).cloned()
@@ -373,6 +395,7 @@ impl Session {
         }
         sounds.extend(self.training_step().into_iter().map(Sourced::from));
         if !observing_death {
+            self.music.step(&self.world, music);
             sounds.extend(
                 self.world
                     .advance_mission(&self.assets)?
@@ -456,10 +479,14 @@ fn gaisen_bank(
     Ok(bank)
 }
 
+const UNARMED_IMPACT_PROGRAM: usize = 128;
+
 struct Output<'a> {
     player: usize,
     feedback: &'a mut tenchu_core::tenchu2::feedback::Feedback,
+    bank: Option<&'a tenchu_assets::audio::bank::Bank>,
     voice: Option<&'a Arc<VoiceSet>>,
+    death_voice_hero: Option<u8>,
     weapon_voice: Option<&'a Arc<VoiceSet>>,
     actor_voices: &'a BTreeMap<usize, Option<Arc<VoiceSet>>>,
     listener: Listener,
@@ -467,6 +494,7 @@ struct Output<'a> {
     wounds: Vec<contact::Wound>,
     melee_hits: BTreeSet<usize>,
     gunshots: Vec<contact::Gunshot>,
+    music: Option<u16>,
     pending: &'a mut BTreeSet<String>,
 }
 
@@ -522,6 +550,19 @@ impl Events for Output<'_> {
         let mut bank = None;
         let mut extra_voice = None;
         let (id, position) = match event {
+            Event::DeathMusic | Event::FallDeathMusic => {
+                let first = if event == Event::FallDeathMusic {
+                    15
+                } else {
+                    14
+                };
+                let hero = (source.index == self.player)
+                    .then_some(self.death_voice_hero)
+                    .flatten()
+                    .unwrap_or(source.actor.kind as u8);
+                self.music = Some(u16::from(hero) * 2 + first);
+                return Ok(());
+            }
             Event::Rumble {
                 action,
                 kind,
@@ -566,7 +607,20 @@ impl Events for Output<'_> {
                 } else {
                     None
                 };
-                if let Some(voice) = voice {
+                if source.index == self.player
+                    && source.actor.unarmed_attack()
+                    && matches!(id, 4 | 5)
+                    && let Some(source) = self.bank.filter(|bank| {
+                        bank.programs
+                            .get(UNARMED_IMPACT_PROGRAM)
+                            .is_some_and(Option::is_some)
+                    })
+                {
+                    bank = Some((
+                        VoiceSet::extract(source, UNARMED_IMPACT_PROGRAM, Dialect::Tenchu2)?.bank,
+                        id,
+                    ));
+                } else if let Some(voice) = voice {
                     bank = Some((
                         voice.bank.clone(),
                         voice.cue(Dialect::Tenchu2, id, source.actor.health == 0) as u8,
@@ -641,7 +695,7 @@ pub fn command(args: &[std::ffi::OsString]) -> Result<()> {
     let first = if capture { 3 } else { 2 };
     if args.len() < first || args[1] == "--help" {
         println!(
-            "tenchu-pc play-t2-jp TENCHU2.cue [--menu | --sequence ID] [--seed N] [--loadout 4:20]\ntenchu-pc render-t2-jp TENCHU2.cue OUTPUT.png [--sequence ID] [--ticks N] [--buttons HEX]\nExperimental T1 stage mode: --gaisen GAISEN.cue --stage 0 --hero 0 --layout 1\nT1 scenery, doors, pitfalls and hot floors with T2 actors, AI, movement, HUD and results. Water supports native swimming/diving with added underwater collision (default depth 4000 game units; --water-depth 0–16000 in multiples of 10, 0 disables it). Original objectives and cutscenes retain T1 dialogue and models; Tatsumaru follows Rikimaru's story. Pickups supply their T2 equivalents. Requires both discs.\nF1 shows current native JP feature availability. Normal play-t2 and F6 also use native JP by default for Japanese discs."
+            "tenchu-native play-t2-jp TENCHU2.cue [--menu | --sequence ID] [--seed N] [--loadout 4:20]\ntenchu-native render-t2-jp TENCHU2.cue OUTPUT.png [--sequence ID] [--ticks N] [--buttons HEX]\nExperimental T1 stage mode: --gaisen GAISEN.cue --stage 0 --hero 0 --layout 1\nT1 scenery, doors, pitfalls and hot floors with T2 actors, AI, movement, HUD and results. Water supports native swimming/diving with added underwater collision (default depth 4000 game units; --water-depth 0–16000 in multiples of 10, 0 disables it). Original objectives and cutscenes retain T1 dialogue and models; Tatsumaru follows Rikimaru's story. Pickups supply their T2 equivalents. Requires both discs.\nF1 shows current native JP feature availability. Normal play-t2 and F6 also use native JP by default for Japanese discs."
         );
         return Ok(());
     }

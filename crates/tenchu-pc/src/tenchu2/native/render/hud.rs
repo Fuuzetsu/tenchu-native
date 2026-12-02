@@ -76,43 +76,56 @@ fn digit(sprite: &Sprite) -> Option<u8> {
     }
 }
 
-pub(super) fn bleeding_text(session: &super::super::Session) -> Vec<crate::fonts::Text> {
+pub(super) fn bleeding_state(
+    session: &super::super::Session,
+) -> Option<&tenchu_core::game::bleeding::State> {
     let world = &session.world;
     let actor = &world.actors[world.player].actor;
-    let Some(state) = &actor.bleeding else {
-        return Vec::new();
-    };
     if actor.health <= 0
         || !world.mission.input_allowed()
         || session.frame.transition_fade == Some(255)
     {
-        return Vec::new();
+        return None;
     }
     #[cfg(not(target_arch = "wasm32"))]
     if session.cinematic() {
-        return Vec::new();
+        return None;
     }
-    let status = if !state.active {
-        "No bleeding".into()
-    } else if state.settings.seconds == 0 {
-        "Bleeding until treated".into()
-    } else {
-        format!("Bleeding · {} s", state.remaining.div_ceil(30))
+    actor.bleeding.as_ref()
+}
+
+pub(super) fn bleeding_text(
+    session: &super::super::Session,
+    details: bool,
+) -> Vec<crate::fonts::Text> {
+    let Some(state) = bleeding_state(session) else {
+        return Vec::new();
     };
     let fade = f32::from(session.frame.transition_fade.unwrap_or(0)) / 255.0;
-    let color = if state.active {
-        [1.0, 0.4, 0.35]
-    } else {
-        [0.8; 3]
-    };
-    let mut texts = vec![crate::fonts::Text {
-        position: egui::pos2(-145.0, -65.0),
-        text: format!("{status} · {} bandages", state.bandages),
-        color: crate::fonts::color(color.map(|c| c - fade)),
-        size: 8.0,
-        width: 290.0,
-        centered: false,
-    }];
+    let mut texts = Vec::new();
+    if details {
+        let status = if !state.active {
+            "No bleeding".into()
+        } else if state.settings.seconds == 0 {
+            "Bleeding until treated".into()
+        } else {
+            format!("Bleeding · {} s", state.remaining.div_ceil(30))
+        };
+        let color = if state.active {
+            [1.0, 0.4, 0.35]
+        } else {
+            [0.8; 3]
+        };
+        texts.push(crate::fonts::Text {
+            position: egui::pos2(-145.0, -65.0),
+            text: format!("{status} · {} bandages", state.bandages),
+            color: crate::fonts::color(color.map(|c| c - fade)),
+            size: 8.0,
+            width: 290.0,
+            align: crate::fonts::Align::Left,
+        });
+    }
+    let world = &session.world;
     if world.controls.hud.bandage_selected()
         && let Some(sprite) = world.controls.hud.frame.iter().find_map(|p| match p {
             Primitive::Sprite(s) if s.image == Image::Bandage => Some(s),
@@ -125,14 +138,14 @@ pub(super) fn bleeding_text(session: &super::super::Session) -> Vec<crate::fonts
             color: crate::fonts::color([1.0 - fade; 3]),
             size: 8.0,
             width: 70.0,
-            centered: true,
+            align: crate::fonts::Align::Center,
         });
     }
     texts
 }
 
 pub(super) fn text(frame: &[Primitive], fade: Option<u8>) -> Vec<crate::fonts::Text> {
-    frame
+    let digits = frame
         .iter()
         .rev()
         .filter_map(|primitive| {
@@ -157,10 +170,11 @@ pub(super) fn text(frame: &[Primitive], fade: Option<u8>) -> Vec<crate::fonts::T
                 ),
                 size: 6.75 * scale,
                 width: 4.5 * scale,
-                centered: true,
+                align: crate::fonts::Align::Center,
             })
         })
-        .collect()
+        .collect();
+    crate::fonts::compact_numbers(digits, 5.0)
 }
 
 pub(super) fn append(
@@ -261,6 +275,64 @@ pub(super) fn append(
 mod tests {
     use crate::settings::{Graphics, Settings};
     use tenchu_core::tenchu2::{ai::status::Ki, inventory::Inventory};
+
+    #[test]
+    fn native_numbers_keep_source_anchors_fades_and_rotation() {
+        use tenchu_core::tenchu2::hud::{Health, Hud};
+        for value in [1, 10, 100] {
+            let mut hud = Hud::default();
+            let mut items = [0; 21];
+            items[0] = 255;
+            items[1] = value;
+            hud.step(
+                Health {
+                    current: i16::from(value),
+                    maximum: 100,
+                    poisoned: false,
+                },
+                0,
+                &Inventory::from_amounts(items),
+                Ki::Nearby(value),
+                |_| None,
+            )
+            .unwrap();
+            let before = postcard::to_allocvec(&hud).unwrap();
+            let text = super::text(&hud.frame, None);
+            for x in [-64.0, -110.0] {
+                let number = text.iter().find(|text| text.position.x == x).unwrap();
+                assert_eq!(number.text, value.to_string());
+                assert_eq!(number.align, crate::fonts::Align::LastDigit);
+            }
+            assert!(
+                text.iter()
+                    .any(|t| t.position.x > 0.0 && t.text == value.to_string())
+            );
+            let faded = super::text(&hud.frame, Some(128));
+            assert_eq!(faded.len(), text.len());
+            for (before, after) in text.iter().zip(faded) {
+                assert_eq!(before.text, after.text);
+                assert_eq!(before.position, after.position);
+                assert!(after.color.r() < before.color.r());
+            }
+            assert!(super::text(&hud.frame, Some(255)).is_empty());
+            assert_eq!(postcard::to_allocvec(&hud).unwrap(), before);
+            let sprite = hud
+                .frame
+                .iter_mut()
+                .find_map(|p| match p {
+                    super::Primitive::Sprite(s) if matches!(s.image, super::Image::Digit(_)) => {
+                        Some(s)
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            sprite.rotation = 1;
+            assert!(
+                super::digit(sprite).is_none(),
+                "animated digit must retain the source sprite"
+            );
+        }
+    }
 
     #[test]
     #[ignore = "requires TENCHU2_DISC, TENCHU2_ASSET_PACK, TENCHU2_UI_REVIEW and GPU; all item icons, clipped health fills, Ki blend classes, digit slices and exact original restoration"]
@@ -429,26 +501,67 @@ mod tests {
         session.step(0).unwrap();
         assert!(session.world.controls.hud.bandage_selected());
         let before = postcard::to_allocvec(&session.world).unwrap();
-        for hd in [false, true] {
-            settings.sharp_text = hd;
+        for (preset, name) in [
+            (0, "original"),
+            (crate::settings::presets::MODERN_HIGH, "high"),
+            (crate::settings::presets::MODERN_ULTRA, "ultra"),
+        ] {
+            settings.set_visual_preset(preset);
             assert!(
-                super::bleeding_text(&session)
+                super::bleeding_text(&session, false)
                     .iter()
                     .any(|t| t.text == "Bandage")
             );
-            let path = output.join(format!("bleeding-hd-{hd}.png"));
-            super::super::capture(&session, &settings, &path).unwrap();
+            assert!(
+                !super::bleeding_text(&session, false)
+                    .iter()
+                    .any(|t| t.text.contains("bleeding") || t.text.contains("Bleeding"))
+            );
+            for details in [true, false] {
+                settings.bleeding_details = details;
+                assert_eq!(
+                    super::bleeding_text(&session, details)
+                        .iter()
+                        .any(|t| t.text.starts_with("Bleeding ·")),
+                    details
+                );
+                let path = output.join(format!("native-{name}-details-{details}.png"));
+                super::super::capture(&session, &settings, &path).unwrap();
+            }
             session.frame.transition_fade = Some(255);
-            assert!(super::bleeding_text(&session).is_empty());
-            let path = output.join(format!("bleeding-faded-hd-{hd}.png"));
+            assert!(super::bleeding_state(&session).is_none());
+            assert!(super::bleeding_text(&session, true).is_empty());
+            let path = output.join(format!("native-{name}-faded.png"));
             super::super::capture(&session, &settings, &path).unwrap();
             let image = crate::visuals::pack::decode_png(&std::fs::read(path).unwrap()).unwrap();
             assert!(image.rgba.chunks_exact(4).all(|p| p[..3] == [0; 3]));
             session.frame.transition_fade = None;
         }
+        session.world.actors[0].actor.health = 0;
+        assert!(super::bleeding_state(&session).is_none());
+        assert!(super::bleeding_text(&session, true).is_empty());
+        session.world = postcard::from_bytes(&before).unwrap();
         settings.show_hud = false;
-        super::super::capture(&session, &settings, &output.join("bleeding-hidden.png")).unwrap();
+        let hidden = output.join("native-hidden.png");
+        super::super::capture(&session, &settings, &hidden).unwrap();
         assert!(postcard::to_allocvec(&session.world).unwrap() == before);
+        session.world.actors[0]
+            .actor
+            .bleeding
+            .as_mut()
+            .unwrap()
+            .clear();
+        assert!(!super::bleeding_state(&session).unwrap().active);
+        assert_eq!(super::bleeding_text(&session, false).len(), 1);
+        let treated_hidden = output.join("native-treated-hidden.png");
+        super::super::capture(&session, &settings, &treated_hidden).unwrap();
+        assert_eq!(
+            std::fs::read(&hidden).unwrap(),
+            std::fs::read(&treated_hidden).unwrap()
+        );
+        settings.show_hud = true;
+        super::super::capture(&session, &settings, &output.join("native-treated.png")).unwrap();
+        session.world = postcard::from_bytes(&before).unwrap();
         let expected = {
             session.step(0).unwrap();
             postcard::to_allocvec(&session.world).unwrap()
@@ -539,6 +652,56 @@ mod tests {
                 "HD text did not change the readouts (post={post})"
             );
         }
+
+        session.frame.transition_fade = None;
+        let instance = wgpu::Instance::new(&Default::default());
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let graphics = Graphics {
+            asset_pack: false,
+            ..Default::default()
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let mut renderer = pollster::block_on(crate::renderer::Renderer::new(
+            &adapter,
+            format,
+            [640, 360],
+            &session.assets.sprites.vram,
+        ))
+        .unwrap();
+        renderer.configure(&graphics);
+        let mut drawing = super::super::Drawing::new(&session, &graphics, &mut renderer).unwrap();
+        let target = renderer.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Small native HUD"),
+            size: wgpu::Extent3d {
+                width: 640,
+                height: 360,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let mut captures = Vec::new();
+        for (index, sharp) in [false, true, false].into_iter().enumerate() {
+            drawing.sharp_text = sharp;
+            drawing.update(&session, &mut renderer, None).unwrap();
+            drawing
+                .draw(&target.create_view(&Default::default()), &mut renderer)
+                .unwrap();
+            crate::fonts::capture(&renderer, &target, &drawing.texts);
+            let path = output.join(format!("hud-small-{index}-hd-{sharp}.png"));
+            crate::capture::read_texture(&renderer, &target, &path).unwrap();
+            captures.push(std::fs::read(path).unwrap());
+            assert_eq!(postcard::to_allocvec(&session.world).unwrap(), world);
+        }
+        assert_ne!(captures[0], captures[1]);
+        assert_eq!(
+            captures[0], captures[2],
+            "small Original HUD did not restore"
+        );
 
         use super::super::super::{campaign::Content, presentation::ContentDrawing};
         session.frame.transition_fade = None;

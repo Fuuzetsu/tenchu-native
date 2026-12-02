@@ -34,11 +34,12 @@ stage/item blacklists and shareable seeds. Runs keep separate progress.
 library, live environment previews, mixed-game assets and event/cue editing.
 The original **Mission editor / F10** remains separate.
 
-**F1 → General → Circle confirms in menus** selects Japanese confirmation
-(East / Circle confirms, South / Cross goes back). Off keeps Western confirmation
-(South / Cross confirms, East / Circle goes back). These are physical controller
-positions, independent of gameplay remapping. Enter/Esc keep their keyboard roles,
-and START still retries the mission from results. Prompts follow the chosen convention.
+**F1 → General → Menu buttons** selects the controller confirm/back convention:
+Cross/Circle (the default), Circle/Cross, or Cross/Triangle. These use the physical
+South/East, East/South, or South/North buttons, independently of gameplay remapping.
+Enter/Esc keep their keyboard roles, and START still retries the mission from
+results. Prompts follow the chosen convention, including original and HD artwork.
+Existing Circle-confirm preferences retain their selection.
 This also applies to native T2's F1, mission selection, equipment, results and
 retry/death screens in both launchers. Native equipment uses confirm to add and
 back to remove, with Start/Enter to begin. Touch buttons follow the preference;
@@ -100,6 +101,12 @@ foreground objects, and the HUD stays clear. Both strengths range from 0 (off) t
 100%. Modern High uses 35% motion / 25% shimmer; Ultra uses 50% / 40%. Existing
 custom settings keep both off. Try `demo --clips flame-motion` for a comparison.
 
+**F1 → Contact effects → Modern sparks** also replaces T1's square bonfire and
+burning-character particles with small warm embers and soft fading trails.
+**Spark amount** controls the cosmetic density; source particle motion, timing
+and gameplay remain unchanged. Modern High/Ultra enable this, while Original
+keeps the original squares. Try `demo --clips fire-sparks` at a Mission 5 bonfire.
+
 The renderer automatically adapts local shadow detail to distance, reconstructs
 ambient occlusion from half-resolution samples and caches dense modern blood on
 suitable flat surfaces. Wet/snow terrain also shares soft local-shadow visibility
@@ -108,7 +115,7 @@ interface retain their resolution; depth/material boundaries use conservative
 fallbacks. WebGL2 and unsupported surfaces keep compatible paths. These are
 renderer implementation choices, so the old Rendering trials menu is gone.
 Original still disables the optional modern effects, and gameplay is unchanged.
-See [measured comparisons](https://github.com/Fuuzetsu/tenchu-shinobi-gaisen-pc/blob/7b6c42cbe732af0f8b1e321fd92627e95fb21c81/docs/performance.md#november-5-perceptual-rendering-trials).
+See [measured comparisons](https://github.com/Fuuzetsu/tenchu-native/blob/7b6c42cbe732af0f8b1e321fd92627e95fb21c81/docs/performance.md#november-5-perceptual-rendering-trials).
 
 **Model refinement → Vegetation volume** now includes Botanical and Botanical
 dense. These add folded leaf sprays and round bamboo stalks using existing
@@ -139,9 +146,13 @@ close-up detail; the editable pack workflow below supplies genuinely new art.
 
 **F1 → Visual assets → High-definition text** draws HUD numbers, in-game
 subtitles, quick launcher/pause panels and separate original-menu
-labels with a portable outline font at the window's resolution. English,
-Japanese, French and Italian are supported; the original options screens keep
-their Japanese wording. It is off in Original and enabled in the modern quality tiers. It does not change text timing,
+labels with a portable outline font at the window's resolution. HUD numbers use
+compact spacing and keep their final digit aligned as values change; native T2
+equipment and results use the same spacing. English,
+Japanese, French and Italian are supported. With English selected, T1's title
+actions and options pages use English labels, including choices, controller
+layouts and records. Other languages retain the options' Japanese wording.
+It is off in Original and enabled in the modern quality tiers. It does not change text timing,
 navigation or gameplay. It includes all ten mission titles and the five ranks.
 Briefings retain the disc's brush calligraphy, with cached high-resolution stroke
 filtering for clearer edges instead of changing the wording or font style.
@@ -499,6 +510,12 @@ draw/sheath transitions; interpolation and dynamic shadows use the same body.
 Different proportions can visibly differ from the original collision bounds;
 animal bodies can look unusual with humanoid movements.
 
+In native T2 cutscenes, compatible T2 appearances also blink and move their
+mouths using their own facial textures and the scene's existing expression
+cues. This follows the selected body in Original and Modern presets; it needs
+no additional setting. T1 bodies and custom meshes without compatible T2 facial
+textures retain their existing appearance.
+
 **Tenchu 2 Rikimaru sheath** on the same page replaces T1 Rikimaru's built-in
 scabbard with T2's slimmer model. Import your Tenchu 2 JP or EU disc through
 **F6** first. The checkbox is off by default; missing T2 assets keep the original.
@@ -508,6 +525,34 @@ equipment keeps its own accessory; custom bodies and mesh replacements are
 retained. This is a visual setting, independent of the Movement sheathing option.
 Original and Modern quality presets leave it off. Try `rikimaru-t2-sheath` in
 the demo library for a before/after comparison.
+
+**Stow blades for unarmed kills** on **F1 → Player model** keeps the weapons in
+place on the body during T1 Rikimaru's third bone-breaking kill and Ayame's third
+leg-lock kill. In native T2 it covers Ayame's leg throw against a drawing enemy
+and Rikimaru's opening unarmed strikes in that counter; his later sword finish
+remains armed. It uses the existing stowed equipment and follows interpolation
+and body overrides. Kill poses, timing, damage and actual weapon state stay the
+same. Original and Modern High/Ultra presets leave this preference off; the
+`unarmed-kill-rikimaru` and `unarmed-kill-ayame` demos show the enabled option.
+
+**Combat style slots 1–3** select a small cycle of complete movesets, including
+**Campaign original**; **Unused** removes a slot. Choose at least two different
+available styles, then bind **Next combat style** under **F1 → General → Controls**.
+The action is unbound by default. Each fresh press selects the next available
+style and displays its name. Duplicate sources and missing or incompatible
+imports are skipped. The same controls work in Gaisen and native T2; they keep
+the campaign hero and gameplay rules, body, independent equipment and voice,
+and draw/sheath and unarmed preferences. Equipment or voice set to **Follow
+moveset** follows the selected style as usual. The existing moveset options apply
+to every slot. This switches whole movesets; it does not combine their combos.
+
+Switch while standing or moving on the ground. Attacks, crouching, guard dodges,
+injury, jumping, items and scenes must finish first; an unsafe press is discarded
+and must be pressed again. Input recording, rewind preview, demos, benchmarks and
+randomized runs do not allow the shortcut. Selected slots and the active moveset
+are saved with preferences and savestates/rewind. Graphics and gameplay presets
+leave the slots selected; reset an individual slot or all settings to clear them.
+Active moveset overrides keep their existing input-recording and TRIAL restrictions.
 
 **Override moveset** adopts an actor's registered animations, attacks and weapon
 profile independently of appearance. Search **Moveset source** for Onikage, for
@@ -607,7 +652,7 @@ press it again to restore it. Gameplay profiles in F1 remain independent.
 The built-in `remake-*` demos cover this batch in short, separate clips. For example:
 
 ```sh
-./dev.sh target/release/tenchu-pc demo '/path/to/game.cue' --clips remake-snow-tracks,remake-area-lamps,remake-petal-fall --mute
+./dev.sh target/release/tenchu-native demo '/path/to/game.cue' --clips remake-snow-tracks,remake-area-lamps,remake-petal-fall --mute
 ```
 
 Use `demo --list` for all clip IDs. Modern High/Ultra are demanding settings;
@@ -649,26 +694,31 @@ Linux installation, pass the CUE path explicitly.
 
 Native play verifies `MAIN.EXE`, `MENU.EXE`, `ENDING.EXE` and the entire
 `DATA.VOL` against the original SLPS-019.01 SHA-256 hashes before starting.
-`tenchu-pc verify DISC` runs the same check without opening a game window.
+`tenchu-native verify DISC` runs the same check without opening a game window.
 Browser asset preparation verifies the source disc once; the browser then
 checks downloaded page hashes while streaming. These checks cover base game
 logic/artwork, not a bit-for-bit checksum of the audio/movie tracks or optional
 replacement packs. Custom artwork belongs in packs rather than patched discs.
 
-On x86-64 Linux, `nix build .#windows` builds `result/bin/tenchu-pc.exe` with the
+On x86-64 Linux, `nix build .#windows` builds `result/bin/tenchu-native.exe` with the
 same pinned Rust compiler. Copy the executable to Windows and run it from
 PowerShell:
 
 ```powershell
-.\tenchu-pc.exe play 'C:\Games\Tenchu\game.cue'
+.\tenchu-native.exe play 'C:\Games\Tenchu\game.cue'
 ```
 
-Keep the CUE and its referenced BIN files together. Opening/ending movies and
-video export also need a Windows `ffmpeg.exe` on `PATH`, or an explicit
-`$env:TENCHU_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'`. FFmpeg links Windows
+Keep the CUE and its referenced BIN files together. Opening/ending movies use
+the built-in decoder when FFmpeg is missing, without installing or downloading
+anything. An existing Windows `ffmpeg.exe` on `PATH` or beside the game remains
+supported, as does an explicit
+`$env:TENCHU_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'`. An invalid explicit path
+still reports an error; correct it, remove that environment variable, or set
+`$env:TENCHU_RUST_MOVIES = '1'` to select the built-in movie decoder directly.
+Video export and browser asset preparation still require FFmpeg. FFmpeg links Windows
 builds from its [download page](https://ffmpeg.org/download.html). `--quick`
 opens the development launcher directly. Saves/settings use the existing
-`TENCHU_SAVE`/`TENCHU_SETTINGS` overrides or `%APPDATA%\tenchu-shinobi-gaisen-pc`.
+`TENCHU_SAVE`/`TENCHU_SETTINGS` overrides or `%APPDATA%\tenchu-native`.
 
 The Linux Windows-test shell includes Wine and the cross-linker:
 
@@ -702,10 +752,11 @@ available for 14 days for diagnostics. See [releasing](releases.md).
 | `dependency-sources` | Optional dependency sources, patches and pinned build recipes |
 
 Extract Linux archives with `tar -xzf`, keep the whole directory together and
-run `./tenchu-pc play /path/to/game.cue`. Nix is **not required** to run these
-bundles. They use the installed GPU drivers; FFmpeg remains an external
-dependency on both Linux and Windows. Browser downloads need a `data/` directory
-prepared from your own disc with `tenchu-pc prepare-web`; see the included
+run `./tenchu-native play /path/to/game.cue`. Nix is **not required** to run these
+bundles. They use the installed GPU drivers. FFmpeg is optional for disc-movie
+playback, and remains an external dependency for video export and browser asset
+preparation on Linux and Windows. Browser downloads need a `data/` directory
+prepared from your own disc with `tenchu-native prepare-web`; see the included
 `README.txt`. Archives include build provenance and never include disc assets.
 
 The workflow runs the native package's unit tests on both Linux architectures,
@@ -786,7 +837,7 @@ nix run github:nix-community/flake-firefox-nightly#firefox-nightly-bin -- \
 ```
 
 The complete host is also built by `nix build .#web`; it contains no game data.
-`tenchu-pc prepare-web DISC DIRECTORY` prepares that site's `data/` directory.
+`tenchu-native prepare-web DISC DIRECTORY` prepares that site's `data/` directory.
 
 A downloaded HD pack is included automatically by `./build-web.sh`. Set
 `TENCHU_ASSET_PACK` to override it (an empty value disables it). Existing
@@ -871,9 +922,12 @@ AI difficulty; otherwise the saved choice is used, or Normal for a new campaign.
 The original **Options → Language** and quick launcher's **Language** row select
 English, French, Italian or Japanese dialogue, scene/camera presentation and,
 by default, subtitles. All four remain
-available immediately. Character/map/results artwork follows that choice;
-the original release's options artwork is Japanese, with clear English
-descriptions and controls below it. The choice is saved with campaign progress;
+available immediately. Character/map/results artwork follows that choice.
+The original release's options artwork is Japanese. **High-definition text**
+replaces the separate T1 title/options labels with English when English is
+selected; the English descriptions below the screens remain available with it
+off. Baked background lettering, briefing calligraphy and movie lettering are
+unchanged. The choice is saved with campaign progress;
 `--language english|french|italian|japanese` overrides the saved preference at launch.
 Japanese subtitles use a bundled
 [replacement font](../crates/tenchu-assets/data/japanese-font/README.md); no BIOS is
@@ -932,7 +986,9 @@ rank and the Grand Master reward. Enter/South continues, R/F5/West retries and
 Esc/East returns to the menu. Training shows its separate leaderboard. The final
 mission retains its epilogue and credits before the results screen.
 
-Movies require raw Mode 2 BIN/CUE data and the Nix-provided FFmpeg decoder.
+Movies require raw Mode 2 BIN/CUE data. Desktop playback uses FFmpeg when
+available and the built-in decoder when the default FFmpeg command is missing;
+Android uses the built-in decoder. No network access or installation is needed.
 Cooked ISO images can still run gameplay; an unavailable movie shows a message
 and Enter continues. Movies run at their authored 15 fps independently of the
 display; menu animation uses 60 Hz and the mission selector 30 Hz. Opening,
@@ -1074,9 +1130,12 @@ dismemberment**, with USA Rev 1 chances by default. **Player dismemberment** has
 its own toggle and head/forearm/side probabilities; both toggles start off.
 **Severed wound bleeding** and its duration control extra jets from the body and
 drips from detached parts. Ground marks still use your selected ground-blood style.
-**SA Kataoka execution scene** separately restores Rikimaru's Mission 5 execution
+**Uncensored execution scenes** separately restores Rikimaru's Mission 5 execution
 shots and severed head, while keeping the selected language's dialogue and audio.
-Enable it before the scene starts; it is off by default and needs no extra disc.
+This T1 scene needs no extra disc. In [native T2](tenchu2-native.md), the same option
+uses a connected European disc's complete Kagami/Toda execution with English
+audio and its original timing. Without that disc, T2 keeps the Japanese scene.
+Enable it before the scene starts; it is off by default.
 See [cross-version details](cross-version-research.md) for the source rules and
 the port's player extension.
 
@@ -1239,6 +1298,17 @@ RNG. Master/effects volume and pause apply to thunder. Graphics presets never
 select a storm automatically. `demo --clips rainstorm,snowstorm` previews them;
 add `--sound --video storm.mp4` to include thunder in an offline recording.
 
+**Blizzard** adds harsher blowing snow, wind-aligned trails and cold mist without
+lightning or thunder. Its particle budget is three times ordinary snow, capped
+at 1,152/2,688/5,376 particles for Low/Medium/High weather detail. **Wind strength**
+controls the drift; **Weather mist** controls the distant veil and overcast sky.
+Try precipitation 100%, wind 100% and mist 75–100% for strong conditions, or set
+mist to 0 for clear air. Walls and roofs shelter particles and the portions of
+the view beneath cover. This is cosmetic: enemy detection, source weather RNG
+and gameplay visibility rules are unchanged. Modern High/Ultra preserve your
+weather choice; Original stays unchanged. `demo --clips blizzard` compares clear
+air with strong blowing snow and mist.
+
 Rain has additional controls on that same page:
 
 - **Wet reflections** (0–300%) controls sky and shadowed sun/moon/lamp highlights.
@@ -1251,8 +1321,9 @@ Rain has additional controls on that same page:
 - **Pooling speed** (0.25–10x) changes wetness and puddle build-up. At full rain,
   1x wets surfaces in about 20 seconds and builds puddles over a minute; 10x takes
   roughly 2 and 7 seconds. Drying is gradual and independent of that multiplier.
-- **Rain haze** obscures distant views independently of black fog, with less haze
-  along sheltered portions of the view. It does not change enemy detection.
+- **Weather mist** obscures distant views in rain and Blizzard independently of
+  black fog, with less haze along sheltered portions of the view. It does not
+  change enemy detection.
 - **Rain streak visibility** changes drop/splash visibility without increasing
   the particle count. **Roof drip amount** controls rivulets and recurring eave
   drips; runoff has its own bounded budget and still works with streak visibility
@@ -1366,8 +1437,8 @@ seams. CPU and GPU posing use the same deformation and normal correction.
 Metadata is included in browser exports.
 
 Preferences save separately from progress in
-`$XDG_CONFIG_HOME/tenchu-shinobi-gaisen-pc/settings.json` (normally
-`~/.config/tenchu-shinobi-gaisen-pc/settings.json` on Linux). `TENCHU_SETTINGS`
+`$XDG_CONFIG_HOME/tenchu-native/settings.json` (normally
+`~/.config/tenchu-native/settings.json` on Linux). `TENCHU_SETTINGS`
 overrides the file. Disabling pause on defocus keeps simulation/audio running
 but still releases controls; input from another application never controls the game.
 Tab/Shift+Tab, Page Down/Page Up or controller R1/L1 changes settings pages.
@@ -1500,8 +1571,10 @@ to use one. **B** (rebind **Use bandage** in Controls) and **Use bandage** on th
 Bleeding page remain quick-use shortcuts. Treatment is instant while grounded and free to act; it
 consumes one bandage only when bleeding and does not heal. It cannot interrupt
 an attack, injury, climb, swim or cutscene. Holding the action does not consume
-another bandage. The HUD shows status, remaining time, stock and the current
-binding. The F1 button queues treatment for the next gameplay tick; **Carried
+another bandage. A small red drop beside health appears only while bleeding;
+bandage stock stays in the item selector. Enable **Detailed bleeding status** on
+the Bleeding page to restore the status/countdown banner (and the quick-use
+binding in Gaisen). The F1 button queues treatment for the next gameplay tick; **Carried
 bandages** edits the current stock for experiments. Changing the mission loadout
 does not refill it. Bandages do not replace disc items or use campaign shop stock.
 
@@ -1514,8 +1587,8 @@ status and supply; input-only recordings and TRIAL records are disabled while
 it is enabled. Try `demo --clips bleeding-bandages` for a staged demonstration.
 
 The mechanic also works in native T2 JP and imported T1 stages. Native wounds
-and supply carry through areas and cutscenes and reset on retry; its HUD shows
-status and stock. The save/rewind and demo statements above apply to Gaisen;
+and supply carry through areas and cutscenes and reset on retry; it uses the same
+compact status option and carried bandages. The save/rewind and demo statements above apply to Gaisen;
 those native T2 adapters remain pending. See [native T2 support](tenchu2-native.md).
 
 **F1 → Enemy behavior** offers optional decisions for ordinary living guards.
@@ -1535,7 +1608,22 @@ Choose one global combat profile or **Seeded mix**:
 - **Cautious:** retreats while the player attacks and waits for periodic openings.
 - **Flanker:** alternates lateral dashes and attacks.
 - **Watchman:** retreats defensively when hurt or threatened, closes a large gap,
-  and otherwise flanks. None of these profiles use inventory items.
+  and otherwise flanks.
+
+**Watchman shuriken**, off by default and available in Gaisen only, gives each
+eligible Watchman three separate shuriken. This includes Watchmen selected by
+Seeded mix or an individual override. They throw only from the source ready
+stance, outside their melee reach, with the original aim tolerance, throw
+animations and projectile rules. The existing shared or independent attack
+cooldown applies. The option leaves original NPC inventory untouched. Other
+profiles request no items; grenades, smoke and mines are not included.
+
+Each actor receives that budget at most once. Changing the option, profile or
+assignment seed does not refill it. A committed throw finishes after disabling
+the option; interrupting its windup before release spends nothing. Saves and
+rewind restore the budget at the saved tick, including a pending throw. New
+missions and newly spawned guards start with their own budget. Native T2 keeps
+its original item behavior.
 
 They retain authored animations, hitboxes, damage, collision, perception and
 recovery. The separate Independent enemy attacks option still controls whether
@@ -1568,6 +1656,18 @@ own recovery time. It is off by default, works with either activation mode and
 persists across missions. Changing it ends input recording; TRIAL records are
 disabled while it is on. Gameplay presets and **Reset simulation tweaks** restore
 the original shared timer. Graphical presets and Retro mode leave it alone.
+
+**Simulation → Full enemy melee damage** removes the original reduction to one-third damage
+when one NPC hits another with a melee weapon in T1 or native T2. It is off by
+default. Other source modifiers remain: T1's protection charms and dog multiplier,
+and T2's victim-skill reduction outside its highest difficulty. T1's difficulty
+bonus remains limited to player attacks. Player armor, optional sheathed damage
+penalties and repeated-detection bonuses do not transfer to NPCs. Blocking and
+recoil remain original; the larger final damage can select a stronger original
+reaction or become lethal. Player attacks, projectile/item damage and special
+attacks keep their existing rules. Gameplay presets and resets turn it off;
+graphical presets leave it alone. Saves and rewind retain the choice. It disables
+ordinary input recording and TRIAL records.
 
 **Simulation → Forward melee assist** prefers enemies within 60° of the player's
 facing and the original 3,000-unit target range. Candidates need a clear
@@ -1623,6 +1723,20 @@ reset these options, graphical presets leave them alone, and enabling sheathing
 disables ordinary input recording and TRIAL records. Savestates and rewind retain
 the stance and settings. Try `sheathe-ayame` and `sheathe-rikimaru` demos.
 
+**Double guard draws / sheathes** adds an optional Gaisen shortcut: tap the guard
+button twice within the original six-tick command window, with no other buttons
+held. Enable **Draw / sheathe weapons** and either **Shift / Circle action →
+Block / dodge** or **R1 guard / dash / roll** first. It toggles both ways, using
+the same draw/stow animations as the separate action, from a free standing,
+moving or guarding stance. Holding guard does not repeat it; directions still
+dodge, and presses during crouches, attacks, injuries, jumps or scripted scenes
+are discarded. Off by default and independent
+of graphics presets. Try `double-guard-rikimaru` and `double-guard-ayame` in the
+demo library. Native T2 retains its original stow-only command and restrictions;
+this option does not change that host. **Guard stance draws weapon** still takes
+priority on the first R1 press when enabled; turn it off to use R1 for both
+stowing and drawing without that automatic draw.
+
 **Stay sheathed after damage** also covers an enemy jumping into you: the original
 body collision can trigger a hurt animation without reducing health. Enable this
 option to retain stowed weapons after that reaction. **Guard stance draws weapon**
@@ -1639,7 +1753,22 @@ chosen armed moveset. Turning the unarmed option off lets a kick finish; turning
 sheathing off entirely cancels it and clears its hitboxes. Try `unarmed-ayame`
 and `unarmed-rikimaru` for the Gaisen style.
 
-**Unarmed style → Tatsumaru (Tenchu 2)** adds a five-hit punch/kick combo plus
+Unarmed impacts use fist sounds independently of the equipped weapon or selected
+voice. Native T2 and newly imported/exported T2 moves use Tatsumaru's original
+impact sounds. T1's Onikage style and older imports without audio use the available
+fist pack, falling back to Onikage's sounds. Reimport moves from your T2 disc to
+include Tatsumaru's impacts in a portable `.t2moves` export.
+
+**Default unarmed style** retains the shared choice. **Rikimaru unarmed style**,
+**Ayame unarmed style** and **Tatsumaru unarmed style** can override it separately;
+all start at **Follow default**. Choices follow the named campaign hero, shared
+across T1/native T2, regardless of the selected body or armed moveset. For example,
+Rikimaru can use Tatsumaru's punches while Ayame keeps Onikage's kicks. Savestates
+and rewind retain these choices. Reset one hero's row to follow the default again;
+gameplay resets clear all three overrides. Graphical presets and retro comparison
+leave them unchanged. Tatsumaru's row applies to his native T2 campaign.
+
+**Default unarmed style → Tatsumaru (Tenchu 2)** adds a five-hit punch/kick combo plus
 side, crouch, lunge and back attacks for either hero. On desktop, use **Import
 Tatsumaru moves…** on the Movement page and select your **Tenchu 2 Europe
 (SLES-02452)** CUE, with its BIN alongside it. Importing enables sheathing and
@@ -1647,7 +1776,7 @@ unarmed attacks; stow your weapons to fight barehanded. The import is stored
 locally and remains available after restarting. Finish an attack before changing
 styles. Onikage remains available without another disc.
 
-**Unarmed style → Wang Xiaohai (Tenchu 2)** adds his five-strike punch/kick
+**Default unarmed style → Wang Xiaohai (Tenchu 2)** adds his five-strike punch/kick
 combo, left/right attacks and forward lunge. Use **Import Wang Xiaohai moves…**
 with your supported T2 Japan or Europe disc. His hand and foot hitboxes, damage,
 combo windows and motion come from that disc. He has no crouched or backward
@@ -1655,13 +1784,13 @@ strike; those inputs do not substitute a sword attack while sheathed. Drawing
 restores your selected armed moveset. Both T2 imports are stored separately.
 
 Select the desired T2 unarmed style before exporting. To export Wang from the
-command line, use `tenchu-pc import-t2-moves TENCHU2.cue wang-xiaohai.t2moves wang-xiaohai`.
+command line, use `tenchu-native import-t2-moves TENCHU2.cue wang-xiaohai.t2moves wang-xiaohai`.
 Native T2 can select either T2 style directly from its running Japanese disc and
 export the selected style through the Movement page.
 
 Use **Export imported moves…** to transfer a small `.t2moves` file to your own
 Android/browser installation, then use the same Import button there. The desktop
-command `tenchu-pc import-t2-moves TENCHU2.cue tatsumaru.t2moves` also exports it.
+command `tenchu-native import-t2-moves TENCHU2.cue tatsumaru.t2moves` also exports it.
 This file contains disc animation data and is not part of the port's downloads.
 The supported Japanese and European discs have been verified. The imported animations,
 strike limbs, damage and hit/combo frames run through Gaisen's combat system;
@@ -1685,6 +1814,19 @@ without drawing weapons. Rear hits and projectiles remain unprotected. This
 checkbox is independent of **Unarmed attacks** and **Draw / sheathe weapons**;
 it is off by default. Gameplay presets and resets turn it off; graphics presets
 leave it alone. Enabling it disables T1 input recording and TRIAL records.
+
+**Movement → Back + attack special** lets you hold Back and press attack to
+start Gaisen's original Up–Down–Square special while standing or moving on the
+ground with weapons drawn. The active moveset must supply that special; original
+Rikimaru/Ayame and supported imported movesets use their existing animation,
+hitboxes and damage. If the move is unavailable, Back keeps its original behavior.
+The normal command still works. Guard dodges, crouching, stealth kills, sheathed
+unarmed attacks and committed actions retain their existing rules. With
+camera-relative controls, Back means the mapped direction behind the character.
+The option is unavailable in native T2, whose source command table has no matching
+Up–Down–Square command. It is off by default; gameplay resets/presets turn it off,
+visual presets leave it alone, and Gaisen savestates/rewind retain it. Enabling it
+disables ordinary input recording and TRIAL records.
 
 **Movement → R1 guard / dash / roll** is an optional control scheme. Hold the R1
 binding to stand and block frontal melee hits; press a direction while holding
@@ -1761,10 +1903,10 @@ time-based waterfall effects return to the saved point. Loading itself does not 
 mission completion or manual saving can do so.
 
 Desktop files are `states/slot-1.tstate` through `slot-5.tstate` below the game
-data directory: `$XDG_DATA_HOME/tenchu-shinobi-gaisen-pc` (normally
-`~/.local/share/tenchu-shinobi-gaisen-pc`) on Linux,
-`%APPDATA%/tenchu-shinobi-gaisen-pc` on Windows, and
-`~/Library/Application Support/tenchu-shinobi-gaisen-pc` on macOS.
+data directory: `$XDG_DATA_HOME/tenchu-native` (normally
+`~/.local/share/tenchu-native`) on Linux,
+`%APPDATA%/tenchu-native` on Windows, and
+`~/Library/Application Support/tenchu-native` on macOS.
 `TENCHU_STATES` overrides the directory. The format is portable between platforms
 running the **same game version**; incompatible or damaged files are rejected.
 States contain runtime data from your disc and should stay outside source/assets
@@ -2075,8 +2217,8 @@ opponents, the instructor's closing sequence, saved ranking and retry with
 the fixed hook and five shuriken. These routes finish with 70 and 90 HP.
 
 Progress saves between attempts to
-`$XDG_DATA_HOME/tenchu-shinobi-gaisen-pc/progress.sav`, or
-`~/.local/share/tenchu-shinobi-gaisen-pc/progress.sav` on Linux. macOS uses
+`$XDG_DATA_HOME/tenchu-native/progress.sav`, or
+`~/.local/share/tenchu-native/progress.sav` on Linux. macOS uses
 `~/Library/Application Support`; Windows uses `%APPDATA%`. Set `TENCHU_SAVE` to
 choose a different file. Saves retain both characters' stock/records, mission,
 layout, language and difficulty. They are checked and replaced atomically;
@@ -2118,8 +2260,8 @@ contain controller inputs and launch metadata only; they need your own Shinobi
 Gaisen disc. Start with either training route above or a Mission 1 route below:
 
 ```sh
-tenchu-pc replay '/path/to/game.cue' crates/tenchu-pc/tests/data/training-ayame.inputs > training.csv
-tenchu-pc replay '/path/to/game.cue' crates/tenchu-pc/tests/data/mission1-ayame.inputs > mission1.csv
+tenchu-native replay '/path/to/game.cue' crates/tenchu-pc/tests/data/training-ayame.inputs > training.csv
+tenchu-native replay '/path/to/game.cue' crates/tenchu-pc/tests/data/mission1-ayame.inputs > mission1.csv
 ```
 
 Training uses seed 1 and the fixed hook/five-shuriken loadout. Files beginning
@@ -2345,3 +2487,12 @@ Custom demo catalogs can set `"player_model": "pack:<model-id>"` to hold a
 specific installed appearance for a clip, alongside an existing camera path.
 The recorder reports an unavailable selection instead of silently substituting
 the original. Without this field the Player models demo keeps cycling choices.
+
+### Controller troubleshooting
+
+**F1 → General → Controls → Controller connection and input test** switches
+between gilrs (the default) and SDL on desktop. Windows additionally offers
+XInput-only and WGI-only comparisons. Select a device explicitly if several are
+listed, test its buttons/sticks, and save one report after comparing backends.
+Existing bindings work with either backend and keyboard shortcuts remain active.
+See [controller setup and the reporting checklist](controllers.md).

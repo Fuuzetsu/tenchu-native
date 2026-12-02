@@ -17,6 +17,167 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   gameplay, collisions and equipped weapon transforms are unchanged.
 - Demo catalogs can select a named player model for each clip, including
   deterministic 4K/60 fps videos of custom appearance options.
+- Reduce T1 combat-style switching stalls by retaining prepared terrain and
+  other unchanged meshes. Refresh the selected appearance and sheath, and keep
+  full preparation when a style first imports new weapon geometry.
+- Add **F1 → Tenchu 2 → Difficulty** with Easy, Normal and Hard during native
+  T2 gameplay and menus, including T1 stages using T2 rules. Show the current
+  choice and retain changes across areas, retries and savestates; Normal remains
+  the default. Existing actor state is preserved and graphical presets remain
+  independent. Randomizer retries keep changes; new rolls use seeded difficulty.
+- Give optional unarmed hits their own fist impacts instead of the equipped
+  weapon's sound. Native T2 and new T2 move imports use Tatsumaru's samples;
+  T1 uses Onikage's fist sounds when imported impact audio is unavailable.
+  Existing moveset imports, savestates and replay formats remain readable.
+- Use the selected native T2 hero voice for streamed death and fatal-fall
+  vocals, including **Follow moveset**, without changing the campaign hero.
+  Imported T1 and NPC voices retain the campaign's streamed death audio.
+- Fix independently selected Hanbe and Tatsumaru (Suzaku) / Izayoi swords
+  staying hidden with other movesets in T1 and native T2. The selected swords
+  follow draw/stow state; attack contacts, damage and source movesets stay intact.
+
+## 0.37.2 — 2026-11-27
+
+- Filter SDL controller stick drift and jitter before all input consumers,
+  including freecam in T1 and native T2. Preserve gilrs as the default with its
+  existing filters; retain raw SDL readings in diagnostic reports.
+  Reported native PS4/PS5 input failures under gilrs remain under investigation.
+- Follow the selected T1 hero moveset for optional sheathing, drawing and
+  sheathed turning animations, including changes made during a mission. Keep
+  the chosen player movement and unarmed style preferences.
+- Include T1 jump, fatal-fall and item-use vocals in the selected player voice,
+  including **Follow moveset** and localized voices.
+
+- Rename the project to **Tenchu Native** at `Fuuzetsu/tenchu-native`. New builds
+  launch as `tenchu-native`; keep `tenchu-pc` compatibility executables and the
+  existing download archive names. Update desktop, browser and Android branding.
+- Use `tenchu-native` desktop data/configuration/cache directories for new
+  installs, with fallback to existing `tenchu-shinobi-gaisen-pc` directories.
+  Preserve campaigns, saves, settings, artwork and explicit `TENCHU_*` overrides.
+- Android now installs as `org.tenchu.nativeport`, separately from the old app;
+  import discs/artwork again. Browser storage uses `tenchu-native/`; old browser
+  saves can be transferred with Export save / Import save.
+
+## 0.37.1 — 2026-11-26
+
+- Add a live controller backend selector under **F1 → General → Controls**:
+  gilrs remains the default; desktop builds can switch to SDL automatic without
+  restarting. Windows also offers XInput-only and WGI-only diagnostic modes.
+  Include the upstream gilrs vibration-worker shutdown fix for safe switching.
+  Keep existing bindings, simultaneous keyboard input and vibration; package SDL
+  with the desktop downloads. No Steamworks setup is required.
+- Add manual controller selection and require deliberate input for automatic
+  selection, preventing small stick drift from claiming the active device.
+- Add a controller input test, stuck-input release/reconnect controls and test
+  notes. Diagnostic reports retain eight backend attempts, device mappings,
+  button/axis activity, focus/polling history, initialization errors and backend
+  warnings. A disc-free **check-controllers** command checks initialization and
+  switching. These tools help diagnose Windows/Steam reports; the reported
+  hardware combinations have not yet been verified.
+
+## 0.37.0 — 2026-11-25
+
+- Add one optional imported music theme to the T2 scenery sandbox in F6, on
+  desktop and Android. Retain WAV, Ogg Vorbis, MP3 or FLAC bytes, loop the whole
+  file and keep the selected disc theme as fallback. Saved sessions retain their
+  own theme without changing the next-launch choice; native T2 music is unchanged.
+- Clarify completion controls for T1 stages played with native T2 rules: show
+  **Stage complete**, **Retry stage** and **Quick launcher (F6)** instead of
+  campaign completion and mission selection. The standalone preview offers
+  **Close preview**. These single-stage runs still do not advance a campaign.
+- Add optional **Enemy behavior → Watchman shuriken** for Gaisen. Eligible
+  Watchmen receive three shots once per actor, using original aim, throw and
+  projectile behavior without taking NPC inventory. Off by default; changing
+  profiles or settings does not refill stock. Saves and rewind retain it.
+- Level Studio's T1 scenery browser lists the eleven source areas by name and
+  prevents selecting nonexistent areas. Added scenery remains decorative.
+- Show English T1 title and options labels when English and High-definition text
+  are selected, including choices, controller layouts and records. Original
+  retains its disc lettering; baked background and movie lettering are unchanged.
+- Mid-mission savestates and exported `.treplay` rewind recordings use format 50
+  to retain optional Watchman stock and sandbox audio. Load older states and
+  recordings with the build that created them; campaign progress remains compatible.
+
+## 0.36.0 — 2026-11-24
+
+- Opening, training and ending movies now use the built-in decoder when FFmpeg
+  is missing on Windows or Linux. No installation or download is needed for
+  playback; explicit FFmpeg paths remain supported and report configuration errors.
+- Add optional **Movement → Double guard draws / sheathes** for Gaisen's
+  enhanced guard controls. Two quick guard taps draw or stow, while held guard,
+  directional dodges and committed actions keep their behavior. Requires weapon
+  sheathing; off by default. Native T2 retains its original shortcut.
+- Add **General → Menu buttons → Cross / Triangle** for Cross to confirm and
+  Triangle to go back in T1 and native T2. Localized prompts and original/HD
+  menu artwork follow the choice. Keep the existing Cross/Circle and Circle/Cross
+  preferences, keyboard actions and gameplay bindings.
+
+- Add three selectable **Player model → Combat style slots** and a rebindable
+  **Next combat style** action for Gaisen and native T2. The shortcut is unbound
+  by default and switches complete compatible movesets only from a free grounded
+  stance, preserving body, independent equipment/voice and unarmed preferences.
+
+- Tighten high-definition HUD numbers in T1 and native T2, keeping health, Ki and
+  item counts aligned as values change. Apply the same compact spacing to native
+  T2 equipment and results; Original retains its disc sprites and spacing.
+- Replace the optional bleeding banner with a small red drop beside health while
+  bleeding in T1 and native T2. **Bleeding → Detailed bleeding status** restores
+  the countdown; bandage stock and treatment remain in the item selector.
+- Add **Movement → Back + attack special**, off by default, to trigger Gaisen's
+  original Up–Down–Square attack with held Back plus attack. Uses the active
+  moveset's authored special, including supported imports; unavailable moves and
+  native T2 keep their original controls.
+
+- Add **Simulation → Full enemy melee damage**, off by default, for T1 and native
+  T2. Remove the original NPC-on-NPC melee reduction to one-third damage while retaining
+  other source modifiers, blocking and damage reactions. Player attacks,
+  projectiles and special damage keep their existing rules.
+- Strengthen optional Blizzard weather with denser blowing snow, directional
+  trails and cold mist. Weather mist controls the veil while roofs and walls
+  preserve shelter; Original weather and enemy detection remain unchanged.
+- Shorten automatic graphics tuning in T1 and native T2 with quick trials across
+  every scene, followed by full-duration validation before applying the result.
+  Show tuning phase, scene progress and elapsed time; cancellation keeps settings.
+- Fix rigid sheathed idle poses when selecting T2 boss movesets in either game.
+  Use the host's existing sheathed idle when the source only supplies a bind
+  pose, preserving authored idle animations, combat moves and original NPCs.
+- Add **Player model → Stow blades for unarmed kills** for T1 Rikimaru's
+  bone break and Ayame's leg lock, plus native T2's unarmed counter phases.
+  Keeps existing stowed equipment and the T2 sword finish, with no changes to
+  damage, timing or weapon state. Off by default; both heroes have demo clips.
+- Modern sparks now give T1 bonfires and burning characters small warm embers
+  with fading trails, including the Mission 5 execution scene. Original retains
+  its square particles; the `fire-sparks` demo compares both appearances.
+- Remember separate sheathed unarmed styles for Rikimaru, Ayame and Tatsumaru
+  under Movement. Choices follow the campaign hero across T1/native T2 and saves,
+  independently of body and armed movesets. Each hero initially follows the
+  existing default style; reset an individual choice to follow that default again.
+- Fix floating Rikimaru sword grips and overlapping T1/T2 scabbards with mixed
+  equipment, including the optional T2 sheath. Keep independent T1 swords'
+  stowed grips and restore draw/sheath sounds when selecting T1 hero moves or
+  weapons in either game.
+- Add the original European Kagami/Toda execution to native T2 through
+  **Persistent effects → Uncensored execution scenes**, including the severed
+  head, ignition and throw. Requires a connected EU disc and uses its English
+  audio and scene timing. Off by default; the Japanese scene remains the fallback.
+- Compatible T2 player appearances now blink and move their mouths during native
+  T2 cutscenes, using the scene's original cues and each selected body's facial
+  textures. Preserve playback and expressions through save/rewind.
+- The updated optional T2 HD artwork reconstructs the aiming reticle from the
+  disc, preserving its outlined four-blade shape and colors.
+- Optional unarmed punches and kicks no longer sever limbs in T1 or native T2.
+  Remember the lethal strike through death animations and saved-state restores,
+  preserving blade kills and scripted executions.
+- Fix native T2 freezing after optional reinforcement calls, including Seeded
+  Mix: newly summoned guards now render with their weapons.
+- Restore native Tenchu 2 boss and final-battle music from the original disc,
+  including battle restarts, death music and saved playback positions.
+- Restore original Tenchu 2 rain in Toda War Camp and Gohda Castle, and snowfall
+  at Rikimaru's Burning Dawn Temple. Preserve source splashes, thunder, cutscene
+  weather commands and timing; optional weather settings remain available.
+- Mid-mission savestates and exported `.treplay` rewind recordings use format 48.
+  Load older states and recordings with the game build that created them;
+  campaign progress files remain compatible.
 
 ## 0.35.14 — 2026-11-15
 

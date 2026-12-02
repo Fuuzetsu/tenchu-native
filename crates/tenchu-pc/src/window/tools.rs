@@ -149,6 +149,22 @@ impl Application {
         self.campaign.game.combat.multi_target = enabled;
     }
 
+    pub(super) fn set_full_enemy_melee_damage(&mut self, enabled: bool) {
+        if self.campaign.game.combat.full_enemy_melee_damage != enabled {
+            self.stop_edited_recording();
+        }
+        self.settings.full_enemy_melee_damage = enabled;
+        self.campaign.game.combat.full_enemy_melee_damage = enabled;
+    }
+
+    pub(super) fn set_back_special(&mut self, enabled: bool) {
+        if self.campaign.game.combat.back_special != enabled {
+            self.stop_edited_recording();
+        }
+        self.settings.back_special = enabled;
+        self.campaign.game.combat.back_special = enabled;
+    }
+
     pub(super) fn set_attack_assist(&mut self, enabled: bool) {
         if self.campaign.game.combat.attack_assist != enabled {
             self.stop_edited_recording();
@@ -197,18 +213,52 @@ impl Application {
         mut settings: tenchu_core::game::sheathing::Settings,
     ) -> Result<()> {
         settings.validate();
+        let effective = tenchu_core::game::sheathing::Settings {
+            unarmed_style: self.settings.hero_unarmed_styles
+                [self.campaign.game.player().kind as usize]
+                .unwrap_or(settings.unarmed_style),
+            ..settings
+        };
+        let previous = self
+            .campaign
+            .game
+            .player()
+            .sheathing
+            .as_ref()
+            .map(|s| s.settings);
         let voices = self.campaign.game.mission.imported_voices.len();
-        crate::sheathing::configure(&mut self.campaign.game, &self.assets, settings)?;
+        crate::sheathing::configure(&mut self.campaign.game, &self.assets, effective)?;
         if self.campaign.game.mission.imported_voices.len() != voices
             && let Some(audio) = &mut self.audio
         {
             audio.refresh_actor_bank(&self.assets, &self.campaign.game)?;
         }
-        if self.settings.sheathing != settings {
+        let current = self
+            .campaign
+            .game
+            .player()
+            .sheathing
+            .as_ref()
+            .map(|s| s.settings);
+        if self.settings.sheathing != settings || previous != current {
             self.stop_edited_recording();
             self.controls.clear();
         }
         self.settings.sheathing = settings;
+        Ok(())
+    }
+
+    pub(super) fn set_hero_unarmed_style(
+        &mut self,
+        hero: usize,
+        style: Option<tenchu_core::game::sheathing::UnarmedStyle>,
+    ) -> Result<()> {
+        let previous = self.settings.hero_unarmed_styles[hero];
+        self.settings.hero_unarmed_styles[hero] = style;
+        if let Err(error) = self.set_sheathing(self.settings.sheathing) {
+            self.settings.hero_unarmed_styles[hero] = previous;
+            return Err(error);
+        }
         Ok(())
     }
 
@@ -377,6 +427,8 @@ impl Application {
             self.set_dismemberment(previous.dismemberment);
             self.set_damage_escalation(previous.damage_escalation);
             self.set_multi_target_attacks(previous.multi_target_attacks);
+            self.set_full_enemy_melee_damage(previous.full_enemy_melee_damage);
+            self.set_back_special(previous.back_special);
             self.set_attack_assist(previous.attack_assist);
             self.set_behavior_profiles(previous.behavior_profiles);
             let _ = self.sync_model_moveset();
@@ -474,11 +526,14 @@ impl Application {
         self.set_unarmed_guard(false);
         self.set_circle_action(Default::default());
         self.set_walking(false)?;
+        self.settings.hero_unarmed_styles = [None; 3];
         self.set_sheathing(Default::default())?;
         self.set_bleeding(Default::default());
         self.set_dismemberment(Default::default());
         self.set_damage_escalation(Default::default());
         self.set_multi_target_attacks(false);
+        self.set_full_enemy_melee_damage(false);
+        self.set_back_special(false);
         self.set_attack_assist(false);
         self.set_behavior_profiles(Default::default());
         self.set_reinforcement_limit(0);
@@ -690,6 +745,12 @@ impl Application {
                     self.settings.model_moveset = true;
                 }
             }
+            Item::CombatStyle(slot) => settings::styles::change(
+                &mut self.settings,
+                slot,
+                &self.menu.moveset_models,
+                direction,
+            ),
             Item::ReloadModels => {
                 if let Some(view) = &mut self.view {
                     view.load_bodies(
@@ -783,11 +844,14 @@ impl Application {
                 self.set_unarmed_guard(false);
                 self.set_circle_action(Default::default());
                 self.set_walking(false)?;
+                self.settings.hero_unarmed_styles = [None; 3];
                 self.set_sheathing(Default::default())?;
                 self.set_bleeding(Default::default());
                 self.set_dismemberment(Default::default());
                 self.set_damage_escalation(Default::default());
                 self.set_multi_target_attacks(false);
+                self.set_full_enemy_melee_damage(false);
+                self.set_back_special(false);
                 self.set_attack_assist(false);
                 self.set_behavior_profiles(Default::default());
                 if self.debug.sight_percent != 100 {
@@ -857,11 +921,16 @@ impl Application {
             | Item::BehaviorCombat
             | Item::BehaviorIdle
             | Item::BehaviorQuickTurns
+            | Item::BehaviorShuriken
             | Item::BehaviorProgression
             | Item::BehaviorSeed
             | Item::ActorCombat
             | Item::ActorIdle => self.edit_behavior(item, direction, false)?,
+            Item::BackSpecial => self.set_back_special(!self.settings.back_special),
             Item::AttackAssist => self.set_attack_assist(!self.settings.attack_assist),
+            Item::FullEnemyMeleeDamage => {
+                self.set_full_enemy_melee_damage(!self.settings.full_enemy_melee_damage)
+            }
             Item::MultiTargetAttacks => {
                 self.set_multi_target_attacks(!self.settings.multi_target_attacks);
             }
@@ -869,6 +938,7 @@ impl Application {
                 self.set_strict_corpse_sight(!self.settings.strict_corpse_sight);
             }
             Item::Sheathing
+            | Item::DoubleGuard
             | Item::SheathedOneHit
             | Item::StaySheathed
             | Item::UnarmedAttacks
@@ -876,6 +946,8 @@ impl Application {
                 let mut settings = self.settings.sheathing;
                 if item == Item::Sheathing {
                     settings.enabled = !settings.enabled;
+                } else if item == Item::DoubleGuard {
+                    settings.double_guard = !settings.double_guard;
                 } else if item == Item::StaySheathed {
                     settings.stay_sheathed = !settings.stay_sheathed;
                 } else if item == Item::UnarmedAttacks {
@@ -886,6 +958,11 @@ impl Application {
                     settings.one_hit = !settings.one_hit;
                 }
                 self.set_sheathing(settings)?;
+            }
+            Item::HeroUnarmedStyle(hero) => {
+                let style =
+                    settings::unarmed::cycle(self.settings.hero_unarmed_styles[hero], direction);
+                self.set_hero_unarmed_style(hero, style)?;
             }
             Item::SheathedSpeed | Item::SheathedVisibility | Item::SheathedDamage => {
                 let mut settings = self.settings.sheathing;
@@ -966,11 +1043,14 @@ impl Application {
                 self.set_unarmed_guard(false);
                 self.set_circle_action(Default::default());
                 self.set_walking(false)?;
+                self.settings.hero_unarmed_styles = [None; 3];
                 self.set_sheathing(Default::default())?;
                 self.set_bleeding(Default::default());
                 self.set_dismemberment(Default::default());
                 self.set_damage_escalation(Default::default());
                 self.set_multi_target_attacks(false);
+                self.set_full_enemy_melee_damage(false);
+                self.set_back_special(false);
                 self.set_attack_assist(false);
                 self.set_behavior_profiles(Default::default());
                 self.set_reinforcement_limit(0);

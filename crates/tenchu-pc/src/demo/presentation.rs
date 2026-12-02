@@ -87,6 +87,7 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
                     | Feature::Bleeding
                     | Feature::DeathGush
                     | Feature::Dismemberment
+                    | Feature::UnarmedKills
                     | Feature::BloodSnow
                     | Feature::WeaponSparks
                     | Feature::GuardControls
@@ -122,6 +123,7 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
         Feature::GuardControls
         | Feature::DeathGush
         | Feature::Dismemberment
+        | Feature::UnarmedKills
         | Feature::UnarmedAttacks => target.y += 700.0,
         Feature::HeroModels | Feature::RikimaruSheath => camera.yaw += p * 1.6,
         Feature::Randomizer if player.clip().shot != Shot::Guard => {
@@ -222,6 +224,12 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             settings.sheathing.enabled = true;
             g.interpolation = true;
         }
+        Feature::DoubleGuard => {
+            settings.sheathing.enabled = true;
+            settings.sheathing.double_guard = true;
+            settings.circle_action = tenchu_core::input::CircleAction::Guard;
+            g.interpolation = true;
+        }
         Feature::UnarmedAttacks => {
             settings.sheathing.enabled = true;
             settings.sheathing.unarmed = true;
@@ -253,6 +261,10 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.lighting.enabled = true;
             g.interpolation = true;
         }
+        Feature::UnarmedKills => {
+            g.models.stow_unarmed_kills = true;
+            g.interpolation = true;
+        }
         Feature::Dismemberment => {
             g.blood = crate::settings::Blood::modern();
             settings.dismemberment = tenchu_core::game::dismemberment::Settings {
@@ -278,6 +290,7 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.post.vignette = 0;
         }
         Feature::Bleeding => {
+            settings.bleeding_details = false;
             settings.bleeding = tenchu_core::game::bleeding::Settings {
                 enabled: true,
                 chance: 100,
@@ -451,7 +464,8 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             match player.clip().feature {
                 Feature::Blizzard => {
                     g.weather.mode = crate::settings::WeatherMode::Blizzard;
-                    g.weather.wind = (25.0 + wave * 50.0) as u16;
+                    g.weather.wind = (50.0 + wave * 50.0) as u16;
+                    g.weather.haze = (wave * 100.0) as u16;
                     g.weather.wind_volume = 85;
                     g.sky.time = 1020;
                 }
@@ -536,6 +550,11 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.lighting.fires = section(p, 4) % 2 == 1;
             g.lighting.directional.intensity = 0;
             g.lighting.intensity = 220;
+        }
+        Feature::FireSparks => {
+            g.effects.sparks = p >= 0.5;
+            g.effects.spark_density = 100;
+            g.interpolation = true;
         }
         Feature::Shadows => {
             g.lighting.directional.intensity = 0;
@@ -906,6 +925,12 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             190..240 => "Attack draws first · stealth kills draw immediately for their paired animation",
             _ => "Armed attacks retain the hero's original moveset · assign a controller button in Controls",
         }.into()),
+        Feature::DoubleGuard => text(match player.simulation_ticks {
+            0..34 => "Tap guard twice: optional Gaisen shortcut stows the blades",
+            34..150 => "Holding guard does not toggle again · no other buttons in the double tap",
+            150..211 => "Two more guard taps draw the blades · committed actions cannot be interrupted",
+            _ => "F1 → Movement → Double guard draws / sheathes · requires sheathing and enhanced guard controls",
+        }.into()),
         Feature::UnarmedAttacks => text(match player.simulation_ticks {
             0..90 => "Put away the blades · Unarmed attacks is a separate optional gameplay setting",
             90..200 => "Onikage's three-kick combo · original limb hitboxes, damage and timing",
@@ -925,11 +950,12 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
         } else {
             "Original targeting · the closer guard behind is selected · same positions and inputs"
         }.into()),
+        Feature::UnarmedKills => text("Blades stay stowed during the unarmed paired kill · F1 → Player model · off by default".into()),
         Feature::Dismemberment => text("SA dismemberment · forced 100% head chance for demonstration · default 4% · disabled by default".into()),
         Feature::DeathGush => text(format!("{} death gush · 100% · 6 seconds · Original / Original HD / Modern selectable in F1", s.graphics.blood.gush_style.label())),
         Feature::Bleeding => text(match player.simulation_ticks {
             0..150 => "Optional gameplay: enemy hits start bleeding · 3 HP/s in this demonstration",
-            150..240 => "Opponent stands down · bleeding continues until treatment · cosmetic blood is independent",
+            150..240 => "Red drop beside health: bleeding · detailed countdown available in F1 → Bleeding",
             _ => "Use a bandage: stops blood loss without healing · chance, duration, damage and stock are configurable",
         }.into()),
         Feature::WoundSpurts => text(if s.graphics.blood.spurts == 0 {
@@ -937,7 +963,7 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
         } else {
             "Pulsing jets follow wounds · weaken over 4 seconds · cosmetic only".into()
         }),
-        Feature::Blizzard => meter("Blizzard wind", g.weather.wind, 100),
+        Feature::Blizzard => text(format!("Blizzard · wind {}% · mist {}% · shelter stays clear", g.weather.wind, g.weather.haze)),
         Feature::Rainstorm | Feature::Snowstorm => text(
             "Branching sky bolts · sheltered flashes · delayed natural thunder · denser precipitation".into(),
         ),
@@ -1041,6 +1067,11 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             "Modern High · gentle shimmer and dancing shadows",
         ][section(p, 4)].into()),
         Feature::FireLights => text(format!("Authored fire lights: {}", on(l.fires))),
+        Feature::FireSparks => text(if g.effects.sparks {
+            "Warm embers · soft trails and fading glow · source particle motion".into()
+        } else {
+            "Original bonfire sparks · source particle motion".into()
+        }),
         Feature::Shadows => {
             text(["Shadows off", "Hard model shadows", "Soft model shadows"][section(p, 3)].into())
         }

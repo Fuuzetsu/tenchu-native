@@ -35,6 +35,40 @@ impl Native {
 }
 
 impl Application {
+    fn native_switch_combat_style(&mut self) -> Result<String> {
+        let native = self.native_tenchu2.as_mut().unwrap();
+        if native.rewind.active || native.rewind.preview || native.playback.randomized().is_some() {
+            return Err(
+                "Combat style switching is unavailable in rewind preview and randomized runs."
+                    .into(),
+            );
+        }
+        let Content::Gameplay(session) = &mut native.playback.content else {
+            return Err("Combat style switching requires an active mission.".into());
+        };
+        let view = self
+            .view
+            .as_mut()
+            .ok_or("Wait for the game window before switching combat styles.")?;
+        if view.model_library.is_none() {
+            view.load_model_library(&self.assets, &self.campaign.game, &self.settings)?;
+        }
+        if native.donor.is_none() {
+            native.donor = Some(crate::tenchu2::native::models::donor(&self.assets)?);
+        }
+        let message = session.switch_combat_style(
+            &mut self.settings,
+            native.donor.as_mut().unwrap(),
+            view.model_library.as_ref().unwrap(),
+            &view.bodies,
+        )?;
+        native.menu.actor_assets_changed = true;
+        if let Err(error) = self.settings_store.write(&self.settings) {
+            return Ok(format!("{message} · could not save preference: {error}"));
+        }
+        Ok(message)
+    }
+
     fn native_toggle_randomizer(&mut self) -> Result<()> {
         let native = self.native_tenchu2.as_mut().unwrap();
         native
@@ -173,6 +207,11 @@ impl Application {
     }
 
     fn leave_native_tenchu2(&mut self) -> Result<()> {
+        if let Some(native) = &self.native_tenchu2
+            && native.playback.randomized().is_none()
+        {
+            self.campaign.options.difficulty = native.playback.difficulty();
+        }
         self.controls.stop_rumble();
         self.native_tenchu2 = None;
         self.performance = Default::default();
@@ -227,6 +266,7 @@ impl Application {
         let ready = native.generation == Some(native.playback.generation)
             && !native.menu.actor_assets_changed;
         let graphics = self.settings.rendering().graphics.clone();
+        native.transport.weather = graphics.weather.mode;
         let update = native.transport.frame_step(
             &mut native.playback,
             buttons,
@@ -280,7 +320,7 @@ impl Application {
             .as_mut()
             .unwrap()
             .menu
-            .controller(update.menu_pressed, self.settings.circle_confirm);
+            .controller(update.menu_pressed, self.settings.menu_buttons());
         if !self.native_tenchu2.as_ref().unwrap().menu.panel.open
             && !self.native_tenchu2.as_ref().unwrap().menu.modal_open()
             && self
@@ -288,7 +328,7 @@ impl Application {
                 .as_mut()
                 .unwrap()
                 .playback
-                .controller_pause(update.menu_pressed, self.settings.circle_confirm)
+                .controller_pause(update.menu_pressed, self.settings.menu_buttons())
         {
             self.paused = !self.paused;
             self.sync_pause();
@@ -303,6 +343,20 @@ impl Application {
             self.advance_native_rewind(elapsed);
         }
         self.sync_audio_pause();
+        if self.controls.take_style_switch()
+            && !self.is_suspended()
+            && self.focused
+            && self.native_tenchu2.as_ref().is_some_and(|native| {
+                !native.menu.panel.open
+                    && !native.menu.modal_open()
+                    && native.menu.tools.debug.camera.is_none()
+            })
+        {
+            let notice = self
+                .native_switch_combat_style()
+                .unwrap_or_else(|error| error);
+            self.native_tenchu2.as_mut().unwrap().menu.notice(notice);
+        }
         let native = self.native_tenchu2.as_mut().unwrap();
         if !native.rewind.preview {
             native
@@ -344,6 +398,7 @@ impl Application {
         let ready = native.generation == Some(native.playback.generation)
             && !native.menu.actor_assets_changed;
         let graphics = self.settings.rendering().graphics.clone();
+        native.transport.weather = graphics.weather.mode;
         let feedback_enabled = self.focused
             && !input.paused
             && !input.pacing(&native.playback.content).1
@@ -438,6 +493,12 @@ impl Application {
         let randomized = native.playback.randomized().is_some();
         let wants_models = !randomized
             && ((native.menu.panel.open && native.menu.panel.page.uses_models())
+                || self
+                    .settings
+                    .combat_styles
+                    .iter()
+                    .flatten()
+                    .any(|id| !id.is_empty())
                 || !native
                     .playback
                     .content
@@ -601,8 +662,7 @@ impl Application {
             if !native.menu.panel.open && !native.menu.modal_open() {
                 native.playback.action = native
                     .playback
-                    .content
-                    .controls(ctx, self.settings.circle_confirm, true)
+                    .controls(ctx, self.settings.menu_buttons(), true)
                     .or(native.playback.action);
                 native.playback.content.inspect(
                     ctx,
@@ -630,6 +690,7 @@ impl Application {
                     false,
                 );
             }
+            native.menu.sync_difficulty(&native.playback);
             let actions = native.menu.show(
                 ctx,
                 &mut preferences::State {
@@ -662,6 +723,9 @@ impl Application {
                     }),
                 },
             );
+            if let Some(difficulty) = actions.difficulty {
+                native.playback.set_difficulty(difficulty);
+            }
             if let Some(bodies) = actions.models {
                 view.bodies = bodies;
                 view.model_picker.clear();
@@ -877,9 +941,12 @@ impl Application {
         }
         if export_unarmed {
             let native = self.native_tenchu2.as_mut().unwrap();
-            native
-                .menu
-                .export_unarmed(&native.playback, self.settings.sheathing.unarmed_style);
+            native.menu.export_unarmed(
+                &native.playback,
+                self.settings
+                    .sheathing_for(native.playback.run.hero)
+                    .unarmed_style,
+            );
             native.transport.discard_backlog();
             self.last_frame = Instant::now();
         }
@@ -1390,15 +1457,28 @@ mod tests {
         assert!(native.playback.capture_state().unwrap() == normal);
         assert_eq!(app.settings, preferences);
         std::fs::remove_file(seed_path).unwrap();
+        app.native_tenchu2
+            .as_mut()
+            .unwrap()
+            .playback
+            .set_difficulty(tenchu_core::ai::Difficulty::Easy);
         app.native_tenchu2_touch(crate::touch::Action::QuickMenu)
             .unwrap();
         assert!(app.native_tenchu2.is_none());
         assert!(matches!(app.campaign.screen, Screen::Launcher));
         assert!(app.campaign.quick_launcher);
+        assert_eq!(
+            app.campaign.options.difficulty,
+            tenchu_core::ai::Difficulty::Easy
+        );
         assert_eq!(app.campaign.saved.as_ref().unwrap().encode(), save);
         assert!(app.campaign.save_request.is_none());
         assert_eq!(app.campaign.game.tick, 0);
         app.apply_tenchu2(Event::MissionSelection).unwrap();
+        assert_eq!(
+            app.native_tenchu2.as_ref().unwrap().playback.difficulty(),
+            tenchu_core::ai::Difficulty::Easy
+        );
         assert!(matches!(
             app.native_tenchu2.as_ref().unwrap().playback.content,
             Content::MissionSelection(_)

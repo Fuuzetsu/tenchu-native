@@ -74,6 +74,7 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
         let mut actions = std::collections::BTreeSet::new();
         let mut hit = false;
         let mut limbs = false;
+        let mut impacts = 0;
         for _ in 0..160 {
             let a = game.player();
             let button = if matches!(a.motion.action, MOT_ATTACK | MOT_ATTACK_SLASH2)
@@ -84,6 +85,12 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
                 0
             };
             game.step(button).unwrap();
+            for event in &game.intelligence.voices {
+                if event.actor == game.player_id && matches!(event.id & 15, 4 | 5) {
+                    assert_ne!(event.id & !15, 0, "unarmed hit lost its sound source");
+                    impacts += 1;
+                }
+            }
             let a = game.player();
             if a.unarmed_attack() {
                 actions.insert(a.motion.action);
@@ -112,6 +119,7 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
             hit && limbs,
             "hero {character}: hit={hit}, limb collision={limbs}"
         );
+        assert!(impacts > 0, "hero {character}: no unarmed impact sound");
         assert_eq!(game.player().motion.action, MOT_NORMAL);
         for part in [8, 11, 13, 14] {
             assert!(
@@ -120,6 +128,45 @@ fn unarmed_combo_hits_with_original_timings_and_retains_weapons() {
                     .is_none()
             );
         }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; lethal optional kicks keep limbs attached after the attack ends, including saved deaths"]
+fn unarmed_lethal_hits_keep_limbs_attached() {
+    for character in 0..2 {
+        let (mut game, enemy) = ready(character);
+        game.combat.dismemberment = crate::game::dismemberment::Settings {
+            enabled: true,
+            arms: 100,
+            right_arm: 100,
+            ..Default::default()
+        };
+        game.roster.get_mut(enemy).health = 1;
+        let (mut baseline, baseline_enemy) = ready(character);
+        assert_eq!(enemy, baseline_enemy);
+        baseline.roster.get_mut(enemy).health = 1;
+        game.step(SQUARE).unwrap();
+        baseline.step(SQUARE).unwrap();
+        let mut saved = false;
+        for _ in 0..200 {
+            game.step(0).unwrap();
+            baseline.step(0).unwrap();
+            assert_eq!(game.random.seed, baseline.random.seed);
+            if !saved && game.roster.get(enemy).health == 0 {
+                let bytes = serde_json::to_vec(game.roster.get(enemy)).unwrap();
+                *game.roster.get_mut(enemy) = serde_json::from_slice(&bytes).unwrap();
+                for state in [&mut game, &mut baseline] {
+                    state
+                        .set_player_sheathing(Settings::default(), None)
+                        .unwrap();
+                }
+                saved = true;
+            }
+        }
+        assert!(saved, "hero {character}: no lethal kick");
+        assert!(!game.player().unarmed_attack());
+        assert!(game.roster.get(enemy).severed.is_none(), "hero {character}");
     }
 }
 

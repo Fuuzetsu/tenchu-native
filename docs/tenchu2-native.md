@@ -23,6 +23,19 @@ now use the native JP runtime. The sequence determines the original player and
 cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
+**F1 → Tenchu 2 → Difficulty** shows the current **Easy / Normal / Hard** choice
+and changes it during gameplay, title/mission/equipment menus or cutscenes.
+**Normal** is the default; F6 and explicit launch arguments can choose another
+starting difficulty. Changes apply immediately to later source AI and damage
+calculations. Current health, positions, patrol/sleep assignments, alert timers
+and RNG state are preserved; newly created actors use the new difficulty.
+The choice carries across areas and retries. Savestates and rewind restore their
+recorded difficulty. F6 retains the live choice for subsequent launches in the
+same app session; changing difficulty does not create a new saved global
+preference. Graphical presets and F8 keep it.
+Randomizer retries retain the change, while the next roll uses its seeded choice;
+ending the randomizer restores the previous campaign's difficulty.
+
 For T1 stages with native T2 gameplay, select **Shinobi Gaisen → Gameplay rules →
 Tenchu 2 (JP)** in F6. Both discs must be connected. Choose the stage, placement
 layout, difficulty and any of the three T2 heroes, then use the native equipment
@@ -34,11 +47,17 @@ This mode is experimental: T1 has no authored underwater floors or scenery.
 Added collision supports native swimming, diving and breath, but submerged views
 remain sparse. **Water depth** defaults to 4,000 game units; 0 disables it.
 
+Each imported T1 run covers the selected stage. Continuing past its results
+shows **Stage complete**; **Retry stage** restarts it, and **Quick launcher (F6)**
+returns to stage selection. It does not automatically advance a T1 campaign.
+
 The standalone equivalent is:
 
 ```sh
-./dev.sh target/debug/tenchu-pc play-t2-jp /path/to/tenchu2-japan.cue --gaisen /path/to/gaisen.cue --stage 0 --hero 0 --layout 1 --water-depth 4000
+./dev.sh target/debug/tenchu-native play-t2-jp /path/to/tenchu2-japan.cue --gaisen /path/to/gaisen.cue --stage 0 --hero 0 --layout 1 --water-depth 4000
 ```
+
+Its completion screen offers **Close preview** instead of the quick launcher.
 
 Choose **Original JP mission selection…** in F6 for the original mission screen,
 with all 29 missions available across Rikimaru, Ayame and Tatsumaru. Left/right
@@ -59,7 +78,7 @@ narrated prologue. Start/Circle, Enter or the on-screen button skips it.
 The same route is available from the command line:
 
 ```sh
-./dev.sh target/debug/tenchu-pc play-t2 /path/to/gaisen.cue /path/to/tenchu2-japan.cue --sequence 9
+./dev.sh target/debug/tenchu-native play-t2 /path/to/gaisen.cue /path/to/tenchu2-japan.cue --sequence 9
 ```
 
 Saved controller/keyboard bindings and Android touch controls apply. F1 opens
@@ -71,10 +90,10 @@ JSON file on desktop and Android. `TENCHU_T2_SAVE` can select another path on
 desktop. A damaged or newer-format file reports an error instead of being reset.
 The standalone developer preview below does not load or write this progress.
 Graphics changes in this F1 menu are shared with the main game.
-**General → Circle confirms in menus** applies to F1, mission selection,
-equipment, results and retry/death prompts in both launchers. Off uses
-South/Cross to confirm and East/Circle to go back; on reverses them. In equipment,
-confirm adds an item and back removes it; Start/Enter begins the mission.
+**General → Menu buttons** applies to F1, mission selection, equipment, results
+and retry/death prompts in both launchers. Choose Cross/Circle (South/East),
+Circle/Cross (East/South), or Cross/Triangle (South/North) for confirm/back.
+In equipment, confirm adds an item and back removes it; Start/Enter begins the mission.
 Controller menu positions ignore gameplay remapping, and touch controls follow
 the same convention. The source button legends and PC prompts update immediately.
 Enter/Esc retain their keyboard actions. Gameplay and cutscene skip buttons keep
@@ -308,7 +327,7 @@ lifetime even outside the original camera view; disabling it restores the source
 particles without changing damage, AI, audio or RNG. Modern High/Ultra already
 enable fire lighting; Original keeps it disabled.
 
-**F1 → Contact effects → Modern impact sparks** enables the shared modern
+**F1 → Contact effects → Modern sparks** enables the shared modern
 sparks for grappling, projectile contacts and weapon blocks. **Spark amount**
 controls their density; dynamic lighting illuminates nearby surfaces from the
 impact and moving sparks. Modern High/Ultra enable this, while Original retains
@@ -438,9 +457,22 @@ and body-wound jets, including imported/custom player bodies. They advance on
 logic ticks and respect Clear blood. Modern High/Ultra already enable this
 presentation effect when a part exists; Original remains unchanged. The shared
 dismemberment demo covers Gaisen; native demo playback is still pending.
-**SA Kataoka execution scene** applies to Rikimaru's imported T1 Mission 5 story,
-with any native hero, and retains Gaisen's localized dialogue and audio. Enable
-it before the scene begins. Native T2 campaign scenes keep their source behavior.
+
+**Uncensored execution scenes** restores Kagami's execution of Toda in native
+T2, including the detached head, blood, ignition and throw. Connect an owned
+European T2 disc through **F6 → Connect another disc…**, then start Japanese
+native play and enable the option before the scene. Both discs stay remembered.
+The option uses the complete EU event with English audio, no Japanese captions
+and its original 25 Hz scene timing. Gameplay and the rest of the campaign retain
+the Japanese source and 30 Hz updates. The option starts off, and an unconnected
+or moved EU disc keeps the Japanese scene. Restoring an EU-scene checkpoint in
+a fresh session requires reconnecting that disc; changing the option mid-scene
+does not replace its active tracks. Graphics presets do not enable the option.
+
+The same option applies to Rikimaru's imported T1 Mission 5 story, with any
+native hero, and retains Gaisen's localized dialogue and audio. That scene needs
+no additional disc. Native T2 demo playback remains pending; use F6's Toda War
+Camp event 113 (sequence 201) to preview the optional scene.
 
 **F1 → Player model** uses the shared searchable gallery of Gaisen and connected
 T2 discs. Choose a body, enable **Override moveset**, then leave **Moveset source**
@@ -548,8 +580,15 @@ is never consumed). Armour has its own checkbox; unused item slots are omitted.
 
 **F1 → Weather** uses the same rain/snow/storm renderer as Gaisen, including
 wind-directed shelter on terrain and static props, accumulation, runoff, tracks,
-and synthesized ambience/thunder. Weather remains optional in every preset.
-Original leaves native weather unchanged. **Tracks on original snow** supports
+and synthesized ambience/thunder. These overrides remain optional in every preset.
+**Blizzard** adds dense wind-driven snow trails and cold mist without thunder;
+**Weather mist** adjusts its distant veil while sheltered views remain clearer.
+**Original** draws the disc's rain in Toda War Camp and Gohda Castle and snow at
+Rikimaru's Burning Dawn Temple, including source splashes, thunder and cutscene
+weather commands. Original, Modern High and Modern Ultra retain this default.
+**Clear** suppresses the original precipitation; selecting another weather mode
+replaces its drawing. These presentation choices do not change source weather
+updates or gameplay RNG. **Tracks on original snow** supports
 recognized snowy surfaces, including imported T1 stages, without generated snowfall.
 Native T2 artwork recognition and moving-prop shelter remain separate work.
 Replacing artwork retains wetness/snow, footprint decals and the visual sky clock
@@ -624,7 +663,7 @@ and completion controls.
 For development, the standalone preview is also available:
 
 ```sh
-./dev.sh cargo run -p tenchu-pc --bin tenchu-pc -- play-t2-jp /path/to/tenchu2-japan.cue --sequence 9
+./dev.sh cargo run -p tenchu-pc --bin tenchu-native -- play-t2-jp /path/to/tenchu2-japan.cue --sequence 9
 ```
 
 Add `--menu` to open the original JP mission screen in this standalone preview.
@@ -660,7 +699,7 @@ separate weapons retain their ordinary appearance.
 For a repeatable capture:
 
 ```sh
-./dev.sh target/debug/tenchu-pc render-t2-jp /path/to/tenchu2-japan.cue /tmp/jp.png --sequence 9 --ticks 60
+./dev.sh target/debug/tenchu-native render-t2-jp /path/to/tenchu2-japan.cue /tmp/jp.png --sequence 9 --ticks 60
 ```
 
 `--seed` sets the initial RNG state. Capture-only `--buttons HEX` holds a raw
@@ -709,3 +748,24 @@ cover progression, failure and retry through all three campaigns, including
 uninterrupted narration, story scenes, movies and credits. Neither is a complete
 recorded campaign playthrough; see [validation coverage](validation.md).
 EU assets remain supported without an EU-native AI runtime.
+
+## Optional full enemy melee damage
+
+Simulation's **Full enemy melee damage** bypasses only the original NPC/NPC
+`damage /= 3` in `ControlCurrentActorDamage` (`GAME.EXE` `800202bc`, research
+`tenchu-2-decomp/src/game.exe/actor_damage.c`). The default continues through the
+unmodified branch. Skill/difficulty and player armor are evaluated earlier;
+blocking and attacker recoil remain before the optional divisor. Projectiles,
+items, player contacts and special damage do not use the new branch. T1 applies
+the same optional bypass in `DamageControl` (`MAIN.EXE` `8001d6bc`, research
+`tenchu-decomp/src/main.exe/MOTION.C`); charm, dog and player armor arithmetic
+retain their source order. No RNG calls are introduced or moved.
+
+Validation uses the existing 8,192-case T1 C harness, an optional variant with
+only that NPC divisor removed from the loaded C routine, and the existing
+41,400-case native retail damage oracle. The 39,534 native player/item oracle cases also
+run with the option enabled. A 128-case native NPC contact fixture covers small
+powers and division edges, victim skill/difficulty, player-only armor/detection/
+sheathed settings and unchanged recoil; a paired block retains identical world
+and RNG state. These are isolated optional
+behavior checks, not recorded ordinary-play route claims.

@@ -14,6 +14,8 @@ mod behavior;
 #[cfg(test)]
 mod behavior_tests;
 #[cfg(test)]
+mod difficulty_tests;
+#[cfg(test)]
 mod gameplay_tests;
 
 pub fn graphics(settings: &Settings) -> crate::settings::Graphics {
@@ -93,6 +95,7 @@ pub struct State<'a> {
 
 #[derive(Default)]
 pub struct Action {
+    pub difficulty: Option<tenchu_core::ai::Difficulty>,
     pub campaign: Option<u64>,
     pub spawn: Option<super::spawning::Request>,
     pub leave: bool,
@@ -114,6 +117,13 @@ pub struct Action {
 }
 
 impl Menu {
+    pub fn sync_difficulty(
+        &mut self,
+        playback: &super::campaign::Playback<impl tenchu_assets::ReadAt>,
+    ) {
+        self.tools.debug.tenchu2_difficulty = playback.difficulty();
+    }
+
     pub fn modal_open(&self) -> bool {
         self.panel.campaigns.open
             || self.randomizer_open()
@@ -434,10 +444,10 @@ impl Menu {
         controls.clear();
     }
 
-    pub fn controller(&mut self, pressed: u16, circle_confirm: bool) {
+    pub fn controller(&mut self, pressed: u16, menu_buttons: settings::MenuButtons) {
         if self.benchmarks.running() {
             if matches!(
-                controls::gamepad_command(pressed, false, false, circle_confirm),
+                controls::gamepad_command(pressed, false, false, menu_buttons),
                 Some(controls::Command::Menu(MenuAction::Back))
             ) {
                 self.benchmarks.cancel("Cancelled by user");
@@ -446,7 +456,7 @@ impl Menu {
         }
         if self.modal_open() {
             if matches!(
-                controls::gamepad_command(pressed, false, false, circle_confirm),
+                controls::gamepad_command(pressed, false, false, menu_buttons),
                 Some(controls::Command::Menu(MenuAction::Back))
             ) {
                 self.pending = Some(Navigation::Action(MenuAction::Back));
@@ -462,7 +472,7 @@ impl Menu {
         } else if pressed & input::R1 != 0 {
             Some(Navigation::Page(1))
         } else {
-            match controls::gamepad_command(pressed, false, false, circle_confirm) {
+            match controls::gamepad_command(pressed, false, false, menu_buttons) {
                 Some(controls::Command::Menu(MenuAction::Replay)) => Some(Navigation::Reset),
                 Some(controls::Command::Menu(action)) => Some(Navigation::Action(action)),
                 _ => None,
@@ -638,10 +648,13 @@ impl Menu {
         settings.circle_action = defaults.circle_action;
         settings.walking = defaults.walking;
         settings.sheathing = defaults.sheathing;
+        settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
         settings.bleeding = defaults.bleeding;
         settings.dismemberment = defaults.dismemberment;
         settings.damage_escalation = defaults.damage_escalation;
         settings.multi_target_attacks = defaults.multi_target_attacks;
+        settings.full_enemy_melee_damage = defaults.full_enemy_melee_damage;
+        settings.back_special = defaults.back_special;
         settings.attack_assist = defaults.attack_assist;
         settings.behavior_profiles = defaults.behavior_profiles;
         settings.reinforcement_limit = defaults.reinforcement_limit;
@@ -660,6 +673,17 @@ impl Menu {
             return;
         }
         let result = match edit {
+            Edit::Change(Item::Tenchu2Difficulty, delta) => {
+                self.tools.debug.tenchu2_difficulty =
+                    self.tools.debug.tenchu2_difficulty.cycle(delta);
+                action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
+                Ok(())
+            }
+            Edit::Reset(Item::Tenchu2Difficulty) => {
+                self.tools.debug.tenchu2_difficulty = Default::default();
+                action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
+                Ok(())
+            }
             Edit::Campaign(id) => {
                 action.campaign = Some(id);
                 Ok(())
@@ -754,6 +778,11 @@ impl Menu {
                             }
                             Ok(())
                         }
+                        Item::FullEnemyMeleeDamage => {
+                            state.settings.full_enemy_melee_damage =
+                                Settings::default().full_enemy_melee_damage;
+                            Ok(())
+                        }
                         Item::MultiTargetAttacks | Item::AttackAssist => {
                             if item == Item::MultiTargetAttacks {
                                 state.settings.multi_target_attacks =
@@ -795,6 +824,10 @@ impl Menu {
                         Item::UnarmedStyle => {
                             state.settings.sheathing.unarmed_style =
                                 Settings::default().sheathing.unarmed_style;
+                            Ok(())
+                        }
+                        Item::HeroUnarmedStyle(hero) => {
+                            state.settings.hero_unarmed_styles[hero] = None;
                             Ok(())
                         }
                         Item::SheathedOneHit => {
@@ -866,6 +899,11 @@ impl Menu {
                             *field = (i32::from(*field) + delta * step).clamp(0, maximum) as u16;
                             Ok(())
                         }
+                        Item::FullEnemyMeleeDamage => {
+                            state.settings.full_enemy_melee_damage =
+                                !state.settings.full_enemy_melee_damage;
+                            Ok(())
+                        }
                         Item::MultiTargetAttacks | Item::AttackAssist => {
                             let field = if item == Item::MultiTargetAttacks {
                                 &mut state.settings.multi_target_attacks
@@ -911,6 +949,13 @@ impl Menu {
                                 state.settings.sheathing.unarmed_style.cycle(delta);
                             Ok(())
                         }
+                        Item::HeroUnarmedStyle(hero) => {
+                            state.settings.hero_unarmed_styles[hero] = settings::unarmed::cycle(
+                                state.settings.hero_unarmed_styles[hero],
+                                delta,
+                            );
+                            Ok(())
+                        }
                         Item::SheathedOneHit => {
                             state.settings.sheathing.one_hit = !state.settings.sheathing.one_hit;
                             Ok(())
@@ -951,12 +996,16 @@ impl Menu {
                                 state.settings.unarmed_guard = defaults.unarmed_guard;
                                 state.settings.walking = defaults.walking;
                                 state.settings.sheathing = defaults.sheathing;
+                                state.settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
                                 state.settings.dismemberment = defaults.dismemberment;
                                 state.settings.bleeding = defaults.bleeding;
                                 state.settings.sight_percent = defaults.sight_percent;
                                 state.settings.quick_shuriken_dodge = defaults.quick_shuriken_dodge;
                                 state.settings.strict_corpse_sight = defaults.strict_corpse_sight;
                                 state.settings.multi_target_attacks = defaults.multi_target_attacks;
+                                state.settings.full_enemy_melee_damage =
+                                    defaults.full_enemy_melee_damage;
+                                state.settings.back_special = defaults.back_special;
                                 state.settings.attack_assist = defaults.attack_assist;
                                 state.settings.damage_escalation = defaults.damage_escalation;
                                 state.settings.behavior_profiles = defaults.behavior_profiles;
@@ -1037,6 +1086,15 @@ impl Menu {
                                 state.settings.model_moveset = true;
                                 Ok(())
                             }
+                        }
+                        Item::CombatStyle(slot) => {
+                            settings::styles::change(
+                                state.settings,
+                                slot,
+                                &self.panel.moveset_models,
+                                delta,
+                            );
+                            Ok(())
                         }
                         Item::ReloadModels => self.reload_models(state.settings, action),
                         Item::ReloadAssets => {
@@ -1185,6 +1243,9 @@ mod tests {
             (Item::UnarmedAttacks, 1),
             (Item::UnarmedGuard, 1),
             (Item::UnarmedStyle, 1),
+            (Item::HeroUnarmedStyle(0), 3),
+            (Item::HeroUnarmedStyle(1), 1),
+            (Item::HeroUnarmedStyle(2), 2),
             (Item::SheathedSpeed, 100),
             (Item::SheathedVisibility, -100),
             (Item::SheathedDamage, 100),
@@ -1207,6 +1268,10 @@ mod tests {
         assert!(session.world.controls.unarmed_guard);
         assert_eq!(
             actual.unarmed_style,
+            tenchu_core::game::sheathing::UnarmedStyle::WangXiaohai
+        );
+        assert_eq!(
+            state.settings.sheathing.unarmed_style,
             tenchu_core::game::sheathing::UnarmedStyle::Tatsumaru
         );
         assert!(
@@ -1234,6 +1299,9 @@ mod tests {
             Item::UnarmedAttacks,
             Item::UnarmedGuard,
             Item::UnarmedStyle,
+            Item::HeroUnarmedStyle(0),
+            Item::HeroUnarmedStyle(1),
+            Item::HeroUnarmedStyle(2),
             Item::SheathedSpeed,
             Item::SheathedVisibility,
             Item::SheathedDamage,
@@ -1243,6 +1311,7 @@ mod tests {
             assert!(menu.panel.notice.is_empty(), "{}", menu.panel.notice);
         }
         assert_eq!(state.settings.sheathing, Default::default());
+        assert_eq!(state.settings.hero_unarmed_styles, [None; 3]);
         playback.configure(state.settings).unwrap();
         let super::super::campaign::Content::Gameplay(session) = &playback.content else {
             unreachable!()
@@ -1283,6 +1352,7 @@ mod tests {
                 Item::QuickShurikenDodge,
                 Item::StrictCorpseSight,
                 Item::MultiTargetAttacks,
+                Item::FullEnemyMeleeDamage,
                 Item::AttackAssist,
                 Item::DetectionDamage,
                 Item::DetectionDamageLimit,
@@ -1297,6 +1367,7 @@ mod tests {
             };
             assert!(session.world.ai.quick_shuriken_dodge && session.world.ai.strict_corpse_sight);
             assert!(session.world.controls.multi_target_attacks);
+            assert!(session.world.controls.full_enemy_melee_damage);
             assert!(session.world.controls.attack_assist);
             assert_eq!(session.world.ai.damage_escalation.increment, 10);
             assert_eq!(session.world.ai.damage_escalation.maximum, 125);
@@ -1304,6 +1375,7 @@ mod tests {
             expected.ai.quick_shuriken_dodge = false;
             expected.ai.strict_corpse_sight = false;
             expected.controls.multi_target_attacks = false;
+            expected.controls.full_enemy_melee_damage = false;
             expected.controls.attack_assist = false;
             expected.set_damage_escalation(Default::default());
             if let Some(item) = reset {
@@ -1313,6 +1385,7 @@ mod tests {
                     Item::QuickShurikenDodge,
                     Item::StrictCorpseSight,
                     Item::MultiTargetAttacks,
+                    Item::FullEnemyMeleeDamage,
                     Item::AttackAssist,
                     Item::DetectionDamage,
                     Item::DetectionDamageLimit,
@@ -1517,7 +1590,10 @@ mod tests {
                     .unwrap();
                 menu.panel.page = page;
                 menu.panel.row = row;
-                menu.controller(if circle { input::CIRCLE } else { input::CROSS }, circle);
+                menu.controller(
+                    if circle { input::CIRCLE } else { input::CROSS },
+                    circle.into(),
+                );
                 let mut action = Action::default();
                 let ctx = egui::Context::default();
                 let _ = ctx.run(egui::RawInput::default(), |ctx| {
@@ -1659,7 +1735,7 @@ mod tests {
                     samples: &[1, 4],
                     models: None,
                 };
-                menu.controller(input::CIRCLE, true);
+                menu.controller(input::CIRCLE, true.into());
                 let ctx = egui::Context::default();
                 let _ = ctx.run(egui::RawInput::default(), |ctx| {
                     menu.show(ctx, &mut state);
@@ -1736,6 +1812,7 @@ mod tests {
             player_model: "disc:133".into(),
             model_moveset: true,
             rewind_seconds: 20,
+            back_special: true,
             keep_enemies_active: true,
             ..Default::default()
         };
@@ -2006,34 +2083,30 @@ mod tests {
             },
         );
         assert_eq!(menu.panel.page, settings::menu::Page::Tenchu2);
-        menu.controller(tenchu_core::input::R1, false);
+        menu.controller(tenchu_core::input::R1, false.into());
         let _ = ctx.run(input(Vec::new()), |ctx| {
             menu.show(ctx, &mut state);
         });
         assert_eq!(menu.panel.page, settings::menu::Page::General);
         menu.panel.page = settings::menu::Page::PlayerModel;
-        menu.controller(tenchu_core::input::CROSS, false);
+        menu.controller(tenchu_core::input::CROSS, false.into());
         let _ = ctx.run(input(Vec::new()), |ctx| {
             menu.show(ctx, &mut state);
         });
         assert!(!menu.panel.model_picker && menu.panel.open);
         assert_eq!(*state.settings, Settings::default());
         assert!(!menu.panel.notice.is_empty());
-        for circle_confirm in [false, true] {
-            state.settings.circle_confirm = circle_confirm;
+        for convention in settings::MenuButtons::ALL {
+            state.settings.set_menu_buttons(convention);
             menu.panel.page = settings::menu::Page::General;
             menu.panel.touch_controls = true;
-            let back = if circle_confirm {
-                tenchu_core::input::CROSS
-            } else {
-                tenchu_core::input::CIRCLE
-            };
-            menu.controller(back, circle_confirm);
+            let (confirm, back) = convention.buttons();
+            menu.controller(back, convention);
             let _ = ctx.run(input(Vec::new()), |ctx| {
                 menu.show(ctx, &mut state);
             });
             assert!(!menu.panel.touch_controls && menu.panel.open);
-            menu.controller(back, circle_confirm);
+            menu.controller(back, convention);
             let _ = ctx.run(input(Vec::new()), |ctx| {
                 menu.show(ctx, &mut state);
             });
@@ -2046,26 +2119,20 @@ mod tests {
                 false,
             )
             .iter()
-            .position(|row| row.item == Item::CircleConfirm)
+            .position(|row| row.item == Item::MenuButtons)
             .unwrap();
-            menu.controller(
-                if circle_confirm {
-                    tenchu_core::input::CIRCLE
-                } else {
-                    tenchu_core::input::CROSS
-                },
-                circle_confirm,
-            );
+            menu.controller(confirm, convention);
             let _ = ctx.run(input(Vec::new()), |ctx| {
                 menu.show(ctx, &mut state);
             });
-            assert_eq!(state.settings.circle_confirm, !circle_confirm);
+            let expected = settings::edit::cycle(convention, &settings::MenuButtons::ALL, 1);
+            assert_eq!(state.settings.menu_buttons(), expected);
             let encoded = serde_json::to_vec(state.settings).unwrap();
             assert_eq!(
                 serde_json::from_slice::<Settings>(&encoded)
                     .unwrap()
-                    .circle_confirm,
-                !circle_confirm
+                    .menu_buttons(),
+                expected
             );
         }
     }

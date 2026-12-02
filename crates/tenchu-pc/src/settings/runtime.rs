@@ -20,8 +20,8 @@ impl Runtime {
             && item == Item::VibrationAction(tenchu_core::effects::RumbleAction::TargetHit)
         {
             "Native T2's pulses when hitting animals or breakable scenery."
-        } else if self == Self::Tenchu2 && item == Item::CircleConfirm {
-            "Circle / East confirms in F1, mission selection, results and retry/death prompts; Cross / South goes back. Off reverses them. Equipment uses confirm to add and back to remove; Start/Enter begins. Physical menu buttons ignore gameplay remapping. Enter/Esc keep their keyboard actions; gameplay and cutscene skip buttons retain their source controls."
+        } else if self == Self::Tenchu2 && item == Item::MenuButtons {
+            "Choose Cross / Circle, Circle / Cross, or Cross / Triangle for confirm / back in F1, mission selection, results and retry/death prompts. Equipment uses confirm to add and back to remove; Start/Enter begins. Physical menu buttons ignore gameplay remapping. Enter/Esc keep their keyboard actions; gameplay and cutscene skip buttons retain their source controls."
         } else if self == Self::Tenchu2 && item == Item::CircleAction {
             "Default keeps native T2 controls for every model and moveset: Circle holds the guard stance, directions dodge, and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits; enable Allow unarmed blocking to block frontal melee without drawing. Crouch explicitly swaps Circle and R1. Rebind physical buttons under General > Controls."
         } else if self == Self::Tenchu2 && item == Item::AnalogWalking {
@@ -58,7 +58,7 @@ impl Runtime {
         } else if self == Self::Tenchu2 && item == Item::SeverStealth {
             "Chance at the first source blood event in a rear stealth kill. Default 4%; other stealth-kill directions do not sever limbs."
         } else if self == Self::Tenchu2 && item == Item::SaExecutionScene {
-            "Only applies to Rikimaru's Kataoka execution in imported T1 Mission 5. Uses the existing SA camera/head sequence with Gaisen dialogue and audio. Enable before the scene starts; native T2 campaign scenes are unchanged."
+            "Restore Kagami's Toda execution from your connected European T2 disc: source head, body, blood, fire and throw tracks, English audio and original scene timing. Connect the EU disc through F6 or --tenchu2 before starting native JP play; a missing EU disc keeps the Japanese scene. Also restores Kataoka's execution in imported T1 Mission 5. Enable before the scene starts."
         } else if self == Self::Tenchu2 && item == Item::UnarmedAttacks {
             "GAMEPLAY EDIT: with Draw / sheathe enabled and weapons stowed, use the selected grounded punches/kicks and combos. Draw explicitly to use your armed moveset. Existing weapons, voices and source stealth kills are retained. Disabling lets the active attack finish. Off by default."
         } else if self == Self::Tenchu2 && item == Item::UnarmedStyle {
@@ -148,7 +148,10 @@ impl Runtime {
         {
             return Some("This source vibration event is specific to native Tenchu 2.");
         }
-        if matches!(item, Tenchu2Missions | Tenchu2Diagnostics | Tenchu2Launcher) {
+        if matches!(
+            item,
+            Tenchu2Difficulty | Tenchu2Missions | Tenchu2Diagnostics | Tenchu2Launcher
+        ) {
             return (self != Self::Tenchu2).then_some(
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
             );
@@ -184,8 +187,17 @@ impl Runtime {
             BehaviorQuickTurns => Some(
                 "This changes T1's rapid turnaround command at a patrol loop boundary. Native T2 follows each authored waypoint turn at the actor's normal turn rate and has no corresponding command.",
             ),
+            BehaviorShuriken => Some(
+                "This optional finite shuriken loadout is for Gaisen Watchman guards. Native T2 retains its original item behavior.",
+            ),
             StaySheathed => Some(
                 "Native T2 already preserves the current weapon state after injury and knockdown. This option changes T1's automatic draw after recovery; it is not needed here.",
+            ),
+            DoubleGuard => Some(
+                "This optional draw/stow toggle is for Gaisen. Native T2 retains its original double-guard stow command, including its character and story restrictions.",
+            ),
+            BackSpecial => Some(
+                "This shortcuts Gaisen's Up–Down–Square command, including imported movesets with that action. Native T2 has no equivalent command; its original attacks and controls remain unchanged.",
             ),
             GuardControls => Some(
                 "Native T2 already has its original guard/dodge stance. Use Shift / Circle action to choose Circle or R1; this extra T1 R1 controller does not apply.",
@@ -219,18 +231,18 @@ impl Runtime {
             | CollisionOnly | Target(_) | PlayerPosition | CameraPosition | SnapFloor
             | Teleport | PickTeleport | ClickTeleport | KillActor | ClickKill | Screenshot
             | ActorPosition | PickActorPosition | MoveActor | RemoveActor | SpawnActor => None,
-            CircleConfirm | CircleAction | CameraRelative | AlignAim | FollowActor
+            MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
             | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold => None,
-            Sheathing | UnarmedAttacks | UnarmedStyle | UnarmedGuard | SheathedSpeed
-            | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
+            Sheathing | UnarmedAttacks | UnarmedStyle | HeroUnarmedStyle(_) | UnarmedGuard
+            | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
             Dismemberment | HeadRest | SaExecutionScene | SeverStealth | SeverDive | SeverArms
             | SeverSide | PlayerDismemberment | PlayerSeverHead | PlayerSeverArms
             | PlayerSeverSide | SeveredBlood | SeveredStyle | SeveredSeconds => None,
             GodMode | Armor | SightDistance | Stealth | KeepEnemiesActive | GiveItems
             | ClearItems | Inventory(_) | Reset | ResetTweaks | GameplayPreset
-            | QuickShurikenDodge | StrictCorpseSight | MultiTargetAttacks | AttackAssist
-            | DetectionDamage | DetectionDamageLimit => None,
+            | QuickShurikenDodge | StrictCorpseSight | MultiTargetAttacks
+            | FullEnemyMeleeDamage | AttackAssist | DetectionDamage | DetectionDamageLimit => None,
             BehaviorProfiles
             | BehaviorCombat
             | BehaviorIdle
@@ -283,10 +295,10 @@ impl Runtime {
             }
             Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow | WaterFoam
             | WaterSpray | WaterDetail => None,
-            PlayerModel | ModelMoveset | MovesetModel | WeaponModel | VoiceModel
-            | ModelPlayerMovement | ModelNoIdleTaunts => None,
-            Bleeding | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
-            | UseBandage | MedicineBleeding => None,
+            PlayerModel | ModelMoveset | MovesetModel | CombatStyle(_) | WeaponModel
+            | VoiceModel | ModelPlayerMovement | ModelNoIdleTaunts => None,
+            Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
+            | BandageLoadout | Bandages | UseBandage | MedicineBleeding => None,
             ReloadModels | ReloadAssets | SmoothModels | ModelDetail | CharacterRefinement
             | HeroModels | WeaponReflections => None,
             BodyMotion | HairMotion | ClothMotion | EquipmentMotion | MotionStrength

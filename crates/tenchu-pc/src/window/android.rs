@@ -18,6 +18,7 @@ impl Application {
                     self.tenchu2_action(crate::tenchu2::menu::Event::Connect);
                     Ok(())
                 }
+                "sandbox-theme" => self.import_sandbox_theme_path(&path),
                 "recording" => {
                     let bytes = crate::savestate::read(&path)?;
                     if self.native_tenchu2.is_some() {
@@ -28,7 +29,9 @@ impl Application {
                 }
                 "unarmed" => self.install_unarmed(crate::sheathing::imports::from_path(
                     &path,
-                    self.settings.sheathing.unarmed_style,
+                    self.settings
+                        .sheathing_for(self.campaign.game.player().kind as usize)
+                        .unarmed_style,
                 )?),
                 "trial" => {
                     if path.metadata().map_err(|e| e.to_string())?.len() > 8192 {
@@ -69,6 +72,7 @@ impl Application {
             if let Some(native) = &mut self.native_tenchu2 {
                 native.menu.notice(error.clone());
             }
+            self.tenchu2.notice = error.clone();
             self.menu.notice = error.clone();
             self.randomizer.notice = error.clone();
             self.trial.notice = error;

@@ -31,6 +31,15 @@ impl Session {
         disc: &Disc<impl ReadAt>,
         settings: Settings,
     ) -> Result<()> {
+        if settings.enabled
+            && settings.unarmed
+            && self.bank.programs.len() <= UNARMED_IMPACT_PROGRAM
+        {
+            let impacts = tenchu_assets::tenchu2::audio::fist_impacts(disc)?;
+            let bank = Arc::make_mut(&mut self.bank);
+            bank.programs.resize_with(UNARMED_IMPACT_PROGRAM, || None);
+            bank.import_program(&impacts.bank, 0)?;
+        }
         if !self.needs_unarmed(settings) {
             return Ok(());
         }
@@ -234,7 +243,7 @@ impl<S: ReadAt> campaign::Playback<S> {
         settings: &crate::settings::Settings,
     ) -> Result<()> {
         if let campaign::Content::Gameplay(session) = &mut self.content {
-            session.configure_onikage(assets, settings.sheathing)?;
+            session.configure_onikage(assets, settings.sheathing_for(session.assets.hero))?;
         }
         Ok(())
     }

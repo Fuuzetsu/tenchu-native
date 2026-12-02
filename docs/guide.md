@@ -1823,10 +1823,14 @@ hitboxes and damage. If the move is unavailable, Back keeps its original behavio
 The normal command still works. Guard dodges, crouching, stealth kills, sheathed
 unarmed attacks and committed actions retain their existing rules. With
 camera-relative controls, Back means the mapped direction behind the character.
-The option is unavailable in native T2, whose source command table has no matching
-Up–Down–Square command. It is off by default; gameplay resets/presets turn it off,
-visual presets leave it alone, and Gaisen savestates/rewind retain it. Enabling it
-disables ordinary input recording and TRIAL records.
+In native T2, the same option selects the authored backward-dodge backslash
+without requiring the dodge first. Rikimaru, Ayame and Tatsumaru retain their
+own registered motion, contacts and finishing turn. Hold Back without another
+direction, guard or crouch; missing backslash registrations keep the original
+attack. It also works on T1 stages using native T2 rules. The option is off by
+default; gameplay resets/presets turn it off, visual presets leave it alone, and
+savestates/rewind in both games retain it. Enabling it disables Gaisen ordinary
+input recording and TRIAL records.
 
 **Movement → R1 guard / dash / roll** is an optional control scheme. Hold the R1
 binding to stand and block frontal melee hits; press a direction while holding

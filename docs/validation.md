@@ -1578,7 +1578,8 @@ The existing T2 importer maps `0x712` to authored T2 action `0x913`.
 
 Native T2 JP tables at `GAME.EXE` `80083410`/`800834b0` contain directional double
 taps and forward-plus-attack, but no Up–Down–Square command. Its controllers remain
-unchanged and the shortcut row explains that it is unavailable there. Provenance:
+unchanged when the shortcut is off. Native T2's separate optional entry is
+described below. Provenance:
 read-only `tenchu-decomp/disks/tenchu/main.exe`, `src/main.exe/MOTION.C`, and
 `tenchu-2-decomp/discs/jp/game.exe`; existing table parsers/action maps are reused.
 
@@ -1588,6 +1589,31 @@ exercise held backward movement, unavailable moves and NPC/crouch/guard/dash/
 air/script exclusions, plus committed attack/jump/injury actions. Imported
 movesets run on both T1 hero bodies with camera-relative Back at four view angles.
 These are isolated optional-control checks, not ordinary-play recordings.
+
+## Optional native T2 Back + attack backslash
+
+The existing default-off preference selects action `0x913` from armed, grounded
+standing/turning/moving states, after source stealth eligibility and before the
+existing `start_strike` path. Pure Back plus a fresh attack is required; guard,
+crouch and other directions do not select the shortcut. Source commands, dodges,
+committed actions, optional unarmed attacks, scripted input and absent motion
+registrations retain their previous selection. No motion, root-motion commit,
+hit window, damage, half-turn or RNG routine is replaced.
+
+JP and Europe retail command tables are identical at this boundary. The
+executables differ in attack selection: JP selects `0x913` from pending backward
+dodge `0x112`, while Europe checks held Down after the side directions. This
+confirms the regional selector difference for SLPS-03040 and SLES-02452; it is
+not a verification of every Western edition or ordinary play.
+
+Disc-backed optional-mode fixtures compare the shortcut's entry and 100-tick
+continuation with the source backward-dodge attack on all three heroes, including
+world state, active contacts, finishing turn and RNG. Further cases cover free
+standing/turning/moving input, conflicting buttons, committed actions, missing
+registrations and disabled/input-gated contexts. Existing host fixtures cover
+native/imported-stage configuration, saved preferences and rewind. The runtime
+flag is not added to serialized World layouts: the already-saved preference is
+restored before the host's next logic tick. No ordinary-play parity is claimed.
 
 ## Menu confirm/back conventions
 

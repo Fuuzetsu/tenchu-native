@@ -108,6 +108,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             multi_target_attacks: true,
             full_enemy_melee_damage: true,
             attack_assist: true,
+            back_special: true,
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
                 maximum: 200,
@@ -172,6 +173,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             settings.multi_target_attacks = false;
             settings.full_enemy_melee_damage = false;
             settings.attack_assist = false;
+            settings.back_special = false;
             settings.damage_escalation = Default::default();
             settings.behavior_profiles = Default::default();
             settings.reinforcement_call = Default::default();
@@ -192,6 +194,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             assert!(settings.multi_target_attacks);
             assert!(settings.full_enemy_melee_damage);
             assert!(settings.attack_assist);
+            assert!(settings.back_special);
             assert_eq!(settings.damage_escalation.increment, 50);
             assert_eq!(settings.damage_escalation.maximum, 200);
             assert!(settings.behavior_profiles.enabled);
@@ -205,6 +208,10 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
                 settings.reinforcement_call.random && settings.reinforcement_call.witnessed_kills
             );
             assert_eq!(settings.reinforcement_limit, 70);
+            playback.configure(&settings).unwrap();
+            if let Content::Gameplay(session) = &playback.content {
+                assert!(session.world.controls.back_special);
+            }
             assert_eq!(geometry(&playback), pointers, "scene geometry was replaced");
             assert!(
                 postcard::to_allocvec(&snapshot(&playback, &drawing, &settings, &tools).unwrap())

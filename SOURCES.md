@@ -1,5 +1,35 @@
 # Source provenance
 
+## Optional native T2 Back + attack backslash (2026-12-02)
+
+Read-only `tenchu-2-decomp` revision
+`dcfba0bc1bcefd30f4957e0506a773d81c342998` supplies the behavior reference:
+`src/shared/actor_attack_start.inc::StartCurrentActorAttack` (SHA-256
+`525597b9f445790e521f97af8e168452e63c089ce89ff3b5e075b8bf18a2f90f`)
+selects `0x913` from pending backward dodge `0x112`, after stealth, drawing,
+airborne and crouched cases. `actor_attack.inc` (SHA-256
+`528117bdd1d20bc14b97c756dfe7d0584831d102465f655696633e721d3db68d`)
+retains the finishing 2048-unit turn. Existing native scalar entry, motion,
+collision and attack code is reused without copying another state architecture.
+
+Verified local retail GAME.EXE hashes: Japan SLPS-03040
+`3bbc636c1d18dba2827b61dab84ae247218d7073eab7482ce382d15402dd829b`,
+Europe SLES-02452
+`55151e486984c1794ce4f48ab7e91b2d3a5b1abeb7a30ab8d1b326b2606d5422`.
+Their standing/crouch/jump command tables match at JP
+`80083410/80083460/800834b0` and EU `800814e0/80081530/80081580`.
+The JP selector at `800235b4` compares pending action `0x112`; the EU selector
+at `80022ee8` tests held Down before selecting `0x913`. This optional shortcut
+uses the active registry's existing attack, including clips `0x6d`, `0x4d3`
+and `0x4c1` on the three JP heroes. Retail assets remain loaded from the user's
+disc; no binary or extracted asset is committed.
+
+The T1 decomp's `MOTION.C`, research `input_fsm/rules.rs` and viewer
+`weapons.rs` were reviewed as read-only references for the existing Gaisen
+shortcut and drawn equipment. Gaisen selection remains unchanged. The shared
+Movement setting is reused; graphical presets and the demo catalog retain their
+defaults because this is an optional control change, not a rendering feature.
+
 ## Independently selected Hanbe and Izayoi swords (2026-12-02)
 
 Read-only review of `tenchu-decomp/src/main.exe/APPEAR.C:SetupWeapon` and

@@ -72,6 +72,68 @@ fn unarmed_guard_menu_is_independent_persisted_and_resettable() {
 }
 
 #[test]
+fn native_back_special_menu_persists_and_ignores_visual_presets() {
+    let mut settings: Settings = serde_json::from_str("{}").unwrap();
+    assert!(!settings.back_special);
+    assert!(Runtime::Tenchu2.unavailable(Item::BackSpecial).is_none());
+    let mut menu = Menu::default();
+    let mut edit = |settings: &mut Settings, edit| {
+        menu.apply(
+            edit,
+            &mut State {
+                settings,
+                paused: &mut true,
+                controls: &mut Controls::default(),
+                presets: &mut Manager::new(
+                    std::env::temp_dir().join("tenchu-native-back-special.json"),
+                ),
+                lights: 0,
+                samples: &[1],
+                models: None,
+            },
+            &mut Action::default(),
+        );
+        assert!(menu.panel.notice.is_empty());
+    };
+    edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
+    assert!(settings.back_special);
+    settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+    for preset in [
+        0,
+        settings::presets::MODERN_HIGH,
+        settings::presets::MODERN_ULTRA,
+    ] {
+        settings.set_visual_preset(preset);
+        assert!(settings.back_special);
+    }
+    settings.retro = true;
+    assert!(settings.rendering().back_special);
+    edit(&mut settings, Edit::Reset(Item::BackSpecial));
+    assert!(!settings.back_special);
+    edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
+    edit(&mut settings, Edit::Change(Item::ResetTweaks, 1));
+    assert!(!settings.back_special);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC and Japanese TENCHU2_DISC; native and imported stages receive the live shortcut preference without resetting the world"]
+fn native_back_special_configuration_preserves_both_stage_hosts() {
+    for imported in [false, true] {
+        let mut playback = playback(imported);
+        let mut settings = Settings::default();
+        playback.configure(&settings).unwrap();
+        let before = postcard::to_allocvec(&session(&playback.content).world).unwrap();
+        for enabled in [true, false] {
+            settings.back_special = enabled;
+            playback.configure(&settings).unwrap();
+            let world = &session(&playback.content).world;
+            assert_eq!(world.controls.back_special, enabled);
+            assert!(postcard::to_allocvec(world).unwrap() == before);
+        }
+    }
+}
+
+#[test]
 fn native_gameplay_presets_reject_unavailable_scenes_before_editing() {
     let mut menu = Menu::default();
     menu.tools.debug.speed = 200;

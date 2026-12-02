@@ -196,9 +196,6 @@ impl Runtime {
             DoubleGuard => Some(
                 "This optional draw/stow toggle is for Gaisen. Native T2 retains its original double-guard stow command, including its character and story restrictions.",
             ),
-            BackSpecial => Some(
-                "This shortcuts Gaisen's Up–Down–Square command, including imported movesets with that action. Native T2 has no equivalent command; its original attacks and controls remain unchanged.",
-            ),
             GuardControls => Some(
                 "Native T2 already has its original guard/dodge stance. Use Shift / Circle action to choose Circle or R1; this extra T1 R1 controller does not apply.",
             ),
@@ -233,7 +230,7 @@ impl Runtime {
             | ActorPosition | PickActorPosition | MoveActor | RemoveActor | SpawnActor => None,
             MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
-            | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold => None,
+            | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial => None,
             Sheathing | UnarmedAttacks | UnarmedStyle | HeroUnarmedStyle(_) | UnarmedGuard
             | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
             Dismemberment | HeadRest | SaExecutionScene | SeverStealth | SeverDive | SeverArms

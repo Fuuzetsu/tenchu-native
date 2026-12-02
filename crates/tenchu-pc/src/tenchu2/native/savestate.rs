@@ -213,6 +213,7 @@ fn restore_snapshot(
     settings.full_enemy_melee_damage = saved.preferences.full_enemy_melee_damage;
     settings.attack_assist = saved.preferences.attack_assist;
     settings.unarmed_guard = saved.preferences.unarmed_guard;
+    settings.back_special = saved.preferences.back_special;
     settings.damage_escalation = saved.preferences.damage_escalation;
     settings.behavior_profiles = saved.preferences.behavior_profiles;
     settings.reinforcement_call = saved.preferences.reinforcement_call;

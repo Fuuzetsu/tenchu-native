@@ -1,4 +1,5 @@
 use super::*;
+use crate::tenchu2::input::{CROUCH, DOWN, GUARD, LEFT, RIGHT, UP};
 
 impl<E: Events> Context<'_, E> {
     pub(super) fn unarmed_input(&self, actor: &Actor) -> bool {
@@ -45,6 +46,28 @@ impl<E: Events> Context<'_, E> {
                     attack.start = AttackStart::None;
                 }
             }
+        }
+        if self.controls.back_special
+            && self.index == self.player
+            && self.enabled
+            && self.input_allowed
+            && *self.script == 0
+            && !matches!(self.camera.mode, 6 | 20)
+            && actor.weapon_drawn()
+            && actor.flags & crate::tenchu2::physics::FALLING == 0
+            && matches!(actor.motion.action, 0..=4 | 0x100..=0x104)
+            && matches!(request.action, 0..=4 | 0x100..=0x104)
+            && held & (UP | DOWN | LEFT | RIGHT | GUARD | CROUCH) == DOWN
+            && matches!(attack.start, AttackStart::Strike { .. })
+            && resources
+                .registry
+                .clip(actor.definition_kind(), 0x913)
+                .is_some_and(|clip| resources.clips.contains_key(&clip))
+        {
+            attack.start = AttackStart::Strike {
+                action: 0x913,
+                velocity: Velocity::Motion,
+            };
         }
         if attack.draw_weapon {
             self.weapon(actor, WeaponMode::Draw, resources)?;

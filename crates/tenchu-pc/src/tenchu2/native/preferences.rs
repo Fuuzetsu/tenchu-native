@@ -816,6 +816,10 @@ impl Menu {
                             state.settings.unarmed_guard = Settings::default().unarmed_guard;
                             Ok(())
                         }
+                        Item::BackSpecial => {
+                            state.settings.back_special = Settings::default().back_special;
+                            Ok(())
+                        }
                         Item::UnarmedAttacks => {
                             state.settings.sheathing.unarmed =
                                 Settings::default().sheathing.unarmed;
@@ -938,6 +942,10 @@ impl Menu {
                         }
                         Item::UnarmedGuard => {
                             state.settings.unarmed_guard = !state.settings.unarmed_guard;
+                            Ok(())
+                        }
+                        Item::BackSpecial => {
+                            state.settings.back_special = !state.settings.back_special;
                             Ok(())
                         }
                         Item::UnarmedAttacks => {

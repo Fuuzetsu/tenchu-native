@@ -156,6 +156,7 @@ impl<S: ReadAt> Playback<S> {
             session.world.controls.full_enemy_melee_damage = settings.full_enemy_melee_damage;
             session.world.controls.attack_assist = settings.attack_assist;
             session.world.controls.unarmed_guard = settings.unarmed_guard;
+            session.world.controls.back_special = settings.back_special;
             session.world.controls.dismemberment = settings.dismemberment;
             if let Some(scene) = &mut session.gaisen {
                 scene.director.source.combat.dismemberment = settings.dismemberment;

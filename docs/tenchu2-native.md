@@ -401,6 +401,16 @@ It leaves weapons stowed and offers no protection from rear hits or projectiles.
 It works independently of the Draw / sheathe and Unarmed attacks options, is
 saved with gameplay preferences, and is off by default. Gameplay resets/presets
 turn it off; graphical presets leave it unchanged.
+**Movement → Back + attack special** optionally selects the active moveset's
+backward-dodge backslash by holding Back and pressing attack from a free standing
+or moving stance with weapons drawn. No dodge is required. All three native
+heroes use their authored attack and finishing turn; movesets without that
+registration retain their original attack. Back is character-relative after
+camera-relative mapping and must be held without another direction, guard or
+crouch. Stealth attacks, guard dodges, crouching, sheathed attacks and committed
+actions keep their source priority. The option is off by default and retained in
+savestates/rewind, including T1 stages under native T2 rules. Gameplay resets turn
+it off; Original and Modern graphics presets leave it alone.
 **Start aiming toward camera** turns the player and seeds the vertical angle when
 starting grapple, shuriken/blowgun aim or look. Subsequent aiming adjustments use
 the source controls; both sticks can adjust aim. Disable camera-relative controls

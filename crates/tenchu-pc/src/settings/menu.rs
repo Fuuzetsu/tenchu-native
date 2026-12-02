@@ -710,7 +710,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::BackSpecial,
                 "Back + attack special",
                 on(s.back_special),
-                "In Gaisen, hold Back and press attack with weapons drawn to use the selected moveset's original Up–Down–Square special. Replaces normal Back + attack behavior while standing or moving on the ground; unsupported movesets keep their original Back input. Guard dodges, crouching, stealth kills and committed actions retain priority. Back is relative to the character after camera-relative mapping. Native T2 keeps its source commands. Off by default; disables input recording and TRIAL records.",
+                "Hold Back and press attack with weapons drawn while standing or moving on the ground. Gaisen uses the selected moveset's original Up–Down–Square special; native T2 uses its backward-dodge backslash without requiring the dodge. Unsupported movesets retain their original attack. Native T2 requires Back without another direction, guard or crouch. Guard dodges, crouching, stealth kills and committed actions retain priority. Back is relative to the character after camera-relative mapping. Off preserves source controls; disables T1 input recording and TRIAL records.",
             ),
             (
                 Item::CameraRelative,

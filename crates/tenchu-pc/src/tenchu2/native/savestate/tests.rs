@@ -129,6 +129,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
             full_enemy_melee_damage: true,
             attack_assist: true,
             unarmed_guard: true,
+            back_special: true,
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
                 maximum: 200,
@@ -221,6 +222,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
         assert!(current.full_enemy_melee_damage);
         assert!(current.attack_assist);
         assert!(current.unarmed_guard);
+        assert!(current.back_special);
         assert_eq!(current.damage_escalation, settings.damage_escalation);
         assert_eq!(current.behavior_profiles, settings.behavior_profiles);
         assert_eq!(current.reinforcement_call, settings.reinforcement_call);
@@ -231,6 +233,9 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
         assert!(restored_tools.debug.actors_edited && !restored_tools.debug.click_kill);
         assert_eq!(restored_tools.debug.state_slot, 4);
         restored.configure(&current).unwrap();
+        if let Content::Gameplay(session) = &restored.content {
+            assert!(session.world.controls.back_special);
+        }
         assert!(restored.capture_state().unwrap() == source);
         restored_drawing
             .update(

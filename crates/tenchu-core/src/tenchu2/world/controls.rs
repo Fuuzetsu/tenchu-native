@@ -51,6 +51,9 @@ pub struct Controls {
     pub multi_target_attacks: bool,
     pub full_enemy_melee_damage: bool,
     pub attack_assist: bool,
+    /// Restored from the host's saved preferences before the next logic tick.
+    #[serde(skip)]
+    pub back_special: bool,
 }
 
 impl Default for Controls {
@@ -77,6 +80,7 @@ impl Default for Controls {
             multi_target_attacks: false,
             full_enemy_melee_damage: false,
             attack_assist: false,
+            back_special: false,
         }
     }
 }

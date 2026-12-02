@@ -26,6 +26,8 @@ use tenchu_core::{
 };
 
 #[cfg(test)]
+mod back_special_tests;
+#[cfg(test)]
 mod behavior_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod benchmark;

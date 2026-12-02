@@ -760,7 +760,10 @@ impl Application {
             if let Some(enabled) = action.english_cinematics {
                 self.menu
                     .notice(match self.session.set_english_cinematics(enabled) {
-                        Ok(()) => "Cutscene language saved; applies to the next 3D scene.".into(),
+                        Ok(()) => {
+                            "Cutscene language saved; applies to the next scene or campaign movie."
+                                .into()
+                        }
                         Err(error) => error,
                     });
             }

@@ -1,5 +1,38 @@
 # Source provenance
 
+## European campaign movies (2026-12-03)
+
+The user's hash-verified European `GAME.EXE` has the campaign movie frame table
+at `0x80083c60`, referenced by its `RunMovieSequence` at `0x80061b60`.
+The read-only Japanese `tenchu-2-decomp` `src/game.exe/movie_sequence.c` remains
+the reference for the existing default path (`0x8006320c`, table `0x80085ba0`),
+reviewed at revision `2e2218f30a5383eb437b344f54d5cdbc52e03974`.
+The European instructions confirm the same final-frame-minus-three cutoff;
+its regional confirm bit differs, so optional English presentation deliberately
+keeps the active Japanese campaign's existing skip/quit controls.
+
+All ten campaign STR files have consecutive frame numbers at a nominal ten CD
+sectors per Japanese frame and nine per European frame. When a European frame
+start collides with an XA sector, its header occupies the following sector;
+the next frame returns to its nominal position without cumulative drift. Every
+shifted header is checked against that preceding XA sector. Decoded audio and
+complete file extents independently confirm the 150-sector/second cadence. Playback uses that encoded cadence on the host's unchanged 30 Hz clock:
+15 frames/second for JP and 50/3 for EU. The 25 Hz in-engine scene clock does not
+apply to STR movies. No renderer costs or dropped presentation frames determine
+movie progression. Original title movies retain their original path and cadence.
+
+The existing portable STR/MDEC and XA decoders read the whole selected regional
+movie, retaining its 320×240 JP or 320×256 PAL decoded image in the existing
+4:3 movie viewport. Its open disc handle remains attached for the movie's lifetime; changing
+preferences or removing the remembered path cannot splice Japanese sectors into
+an active European stream. Missing/unreadable European resources fall back on
+load. Movies already sit outside savestate/rewind coverage, so checkpoint schemas
+are unchanged. Asset fixtures inspect every frame-start header and decoded XA
+extent; host fixtures compare every decoded frame of movie 1 in both regions,
+original cutoffs, PCM source identity, live preference/disc-list changes,
+next-sequence transitions, elapsed audio seek position and held/skip/quit inputs.
+These checks do not claim hardware pixel parity or ordinary-play validation.
+
 ## Optional European English cinematics (2026-12-03)
 
 This extends the existing EU Toda event importer to the 141 event IDs reachable
@@ -11,7 +44,7 @@ have equal wall durations at 30/25 Hz, and only two camera tracks are identical.
 Consequently the option uses the complete EU scene and its own XA descriptor,
 rather than stretching English dialogue over Japanese tracks. EU scripts have
 zero caption commands/text offsets; JP has 1,339 captions across 133 of these
-scenes. English subtitles, movies and training dialogue are not supplied.
+scenes. English subtitles and chapter/prologue/training dialogue are not supplied.
 
 Read-only `tenchu-2-decomp` revision
 `cb50ec5389466a2ae97ea638f875da8720c42f5d` supplies the existing scalar story

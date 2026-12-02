@@ -478,9 +478,10 @@ impl<S: ReadAt> Playback<S> {
                 Kind::Introduction => Content::Introduction(Box::new(
                     super::film::Introduction::load(&self.disc, descriptor.resource)?,
                 )),
-                Kind::Movie => Content::Movie(Box::new(super::film::Movie::load(
+                Kind::Movie => Content::Movie(Box::new(super::film::Movie::load_preferred(
                     &self.disc,
                     descriptor.resource,
+                    self.english_cinematics,
                 )?)),
             };
         self.generation += 1;

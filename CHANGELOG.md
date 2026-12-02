@@ -20,12 +20,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   Short files loop and long files stop at the source endpoint. Live edits and
   restored saves use the current local selection at the existing cue position;
   restoring disc sound keeps that position. Save formats remain unchanged.
-- Add **F1 → Tenchu 2 → 3D cutscene language** to play English dialogue from
+- Add **F1 → Tenchu 2 → Cutscene language** to play English dialogue from
   your connected European disc during the Japanese native campaign. Use each
   complete European scene, with its authored camera, regional edits and 25 Hz
   timing; retain Japanese as the default and missing-disc fallback. The next
   scene uses the current preference, while saved scenes retain their edition.
-  English subtitles, movies and training narration remain unsupported.
+  Campaign movies also use the complete European video and audio at their encoded
+  timing. The active movie retains its source when the preference changes.
+  English subtitles and chapter/prologue/training narration remain unsupported;
+  title/attract movies retain the Japanese source.
 
 - Add independent optional native T2 head-removal chances for Rikimaru's left,
   Ayame's falling, and Tatsumaru's left/front executions under **F1 → Persistent

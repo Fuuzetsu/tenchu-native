@@ -48,7 +48,10 @@ pub struct Movie {
     pub finished: bool,
     pub quit: bool,
     stream: Option<tenchu_assets::movie::Stream>,
+    source: Option<Disc<crate::source::DiscSource>>,
     last_frame: u32,
+    sectors_per_frame: u32,
+    clock: u32,
     ticks: u32,
     previous: u16,
 }
@@ -66,6 +69,24 @@ impl Movie {
         Self::open(disc, descriptor)
     }
 
+    pub fn load_preferred(disc: &Disc<impl ReadAt>, resource: u16, english: bool) -> Result<Self> {
+        if english
+            && let Some(europe) =
+                crate::tenchu2::discs::open(tenchu_assets::tenchu2::Edition::Europe)
+        {
+            match Self::load(&europe, resource) {
+                Ok(mut movie) => {
+                    movie.source = Some(europe);
+                    return Ok(movie);
+                }
+                Err(error) => {
+                    eprintln!("European movie {resource} unavailable; using Japanese: {error}");
+                }
+            }
+        }
+        Self::load(disc, resource)
+    }
+
     pub fn title(disc: &Disc<impl ReadAt>, opening: bool) -> Result<Self> {
         let mut movie = Self::open(disc, Some(frontend::Movie::title(disc, opening)?))?;
         movie.previous = u16::MAX;
@@ -79,18 +100,20 @@ impl Movie {
             finished: descriptor.is_none(),
             quit: false,
             stream: None,
+            source: None,
             last_frame: 0,
+            sectors_per_frame: 10,
+            clock: 0,
             ticks: 0,
             previous: 0,
         };
         if let Some(descriptor) = descriptor {
             let mut stream = tenchu_assets::movie::Stream::open(disc, &descriptor.audio.path)?;
-            movie.frame = Some(Arc::new(
-                stream.next(disc)?.ok_or("Empty Japanese Tenchu 2 movie")?,
-            ));
+            movie.frame = Some(Arc::new(stream.next(disc)?.ok_or("Empty Tenchu 2 movie")?));
             movie.audio = Some(Arc::new(Clip::load(disc, &descriptor.audio)?));
             movie.stream = Some(stream);
             movie.last_frame = descriptor.last_frame;
+            movie.sectors_per_frame = descriptor.sectors_per_frame;
         }
         Ok(movie)
     }
@@ -108,19 +131,26 @@ impl Movie {
         self.finished |= self.quit || (self.previous == 0 && matches!(buttons, 8 | 0x2000));
         self.previous = buttons;
         self.ticks += 1;
-        if !self.finished && self.ticks.is_multiple_of(2) {
-            let frame = self
-                .stream
-                .as_mut()
-                .unwrap()
-                .next(disc)?
-                .ok_or("Japanese Tenchu 2 movie ended before its final frame")?;
+        // STR interleaving carries 150 sectors/second, independently of game-region ticks.
+        self.clock += 150;
+        if !self.finished && self.clock >= self.sectors_per_frame * 30 {
+            self.clock -= self.sectors_per_frame * 30;
+            let stream = self.stream.as_mut().unwrap();
+            let frame = if let Some(source) = &self.source {
+                stream.next(source)
+            } else {
+                stream.next(disc)
+            }?
+            .ok_or("Tenchu 2 movie ended before its final frame")?;
             self.finished = frame.number >= self.last_frame;
             self.frame = Some(Arc::new(frame));
         }
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 pub struct Prologue {
     pub resources: frontend::Prologue,

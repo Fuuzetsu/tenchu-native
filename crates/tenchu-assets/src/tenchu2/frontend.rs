@@ -105,6 +105,7 @@ impl Introduction {
 pub struct Movie {
     pub audio: Track,
     pub last_frame: u32,
+    pub sectors_per_frame: u32,
 }
 
 impl Movie {
@@ -126,21 +127,26 @@ impl Movie {
                 repeat: false,
             },
             last_frame,
+            sectors_per_frame: 10,
         })
     }
 
     pub fn load(disc: &Disc<impl ReadAt>, resource: u16) -> Result<Option<Self>> {
         let (edition, bytes) = executable(disc)?;
-        if edition != Edition::Japan || resource > 12 {
-            return Err("Unsupported Japanese Tenchu 2 movie".into());
+        if resource > 12 {
+            return Err("Unsupported Tenchu 2 movie".into());
         }
         let exe = Executable::new(&bytes)?;
-        let last_frame = u32_le(exe.bytes(0x80085ba0 + u32::from(resource) * 4, 4)?, 0)?;
+        let (table, sectors_per_frame) = match edition {
+            Edition::Japan => (0x80085ba0, 10),
+            Edition::Europe => (0x80083c60, 9),
+        };
+        let last_frame = u32_le(exe.bytes(table + u32::from(resource) * 4, 4)?, 0)?;
         if last_frame == 0 {
             return Ok(None);
         }
         if !(3..=15000).contains(&last_frame) {
-            return Err("Invalid Japanese Tenchu 2 movie length".into());
+            return Err("Invalid Tenchu 2 movie length".into());
         }
         let path = format!("TENCHU2/MOVIE/MOV{resource:02}S.STR");
         let file = disc.find(&path)?;
@@ -153,6 +159,7 @@ impl Movie {
                 repeat: false,
             },
             last_frame,
+            sectors_per_frame,
         }))
     }
 }

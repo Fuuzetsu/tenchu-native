@@ -23,8 +23,8 @@ now use the native JP runtime. The sequence determines the original player and
 cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
-**F1 → Tenchu 2 → 3D cutscene language** selects **Japanese · Original** or
-**English · Europe** for the next 3D scene. Connect your own European English
+**F1 → Tenchu 2 → Cutscene language** selects **Japanese · Original** or
+**English · Europe** for the next 3D scene or campaign movie. Connect your own European English
 disc through F6 first; both discs remain remembered. English uses the complete
 European scene, including its camera, facial animation, dialogue, regional edits
 and 25 Hz timing. This includes the uncensored Toda execution. Scene effects can
@@ -35,10 +35,16 @@ back to Japanese if the European disc or scene cannot be loaded. Restoring a
 saved European scene requires that disc, preserving its exact tracks and audio
 position even if the current language preference has changed.
 
+Campaign movies use the complete European video and audio at their encoded
+cadence, including endings. The active movie retains its source if the preference
+changes or the disc is removed from the connected list. Start/Circle and
+Start+Select retain the Japanese campaign controls; the next scene follows the
+Japanese campaign sequence.
+
 European scenes contain no subtitle text. English subtitles and timed Japanese
-captions over English scenes are not included. Opening/ending movies, training
-narration and gameplay voices still use their existing settings and disc. No
-game dialogue is bundled. Native T2 demo playback remains pending; the language
+captions over English scenes are not included. Title/attract movies and chapter,
+prologue and training narration retain the Japanese source. Gameplay voices use
+their separate setting. No game dialogue is bundled. Native T2 demo playback remains pending; the language
 choice is available in the native F1 menu, including the title screen.
 
 **F1 → Tenchu 2 → Difficulty** shows the current **Easy / Normal / Hard** choice
@@ -504,7 +510,7 @@ European T2 disc through **F6 → Connect another disc…**, then start Japanese
 native play and enable the option before the scene. Both discs stay remembered.
 The option uses the complete EU event with English audio, no Japanese captions
 and its original 25 Hz scene timing. Gameplay and the rest of the campaign retain
-the Japanese source and 30 Hz updates when **3D cutscene language** is Japanese.
+the Japanese source and 30 Hz updates when **Cutscene language** is Japanese.
 The English language option already selects this regional event. The execution
 option starts off, and an unconnected
 or moved EU disc keeps the Japanese scene. Restoring an EU-scene checkpoint in

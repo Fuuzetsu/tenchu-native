@@ -1844,7 +1844,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
         Page::General => vec![
             (
                 Item::SubtitleLanguage,
-                "Subtitle language (T1)",
+                "Subtitle language",
                 match s.subtitle_language {
                     None => "Follow game language",
                     Some(tenchu_assets::script::Language::English) => "English",
@@ -1853,7 +1853,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Some(tenchu_assets::script::Language::Japanese) => "Japanese",
                 }
                 .into(),
-                "Choose T1 cinematic subtitles independently of the game's Language option, which keeps selecting dialogue audio and scene/camera presentation. Uses the selected subtitle script's own timing and readable text. Follow game language preserves the linked original behavior. Also applies to movies and T1 scenes imported into T2; native T2 JP only has Japanese subtitles.",
+                "Choose T1 cinematic subtitles independently of dialogue audio and scene/camera presentation, including movies and T1 scenes imported into T2. Follow game language preserves their original linked behavior. Native T2 training uses Japanese instructions by default; English uses instruction artwork from your connected European T2 disc, falling back to Japanese if unavailable. Training narration stays Japanese; other subtitle choices also use Japanese there. Native T2 cinematic subtitles remain Japanese-only.",
             ),
             (
                 Item::MenuButtons,

@@ -49,6 +49,7 @@ pub(super) mod state;
 mod story;
 #[cfg(test)]
 mod tests;
+mod tutorial;
 #[cfg(test)]
 pub(super) use tests::capture_stealth_heads;
 #[cfg(test)]
@@ -64,6 +65,7 @@ pub struct Drawing {
     terrain: scenery::Terrain,
     motion: crate::visuals::motion::Motion,
     wounds: wounds::Wounds,
+    tutorial: tutorial::Drawing,
     scene: SceneDrawing,
     view: Matrix,
     pub camera: Option<crate::debug::camera::Camera>,
@@ -179,6 +181,7 @@ impl Drawing {
             terrain: Default::default(),
             motion: Default::default(),
             wounds: Default::default(),
+            tutorial: tutorial::Drawing::new(session.training_captions.as_ref(), renderer),
             scene: SceneDrawing::new(geometry, renderer, &session.assets.level),
             view: session.world.camera.view,
             show_hud: true,
@@ -330,9 +333,13 @@ impl Drawing {
             .as_ref()
             .map_or(session.world.camera.view, |frame| frame.view);
         #[cfg(not(target_arch = "wasm32"))]
-        let ambient = self.ambient(session, renderer, view)?;
+        let mut ambient = self.ambient(session, renderer, view)?;
         #[cfg(target_arch = "wasm32")]
-        let ambient = Vec::new();
+        let mut ambient = Vec::new();
+        if self.show_hud {
+            self.tutorial
+                .append(&mut ambient, session, self.subtitle_language, renderer);
+        }
         let cached_terrain =
             !graphics.fog && !debug.is_some_and(|debug| debug.collision_only && !debug.photo_mode);
         if cached_terrain {

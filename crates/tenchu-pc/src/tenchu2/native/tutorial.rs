@@ -58,6 +58,15 @@ impl Training {
     }
 }
 impl Session {
+    pub(super) fn load_training_captions(&mut self, disc: &Disc<impl ReadAt>) -> Result<()> {
+        if self.world.tutorial.is_some() && self.training_captions.is_none() {
+            self.training_captions = Some(Arc::new(
+                tenchu_assets::tenchu2::tutorial::captions::Captions::load(disc)?,
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn training_audio_pending(&self) -> bool {
         self.world.tutorial.is_some()
             && self

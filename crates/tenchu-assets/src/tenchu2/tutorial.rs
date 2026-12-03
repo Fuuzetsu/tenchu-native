@@ -4,6 +4,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod captions;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Lesson {
     pub position: [i16; 3],

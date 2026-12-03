@@ -52,6 +52,15 @@ training narration retain the Japanese source. Gameplay voices use
 their separate setting. No game dialogue is bundled. Native T2 demo playback remains pending; the language
 choice is available in the native F1 menu, including the title screen.
 
+Training displays the original Japanese instruction artwork. Select
+**F1 → General → Subtitle language → English** to display English instructions
+from your connected European T2 disc. Missing or unreadable English resources,
+**Follow game language**, and other subtitle languages use Japanese instructions.
+This setting is independent of cutscene and player voices; training narration,
+lesson timing, controls and progress retain the Japanese rules. Instruction
+artwork uses the original control symbols, including with remapped controls.
+The current instruction survives saves and rewind without a save-format change.
+
 **F1 → Tenchu 2 → Difficulty** shows the current **Easy / Normal / Hard** choice
 and changes it during gameplay, title/mission/equipment menus or cutscenes.
 **Normal** is the default; F6 and explicit launch arguments can choose another

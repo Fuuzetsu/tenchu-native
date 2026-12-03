@@ -4800,3 +4800,46 @@ cover held/released skip input, the absence of the gameplay quit chord here,
 missing-disc fallback and the existing title→campaign/options/editor transitions.
 Captures are private decoded presentation frames, not ordinary-play validation.
 Original/Modern High/Ultra and the demo catalog remain independent of language.
+
+### Native training instruction artwork (2026-12-03)
+
+Read-only `tenchu-2-decomp` revision
+`958e62f92af31a884e46335ec0e0decefa4c88c5`,
+`src/game/datamng.bin/training.c::UpdateMissionTraining` (`800d202c`),
+establishes Japanese caption selection, source sprite geometry and update order.
+The owned JP `DATAMNG.BIN` caption rows start at offset `8758`; direct European
+instruction inspection uses base `800ce598`, row offset `818c`, setup
+`800cfd30..800cfe20`, caption copy `800d0238..800d0320`, and draw `800d0808`.
+Both regions load `tuto1.tim`, `tuto2r.tim` and `tuto2a.tim` from their game image
+volume. The port reads those resources from the user's discs; none are bundled.
+
+Japanese sheets contain 18 main and 7 hero rows of 13 pixels; European sheets
+contain 23 main and 9 hero rows of 10 pixels. The hero sheet follows the source
+campaign character. Source caption image/line metadata supplies every crop.
+The source Y anchors (-80 Japanese, -88 European) both place the sprite at
+screen Y=40 in their respective 240/256-pixel viewports. English captions over
+the retained Japanese gameplay viewport therefore use -80 with the European
+single-row pivot of 5; multiline captions keep that pivot.
+
+The visible instruction is reconstructed from the existing saved spoken lesson
+cue, not the next lesson or current XA request. This preserves the old caption
+on an advance update and through shuriken reminders. Entry, exit and blank rows
+draw no caption. Runtime resources and GPU materials are cached outside saved
+state; restoration reloads the original sheets without changing checkpoint
+bytes. Explicit English subtitle selection loads the European sheets, falling
+back to Japanese when unavailable. Other subtitle choices use Japanese here.
+The existing regional texture decoder preserves source transparency.
+
+All 27 regional rows and both heroes are checked against source metadata.
+Isolated entry, advance, reminder, exit and save/restore checks preserve lesson
+identity and complete saved bytes. Original and Modern High captures compare
+Japanese, English, absent-European-disc and unsupported-language choices;
+fallback images exactly match Japanese. The existing original-instruction
+training oracle and narration restoration fixtures remain gameplay controls.
+This is presentation validation, not ordinary-play parity. Modern High/Ultra
+and the demo catalog need no new option: language remains independent of presets,
+and Original gains its missing authored instructions.
+
+Training narration remains Japanese. European narration has different durations,
+target positions and special cue mappings; changing PCM alone would change
+lesson deadlines. This caption work does not add English cinematic subtitle text.

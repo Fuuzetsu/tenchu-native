@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restore authored Japanese instructions during native T2 training. Select
+  **F1 → General → Subtitle language → English** to use instruction artwork
+  from your connected European T2 disc, with Japanese as the missing-disc
+  fallback. Narration, lesson timing, controls and saved progress are unchanged.
+
 - Fix custom-model saves and rewind failing to reload when the model pack has
   hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
   and retain authored body-motion regions.

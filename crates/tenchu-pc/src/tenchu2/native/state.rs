@@ -100,6 +100,7 @@ impl Session {
             circle_action,
             gaisen,
             models,
+            training_captions: _,
         } = self;
         State {
             signature: SIGNATURE.into(),
@@ -136,13 +137,19 @@ impl Session {
             saved.restore(&mut scene);
             scene
         });
+        let captions = self.training_captions.clone();
         *self = saved.build(gaisen);
+        self.training_captions = captions;
         Ok(())
     }
 }
 
 impl Owned {
-    pub(super) fn restore(mut self, source: Option<&gaisen::Source>) -> Result<Session> {
+    pub(super) fn restore(
+        mut self,
+        source: Option<&gaisen::Source>,
+        disc: &Disc<impl ReadAt>,
+    ) -> Result<Session> {
         self.validate()?;
         if self.gaisen.is_some() != source.is_some() {
             return Err(
@@ -155,7 +162,9 @@ impl Owned {
             .take()
             .map(|saved| saved.create(source.unwrap()))
             .transpose()?;
-        Ok(self.build(gaisen))
+        let mut session = self.build(gaisen);
+        session.load_training_captions(disc)?;
+        Ok(session)
     }
 
     fn build(self, gaisen: Option<gaisen::Scene>) -> Session {
@@ -185,6 +194,7 @@ impl Owned {
             actor_voices,
             pending,
             training,
+            training_captions: None,
             music,
             interpolation,
             navigation,

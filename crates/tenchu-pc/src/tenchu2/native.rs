@@ -117,6 +117,7 @@ pub struct Session {
     actor_voices: BTreeMap<usize, Option<Arc<VoiceSet>>>,
     pub pending: BTreeSet<String>,
     training: Option<tutorial::Training>,
+    training_captions: Option<Arc<tenchu_assets::tenchu2::tutorial::captions::Captions>>,
     music: music::Music,
     pub interpolation: Option<crate::visuals::interpolation::History>,
     pub navigation: Option<navigation::Input>,
@@ -186,6 +187,7 @@ impl Session {
                 tenchu_assets::tenchu2::tutorial::Tutorial::load(disc)?,
             ));
             session.training = Some(tutorial::Training::default());
+            session.load_training_captions(disc)?;
         }
         Ok(session)
     }
@@ -237,6 +239,7 @@ impl Session {
             actor_voices: BTreeMap::new(),
             pending: BTreeSet::new(),
             training: None,
+            training_captions: None,
             music: Default::default(),
             interpolation: None,
             navigation: None,

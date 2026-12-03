@@ -954,7 +954,7 @@ Japanese subtitles use a bundled
 [replacement font](../crates/tenchu-assets/data/japanese-font/README.md); no BIOS is
 needed. Latin subtitles retain the original disc font.
 
-**F1 → General → Subtitle language (T1)** lets you choose captions separately.
+**F1 → General → Subtitle language** lets you choose captions separately.
 For Japanese dialogue and scenes with English captions, select Japanese in the
 game's Language menu and English in F1. **Follow game language** is the default;
 R on the F1 row restores it. An alternate language uses readable outline text

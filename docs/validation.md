@@ -1772,3 +1772,11 @@ and plays both complete attract chains, comparing source frames/PCM, source
 lifetime, skip controls and return to the unchanged Japanese title menu.
 `TENCHU_TITLE_CAPTURE` optionally writes the final decoded regional frames
 outside Git. This is isolated cinematic playback validation, not ordinary play.
+
+Native training caption checks live in `native::render::tutorial::tests`.
+With owned JP/EU discs they verify all regional caption rows, both hero sheets,
+lesson transitions and serialized-state independence. `TENCHU_MODEL_REVIEW`
+optionally captures Japanese, English and fallback rendering under Original and
+Modern High outside Git. Reuse `training_lessons_match_original_handler` with
+the existing `TENCHU2_TUTORIAL_ORACLE` and the narration save/restore fixture for
+gameplay regression checks. These isolated checks do not establish ordinary play.

@@ -229,7 +229,9 @@ impl<S: ReadAt> Playback<S> {
             }
         } else {
             let content = match content {
-                Scene::Gameplay(session) => Content::Gameplay(Box::new(session.restore(source)?)),
+                Scene::Gameplay(session) => {
+                    Content::Gameplay(Box::new(session.restore(source, &self.disc)?))
+                }
                 Scene::Story(story) => {
                     let story = story.restore(&self.disc, campaign)?;
                     let audio = match &self.content {

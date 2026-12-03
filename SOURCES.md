@@ -4843,3 +4843,36 @@ and Original gains its missing authored instructions.
 Training narration remains Japanese. European narration has different durations,
 target positions and special cue mappings; changing PCM alone would change
 lesson deadlines. This caption work does not add English cinematic subtitle text.
+
+## Modern T1 impact-site blood texture (#63, 2026-12-03)
+
+The Modern hit style suppressed `Graphic::Impact(2)`, replacing its authored
+texture with five small translucent patches. It now retains that source sprite
+with the existing Original HD smoothing, alongside the existing Modern droplets.
+Both the source screen-drawing and world-billboard presentation paths use this
+choice. Original, Original HD and Off retain their previous behavior. No new
+effect, lifetime, RNG call, saved field, damage rule or asset is introduced.
+
+Read-only `tenchu-decomp` revision
+`78c1d9725eb5bd7da87b974ab87a3395f36619d8`, `MOTION.C` damage handling and
+`EFFECT.C::SetImpact`/`DrawImpact`, identifies the hit sprite, source scale,
+rotation and expiry draw. Existing research at
+`05b3cf5a0d0f468f94cc44197bf6e79e8c9dd511`,
+`tools/tenchu-sim/src/effects.rs`, agrees on those source operations. Viewer
+`677cdc1f37710eec17b0479e7714dc3be09f2003`, `src/effects.rs`, independently
+maps impact kind 2 to owned image 12 and decodes the same source geometry.
+These references were inspected without modification; no architecture was copied.
+
+The reporter's linked comparison video (`PyzbHlcMgsw`) supplied accessible public
+storyboard frames for visual review. The older marked screenshot was unavailable
+(HTTP404); the full video stream returned HTTP403. The scoped correction reuses
+the existing Original HD impact shape identified by the follow-up request.
+Matched isolated source-effect captures show the missing texture before and the
+restored burst afterward. The complete source lifetime, expiry, unchanged game
+serialization, disabled/original styles and continued Modern droplets are
+checked. Captures remain outside Git and do not establish ordinary-play parity.
+
+Modern High/Ultra already select Modern hit blood, so they gain the repaired
+burst without new preset values. The existing blood comparison demo description
+and hit-style tooltip now identify it. Later wound spurts, severed bleeding and
+ground stains remain independently selected effects.

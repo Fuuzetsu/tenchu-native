@@ -68,7 +68,11 @@ impl Style {
                 self.blood.ground
             }),
             Graphic::Bleed | Graphic::GunBleed if blood_color(color) => Some(self.blood.hit),
-            Graphic::Impact(2) => Some(self.blood.hit),
+            Graphic::Impact(2) => Some(if self.blood.hit == BloodStyle::Modern {
+                BloodStyle::OriginalHd
+            } else {
+                self.blood.hit
+            }),
             _ => None,
         }
     }

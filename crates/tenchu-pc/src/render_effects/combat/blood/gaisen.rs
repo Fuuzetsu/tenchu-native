@@ -1,4 +1,4 @@
-use super::super::{Painter, noise};
+use super::super::Painter;
 use crate::render_effects::style::blood_color;
 use glam::Vec3;
 use tenchu_core::{effects::Effect, game::Game};
@@ -45,29 +45,6 @@ impl Painter<'_> {
             .draw(self.camera, |center, axes, color| {
                 self.patch(center, axes, color, false, true);
             });
-        }
-        for (index, burst) in crate::visuals::death::blood::billboards(&game.effects, frame)
-            .enumerate()
-            .filter(|(_, b)| matches!(b.graphic, tenchu_core::effects::Graphic::Impact(2)))
-        {
-            let center = Vec3::from(burst.position.map(|v| v as f32).to_array());
-            let size = (burst.scale[0] as f32 / 300.0).clamp(20.0, 90.0);
-            for i in 0..5 {
-                let seed = index as u32 * 31 + i * 7;
-                let offset = self.camera.x_axis * (noise(seed) - 0.5)
-                    + self.camera.y_axis * (noise(seed + 1) - 0.5);
-                self.patch_with_opacity(
-                    center + offset * size * 2.0,
-                    [
-                        self.camera.x_axis * size * 0.45,
-                        self.camera.y_axis * size * 0.6,
-                    ],
-                    [0.38, 0.008, 0.016],
-                    false,
-                    true,
-                    0.4,
-                );
-            }
         }
     }
 }

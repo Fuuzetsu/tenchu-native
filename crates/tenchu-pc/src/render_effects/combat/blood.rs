@@ -2,6 +2,8 @@ use crate::render_mesh::{self, Vertex};
 use glam::{Mat3, Vec3};
 
 mod gaisen;
+#[cfg(test)]
+mod tests;
 
 pub(crate) struct Drop {
     pub position: Vec3,

@@ -1418,7 +1418,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::BloodHit,
                 "Blood spurts on hit",
                 s.graphics.blood.hit.label().into(),
-                "Off, Original, smoother Original HD, or soft Modern droplets. Original HD keeps the retail spatter shapes, colors and timing; gameplay stays unchanged.",
+                "Off, Original, smoother Original HD, or soft Modern droplets. Modern T1 hits retain the textured impact burst at the spray's origin. Original HD keeps the retail spatter shapes, colors and timing; gameplay stays unchanged.",
             ),
             (
                 Item::BloodDrips,

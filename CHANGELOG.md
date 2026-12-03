@@ -10,6 +10,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   from your connected European T2 disc, with Japanese as the missing-disc
   fallback. Narration, lesson timing, controls and saved progress are unchanged.
 
+- Restore the textured burst at the origin of Modern T1 blood spray. Use the
+  authored impact artwork with Original HD smoothing while retaining Modern
+  droplets. Source hit timing, damage and other blood styles are unchanged.
+
 - Fix custom-model saves and rewind failing to reload when the model pack has
   hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
   and retain authored body-motion regions.

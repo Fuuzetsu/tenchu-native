@@ -1,5 +1,29 @@
 # Gameplay validation
 
+Optional native T2 terrain tolerance (#163) uses owned-disc isolated fixtures
+in `native::stealth_terrain_tests`. All three heroes exercise grounded entry at
+height differences from -501 through +501, including the inclusive 500-unit
+limit; water and airborne targets remain ineligible. Native collision sampling
+reproduces interrupted pairs on a slope, a 250-unit step and a blocked corner
+beside a missing-floor boundary. With the option enabled, each consumes all
+6/5/9 rear-execution events and returns to normal terrain movement. Mid-pair
+checkpoints retain the existing anchor; the host save/rewind fixture restores
+the preference before continuing. Lost pairing, water and a 600-unit floor
+change still interrupt. Clear-ground execution traces compare complete serialized
+worlds with the option off/on. The original paired setup/interruption/recovery
+and death/event instruction oracles remain the default-path checks. These are
+controlled optional-mode fixtures, not a retail route or proof that every wall
+configuration has a valid placement. Matched actor-only captures remain outside
+Git under `private/github-issues-20261203/163-terrain`.
+
+The 2026-12-03 T2 limb retest reruns native head/right-forearm/left-forearm
+settling, rear-kill event timing, disabled behavior, cleanup and corrupt-state
+rejection. The GPU restore fixture passes for all three native heroes and an
+imported T1 player body, including finite blood and unchanged redraw state;
+20 captures remain in `private/github-issues-20261203/164-limbs`. These verify
+the existing configured extension. The scoped owned-EU death-handler audit in
+SOURCES.md found no additional severing branch to import.
+
 Temporary blood (#166): the `visuals::blood::fade::tests` checks exercise
 logic-tick expiry, paused redraws, saved/rewound timestamps, retention and Modern
 overrides, Clear blood, and 10,000 insertions under the shared limit. With an

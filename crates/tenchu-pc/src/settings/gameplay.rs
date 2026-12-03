@@ -72,6 +72,7 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
             && !settings.multi_target_attacks
             && !settings.full_enemy_melee_damage
             && !settings.back_special
+            && !settings.native_stealth_terrain
             && (!p.active
                 || (settings.reinforcement_limit == 0
                     && settings.reinforcement_call == Default::default()))

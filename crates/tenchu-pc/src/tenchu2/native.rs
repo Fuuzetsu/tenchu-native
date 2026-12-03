@@ -67,6 +67,8 @@ mod randomizer;
 #[cfg(test)]
 mod sheathing_tests;
 #[cfg(test)]
+mod stealth_terrain_tests;
+#[cfg(test)]
 mod tracking_tests;
 pub(crate) use navigation::Input as NavigationInput;
 #[cfg(not(target_arch = "wasm32"))]

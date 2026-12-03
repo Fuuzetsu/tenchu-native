@@ -2295,6 +2295,23 @@ T1 references do not establish native T2 behavior; no sibling code was imported
 or changed. Original native behavior/runtime instruction comparisons and the
 existing BizHawk input/draw-skip recording remain the default-path checks.
 
+## Optional native T2 paired terrain tolerance
+
+The optional `tenchu2::world::stealth_terrain` policy (#163) is a new bounded
+gameplay extension. Native `control/entry.rs`, `control/stealth.rs`,
+`control/death.rs` and `physics.rs` retain their source algorithms. The wrapper
+reuses native eligibility after bounded dry-ground alignment, and corrects
+modest floor/blocked displacement between native physics and paired control.
+It reuses `StealthSession::origin`; no new checkpoint layout or asset is needed.
+The control is rehydrated from the host's JSON preferences. Disabled behavior
+does not enter the wrapper. Read-only review of the T1 research scalar
+`tools/tenchu-sim/src/stealth.rs`, Gaisen `MOTION.C` and the viewer's `motion.rs`
+confirmed that paired motion, physics and interruption remain distinct; these
+references do not establish T2 behavior, and no sibling architecture was copied.
+Native entry/death references are `tenchu-2-decomp`'s shared `actor_attack.inc`
+and `actor_death.inc` at the revision below, with the existing JP instruction
+oracles retained for the default path.
+
 ## Native T2 blood fade masks
 
 The optional shared temporary-blood timer (#166) is a presentation extension.
@@ -2352,6 +2369,18 @@ extra bleeding uses the shared presentation emitter. Imported T1 execution uses
 the existing Gaisen director and SA command adapter above. The three sibling
 research/decomp/viewer repositories were searched read-only; no additional code
 or asset data was imported.
+
+The 2026-12-03 regional audit used owned European SLES-02452 `GAME.EXE`, SHA-256
+`55151e486984c1794ce4f48ab7e91b2d3a5b1abeb7a30ab8d1b326b2606d5422`.
+The 4,032-byte ordinary/paired death handler at `0x8002b820`, SHA-256
+`b5fabd638e82a33c2cc8e36261668ae6950b9740e4a9250d6a6a00c2dd540177`,
+was checked against the existing local Ghidra extraction and the read-only
+decomp's disc parser. This handler contains no additional limb-selection or
+model-part detach branch. Its RNG calls serve corpse/water effects and interrupted
+paired-death motion/voice selection. This scoped audit does not establish every
+regional difference or unmodified USA behavior. Existing configurable native T2
+head/forearm removal remains the SA-based extension described above; no new
+European mechanic or game asset was imported.
 
 The four extra native T2 execution head chances (#164) follow the variants named
 by Pretty_Criticism_154 in the [USA cheat showcase](https://www.reddit.com/r/tenchu/comments/1y9n6d0/my_tenchu_2_100_decapitationsdismemberments_cheats/)

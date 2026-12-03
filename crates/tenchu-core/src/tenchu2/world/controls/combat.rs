@@ -28,6 +28,20 @@ impl<E: Events> Context<'_, E> {
             self.map as i16,
             &resources.math,
         )?;
+        if self.controls.stealth_terrain
+            && !matches!(attack.start, AttackStart::Stealth(_))
+            && let Some(target) = victim.and_then(|id| self.others.get(id, actor))
+            && let Some(relaxed) = super::super::stealth_terrain::relaxed_start(
+                actor,
+                target,
+                *request,
+                held,
+                self.map as i16,
+                resources,
+            )?
+        {
+            attack = relaxed;
+        }
         if self.unarmed_input(actor)
             && !matches!(attack.start, AttackStart::Stealth(_))
             && actor.flags & crate::tenchu2::physics::FALLING == 0
@@ -75,6 +89,13 @@ impl<E: Events> Context<'_, E> {
         if let AttackStart::Stealth(style) = attack.start {
             let id = victim.ok_or("Missing Tenchu 2 stealth victim")?;
             let victim = &mut self.others.get_mut(id)?.actor;
+            if self.controls.stealth_terrain
+                && style != crate::tenchu2::control::StealthAttack::Falling
+            {
+                let floor = actor.position.y.min(victim.position.y);
+                actor.position.y = floor;
+                victim.position.y = floor;
+            }
             let mut input = StealthInput {
                 hero: self.hero,
                 victim: id,

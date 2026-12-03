@@ -663,6 +663,7 @@ impl Menu {
         settings.bleeding = defaults.bleeding;
         settings.dismemberment = defaults.dismemberment;
         settings.native_stealth_heads = defaults.native_stealth_heads;
+        settings.native_stealth_terrain = defaults.native_stealth_terrain;
         settings.damage_escalation = defaults.damage_escalation;
         settings.multi_target_attacks = defaults.multi_target_attacks;
         settings.full_enemy_melee_damage = defaults.full_enemy_melee_damage;
@@ -1034,6 +1035,8 @@ impl Menu {
                                 state.settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
                                 state.settings.dismemberment = defaults.dismemberment;
                                 state.settings.native_stealth_heads = defaults.native_stealth_heads;
+                                state.settings.native_stealth_terrain =
+                                    defaults.native_stealth_terrain;
                                 state.settings.bleeding = defaults.bleeding;
                                 state.settings.sight_percent = defaults.sight_percent;
                                 state.settings.quick_shuriken_dodge = defaults.quick_shuriken_dodge;
@@ -1390,6 +1393,7 @@ mod tests {
                 Item::MultiTargetAttacks,
                 Item::FullEnemyMeleeDamage,
                 Item::AttackAssist,
+                Item::NativeStealthTerrain,
                 Item::DetectionDamage,
                 Item::DetectionDamageLimit,
             ] {
@@ -1405,6 +1409,7 @@ mod tests {
             assert!(session.world.controls.multi_target_attacks);
             assert!(session.world.controls.full_enemy_melee_damage);
             assert!(session.world.controls.attack_assist);
+            assert!(session.world.controls.stealth_terrain);
             assert_eq!(session.world.ai.damage_escalation.increment, 10);
             assert_eq!(session.world.ai.damage_escalation.maximum, 125);
             let mut expected = session.world.clone();
@@ -1423,6 +1428,7 @@ mod tests {
                     Item::MultiTargetAttacks,
                     Item::FullEnemyMeleeDamage,
                     Item::AttackAssist,
+                    Item::NativeStealthTerrain,
                     Item::DetectionDamage,
                     Item::DetectionDamageLimit,
                 ] {
@@ -1434,6 +1440,7 @@ mod tests {
             let Content::Gameplay(session) = &playback.content else {
                 unreachable!()
             };
+            assert!(!session.world.controls.stealth_terrain);
             assert!(
                 postcard::to_allocvec(&session.world).unwrap()
                     == postcard::to_allocvec(&expected).unwrap()

@@ -57,6 +57,8 @@ pub struct Controls {
     /// Optional Rikimaru left / Ayame falling / Tatsumaru left / front head chances.
     #[serde(skip)]
     pub stealth_heads: [u16; 4],
+    #[serde(skip)]
+    pub stealth_terrain: bool,
 }
 
 impl Default for Controls {
@@ -85,6 +87,7 @@ impl Default for Controls {
             attack_assist: false,
             back_special: false,
             stealth_heads: [0; 4],
+            stealth_terrain: false,
         }
     }
 }

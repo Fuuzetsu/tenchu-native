@@ -156,6 +156,7 @@ impl Runtime {
                 | Tenchu2Diagnostics
                 | Tenchu2Launcher
                 | NativeStealthHead(_)
+                | NativeStealthTerrain
         ) {
             return (self != Self::Tenchu2).then_some(
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
@@ -238,7 +239,8 @@ impl Runtime {
             | ActorPosition | PickActorPosition | MoveActor | RemoveActor | SpawnActor => None,
             MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
-            | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial => None,
+            | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial
+            | NativeStealthTerrain => None,
             Sheathing | UnarmedAttacks | UnarmedStyle | HeroUnarmedStyle(_) | UnarmedGuard
             | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
             Dismemberment | HeadRest | SaExecutionScene | SeverStealth | NativeStealthHead(_)

@@ -204,6 +204,7 @@ impl Item {
             Self::TimeClock => &mut settings.graphics.sky.enabled,
             Self::BloodConform => &mut settings.graphics.blood.conform_retained,
             Self::BloodRetain => &mut settings.graphics.blood.retain_original,
+            Self::NativeStealthTerrain => &mut settings.native_stealth_terrain,
             Self::BloodModels => &mut settings.graphics.blood.model_stains,
             Self::WeaponBloodMetalOnly => &mut settings.graphics.blood.weapon_metal_only,
             Self::BloodWeapons => &mut settings.graphics.blood.weapons,

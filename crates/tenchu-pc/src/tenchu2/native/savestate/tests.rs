@@ -130,6 +130,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
             attack_assist: true,
             unarmed_guard: true,
             back_special: true,
+            native_stealth_terrain: true,
             native_stealth_heads: [17, 34, 51, 68],
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
@@ -225,6 +226,10 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
         assert!(current.unarmed_guard);
         assert!(current.back_special);
         assert_eq!(current.native_stealth_heads, settings.native_stealth_heads);
+        assert_eq!(
+            current.native_stealth_terrain,
+            settings.native_stealth_terrain
+        );
         assert_eq!(current.damage_escalation, settings.damage_escalation);
         assert_eq!(current.behavior_profiles, settings.behavior_profiles);
         assert_eq!(current.reinforcement_call, settings.reinforcement_call);
@@ -237,6 +242,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
         restored.configure(&current).unwrap();
         if let Content::Gameplay(session) = &restored.content {
             assert!(session.world.controls.back_special);
+            assert!(session.world.controls.stealth_terrain);
             assert_eq!(session.world.controls.stealth_heads, [17, 34, 51, 68]);
         }
         assert!(restored.capture_state().unwrap() == source);

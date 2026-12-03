@@ -491,6 +491,18 @@ combo, side strikes and a forward lunge; crouched/backward strikes are unavailab
 **Export selected T2 moves…** exports Tatsumaru or Wang for personal use in T1,
 including Android/browser installations. Native T2 needs no separate moves import.
 
+**T2 stealth kills tolerate terrain**, under **F1 → Movement**, is an optional
+gameplay change. Grounded executions can start with up to 500 units of height
+difference, using the higher starting surface as their shared height. During
+the pair, modest floor changes are held level; blocked displacement can return
+each actor to the starting X/Z by at most 500 units per axis. This deliberately
+allows limited floating/clipping instead of guaranteeing a clear placement.
+Native physics still runs, and normal movement resumes after the animation.
+Water, hazardous surfaces, excessive height changes, invalid victims and lost
+pairings retain source checks. Falling executions are unchanged. The option is
+off by default, is saved/rewound with gameplay preferences, and resets with
+gameplay presets. Visual presets do not change it.
+
 **Stealth Assassins dismemberment** adapts the shared optional head/forearm rules
 to native T2 guards and civilians. Rear stealth kills roll at their first authored
 blood event; dive kills can remove heads, and ordinary combat deaths can remove
@@ -499,6 +511,12 @@ chances. The controls change gameplay RNG and stay off by default; graphical
 presets do not enable them. Parts bounce against T2's terrain and retain their
 detached position through animation, saves and rewind. **Severed head resting
 pose** changes the next landing without consuming RNG.
+
+Head and either forearm removal already work in native Japanese T2 with these
+controls; no European disc is needed for this extension. A read-only audit of
+the owned European SLES-02452 ordinary/paired death handler found no additional
+limb-selection or model-part detachment branch there. This is the shared T1
+Stealth Assassins extension, not a verified restoration of European T2 rules.
 
 Four extra execution chances appear in **F1 → Persistent effects**: Rikimaru
 left, Ayame falling, Tatsumaru left and Tatsumaru front. Each is independent,
@@ -518,7 +536,8 @@ Original/Original HD static ground and wall splats from their authored fade
 onset, without adding a hold. T1 death stars fade after their cosmetic growth;
 native source death pools start at their authored fade onset, and the optional
 player pool starts after growing. Airborne drops, water blood and splats attached
-to native moving scenery keep source timing. **Retain original blood** takes
+to native moving scenery keep source timing. Extra cosmetic drips/stains have
+no authored hold and start their timer on landing. **Retain original blood** takes
 precedence; Modern stains remain permanent. Timers use 30 Hz gameplay ticks,
 pause with the game, advance through fast-forward, and survive saves/rewind.
 Expired geometry is discarded within the existing count/vertex limits. Changing

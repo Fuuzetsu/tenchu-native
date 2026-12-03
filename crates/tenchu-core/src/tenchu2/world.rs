@@ -34,6 +34,7 @@ mod profiles;
 mod reinforcements;
 mod replacement;
 mod ribbons;
+mod stealth_terrain;
 mod tutorial;
 mod update;
 pub use assets::Assets;

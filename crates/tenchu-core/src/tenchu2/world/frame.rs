@@ -181,6 +181,7 @@ impl World {
                 continue;
             }
             let movement = self.move_actor(index, assets, events)?;
+            self.relax_stealth_terrain(index);
             self.terrain_options.avoid_water = false;
             if let Some(death) = movement.death {
                 if index == self.player && death == FallDeath::LongFall {

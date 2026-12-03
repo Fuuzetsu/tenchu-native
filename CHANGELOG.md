@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **T2 stealth kills tolerate terrain** in **F1 → Movement**. This optional
+  gameplay change lets grounded paired kills start across modest height
+  differences and finish on slopes or beside nearby obstructions. Corrections
+  are limited to 500 units; water, hazards and lost pairings retain their
+  original checks. Saves and rewind preserve the choice; it stays off by default.
+
 - Add **Temporary blood fade** in **F1 → Persistent effects** for T1 and native
   T2. Choose 1–60 seconds for Original/Original HD surface splats and death
   pools, or keep **Source timing**. Retention overrides this timer and Modern

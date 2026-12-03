@@ -512,6 +512,21 @@ cross-game combat movesets retain those host paired executions; selecting a
 different body or combat style does not change which execution chance applies.
 Saves and rewind retain the choices, pending decisions and detached parts.
 
+**Temporary blood fade** on the same page provides a shared T1/native T2
+presentation timer. **Source timing** (0) is the default; 1–60 seconds fades
+Original/Original HD static ground and wall splats from their authored fade
+onset, without adding a hold. T1 death stars fade after their cosmetic growth;
+native source death pools start at their authored fade onset, and the optional
+player pool starts after growing. Airborne drops, water blood and splats attached
+to native moving scenery keep source timing. **Retain original blood** takes
+precedence; Modern stains remain permanent. Timers use 30 Hz gameplay ticks,
+pause with the game, advance through fast-forward, and survive saves/rewind.
+Expired geometry is discarded within the existing count/vertex limits. Changing
+the timer clears affected stains; Clear blood also removes them. Source effect
+lifetimes, allocation, RNG and combat are unchanged. Modern High/Ultra retain
+their existing permanent Modern styles; the blood demo's final comparison now
+shows a three-second Original HD fade.
+
 **Severed blood style**, strength and duration use the shared finite droplets
 and body-wound jets, including imported/custom player bodies. They advance on
 logic ticks and respect Clear blood. Modern High/Ultra already enable this

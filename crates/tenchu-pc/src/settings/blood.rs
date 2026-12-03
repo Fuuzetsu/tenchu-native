@@ -42,6 +42,7 @@ pub struct Blood {
     pub severed_style: Style,
     pub player_death: bool,
     pub retain_original: bool,
+    pub fade_seconds: u16,
     pub conform_retained: bool,
     pub model_stains: bool,
     pub weapons: bool,
@@ -71,6 +72,7 @@ impl Default for Blood {
             severed_style: Style::Modern,
             player_death: false,
             retain_original: false,
+            fade_seconds: 0,
             conform_retained: true,
             model_stains: false,
             weapons: false,
@@ -92,6 +94,10 @@ impl Default for Blood {
 }
 
 impl Blood {
+    pub fn timed_original(self) -> bool {
+        self.fade_seconds != 0 && !self.retain_original
+    }
+
     pub fn modern() -> Self {
         Self {
             hit: Style::Modern,
@@ -109,7 +115,8 @@ impl Blood {
 
     pub fn retained_ground(self) -> bool {
         self.amount != 0
-            && (self.ground == Style::Modern || self.ground.uses_original() && self.retain_original)
+            && (self.ground == Style::Modern
+                || self.ground.uses_original() && (self.retain_original || self.timed_original()))
     }
 
     pub fn wounds(self) -> bool {
@@ -122,7 +129,7 @@ impl Blood {
             && if player {
                 self.player_death
             } else {
-                self.death == Style::Modern || self.retain_original
+                self.death == Style::Modern || self.retain_original || self.timed_original()
             }
     }
 
@@ -157,6 +164,7 @@ impl Blood {
         self.amount = self.amount.min(200);
         self.death_size = self.death_size.clamp(10, 200);
         self.seconds = self.seconds.min(60);
+        self.fade_seconds = self.fade_seconds.min(60);
         self.spurts = self.spurts.min(200);
         self.death_gush = self.death_gush.min(200);
         self.gush_seconds = self.gush_seconds.min(15);
@@ -181,6 +189,7 @@ struct SavedBlood {
     severed_style: Option<Style>,
     player_death: Option<bool>,
     retain_original: Option<bool>,
+    fade_seconds: Option<u16>,
     conform_retained: Option<bool>,
     model_stains: Option<bool>,
     weapons: bool,
@@ -219,6 +228,7 @@ impl From<SavedBlood> for Blood {
             severed_style: saved.severed_style.unwrap_or(default.severed_style),
             player_death: saved.player_death.unwrap_or(default.player_death),
             retain_original: saved.retain_original.unwrap_or(default.retain_original),
+            fade_seconds: saved.fade_seconds.unwrap_or_default(),
             conform_retained: saved.conform_retained.unwrap_or(default.conform_retained),
             model_stains: saved.model_stains.unwrap_or(default.model_stains),
             weapons: saved.weapons,
@@ -242,6 +252,21 @@ impl From<SavedBlood> for Blood {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temporary_fade_is_opt_in_and_retention_overrides_it() {
+        let legacy: Blood =
+            serde_json::from_str(r#"{"ground":"original_hd","retain_original":false}"#).unwrap();
+        assert_eq!(legacy.fade_seconds, 0);
+        let mut selected: Blood = serde_json::from_str(r#"{"fade_seconds":65535}"#).unwrap();
+        selected.validate();
+        assert_eq!(selected.fade_seconds, 60);
+        let saved = serde_json::to_vec(&selected).unwrap();
+        assert_eq!(serde_json::from_slice::<Blood>(&saved).unwrap(), selected);
+        assert!(selected.timed_original());
+        selected.retain_original = true;
+        assert!(!selected.timed_original());
+    }
 
     #[test]
     fn legacy_preferences_migrate_and_independent_choices_roundtrip() {

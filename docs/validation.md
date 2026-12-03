@@ -1,5 +1,17 @@
 # Gameplay validation
 
+Temporary blood (#166): the `visuals::blood::fade::tests` checks exercise
+logic-tick expiry, paused redraws, saved/rewound timestamps, retention and Modern
+overrides, Clear blood, and 10,000 insertions under the shared limit. With an
+owned `TENCHU_DISC`, the T1 fixture advances the real source fade in both Original
+styles, with surface projection on/off, and checks unchanged serialized game
+state. `configured_blood_fade_uses_recorded_logic_ticks` requires
+`TENCHU2_DISC`, `TENCHU_MODEL_REVIEW` and a GPU. It records a source contact
+without rendering it, then captures the custom fade at its original start,
+midpoint, last tick and expiry. Restored presentation state retains its timer;
+late rendering cannot revive an expired mark. Original and Original HD both
+pass. These are isolated behavior/rendering checks, not ordinary-play parity.
+
 Native T2 blood fading (#165):
 `original_blood_fade_keeps_coverage_and_reaches_the_background` requires the
 owned Japanese `TENCHU2_DISC`, `TENCHU_MODEL_REVIEW` output directory and a GPU.

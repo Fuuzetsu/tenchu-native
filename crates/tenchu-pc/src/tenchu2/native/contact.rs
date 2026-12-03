@@ -59,7 +59,7 @@ impl History {
             self.frames.pop_front();
         }
         self.frames.push_back((tick, frame.contacts.clone()));
-        self.blood.record(&frame.quads);
+        self.blood.record(tick, &frame.quads);
     }
 
     pub fn record_gunshots(&mut self, tick: u64, shots: Vec<Gunshot>) {

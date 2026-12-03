@@ -24,6 +24,7 @@ pub(crate) use ground::SurfacePool;
 mod body;
 pub(crate) use body::{Attachment, BodyPart};
 mod drops;
+mod fade;
 mod gush;
 mod retail;
 mod runoff;
@@ -101,7 +102,18 @@ pub struct View {
 enum Kind {
     Ground,
     Body,
-    Death { player: bool },
+    Death {
+        player: bool,
+    },
+    TimedGround {
+        started: u64,
+        ticks: u16,
+    },
+    TimedDeath {
+        started: u64,
+        ticks: u16,
+        player: bool,
+    },
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
@@ -308,8 +320,10 @@ impl Blood {
         let previous = self.settings;
         let ground_changed = previous.conform_retained != settings.conform_retained
             || previous.ground != settings.ground
+            || previous.fade_seconds != settings.fade_seconds
             || previous.retain_original != settings.retain_original;
         let death_changed = previous.death != settings.death
+            || previous.fade_seconds != settings.fade_seconds
             || previous.death_size != settings.death_size
             || previous.retain_original != settings.retain_original;
         let player_changed = previous.player_death != settings.player_death;
@@ -319,10 +333,11 @@ impl Blood {
                 sample.stained = false;
             }
         }
-        self.marks.retain_kind(|kind| match kind {
+        self.marks.retain_kind(|kind| match kind.base() {
             Kind::Ground => !ground_changed,
             Kind::Body => settings.model_stains,
             Kind::Death { player } => !death_changed && !(player && player_changed),
+            Kind::TimedGround { .. } | Kind::TimedDeath { .. } => unreachable!(),
         });
         if death_changed || player_changed {
             self.pools
@@ -377,7 +392,7 @@ impl Blood {
     }
 
     fn retain(&mut self, mark: Mark, limit: usize) {
-        self.marks.insert(mark, limit);
+        self.retain_at(mark, limit, self.tick.unwrap_or_default());
     }
 
     fn trim(&mut self, limit: usize) {
@@ -629,6 +644,7 @@ impl Blood {
             return;
         }
         self.tick = Some(game.tick);
+        self.expire();
         let receivers = std::cell::LazyCell::new(|| Receivers::new(game, models, surfaces));
         let limit = usize::from(settings.marks.max(32));
         let amount = f32::from(settings.amount.min(200)) / 100.0;
@@ -650,7 +666,7 @@ impl Blood {
                         source: super::death::blood::gore_source(&game.effects, frame, index),
                     });
                 }
-                if settings.retain_original
+                if (settings.retain_original || settings.timed_original())
                     && settings.ground.uses_original()
                     && settings.amount != 0
                 {
@@ -685,7 +701,10 @@ impl Blood {
                     }
                 }
             }
-            if current.is_none() && settings.retain_original && settings.ground.uses_original() {
+            if current.is_none()
+                && (settings.retain_original || settings.timed_original())
+                && settings.ground.uses_original()
+            {
                 self.retain_missing_retail(old, game, &receivers);
             }
             samples.push(current);
@@ -915,7 +934,9 @@ impl Blood {
                 };
             }
             if pool.age >= 90
-                && (self.settings.death == BloodStyle::Modern || self.settings.retain_original)
+                && (self.settings.death == BloodStyle::Modern
+                    || self.settings.retain_original
+                    || self.settings.timed_original())
             {
                 let kind = pool.mark.1;
                 self.retain(
@@ -1087,7 +1108,10 @@ impl Blood {
                     frustum.as_ref().is_none_or(|frustum| {
                         let image =
                             game.mission.images[[0, 2, 4, 56][usize::from(match sprite.graphic {
-                                tenchu_core::effects::Graphic::Blood { sprite, .. } => sprite,
+                                tenchu_core::effects::Graphic::Blood { sprite, .. }
+                                | tenchu_core::effects::Graphic::TimedBlood { sprite, .. } => {
+                                    sprite
+                                }
                                 _ => unreachable!(),
                             })]];
                         let radius = f32::from(image.size[0].max(image.size[1]))

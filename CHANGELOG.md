@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **Temporary blood fade** in **F1 → Persistent effects** for T1 and native
+  T2. Choose 1–60 seconds for Original/Original HD surface splats and death
+  pools, or keep **Source timing**. Retention overrides this timer and Modern
+  stains remain permanent. Expiry follows logic ticks, saves and rewind; Clear
+  blood and the existing resource limits still apply.
+
 - Fix native T2 Original and Original HD blood abruptly disappearing when its
   authored fade begins. Restore the blood-mask palette and subtract-before-add
   drawing order for temporary stains, death pools and submerged blood.

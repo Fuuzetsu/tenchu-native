@@ -48,11 +48,19 @@ impl Blood {
         }
         self.original.push_back(Billboard {
             gore_source: None,
-            graphic: Graphic::Blood {
-                sprite: sample.sprite,
-                stain: false,
-                fading: false,
-                airborne: false,
+            graphic: if self.settings.timed_original() {
+                Graphic::TimedBlood {
+                    sprite: sample.sprite,
+                    started: game.tick,
+                    ticks: self.settings.fade_seconds.min(60) * 30,
+                }
+            } else {
+                Graphic::Blood {
+                    sprite: sample.sprite,
+                    stain: false,
+                    fading: false,
+                    airborne: false,
+                }
             },
             position: sample.position.to_array().map(|v| v as i32).into(),
             scale: [sample.scale; 2],

@@ -172,6 +172,21 @@ pub enum Graphic {
     Impact(u8),
     GunImpact(u8),
     GunBleed,
+    /// Presentation-only retention; source effect updates never emit this variant.
+    TimedBlood {
+        sprite: u8,
+        started: u64,
+        ticks: u16,
+    },
+}
+
+pub fn blood_opacity(tick: u64, started: u64, ticks: u16) -> f32 {
+    let age = tick.saturating_sub(started);
+    if ticks == 0 || age >= u64::from(ticks) {
+        0.0
+    } else {
+        1.0 - age as f32 / f32::from(ticks)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

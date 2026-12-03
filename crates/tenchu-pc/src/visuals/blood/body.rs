@@ -159,6 +159,7 @@ impl Blood {
     ) {
         let frustum = view.projection.map(crate::renderer::Frustum::new);
         for (_, mark) in &self.marks.attached {
+            let opacity = mark.1.opacity(self.tick.unwrap_or_default());
             for patch in &mark.0 {
                 let attachment = if let Some(key) = patch.part {
                     let Some(attachment) = transform(key) else {
@@ -187,6 +188,7 @@ impl Blood {
                     let mut vertex = Vertex {
                         position: (rotation * Vec3::from(v.position) + offset).to_array(),
                         normal: (normal * Vec3::from(v.normal)).to_array(),
+                        opacity: v.opacity * opacity,
                         ..*v
                     };
                     if let Some(deformation) = &deformation {

@@ -6,6 +6,7 @@ pub enum Phase {
     Landed,
     Faded,
     Changed,
+    FadedAt(u64),
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -28,7 +29,7 @@ impl History {
         self.events.clear();
     }
 
-    pub fn record(&mut self, quads: &[Quad]) {
+    pub fn record(&mut self, tick: u64, quads: &[Quad]) {
         let mut seen = BTreeSet::new();
         let mut events = Vec::new();
         for quad in quads {
@@ -75,7 +76,7 @@ impl History {
                 let mut last = entry.quad.clone();
                 last.color = [128; 3];
                 last.blend = Blend::Opaque;
-                events.push((entry.id, Phase::Faded, last));
+                events.push((entry.id, Phase::FadedAt(tick), last));
                 entry.retained = true;
             }
             entry.quad = quad.clone();
@@ -85,7 +86,7 @@ impl History {
                 return true;
             }
             if !entry.retained {
-                events.push((entry.id, Phase::Faded, entry.quad.clone()));
+                events.push((entry.id, Phase::FadedAt(tick), entry.quad.clone()));
             }
             false
         });
@@ -157,35 +158,35 @@ mod tests {
     fn records_landings_and_full_streaks_once_even_when_source_slots_are_evicted() {
         let mut history = History::default();
         let mut quad = ground();
-        history.record(&[quad.clone()]);
+        history.record(100, &[quad.clone()]);
         assert_eq!(history.latest(), 1);
         for _ in 0..30 {
-            history.record(&[quad.clone()]);
+            history.record(100, &[quad.clone()]);
         }
         assert_eq!(history.latest(), 1);
         quad.corners[2].y = 30;
         quad.corners[3].y = 30;
-        history.record(&[quad.clone()]);
+        history.record(100, &[quad.clone()]);
         let mut faded = quad.clone();
         faded.color = [64; 3];
         faded.blend = Blend::Add;
         let mut mask = faded.clone();
         mask.blend = Blend::SubtractMask;
-        history.record(&[faded.clone(), mask]);
+        history.record(100, &[faded.clone(), mask]);
         let retained: Vec<_> = history.since(1).collect();
         assert_eq!(retained.len(), 1);
-        assert!(matches!(retained[0].1, Phase::Faded));
+        assert!(matches!(retained[0].1, Phase::FadedAt(100)));
         assert_eq!(retained[0].2.corners, quad.corners);
         assert_eq!(retained[0].2.color, [128; 3]);
-        history.record(&[faded]);
-        history.record(&[]);
+        history.record(100, &[faded]);
+        history.record(100, &[]);
         assert_eq!(history.latest(), 2);
-        history.record(&[quad.clone()]);
+        history.record(100, &[quad.clone()]);
         let mut collapsed = quad.clone();
         collapsed.corners = [quad.corners[0]; 4];
-        history.record(&[collapsed]);
+        history.record(100, &[collapsed]);
         assert_eq!(history.since(3).next().unwrap().2.corners, quad.corners);
-        history.record(&[]);
+        history.record(100, &[]);
         assert_eq!(
             history.latest(),
             4,
@@ -193,11 +194,11 @@ mod tests {
         );
         let mut water = ground();
         water.blood = Some(Blood::Water);
-        history.record(&[water]);
+        history.record(100, &[water]);
         assert_eq!(history.latest(), 4);
         history.reset();
         assert!(history.since(0).next().is_none());
-        history.record(&[ground()]);
+        history.record(100, &[ground()]);
         assert_eq!(
             history.since(4).count(),
             1,

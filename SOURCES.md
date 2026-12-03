@@ -2297,6 +2297,16 @@ existing BizHawk input/draw-skip recording remain the default-path checks.
 
 ## Native T2 blood fade masks
 
+The optional shared temporary-blood timer (#166) is a presentation extension.
+It reuses T1's existing landed-blood samples and native T2's recorded contact
+history. A timestamped fade event preserves the native logic tick even when
+presentation skips frames. Existing serialized enum tags and Blood checkpoint
+fields remain in place; new timed variants are appended and preferences remain
+JSON with a default-zero field. Timed marks use the existing dynamic geometry
+and bounded storage, while unprojected T1 splats keep their camera-facing shape.
+The source lifetimes, effect slots, random draws and update routines are not
+changed. There is no new game asset or imported runtime architecture.
+
 Read-only `tenchu-2-decomp` revision
 `f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c`,
 `effect_init.c`, `blood_ground.c`, `blood_wall.c`, `blood_water.c`,

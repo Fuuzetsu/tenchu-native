@@ -8,6 +8,7 @@ pub(crate) struct SurfacePool {
     pub corners: [Vec3; 4],
     pub image: Image,
     pub finished: bool,
+    pub tick: u64,
 }
 
 impl Blood {
@@ -16,6 +17,7 @@ impl Blood {
             || self.settings.death != settings.death
             || self.settings.death_size != settings.death_size
             || self.settings.retain_original != settings.retain_original
+            || self.settings.fade_seconds != settings.fade_seconds
             || self.settings.amount != settings.amount;
         self.configure(settings);
         pools_changed
@@ -42,10 +44,17 @@ impl Blood {
             }
         }
         self.tick = Some(tick);
+        self.expire();
         pools_changed
     }
 
-    pub(crate) fn ground_stamp(&mut self, surfaces: &Surfaces, corners: [Vec3; 4], image: Image) {
+    pub(crate) fn ground_stamp(
+        &mut self,
+        surfaces: &Surfaces,
+        corners: [Vec3; 4],
+        image: Image,
+        tick: u64,
+    ) {
         if !self.settings.retained_ground() {
             return;
         }
@@ -111,7 +120,7 @@ impl Blood {
                 Self::project_contact(&receivers, None, hit, radius, self.seed)
             }
         };
-        self.retain(mark, usize::from(self.settings.marks));
+        self.retain_at(mark, usize::from(self.settings.marks), tick);
         if let Some(hit) = hit {
             self.start_runoff(&receivers, None, hit, radius);
         }
@@ -126,6 +135,7 @@ impl Blood {
             corners,
             image,
             finished,
+            tick,
         } = sample;
         if !self.settings.custom_death(player)
             || self.dead.contains_key(&id) && !self.pools.contains_key(&id)
@@ -176,10 +186,18 @@ impl Blood {
             Self::project_contact(&receivers, None, hit, half_size.max_element(), seed)
         };
         mark.1 = Kind::Death { player };
+        if self.settings.timed_original() && self.settings.death.uses_original() {
+            for vertex in mark.0.iter_mut().flat_map(|patch| &mut patch.vertices) {
+                vertex.opacity = 1.0;
+            }
+        }
         self.dead.insert(id, player);
         if finished {
             self.pools.remove(&id);
-            self.retain(mark, usize::from(self.settings.marks));
+            self.retain_at(mark, usize::from(self.settings.marks), tick);
+            if self.settings.timed_original() && self.settings.death.uses_original() {
+                self.dead.remove(&id);
+            }
         } else {
             self.pools.insert(id, Pool { age: 0, seed, mark });
         }

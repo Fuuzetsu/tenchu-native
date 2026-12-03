@@ -329,12 +329,13 @@ impl Environment {
                                 graphics.blood.ground == crate::settings::BloodStyle::Modern
                             }
                         }
-                        Phase::Faded => {
+                        Phase::Faded | Phase::FadedAt(_) => {
                             if death {
                                 graphics.blood.custom_death(false)
                             } else {
                                 graphics.blood.ground.uses_original()
-                                    && graphics.blood.retain_original
+                                    && (graphics.blood.retain_original
+                                        || graphics.blood.timed_original())
                             }
                         }
                         Phase::Changed => {
@@ -358,6 +359,11 @@ impl Environment {
                         )
                     });
                     let image = frame.sprites.effects[usize::from(image_id)];
+                    let started = if let Phase::FadedAt(at) = phase {
+                        at
+                    } else {
+                        tick
+                    };
                     if death {
                         self.blood.surface_pool(
                             &self.surfaces,
@@ -366,11 +372,13 @@ impl Environment {
                                 player: false,
                                 corners,
                                 image,
-                                finished: matches!(phase, Phase::Faded),
+                                finished: matches!(phase, Phase::Faded | Phase::FadedAt(_)),
+                                tick: started,
                             },
                         );
                     } else {
-                        self.blood.ground_stamp(&self.surfaces, corners, image);
+                        self.blood
+                            .ground_stamp(&self.surfaces, corners, image, started);
                     }
                 }
                 self.blood_serial = history.blood.latest();
@@ -390,8 +398,10 @@ impl Environment {
                                 player: true,
                                 corners,
                                 image: frame.sprites.effects[4],
+                                tick: corpse.tick + 39,
                                 finished: age == 40
                                     && (graphics.blood.retain_original
+                                        || graphics.blood.timed_original()
                                         || graphics.blood.death
                                             == crate::settings::BloodStyle::Modern),
                             },
@@ -430,6 +440,7 @@ impl Environment {
                 .geometry(&graphics.weather, Some(camera), 0.0),
         );
         geometry.append(self.blood.pool_geometry());
+        geometry.append(self.blood.temporary_ground_geometry());
         geometry.append(self.contact.geometry(camera, alpha, &graphics.effects));
         geometry.append(
             self.contact

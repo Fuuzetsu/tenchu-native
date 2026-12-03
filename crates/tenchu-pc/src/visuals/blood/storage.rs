@@ -92,7 +92,7 @@ impl Marks {
         self.serial += 1;
         self.count += 1;
         self.vertices += len;
-        if mark.0.iter().all(|p| p.part.is_none()) {
+        if !mark.1.timed() && mark.0.iter().all(|p| p.part.is_none()) {
             if self
                 .pages
                 .back()

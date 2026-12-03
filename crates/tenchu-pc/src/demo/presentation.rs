@@ -328,7 +328,8 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.blood.ground = style;
             g.blood.death = style;
             g.blood.drips = style;
-            g.blood.retain_original = true;
+            g.blood.retain_original = p < 0.75;
+            g.blood.fade_seconds = if p >= 0.75 { 3 } else { 0 };
             if p < 0.75 {
                 g.blood.hit = style;
             }
@@ -901,10 +902,11 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             "Original painted room".into()
         }),
         Feature::Blood => text(format!(
-            "{} hit spray · {} wound drips · {} ground spots · retained blood",
+            "{} hit spray · {} wound drips · {} ground spots · {}",
             s.graphics.blood.hit.label(),
             s.graphics.blood.drips.label(),
             s.graphics.blood.ground.label(),
+            if s.graphics.blood.timed_original() { "3-second fade" } else { "retained blood" },
         )),
         Feature::BloodSnow => text("Blood stains the snow; the covered ground stays intact".into()),
         Feature::GuardControls => text(match player.simulation_ticks {

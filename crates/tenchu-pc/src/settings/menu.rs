@@ -147,6 +147,7 @@ pub enum Item {
     BloodDeath,
     BloodGround,
     BloodRetain,
+    BloodFadeSeconds,
     BloodConform,
     BloodModels,
     BloodWeapons,
@@ -1461,6 +1462,16 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Retained original blood follows surfaces",
                 on(s.graphics.blood.conform_retained),
                 "Lay retained Original / Original HD splats onto the floor and slopes instead of leaving camera-facing sprites floating in space. Preserves pixel artwork and size. Off keeps retail sprite placement. Changing clears existing ground splats.",
+            ),
+            (
+                Item::BloodFadeSeconds,
+                "Temporary blood fade",
+                if s.graphics.blood.fade_seconds == 0 {
+                    "Source timing".into()
+                } else {
+                    format!("{} s", s.graphics.blood.fade_seconds)
+                },
+                "Original / Original HD surface splats fade over 1–60 seconds from the authored fade onset; death pools fade after growing. No extra hold. Airborne droplets and water keep source timing. Retain original blood overrides this; Modern stains stay permanent. Logic ticks drive expiry, including pause and fast-forward. Changing clears affected stains.",
             ),
             (
                 Item::BloodModels,

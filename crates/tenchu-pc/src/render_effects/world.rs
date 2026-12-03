@@ -11,6 +11,7 @@ pub(super) fn material(graphic: &Graphic) -> (Option<usize>, u8, bool) {
         Graphic::Splash => (Some(14), 2, true),
         Graphic::Bleed | Graphic::GunBleed => (None, 0, false),
         Graphic::Flash(index) => (Some(40 + index as usize), 2, false),
+        Graphic::TimedBlood { sprite, .. } => (Some([0, 2, 4, 56][usize::from(sprite)]), 5, false),
         Graphic::Impact(index) | Graphic::GunImpact(index) => {
             (Some([15, 11, 12, 59, 60][usize::from(index)]), 2, false)
         }
@@ -34,7 +35,10 @@ pub(super) fn material(graphic: &Graphic) -> (Option<usize>, u8, bool) {
 }
 
 pub(super) fn flags(graphic: &Graphic, color: [u8; 3]) -> u32 {
-    if matches!(graphic, Graphic::Blood { .. } | Graphic::Impact(2)) {
+    if matches!(
+        graphic,
+        Graphic::Blood { .. } | Graphic::TimedBlood { .. } | Graphic::Impact(2)
+    ) {
         render_mesh::STAIN
     } else if matches!(graphic, Graphic::Splash)
         || matches!(graphic, Graphic::Bleed | Graphic::GunBleed)
@@ -209,6 +213,12 @@ pub(super) fn billboards<'a>(
                 | flags(&sprite.graphic, sprite.color);
         }
         let blend = style.present(&sprite.graphic, sprite.color, &mut vertices, blend);
+        if let Graphic::TimedBlood { started, ticks, .. } = sprite.graphic {
+            for vertex in &mut vertices {
+                vertex.flags |= render_mesh::ALPHA;
+                vertex.opacity = tenchu_core::effects::blood_opacity(game.tick, started, ticks);
+            }
+        }
         surfaces.push(Surface {
             depth: z,
             blend,

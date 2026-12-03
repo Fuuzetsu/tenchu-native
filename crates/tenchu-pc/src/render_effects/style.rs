@@ -62,6 +62,7 @@ impl From<&Settings> for Style {
 impl Style {
     fn blood_style(self, graphic: &Graphic, color: [u8; 3]) -> Option<BloodStyle> {
         match graphic {
+            Graphic::TimedBlood { .. } => Some(self.blood.ground),
             Graphic::Blood { airborne, .. } => Some(if *airborne {
                 self.blood.hit
             } else {

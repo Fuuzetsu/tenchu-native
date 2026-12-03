@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.38.0 — 2026-12-03
+
 - Restore authored Japanese instructions during native T2 training. Select
   **F1 → General → Subtitle language → English** to use instruction artwork
   from your connected European T2 disc, with Japanese as the missing-disc

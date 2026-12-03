@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-03
+
 - Add **T2 stealth kills tolerate terrain** in **F1 → Movement**. This optional
   gameplay change lets grounded paired kills start across modest height
   differences and finish on slopes or beside nearby obstructions. Corrections

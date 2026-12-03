@@ -1764,3 +1764,11 @@ and checks native gameplay/death/story/menu transitions, rewind previews and sav
 state preservation through the existing transport. Boss/tutorial scheduling
 fixtures remain the source controls. These are isolated presentation checks, not
 ordinary-play parity or a claim that arbitrary user files fit a scene musically.
+
+
+Regional title-film validation uses `film::tests::titles` with owned JP/EU T2
+discs and an isolated `TENCHU_T2_CONFIG`. It scans all four encoded frame streams
+and plays both complete attract chains, comparing source frames/PCM, source
+lifetime, skip controls and return to the unchanged Japanese title menu.
+`TENCHU_TITLE_CAPTURE` optionally writes the final decoded regional frames
+outside Git. This is isolated cinematic playback validation, not ordinary play.

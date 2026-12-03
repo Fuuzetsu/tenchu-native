@@ -4771,3 +4771,32 @@ animation, input, RNG, table or asset was changed/imported for this optimization
 The paired director/native-state, full-geometry and authored cinematic-handoff
 fixtures remain isolated presentation checks. Original and Modern High/Ultra,
 and the existing demo catalog, need no new setting or gameplay change.
+
+## Regional opening and title films (2026-12-03)
+
+The existing English cinematic choice now covers `OP_MOV.STR` and `TITLE.STR`.
+Read-only `tenchu-2-decomp` revision
+`2e2218f30a5383eb437b344f54d5cdbc52e03974`, `src/menu.exe/title.c`,
+provides the Japanese `RunTitleMenu` sequence at `8010fa3c`. Its opening/title
+cutoffs are2690/213. Direct instruction inspection of the owned European
+`MENU.EXE` (`0fa5e5de3e77aafba47c50fa5d61bd0f6f2327387da3d4fd88f5fd171652f82f`)
+finds `RunTitleMenu` at `8010eaac`, opening cutoff2991 at `8010ebb4`, and title
+cutoff239 at `8010ecac`. Both regional menus retain the carried-input latch,
+opening→title→menu order and whole-film volume handoff. The native host retains
+its active Japanese menu controls and title-menu behavior.
+
+Complete encoded frame-head scans verify JP2695/218 and EU2996/242 frames,
+respectively. JP frame heads are10 sectors apart, EU9 with the existing one-sector
+XA collision displacement. The runtime reuses the existing150-sector/second
+movie clock and retains each opened regional disc for the active stream. A
+missing/unreadable European movie falls back as a whole at entry. Preference or
+connected-disc-list changes apply to subsequent films; they cannot splice the
+active source. No new serialized state or asset is added.
+
+Full JP/EU opening and title playback matches every decoded source frame and
+exact XA PCM, including preference/disc-list changes, campaign-state stability,
+source terminal frames and return to the original title menu. Separate checks
+cover held/released skip input, the absence of the gameplay quit chord here,
+missing-disc fallback and the existing title→campaign/options/editor transitions.
+Captures are private decoded presentation frames, not ordinary-play validation.
+Original/Modern High/Ultra and the demo catalog remain independent of language.

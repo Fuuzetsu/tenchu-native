@@ -548,7 +548,11 @@ impl<S: ReadAt> Playback<S> {
                     use tenchu_core::tenchu2::title::Choice;
                     if title.state.attract {
                         self.content = Content::TitleMovie {
-                            movie: Box::new(super::film::Movie::title(&self.disc, true)?),
+                            movie: Box::new(super::film::Movie::title_preferred(
+                                &self.disc,
+                                true,
+                                self.english_cinematics,
+                            )?),
                             opening: true,
                         };
                         self.generation += 1;
@@ -580,7 +584,11 @@ impl<S: ReadAt> Playback<S> {
                 if movie.finished {
                     if *opening {
                         self.content = Content::TitleMovie {
-                            movie: Box::new(super::film::Movie::title(&self.disc, false)?),
+                            movie: Box::new(super::film::Movie::title_preferred(
+                                &self.disc,
+                                false,
+                                self.english_cinematics,
+                            )?),
                             opening: false,
                         };
                         self.generation += 1;

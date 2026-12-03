@@ -118,12 +118,14 @@ pub struct Movie {
 
 impl Movie {
     pub fn title(disc: &Disc<impl ReadAt>, opening: bool) -> Result<Self> {
-        super::selection::executable(disc)?;
-        let (name, last_frame) = if opening {
-            ("OP_MOV", 0xa82)
-        } else {
-            ("TITLE", 0xd5)
+        let (edition, _) = super::selection::regional_executable(disc)?;
+        let (last_frame, sectors_per_frame) = match (edition, opening) {
+            (Edition::Japan, true) => (0xa82, 10),
+            (Edition::Japan, false) => (0xd5, 10),
+            (Edition::Europe, true) => (0xbaf, 9),
+            (Edition::Europe, false) => (0xef, 9),
         };
+        let name = if opening { "OP_MOV" } else { "TITLE" };
         let path = format!("TENCHU2/MOVIE/{name}.STR");
         let file = disc.find(&path)?;
         Ok(Self {
@@ -135,7 +137,7 @@ impl Movie {
                 repeat: false,
             },
             last_frame,
-            sectors_per_frame: 10,
+            sectors_per_frame,
         })
     }
 

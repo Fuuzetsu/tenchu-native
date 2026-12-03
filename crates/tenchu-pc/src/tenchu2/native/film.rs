@@ -129,6 +129,21 @@ impl Movie {
         Ok(movie)
     }
 
+    pub fn title_preferred(disc: &Disc<impl ReadAt>, opening: bool, english: bool) -> Result<Self> {
+        if english && let Some(europe) = crate::tenchu2::discs::open(Edition::Europe) {
+            match Self::title(&europe, opening) {
+                Ok(mut movie) => {
+                    movie.source = Some(europe);
+                    return Ok(movie);
+                }
+                Err(error) => {
+                    eprintln!("European title movie unavailable; using Japanese: {error}")
+                }
+            }
+        }
+        Self::title(disc, opening)
+    }
+
     fn open(disc: &Disc<impl ReadAt>, descriptor: Option<frontend::Movie>) -> Result<Self> {
         let mut movie = Self {
             frame: None,

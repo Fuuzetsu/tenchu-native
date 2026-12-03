@@ -45,8 +45,10 @@ European scenes contain no subtitle text. English subtitles and timed Japanese
 captions over English scenes are not included. Chapter introductions and the prologue use the European narration, artwork and
 original scrolling rates. The chapter cards also display their English heading
 strip; their other calligraphy remains Japanese. Active narration keeps its
-loaded language, and audio resume uses that source clock. Title/attract movies
-and training lessons retain the Japanese source. Gameplay voices use
+loaded language, and audio resume uses that source clock. Opening/title attract
+movies also follow the cinematic choice, using their encoded cadence and regional
+end frames; held buttons cannot skip a newly entered film. The title menu and
+training narration retain the Japanese source. Gameplay voices use
 their separate setting. No game dialogue is bundled. Native T2 demo playback remains pending; the language
 choice is available in the native F1 menu, including the title screen.
 

@@ -4721,9 +4721,31 @@ contacts through `Game::step`, saved/cached continuation, original regional T1
 vocals, NPC fall events, unavailable/invalid banks, disc disconnect/reconnect,
 unmarked event identity, exact 48 kHz live/export PCM and source slot eviction.
 These remain isolated source-state/audio checks, not ordinary-play validation.
-The audit also found that T1 terrain contact currently omits the authored fall
-event itself; restoring that source emission is a separate follow-up and is
-not claimed by these injected fatal-fall routing checks.
+The routing audit also found a missing authored fall event in T1 terrain
+contact. The source correction below closes that separate emission boundary.
+
+### Fatal terrain emits its authored voice
+
+The read-only `tenchu-decomp` `src/main.exe/HUMAN.C` death-floor branch
+(lines 455–476, revision `78c1d9725eb5bd7da87b974ab87a3395f36619d8`)
+plays player `SE_FATAL_FALL` (0x49) or NPC `CHAR_VOICE_HURT_HEAVY` (8)
+before changing camera mode and life. The port already reproduced the fatal
+terrain/height/float/life gates but omitted the voice. Terrain contact now
+returns that source event, capturing its position and listener before the
+changes, and the game queues it before body contact and actor control.
+The existing invulnerability option and all terrain arithmetic remain intact.
+
+An isolated ACM fixture fails on the prior implementation (zero events) and
+passes with one player event, selected JP Ayame fall PCM and no repeat on the
+next update. After clearing audio events, the complete resulting checkpoint is
+byte-identical to the baseline. Player/NPC fixtures cover height24999/25000/25001,
+grounded/dead/invulnerable/floating actors and the pre-fall direction-camera
+listener. Other source death paths in damage, drowning and death actions retain
+their existing raw8 cue; the selected routing handles these when health is zero.
+Together with the native death fixtures and T1 lethal-contact/restore checks,
+this completes the demonstrated selected-Ayame death-voice scope of #156. It
+does not claim ordinary-play or complete-game parity. No sibling files or game
+assets were imported or modified.
 
 ## Imported-stage actor refresh (2026-12-03)
 

@@ -324,7 +324,13 @@ impl Game {
                 let result = (|| -> Result<()> {
                     let center = if context.scene.models[actor.parts[0]].conflict.is_some() {
                         let center = actor.collision_center(&context);
-                        actor.terrain_contact(&mut context, center, id == self.player_id)?;
+                        let other_player =
+                            (id != self.player_id).then(|| self.roster.get(self.player_id));
+                        if let Some(voice) =
+                            actor.terrain_contact(&mut context, center, other_player)?
+                        {
+                            self.intelligence.voices.push(voice);
+                        }
                         actor.body_contact(&mut context, center)?;
                         context
                             .scene

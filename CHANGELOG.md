@@ -9,6 +9,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   hair, cloth or equipment motion rules. Preserve the existing checkpoint bytes
   and retain authored body-motion regions.
 
+- Restore the original player and NPC death cues when entering fatal terrain.
+  Selected player voices now apply to those falls as well as lethal hits, without
+  changing fall movement, collision, camera transitions or death timing.
+
 - Use the selected T2 hero's death recordings for T1 player voice events,
   including **Follow moveset**, saved games and video export. NPC fatal-fall
   events use their own death vocal. Missing or unusable selected audio retains

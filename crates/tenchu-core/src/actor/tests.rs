@@ -6,6 +6,7 @@ mod corpses;
 mod dismemberment;
 mod escalation;
 mod experiments;
+mod fatal_fall;
 mod guard;
 mod imported;
 mod independent_attacks;

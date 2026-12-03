@@ -95,8 +95,10 @@ impl Actor {
         &mut self,
         ctx: &mut Context,
         center: Position,
-        player: bool,
-    ) -> Result<()> {
+        other_player: Option<&Actor>,
+    ) -> Result<Option<crate::audio::Voice>> {
+        let player = other_player.is_none();
+        let mut voice = None;
         let width = ctx.mission.characters[self.definition].width;
         self.rotation[1] &= 4095;
         self.attribute &= 0xff;
@@ -145,10 +147,16 @@ impl Actor {
                 && self.health != 0
                 && !self.invulnerable
             {
-                self.health = 0;
+                voice = Some(crate::audio::Voice::new(
+                    self,
+                    other_player.unwrap_or(self),
+                    ctx.camera,
+                    if player { 0x49 } else { 8 },
+                ));
                 if player {
                     ctx.camera.mode = crate::camera::Mode::Fall;
                 }
+                self.health = 0;
             }
         } else if self.velocity[1] > 0 || self.map.level == terrain::NONE {
             if self.map.attribute & 0x200 == 0 {
@@ -175,7 +183,7 @@ impl Actor {
             }
         }
         if self.map.vector == 0 {
-            return Ok(());
+            return Ok(voice);
         }
         self.attribute |= ATTR_WALL;
         if self.map.level == terrain::NONE {
@@ -205,7 +213,7 @@ impl Actor {
                 self.velocity[0] = 0;
                 self.velocity[2] = 0;
             }
-            return Ok(());
+            return Ok(voice);
         }
         let direction = self.map.vector as usize;
         let yaw = ctx.body.reflect_angle[direction];
@@ -217,7 +225,7 @@ impl Actor {
             };
             self.position.x = self.position.x.wrapping_add(dx);
             self.position.z = self.position.z.wrapping_add(dz);
-            return Ok(());
+            return Ok(voice);
         }
         let [sin, cos] = ctx.math.pair(yaw);
         let mut dx = (sin * i32::from(width)) >> 14;
@@ -239,6 +247,6 @@ impl Actor {
         }
         self.position.x = self.position.x.wrapping_sub(dx);
         self.position.z = self.position.z.wrapping_sub(dz);
-        Ok(())
+        Ok(voice)
     }
 }

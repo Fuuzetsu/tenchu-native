@@ -2,6 +2,7 @@ use super::*;
 use crate::{settings::Settings, visuals::appearance::library::Library};
 use tenchu_assets::{audio::stream::Clip, tenchu2::Edition};
 use tenchu_core::game::Game;
+mod fall;
 
 fn prepared(assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>) -> Game {
     let mut game = crate::session::Options::default().load(assets).unwrap();

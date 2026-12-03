@@ -113,9 +113,6 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   weapon's sound. Native T2 and new T2 move imports use Tatsumaru's samples;
   T1 uses Onikage's fist sounds when imported impact audio is unavailable.
   Existing moveset imports, savestates and replay formats remain readable.
-- Use the selected native T2 hero voice for streamed death and fatal-fall
-  vocals, including **Follow moveset**, without changing the campaign hero.
-  Imported T1 and NPC voices retain the campaign's streamed death audio.
 - Fix independently selected Hanbe and Tatsumaru (Suzaku) / Izayoi swords
   staying hidden with other movesets in T1 and native T2. The selected swords
   follow draw/stow state; attack contacts, damage and source movesets stay intact.

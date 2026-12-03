@@ -2295,6 +2295,20 @@ T1 references do not establish native T2 behavior; no sibling code was imported
 or changed. Original native behavior/runtime instruction comparisons and the
 existing BizHawk input/draw-skip recording remain the default-path checks.
 
+## Native T2 blood fade masks
+
+Read-only `tenchu-2-decomp` revision
+`f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c`,
+`effect_init.c`, `blood_ground.c`, `blood_wall.c`, `blood_water.c`,
+`blood_pool_draw.c`, `blood_submerged.c` and `gpu_packets.c`, specifies effect
+image 5's CLUT for the reverse-subtract blood pass. The image page and UVs stay
+those of the blood artwork. Both draw calls prepend to the same PS1 ordering
+table entry, so the mask draws before the additive red pass. The presentation
+adapter now resolves this palette and ordering for each pair; source effect
+updates and their submission-order frame records are unchanged. Owned-disc GPU
+captures reproduce #165 before the correction and verify gradual fading after
+it. No image, palette, executable or captured frame is included in Git.
+
 ## Optional Stealth Assassins dismemberment
 
 The user-supplied USA Rev 1 `MAIN.EXE` (SHA-256

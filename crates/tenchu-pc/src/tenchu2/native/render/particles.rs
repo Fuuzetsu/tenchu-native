@@ -2,6 +2,38 @@ use super::*;
 
 const TRAIL_IMAGE: u8 = 0;
 
+fn blood_order<T>(values: &[T], blend: impl Fn(&T) -> Blend) -> impl Iterator<Item = &T> {
+    let mut values = values.iter().peekable();
+    let mut pending = None;
+    std::iter::from_fn(move || {
+        if let Some(value) = pending.take() {
+            return Some(value);
+        }
+        let value = values.next()?;
+        // DrawFlatTexturedQuad/DrawSprite prepend to the PS1 ordering table.
+        // Each fading blood pair therefore subtracts its mask before adding red.
+        if blend(value) == Blend::Add
+            && values
+                .peek()
+                .is_some_and(|next| blend(next) == Blend::SubtractMask)
+        {
+            pending = Some(value);
+            return values.next();
+        }
+        Some(value)
+    })
+}
+
+fn effect_image(sprites: &tenchu_assets::tenchu2::effects::Sprites, id: u8, blend: Blend) -> Image {
+    let mut image = sprites.effects[usize::from(id)];
+    if blend == Blend::SubtractMask {
+        // InitEffects takes BloodMaskClut from effect image 5, retaining the
+        // original blood image's texture page and coordinates.
+        image.palette = sprites.effects[5].palette;
+    }
+    image
+}
+
 pub(super) struct Particles<'a> {
     pub scene: &'a tenchu_core::scene::Scene,
     pub view: Matrix,
@@ -55,14 +87,14 @@ impl Builder {
             frame,
         } = source;
         let mut scene = scene.clone();
-        for sprite in &frame.sprites {
+        for sprite in blood_order(&frame.sprites, |sprite| sprite.blend) {
             if modern_contact(sprite.contact, &graphics.effects) {
                 continue;
             }
             if self.blood_particle(sprite.position, sprite.blood, graphics.blood.hit, alpha) {
                 continue;
             }
-            let image = sprites.effects[usize::from(sprite.image)];
+            let image = effect_image(sprites, sprite.image, sprite.blend);
             self.particle_sprite(sprite, image, view, reproject);
             if sprite.blood.is_some()
                 && graphics.blood.hit == crate::settings::BloodStyle::OriginalHd
@@ -135,7 +167,7 @@ impl Builder {
                 ),
             });
         }
-        for quad in &frame.quads {
+        for quad in blood_order(&frame.quads, |quad| quad.blend) {
             let death_blood =
                 quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Death);
             if death_blood
@@ -162,7 +194,7 @@ impl Builder {
             }
             let (image, blend) = match quad.image {
                 SurfaceImage::Effect(id) => {
-                    (sprites.effects[usize::from(id)], blend(quad.blend, id))
+                    (effect_image(sprites, id, quad.blend), blend(quad.blend, id))
                 }
                 SurfaceImage::Item(id) => (sprites.items[usize::from(id)], blend(quad.blend, 0)),
             };

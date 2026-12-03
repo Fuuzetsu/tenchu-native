@@ -1,5 +1,17 @@
 # Gameplay validation
 
+Native T2 blood fading (#165):
+`original_blood_fade_keeps_coverage_and_reaches_the_background` requires the
+owned Japanese `TENCHU2_DISC`, `TENCHU_MODEL_REVIEW` output directory and a GPU.
+It captures ground stains and death pools under Original and Original HD with
+retention off, at fade values 128, 126, 64, 2 and 0 against a no-blood reference.
+The first fade step must retain visible coverage, later steps must diminish it,
+and zero must exactly reproduce the background. Every draw also checks that the
+serialized world is unchanged. Before the correction, Original ground blood's
+summed RGB difference collapsed from 1,495,160 to 1,167 at fade onset; after the
+correction it is 1,468,259. This is an isolated rendering regression, not an
+ordinary-play or full-renderer parity claim. Captures remain outside Git.
+
 The PS1 emulator is the reference for original gameplay. Optional settings such
 as **Keep all enemies active** need separate tests: those modes do not exist in
 the original game. A successful route is evidence for the updates it exercises,

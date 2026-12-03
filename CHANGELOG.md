@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix native T2 Original and Original HD blood abruptly disappearing when its
+  authored fade begins. Restore the blood-mask palette and subtract-before-add
+  drawing order for temporary stains, death pools and submerged blood.
+
 ## 0.38.0 — 2026-12-03
 
 - Restore authored Japanese instructions during native T2 training. Select

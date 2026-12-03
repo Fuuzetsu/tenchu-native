@@ -39,6 +39,7 @@ pub(super) fn assert_actor_frame(actual: &SceneDrawing, expected: &SceneDrawing)
     }
 }
 use glam::Vec3;
+mod blood_fade;
 mod gaisen;
 mod ground;
 mod heroes;

@@ -168,8 +168,9 @@ needs testing on physical phones. Emulator performance does not predict phone
 frame rates, battery use or driver compatibility. Android's audio output stream
 was exercised, but speaker/headphone output needs a real-device check.
 
-Touch controls are the supported input for this preview. Bluetooth/USB gamepad
-input and vibration are not wired to Android yet. Built-in model selection works
+Touch controls and the native USB/Bluetooth gamepad adapter are available in this
+preview. Physical controller verification remains open, and Android vibration is
+not implemented. Built-in model selection works
 through F1, but importing custom model folders through Android's document picker
 is not implemented. Campaign saves persist; Android may terminate a background
 app, so an unsaved mid-mission session is not guaranteed to survive that.

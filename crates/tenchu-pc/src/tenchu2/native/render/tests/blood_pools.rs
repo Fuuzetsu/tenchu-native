@@ -3,6 +3,160 @@ use crate::{settings::BloodStyle, visuals::surfaces::Surfaces};
 use tenchu_core::tenchu2::{actor::State, control::StealthAttack};
 
 #[test]
+#[ignore = "requires TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; actual native carry inputs leave smears behind the original pool"]
+fn native_carrying_leaves_blood_smears() {
+    use tenchu_core::tenchu2::{
+        actor::Velocity,
+        input::{CROUCH, GUARD, UP},
+    };
+    let (mut session, victim) = crate::tenchu2::native::dismemberment_tests::fixture(2);
+    let graphics = Graphics {
+        fog: false,
+        asset_pack: false,
+        blob_shadows: false,
+        blood: crate::settings::Blood {
+            footprints: false,
+            drips: BloodStyle::Off,
+            death_gush: 0,
+            spurts: 0,
+            ..crate::settings::Blood::modern()
+        },
+        ..Default::default()
+    };
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_MODEL_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let vram = session.assets.sprites.vram.clone();
+    capture_frame(
+        &vram,
+        &graphics,
+        &output.join("169-native-carrying.png"),
+        |renderer| {
+            let mut drawing = Drawing::new(&session, &graphics, renderer)?;
+            let mut floor = render_effects::quad(
+                [
+                    [-6000.0, 0.0, -6000.0],
+                    [6000.0, 0.0, -6000.0],
+                    [-6000.0, 0.0, 6000.0],
+                    [6000.0, 0.0, 6000.0],
+                ],
+                [[0.3; 3]; 4],
+                None,
+                0,
+            );
+            for v in &mut floor {
+                v.flags = render_mesh::DOUBLE_SIDED;
+                v.normal = [0.0, -1.0, 0.0];
+            }
+            let mut environment = environment::Environment::new(
+                &session.assets.level,
+                &drawing.models.scenery,
+                &session.assets.resources.math,
+                renderer,
+            );
+            environment.surfaces = Surfaces::new(&floor);
+            drawing.scene.environment = Some(environment);
+            crate::tenchu2::native::dismemberment_tests::variants::start(
+                &mut session,
+                victim,
+                StealthAttack::Back,
+            );
+            for _ in 0..360 {
+                session.step_world(0, true)?;
+                drawing.tick(&session, &graphics)?;
+            }
+            let root = session.world.instances[victim].rig.root;
+            let pool = session.contact.corpses[&root].position;
+            let body = session.world.actors[victim].actor.position;
+            let player = session.world.player;
+            for (id, agent) in session.world.actors.iter_mut().enumerate() {
+                if id != player && id != victim {
+                    agent.actor.position.x = 100_000;
+                    agent.actor.previous = agent.actor.position;
+                    agent.actor.flags |= 8 | 0x10;
+                }
+            }
+            let actor = &mut session.world.actors[player].actor;
+            actor.position = body;
+            actor.position.z += 800;
+            actor.previous = actor.position;
+            actor.rotation = Default::default();
+            actor.change_motion(0, Velocity::Stop, &session.assets.resources)?;
+            actor.pad = Default::default();
+            session.world.publish(player, &session.assets);
+            assert!(
+                session.world.actors[player].actor.can_carry(
+                    &session.world.actors[victim].actor,
+                    &session.world.instances[victim].rig,
+                    &session.world.scene,
+                    true
+                ),
+                "corpse cannot be carried: {:?}",
+                session.world.actors[victim].actor
+            );
+            let before: usize = drawing
+                .scene
+                .environment
+                .as_ref()
+                .unwrap()
+                .blood
+                .pages()
+                .map(|p| p.len())
+                .sum();
+            let mut picked_up = body;
+            // Let the source's automatic corpse search finish before the fresh guard press.
+            for buttons in std::iter::repeat_n(CROUCH, 100)
+                .chain(std::iter::repeat_n(CROUCH | GUARD, 20))
+                .chain(std::iter::repeat_n(CROUCH | GUARD | UP, 40))
+                .enumerate()
+            {
+                let (step, buttons) = buttons;
+                session.step_world(buttons, true)?;
+                let source = postcard::to_allocvec(&session.world).unwrap();
+                drawing.tick(&session, &graphics)?;
+                assert_eq!(postcard::to_allocvec(&session.world).unwrap(), source);
+                if step == 119 {
+                    picked_up = session.world.actors[victim].actor.position;
+                }
+            }
+            assert_eq!(session.world.actors[player].actor.motion.action, 0x120);
+            assert_eq!(session.world.actors[victim].actor.motion.action, 0xb09);
+            assert_ne!(session.world.actors[victim].actor.position, picked_up);
+            assert_eq!(session.contact.corpses[&root].position, pool);
+            let after: usize = drawing
+                .scene
+                .environment
+                .as_ref()
+                .unwrap()
+                .blood
+                .pages()
+                .map(|p| p.len())
+                .sum();
+            assert!(
+                after > before,
+                "source carrying produced no smear: {before} -> {after}"
+            );
+            let center = Vec3::from(body.to_array().map(|v| v as f32));
+            let eye = center + Vec3::new(2800.0, -5500.0, 4200.0);
+            let d = center - eye;
+            let camera = crate::debug::camera::Camera {
+                position: eye,
+                yaw: d.x.atan2(d.z),
+                pitch: (-d.y).atan2(d.x.hypot(d.z)),
+                fov: 55.0,
+            };
+            drawing.camera = Some(camera);
+            drawing.show_hud = false;
+            drawing.update(&session, renderer, None)?;
+            drawing.scene.terrain = renderer.upload(&floor);
+            drawing.scene.props = renderer.upload(&[]);
+            drawing.scene.backgrounds.clear();
+            Ok((drawing.scene, camera.source_view(), Vec::new()))
+        },
+    )
+    .unwrap();
+}
+
+#[test]
 #[ignore = "requires TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; all native stealth tracks, persistent pools, source-timed extra blood, pause and restore"]
 fn native_stealth_blood_pools_and_exaggerated_emissions() {
     let output = std::path::PathBuf::from(std::env::var_os("TENCHU_MODEL_REVIEW").unwrap());

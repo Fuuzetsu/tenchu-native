@@ -488,7 +488,10 @@ impl Environment {
                         && (a.actor.motion.loops == i16::MIN || a.actor.motion.action == 0xb09)
                         && a.actor.flags & 8 == 0
                         && a.actor.velocity.y == 0
-                        && a.actor.terrain.height.abs() <= 160
+                        && a.actor
+                            .terrain
+                            .floor
+                            .is_some_and(|floor| floor.abs_diff(a.actor.position.y) <= 160)
                 })
                 .filter_map(|(agent, instance)| {
                     let matrix = scene.world(*instance.rig.joints.get(1)?).ok()?;

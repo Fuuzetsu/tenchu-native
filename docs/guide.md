@@ -1878,6 +1878,18 @@ default; gameplay resets/presets turn it off, visual presets leave it alone, and
 savestates/rewind in both games retain it. Enabling it disables Gaisen ordinary
 input recording and TRIAL records.
 
+**Movement → T1 corpse dragging** lets either T1 hero move a settled humanoid
+corpse. Hold the R1 and Circle bindings beside it, then use directions; release
+either button to let go. Both Circle control modes work. The player uses T1's
+crouch walk and the corpse retains its collapsed pose; this does not import T2's
+paired carrying animation. Walls, steep drops, water, damage and other interrupted
+movement release the body. Living, scripted, drowning and airborne actors cannot
+be picked up. Saves and rewind preserve a held body. The option starts off,
+gameplay resets turn it off, graphics presets leave it alone, and enabling it
+disables T1 ordinary input recording and TRIAL records. Native T2 retains its
+existing R1 + Circle carrying controls. **Persistent effects → Corpse blood
+smears** independently enables short trails when a moving body crosses blood.
+
 **Movement → R1 guard / dash / roll** is an optional control scheme. Hold the R1
 binding to stand and block frontal melee hits; press a direction while holding
 it for one dash. Hold crouch (Circle) as well to roll. Directions stay relative

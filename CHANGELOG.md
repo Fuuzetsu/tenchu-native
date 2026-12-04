@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add optional **T1 corpse dragging** under **F1 → Movement**. Hold R1 + Circle
+  beside a settled humanoid corpse and use directions to drag it with the
+  existing crouch walk. Release either button to let go. Walls, steep drops,
+  water and interrupted movement release the body; saves and rewind retain
+  held bodies. This gameplay option starts off and is separate from blood smears.
+
 - Add **Blood diffusion in water** for both games: blood spreads into a soft
   local cloud, drifts with authored texture motion where available, and fully
   dissolves after 1–30 seconds. Drift strength is separate; retaining dry blood

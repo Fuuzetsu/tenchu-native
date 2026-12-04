@@ -161,6 +161,7 @@ impl Application {
             || self.settings.multi_target_attacks
             || self.settings.full_enemy_melee_damage
             || self.settings.back_special
+            || self.settings.corpse_dragging
             || self.settings.sight_percent != 100
             || self.settings.model_moveset
             || game.player().invulnerable

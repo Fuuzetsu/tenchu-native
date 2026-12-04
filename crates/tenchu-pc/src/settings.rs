@@ -72,6 +72,7 @@ pub struct Settings {
     pub multi_target_attacks: bool,
     pub full_enemy_melee_damage: bool,
     pub back_special: bool,
+    pub corpse_dragging: bool,
     pub attack_assist: bool,
     pub behavior_profiles: tenchu_core::ai::profiles::Settings,
     pub reinforcement_limit: u16,
@@ -141,6 +142,7 @@ impl Default for Settings {
             multi_target_attacks: false,
             full_enemy_melee_damage: false,
             back_special: false,
+            corpse_dragging: false,
             attack_assist: false,
             behavior_profiles: Default::default(),
             reinforcement_limit: 0,
@@ -242,6 +244,7 @@ impl Settings {
         self.multi_target_attacks = game.combat.multi_target;
         self.full_enemy_melee_damage = game.combat.full_enemy_melee_damage;
         self.back_special = game.combat.back_special;
+        self.corpse_dragging = game.combat.dragging.enabled;
         self.attack_assist = game.combat.attack_assist;
         self.behavior_profiles = game.intelligence.profiles;
         self.sight_percent = game.intelligence.sight_percent;
@@ -559,6 +562,7 @@ mod tests {
             keep_enemies_active: true,
             full_enemy_melee_damage: true,
             back_special: true,
+            corpse_dragging: true,
             native_stealth_heads: [17, 34, 51, 68],
             native_blade_heads: [10, 20, 30, 40, 50],
             native_stealth_terrain: true,
@@ -609,6 +613,7 @@ mod tests {
         assert_eq!(original.sheathing, selected.sheathing);
         assert!(original.full_enemy_melee_damage);
         assert!(original.back_special);
+        assert!(original.corpse_dragging);
         assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(original.native_blade_heads, selected.native_blade_heads);
         assert_eq!(
@@ -626,6 +631,7 @@ mod tests {
         assert_eq!(settings.sheathing, selected.sheathing);
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
+        assert!(settings.corpse_dragging);
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(
@@ -643,6 +649,7 @@ mod tests {
         assert_eq!(settings.sheathing, selected.sheathing);
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
+        assert!(settings.corpse_dragging);
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(

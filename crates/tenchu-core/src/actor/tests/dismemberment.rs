@@ -178,7 +178,7 @@ fn sa_ordinary_kill_selection_and_exclusions() {
     }
 }
 
-fn prepared(character: i16) -> Game {
+pub(super) fn prepared(character: i16) -> Game {
     let mut game = oracle::game(0, character);
     let victim = arena(&mut game, 0x10);
     let player = game.player_id;

@@ -46,6 +46,7 @@ pub enum Item {
     CircleAction,
     GuardControls,
     BackSpecial,
+    CorpseDragging,
     NativeStealthTerrain,
     GuardDraw,
     UnarmedGuard,
@@ -727,6 +728,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Allow unarmed blocking",
                 on(s.unarmed_guard),
                 "GAMEPLAY EDIT: block frontal melee hits in the guard stance with weapons stowed. Uses the active moveset's block reaction and recoil; does not draw weapons or protect against rear hits or projectiles. Works with T2 Block / dodge controls and T1's optional R1 guard. Independent of Unarmed attacks and Draw / sheathe weapons. Off preserves retail behavior; disables T1 input recording and TRIAL records.",
+            ),
+            (
+                Item::CorpseDragging,
+                "T1 corpse dragging",
+                on(s.corpse_dragging),
+                "GAMEPLAY EDIT: hold R1 + Circle near a settled human corpse, then use directions to pull it with T1's crouch walk. Release either button to let go. Walls, ledges, water, damage and leaving the ground stop dragging. Keeps the authored corpse pose; uses T1 movement rather than T2's carry animation. Blood smears are a separate visual option. Native T2 already has its own dragging.",
             ),
             (
                 Item::BackSpecial,

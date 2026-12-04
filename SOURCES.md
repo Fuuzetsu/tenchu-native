@@ -4970,6 +4970,9 @@ Only original splats/pools replenish transfer; the eight-contact weakening,
 sole shape and short smear are explicit enhancement choices. Existing projection,
 wall intersection, memory limits and checkpoint machinery are reused. Enhanced
 T1/T2 pool centers are anchored before growth so moving bodies leave blood behind.
+Native corpse contact uses the actual root-to-floor distance: the retail cached
+terrain height can remain stale after a finished stealth animation. A real
+source R1/Circle carry fixture verifies pickup after looting, movement and smears.
 No sibling reference repository was modified or copyrighted asset imported.
 
 
@@ -4987,3 +4990,17 @@ Source gameplay/RNG is untouched; authored submerged T2 billboards stay original
 The 128-cloud state and common geometry bound are separate from retained dry
 pages. Source droplets on owned T1/T2 water, rendered expiry, deterministic
 restore/pause, shore clipping and bounded storage are checked privately.
+
+### Optional T1 corpse dragging (2026-12-04, #170)
+
+The read-only `tenchu-2-decomp/src/shared/actor_death.inc` at
+f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c was reviewed for native T2's R1 + Circle
+pickup, paired carry and release conditions. T1's new opt-in scalar `Dragging`
+state is a separate adaptation: source crouch walk translates a settled corpse
+without altering its collapsed pose. Existing T1 `terrain::vector` and
+`terrain::passage` queries reject blocked, steep or wet destinations. No T2
+animation or asset is imported. Disabled and unused-option fixtures preserve
+source game state/RNG. Owned-disc checks cover both T1 heroes and Circle modes,
+release, repeated directions, unsafe contacts, terrain boundaries, save/rewind,
+and presentation-only blood smears. These isolated fixtures are not ordinary-play
+parity recordings. Graphics presets and demo comparisons do not enable dragging.

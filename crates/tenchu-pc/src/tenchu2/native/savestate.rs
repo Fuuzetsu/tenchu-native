@@ -217,6 +217,7 @@ fn restore_snapshot(
     settings.attack_assist = saved.preferences.attack_assist;
     settings.unarmed_guard = saved.preferences.unarmed_guard;
     settings.back_special = saved.preferences.back_special;
+    settings.corpse_dragging = saved.preferences.corpse_dragging;
     settings.damage_escalation = saved.preferences.damage_escalation;
     settings.behavior_profiles = saved.preferences.behavior_profiles;
     settings.reinforcement_call = saved.preferences.reinforcement_call;

@@ -6,6 +6,7 @@ pub mod bleeding;
 pub mod cinematic;
 mod debug;
 pub mod dismemberment;
+pub mod dragging;
 pub mod events;
 pub mod moveset;
 pub mod navigation;
@@ -267,6 +268,7 @@ impl Game {
         } else {
             input
         };
+        let input = self.drag_input(input)?;
         self.collision.compute(&mut self.scene)?;
         if self.trial.is_none() {
             self.clock = self.clock.wrapping_add(1);
@@ -423,6 +425,7 @@ impl Game {
             }
             index += 1;
         }
+        self.drag_body()?;
         self.statistics.enemies = self
             .statistics
             .enemies

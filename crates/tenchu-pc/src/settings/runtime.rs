@@ -241,6 +241,9 @@ impl Runtime {
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
             | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial
             | NativeStealthTerrain => None,
+            CorpseDragging => Some(
+                "This adds dragging to T1 gameplay. Native T2 already supports R1 + Circle corpse dragging with its authored carry animation.",
+            ),
             Sheathing | UnarmedAttacks | UnarmedStyle | HeroUnarmedStyle(_) | UnarmedGuard
             | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit => None,
             Dismemberment | HeadRest | SaExecutionScene | SeverStealth | NativeStealthHead(_)

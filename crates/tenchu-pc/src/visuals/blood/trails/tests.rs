@@ -299,3 +299,175 @@ fn water_and_intervening_walls_wash_or_interrupt_carried_blood() {
     assert!(blood.trails.bodies.is_empty());
     assert_eq!(blood.marks.len(), 1, "blood smeared through a wall");
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_RETAINED_REVIEW and GPU; optional T1 dragging, floor-anchored pool, smears and held rewind continuation"]
+fn t1_dragging_leaves_blood_behind_and_rewinds_the_held_body() {
+    use tenchu_core::{ids::ATTR_SUSPEND, input::*, math::Position};
+    let assets = tenchu_assets::game::GameAssets::open(
+        crate::source::open_disc(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap(),
+    )
+    .unwrap();
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    // Reuse oracle::flat_terrain's isolated ACM fixture, as in audio fall tests.
+    let mut bytes = vec![0u8; 48];
+    bytes[2..4].copy_from_slice(&1i16.to_le_bytes());
+    bytes[4..8].copy_from_slice(&32u32.to_le_bytes());
+    for base in [8, 36] {
+        for (i, value) in [-3000i16, -3000, 3000, 3000].into_iter().enumerate() {
+            bytes[base + i * 2..base + i * 2 + 2].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+    bytes[44..46].copy_from_slice(&0x2000u16.to_le_bytes());
+    bytes[46..48].copy_from_slice(&u16::MAX.to_le_bytes());
+    game.mission.terrain = tenchu_assets::terrain::AreaMap::parse(bytes).unwrap();
+    game = Game::new(
+        game.mission.clone(),
+        &tenchu_assets::executable::Executable::new(&assets.executable).unwrap(),
+        0,
+        1,
+    )
+    .unwrap();
+    game.events = Default::default();
+    game.teleport_player(Position::ZERO, true).unwrap();
+    let source = game
+        .roster
+        .actors
+        .iter()
+        .flatten()
+        .find(|a| (0x10..0x60).contains(&a.kind))
+        .unwrap();
+    let source = tenchu_assets::stage::imports::Actor {
+        definition: source.definition,
+        model: source.mesh_kind,
+    };
+    for actor in game
+        .roster
+        .actors
+        .iter_mut()
+        .flatten()
+        .filter(|a| a.id != game.player_id)
+    {
+        actor.attribute |= ATTR_SUSPEND;
+    }
+    let victim = game
+        .place_actor(
+            source,
+            tenchu_core::ai::programs::Programs::decode(0).unwrap(),
+            Position::new(0, 0, -700),
+            0,
+            true,
+        )
+        .unwrap();
+    game.roster.get_mut(victim).inventory.fill(0);
+    let graphics = settings::Graphics {
+        asset_pack: false,
+        fog: false,
+        blood: settings::Blood {
+            footprints: false,
+            drips: BloodStyle::Off,
+            ..settings::Blood::modern()
+        },
+        ..Default::default()
+    };
+    let mut models = Models::build(&game.mission, &Default::default(), &graphics).unwrap();
+    let surfaces = floor();
+    let mut blood = Blood::default();
+    blood.tick(&game, &models, &surfaces, &graphics.blood, None);
+    game.kill_actor(victim).unwrap();
+    for _ in 0..240 {
+        game.step(0).unwrap();
+        blood.tick(&game, &models, &surfaces, &graphics.blood, None);
+    }
+    assert!(!blood.marks.is_empty());
+    let actor = game.roster.get(victim);
+    let center = actor
+        .motion
+        .pose
+        .matrices(&game.math, actor.root(&game.math))[0]
+        .translation;
+    game.teleport_player(Position::new(center.x, 0, center.z + 700), true)
+        .unwrap();
+    game.roster.get_mut(game.player_id).rotation = [0; 3];
+    game.combat.dragging.configure(true);
+    let marks_before = blood.marks.len();
+    for _ in 0..20 {
+        game.step(R1 | CIRCLE).unwrap();
+        blood.tick(&game, &models, &surfaces, &graphics.blood, None);
+    }
+    assert_eq!(game.combat.dragging.actor(), Some(victim));
+    for _ in 0..70 {
+        game.step(R1 | CIRCLE | DOWN).unwrap();
+        blood.tick(&game, &models, &surfaces, &graphics.blood, None);
+    }
+    assert!(
+        blood.marks.len() > marks_before,
+        "real dragging left no smear"
+    );
+    let mut game_capture = crate::rewind::Recorder::default();
+    game.capture(&mut game_capture).unwrap();
+    let game_snapshot = game_capture.finish().unwrap();
+    assert_eq!(
+        game_snapshot.bytes().unwrap(),
+        postcard::to_allocvec(&game).unwrap()
+    );
+    let mut other: Game = game_snapshot.decode().unwrap();
+    let mut other_blood: Blood =
+        postcard::from_bytes(&postcard::to_allocvec(&blood).unwrap()).unwrap();
+    for _ in 0..30 {
+        game.step(R1 | CIRCLE | DOWN).unwrap();
+        other.step(R1 | CIRCLE | DOWN).unwrap();
+        blood.tick(&game, &models, &surfaces, &graphics.blood, None);
+        other_blood.tick(&other, &models, &surfaces, &graphics.blood, None);
+    }
+    assert_eq!(
+        postcard::to_allocvec(&game).unwrap(),
+        postcard::to_allocvec(&other).unwrap()
+    );
+    assert_eq!(
+        postcard::to_allocvec(&blood).unwrap(),
+        postcard::to_allocvec(&other_blood).unwrap()
+    );
+    let mut review = crate::capture::review::Review::new(&game.mission).unwrap();
+    review.configure(graphics);
+    models.bind(|m| review.renderer.bind_material(m));
+    let terrain = review.renderer.upload(&floor_vertices());
+    game.visible
+        .retain(|&id| id == game.player_id || id == victim);
+    let actors = review
+        .renderer
+        .upload(&render_mesh::characters(&game, Some(&models)));
+    let center = Vec3::from(
+        game.roster
+            .get(victim)
+            .position
+            .to_array()
+            .map(|n| n as f32),
+    ) * 0.5;
+    let eye = center + Vec3::new(2800.0, -3000.0, 3200.0);
+    let d = center - eye;
+    let camera = crate::debug::camera::Camera {
+        position: eye,
+        yaw: d.x.atan2(d.z),
+        pitch: (-d.y).atan2(d.x.hypot(d.z)),
+        fov: 55.0,
+    };
+    let effects = review.renderer.upload_effects(blood.geometry(
+        &game,
+        &models,
+        None,
+        Some(camera.source_view()),
+        1.0,
+    ));
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_RETAINED_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    review
+        .capture(
+            camera.matrix(1280.0 / 720.0),
+            &[&terrain, &actors],
+            Some(&effects),
+            false,
+            &output.join("170-t1-dragging.png"),
+        )
+        .unwrap();
+}

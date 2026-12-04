@@ -52,6 +52,8 @@ impl Actor {
             );
         }
         let command = self.pad.consume(commands);
+        let dragging = player && world.combat.dragging.actor().is_some();
+        let command = if dragging { 0 } else { command };
         let held = if self.pad.held & L1 != 0 {
             self.pad.held & !0xf000
         } else {
@@ -74,9 +76,9 @@ impl Actor {
             stock.pending = false;
         }
         self.walking_motion(ctx, world);
-        let next = if let Some(next) = self.sheath_input(world) {
+        let next = if !dragging && let Some(next) = self.sheath_input(world) {
             Some(next)
-        } else if self.guard_input(world) {
+        } else if !dragging && self.guard_input(world) {
             if self.circle_guards(world.intelligence) {
                 self.circle_guard_motion(ctx, held)
             } else {

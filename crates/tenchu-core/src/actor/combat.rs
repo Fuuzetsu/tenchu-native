@@ -17,6 +17,7 @@ pub struct Combat {
     pub full_enemy_melee_damage: bool,
     pub back_special: bool,
     pub attack_assist: bool,
+    pub dragging: crate::game::dragging::Dragging,
 }
 
 impl Combat {

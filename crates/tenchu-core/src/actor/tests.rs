@@ -4,6 +4,7 @@ mod back_special;
 mod bleeding;
 mod corpses;
 mod dismemberment;
+mod dragging;
 mod escalation;
 mod experiments;
 mod fatal_fall;

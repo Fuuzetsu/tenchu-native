@@ -19,7 +19,7 @@ fn pair(hero: usize, style: StealthAttack) -> (Session, usize) {
     (session, victim)
 }
 
-fn start(session: &mut Session, victim: usize, style: StealthAttack) {
+pub(crate) fn start(session: &mut Session, victim: usize, style: StealthAttack) {
     let player = session.world.player;
     session.world.actors[victim].actor.rotation.y = match style {
         StealthAttack::Left => -1024,

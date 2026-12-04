@@ -34,6 +34,7 @@ pub(super) struct Environment {
     blood_pools_changed: bool,
     blood_serial: usize,
     player_pool_age: Option<u64>,
+    corpse_pool_ages: std::collections::BTreeMap<usize, u64>,
 }
 
 pub(super) struct Frame<'a> {
@@ -150,6 +151,7 @@ impl Environment {
             blood_pools_changed: false,
             blood_serial: 0,
             player_pool_age: None,
+            corpse_pool_ages: Default::default(),
         }
     }
 
@@ -170,6 +172,7 @@ impl Environment {
         replacement.blood_pools_changed = self.blood_pools_changed;
         replacement.blood_serial = self.blood_serial;
         replacement.player_pool_age = self.player_pool_age;
+        replacement.corpse_pool_ages = std::mem::take(&mut self.corpse_pool_ages);
         *self = replacement;
     }
 
@@ -382,6 +385,34 @@ impl Environment {
                     }
                 }
                 self.blood_serial = history.blood.latest();
+                self.corpse_pool_ages
+                    .retain(|root, _| history.corpses.contains_key(root));
+                for (&root, corpse) in history
+                    .corpses
+                    .iter()
+                    .filter(|(_, corpse)| !corpse.source_pool)
+                {
+                    let age = tick.saturating_sub(corpse.tick).min(39) + 1;
+                    if !pools_changed && self.corpse_pool_ages.get(&root) == Some(&age) {
+                        continue;
+                    }
+                    self.corpse_pool_ages.insert(root, age);
+                    let radius = ((age + 20) * 10) as f32;
+                    let center = Vec3::from(corpse.position.to_array().map(|n| n as f32));
+                    let corners = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+                        .map(|(x, z)| center + Vec3::new(x * radius, 0.0, z * radius));
+                    self.blood.surface_pool(
+                        &self.surfaces,
+                        crate::visuals::blood::SurfacePool {
+                            id: usize::MAX - root - 1,
+                            player: false,
+                            corners,
+                            image: frame.sprites.effects[4],
+                            tick: corpse.tick + 39,
+                            finished: age == 40,
+                        },
+                    );
+                }
                 const PLAYER_POOL: usize = usize::MAX;
                 if let Some(corpse) = history.player_corpse.filter(|p| !p.source_pool) {
                     let age = tick.saturating_sub(corpse.tick).min(39) + 1;

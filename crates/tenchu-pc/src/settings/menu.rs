@@ -143,6 +143,7 @@ pub enum Item {
     NightAmbient,
     SunPath,
     DayRelighting,
+    BloodPreset,
     BloodHit,
     BloodDrips,
     BloodDeath,
@@ -1423,6 +1424,16 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "How long the detached part and body wound bleed after severing. Default 3 seconds; 0 stops extra bleeding.",
             ),
             (
+                Item::BloodPreset,
+                "Blood preset",
+                s.graphics
+                    .blood
+                    .preset()
+                    .map_or("Custom", |i| ["Original", "Modern", "Exaggerated"][i])
+                    .into(),
+                "Apply Original, Modern or Exaggerated blood in T1 and T2. Exaggerated uses large permanent pools, strong wound jets and 15-second death gushes; fine-tune below. Changes blood presentation only, including resetting its individual controls. Dismemberment and gameplay settings are separate.",
+            ),
+            (
                 Item::BloodHit,
                 "Blood spurts on hit",
                 s.graphics.blood.hit.label().into(),
@@ -1462,7 +1473,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::BloodRetain,
                 "Retain original blood",
                 on(s.graphics.blood.retain_original),
-                "Extend the lifetime of Original / Original HD ground splats, keeping their chosen artwork. Also retains original death stars. Ground style is independent of hit spurts; the shared blood limit still applies.",
+                "Keep Original / Original HD ground splats and death pools until the stain limit is reached. T2 also gains pools after completed stealth kills. Pools stay where the body settled when it is moved. Ground style is independent of hit spurts.",
             ),
             (
                 Item::BloodConform,

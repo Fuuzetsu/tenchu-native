@@ -372,6 +372,15 @@ impl Item {
             } as u16;
         } else {
             match self {
+                Item::BloodPreset => {
+                    let presets = [
+                        super::Blood::default(),
+                        super::Blood::modern(),
+                        super::Blood::exaggerated(),
+                    ];
+                    let current = settings.graphics.blood.preset().unwrap_or(0) as i32;
+                    settings.graphics.blood = presets[(current + direction).rem_euclid(3) as usize];
+                }
                 Item::MenuButtons => settings.set_menu_buttons(cycle(
                     settings.menu_buttons(),
                     &super::MenuButtons::ALL,
@@ -538,6 +547,7 @@ impl Item {
             *value = *self.number(&mut defaults).unwrap();
         } else {
             match self {
+                Item::BloodPreset => settings.graphics.blood = Default::default(),
                 Item::MenuButtons => settings.set_menu_buttons(Default::default()),
                 Item::CircleAction => settings.circle_action = defaults.circle_action,
                 Item::SubtitleLanguage => settings.subtitle_language = defaults.subtitle_language,

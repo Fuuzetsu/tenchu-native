@@ -296,8 +296,8 @@ impl Runtime {
             FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity | ContactScatter
             | BakedSnowFootprints => None,
             GushStyle | DeathGush | GushSeconds => None,
-            BloodDrips | BloodSeconds | BloodSpurts | BloodWeapons | WeaponBloodMetalOnly
-            | WeaponBloodCoverage | WeaponBloodFlow => None,
+            BloodPreset | BloodDrips | BloodSeconds | BloodSpurts | BloodWeapons
+            | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow => None,
             BloodGround | BloodDeath | BloodPlayerDeath | BloodDeathSize | BloodRetain
             | BloodFadeSeconds | BloodModels | BloodConform | BloodAmount | BloodMarks
             | BloodRunoff | ClearBlood => None,

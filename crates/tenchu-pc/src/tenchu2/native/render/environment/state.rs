@@ -12,6 +12,7 @@ pub(in crate::tenchu2::native::render) struct State {
     blood_pools_changed: bool,
     blood_serial: usize,
     player_pool_age: Option<u64>,
+    corpse_pool_ages: std::collections::BTreeMap<usize, u64>,
 }
 
 impl State {
@@ -29,6 +30,7 @@ impl State {
             blood_pools_changed,
             blood_serial,
             player_pool_age,
+            corpse_pool_ages,
         } = self;
         out.value(weather)?;
         footprints.capture(out)?;
@@ -38,7 +40,8 @@ impl State {
         blood.capture(out)?;
         out.value(blood_pools_changed)?;
         out.value(blood_serial)?;
-        out.value(player_pool_age)
+        out.value(player_pool_age)?;
+        out.value(corpse_pool_ages)
     }
 }
 
@@ -58,6 +61,7 @@ impl Environment {
             blood_pools_changed,
             blood_serial,
             player_pool_age,
+            corpse_pool_ages,
         } = self;
         State {
             weather: weather.clone(),
@@ -69,6 +73,7 @@ impl Environment {
             blood_pools_changed: *blood_pools_changed,
             blood_serial: *blood_serial,
             player_pool_age: *player_pool_age,
+            corpse_pool_ages: corpse_pool_ages.clone(),
         }
     }
 
@@ -82,5 +87,6 @@ impl Environment {
         self.blood_pools_changed = state.blood_pools_changed;
         self.blood_serial = state.blood_serial;
         self.player_pool_age = state.player_pool_age;
+        self.corpse_pool_ages = state.corpse_pool_ages;
     }
 }

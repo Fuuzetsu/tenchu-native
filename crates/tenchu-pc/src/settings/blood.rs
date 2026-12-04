@@ -113,6 +113,29 @@ impl Blood {
         }
     }
 
+    pub fn exaggerated() -> Self {
+        Self {
+            amount: 200,
+            death_size: 200,
+            seconds: 20,
+            spurts: 200,
+            death_gush: 200,
+            gush_seconds: 15,
+            severed: 200,
+            severed_seconds: 15,
+            weapon_coverage: 200,
+            weapon_flow: 150,
+            marks: u16::MAX,
+            ..Self::modern()
+        }
+    }
+
+    pub fn preset(self) -> Option<usize> {
+        [Self::default(), Self::modern(), Self::exaggerated()]
+            .iter()
+            .position(|b| *b == self)
+    }
+
     pub fn retained_ground(self) -> bool {
         self.amount != 0
             && (self.ground == Style::Modern

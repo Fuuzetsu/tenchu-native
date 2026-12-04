@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add an **Exaggerated** blood preset for T1 and T2 under **F1 → Persistent
+  effects**, combining large retained pools with strong wound jets and prolonged
+  death gushes. Native T2 enhanced blood now creates pools after settled stealth
+  kills and keeps them on the floor when corpses move. Original defaults remain.
+
 ## 0.39.0 — 2026-12-03
 
 - Add **T2 stealth kills tolerate terrain** in **F1 → Movement**. This optional

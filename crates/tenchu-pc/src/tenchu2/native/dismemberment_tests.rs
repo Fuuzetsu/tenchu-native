@@ -8,7 +8,7 @@ use tenchu_core::{
     },
 };
 
-mod variants;
+pub(crate) mod variants;
 
 pub(super) fn fixture(hero: usize) -> (Session, usize) {
     let mut session = Session::with_options(

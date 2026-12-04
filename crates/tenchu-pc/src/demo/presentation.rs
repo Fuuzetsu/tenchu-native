@@ -317,7 +317,11 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.post.vignette = 0;
         }
         Feature::Blood => {
-            g.blood = crate::settings::Blood::modern();
+            g.blood = if (0.5..0.75).contains(&p) {
+                crate::settings::Blood::exaggerated()
+            } else {
+                crate::settings::Blood::modern()
+            };
             let style = if p < 0.25 {
                 crate::settings::BloodStyle::Original
             } else if !(0.5..0.75).contains(&p) {

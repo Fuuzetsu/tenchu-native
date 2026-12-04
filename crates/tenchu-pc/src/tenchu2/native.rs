@@ -343,6 +343,7 @@ impl Session {
         self.contact
             .record(u64::from(self.world.tick), &self.frame.effects);
         self.contact.record_player(&self.world);
+        self.contact.record_corpses(&self.world);
         self.contact.wounds = events.wounds;
         self.contact.melee_hits = events.melee_hits;
         self.contact

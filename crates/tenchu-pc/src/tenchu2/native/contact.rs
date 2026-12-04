@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use tenchu_core::{
     math::Position,
     tenchu2::{
@@ -38,6 +38,7 @@ pub struct History {
     frames: VecDeque<(u64, Vec<Contact>)>,
     pub blood: blood::History,
     pub player_corpse: Option<Corpse>,
+    pub corpses: BTreeMap<usize, Corpse>,
     pub wounds: Vec<Wound>,
     pub melee_hits: std::collections::BTreeSet<usize>,
     pub gunshots: VecDeque<(u64, Gunshot)>,
@@ -53,6 +54,7 @@ impl History {
             self.frames.clear();
             self.blood.reset();
             self.player_corpse = None;
+            self.corpses.clear();
             self.gunshots.clear();
         }
         if self.frames.len() == 30 {
@@ -70,6 +72,57 @@ impl History {
                 self.gunshots.pop_front();
             }
             self.gunshots.push_back((tick, shot));
+        }
+    }
+
+    pub fn record_corpses(&mut self, world: &World) {
+        self.corpses.retain(|root, _| {
+            world
+                .actors
+                .iter()
+                .zip(&world.instances)
+                .any(|(agent, instance)| {
+                    instance.rig.root == *root
+                        && agent.actor.health == 0
+                        && agent.actor.state == State::Dead
+                })
+        });
+        let mut scene = world.scene.clone();
+        for (owner, (agent, instance)) in world.actors.iter().zip(&world.instances).enumerate() {
+            let actor = &agent.actor;
+            if owner == world.player
+                || self.corpses.contains_key(&instance.rig.root)
+                || actor.health != 0
+                || actor.state != State::Dead
+                || actor.motion.loops != i16::MIN
+                || actor.velocity.y != 0
+                || matches!(actor.motion.action, 0xb08..=0xb0a)
+                || matches!(actor.terrain.material & 0xf00, 0x200 | 0x300)
+            {
+                continue;
+            }
+            let Some(floor) = actor
+                .terrain
+                .floor
+                .filter(|floor| floor.abs_diff(actor.position.y) < 501)
+            else {
+                continue;
+            };
+            let Some(&joint) = instance.rig.joints.get(1) else {
+                continue;
+            };
+            let Ok(matrix) = scene.world(joint) else {
+                continue;
+            };
+            self.corpses.insert(
+                instance.rig.root,
+                Corpse {
+                    tick: u64::from(world.tick),
+                    position: Position::new(matrix.translation.x, floor, matrix.translation.z),
+                    source_pool: (0xb01..=0xb05).contains(&actor.motion.action)
+                        && !matches!(world.map, 0 | 12),
+                },
+            );
         }
     }
 

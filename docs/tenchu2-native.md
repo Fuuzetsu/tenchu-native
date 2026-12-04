@@ -868,3 +868,26 @@ powers and division edges, victim skill/difficulty, player-only armor/detection/
 sheathed settings and unchanged recoil; a paired block retains identical world
 and RNG state. These are isolated optional
 behavior checks, not recorded ordinary-play route claims.
+
+### Persistent and exaggerated gameplay blood
+
+F1 → Persistent effects → Blood preset offers Original, Modern and Exaggerated.
+Exaggerated sets 200% amount/pool size/spurts/death gushes, 20-second wound
+bleeding and 15-second death gushes, plus the 65,535-stain limit. Each control can
+still be adjusted separately. This does not enable dismemberment or change damage,
+source timing or source RNG. Modern High/Ultra keep their moderate Modern blood;
+the blood demo also shows Exaggerated effects.
+
+Native T2's source controller only creates ordinary combat death pools. Enhanced
+Modern pools, or Original/HD with retention or a custom fade, now also grow under
+completed dry-ground stealth corpses. Their first settled position and logic tick
+are recorded independently of rendering; moving or dragging the corpse leaves
+that pool on the floor. Authored blood cues still start optional wound jets and
+gushes; bloodless neck breaks do not gain a spray. Water deaths stay excluded.
+Retain original blood keeps Original/HD pools; Modern pools persist automatically.
+
+The blood budget is a stain count (up to 65,535) and 4,194,304 retained vertices
+(256 MiB of vertex data), not a 32 GB blood allocation. It is a ceiling, not a
+preallocation or a blood-emission control. Static stains already share immutable
+128-mark pages with rewind and cached GPU projection. Increasing a memory limit
+cannot supply a missing pool. This change adds no duplicate retained geometry.

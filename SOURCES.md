@@ -4929,3 +4929,15 @@ Modern High/Ultra already select Modern hit blood, so they gain the repaired
 burst without new preset values. The existing blood comparison demo description
 and hit-style tooltip now identify it. Later wound spurts, severed bleeding and
 ground stains remain independently selected effects.
+
+### Optional native T2 stealth corpse pools (2026-12-04, #168)
+
+Compared the current scalar `tenchu2/control/death.rs` with the read-only
+`tenchu-2-decomp` shared `actor_death.inc` (f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c).
+Source ordinary death actions 0xb01–0xb05 emit GroundPool after completion outside
+maps 0/12; 0xb10–0xb16 finish through a separate branch without a pool. The host
+records settled corpses and adds presentation-only growing pools using the
+existing native player-pool dimensions/timing and shared surface projection.
+This is an explicitly configured enhancement, not an asserted retail behavior.
+Existing T1 scalar corpse pools and shared wound/gush code provide the behavior
+reference. No sibling repository was modified and no game asset was imported.

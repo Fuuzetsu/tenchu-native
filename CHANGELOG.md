@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **Bloody footprints** and **Corpse blood smears** under Persistent effects
+  for T1 and T2. Retained floor blood coats soles and moving bodies, leaving
+  finite, weakening trails. Enhanced pools stay anchored while corpses move.
+  Modern blood presets enable both; Original and existing saved choices remain.
+
 - Add independent T2 head-removal chance sliders for **Tatsumaru right**,
   **Rikimaru falling/crouching**, and **Ayame front/left** stealth kills. Each
   uses the move's authored neck-blood cue, requires dismemberment, and defaults

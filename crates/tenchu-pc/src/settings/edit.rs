@@ -208,6 +208,8 @@ impl Item {
             Self::BloodModels => &mut settings.graphics.blood.model_stains,
             Self::WeaponBloodMetalOnly => &mut settings.graphics.blood.weapon_metal_only,
             Self::BloodWeapons => &mut settings.graphics.blood.weapons,
+            Self::BloodyFootprints => &mut settings.graphics.blood.footprints,
+            Self::CorpseSmears => &mut settings.graphics.blood.smears,
             Self::BloodRunoff => &mut settings.graphics.blood.runoff,
             Self::BloodPlayerDeath => &mut settings.graphics.blood.player_death,
             Self::Interpolation => &mut settings.graphics.interpolation,

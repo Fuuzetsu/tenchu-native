@@ -158,6 +158,8 @@ pub enum Item {
     WeaponBloodFlow,
     WeaponReflections,
     BloodRunoff,
+    BloodyFootprints,
+    CorpseSmears,
     BloodPlayerDeath,
     BloodAmount,
     BloodDeathSize,
@@ -1562,6 +1564,18 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Blood amount",
                 format!("{}%", s.graphics.blood.amount),
                 "Size of persistent stains and frequency of wound drips; does not affect damage or the original effect lifetime.",
+            ),
+            (
+                Item::BloodyFootprints,
+                "Bloody footprints",
+                on(s.graphics.blood.footprints),
+                "Walk through retained blood and carry it away on your soles in T1 and T2. Prints weaken over eight steps; they share the blood limit and Ground blood spots retention/fade. Enabled by Modern and Exaggerated blood presets.",
+            ),
+            (
+                Item::CorpseSmears,
+                "Corpse blood smears",
+                on(s.graphics.blood.smears),
+                "Moving settled corpses through retained blood leaves short smears on the floor. Works with native T2 dragging and optional T1 dragging. Presentation only; does not enable corpse dragging. Shares the blood limit and ground retention/fade.",
             ),
             (
                 Item::BloodRunoff,

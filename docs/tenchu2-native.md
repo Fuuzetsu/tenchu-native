@@ -897,3 +897,13 @@ falling/crouching and Ayame front/left. They roll at the authored neck cut,
 independently of the common rear-stealth chance and the four existing overrides.
 All five new sliders default to 0%, preserving original outcomes and RNG.
 They belong to gameplay settings; graphical/blood presets never enable them.
+
+
+The shared **Bloody footprints** and **Corpse blood smears** options transfer
+retained pools/splats to authored sole contacts or moving dry, settled corpses.
+T2 dragging can leave short, weakening streaks; footprints and streaks do not
+replenish their own blood. They use the ground retention/fade and resource limits,
+are included in saves/rewind, and do not alter World or source RNG. Water, blocked
+segments and discontinuous movement break contact. These are optional enhanced
+visuals; the asset-backed sole and rendered-flat-floor checks are isolated
+presentation fixtures, not ordinary-play parity evidence.

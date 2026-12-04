@@ -12,6 +12,8 @@ struct Page {
     entries: VecDeque<(u64, usize, Kind)>,
     vertices: Arc<Vec<Vertex>>,
     sources: Arc<Vec<SourceRange>>,
+    #[serde(skip)]
+    coverage: std::sync::OnceLock<Vec<super::trails::Coverage>>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize, Clone)]
@@ -40,6 +42,7 @@ impl Marks {
             entries,
             vertices,
             sources,
+            coverage: _,
         } in pages
         {
             out.value(entries)?;
@@ -78,6 +81,33 @@ impl Marks {
             .map(|page| (&page.vertices, page.sources.as_slice()))
     }
 
+    pub(super) fn wet(&self, point: glam::Vec3, tick: u64) -> bool {
+        self.pages.iter().any(|page| {
+            page.coverage
+                .get_or_init(|| {
+                    let mut offset = 0;
+                    page.entries
+                        .iter()
+                        .filter_map(|&(_, len, kind)| {
+                            let range = offset..offset + len;
+                            offset += len;
+                            kind.wets()
+                                .then(|| super::trails::Coverage::new(&page.vertices, range))
+                        })
+                        .collect()
+                })
+                .iter()
+                .any(|coverage| coverage.wet(&page.vertices, point))
+        }) || self.attached.iter().any(|(_, mark)| {
+            mark.1.wets()
+                && mark.1.opacity(tick) > 0.15
+                && mark.0.iter().filter(|p| p.part.is_none()).any(|patch| {
+                    super::trails::Coverage::new(&patch.vertices, 0..patch.vertices.len())
+                        .wet(&patch.vertices, point)
+                })
+        })
+    }
+
     pub fn insert(&mut self, mark: Mark, limit: usize) {
         let len = mark.len();
         let vertex_limit = if mark.1 == Kind::Body {
@@ -102,9 +132,11 @@ impl Marks {
                     entries: VecDeque::new(),
                     vertices: Arc::default(),
                     sources: Arc::default(),
+                    coverage: Default::default(),
                 });
             }
             let page = self.pages.back_mut().unwrap();
+            page.coverage.take();
             page.entries.push_back((id, len, mark.1));
             let vertices = Arc::make_mut(&mut page.vertices);
             let sources = Arc::make_mut(&mut page.sources);
@@ -132,6 +164,7 @@ impl Marks {
             let attached = self.attached.front().map(|e| e.0);
             let len = if world.is_some_and(|id| attached.is_none_or(|other| id < other)) {
                 let page = self.pages.front_mut().unwrap();
+                page.coverage.take();
                 let (_, len, _) = page.entries.pop_front().unwrap();
                 if page.entries.is_empty() {
                     self.pages.pop_front();
@@ -200,6 +233,7 @@ impl Marks {
                 offset += len;
                 retained
             });
+            page.coverage.take();
             page.vertices = Arc::new(vertices);
             page.sources = Arc::new(sources);
             !page.entries.is_empty()

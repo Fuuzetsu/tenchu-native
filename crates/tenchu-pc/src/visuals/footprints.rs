@@ -83,7 +83,7 @@ pub struct Footprints {
     marks: VecDeque<Mark>,
 }
 
-fn feet(parts: &[model::Part]) -> Vec<(usize, [i16; 3])> {
+pub(super) fn feet(parts: &[model::Part]) -> Vec<(usize, [i16; 3])> {
     if parts.len() != 15 {
         return Vec::new();
     }

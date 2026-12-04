@@ -36,6 +36,7 @@ mod execution;
 #[cfg(test)]
 mod mission_four;
 mod storage;
+mod trails;
 mod weapons;
 mod wounds;
 use gush::Gush;
@@ -114,6 +115,11 @@ enum Kind {
         ticks: u16,
         player: bool,
     },
+    Trail {
+        smear: bool,
+        started: u64,
+        ticks: u16,
+    },
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
@@ -129,6 +135,7 @@ impl Mark {
 struct Pool {
     age: u16,
     seed: u32,
+    anchor: Option<Vec3>,
     mark: Mark,
 }
 
@@ -184,6 +191,7 @@ pub struct Blood {
     pools: BTreeMap<usize, Pool>,
     dead: BTreeMap<usize, bool>,
     seed: u32,
+    trails: trails::Trails,
     #[serde(with = "crate::savestate::json")]
     settings: settings::Blood,
 }
@@ -209,6 +217,7 @@ impl Blood {
             pools,
             dead,
             seed,
+            trails,
             settings,
         } = self;
         out.value(tick)?;
@@ -226,6 +235,7 @@ impl Blood {
         out.value(pools)?;
         out.value(dead)?;
         out.value(seed)?;
+        out.value(trails)?;
         out.value(&crate::savestate::json::Borrowed(settings))?;
         Ok(())
     }
@@ -337,6 +347,14 @@ impl Blood {
             Kind::Ground => !ground_changed,
             Kind::Body => settings.model_stains,
             Kind::Death { player } => !death_changed && !(player && player_changed),
+            Kind::Trail { smear, .. } => {
+                !ground_changed
+                    && if smear {
+                        settings.smears
+                    } else {
+                        settings.footprints
+                    }
+            }
             Kind::TimedGround { .. } | Kind::TimedDeath { .. } => unreachable!(),
         });
         if death_changed || player_changed {
@@ -381,6 +399,7 @@ impl Blood {
         self.drops.clear();
         self.runoff.clear();
         self.pools.clear();
+        self.trails = Default::default();
     }
 
     fn random(&mut self) -> f32 {
@@ -816,6 +835,7 @@ impl Blood {
         {
             self.update_pools(game, &receivers, amount, limit, frame);
         }
+        self.game_trails(game, models, surfaces);
         self.trim(limit);
     }
 
@@ -847,6 +867,7 @@ impl Blood {
                             0
                         },
                         seed: self.seed,
+                        anchor: None,
                         mark: Mark(
                             Vec::new(),
                             Kind::Death {
@@ -902,7 +923,9 @@ impl Blood {
                 .unwrap_or_else(|| Vec3::from(actor.position.map(|v| v as f32).to_array()));
             let floor = super::death::blood::for_actor(frame, actor)
                 .map_or(actor.position.y, |p| p.position.y);
-            let center = Vec3::new(center.x, floor as f32, center.z);
+            let center = *pool
+                .anchor
+                .get_or_insert(Vec3::new(center.x, floor as f32, center.z));
             if let Some(hit) = surfaces
                 .world
                 .cast(center - Vec3::Y * 800.0, center + Vec3::Y * 500.0)

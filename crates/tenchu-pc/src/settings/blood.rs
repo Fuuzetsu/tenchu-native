@@ -50,6 +50,8 @@ pub struct Blood {
     pub weapon_coverage: u16,
     pub weapon_flow: u16,
     pub runoff: bool,
+    pub footprints: bool,
+    pub smears: bool,
     pub amount: u16,
     pub death_size: u16,
     pub seconds: u16,
@@ -80,6 +82,8 @@ impl Default for Blood {
             weapon_coverage: 100,
             weapon_flow: 0,
             runoff: false,
+            footprints: false,
+            smears: false,
             amount: 100,
             death_size: 100,
             seconds: 3,
@@ -108,6 +112,8 @@ impl Blood {
             model_stains: true,
             weapons: true,
             runoff: true,
+            footprints: true,
+            smears: true,
             severed: 100,
             ..Self::default()
         }
@@ -220,6 +226,8 @@ struct SavedBlood {
     weapon_coverage: Option<u16>,
     weapon_flow: Option<u16>,
     runoff: bool,
+    footprints: bool,
+    smears: bool,
     amount: Option<u16>,
     death_size: Option<u16>,
     seconds: Option<u16>,
@@ -259,6 +267,8 @@ impl From<SavedBlood> for Blood {
             weapon_coverage: saved.weapon_coverage.unwrap_or(100),
             weapon_flow: saved.weapon_flow.unwrap_or_default(),
             runoff: saved.runoff,
+            footprints: saved.footprints,
+            smears: saved.smears,
             amount: saved.amount.unwrap_or(default.amount),
             death_size: saved.death_size.unwrap_or(default.death_size),
             seconds: saved.seconds.unwrap_or(default.seconds),
@@ -310,6 +320,7 @@ mod tests {
                 assert_eq!(blood.model_stains, enabled);
                 assert_eq!(blood.marks, 12000);
                 assert!(!blood.runoff, "Existing saved preferences keep runoff off");
+                assert!(!blood.footprints && !blood.smears);
                 assert_eq!(blood.spurts, 0);
                 assert_eq!((blood.death_gush, blood.gush_seconds), (0, 6));
                 assert_eq!((blood.weapon_coverage, blood.weapon_flow), (100, 0));

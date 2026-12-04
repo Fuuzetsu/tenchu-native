@@ -142,7 +142,11 @@ impl Blood {
         {
             return;
         }
-        let center = corners.iter().copied().sum::<Vec3>() * 0.25;
+        let center = self
+            .pools
+            .get(&id)
+            .and_then(|pool| pool.anchor)
+            .unwrap_or_else(|| corners.iter().copied().sum::<Vec3>() * 0.25);
         let Some(hit) = surfaces
             .cast(center - Vec3::Y * 250.0, center + Vec3::Y * 350.0)
             .filter(|hit| hit.flags & render_mesh::WATER == 0 && hit.normal.y < -0.3)
@@ -199,7 +203,15 @@ impl Blood {
                 self.dead.remove(&id);
             }
         } else {
-            self.pools.insert(id, Pool { age: 0, seed, mark });
+            self.pools.insert(
+                id,
+                Pool {
+                    age: 0,
+                    seed,
+                    anchor: Some(center),
+                    mark,
+                },
+            );
         }
     }
 

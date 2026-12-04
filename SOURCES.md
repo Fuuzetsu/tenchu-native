@@ -4958,3 +4958,16 @@ a neck cut. Rikimaru drawing and Tatsumaru falling use unarmed impact cues;
 Ayame drawing is bloodless; no new controls are attached to those tracks.
 Tatsumaru drawing shares his rear event table rather than a separate move.
 This is an optional extension, not a newly discovered regional retail mechanic.
+
+
+### Optional transferred blood trails (2026-12-04)
+
+`tenchu-pc/visuals/blood/trails.rs` is new presentation code, not a retail
+mechanic. T1 sole selection reuses `visuals/footprints.rs` and owned TMD/pose
+transforms; T2 reuses native snow-footprint joints 8 and 14. Retained mark
+triangles determine pickup, with per-page bounds cached without copied geometry.
+Only original splats/pools replenish transfer; the eight-contact weakening,
+sole shape and short smear are explicit enhancement choices. Existing projection,
+wall intersection, memory limits and checkpoint machinery are reused. Enhanced
+T1/T2 pool centers are anchored before growth so moving bodies leave blood behind.
+No sibling reference repository was modified or copyrighted asset imported.

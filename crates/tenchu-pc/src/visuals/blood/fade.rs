@@ -15,12 +15,16 @@ impl Kind {
             Self::TimedGround { started, ticks } | Self::TimedDeath { started, ticks, .. } => {
                 tenchu_core::effects::blood_opacity(tick, started, ticks)
             }
+            Self::Trail { started, ticks, .. } if ticks != 0 => {
+                tenchu_core::effects::blood_opacity(tick, started, ticks)
+            }
             _ => 1.0,
         }
     }
 
     pub(super) fn timed(self) -> bool {
         matches!(self, Self::TimedGround { .. } | Self::TimedDeath { .. })
+            || matches!(self, Self::Trail {ticks,..} if ticks != 0)
     }
 }
 

@@ -1234,9 +1234,20 @@ not be Off, and **Player death pool** controls whether the player also gushes.
 It does not alter scripted cinematics, drowning or animal deaths. **Clear blood**
 stops current gushes; loading an already-dead corpse does not start a new one.
 
-This deliberately exaggerated effect stays off in all presets. Use
+This deliberately exaggerated effect stays off in Original and Modern presets;
+the Exaggerated blood preset enables it. Use
 `demo --clips death-gush` to preview it. Gushes share the existing 128 extra-drop
 budget with wound and weapon blood, and stains share the retention limit.
+
+**Bloody footprints** and **Corpse blood smears** transfer retained floor blood
+onto living actors' soles and moving corpses in both games. They leave weakening
+sole shapes or short streaks for up to eight contacts after leaving the source
+pool. Trails do not replenish themselves, and water, walls, jumps and teleports
+interrupt transfer. Dry footprints/smears share the ground retention/fade setting,
+stain count and vertex budget. Clear blood removes them and carried blood.
+These presentation options are enabled in fresh Modern/Exaggerated blood presets
+(and Modern High/Ultra); existing saved configurations retain their choices.
+They do not enable T1 corpse dragging or change native T2 pickup controls.
 
 Retention goes up to **65,535 stains** (Modern High: 8,192; Ultra: 16,384), with a
 shared 256 MiB vertex budget (CPU and GPU each retain a copy). Oldest marks are

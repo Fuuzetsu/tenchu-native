@@ -443,6 +443,41 @@ impl Environment {
                 }
             }
         }
+        if let Some((world, assets)) = world
+            && (graphics.blood.footprints || graphics.blood.smears)
+        {
+            let feet = if graphics.blood.footprints {
+                contacts(world, assets)
+            } else {
+                Vec::new()
+            };
+            let mut scene = world.scene.clone();
+            let bodies = world
+                .actors
+                .iter()
+                .zip(&world.instances)
+                .filter(|(a, _)| {
+                    a.actor.health == 0
+                        && a.actor.state == tenchu_core::tenchu2::actor::State::Dead
+                        && (a.actor.motion.loops == i16::MIN || a.actor.motion.action == 0xb09)
+                        && a.actor.flags & 8 == 0
+                        && a.actor.velocity.y == 0
+                        && a.actor.terrain.height.abs() <= 160
+                })
+                .filter_map(|(agent, instance)| {
+                    let matrix = scene.world(*instance.rig.joints.get(1)?).ok()?;
+                    Some((
+                        instance.rig.root,
+                        Vec3::new(
+                            matrix.translation.x as f32,
+                            agent.actor.terrain.floor? as f32,
+                            matrix.translation.z as f32,
+                        ),
+                    ))
+                })
+                .collect();
+            self.blood.trail_tick(tick, &self.surfaces, feet, bodies);
+        }
         self.tick = Some(tick);
         if graphics.weather.mode == WeatherMode::Original {
             self.weather = Default::default();
@@ -541,6 +576,64 @@ fn contacts(world: &World, assets: &Assets) -> Vec<(Part, Vec3, Vec3)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires TENCHU2_DISC; authored T2 sole transforms transfer a finite trail without changing World"]
+    fn native_authored_soles_transfer_blood() {
+        let (mut session, _) = crate::tenchu2::native::dismemberment_tests::fixture(0);
+        let mut floor = crate::render_effects::quad(
+            [
+                [-10000.0, 0.0, -10000.0],
+                [10000.0, 0.0, -10000.0],
+                [-10000.0, 0.0, 10000.0],
+                [10000.0, 0.0, 10000.0],
+            ],
+            [[0.4; 3]; 4],
+            None,
+            0,
+        );
+        for v in &mut floor {
+            v.flags = render_mesh::DOUBLE_SIDED;
+            v.normal = [0.0, -1.0, 0.0];
+        }
+        let surfaces = Surfaces::new(&floor);
+        let mut blood = crate::visuals::blood::Blood::default();
+        let settings = crate::settings::Blood::modern();
+        blood.ground_tick(0, &surfaces, &session.assets.sprites.effects, &settings);
+        blood.surface_pool(
+            &surfaces,
+            crate::visuals::blood::SurfacePool {
+                id: usize::MAX,
+                player: false,
+                corners: [
+                    Vec3::new(-800.0, 0.0, -800.0),
+                    Vec3::new(800.0, 0.0, -800.0),
+                    Vec3::new(-800.0, 0.0, 800.0),
+                    Vec3::new(800.0, 0.0, 800.0),
+                ],
+                image: session.assets.sprites.effects[4],
+                finished: true,
+                tick: 0,
+            },
+        );
+        let initial: usize = blood.pages().map(|p| p.len()).sum();
+        assert!(initial > 0);
+        for tick in 1..=50 {
+            let player = session.world.player;
+            session.world.actors[player].actor.position.z = (tick as i32 - 1) * 120;
+            session.world.publish(player, &session.assets);
+            let before = postcard::to_allocvec(&session.world).unwrap();
+            blood.ground_tick(tick, &surfaces, &session.assets.sprites.effects, &settings);
+            blood.trail_tick(
+                tick,
+                &surfaces,
+                contacts(&session.world, &session.assets),
+                Vec::new(),
+            );
+            assert_eq!(postcard::to_allocvec(&session.world).unwrap(), before);
+        }
+        assert!(blood.pages().map(|p| p.len()).sum::<usize>() > initial + 100);
+    }
 
     #[test]
     #[ignore = "requires Japanese TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; verifies shared snow/rain with native geometry"]

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-04
+
 - Fix unarmed attacks using the equipped weapon's swing sound in both games.
   Punches and kicks now use the fist pack's swing and impact sounds, including
   selected weapon voices and restored attacks. Older imported moves retain

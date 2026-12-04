@@ -33,12 +33,23 @@ impl Session {
     ) -> Result<()> {
         if settings.enabled
             && settings.unarmed
-            && self.bank.programs.len() <= UNARMED_IMPACT_PROGRAM
+            && self
+                .bank
+                .programs
+                .get(UNARMED_IMPACT_PROGRAM)
+                .and_then(Option::as_ref)
+                .and_then(|p| p.tones.get(2))
+                .is_none_or(|tone| tone.volume == 0)
         {
             let impacts = tenchu_assets::tenchu2::audio::fist_impacts(disc)?;
             let bank = Arc::make_mut(&mut self.bank);
-            bank.programs.resize_with(UNARMED_IMPACT_PROGRAM, || None);
             bank.import_program(&impacts.bank, 0)?;
+            let program = bank.programs.pop().unwrap();
+            if bank.programs.len() <= UNARMED_IMPACT_PROGRAM {
+                bank.programs
+                    .resize_with(UNARMED_IMPACT_PROGRAM + 1, || None);
+            }
+            bank.programs[UNARMED_IMPACT_PROGRAM] = program;
         }
         if !self.needs_unarmed(settings) {
             return Ok(());

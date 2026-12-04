@@ -149,7 +149,7 @@ impl Voice {
     ) -> Self {
         Self {
             actor: actor.id,
-            id: if actor.id == player.id && actor.unarmed_attack() && matches!(id, 4 | 5) {
+            id: if actor.id == player.id && actor.unarmed_attack() && matches!(id, 2 | 4 | 5) {
                 id | UNARMED_IMPACT
             } else {
                 id
@@ -242,7 +242,16 @@ impl Game {
             };
             let voice = (id == self.player_id)
                 .then(|| {
-                    let key = if unarmed {
+                    let key = if unarmed
+                        && sound == 2
+                        && self
+                            .mission
+                            .moveset_voices
+                            .get(&crate::game::moveset::UNARMED_VOICE)
+                            .is_none_or(|v| !v.has_unarmed_swing())
+                    {
+                        crate::game::moveset::UNARMED_SWING_FALLBACK
+                    } else if unarmed {
                         crate::game::moveset::UNARMED_VOICE
                     } else if sound <= 5 {
                         crate::game::moveset::SELECTED_WEAPON_VOICE

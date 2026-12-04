@@ -677,7 +677,7 @@ impl Events for Output<'_> {
                 };
                 if source.index == self.player
                     && source.actor.unarmed_attack()
-                    && matches!(id, 4 | 5)
+                    && matches!(id, 2 | 4 | 5)
                     && let Some(source) = self.bank.filter(|bank| {
                         bank.programs
                             .get(UNARMED_IMPACT_PROGRAM)

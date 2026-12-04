@@ -5004,3 +5004,16 @@ source game state/RNG. Owned-disc checks cover both T1 heroes and Circle modes,
 release, repeated directions, unsafe contacts, terrain boundaries, save/rewind,
 and presentation-only blood smears. These isolated fixtures are not ordinary-play
 parity recordings. Graphics presets and demo comparisons do not enable dragging.
+
+### Unarmed attack swing selection (2026-12-04, #167)
+
+The read-only T2 `src/shared/actor_attack.inc` at
+f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c emits voice cue 2 at the attack's authored
+contact-start frame; the current T1 scalar attack path uses the same cue. The
+existing optional unarmed bank previously retained only impact cues 4/5. It now
+also retains cue 2 from the owned Onikage/Tatsumaru bank, with no changes to
+attack timing, damage or RNG. Native saved impact-only programs are upgraded;
+older portable imports retain their impacts and select a separate Onikage swing
+fallback. The bank's serialized schema stays unchanged. Owned-disc checks compare
+decoded PCM, all selectable unarmed styles and heroes, selected weapon voices,
+armed/spoken cues, old imports and saved attacks. No audio is bundled in Git.

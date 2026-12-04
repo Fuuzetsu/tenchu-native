@@ -29,7 +29,7 @@ pub(crate) fn assert_impact(bank: &Arc<Bank>, id: i16, source: &Arc<Bank>, sourc
 }
 
 #[test]
-#[ignore = "requires TENCHU2_DISC; portable impacts exactly reproduce both original Tatsumaru cues and old JSON imports remain valid"]
+#[ignore = "requires TENCHU2_DISC; portable impacts exactly reproduce original Tatsumaru swing and impact cues and old JSON imports remain valid"]
 fn unarmed_impact_imports_preserve_samples_and_legacy_files() {
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
@@ -42,10 +42,21 @@ fn unarmed_impact_imports_preserve_samples_and_legacy_files() {
         assert!(bytes.len() < imports::LIMIT);
         let copy = imports::decode(&bytes).unwrap();
         let impacts = copy.impacts.as_ref().unwrap();
+        let mut old_export = copy.clone();
+        old_export.impacts = Some(legacy_impacts(impacts));
+        let old_export = imports::decode(&imports::encode(&old_export).unwrap()).unwrap();
         for cue in [4, 5] {
+            assert_impact(
+                &old_export.impacts.as_ref().unwrap().bank,
+                cue,
+                &source,
+                0x40 | cue,
+            );
+        }
+        for cue in [2, 4, 5] {
             assert_impact(&impacts.bank, cue, &source, 0x40 | cue);
         }
-        for cue in [0, 1, 2, 3, 6, 9, 15] {
+        for cue in [0, 1, 3, 6, 9, 15] {
             assert!(
                 render(&impacts.bank, cue)
                     .iter()
@@ -67,11 +78,24 @@ fn unarmed_impact_imports_preserve_samples_and_legacy_files() {
             match corruption {
                 0 => bank.programs[0].as_mut().unwrap().tones[4].sample = usize::MAX,
                 1 => bank.samples[1].loop_start = Some(bank.samples[1].frames.len()),
-                _ => bank.programs[0].as_mut().unwrap().tones[2].volume = 127,
+                _ => bank.programs[0].as_mut().unwrap().tones[3].volume = 127,
             }
             assert!(imports::decode(&serde_json::to_vec(&invalid).unwrap()).is_err());
         }
     }
+}
+
+fn legacy_impacts(voice: &VoiceSet) -> VoiceSet {
+    let mut old = voice.clone();
+    let bank = Arc::make_mut(&mut old.bank);
+    bank.samples.remove(1);
+    let tones = &mut bank.programs[0].as_mut().unwrap().tones;
+    tones[2].sample = 0;
+    tones[2].volume = 0;
+    tones[4].sample -= 1;
+    tones[5].sample -= 1;
+    old.validate_impacts().unwrap();
+    old
 }
 
 fn toggle_weapon(game: &mut Game) {
@@ -167,7 +191,28 @@ fn unarmed_impacts_follow_attack_not_weapon_or_current_pose() {
             assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
             game.step(tenchu_core::input::SQUARE).unwrap();
             assert_eq!(game.player().status, tenchu_core::actor::State::Attack);
-            let impacts = [4, 5].map(|cue| game.voice_event(game.player_id, cue));
+            let impacts = [2, 4, 5].map(|cue| game.voice_event(game.player_id, cue));
+            let mut old_pack: Game =
+                postcard::from_bytes(&postcard::to_allocvec(&game).unwrap()).unwrap();
+            Arc::make_mut(&mut old_pack.mission.moveset_voices)
+                .insert(UNARMED_VOICE, Arc::new(legacy_impacts(expected)));
+            restore_impacts(&mut old_pack, &assets).unwrap();
+            old_pack.intelligence.voices = [2, 4, 5]
+                .map(|cue| old_pack.voice_event(old_pack.player_id, cue))
+                .into();
+            for sound in old_pack.audio_with_burning([], None).unwrap() {
+                let source = if sound.sound.id == 2 {
+                    &onikage.bank
+                } else {
+                    &expected.bank
+                };
+                assert_impact(
+                    sound.bank.as_ref().unwrap(),
+                    sound.sound.id,
+                    source,
+                    sound.sound.id,
+                );
+            }
             let mut legacy: Game =
                 postcard::from_bytes(&postcard::to_allocvec(&game).unwrap()).unwrap();
             Arc::make_mut(&mut legacy.mission.moveset_voices).remove(&UNARMED_VOICE);
@@ -191,7 +236,7 @@ fn unarmed_impacts_follow_attack_not_weapon_or_current_pose() {
                         &legacy.mission.moveset_voices[&UNARMED_VOICE].bank
                     )))
             );
-            legacy.intelligence.voices = [4, 5]
+            legacy.intelligence.voices = [2, 4, 5]
                 .map(|cue| legacy.voice_event(legacy.player_id, cue))
                 .into();
             for sound in legacy.audio_with_burning([], None).unwrap() {
@@ -224,7 +269,7 @@ fn unarmed_impacts_follow_attack_not_weapon_or_current_pose() {
                     }
                 }
                 assert_eq!(postcard::to_allocvec(&game).unwrap(), saved);
-                game.intelligence.voices = [2, 9]
+                game.intelligence.voices = [3, 9]
                     .map(|cue| game.voice_event(game.player_id, cue))
                     .into();
                 let sounds = game.audio_with_burning([], None).unwrap();
@@ -249,7 +294,7 @@ fn unarmed_impacts_follow_attack_not_weapon_or_current_pose() {
             }
             toggle_weapon(&mut game);
             assert_ne!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
-            game.intelligence.voices = [4, 5]
+            game.intelligence.voices = [2, 4, 5]
                 .map(|cue| game.voice_event(game.player_id, cue))
                 .into();
             for sound in game.audio_with_burning([], None).unwrap() {
@@ -258,7 +303,7 @@ fn unarmed_impacts_follow_attack_not_weapon_or_current_pose() {
             Arc::make_mut(&mut game.mission.moveset_voices).remove(&SELECTED_WEAPON_VOICE);
             for sound in game.audio_with_burning([], None).unwrap() {
                 assert!(sound.bank.is_none());
-                assert!(matches!(sound.sound.id, 0x54 | 0x55));
+                assert!(matches!(sound.sound.id, 0x52 | 0x54 | 0x55));
             }
             Arc::make_mut(&mut game.mission.moveset_voices)
                 .insert(SELECTED_WEAPON_VOICE, sword.clone());

@@ -78,7 +78,7 @@ impl VoiceSet {
             loop_start: None,
         }];
         for (id, tone) in program.tones.iter_mut().enumerate() {
-            if matches!(id, 4 | 5) {
+            if matches!(id, 2 | 4 | 5) {
                 samples.push(
                     source
                         .samples
@@ -109,14 +109,17 @@ impl VoiceSet {
     pub fn validate_impacts(&self) -> Result<()> {
         let bank = &self.bank;
         let valid = bank.programs.len() == 1
-            && bank.samples.len() == 3
+            && matches!(bank.samples.len(), 3 | 4)
             && bank.samples[0].frames.is_empty()
             && self.weapon_cue_program.is_none()
             && bank.programs[0].as_ref().is_some_and(|program| {
                 program.tones.len() == 16
                     && program.tones.iter().enumerate().all(|(id, tone)| {
-                        if matches!(id, 4 | 5) {
-                            tone.sample == id - 3 && !bank.samples[tone.sample].frames.is_empty()
+                        if id == 2 && bank.samples.len() == 4 {
+                            tone.sample == 1 && !bank.samples[1].frames.is_empty()
+                        } else if matches!(id, 4 | 5) {
+                            tone.sample == id + bank.samples.len() - 6
+                                && !bank.samples[tone.sample].frames.is_empty()
                         } else {
                             tone.sample == 0 && tone.volume == 0
                         }
@@ -130,6 +133,22 @@ impl VoiceSet {
             return Err("Invalid unarmed impact sounds".into());
         }
         Ok(())
+    }
+
+    pub fn has_unarmed_swing(&self) -> bool {
+        self.bank
+            .programs
+            .first()
+            .and_then(Option::as_ref)
+            .and_then(|p| p.tones.get(2))
+            .is_some_and(|t| {
+                t.volume > 0
+                    && self
+                        .bank
+                        .samples
+                        .get(t.sample)
+                        .is_some_and(|s| !s.frames.is_empty())
+            })
     }
 
     pub fn cue(&self, host: Dialect, id: u8, dead: bool) -> i16 {

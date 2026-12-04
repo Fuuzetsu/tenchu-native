@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix unarmed attacks using the equipped weapon's swing sound in both games.
+  Punches and kicks now use the fist pack's swing and impact sounds, including
+  selected weapon voices and restored attacks. Older imported moves retain
+  their impact audio and use an Onikage swing fallback until reimported.
+
 - Add optional **T1 corpse dragging** under **F1 → Movement**. Hold R1 + Circle
   beside a settled humanoid corpse and use directions to drag it with the
   existing crouch walk. Release either button to let go. Walls, steep drops,

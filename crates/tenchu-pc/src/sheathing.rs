@@ -155,16 +155,19 @@ fn onikage_impacts(
 
 pub(crate) fn restore_impacts(game: &mut Game, assets: &GameAssets<impl ReadAt>) -> Result<()> {
     let key = tenchu_core::game::moveset::UNARMED_VOICE;
+    let fallback = tenchu_core::game::moveset::UNARMED_SWING_FALLBACK;
     if game
         .player()
         .sheathing
         .as_ref()
         .is_some_and(|s| !s.needs_unarmed_motions(s.settings.unarmed_style))
-        && !game.mission.moveset_voices.contains_key(&key)
+        && (!game.mission.moveset_voices.contains_key(&key)
+            || !game.mission.moveset_voices.contains_key(&fallback))
     {
-        let impacts = onikage_impacts(assets)?;
-        std::sync::Arc::make_mut(&mut game.mission.moveset_voices)
-            .insert(key, std::sync::Arc::new(impacts));
+        let impacts = std::sync::Arc::new(onikage_impacts(assets)?);
+        let voices = std::sync::Arc::make_mut(&mut game.mission.moveset_voices);
+        voices.entry(key).or_insert_with(|| impacts.clone());
+        voices.entry(fallback).or_insert(impacts);
     }
     Ok(())
 }
@@ -256,14 +259,17 @@ pub fn configure(
         game.set_player_unarmed(&attacks)?;
     }
     if let Some(impacts) = impacts {
-        std::sync::Arc::make_mut(&mut game.mission.moveset_voices).insert(
-            tenchu_core::game::moveset::UNARMED_VOICE,
-            std::sync::Arc::new(impacts),
-        );
+        let impacts = std::sync::Arc::new(impacts);
+        let voices = std::sync::Arc::make_mut(&mut game.mission.moveset_voices);
+        voices.insert(tenchu_core::game::moveset::UNARMED_VOICE, impacts.clone());
+        voices
+            .entry(tenchu_core::game::moveset::UNARMED_SWING_FALLBACK)
+            .or_insert(impacts);
     }
     if let Some(moves) = imported {
         game.set_player_t2_unarmed(&moves)?;
     }
+    restore_impacts(game, assets)?;
     Ok(())
 }
 

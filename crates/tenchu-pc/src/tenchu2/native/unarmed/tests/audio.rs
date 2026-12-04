@@ -65,11 +65,11 @@ fn native_unarmed_impacts_preserve_weapon_choices_and_saved_styles() {
                 s.restore_state(&saved).unwrap();
                 assert_eq!(s.capture_state().unwrap(), saved);
                 let world = postcard::to_allocvec(&s.world).unwrap();
-                for cue in [4, 5] {
+                for cue in [2, 4, 5] {
                     let (bank, id) = voice(&mut s, cue).source.unwrap();
                     assert_impact(&bank, i16::from(id), &impacts, i16::from(0x40 | cue));
                 }
-                let swish = voice(&mut s, 2).source;
+                let swish = voice(&mut s, 3).source;
                 assert_eq!(swish.is_some(), selected.is_some());
                 if let Some((bank, _)) = swish {
                     assert!(Arc::ptr_eq(
@@ -83,6 +83,17 @@ fn native_unarmed_impacts_preserve_weapon_choices_and_saved_styles() {
                 );
                 assert_eq!(postcard::to_allocvec(&s.world).unwrap(), world);
             }
+            // Upgrade older impact-only banks without touching the running attack.
+            Arc::make_mut(&mut s.bank).programs[UNARMED_IMPACT_PROGRAM]
+                .as_mut()
+                .unwrap()
+                .tones[2]
+                .volume = 0;
+            let world = postcard::to_allocvec(&s.world).unwrap();
+            s.configure_t2_unarmed(&disc(), settings).unwrap();
+            assert_eq!(postcard::to_allocvec(&s.world).unwrap(), world);
+            let (bank, cue) = voice(&mut s, 2).source.unwrap();
+            assert_impact(&bank, i16::from(cue), &impacts, 0x42);
             // Legacy states have the same positional schema but no added impact program.
             Arc::make_mut(&mut s.bank)
                 .programs
@@ -106,7 +117,7 @@ fn native_unarmed_impacts_preserve_weapon_choices_and_saved_styles() {
             assert!(!s.world.actors[s.world.player].actor.unarmed_attack());
             for selected in [None, Some(sword.clone())] {
                 s.models.weapon_voice = selected.clone();
-                for cue in [4, 5] {
+                for cue in [2, 4, 5] {
                     let request = voice(&mut s, cue);
                     if let Some(expected) = &selected {
                         let (bank, id) = request.source.unwrap();

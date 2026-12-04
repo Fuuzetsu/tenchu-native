@@ -58,6 +58,8 @@ pub struct Controls {
     #[serde(skip)]
     pub stealth_heads: [u16; 4],
     #[serde(skip)]
+    pub blade_heads: [u16; 5],
+    #[serde(skip)]
     pub stealth_terrain: bool,
 }
 
@@ -87,6 +89,7 @@ impl Default for Controls {
             attack_assist: false,
             back_special: false,
             stealth_heads: [0; 4],
+            blade_heads: [0; 5],
             stealth_terrain: false,
         }
     }

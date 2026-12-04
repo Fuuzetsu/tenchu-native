@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add independent T2 head-removal chance sliders for **Tatsumaru right**,
+  **Rikimaru falling/crouching**, and **Ayame front/left** stealth kills. Each
+  uses the move's authored neck-blood cue, requires dismemberment, and defaults
+  to 0%. Existing rear and other per-move chances remain separate.
+
 - Add an **Exaggerated** blood preset for T1 and T2 under **F1 → Persistent
   effects**, combining large retained pools with strong wound jets and prolonged
   death gushes. Native T2 enhanced blood now creates pools after settled stealth

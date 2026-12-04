@@ -663,6 +663,7 @@ impl Menu {
         settings.bleeding = defaults.bleeding;
         settings.dismemberment = defaults.dismemberment;
         settings.native_stealth_heads = defaults.native_stealth_heads;
+        settings.native_blade_heads = defaults.native_blade_heads;
         settings.native_stealth_terrain = defaults.native_stealth_terrain;
         settings.damage_escalation = defaults.damage_escalation;
         settings.multi_target_attacks = defaults.multi_target_attacks;
@@ -1035,6 +1036,7 @@ impl Menu {
                                 state.settings.hero_unarmed_styles = defaults.hero_unarmed_styles;
                                 state.settings.dismemberment = defaults.dismemberment;
                                 state.settings.native_stealth_heads = defaults.native_stealth_heads;
+                                state.settings.native_blade_heads = defaults.native_blade_heads;
                                 state.settings.native_stealth_terrain =
                                     defaults.native_stealth_terrain;
                                 state.settings.bleeding = defaults.bleeding;

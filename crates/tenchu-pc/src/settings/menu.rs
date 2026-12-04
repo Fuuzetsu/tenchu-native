@@ -1352,6 +1352,36 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Optional head removal at Tatsumaru's native front execution punch impact. Keeps all source voices and sounds. Requires dismemberment; 0% keeps the source outcome and RNG.",
             ),
             (
+                Item::NativeStealthHead(4),
+                "T2 Tatsumaru right: head",
+                format!("{}%", s.native_blade_heads[0]),
+                "Optional head removal at this blade execution's authored neck-blood cue. Requires dismemberment; 0% preserves the source outcome and RNG. Independent of the rear-stealth chance.",
+            ),
+            (
+                Item::NativeStealthHead(5),
+                "T2 Rikimaru falling: head",
+                format!("{}%", s.native_blade_heads[1]),
+                "Optional head removal at this blade execution's authored neck-blood cue. Requires dismemberment; 0% preserves the source outcome and RNG. Independent of the rear-stealth chance.",
+            ),
+            (
+                Item::NativeStealthHead(6),
+                "T2 Rikimaru crouching: head",
+                format!("{}%", s.native_blade_heads[2]),
+                "Optional head removal at this blade execution's authored neck-blood cue. Requires dismemberment; 0% preserves the source outcome and RNG. Independent of the rear-stealth chance.",
+            ),
+            (
+                Item::NativeStealthHead(7),
+                "T2 Ayame front: head",
+                format!("{}%", s.native_blade_heads[3]),
+                "Optional head removal at this blade execution's authored neck-blood cue. Requires dismemberment; 0% preserves the source outcome and RNG. Independent of the rear-stealth chance.",
+            ),
+            (
+                Item::NativeStealthHead(8),
+                "T2 Ayame left: head",
+                format!("{}%", s.native_blade_heads[4]),
+                "Optional head removal at this blade execution's authored neck-blood cue. Requires dismemberment; 0% preserves the source outcome and RNG. Independent of the rear-stealth chance.",
+            ),
+            (
                 Item::SeverDive,
                 "Dive attack kill: head",
                 format!("{}%", s.dismemberment.dive_head),

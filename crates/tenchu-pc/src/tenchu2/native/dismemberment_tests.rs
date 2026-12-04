@@ -8,6 +8,7 @@ use tenchu_core::{
     },
 };
 
+mod blades;
 pub(crate) mod variants;
 
 pub(super) fn fixture(hero: usize) -> (Session, usize) {

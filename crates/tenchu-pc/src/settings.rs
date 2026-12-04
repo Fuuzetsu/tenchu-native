@@ -66,6 +66,7 @@ pub struct Settings {
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub native_stealth_heads: [u16; 4],
+    pub native_blade_heads: [u16; 5],
     pub native_stealth_terrain: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub multi_target_attacks: bool,
@@ -134,6 +135,7 @@ impl Default for Settings {
             bleeding: Default::default(),
             dismemberment: Default::default(),
             native_stealth_heads: [0; 4],
+            native_blade_heads: [0; 5],
             native_stealth_terrain: false,
             damage_escalation: Default::default(),
             multi_target_attacks: false,
@@ -249,6 +251,7 @@ impl Settings {
         self.bleeding.validate();
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
+        self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
@@ -557,6 +560,7 @@ mod tests {
             full_enemy_melee_damage: true,
             back_special: true,
             native_stealth_heads: [17, 34, 51, 68],
+            native_blade_heads: [10, 20, 30, 40, 50],
             native_stealth_terrain: true,
             sight_percent: 125,
             cutscene_speed: 4,
@@ -606,6 +610,7 @@ mod tests {
         assert!(original.full_enemy_melee_damage);
         assert!(original.back_special);
         assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
+        assert_eq!(original.native_blade_heads, selected.native_blade_heads);
         assert_eq!(
             original.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -622,6 +627,7 @@ mod tests {
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
+        assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(
             settings.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -638,6 +644,7 @@ mod tests {
         assert!(settings.full_enemy_melee_damage);
         assert!(settings.back_special);
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
+        assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(
             settings.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -679,6 +686,7 @@ mod tests {
         assert_eq!(loaded.graphics.lighting, Lighting::default());
         assert_eq!(loaded.reinforcement_call, Default::default());
         assert_eq!(loaded.native_stealth_heads, [0; 4]);
+        assert_eq!(loaded.native_blade_heads, [0; 5]);
         assert!(!loaded.native_stealth_terrain);
         fs::write(
             &store.path,

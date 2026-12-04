@@ -69,26 +69,58 @@ impl World {
             return None;
         }
         let playback = &self.controls.stealth.as_ref()?.playback;
-        let (option, action) = match (playback.hero, playback.style) {
-            (0, 6) => (0, 0xb13),
-            (1, 1) => (1, 0xb14),
-            (2, 6) => (2, 0xb13),
-            (2, 3) => (3, 0xb10),
-            _ => return None,
+        let events = resources
+            .registry
+            .stealth_events(playback.hero, playback.style)?;
+        let event = events.get(playback.next)?;
+        let (chance, action, contact) = match (playback.hero, playback.style) {
+            (0, 6) => (
+                self.controls.stealth_heads[0],
+                0xb13,
+                matches!(event.effect, StealthEffect::Blood { joint: 2, .. }),
+            ),
+            (1, 1) => (
+                self.controls.stealth_heads[1],
+                0xb14,
+                matches!(event.effect, StealthEffect::Blood { joint: 2, .. }),
+            ),
+            (2, 6) => (
+                self.controls.stealth_heads[2],
+                0xb13,
+                matches!(event.effect, StealthEffect::Blood { joint: 2, .. }),
+            ),
+            (2, 3) => (
+                self.controls.stealth_heads[3],
+                0xb10,
+                event.effect == StealthEffect::AttackerCue(14),
+            ),
+            pair => {
+                let (option, action, last) = match pair {
+                    (2, 5) => (0, 0xb12, false),
+                    (0, 1) => (1, 0xb14, false),
+                    (0, 2) => (2, 0xb15, true),
+                    (1, 3) => (3, 0xb10, true),
+                    (1, 6) => (4, 0xb13, true),
+                    _ => return None,
+                };
+                let head = |e: &tenchu_assets::tenchu2::registry::StealthEvent| {
+                    matches!(e.effect, StealthEffect::Blood { joint: 2, .. })
+                };
+                let selected = if last {
+                    events.iter().rposition(head)
+                } else {
+                    events.iter().position(head)
+                };
+                (
+                    self.controls.blade_heads[option],
+                    action,
+                    selected == Some(playback.next),
+                )
+            }
         };
-        let chance = self.controls.stealth_heads[option];
         if chance == 0 || actor.motion.action != action {
             return None;
         }
-        let event = resources
-            .registry
-            .stealth_events(playback.hero, playback.style)?
-            .get(playback.next)?;
-        let contact = if option == 3 {
-            event.effect == StealthEffect::AttackerCue(14)
-        } else {
-            matches!(event.effect, StealthEffect::Blood { joint: 2, .. })
-        };
         (event.frame == actor.motion.frame && contact).then_some(Severing::Head {
             chance,
             event: *playback,

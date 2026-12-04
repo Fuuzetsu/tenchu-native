@@ -208,6 +208,7 @@ fn restore_snapshot(
     settings.sheathing = saved.preferences.sheathing;
     settings.dismemberment = saved.preferences.dismemberment;
     settings.native_stealth_heads = saved.preferences.native_stealth_heads;
+    settings.native_blade_heads = saved.preferences.native_blade_heads;
     settings.native_stealth_terrain = saved.preferences.native_stealth_terrain;
     settings.quick_shuriken_dodge = saved.preferences.quick_shuriken_dodge;
     settings.strict_corpse_sight = saved.preferences.strict_corpse_sight;

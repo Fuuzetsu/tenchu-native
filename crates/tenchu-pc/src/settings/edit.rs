@@ -248,7 +248,10 @@ impl Item {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
             Self::SeverStealth => &mut settings.dismemberment.stealth_head,
-            Self::NativeStealthHead(index) => settings.native_stealth_heads.get_mut(index)?,
+            Self::NativeStealthHead(index) if index < 4 => {
+                settings.native_stealth_heads.get_mut(index)?
+            }
+            Self::NativeStealthHead(index) => settings.native_blade_heads.get_mut(index - 4)?,
             Self::PlayerSeverHead => &mut settings.dismemberment.player_head,
             Self::PlayerSeverArms => &mut settings.dismemberment.player_arms,
             Self::PlayerSeverSide => &mut settings.dismemberment.player_right_arm,

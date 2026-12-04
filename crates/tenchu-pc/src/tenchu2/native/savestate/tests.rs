@@ -132,6 +132,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
             back_special: true,
             native_stealth_terrain: true,
             native_stealth_heads: [17, 34, 51, 68],
+            native_blade_heads: [10, 20, 30, 40, 50],
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
                 maximum: 200,
@@ -244,6 +245,7 @@ fn native_savestates_restore_gameplay_preferences_and_continue() {
             assert!(session.world.controls.back_special);
             assert!(session.world.controls.stealth_terrain);
             assert_eq!(session.world.controls.stealth_heads, [17, 34, 51, 68]);
+            assert_eq!(session.world.controls.blade_heads, [10, 20, 30, 40, 50]);
         }
         assert!(restored.capture_state().unwrap() == source);
         restored_drawing

@@ -891,3 +891,9 @@ The blood budget is a stain count (up to 65,535) and 4,194,304 retained vertices
 preallocation or a blood-emission control. Static stains already share immutable
 128-mark pages with rewind and cached GPU projection. Increasing a memory limit
 cannot supply a missing pool. This change adds no duplicate retained geometry.
+
+The per-move dismemberment controls now also include Tatsumaru right, Rikimaru
+falling/crouching and Ayame front/left. They roll at the authored neck cut,
+independently of the common rear-stealth chance and the four existing overrides.
+All five new sliders default to 0%, preserving original outcomes and RNG.
+They belong to gameplay settings; graphical/blood presets never enable them.

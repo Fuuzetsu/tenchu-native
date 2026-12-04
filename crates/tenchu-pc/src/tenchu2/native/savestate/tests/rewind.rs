@@ -110,6 +110,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             attack_assist: true,
             back_special: true,
             native_stealth_heads: [17, 34, 51, 68],
+            native_blade_heads: [10, 20, 30, 40, 50],
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 50,
                 maximum: 200,
@@ -215,6 +216,7 @@ fn native_rewind_restores_without_rebuilding_matching_scenes() {
             if let Content::Gameplay(session) = &playback.content {
                 assert!(session.world.controls.back_special);
                 assert_eq!(session.world.controls.stealth_heads, [17, 34, 51, 68]);
+                assert_eq!(session.world.controls.blade_heads, [10, 20, 30, 40, 50]);
             }
             assert_eq!(geometry(&playback), pointers, "scene geometry was replaced");
             assert!(

@@ -4941,3 +4941,20 @@ existing native player-pool dimensions/timing and shared surface projection.
 This is an explicitly configured enhancement, not an asserted retail behavior.
 Existing T1 scalar corpse pools and shared wound/gush code provide the behavior
 reference. No sibling repository was modified and no game asset was imported.
+
+### Additional T2 blade execution head controls (2026-12-04, #171)
+
+Audited all 3×7 tables in read-only `tenchu-2-decomp`'s
+`src/game/datamng.bin/stealth_events.c` at f752d7986a2d1fc7438c3ad69a0b5c4c4d52a35c,
+then verified the selected frames against the owned JP registry. New chances:
+Tatsumaru right at first neck blood (128), Rikimaru falling at neck blood (20),
+Rikimaru crouching at final neck cut (121), Ayame front at second neck cut (16),
+Ayame left at final neck cut (84). The later cuts avoid replacing preceding
+stabs with an early detachment. All use the existing scalar detach/settle path.
+The rear chance already covers rear executions; Rikimaru left, Ayame falling,
+Tatsumaru left/front already had independent controls. Torso-only blood in
+Rikimaru front/right, Ayame right/crouching, Tatsumaru crouching does not establish
+a neck cut. Rikimaru drawing and Tatsumaru falling use unarmed impact cues;
+Ayame drawing is bloodless; no new controls are attached to those tracks.
+Tatsumaru drawing shares his rear event table rather than a separate move.
+This is an optional extension, not a newly discovered regional retail mechanic.

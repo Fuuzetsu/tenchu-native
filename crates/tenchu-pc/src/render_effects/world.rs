@@ -160,6 +160,7 @@ pub(super) fn sprites(
     view: Matrix,
     style: Style,
     frame: Option<&crate::visuals::interpolation::Frame>,
+    models: Option<&crate::visuals::models::Models>,
 ) {
     billboards(
         surfaces,
@@ -167,7 +168,11 @@ pub(super) fn sprites(
         view,
         style,
         crate::visuals::death::blood::billboards(&game.effects, frame)
-            .filter(|sprite| !style.replaces(&sprite.graphic, sprite.color)),
+            .filter(|sprite| !style.replaces(&sprite.graphic, sprite.color))
+            .filter(|sprite| {
+                !style.blood.water()
+                    || !crate::visuals::blood::water::replaces_water_sprite(game, models, sprite)
+            }),
     );
 }
 

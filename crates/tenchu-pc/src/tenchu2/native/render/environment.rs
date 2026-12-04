@@ -113,7 +113,9 @@ impl Environment {
     pub fn new(level: &Level, meshes: &Meshes, math: &Math, renderer: &mut Renderer) -> Self {
         let mut vertices = Vec::new();
         let mut water = Vec::new();
+        let mut original = Vec::new();
         let mut append = |part: &tenchu_assets::model::Part, matrix| {
+            render_mesh::append_geometry(&mut original, &part.geometry, matrix, None);
             meshes.visit(&part.geometry, matrix, false, 0, None, |triangle| {
                 if triangle[0].flags & render_mesh::WATER != 0 {
                     water.extend(triangle.into_iter().copied());
@@ -137,10 +139,24 @@ impl Environment {
         for (part, matrix) in super::static_models(level, math, None) {
             append(part, matrix);
         }
+        let caster = renderer.upload_shadow(&vertices);
+        vertices.extend_from_slice(&water);
+        let mut surfaces = Surfaces::new(&vertices);
+        for animation in level.vram.animations.iter().filter(|a| a.water) {
+            let pixels = (4 >> ((animation.image.page >> 7) & 3)).max(1) as f32;
+            surfaces.add_water_flow(
+                &original,
+                animation.image.word_rect(),
+                [
+                    f32::from(animation.velocity[0]) / pixels,
+                    f32::from(animation.velocity[1]),
+                ],
+            );
+        }
         Self {
-            caster: renderer.upload_shadow(&vertices),
+            caster,
             stale: false,
-            surfaces: Surfaces::new(&vertices),
+            surfaces,
             weather: Default::default(),
             footprints: Default::default(),
             tick: None,
@@ -322,6 +338,15 @@ impl Environment {
                     .since(self.blood_serial)
                     .chain(history.blood.pools().filter(|_| pools_changed))
                 {
+                    if let Phase::WaterAt(started) = phase {
+                        self.blood.water_contact(
+                            &self.surfaces,
+                            Vec3::from(quad.position.to_array().map(|n| n as f32)),
+                            90.0 * (f32::from(graphics.blood.amount) / 100.0).sqrt(),
+                            started,
+                        );
+                        continue;
+                    }
                     let death =
                         quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Death);
                     let accepted = match phase {
@@ -341,6 +366,7 @@ impl Environment {
                                         || graphics.blood.timed_original())
                             }
                         }
+                        Phase::WaterAt(_) => unreachable!(),
                         Phase::Changed => {
                             death && graphics.blood.death == crate::settings::BloodStyle::Modern
                         }
@@ -507,6 +533,7 @@ impl Environment {
         );
         geometry.append(self.blood.pool_geometry());
         geometry.append(self.blood.temporary_ground_geometry());
+        geometry.append(self.blood.water_geometry(&self.surfaces, alpha));
         geometry.append(self.contact.geometry(camera, alpha, &graphics.effects));
         geometry.append(
             self.contact

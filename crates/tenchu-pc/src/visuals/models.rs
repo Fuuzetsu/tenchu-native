@@ -60,9 +60,25 @@ pub struct Models {
     pub replacements: usize,
     pub grapple: bool,
     pub motion: super::motion::Frame,
+    water_surfaces: OnceLock<super::surfaces::Surfaces>,
 }
 
 impl Models {
+    pub(crate) fn water_surfaces(
+        &self,
+        game: &tenchu_core::game::Game,
+    ) -> &super::surfaces::Surfaces {
+        self.water_surfaces.get_or_init(|| {
+            let vertices = crate::render_mesh::stage(&game.mission, &game.math, Some(self));
+            let water: Vec<_> = vertices
+                .chunks_exact(3)
+                .filter(|t| t[0].flags & render_mesh::WATER != 0)
+                .flat_map(|t| t.iter().copied())
+                .collect();
+            super::surfaces::Surfaces::new(&water)
+        })
+    }
+
     pub(crate) fn with_scenery(
         mut self,
         mission: &MissionAssets,
@@ -236,6 +252,7 @@ impl Models {
             #[cfg(not(target_arch = "wasm32"))]
             cast: Default::default(),
             motion: Default::default(),
+            water_surfaces: Default::default(),
         })
     }
 
@@ -830,7 +847,8 @@ impl Meshes {
             let hero = (graphics.models.heroes && replacement.is_none())
                 .then_some(source.hero_part)
                 .flatten();
-            let water_enabled = graphics.water.enabled && source.role.scenery();
+            let water_enabled =
+                (graphics.water.enabled || graphics.blood.water()) && source.role.scenery();
             let snow_enabled = graphics.weather.baked_snow && source.role.scenery();
             let foliage = (graphics.models.foliage != 0
                 || graphics.models.variation
@@ -1110,7 +1128,14 @@ impl Meshes {
                     &mut vertices,
                     &out.materials,
                     &water,
-                    &graphics.water,
+                    &crate::settings::Water {
+                        detail: if graphics.water.enabled {
+                            graphics.water.detail
+                        } else {
+                            0
+                        },
+                        ..graphics.water.clone()
+                    },
                     &mut water_budget,
                 );
             }

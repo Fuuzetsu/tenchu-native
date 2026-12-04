@@ -1239,6 +1239,20 @@ the Exaggerated blood preset enables it. Use
 `demo --clips death-gush` to preview it. Gushes share the existing 128 extra-drop
 budget with wound and weapon blood, and stains share the retention limit.
 
+**Blood diffusion in water** replaces surface blood with a small, soft red
+cloud that expands and swirls before dissolving completely. Set 1–30 seconds
+(shorter dissolves faster); **Source effect** disables it. **Blood drift with
+water** (0–200%) uses authored texture-scroll direction as a bounded visual
+current cue. Still water gets diffusion without invented current. This is a
+presentation effect, not a fluid simulation; it works with original water
+artwork and Modern water. Cloud geometry is clipped to mapped water, with at
+most 128 active clouds and 65,536 dynamic vertices. Dry retention cannot keep
+clouds alive. Clear blood, saves, rewind, pause and logic ticks are respected.
+Enabling/disabling clears existing ground stains; changing the duration clears
+clouds. Fresh Modern/Exaggerated presets use four seconds and 100% drift.
+The `water` and `waterfalls` demos retain their material comparison; blood
+controls are independent in F1 → Persistent effects.
+
 **Bloody footprints** and **Corpse blood smears** transfer retained floor blood
 onto living actors' soles and moving corpses in both games. They leave weakening
 sole shapes or short streaks for up to eight contacts after leaving the source

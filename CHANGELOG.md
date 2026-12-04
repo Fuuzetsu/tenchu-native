@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **Blood diffusion in water** for both games: blood spreads into a soft
+  local cloud, drifts with authored texture motion where available, and fully
+  dissolves after 1–30 seconds. Drift strength is separate; retaining dry blood
+  never makes water blood permanent. Modern blood presets use four seconds;
+  Original and existing saved preferences keep the source effect.
+
 - Add **Bloody footprints** and **Corpse blood smears** under Persistent effects
   for T1 and T2. Retained floor blood coats soles and moving bodies, leaving
   finite, weakening trails. Enhanced pools stay anchored while corpses move.

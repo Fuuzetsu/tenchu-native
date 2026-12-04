@@ -4971,3 +4971,19 @@ sole shape and short smear are explicit enhancement choices. Existing projection
 wall intersection, memory limits and checkpoint machinery are reused. Enhanced
 T1/T2 pool centers are anchored before growth so moving bodies leave blood behind.
 No sibling reference repository was modified or copyrighted asset imported.
+
+
+### Optional blood diffusion in water (2026-12-04)
+
+`tenchu-pc/visuals/blood/water.rs` is new presentation code. T1 droplets use the
+existing rendered-receiver intersection, including the water material catalog;
+T2 records the existing `effects::surface::Blood::Water` source quads with their
+logic tick. Dry retention does not retain these events. Growing overlapping
+soft plumes, dilution, the 1–30-second timer and drift cap are explicit visual
+choices, not a retail fluid simulation. Drift comes from the original TMD UV
+basis plus T1 `Misc::TextureScroll` fixed-point velocities or T2's existing
+`level::initialize_water` scroll metadata. No current is invented where absent.
+Source gameplay/RNG is untouched; authored submerged T2 billboards stay original.
+The 128-cloud state and common geometry bound are separate from retained dry
+pages. Source droplets on owned T1/T2 water, rendered expiry, deterministic
+restore/pause, shore clipping and bounded storage are checked privately.

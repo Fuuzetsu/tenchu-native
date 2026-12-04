@@ -517,6 +517,7 @@ impl SceneDrawing {
             || graphics.effects.splashes
             || graphics.effects.leaves
             || graphics.effects.scatter
+            || graphics.blood.water()
             || graphics.blood.retained_ground()
             || graphics.blood.custom_death(false)
             || graphics.blood.custom_death(true)

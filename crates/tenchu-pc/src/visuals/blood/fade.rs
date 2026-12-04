@@ -56,6 +56,9 @@ impl Blood {
 
     pub(super) fn expire(&mut self) {
         let tick = self.tick.unwrap_or_default();
+        self.clouds.retain(|c| {
+            tick.saturating_sub(c.started) < u64::from(self.settings.water_seconds) * 30
+        });
         self.marks
             .retain_attached(|mark| mark.1.opacity(tick) > 0.0);
         self.original.retain(|sprite| match sprite.graphic {

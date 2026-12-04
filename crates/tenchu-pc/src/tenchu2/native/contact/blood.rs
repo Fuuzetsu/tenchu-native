@@ -7,6 +7,7 @@ pub enum Phase {
     Faded,
     Changed,
     FadedAt(u64),
+    WaterAt(u64),
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -33,8 +34,10 @@ impl History {
         let mut seen = BTreeSet::new();
         let mut events = Vec::new();
         for quad in quads {
-            if !matches!(quad.blood, Some(Blood::Ground | Blood::Death))
-                || quad.parent.is_some()
+            if !matches!(
+                quad.blood,
+                Some(Blood::Ground | Blood::Death | Blood::Water)
+            ) || quad.parent.is_some()
                 || quad.blend == Blend::SubtractMask
             {
                 continue;
@@ -58,11 +61,19 @@ impl History {
             }
             let entry = self.pending.entry(key).or_insert_with(|| {
                 let id = self.serial + events.len() + 1;
-                events.push((id, Phase::Landed, quad.clone()));
+                events.push((
+                    id,
+                    if quad.blood == Some(Blood::Water) {
+                        Phase::WaterAt(tick)
+                    } else {
+                        Phase::Landed
+                    },
+                    quad.clone(),
+                ));
                 Pending {
                     id,
                     quad: quad.clone(),
-                    retained: false,
+                    retained: quad.blood == Some(Blood::Water),
                 }
             });
             if quad.blood == Some(Blood::Death)
@@ -195,7 +206,17 @@ mod tests {
         let mut water = ground();
         water.blood = Some(Blood::Water);
         history.record(100, &[water]);
-        assert_eq!(history.latest(), 4);
+        assert_eq!(history.latest(), 5);
+        assert!(matches!(
+            history.since(4).next().unwrap().1,
+            Phase::WaterAt(100)
+        ));
+        history.record(101, &[]);
+        assert_eq!(
+            history.latest(),
+            5,
+            "water must not become a retained floor mark"
+        );
         history.reset();
         assert!(history.since(0).next().is_none());
         history.record(100, &[ground()]);

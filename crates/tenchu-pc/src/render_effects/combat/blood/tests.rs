@@ -18,7 +18,7 @@ fn geometry(
         ..Default::default()
     };
     let mut surfaces = Vec::new();
-    render_effects::world::sprites(&mut surfaces, game, view, style, None);
+    render_effects::world::sprites(&mut surfaces, game, view, style, None, None);
     super::super::draw(&mut surfaces, game, view, style, None);
     render_effects::surface_geometry(surfaces)
 }

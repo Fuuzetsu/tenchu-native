@@ -3,6 +3,9 @@ use tenchu_core::effects::{Billboard, Graphic};
 
 impl Blood {
     fn retain_spot(&mut self, sample: Sample, game: &Game, surfaces: &Receivers<'_>) {
+        if self.settings.water() && surfaces.world.water_at(sample.position).is_some() {
+            return;
+        }
         if self.settings.conform_retained {
             let start = sample.position - Vec3::Y * 200.0;
             let end = sample.position + Vec3::Y * 700.0;
@@ -89,7 +92,7 @@ impl Blood {
         surfaces: &Receivers<'_>,
     ) {
         if continuous {
-            next.stained = old.is_some_and(|s| s.stained);
+            next.stained |= old.is_some_and(|s| s.stained);
         } else {
             self.retain_missing_retail(old, game, surfaces);
         }

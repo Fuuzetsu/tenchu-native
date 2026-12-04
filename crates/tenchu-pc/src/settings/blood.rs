@@ -43,6 +43,8 @@ pub struct Blood {
     pub player_death: bool,
     pub retain_original: bool,
     pub fade_seconds: u16,
+    pub water_seconds: u16,
+    pub water_flow: u16,
     pub conform_retained: bool,
     pub model_stains: bool,
     pub weapons: bool,
@@ -75,6 +77,8 @@ impl Default for Blood {
             player_death: false,
             retain_original: false,
             fade_seconds: 0,
+            water_seconds: 0,
+            water_flow: 100,
             conform_retained: true,
             model_stains: false,
             weapons: false,
@@ -114,6 +118,7 @@ impl Blood {
             runoff: true,
             footprints: true,
             smears: true,
+            water_seconds: 4,
             severed: 100,
             ..Self::default()
         }
@@ -148,6 +153,10 @@ impl Blood {
                 || self.ground.uses_original() && (self.retain_original || self.timed_original()))
     }
 
+    pub fn water(self) -> bool {
+        self.amount != 0 && self.water_seconds != 0 && self.ground != Style::Off
+    }
+
     pub fn wounds(self) -> bool {
         self.amount != 0 && (self.model_stains || self.drips != Style::Off && self.seconds != 0)
     }
@@ -180,7 +189,8 @@ impl Blood {
 
     pub fn active(self) -> bool {
         self.amount != 0
-            && (self.retained_ground()
+            && (self.water()
+                || self.retained_ground()
                 || self.custom_death(false)
                 || self.custom_death(true)
                 || self.gush(false)
@@ -194,6 +204,8 @@ impl Blood {
         self.death_size = self.death_size.clamp(10, 200);
         self.seconds = self.seconds.min(60);
         self.fade_seconds = self.fade_seconds.min(60);
+        self.water_seconds = self.water_seconds.min(30);
+        self.water_flow = self.water_flow.min(200);
         self.spurts = self.spurts.min(200);
         self.death_gush = self.death_gush.min(200);
         self.gush_seconds = self.gush_seconds.min(15);
@@ -219,6 +231,8 @@ struct SavedBlood {
     player_death: Option<bool>,
     retain_original: Option<bool>,
     fade_seconds: Option<u16>,
+    water_seconds: u16,
+    water_flow: Option<u16>,
     conform_retained: Option<bool>,
     model_stains: Option<bool>,
     weapons: bool,
@@ -260,6 +274,8 @@ impl From<SavedBlood> for Blood {
             player_death: saved.player_death.unwrap_or(default.player_death),
             retain_original: saved.retain_original.unwrap_or(default.retain_original),
             fade_seconds: saved.fade_seconds.unwrap_or_default(),
+            water_seconds: saved.water_seconds,
+            water_flow: saved.water_flow.unwrap_or(100),
             conform_retained: saved.conform_retained.unwrap_or(default.conform_retained),
             model_stains: saved.model_stains.unwrap_or(default.model_stains),
             weapons: saved.weapons,
@@ -321,6 +337,7 @@ mod tests {
                 assert_eq!(blood.marks, 12000);
                 assert!(!blood.runoff, "Existing saved preferences keep runoff off");
                 assert!(!blood.footprints && !blood.smears);
+                assert_eq!(blood.water_seconds, 0);
                 assert_eq!(blood.spurts, 0);
                 assert_eq!((blood.death_gush, blood.gush_seconds), (0, 6));
                 assert_eq!((blood.weapon_coverage, blood.weapon_flow), (100, 0));

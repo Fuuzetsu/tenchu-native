@@ -37,6 +37,7 @@ mod execution;
 mod mission_four;
 mod storage;
 mod trails;
+pub(crate) mod water;
 mod weapons;
 mod wounds;
 use gush::Gush;
@@ -192,6 +193,7 @@ pub struct Blood {
     dead: BTreeMap<usize, bool>,
     seed: u32,
     trails: trails::Trails,
+    clouds: VecDeque<water::Cloud>,
     #[serde(with = "crate::savestate::json")]
     settings: settings::Blood,
 }
@@ -218,6 +220,7 @@ impl Blood {
             dead,
             seed,
             trails,
+            clouds,
             settings,
         } = self;
         out.value(tick)?;
@@ -236,6 +239,7 @@ impl Blood {
         out.value(dead)?;
         out.value(seed)?;
         out.value(trails)?;
+        out.value(clouds)?;
         out.value(&crate::savestate::json::Borrowed(settings))?;
         Ok(())
     }
@@ -328,7 +332,11 @@ impl Blood {
             return;
         }
         let previous = self.settings;
-        let ground_changed = previous.conform_retained != settings.conform_retained
+        if !settings.water() || previous.water_seconds != settings.water_seconds {
+            self.clouds.clear();
+        }
+        let ground_changed = previous.water() != settings.water()
+            || previous.conform_retained != settings.conform_retained
             || previous.ground != settings.ground
             || previous.fade_seconds != settings.fade_seconds
             || previous.retain_original != settings.retain_original;
@@ -400,6 +408,7 @@ impl Blood {
         self.runoff.clear();
         self.pools.clear();
         self.trails = Default::default();
+        self.clouds.clear();
     }
 
     fn random(&mut self) -> f32 {
@@ -452,6 +461,10 @@ impl Blood {
         let Some((hinge, hit)) = nearest else {
             return false;
         };
+        if hit.flags & render_mesh::WATER != 0 {
+            self.water_hit(surfaces.world, hit, radius, self.tick.unwrap_or_default());
+            return true;
+        }
         if !self.settings.retained_ground() {
             return true;
         }
@@ -685,6 +698,28 @@ impl Blood {
                         source: super::death::blood::gore_source(&game.effects, frame, index),
                     });
                 }
+                if settings.water() {
+                    next.stained = continuous.is_some_and(|old| old.stained);
+                    if !next.stained {
+                        let start =
+                            continuous.map_or(next.position - Vec3::Y * 80.0, |old| old.position);
+                        let landed = receivers
+                            .world
+                            .cast(start, next.position + Vec3::Y * 1.0)
+                            .filter(|hit| hit.flags & render_mesh::WATER != 0);
+                        if let Some(hit) = landed {
+                            self.water_hit(receivers.world, hit, 80.0 * amount.sqrt(), game.tick);
+                            next.stained = true;
+                        } else if next.mode > 0 {
+                            next.stained = self.water_contact(
+                                receivers.world,
+                                next.position,
+                                80.0 * amount.sqrt(),
+                                game.tick,
+                            );
+                        }
+                    }
+                }
                 if (settings.retain_original || settings.timed_original())
                     && settings.ground.uses_original()
                     && settings.amount != 0
@@ -693,9 +728,9 @@ impl Blood {
                 }
                 if let Some(old) = continuous {
                     if settings.ground == BloodStyle::Modern {
-                        next.stained = old.stained;
+                        next.stained |= old.stained;
                     }
-                    if !old.stained
+                    if !next.stained
                         && impacts < 12
                         && settings.ground == BloodStyle::Modern
                         && settings.retained_ground()
@@ -1122,6 +1157,9 @@ impl Blood {
                 range: 0..count,
             }],
         };
+        if !self.clouds.is_empty() {
+            geometry.append(self.water_geometry(models.water_surfaces(game), alpha));
+        }
         if !self.original.is_empty() {
             geometry.append(crate::render_effects::retained_blood(
                 game,

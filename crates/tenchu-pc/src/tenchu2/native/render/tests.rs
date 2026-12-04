@@ -2756,3 +2756,5 @@ pub(in crate::tenchu2::native) fn capture_unarmed_death(
     })
     .unwrap();
 }
+
+mod blood_water;

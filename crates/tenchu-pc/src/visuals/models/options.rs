@@ -26,7 +26,7 @@ impl From<&Graphics> for Options {
             artwork: graphics.asset_pack,
             smooth: graphics.smooth_models,
             detail: graphics.model_detail,
-            water: graphics.water.enabled,
+            water: graphics.water.enabled || graphics.blood.water(),
             water_detail: graphics.water.detail,
             characters: graphics.models.characters,
             heroes: graphics.models.heroes,

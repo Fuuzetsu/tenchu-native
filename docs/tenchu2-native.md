@@ -907,3 +907,14 @@ are included in saves/rewind, and do not alter World or source RNG. Water, block
 segments and discontinuous movement break contact. These are optional enhanced
 visuals; the asset-backed sole and rendered-flat-floor checks are isolated
 presentation fixtures, not ordinary-play parity evidence.
+
+
+**Blood diffusion in water** replaces source water-contact quads with a growing,
+soft local tint. Its 1–30-second dissolution is independent of dry retention;
+Modern blood uses four seconds. **Blood drift with water** uses the source
+scrolling water UVs as a bounded visual cue where available. The owned map 16
+source-drop fixture covers water landing, delayed first presentation, pause,
+save restoration and complete expiry; four GPU captures show spread/drift and
+clear water again. Native submerged billboards retain their existing source
+fade; this enhancement targets blood contacting the water surface. T1 uses
+rendered water contacts and checks its original droplet state remains unchanged.

@@ -168,6 +168,11 @@ impl Builder {
             });
         }
         for quad in blood_order(&frame.quads, |quad| quad.blend) {
+            if graphics.blood.water()
+                && quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Water)
+            {
+                continue;
+            }
             let death_blood =
                 quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Death);
             if death_blood

@@ -6,6 +6,7 @@ use std::{
 };
 
 mod projected;
+mod water;
 pub(crate) use projected::{Projected, Source, SourceRange};
 
 pub(crate) const DECAL_LIFT: f32 = 0.5;
@@ -53,6 +54,7 @@ pub struct Surfaces {
     triangles: Vec<[Vertex; 3]>,
     nodes: Vec<Node>,
     flags: u32,
+    flows: Vec<water::Flow>,
 }
 
 impl Surfaces {
@@ -66,7 +68,17 @@ impl Surfaces {
         for vertex in &mut vertices {
             vertex.flags |= crate::render_mesh::FOG;
         }
-        Self::new(&vertices)
+        let mut surfaces = Self::new(&vertices);
+        if surfaces.contains(crate::render_mesh::WATER) {
+            let original = crate::render_mesh::stage(mission, math, None);
+            for spawn in &mission.misc.spawns {
+                if let tenchu_assets::misc::Kind::TextureScroll { rect, velocity, .. } = spawn.kind
+                {
+                    surfaces.add_water_flow(&original, rect, velocity.map(|v| f32::from(v) / 16.0));
+                }
+            }
+        }
+        surfaces
     }
 
     pub fn contains(&self, flags: u32) -> bool {
@@ -90,6 +102,7 @@ impl Surfaces {
                 .map(|t| [t[0], t[1], t[2]])
                 .collect(),
             nodes: Vec::new(),
+            flows: Vec::new(),
             flags: vertices
                 .iter()
                 .filter(|v| v.flags & crate::render_mesh::FOLIAGE == 0)

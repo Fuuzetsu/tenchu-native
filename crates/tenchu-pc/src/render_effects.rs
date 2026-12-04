@@ -124,7 +124,7 @@ impl Geometry {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn ambient(game: &Game, view: Matrix, style: Style) -> Vec<Surface> {
     let mut surfaces = Vec::new();
-    world::sprites(&mut surfaces, game, view, style, None);
+    world::sprites(&mut surfaces, game, view, style, None, None);
     surfaces
 }
 
@@ -581,7 +581,7 @@ pub(crate) fn build_presented_with_stage(
         }
     }
     if inspection {
-        world::sprites(&mut surfaces, game, view, style, frame);
+        world::sprites(&mut surfaces, game, view, style, frame, models);
         for bolt in game.effects.bolts.iter().filter(|_| !style.lightning) {
             for points in bolt.points.windows(2) {
                 world::line(
@@ -670,6 +670,18 @@ pub(crate) fn build_presented_with_stage(
             models,
         );
     }
+    if !inspection && style.blood.water() {
+        world::billboards(
+            &mut surfaces,
+            game,
+            view,
+            style,
+            crate::visuals::death::blood::billboards(&game.effects, frame)
+                .filter(|s| crate::visuals::blood::water::ground_sprite(&s.graphic))
+                .filter(|s| !style.replaces(&s.graphic, s.color))
+                .filter(|s| !crate::visuals::blood::water::replaces_water_sprite(game, models, s)),
+        );
+    }
     for drawing in crate::visuals::death::blood::drawings(&game.effects, frame)
         .chain(&game.items.drawings)
         .chain(&game.misc.drawings)
@@ -677,6 +689,8 @@ pub(crate) fn build_presented_with_stage(
             !inspection
                 && !world::item_icon(&drawing.graphic)
                 && !style.replaces(&drawing.graphic, drawing.color)
+                && !(style.blood.water()
+                    && crate::visuals::blood::water::ground_sprite(&drawing.graphic))
         })
     {
         let (image, blend, bottom_origin) = world::material(&drawing.graphic);

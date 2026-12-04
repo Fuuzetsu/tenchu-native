@@ -150,6 +150,8 @@ pub enum Item {
     BloodGround,
     BloodRetain,
     BloodFadeSeconds,
+    BloodWaterSeconds,
+    BloodWaterFlow,
     BloodConform,
     BloodModels,
     BloodWeapons,
@@ -1522,6 +1524,22 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     format!("{} s", s.graphics.blood.fade_seconds)
                 },
                 "Original / Original HD surface splats fade over 1–60 seconds from the authored fade onset; death pools fade after growing. No extra hold. Airborne droplets and water keep source timing. Retain original blood overrides this; Modern stains stay permanent. Logic ticks drive expiry, including pause and fast-forward. Changing clears affected stains.",
+            ),
+            (
+                Item::BloodWaterSeconds,
+                "Blood diffusion in water",
+                if s.graphics.blood.water_seconds == 0 {
+                    "Source effect".into()
+                } else {
+                    format!("{} s", s.graphics.blood.water_seconds)
+                },
+                "Replace blood landing in water with a local spreading, swirling cloud that completely dissolves in 1–30 seconds. Shorter is faster. Retention never makes it permanent. Dry stains keep their own timers. Changing duration clears clouds; enabling/disabling also clears existing ground stains.",
+            ),
+            (
+                Item::BloodWaterFlow,
+                "Blood drift with water",
+                format!("{}%", s.graphics.blood.water_flow),
+                "Drift water blood along authored texture motion where available. This is a bounded visual current cue, not a physical river simulation. 0% disables drift; clouds still spread and dissolve. No direction is invented for still water.",
             ),
             (
                 Item::BloodModels,

@@ -20,6 +20,12 @@ mod pulse;
 mod tests;
 
 pub enum Command {
+    Library(tenchu_audio::library::Shared),
+    OriginalPreview(tenchu_audio::library::Original),
+    ReplacementPreview(Arc<Clip>, f32, bool),
+    PausePreview(bool),
+    #[cfg(target_arch = "wasm32")]
+    MovieSync(f64, bool),
     Bank(Arc<Bank>),
     Effect(tenchu_assets::audio::voice::Sourced<Sound>),
     EffectClip(Sound, Arc<Clip>),
@@ -54,6 +60,7 @@ pub enum Command {
 pub struct Output {
     _stream: Stream,
     commands: Sender<Command>,
+    library: Option<tenchu_audio::library::Shared>,
 }
 
 enum Stream {
@@ -76,13 +83,17 @@ impl Output {
             Self {
                 _stream: Stream::Recorded,
                 commands,
+                library: None,
             },
             receiver,
         )
     }
 
     pub fn new() -> Result<Self> {
-        let output = Self::open()?;
+        let mut output = Self::open()?;
+        let library = super::library::runtime();
+        output.library = Some(library.clone());
+        output.send(Command::Library(library));
         let (sounds, notice) = super::replacements::load();
         if let Some(notice) = notice {
             eprintln!("{notice}");
@@ -131,10 +142,43 @@ impl Output {
         Ok(Self {
             _stream: Stream::Device { _stream: stream },
             commands,
+            library: None,
         })
     }
 
     pub fn send(&self, command: Command) {
+        let command = if let Command::OriginalPreview(original) = command {
+            match original.prepare_preview() {
+                Some(clip) => Command::Clip(clip, 127, 64, true),
+                None => Command::OriginalPreview(original),
+            }
+        } else {
+            command
+        };
+        if let Some(library) = &self.library {
+            use tenchu_audio::library::{prepare_bank, prepare_stream};
+            match &command {
+                Command::Bank(bank) => prepare_bank(library, bank),
+                Command::Effect(e) => {
+                    if let Some(bank) = &e.bank {
+                        prepare_bank(library, bank);
+                    }
+                }
+                Command::Tenchu2Effect(e) => {
+                    if let Some(bank) = &e.bank {
+                        prepare_bank(library, bank);
+                    }
+                }
+                Command::Music(Some(clip), _)
+                | Command::Clip(clip, ..)
+                | Command::EffectClip(_, clip)
+                | Command::BackgroundTrack(Some(clip)) => prepare_stream(library, clip),
+                #[cfg(not(target_arch = "wasm32"))]
+                Command::NativeMusic(_, clip) => prepare_stream(library, clip),
+                Command::Tenchu2Ambience(a) => prepare_bank(library, &a.bank),
+                _ => (),
+            }
+        }
         let _ = self.commands.send(command);
     }
 }
@@ -163,15 +207,22 @@ impl Playback {
     fn update(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
             match command {
+                Command::Library(library) => self.mixer.set_library(library),
+                Command::OriginalPreview(original) => self.mixer.preview_original(original),
+                Command::ReplacementPreview(clip, gain, music) => {
+                    self.mixer.preview_replacement(clip, gain, music)
+                }
+                Command::PausePreview(paused) => self.mixer.pause_preview(paused),
+                #[cfg(target_arch = "wasm32")]
+                Command::MovieSync(seconds, playing) => self.mixer.sync_movie(seconds, playing),
                 Command::Bank(bank) => self.mixer.set_bank(bank),
                 Command::EffectClip(sound, clip) => {
                     self.mixer.replace_effect(clip, sound.volume, sound.pan);
                 }
                 Command::Effect(event) => {
                     let sound = event.sound;
-                    if let Some(clip) = self.replacement(event.combat) {
-                        self.mixer.replace_effect(clip, sound.volume, sound.pan);
-                    } else if let Some(bank) = event.bank {
+                    self.mixer.fallback_effect(self.replacement(event.combat));
+                    if let Some(bank) = event.bank {
                         self.mixer
                             .play_from(&bank, sound.id, sound.volume, sound.pan);
                     } else {
@@ -180,13 +231,8 @@ impl Playback {
                 }
                 Command::Tenchu2Effect(event) => {
                     let sound = event.sound;
-                    if let Some(clip) = self.replacement(event.combat) {
-                        self.mixer.replace_effect_stereo(
-                            usize::from(sound.slot),
-                            clip,
-                            sound.volume,
-                        );
-                    } else if let Some(bank) = event.bank {
+                    self.mixer.fallback_effect(self.replacement(event.combat));
+                    if let Some(bank) = event.bank {
                         self.mixer.play_at_from(
                             &bank,
                             usize::from(sound.slot),
@@ -273,6 +319,7 @@ impl Playback {
                 Command::Tenchu2Ambience(ambience) => self.mixer.tenchu2_ambience(ambience),
             }
         }
+        self.mixer.refresh_library();
     }
 
     fn replacement(
@@ -297,14 +344,8 @@ impl Playback {
             .checked_sub(9)
             .and_then(|index| self.battle_tracks.get(usize::from(index)))
             .and_then(Option::as_ref);
-        if let Some(clip) = replacement {
-            self.mixer.music_window(
-                clip.clone(),
-                source.frames.len() as f64 / f64::from(source.rate),
-            );
-        } else {
-            self.mixer.music(Some(source.clone()), false);
-        }
+        self.mixer
+            .music_with_fallback(Some(source.clone()), false, replacement.cloned());
     }
 }
 

@@ -63,7 +63,7 @@ impl Bed {
         (self.seed >> 8) as f32 / 8388608.0 - 1.0
     }
 
-    pub fn frame(&mut self) -> [f32; 2] {
+    pub fn frame_with(&mut self, replacements: [Option<[f32; 2]>; 2]) -> [f32; 2] {
         self.current.rain += (self.target.rain - self.current.rain) * self.smoothing;
         self.current.wind += (self.target.wind - self.current.wind) * self.smoothing;
         self.current.exposure += (self.target.exposure - self.current.exposure) * self.smoothing;
@@ -89,8 +89,16 @@ impl Bed {
             let high_pass = noise - resonance[0] - 0.18 * resonance[1];
             resonance[1] += self.resonance_step * high_pass;
             let wind = low * 0.05 + middle * 0.015 + resonance[1] * 0.18;
-            (low * 0.035 + middle * (0.015 + 0.035 * exposure) + high * 0.025 * exposure) * gain
-                + wind * wind_gain
+            replacements[0].map_or_else(
+                || {
+                    (low * 0.035 + middle * (0.015 + 0.035 * exposure) + high * 0.025 * exposure)
+                        * gain
+                },
+                |frame| frame[channel] * self.current.rain * (0.28 + 0.72 * exposure),
+            ) + replacements[1].map_or_else(
+                || wind * wind_gain,
+                |frame| frame[channel] * self.current.wind * (0.25 + 0.75 * exposure),
+            )
         })
     }
 }

@@ -90,6 +90,7 @@ impl Application {
     pub(super) fn advance_rewind(&mut self, elapsed: Duration) {
         if !self.focused && self.settings.pause_on_defocus
             || self.menu.open && self.settings.pause_in_menu
+            || self.menu.combat_sounds.open
         {
             return;
         }

@@ -10,7 +10,6 @@ use tenchu_assets::{
     Result,
     audio::stream::{Clip, Track},
 };
-use wasm_bindgen::JsValue;
 
 type Loaded = Result<(Arc<Clip>, bool)>;
 
@@ -52,26 +51,15 @@ impl Loader {
         wasm_bindgen_futures::spawn_local(async move {
             let loaded = async {
                 let audio = web::audio_clip(&path).await.map_err(web::js_error)?;
-                let field = |name| {
-                    js_sys::Reflect::get(&audio, &JsValue::from_str(name)).map_err(web::js_error)
-                };
-                let rate = field("rate")?
-                    .as_f64()
-                    .ok_or("Missing decoded sample rate")? as u32;
-                let left = js_sys::Float32Array::new(&field("left")?).to_vec();
-                let right = js_sys::Float32Array::new(&field("right")?).to_vec();
-                if rate == 0 || left.len() != right.len() {
-                    return Err("Invalid decoded audio".into());
+                let clip = web::decoded_audio(&audio)?;
+                if let Some(id) = web::sound_id(&path) {
+                    tenchu_audio::library::register_stream(
+                        &crate::audio::library::runtime(),
+                        &clip,
+                        &id,
+                    );
                 }
-                let sample = |n: f32| (n * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
-                Ok(Arc::new(Clip {
-                    rate,
-                    frames: left
-                        .into_iter()
-                        .zip(right)
-                        .map(|(l, r)| [sample(l), sample(r)])
-                        .collect(),
-                }))
+                Ok(clip)
             }
             .await;
             if generation.get() != serial {

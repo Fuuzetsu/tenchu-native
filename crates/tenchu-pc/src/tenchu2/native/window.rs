@@ -431,6 +431,7 @@ impl Application {
             || self.error.is_some()
             || self.menu.modal_open()
             || self.menu.panel.open && self.settings.pause_in_menu
+            || self.menu.panel.combat_sounds.open
             || self.controls.editor.open
             || self.presets.open;
         if !self.rewind.preview {

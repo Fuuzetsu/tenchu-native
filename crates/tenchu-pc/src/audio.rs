@@ -1,3 +1,4 @@
+pub(crate) mod library;
 #[cfg_attr(target_arch = "wasm32", path = "web/audio_loader.rs")]
 pub(crate) mod loader;
 pub(crate) mod output;
@@ -162,11 +163,6 @@ impl Audio {
     }
 
     pub fn preferences(&self, preferences: &crate::frontend::Preferences) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::web::movie_volume(self.volume, preferences.music);
-            crate::web::movie_stereo(preferences.stereo);
-        }
         self.output.send(Command::Balance(
             preferences.music,
             preferences.effects,
@@ -197,6 +193,10 @@ impl Audio {
             Event::MovieAudio(clip) => {
                 self.loader.request(None);
                 self.output.send(Command::Music(Some(clip), false));
+            }
+            #[cfg(target_arch = "wasm32")]
+            Event::MovieSync(seconds, playing) => {
+                self.output.send(Command::MovieSync(seconds, playing))
             }
             Event::Narration(track) => self.track(Some(track)),
             _ => (),
@@ -453,8 +453,6 @@ impl Audio {
 
     pub fn volume(&mut self, percent: u16) {
         self.volume = percent;
-        #[cfg(target_arch = "wasm32")]
-        crate::web::movie_volume(percent, 255);
         self.output
             .send(output::Command::Volume(if self.fast_forward {
                 0

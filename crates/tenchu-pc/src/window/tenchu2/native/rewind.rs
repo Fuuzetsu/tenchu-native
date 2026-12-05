@@ -113,6 +113,7 @@ impl Application {
         if !native.rewind.active
             || !self.focused && self.settings.pause_on_defocus
             || native.menu.panel.open && self.settings.pause_in_menu
+            || native.menu.panel.combat_sounds.open
         {
             return;
         }

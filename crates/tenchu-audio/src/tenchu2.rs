@@ -1,9 +1,10 @@
-use super::voice::Voice;
+use super::{Effect, library, voice::Voice};
 use tenchu_assets::tenchu2::music::Ambience;
 
 pub(super) struct Soundscape {
     source: Ambience,
-    voices: [Option<Voice>; 4],
+    voices: [Option<Effect>; 4],
+    library: Option<library::Shared>,
     rate: u32,
     clock: u32,
     tick: u32,
@@ -14,9 +15,13 @@ pub(super) struct Soundscape {
 }
 
 impl Soundscape {
-    pub fn new(source: Ambience, rate: u32) -> Self {
+    pub fn new(source: Ambience, rate: u32, library: Option<library::Shared>) -> Self {
+        if let Some(library) = &library {
+            library::prepare_bank(library, &source.bank);
+        }
         let mut result = Self {
             source,
+            library,
             voices: std::array::from_fn(|_| None),
             rate,
             clock: 0,
@@ -73,7 +78,7 @@ impl Soundscape {
             return;
         };
         if let Some(voice) = Voice::new(&self.source.bank, id, volume, 64, note, self.rate, false) {
-            self.voices[slot] = Some(voice);
+            self.voices[slot] = Effect::source(voice, self.rate, self.library.as_ref(), None);
         }
     }
 

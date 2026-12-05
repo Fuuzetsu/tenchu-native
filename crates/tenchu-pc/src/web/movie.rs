@@ -15,6 +15,7 @@ pub struct Player {
     pixels: Vec<u8>,
     font: Font,
     vram: Vram,
+    audio_started: bool,
 }
 
 #[derive(Default)]
@@ -23,6 +24,7 @@ pub struct Update {
     pub finished: bool,
     pub audio: Option<Arc<Clip>>,
     pub voices: Vec<i16>,
+    pub audio_position: Option<(f64, bool)>,
 }
 
 impl Player {
@@ -42,6 +44,7 @@ impl Player {
             pixels: vec![0; 320 * 240 * 4],
             font,
             vram,
+            audio_started: false,
         })
     }
 
@@ -64,6 +67,27 @@ impl Player {
         if self.video.ready_state() < 2 {
             return Ok(update);
         }
+        if !self.audio_started {
+            let audio = web::movie_audio(&self.video);
+            if audio.is_undefined() {
+                return Ok(update);
+            }
+            let clip = web::decoded_audio(&audio)?;
+            if let Some(id) = web::sound_id(&movie_file(self.movie)) {
+                tenchu_audio::library::register_stream(
+                    &crate::audio::library::runtime(),
+                    &clip,
+                    &id,
+                );
+            }
+            update.audio = Some(clip);
+            self.audio_started = true;
+            web::movie_start(&self.video);
+        }
+        update.audio_position = Some((
+            self.video.current_time(),
+            !self.video.paused() && self.video.ready_state() >= 3,
+        ));
         let frame = ((self.video.current_time() * 15.0).floor() as u32 + 1)
             .min(self.movie.last_frame() - 1);
         while self.frame < frame {

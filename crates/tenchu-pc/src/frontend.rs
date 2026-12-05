@@ -83,6 +83,8 @@ pub enum Event {
     Bank(Arc<Bank>),
     Music(Option<usize>),
     MovieAudio(Arc<Clip>),
+    #[cfg(target_arch = "wasm32")]
+    MovieSync(f64, bool),
     Narration(tenchu_assets::audio::stream::Track),
     Effect(i16),
     Voice(i16),
@@ -444,6 +446,10 @@ impl Frontend {
             };
             if let Some(audio) = update.audio {
                 self.events.push(Event::MovieAudio(audio));
+            }
+            #[cfg(target_arch = "wasm32")]
+            if let Some((seconds, playing)) = update.audio_position {
+                self.events.push(Event::MovieSync(seconds, playing));
             }
             for voice in update.voices {
                 self.events.push(Event::Voice(voice));

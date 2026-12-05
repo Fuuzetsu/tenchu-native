@@ -284,6 +284,7 @@ impl Application {
                 || native.error.is_some()
                 || native.menu.modal_open()
                 || native.menu.panel.open && self.settings.pause_in_menu
+                || native.menu.panel.combat_sounds.open
                 || self.controls.editor.open
                 || self.presets.open
                 || !self.focused && self.settings.pause_on_defocus;
@@ -297,6 +298,7 @@ impl Application {
             || (self.randomizer.open && self.demo.is_none())
             || self.demo.as_ref().is_some_and(|d| d.library || d.finished)
             || (self.menu.open && self.settings.pause_in_menu)
+            || self.menu.combat_sounds.open
             || self.menu.campaigns.open
             || (!self.focused && self.settings.pause_on_defocus)
     }

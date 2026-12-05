@@ -13,6 +13,21 @@ impl Application {
                 return Ok(());
             };
             match response.kind.as_str() {
+                "sound-library" | "sound-pack" => {
+                    let editor = if let Some(native) = &mut self.native_tenchu2 {
+                        &mut native.menu.panel.combat_sounds.library
+                    } else {
+                        &mut self.menu.combat_sounds.library
+                    };
+                    let result =
+                        editor.import_path(response.kind == "sound-pack", &path, response.name);
+                    self.clock.discard_host_backlog();
+                    self.last_frame = Instant::now();
+                    if let Some(native) = &mut self.native_tenchu2 {
+                        native.transport.discard_backlog();
+                    }
+                    result
+                }
                 "combat-block" | "combat-clash" | "native-music" | "native-boss"
                 | "native-final" => {
                     use crate::audio::replacements::Slot;

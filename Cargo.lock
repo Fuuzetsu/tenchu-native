@@ -3112,6 +3112,7 @@ name = "tenchu-audio"
 version = "0.40.0"
 dependencies = [
  "serde",
+ "sha2 0.10.9",
  "tenchu-assets",
 ]
 

@@ -31,11 +31,15 @@ pub fn clip(bank: &Arc<Bank>, id: i16, loop_frames: usize) -> Option<Clip> {
 }
 
 pub(super) struct Voice {
-    bank: Arc<Bank>,
+    pub bank: Arc<Bank>,
+    pub id: i16,
+    pub note: u8,
     sample: usize,
     pub position: f64,
     step: f64,
-    volume: [f32; 2],
+    pub volume: [f32; 2],
+    pub event_gain: [f32; 2],
+    pub looping: bool,
     envelope: Envelope,
     pub during_pause: bool,
 }
@@ -46,6 +50,7 @@ impl Voice {
         for (gain, volume) in voice.volume.iter_mut().zip(volume) {
             *gain *= f32::from(volume) / 127.0;
         }
+        voice.event_gain = volume.map(|v| f32::from(v.min(127)) / 127.0);
         Some(voice)
     }
 
@@ -66,6 +71,7 @@ impl Voice {
         if sample.frames.is_empty() {
             return None;
         }
+        let event_volume = f32::from(volume.min(127)) / 127.0;
         let volume = f32::from(volume) / 127.0 * f32::from(bank.volume) / 127.0
             * f32::from(program.volume)
             / 127.0
@@ -76,6 +82,13 @@ impl Voice {
             (f64::from(note) - f64::from(tone.center) - f64::from(tone.fine) / 128.0) / 12.0;
         Some(Self {
             bank: bank.clone(),
+            id,
+            note,
+            event_gain: [
+                event_volume * ((127.0 - pan) / 63.0).min(1.0),
+                event_volume * (pan / 64.0).min(1.0),
+            ],
+            looping: sample.loop_start.is_some_and(|s| s < sample.frames.len()),
             sample: tone.sample,
             position: 0.0,
             step: 44100.0 * pitch.exp2() / f64::from(rate),

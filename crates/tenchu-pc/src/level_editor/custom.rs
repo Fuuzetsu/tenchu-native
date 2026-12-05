@@ -127,6 +127,10 @@ impl Asset {
         self.data.0.bytes.len()
     }
 
+    pub(crate) fn encoded(&self) -> &[u8] {
+        &self.data.0.bytes
+    }
+
     fn decoded(&self) -> Result<&Decoded> {
         self.data
             .0

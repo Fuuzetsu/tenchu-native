@@ -202,6 +202,15 @@ public final class GameActivity extends NativeActivity {
                     }
                   }
                   response.put("path", file.getAbsolutePath());
+                  if (source == null) {
+                    try (android.database.Cursor cursor = getContentResolver().query(
+                        uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME},
+                        null, null, null)) {
+                      if (cursor != null && cursor.moveToFirst())
+                        response.put("name", cursor.getString(0));
+                    } catch (RuntimeException ignored) {
+                    }
+                  }
                 }
               } catch (Exception e) {
                 try {

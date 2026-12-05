@@ -111,6 +111,7 @@ pub fn export(disc: &Path, destination: &Path, artwork_only: bool) -> Result<()>
         game: vec![],
         audio: vec![],
         movies: vec![],
+        sound_ids: BTreeMap::new(),
         artwork: artwork::configured(destination, &interface)?,
     };
     for (label, pages, files) in [
@@ -150,6 +151,9 @@ pub fn export(disc: &Path, destination: &Path, artwork_only: bool) -> Result<()>
     let ffmpeg = std::env::var_os("TENCHU_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
     for (index, (path, track)) in tracks.iter().enumerate() {
         let clip = Clip::load(&raw, track)?;
+        manifest
+            .sound_ids
+            .insert(path.clone(), tenchu_audio::library::stream_id(&clip));
         let mut encoder = Command::new(&ffmpeg)
             .args([
                 "-hide_banner",
@@ -187,6 +191,19 @@ pub fn export(disc: &Path, destination: &Path, artwork_only: bool) -> Result<()>
     for movie in MOVIES {
         let entry = raw.find(movie.path())?;
         let path = movie_file(movie);
+        let clip = Clip::load(
+            &raw,
+            &tenchu_assets::audio::stream::Track {
+                path: movie.path().into(),
+                channel: 1,
+                start: 0,
+                end: entry.size.div_ceil(2048),
+                repeat: false,
+            },
+        )?;
+        manifest
+            .sound_ids
+            .insert(path.clone(), tenchu_audio::library::stream_id(&clip));
         let mut encoder = Command::new(&ffmpeg)
             .args([
                 "-hide_banner",

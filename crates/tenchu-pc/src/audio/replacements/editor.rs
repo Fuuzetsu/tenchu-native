@@ -4,8 +4,9 @@ use crate::audio::output::{Command, Output};
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Event {
+    Library(crate::audio::library::editor::Event),
     Import(Slot),
     Remove(Slot),
     Preview(Slot),
@@ -17,10 +18,13 @@ pub(crate) struct Editor {
     pub open: bool,
     sounds: Replacements,
     notice: String,
+    pub(crate) library: crate::audio::library::editor::Editor,
+    legacy: bool,
 }
 
 impl Editor {
     pub fn open(&mut self) {
+        self.library.open();
         let (sounds, notice) = load();
         self.sounds = sounds;
         self.notice = notice.unwrap_or_default();
@@ -30,11 +34,20 @@ impl Editor {
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<Event> {
         let mut edits = Vec::new();
         egui::Modal::new("combat-sounds".into()).show(ctx, |ui| {
-            ui.set_max_width((ctx.screen_rect().width() - 48.0).min(520.0));
+            ui.set_max_width((ctx.screen_rect().width() - 48.0).min(780.0));
             egui::ScrollArea::vertical()
                 .max_height((ctx.screen_rect().height() - 96.0).max(120.0))
                 .show(ui, |ui| {
                     ui.heading("Custom audio");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs");
+                        ui.selectable_value(&mut self.legacy, true, "Combat / music shortcuts");
+                        if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
+                    });
+                    if !self.legacy {
+                        edits.extend(self.library.show(ui).into_iter().map(Event::Library));
+                        return;
+                    }
                     ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
                     for (sound, label) in [
                         (Slot::Block, "Blocked strike"),
@@ -93,6 +106,10 @@ impl Editor {
     pub fn apply(&mut self, event: Event, output: Option<&Output>) {
         self.notice.clear();
         let result = match event {
+            Event::Library(event) => {
+                self.library.apply(event, output);
+                Ok(())
+            }
             Event::Import(sound) => self.import(sound, output),
             Event::Remove(sound) => {
                 let mut sounds = self.sounds.clone();

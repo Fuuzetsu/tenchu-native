@@ -5,6 +5,19 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add a general **Custom audio** library for both games. Browse recently played
+  sounds, pause gameplay, audition originals and replacements with play/pause,
+  add searchable labels, mute individual sounds, and choose up to 32 replacement
+  variants randomly without immediate repeats or in sequence. Effects, voices,
+  UI sounds, streamed music/dialogue/movie audio, ambience and generated weather
+  share the same replacement system; existing combat/music shortcuts remain.
+  Import/export portable sound-pack ZIPs or link an editable pack directory on
+  desktop. Packs retain labels, filenames, volume and variant settings. Video
+  export uses the sound preferences selected when recording starts. Graphics
+  presets and gameplay saves remain independent of audio preferences.
+  Browser movie soundtracks now use the shared mixer, and new browser asset
+  exports retain native sound IDs across audio transcoding for pack compatibility.
+
 ## 0.40.0 — 2026-12-04
 
 - Fix unarmed attacks using the equipped weapon's swing sound in both games.

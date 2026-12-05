@@ -2270,7 +2270,60 @@ An unavailable audio device is reported without preventing play. Linux uses
 PulseAudio/PipeWire's PulseAudio service when available, with ALSA as fallback.
 Set `TENCHU_AUDIO_TRACE=1` to log music/dialogue requests and decoded clips.
 
-**F1 → General → Custom audio…** accepts your own replacements for **Blocked
+**F1 → General → Custom audio… → Recent sounds / packs** is the general sound
+replacement library for T1 and native T2. Cause a sound in-game, open this panel,
+and select it near the top of the recent list. The game pauses while the panel is
+open, even with **Pause in menus** disabled. **Play original** auditions the source
+without replacements; **Pause preview**, **Resume preview** and **Stop preview**
+control the audition independently of gameplay. Each replacement variant has its
+own **Play** button. Opening the panel retains an already paused game on exit.
+
+Use **Add replacement / variant…** to import a file for the selected sound.
+Add a custom label and choose **Save label / settings** to retain it. Search
+matches labels, sound IDs, source descriptions and imported filenames. **Configured
+only** includes saved sounds that have not played in this session. Recent entries
+are unique and ordered by their last trigger, with an occurrence count; previews
+do not add entries. Up to 256 entries and 128 MiB of original preview references
+are retained in memory. Older previews become available again when triggered.
+Labels and replacement files persist; original disc recordings are not saved.
+
+Each sound accepts up to 32 variants: **Random, no immediate repeats**, **In order**,
+or **First file only**. Variant selection has its own audio RNG and cannot affect
+AI, drops or other gameplay. You can adjust replacement volume, mute a sound,
+disable its replacement temporarily, or **Restore original sound**. Personal edits
+take priority over packs and the existing shortcuts. Restoring an original also
+bypasses a pack or shortcut replacement for that sound.
+
+The library covers sword swishes and hits, unarmed sounds, footsteps, vocal cues,
+UI sounds, environmental samples, T2 ambience, generated rain/wind/thunder and
+streamed music, dialogue and movie audio. IDs identify source audio and its
+authored sample tuning, so relocating a voice between banks does not break its
+replacement. Identical sources share an entry, including their reused occurrences;
+different regional recordings have different IDs. Music and dialogue already
+mixed into a movie's soundtrack are replaced as one recording. Non-looping streams
+retain their original duration: short replacements repeat inside that window and
+long ones stop at its endpoint. Live stream edits retain the elapsed position.
+Effects keep their spatial levels, source voice slots, runtime pitch and pause
+behavior. Looping source samples loop their replacement until the channel stops.
+
+**Import pack ZIP…** installs a portable pack; **Export pack…** exports the effective
+library's user-provided files and labels. Desktop also supports **Link pack
+directory…** for editable files; use **Reload packs** after editing them. Later
+enabled packs take priority; personal edits override all packs. Packs can be
+disabled or removed individually. The same ZIP format works on desktop, Android
+and browser. See [Sound packs](sound-packs.md) for the manifest and limits.
+
+General audio choices are stored in `sound-library.json` beside user data
+(`TENCHU_SOUND_LIBRARY` overrides the path on desktop). `TENCHU_SOUND_PACK` can
+select a directory or ZIP. Invalid imports leave the installed selection intact;
+unavailable linked packs are reported and skipped. Video export takes a snapshot
+of the sound preferences when recording starts, with separate variant selection
+so exporting does not change live audio choices or the recent list. Original and
+Modern graphics presets leave audio choices unchanged. No replacement files are
+bundled. Existing demos such as **weapon-sparks** can supply combat sounds for
+auditioning; the library does not require or alter a graphics/demo preset.
+
+The **Combat / music shortcuts** tab retains the earlier replacements for **Blocked
 strike** and **Weapon clash**, for both players and enemies in T1 and native T2.
 Import WAV, Ogg/Vorbis, MP3 or FLAC, preview the selected file, or choose **Restore
 disc sound** separately for each event. The importer accepts mono/stereo audio
@@ -2278,7 +2331,8 @@ at 8–96 kHz, up to 32 MiB per file and 64 MiB of decoded audio. Files play onc
 choose short effects suitable for combat. The source event still determines
 when it plays, its spatial levels, and which of the original sound channels it
 replaces. Master/effects volume, stereo/mono and pause apply normally. Bow
-firing/nocking, weapon swishes and other effects keep their source sounds.
+firing/nocking, weapon swishes and other effects are separate entries in the
+general library and are not affected by these two shortcuts.
 
 Imported bytes are stored locally in `combat-sounds.json` beside other user
 data (`TENCHU_COMBAT_SOUNDS` overrides its path on desktop). Browser and Android
@@ -2289,7 +2343,8 @@ These are current playback preferences shared across campaigns, saved games and
 replays. Original and Modern graphics presets do not select them. Existing save
 formats remain unchanged: a T1 block event already queued inside a saved state
 uses its disc sound once on restore; newly simulated blocks use the selection.
-Other sound effects and individual voice lines retain their authored audio.
+Other effects and individual voice lines retain their authored audio unless
+replaced in the general library.
 
 The same panel offers **Native T2 background music** on desktop and Android.
 Import one owned audio file to loop during normal native T2 gameplay. Authored

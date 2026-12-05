@@ -196,6 +196,7 @@ mod tests {
             game: vec!["pages/game-000.gz".into()],
             audio: vec!["audio/track.ogg".into()],
             movies: vec!["movies/opening.webm".into()],
+            sound_ids: Default::default(),
             artwork: None,
         };
         refresh_boot(&directory, &mut manifest, &source, BTreeSet::from([0])).unwrap();

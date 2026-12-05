@@ -187,6 +187,7 @@ fn file_request(kind: &str, path: &str, name: &str, export: bool) -> Result<()> 
 pub struct FileResponse {
     pub kind: String,
     pub path: Option<PathBuf>,
+    pub name: Option<String>,
     pub error: Option<String>,
 }
 

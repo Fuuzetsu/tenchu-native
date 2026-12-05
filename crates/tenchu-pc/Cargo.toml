@@ -23,6 +23,7 @@ serde_json.workspace = true
 postcard.workspace = true
 lz4_flex.workspace = true
 flate2 = "1"
+zip = { version = "9.4.1", default-features = false, features = ["deflate-flate2"] }
 sha2.workspace = true
 web-time = "1.1"
 log = "0.4"
@@ -35,7 +36,6 @@ cpal.workspace = true
 pollster.workspace = true
 tar = { version = "0.4", default-features = false }
 ruzstd = "0.9"
-zip = { version = "9.4.1", default-features = false, features = ["deflate-flate2"] }
 lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 

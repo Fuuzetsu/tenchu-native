@@ -17,6 +17,7 @@ pub(super) fn open() -> Result<Output> {
     Ok(Output {
         _stream: Stream::Pulse { _stream: stream },
         commands,
+        library: None,
     })
 }
 

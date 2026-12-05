@@ -21,16 +21,25 @@ pub struct Sound {
     mixer: Mixer,
     catalog: Option<Catalog>,
     track: Option<Track>,
+    combat_sounds: [Option<Arc<Clip>>; 2],
     pub frames: u64,
 }
 
 impl Sound {
     pub fn new(path: &Path) -> Result<Self> {
+        let mut mixer = Mixer::new(48_000);
+        mixer.set_library(Arc::new(std::sync::Mutex::new(
+            crate::audio::library::runtime()
+                .lock()
+                .unwrap()
+                .isolated_playback(),
+        )));
         Ok(Self {
             file: BufWriter::new(File::create(path).map_err(|e| e.to_string())?),
-            mixer: Mixer::new(48_000),
+            mixer,
             catalog: None,
             track: None,
+            combat_sounds: crate::audio::replacements::load().0.clips(),
             frames: 0,
         })
     }
@@ -79,6 +88,13 @@ impl Sound {
             crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
             Some(burning),
         )? {
+            self.mixer.fallback_effect(event.combat.and_then(|kind| {
+                self.combat_sounds[match kind {
+                    tenchu_assets::audio::voice::CombatSound::Block => 0,
+                    tenchu_assets::audio::voice::CombatSound::Clash => 1,
+                }]
+                .clone()
+            }));
             if let Some(clip) = crate::audio::voices::selected_death(game, &mut event) {
                 self.mixer
                     .replace_effect(clip, event.sound.volume, event.sound.pan);
@@ -99,6 +115,7 @@ impl Sound {
     }
 
     pub fn frame(&mut self) -> Result<()> {
+        self.mixer.refresh_library();
         let mut bytes = [0; 800 * 2 * 4];
         for chunk in bytes.chunks_exact_mut(8) {
             let [left, right] = self.mixer.frame();

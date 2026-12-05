@@ -7,7 +7,7 @@ extern "C" {
     async fn import_recording(
         extension: &str,
         limit: usize,
-    ) -> std::result::Result<js_sys::Uint8Array, JsValue>;
+    ) -> std::result::Result<JsValue, JsValue>;
     #[wasm_bindgen(catch)]
     fn export_recording(name: &str, bytes: &js_sys::Uint8Array)
     -> std::result::Result<(), JsValue>;
@@ -15,11 +15,17 @@ extern "C" {
 
 thread_local! {
     static BUSY: Cell<bool> = const { Cell::new(false) };
-    static COMPLETED: RefCell<Option<(Kind, Result<Vec<u8>>)>> = const { RefCell::new(None) };
+    static COMPLETED: RefCell<Option<(Kind, Result<ImportedFile>)>> = const { RefCell::new(None) };
+}
+
+pub struct ImportedFile {
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Clone, Copy)]
 pub enum Kind {
+    SoundLibrary(bool),
     CombatSound(crate::audio::replacements::Slot),
     Recording,
     Unarmed,
@@ -37,6 +43,11 @@ pub fn start(kind: Kind) -> Result<()> {
     }
     wasm_bindgen_futures::spawn_local(async move {
         let (extension, limit) = match kind {
+            Kind::SoundLibrary(true) => (".zip", 132 * 1024 * 1024),
+            Kind::SoundLibrary(false) => (
+                ".wav,.ogg,.mp3,.flac",
+                crate::level_editor::custom::FILE_LIMIT,
+            ),
             Kind::CombatSound(_) => (
                 ".wav,.ogg,.mp3,.flac",
                 crate::level_editor::custom::FILE_LIMIT,
@@ -58,14 +69,24 @@ pub fn start(kind: Kind) -> Result<()> {
         };
         let result = import_recording(extension, limit)
             .await
-            .map(|b| b.to_vec())
-            .map_err(js_error);
+            .map_err(js_error)
+            .and_then(|file| {
+                let name = js_sys::Reflect::get(&file, &"name".into())
+                    .map_err(js_error)?
+                    .as_string()
+                    .ok_or("Imported file has no name")?;
+                let bytes = js_sys::Uint8Array::new(
+                    &js_sys::Reflect::get(&file, &"bytes".into()).map_err(js_error)?,
+                )
+                .to_vec();
+                Ok(ImportedFile { name, bytes })
+            });
         COMPLETED.with_borrow_mut(|pending| *pending = Some((kind, result)));
     });
     Ok(())
 }
 
-pub fn poll() -> Option<(Kind, Result<Vec<u8>>)> {
+pub fn poll() -> Option<(Kind, Result<ImportedFile>)> {
     let result = COMPLETED.with_borrow_mut(Option::take);
     if result.is_some() {
         BUSY.set(false);

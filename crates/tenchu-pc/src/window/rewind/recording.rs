@@ -123,15 +123,21 @@ impl Application {
         let Some((kind, result)) = crate::web::recording::poll() else {
             return;
         };
-        if let Err(error) = result.and_then(|bytes| {
+        if let Err(error) = result.and_then(|file| {
+            let crate::web::recording::ImportedFile { name, bytes } = file;
             if bytes.is_empty() {
                 Ok(())
             } else {
                 match kind {
+                    crate::web::recording::Kind::SoundLibrary(pack) => self
+                        .menu
+                        .combat_sounds
+                        .library
+                        .import_bytes(pack, name, bytes),
                     crate::web::recording::Kind::CombatSound(sound) => {
                         self.menu.combat_sounds.import_bytes(
                             sound,
-                            "Imported combat sound".into(),
+                            name,
                             bytes,
                             self.audio.as_ref().map(|audio| audio.output()),
                         )
@@ -141,8 +147,7 @@ impl Application {
                         self.install_unarmed(crate::sheathing::imports::decode(&bytes)?)
                     }
                     crate::web::recording::Kind::StudioAsset(kind) => {
-                        self.studio
-                            .import_custom(format!("Imported {}", kind.label()), kind, bytes)
+                        self.studio.import_custom(name, kind, bytes)
                     }
                     crate::web::recording::Kind::Studio => {
                         if self.studio.open {
@@ -163,7 +168,11 @@ impl Application {
                 self.state_notice(error);
             }
         }
-        if matches!(kind, crate::web::recording::Kind::CombatSound(_)) {
+        if matches!(
+            kind,
+            crate::web::recording::Kind::CombatSound(_)
+                | crate::web::recording::Kind::SoundLibrary(_)
+        ) {
             self.clock.discard_host_backlog();
             self.last_frame = Instant::now();
         }

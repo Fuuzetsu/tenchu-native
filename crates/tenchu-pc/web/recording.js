@@ -3,15 +3,15 @@ export function import_recording(extension, limit) {
         const picker = document.createElement("input");
         picker.type = "file";
         picker.accept = extension;
-        picker.oncancel = () => resolve(new Uint8Array());
+        picker.oncancel = () => resolve({ name: "", bytes: new Uint8Array() });
         picker.onchange = async () => {
             const file = picker.files[0];
-            if (!file) { resolve(new Uint8Array()); return; }
+            if (!file) { picker.oncancel(); return; }
             if (file.size > limit) {
                 reject(new Error(`File exceeds the ${limit / 1048576} MiB limit`));
                 return;
             }
-            try { resolve(new Uint8Array(await file.arrayBuffer())); }
+            try { resolve({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }); }
             catch (error) { reject(error); }
         };
         picker.click();

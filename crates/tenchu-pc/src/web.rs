@@ -39,8 +39,6 @@ extern "C" {
     pub fn error(message: &str);
     pub fn media_pause(paused: bool);
     pub fn configure_game_audio(context: &web_sys::AudioContext);
-    pub fn movie_volume(master: u16, music: u8);
-    pub fn movie_stereo(stereo: bool);
     pub fn movie_error(video: &web_sys::HtmlVideoElement) -> String;
     #[wasm_bindgen(catch)]
     pub async fn audio_clip(path: &str) -> std::result::Result<JsValue, JsValue>;
@@ -50,6 +48,8 @@ extern "C" {
     pub fn movie_pixels(video: &web_sys::HtmlVideoElement)
     -> std::result::Result<JsValue, JsValue>;
     pub fn movie_close(video: &web_sys::HtmlVideoElement);
+    pub fn movie_audio(video: &web_sys::HtmlVideoElement) -> JsValue;
+    pub fn movie_start(video: &web_sys::HtmlVideoElement);
     pub fn clipboard_editing(editing: bool);
     pub fn clipboard_paste() -> String;
     pub fn clipboard_copy(text: &str);
@@ -66,9 +66,37 @@ struct State {
     pending: [bool; 4],
     failure: Option<String>,
     snapshot: String,
+    sound_ids: std::collections::BTreeMap<String, String>,
 }
 
 thread_local! { static STATE: RefCell<Option<State>> = const { RefCell::new(None) }; }
+
+pub(crate) fn sound_id(path: &str) -> Option<String> {
+    STATE.with_borrow(|s| s.as_ref()?.sound_ids.get(path).cloned())
+}
+
+pub(crate) fn decoded_audio(
+    audio: &JsValue,
+) -> Result<std::sync::Arc<tenchu_assets::audio::stream::Clip>> {
+    let field = |name| js_sys::Reflect::get(audio, &JsValue::from_str(name)).map_err(js_error);
+    let rate = field("rate")?
+        .as_f64()
+        .ok_or("Missing decoded sample rate")? as u32;
+    let left = js_sys::Float32Array::new(&field("left")?).to_vec();
+    let right = js_sys::Float32Array::new(&field("right")?).to_vec();
+    if !(8000..=96000).contains(&rate) || left.len() != right.len() {
+        return Err("Invalid decoded audio".into());
+    }
+    let sample = |n: f32| (n * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
+    Ok(std::sync::Arc::new(tenchu_assets::audio::stream::Clip {
+        rate,
+        frames: left
+            .into_iter()
+            .zip(right)
+            .map(|(l, r)| [sample(l), sample(r)])
+            .collect(),
+    }))
+}
 
 pub fn update_snapshot(campaign: &crate::campaign::Campaign, paused: bool, fault: &str) {
     use crate::campaign::Screen;
@@ -240,6 +268,7 @@ async fn start(quick: bool) -> Result<()> {
             pending: [false; 4],
             failure: None,
             snapshot: "{}".into(),
+            sound_ids: manifest.sound_ids.clone(),
         })
     });
     wasm_bindgen_futures::spawn_local(async move {

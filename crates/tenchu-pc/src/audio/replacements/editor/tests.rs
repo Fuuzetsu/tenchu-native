@@ -215,6 +215,7 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
             egui::vec2(640.0, 360.0),
         ] {
             menu.combat_sounds.open = true;
+            menu.combat_sounds.legacy = true;
             for _ in 0..3 {
                 text = labels(ctx.run(
                     egui::RawInput {

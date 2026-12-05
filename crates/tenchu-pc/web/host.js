@@ -1,5 +1,5 @@
 const cached = new Map();
-let currentMovie, paused = false, movieGain = 1, movieMusic = 1, stereo = true, decoder;
+let currentMovie, paused = false, decoder;
 const canvas = document.createElement("canvas");
 canvas.width = 320;
 canvas.height = 240;
@@ -93,16 +93,7 @@ export function media_pause(value) {
   paused = value;
   if (!currentMovie) return;
   if (paused) currentMovie.pause();
-  else if (currentMovie.readyState >= 2) play_movie(currentMovie);
-}
-export function movie_volume(master, music) {
-  if (music !== 255) movieMusic = music / 96;
-  movieGain = master / 100 * movieMusic;
-  if (currentMovie) currentMovie.gain.gain.value = movieGain;
-}
-export function movie_stereo(value) {
-  stereo = value;
-  if (currentMovie) currentMovie.gain.channelCount = stereo ? 2 : 1;
+  else if (currentMovie.readyState >= 2 && currentMovie.dataset.audioStarted === "true") play_movie(currentMovie);
 }
 function audio_context() { return decoder ??= new AudioContext({ sampleRate: 37800 }); }
 export function configure_game_audio(context) {
@@ -123,21 +114,28 @@ export async function audio_clip(path) {
 export function movie_create(path) {
   const video = document.createElement("video");
   video.playsInline = true;
-  const context = audio_context();
-  video.source = context.createMediaElementSource(video);
-  video.gain = context.createGain();
-  video.gain.gain.value = movieGain;
-  video.gain.channelCountMode = "explicit";
-  video.gain.channelCount = stereo ? 2 : 1;
-  video.source.connect(video.gain).connect(context.destination);
+  video.muted = true;
+  video.preload = "auto";
   video.dataset.active = "true";
   currentMovie = video;
   media(`data/${path}`).then(blob => {
     if (video.dataset.active !== "true") return;
     video.src = URL.createObjectURL(blob);
-    if (!paused) play_movie(video);
+    return audio_clip(path).then(audio => {
+      if (video.dataset.active === "true") video.decodedAudio = audio;
+    });
   }).catch(cause => { video.dataset.error = String(cause); });
   return video;
+}
+export function movie_audio(video) {
+  const audio = video.decodedAudio;
+  video.decodedAudio = undefined;
+  return audio;
+}
+export function movie_start(video) {
+  if (video.dataset.active !== "true") return;
+  video.dataset.audioStarted = "true";
+  if (!paused) play_movie(video);
 }
 export function movie_pixels(video) {
   drawing.drawImage(video, 0, 0, 320, 240);
@@ -149,8 +147,7 @@ export function movie_close(video) {
   if (video.src) URL.revokeObjectURL(video.src);
   video.removeAttribute("src");
   video.load();
-  video.source.disconnect();
-  video.gain.disconnect();
+  video.decodedAudio = undefined;
   if (currentMovie === video) currentMovie = undefined;
 }
 

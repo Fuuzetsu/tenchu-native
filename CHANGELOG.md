@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-05
+
 - Add a general **Custom audio** library for both games. Browse recently played
   sounds, pause gameplay, audition originals and replacements with play/pause,
   add searchable labels, mute individual sounds, and choose up to 32 replacement

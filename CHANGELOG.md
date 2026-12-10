@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Match Modern ground blood and pools to the original red palette when combined
+  with Original/Original HD hit splatter, fixing the mixed-style color mismatch
+  reported in T2. Persistent effects also offers explicit Original red, previous
+  Modern crimson and custom colors. Original effects and Modern-only presets
+  retain their appearance; the blood demo previews the mixed combination.
+
 - Add optional T1 **Enemy executions** under Enemy behavior. Sword ninjas and
   their demon counterparts can use an eligible rear attack to execute either
   protagonist, with a 0–100% chance and rear-only or all three paired animations.

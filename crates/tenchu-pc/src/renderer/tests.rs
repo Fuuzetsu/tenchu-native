@@ -5,6 +5,7 @@ use tenchu_core::math::Matrix;
 
 mod blizzard;
 mod blood_composite;
+mod blood_palette;
 mod contact;
 mod feedback;
 mod flames;

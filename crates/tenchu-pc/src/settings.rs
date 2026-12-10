@@ -5,6 +5,7 @@ pub(crate) mod edit;
 pub mod menu;
 pub mod overlay;
 pub mod runtime;
+pub(crate) use blood::palette as blood_palette;
 pub use blood::{Blood, Style as BloodStyle};
 mod sky;
 pub use sky::Sky;

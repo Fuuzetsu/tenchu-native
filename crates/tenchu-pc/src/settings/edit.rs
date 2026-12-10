@@ -1,6 +1,7 @@
 use super::{Settings, menu::Item};
 
 pub enum Preference {
+    Blood(super::Blood),
     Sky(super::Sky),
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
@@ -14,6 +15,7 @@ pub enum Preference {
 impl Preference {
     pub fn apply(self, settings: &mut Settings) {
         match self {
+            Self::Blood(value) => settings.graphics.blood = value,
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
             Self::Touch(value) => settings.touch = value,
             Self::Sky(value) => settings.graphics.sky = value,
@@ -30,7 +32,7 @@ impl Preference {
 
     pub fn capability(&self) -> Option<Item> {
         match self {
-            Self::CheckForUpdates(_) | Self::Touch(_) | Self::Sky(_) => None,
+            Self::CheckForUpdates(_) | Self::Touch(_) | Self::Sky(_) | Self::Blood(_) => None,
             Self::PlayerModel(_)
             | Self::MovesetModel(_)
             | Self::CombatStyle(..)

@@ -3,6 +3,118 @@ use crate::{settings::BloodStyle, visuals::surfaces::Surfaces};
 use tenchu_core::tenchu2::{actor::State, control::StealthAttack};
 
 #[test]
+#[ignore = "requires TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; before/after mixed-style source palette captures"]
+fn mixed_source_splatter_and_modern_pool_captures() {
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_MODEL_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    for (name, palette) in [("before", 2), ("after", 0)] {
+        let (mut session, victim) = crate::tenchu2::native::dismemberment_tests::fixture(1);
+        let graphics = Graphics {
+            fog: false,
+            asset_pack: false,
+            blob_shadows: false,
+            blood: crate::settings::Blood {
+                palette,
+                hit: BloodStyle::Original,
+                drips: BloodStyle::Off,
+                death_gush: 0,
+                spurts: 0,
+                footprints: false,
+                ..crate::settings::Blood::modern()
+            },
+            ..Default::default()
+        };
+        let vram = session.assets.sprites.vram.clone();
+        capture_frame(
+            &vram,
+            &graphics,
+            &output.join(format!("mixed-blood-{name}.png")),
+            |renderer| {
+                let mut drawing = Drawing::new(&session, &graphics, renderer)?;
+                let mut floor = render_effects::quad(
+                    [
+                        [-6000.0, 0.0, -6000.0],
+                        [6000.0, 0.0, -6000.0],
+                        [-6000.0, 0.0, 6000.0],
+                        [6000.0, 0.0, 6000.0],
+                    ],
+                    [[0.4; 3]; 4],
+                    None,
+                    0,
+                );
+                for v in &mut floor {
+                    v.flags = render_mesh::DOUBLE_SIDED | render_mesh::SCENERY;
+                    v.normal = [0.0, -1.0, 0.0];
+                }
+                let mut environment = environment::Environment::new(
+                    &session.assets.level,
+                    &drawing.models.scenery,
+                    &session.assets.resources.math,
+                    renderer,
+                );
+                environment.surfaces = Surfaces::new(&floor);
+                drawing.scene.environment = Some(environment);
+                crate::tenchu2::native::dismemberment_tests::variants::start(
+                    &mut session,
+                    victim,
+                    StealthAttack::Back,
+                );
+                for _ in 0..240 {
+                    session.step_world(0, true)?;
+                    drawing.tick(&session, &graphics)?;
+                }
+                let root = session.world.instances[victim].rig.root;
+                let center = Vec3::from(
+                    session.contact.corpses[&root]
+                        .position
+                        .to_array()
+                        .map(|v| v as f32),
+                );
+                // Place the actual opaque source splat next to the settled Modern pool.
+                let mut original = render_effects::quad(
+                    [
+                        [center.x - 2000.0, -1.0, center.z - 550.0],
+                        [center.x - 900.0, -1.0, center.z - 550.0],
+                        [center.x - 2000.0, -1.0, center.z + 550.0],
+                        [center.x - 900.0, -1.0, center.z + 550.0],
+                    ],
+                    [[1.0; 3]; 4],
+                    Some(session.assets.sprites.effects[1]),
+                    0,
+                );
+                for v in &mut original {
+                    v.flags = (v.flags & render_mesh::TEXTURED)
+                        | render_mesh::SCENERY
+                        | render_mesh::STAIN
+                        | render_mesh::UNLIT
+                        | render_mesh::DOUBLE_SIDED;
+                    v.normal = [0.0, -1.0, 0.0];
+                }
+                let center = center - Vec3::X * 700.0;
+                let eye = center + Vec3::new(1000.0, -4000.0, 2800.0);
+                let forward = (center - eye).normalize();
+                let camera = crate::debug::camera::Camera {
+                    position: eye,
+                    yaw: forward.x.atan2(forward.z),
+                    pitch: (-forward.y).asin(),
+                    fov: 50.0,
+                };
+                drawing.camera = Some(camera);
+                drawing.show_hud = false;
+                let before = postcard::to_allocvec(&session.world).unwrap();
+                drawing.update(&session, renderer, None)?;
+                assert_eq!(postcard::to_allocvec(&session.world).unwrap(), before);
+                drawing.scene.terrain = renderer.upload(&floor);
+                drawing.scene.props = renderer.upload(&original);
+                drawing.scene.backgrounds.clear();
+                Ok((drawing.scene, camera.source_view(), Vec::new()))
+            },
+        )
+        .unwrap();
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; actual native carry inputs leave smears behind the original pool"]
 fn native_carrying_leaves_blood_smears() {
     use tenchu_core::tenchu2::{

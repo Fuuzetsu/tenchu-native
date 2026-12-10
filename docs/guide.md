@@ -1213,6 +1213,14 @@ player pool leaves enemy pools intact. **Clear blood** removes retained marks,
 active pools and wound drips. Marks are not written into campaign saves; changing
 mission or reloading models/artwork clears them.
 
+**Modern pool and ground blood color** defaults to Automatic: Original or
+Original HD hit splatter makes Modern pools use the source red palette and
+unlit shading, so the two styles fit together. Modern-only selections retain
+their existing crimson. Choose Original red, Modern crimson (previous), or a
+custom color explicitly. This changes Modern floor stains/pools; source artwork,
+blood shapes and gameplay are unchanged. Modern High/Ultra keep Automatic;
+the final segment of the blood demo previews Original splatter with Modern pools.
+
 **Wound bleeding** controls how long fresh extra drips appear (default **3 seconds**,
 range 0–60). Lowering it shortens current wounds; 0 stops new wound drips. It does
 not shorten retained stains or change damage, animation, original particles or RNG.

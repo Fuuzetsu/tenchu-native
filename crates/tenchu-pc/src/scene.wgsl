@@ -30,7 +30,7 @@ fn original_hd_blood(flags: u32) -> bool {
     return (flags & (STAIN | SOFT | FOLIAGE | BLOOD_HD)) == (STAIN | BLOOD_HD);
 }
 
-struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32> }
+struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, blood: vec4<f32> }
 
 fn distance_fog(depth: f32) -> f32 {
     if camera.fog.w > 0.0 {
@@ -225,6 +225,9 @@ fn prepare_material(input: Fragment, front_facing: bool, translucent_pass: bool,
     } else if !original_stain && (v.flags & (STAIN | SCENERY)) == STAIN {
         color = vec3(0.34, 0.012, 0.018) * (0.4 + 0.6 * dot(color, vec3(0.2126, 0.7152, 0.0722)));
     }
+    if !original_stain && (v.flags & (SCENERY | STAIN)) == (SCENERY | STAIN) && camera.blood.w > 0.0 {
+        color = camera.blood.rgb;
+    }
     if linear_lighting { color = pow(max(color, vec3(0.0)), vec3(2.2)); }
     return SurfaceMaterial(color, emission, normal, surface_normal, max(length(world_dx), length(world_dy)), detail.cavity, v.uv, coverage, semi, screen, hdr, linear_lighting);
 }
@@ -243,7 +246,8 @@ fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only
     let surface_normal = material.surface_normal;
     let linear_lighting = material.linear_lighting;
     let screen = material.screen;
-    let unlit = (v.flags & UNLIT) != 0u || (v.flags & (ALPHA | EMITTER | TEXTURED)) == (ALPHA | EMITTER);
+    let matched_blood = !original_stain && (v.flags & (SCENERY | STAIN)) == (SCENERY | STAIN) && camera.blood.w > 0.0;
+    let unlit = (v.flags & UNLIT) != 0u || (v.flags & (ALPHA | EMITTER | TEXTURED)) == (ALPHA | EMITTER) || (matched_blood && camera.blood.w == 1.0);
     var light = vec3(1.0);
     if !screen {
         if !unlit {
@@ -264,7 +268,7 @@ fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only
         && ((v.flags & ALPHA) == 0u || surface_decal) {
         color = weather_surface(color, normal, surface_normal, v.world, material.footprint, linear_lighting, light, !screen && !unlit, precomputed_weather, rain_enabled, use_bounds);
     }
-    if !original_stain && (v.flags & (SCENERY | STAIN)) == (SCENERY | STAIN) {
+    if !original_stain && !matched_blood && (v.flags & (SCENERY | STAIN)) == (SCENERY | STAIN) {
         var absorption = vec3(0.52, 0.025, 0.045);
         if linear_lighting { absorption = pow(absorption, vec3(2.2)); }
         color *= absorption;

@@ -199,6 +199,7 @@ pub struct Renderer {
     multisample: Option<wgpu::TextureView>,
     graphics: crate::settings::Graphics,
     pub daylight: Option<crate::visuals::sky::Daylight>,
+    pub original_blood: [f32; 3],
     pub weather: crate::visuals::weather::SurfaceWeather,
     pub visual_time: f32,
     pub shadow_elapsed: Option<f32>,
@@ -333,7 +334,7 @@ impl Renderer {
         });
         let camera = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Camera"),
-            contents: bytemuck::cast_slice(&[0.0f32; 72]),
+            contents: bytemuck::cast_slice(&[0.0f32; 76]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -423,6 +424,7 @@ impl Renderer {
             multisample: None,
             graphics,
             daylight: None,
+            original_blood: [128.0 / 255.0, 0.0, 0.0],
             weather: Default::default(),
             visual_time: 0.0,
             shadow_elapsed: None,
@@ -509,6 +511,7 @@ impl Renderer {
     }
 
     pub fn reset_vram(&mut self, vram: &Vram) {
+        self.original_blood = [128.0 / 255.0, 0.0, 0.0];
         self.decals.clear();
         self.decal_sources.clear();
         self.materials.reset(vram);
@@ -871,6 +874,10 @@ impl Renderer {
             panorama as f32,
             0.0,
         ]);
+        camera.extend(crate::settings::blood_palette::uniform(
+            &self.graphics.blood,
+            self.original_blood,
+        ));
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&camera));
         if let Some(cache) = &mut self.blood_cache {

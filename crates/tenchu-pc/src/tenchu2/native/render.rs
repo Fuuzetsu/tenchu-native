@@ -166,6 +166,10 @@ impl Drawing {
             models
         };
         renderer.visual_time = session.presentation_tick() as f32 / 30.0;
+        renderer.original_blood = crate::settings::blood_palette::source(
+            &session.assets.sprites.vram,
+            session.assets.sprites.effects[1],
+        );
         let geometry = models.geometry(
             &session.world,
             &session.assets,

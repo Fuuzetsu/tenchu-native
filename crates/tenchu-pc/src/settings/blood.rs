@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub(crate) mod palette;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,6 +35,8 @@ impl Style {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "SavedBlood")]
 pub struct Blood {
+    pub palette: u16,
+    pub color: [u8; 3],
     pub hit: Style,
     pub drips: Style,
     pub death: Style,
@@ -68,6 +71,8 @@ pub struct Blood {
 impl Default for Blood {
     fn default() -> Self {
         Self {
+            palette: 0,
+            color: [133, 6, 11],
             hit: Style::Original,
             drips: Style::Off,
             death: Style::Original,
@@ -200,6 +205,7 @@ impl Blood {
     }
 
     pub fn validate(&mut self) {
+        self.palette = self.palette.min(3);
         self.amount = self.amount.min(200);
         self.death_size = self.death_size.clamp(10, 200);
         self.seconds = self.seconds.min(60);
@@ -220,6 +226,8 @@ impl Blood {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct SavedBlood {
+    palette: u16,
+    color: Option<[u8; 3]>,
     enabled: bool,
     spray: bool,
     hit: Option<Style>,
@@ -261,6 +269,8 @@ impl From<SavedBlood> for Blood {
             Self::default()
         };
         Self {
+            palette: saved.palette,
+            color: saved.color.unwrap_or(default.color),
             hit: saved.hit.unwrap_or(if saved.spray {
                 Style::Modern
             } else {
@@ -344,6 +354,8 @@ mod tests {
             }
         }
         let blood = Blood {
+            palette: 3,
+            color: [230, 12, 20],
             hit: Style::Off,
             drips: Style::Original,
             ground: Style::Original,

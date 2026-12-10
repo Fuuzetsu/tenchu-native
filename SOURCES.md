@@ -5069,3 +5069,15 @@ eligibility consumes no RNG; optional chance/variant draws are explicit changes.
 Owned-disc fixtures cover six pairs against both protagonists, interruptions,
 checkpoint continuation and settings/retry/recording integration. These are
 isolated optional-mode checks, not ordinary-play parity recordings.
+
+## Mixed Original/Modern blood colors (2026-12-10, #178)
+
+T2's existing scalar `effects/blood.rs` follows the read-only decomp's original
+point colors and textured surface quads. The source red sprite palette is read
+from the user's loaded T2 resources; T1 uses its existing 128/0/0 particle red.
+The mismatch was in optional presentation: Modern floor stains multiplied the
+receiver material by crimson absorption while original particles were unlit.
+Automatic mixed-style matching reuses the source red without changing original
+quads or their blending, and retains Modern-only output. Explicit prior/custom
+palette choices remain available. This is a new presentation option, not source
+gameplay or a retail color-management algorithm. No palette image is bundled.

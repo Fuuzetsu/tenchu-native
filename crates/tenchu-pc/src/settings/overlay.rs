@@ -237,6 +237,9 @@ pub fn show(
                     if menu.page == Page::Time {
                         super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
                     }
+                    if menu.page == Page::PersistentEffects {
+                        super::blood_palette::show(ui, &settings.graphics.blood, &mut edits);
+                    }
                     if menu.page == Page::General {
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
                         ui.horizontal_wrapped(|ui| {

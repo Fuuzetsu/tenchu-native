@@ -336,6 +336,10 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.blood.fade_seconds = if p >= 0.75 { 3 } else { 0 };
             if p < 0.75 {
                 g.blood.hit = style;
+            } else {
+                g.blood.hit = crate::settings::BloodStyle::Original;
+                g.blood.ground = crate::settings::BloodStyle::Modern;
+                g.blood.death = crate::settings::BloodStyle::Modern;
             }
             g.interpolation = true;
             g.lighting.enabled = true;

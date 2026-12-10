@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.42.0 — 2026-12-10
+
 - Match Modern ground blood and pools to the original red palette when combined
   with Original/Original HD hit splatter, fixing the mixed-style color mismatch
   reported in T2. Persistent effects also offers explicit Original red, previous

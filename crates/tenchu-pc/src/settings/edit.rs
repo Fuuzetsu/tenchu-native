@@ -50,6 +50,7 @@ pub struct Slider {
 impl Item {
     pub fn slider(self) -> Option<Slider> {
         let (min, max, step, scale) = match self {
+            Self::EnemyExecutions => (0, 100, 5, 1),
             Self::BurningVolume => (0, 100, 5, 1),
             Self::BurningRange => (500, 30000, 500, 1),
             Self::BleedChance => (0, 100, 5, 1),

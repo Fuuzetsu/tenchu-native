@@ -6,6 +6,7 @@ mod body;
 mod combat;
 mod damage;
 mod death;
+mod enemy_execution;
 mod grapple;
 mod item;
 pub use combat::Combat;

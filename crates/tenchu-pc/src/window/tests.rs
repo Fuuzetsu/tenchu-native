@@ -773,6 +773,8 @@ fn combat_settings_apply_and_reset() {
         Item::FullEnemyMeleeDamage,
         Item::BackSpecial,
         Item::CorpseDragging,
+        Item::EnemyExecutions,
+        Item::ExecutionVariants,
         Item::AttackAssist,
         Item::BehaviorProfiles,
         Item::BehaviorShuriken,
@@ -795,6 +797,8 @@ fn combat_settings_apply_and_reset() {
             Item::FullEnemyMeleeDamage => app.campaign.game.combat.full_enemy_melee_damage,
             Item::BackSpecial => app.campaign.game.combat.back_special,
             Item::CorpseDragging => app.campaign.game.combat.dragging.enabled,
+            Item::EnemyExecutions => app.campaign.game.combat.executions.settings.chance > 0,
+            Item::ExecutionVariants => app.campaign.game.combat.executions.settings.variants,
             Item::BehaviorProfiles => app.campaign.game.intelligence.profiles.enabled,
             Item::BehaviorShuriken => app.campaign.game.intelligence.profiles.watchman_shuriken,
             Item::QuickShurikenDodge => app.campaign.game.intelligence.quick_shuriken_dodge,
@@ -816,6 +820,8 @@ fn combat_settings_apply_and_reset() {
             Item::FullEnemyMeleeDamage => settings.full_enemy_melee_damage,
             Item::BackSpecial => settings.back_special,
             Item::CorpseDragging => settings.corpse_dragging,
+            Item::EnemyExecutions => settings.enemy_executions.chance > 0,
+            Item::ExecutionVariants => settings.enemy_executions.variants,
             Item::BehaviorProfiles => settings.behavior_profiles.enabled,
             Item::BehaviorShuriken => settings.behavior_profiles.watchman_shuriken,
             Item::QuickShurikenDodge => settings.quick_shuriken_dodge,
@@ -829,6 +835,13 @@ fn combat_settings_apply_and_reset() {
             _ => settings.multi_target_attacks,
         };
         let mut app = application(Options::default());
+        if item == Item::ExecutionVariants {
+            app.set_enemy_executions(tenchu_core::game::executions::Settings {
+                chance: 100,
+                variants: false,
+            })
+            .unwrap();
+        }
         if item == Item::BehaviorShuriken {
             app.set_behavior_profiles(tenchu_core::ai::profiles::Settings {
                 enabled: true,

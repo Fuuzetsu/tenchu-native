@@ -75,6 +75,7 @@ pub struct Settings {
     pub full_enemy_melee_damage: bool,
     pub back_special: bool,
     pub corpse_dragging: bool,
+    pub enemy_executions: tenchu_core::game::executions::Settings,
     pub attack_assist: bool,
     pub behavior_profiles: tenchu_core::ai::profiles::Settings,
     pub reinforcement_limit: u16,
@@ -146,6 +147,7 @@ impl Default for Settings {
             full_enemy_melee_damage: false,
             back_special: false,
             corpse_dragging: false,
+            enemy_executions: Default::default(),
             attack_assist: false,
             behavior_profiles: Default::default(),
             reinforcement_limit: 0,
@@ -248,12 +250,14 @@ impl Settings {
         self.full_enemy_melee_damage = game.combat.full_enemy_melee_damage;
         self.back_special = game.combat.back_special;
         self.corpse_dragging = game.combat.dragging.enabled;
+        self.enemy_executions = game.combat.executions.settings;
         self.attack_assist = game.combat.attack_assist;
         self.behavior_profiles = game.intelligence.profiles;
         self.sight_percent = game.intelligence.sight_percent;
     }
 
     pub(crate) fn validate(&mut self) {
+        self.enemy_executions.chance = self.enemy_executions.chance.min(100);
         self.bleeding.validate();
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));

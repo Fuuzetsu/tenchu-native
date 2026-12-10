@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add optional T1 **Enemy executions** under Enemy behavior. Sword ninjas and
+  their demon counterparts can use an eligible rear attack to execute either
+  protagonist, with a 0–100% chance and rear-only or all three paired animations.
+  Uses the existing T1 disc's motions, supports saves/rewind and defaults off.
+  Requires grounded actors on level terrain; no Wrath of Heaven disc is needed.
+
 - Add saved T1 **Mission enemy replacements** under Teleport / actor. Choose
   each enemy or boss, compare original/replacement models, search by name or
   actor number, and inspect current or scripted entry locations. Apply by

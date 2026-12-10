@@ -90,6 +90,21 @@ impl Actor {
         ctx: &mut Context,
         world: &mut ActionContext,
     ) -> Result<Option<(i16, bool)>> {
+        if self.id == world.player
+            && let Some(attacker) = world.combat.executions.attacker
+        {
+            let paired = world.roster.actors.get(attacker).and_then(Option::as_ref);
+            if paired.is_none_or(|a| {
+                a.health <= 0
+                    || a.position.y != self.position.y
+                    || matches!(a.status, State::Damaged | State::Dead)
+            }) {
+                world.combat.executions.attacker = None;
+                world.intelligence.action_halt = crate::ai::Halt::Running;
+                self.target = None;
+                return Ok(Some((MOT_DEAD, true)));
+            }
+        }
         if ctx.scene.models[self.parts[0]].conflict.is_none() && self.motion.loops < 0 {
             return Ok(None);
         }
@@ -125,6 +140,9 @@ impl Actor {
                 if self.motion.action >= MOT_DEAD_STEALTH_BACK {
                     world.intelligence.action_halt = crate::ai::Halt::Running;
                     ctx.camera.snap_pending = true;
+                    if self.id == world.player {
+                        world.combat.executions.attacker = None;
+                    }
                 }
                 self.settle_severed(ctx, world.combat.dismemberment.head_rest)?;
                 return Ok(None);
@@ -203,7 +221,16 @@ impl Actor {
                     return Ok(None);
                 }
                 match event.action {
-                    0 => world.voice(self, ctx, world.player, event.payload[0]),
+                    0 => world.voice(
+                        self,
+                        ctx,
+                        if self.id == world.player {
+                            world.combat.executions.attacker.unwrap_or(world.player)
+                        } else {
+                            world.player
+                        },
+                        event.payload[0],
+                    ),
                     1 => world.voice(self, ctx, self.id, event.payload[0]),
                     2 => ctx.effects.rumble(
                         world.player,

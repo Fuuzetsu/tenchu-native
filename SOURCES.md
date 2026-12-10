@@ -5049,3 +5049,23 @@ path (`visuals/appearance/library/import.rs`) and scalar `Game::replace_actor`.
 Original previews reuse the existing model gallery. Dormant location previews
 read Gaisen `ActorCommand::Activate` placements and the same floor lookup as
 `game/cinematic.rs`; they do not advance the script or mutate actor state.
+
+## Optional T1 enemy executions (2026-12-10, #82)
+
+The owned Wrath of Heaven USA ISO's SLUS_203.97 was inspected privately. Its
+symbol sections are empty. EffectJointStealthPlayer at 0x477370 is referenced
+by the effect constructor at 0x35ec70; this establishes an effect path, not its
+AI trigger. No PS2 executable, asset or unverified AI algorithm is imported.
+
+The issue's clarified next-rear-attack design is an explicit optional adaptation
+of the existing T1 scalar `Actor::attack_input` / `Actor::dead` source paths
+(read-only `tenchu-decomp/src/main.exe/CHRANIM.C`). NINJAB/ONIKERAI reuse the
+three Rikimaru attack registrations; KUNOITI/ONIKUNO_EN reuse Ayame's. Their
+matching victim registrations and source death-event tables are already shared.
+Range, facing and flat-ground checks retain the source arithmetic. New owned
+pair state selects the actual attacker for death voices and releases interrupted
+pairs. It does not replace enemy navigation or assert WoH AI parity. Disabled
+eligibility consumes no RNG; optional chance/variant draws are explicit changes.
+Owned-disc fixtures cover six pairs against both protagonists, interruptions,
+checkpoint continuation and settings/retry/recording integration. These are
+isolated optional-mode checks, not ordinary-play parity recordings.

@@ -1651,6 +1651,15 @@ compact status option and carried bandages. The save/rewind and demo statements 
 those native T2 adapters remain pending. See [native T2 support](tenchu2-native.md).
 
 **F1 → Enemy behavior** offers optional decisions for ordinary living guards.
+
+**Enemy executions** is a separate T1 option, off at 0%. At a higher chance,
+the katana ninjas and kunoichi from Mission 2 and their Mission 9 demon
+counterparts can execute the player when their next attack starts close behind
+them. Both actors must be grounded on level terrain. **Execution variants**
+chooses the rear pair or a random one of all three original paired animations.
+The setting uses your existing T1 disc and survives mission reloads and saves;
+gameplay presets reset it. It does not import Wrath of Heaven AI or require that
+disc. T2 is not included. Modified gameplay disables source input recordings.
 The master switch defaults to off, preserving authored AI and its RNG. It does
 not affect bosses, story/objective actors, civilians or animals, including
 randomizer replacements that retain those story roles. Turning it on changes

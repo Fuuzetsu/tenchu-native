@@ -9,6 +9,7 @@ mod controls;
 mod debug;
 mod demo;
 mod diagnostics;
+mod enemy_executions;
 mod enemy_replacements;
 mod fonts;
 mod frontend;

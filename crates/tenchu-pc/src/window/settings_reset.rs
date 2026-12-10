@@ -129,6 +129,9 @@ impl Application {
             | Item::ActorIdle => self.edit_behavior(item, 0, true)?,
             Item::BackSpecial => self.set_back_special(s.back_special),
             Item::CorpseDragging => self.set_corpse_dragging(s.corpse_dragging),
+            Item::EnemyExecutions | Item::ExecutionVariants => {
+                self.set_enemy_executions(s.enemy_executions)?
+            }
             Item::AttackAssist => self.set_attack_assist(s.attack_assist),
             Item::MultiTargetAttacks => self.set_multi_target_attacks(s.multi_target_attacks),
             Item::FullEnemyMeleeDamage => {

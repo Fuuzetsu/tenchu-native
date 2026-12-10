@@ -47,6 +47,8 @@ pub enum Item {
     GuardControls,
     BackSpecial,
     CorpseDragging,
+    EnemyExecutions,
+    ExecutionVariants,
     NativeStealthTerrain,
     GuardDraw,
     UnarmedGuard,
@@ -530,6 +532,23 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
         ],
         Page::EnemyBehavior => vec![
+            (
+                Item::EnemyExecutions,
+                "Enemy executions from behind",
+                format!("{}%", s.enemy_executions.chance),
+                "T1 gameplay option, off by default. Katana ninjas and kunoichi in missions 2/9 can execute you on their next attack from behind, at source stealth range on flat ground. Uses existing T1 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
+            ),
+            (
+                Item::ExecutionVariants,
+                "Enemy execution variants",
+                if s.enemy_executions.variants {
+                    "All three"
+                } else {
+                    "Rear only"
+                }
+                .into(),
+                "Choose the matching Rikimaru/Ayame rear execution, or select among all three source pairs using gameplay RNG. Does not change player execution selection.",
+            ),
             (
                 Item::BehaviorProfiles,
                 "Enemy behavior profiles",

@@ -5,6 +5,7 @@ mod bleeding;
 mod corpses;
 mod dismemberment;
 mod dragging;
+mod enemy_execution;
 mod escalation;
 mod experiments;
 mod fatal_fall;

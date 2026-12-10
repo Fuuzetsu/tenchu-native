@@ -1,6 +1,17 @@
 use super::*;
 
 impl Application {
+    pub(super) fn set_enemy_executions(
+        &mut self,
+        value: tenchu_core::game::executions::Settings,
+    ) -> Result<()> {
+        crate::enemy_executions::configure(&mut self.campaign.game, &self.assets, value)?;
+        if self.settings.enemy_executions != value {
+            self.stop_edited_recording();
+        }
+        self.settings.enemy_executions = self.campaign.game.combat.executions.settings;
+        Ok(())
+    }
     pub(super) fn pick_debug_target(&mut self) {
         if self.debug.photo_mode {
             return;
@@ -552,6 +563,7 @@ impl Application {
         self.set_full_enemy_melee_damage(false);
         self.set_back_special(false);
         self.set_corpse_dragging(false);
+        self.set_enemy_executions(Default::default())?;
         self.set_attack_assist(false);
         self.set_behavior_profiles(Default::default());
         self.set_reinforcement_limit(0);
@@ -871,6 +883,7 @@ impl Application {
                 self.set_full_enemy_melee_damage(false);
                 self.set_back_special(false);
                 self.set_corpse_dragging(false);
+                self.set_enemy_executions(Default::default())?;
                 self.set_attack_assist(false);
                 self.set_behavior_profiles(Default::default());
                 if self.debug.sight_percent != 100 {
@@ -947,6 +960,19 @@ impl Application {
             | Item::ActorIdle => self.edit_behavior(item, direction, false)?,
             Item::BackSpecial => self.set_back_special(!self.settings.back_special),
             Item::CorpseDragging => self.set_corpse_dragging(!self.settings.corpse_dragging),
+            Item::EnemyExecutions => {
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    chance: (i32::from(self.settings.enemy_executions.chance) + direction * 5)
+                        .clamp(0, 100) as u16,
+                    ..self.settings.enemy_executions
+                })?
+            }
+            Item::ExecutionVariants => {
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    variants: !self.settings.enemy_executions.variants,
+                    ..self.settings.enemy_executions
+                })?
+            }
             Item::AttackAssist => self.set_attack_assist(!self.settings.attack_assist),
             Item::FullEnemyMeleeDamage => {
                 self.set_full_enemy_melee_damage(!self.settings.full_enemy_melee_damage)
@@ -1072,6 +1098,7 @@ impl Application {
                 self.set_full_enemy_melee_damage(false);
                 self.set_back_special(false);
                 self.set_corpse_dragging(false);
+                self.set_enemy_executions(Default::default())?;
                 self.set_attack_assist(false);
                 self.set_behavior_profiles(Default::default());
                 self.set_reinforcement_limit(0);

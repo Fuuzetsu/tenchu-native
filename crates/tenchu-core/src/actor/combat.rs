@@ -9,6 +9,7 @@ use tenchu_assets::weapon::kind::*;
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Combat {
+    pub executions: crate::game::executions::Executions,
     pub death_sound: Option<usize>,
     pub dismemberment: crate::game::dismemberment::Settings,
     pub life_bars: Vec<(usize, i16, i16)>,
@@ -196,6 +197,9 @@ impl Actor {
         held: u16,
         pending: Option<(i16, bool)>,
     ) -> Result<Option<(i16, bool)>> {
+        if let Some(action) = self.enemy_execution(ctx, world)? {
+            return Ok(Some(action));
+        }
         if (self.kind as u16) < 2
             && let Some(id) = world.roster.nearest(
                 self,

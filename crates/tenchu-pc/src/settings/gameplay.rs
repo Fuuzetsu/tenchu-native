@@ -73,6 +73,7 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
             && !settings.full_enemy_melee_damage
             && !settings.back_special
             && !settings.corpse_dragging
+            && settings.enemy_executions.chance == 0
             && !settings.native_stealth_terrain
             && (!p.active
                 || (settings.reinforcement_limit == 0

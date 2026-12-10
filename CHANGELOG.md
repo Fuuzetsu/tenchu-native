@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.43.0 — 2026-12-10
+
 - Improve optional enemy executions from behind (#82): triple the trigger range,
   check for intervening terrain, and move the attacker into the pair while keeping
   the player in place. Publish the victim's pose immediately, preserve the

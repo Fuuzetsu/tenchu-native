@@ -1274,6 +1274,19 @@ flashes, warm lights, drifting smoke and impact sparks. It is enabled by Modern
 presets and needs no extra artwork. `demo --clips gunfire` compares the two styles
 using Echigoya's real shooting animation through the player model swapper.
 
+**F1 → Time of day → Stars and distant backdrops** adds optional stars and
+mountain, forest or coastal horizons. All presets, including Modern High and
+Ultra, leave these off. The “Stars beyond the rooftops” demo previews them.
+Stars fade with the sun/moon cycle; with that cycle off they use a fixed night
+sky. Backdrops sit behind authored scenery and do not add collision or repair
+missing stage surfaces. Rotation and horizon height adjust the composition.
+
+Use **Import panorama PNG…** for a seamless equirectangular image, ideally 2:1,
+up to 2048 × 2048 pixels and 8 MiB. Transparent areas reveal the sky. The image
+is stored in preferences and survives switching presets; choose **My panorama**
+to show it again. **Remove imported image** discards it. Imports are supported
+on desktop, Android and browser builds.
+
 **F1 → Time of day → Sun / moon cycle** replaces the manual sky light with a
 continuous day/night cycle, sky gradient and moving shadows. Set the start time
 with the 24-hour slider (or type `12:30`), and use **Time lapse** for game minutes

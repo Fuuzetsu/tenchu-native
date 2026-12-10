@@ -47,6 +47,7 @@ mod heroes;
 mod indexed;
 mod invisibility;
 mod items;
+mod reports;
 mod stowed_kills;
 mod styles;
 mod weather;

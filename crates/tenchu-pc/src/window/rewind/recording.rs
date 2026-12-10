@@ -129,6 +129,9 @@ impl Application {
                 Ok(())
             } else {
                 match kind {
+                    crate::web::recording::Kind::Backdrop => {
+                        crate::settings::backdrop::install(name, bytes)
+                    }
                     crate::web::recording::Kind::SoundLibrary(pack) => self
                         .menu
                         .combat_sounds

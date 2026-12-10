@@ -64,6 +64,12 @@ pub fn show(
         samples,
     } = state;
     let mut edits = Vec::new();
+    if let Some(image) = super::backdrop::poll() {
+        let mut sky = settings.graphics.sky.clone();
+        sky.image = Some(image);
+        sky.backdrop = 4;
+        edits.push(Edit::Preference(Preference::Sky(sky)));
+    }
     if menu.campaigns.open {
         if let Some(id) = menu.campaigns.show(ctx, &menu.notice) {
             edits.push(Edit::Campaign(id));
@@ -85,12 +91,13 @@ pub fn show(
         return edits;
     }
     if menu.combat_sounds.open {
-        return menu
-            .combat_sounds
-            .show(ctx)
-            .into_iter()
-            .map(Edit::CombatSound)
-            .collect();
+        edits.extend(
+            menu.combat_sounds
+                .show(ctx)
+                .into_iter()
+                .map(Edit::CombatSound),
+        );
+        return edits;
     }
     if menu.model_picker && runtime.unavailable(Item::PlayerModel).is_none() {
         egui::Modal::new("player-model-gallery".into()).show(ctx, |ui| {
@@ -215,6 +222,9 @@ pub fn show(
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                     ui.set_min_width(335.0);
+                    if menu.page == Page::Time {
+                        super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
+                    }
                     if menu.page == Page::General {
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
                         ui.horizontal_wrapped(|ui| {

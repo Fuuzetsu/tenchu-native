@@ -466,6 +466,31 @@
     }
   },
   {
+    "id": "night-sky",
+    "title": "Stars beyond the rooftops",
+    "description": "Optional stars, mountains, forest hills and coastal islands. All presets leave them off; import your own panorama in Time of day.",
+    "seconds": 20,
+    "mission": 1,
+    "character": 0,
+    "preset": 3,
+    "feature": "night-sky",
+    "shot": "wide",
+    "fog": false,
+    "camera": {
+      "eye": [
+        -48300,
+        -7600,
+        -39400
+      ],
+      "target": [
+        -44667,
+        -8500,
+        -34667
+      ],
+      "fov": 65
+    }
+  },
+  {
     "id": "rain",
     "title": "Rain on the rooftops",
     "description": "Water gathers on exposed roof slopes, travels downhill and drips repeatedly from the eaves. Wind and shelter follow the scene geometry.",

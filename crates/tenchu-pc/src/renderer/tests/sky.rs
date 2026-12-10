@@ -219,3 +219,123 @@ fn day_cycle_on_actual_roof_geometry() {
     }
     assert_eq!(state, crate::session::tests::state(&game));
 }
+
+#[test]
+#[ignore = "requires GPU; optional horizons and imported panorama compose behind geometry and disabling restores pixels"]
+fn optional_backdrops_restore_original_and_import_panorama() {
+    let (mut renderer, target) = fixture(&Vram::default());
+    let view = target.create_view(&Default::default());
+    let camera = Mat4::perspective_rh(75.0_f32.to_radians(), 1.0, 50.0, 250_000.0);
+    let foreground = renderer.upload(&rectangle(-1000, 64, None, false, false, true));
+    let capture = |renderer: &mut Renderer| {
+        renderer.draw(&view, camera, &[&foreground], None).unwrap();
+        read_pixels(renderer, &target)
+    };
+    let original = capture(&mut renderer);
+    let mut graphics = crate::settings::Graphics::default();
+    for kind in 0..4 {
+        graphics.sky.stars = 100;
+        graphics.sky.star_density = 100;
+        graphics.sky.backdrop = kind;
+        renderer.configure(&graphics);
+        let pixels = capture(&mut renderer);
+        assert_ne!(pixels, original);
+        assert_eq!(
+            pixels,
+            capture(&mut renderer),
+            "stable at a stopped logic tick"
+        );
+        let center = (32 * 64 + 32) * 4;
+        assert_eq!(
+            pixels[center..center + 4],
+            original[center..center + 4],
+            "foreground remains intact"
+        );
+    }
+    let mut png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png, 4, 2);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(&[20, 180, 230, 255].repeat(8))
+            .unwrap();
+    }
+    graphics.sky.image = Some(std::sync::Arc::new(
+        crate::level_editor::custom::Asset::import(
+            "test panorama".into(),
+            crate::level_editor::custom::Kind::Texture,
+            png,
+        )
+        .unwrap(),
+    ));
+    graphics.sky.backdrop = 4;
+    let saved = serde_json::to_string(&graphics).unwrap();
+    graphics = serde_json::from_str(&saved).unwrap();
+    renderer.configure(&graphics);
+    let panorama = capture(&mut renderer);
+    assert!(
+        panorama
+            .chunks_exact(4)
+            .filter(|p| p[0] < 25 && p[1] > 170 && p[2] > 220)
+            .count()
+            > 1000
+    );
+    graphics.set_preset(0);
+    assert!(graphics.sky.image.is_some());
+    assert_eq!(graphics.preset(), 0);
+    renderer.configure(&graphics);
+    assert_eq!(capture(&mut renderer), original);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_SKY_REVIEW and GPU; optional sky review above actual mission roofs"]
+fn optional_sky_on_actual_mission() {
+    let assets = tenchu_assets::game::GameAssets::open(
+        crate::source::open_disc(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap(),
+    )
+    .unwrap();
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_SKY_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let game = crate::session::Options::default().load(&assets).unwrap();
+    let state = crate::session::tests::state(&game);
+    let mut review = crate::capture::review::Review::new(&game.mission).unwrap();
+    let stage = review
+        .renderer
+        .upload(&render_mesh::stage(&game.mission, &game.math, None));
+    let camera = Mat4::perspective_rh(65.0_f32.to_radians(), 1280.0 / 720.0, 10.0, 200000.0)
+        * Mat4::look_at_rh(
+            Vec3::new(-48300.0, -7600.0, -39400.0),
+            Vec3::new(-44667.0, -8500.0, -34667.0),
+            Vec3::NEG_Y,
+        );
+    for (name, backdrop, stars) in [
+        ("original", 0, 0),
+        ("stars", 0, 70),
+        ("mountains", 1, 70),
+        ("forest", 2, 70),
+        ("coast", 3, 70),
+    ] {
+        let mut graphics = crate::settings::Graphics {
+            fog: false,
+            ..Default::default()
+        };
+        graphics.sky.stars = stars;
+        graphics.sky.star_density = 50;
+        graphics.sky.backdrop = backdrop;
+        graphics.sky.horizon = 70;
+        review.configure(graphics);
+        review
+            .capture(
+                camera,
+                &[&stage],
+                None,
+                false,
+                &output.join(format!("{name}.png")),
+            )
+            .unwrap();
+    }
+    assert_eq!(state, crate::session::tests::state(&game));
+}

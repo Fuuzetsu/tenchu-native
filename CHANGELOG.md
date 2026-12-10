@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add optional stars, mountain/forest/coastal backdrops and PNG panorama import
+  under Time of day. Brightness, density, rotation and horizon height are
+  adjustable. Imported images survive preset changes. All presets leave the
+  additions off; the new “Stars beyond the rooftops” demo previews them.
+
+- Fix T2 grapple ropes looping behind the player during ascent. Both Original
+  and detailed ropes now switch from the flight trail to the source straight
+  hand-to-hook segment when attached.
+- Restore T2's source underwater model palette when the native camera enters
+  submerged water, including its original blue-channel cap and dry restoration.
+
 - Add action-specific Custom audio entries for T1 items, grappling, shuriken,
   stealth kills and weapon draw/sheath. Shared recordings remain the fallback;
   individual actions can use replacements, original audio or mute independently.

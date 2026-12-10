@@ -13,6 +13,17 @@ impl Application {
                 return Ok(());
             };
             match response.kind.as_str() {
+                "sky-backdrop" => {
+                    if std::fs::metadata(&path).map_err(|e| e.to_string())?.len()
+                        > crate::settings::backdrop::LIMIT as u64
+                    {
+                        return Err("Backdrop exceeds 8 MiB".into());
+                    }
+                    crate::settings::backdrop::install(
+                        response.name.unwrap_or_else(|| "panorama.png".into()),
+                        std::fs::read(path).map_err(|e| e.to_string())?,
+                    )
+                }
                 "sound-library" | "sound-pack" => {
                     let editor = if let Some(native) = &mut self.native_tenchu2 {
                         &mut native.menu.panel.combat_sounds.library

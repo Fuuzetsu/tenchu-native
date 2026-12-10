@@ -10,6 +10,13 @@ impl Default for Shading {
 }
 
 impl Shading {
+    /// GAME.EXE SetModelColorEffect: add 32 blue, capped at 247.
+    pub fn underwater(&mut self) {
+        for color in &mut self.0 {
+            color[2] = (u16::from(color[2]) + 32).min(247) as u8;
+        }
+    }
+
     pub fn color(&self, index: u8) -> [u8; 3] {
         self.0[usize::from(index)]
     }

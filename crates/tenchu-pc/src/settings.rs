@@ -8,6 +8,7 @@ pub mod runtime;
 pub use blood::{Blood, Style as BloodStyle};
 mod sky;
 pub use sky::Sky;
+pub(crate) use sky::backdrop;
 mod weather;
 pub use weather::{Weather, WeatherMode};
 mod water;

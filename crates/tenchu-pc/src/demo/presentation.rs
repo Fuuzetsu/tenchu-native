@@ -529,6 +529,15 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.lighting.enabled = true;
             g.lighting.count = 4;
         }
+        Feature::NightSky => {
+            g.sky.enabled = true;
+            g.sky.time = 0;
+            g.sky.speed = 0;
+            g.sky.stars = 70;
+            g.sky.star_density = 50;
+            g.sky.backdrop = section(p, 4) as u16;
+            g.sky.horizon = 70;
+        }
         Feature::Lanterns => {
             g.lighting.enabled = true;
             g.lighting.intensity = (wave * 220.0).round() as u16;
@@ -1066,6 +1075,7 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
                 minutes % 60
             ))
         }
+        Feature::NightSky => text(format!("Stars · {} · import your own PNG in Time of day", crate::settings::backdrop::NAMES[usize::from(g.sky.backdrop)])),
         Feature::FlameMotion => text([
             "Steady flame lighting · no distortion",
             "Heat shimmer 100% · background only",

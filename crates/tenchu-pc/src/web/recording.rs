@@ -25,6 +25,7 @@ pub struct ImportedFile {
 
 #[derive(Clone, Copy)]
 pub enum Kind {
+    Backdrop,
     SoundLibrary(bool),
     CombatSound(crate::audio::replacements::Slot),
     Recording,
@@ -43,6 +44,7 @@ pub fn start(kind: Kind) -> Result<()> {
     }
     wasm_bindgen_futures::spawn_local(async move {
         let (extension, limit) = match kind {
+            Kind::Backdrop => (".png", crate::settings::backdrop::LIMIT),
             Kind::SoundLibrary(true) => (".zip", 132 * 1024 * 1024),
             Kind::SoundLibrary(false) => (
                 ".wav,.ogg,.mp3,.flac",

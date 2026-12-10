@@ -5030,3 +5030,16 @@ Action labels attach to existing emitted cues; original IDs, spatial levels,
 voice allocation, gameplay/RNG and serialized source sound pairs are retained.
 The mixer and pack identity extension are original port code. Isolated owned-disc
 fixtures do not establish ordinary-play parity or reproduce an unknown user pack.
+
+## T2 grapple ascent and underwater model colors (2026-12-10, #179/#180)
+
+Read-only `tenchu-2-decomp/src/game.exe/grapple_control.c` switches from
+`UpdateGrappleTrail` to `DrawGrappleRope` at GRAPPLE_PULLING. `grapple_rope.c`
+uses only hand part 11 and the hook endpoint during pull. The port now selects
+that presentation path; flight arithmetic and the existing source trail remain.
+`src/shared/model_color_effect.inc::SetModelColorEffect` adds 0x20 to the blue
+channel, clamps to 0xf7 in GAME.EXE, and restores the saved dry tables on exit.
+`src/shared/camera_update.inc` supplies the already-ported underwater predicate.
+The renderer now applies this palette to native T2 model shade indices, bypassing
+the dry terrain cache while submerged. No disc assets or sibling files imported.
+These fixes do not claim new geometry, opacity or whole-game/ordinary-play parity.

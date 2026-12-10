@@ -333,7 +333,7 @@ impl Renderer {
         });
         let camera = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Camera"),
-            contents: bytemuck::cast_slice(&[0.0f32; 64]),
+            contents: bytemuck::cast_slice(&[0.0f32; 72]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -728,6 +728,21 @@ impl Renderer {
         lights: &[crate::lighting::Light],
         casters: &[&Mesh],
     ) -> Result<()> {
+        let panorama = self
+            .graphics
+            .sky
+            .image
+            .as_ref()
+            .filter(|_| self.graphics.sky.backdrop == 4)
+            .and_then(|asset| asset.image().ok())
+            .map_or(0, |image| {
+                self.materials.bind(&crate::visuals::models::Material {
+                    id: "user-sky-panorama".into(),
+                    region: None,
+                    image,
+                    animation: None,
+                })
+            });
         if let Some(request) = self.feedback {
             if self
                 .feedback_pass
@@ -845,6 +860,17 @@ impl Renderer {
             u8::from(water.reflective) as f32,
         ]);
         camera.extend(rays.unwrap_or([0.0; 16]));
+        let backdrop = &self.graphics.sky;
+        camera.extend([
+            f32::from(backdrop.stars) / 100.0,
+            f32::from(backdrop.star_density) / 100.0,
+            f32::from(backdrop.backdrop),
+            f32::from(daylight.is_some()),
+            f32::from(backdrop.backdrop_heading).to_radians(),
+            f32::from(backdrop.horizon) / 100.0,
+            panorama as f32,
+            0.0,
+        ]);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&camera));
         if let Some(cache) = &mut self.blood_cache {
@@ -954,7 +980,8 @@ impl Renderer {
                 mesh.draw(&mut pass, 0..mesh.count);
             }
         }
-        let sky = daylight.map(|_| self.upload(&sky::geometry(matrix)));
+        let sky = (daylight.is_some() || self.graphics.sky.scenery())
+            .then(|| self.upload(&sky::geometry(matrix)));
         let wet = prepass && rays.is_some() && wet_lighting::useful(self, matrix, meshes.terrain);
         #[cfg(test)]
         let wet = wet && !self.skip_wet_lighting;

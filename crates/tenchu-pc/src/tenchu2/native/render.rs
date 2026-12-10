@@ -340,8 +340,9 @@ impl Drawing {
             self.tutorial
                 .append(&mut ambient, session, self.subtitle_language, renderer);
         }
-        let cached_terrain =
-            !graphics.fog && !debug.is_some_and(|debug| debug.collision_only && !debug.photo_mode);
+        let cached_terrain = !graphics.fog
+            && !session.world.camera.underwater
+            && !debug.is_some_and(|debug| debug.collision_only && !debug.photo_mode);
         if cached_terrain {
             self.terrain.prepare(
                 scenery::Static {
@@ -1149,6 +1150,9 @@ impl Models {
             |c| c.source_view(),
         );
         let mut output = Builder::new(view, &assets.level, graphics);
+        if world.camera.underwater && assets.level.gaisen.is_none() {
+            output.shading.underwater();
+        }
         actors.clear(None);
         output.actors = actors;
         if let Some(camera) = camera {
@@ -1233,16 +1237,16 @@ impl Models {
             {
                 previous = hand.translation;
             }
+            let points = grapple_path(hook, previous);
             if graphics.models.grapple {
-                let points: Vec<_> = std::iter::once(previous)
-                    .chain(hook.rope.iter().copied())
+                let points: Vec<_> = points
+                    .into_iter()
                     .map(|p| glam::Vec3::from(p.to_array().map(|v| v as f32)))
                     .collect();
                 rope = Some(crate::visuals::contact::rope::path(&points));
             } else {
-                for &point in &hook.rope {
-                    output.line(previous, point);
-                    previous = point;
+                for pair in points.windows(2) {
+                    output.line(pair[0], pair[1]);
                 }
             }
         }
@@ -1747,6 +1751,17 @@ impl Builder {
             blend: 0,
             vertices: render_effects::quad(points, [[0.3, 0.26, 0.2]; 4], None, 0),
         });
+    }
+}
+
+fn grapple_path(
+    hook: &tenchu_core::tenchu2::items::grapple::Grapple,
+    hand: Position,
+) -> Vec<Position> {
+    if hook.state == tenchu_core::tenchu2::items::grapple::State::Flying {
+        hook.rope.clone()
+    } else {
+        vec![hand, hook.transform.translation]
     }
 }
 

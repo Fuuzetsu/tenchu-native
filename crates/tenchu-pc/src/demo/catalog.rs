@@ -15,6 +15,7 @@ pub enum Feature {
     Shadows,
     Moon,
     DayCycle,
+    NightSky,
     Rain,
     Rainstorm,
     Snowstorm,

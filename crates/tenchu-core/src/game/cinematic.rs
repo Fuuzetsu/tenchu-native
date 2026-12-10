@@ -208,7 +208,7 @@ impl Game {
                 });
                 actor.scripted = self.cinematic.active;
                 if actor.kind == 0xa7 && motion == MOT_DEAD {
-                    ctx.effects.sounds.push((Position::ZERO, 0x41));
+                    ctx.effects.sounds.push((Position::ZERO, 0x41).into());
                 }
             }
         }

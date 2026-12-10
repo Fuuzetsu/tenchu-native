@@ -196,7 +196,7 @@ fn dart_contact_keeps_flying_until_ground_impact() {
         assert_eq!(items.slots[1].processor(), Some(Processor::Darts));
         assert!(ctx.scene.models[model].conflict.is_none());
         assert_eq!(items.slots[1].collision.size, 300);
-        assert!(ctx.effects.sounds.iter().any(|(_, sound)| *sound == 0x30));
+        assert!(ctx.effects.sounds.iter().any(|sound| sound.1 == 0x30));
         let position = ctx.scene.models[model].local.translation;
         let count = items.slots[1].trail.as_ref().unwrap().count;
         ctx.effects.sounds.clear();
@@ -227,6 +227,6 @@ fn dart_contact_keeps_flying_until_ground_impact() {
             .unwrap();
         assert!(items.slots[1].processor().is_none());
         assert!(items.slots[1].trail.is_none());
-        assert!(ctx.effects.sounds.iter().any(|(_, sound)| *sound == 0x31));
+        assert!(ctx.effects.sounds.iter().any(|sound| sound.1 == 0x31));
     });
 }

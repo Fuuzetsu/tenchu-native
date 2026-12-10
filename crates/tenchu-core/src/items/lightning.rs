@@ -24,7 +24,7 @@ impl Items {
                 item.count = 15;
                 item.behavior = Behavior::Lightning(used.with_phase(state::Lightning::Target));
                 if used.owner == player {
-                    ctx.effects.sounds.push((Position::ZERO, 0x39));
+                    ctx.effects.sounds.push((Position::ZERO, 0x39).into());
                 }
             }
             state::Lightning::Target => {

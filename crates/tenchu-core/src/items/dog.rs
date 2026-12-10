@@ -84,7 +84,13 @@ impl Items {
                 position[1] = position[1].min(map.level);
                 ctx.effects
                     .smoke(position, [0, -50, 0], 10, 6, ctx.random)?;
-                ctx.effects.sounds.push((position, 0x23));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        position,
+                        0x23,
+                        crate::audio::SoundContext::Dog,
+                    ));
                 let owner = actors.get(used.owner);
                 let (rotation, target) = (owner.rotation, owner.root_model);
                 let actor = actors.get_mut(slave);
@@ -132,7 +138,13 @@ impl Items {
                     let position = ctx.scene.models[actor.root_model].local.translation;
                     ctx.effects
                         .smoke(position, [0, -50, 0], 10, 6, ctx.random)?;
-                    ctx.effects.sounds.push((position, 0x23));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            position,
+                            0x23,
+                            crate::audio::SoundContext::Dog,
+                        ));
                     self.spill_inventory(slave, actors, ctx)?;
                     return self.dispose(id, actors, ctx);
                 }

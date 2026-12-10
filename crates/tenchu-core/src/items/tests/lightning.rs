@@ -46,7 +46,7 @@ fn lightning_reaims_and_keeps_source_postdecrement_lifetime() {
             (1, 14)
         );
         assert!(ctx.scene.models[model].conflict.is_none());
-        assert!(!ctx.effects.sounds.iter().any(|(_, s)| *s == 0x39));
+        assert!(!ctx.effects.sounds.iter().any(|sound| sound.1 == 0x39));
         items
             .process(
                 1,
@@ -139,7 +139,7 @@ fn lightning_reaims_and_keeps_source_postdecrement_lifetime() {
             ctx.effects
                 .sounds
                 .iter()
-                .any(|&(p, s)| p == [0; 3] && s == 0x39)
+                .any(|s| s.0 == [0; 3] && s.1 == 0x39)
         );
         let count = items.slots[1].count;
         let rng = *ctx.random;

@@ -98,7 +98,7 @@ pub fn for_actor<'a>(
 pub fn sounds<'a>(
     effects: &'a Effects,
     frame: Option<&'a Frame>,
-) -> impl Iterator<Item = (tenchu_core::math::Position, i16)> + 'a {
+) -> impl Iterator<Item = tenchu_core::audio::EffectSound> + 'a {
     let death = replacement(frame);
     effects
         .sounds
@@ -371,10 +371,14 @@ mod tests {
     fn replacement_audio_preserves_other_sources_even_at_the_same_position() {
         let position = tenchu_core::math::Position::ZERO;
         let mut effects = Effects::default();
-        effects.sounds = vec![(position, 0x37), (position, 0x37), (position, 0x31)];
+        effects.sounds = vec![
+            (position, 0x37).into(),
+            (position, 0x37).into(),
+            (position, 0x31).into(),
+        ];
         effects.gore_sounds = vec![(0, 42), (1, 43)];
         let mut replaced = Effects::default();
-        replaced.sounds.push((position, 0x12));
+        replaced.sounds.push((position, 0x12).into());
         let mut frame = Frame::new(Default::default(), Default::default());
         frame.death_blood = Some(Arc::new(Presented {
             source: 42,
@@ -385,7 +389,11 @@ mod tests {
         assert_eq!(sounds(&effects, None).collect::<Vec<_>>(), effects.sounds);
         assert_eq!(
             sounds(&effects, Some(&frame)).collect::<Vec<_>>(),
-            [(position, 0x37), (position, 0x31), (position, 0x12)]
+            [
+                (position, 0x37).into(),
+                (position, 0x31).into(),
+                (position, 0x12).into()
+            ]
         );
     }
 }

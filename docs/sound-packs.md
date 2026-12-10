@@ -45,9 +45,25 @@ and streamed recordings with `stream:`, followed by a 64-digit SHA-256 identifie
 They identify decoded source content; samples also include loop points, authored
 pitch and envelope parameters. Bank numbers and runtime addresses are not part
 of the identity. The same recording/tuning reused by multiple characters or
-events shares an override. Regional recordings or differently authored tones can
+events shares a global override. Regional recordings or differently authored tones can
 have different IDs. This lets original and imported versions of a sound share
 one pack entry without relying on exhaustive hand-authored names.
+
+T1 item, grapple, shuriken, weapon draw/sheath and stealth-kill emissions also
+appear as named action rows. **Actions only** filters the list. Select one of
+these rows to replace that recording only in that action. The shared recording
+remains available beside it and through **Edit shared recording**. Action IDs
+use `action:<context>:sample:<hash>`; copy the ID from the panel instead of
+inventing one. ZIPs and linked directories retain these entries without copying
+any original audio. An action entry wins over the shared recording; without one,
+the shared entry applies. **Restore original sound** or **Mute this sound** on an
+action explicitly bypasses the shared replacement for that use. Older packs keep
+their existing global behavior until an author adds action entries.
+
+These labels describe emission sites; one action can have several recordings.
+The T1 disguise/camouflage cast has no authored repeat at expiry in the source
+item lifecycle. This option does not remove unrelated authored weapon or voice
+cues. T2 emissions and unclassified T1 sounds retain shared-recording scope.
 
 Generated sounds have stable IDs: `generated:rain`, `generated:wind`, and
 `generated:thunder:simple`, `generated:thunder:rolling`, `generated:thunder:retro`

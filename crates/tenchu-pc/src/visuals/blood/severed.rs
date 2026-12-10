@@ -209,7 +209,7 @@ mod tests {
                     let sounds: Vec<_> = blood.sounds(game.tick).collect();
                     assert!(sounds.len() <= 1);
                     assert!(sounds.is_empty() || game.tick.is_multiple_of(4));
-                    assert!(sounds.iter().all(|(_, id)| *id == 0x37));
+                    assert!(sounds.iter().all(|sound| sound.1 == 0x37));
                     assert_eq!(blood.sounds(game.tick + 1).count(), 0);
                     splashes += sounds.len();
                     assert_eq!(before, crate::session::tests::state(&game));

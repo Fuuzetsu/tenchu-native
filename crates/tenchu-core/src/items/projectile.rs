@@ -151,7 +151,7 @@ impl Items {
         let position = ctx.scene.models[model].local.translation;
         if self.hit(id, ctx, actors).is_some() {
             ctx.effects.impact(position, 16384, 2, ctx.random);
-            ctx.effects.sounds.push((position, 0x30));
+            ctx.effects.sounds.push((position, 0x30).into());
             self.dispose(id, actors, ctx)?;
         } else if self.slots[id].flight.is_rolling() {
             match self.slots[id].rolling.status {
@@ -167,7 +167,7 @@ impl Items {
                         },
                         ctx.random,
                     );
-                    ctx.effects.sounds.push((position, 0x31));
+                    ctx.effects.sounds.push((position, 0x31).into());
                     intelligence.reset_alert();
                 }
                 RollingStatus::Ground | RollingStatus::Settled => {
@@ -212,7 +212,7 @@ impl Items {
                             let position = ctx.scene.world(part)?.translation;
                             ctx.effects.impact(position, 24576, 2, ctx.random);
                             let position = ctx.scene.world(part)?.translation;
-                            ctx.effects.sounds.push((position, 0x30));
+                            ctx.effects.sounds.push((position, 0x30).into());
                             let world = ctx.scene.world(part)?;
                             arrange_local(&mut ctx.scene.models[model].local, world);
                             let attached = &mut ctx.scene.models[model];
@@ -275,7 +275,7 @@ impl Items {
             self.dispose(id, actors, ctx)?;
         } else {
             let position = ctx.scene.models[item.model].local.translation;
-            ctx.effects.sounds.push((position, 0x31));
+            ctx.effects.sounds.push((position, 0x31).into());
             ctx.effects.scatter_bleeds(
                 position,
                 25,
@@ -380,7 +380,7 @@ impl Items {
                 );
                 ctx.effects
                     .sounds
-                    .push((position, if hit.is_some() { 0x34 } else { 0x35 }));
+                    .push((position, if hit.is_some() { 0x34 } else { 0x35 }).into());
                 self.slots[id].behavior = Behavior::Gun(used.with_phase(state::Gun::Finished));
             }
             state::Gun::Finished => self.dispose(id, actors, ctx)?,

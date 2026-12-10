@@ -5017,3 +5017,16 @@ older portable imports retain their impacts and select a separate Onikage swing
 fallback. The bank's serialized schema stays unchanged. Owned-disc checks compare
 decoded PCM, all selectable unarmed styles and heroes, selected weapon voices,
 armed/spoken cues, old imports and saved attacks. No audio is bundled in Git.
+
+## T1 action-specific audio contexts (2026-12-10, #176)
+
+Reviewed `tenchu-decomp/src/main.exe/ITEM.C` (`ProcItemSmoke`, `ProcItemBunshin`,
+`ProcItemHenshin`, `ProcItemShinsoku`), `MOTION.C` and `sound.h` against the
+existing scalar item/actor port. `tenchu-decomp-glitch-research/tools/tenchu-sim/
+src/items/disguise.rs` confirms the 600-tick disguise expiration and absence of
+an expiry cast cue. Read-only `tenchu-viewer/src/world_items.rs` was consulted
+for existing item presentation boundaries. No sibling code/assets were imported.
+Action labels attach to existing emitted cues; original IDs, spatial levels,
+voice allocation, gameplay/RNG and serialized source sound pairs are retained.
+The mixer and pack identity extension are original port code. Isolated owned-disc
+fixtures do not establish ordinary-play parity or reproduce an unknown user pack.

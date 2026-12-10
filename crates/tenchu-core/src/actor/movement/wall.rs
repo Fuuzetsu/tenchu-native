@@ -149,7 +149,7 @@ impl Actor {
                             self.motion.mask = !1;
                             pending = Some((action, true));
                         } else {
-                            ctx.effects.sounds.push((self.position, 0x0c));
+                            ctx.effects.sounds.push((self.position, 0x0c).into());
                         }
                     }
                 }
@@ -200,7 +200,7 @@ impl Actor {
                             self.velocity[0] = 0;
                             self.velocity[2] = 0;
                             if self.motion.count == 1 {
-                                ctx.effects.sounds.push((self.position, 0x11));
+                                ctx.effects.sounds.push((self.position, 0x11).into());
                             }
                         }
                     } else {

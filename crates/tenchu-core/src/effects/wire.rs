@@ -107,7 +107,11 @@ impl Effects {
                     },
                     rng,
                 );
-                self.sounds.push((owner_position, 0x31));
+                self.sounds.push(crate::audio::EffectSound::contextual(
+                    owner_position,
+                    0x31,
+                    crate::audio::SoundContext::Grapple,
+                ));
                 return true;
             }
             (wire.center, wire.count, true)

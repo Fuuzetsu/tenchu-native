@@ -132,7 +132,7 @@ for(int i=0;i<n;i++)for(int j=0;j<10;j++)printf(" %d",particles[i][j]);puts("");
                 ctx.effects
                     .sounds
                     .last()
-                    .map_or(-1, |(_, id)| i32::from(*id)),
+                    .map_or(-1, |sound| i32::from(sound.1)),
                 particles.len() as i32,
             ];
             for p in particles {

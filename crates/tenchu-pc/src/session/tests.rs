@@ -923,7 +923,7 @@ fn trial_disc_traps_and_theme_combat() {
             .effects
             .sounds
             .iter()
-            .filter(|(_, id)| *id == 0x23)
+            .filter(|sound| sound.1 == 0x23)
             .count();
     }
     assert_eq!(

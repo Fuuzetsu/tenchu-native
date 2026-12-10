@@ -45,7 +45,13 @@ impl Items {
                     item.behavior = Behavior::Decoy(used.with_phase(state::Decoy::Growing));
                     ctx.effects
                         .smoke(position, [0, -25, 0], 10, 6, ctx.random)?;
-                    ctx.effects.sounds.push((position, 0x23));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            position,
+                            0x23,
+                            crate::audio::SoundContext::Decoy,
+                        ));
                     if self.decoy_count < 3 {
                         item.decoy.health = 3;
                         self.decoy_count += 1;
@@ -123,7 +129,13 @@ impl Items {
                                 },
                                 ctx.random,
                             );
-                            ctx.effects.sounds.push((position, 0x23));
+                            ctx.effects
+                                .sounds
+                                .push(crate::audio::EffectSound::contextual(
+                                    position,
+                                    0x23,
+                                    crate::audio::SoundContext::Decoy,
+                                ));
                             self.dispose(id, actors, ctx)?;
                         } else {
                             item.rolling = Rolling {
@@ -131,7 +143,13 @@ impl Items {
                                 ..Rolling::default()
                             };
                             item.decoy.health -= 1;
-                            ctx.effects.sounds.push((position, 0x30));
+                            ctx.effects
+                                .sounds
+                                .push(crate::audio::EffectSound::contextual(
+                                    position,
+                                    0x30,
+                                    crate::audio::SoundContext::Decoy,
+                                ));
                         }
                     } else if class != collision::SOFT {
                         let vx = (-x / 8 + ctx.random.next15() % 20 - 10) as i16;

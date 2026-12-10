@@ -142,7 +142,7 @@ fn burning_bodies_are_local_without_muting_the_lightning_item() {
     game.effects
         .burning_sounds
         .push(origin.wrapping_add(Position::new(24000, 0, 0)));
-    game.effects.sounds.push((Position::ZERO, 0x39));
+    game.effects.sounds.push((Position::ZERO, 0x39).into());
     let sounds = game
         .sounds_with_burning(game.effects.sounds.iter().copied(), Some(settings))
         .unwrap();

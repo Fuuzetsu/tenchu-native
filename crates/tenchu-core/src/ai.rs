@@ -320,6 +320,7 @@ impl<'a, 'b> Controller<'a, 'b> {
             actor: actor.id,
             id,
             combat: None,
+            context: None,
             position: actor.position,
             listener: crate::audio::Listener::new(
                 self.player.position,

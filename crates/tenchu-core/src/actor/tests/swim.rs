@@ -66,7 +66,10 @@ fn water_entry_cleans_attack_and_emits_one_splash_batch() {
         assert!(actor.swim_check(ctx, world).unwrap());
         assert_eq!(*ctx.random, random);
         assert_eq!(ctx.effects.slots.iter().flatten().count(), 20);
-        assert_eq!(ctx.effects.sounds, [(Position::new(200, 300, -200), 0x16)]);
+        assert_eq!(
+            ctx.effects.sounds,
+            [(Position::new(200, 300, -200), 0x16).into()]
+        );
     });
     assert_eq!(game.camera.mode, Mode::Swim);
     hidden_body(&game, true);

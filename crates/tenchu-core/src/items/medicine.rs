@@ -92,7 +92,7 @@ impl Items {
                     state.clear();
                 }
                 Self::recovery_particles(owner, [255, 255, 126], ctx);
-                ctx.effects.sounds.push((owner.position, 0x24));
+                ctx.effects.sounds.push((owner.position, 0x24).into());
                 self.dispose(id, actors, ctx)?;
             }
         }

@@ -40,7 +40,13 @@ impl Items {
         match used.phase {
             state::Smoke::Fuse => {
                 if item.count == 0 {
-                    ctx.effects.sounds.push((position, 0x23));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            position,
+                            0x23,
+                            crate::audio::SoundContext::SmokeBomb,
+                        ));
                     item.count = 120;
                     item.behavior = Behavior::Smoke(used.with_phase(state::Smoke::Emitting));
                 }

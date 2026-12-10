@@ -1043,7 +1043,7 @@ fn imported_voices_follow_the_moveset_and_survive_restore() {
             game.step(0).unwrap();
             let rng = game.random;
             let sounds = game
-                .audio_with_burning([(game.player().position, 0x39)], None)
+                .audio_with_burning([(game.player().position, 0x39).into()], None)
                 .unwrap();
             assert!(
                 sounds

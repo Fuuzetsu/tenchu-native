@@ -401,7 +401,7 @@ fn t1_selected_death_preserves_other_events_and_falls_back() {
                 events.push(game.voice_event(game.player_id, 8));
             }
             game.intelligence.voices = events;
-            let extra = [(game.player().position, 0x49)];
+            let extra = [(game.player().position, 0x49).into()];
             let expected = game
                 .audio_with_burning(extra, Some(Default::default()))
                 .unwrap();

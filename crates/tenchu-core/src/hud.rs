@@ -186,7 +186,7 @@ impl Hud {
             (49, 0)
         } else if ratio < 0 {
             if clock % 30 == 0 {
-                effects.sounds.push((Position::ZERO, 0x0e));
+                effects.sounds.push((Position::ZERO, 0x0e).into());
             }
             (47, 0)
         } else {
@@ -235,7 +235,7 @@ impl Hud {
                         break;
                     }
                 }
-                effects.sounds.push((Position::ZERO, 0x0b));
+                effects.sounds.push((Position::ZERO, 0x0b).into());
             }
         }
         self.selected = None;

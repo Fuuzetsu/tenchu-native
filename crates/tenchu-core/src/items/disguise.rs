@@ -107,7 +107,13 @@ impl Items {
         match used.phase {
             state::Disguise::Begin => {
                 owner.enter(ctx, MOT_ITEM_KAENGEKI, true);
-                ctx.effects.sounds.push((owner.position, 0x4c));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        owner.position,
+                        0x4c,
+                        crate::audio::SoundContext::Disguise,
+                    ));
                 self.slots[id].behavior =
                     Behavior::Disguise(used.with_phase(state::Disguise::Casting));
             }

@@ -310,14 +310,12 @@ impl<'a> Receivers<'a> {
 }
 
 impl Blood {
-    pub fn sounds(
-        &self,
-        tick: u64,
-    ) -> impl Iterator<Item = (tenchu_core::math::Position, i16)> + '_ {
+    pub fn sounds(&self, tick: u64) -> impl Iterator<Item = tenchu_core::audio::EffectSound> + '_ {
         self.sounds
             .iter()
             .copied()
             .filter(move |_| self.tick == Some(tick))
+            .map(Into::into)
     }
 
     pub fn configure(&mut self, settings: &settings::Blood) {

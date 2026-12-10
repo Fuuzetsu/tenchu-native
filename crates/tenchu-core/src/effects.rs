@@ -316,7 +316,7 @@ pub struct Effects {
     pub wires: Vec<Wire>,
     pub lines: Vec<Line>,
     pub blood_pools: Vec<Shadow>,
-    pub sounds: Vec<(Position, i16)>,
+    pub sounds: Vec<crate::audio::EffectSound>,
     pub burning_sounds: Vec<Position>,
     pub rumble: Vec<Rumble>,
     pub fades: Vec<(i32, [u8; 3])>,

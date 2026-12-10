@@ -18,7 +18,7 @@ impl Items {
             6,
             ctx.random,
         )?;
-        ctx.effects.sounds.push((position, 0x25));
+        ctx.effects.sounds.push((position, 0x25).into());
         Ok(())
     }
 

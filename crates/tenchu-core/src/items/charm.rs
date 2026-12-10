@@ -17,7 +17,13 @@ impl Items {
         match used.phase {
             state::Charm::Begin => {
                 owner.enter(ctx, MOT_ITEM_KAENGEKI, true);
-                ctx.effects.sounds.push((owner.position, 0x4c));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        owner.position,
+                        0x4c,
+                        crate::audio::SoundContext::ProtectionCharm,
+                    ));
                 self.slots[id].behavior = Behavior::Charm(used.with_phase(state::Charm::Casting));
             }
             state::Charm::Casting => {

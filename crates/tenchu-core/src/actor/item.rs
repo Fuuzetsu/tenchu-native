@@ -71,7 +71,7 @@ impl Actor {
                 && self.use_bandage();
             ctx.effects
                 .sounds
-                .push((self.position, if treated { 0x0a } else { 0x0c }));
+                .push((self.position, if treated { 0x0a } else { 0x0c }).into());
             return Ok(pending);
         }
         let action = match world.selected_item {
@@ -81,7 +81,7 @@ impl Actor {
             Some(Kind::Grenade | Kind::SmokeBomb) => MOT_ITEM_THROW,
             Some(Kind::Mine) => MOT_ITEM_PLANT,
             None | Some(Kind::Resurrection) => {
-                ctx.effects.sounds.push((self.position, 0x0c));
+                ctx.effects.sounds.push((self.position, 0x0c).into());
                 return Ok(pending);
             }
             Some(kind) => {

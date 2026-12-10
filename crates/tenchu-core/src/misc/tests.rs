@@ -174,12 +174,12 @@ puts("");
                 };
                 counts[index] += 1;
             }
-            let (sound_pos, sound) = ctx
+            let crate::audio::EffectSound(sound_pos, sound, _) = ctx
                 .effects
                 .sounds
                 .last()
                 .copied()
-                .unwrap_or((Position::ZERO, -1));
+                .unwrap_or((Position::ZERO, -1).into());
             let mut row = vec![
                 misc.objects[0].count,
                 ctx.random.seed as i32,

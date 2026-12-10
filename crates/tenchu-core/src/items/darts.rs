@@ -24,7 +24,13 @@ impl Items {
             item.trail = Some(Trail::new(item.model, [[30, 0, 0], [-30, 0, 0]]));
             item.count = 8;
         }
-        ctx.effects.sounds.push((actors.get(owner).position, 0x4c));
+        ctx.effects
+            .sounds
+            .push(crate::audio::EffectSound::contextual(
+                actors.get(owner).position,
+                0x4c,
+                crate::audio::SoundContext::Darts,
+            ));
         Ok(())
     }
 
@@ -53,12 +59,24 @@ impl Items {
                 },
                 ctx.random,
             );
-            ctx.effects.sounds.push((position, 0x31));
+            ctx.effects
+                .sounds
+                .push(crate::audio::EffectSound::contextual(
+                    position,
+                    0x31,
+                    crate::audio::SoundContext::Darts,
+                ));
             self.dispose(id, actors, ctx)?;
         }
         if self.hit(id, ctx, actors).is_some() {
             ctx.effects.impact(position, 16384, 2, ctx.random);
-            ctx.effects.sounds.push((position, 0x30));
+            ctx.effects
+                .sounds
+                .push(crate::audio::EffectSound::contextual(
+                    position,
+                    0x30,
+                    crate::audio::SoundContext::Darts,
+                ));
             ctx.collision.remove(ctx.scene, model);
         }
         Ok(())

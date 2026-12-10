@@ -238,7 +238,7 @@ fn dog_retries_refunds_and_cleanup_preserve_source_order() {
                 .count(),
             2
         );
-        assert!(ctx.effects.sounds.iter().any(|(_, sound)| *sound == 0x23));
+        assert!(ctx.effects.sounds.iter().any(|sound| sound.1 == 0x23));
         let reused = prepare(items, 1, player, ctx, actors);
         assert_eq!(reused, dog);
         actors.get_mut(dog).inventory[3] = 2;

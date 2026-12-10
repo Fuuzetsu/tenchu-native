@@ -149,7 +149,7 @@ impl Items {
                 }
                 item.count = item.count.wrapping_add(1);
                 if item.count == 10 {
-                    ctx.effects.sounds.push((actor.position, 0x0d));
+                    ctx.effects.sounds.push((actor.position, 0x0d).into());
                     if actor.inventory[item.kind.index()] != 255 {
                         actor.inventory[item.kind.index()] =
                             actor.inventory[item.kind.index()].wrapping_add(1);

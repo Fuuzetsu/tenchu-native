@@ -5,7 +5,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex, Weak},
 };
-use tenchu_assets::audio::{bank::Bank, stream::Clip};
+use tenchu_assets::audio::{bank::Bank, context::Context, stream::Clip};
 
 pub type Shared = Arc<Mutex<Library>>;
 pub const RECENT_LIMIT: usize = 256;
@@ -217,7 +217,20 @@ impl Library {
     }
 }
 
+pub fn contextual_id(context: Context, source: &str) -> String {
+    format!("action:{}:{source}", context.key())
+}
+
+pub fn context_source(id: &str) -> Option<(Context, &str)> {
+    let (key, source) = id.strip_prefix("action:")?.split_once(':')?;
+    let context = Context::ALL.into_iter().find(|c| c.key() == key)?;
+    (source.starts_with("sample:") && valid_id(source)).then_some((context, source))
+}
+
 pub fn valid_id(id: &str) -> bool {
+    if id.starts_with("action:") {
+        return context_source(id).is_some();
+    }
     matches!(
         id,
         "generated:rain"
@@ -326,7 +339,13 @@ pub fn register_stream(library: &Shared, clip: &Arc<Clip>, id: &str) -> bool {
     true
 }
 
-pub(super) fn voice(library: &Shared, bank: &Arc<Bank>, id: i16, note: u8) -> Option<Replacement> {
+pub(super) fn voice(
+    library: &Shared,
+    bank: &Arc<Bank>,
+    id: i16,
+    note: u8,
+    context: Option<Context>,
+) -> Option<Replacement> {
     prepare_bank(library, bank);
     let mut library = library.lock().unwrap();
     let key = library
@@ -345,6 +364,21 @@ pub(super) fn voice(library: &Shared, bank: &Arc<Bank>, id: i16, note: u8) -> Op
             note,
         },
     );
+    if let Some(context) = context {
+        let scoped = contextual_id(context, &key);
+        library.record(
+            scoped.clone(),
+            format!("{} · sound {:03X}", context.label(), id as u16),
+            Original::Voice {
+                bank: bank.clone(),
+                id,
+                note,
+            },
+        );
+        if let Some(replacement) = library.choose(&scoped) {
+            return Some(replacement);
+        }
+    }
     library.choose(&key)
 }
 

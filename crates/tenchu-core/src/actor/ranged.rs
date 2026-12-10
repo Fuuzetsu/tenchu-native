@@ -199,10 +199,22 @@ impl Actor {
                     world.roster,
                     ctx,
                 )?;
-                ctx.effects.sounds.push((self.position, 0x1e));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        self.position,
+                        0x1e,
+                        crate::audio::SoundContext::Shuriken,
+                    ));
             } else if !self.aiming {
                 next = Some((MOT_SYURI_RECOVER, true));
-                ctx.effects.sounds.push((self.position, 0x1f));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        self.position,
+                        0x1f,
+                        crate::audio::SoundContext::Shuriken,
+                    ));
             } else if self.pad.trigger
                 & (crate::input::SQUARE | crate::input::CROSS | crate::input::CIRCLE)
                 != 0

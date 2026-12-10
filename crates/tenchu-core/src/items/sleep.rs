@@ -18,7 +18,13 @@ impl Items {
             state::Sleep::Begin => {
                 let owner = actors.get_mut(owner_id);
                 owner.enter(ctx, MOT_ITEM_THROW, true);
-                ctx.effects.sounds.push((owner.position, 0x26));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        owner.position,
+                        0x26,
+                        crate::audio::SoundContext::SleepingGas,
+                    ));
                 self.slots[id].behavior = Behavior::Sleep(used.with_phase(state::Sleep::Throwing));
                 return Ok(());
             }
@@ -77,7 +83,13 @@ impl Items {
             for _ in 0..3 {
                 ctx.random.next15();
             }
-            ctx.effects.sounds.push((position.into(), 0x23));
+            ctx.effects
+                .sounds
+                .push(crate::audio::EffectSound::contextual(
+                    position.into(),
+                    0x23,
+                    crate::audio::SoundContext::SleepingGas,
+                ));
             let position = ctx.scene.models[actor.root_model].local.translation;
             ctx.effects
                 .smoke(position, [0, -150, 0], 10, 30, ctx.random)?;

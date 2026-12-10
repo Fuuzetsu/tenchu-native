@@ -30,13 +30,17 @@ impl Game {
             let mut node = self.mission.terrain.node(actor.map.area)?;
             let placement = &mut self.mission.placements[index];
             if node.y % 30 == 0 {
-                self.effects.sounds.push((placement.position.into(), 0x26));
+                self.effects
+                    .sounds
+                    .push((placement.position.into(), 0x26).into());
             }
             node.y += 5;
             if node.y > 100 {
                 node.y = 0;
                 node.division = 0;
-                self.effects.sounds.push((placement.position.into(), 0x27));
+                self.effects
+                    .sounds
+                    .push((placement.position.into(), 0x27).into());
                 placement.position[1] = 1000000;
             } else {
                 placement.position[1] += 50;
@@ -72,7 +76,7 @@ impl Game {
             return Ok(());
         }
         state.last_trigger = Some((tx, tz));
-        self.effects.sounds.push((position, 0x27));
+        self.effects.sounds.push((position, 0x27).into());
         let mut best = 1024;
         let mut chosen = None;
         for (index, &trap) in traps.iter().enumerate() {
@@ -111,7 +115,7 @@ impl Game {
             0,
             start.z - i32::from(velocity[2]),
         );
-        self.effects.sounds.push((start, 0x23));
+        self.effects.sounds.push((start, 0x23).into());
         let mut player = self.roster.take(self.player_id);
         let result = self.items.request(
             crate::items::Request {

@@ -78,7 +78,7 @@ impl Soundscape {
             return;
         };
         if let Some(voice) = Voice::new(&self.source.bank, id, volume, 64, note, self.rate, false) {
-            self.voices[slot] = Effect::source(voice, self.rate, self.library.as_ref(), None);
+            self.voices[slot] = Effect::source(voice, self.rate, self.library.as_ref(), None, None);
         }
     }
 

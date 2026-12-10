@@ -91,7 +91,7 @@ impl Items {
             ..Rolling::default()
         };
         match kind {
-            Kind::Caltrops => ctx.effects.sounds.push((start, 0x22)),
+            Kind::Caltrops => ctx.effects.sounds.push((start, 0x22).into()),
             Kind::Grenade => item.count = 150,
             Kind::SmokeBomb => item.count = 10,
             Kind::PoisonedFood => {

@@ -221,6 +221,7 @@ impl Playback {
                 }
                 Command::Effect(event) => {
                     let sound = event.sound;
+                    self.mixer.effect_context(event.context);
                     self.mixer.fallback_effect(self.replacement(event.combat));
                     if let Some(bank) = event.bank {
                         self.mixer
@@ -231,6 +232,7 @@ impl Playback {
                 }
                 Command::Tenchu2Effect(event) => {
                     let sound = event.sound;
+                    self.mixer.effect_context(event.context);
                     self.mixer.fallback_effect(self.replacement(event.combat));
                     if let Some(bank) = event.bank {
                         self.mixer.play_at_from(

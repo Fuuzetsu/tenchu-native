@@ -170,7 +170,7 @@ printf(" %d %d %d %d %d %d\n",start.vx,start.vy,start.vz,end.vx,end.vy,end.vz);
                 ctx.effects
                     .sounds
                     .last()
-                    .map_or(-1, |(_, id)| i32::from(*id)),
+                    .map_or(-1, |sound| i32::from(sound.1)),
                 items.cursor as i32,
             ];
             let spawned = &items.slots[2];

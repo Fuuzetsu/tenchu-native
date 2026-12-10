@@ -42,7 +42,7 @@ impl Items {
                     },
                     ctx.random,
                 );
-                ctx.effects.sounds.push((position, 0x30));
+                ctx.effects.sounds.push((position, 0x30).into());
                 self.dispose(id, actors, ctx)?;
                 return Ok(());
             }

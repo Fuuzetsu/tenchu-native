@@ -75,7 +75,7 @@ impl Map {
                 self.slide = 160;
                 self.mode = 1;
                 self.dim = Some(0);
-                effects.sounds.push((Position::ZERO, 0x27));
+                effects.sounds.push((Position::ZERO, 0x27).into());
             }
             1 => {
                 let mut ghost = Sprite::new(mission.map_image, [self.slide as i16, 0]);

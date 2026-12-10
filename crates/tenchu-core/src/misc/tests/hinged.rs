@@ -170,7 +170,7 @@ puts("");
                 ctx.effects
                     .sounds
                     .last()
-                    .map_or(-1, |(_, id)| i32::from(*id)),
+                    .map_or(-1, |sound| i32::from(sound.1)),
             ];
             for (side, leaf) in leaves.into_iter().enumerate() {
                 let sign = if side == 0 { 1 } else { -1 };

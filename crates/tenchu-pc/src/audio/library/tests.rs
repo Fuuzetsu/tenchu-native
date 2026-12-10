@@ -3,6 +3,20 @@ use crate::level_editor::custom::{Asset, Kind};
 use std::io::{Cursor, Write};
 mod owned;
 
+#[test]
+fn contextual_effect_metadata_preserves_existing_checkpoint_pairs() {
+    use tenchu_core::{
+        audio::{EffectSound, SoundContext},
+        math::Position,
+    };
+    let pair = (Position::new(10, -20, 30), 0x23i16);
+    let event = EffectSound::contextual(pair.0, pair.1, SoundContext::SmokeBomb);
+    let bytes = postcard::to_allocvec(&pair).unwrap();
+    assert_eq!(bytes, postcard::to_allocvec(&event).unwrap());
+    let restored: EffectSound = postcard::from_bytes(&bytes).unwrap();
+    assert_eq!((restored.0, restored.1, restored.2), (pair.0, pair.1, None));
+}
+
 pub(super) fn asset(value: i16) -> Arc<Asset> {
     let mut bytes = Vec::from(*b"RIFF");
     bytes.extend(52u32.to_le_bytes());
@@ -37,7 +51,15 @@ pub(super) fn entries() -> BTreeMap<String, Entry> {
 
 #[test]
 fn packs_roundtrip_labels_variants_and_settings_without_original_audio() {
-    let entries = entries();
+    let mut entries = entries();
+    let source = format!("sample:{}", "a".repeat(64));
+    entries.insert(
+        tenchu_audio::library::contextual_id(
+            tenchu_assets::audio::context::Context::SmokeBomb,
+            &source,
+        ),
+        entries["generated:rain"].clone(),
+    );
     let bytes = pack::export(&entries, "Example pack").unwrap();
     let restored = pack::from_zip(&bytes).unwrap();
     assert_eq!(restored.name, "Example pack");

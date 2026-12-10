@@ -50,6 +50,61 @@ fn rule(clips: Vec<Arc<Clip>>) -> Rule {
 }
 
 #[test]
+fn action_overrides_isolate_shared_samples_and_retain_global_and_original_fallbacks() {
+    let library = shared();
+    let mut mixer = Mixer::new(8000);
+    mixer.set_library(library.clone());
+    mixer.set_bank(bank());
+    mixer.play(2, 127, 64);
+    let source = library.lock().unwrap().recent[0].id.clone();
+    let smoke = contextual_id(Context::SmokeBomb, &source);
+    let decoy = contextual_id(Context::Decoy, &source);
+    let mut muted = rule(vec![]);
+    muted.muted = true;
+    library.lock().unwrap().install(
+        true,
+        [
+            (source.clone(), rule(vec![clip(-4000, 800)])),
+            (smoke.clone(), rule(vec![clip(8000, 800)])),
+            (decoy.clone(), muted),
+            (contextual_id(Context::Grapple, &source), rule(vec![])),
+        ]
+        .into(),
+    );
+    for (context, sign) in [
+        (Some(Context::SmokeBomb), 1),
+        (Some(Context::Decoy), 0),
+        (Some(Context::Grapple), 1),
+        (Some(Context::Shuriken), -1),
+        (None, -1),
+    ] {
+        mixer.clear_effects();
+        mixer.effect_context(context);
+        mixer.play(2, 127, 64);
+        let sum: f32 = (0..80).map(|_| mixer.frame()[0]).sum();
+        match sign {
+            0 => assert_eq!(sum, 0.0),
+            1 => assert!(sum > 0.0),
+            _ => assert!(sum < 0.0),
+        }
+    }
+    let recent = &library.lock().unwrap().recent;
+    assert!(
+        recent
+            .iter()
+            .any(|r| r.id == smoke && r.name.contains("Smoke bomb"))
+    );
+    assert!(
+        recent
+            .iter()
+            .any(|r| r.id == decoy && r.name.contains("Decoy"))
+    );
+    assert!(valid_id(&smoke));
+    assert!(!valid_id(&format!("action:unknown:{source}")));
+    assert!(!valid_id("action:t1-grapple:sample:bad"));
+}
+
+#[test]
 fn source_identity_survives_bank_remapping_and_original_preview_bypasses_replacements() {
     let library = shared();
     let bank = bank();

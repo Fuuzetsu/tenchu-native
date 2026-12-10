@@ -18,6 +18,7 @@ pub struct VoiceSet {
 
 #[derive(Clone)]
 pub struct Sourced<T> {
+    pub context: Option<super::context::Context>,
     pub sound: T,
     pub bank: Option<Arc<Bank>>,
     pub combat: Option<CombatSound>,
@@ -38,6 +39,7 @@ impl<T> From<T> for Sourced<T> {
             bank: None,
             combat: None,
             player_death: None,
+            context: None,
         }
     }
 }

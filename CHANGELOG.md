@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add action-specific Custom audio entries for T1 items, grappling, shuriken,
+  stealth kills and weapon draw/sheath. Shared recordings remain the fallback;
+  individual actions can use replacements, original audio or mute independently.
+  Named action rows, an Actions only filter and portable sound packs retain the
+  scope. Existing global sound packs keep their behavior.
+
 ## 0.41.0 — 2026-12-05
 
 - Add a general **Custom audio** library for both games. Browse recently played

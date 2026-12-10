@@ -2,6 +2,28 @@ use crate::math::Position;
 use crate::{Result, camera::Mode, game::Game, ids::ATTR_SUSPEND, math::Math};
 use tenchu_assets::audio::voice::{CombatSound, Dialect, Sourced};
 
+pub use tenchu_assets::audio::context::Context as SoundContext;
+
+// The serialized pair stays compatible with existing saves and rewind frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct EffectSound(
+    pub Position,
+    pub i16,
+    #[serde(skip)] pub Option<SoundContext>,
+);
+
+impl From<(Position, i16)> for EffectSound {
+    fn from((position, id): (Position, i16)) -> Self {
+        Self(position, id, None)
+    }
+}
+
+impl EffectSound {
+    pub fn contextual(position: Position, id: i16, context: SoundContext) -> Self {
+        Self(position, id, Some(context))
+    }
+}
+
 // Retain the attack's sound source when it ends before audio is presented.
 const UNARMED_IMPACT: i16 = 0x4000;
 
@@ -138,6 +160,8 @@ pub struct Voice {
     // Presentation metadata is not part of the source event or checkpoint format.
     #[serde(skip)]
     pub combat: Option<CombatSound>,
+    #[serde(skip)]
+    pub context: Option<SoundContext>,
 }
 
 impl Voice {
@@ -157,6 +181,17 @@ impl Voice {
             position: actor.position,
             listener: Listener::new(player.position, player.rotation[1], camera),
             combat: None,
+            context: if (crate::ids::MOT_ATTACK_STEALTH_BACK..=0x71f).contains(&actor.motion.action)
+                || (crate::ids::MOT_DEAD_STEALTH_BACK..=0x111f).contains(&actor.motion.action)
+            {
+                Some(SoundContext::StealthKill)
+            } else {
+                match id {
+                    0 => Some(SoundContext::DrawWeapon),
+                    1 => Some(SoundContext::SheatheWeapon),
+                    _ => None,
+                }
+            },
         }
     }
 }
@@ -172,14 +207,14 @@ impl Game {
 
     pub fn sounds_with_effects(
         &self,
-        effects: impl IntoIterator<Item = (Position, i16)>,
+        effects: impl IntoIterator<Item = EffectSound>,
     ) -> Result<Vec<Sound>> {
         self.sounds_with_burning(effects, None)
     }
 
     pub fn sounds_with_burning(
         &self,
-        effects: impl IntoIterator<Item = (Position, i16)>,
+        effects: impl IntoIterator<Item = EffectSound>,
         burning: Option<BurningSound>,
     ) -> Result<Vec<Sound>> {
         Ok(self
@@ -191,7 +226,7 @@ impl Game {
 
     pub fn audio_with_burning(
         &self,
-        effects: impl IntoIterator<Item = (Position, i16)>,
+        effects: impl IntoIterator<Item = EffectSound>,
         burning: Option<BurningSound>,
     ) -> Result<Vec<Sourced<Sound>>> {
         self.audio(None, effects, burning)
@@ -200,7 +235,7 @@ impl Game {
     pub fn audio_with_listener(
         &self,
         listener: Listener,
-        effects: impl IntoIterator<Item = (Position, i16)>,
+        effects: impl IntoIterator<Item = EffectSound>,
         burning: Option<BurningSound>,
     ) -> Result<Vec<Sourced<Sound>>> {
         self.audio(Some(listener), effects, burning)
@@ -209,7 +244,7 @@ impl Game {
     fn audio(
         &self,
         override_listener: Option<Listener>,
-        effects: impl IntoIterator<Item = (Position, i16)>,
+        effects: impl IntoIterator<Item = EffectSound>,
         burning: Option<BurningSound>,
     ) -> Result<Vec<Sourced<Sound>>> {
         let mut sounds = Vec::new();
@@ -229,6 +264,7 @@ impl Game {
                             .map(|v| v.bank.clone()),
                         combat: None,
                         player_death: None,
+                        context: event.context,
                     });
                 }
                 continue;
@@ -313,6 +349,7 @@ impl Game {
                         .combat
                         .or((event.id == 0x36).then_some(CombatSound::Clash)),
                     player_death,
+                    context: event.context,
                 });
             }
         }
@@ -323,7 +360,7 @@ impl Game {
                 &self.camera,
             )
         });
-        for (position, sound) in effects {
+        for EffectSound(position, sound, context) in effects {
             let position =
                 (!matches!(sound, 0x0b | 0x0e | 0x27 | 0x39 | 0x41 | 0x43)).then_some(position);
             if let Some(sound) = listener.sound(&self.math, position, sound)? {
@@ -342,6 +379,7 @@ impl Game {
                     bank: voice.map(|v| v.bank.clone()),
                     combat: (sound.id == 0x36).then_some(CombatSound::Clash),
                     player_death: None,
+                    context,
                 });
             }
         }

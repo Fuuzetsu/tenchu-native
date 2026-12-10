@@ -3,6 +3,7 @@ use crate::math::Position;
 use crate::{game::Game, input::UP, oracle, random::Random};
 use std::fmt::Write;
 
+mod audio;
 mod breath;
 mod charm;
 mod darts;
@@ -63,7 +64,7 @@ fn pickups_transfer_and_full_pool_replacement_preserve_source_order() {
             "character {character} never collected the item"
         );
         assert_eq!(game.player().motion.action, crate::ids::MOT_STATE_PICKUP);
-        assert!(game.effects.sounds.iter().any(|(_, sound)| *sound == 0x0d));
+        assert!(game.effects.sounds.iter().any(|sound| sound.1 == 0x0d));
         with_items(&mut game, |items, ctx, roster| {
             items
                 .drop(
@@ -473,7 +474,7 @@ fn consumables_finish_or_drop_and_caltrops_arm_on_the_floor() {
             let mut healed = false;
             for _ in 0..100 {
                 game.step(0).unwrap();
-                healed |= game.effects.sounds.iter().any(|(_, id)| *id == 0x24);
+                healed |= game.effects.sounds.iter().any(|sound| sound.1 == 0x24);
             }
             assert_eq!(healed, !interrupted);
             assert_eq!(

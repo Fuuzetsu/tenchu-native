@@ -336,7 +336,7 @@ mod tests {
                 .unwrap();
             game.tick = 60;
             game.music = vec![Some(cue)];
-            game.effects.sounds = vec![(game.player().position, 0x40)];
+            game.effects.sounds = vec![(game.player().position, 0x40).into()];
             audio.step(game, None).unwrap();
             assert!(!audio.sounds.is_empty());
             assert!(

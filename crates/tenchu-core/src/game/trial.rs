@@ -472,7 +472,7 @@ impl Game {
                     let mut position = self.player().position;
                     position.x += (self.random.next15() % 11 - 5) * 1000;
                     position.z += (self.random.next15() % 11 - 5) * 1000;
-                    self.effects.sounds.push((position, 0x20));
+                    self.effects.sounds.push((position, 0x20).into());
                     if self.player().motion.action == MOT_ENGAGE_STANCE {
                         let motion = [
                             MOT_CHASE_DASH_BACK,

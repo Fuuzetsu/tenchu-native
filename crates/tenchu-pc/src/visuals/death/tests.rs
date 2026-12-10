@@ -157,7 +157,7 @@ fn ninja_deaths_keep_gameplay_and_attached_visuals() {
                         .iter()
                         .filter(|(_, source)| *source == game.player().parts[1])
                         .count();
-                    replaced_late += sounds.iter().filter(|(_, sound)| *sound == 0x37).count();
+                    replaced_late += sounds.iter().filter(|sound| sound.1 == 0x37).count();
                 }
                 if step > end {
                     let poses = deaths

@@ -133,7 +133,7 @@ impl Object {
                     }
                     self.mode += 1;
                     if !door || self.angle == 0 {
-                        ctx.effects.sounds.push((self.position, 0x40));
+                        ctx.effects.sounds.push((self.position, 0x40).into());
                     }
                 }
             }

@@ -149,7 +149,7 @@ impl Misc {
                         ctx.effects
                             .smoke(position, [0, -200, 0], 20, 6, ctx.random)?;
                         object.count = ctx.random.next15() % 150;
-                        ctx.effects.sounds.push((position, 0x28));
+                        ctx.effects.sounds.push((position, 0x28).into());
                     }
                 }
                 Kind::Puff(radius) if object.mode == 0 => {
@@ -172,7 +172,9 @@ impl Misc {
                     }
                 }
                 Kind::Sound { index, delay } if object.mode == 0 && object.count <= clock => {
-                    ctx.effects.sounds.push((position, i16::from(index) + 0x44));
+                    ctx.effects
+                        .sounds
+                        .push((position, i16::from(index) + 0x44).into());
                     let [low, high] = delay.map(i32::from);
                     let delay = low
                         + if high > low {
@@ -240,7 +242,7 @@ impl Misc {
                         );
                     }
                     if clock % 79 == 0 {
-                        ctx.effects.sounds.push((position, 0x47));
+                        ctx.effects.sounds.push((position, 0x47).into());
                     }
                 }
                 Kind::Sprite(kind) => {

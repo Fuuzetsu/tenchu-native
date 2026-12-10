@@ -82,12 +82,13 @@ impl Sound {
         game: &Game,
         frame: Option<&crate::visuals::interpolation::Frame>,
         burning: tenchu_core::audio::BurningSound,
-        extra: impl IntoIterator<Item = (tenchu_core::math::Position, i16)>,
+        extra: impl IntoIterator<Item = tenchu_core::audio::EffectSound>,
     ) -> Result<()> {
         for mut event in game.audio_with_burning(
             crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
             Some(burning),
         )? {
+            self.mixer.effect_context(event.context);
             self.mixer.fallback_effect(event.combat.and_then(|kind| {
                 self.combat_sounds[match kind {
                     tenchu_assets::audio::voice::CombatSound::Block => 0,

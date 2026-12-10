@@ -66,7 +66,7 @@ fn both_players_use_smoke_grenades_and_mines() {
                     .slots
                     .iter()
                     .any(|e| matches!(e, Some(Effect::Smoke(_))));
-                exploded |= game.effects.sounds.iter().any(|(_, sound)| *sound == 0x25);
+                exploded |= game.effects.sounds.iter().any(|sound| sound.1 == 0x25);
                 ember |= game
                     .effects
                     .slots

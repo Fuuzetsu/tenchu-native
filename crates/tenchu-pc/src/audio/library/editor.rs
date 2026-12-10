@@ -33,6 +33,7 @@ pub struct Editor {
     draft: Entry,
     query: String,
     configured_only: bool,
+    action_only: bool,
     original: Option<Original>,
     pending: Option<String>,
     notice: String,
@@ -111,6 +112,7 @@ impl Editor {
                     .desired_width(300.0),
             );
             ui.checkbox(&mut self.configured_only, "Configured only");
+            ui.checkbox(&mut self.action_only, "Actions only");
         });
         let recent: Vec<Recent> = runtime().lock().unwrap().recent.iter().cloned().collect();
         let mut rows: Vec<_> = recent
@@ -119,7 +121,14 @@ impl Editor {
             .collect();
         for id in self.effective.keys() {
             if !rows.iter().any(|(key, _, _)| key == id) {
-                rows.push((id.clone(), "Saved sound".into(), None));
+                rows.push((
+                    id.clone(),
+                    tenchu_audio::library::context_source(id).map_or_else(
+                        || "Saved shared recording".into(),
+                        |(context, _)| context.label().into(),
+                    ),
+                    None,
+                ));
             }
         }
         let query = self.query.to_lowercase();
@@ -131,6 +140,7 @@ impl Editor {
                 ui.weak("No sounds captured yet. Return to the game, cause a sound, then reopen Custom audio.");
             }
             for (id, name, recent) in rows {
+                if self.action_only && !id.starts_with("action:") { continue; }
                 let entry = self.effective.get(&id);
                 if self.configured_only && entry.is_none() {
                     continue;
@@ -166,6 +176,23 @@ impl Editor {
                 self.original = Some(recent.original.clone());
             }
             ui.separator();
+            if let Some((context, source)) = tenchu_audio::library::context_source(&id) {
+                ui.label(format!(
+                    "Scope: {}. This recording in this action only.",
+                    context.label()
+                ));
+                ui.small("This action takes priority over its shared recording. Restore original or mute to bypass a shared replacement.");
+                if ui
+                    .small_button("Edit shared recording (all actions)")
+                    .clicked()
+                {
+                    self.selected = Some(source.into());
+                    self.refresh_selection();
+                    return events;
+                }
+            } else {
+                ui.small("Scope: shared recording, including every action without its own entry. Select an action row above to change just that use.");
+            }
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(

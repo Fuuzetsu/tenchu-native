@@ -43,12 +43,24 @@ impl Items {
                     owner.clear_attack(ctx, 3)?;
                     Self::item_motion(owner, MOT_ITEM_KAENGEKI, ctx);
                 }
-                ctx.effects.sounds.push((owner.position, 0x4c));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        owner.position,
+                        0x4c,
+                        crate::audio::SoundContext::FireBreath,
+                    ));
                 self.slots[id].behavior = Behavior::Breath(used.with_phase(state::Breath::Casting));
             }
             state::Breath::Casting => {
                 if owner.motion.count == 0 && owner.motion.loops != 0 {
-                    ctx.effects.sounds.push((owner.position, 0x28));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            owner.position,
+                            0x28,
+                            crate::audio::SoundContext::FireBreath,
+                        ));
                     self.slots[id].behavior =
                         Behavior::Breath(used.with_phase(state::Breath::Breathing));
                     self.slots[id].breath.remaining = 40;

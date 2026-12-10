@@ -90,9 +90,10 @@ impl Effect {
         rate: u32,
         library: Option<&library::Shared>,
         fallback: Option<Arc<Clip>>,
+        context: Option<tenchu_assets::audio::context::Context>,
     ) -> Option<Self> {
         let replacement =
-            library.and_then(|lib| library::voice(lib, &voice.bank, voice.id, voice.note));
+            library.and_then(|lib| library::voice(lib, &voice.bank, voice.id, voice.note, context));
         if replacement.is_none()
             && let Some(clip) = fallback
         {
@@ -157,6 +158,7 @@ pub struct Mixer {
     library: Option<library::Shared>,
     library_generation: u64,
     fallback_effect: Option<Arc<Clip>>,
+    effect_context: Option<tenchu_assets::audio::context::Context>,
     music_source: Option<(Arc<Clip>, bool)>,
     music_fallback: Option<Arc<Clip>>,
     music_suspended: bool,
@@ -198,6 +200,7 @@ impl Mixer {
             library: None,
             library_generation: 0,
             fallback_effect: None,
+            effect_context: None,
             music_source: None,
             music_fallback: None,
             music_suspended: false,
@@ -366,10 +369,11 @@ impl Mixer {
 
     pub fn play_from(&mut self, bank: &Arc<Bank>, id: i16, volume: u8, pan: u8) {
         let fallback = self.fallback_effect.take();
+        let context = self.effect_context.take();
         self.next_voice = (self.next_voice + 1) % self.voices.len();
         if let Some(voice) = Voice::new(bank, id, volume, pan, 36, self.rate, false) {
             self.voices[self.next_voice] =
-                Effect::source(voice, self.rate, self.library.as_ref(), fallback);
+                Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
         }
     }
 
@@ -383,13 +387,14 @@ impl Mixer {
 
     pub fn play_at(&mut self, slot: usize, id: i16, volume: [u8; 2], note: u8) {
         let fallback = self.fallback_effect.take();
+        let context = self.effect_context.take();
         if let Some(slot) = self.voices.get_mut(slot)
             && let Some(voice) = self
                 .bank
                 .as_ref()
                 .and_then(|bank| Voice::stereo(bank, id, volume, note, self.rate))
         {
-            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback);
+            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
         }
     }
 
@@ -402,15 +407,17 @@ impl Mixer {
         note: u8,
     ) {
         let fallback = self.fallback_effect.take();
+        let context = self.effect_context.take();
         if let Some(slot) = self.voices.get_mut(slot)
             && let Some(voice) = Voice::stereo(bank, id, volume, note, self.rate)
         {
-            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback);
+            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
         }
     }
 
     fn play_note_inner(&mut self, id: i16, volume: u8, pan: u8, note: u8, during_pause: bool) {
         let fallback = self.fallback_effect.take();
+        let context = self.effect_context.take();
         self.next_voice = (self.next_voice + 1) % self.voices.len();
         if let Some(voice) = self
             .bank
@@ -418,7 +425,7 @@ impl Mixer {
             .and_then(|bank| Voice::new(bank, id, volume, pan, note, self.rate, during_pause))
         {
             self.voices[self.next_voice] =
-                Effect::source(voice, self.rate, self.library.as_ref(), fallback);
+                Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
         }
     }
 
@@ -444,6 +451,7 @@ impl Mixer {
 
     fn replace_effect_at(&mut self, slot: usize, clip: Arc<Clip>, gain: [f32; 2]) {
         self.fallback_effect = None;
+        self.effect_context = None;
         let replacement = self
             .library
             .as_ref()
@@ -539,6 +547,11 @@ impl Mixer {
             library::prepare_bank(&library, bank);
         }
         self.library = Some(library);
+    }
+
+    /// Context applies to the next source event only, even if its voice is invalid.
+    pub fn effect_context(&mut self, context: Option<tenchu_assets::audio::context::Context>) {
+        self.effect_context = context;
     }
 
     pub fn fallback_effect(&mut self, clip: Option<Arc<Clip>>) {

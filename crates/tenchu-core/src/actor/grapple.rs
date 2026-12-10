@@ -34,7 +34,13 @@ impl Actor {
                         world.roster,
                         ctx,
                     )?;
-                    ctx.effects.sounds.push((self.position, 0x1e));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            self.position,
+                            0x1e,
+                            crate::audio::SoundContext::Grapple,
+                        ));
                 } else if !self.aiming {
                     let dx = ctx.camera.target[0].wrapping_sub(self.position.x);
                     let dz = ctx.camera.target[2].wrapping_sub(self.position.z);
@@ -47,7 +53,13 @@ impl Actor {
                             self.rotation[1],
                         )?);
                         next = Some((MOT_KAGI_FLY, true));
-                        ctx.effects.sounds.push((self.position, 0x1f));
+                        ctx.effects
+                            .sounds
+                            .push(crate::audio::EffectSound::contextual(
+                                self.position,
+                                0x1f,
+                                crate::audio::SoundContext::Grapple,
+                            ));
                     }
                 } else if self.pad.trigger & (SQUARE | CROSS | CIRCLE) != 0 {
                     self.aiming = false;
@@ -77,9 +89,21 @@ impl Actor {
                 }
                 self.motion.mask = !1;
                 if self.map.attribute & 4 != 0 {
-                    ctx.effects.sounds.push((self.position, 0x15));
+                    ctx.effects
+                        .sounds
+                        .push(crate::audio::EffectSound::contextual(
+                            self.position,
+                            0x15,
+                            crate::audio::SoundContext::Grapple,
+                        ));
                 }
-                ctx.effects.sounds.push((self.position, 0x18));
+                ctx.effects
+                    .sounds
+                    .push(crate::audio::EffectSound::contextual(
+                        self.position,
+                        0x18,
+                        crate::audio::SoundContext::Grapple,
+                    ));
                 Ok(Some((MOT_KAGI_PULL, true)))
             }
             MOT_KAGI_PULL => {

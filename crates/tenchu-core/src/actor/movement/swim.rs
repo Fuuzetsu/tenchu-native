@@ -56,7 +56,7 @@ impl Actor {
             MOT_SWIM
         };
         self.enter_unless_scripted(ctx, action, true);
-        ctx.effects.sounds.push((self.position, 0x16));
+        ctx.effects.sounds.push((self.position, 0x16).into());
         world.intelligence.reset_alert();
         Ok(true)
     }
@@ -85,7 +85,7 @@ impl Actor {
                     pending = Some((MOT_SWIM_EXIT, true));
                 } else if held & (LEFT | RIGHT) != 0 {
                     if self.motion.count == 1 {
-                        ctx.effects.sounds.push((self.position, 0x15));
+                        ctx.effects.sounds.push((self.position, 0x15).into());
                     }
                     self.turn_swimmer(ctx, held, false);
                 } else if held & (UP | DOWN) != 0 {
@@ -99,7 +99,7 @@ impl Actor {
             }
             MOT_SWIM_STROKE => {
                 if self.motion.count == 1 {
-                    ctx.effects.sounds.push((self.position, 0x15));
+                    ctx.effects.sounds.push((self.position, 0x15).into());
                 }
                 if held & UP != 0 {
                     if !self.swim_check(ctx, world)? {
@@ -130,7 +130,7 @@ impl Actor {
             MOT_SWIM_EXIT => {
                 if self.motion.count == 1 {
                     self.hide_body(ctx.scene, false);
-                    ctx.effects.sounds.push((self.position, 0x15));
+                    ctx.effects.sounds.push((self.position, 0x15).into());
                 } else if self.motion.count == 0 && self.motion.loops != 0 {
                     return Ok(Some((self.return_normal(ctx, world.player)?, true)));
                 } else if self.motion.count > 40 {

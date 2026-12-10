@@ -64,6 +64,7 @@ impl Audio {
             sound,
             combat: None,
             player_death: None,
+            context: None,
         };
         self.output.send(if preview {
             Command::PreviewFrom(event)
@@ -352,7 +353,7 @@ impl Audio {
         game: &Game,
         frame: Option<&crate::visuals::interpolation::Frame>,
         burning: tenchu_core::audio::BurningSound,
-        extra: impl IntoIterator<Item = (tenchu_core::math::Position, i16)>,
+        extra: impl IntoIterator<Item = tenchu_core::audio::EffectSound>,
     ) -> Result<()> {
         if !self.fast_forward {
             for mut sound in game.audio_with_burning(

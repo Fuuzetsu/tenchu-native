@@ -166,7 +166,9 @@ fn selected_hero_voice_includes_global_player_vocals() {
                     )
                     .unwrap(),
                 ] {
-                    let sounds = host.audio_with_burning(effects, None).unwrap();
+                    let sounds = host
+                        .audio_with_burning(effects.map(Into::into), None)
+                        .unwrap();
                     assert_eq!(sounds.len(), 5);
                     for (index, id) in [(0, 0x48usize), (1, 0x49), (3, 0x4c)] {
                         let bank = sounds[index]
@@ -196,7 +198,7 @@ fn selected_hero_voice_includes_global_player_vocals() {
             .unwrap();
         game.intelligence.voices = vec![game.voice_event(game.player_id, 0x48)];
         assert!(
-            game.audio_with_burning([(game.player().position, 0x4c)], None)
+            game.audio_with_burning([(game.player().position, 0x4c).into()], None)
                 .unwrap()
                 .iter()
                 .all(|s| s.bank.is_none())

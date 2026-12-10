@@ -200,7 +200,7 @@ impl Effects {
                     }
                     blood.mode = 1;
                     blood.time = (rng.next15() % 10) as i16;
-                    self.sounds.push((blood.position, 0x37));
+                    self.sounds.push((blood.position, 0x37).into());
                 } else {
                     let previous = blood.time;
                     blood.time = blood.time.wrapping_sub(1);

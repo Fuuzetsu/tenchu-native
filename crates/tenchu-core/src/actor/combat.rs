@@ -440,7 +440,7 @@ impl Actor {
         world: &mut ActionContext,
         held: u16,
     ) -> Result<Option<(i16, bool)>> {
-        if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&self.motion.action) {
+        if crate::game::moveset::stealth::attack(self.motion.action) {
             return self.imported_stealth_attack(ctx, world);
         }
         if self.motion.count == 1 {
@@ -606,7 +606,7 @@ impl Actor {
                 {
                     return Ok(None);
                 }
-                world.intelligence.action_halt = crate::ai::Halt::Running;
+                world.release_stealth_halt();
                 self.snap_attack(ctx);
                 self.motion.pose.translation[0][0] = 0;
                 self.motion.pose.translation[0][2] = 0;
@@ -778,7 +778,7 @@ impl Actor {
     }
 
     pub(super) fn sync_imported_weapon(&mut self, ctx: &Context) {
-        if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&self.motion.action) {
+        if crate::game::moveset::stealth::attack(self.motion.action) {
             return;
         }
         let holster = self

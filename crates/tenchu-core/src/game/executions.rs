@@ -1,14 +1,48 @@
+use crate::ids::*;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Animations {
+    #[default]
+    Tenchu1,
+    Tenchu2Rikimaru,
+    Tenchu2Tatsumaru,
+}
+
+impl Animations {
+    pub const ALL: [Self; 3] = [Self::Tenchu1, Self::Tenchu2Rikimaru, Self::Tenchu2Tatsumaru];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Tenchu1 => "T1 · Rikimaru / Ayame",
+            Self::Tenchu2Rikimaru => "T2 · Rikimaru / Ayame",
+            Self::Tenchu2Tatsumaru => "T2 · Tatsumaru / Ayame",
+        }
+    }
+
+    pub fn hero(self, family: i16) -> Option<i16> {
+        match self {
+            Self::Tenchu1 => None,
+            Self::Tenchu2Tatsumaru if family == 0 => Some(2),
+            _ => Some(family),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub chance: u16,
     pub variants: bool,
+    pub decapitation: u16,
+    pub animations: Animations,
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Executions {
     pub settings: Settings,
     pub attacker: Option<usize>,
+    #[serde(default)]
+    pub death_voice: bool,
 }
 
 pub fn family(kind: i16) -> Option<i16> {
@@ -56,5 +90,46 @@ pub fn install(
             }
         }
     }
+    Ok(())
+}
+
+pub fn install_imported(
+    mission: &mut tenchu_assets::stage::MissionAssets,
+    source: &crate::game::moveset::stealth::Imported,
+    hero: i16,
+) -> crate::Result<()> {
+    if !(0..3).contains(&hero) {
+        return Err("Invalid enemy execution source".into());
+    }
+    let family = if hero == 1 { 1 } else { 0 };
+    let motions = source
+        .motions
+        .iter()
+        .map(|motion| {
+            let mut motion = motion.clone();
+            motion.action = if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+                .contains(&motion.action)
+            {
+                MOT_ATTACK_ENEMY_T2 + hero * 4 + motion.action - MOT_ATTACK_IMPORTED_FRONT
+            } else {
+                MOT_DEAD_ENEMY_T2 + hero * 4 + motion.action - MOT_DEAD_IMPORTED_FRONT
+            };
+            motion
+        })
+        .collect::<Vec<_>>();
+    for character in &mut mission.characters {
+        if self::family(character.kind) == Some(family) {
+            character
+                .motions
+                .retain(|old| !motions.iter().any(|new| old.action == new.action));
+            character.motions.extend(motions.iter().cloned());
+        }
+    }
+    for clip in &source.clips {
+        if !mission.clips.iter().any(|c| c.id == clip.id) {
+            std::sync::Arc::make_mut(&mut mission.clips).push(clip.clone());
+        }
+    }
+    crate::game::moveset::stealth::install_events(mission, source, Some(hero));
     Ok(())
 }

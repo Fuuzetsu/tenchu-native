@@ -85,6 +85,14 @@ pub struct ActionContext<'a> {
 }
 
 impl ActionContext<'_> {
+    fn release_stealth_halt(&mut self) {
+        if self.intelligence.action_halt != crate::ai::Halt::StageEnd
+            || self.combat.executions.attacker.is_none() && !self.combat.executions.death_voice
+        {
+            self.intelligence.action_halt = crate::ai::Halt::Running;
+        }
+    }
+
     fn voice(&mut self, current: &Actor, ctx: &Context, actor: usize, id: i16) {
         let actor = if actor == current.id {
             current

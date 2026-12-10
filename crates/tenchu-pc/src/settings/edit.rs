@@ -56,7 +56,8 @@ impl Item {
             Self::BurningVolume => (0, 100, 5, 1),
             Self::BurningRange => (500, 30000, 500, 1),
             Self::BleedChance => (0, 100, 5, 1),
-            Self::SeverStealth
+            Self::ExecutionDecapitation
+            | Self::SeverStealth
             | Self::NativeStealthHead(_)
             | Self::SeverDive
             | Self::SeverArms

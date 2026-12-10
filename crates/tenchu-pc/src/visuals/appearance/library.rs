@@ -2,6 +2,8 @@ mod equipment;
 mod import;
 #[cfg(not(target_arch = "wasm32"))]
 mod tenchu2;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use tenchu2::load_execution_sources;
 mod voices;
 #[cfg(not(target_arch = "wasm32"))]
 pub use import::actor_behavior;

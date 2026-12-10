@@ -1765,7 +1765,8 @@ pub fn run(
     campaign.game.combat.multi_target = settings.multi_target_attacks;
     campaign.game.combat.full_enemy_melee_damage = settings.full_enemy_melee_damage;
     campaign.game.combat.back_special = settings.back_special;
-    crate::enemy_executions::configure(&mut campaign.game, &assets, settings.enemy_executions)?;
+    crate::enemy_executions::restore(&mut campaign.game, &assets, settings.enemy_executions)?;
+    settings.enemy_executions = campaign.game.combat.executions.settings;
     campaign
         .game
         .combat

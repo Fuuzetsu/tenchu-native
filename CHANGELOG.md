@@ -5,6 +5,18 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Improve optional enemy executions from behind (#82): triple the trigger range,
+  check for intervening terrain, and move the attacker into the pair while keeping
+  the player in place. Publish the victim's pose immediately, preserve the
+  game-over halt when the pair finishes, and play the player's death scream at
+  the killing blow. Add a separate 0–100% execution decapitation slider.
+- Add imported T2 enemy execution choices: Rikimaru or Tatsumaru for sword ninjas
+  and their demon counterparts, and Ayame for kunoichi and female demons. Rear-only
+  and all-direction variants are available, independently of the player's model
+  and moveset. Import your JP or EU T2 disc through the Tenchu 2 menu; T1 remains
+  the default and the fallback when that disc is unavailable. Enemy executions
+  remain off by default and graphical presets do not enable them.
+
 ## 0.42.0 — 2026-12-10
 
 - Match Modern ground blood and pools to the original red palette when combined

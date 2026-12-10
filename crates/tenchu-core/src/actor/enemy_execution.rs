@@ -43,18 +43,19 @@ impl Actor {
             || self.map.angle_high != 0
             || self.map.height != 0
             || victim.map.height != 0
+            || victim.map.vector != 0
+            || victim.map.angle_low != 0
+            || victim.map.angle_high != 0
         {
             return Ok(None);
         }
         let dx = victim.position.x.wrapping_sub(self.position.x);
         let dz = victim.position.z.wrapping_sub(self.position.z);
-        let limit = ctx.mission.characters[self.definition]
-            .width
-            .wrapping_add(1000);
+        let limit = (i32::from(ctx.mission.characters[self.definition].width) + 1000) * 3;
         if world
             .roster
             .distance(ctx.math, crate::math::Position::new(dx, 0, dz))
-            >= i32::from(limit)
+            >= limit
         {
             return Ok(None);
         }
@@ -67,22 +68,74 @@ impl Actor {
         if i32::from(attack_angle).abs() >= 1000 || i32::from(victim_angle).abs() <= 1000 {
             return Ok(None);
         }
-        let actions = if settings.variants { 3 } else { 1 };
+        let mut from = self.position;
+        from.y -= i32::from(ctx.mission.characters[self.definition].height) / 2;
+        let mut step = crate::math::Position::new(dx, 0, dz);
+        let mut count = 1;
+        while step.iter().any(|v| v.abs() > 300) {
+            step = step.map(|v| v >> 1);
+            count *= 2;
+        }
+        if terrain::passage(
+            &ctx.mission.terrain,
+            ctx.cursor,
+            from,
+            step.map(|v| v as i16).to_array(),
+            count,
+        )?
+        .is_some()
+        {
+            return Ok(None);
+        }
+        let landing = terrain::vector(
+            &ctx.mission.terrain,
+            ctx.cursor,
+            victim.position,
+            i32::from(ctx.mission.characters[self.definition].width),
+            terrain::STEP_DOWN,
+        )?;
+        if landing.height != 0
+            || landing.vector != 0
+            || landing.angle_low != 0
+            || landing.angle_high != 0
+        {
+            return Ok(None);
+        }
+        let imported = settings.animations.hero(family);
+        let actions = if settings.variants {
+            if imported.is_some() { 4 } else { 3 }
+        } else {
+            1
+        };
+        let pair = |variant| {
+            if let Some(hero) = imported {
+                let style = if settings.variants { variant } else { 1 };
+                (
+                    MOT_ATTACK_ENEMY_T2 + hero * 4 + style,
+                    MOT_DEAD_ENEMY_T2 + hero * 4 + style,
+                )
+            } else {
+                (
+                    MOT_ATTACK_STEALTH_BACK + family * 3 + variant,
+                    MOT_DEAD_STEALTH_BACK + family * 3 + variant,
+                )
+            }
+        };
+        let definition = if imported.is_some() {
+            self.definition
+        } else {
+            victim.definition
+        };
         for variant in 0..actions {
-            let attack = MOT_ATTACK_STEALTH_BACK + family * 3 + variant;
-            let death = MOT_DEAD_STEALTH_BACK + family * 3 + variant;
-            let death_clip = ctx.mission.characters[victim.definition]
-                .motions
-                .iter()
-                .find(|m| m.action == death && m.clip >= 0)
-                .or_else(|| {
-                    ctx.mission
-                        .common_motions
-                        .iter()
-                        .find(|m| m.action == death)
-                });
+            let (attack, death) = pair(variant);
             if !self.registered(ctx, attack)
-                || death_clip.is_none_or(|m| !ctx.mission.clips.iter().any(|c| c.id == m.clip))
+                || crate::motion::Motion::clip_index(
+                    death,
+                    &ctx.mission.characters[definition].motions,
+                    &ctx.mission.common_motions,
+                    &ctx.mission.clips,
+                )
+                .is_none()
             {
                 return Ok(None);
             }
@@ -91,25 +144,62 @@ impl Actor {
             return Ok(None);
         }
         let variant = if settings.variants {
-            (ctx.random.next15() % 3) as i16
+            (ctx.random.next15() % i32::from(actions)) as i16
         } else {
             0
         };
-        let offset = family * 3 + variant;
+        let (attack, death) = pair(variant);
         let victim = world.roster.get_mut(world.player);
         victim.clear_attack(ctx, 3)?;
         self.clear_attack(ctx, 3)?;
+        if imported == Some(2) {
+            self.weapons.swap(0, 2);
+            self.imported_holster = true;
+        }
         victim.rotation[1] = self.rotation[1];
-        victim.position.x = self.position.x;
-        victim.position.z = self.position.z;
+        self.position.x = victim.position.x;
+        self.position.z = victim.position.z;
+        self.previous = self.position;
+        self.map = landing;
         victim.previous = victim.position;
-        ctx.scene
-            .set_translation(victim.root_model, victim.position);
+        ctx.scene.update(self.root_model, self.root(ctx.math));
+        ctx.scene.update(victim.root_model, victim.root(ctx.math));
         victim.target = Some(self.root_model);
         victim.health = 0;
-        victim.enter(ctx, MOT_DEAD_STEALTH_BACK + offset, true);
+        victim.pad = Default::default();
+        victim.unarmed_death = false;
+        victim.enter_definition(ctx, definition, death, true, None);
+        victim.play_pose(ctx)?;
         ctx.collision.remove(ctx.scene, victim.parts[0]);
         world.combat.executions.attacker = Some(self.id);
-        Ok(Some((MOT_ATTACK_STEALTH_BACK + offset, true)))
+        world.combat.executions.death_voice = false;
+        Ok(Some((attack, true)))
+    }
+
+    pub(super) fn execution_voice(&mut self, ctx: &Context, world: &mut ActionContext) -> bool {
+        if self.id != world.player
+            || world.combat.executions.attacker.is_none()
+            || world.combat.executions.death_voice
+        {
+            return false;
+        }
+        world.combat.executions.death_voice = true;
+        world.voice(self, ctx, self.id, 8);
+        true
+    }
+
+    pub(super) fn execution_impact(
+        &mut self,
+        ctx: &mut Context,
+        world: &mut ActionContext,
+    ) -> Result<()> {
+        if !self.execution_voice(ctx, world) {
+            return Ok(());
+        }
+        let chance = world.combat.executions.settings.decapitation;
+        if chance >= 100 || chance > 0 && ctx.random.next15() % 100 < i32::from(chance) {
+            self.sever_part(ctx, world, 2)?;
+        }
+        Ok(())
     }
 }

@@ -259,6 +259,7 @@ impl Settings {
 
     pub(crate) fn validate(&mut self) {
         self.enemy_executions.chance = self.enemy_executions.chance.min(100);
+        self.enemy_executions.decapitation = self.enemy_executions.decapitation.min(100);
         self.bleeding.validate();
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));

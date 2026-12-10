@@ -967,9 +967,30 @@ impl Application {
                     ..self.settings.enemy_executions
                 })?
             }
+            Item::ExecutionAnimations => {
+                use tenchu_core::game::executions::Animations;
+                let index = Animations::ALL
+                    .iter()
+                    .position(|&s| s == self.settings.enemy_executions.animations)
+                    .unwrap_or(0);
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    animations: Animations::ALL[(index as i32 + direction)
+                        .rem_euclid(Animations::ALL.len() as i32)
+                        as usize],
+                    ..self.settings.enemy_executions
+                })?
+            }
+            Item::ExecutionDecapitation => {
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    decapitation: (i32::from(self.settings.enemy_executions.decapitation)
+                        + direction)
+                        .clamp(0, 100) as u16,
+                    ..self.settings.enemy_executions
+                })?
+            }
             Item::ExecutionVariants => {
                 self.set_enemy_executions(tenchu_core::game::executions::Settings {
-                    variants: !self.settings.enemy_executions.variants,
+                    variants: self.settings.enemy_executions.variants ^ (direction != 0),
                     ..self.settings.enemy_executions
                 })?
             }

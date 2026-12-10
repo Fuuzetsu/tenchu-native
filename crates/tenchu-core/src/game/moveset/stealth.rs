@@ -47,15 +47,14 @@ pub(crate) fn events(
     mission: &tenchu_assets::stage::MissionAssets,
     action: i16,
 ) -> Option<&[DeathEvent]> {
-    (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT)
-        .contains(&action)
-        .then(|| {
-            mission
-                .death_events
-                .get(TABLES + (action - MOT_DEAD_IMPORTED_FRONT) as usize)
-        })
-        .flatten()
-        .map(Vec::as_slice)
+    let index = if (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&action) {
+        TABLES + (action - MOT_DEAD_IMPORTED_FRONT) as usize
+    } else if (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action) {
+        TABLES + 4 + (action - MOT_DEAD_ENEMY_T2) as usize
+    } else {
+        return None;
+    };
+    mission.death_events.get(index).map(Vec::as_slice)
 }
 
 pub(crate) fn effect(event: &DeathEvent) -> Result<StealthEffect> {
@@ -75,14 +74,54 @@ pub(crate) fn effect(event: &DeathEvent) -> Result<StealthEffect> {
     })
 }
 
+pub(crate) fn attack(action: i16) -> bool {
+    (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&action)
+        || (MOT_ATTACK_ENEMY_T2..=MOT_ATTACK_ENEMY_T2_LAST).contains(&action)
+}
+
+pub(crate) fn death(action: i16) -> bool {
+    (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&action)
+        || (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action)
+}
+
+pub(crate) fn sound(action: i16, cue: i16) -> i16 {
+    let bank = if (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action) {
+        (action - MOT_DEAD_ENEMY_T2) / 4 + 1
+    } else {
+        0
+    };
+    SOUND_EVENT | bank << 8 | cue
+}
+
+pub(crate) fn sound_bank(event: i16) -> i16 {
+    let source = (event >> 8) & 0xf;
+    if source == 0 { SOUND_BANK } else { -5 - source }
+}
+
+pub(crate) fn install_events(
+    mission: &mut tenchu_assets::stage::MissionAssets,
+    source: &Imported,
+    hero: Option<i16>,
+) {
+    let bank = hero.map_or(0, |hero| hero + 1);
+    let start = TABLES + bank as usize * 4;
+    if mission.death_events.len() < start + 4 {
+        mission.death_events.resize_with(start + 4, Vec::new);
+    }
+    for (index, events) in source.events.iter().enumerate() {
+        mission.death_events[start + index] = events.iter().copied().map(stored).collect();
+    }
+    Arc::make_mut(&mut mission.moveset_voices)
+        .insert(sound_bank(SOUND_EVENT | bank << 8), source.sound.clone());
+}
+
 impl Game {
     pub fn imported_kill_active(&self) -> bool {
         (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
             .contains(&self.player().motion.action)
             || self.roster.order.iter().any(|&id| {
                 let actor = self.roster.get(id);
-                (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&actor.motion.action)
-                    && actor.motion.loops >= 0
+                death(actor.motion.action) && actor.motion.loops >= 0
             })
     }
 
@@ -135,13 +174,7 @@ impl Game {
                     Arc::make_mut(&mut self.mission.clips).push(clip.clone());
                 }
             }
-            self.mission.death_events.resize_with(TABLES + 4, Vec::new);
-            for (index, events) in source.events.iter().enumerate() {
-                self.mission.death_events[TABLES + index] =
-                    events.iter().copied().map(stored).collect();
-            }
-            Arc::make_mut(&mut self.mission.moveset_voices)
-                .insert(SOUND_BANK, source.sound.clone());
+            install_events(&mut self.mission, source, None);
         }
         self.roster.get_mut(self.player_id).definition = index;
         Ok(true)

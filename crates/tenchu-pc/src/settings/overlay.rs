@@ -692,6 +692,10 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::ExecutionAnimations => tenchu_core::game::executions::Animations::ALL
+            .map(|s| s.name().into())
+            .into(),
+        Item::ExecutionVariants => strings(&["Rear only", "All directions"]),
         Item::Tenchu2Difficulty => strings(&["Easy", "Normal", "Hard"]),
         Item::Tenchu2Cinematics => strings(&["Japanese · Original", "English · Europe"]),
         Item::HeadRest => tenchu_core::game::dismemberment::HeadRest::ALL

@@ -111,3 +111,10 @@ impl Library {
         Ok(())
     }
 }
+
+pub(crate) fn load_execution_sources(
+    disc: &tenchu_assets::disc::Disc<impl ReadAt>,
+) -> Result<BTreeMap<i16, tenchu_core::game::moveset::stealth::Imported>> {
+    let registry = tenchu_assets::tenchu2::registry::Registry::load(disc)?;
+    moveset::stealth::load(disc, &registry)
+}

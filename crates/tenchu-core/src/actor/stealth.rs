@@ -45,7 +45,7 @@ impl Actor {
             return Ok(None);
         }
         self.imported_stealth_grip(ctx, world, false);
-        world.intelligence.action_halt = crate::ai::Halt::Running;
+        world.release_stealth_halt();
         self.snap_attack(ctx);
         self.motion.pose.translation[0][0] = 0;
         self.motion.pose.translation[0][2] = 0;
@@ -81,7 +81,7 @@ impl Actor {
         id: u8,
     ) {
         let cue = if id >= 16 {
-            stealth::SOUND_EVENT | i16::from(id)
+            stealth::sound(self.motion.action, i16::from(id))
         } else {
             // T2 vocal slots mapped to the host's equivalent actor cues.
             i16::from(match id {
@@ -93,11 +93,22 @@ impl Actor {
                 11 => 10,
                 12 => 11,
                 13 => 6,
+                14 | 15
+                    if self.id == world.player && world.combat.executions.attacker.is_some() =>
+                {
+                    7
+                }
                 14 | 15 => 8,
                 id => id,
             })
         };
-        world.voice(self, ctx, if player { world.player } else { self.id }, cue);
+        let attacker = world
+            .combat
+            .executions
+            .attacker
+            .filter(|_| self.id == world.player)
+            .unwrap_or(world.player);
+        world.voice(self, ctx, if player { attacker } else { self.id }, cue);
     }
 
     pub(super) fn imported_stealth_death(
@@ -105,29 +116,64 @@ impl Actor {
         ctx: &mut Context,
         world: &mut ActionContext,
     ) -> Result<Option<(i16, bool)>> {
-        let player = world.roster.get(world.player);
+        let attacker = world
+            .combat
+            .executions
+            .attacker
+            .filter(|_| self.id == world.player)
+            .unwrap_or(world.player);
+        let player = world.roster.get(attacker);
         if player.target != Some(self.root_model)
             || self.position.y != player.position.y
             || player.health <= 0
             || matches!(player.status, State::Damaged | State::Dead)
         {
             self.target = None;
-            self.motion.mask = 0x7fff;
+            self.motion.mask = if self.severed.is_some() {
+                self.motion.mask | 1
+            } else {
+                0x7fff
+            };
             self.position.y = self.position.y.wrapping_sub(1);
-            world.intelligence.action_halt = crate::ai::Halt::Running;
+            world.release_stealth_halt();
             return Ok(Some((MOT_DEAD, true)));
         }
         if self.motion.loops > 0 {
             self.motion.loops = -1;
-            self.motion.mask = 0x7fff;
+            self.motion.mask = if self.severed.is_some() {
+                self.motion.mask | 1
+            } else {
+                0x7fff
+            };
             self.velocity[0] = 0;
             self.velocity[2] = 0;
             self.attribute &= !ATTR_SEARCH;
             ctx.collision.remove(ctx.scene, self.parts[0]);
-            world.items.drop_inventory(self, world.roster, ctx)?;
-            world.intelligence.action_halt = crate::ai::Halt::Running;
+            if self.id == world.player {
+                self.execution_impact(ctx, world)?;
+                world.combat.executions.attacker = None;
+            } else {
+                world.items.drop_inventory(self, world.roster, ctx)?;
+            }
+            self.settle_severed(ctx, world.combat.dismemberment.head_rest)?;
+            world.release_stealth_halt();
             ctx.camera.snap_pending = true;
             return Ok(None);
+        }
+        self.advance_severed(ctx, world)?;
+        let events = stealth::events(ctx.mission, self.motion.action)
+            .ok_or("Missing imported stealth events")?;
+        let impact = events
+            .iter()
+            .filter_map(|event| match stealth::effect(event).ok()? {
+                StealthEffect::Blood { .. } | StealthEffect::AttackerCue(12..=15) => {
+                    Some(event.frame)
+                }
+                _ => None,
+            })
+            .max();
+        if impact == Some(self.motion.count) {
+            self.execution_impact(ctx, world)?;
         }
         let event = stealth::events(ctx.mission, self.motion.action)
             .ok_or("Missing imported stealth events")?
@@ -143,7 +189,12 @@ impl Actor {
                 self.imported_stealth_voice(ctx, world, true, id)
             }
             Some(StealthEffect::AttackerCue(id)) => {
-                world.voice(self, ctx, self.id, stealth::SOUND_EVENT | i16::from(id));
+                world.voice(
+                    self,
+                    ctx,
+                    self.id,
+                    stealth::sound(self.motion.action, i16::from(id)),
+                );
                 let pulse = match id {
                     12 | 14 => Some((4, 1)),
                     13 => Some((3, 2)),
@@ -176,11 +227,27 @@ impl Actor {
             }
             Some(effect @ (StealthEffect::HoldWeapon | StealthEffect::ReleaseWeapon)) => {
                 let hold = effect == StealthEffect::HoldWeapon;
-                let player = world.roster.get_mut(world.player);
+                let hold = if (MOT_DEAD_ENEMY_T2 + 8..=MOT_DEAD_ENEMY_T2_LAST)
+                    .contains(&self.motion.action)
+                {
+                    !hold
+                } else {
+                    hold
+                };
+                let player = world.roster.get_mut(attacker);
                 if player.imported_holster != hold {
                     player.weapons.swap(0, 2);
                     player.imported_holster = hold;
-                    world.voice(self, ctx, world.player, if hold { 0 } else { 1 });
+                    world.voice(
+                        self,
+                        ctx,
+                        attacker,
+                        if effect == StealthEffect::HoldWeapon {
+                            0
+                        } else {
+                            1
+                        },
+                    );
                 }
             }
             Some(StealthEffect::FreezeRoot) => {

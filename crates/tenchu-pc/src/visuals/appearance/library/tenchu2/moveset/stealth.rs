@@ -5,7 +5,7 @@ use tenchu_assets::audio::{
 };
 use tenchu_core::game::moveset::stealth::Imported;
 
-pub(super) fn load(
+pub(crate) fn load(
     disc: &Disc<impl ReadAt>,
     registry: &Registry,
 ) -> Result<BTreeMap<i16, Imported>> {

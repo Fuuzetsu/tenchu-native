@@ -367,9 +367,19 @@ fn imported_paired_kills_restore_and_interrupt() {
         library.apply_player(&mut game, &settings).unwrap();
         let original_slots = slots(&game);
         game.step(SQUARE).unwrap();
-        while game.roster.get(victim).motion.count < checkpoint {
+        for _ in 0..600 {
+            if game.roster.get(victim).motion.count >= checkpoint {
+                break;
+            }
             game.step(0).unwrap();
         }
+        assert!(
+            game.roster.get(victim).motion.count >= checkpoint,
+            "checkpoint {checkpoint} for hero {hero}, weapon {weapon}: attacker {:#x}, victim {:#x}, frame {}",
+            game.player().motion.action,
+            game.roster.get(victim).motion.action,
+            game.roster.get(victim).motion.count
+        );
         let bytes = crate::savestate::encode(&game).unwrap();
         let mut save: Game = crate::savestate::decode(&bytes).unwrap();
         let mut recorder = crate::rewind::Recorder::default();
@@ -386,6 +396,12 @@ fn imported_paired_kills_restore_and_interrupt() {
         assert!(library.apply_player(&mut game, &changed).is_err());
         assert_eq!(crate::savestate::encode(&game).unwrap(), bytes);
         let graphics = Graphics::default();
+        let models = ["", settings.moveset_model.as_str()].map(|body| {
+            Models::build(&game.mission, &pack, &graphics)
+                .unwrap()
+                .with_player(&game, body, &pack, &pack, &graphics, Some(&library))
+                .unwrap()
+        });
         let mut history = History::default();
         history.reset(&game);
         for tick in 0..350 {
@@ -395,14 +411,10 @@ fn imported_paired_kills_restore_and_interrupt() {
             history.tick(&game);
             if tick % 7 == 0 {
                 let before = crate::savestate::encode(&game).unwrap();
-                for body in ["", settings.moveset_model.as_str()] {
-                    let models = Models::build(&game.mission, &pack, &graphics)
-                        .unwrap()
-                        .with_player(&game, body, &pack, &pack, &graphics, Some(&library))
-                        .unwrap();
+                for models in &models {
                     for alpha in [0.0, 0.5, 1.0] {
                         let frame = history.sample(game.tick, alpha);
-                        assert!(!parts(&game, &models, frame.as_ref()).is_empty());
+                        assert!(!parts(&game, models, frame.as_ref()).is_empty());
                     }
                 }
                 assert_eq!(crate::savestate::encode(&game).unwrap(), before);

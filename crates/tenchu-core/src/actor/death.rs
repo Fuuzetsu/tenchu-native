@@ -99,18 +99,18 @@ impl Actor {
                     || a.position.y != self.position.y
                     || matches!(a.status, State::Damaged | State::Dead)
             }) {
+                self.execution_voice(ctx, world);
                 world.combat.executions.attacker = None;
-                world.intelligence.action_halt = crate::ai::Halt::Running;
+                world.release_stealth_halt();
                 self.target = None;
+                self.motion.mask |= 1;
                 return Ok(Some((MOT_DEAD, true)));
             }
         }
         if ctx.scene.models[self.parts[0]].conflict.is_none() && self.motion.loops < 0 {
             return Ok(None);
         }
-        if (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&self.motion.action)
-            && self.motion.loops >= 0
-        {
+        if crate::game::moveset::stealth::death(self.motion.action) && self.motion.loops >= 0 {
             return self.imported_stealth_death(ctx, world);
         }
         self.advance_severed(ctx, world)?;
@@ -138,7 +138,7 @@ impl Actor {
                     }
                 }
                 if self.motion.action >= MOT_DEAD_STEALTH_BACK {
-                    world.intelligence.action_halt = crate::ai::Halt::Running;
+                    world.release_stealth_halt();
                     ctx.camera.snap_pending = true;
                     if self.id == world.player {
                         world.combat.executions.attacker = None;
@@ -216,9 +216,18 @@ impl Actor {
                 let event = events
                     .iter()
                     .find(|e| e.action == 4 || e.frame == self.motion.count)
+                    .cloned()
                     .ok_or("Unterminated death event table")?;
                 if self.motion.count < event.frame {
                     return Ok(None);
+                }
+                let final_impact = events
+                    .iter()
+                    .rev()
+                    .find(|e| e.action == 2 || e.action == 1 && e.payload[0] == 0x38)
+                    .map(|e| e.frame);
+                if final_impact == Some(self.motion.count) {
+                    self.execution_impact(ctx, world)?;
                 }
                 match event.action {
                     0 => world.voice(
@@ -251,7 +260,8 @@ impl Actor {
                     }
                     _ => return Err("Unknown death event action".into()),
                 }
-                if dismemberment.enabled
+                if self.id != world.player
+                    && dismemberment.enabled
                     && matches!(
                         (self.motion.action, self.motion.count),
                         (MOT_DEAD_STEALTH_BACK, 68) | (MOT_DEAD_STEALTH_BACK_AYAME, 36)

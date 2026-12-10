@@ -49,6 +49,8 @@ pub enum Item {
     CorpseDragging,
     EnemyExecutions,
     ExecutionVariants,
+    ExecutionDecapitation,
+    ExecutionAnimations,
     NativeStealthTerrain,
     GuardDraw,
     UnarmedGuard,
@@ -536,18 +538,30 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::EnemyExecutions,
                 "Enemy executions from behind",
                 format!("{}%", s.enemy_executions.chance),
-                "T1 gameplay option, off by default. Katana ninjas and kunoichi in missions 2/9 can execute you on their next attack from behind, at source stealth range on flat ground. Uses existing T1 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
+                "T1 gameplay option, off by default. Katana ninjas and kunoichi in missions 2/9 can execute you on their next attack from behind, within melee range (three times the original limit) on unobstructed flat ground. Uses existing T1 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
             ),
             (
                 Item::ExecutionVariants,
                 "Enemy execution variants",
                 if s.enemy_executions.variants {
-                    "All three"
+                    "All directions"
                 } else {
                     "Rear only"
                 }
                 .into(),
-                "Choose the matching Rikimaru/Ayame rear execution, or select among all three source pairs using gameplay RNG. Does not change player execution selection.",
+                "Use the matching rear execution, or choose among all available pairs using gameplay RNG (three in T1, four in T2). Every variant still requires an attack from behind. Does not change player execution selection.",
+            ),
+            (
+                Item::ExecutionAnimations,
+                "Enemy execution animations",
+                s.enemy_executions.animations.name().into(),
+                "Choose T1 pairs, or import T2 Rikimaru/Tatsumaru pairs for katana ninjas and T2 Ayame pairs for kunoichi. T2 choices require your Japan or Europe disc imported in the Tenchu 2 menu. Player models and movesets stay independently selectable.",
+            ),
+            (
+                Item::ExecutionDecapitation,
+                "Enemy execution decapitation",
+                format!("{}%", s.enemy_executions.decapitation),
+                "Chance of losing your head at the execution's killing blow. Independent of ordinary player dismemberment and Persistent Effects; 0% keeps the head attached. Applies only when an enemy executes you.",
             ),
             (
                 Item::BehaviorProfiles,

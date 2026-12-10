@@ -120,11 +120,12 @@ impl Application {
         }
         if !inspection {
             self.load_enemy_replacements()?;
-            crate::enemy_executions::configure(
+            crate::enemy_executions::restore(
                 &mut self.campaign.game,
                 &self.assets,
                 self.settings.enemy_executions,
             )?;
+            self.settings.enemy_executions = self.campaign.game.combat.executions.settings;
             if self.campaign.randomized.is_none() {
                 self.campaign.game.intelligence.sight_percent = self.settings.sight_percent;
                 self.settings

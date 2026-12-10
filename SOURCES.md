@@ -5081,3 +5081,34 @@ Automatic mixed-style matching reuses the source red without changing original
 quads or their blending, and retains Modern-only output. Explicit prior/custom
 palette choices remain available. This is a new presentation option, not source
 gameplay or a retail color-management algorithm. No palette image is bundled.
+
+## Enemy execution feedback follow-up (2026-12-11, #82)
+
+The opt-in T1 trigger still uses the scalar facing and grounded-state predicates
+from `src/main.exe/MOTION.C` in `../tenchu-decomp` (also checked against the
+read-only glitch-research copy). Its distance is intentionally tripled at the
+user's request; the existing terrain passage query rejects intervening walls.
+The attacker now joins the victim's origin, and the existing pose publisher
+samples the victim immediately. The viewer's `src/motion.rs` confirms the same
+root/bone mapping; no viewer code was imported. `game/events.rs::death_wait`
+sets StageEnd, which optional pair completion must preserve. Source default
+execution behavior and RNG remain unchanged when enemy executions are off.
+
+T2 enemy pairs reuse the existing JP/EU 30 Hz importer described above, including
+`datamng.bin/stealth_events.c` and `shared/actor_death.inc` from
+`../tenchu-2-decomp`. Enemy registrations occupy attack actions 0x730–0x73b and
+victim actions 0x1120–0x112b, with separate event tables and voice-bank slots
+(-6 through -8); the player's imported pairs and unarmed fallback remain separate.
+Attacker references, grip changes, interruption and finish handling now support
+an enemy attacker and player victim. Sword enemies begin Tatsumaru pairs with
+the blade stowed; his hold/release events draw/stow it, then restore the enemy's
+original grip. This accounts for the source hero's unarmed starting posture.
+The player's final scream and optional head removal occur once at the final source impact cue, independently of NPC
+pain grunts and ordinary player dismemberment. No PS2 AI, disc data or other
+copyrighted assets are included in Git.
+
+Verified read-only source hashes for this follow-up: T1 `MOTION.C` in both
+references `7d5cddc279921e20a9e1e0066370d08b1f0dd8e81a2b047d46e0995ef5df7a82`;
+T2 `stealth_events.c` `de7f1b4aba82f30048bc1631fb1397737bc98274fa102d3d2ca56f0eadcbc02e`
+and `actor_death.inc` `091cb7d93eae9393b697cc809d84050330d82e12f738e44ac1cbcdac774bda51`;
+viewer `motion.rs` `124849546ac1135c963f6e9cd6c1e2077d06b2aecc6315d9a3c491ca411949a7`.

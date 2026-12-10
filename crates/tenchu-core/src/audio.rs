@@ -183,6 +183,8 @@ impl Voice {
             combat: None,
             context: if (crate::ids::MOT_ATTACK_STEALTH_BACK..=0x71f).contains(&actor.motion.action)
                 || (crate::ids::MOT_DEAD_STEALTH_BACK..=0x111f).contains(&actor.motion.action)
+                || crate::game::moveset::stealth::attack(actor.motion.action)
+                || crate::game::moveset::stealth::death(actor.motion.action)
             {
                 Some(SoundContext::StealthKill)
             } else {
@@ -253,14 +255,14 @@ impl Game {
                 if let Some(sound) = override_listener.unwrap_or(event.listener).sound(
                     &self.math,
                     (event.actor != self.player_id).then_some(event.position),
-                    event.id & !crate::game::moveset::stealth::SOUND_EVENT,
+                    event.id & 0xff,
                 )? {
                     sounds.push(Sourced {
                         sound,
                         bank: self
                             .mission
                             .moveset_voices
-                            .get(&crate::game::moveset::stealth::SOUND_BANK)
+                            .get(&crate::game::moveset::stealth::sound_bank(event.id))
                             .map(|v| v.bank.clone()),
                         combat: None,
                         player_death: None,

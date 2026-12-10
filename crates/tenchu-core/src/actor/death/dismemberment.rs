@@ -12,7 +12,7 @@ impl Actor {
         }
     }
 
-    pub(super) fn sever_part(
+    pub(in crate::actor) fn sever_part(
         &mut self,
         ctx: &mut Context,
         world: &ActionContext,
@@ -20,7 +20,7 @@ impl Actor {
     ) -> Result<()> {
         if self.severed.is_some()
             || if self.id == world.player {
-                !world.combat.dismemberment.player
+                !world.combat.dismemberment.player && world.combat.executions.attacker.is_none()
             } else {
                 self.kind & 0xf0 == 0x80 && self.kind != 0x8f
             }
@@ -63,7 +63,7 @@ impl Actor {
         Ok(())
     }
 
-    pub(super) fn advance_severed(
+    pub(in crate::actor) fn advance_severed(
         &mut self,
         ctx: &mut Context,
         world: &mut ActionContext,
@@ -149,7 +149,7 @@ impl Actor {
         Ok(())
     }
 
-    pub(super) fn settle_severed(
+    pub(in crate::actor) fn settle_severed(
         &mut self,
         ctx: &mut Context,
         head_rest: crate::game::dismemberment::HeadRest,

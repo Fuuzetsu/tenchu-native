@@ -775,6 +775,7 @@ fn combat_settings_apply_and_reset() {
         Item::CorpseDragging,
         Item::EnemyExecutions,
         Item::ExecutionVariants,
+        Item::ExecutionDecapitation,
         Item::AttackAssist,
         Item::BehaviorProfiles,
         Item::BehaviorShuriken,
@@ -799,6 +800,9 @@ fn combat_settings_apply_and_reset() {
             Item::CorpseDragging => app.campaign.game.combat.dragging.enabled,
             Item::EnemyExecutions => app.campaign.game.combat.executions.settings.chance > 0,
             Item::ExecutionVariants => app.campaign.game.combat.executions.settings.variants,
+            Item::ExecutionDecapitation => {
+                app.campaign.game.combat.executions.settings.decapitation > 0
+            }
             Item::BehaviorProfiles => app.campaign.game.intelligence.profiles.enabled,
             Item::BehaviorShuriken => app.campaign.game.intelligence.profiles.watchman_shuriken,
             Item::QuickShurikenDodge => app.campaign.game.intelligence.quick_shuriken_dodge,
@@ -822,6 +826,7 @@ fn combat_settings_apply_and_reset() {
             Item::CorpseDragging => settings.corpse_dragging,
             Item::EnemyExecutions => settings.enemy_executions.chance > 0,
             Item::ExecutionVariants => settings.enemy_executions.variants,
+            Item::ExecutionDecapitation => settings.enemy_executions.decapitation > 0,
             Item::BehaviorProfiles => settings.behavior_profiles.enabled,
             Item::BehaviorShuriken => settings.behavior_profiles.watchman_shuriken,
             Item::QuickShurikenDodge => settings.quick_shuriken_dodge,
@@ -835,10 +840,11 @@ fn combat_settings_apply_and_reset() {
             _ => settings.multi_target_attacks,
         };
         let mut app = application(Options::default());
-        if item == Item::ExecutionVariants {
+        if matches!(item, Item::ExecutionVariants | Item::ExecutionDecapitation) {
             app.set_enemy_executions(tenchu_core::game::executions::Settings {
                 chance: 100,
                 variants: false,
+                ..Default::default()
             })
             .unwrap();
         }
@@ -1017,4 +1023,42 @@ fn report_dialog_holds_gameplay_without_blocking_event_processing() {
     app.advance_simulation(Duration::from_secs(1));
     assert!(crate::session::tests::state(&app.campaign.game) == before);
     assert!(!app.debug.frame_step);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; enemy execution controls retain independent preferences and reset only the selected row"]
+fn enemy_execution_controls_keep_independent_preferences() {
+    use tenchu_core::game::executions::{Animations, Settings as Executions};
+    let mut app = application(Options::default());
+    app.set_enemy_executions(Executions {
+        variants: true,
+        decapitation: 65,
+        ..Default::default()
+    })
+    .unwrap();
+    app.apply_item(Item::ExecutionAnimations, 2).unwrap();
+    assert_eq!(
+        app.settings.enemy_executions.animations,
+        Animations::Tenchu2Tatsumaru
+    );
+    app.apply_item(Item::ExecutionVariants, 0).unwrap();
+    assert!(app.settings.enemy_executions.variants);
+    let saved: Settings =
+        serde_json::from_slice(&serde_json::to_vec(&app.settings).unwrap()).unwrap();
+    assert_eq!(saved.enemy_executions, app.settings.enemy_executions);
+    app.reset_item(Item::ExecutionAnimations).unwrap();
+    assert_eq!(
+        app.settings.enemy_executions.animations,
+        Animations::Tenchu1
+    );
+    assert_eq!(app.settings.enemy_executions.decapitation, 65);
+    assert!(app.settings.enemy_executions.variants);
+    app.reset_item(Item::ExecutionDecapitation).unwrap();
+    assert_eq!(app.settings.enemy_executions.decapitation, 0);
+    assert!(app.settings.enemy_executions.variants);
+    app.apply_item(Item::ExecutionDecapitation, 1).unwrap();
+    assert_eq!(app.settings.enemy_executions.decapitation, 1);
+    app.reset_item(Item::ExecutionDecapitation).unwrap();
+    app.reset_item(Item::ExecutionVariants).unwrap();
+    assert_eq!(app.settings.enemy_executions, Executions::default());
 }

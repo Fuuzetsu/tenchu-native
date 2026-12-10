@@ -11,7 +11,7 @@ use tenchu_assets::{
 use tenchu_core::{game::moveset::Imported, ids::*};
 
 use tenchu_core::game::moveset::T2_ACTIONS as ACTIONS;
-mod stealth;
+pub(super) mod stealth;
 
 pub fn hero(name: &str) -> Option<i16> {
     match name {

@@ -5043,3 +5043,9 @@ channel, clamps to 0xf7 in GAME.EXE, and restores the saved dry tables on exit.
 The renderer now applies this palette to native T2 model shade indices, bypassing
 the dry terrain cache while submerged. No disc assets or sibling files imported.
 These fixes do not claim new geometry, opacity or whole-game/ordinary-play parity.
+
+The T1 mission replacement editor reuses this repository's randomizer import
+path (`visuals/appearance/library/import.rs`) and scalar `Game::replace_actor`.
+Original previews reuse the existing model gallery. Dormant location previews
+read Gaisen `ActorCommand::Activate` placements and the same floor lookup as
+`game/cinematic.rs`; they do not advance the script or mutate actor state.

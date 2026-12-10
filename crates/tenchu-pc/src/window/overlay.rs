@@ -544,6 +544,19 @@ impl super::Application {
             self.menu.notice = error;
         }
         self.menu.player_models.clone_from(&view.player_models);
+        self.menu.enemy_replacements.mission = self
+            .campaign
+            .stages
+            .iter()
+            .find(|s| s.id == self.campaign.game.mission.stage.id)
+            .map_or(self.campaign.options.mission, |s| s.order as usize);
+        self.menu.enemy_replacements.allowed = self.campaign.playing()
+            && self.campaign.game.trial.is_none()
+            && self.campaign.sandbox.is_none()
+            && self.campaign.randomized.is_none()
+            && self.demo.is_none()
+            && self.studio_previous.is_none()
+            && self.benchmarks.run.is_none();
         if self.menu.moveset_models.is_empty()
             && let Some(library) = &view.model_library
         {
@@ -722,6 +735,7 @@ impl super::Application {
                     | Edit::ImportRewind
             );
             let result = match edit {
+                Edit::EnemyReplacements(event) => self.replacement_action(event),
                 Edit::CombatSound(event) => {
                     self.menu
                         .combat_sounds

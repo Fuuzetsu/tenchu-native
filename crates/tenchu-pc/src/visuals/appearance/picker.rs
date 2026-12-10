@@ -28,6 +28,7 @@ pub struct Picker {
     selection: Option<String>,
     original_model: Option<String>,
     previews: BTreeMap<String, Result<Preview>>,
+    thumbnails: BTreeMap<String, Result<Thumbnail>>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -342,10 +343,39 @@ impl Preview {
 impl Picker {
     pub fn clear(&mut self) {
         self.previews.clear();
+        self.thumbnails.clear();
     }
 }
 
 impl State<'_> {
+    pub(crate) fn preview(&mut self, ui: &mut egui::Ui, id: &str, size: egui::Vec2) {
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        if !ui.is_rect_visible(rect) {
+            return;
+        }
+        ui.painter()
+            .rect_filled(rect, 4.0, egui::Color32::from_rgb(24, 29, 35));
+        if !self.picker.thumbnails.contains_key(id) {
+            if self.picker.thumbnails.len() >= 16 {
+                self.picker.thumbnails.clear();
+            }
+            let preview = Preview::new(id, self).map(|p| p.thumbnail(ui.ctx(), self.game));
+            self.picker.thumbnails.insert(id.to_owned(), preview);
+        }
+        match &self.picker.thumbnails[id] {
+            Ok(thumbnail) => thumbnail.paint(ui.painter(), rect),
+            Err(error) => {
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    error,
+                    egui::FontId::proportional(11.0),
+                    egui::Color32::LIGHT_RED,
+                );
+            }
+        }
+    }
+
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,

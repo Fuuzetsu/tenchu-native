@@ -8,6 +8,15 @@ pub(super) fn show(
     runtime: Runtime,
     edits: &mut Vec<Edit>,
 ) {
+    if runtime != Runtime::Tenchu2 {
+        if ui.button("Mission enemy replacements…").clicked() {
+            menu.enemy_replacements.open = true;
+        }
+        ui.weak(
+            "Choose each enemy or boss, preview both models, and save a lineup for this mission.",
+        );
+        ui.separator();
+    }
     ui.collapsing("Place / edit mission actors", |ui| {
         ui.weak(if runtime == Runtime::Tenchu2 {
             "Changes last until retry or the next area. Story actors and mission targets are protected."

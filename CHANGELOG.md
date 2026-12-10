@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add saved T1 **Mission enemy replacements** under Teleport / actor. Choose
+  each enemy or boss, compare original/replacement models, search by name or
+  actor number, and inspect current or scripted entry locations. Apply by
+  restarting with current equipment; choices persist per mission, protagonist
+  and layout and are restored on retry. Randomizer lineups can be inspected
+  and copied into a draft. Story identity, patrols and dormant activation remain.
+
 - Add optional stars, mountain/forest/coastal backdrops and PNG panorama import
   under Time of day. Brightness, density, rotation and horizon height are
   adjustable. Imported images survive preset changes. All presets leave the

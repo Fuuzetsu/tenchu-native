@@ -391,6 +391,7 @@ pub struct Row {
 
 #[derive(Default)]
 pub struct Menu {
+    pub enemy_replacements: crate::enemy_replacements::Editor,
     pub(crate) combat_sounds: crate::audio::replacements::Editor,
     pub weather_preview_seconds: u16,
     pub campaigns: crate::campaign_saves::Manager,

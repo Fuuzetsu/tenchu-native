@@ -119,6 +119,7 @@ impl Application {
             frontend.leave();
         }
         if !inspection {
+            self.load_enemy_replacements()?;
             if self.campaign.randomized.is_none() {
                 self.campaign.game.intelligence.sight_percent = self.settings.sight_percent;
                 self.settings

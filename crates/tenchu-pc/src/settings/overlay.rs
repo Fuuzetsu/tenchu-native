@@ -12,6 +12,7 @@ use egui::{Color32, RichText, Ui};
 pub use super::edit::Preference;
 
 pub enum Edit {
+    EnemyReplacements(crate::enemy_replacements::Event),
     CombatSound(crate::audio::replacements::Event),
     WeatherPreview(u16),
     Campaign(u64),
@@ -97,6 +98,17 @@ pub fn show(
                 .into_iter()
                 .map(Edit::CombatSound),
         );
+        return edits;
+    }
+    if menu.enemy_replacements.open && runtime != Runtime::Tenchu2 {
+        if let Some(models) = &mut models {
+            edits.extend(menu.enemy_replacements.show(
+                ctx,
+                models,
+                &settings.enemy_replacements,
+                &menu.notice,
+            ));
+        }
         return edits;
     }
     if menu.model_picker && runtime.unavailable(Item::PlayerModel).is_none() {

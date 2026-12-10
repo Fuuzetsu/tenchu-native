@@ -2681,3 +2681,24 @@ Existing bindings work with either backend and keyboard shortcuts remain active.
 Android uses **Android (native)** in this panel, with device/button/axis diagnostics
 and the same binding editor; its physical-device acceptance is still open.
 See [controller setup and the reporting checklist](controllers.md).
+
+### Mission enemy replacements
+
+During a regular T1 mission, open **F1 → Teleport / actor → Mission enemy
+replacements**. Each row identifies the original actor by name and number.
+Hover a row for its original model; select it to compare both models and choose
+a replacement. **View location** pauses and focuses the camera without moving
+the player. Dormant story actors use their first scripted entry position.
+Press F1 to return to the table, or use **Return camera**.
+
+**Save and restart mission** uses the current equipment and saves the lineup
+for that mission, protagonist and layout. Retry reapplies it. Boss replacements
+keep script identity and dormant activation, but use the chosen character's
+moves, health and voice. **Restore all originals** followed by Save removes the
+overrides. Changes are separate from graphics presets and disable retail input
+recording. TRIAL, Studio, demos and native T2 do not apply these tables.
+
+Randomizer missions expose their original and currently loaded models in the
+same table. **Use current lineup** copies those models into a draft; apply it
+when back in the matching regular campaign mission. New randomizer runs remain
+controlled by their seed document.

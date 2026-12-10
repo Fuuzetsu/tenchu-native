@@ -688,6 +688,9 @@ impl Menu {
             return;
         }
         let result = match edit {
+            Edit::EnemyReplacements(_) => {
+                Err("Mission enemy replacement tables currently support T1 campaigns".into())
+            }
             Edit::CombatSound(event) => {
                 action.combat_sound = Some(event);
                 Ok(())

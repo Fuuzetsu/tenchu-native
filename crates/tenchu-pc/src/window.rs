@@ -5,6 +5,7 @@ mod behavior;
 pub mod benchmark;
 mod demo;
 mod diagnostics;
+mod enemy_replacements;
 mod frontend;
 mod navigation;
 pub(crate) mod overlay;
@@ -484,6 +485,11 @@ impl Application {
             && !self.settings.back_special
             && !self.settings.corpse_dragging
             && !self.settings.model_moveset
+            && self
+                .settings
+                .enemy_replacements
+                .get(&crate::enemy_replacements::key(&self.campaign.game))
+                .is_none_or(|v| v.is_empty())
             && matches!(action, Action::Confirm)
             && let Screen::Inventory(loadout) = &self.campaign.screen
         {

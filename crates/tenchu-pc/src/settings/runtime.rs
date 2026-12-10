@@ -330,6 +330,9 @@ impl Runtime {
             _ if self == Self::Gaisen => None,
             Edit::Preference(change) => change.capability().and_then(|item| self.unavailable(item)),
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
+            Edit::EnemyReplacements(_) => {
+                Some("Enemy replacement tables currently support T1 campaigns")
+            }
             Edit::Coordinate(axis, _) => self.unavailable(Item::Target(*axis)),
             Edit::Benchmark | Edit::WeatherPreview(_) => None,
             Edit::Diagnostics | Edit::CombatSound(_) => None,

@@ -42,6 +42,7 @@ pub use store::Store;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub enemy_replacements: crate::enemy_replacements::Saved,
     pub check_for_updates: bool,
     pub touch: crate::touch::Settings,
     pub show_fps: bool,
@@ -112,6 +113,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            enemy_replacements: Default::default(),
             check_for_updates: true,
             touch: Default::default(),
             show_fps: false,

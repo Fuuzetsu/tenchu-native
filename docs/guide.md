@@ -1290,7 +1290,8 @@ sky. Backdrops sit behind authored scenery and do not add collision or repair
 missing stage surfaces. Rotation and horizon height adjust the composition.
 
 Use **Import panorama PNG…** for a seamless equirectangular image, ideally 2:1,
-up to 2048 × 2048 pixels and 8 MiB. Transparent areas reveal the sky. The image
+up to 2048 × 2048 pixels and 8 MiB (1 MiB in browsers to leave room for saved
+preferences). Transparent areas reveal the sky. The image
 is stored in preferences and survives switching presets; choose **My panorama**
 to show it again. **Remove imported image** discards it. Imports are supported
 on desktop, Android and browser builds.

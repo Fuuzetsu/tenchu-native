@@ -27,7 +27,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Add optional stars, mountain/forest/coastal backdrops and PNG panorama import
   under Time of day. Brightness, density, rotation and horizon height are
   adjustable. Imported images survive preset changes. All presets leave the
-  additions off; the new “Stars beyond the rooftops” demo previews them.
+  additions off; the new “Stars beyond the rooftops” demo previews them. Imports
+  allow up to 8 MiB on desktop/Android and 1 MiB in browsers.
 
 - Fix T2 grapple ropes looping behind the player during ascent. Both Original
   and detailed ropes now switch from the flight trail to the source straight

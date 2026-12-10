@@ -5,7 +5,11 @@ use crate::{
 use std::sync::{Arc, Mutex};
 use tenchu_assets::Result;
 
-pub const LIMIT: usize = 8 * 1024 * 1024;
+pub const LIMIT: usize = if cfg!(target_arch = "wasm32") {
+    1024 * 1024
+} else {
+    8 * 1024 * 1024
+};
 pub const NAMES: [&str; 5] = [
     "Off",
     "Distant mountains",
@@ -17,7 +21,7 @@ static IMPORTED: Mutex<Option<Arc<Asset>>> = Mutex::new(None);
 
 pub(crate) fn install(name: String, bytes: Vec<u8>) -> Result<()> {
     if bytes.len() > LIMIT {
-        return Err("Backdrop exceeds 8 MiB".into());
+        return Err(format!("Backdrop exceeds {} MiB", LIMIT / (1024 * 1024)));
     }
     let asset = Arc::new(Asset::import(name, Kind::Texture, bytes)?);
     *IMPORTED.lock().unwrap() = Some(asset);
@@ -36,7 +40,7 @@ fn import() -> Result<()> {
         .pick_file()
     {
         if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > LIMIT as u64 {
-            return Err("Backdrop exceeds 8 MiB".into());
+            return Err(format!("Backdrop exceeds {} MiB", LIMIT / (1024 * 1024)));
         }
         install(
             path.file_name()
@@ -75,7 +79,7 @@ pub(crate) fn show(
         });
         if let Some(image) = &value.image { ui.label(format!("{} · {}", image.name, image.description())); }
         if value.backdrop == 4 && value.image.is_none() { ui.weak("Import an image to use My panorama. The original background remains until one is available."); }
-        ui.small("PNG up to 2048 × 2048 and 8 MiB. A seamless 2:1 panorama wraps around you; transparent areas reveal the sky. Stored with your graphics preferences.");
+        ui.small(format!("PNG up to 2048 × 2048 and {} MiB. A seamless 2:1 panorama wraps around you; transparent areas reveal the sky. Stored with your graphics preferences.", LIMIT / (1024 * 1024)));
         if value != *sky { edits.push(Edit::Preference(Preference::Sky(value))); }
     });
 }

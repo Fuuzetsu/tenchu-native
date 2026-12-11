@@ -53,12 +53,15 @@
           source = source pkgs.lib;
         };
       sdl = pkgs: import ./packaging/sdl.nix { inherit pkgs; };
+      icons = pkgs: import ./packaging/icons.nix { inherit pkgs; };
       native =
         pkgs:
         pkgs.rustPlatform.buildRustPackage {
           pname = "tenchu-native";
           inherit version;
           TENCHU_BUILD_REVISION = revision;
+          TENCHU_ICON_DIR = icons pkgs.buildPackages;
+          WINDRES = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isWindows "${pkgs.stdenv.cc.bintools}/bin/${pkgs.stdenv.cc.targetPrefix}windres";
           src = source pkgs.lib;
           cargoLock.lockFile = ./Cargo.lock;
           nativeBuildInputs = [
@@ -122,6 +125,7 @@
             mkdir -p "$out/pkg"
             wasm-bindgen --target web --out-dir "$out/pkg" target/wasm32-unknown-unknown/release/tenchu_pc.wasm
             cp crates/tenchu-pc/web/{index.html,app.js,style.css} "$out/"
+            cp ${icons pkgs}/web/* "$out/"
             cp -R ${(distribution pkgs).notices} "$out/licenses"
             chmod u+w "$out/licenses"
             cp COPYING.md LICENSE "$out/licenses/"
@@ -151,6 +155,7 @@
           default = native pkgs;
           web = web pkgs;
           dependency-notices = (distribution pkgs).notices;
+          icons = icons pkgs;
         }
         // pkgs.lib.optionalAttrs (windows != null) { inherit windows; }
         // import ./packaging/artifacts.nix {
@@ -180,6 +185,7 @@
         {
           default = pkgs.mkShell {
             TENCHU_DEV_SHELL = "1";
+            TENCHU_ICON_DIR = icons pkgs;
             PLAYWRIGHT_MODULE = "${pkgs.playwright-driver}/index.mjs";
             BROWSER_EXECUTABLE = pkgs.lib.optionalString pkgs.stdenv.isLinux "${pkgs.chromium}/bin/chromium";
             PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
@@ -238,6 +244,8 @@
             in
             pkgs.mkShell {
               TENCHU_DEV_SHELL = "1";
+              TENCHU_ICON_DIR = icons pkgs;
+              WINDRES = "${cross.stdenv.cc.bintools}/bin/x86_64-w64-mingw32-windres";
               packages = [
                 pkgs.cargo
                 pkgs.clippy

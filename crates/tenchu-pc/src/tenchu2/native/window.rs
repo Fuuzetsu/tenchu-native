@@ -979,7 +979,7 @@ impl ApplicationHandler for Application {
             );
         let result = events
             .create_window(
-                Window::default_attributes()
+                crate::app_icon::window_attributes()
                     .with_title("Tenchu 2 JP — native integration preview")
                     .with_inner_size(size),
             )

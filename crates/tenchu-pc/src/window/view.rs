@@ -287,7 +287,7 @@ impl View {
     }
 
     fn window_attributes() -> winit::window::WindowAttributes {
-        let attributes = Window::default_attributes()
+        let attributes = crate::app_icon::window_attributes()
             .with_title("Tenchu Native — gameplay preview")
             .with_inner_size(LogicalSize::new(1280, 720));
         #[cfg(target_arch = "wasm32")]

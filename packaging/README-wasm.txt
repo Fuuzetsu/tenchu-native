@@ -19,7 +19,8 @@ Open http://127.0.0.1:8000 and click Start game or Quick launcher.
 For remote hosting, serve over HTTPS. Do not open index.html as a file:// URL.
 WebGPU is preferred; WebGL2 is available as a compatibility renderer.
 
-Keep index.html, app.js, style.css, pkg/ and your data/ directory together.
+Keep index.html, app.js, style.css, the favicon/icon files, pkg/ and your data/
+directory together.
 No disc image or extracted game assets are included. Do not redistribute the
 data directory created from your disc.
 

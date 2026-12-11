@@ -75,7 +75,8 @@ manifest.getroot().set("{http://schemas.android.com/apk/res/android}versionCode"
 manifest.getroot().set("{http://schemas.android.com/apk/res/android}versionName", name)
 manifest.write(work / "AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
 PYTHON
-"$sdk_tools/aapt2" link -I "$android_jar" --manifest "$work/AndroidManifest.xml" \
+"$sdk_tools/aapt2" compile --dir "$TENCHU_ICON_DIR/android" -o "$work/icons.zip"
+"$sdk_tools/aapt2" link -I "$android_jar" --manifest "$work/AndroidManifest.xml" "$work/icons.zip" \
     -o "$work/unsigned.apk"
 (cd "$work/apk" && zip -q -r ../unsigned.apk lib classes.dex assets)
 "$sdk_tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"

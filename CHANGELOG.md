@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.45.2 — 2026-12-11
+
 - Use the Cut seal application icon for Android launchers, Windows executables
   and game windows, and browser favicons in release downloads.
 

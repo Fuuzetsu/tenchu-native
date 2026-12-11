@@ -1,5 +1,35 @@
 # Source provenance
 
+## Mali scene-shader compilation (2026-12-11, #173)
+
+The supplied v0.40.0 Android report identifies realme RMX2151, Android 12,
+Mali-G76 MC4 and driver r26p0, with startup stopped at the first opaque scene
+pipeline. Its 20,000-byte attachment is truncated. The recovered partial native
+trace shows the main thread waiting in Mali's `cmpbe_v2_compile_multiple_shaders`
+from wgpu's Vulkan render-pipeline creation; the faulting thread is missing.
+
+Independent compilation with Arm Performance Studio 2026.5's Mali Offline
+Compiler 2026.5.0 (Bifrost r51p0) reproduces SIGSEGV for our alpha fragment entry
+on Mali-G76. Both software-checked and native-robust image-load variants fail;
+the opaque entry succeeds in this newer compiler. The same failure and workaround
+reproduce with the v0.40.0 shader composition. This is evidence of a shader
+compiler defect, not proof that the reporter's earlier opaque failure is resolved.
+
+The authored workaround removes the redundant `SurfaceMaterial.semi` return
+field. `prepare_material` already discards fragments whose per-texel transparency
+does not match the requested pass. `shade` can therefore use `translucent_pass`
+when constructing alpha, while preserving the independent blood coverage value.
+Its depth/sky early returns occur before this alpha calculation. The portable
+WGSL change retains Vulkan and does not disable runtime bounds checks.
+
+The optional Linux fixture composes the runtime source and uses pinned Naga 24's
+SPIR-V 1.0 writer with the flags/bounds policies in
+[wgpu-hal 24's Vulkan adapter](https://github.com/gfx-rs/wgpu/blob/wgpu-v24.0.5/wgpu-hal/src/vulkan/adapter.rs).
+The external [Arm compiler](https://developer.arm.com/Tools%20and%20Software/Mali%20Offline%20Compiler)
+and all reports/captures remain outside Git. This renderer work reuses the
+existing presentation implementation and GPU fixtures; it imports no gameplay
+algorithm or assets from the sibling decompilation/viewer repositories.
+
 ## European chapter and prologue narration (2026-12-03)
 
 The optional cutscene language also selects complete chapter/prologue resources

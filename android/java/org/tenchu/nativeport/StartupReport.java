@@ -6,6 +6,7 @@ import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.net.Uri;
 import android.os.Build;
 import android.widget.Toast;
 import java.io.*;
@@ -129,6 +130,29 @@ final class StartupReport {
                   });
             },
             "tenchu-startup-report")
+        .start();
+  }
+
+  static void save(Activity activity, String libraryError, Uri uri) {
+    new Thread(
+            () -> {
+              String message;
+              try {
+                byte[] report = collect(activity, libraryError).toString(2)
+                    .getBytes(StandardCharsets.UTF_8);
+                try (OutputStream output = activity.getContentResolver().openOutputStream(uri, "wt")) {
+                  if (output == null) throw new IOException("Cannot open the selected report file");
+                  output.write(report);
+                }
+                message = "Startup report saved";
+              } catch (Exception e) {
+                message = "Could not save startup report: " + e;
+              }
+              final String result = message;
+              activity.runOnUiThread(
+                  () -> Toast.makeText(activity, result, Toast.LENGTH_LONG).show());
+            },
+            "tenchu-save-startup-report")
         .start();
   }
 }

@@ -138,7 +138,10 @@ If the game closes during startup, try **Graphics compatibility → OpenGL ES**
 in the Android launcher, then close and reopen the game. This uses the existing
 GLES renderer instead of the phone's Vulkan driver; some advanced effects and
 multisample antialiasing are unavailable. Automatic remains the default.
-**Copy startup/crash report** collects the build, device/Android version, last
+**Startup/crash report… → Save report file…** opens Android's Save dialog and
+writes a JSON file to attach to the issue. **Copy report text** remains available,
+but some chat apps and text fields truncate long reports, including the native
+trace. The report collects the build, device/Android version, last
 startup stage, GPU details when available, and Android's recent process-exit
 reasons (Android 11+). Android 12+ also includes the newest game-process native
 crash trace when the system still has it. Renderer checkpoints identify device
@@ -152,6 +155,27 @@ platform. Decode base64, decompress gzip, then use the
 [Android tombstone schema](https://android.googlesource.com/platform/system/core/+/refs/heads/main/debuggerd/proto/tombstone.proto)
 to inspect native thread stacks. An unavailable/oversized trace is reported
 without discarding the rest of the report.
+
+The scene shader avoids a reproduced Mali compiler crash in alpha effects.
+All scene entry points are checked with Arm's offline compiler for Mali-G76,
+including Original, Modern Low/High/Ultra, rainstorm and blizzard settings.
+That compiler is newer than the r26 driver in issue #173; its earlier startup
+failure still needs a physical-phone retest and a complete crash report.
+
+Developers with [Arm's Mali Offline Compiler](https://developer.arm.com/Tools%20and%20Software/Mali%20Offline%20Compiler)
+can rerun the ignored Linux fixture. It uses the runtime's composed WGSL and
+wgpu's pinned Naga version, checking both software and native image bounds
+handling. `TENCHU_MALI_CORE` optionally changes the default `Mali-G76` target.
+The output includes the composed WGSL, SPIR-V and compiler logs; it contains no
+disc assets. This compiler check does not measure phone frame rates or validate
+Android presentation.
+
+```sh
+WGPU_BACKEND=vulkan TENCHU_MALIOC=/path/to/malioc \
+  TENCHU_MALI_REVIEW=/tmp/tenchu-mali \
+  ./dev.sh cargo test --release -p tenchu-pc --lib \
+  renderer::tests::mali::scene_shaders_compile -- --ignored --nocapture
+```
 
 ## Verification and current limits
 

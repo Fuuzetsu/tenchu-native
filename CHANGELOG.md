@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Avoid a reproduced Mali Vulkan shader-compiler crash when preparing alpha
+  effects, preserving texture cutouts and Original HD blood coverage. The
+  separate startup failure reported on Mali-G76 r26 still needs a phone retest.
+- Save Android startup/crash reports as JSON files from the launcher, so native
+  traces can be attached intact instead of being cut off by text/paste limits.
+
 ## 0.44.0 — 2026-12-11
 
 - Keep T1 custom weapon-sound rules when using imported T2 combat styles or

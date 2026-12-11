@@ -229,6 +229,13 @@ impl Options {
     }
 
     fn module(self, device: &wgpu::Device, gl: bool, pass: &str) -> wgpu::ShaderModule {
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Scene materials and lighting"),
+            source: wgpu::ShaderSource::Wgsl(self.source(device, gl, pass).into()),
+        })
+    }
+
+    pub(super) fn source(self, device: &wgpu::Device, gl: bool, pass: &str) -> String {
         let common = format!(
             "const CACHED_RAIN: bool = {}; const FLAME_MOTION: bool = {}; const ADAPTIVE_SHADOWS: bool = {}; const FILTER_MATERIALS: bool = {}; const LIGHTING_ENABLED: bool = {}; const SURFACE_DETAIL: bool = {}; const PARALLAX_ENABLED: bool = {}; const HDR_ENABLED: bool = {}; const WEATHER_ENABLED: bool = {}; const RAIN_ENABLED: bool = {}; const BLIZZARD_ENABLED: bool = {}; const WATER_ENABLED: bool = {};\nconst MAX_SCENE_LIGHTS: u32 = {}u; const MAX_LIGHTS: u32 = {}u; const SHADOW_FACES: u32 = {}u; const SHADOW_FILTER_SAMPLES: u32 = {}u; const SHADOW_FILTER_TAPS: u32 = {}u; const SHADOW_FILTER_GROUP: u32 = {}u; const MAX_MIPS: u32 = {}u; const SHADOW_NEAR: f32 = {}; const RELIEF_GRADIENT_RANGE: f32 = {}; const MATERIAL_MAGNIFICATION: f32 = {}.0; const MATERIAL_FILTERING: f32 = {}.0;\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
             !gl,
@@ -286,9 +293,8 @@ impl Options {
         let bounds = include_str!("shadows/bounds_query.wgsl");
         let bounds_tile = shadows::BOUNDS_TILE;
         let bounds_enabled = !gl && self.coarse_shadows;
-        device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Scene materials and lighting"),
-            source: wgpu::ShaderSource::Wgsl(format!("const COARSE_SHADOWS: bool = {bounds_enabled}; const SHADOW_BOUND_TILE: u32 = {bounds_tile}u;\n{common}\n{pass}\n{bounds}").into()),
-        })
+        format!(
+            "const COARSE_SHADOWS: bool = {bounds_enabled}; const SHADOW_BOUND_TILE: u32 = {bounds_tile}u;\n{common}\n{pass}\n{bounds}"
+        )
     }
 }

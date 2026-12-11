@@ -10,6 +10,8 @@ mod contact;
 mod feedback;
 mod flames;
 mod light_grid;
+#[cfg(target_os = "linux")]
+mod mali;
 mod models;
 mod motion;
 mod overlay;

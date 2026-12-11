@@ -39,6 +39,7 @@ public final class LauncherActivity extends Activity {
   private boolean busy;
   private static final int DISC = 10, ARTWORK = 11, TENCHU2 = 12, TENCHU2_ARTWORK = 13;
   private static final int DISC_ARCHIVE = 14, TENCHU2_ARCHIVE = 15;
+  private static final int STARTUP_REPORT = 16;
 
   @Override
   public void onCreate(Bundle state) {
@@ -83,7 +84,7 @@ public final class LauncherActivity extends Activity {
                     .addCategory(Intent.CATEGORY_OPENABLE),
                 ARTWORK));
     button("Graphics compatibility…", this::graphicsBackend);
-    button("Copy startup/crash report", () -> StartupReport.copy(this, LIBRARY_ERROR));
+    button("Startup/crash report…", this::startupReport);
     button(
         "Import Tenchu 2 disc…", () -> chooseDisc(true));
     button(
@@ -118,6 +119,24 @@ public final class LauncherActivity extends Activity {
         .setOnCancelListener(dialog -> {
           if (getIntent().getBooleanExtra("import-tenchu2", false)) finish();
         }).show();
+  }
+
+  private void startupReport() {
+    new AlertDialog.Builder(this)
+        .setTitle("Startup/crash report")
+        .setItems(new String[] {"Save report file…", "Copy report text"},
+            (dialog, index) -> {
+              if (index == 0) {
+                startActivityForResult(
+                    new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .setType("application/json")
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE, "tenchu-startup-report.json"),
+                    STARTUP_REPORT);
+              } else {
+                StartupReport.copy(this, LIBRARY_ERROR);
+              }
+            }).show();
   }
 
   @Override
@@ -255,6 +274,7 @@ public final class LauncherActivity extends Activity {
       return;
     }
     Uri uri = data.getData();
+    if (request == STARTUP_REPORT) StartupReport.save(this, LIBRARY_ERROR, uri);
     if (request == DISC || request == TENCHU2) work(() -> importDisc(uri, request == TENCHU2));
     if (request == DISC_ARCHIVE || request == TENCHU2_ARCHIVE)
       work(() -> importDiscArchive(uri, request == TENCHU2_ARCHIVE));

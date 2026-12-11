@@ -119,7 +119,6 @@ struct SurfaceMaterial {
     cavity: f32,
     uv: vec2<f32>,
     coverage: f32,
-    semi: bool,
     screen: bool,
     hdr: bool,
     linear_lighting: bool,
@@ -229,7 +228,7 @@ fn prepare_material(input: Fragment, front_facing: bool, translucent_pass: bool,
         color = camera.blood.rgb;
     }
     if linear_lighting { color = pow(max(color, vec3(0.0)), vec3(2.2)); }
-    return SurfaceMaterial(color, emission, normal, surface_normal, max(length(world_dx), length(world_dy)), detail.cavity, v.uv, coverage, semi, screen, hdr, linear_lighting);
+    return SurfaceMaterial(color, emission, normal, surface_normal, max(length(world_dx), length(world_dy)), detail.cavity, v.uv, coverage, screen, hdr, linear_lighting);
 }
 
 fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only: bool, precomputed_weather: bool, rain_enabled: bool, use_bounds: bool) -> vec4<f32> {
@@ -284,7 +283,9 @@ fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only
         color = rain_atmosphere(color, v.world, linear_lighting, precomputed_weather, rain_enabled);
         color *= camera.options.x;
     }
-    let alpha = select(select(0.0, 1.0, material.semi), material.coverage, blood_hd);
+    // prepare_material discards texels that do not match this pass. Returning its
+    // redundant per-texel flag through those discard paths crashes Mali's compiler.
+    let alpha = select(select(0.0, 1.0, translucent_pass), material.coverage, blood_hd);
     if material.hdr { return vec4(max(color, vec3(0.0)), alpha); }
     if linear_lighting {
         // Preserve hue and texture contrast instead of clipping bright lamp pools to white.

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.45.1 — 2026-12-11
+
 - Clear combat alerts and restore calm KI readings throughout optional enemy
   executions, including saved/interrupted pairs. Guards stop circling the dead
   player and sheath their weapons after their current animation finishes.

@@ -176,18 +176,34 @@ fn imported_enemy_execution_pairs() {
                     let mut checkpoint = None;
                     let mut heard_imported = false;
                     for tick in 0..400 {
+                        let attacker = game.roster.get(enemy);
+                        let attack = attacker.motion.action;
+                        let playing = game.combat.executions.attacker.is_some()
+                            || (MOT_ATTACK_ENEMY_T2..=MOT_ATTACK_ENEMY_T2_LAST).contains(&attack);
+                        let animating = playing
+                            && attacker.status == State::Attack
+                            && attacker.motion.loops == 0;
                         game.step(0).unwrap();
-                        assert_eq!(game.intelligence.alert, 0);
-                        assert!(
-                            game.intelligence.strain > 0,
-                            "KI must remain calm: {hero}/{source_hero}/{style}/{tick}"
-                        );
-                        assert!(game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
-                            && sprite.image == game.mission.images[46]));
-                        assert_eq!(
-                            game.roster.get(enemy).attribute & (ATTR_PHASE | ATTR_SEARCH),
-                            0
-                        );
+                        if animating {
+                            assert_eq!(
+                                game.roster.get(enemy).motion.action,
+                                attack,
+                                "execution interrupted: {hero}/{source_hero}/{style}/{tick}"
+                            );
+                        }
+                        if !playing {
+                            assert_eq!(game.intelligence.alert, 0);
+                            assert!(
+                                game.intelligence.strain > 0,
+                                "KI must remain calm: {hero}/{source_hero}/{style}/{tick}"
+                            );
+                            assert!(game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
+                                && sprite.image == game.mission.images[46]));
+                            assert_eq!(
+                                game.roster.get(enemy).attribute & (ATTR_PHASE | ATTR_SEARCH),
+                                0
+                            );
+                        }
                         assert_eq!(game.roster.get(enemy).pad.held, 0);
                         let sounds = game.audio_with_burning([], None).unwrap();
                         screams += sounds.iter().filter(|s| s.player_death.is_some()).count();
@@ -423,8 +439,13 @@ fn imported_enemy_execution_game_over() {
                         game.roster.get(enemy).motion
                     );
                 }
-                assert_eq!(game.intelligence.alert, 0);
-                assert!(game.intelligence.strain > 0);
+                if game.combat.executions.attacker.is_none()
+                    && !(MOT_ATTACK_ENEMY_T2..=MOT_ATTACK_ENEMY_T2_LAST)
+                        .contains(&game.roster.get(enemy).motion.action)
+                {
+                    assert_eq!(game.intelligence.alert, 0);
+                    assert!(game.intelligence.strain > 0);
+                }
                 if game.events.outcome == Outcome::GameOver {
                     break;
                 }

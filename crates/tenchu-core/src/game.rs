@@ -309,12 +309,27 @@ impl Game {
             self.camera
                 .set_view(camera.position, camera.target, &self.math)?;
         }
-        if self.combat.executions.started() && self.player().health <= 0 {
+        if self.combat.executions.started()
+            && self.player().health <= 0
+            && !self
+                .combat
+                .executions
+                .playing(&self.roster, self.player().root_model)
+        {
             // The paired victim has no collision body, so its AI no longer resets KI.
             self.intelligence.clear_execution_alert();
         }
         self.advance_coop_cameras()?;
         self.update_actors(input)?;
+        if self.combat.executions.started()
+            && self.player().health <= 0
+            && !self
+                .combat
+                .executions
+                .playing(&self.roster, self.player().root_model)
+        {
+            self.intelligence.clear_execution_alert();
+        }
         for slot in 0..self.player_count() {
             self.select_coop_player(slot)?;
             self.drag_body()?;
@@ -501,6 +516,10 @@ impl Game {
                 input
             };
             if self.roster.get(id).attribute & crate::ids::ATTR_SUSPEND == 0 {
+                let execution_active = self
+                    .combat
+                    .executions
+                    .playing(&self.roster, self.player().root_model);
                 let mut context = Context {
                     mission: &mut self.mission,
                     math: &self.math,
@@ -553,6 +572,7 @@ impl Game {
                             &mut self.intelligence,
                             crate::ai::Input {
                                 player_executed,
+                                execution_active,
                                 player,
                                 clock: self.clock,
                                 buttons: input,

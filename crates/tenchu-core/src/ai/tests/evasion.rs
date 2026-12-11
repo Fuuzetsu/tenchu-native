@@ -104,6 +104,7 @@ fn quick_shuriken_evasion_respects_combat_and_cover() {
                     &mut state,
                     Input {
                         player_executed: false,
+                        execution_active: false,
                         player: Player {
                             facing: if scenario == 6 { 0 } else { player.facing },
                             status: if scenario == 7 {

@@ -173,7 +173,6 @@ impl Actor {
         victim.play_pose(ctx)?;
         ctx.collision.remove(ctx.scene, victim.parts[0]);
         world.intelligence.action_halt = crate::ai::Halt::StageEnd;
-        world.intelligence.clear_execution_alert();
         world.combat.executions.attacker = Some(self.id);
         world.combat.executions.death_voice = false;
         Ok(Some((attack, true)))

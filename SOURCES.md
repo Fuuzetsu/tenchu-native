@@ -5275,3 +5275,14 @@ attacks and audio are a diagnostic fixture, not ordinary-play/BizHawk parity.
 The Windows RTX 2070 SUPER persistent slowdown has not been reproduced on the
 Linux GTX 1080 Ti test system. Reports now retain active gameplay CPU timings;
 no verified fix for that reported slowdown is claimed.
+
+
+## Optional enemy execution completion (2026-12-12)
+
+The optional execution cleanup introduced in v0.45.1 now holds queued guard
+controls without clearing combat state until the victim and attacker have both
+finished. A source death-event handoff also waits for the optional pair. Normal
+T1 AI and event timing with this feature disabled are unchanged. The tests use
+the existing owned-disc scalar fixtures, including a lone attacker, witnesses,
+all original pairs, and the imported T2 tracks/events already documented above.
+No additional retail code or assets were imported.

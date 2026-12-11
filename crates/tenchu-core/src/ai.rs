@@ -227,6 +227,7 @@ impl Player {
 
 pub struct Input<'a> {
     pub player_executed: bool,
+    pub execution_active: bool,
     pub player: Player,
     pub clock: i32,
     pub buttons: u16,
@@ -235,6 +236,7 @@ pub struct Input<'a> {
 
 pub struct Controller<'a, 'b> {
     player_executed: bool,
+    execution_active: bool,
     pub actor: &'a mut Actor,
     pub player: Player,
     pub roster: &'a mut Roster,
@@ -260,6 +262,7 @@ impl<'a, 'b> Controller<'a, 'b> {
         let attribute = actor.attribute;
         let Input {
             player_executed,
+            execution_active,
             player,
             clock,
             buttons,
@@ -267,6 +270,7 @@ impl<'a, 'b> Controller<'a, 'b> {
         } = input;
         Self {
             player_executed,
+            execution_active,
             actor,
             player,
             roster,

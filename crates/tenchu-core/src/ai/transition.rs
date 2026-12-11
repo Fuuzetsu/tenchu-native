@@ -45,9 +45,13 @@ impl Controller<'_, '_> {
             && !self.actor.scripted
             && !(self.state.action_halt == Halt::Running && self.state.ignore_player)
         {
+            self.actor.pad = Default::default();
+            if self.execution_active {
+                self.state.strain = 0;
+                return Ok(());
+            }
             self.actor.attribute = base;
             self.actor.heard_alert = false;
-            self.actor.pad = Default::default();
             if self.actor.health > 0 {
                 let distance = self.length(&[
                     self.player.position.x.wrapping_sub(self.actor.position.x),

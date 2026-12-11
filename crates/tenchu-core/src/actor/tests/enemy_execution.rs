@@ -52,6 +52,71 @@ fn ready_kind(hero: i16, kind: i16) -> (Game, usize) {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; solo and witnessed executions must finish both motions before calming guards"]
+fn enemy_execution_keeps_the_attacker_committed_until_both_motions_finish() {
+    for family in 0..2 {
+        for variant in 0..3 {
+            for witnessed in [false, true] {
+                let (mut game, enemy) = ready(0, family);
+                if witnessed {
+                    with_actor(&mut game, enemy, |_, ctx, world| {
+                        let id = world
+                            .roster
+                            .spawn(0x21, Position::new(6000, 0, 0), 0, ctx)
+                            .unwrap();
+                        let target = world.roster.get(world.player).root_model;
+                        let witness = world.roster.get_mut(id);
+                        witness.target = Some(target);
+                        witness.attribute |= ATTR_CUSTOMAI | ATTR_SEARCH | 2;
+                    });
+                }
+                let seed = (0..1000)
+                    .find(|&seed| crate::random::Random::new(seed).next15() % 3 == variant)
+                    .unwrap();
+                game.random = crate::random::Random::new(seed);
+                let action = with_actor(&mut game, enemy, |actor, ctx, world| {
+                    let (action, movement) = actor.enemy_execution(ctx, world).unwrap().unwrap();
+                    actor.enter(ctx, action, movement);
+                    action
+                });
+                let mut completed = false;
+                for tick in 0..480 {
+                    let actor = game.roster.get(enemy);
+                    let animating = actor.motion.action == action && actor.motion.loops == 0;
+                    game.step(0).unwrap();
+                    let actor = game.roster.get(enemy);
+                    if animating {
+                        assert_eq!(
+                            actor.motion.action, action,
+                            "attacker interrupted: {family}/{variant}/{witnessed}/{tick}"
+                        );
+                        assert_eq!(
+                            actor.attribute & ATTR_PHASE,
+                            2,
+                            "attacker became unaware before finishing: {family}/{variant}/{witnessed}/{tick}"
+                        );
+                    }
+                    completed |= actor.motion.action != action;
+                }
+                assert!(completed);
+                assert_eq!(
+                    game.roster.get(enemy).attribute
+                        & (ATTR_PHASE | ATTR_SEARCH | ATTR_WEAPON_DRAWN),
+                    0,
+                    "final state {family}/{variant}/{witnessed}: {:?} {:x} {} {}",
+                    game.roster.get(enemy).status,
+                    game.roster.get(enemy).motion.action,
+                    game.roster.get(enemy).motion.count,
+                    game.roster.get(enemy).motion.loops
+                );
+                assert_eq!(game.intelligence.alert, 0);
+                assert!(game.intelligence.strain > 0);
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC; all six source pairs execute either hero, settle, and survive checkpoint restoration"]
 fn enemy_execution_pairs_finish_without_awarding_player_kills() {
     for hero in 0..=1 {
@@ -104,22 +169,28 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                 let mut screams = 0;
                 let mut finished = false;
                 for tick in 0..240 {
+                    let playing = game
+                        .combat
+                        .executions
+                        .playing(&game.roster, game.player().root_model);
                     game.step(0).unwrap();
-                    assert_eq!(game.intelligence.alert, 0);
-                    assert!(
-                        game.intelligence.strain > 0,
-                        "KI must leave combat after execution"
-                    );
-                    assert!(
-                        game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
-                            && sprite.image == game.mission.images[46])
-                    );
+                    if !playing {
+                        assert_eq!(game.intelligence.alert, 0);
+                        assert!(
+                            game.intelligence.strain > 0,
+                            "KI must leave combat after execution"
+                        );
+                        assert!(game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
+                            && sprite.image == game.mission.images[46]));
+                    }
                     for id in [enemy, witness] {
                         let guard = game.roster.get(id);
-                        assert_eq!(guard.attribute & (ATTR_PHASE | ATTR_SEARCH), 0);
+                        if !playing {
+                            assert_eq!(guard.attribute & (ATTR_PHASE | ATTR_SEARCH), 0);
+                            assert!(!guard.heard_alert);
+                        }
                         assert_eq!(guard.pad.held, 0);
                         assert_eq!(guard.pad.hold_counter, 0);
-                        assert!(!guard.heard_alert);
                     }
                     screams += game
                         .audio_with_burning([], None)

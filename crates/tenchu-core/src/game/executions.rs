@@ -74,6 +74,21 @@ impl Executions {
     pub(crate) fn started(&self) -> bool {
         self.attacker.is_some() || self.death_voice
     }
+
+    pub(crate) fn playing(&self, roster: &crate::roster::Roster, victim_root: usize) -> bool {
+        self.attacker.is_some()
+            || self.death_voice
+                && roster.actors.iter().flatten().any(|actor| {
+                    actor.health > 0
+                        && actor.status == crate::actor::State::Attack
+                        && actor.target == Some(victim_root)
+                        && (matches!(
+                            actor.motion.action,
+                            MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME
+                        ) || (MOT_ATTACK_ENEMY_T2..=MOT_ATTACK_ENEMY_T2_LAST)
+                            .contains(&actor.motion.action))
+                })
+    }
 }
 
 pub fn family(kind: i16) -> Option<i16> {

@@ -283,7 +283,13 @@ impl Game {
                 self.camera
                     .set_view(view.position, view.target, &self.math)?;
             }
-            if self.combat.executions.started() && self.player().health <= 0 {
+            if self.combat.executions.started()
+                && self.player().health <= 0
+                && !self
+                    .combat
+                    .executions
+                    .playing(&self.roster, self.player().root_model)
+            {
                 self.intelligence.clear_execution_alert();
             }
             self.rendered_view = self.camera.view;

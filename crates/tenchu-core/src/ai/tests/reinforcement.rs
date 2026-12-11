@@ -427,6 +427,7 @@ fn call_at_target(
         &mut game.intelligence,
         Input {
             player_executed: false,
+            execution_active: false,
             player,
             clock: game.clock,
             buttons: 0,

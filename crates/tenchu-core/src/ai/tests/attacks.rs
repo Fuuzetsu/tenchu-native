@@ -57,6 +57,7 @@ fn independent_attack_cooldowns_do_not_block_other_guards() {
                     state,
                     Input {
                         player_executed: false,
+                        execution_active: false,
                         player,
                         clock,
                         buttons: 0,

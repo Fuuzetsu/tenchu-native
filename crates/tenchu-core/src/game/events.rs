@@ -212,7 +212,13 @@ impl Game {
         if self.coop.is_some() {
             return self.coop_stage_sequence();
         }
-        if !self.events.enabled || self.cinematic.active || self.events.outcome != Outcome::Running
+        if !self.events.enabled
+            || self.cinematic.active
+            || self.events.outcome != Outcome::Running
+            || self
+                .combat
+                .executions
+                .playing(&self.roster, self.player().root_model)
         {
             return Ok(());
         }

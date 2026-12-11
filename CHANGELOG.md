@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Let optional enemy executions finish both paired animations before guards
+  become unaware, sheathe weapons or enter a death cutscene.
+
 - Keep every settings page scrollable on small Android screens. Size the page
   to the space below its header, use a category dropdown in narrow windows,
   and stack controls when the screen is too narrow for two columns.

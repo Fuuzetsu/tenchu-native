@@ -1332,11 +1332,7 @@ impl View {
                 self.labels.push(crate::debug::Label(
                     crate::debug::Anchor::TopLeft([
                         10.0,
-                        (if cfg!(target_os = "android") {
-                            160.0
-                        } else {
-                            116.0
-                        }) + line as f32 * 22.0,
+                        super::multiplayer::hud::chat_top(game) + line as f32 * 22.0,
                     ]),
                     text.clone(),
                     [0.8, 0.9, 1.0],

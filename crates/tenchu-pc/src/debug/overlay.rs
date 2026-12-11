@@ -12,7 +12,7 @@ pub struct Overlay {
 pub enum Anchor {
     Projected([f32; 2]),
     SmallProjected([f32; 2]),
-    Progress { at: [f32; 2], fraction: f32 },
+    Progress { top: f32, fraction: f32 },
     TopLeft([f32; 2]),
     BottomLeft([f32; 2]),
 }
@@ -211,10 +211,11 @@ pub fn paint_labels(ctx: &egui::Context, labels: &[crate::debug::Label]) {
     let painter = ctx.layer_painter(egui::LayerId::background());
     for Label(anchor, text, color) in labels {
         let origin = match *anchor {
-            Anchor::Projected([x, y])
-            | Anchor::SmallProjected([x, y])
-            | Anchor::Progress { at: [x, y], .. } => {
+            Anchor::Projected([x, y]) | Anchor::SmallProjected([x, y]) => {
                 screen.min + egui::vec2(x * screen.width(), y * screen.height())
+            }
+            Anchor::Progress { top, .. } => {
+                egui::pos2(screen.center().x - 90.0, screen.top() + top)
             }
             Anchor::TopLeft([x, y]) => screen.min + egui::vec2(x, y),
             Anchor::BottomLeft([x, y]) => screen.left_bottom() + egui::vec2(x, -y),

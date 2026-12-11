@@ -8,6 +8,31 @@ use tenchu_core::{
     math::Position,
 };
 
+const HUD_TOP: f32 = if cfg!(target_os = "android") {
+    104.0
+} else {
+    60.0
+};
+
+pub(in crate::window) fn chat_top(game: &Game) -> f32 {
+    let rows = game
+        .roster
+        .arena
+        .as_ref()
+        .map_or(0, |arena| match arena.summary.settings.mode {
+            Mode::Escort => 1,
+            Mode::TeamKingOfTheHill => 2,
+            Mode::KingOfTheHill => arena.summary.players.len().min(4),
+            _ => 0,
+        });
+    HUD_TOP
+        + if rows == 0 {
+            56.0
+        } else {
+            44.0 + rows as f32 * 36.0
+        }
+}
+
 pub(in crate::window) fn overlay(
     game: &Game,
     names: &[String],
@@ -21,11 +46,7 @@ pub(in crate::window) fn overlay(
     };
     let state = &state.summary;
     let name = |slot: usize| names.get(slot).map_or("Ninja", String::as_str);
-    let y = if cfg!(target_os = "android") {
-        104.0
-    } else {
-        60.0
-    };
+    let y = HUD_TOP;
     let seconds = if state.settings.time_limit == 0 {
         state.elapsed / 30
     } else {
@@ -99,7 +120,7 @@ pub(in crate::window) fn overlay(
                 };
                 lines.labels.push(Label(
                     Anchor::Progress {
-                        at: [0.35, 0.08],
+                        top: y + 44.0,
                         fraction: escort.progress() as f32 / 1000.0,
                     },
                     format!(
@@ -180,7 +201,7 @@ pub(in crate::window) fn overlay(
             for (index, (name, score, color)) in leaders.into_iter().enumerate() {
                 lines.labels.push(Label(
                     Anchor::Progress {
-                        at: [0.35, 0.08 + index as f32 * 0.055],
+                        top: y + 44.0 + index as f32 * 36.0,
                         fraction: score as f32 / f32::from(state.settings.score_limit),
                     },
                     format!("{name}  {score} / {}", state.settings.score_limit),
@@ -399,5 +420,71 @@ mod tests {
             "camera peeking must not reveal a hidden enemy"
         );
         assert!(clear_view(&wall, a, a * 2.0, a * 3.0));
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_DISC; checks actual painted HUD bounds without a window or GPU"]
+    fn objective_scores_clear_status_and_chat_at_all_viewport_sizes() {
+        let disc = std::env::var_os("TENCHU_DISC").unwrap();
+        let assets =
+            tenchu_assets::game::GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap())
+                .unwrap();
+        let names = ["Kage", "Yuki", "Ren", "Sora"].map(String::from);
+        for mode in [Mode::KingOfTheHill, Mode::TeamKingOfTheHill, Mode::Escort] {
+            let mut game = crate::session::Options::default().load(&assets).unwrap();
+            game.enable_coop(4).unwrap();
+            game.configure_arena(tenchu_core::game::arena::Settings {
+                mode,
+                protection_seconds: 0,
+                ..Default::default()
+            })
+            .unwrap();
+            let mut labels = overlay(&game, &names, 0, Mat4::IDENTITY, 16.0 / 9.0).labels;
+            labels.retain(|Label(anchor, _, _)| {
+                matches!(anchor, Anchor::TopLeft(_) | Anchor::Progress { .. })
+            });
+            for line in 0..3 {
+                labels.push(Label(
+                    Anchor::TopLeft([10.0, chat_top(&game) + line as f32 * 22.0]),
+                    format!("[23:15:00] Ninja: chat message {line}"),
+                    [1.0; 3],
+                ));
+            }
+            for [width, height] in [
+                [3840.0, 2160.0],
+                [1280.0, 720.0],
+                [853.0, 480.0],
+                [640.0, 360.0],
+            ] {
+                let context = egui::Context::default();
+                let output = context.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, height),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| crate::debug::overlay::paint_labels(ctx, &labels),
+                );
+                let bounds: Vec<_> = output
+                    .shapes
+                    .iter()
+                    .filter_map(|shape| match &shape.shape {
+                        egui::Shape::Text(text) => Some(text.visual_bounding_rect().expand(3.0)),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(bounds.len(), labels.len());
+                for (i, first) in bounds.iter().enumerate() {
+                    for second in &bounds[i + 1..] {
+                        assert!(
+                            !first.intersects(*second),
+                            "{mode:?}, {width}x{height}: {first:?} overlaps {second:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep hill/escort progress counters and the chat feed below the room status
+  line, so the HUD remains readable at different window sizes.
+- Preserve wrapping terrain-probe arithmetic when starting arena matches in
+  debug builds, avoiding a panic on dormant actors with sentinel heights.
+
 - Open the browser's native chat editor reliably from Enter, render the expanded
   CJK font as static outlines, and keep objective beacons compact so they do not
   cover the action. Tighten the multiplayer showcase's objective camera shots.

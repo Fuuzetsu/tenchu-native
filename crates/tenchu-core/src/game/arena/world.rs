@@ -48,7 +48,7 @@ impl Game {
             let floor = terrain::level(
                 &self.mission.terrain,
                 &mut cursor,
-                Position::new(position.x, position.y - 1000, position.z),
+                Position::new(position.x, position.y.wrapping_sub(1000), position.z),
                 0,
             )?;
             if floor == terrain::NONE {

@@ -189,6 +189,21 @@ This delays each relay delivery by 100 ms ±40 ms and drops 2% of GGRS messages.
 It is distinct from actual TCP packet loss. Kernel `netem` checks run in an
 isolated user/network namespace, never on the workstation's interfaces.
 
+Keep test infrastructure isolated from the workstation. Prefer the relay's
+application-level delay/loss controls. Any kernel packet-loss test must run in
+a disposable VM or an explicitly separate network namespace; do not alter host
+routes, DNS, firewall rules or interface queues.
+
+An Android Emulator 36.6.11 run with `-gpu host` crashed in gfxstream cleanup
+on December 11 after emulator shutdown and Xvfb termination were requested
+without waiting between them. The workstation subsequently lost router
+reachability; a causal link to the crash is unproven. Do not repeat that setup
+on this workstation. Further emulator testing belongs in an isolated VM with
+software graphics. Always wait for the emulator process to exit before stopping
+its display server; the acknowledgement from `adb emu kill` is not an exit wait.
+If shutdown times out, preserve the display and investigate rather than tearing
+down dependencies underneath a running emulator.
+
 `tools/test-web-network.mjs` uses the existing browser image probe and a real
 desktop client. It checks shared confirmed hashes, independent controls, menus
 chat, creator departure and a 65-second background interval with browser focus
@@ -211,18 +226,23 @@ These checks cover the current persistent lobby, chat and arena implementation.
 They are optional-mode tests, not retail mission playthroughs or proof of a
 complete game.
 
-- 418 regular workspace tests, 66 GGRS unit tests, strict workspace/all-target
+- 425 regular workspace tests, 66 GGRS unit tests, strict workspace/all-target
   Clippy and formatting pass. Disconnect regressions check both corrected
   departure boundaries and detection of genuine state mismatches afterward.
-- Eleven disc-backed co-op fixtures cover four/eight-player controls and views,
+- Thirteen disc-backed co-op fixtures cover four/eight-player controls and views,
   AI ownership/activation, simultaneous combat/items, friendly-fire categories
-  and mission objectives. Seven arena checks cover scoring, flag return/capture,
-  tag, contested hills, elimination, PvP protection, and respawn/save/replay on
-  all eleven maps with both heroes. Original activation/combat C oracles and
-  both heroes' original stealth-pair fixtures also pass.
+  and mission objectives, including actual sword and released-shuriken tag hits.
+  Ten arena checks cover scoring, flag pickup/capture/hit/manual/water drops,
+  nearby-ground recovery, carried-flag reset, contested hills, elimination,
+  PvP protection and respawn/save/replay. Terrain checks cover all eleven maps,
+  both heroes and all three layouts; escort checks replay both routes on every
+  stage and verify courier immunity and collision removal. Original
+  activation/combat C oracles and both heroes' original stealth-pair fixtures
+  also pass.
 - Five application fixtures verify shared nondefault gameplay settings,
-  equipment, names/chat, loading cancellation, departure/rejoin, all seven mode
-  choices, direct mission switches and spectator input neutrality. Co-op and
+  equipment, names/chat, loading cancellation, departure/rejoin, all eight mode
+  choices, direct mission switches, synchronized flag resets, nondefault new
+  arena rules and spectator input neutrality. Co-op and
   CTF each pass a four-client, 1100-tick focus/menu/restart/creator-departure
   sequence, with surviving clients compared before and after another restart.
 - Four/eight-client real WebSocket rooms at nominal 200 ms RTT, ±40 ms delivery
@@ -231,20 +251,31 @@ complete game.
   `netem delay 50ms 15ms loss 0.2%`. Some prediction stalls occur under these
   faults; average ping alone does not guarantee uninterrupted play.
 - Linux desktop plus three Chromium/WASM WebGL clients agree in CTF through
-  independent controls, room chat and actual browser backgrounding for 65
-  seconds while the desktop is unfocused. They advance 1937–1951 ticks with
-  zero prediction stalls during that interval (sampled peer RTT 210–267 ms).
+  independent controls, Japanese IME composition, a multilingual message longer
+  than 600 bytes, and actual browser backgrounding for 65 seconds while the
+  desktop is unfocused. They advance 1950–1953 ticks with zero new prediction
+  stalls during that interval (sampled peer RTT 208–257 ms).
   The three browsers remain synchronized after the creator leaves.
 - Linux desktop, Chromium/WebGL and Android API 35 x86_64 emulator clients agree
   through Android touch movement and chat, then the same background interval
-  (1924–1935 ticks, zero stalls during that interval, sampled RTT 222–292 ms).
+  (1947–1962 ticks, zero new stalls during that interval, sampled RTT 221–295 ms).
   Android suspension leaves desktop/browser synchronized; creator departure
-  leaves the browser playing. The remaining browser also selects team hill,
+  leaves the browser playing. An earlier UI run also selects team hill,
   switches directly into it, advances a stage and returns to the lobby using
   the room UI. Android uses OpenGL ES with the emulator's llvmpipe backend and
   ADB TCP forwarding through the same fault-injecting relay.
 - Native, WASM, Android x86_64 and Android arm64 release builds compile; both
-  Android APKs package successfully. Physical Android hardware is not tested.
+  Android APKs package successfully. Final browser and Android captures verify
+  CJK glyph rendering; the live browser CTF safety button reaches the shared
+  simulation. Physical Android hardware is not tested.
+- Confirmed inputs from the three-platform session replay through the existing
+  4K/60 exporter with matching recorded state fingerprints. The promotional reel
+  identifies this replay separately from staged optional-mode feature scenes.
+- Offline egui text-bound checks cover hill/escort score rows, room status and
+  chat at 3840×2160, 1280×720, 853×480 and 640×360. Objective counters use
+  logical-pixel spacing rather than proportional screen positions.
+- Arena loading, respawn and saved-state replay also pass on all eleven stages
+  with both heroes in debug builds with overflow checks enabled.
 
 WebGL is the verified browser renderer on this machine. WebGPU renders a black
 scene in both the co-op check and the existing single-player navigation check;

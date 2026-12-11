@@ -74,6 +74,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Update the manual savestate format for multiplayer state. Earlier manual
   savestates require the game version that created them.
 
+- Use the Cut seal application icon for Android launchers, Windows executables
+  and game windows, and browser favicons in release downloads.
+
 ## 0.45.1 — 2026-12-11
 
 - Clear combat alerts and restore calm KI readings throughout optional enemy

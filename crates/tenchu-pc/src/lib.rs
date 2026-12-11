@@ -1,5 +1,6 @@
 #[cfg(target_os = "android")]
 mod android;
+mod app_icon;
 mod audio;
 mod campaign;
 mod campaign_saves;

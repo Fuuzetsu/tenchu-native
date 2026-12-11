@@ -56,6 +56,7 @@ pkgs.mkShell {
   TENCHU_ANDROID_SHELL = "1";
   ANDROID_HOME = "${sdk.androidsdk}/libexec/android-sdk";
   JAVA_HOME = pkgs.jdk17.home;
+  TENCHU_ICON_DIR = import ./icons.nix { inherit pkgs; };
   CARGO_BUILD_TARGET = target;
   RUSTC = "${cross.buildPackages.rustc}/bin/rustc";
   RUSTDOC = "${cross.buildPackages.rustc}/bin/rustdoc";

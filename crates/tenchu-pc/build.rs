@@ -1,4 +1,4 @@
-use std::{env, path::PathBuf, process::Command};
+use std::{env, fs, path::PathBuf, process::Command};
 
 fn output(program: &str, args: &[&str]) -> Option<String> {
     let output = Command::new(program).args(args).output().ok()?;
@@ -9,6 +9,7 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 fn main() {
+    application_icon();
     for name in ["TENCHU_BUILD_REVISION", "TARGET", "PROFILE", "RUSTC"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
@@ -58,4 +59,29 @@ fn main() {
     ] {
         println!("cargo:rustc-env={key}={value}");
     }
+}
+
+fn application_icon() {
+    println!("cargo:rerun-if-env-changed=TENCHU_ICON_DIR");
+    println!("cargo:rerun-if-env-changed=WINDRES");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let icons =
+        PathBuf::from(env::var_os("TENCHU_ICON_DIR").expect("use the pinned Nix Windows shell"));
+    let icon = icons.join("tenchu.ico");
+    println!("cargo:rerun-if-changed={}", icon.display());
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let resource = out.join("icon.rc");
+    let object = out.join("icon.o");
+    fs::write(&resource, format!("1 ICON \"{}\"\n", icon.display())).unwrap();
+    let status = Command::new(env::var_os("WINDRES").expect("use the pinned Nix Windows shell"))
+        .args(["--input-format=rc", "--output-format=coff", "--input"])
+        .arg(&resource)
+        .arg("--output")
+        .arg(&object)
+        .status()
+        .expect("run Windows resource compiler");
+    assert!(status.success(), "compile Windows application icon");
+    println!("cargo:rustc-link-arg-bins={}", object.display());
 }

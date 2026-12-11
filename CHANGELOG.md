@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.47.0 — 2026-12-11
+
 - Preserve the selected alternate player death when T1 boss cutscenes replay it,
   and keep detached heads and arms through T1/T2 cutscenes and saved playback.
 - Expand alternate player deaths to the compatible humanoid death catalogues

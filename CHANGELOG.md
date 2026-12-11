@@ -5,74 +5,52 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-- Keep hill/escort progress counters and the chat feed below the room status
-  line, so the HUD remains readable at different window sizes.
-- Preserve wrapping terrain-probe arithmetic when starting arena matches in
-  debug builds, avoiding a panic on dormant actors with sentinel heights.
+- Add cross-platform network co-op for T1 missions on desktop, Android and
+  browser clients. Each player has independent controls, camera, HUD and
+  inventory in one shared world, with enemy activation and targeting around
+  the whole group. Open **Settings > General > Network multiplayer**.
+- Keep parties together from the main menu through retries and stage changes.
+  Any remaining member can select or start a mission after the creator leaves.
+  Shared gameplay settings, equipment and content are checked before launch;
+  each device retains its own graphics, controls, offline settings and save.
+- Use a portable WebSocket relay and bounded rollback for delayed inputs.
+  Menus and lost focus send neutral controls while the mission continues.
+  Rooms accept 2–64 players; four and eight are the tested sizes. A separately
+  running relay is required. See [setup and tested limits](docs/network-multiplayer.md).
+- Add deathmatch, team deathmatch, capture the flag, tag, solo/team king of the
+  hill and escort. Choose modes in the lobby or switch the whole group directly
+  from a running mission. Configure teams, score/time limits, respawns or
+  elimination, spawn protection and spectator views.
+- Add shared friendly-fire switches for melee, projectiles, explosives and
+  status effects, plus self damage and player collision. Disable body collision
+  to let all players pass through each other without disabling objective touches.
+- Add escort with a courier immune to damage and player blocking, plus two
+  terrain-checked routes per stage. Stay nearby to advance, contest to stop, or
+  defend to push back slowly. Choose the route, direction and attacking team;
+  escort uses respawns.
+- Add touch, sword-hit and any-damage tag rules. Show persistent hill scores and
+  escort progress to both teams, with status, counters and chat spaced clearly
+  at different window sizes. Avoid debug-build arena startup overflow.
+- Make CTF flags physical pickups with the original pickup and drop motions.
+  Hits, entering water and using the carried inventory flag drop it. Unsafe
+  drops recover on nearby connected walkable ground. Add always-visible
+  flag/carrier beacons, terrain-checked bases, side swapping and **Reset flags
+  to bases**, which also returns carried flags without changing scores.
+- Configure enemy names and health independently; enemy labels require clear
+  sight from both the camera and player. Show small teammate names on the map.
+- Add player names, peer latency, connection status, room chat and join/leave
+  history. Messages support 1 KiB of UTF-8 and local-time timestamps. Native
+  browser/Android editors preserve IME composition; bundled fonts add Chinese
+  and Korean coverage. Press Enter during play to open chat.
+- Add a multiplayer showcase catalog and checksum-verified network recordings
+  for the existing 4K/60 exporter, using the game renderer and original BGM.
+- Multiplayer clients must use the same build and protocol (version 5).
+  Manual savestate format 54 replaces earlier formats; older states require
+  their original game build. Original single-player behavior is retained.
+  Campaign cinematics/progression, split-screen, joining an active mission and
+  reconnect are outside this initial network mode.
 
-- Open the browser's native chat editor reliably from Enter, render the expanded
-  CJK font as static outlines, and keep objective beacons compact so they do not
-  cover the action. Tighten the multiplayer showcase's objective camera shots.
-
-- Add escort with an invulnerable courier, contested movement, slower defender
-  pushback, respawns and two terrain-checked routes on every stage. Choose the
-  route, direction and escorting team in the shared mission menu.
-- Add touch, sword-hit and any-damage tag rules; show persistent hill scores and
-  escort progress to both teams. Configure enemy names and health independently;
-  enemy labels require unobstructed camera and player sight. Mark teammates on
-  the map with small names.
-- Make flags physical pickups with the original pickup animation and drop motion.
-  Enemy hits, entering water and using a selected inventory flag drop it. Unsafe
-  drops recover on the nearest connected walkable ground instead of returning
-  home. Add always-visible flag/carrier beacons, terrain-checked bases with side
-  swapping, and a synchronized **Reset flags to bases** safety action that also
-  returns carried flags.
-- Raise chat to 1 KiB of UTF-8, timestamp history in each device's local timezone,
-  preserve IME composition, and use native text editing on browser and Android.
-  Package additional Chinese/Korean glyph coverage across platforms. Network
-  protocol 5 and save format 54 require matching clients/new compatible saves.
-- Extend multiplayer demos with sword tag and escort, and allow confirmed network
-  recordings to be checksum-verified and rendered through the 4K/60 exporter.
-
-- Add an exportable multiplayer showcase catalog with staged four-player co-op,
-  team combat, flag capture, tag and hill control, using the game renderer and BGM.
-- Clarify the shared player body collision toggle: disabling it lets teammates
-  and opponents pass through each other in every mode, independently of damage
-  and objective touches.
-- Add network deathmatch, team deathmatch, capture the flag, tag, king of the hill
-  and team king of the hill. Choose a mission and mode in the lobby or switch
-  the group directly from the current mission. Add teams, score/time limits,
-  configurable respawns or elimination, spawn protection, spectator views,
-  scoreboards and visible objective markers. Arena rules are separate from
-  graphical presets and leave Original single-player behavior unchanged.
-- Keep remaining network clients synchronized when delayed reports correct a
-  departing player's last input. Preserve Android touch controls in rooms.
-
-- Keep network groups together from the main menu through mission completion,
-  retries and stage changes. Any remaining member can choose or start a stage
-  after the creator leaves. Verify shared gameplay settings, inventory and game
-  content before every launch; preserve each device's offline settings and save.
-- Add player names, peer latency and connection status, room chat, and a bounded
-  join/leave history. Press Enter during play to open chat.
-- Add shared friendly-fire controls for melee, projectiles, explosives and status
-  effects, plus self damage and player collision. Co-op objectives can be reached
-  by any living player; the mission ends in defeat when the connected team dies.
-
-- Add network co-op rooms for T1 missions through **F1 / Settings > General >
-  Network multiplayer**. Each desktop, Android or browser client controls one player
-  with its own camera, HUD and inventory. A portable WebSocket relay and bounded
-  rollback handle delayed inputs; menus and lost focus keep the shared mission
-  running with neutral controls. Rooms support more than two players, shared
-  mission restart and continued play after a participant leaves. Persistent campaign saves and
-  split-screen are outside this mode. See
-  [setup and tested limits](docs/network-multiplayer.md).
-- Add the shared T1 mission simulation for network co-op: independent player
-  controls, cameras, inventory and awareness; enemy activation around every
-  player; stable targets with visibility and damage handoffs. The player list
-  and item pool scale beyond two participants. Campaign cinematics are omitted
-  in this optional mode; Original single-player behavior is retained.
-- Update the manual savestate format for multiplayer state. Earlier manual
-  savestates require the game version that created them.
+## 0.45.2 — 2026-12-11
 
 - Use the Cut seal application icon for Android launchers, Windows executables
   and game windows, and browser favicons in release downloads.

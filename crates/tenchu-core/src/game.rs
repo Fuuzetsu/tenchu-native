@@ -303,6 +303,10 @@ impl Game {
             self.camera
                 .set_view(camera.position, camera.target, &self.math)?;
         }
+        if self.combat.executions.started() && self.player().health <= 0 {
+            // The paired victim has no collision body, so its AI no longer resets KI.
+            self.intelligence.clear_execution_alert();
+        }
         let mut context = Context {
             mission: &mut self.mission,
             math: &self.math,
@@ -346,12 +350,19 @@ impl Game {
                             },
                             &context,
                         );
+                        let player_executed = self.combat.executions.started()
+                            && if id == self.player_id {
+                                actor.health <= 0
+                            } else {
+                                self.roster.get(self.player_id).health <= 0
+                            };
                         Controller::new(
                             &mut actor,
                             &mut self.roster,
                             &mut self.items,
                             &mut self.intelligence,
                             crate::ai::Input {
+                                player_executed,
                                 player,
                                 clock: self.clock,
                                 buttons: input,

@@ -132,6 +132,7 @@ impl Application {
             Item::EnemyExecutions
             | Item::ExecutionRange
             | Item::ExecutionVariants
+            | Item::ExecutionPolearmDemon
             | Item::ExecutionDecapitation
             | Item::ExecutionAnimations => {
                 let mut value = self.settings.enemy_executions;
@@ -139,6 +140,9 @@ impl Application {
                     Item::EnemyExecutions => value.chance = s.enemy_executions.chance,
                     Item::ExecutionRange => value.range_percent = s.enemy_executions.range_percent,
                     Item::ExecutionVariants => value.variants = s.enemy_executions.variants,
+                    Item::ExecutionPolearmDemon => {
+                        value.polearm_demon = s.enemy_executions.polearm_demon
+                    }
                     Item::ExecutionDecapitation => {
                         value.decapitation = s.enemy_executions.decapitation
                     }

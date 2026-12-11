@@ -15,7 +15,7 @@ impl Game {
             .and_then(Option::as_ref)
             .ok_or("Actor no longer exists")?;
         if id == self.player_id
-            || Some(id) == self.items.dog_actor
+            || Some(id) == self.items.dog_actor && actor.kind == 0xa9
             || actor.scripted
             || actor.health <= 0
         {
@@ -75,7 +75,7 @@ impl Game {
             .ok_or("Actor no longer exists")?;
         let kind = actor.script_kind.unwrap_or(actor.kind);
         if id == self.player_id
-            || Some(id) == self.items.dog_actor
+            || Some(id) == self.items.dog_actor && actor.kind == 0xa9
             || actor.scripted
             || self.mission.story.iter().any(|a| a.kind == kind)
             || self

@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Clear combat alerts and restore calm KI readings throughout optional enemy
+  executions, including saved/interrupted pairs. Guards stop circling the dead
+  player and sheath their weapons after their current animation finishes.
+- Correct Mission 9 execution eligibility: the sword demon KIMEN13 can execute
+  the player. Add a separate **Polearm demon executions** option for ONIKERAI,
+  off by default. Enabled enemies share the selected animation pairs and
+  rear-only execution decapitation chance.
+
+- Allow actor editing for the first ordinary guard when its slot was previously
+  used to load the summoned dog. Actual summoned dogs remain protected.
+
 ## 0.45.0 — 2026-12-11
 
 - Restore Rikimaru and Ayame's original grave backgrounds and localized title on

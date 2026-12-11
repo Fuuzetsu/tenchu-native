@@ -997,6 +997,12 @@ impl Application {
                     ..self.settings.enemy_executions
                 })?
             }
+            Item::ExecutionPolearmDemon => {
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    polearm_demon: self.settings.enemy_executions.polearm_demon ^ (direction != 0),
+                    ..self.settings.enemy_executions
+                })?
+            }
             Item::ExecutionVariants => {
                 self.set_enemy_executions(tenchu_core::game::executions::Settings {
                     variants: self.settings.enemy_executions.variants ^ (direction != 0),

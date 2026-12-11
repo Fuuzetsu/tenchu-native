@@ -56,6 +56,7 @@ fn independent_attack_cooldowns_do_not_block_other_guards() {
                     &mut game.items,
                     state,
                     Input {
+                        player_executed: false,
                         player,
                         clock,
                         buttons: 0,

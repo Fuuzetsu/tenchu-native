@@ -33,9 +33,20 @@ impl Animations {
 pub struct Settings {
     pub chance: u16,
     pub variants: bool,
+    pub polearm_demon: bool,
     pub decapitation: u16,
     pub animations: Animations,
     pub range_percent: u16,
+}
+
+impl Settings {
+    pub fn family(self, kind: i16) -> Option<i16> {
+        if kind == 0x61 && !self.polearm_demon {
+            None
+        } else {
+            family(kind)
+        }
+    }
 }
 
 impl Default for Settings {
@@ -43,6 +54,7 @@ impl Default for Settings {
         Self {
             chance: 0,
             variants: false,
+            polearm_demon: false,
             decapitation: 0,
             animations: Animations::default(),
             range_percent: 300,
@@ -58,9 +70,15 @@ pub struct Executions {
     pub death_voice: bool,
 }
 
+impl Executions {
+    pub(crate) fn started(&self) -> bool {
+        self.attacker.is_some() || self.death_voice
+    }
+}
+
 pub fn family(kind: i16) -> Option<i16> {
     match kind {
-        0x21 | 0x61 => Some(0),
+        0x21 | 0x60 | 0x61 => Some(0),
         0x22 | 0x62 => Some(1),
         _ => None,
     }

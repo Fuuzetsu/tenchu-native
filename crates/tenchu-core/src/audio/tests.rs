@@ -69,7 +69,9 @@ SoundEx(a[6]?&pp:&pos,a[7]);printf("%d %d\n",volume,pan);
                 [0, 9999, -100],
                 [0, 10000, 0],
                 [0, -10000, 0],
-            ][case % 8]
+                [2000, i32::MIN, 0],
+                [-17999, i32::MIN, 0],
+            ][case % 10]
         } else {
             std::array::from_fn(|_| random.next15() * 2 - 32768)
         };

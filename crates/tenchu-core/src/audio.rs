@@ -121,7 +121,9 @@ impl Listener {
         let (direction, volume) = if distance < 2000 && dy < 2000 {
             (0, 127)
         } else {
-            let volume = (127 - distance.wrapping_shl(7) / 18000).wrapping_mul(10000 - dy) / 10000;
+            let volume = (127 - distance.wrapping_shl(7) / 18000)
+                .wrapping_mul(10000i32.wrapping_sub(dy))
+                / 10000;
             let mut direction =
                 i32::from(math.atan2(dx.wrapping_neg(), dz.wrapping_neg())?) - i32::from(self.yaw);
             if let Some(yaw) = self.direction {

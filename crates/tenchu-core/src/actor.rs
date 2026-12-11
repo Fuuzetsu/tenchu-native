@@ -86,12 +86,11 @@ pub struct ActionContext<'a> {
 
 impl ActionContext<'_> {
     fn release_stealth_halt(&mut self) {
-        self.intelligence.action_halt =
-            if self.combat.executions.attacker.is_some() || self.combat.executions.death_voice {
-                crate::ai::Halt::StageEnd
-            } else {
-                crate::ai::Halt::Running
-            };
+        self.intelligence.action_halt = if self.combat.executions.started() {
+            crate::ai::Halt::StageEnd
+        } else {
+            crate::ai::Halt::Running
+        };
     }
 
     fn voice(&mut self, current: &Actor, ctx: &Context, actor: usize, id: i16) {

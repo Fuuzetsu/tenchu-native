@@ -40,6 +40,27 @@ impl Controller<'_, '_> {
             self.state.player_strain = saved_strain;
             self.state.strain = i32::MAX;
         }
+        if self.player_executed
+            && !player
+            && !self.actor.scripted
+            && !(self.state.action_halt == Halt::Running && self.state.ignore_player)
+        {
+            self.actor.attribute = base;
+            self.actor.heard_alert = false;
+            self.actor.pad = Default::default();
+            if self.actor.health > 0 {
+                let distance = self.length(&[
+                    self.player.position.x.wrapping_sub(self.actor.position.x),
+                    self.player.position.y.wrapping_sub(self.actor.position.y),
+                    self.player.position.z.wrapping_sub(self.actor.position.z),
+                ]);
+                self.state.strain = self.state.strain.min(distance.max(1));
+                if self.actor.attribute & ATTR_WEAPON_DRAWN != 0 && self.actor.free_stance() {
+                    self.motion(MOT_STATE_SHEATHE);
+                }
+            }
+            return Ok(());
+        }
         if matches!(self.actor.status, ActorState::Damaged | ActorState::Dead) {
             if !player && self.actor.health > 0 && self.state.strain > 0 {
                 self.state.strain = -32768;

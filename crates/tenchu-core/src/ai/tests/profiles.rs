@@ -38,6 +38,7 @@ fn control<T>(game: &mut Game, id: usize, run: impl FnOnce(&mut Controller<'_, '
         &mut game.items,
         &mut game.intelligence,
         Input {
+            player_executed: false,
             player,
             clock: game.clock,
             buttons: 0,

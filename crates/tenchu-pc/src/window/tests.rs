@@ -775,6 +775,7 @@ fn combat_settings_apply_and_reset() {
         Item::CorpseDragging,
         Item::EnemyExecutions,
         Item::ExecutionVariants,
+        Item::ExecutionPolearmDemon,
         Item::ExecutionDecapitation,
         Item::AttackAssist,
         Item::BehaviorProfiles,
@@ -800,6 +801,9 @@ fn combat_settings_apply_and_reset() {
             Item::CorpseDragging => app.campaign.game.combat.dragging.enabled,
             Item::EnemyExecutions => app.campaign.game.combat.executions.settings.chance > 0,
             Item::ExecutionVariants => app.campaign.game.combat.executions.settings.variants,
+            Item::ExecutionPolearmDemon => {
+                app.campaign.game.combat.executions.settings.polearm_demon
+            }
             Item::ExecutionDecapitation => {
                 app.campaign.game.combat.executions.settings.decapitation > 0
             }
@@ -826,6 +830,7 @@ fn combat_settings_apply_and_reset() {
             Item::CorpseDragging => settings.corpse_dragging,
             Item::EnemyExecutions => settings.enemy_executions.chance > 0,
             Item::ExecutionVariants => settings.enemy_executions.variants,
+            Item::ExecutionPolearmDemon => settings.enemy_executions.polearm_demon,
             Item::ExecutionDecapitation => settings.enemy_executions.decapitation > 0,
             Item::BehaviorProfiles => settings.behavior_profiles.enabled,
             Item::BehaviorShuriken => settings.behavior_profiles.watchman_shuriken,
@@ -840,7 +845,10 @@ fn combat_settings_apply_and_reset() {
             _ => settings.multi_target_attacks,
         };
         let mut app = application(Options::default());
-        if matches!(item, Item::ExecutionVariants | Item::ExecutionDecapitation) {
+        if matches!(
+            item,
+            Item::ExecutionVariants | Item::ExecutionDecapitation | Item::ExecutionPolearmDemon
+        ) {
             app.set_enemy_executions(tenchu_core::game::executions::Settings {
                 chance: 100,
                 variants: false,
@@ -1043,6 +1051,9 @@ fn enemy_execution_controls_keep_independent_preferences() {
     );
     app.apply_item(Item::ExecutionVariants, 0).unwrap();
     assert!(app.settings.enemy_executions.variants);
+    assert!(!app.settings.enemy_executions.polearm_demon);
+    app.apply_item(Item::ExecutionPolearmDemon, 1).unwrap();
+    assert!(app.settings.enemy_executions.polearm_demon);
     app.apply_item(Item::ExecutionRange, 1).unwrap();
     assert_eq!(app.settings.enemy_executions.range_percent, 325);
     let saved: Settings =
@@ -1064,5 +1075,10 @@ fn enemy_execution_controls_keep_independent_preferences() {
     app.reset_item(Item::ExecutionVariants).unwrap();
     assert_eq!(app.settings.enemy_executions.range_percent, 325);
     app.reset_item(Item::ExecutionRange).unwrap();
+    assert!(app.settings.enemy_executions.polearm_demon);
+    app.reset_item(Item::ExecutionPolearmDemon).unwrap();
     assert_eq!(app.settings.enemy_executions, Executions::default());
+    let legacy: Executions =
+        serde_json::from_value(serde_json::json!({"chance":100, "variants":true})).unwrap();
+    assert!(!legacy.polearm_demon);
 }

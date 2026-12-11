@@ -74,6 +74,7 @@ fn all_active_reinforcements_wait_for_cover_and_recheck_capacity() {
             &mut game.items,
             &mut state,
             Input {
+                player_executed: false,
                 player,
                 clock: 37,
                 buttons: 0,
@@ -219,6 +220,7 @@ fn reinforcement_updates_the_new_guard_and_returns_to_the_old_actor() {
         &mut game.items,
         &mut state,
         crate::ai::Input {
+            player_executed: false,
             player,
             clock: 37,
             buttons: 0,
@@ -595,6 +597,7 @@ int main(void) {{
                 &mut game.items,
                 &mut state,
                 crate::ai::Input {
+                    player_executed: false,
                     player: Player {
                         status: ActorState::from_source_id(player_status),
                         ..player

@@ -1,5 +1,4 @@
 use super::*;
-use crate::game::executions::family;
 
 impl Actor {
     pub(super) fn enemy_execution(
@@ -18,7 +17,7 @@ impl Actor {
         {
             return Ok(None);
         }
-        let Some(family) = family(self.kind) else {
+        let Some(family) = settings.family(self.kind) else {
             return Ok(None);
         };
         let victim = world.roster.get(world.player);
@@ -174,6 +173,7 @@ impl Actor {
         victim.play_pose(ctx)?;
         ctx.collision.remove(ctx.scene, victim.parts[0]);
         world.intelligence.action_halt = crate::ai::Halt::StageEnd;
+        world.intelligence.clear_execution_alert();
         world.combat.executions.attacker = Some(self.id);
         world.combat.executions.death_voice = false;
         Ok(Some((attack, true)))
@@ -206,17 +206,15 @@ impl Actor {
             && crate::game::moveset::stealth::enemy_pair(self.motion.action - MOT_DEAD_ENEMY_T2).1
                 == 1;
         if !rear
-            || world
-                .combat
-                .executions
-                .attacker
-                .is_none_or(|id| family(world.roster.get(id).kind).is_none())
+            || world.combat.executions.attacker.is_none_or(|id| {
+                world
+                    .combat
+                    .executions
+                    .settings
+                    .family(world.roster.get(id).kind)
+                    .is_none()
+            })
         {
-            return Ok(());
-        }
-        let attacker = world.roster.get(world.combat.executions.attacker.unwrap());
-        if attacker.kind == 0x61 {
-            // ONIKERAI carries a naginata, despite sharing the male execution family.
             return Ok(());
         }
         let chance = world.combat.executions.settings.decapitation;

@@ -1,5 +1,45 @@
 # Source provenance
 
+## Execution alert cleanup and Mission 9 identity (2026-12-11, #82 follow-up)
+
+Mortimer's edited feedback corrects the intended male demon from ONIKERAI to
+KIMEN13. `../tenchu-decomp/src/main.exe/game_types.h` assigns 0x60/0x61, and
+`src/trial.exe/EDITORUTIL.C` labels them demon/sword and demon/spear respectively.
+Owned Mission 9 character definitions and animation registrations are checked in
+the focused fixture: KIMEN13 carries KATANA_1 (0x1c), ONIKERAI carries NAGI
+(0x27). KIMEN13 joins both original/imported execution families. ONIKERAI now
+requires the separately requested, default-off toggle; opting in also permits
+its rear animation to use the execution decapitation slider. Older settings
+without the toggle deserialize to off. Ordinary dismemberment remains independent.
+This supersedes the narrower ONIKERAI assumption recorded below for v0.45.0.
+
+The Mission 9 fixture also exposed a stale `items.dog_actor` slot after the
+initial model-loading actors are removed in `game/setup.rs`. The first guard
+can reuse that slot. Actor edit/kill protection now also checks that the actor
+is the summoned dog (0xa9), retaining protection for actual dogs without
+blocking an ordinary guard. This changes editor eligibility, not source setup
+or the dog item's lifecycle.
+
+Read-only `THINK.C::StateTransition` in the decomp and glitch-research copies
+resets StrainRatio when the player's collision actor updates. The optional paired
+execution removes that collision body immediately, bypassing the reset and
+leaving the KI combat value at zero. The source StageEnd branch also retains
+combat-phase flags and repeatedly faces/backs away from the corpse. The optional
+execution path now resets alert/KI each tick, clears guard combat phases and
+queued movement/attacks, and sheathes at a free stance. Existing paired motions
+finish without interruption. Nearby live actors contribute their ordinary
+positive distance to KI; zero separation is clamped to one to avoid encoding a
+combat alert. The completion/death-voice state already stored in saves keeps this
+cleanup active after the attacker finishes. Live death scene observation retains
+its explicit return-to-patrol behavior with player detection disabled.
+Source-default StageEnd and player stealth kills keep their existing transition
+path. No source AI is claimed for this explicitly optional behavior; the viewer
+animation representation remains unchanged and reference repositories are not
+modified. Running the expanded fixtures with overflow checks also reached the
+existing SoundEx vertical-distance subtraction at i32::MIN. It now explicitly
+wraps, preserving release arithmetic; the SEMNG.C/PlaySE oracle includes that
+edge instead of letting debug builds panic.
+
 ## T1 game-over grave backgrounds (2026-12-11)
 
 `../tenchu-decomp/src/main.exe/game_over_screen_.c` selects `Gov_<language>_<r/a>.ARC`

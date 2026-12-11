@@ -97,6 +97,9 @@ fn ready(assets: &GameAssets<DiscSource>, hero: i16, kind: i16) -> (Game, usize)
         .unwrap();
     let actor = game.roster.get_mut(enemy);
     actor.think.idle = Idle::Player;
+    actor.attribute |= ATTR_SEARCH | 2;
+    game.intelligence.alert = 300;
+    game.intelligence.strain = 0;
     actor.target = Some(root);
     actor.pad = Default::default();
     (game, enemy)
@@ -111,10 +114,10 @@ fn imported_enemy_execution_pairs() {
     let sources = crate::visuals::appearance::library::load_execution_sources(&disc).unwrap();
     for hero in 0..2 {
         for (&source_hero, source) in &sources {
-            for kind in if source_hero == 1 {
-                [0x22, 0x62]
+            for &kind in if source_hero == 1 {
+                &[0x22, 0x62][..]
             } else {
-                [0x21, 0x61]
+                &[0x21, 0x60, 0x61][..]
             } {
                 let (game, enemy) = ready(&assets, hero, kind);
                 let ready = serde_json::to_vec(&game).unwrap();
@@ -132,6 +135,7 @@ fn imported_enemy_execution_pairs() {
                     game.combat.executions.settings = Settings {
                         chance: 100,
                         variants: true,
+                        polearm_demon: kind == 0x61,
                         decapitation: if hero == 0 { 0 } else { 100 },
                         animations,
                         ..Default::default()
@@ -173,6 +177,18 @@ fn imported_enemy_execution_pairs() {
                     let mut heard_imported = false;
                     for tick in 0..400 {
                         game.step(0).unwrap();
+                        assert_eq!(game.intelligence.alert, 0);
+                        assert!(
+                            game.intelligence.strain > 0,
+                            "KI must remain calm: {hero}/{source_hero}/{style}/{tick}"
+                        );
+                        assert!(game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
+                            && sprite.image == game.mission.images[46]));
+                        assert_eq!(
+                            game.roster.get(enemy).attribute & (ATTR_PHASE | ATTR_SEARCH),
+                            0
+                        );
+                        assert_eq!(game.roster.get(enemy).pad.held, 0);
                         let sounds = game.audio_with_burning([], None).unwrap();
                         screams += sounds.iter().filter(|s| s.player_death.is_some()).count();
                         for sound in sounds
@@ -247,7 +263,7 @@ fn imported_enemy_execution_pairs() {
                     );
                     assert_eq!(
                         game.player().severed.as_ref().map(|s| s.index),
-                        (hero == 1 && style == 1 && kind != 0x61).then_some(2)
+                        (hero == 1 && style == 1).then_some(2)
                     );
                     let mut restored: Game = serde_json::from_slice(&checkpoint.unwrap()).unwrap();
                     for _ in 46..400 {
@@ -407,6 +423,8 @@ fn imported_enemy_execution_game_over() {
                         game.roster.get(enemy).motion
                     );
                 }
+                assert_eq!(game.intelligence.alert, 0);
+                assert!(game.intelligence.strain > 0);
                 if game.events.outcome == Outcome::GameOver {
                     break;
                 }

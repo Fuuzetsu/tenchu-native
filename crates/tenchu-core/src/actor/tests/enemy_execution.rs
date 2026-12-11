@@ -36,9 +36,12 @@ fn ready_kind(hero: i16, kind: i16) -> (Game, usize) {
         actor.think = think;
         actor.enter(ctx, MOT_ENGAGE_STANCE, true);
         actor.equip(ctx, true);
+        actor.attribute |= ATTR_SEARCH | 2;
         actor.target = Some(world.roster.get(player).root_model);
         ctx.scene.update(actor.root_model, actor.root(ctx.math));
     });
+    game.intelligence.alert = 300;
+    game.intelligence.strain = 0;
     game.events = Default::default();
     game.combat.executions.settings = Settings {
         chance: 100,
@@ -80,11 +83,44 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                     MOT_DEAD_STEALTH_BACK + family * 3 + variant as i16
                 );
                 assert_eq!(game.player().health, 0);
+                let witness = with_actor(&mut game, enemy, |_, ctx, world| {
+                    let id = world
+                        .roster
+                        .spawn(0x21, Position::new(6000, 0, 0), 1024, ctx)
+                        .unwrap();
+                    let target = world.roster.get(world.player).root_model;
+                    let guard = world.roster.get_mut(id);
+                    guard.target = Some(target);
+                    guard.attribute |= ATTR_CUSTOMAI | ATTR_SEARCH | 2;
+                    guard.equip(ctx, true);
+                    guard.enter(ctx, MOT_CHASE, true);
+                    guard.pad.held = crate::input::UP;
+                    guard.pad.stream = [crate::input::SQUARE; 4];
+                    guard.pad.hold_counter = (u32::from(crate::input::SQUARE) << 16) | 90;
+                    guard.heard_alert = true;
+                    id
+                });
                 let mut checkpoint = None;
                 let mut screams = 0;
                 let mut finished = false;
                 for tick in 0..240 {
                     game.step(0).unwrap();
+                    assert_eq!(game.intelligence.alert, 0);
+                    assert!(
+                        game.intelligence.strain > 0,
+                        "KI must leave combat after execution"
+                    );
+                    assert!(
+                        game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
+                            && sprite.image == game.mission.images[46])
+                    );
+                    for id in [enemy, witness] {
+                        let guard = game.roster.get(id);
+                        assert_eq!(guard.attribute & (ATTR_PHASE | ATTR_SEARCH), 0);
+                        assert_eq!(guard.pad.held, 0);
+                        assert_eq!(guard.pad.hold_counter, 0);
+                        assert!(!guard.heard_alert);
+                    }
                     screams += game
                         .audio_with_burning([], None)
                         .unwrap()
@@ -118,6 +154,8 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                 assert_eq!(game.combat.executions.attacker, None);
                 assert_eq!(game.intelligence.action_halt, crate::ai::Halt::StageEnd);
                 assert!(game.player().motion.loops < 0);
+                assert_eq!(game.roster.get(witness).attribute & ATTR_WEAPON_DRAWN, 0);
+                assert_eq!(game.roster.get(witness).status, State::Normal);
                 assert_eq!(
                     game.player().severed.as_ref().map(|s| s.index),
                     (variant == 0).then_some(2)
@@ -169,13 +207,15 @@ fn enemy_execution_interruption_releases_the_pair() {
             game.step(0).unwrap();
         }
         assert!(game.player().motion.loops < 0);
+        assert_eq!(game.intelligence.alert, 0);
+        assert!(game.intelligence.strain > 0);
     }
 }
 
 #[test]
 #[ignore = "requires TENCHU_DISC; disabled, invulnerable, frontal, airborne and scripted attacks retain health and RNG"]
 fn enemy_execution_eligibility_preserves_source_defaults() {
-    for scenario in 0..10 {
+    for scenario in 0..11 {
         let (mut game, enemy) = ready(0, 0);
         let player = game.player_id;
         match scenario {
@@ -213,6 +253,7 @@ fn enemy_execution_eligibility_preserves_source_defaults() {
                 .unwrap();
                 game.cursor = terrain::Cursor::new(&game.mission.terrain);
             }
+            10 => game.roster.get_mut(enemy).kind = 0x61,
             _ => unreachable!(),
         }
         let random = game.random;
@@ -263,10 +304,11 @@ fn enemy_execution_range_boundaries() {
 fn enemy_execution_normal_ai_reaches_game_over() {
     use crate::game::events::Outcome;
     for hero in 0..2 {
-        for kind in [0x21, 0x22, 0x61, 0x62] {
+        for kind in [0x21, 0x22, 0x60, 0x61, 0x62] {
             for decapitation in [0, 100] {
                 let (mut game, enemy) = ready_kind(hero, kind);
                 game.combat.executions.settings.variants = false;
+                game.combat.executions.settings.polearm_demon = kind == 0x61;
                 game.combat.executions.settings.decapitation = decapitation;
                 with_actor(&mut game, enemy, |actor, ctx, _| {
                     actor.position.z = 3000;
@@ -277,6 +319,7 @@ fn enemy_execution_normal_ai_reaches_game_over() {
                 let statistics = game.statistics.clone();
                 let mut screams = 0;
                 let mut started = None;
+                let mut observed_death = false;
                 let mut frames = 0;
                 for tick in 0..600 {
                     let distance = game
@@ -284,6 +327,31 @@ fn enemy_execution_normal_ai_reaches_game_over() {
                         .get(enemy)
                         .position
                         .wrapping_sub(game.player().position);
+                    if game.death_wait_ticks() == Some(1)
+                        && hero == 0
+                        && kind == 0x60
+                        && decapitation == 0
+                    {
+                        observed_death = true;
+                        let mut observed: Game =
+                            serde_json::from_value(serde_json::to_value(&game).unwrap()).unwrap();
+                        observed.roster.get_mut(enemy).think.idle =
+                            crate::ai::programs::Idle::Wander;
+                        let start = observed.roster.get(enemy).position;
+                        let mut moved = false;
+                        for _ in 0..240 {
+                            observed.observe_death().unwrap();
+                            moved |= observed.roster.get(enemy).position != start;
+                            assert_eq!(observed.intelligence.alert, 0);
+                            assert!(observed.intelligence.strain > 0);
+                            assert_eq!(observed.roster.get(enemy).attribute & ATTR_PHASE, 0);
+                            assert_eq!(observed.death_wait_ticks(), Some(1));
+                        }
+                        assert!(
+                            moved,
+                            "Live death scene must still let the calm guard patrol"
+                        );
+                    }
                     let victim_frame = game.player().motion.count;
                     let severed = game.player().severed.is_some();
                     game.step(0).unwrap();
@@ -344,13 +412,19 @@ fn enemy_execution_normal_ai_reaches_game_over() {
                         break;
                     }
                 }
+                if hero == 0 && kind == 0x60 && decapitation == 0 {
+                    assert!(
+                        observed_death,
+                        "Exercise live death observation before game over"
+                    );
+                }
                 assert!(started.is_some(), "AI must initiate {hero}/{kind:x}");
                 assert_eq!(game.events.outcome, Outcome::GameOver);
                 assert_eq!(game.intelligence.action_halt, crate::ai::Halt::StageEnd);
                 assert_eq!(game.combat.executions.attacker, None);
                 assert_eq!(
                     game.player().severed.as_ref().map(|s| s.index),
-                    (decapitation == 100 && kind != 0x61).then_some(2)
+                    (decapitation == 100).then_some(2)
                 );
                 assert_eq!(screams, 1);
                 assert_eq!(
@@ -360,4 +434,79 @@ fn enemy_execution_normal_ai_reaches_game_over() {
             }
         }
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; Mission 9 sword demon is eligible, polearm demon requires explicit opt-in"]
+fn enemy_execution_mission_nine_uses_sword_demon() {
+    let mut game = oracle::game(6, 0);
+    let source = oracle::game(0, 0);
+    executions::install(&mut game.mission, &source.mission, 0).unwrap();
+    for (kind, weapon, eligible) in [(0x60, 0x1c, true), (0x61, 0x27, false), (0x61, 0x27, true)] {
+        let character = game
+            .mission
+            .characters
+            .iter()
+            .find(|c| c.kind == kind)
+            .unwrap();
+        assert_eq!(character.weapon, weapon);
+        assert!(
+            character
+                .motions
+                .iter()
+                .any(|m| m.action == MOT_ATTACK_STEALTH_BACK && m.clip >= 0)
+        );
+        let enemy = arena(&mut game, kind);
+        game.combat.executions.settings = Settings {
+            chance: 100,
+            polearm_demon: kind == 0x61 && eligible,
+            ..Default::default()
+        };
+        let player = game.player_id;
+        with_actor(&mut game, player, |actor, ctx, _| {
+            actor.rotation = [0; 3];
+            ctx.scene.update(actor.root_model, actor.root(ctx.math));
+        });
+        with_actor(&mut game, enemy, |actor, ctx, _| {
+            actor.position.z = 800;
+            actor.map =
+                terrain::vector(&ctx.mission.terrain, ctx.cursor, actor.position, 500, 0).unwrap();
+            actor.equip(ctx, true);
+            actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+        });
+        let random = game.random;
+        with_actor(&mut game, enemy, |actor, ctx, world| {
+            assert_eq!(
+                actor.enemy_execution(ctx, world).unwrap().is_some(),
+                eligible
+            );
+        });
+        assert_eq!(game.random, random);
+        // Use a fresh live mission for the other enemy.
+        game = oracle::game(6, 0);
+        executions::install(&mut game.mission, &source.mission, 0).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; a guard can reuse the initial dog slot, while a live summoned dog stays protected"]
+fn actor_editor_protects_live_dog_not_reused_slot() {
+    let mut game = oracle::game(6, 0);
+    let reused = game.items.dog_actor.unwrap();
+    assert_eq!(game.roster.get(reused).kind, 0x60);
+    game.editable_actor(reused).unwrap();
+    game.kill_actor(reused).unwrap();
+    assert_eq!(game.roster.get(reused).health, 0);
+    let player = game.player_id;
+    let dog = with_actor(&mut game, player, |_, ctx, world| {
+        let id = world
+            .roster
+            .spawn(0xa9, Position::new(4000, 0, 0), 0, ctx)
+            .unwrap();
+        world.items.dog_actor = Some(id);
+        id
+    });
+    assert!(game.editable_actor(dog).is_err());
+    assert!(game.kill_actor(dog).is_err());
+    assert!(game.roster.get(dog).health > 0);
 }

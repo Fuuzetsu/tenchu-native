@@ -180,6 +180,13 @@ impl Default for Intelligence {
 }
 
 impl Intelligence {
+    pub(crate) fn clear_execution_alert(&mut self) {
+        self.alert = 0;
+        self.strain = i32::MAX;
+        self.player_strain = i32::MAX;
+        self.detection = Detection::Gone;
+    }
+
     pub fn reset_alert(&mut self) {
         self.alert = if self.ignore_player {
             0
@@ -219,6 +226,7 @@ impl Player {
 }
 
 pub struct Input<'a> {
+    pub player_executed: bool,
     pub player: Player,
     pub clock: i32,
     pub buttons: u16,
@@ -226,6 +234,7 @@ pub struct Input<'a> {
 }
 
 pub struct Controller<'a, 'b> {
+    player_executed: bool,
     pub actor: &'a mut Actor,
     pub player: Player,
     pub roster: &'a mut Roster,
@@ -250,12 +259,14 @@ impl<'a, 'b> Controller<'a, 'b> {
     ) -> Self {
         let attribute = actor.attribute;
         let Input {
+            player_executed,
             player,
             clock,
             buttons,
             commands,
         } = input;
         Self {
+            player_executed,
             actor,
             player,
             roster,

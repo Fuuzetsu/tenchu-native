@@ -50,6 +50,7 @@ pub enum Item {
     EnemyExecutions,
     ExecutionRange,
     ExecutionVariants,
+    ExecutionPolearmDemon,
     ExecutionDecapitation,
     ExecutionAnimations,
     NativeStealthTerrain,
@@ -543,6 +544,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "T1 gameplay option, off by default. Sword ninjas, kunoichi and their demon counterparts can execute you on their next attack from behind, within the chosen range on unobstructed flat ground. Uses your T1/T2 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
             ),
             (
+                Item::ExecutionPolearmDemon,
+                "Polearm demon executions",
+                on(s.enemy_executions.polearm_demon),
+                "Also allow ONIKERAI, the naginata/halberd demon, to execute you. Off by default. Uses the selected male animation pairs and the rear-execution decapitation chance. KIMEN13, the sword demon, is already included with sword ninjas, kunoichi and female demons. Requires Enemy executions from behind above 0%.",
+            ),
+            (
                 Item::ExecutionRange,
                 "Enemy execution range",
                 format!("{}%", s.enemy_executions.range_percent),
@@ -569,7 +576,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::ExecutionDecapitation,
                 "Enemy execution decapitation",
                 format!("{}%", s.enemy_executions.decapitation),
-                "Chance of losing your head during the rear execution animation only. Front, side, crouching, jumping and drawing/back-to-back animations keep the head attached. Applies only to sword ninja/kunoichi and female demon executions; the polearm-wielding ONIKERAI cannot decapitate you. Ordinary combat deaths use the separate Player dismemberment settings in Persistent Effects.",
+                "Chance of losing your head during the rear execution animation only. Front, side, crouching, jumping and drawing/back-to-back animations keep the head attached. Applies to the enabled execution enemies: NINJAB, KUNOITI, KIMEN13 (sword demon) and ONIKUNO_EN, plus ONIKERAI only when Polearm demon executions is enabled. Ordinary combat deaths use the separate Player dismemberment settings in Persistent Effects.",
             ),
             (
                 Item::BehaviorProfiles,

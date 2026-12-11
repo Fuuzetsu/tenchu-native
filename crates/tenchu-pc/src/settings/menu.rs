@@ -76,6 +76,7 @@ pub enum Item {
     FollowDistance,
     RecenterOrbit,
     Randomizer,
+    RememberExperiment,
     GodMode,
     Stealth,
     ClickTeleport,
@@ -929,6 +930,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
         ],
         Page::Experiment => {
             let mut rows = vec![
+                (
+                    Item::RememberExperiment,
+                    "Remember Experiment toggles",
+                    on(s.experiment.remember),
+                    "Keep God mode, Never noticed, armour protection and click tools across missions, areas, retries and game restarts. Captures the current toggles when enabled. Equipment quantities and one-time actions are not repeated. Off keeps the current state until the next mission loads; off by default. Disables input recording and TRIAL records.",
+                ),
                 (
                     Item::GodMode,
                     "God mode",

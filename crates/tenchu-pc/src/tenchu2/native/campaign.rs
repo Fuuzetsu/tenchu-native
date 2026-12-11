@@ -84,6 +84,7 @@ pub struct Playback<S> {
     pub(super) origin: Origin,
     pub death: death::Hold,
     pub(super) keep_all_active: bool,
+    pub(super) experiment: crate::settings::Experiment,
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
     execution_scene: bool,
@@ -128,6 +129,12 @@ impl<S: ReadAt> Playback<S> {
     }
 
     pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
+        if self.experiment != settings.experiment {
+            self.experiment = settings.experiment;
+            if let Content::Gameplay(session) = &mut self.content {
+                self.experiment.apply_native(&mut session.world);
+            }
+        }
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
         self.execution_scene = settings.dismemberment.execution_scene;
         if execution_changed
@@ -349,6 +356,7 @@ impl<S: ReadAt> Playback<S> {
             origin: Origin::Quick,
             death: Default::default(),
             keep_all_active: false,
+            experiment: Default::default(),
             circle_action: Default::default(),
             bleeding: Default::default(),
             execution_scene: false,
@@ -444,6 +452,7 @@ impl<S: ReadAt> Playback<S> {
                     Session::for_run(&self.disc, &self.run)?
                 };
                 session.world.set_bleeding(self.bleeding);
+                self.experiment.apply_native(&mut session.world);
                 if let Some(active) = &self.randomizer.active {
                     self.randomizer
                         .resources

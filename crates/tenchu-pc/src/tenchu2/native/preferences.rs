@@ -18,6 +18,8 @@ mod cinematics_tests;
 #[cfg(test)]
 mod difficulty_tests;
 #[cfg(test)]
+mod experiment_tests;
+#[cfg(test)]
 mod gameplay_tests;
 
 pub fn graphics(settings: &Settings) -> crate::settings::Graphics {
@@ -687,6 +689,11 @@ impl Menu {
             self.panel.notice = reason.into();
             return;
         }
+        let remember = match &edit {
+            Edit::Change(item, _) | Edit::Reset(item) => item.remembers_experiment(),
+            Edit::GameplayPreset(_) => true,
+            _ => false,
+        };
         let result = match edit {
             Edit::Multiplayer => Err("Network multiplayer currently supports T1 missions".into()),
             Edit::EnemyReplacements(_) => {
@@ -1033,6 +1040,7 @@ impl Menu {
                                 self.panel.model_directory.clear();
                                 self.fast_forward = false;
                             } else {
+                                state.settings.experiment.remember = false;
                                 state.settings.keep_enemies_active = defaults.keep_enemies_active;
                                 state.settings.circle_action = defaults.circle_action;
                                 state.settings.unarmed_guard = defaults.unarmed_guard;
@@ -1246,6 +1254,8 @@ impl Menu {
         };
         if let Err(error) = result {
             self.panel.notice = error;
+        } else if remember {
+            state.settings.experiment.capture(&self.tools.debug);
         }
     }
 }

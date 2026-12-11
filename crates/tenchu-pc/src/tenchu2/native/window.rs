@@ -372,9 +372,11 @@ impl Application {
                 Ok(())
             },
         )?;
-        self.menu
-            .tools
-            .sync(&self.session.content, self.session.generation);
+        self.menu.tools.sync_remembered(
+            &self.session.content,
+            self.session.generation,
+            self.settings.experiment,
+        );
         self.quit |= update.quit;
         if update.settings {
             self.menu.panel.open = true;
@@ -516,9 +518,11 @@ impl Application {
             feedback_enabled && !self.session.death.frozen(),
             &self.settings.vibration,
         );
-        self.menu
-            .tools
-            .sync(&self.session.content, self.session.generation);
+        self.menu.tools.sync_remembered(
+            &self.session.content,
+            self.session.generation,
+            self.settings.experiment,
+        );
         self.quit |= update.quit;
         if update.settings {
             self.menu.panel.open = true;

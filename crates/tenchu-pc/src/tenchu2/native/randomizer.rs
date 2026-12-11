@@ -422,6 +422,7 @@ impl<S: ReadAt> Playback<S> {
                 action: self.action,
             });
         }
+        self.experiment.apply_native(&mut session.world);
         self.content = Content::Gameplay(Box::new(session));
         self.campaign = campaign;
         self.run = campaign_run;

@@ -178,6 +178,9 @@ impl Application {
             Item::Pause if !self.faulted => self.paused = false,
             _ => return Err("This action has no value to reset".into()),
         }
+        if item.remembers_experiment() {
+            self.settings.experiment.capture(&self.debug);
+        }
         Ok(())
     }
 }

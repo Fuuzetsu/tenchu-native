@@ -7,6 +7,7 @@ mod bleeding;
 mod camera;
 mod campaign_saves;
 mod death;
+mod experiment;
 mod multiplayer;
 mod rewind;
 mod savestate;

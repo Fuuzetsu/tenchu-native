@@ -579,6 +579,7 @@ impl Application {
         if self.debug.armor {
             self.apply_item(Item::Armor, 1)?;
         }
+        self.settings.experiment.capture(&self.debug);
         Ok(())
     }
 
@@ -598,6 +599,12 @@ impl Application {
             return Err("Start a mission before following an actor".into());
         }
         if item.change_setting(&mut self.settings, direction) {
+            if item == Item::RememberExperiment {
+                self.settings.experiment.capture(&self.debug);
+                if self.settings.experiment.remember {
+                    self.stop_edited_recording();
+                }
+            }
             if item == Item::CircleAction {
                 self.set_circle_action(self.settings.circle_action);
             }
@@ -1111,6 +1118,7 @@ impl Application {
                 self.menu.open = false;
             }
             Item::ResetTweaks => {
+                self.settings.experiment.remember = false;
                 self.set_god_mode(false)?;
                 self.set_stealth(false)?;
                 self.debug.click_teleport = false;
@@ -1141,6 +1149,9 @@ impl Application {
                 self.set_reinforcement_call(Default::default());
             }
             _ => return Err("This control has no editable value".into()),
+        }
+        if item.remembers_experiment() {
+            self.settings.experiment.capture(&self.debug);
         }
         Ok(())
     }

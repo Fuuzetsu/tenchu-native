@@ -456,10 +456,11 @@ impl Application {
             feedback_enabled && !native.playback.death.frozen(),
             &self.settings.vibration,
         );
-        native
-            .menu
-            .tools
-            .sync(&native.playback.content, native.playback.generation);
+        native.menu.tools.sync_remembered(
+            &native.playback.content,
+            native.playback.generation,
+            self.settings.experiment,
+        );
         native.menu.tools.advance(
             &mut self.controls,
             elapsed.as_secs_f32(),

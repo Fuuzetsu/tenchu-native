@@ -8,6 +8,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Keep every settings page scrollable on small Android screens. Size the page
   to the space below its header, use a category dropdown in narrow windows,
   and stack controls when the screen is too narrow for two columns.
+- Add **Remember Experiment toggles**, off by default, for God mode, Never
+  noticed, armour protection and click tools. Selections carry across T1
+  missions and T2 areas, retries and game restarts; equipment quantities and
+  one-time actions remain local to the mission.
 
 ## 0.46.0 — 2026-12-11
 

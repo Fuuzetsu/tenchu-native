@@ -517,6 +517,7 @@ impl Application {
             && matches!(action, Action::Confirm)
             && !self.campaign.quick_launcher;
         let start = if self.recording_directory.is_some()
+            && !self.settings.experiment.remember
             && self.debug.sight_percent == 100
             && !self.settings.keep_enemies_active
             && !self.settings.independent_attacks
@@ -578,7 +579,8 @@ impl Application {
                 } else if reload
                     && self.campaign.playing()
                     && self.recording_directory.is_some()
-                    && (self.debug.sight_percent != 100
+                    && (self.settings.experiment.remember
+                        || self.debug.sight_percent != 100
                         || self.settings.keep_enemies_active
                         || self.settings.independent_attacks
                         || self.settings.quick_shuriken_dodge
@@ -1942,7 +1944,13 @@ pub fn run(
     } else {
         None
     };
-    let debug = crate::debug::Debug::new(&campaign.game)?;
+    if demo.is_none() && startup.benchmark.is_none() {
+        settings.experiment.apply(&mut campaign.game);
+    }
+    let mut debug = crate::debug::Debug::new(&campaign.game)?;
+    if demo.is_none() && startup.benchmark.is_none() {
+        settings.experiment.restore_tools(&mut debug);
+    }
     let mut audio = if demo.as_ref().is_some_and(|d| d.video.is_some()) {
         None
     } else {

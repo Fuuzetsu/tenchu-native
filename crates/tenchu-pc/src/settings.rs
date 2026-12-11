@@ -1,4 +1,6 @@
+mod experiment;
 mod menu_buttons;
+pub use experiment::Experiment;
 pub use menu_buttons::MenuButtons;
 mod blood;
 pub(crate) mod edit;
@@ -44,6 +46,7 @@ pub use store::Store;
 #[serde(default)]
 pub struct Settings {
     pub network_name: String,
+    pub experiment: Experiment,
     pub enemy_replacements: crate::enemy_replacements::Saved,
     pub check_for_updates: bool,
     pub touch: crate::touch::Settings,
@@ -118,6 +121,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             network_name: "Ninja".into(),
+            experiment: Default::default(),
             enemy_replacements: Default::default(),
             check_for_updates: true,
             touch: Default::default(),

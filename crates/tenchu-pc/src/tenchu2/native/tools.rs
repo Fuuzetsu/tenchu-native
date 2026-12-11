@@ -114,6 +114,19 @@ impl Tools {
         Ok(())
     }
 
+    pub fn sync_remembered(
+        &mut self,
+        content: &Content,
+        generation: u64,
+        experiment: crate::settings::Experiment,
+    ) {
+        let changed = self.generation != Some(generation);
+        self.sync(content, generation);
+        if changed && matches!(content, Content::Gameplay(_)) {
+            experiment.restore_tools(&mut self.debug);
+        }
+    }
+
     pub fn sync(&mut self, content: &Content, generation: u64) {
         self.player_editable = matches!(content, Content::Gameplay(session)
             if !session.cinematic() && session.world.mission.input_allowed()

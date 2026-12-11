@@ -19,13 +19,18 @@ impl Application {
         let start = player.scene.player_start;
         self.menu.page = crate::settings::menu::Page::Experiment;
         self.menu.open = frame < length * 3 / 8;
-        self.menu.row = if frame < length / 8 {
-            3
+        let selected = if frame < length / 8 {
+            Item::GiveItems
         } else if frame < length / 4 {
-            0
+            Item::GodMode
         } else {
-            2
+            Item::ClickTeleport
         };
+        self.menu.row =
+            crate::settings::menu::rows(self.menu.page, &self.settings, &self.debug, self.paused)
+                .iter()
+                .position(|row| row.item == selected)
+                .unwrap_or(0);
         if frame == length / 8 {
             self.apply_item(Item::GiveItems, 1)?;
             self.set_inventory(4, 255)?;

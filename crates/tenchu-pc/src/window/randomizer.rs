@@ -169,6 +169,11 @@ impl Application {
                 .set_behavior_profiles(self.settings.behavior_profiles);
         }
         self.debug.reload(&self.campaign.game)?;
+        if !inspection {
+            self.settings.experiment.apply(&mut self.campaign.game);
+            self.debug.update(&self.campaign.game);
+            self.settings.experiment.restore_tools(&mut self.debug);
+        }
         if previous.is_none()
             && let Some(audio) = &mut self.audio
         {

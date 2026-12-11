@@ -1,6 +1,64 @@
 use super::*;
 use tenchu_core::{actor::State, game::events::Outcome, ids::MOT_DEAD, math::Position};
 
+#[test]
+#[ignore = "requires TENCHU_DISC; grave screen entry after ordinary/held death and shared mouse/controller retry/menu actions"]
+fn grave_screen_preserves_death_hold_and_retry_navigation() {
+    use crate::frontend::{Frontend, Page};
+    for character in 0..2 {
+        for hold in [false, true] {
+            for retry in [false, true] {
+                let mut app = application(Options {
+                    character,
+                    ..Default::default()
+                });
+                app.settings.wait_after_death = hold;
+                app.settings.frontend.auto_save = false;
+                app.campaign.quick_launcher = false;
+                app.frontend = Some(
+                    Frontend::new(
+                        &app.assets,
+                        &app.disc,
+                        &app.campaign,
+                        app.settings.frontend.clone(),
+                    )
+                    .unwrap(),
+                );
+                kill(&mut app.campaign.game);
+                for _ in 0..2000 {
+                    if !app.game_tick(0) {
+                        break;
+                    }
+                }
+                if hold {
+                    assert!(matches!(app.campaign.screen, Screen::DeathHold { .. }));
+                    assert!(!app.frontend_visible());
+                    app.action(Action::Start);
+                }
+                assert!(matches!(app.campaign.screen, Screen::GameOver));
+                app.update_view();
+                assert!(app.frontend_visible());
+                let frontend = app.frontend.as_ref().unwrap();
+                assert_eq!(frontend.page, Page::GameOver);
+                assert!(frontend.ready());
+                let seed = app.campaign.seed;
+                let progress = app.campaign.progress.clone();
+                app.frontend_action(if retry { Action::Confirm } else { Action::Back });
+                assert!(!app.faulted);
+                assert_eq!(app.campaign.seed, seed);
+                assert_eq!(app.campaign.progress, progress);
+                if retry {
+                    assert!(matches!(app.campaign.screen, Screen::Inventory(_)));
+                    assert_eq!(app.frontend.as_ref().unwrap().page, Page::Shop);
+                } else {
+                    assert!(matches!(app.campaign.screen, Screen::Frontend));
+                    assert_eq!(app.frontend.as_ref().unwrap().page, Page::Title);
+                }
+            }
+        }
+    }
+}
+
 pub(super) fn kill(game: &mut Game) {
     let player = game.roster.get_mut(game.player_id);
     player.health = 0;

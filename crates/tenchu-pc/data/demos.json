@@ -947,6 +947,34 @@
     "sharp_text": true
   },
   {
+    "id": "game-over-rikimaru",
+    "title": "Rikimaru's grave: original / HD",
+    "description": "The original character grave and its HD painting. Game over keeps immediate retry and menu controls; Replacement artwork selects the painting from artwork-v5.",
+    "seconds": 8,
+    "mission": 1,
+    "character": 0,
+    "preset": 11,
+    "feature": "artwork",
+    "shot": "wide",
+    "artwork": true,
+    "sharp_text": true,
+    "frontend": {"page": "game-over", "language": "en"}
+  },
+  {
+    "id": "game-over-ayame",
+    "title": "Ayame's grave: original / HD",
+    "description": "Ayame's twin blades mark her grave. Compare the supplied disc background with the optional HD painting, with no change to gameplay or retry behavior.",
+    "seconds": 8,
+    "mission": 1,
+    "character": 1,
+    "preset": 11,
+    "feature": "artwork",
+    "shot": "wide",
+    "artwork": true,
+    "sharp_text": true,
+    "frontend": {"page": "game-over", "language": "en"}
+  },
+  {
     "id": "english-title",
     "title": "English title labels",
     "description": "English title actions with High-definition text. The original title artwork and navigation remain; Original retains its disc lettering.",

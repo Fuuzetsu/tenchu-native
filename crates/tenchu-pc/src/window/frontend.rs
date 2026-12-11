@@ -72,7 +72,11 @@ impl Application {
             && self.frontend.is_some()
             && matches!(
                 self.campaign.screen,
-                Screen::Frontend | Screen::Ending(_) | Screen::Inventory(_) | Screen::Results(_)
+                Screen::Frontend
+                    | Screen::Ending(_)
+                    | Screen::Inventory(_)
+                    | Screen::Results(_)
+                    | Screen::GameOver
             )
     }
 
@@ -115,6 +119,12 @@ impl Application {
 
     pub(super) fn frontend_action(&mut self, action: Action) {
         if self.demo.is_some() || self.tenchu2.open {
+            return;
+        }
+        if matches!(self.campaign.screen, Screen::Results(_) | Screen::GameOver) {
+            if self.frontend.as_ref().is_some_and(|f| f.ready()) {
+                self.action(action);
+            }
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]

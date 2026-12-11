@@ -12,6 +12,7 @@ pub enum Menu {
     Language,
     Shop,
     Briefing,
+    GameOver,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -96,6 +97,7 @@ impl Frontend {
             Menu::Language => Page::Choice(9),
             Menu::Shop => Page::Shop,
             Menu::Briefing => Page::Briefing,
+            Menu::GameOver => Page::GameOver,
         });
         self.ticks = 120;
         self.events.clear();

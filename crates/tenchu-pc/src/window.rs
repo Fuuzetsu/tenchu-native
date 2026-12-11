@@ -145,6 +145,12 @@ impl Application {
         if self.native_tenchu2.is_some() {
             return;
         }
+        if matches!(self.campaign.screen, Screen::GameOver)
+            && let Some(frontend) = &mut self.frontend
+            && frontend.page != crate::frontend::Page::GameOver
+        {
+            frontend.enter_game_over();
+        }
         if self.view.as_ref().is_some_and(View::preparing) {
             return;
         }
@@ -645,13 +651,7 @@ impl Application {
         }
         if self.frontend_visible() {
             if let Command::Menu(action) = command {
-                if matches!(self.campaign.screen, Screen::Results(_)) {
-                    if self.frontend.as_ref().is_some_and(|f| f.ready()) {
-                        self.action(action);
-                    }
-                } else {
-                    self.frontend_action(action);
-                }
+                self.frontend_action(action);
                 self.frontend_events(events);
             }
             return;

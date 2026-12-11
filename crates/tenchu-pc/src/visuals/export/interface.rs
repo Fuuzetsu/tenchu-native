@@ -28,6 +28,9 @@ pub fn export(assets: &GameAssets<DiscSource>, directory: &Path) -> Result<()> {
             format!("DEMO/PLAYER/PLAY_{suffix}.ARC"),
             format!("DEMO/SCORE/SELSTG_{suffix}.ARC"),
             format!("DEMO/RANKS_{suffix}.ARC"),
+            format!("DEMO/GOV_{suffix}.ARC"),
+            format!("DEMO/GOV_{suffix}_R.ARC"),
+            format!("DEMO/GOV_{suffix}_A.ARC"),
         ]);
     }
     for suffix in ["ENG", "JAP", "FRE", "ITA"] {

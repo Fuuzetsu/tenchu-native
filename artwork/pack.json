@@ -1530,7 +1530,9 @@
     "4aa1eab861a9729f9588609a43867881": "interface/mission/help-i-19.png",
     "dfea586bfe6c86732d3032d7f4f26546": "interface/mission/help-i-20.png",
     "d6511c4478d401f569b66d77737bc072": "interface/mission/training-rikimaru.png",
-    "7326afcaf00c9c5ae54e2fbc875b7d4b": "interface/mission/training-ayame.png"
+    "7326afcaf00c9c5ae54e2fbc875b7d4b": "interface/mission/training-ayame.png",
+    "5ce10060c356313a5b61e67438a2a217": "interface/game-over/rikimaru.png",
+    "2c21beee9c9a8781c4da4da3c3d6b8c7": "interface/game-over/ayame.png"
   },
   "surfaces": {
     "1e23cc33aba80f1403a3542164d1d9a6": {

@@ -4,7 +4,7 @@ For installation and updates, start with the [player setup guide](../docs/instal
 
 The experimental Tenchu 2 sandbox has a [separate artwork download](tenchu2/README.md).
 
-The artwork is a separate download in this repository's **artwork-v4** GitHub
+The artwork is a separate download in this repository's **artwork-v5** GitHub
 Release: `tenchu-hd.tar.zst` plus `SHA256SUMS`. Keep the archive beside the game
 executable (beside the Linux launcher), or in your working directory. The game
 finds it automatically. Enable **F1 → Visual assets → Replacement artwork**;
@@ -51,7 +51,7 @@ on custom packs. Keep your changes in your own directory for future updates.
 
 ## Contents and provenance
 
-The pack covers 2,112 texture identities across Missions 1–10, characters, items,
+The pack covers 2,114 texture identities across Missions 1–10, characters, items,
 HUD, all four interface languages and TRIAL, plus two authored weapon meshes. Version 2
 adds all ten narrated briefing backgrounds, localized shop and item help, mission
 results and training leaderboards. Ending results use the same crisp typography.
@@ -66,6 +66,10 @@ TRIAL actor and effect variants can still use original artwork.
 Version 4 fixes the malformed original volume-menu slider markers. The knob
 keeps its disc bevel and cutout and uses clean wood from the existing pack.
 This artwork-only correction works with existing compatible game builds.
+
+Version 5 adds generated Rikimaru and Ayame grave backgrounds for the game-over
+screen in game v0.45.0 and newer. The original disc images remain the fallback
+when replacement artwork is disabled or missing.
 
 582 identities use Rust recipes at menu/mission load. Mixed original colour,
 source cutouts, snow coverage and interface blend masks come from the user's

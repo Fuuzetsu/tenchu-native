@@ -1,5 +1,23 @@
 # Source provenance
 
+## T1 game-over grave backgrounds (2026-12-11)
+
+`../tenchu-decomp/src/main.exe/game_over_screen_.c` selects `Gov_<language>_<r/a>.ARC`
+entry 0 for the grave background and `Gov_<language>.ARC` entry 0 for the title.
+The owned disc's `GOVER_R.ARC` / `GOVER_A.ARC` backgrounds are pixel-identical to
+all four localized versions. The port reads those images from the user's disc,
+retains the existing campaign retry/menu behavior and makes it available without
+waiting through the original title animation. Frontend raster/GPU comparisons
+cover both heroes and all languages; packed/unpacked HD frames match exactly.
+
+The optional artwork-v5 paintings were generated with imagegen using those
+owned backgrounds as composition references. The two generated files and their
+hashes are documented in `artwork/provenance.json`; reference images, exported
+TIMs and verification captures remain outside Git and outside the artwork pack.
+Modern High/Ultra already enable replacement artwork. Original still disables
+it, and the two grave showcase entries keep comparisons in the visual catalog.
+Browser artwork preparation includes both identities in the menu boot set.
+
 ## Combat-style loading and presentation (2026-12-11)
 
 The supplied v0.42 report and corrected feedback identify a temporary slowdown

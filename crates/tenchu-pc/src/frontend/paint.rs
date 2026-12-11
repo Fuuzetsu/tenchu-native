@@ -108,7 +108,7 @@ impl Frontend {
         let screen = ctx.screen_rect();
         let margin = if clean {
             0.0
-        } else if self.page == Page::Shop {
+        } else if matches!(self.page, Page::Shop | Page::GameOver) {
             90.0
         } else if self.page == Page::Title && !cfg!(target_arch = "wasm32") {
             100.0
@@ -157,7 +157,15 @@ impl Frontend {
             Color32::WHITE,
         );
         let (confirm, back) = crate::controls::menu_labels(settings.menu_buttons());
-        let help = if cfg!(target_os = "android") && self.notice.is_empty() {
+        let help = if self.page == Page::GameOver {
+            if campaign.randomized.is_some() {
+                "Retry repeats this exact roll.".into()
+            } else if campaign.options.mission == 0 {
+                "Training equipment resets.".into()
+            } else {
+                "Carried items were lost.".into()
+            }
+        } else if cfg!(target_os = "android") && self.notice.is_empty() {
             let (confirm, back) = settings.menu_buttons().symbols();
             if self.page == Page::Shop {
                 format!("Move: item   {confirm}: take   □: return   Start: begin   {back}: cancel")
@@ -221,6 +229,21 @@ impl Frontend {
                     }
                 }
             });
+        if self.page == Page::GameOver {
+            egui::Area::new("game over controls".into())
+                .anchor(Align2::CENTER_BOTTOM, EVec2::new(0.0, -5.0))
+                .show(ctx, |ui| {
+                    ui.spacing_mut().interact_size.y = 30.0;
+                    ui.horizontal(|ui| {
+                        if ui.button("Retry mission").clicked() {
+                            action = Some(Action::Confirm);
+                        }
+                        if ui.button("Return to menu").clicked() {
+                            action = Some(Action::Back);
+                        }
+                    });
+                });
+        }
         if self.page == Page::Shop {
             egui::Area::new("shop controls".into())
                 .anchor(Align2::CENTER_BOTTOM, EVec2::new(0.0, -5.0))
@@ -445,6 +468,10 @@ impl Frontend {
                     ""
                 }
             ),
+            Page::GameOver => {
+                let (confirm, back) = crate::controls::menu_labels(self.menu_buttons);
+                format!("Enter / {confirm}: retry mission    Esc / {back}: menu")
+            }
             Page::Results => {
                 let reward = if let crate::campaign::Screen::Results(results) = &campaign.screen
                     && results.score.grade == 4
@@ -537,11 +564,14 @@ impl Frontend {
                 }
             }
             Page::Results => self.paint_results(campaign),
+            Page::GameOver => self.paint_game_over(campaign),
             Page::Briefing => self.paint_briefing(),
             Page::Shop => self.paint_shop(campaign),
             _ => self.paint_options(campaign),
         }
-        if self.page != Page::Title && !matches!(self.page, Page::Movie(_) | Page::Briefing) {
+        if self.page != Page::Title
+            && !matches!(self.page, Page::Movie(_) | Page::Briefing | Page::GameOver)
+        {
             let step = if self.page == Page::Results { 4 } else { 8 };
             self.canvas.fade((128 - self.ticks as i32 * step).max(0));
         }

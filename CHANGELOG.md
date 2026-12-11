@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restore Rikimaru and Ayame's original grave backgrounds and localized title on
+  the T1 game-over screen, with immediate retry/menu controls. Optional HD grave
+  paintings are available in artwork-v5; Original retains the disc artwork.
+  Add both graves to the visual demo catalog.
+
 - Avoid rebuilding unchanged player artwork when switching combat styles. Treat
   style preparation as a loading pause instead of accumulating catch-up ticks;
   existing pending gameplay time is preserved. This addresses the brief FPS drop

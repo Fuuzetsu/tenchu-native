@@ -12473,6 +12473,14 @@
         256,
         256
       ]
+    },
+    "5ce10060c356313a5b61e67438a2a217": {
+      "method": "generated artwork",
+      "authoring_source": "game-over/rikimaru.png"
+    },
+    "2c21beee9c9a8781c4da4da3c3d6b8c7": {
+      "method": "generated artwork",
+      "authoring_source": "game-over/ayame.png"
     }
   },
   "weapons": {
@@ -14615,9 +14623,11 @@
     "layers/trial-bd39991269c77874b8df16856edcac5b.png": "f6fd1a03ae1ce335bb537f274e18e317c72a0d3b044f7906c0f5444790cc0283",
     "layers/trial-c05e276427453e17ca2e1f0fdd38c279.png": "6c4edaabfcd538d13ef5a3c4e74699c7434c910ffccaabd0e5289b596f6ad10f",
     "layers/trial-e22b38b3586cebd77bb4ac0760079eb5.png": "47101b9117d5ceb4fe2ab064ff4718a0e2a3440d48dc0e9e66d80acf0d460fac",
-    "layers/trial-fd7c7eeeee70b73f237a14fed9ffb4d9.png": "2b2f99c9fca058952fdbccc95be59096f9dede10978aaca7edd26c8209bc49f1"
+    "layers/trial-fd7c7eeeee70b73f237a14fed9ffb4d9.png": "2b2f99c9fca058952fdbccc95be59096f9dede10978aaca7edd26c8209bc49f1",
+    "interface/game-over/rikimaru.png": "52d124236482295af4779bd10622668a8eb1f42ee2b9c38ee912511ed271f8cd",
+    "interface/game-over/ayame.png": "83eb7d7bb184783ab557ed3b044f82b7f9fdf90d0615b4b9ba697e1939f088de"
   },
-  "manifest_sha256": "4df1117e835c2d8af8ff3d38b24d81e6e5a1894a9df406d1614b3dd3c941f17f",
+  "manifest_sha256": "c499016b3bbaa69a282b03011e6ce49456d02cc6c13852f25539a4cfa890aa34",
   "mission_ui": {
     "release": "artwork-v2",
     "font": "Tenchu UI Sans (Noto Sans JP subset), SIL OFL-1.1; see game third-party notices",
@@ -14778,6 +14788,20 @@
     },
     "reuse": {
       "theme-03-1": "theme-02-1 cell [1,0]: horizontal dark timber"
+    }
+  },
+  "game_over": {
+    "rikimaru": {
+      "tool": "image_gen.imagegen (built-in)",
+      "reference": "Owned Shinobi Gaisen DEMO/GOVER_R.ARC entry 0; all localized grave backgrounds match. Reference pixels excluded from pack.",
+      "prompt": "Repaint the entire 4:3 high-angle grave scene with detailed realistic hand-painted illustration. Preserve original framing, tree silhouettes, long shadows, dark grey-brown palette and grave position. Rikimaru: one upright katana. Ayame: two short swords at opposing diagonals with dark red wrapping. No people, text, symbols, borders or interface. Generated pixels only.",
+      "generated_sha256": "52d124236482295af4779bd10622668a8eb1f42ee2b9c38ee912511ed271f8cd"
+    },
+    "ayame": {
+      "tool": "image_gen.imagegen (built-in)",
+      "reference": "Owned Shinobi Gaisen DEMO/GOVER_A.ARC entry 0; all localized grave backgrounds match. Reference pixels excluded from pack.",
+      "prompt": "Repaint the entire 4:3 high-angle grave scene with detailed realistic hand-painted illustration. Preserve original framing, tree silhouettes, long shadows, dark grey-brown palette and grave position. Rikimaru: one upright katana. Ayame: two short swords at opposing diagonals with dark red wrapping. No people, text, symbols, borders or interface. Generated pixels only.",
+      "generated_sha256": "83eb7d7bb184783ab557ed3b044f82b7f9fdf90d0615b4b9ba697e1939f088de"
     }
   }
 }

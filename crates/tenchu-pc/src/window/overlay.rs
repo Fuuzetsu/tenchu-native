@@ -707,11 +707,7 @@ impl super::Application {
             self.demo_action(action);
         }
         if let Some(action) = updates.frontend {
-            if matches!(self.campaign.screen, crate::campaign::Screen::Results(_)) {
-                self.action(action);
-            } else {
-                self.frontend_action(action);
-            }
+            self.frontend_action(action);
         }
         if library_was_open != self.demo.as_ref().is_some_and(|d| d.library) {
             self.sync_pause();

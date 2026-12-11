@@ -66,6 +66,11 @@ impl Capture {
                 ));
             },
         );
+        self.draw_output(&ctx, output)
+    }
+
+    fn draw_output(&mut self, ctx: &egui::Context, output: egui::FullOutput) -> Vec<u8> {
+        let size = [self.target.width(), self.target.height()];
         for (id, delta) in &output.textures_delta.set {
             self.overlay
                 .update_texture(&self.gpu.device, &self.gpu.queue, *id, delta);
@@ -688,4 +693,121 @@ fn original_pages_keep_their_layout_and_gameplay_state_with_gpu_presentation() {
     }
     assert_eq!(state, crate::session::tests::state(&campaign.game));
     assert_eq!(progress, campaign.progress);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, HD artwork and GPU; both grave backgrounds, source raster parity, localized titles and modern text"]
+fn game_over_graves_original_and_hd() {
+    use crate::{
+        campaign::{Campaign, Screen},
+        frontend::{Frontend, Page},
+        settings::Settings,
+    };
+    use tenchu_assets::script::Language;
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(disc.as_ref()).unwrap();
+    let mut campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    campaign.screen = Screen::GameOver;
+    let mut frontend =
+        Frontend::new(&assets, disc.as_ref(), &campaign, Default::default()).unwrap();
+    let state = crate::session::tests::state(&campaign.game);
+    let mut small = Capture::new([320, 240]);
+    let mut large = Capture::new([1280, 960]);
+    let mut interfaces = [[640, 480], [1280, 720], [360, 740]].map(Capture::new);
+    for hero in 0..2 {
+        campaign.options.character = hero;
+        let id = draw::identity(&draw::pixels(
+            &frontend.game_over_backgrounds[hero as usize],
+        ));
+        assert!(frontend.artwork.contains_key(&id), "Missing HD grave {id}");
+        for language in [
+            Language::English,
+            Language::Japanese,
+            Language::French,
+            Language::Italian,
+        ] {
+            frontend.language(&assets, language).unwrap();
+            frontend.enter_game_over();
+            assert!(frontend.ready());
+            assert_eq!(frontend.page, Page::GameOver);
+            frontend.canvas.sharp_text = false;
+            frontend.canvas.frame = None;
+            frontend.paint(&campaign);
+            let original = frontend.canvas.pixels.clone();
+            frontend.canvas.frame = Some(Frame::new(frontend.canvas.size, Arc::default()));
+            frontend.paint(&campaign);
+            let pixels = small.draw(frontend.canvas.frame.take().unwrap());
+            let error = pixels
+                .iter()
+                .zip(&original)
+                .map(|(&a, &b)| f64::from(a.abs_diff(b)))
+                .sum::<f64>()
+                / pixels.len() as f64;
+            assert!(error < 2.0, "{hero}/{language:?}: {error}");
+            for hd in [false, true] {
+                frontend.canvas.sharp_text = hd;
+                frontend.canvas.frame = Some(Frame::new(
+                    frontend.canvas.size,
+                    if hd {
+                        frontend.artwork.clone()
+                    } else {
+                        Arc::default()
+                    },
+                ));
+                frontend.paint(&campaign);
+                large.draw(frontend.canvas.frame.take().unwrap());
+                crate::fonts::capture(&large.gpu, &large.target, &frontend.canvas.text);
+                if let Some(directory) = std::env::var_os("TENCHU_FRONTEND_CAPTURE") {
+                    let directory = std::path::Path::new(&directory);
+                    std::fs::create_dir_all(directory).unwrap();
+                    crate::capture::read_texture(
+                        &large.gpu,
+                        &large.target,
+                        &directory.join(format!(
+                            "grave-{hero}-{language:?}-{}.png",
+                            if hd { "hd" } else { "original" }
+                        )),
+                    )
+                    .unwrap();
+                }
+            }
+            // Exercise the actual responsive frontend, including its immediate retry controls.
+            for capture in &mut interfaces {
+                let size = egui::vec2(
+                    capture.target.width() as f32,
+                    capture.target.height() as f32,
+                );
+                let ctx = egui::Context::default();
+                crate::fonts::install(&ctx);
+                let mut settings = Settings::default();
+                settings.set_visual_preset(crate::settings::presets::MODERN_HIGH);
+                settings.sharp_text = true;
+                for frame in 0..3 {
+                    let output = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                            time: Some(f64::from(frame) * 0.2),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            frontend.show(ctx, &campaign, true, false, &settings);
+                        },
+                    );
+                    capture.draw_output(&ctx, output);
+                }
+                if language == Language::English
+                    && let Some(directory) = std::env::var_os("TENCHU_FRONTEND_CAPTURE")
+                {
+                    crate::capture::read_texture(
+                        &capture.gpu,
+                        &capture.target,
+                        &std::path::Path::new(&directory)
+                            .join(format!("grave-ui-{hero}-{}x{}.png", size.x, size.y)),
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+    assert_eq!(state, crate::session::tests::state(&campaign.game));
 }

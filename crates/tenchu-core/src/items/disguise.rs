@@ -47,12 +47,12 @@ impl Snapshot {
     }
 }
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
-pub(super) struct Disguise {
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Disguise {
     snapshots: Option<[Snapshot; 2]>,
     active: Option<usize>,
     remaining: u16,
-    player: usize,
+    pub(crate) player: usize,
 }
 
 impl Items {

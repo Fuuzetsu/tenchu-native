@@ -54,7 +54,7 @@ pub struct LifeBar {
     pub time: i16,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Hud {
     pub map: map::Map,
     pub selected: Option<Kind>,

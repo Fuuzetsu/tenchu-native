@@ -1,4 +1,5 @@
 mod checkpoint;
+pub mod coop;
 use crate::actor::State as ActorState;
 use crate::math::Position;
 pub mod activation;
@@ -76,6 +77,7 @@ pub struct Game {
     pub(crate) commands: Vec<Command>,
     pub(crate) cursor: Cursor,
     pub(crate) sound_appearance: Vec<i16>,
+    pub coop: Option<coop::Coop>,
 }
 
 impl Game {
@@ -171,6 +173,7 @@ impl Game {
             moveset: moveset::State::default(),
             navigation: navigation::Navigation::default(),
             walking: None,
+            coop: None,
         };
         if game.trial.is_some() {
             game.activate_trial(true)?;
@@ -218,6 +221,7 @@ impl Game {
         step: crate::drawing::Step,
         cinematic_only: bool,
     ) -> Result<bool> {
+        self.prepare_coop_tick()?;
         let navigation = std::mem::take(&mut self.navigation);
         self.camera.initial_pitch = navigation.aim_pitch.map(|pitch| pitch.clamp(-910, 910));
         self.drawing.step = step;
@@ -307,22 +311,176 @@ impl Game {
             // The paired victim has no collision body, so its AI no longer resets KI.
             self.intelligence.clear_execution_alert();
         }
-        let mut context = Context {
-            mission: &mut self.mission,
-            math: &self.math,
-            body: &self.body,
-            cursor: &mut self.cursor,
-            random: &mut self.random,
-            effects: &mut self.effects,
-            scene: &mut self.scene,
-            collision: &mut self.collision,
-            camera: &mut self.camera,
-            drawing: &mut self.drawing,
-        };
+        self.advance_coop_cameras()?;
+        self.update_actors(input)?;
+        for slot in 0..self.player_count() {
+            self.select_coop_player(slot)?;
+            self.drag_body()?;
+            self.statistics.enemies = self
+                .statistics
+                .enemies
+                .wrapping_add(self.intelligence.population_delta[0]);
+            self.statistics.citizens = self
+                .statistics
+                .citizens
+                .wrapping_add(self.intelligence.population_delta[1]);
+            self.intelligence.population_delta = [0; 2];
+        }
+        self.select_coop_player(0)?;
+        if !self.cinematic.active && self.trial.is_none() {
+            self.activate()?;
+        }
+        if self.drawing.step != crate::drawing::Step::Skipped {
+            self.drawing.fog = true;
+            self.drawing.bytes += self.construction.packets(
+                &self.mission,
+                &mut self.scene,
+                &self.camera,
+                &self.drawing.subdivision,
+            )?;
+        }
+        self.effects.step(
+            &mut self.random,
+            crate::effects::View {
+                position: self.camera.position,
+                matrix: self.camera.view,
+            },
+            &mut self.scene,
+            &mut crate::effects::Environment {
+                terrain: &self.mission.terrain,
+                cursor: &mut self.cursor,
+                clock: self.clock,
+                owner_position: self.roster.get(self.player_id).position,
+                reference: self.camera.reference,
+            },
+        )?;
+        self.drawing
+            .effects(&self.effects, &self.mission, &self.math, self.camera.view)?;
+        if self.coop.is_some() {
+            self.step_coop_items()?;
+        } else {
+            self.items.step(
+                &mut Context {
+                    mission: &mut self.mission,
+                    math: &self.math,
+                    body: &self.body,
+                    cursor: &mut self.cursor,
+                    random: &mut self.random,
+                    effects: &mut self.effects,
+                    scene: &mut self.scene,
+                    collision: &mut self.collision,
+                    camera: &mut self.camera,
+                    drawing: &mut self.drawing,
+                },
+                &mut self.roster,
+                &mut self.intelligence,
+                self.player_id,
+                self.clock,
+            )?;
+        }
+        for slot in 0..self.player_count() {
+            self.select_coop_player(slot)?;
+            self.rendered_view = self.camera.view;
+            for (actor, health, maximum) in self.combat.life_bars.drain(..) {
+                self.hud.request_life(actor, health, maximum);
+            }
+            if self.cinematic.active
+                || self
+                    .trial
+                    .as_ref()
+                    .is_some_and(|s| s.phase != trial::Phase::Playing)
+            {
+                self.hud.sprites.clear();
+                self.hud.map.clear();
+            } else {
+                self.cinematic.sprites.clear();
+                let mut hud_context = crate::hud::Context {
+                    mission: &self.mission,
+                    math: &self.math,
+                    effects: &mut self.effects,
+                    drawing: &mut self.drawing,
+                };
+                self.hud.step(
+                    self.roster.get(self.player_id),
+                    self.intelligence.strain,
+                    self.clock,
+                    &mut hud_context,
+                );
+                self.hud.map.step(
+                    self.trial.is_none() && self.input & crate::input::SELECT != 0,
+                    self.roster.get(self.player_id),
+                    &self.items,
+                    &self.scene,
+                    &mut self.hud.sprites,
+                    &mut hud_context,
+                );
+            }
+        }
+        self.select_coop_player(0)?;
+        if self.trial.is_some() {
+            self.draw_trial_hud();
+        }
+        self.misc.step(
+            self.clock,
+            &mut Context {
+                mission: &mut self.mission,
+                math: &self.math,
+                body: &self.body,
+                cursor: &mut self.cursor,
+                random: &mut self.random,
+                effects: &mut self.effects,
+                scene: &mut self.scene,
+                collision: &mut self.collision,
+                camera: &mut self.camera,
+                drawing: &mut self.drawing,
+            },
+        )?;
+        if self.cinematic.active {
+            self.cinematic_text();
+        }
+        for (i, &id) in self.visible.iter().enumerate() {
+            self.roster.get_mut(id).prepare_draw(
+                &mut self.scene,
+                self.camera.view,
+                i == 0 && self.coop.is_none(),
+                &mut self.drawing,
+                &self.mission,
+            )?;
+        }
+        if self.trial.is_some() {
+            self.trial_traps()?;
+        }
+        self.drawing.finish(self.clock);
+        self.rendered_view = self.camera.view;
+        Ok(true)
+    }
+
+    fn update_actors(&mut self, input: u16) -> Result<()> {
         let mut index = 0;
         while index < self.roster.order.len() {
             let id = self.roster.order[index];
+            if self.coop.is_some() {
+                let owner = self.coop_owner(id)?;
+                self.select_coop_player(owner)?;
+            }
+            let input = if self.coop.is_some() {
+                self.input
+            } else {
+                input
+            };
             if self.roster.get(id).attribute & crate::ids::ATTR_SUSPEND == 0 {
+                let mut context = Context {
+                    mission: &mut self.mission,
+                    math: &self.math,
+                    body: &self.body,
+                    cursor: &mut self.cursor,
+                    random: &mut self.random,
+                    effects: &mut self.effects,
+                    scene: &mut self.scene,
+                    collision: &mut self.collision,
+                    camera: &mut self.camera,
+                    drawing: &mut self.drawing,
+                };
                 let mut actor = self.roster.take(id);
                 let balma = actor.kind == 0x85 && context.mission.balma_terrain.is_some();
                 if balma {
@@ -437,133 +595,8 @@ impl Game {
             }
             index += 1;
         }
-        self.drag_body()?;
-        self.statistics.enemies = self
-            .statistics
-            .enemies
-            .wrapping_add(self.intelligence.population_delta[0]);
-        self.statistics.citizens = self
-            .statistics
-            .citizens
-            .wrapping_add(self.intelligence.population_delta[1]);
-        self.intelligence.population_delta = [0; 2];
-        if !self.cinematic.active && self.trial.is_none() {
-            self.activate()?;
-        }
-        if self.drawing.step != crate::drawing::Step::Skipped {
-            self.drawing.fog = true;
-            self.drawing.bytes += self.construction.packets(
-                &self.mission,
-                &mut self.scene,
-                &self.camera,
-                &self.drawing.subdivision,
-            )?;
-        }
-        self.effects.step(
-            &mut self.random,
-            crate::effects::View {
-                position: self.camera.position,
-                matrix: self.camera.view,
-            },
-            &mut self.scene,
-            &mut crate::effects::Environment {
-                terrain: &self.mission.terrain,
-                cursor: &mut self.cursor,
-                clock: self.clock,
-                owner_position: self.roster.get(self.player_id).position,
-                reference: self.camera.reference,
-            },
-        )?;
-        self.drawing
-            .effects(&self.effects, &self.mission, &self.math, self.camera.view)?;
-        self.items.step(
-            &mut Context {
-                mission: &mut self.mission,
-                math: &self.math,
-                body: &self.body,
-                cursor: &mut self.cursor,
-                random: &mut self.random,
-                effects: &mut self.effects,
-                scene: &mut self.scene,
-                collision: &mut self.collision,
-                camera: &mut self.camera,
-                drawing: &mut self.drawing,
-            },
-            &mut self.roster,
-            &mut self.intelligence,
-            self.player_id,
-            self.clock,
-        )?;
-        for (actor, health, maximum) in self.combat.life_bars.drain(..) {
-            self.hud.request_life(actor, health, maximum);
-        }
-        if self.cinematic.active
-            || self
-                .trial
-                .as_ref()
-                .is_some_and(|s| s.phase != trial::Phase::Playing)
-        {
-            self.hud.sprites.clear();
-            self.hud.map.clear();
-        } else {
-            self.cinematic.sprites.clear();
-            let mut hud_context = crate::hud::Context {
-                mission: &self.mission,
-                math: &self.math,
-                effects: &mut self.effects,
-                drawing: &mut self.drawing,
-            };
-            self.hud.step(
-                self.roster.get(self.player_id),
-                self.intelligence.strain,
-                self.clock,
-                &mut hud_context,
-            );
-            self.hud.map.step(
-                self.trial.is_none() && self.input & crate::input::SELECT != 0,
-                self.roster.get(self.player_id),
-                &self.items,
-                &self.scene,
-                &mut self.hud.sprites,
-                &mut hud_context,
-            );
-        }
-        if self.trial.is_some() {
-            self.draw_trial_hud();
-        }
-        self.misc.step(
-            self.clock,
-            &mut Context {
-                mission: &mut self.mission,
-                math: &self.math,
-                body: &self.body,
-                cursor: &mut self.cursor,
-                random: &mut self.random,
-                effects: &mut self.effects,
-                scene: &mut self.scene,
-                collision: &mut self.collision,
-                camera: &mut self.camera,
-                drawing: &mut self.drawing,
-            },
-        )?;
-        if self.cinematic.active {
-            self.cinematic_text();
-        }
-        for (i, &id) in self.visible.iter().enumerate() {
-            self.roster.get_mut(id).prepare_draw(
-                &mut self.scene,
-                self.camera.view,
-                i == 0,
-                &mut self.drawing,
-                &self.mission,
-            )?;
-        }
-        if self.trial.is_some() {
-            self.trial_traps()?;
-        }
-        self.drawing.finish(self.clock);
-        self.rendered_view = self.camera.view;
-        Ok(true)
+        self.select_coop_player(0)?;
+        Ok(())
     }
 
     pub fn finish_recorded_update(&mut self, display_swap: bool) -> Result<()> {

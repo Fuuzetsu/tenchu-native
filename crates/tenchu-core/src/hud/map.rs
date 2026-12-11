@@ -10,7 +10,7 @@ pub struct Line {
     pub color: [u8; 3],
 }
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Map {
     pub mode: u8,
     pub slide: i32,

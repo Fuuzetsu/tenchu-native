@@ -1,0 +1,110 @@
+use super::*;
+use crate::game::coop::Command;
+
+#[test]
+#[ignore = "requires TENCHU_DISC; simultaneous co-op actions in a shared world"]
+fn four_players_finish_simultaneous_stealth_pairs() {
+    for hero in 0..2 {
+        let mut game = oracle::game(0, hero);
+        let first = arena(&mut game, 0x10);
+        game.enable_coop(4).unwrap();
+        let mut victims = vec![first];
+        let lead = game.player_id;
+        with_actor(&mut game, lead, |_, ctx, world| {
+            for _ in 1..4 {
+                victims.push(world.roster.spawn(0x10, Position::ZERO, 0, ctx).unwrap());
+            }
+        });
+        for (slot, &victim) in victims.iter().enumerate() {
+            game.select_coop_player(slot).unwrap();
+            let id = game.player_id;
+            with_actor(&mut game, id, |actor, ctx, _| {
+                actor.position = Position::new(slot as i32 * 6000, 0, 0);
+                actor.rotation = [0; 3];
+                actor.map =
+                    terrain::vector(&ctx.mission.terrain, ctx.cursor, actor.position, 500, 0)
+                        .unwrap();
+                actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+                ctx.scene.update(actor.root_model, actor.root(ctx.math));
+            });
+            with_actor(&mut game, victim, |actor, ctx, world| {
+                actor.position = Position::new(slot as i32 * 6000, 0, -700);
+                actor.rotation = [0; 3];
+                actor.attribute = 0;
+                actor.inventory.fill(0);
+                actor.target = Some(world.roster.get(world.player).root_model);
+                actor.enter(ctx, MOT_NORMAL, true);
+                ctx.scene.update(actor.root_model, actor.root(ctx.math));
+            });
+        }
+        let attack = Command {
+            buttons: crate::input::SQUARE,
+            ..Command::default()
+        };
+        game.step_coop(&[attack; 4]).unwrap();
+        for slot in 0..4 {
+            assert_eq!(
+                game.roster
+                    .get(game.player_actor(slot).unwrap())
+                    .motion
+                    .action,
+                MOT_ATTACK_STEALTH_BACK + hero * 3,
+                "hero {hero}, player {slot}"
+            );
+        }
+        for _ in 0..280 {
+            game.step_coop(&[Command::default(); 4]).unwrap();
+        }
+        assert_eq!(game.statistics.criticals, 4);
+        for (slot, &victim) in victims.iter().enumerate() {
+            game.select_coop_player(slot).unwrap();
+            assert!(game.player().health > 0);
+            assert_eq!(game.intelligence.action_halt, crate::ai::Halt::Running);
+            let victim = game.roster.get(victim);
+            assert_eq!(victim.health, 0);
+            assert_eq!(victim.status, ActorState::Dead);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; per-player aimed items share the item pool"]
+fn four_players_aim_and_release_their_own_shuriken() {
+    let mut game = oracle::game(0, 0);
+    let _ = arena(&mut game, 0x10);
+    game.enable_coop(4).unwrap();
+    for slot in 0..4 {
+        game.select_coop_player(slot).unwrap();
+        game.roster.get_mut(game.player_id).inventory[1] = 3;
+        game.hud.cursor = 1;
+        let actor = game.roster.get_mut(game.player_id);
+        actor.position.x = slot as i32 * 6000;
+        game.scene.update(actor.root_model, actor.root(&game.math));
+    }
+    game.step_coop(&[Command::default(); 4]).unwrap();
+    let aim = Command {
+        buttons: crate::input::TRIANGLE,
+        ..Command::default()
+    };
+    for _ in 0..22 {
+        game.step_coop(&[aim; 4]).unwrap();
+    }
+    for slot in 0..4 {
+        game.select_coop_player(slot).unwrap();
+        assert_eq!(game.player().inventory[1], 2);
+        assert!(game.player().aiming);
+        assert_eq!(game.camera.mode, crate::camera::Mode::Direction);
+    }
+    game.step_coop(&[Command::default(); 4]).unwrap();
+    for slot in 0..4 {
+        game.select_coop_player(slot).unwrap();
+        assert!(!game.player().aiming);
+        assert!(
+            game.items
+                .slots
+                .iter()
+                .any(|i| i.owner() == Some(game.player_id)
+                    && i.processor() == Some(crate::items::Processor::Shuriken))
+        );
+    }
+}

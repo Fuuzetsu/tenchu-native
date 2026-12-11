@@ -115,7 +115,7 @@ pub enum Recruitment {
     Requested,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Intelligence {
     pub difficulty: Difficulty,
     pub sight_percent: u16,

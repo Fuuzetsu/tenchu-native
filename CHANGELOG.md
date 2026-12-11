@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add the shared T1 mission simulation for network co-op: independent player
+  controls, cameras, inventory and awareness; enemy activation around every
+  player; stable targets with visibility and damage handoffs. The player list
+  and item pool scale beyond two participants. Campaign cinematics are omitted
+  in this optional mode; Original single-player behavior is retained.
+- Update the manual savestate format for multiplayer state. Earlier manual
+  savestates require the game version that created them.
+
 ## 0.45.1 — 2026-12-11
 
 - Clear combat alerts and restore calm KI readings throughout optional enemy

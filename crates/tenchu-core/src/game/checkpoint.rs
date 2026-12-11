@@ -40,6 +40,7 @@ impl Game {
             commands,
             cursor,
             sound_appearance,
+            coop,
         } = self;
         out.value(trial)?;
         mission.capture(out)?;
@@ -75,6 +76,7 @@ impl Game {
         out.value(commands)?;
         out.value(cursor)?;
         out.value(sound_appearance)?;
+        out.value(coop)?;
         Ok(())
     }
 }

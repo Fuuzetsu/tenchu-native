@@ -119,7 +119,9 @@ impl Actor {
         }
         self.walking_motion(ctx, world);
         ctx.scene.set_translation(self.root_model, self.position);
-        let visible = if ctx.drawing.step != crate::drawing::Step::Normal {
+        let visible = if !world.roster.players.is_empty() {
+            true
+        } else if ctx.drawing.step != crate::drawing::Step::Normal {
             false
         } else if player {
             true

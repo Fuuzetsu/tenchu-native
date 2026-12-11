@@ -5,7 +5,7 @@ mod caltrops;
 mod charm;
 mod darts;
 mod decoy;
-mod disguise;
+pub(crate) mod disguise;
 mod dog;
 mod flight;
 mod flute;
@@ -105,6 +105,25 @@ pub struct Item {
 }
 
 impl Item {
+    pub(crate) fn new(model: ModelId) -> Self {
+        Self {
+            model,
+            kind: Kind::Grapple,
+            behavior: Behavior::Inactive,
+            collision: Contact::default(),
+            rolling: Rolling::default(),
+            count: 0,
+            decoy: decoy::Decoy::default(),
+            lightning: lightning::Lightning::default(),
+            flight: Flight::default(),
+            trail: None,
+            rotation: [0; 3],
+            poison: poison::Poison::default(),
+            napalm: napalm::Napalm::default(),
+            breath: breath::Breath::default(),
+        }
+    }
+
     pub fn owner(&self) -> Option<usize> {
         self.behavior.owner()
     }
@@ -158,7 +177,7 @@ pub struct Items {
     icons: [ModelId; KINDS + 1],
     icon_scale: [i32; KINDS + 1],
     decoy_count: u8,
-    disguise: disguise::Disguise,
+    pub(crate) disguise: disguise::Disguise,
     pub(crate) dog_actor: Option<usize>,
 }
 
@@ -192,22 +211,7 @@ impl Items {
     pub fn new(scene: &mut Scene) -> Self {
         let meshes = std::array::from_fn(|_| scene.add(Some(0), Matrix::default()));
         let slots = (0..CAPACITY)
-            .map(|_| Item {
-                model: scene.add(Some(0), Matrix::default()),
-                kind: Kind::Grapple,
-                behavior: Behavior::Inactive,
-                collision: Contact::default(),
-                rolling: Rolling::default(),
-                count: 0,
-                decoy: decoy::Decoy::default(),
-                lightning: lightning::Lightning::default(),
-                flight: Flight::default(),
-                trail: None,
-                rotation: [0; 3],
-                poison: poison::Poison::default(),
-                napalm: napalm::Napalm::default(),
-                breath: breath::Breath::default(),
-            })
+            .map(|_| Item::new(scene.add(Some(0), Matrix::default())))
             .collect();
         let icons = std::array::from_fn(|_| {
             let id = scene.add(Some(0), Matrix::default());
@@ -259,8 +263,8 @@ impl Items {
     }
 
     fn allocate(&mut self, actors: &mut Actors, ctx: &mut Context) -> Result<usize> {
-        for _ in 0..CAPACITY - 1 {
-            self.cursor = (self.cursor + 1) % CAPACITY;
+        for _ in 0..self.slots.len() - 1 {
+            self.cursor = (self.cursor + 1) % self.slots.len();
             if matches!(self.slots[self.cursor].behavior, Behavior::Inactive) {
                 return Ok(self.cursor);
             }
@@ -341,13 +345,19 @@ impl Items {
         )
     }
 
-    fn update_contacts(&mut self, ctx: &mut Context) -> Result<()> {
+    pub(crate) fn update_contacts(
+        &mut self,
+        ctx: &mut Context,
+        players: &[Position],
+    ) -> Result<()> {
         for item in &mut self.slots {
             if matches!(item.behavior, Behavior::Inactive) {
                 continue;
             }
             let position = ctx.scene.models[item.model].local.translation;
-            let nearby = (0..3).all(|i| {
+            let nearby = players.iter().any(|player| {
+                (0..3).all(|i| player[i].wrapping_sub(position[i]).wrapping_abs() < 15000)
+            }) || (0..3).all(|i| {
                 ctx.camera.position[i]
                     .wrapping_sub(position[i])
                     .wrapping_abs()
@@ -382,15 +392,15 @@ impl Items {
     ) -> Result<()> {
         let actors = &mut Actors::new(roster);
         if clock % 10 == 0 {
-            self.update_contacts(ctx)?;
+            self.update_contacts(ctx, &[])?;
         }
-        for id in 0..CAPACITY {
+        for id in 0..self.slots.len() {
             self.process(id, actors, intelligence, player, clock, ctx)?;
         }
         Ok(())
     }
 
-    fn process(
+    pub(crate) fn process(
         &mut self,
         id: usize,
         actors: &mut Actors,

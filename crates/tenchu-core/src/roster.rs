@@ -12,6 +12,7 @@ pub struct Roster {
     pub reinforcement_call: ReinforcementCall,
     pub actors: Vec<Option<Actor>>,
     pub order: Vec<usize>,
+    pub players: Vec<usize>,
     reserved: Option<usize>,
     retired: Vec<usize>,
 }
@@ -133,7 +134,8 @@ impl Roster {
             let Some(other) = self.actors[id].as_ref() else {
                 continue;
             };
-            if id == actor.id
+            if (self.players.contains(&actor.id) && self.players.contains(&id))
+                || id == actor.id
                 || other.status == ActorState::Dead
                 || other.attribute & crate::ids::ATTR_SUSPEND != 0
                 || other.kind & 0xf0 == 0x90

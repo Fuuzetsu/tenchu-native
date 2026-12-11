@@ -40,6 +40,9 @@ impl Game {
     }
 
     pub(super) fn activate(&mut self) -> Result<()> {
+        if self.coop.is_some() {
+            return self.activate_coop();
+        }
         if self.roster.keep_all_active {
             for &id in &self.roster.order {
                 let keep_active = self.keeps_active(id);

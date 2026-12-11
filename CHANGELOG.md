@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.46.0 — 2026-12-11
+
 - Add cross-platform network co-op for T1 missions on desktop, Android and
   browser clients. Each player has independent controls, camera, HUD and
   inventory in one shared world, with enemy activation and targeting around

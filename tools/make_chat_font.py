@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.varLib.instancer import instantiateVariableFont, downgradeCFF2ToCFF
 
 
 def main():
@@ -32,6 +32,7 @@ def main():
              4: "Tenchu UI CJK Regular", 6: "TenchuUICJK-Regular"}
     for name, value in names.items():
         font["name"].setName(value, name, 3, 1, 0x409)
+    font = downgradeCFF2ToCFF(font)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     font.save(args.output)
     print(f"Saved {len(font.getBestCmap())} Unicode mappings, {args.output.stat().st_size:,} bytes")

@@ -106,7 +106,8 @@ try {
     await page.locator("#game").click();
     const before = await state(page);
     await page.keyboard.down("w"); await page.waitForTimeout(750); await page.keyboard.up("w");
-    await page.keyboard.press("Space"); await page.keyboard.press("j");
+    await page.keyboard.down("Space"); await page.waitForTimeout(120); await page.keyboard.up("Space");
+    await page.keyboard.down("j"); await page.waitForTimeout(120); await page.keyboard.up("j");
     await page.waitForTimeout(1000);
     const after = await state(page);
     assert.notDeepEqual(after.position, before.position, `Browser player ${i + 1} must move`);
@@ -132,7 +133,7 @@ try {
   await active.keyboard.press("Enter");
   assert(await active.locator("#native-text-editor").isVisible(), "IME confirmation must not close or send chat");
   await ime.send("Input.insertText", { text: "忍者" });
-  const greeting = "忍者 · 你好 · 안녕하세요 · café 🥷 " + "Unicode chat travels together. ".repeat(20);
+  const greeting = "忍者 · 你好 · 안녕하세요 · café 🥷 " + "Unicode chat travels together. ".repeat(20).trimEnd();
   assert(Buffer.byteLength(greeting, "utf8") > 240 && Buffer.byteLength(greeting, "utf8") <= 1024);
   await active.locator("#native-text-value").fill(greeting);
   await active.getByRole("button", { name: "Apply", exact: true }).click();
@@ -141,8 +142,10 @@ try {
   await active.keyboard.press("Enter");
   await until(async () => (await nativeState()).network.client.history.some(entry => entry.text === greeting), "Browser chat did not reach the native player");
   assert((await nativeState()).network.client.history.find(entry => entry.text === greeting).utc_ms > 1700000000000);
+  await active.locator("#native-text-editor").waitFor({ state: "visible" });
+  await active.getByRole("button", { name: "Cancel", exact: true }).click();
   await active.screenshot({ path: `${output}/chat-panel.png` });
-  await active.keyboard.press("Escape");
+  await active.keyboard.press("F1");
   console.log("Minimizing browser windows");
   const unfocusedContext = await browser.newContext();
   const hidden = await unfocusedContext.newPage();

@@ -598,7 +598,16 @@ fn multiplayer_font_has_common_cjk_names() {
             super::family(),
         ] {
             let id = FontId::new(16.0, family);
-            assert!(ctx.fonts(|fonts| fonts.has_glyphs(&id, "忍者 你好繁體中文 안녕하세요 カゲ")));
+            let text = "忍者你好繁體中文안녕하세요カゲ";
+            assert!(ctx.fonts(|fonts| fonts.has_glyphs(&id, text)));
+            let galley = ctx.fonts(|fonts| fonts.layout_no_wrap(text.into(), id, Color32::WHITE));
+            for glyph in galley.rows.iter().flat_map(|r| &r.glyphs) {
+                assert_ne!(
+                    glyph.uv_rect.min, glyph.uv_rect.max,
+                    "{} needs a visible rasterized glyph",
+                    glyph.chr
+                );
+            }
         }
     });
 }

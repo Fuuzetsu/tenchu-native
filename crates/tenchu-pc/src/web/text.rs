@@ -11,6 +11,13 @@ thread_local! {
     static FOCUS: RefCell<Option<egui::Id>> = const { RefCell::new(None) };
 }
 
+pub fn edit(id: egui::Id, text: &str) {
+    if FOCUS.with_borrow(Option::is_none) {
+        FOCUS.with_borrow_mut(|focus| *focus = Some(id));
+        text_edit(text);
+    }
+}
+
 pub fn events(ctx: &egui::Context) -> Option<Vec<egui::Event>> {
     let result = text_result();
     if result.is_empty() {
@@ -59,7 +66,6 @@ pub fn output(ctx: &egui::Context, output: &mut egui::PlatformOutput) {
         .find_map(|e| e.widget_info().current_text_value.clone())
         && let Some(id) = ctx.memory(|m| m.focused())
     {
-        FOCUS.with_borrow_mut(|focus| *focus = Some(id));
-        text_edit(&text);
+        edit(id, &text);
     }
 }

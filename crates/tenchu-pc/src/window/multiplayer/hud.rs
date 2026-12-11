@@ -264,17 +264,17 @@ fn ring(lines: &mut Builder, p: Position, radius: f32, color: [f32; 3]) {
 }
 fn marker(lines: &mut Builder, matrix: Mat4, p: Position, text: String, color: [f32; 3]) {
     let base = point(p);
-    let top = base - Vec3::Y * 5000.0;
-    lines.line(base, top, color);
-    lines.surface(
-        [
-            top,
-            top + Vec3::X * 1400.0,
-            top + Vec3::Y * 800.0,
-            top + Vec3::new(1400.0, 800.0, 0.0),
-        ],
-        color,
-    );
+    let top = base - Vec3::Y * 3200.0;
+    lines.line(base, top, color.map(|c| c * 0.65));
+    let diamond = [
+        top - Vec3::Y * 250.0,
+        top + Vec3::X * 250.0,
+        top + Vec3::Y * 250.0,
+        top - Vec3::X * 250.0,
+    ];
+    for edge in 0..4 {
+        lines.line(diamond[edge], diamond[(edge + 1) % 4], color);
+    }
     let anchor = lines.project(top).unwrap_or_else(|| {
         let p = matrix * top.extend(1.0);
         let mut x = p.x;

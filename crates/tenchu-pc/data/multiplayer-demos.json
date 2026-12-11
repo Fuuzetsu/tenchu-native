@@ -115,7 +115,25 @@
     "shot": "wide",
     "hud": false,
     "sharp_text": true,
-    "music": 2
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19945,
+        -3900,
+        -46995
+      ],
+      "end_eye": [
+        -20445,
+        -3400,
+        -46495
+      ],
+      "target": [
+        -19945,
+        -900,
+        -38495
+      ],
+      "fov": 60
+    }
   },
   {
     "id": "network-tag",
@@ -131,7 +149,25 @@
     "shot": "wide",
     "hud": false,
     "sharp_text": true,
-    "music": 2
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19945,
+        -3900,
+        -46995
+      ],
+      "end_eye": [
+        -20445,
+        -3400,
+        -46495
+      ],
+      "target": [
+        -19945,
+        -900,
+        -38495
+      ],
+      "fov": 60
+    }
   },
   {
     "id": "network-hill",
@@ -147,7 +183,25 @@
     "shot": "wide",
     "hud": false,
     "sharp_text": true,
-    "music": 2
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19945,
+        -3900,
+        -46995
+      ],
+      "end_eye": [
+        -20445,
+        -3400,
+        -46495
+      ],
+      "target": [
+        -19945,
+        -900,
+        -38495
+      ],
+      "fov": 60
+    }
   },
   {
     "id": "network-sword-tag",
@@ -163,7 +217,25 @@
     "shot": "wide",
     "hud": false,
     "sharp_text": true,
-    "music": 2
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19945,
+        -3900,
+        -46995
+      ],
+      "end_eye": [
+        -20445,
+        -3400,
+        -46495
+      ],
+      "target": [
+        -19945,
+        -900,
+        -38495
+      ],
+      "fov": 60
+    }
   },
   {
     "id": "network-escort",
@@ -179,6 +251,24 @@
     "shot": "wide",
     "hud": false,
     "sharp_text": true,
-    "music": 2
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19945,
+        -3900,
+        -46995
+      ],
+      "end_eye": [
+        -20445,
+        -3400,
+        -46495
+      ],
+      "target": [
+        -19945,
+        -900,
+        -38495
+      ],
+      "fov": 60
+    }
   }
 ]

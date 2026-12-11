@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Open the browser's native chat editor reliably from Enter, render the expanded
+  CJK font as static outlines, and keep objective beacons compact so they do not
+  cover the action. Tighten the multiplayer showcase's objective camera shots.
+
 - Add escort with an invulnerable courier, contested movement, slower defender
   pushback, respawns and two terrain-checked routes on every stage. Choose the
   route, direction and escorting team in the shared mission menu.

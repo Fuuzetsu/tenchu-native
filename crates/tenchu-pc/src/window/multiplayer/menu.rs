@@ -130,8 +130,15 @@ impl Multiplayer {
                         }
                     });
                     ui.horizontal(|ui| {
-                        let input = ui.add(egui::TextEdit::singleline(&mut self.chat).hint_text("Message the room (1 KiB UTF-8)"));
-                        if self.chat_focus { input.request_focus(); input.scroll_to_me(Some(egui::Align::BOTTOM)); self.chat_focus = false; }
+                        let id = ui.make_persistent_id("room-chat-input");
+                        if self.chat_focus { ui.memory_mut(|m| m.request_focus(id)); }
+                        let input = ui.add(egui::TextEdit::singleline(&mut self.chat).id(id).hint_text("Message the room (1 KiB UTF-8)"));
+                        if self.chat_focus {
+                            input.request_focus(); input.scroll_to_me(Some(egui::Align::BOTTOM));
+                            #[cfg(target_arch = "wasm32")]
+                            crate::web::text::edit(input.id, &self.chat);
+                            self.chat_focus = false;
+                        }
                         if (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) || ui.add_enabled(crate::netplay::protocol::valid_chat(self.chat.trim()), egui::Button::new("Send")).clicked()) && crate::netplay::protocol::valid_chat(self.chat.trim()) { event = Some(Event::Chat); }
                     });
                     ui.weak(format!("{} / {} bytes · timestamps use your local timezone", self.chat.len(), crate::netplay::protocol::CHAT_LIMIT));

@@ -1,4 +1,6 @@
+mod menu;
 use super::*;
+use crate::netplay::protocol::Phase;
 use crate::netplay::{Client, protocol::Configuration, rollback::Input};
 
 struct Previous {
@@ -13,10 +15,17 @@ pub(super) struct Multiplayer {
     pub client: Option<Client>,
     pub wake: Option<winit::event_loop::EventLoopProxy<()>>,
     url: String,
+    pub(super) name: String,
+    auto_start: bool,
+    outcome: tenchu_core::game::events::Outcome,
+    pub names: Vec<String>,
+    pub summary: String,
+    chat: String,
+    pub(super) chat_focus: bool,
     room: String,
-    configuration: Configuration,
+    pub(super) configuration: Configuration,
     previous: Option<Previous>,
-    error: Option<String>,
+    pub(super) error: Option<String>,
     restart: u32,
     #[cfg(not(target_arch = "wasm32"))]
     reported: Instant,
@@ -29,6 +38,13 @@ impl Default for Multiplayer {
             client: None,
             wake: None,
             url: "ws://127.0.0.1:9099".into(),
+            name: "Ninja".into(),
+            auto_start: false,
+            outcome: Default::default(),
+            names: Vec::new(),
+            summary: String::new(),
+            chat: String::new(),
+            chat_focus: false,
             room: "ninja-party".into(),
             configuration: Configuration::default(),
             previous: None,
@@ -46,6 +62,14 @@ pub(super) enum Event {
     Leave,
     Close,
     Restart,
+    Name,
+    Chat,
+    Configure,
+    Settings,
+    Start,
+    Lobby,
+    Retry,
+    Next,
 }
 
 impl Multiplayer {
@@ -53,90 +77,15 @@ impl Multiplayer {
         serde_json::json!({"open": self.open, "error": self.error,
             "client": self.client.as_ref().map(Client::status)})
     }
-
-    pub fn show(&mut self, context: &egui::Context) -> Option<Event> {
-        if !self.open {
-            return None;
-        }
-        let mut event = None;
-        let mut open = true;
-        egui::Window::new("Network co-op")
-            .id(egui::Id::new("network-coop"))
-            .open(&mut open).collapsible(false).resizable(false)
-            .default_width(420.0).show(context, |ui| {
-                ui.label("Tenchu 1 · one player per device");
-                if let Some(client) = &self.client {
-                    ui.label(format!("Room: {}", self.room));
-                    if let Some((slot, configuration)) = client.assignment {
-                        ui.label(format!("You are Player {} · {} players", slot + 1, configuration.players));
-                        if let Some(rollback) = &client.rollback {
-                            if rollback.session.current_state() == ggrs::SessionState::Running {
-                                let ping = rollback.session.remote_player_handles().into_iter()
-                                    .filter_map(|id| rollback.session.network_stats(id).ok()).map(|s| s.ping).max();
-                                ui.label(ping.map_or_else(|| "Connected".into(), |ms| format!("Connected · {ms} ms ping")));
-                                ui.weak("The mission continues while this panel is open.");
-                                if !rollback.disconnected.is_empty() {
-                                    ui.label(format!("Disconnected players: {}", rollback.disconnected.iter()
-                                        .map(|id| (id + 1).to_string()).collect::<Vec<_>>().join(", ")));
-                                }
-                                let leader = (0..configuration.players).find(|id| !rollback.disconnected.contains(id));
-                                if leader == Some(slot) && ui.button("Restart mission for everyone").clicked() {
-                                    event = Some(Event::Restart);
-                                }
-                            } else { ui.label("Synchronizing players…"); }
-                        } else {
-                            ui.label(format!("Waiting: {} / {} joined · {} ready", client.waiting.0, configuration.players, client.waiting.1));
-                            ui.weak("The mission starts when everyone has joined and loaded it.");
-                        }
-                    } else { ui.label("Connecting to relay…"); }
-                    ui.horizontal(|ui| {
-                        if ui.button("Return to game").clicked() { event = Some(Event::Close); }
-                        if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
-                    });
-                } else {
-                    ui.label("Create a room, then share the relay address and room code.");
-                    ui.add_space(6.0);
-                    ui.label("Relay address");
-                    ui.text_edit_singleline(&mut self.url);
-                    ui.label("Room code");
-                    ui.text_edit_singleline(&mut self.room);
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.label("Players");
-                        ui.add(egui::DragValue::new(&mut self.configuration.players).range(2..=crate::netplay::protocol::PLAYER_LIMIT));
-                        ui.label("Mission");
-                        egui::ComboBox::from_id_salt("coop-mission")
-                            .selected_text(if self.configuration.options.mission == 0 { "Training".into() } else { self.configuration.options.mission.to_string() })
-                            .show_ui(ui, |ui| {
-                                for mission in 0..=10 {
-                                    ui.selectable_value(&mut self.configuration.options.mission, mission,
-                                        if mission == 0 { "Training".into() } else { format!("Mission {mission}") });
-                                }
-                            });
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("Character");
-                        ui.selectable_value(&mut self.configuration.options.character, 0, "Rikimaru");
-                        ui.selectable_value(&mut self.configuration.options.character, 1, "Ayame");
-                    });
-                    ui.weak("Original T1 combat and items, shared mission, no campaign cinematics. Graphics and camera controls use each device's settings.");
-                    ui.horizontal(|ui| {
-                        if ui.button("Create room").clicked() { event = Some(Event::Create); }
-                        if ui.button("Join room").clicked() { event = Some(Event::Join); }
-                    });
-                }
-                if let Some(error) = &self.error { ui.colored_label(egui::Color32::LIGHT_RED, error); }
-            });
-        if !open {
-            event = Some(Event::Close);
-        }
-        event
-    }
 }
 
 impl Application {
     pub(super) fn start_multiplayer(&mut self, launch: crate::netplay::Launch) {
         self.multiplayer.url = launch.relay;
+        self.multiplayer.name = launch
+            .name
+            .unwrap_or_else(|| self.settings.network_name.clone());
+        self.multiplayer.auto_start = launch.auto_start;
         self.multiplayer.room = launch.room;
         self.multiplayer.open = true;
         let event = if let Some(configuration) = launch.create {
@@ -162,6 +111,65 @@ impl Application {
 
     fn apply_multiplayer(&mut self, event: Event) -> Result<()> {
         match event {
+            Event::Chat => {
+                if let Some(client) = &mut self.multiplayer.client {
+                    client.chat(self.multiplayer.chat.trim().to_owned())?;
+                    self.multiplayer.chat.clear();
+                    self.multiplayer.chat_focus = true;
+                }
+            }
+            Event::Name => {
+                let name = self.multiplayer.name.trim().to_owned();
+                if !crate::netplay::protocol::valid_name(&name) {
+                    return Err("Use a player name of 1–24 characters".into());
+                }
+                if let Some(client) = &mut self.multiplayer.client {
+                    client.rename(name.clone())?;
+                }
+                self.multiplayer.name = name.clone();
+                self.settings.network_name = name;
+                self.settings_store.write(&self.settings)?;
+            }
+            Event::Configure | Event::Settings => {
+                if matches!(event, Event::Settings) {
+                    self.multiplayer.configuration.simulation =
+                        crate::netplay::simulation::Simulation::from_settings(
+                            &self.settings,
+                            self.multiplayer.configuration.options.character as usize,
+                        );
+                }
+                if let Some(client) = &mut self.multiplayer.client {
+                    client.configure(self.multiplayer.configuration)?;
+                }
+            }
+            Event::Start | Event::Retry | Event::Next => {
+                if let Some(client) = &mut self.multiplayer.client {
+                    let configuration = match event {
+                        Event::Start => Some(self.multiplayer.configuration),
+                        Event::Next => {
+                            let mut configuration = client
+                                .lobby
+                                .as_ref()
+                                .ok_or("Still connecting")?
+                                .configuration;
+                            if configuration.options.mission == 10 {
+                                return client.return_to_lobby();
+                            }
+                            configuration.options.mission += 1;
+                            Some(configuration)
+                        }
+                        _ => None,
+                    };
+                    client.launch(configuration)?;
+                    self.multiplayer.auto_start = false;
+                }
+            }
+            Event::Lobby => {
+                self.multiplayer.auto_start = false;
+                if let Some(client) = &mut self.multiplayer.client {
+                    client.return_to_lobby()?;
+                }
+            }
             Event::Close => self.multiplayer.open = false,
             Event::Restart => {
                 self.multiplayer.restart = self.multiplayer.restart.wrapping_add(1).max(1);
@@ -169,6 +177,9 @@ impl Application {
             }
             Event::Leave => {
                 self.multiplayer.client = None;
+                self.multiplayer.names.clear();
+                self.multiplayer.summary.clear();
+                self.multiplayer.auto_start = false;
                 self.multiplayer.restart = 0;
                 if let Some(previous) = self.multiplayer.previous.take() {
                     self.campaign.game = *previous.game;
@@ -191,10 +202,20 @@ impl Application {
                 {
                     return Err("Exit the demo, Studio or benchmark before joining a room".into());
                 }
+                if matches!(event, Event::Create) {
+                    self.multiplayer.configuration.options = self.campaign.options;
+                    self.multiplayer.configuration.simulation =
+                        crate::netplay::simulation::Simulation::from_settings(
+                            &self.settings,
+                            self.campaign.options.character as usize,
+                        );
+                }
+                self.apply_multiplayer(Event::Name)?;
                 let proxy = self.multiplayer.wake.clone();
                 self.multiplayer.client = Some(Client::connect(
                     &self.multiplayer.url,
                     self.multiplayer.room.trim().to_owned(),
+                    self.multiplayer.name.clone(),
                     matches!(event, Event::Create).then_some(self.multiplayer.configuration),
                     move || {
                         if let Some(proxy) = &proxy {
@@ -237,13 +258,19 @@ impl Application {
         };
         let result = (|| -> Result<()> {
             let starting = client.rollback.is_none();
+            let old_lobby = client.lobby.clone();
             if let Some(previous) = client.poll(&self.assets, &mut self.campaign.game)? {
-                self.multiplayer.previous = Some(Previous {
-                    game: Box::new(previous),
-                    options: self.campaign.options,
-                    screen: std::mem::replace(&mut self.campaign.screen, Screen::Playing),
-                    paused: self.paused,
-                });
+                if self.multiplayer.previous.is_none() {
+                    self.multiplayer.previous = Some(Previous {
+                        game: Box::new(previous),
+                        options: self.campaign.options,
+                        screen: std::mem::replace(&mut self.campaign.screen, Screen::Playing),
+                        paused: self.paused,
+                    });
+                }
+                self.multiplayer.restart = 0;
+                self.multiplayer.outcome = Default::default();
+                self.campaign.screen = Screen::Playing;
                 self.campaign.options = client.assignment.unwrap().1.options;
                 self.paused = false;
                 self.faulted = false;
@@ -253,6 +280,53 @@ impl Application {
                 }
                 self.refresh_multiplayer_view()?;
             }
+            if let Some(lobby) = &client.lobby {
+                if old_lobby
+                    .as_ref()
+                    .is_none_or(|old| old.configuration != lobby.configuration)
+                {
+                    self.multiplayer.configuration = lobby.configuration;
+                }
+                if old_lobby
+                    .as_ref()
+                    .is_none_or(|old| old.epoch != lobby.epoch || old.phase != lobby.phase)
+                    && lobby.phase == Phase::Lobby
+                {
+                    self.multiplayer.open = true;
+                    if self.multiplayer.previous.is_some() {
+                        self.campaign.screen = Screen::Launcher;
+                        self.campaign.options = lobby.configuration.options;
+                        self.controls.clear();
+                        if let Some(audio) = &mut self.audio {
+                            audio.screen(&self.campaign.screen);
+                        }
+                    }
+                }
+                if self.multiplayer.auto_start
+                    && lobby.phase == Phase::Lobby
+                    && lobby.members.len() == usize::from(lobby.capacity)
+                {
+                    client.launch(None)?;
+                    self.multiplayer.auto_start = false;
+                }
+            }
+            self.multiplayer.names.clone_from(&client.names);
+            self.multiplayer.summary = if let Some(r) = &client.rollback {
+                let name = client.names.get(r.local).map_or("Ninja", String::as_str);
+                let ping = r
+                    .session
+                    .remote_player_handles()
+                    .into_iter()
+                    .filter_map(|id| r.session.network_stats(id).ok())
+                    .map(|s| s.ping)
+                    .max();
+                format!(
+                    "CO-OP · {name}{}",
+                    ping.map_or_else(String::new, |ms| format!(" · {ms} ms"))
+                )
+            } else {
+                "Network lobby · F1 to open".into()
+            };
             if starting && client.rollback.is_some() {
                 self.multiplayer.open = false;
             }
@@ -262,13 +336,22 @@ impl Application {
                     if !session.due()? {
                         break;
                     }
-                    let mut input = self.multiplayer_input();
+                    let mut input =
+                        self.multiplayer_input(client.assignment.unwrap().1.simulation.walking);
                     input.restart = self.multiplayer.restart;
                     if session.advance(&mut self.campaign.game, input)? {
                         self.present_game_tick();
                     }
                     if Instant::now() >= deadline {
                         break;
+                    }
+                }
+                let outcome = session.outcome();
+                if outcome != self.multiplayer.outcome {
+                    self.multiplayer.outcome = outcome;
+                    if outcome != tenchu_core::game::events::Outcome::Running {
+                        self.multiplayer.open = true;
+                        self.controls.clear();
                     }
                 }
             }
@@ -309,22 +392,53 @@ impl Application {
         }
     }
 
-    fn multiplayer_input(&mut self) -> Input {
+    fn multiplayer_input(&mut self, walking: crate::settings::Walking) -> Input {
         self.controls.take_style_switch();
         if !self.focused || self.multiplayer.open || self.backgrounded() {
             return Input::default();
         }
-        let buttons = if self.navigation_enabled() {
-            self.controls.relative_buttons()
+        let (buttons, magnitude) = if self.navigation_enabled() {
+            let buttons = self.controls.relative_buttons();
+            let magnitude = if buttons
+                & (tenchu_core::input::UP
+                    | tenchu_core::input::DOWN
+                    | tenchu_core::input::LEFT
+                    | tenchu_core::input::RIGHT)
+                != 0
+            {
+                1.0
+            } else {
+                crate::navigation::stick(
+                    self.controls.sticks()[0],
+                    self.settings.navigation.deadzone,
+                )
+                .length()
+            };
+            (buttons, magnitude)
+        } else if walking.enabled {
+            self.controls
+                .walking_buttons(self.settings.navigation.deadzone)
         } else {
-            self.controls.buttons()
+            (self.controls.buttons(), 1.0)
         };
+        let walk = walking.enabled
+            && crate::walking::requested(
+                buttons,
+                magnitude,
+                walking.threshold,
+                self.campaign.game.walking.as_ref().is_some_and(|w| w.held),
+            );
+        let sheathe = buttons & crate::controls::SHEATHE != 0;
+        let bandage = self.controls.bandage();
         let buttons =
             self.navigation_input(buttons) & !(crate::controls::WALK | crate::controls::SHEATHE);
         Input::from(tenchu_core::game::coop::Command {
             buttons,
             navigation: std::mem::take(&mut self.campaign.game.navigation),
-            walking: false,
+            walking: walk,
+            sheathe,
+            bandage,
+            disconnected: false,
         })
     }
 }

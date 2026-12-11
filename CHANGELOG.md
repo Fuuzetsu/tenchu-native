@@ -5,13 +5,23 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep network groups together from the main menu through mission completion,
+  retries and stage changes. Any remaining member can choose or start a stage
+  after the creator leaves. Verify shared gameplay settings, inventory and game
+  content before every launch; preserve each device's offline settings and save.
+- Add player names, peer latency and connection status, room chat, and a bounded
+  join/leave history. Press Enter during play to open chat.
+- Add shared friendly-fire controls for melee, projectiles, explosives and status
+  effects, plus self damage and player collision. Co-op objectives can be reached
+  by any living player; the mission ends in defeat when the connected team dies.
+
 - Add network co-op rooms for T1 missions through **F1 / Settings > General >
   Network co-op**. Each desktop, Android or browser client controls one player
   with its own camera, HUD and inventory. A portable WebSocket relay and bounded
   rollback handle delayed inputs; menus and lost focus keep the shared mission
   running with neutral controls. Rooms support more than two players, shared
-  mission restart and continued play after a participant leaves. Campaign
-  progression and split-screen are outside this mode. See
+  mission restart and continued play after a participant leaves. Persistent campaign saves and
+  split-screen are outside this mode. See
   [setup and tested limits](docs/network-multiplayer.md).
 - Add the shared T1 mission simulation for network co-op: independent player
   controls, cameras, inventory and awareness; enemy activation around every

@@ -2,6 +2,7 @@ use super::protocol::{self, ClientMessage, Configuration, ServerMessage};
 use ewebsock::{WsEvent, WsMessage};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc, time::Duration};
 use tenchu_assets::Result;
+use web_time::Instant;
 
 pub type SharedLink = Rc<RefCell<Link>>;
 
@@ -12,19 +13,26 @@ pub struct Link {
     pub events: VecDeque<ServerMessage>,
     packets: Vec<(u16, ggrs::Message)>,
     pub error: Option<String>,
-    slot: Option<u16>,
-    players: u16,
+    epoch: u32,
+    last_ping: Instant,
+    pending_ping: Option<(u64, Instant)>,
+    next_ping: u64,
+    ping_ms: Option<u64>,
 }
 
 impl Link {
     pub fn connect(
         url: &str,
         room: String,
+        name: String,
         create: Option<Configuration>,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Result<SharedLink> {
         if !protocol::valid_room(&room) {
             return Err("Use 3–48 letters, digits, - or _ for the room code".into());
+        }
+        if !protocol::valid_name(&name) {
+            return Err("Use a player name of 1–24 characters".into());
         }
         if let Some(config) = create {
             config.validate()?;
@@ -52,13 +60,17 @@ impl Link {
                     env!("TENCHU_BUILD_REVISION")
                 ),
                 room,
+                name,
                 create,
             }),
             events: VecDeque::new(),
             packets: Vec::new(),
             error: None,
-            slot: None,
-            players: 0,
+            epoch: 0,
+            last_ping: Instant::now(),
+            pending_ping: None,
+            next_ping: 0,
+            ping_ms: None,
         })))
     }
 
@@ -82,26 +94,26 @@ impl Link {
                 WsEvent::Message(WsMessage::Binary(bytes)) => {
                     let message: ServerMessage = protocol::decode(&bytes)?;
                     match message {
-                        ServerMessage::Packet { from, bytes } => {
-                            if from >= self.players || Some(from) == self.slot {
-                                return Err("Relay sent an invalid player address".into());
+                        ServerMessage::Packet { epoch, from, bytes } => {
+                            if epoch == self.epoch {
+                                self.packets.push((from, protocol::decode(&bytes)?));
                             }
-                            self.packets.push((from, protocol::decode(&bytes)?));
                         }
-                        ServerMessage::Welcome {
-                            slot,
-                            configuration,
-                        } => {
-                            configuration.validate()?;
-                            if self.slot.is_some() || slot >= configuration.players {
-                                return Err("Relay sent an invalid room assignment".into());
+                        ServerMessage::Lobby(lobby) => {
+                            lobby.configuration.validate()?;
+                            if self.epoch != lobby.epoch {
+                                self.epoch = lobby.epoch;
+                                self.packets.clear();
                             }
-                            self.slot = Some(slot);
-                            self.players = configuration.players;
-                            self.events.push_back(ServerMessage::Welcome {
-                                slot,
-                                configuration,
-                            });
+                            self.events.push_back(ServerMessage::Lobby(lobby));
+                        }
+                        ServerMessage::Pong(nonce) => {
+                            if let Some((pending, sent)) = self.pending_ping
+                                && pending == nonce
+                            {
+                                self.ping_ms = Some(sent.elapsed().as_millis() as u64);
+                                self.pending_ping = None;
+                            }
                         }
                         ServerMessage::Rejected(reason) => return Err(reason),
                         ServerMessage::Pulse => {}
@@ -112,6 +124,15 @@ impl Link {
                 WsEvent::Closed => return Err("Disconnected from the room relay".into()),
                 _ => {}
             }
+        }
+        if self.join.is_none() && self.last_ping.elapsed() >= Duration::from_secs(2) {
+            self.last_ping = Instant::now();
+            self.next_ping = self.next_ping.wrapping_add(1);
+            self.pending_ping = Some((self.next_ping, self.last_ping));
+            self.send(&ClientMessage::Ping {
+                nonce: self.next_ping,
+                previous_ms: self.ping_ms,
+            })?;
         }
         if let Some(error) = &self.error {
             return Err(error.clone());
@@ -124,13 +145,18 @@ impl Link {
     }
 }
 
-pub struct Socket(pub SharedLink);
+pub struct Socket(pub SharedLink, pub u32);
 
 impl ggrs::NonBlockingSocket<u16> for Socket {
     fn send_to(&mut self, message: &ggrs::Message, to: &u16) {
         let mut link = self.0.borrow_mut();
-        let result = protocol::encode(message)
-            .and_then(|bytes| link.send(&ClientMessage::Packet { to: *to, bytes }));
+        let result = protocol::encode(message).and_then(|bytes| {
+            link.send(&ClientMessage::Packet {
+                epoch: self.1,
+                to: *to,
+                bytes,
+            })
+        });
         if let Err(error) = result {
             link.error = Some(error);
         }
@@ -141,6 +167,10 @@ impl ggrs::NonBlockingSocket<u16> for Socket {
         if let Err(error) = link.poll() {
             link.error = Some(error);
         }
-        std::mem::take(&mut link.packets)
+        if link.epoch == self.1 {
+            std::mem::take(&mut link.packets)
+        } else {
+            Vec::new()
+        }
     }
 }

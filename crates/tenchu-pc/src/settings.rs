@@ -43,6 +43,7 @@ pub use store::Store;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub network_name: String,
     pub enemy_replacements: crate::enemy_replacements::Saved,
     pub check_for_updates: bool,
     pub touch: crate::touch::Settings,
@@ -116,6 +117,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            network_name: "Ninja".into(),
             enemy_replacements: Default::default(),
             check_for_updates: true,
             touch: Default::default(),

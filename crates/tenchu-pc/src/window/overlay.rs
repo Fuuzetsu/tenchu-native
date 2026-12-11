@@ -220,6 +220,19 @@ impl Overlay {
         let mut randomizer_action = None;
         let mut tenchu2_action = None;
         let output = self.context.run(input, |ctx| {
+            if let Some(multiplayer) = &mut extras.multiplayer && multiplayer.client.is_some() {
+                if !self.opaque {
+                    crate::fonts::paint(ctx, ctx.screen_rect(), extras.text);
+                    crate::debug::overlay::paint_labels(ctx, extras.labels);
+                }
+                if !multiplayer.open && multiplayer.client.as_ref().and_then(|c| c.rollback.as_ref()).is_none() {
+                    egui::Area::new("network-lobby-entry".into()).anchor(egui::Align2::CENTER_TOP, [0.0, 24.0]).show(ctx, |ui| {
+                        if ui.button("Open network lobby · F1").clicked() { multiplayer.open = true; }
+                    });
+                }
+                multiplayer_action = multiplayer.show(ctx);
+                return;
+            }
             if let Some((studio, assets, _)) = &mut extras.studio {
                 studio_action = studio.show(ctx, assets);
                 if studio.open {
@@ -808,6 +821,9 @@ impl super::Application {
                     Ok(())
                 }
                 Edit::Multiplayer => {
+                    if self.multiplayer.client.is_none() {
+                        self.multiplayer.name = self.settings.network_name.clone();
+                    }
                     self.multiplayer.open = true;
                     self.menu.open = false;
                     Ok(())

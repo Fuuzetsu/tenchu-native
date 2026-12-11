@@ -192,6 +192,8 @@ impl Recorder {
         if !frontend_visible {
             view.update(Frame {
                 campaign: &self.campaign,
+                network_names: &[],
+                network_summary: "",
                 paused: false,
                 error: None,
                 settings: &self.settings,

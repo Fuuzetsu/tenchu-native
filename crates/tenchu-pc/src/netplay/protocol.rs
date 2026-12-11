@@ -2,17 +2,20 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const PACKET_LIMIT: usize = 64 * 1024;
 pub const PLAYER_LIMIT: u16 = 64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Configuration {
     pub options: Options,
     pub players: u16,
     pub seed: u32,
     pub delay: u8,
     pub prediction: u8,
+    pub inventory: [u8; 20],
+    pub simulation: super::simulation::Simulation,
+    pub coop: tenchu_core::game::coop::Rules,
 }
 
 impl Default for Configuration {
@@ -23,13 +26,18 @@ impl Default for Configuration {
             seed: 1,
             delay: 1,
             prediction: 12,
+            inventory: [
+                255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ],
+            simulation: Default::default(),
+            coop: Default::default(),
         }
     }
 }
 
 impl Configuration {
     pub fn validate(&self) -> Result<()> {
-        if !(2..=PLAYER_LIMIT).contains(&self.players)
+        if !(1..=PLAYER_LIMIT).contains(&self.players)
             || self.options.mission > 10
             || !(0..=1).contains(&self.options.character)
             || self.options.layout > 3
@@ -38,8 +46,43 @@ impl Configuration {
         {
             return Err("Invalid multiplayer mission configuration".into());
         }
-        Ok(())
+        self.simulation.validate()
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Phase {
+    #[default]
+    Lobby,
+    Loading,
+    Playing,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Member {
+    pub id: u16,
+    pub name: String,
+    pub ready: bool,
+    pub ping_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Lobby {
+    pub epoch: u32,
+    pub phase: Phase,
+    pub capacity: u16,
+    pub configuration: Configuration,
+    pub members: Vec<Member>,
+    /// Dense simulation handles mapped to stable room member IDs.
+    pub roster: Vec<u16>,
+    pub notice: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LogEntry {
+    pub sequence: u64,
+    pub name: Option<String>,
+    pub text: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -48,10 +91,36 @@ pub enum ClientMessage {
         version: u16,
         build: String,
         room: String,
+        name: String,
         create: Option<Configuration>,
     },
-    Ready([u8; 32]),
+    Rename(String),
+    Chat(String),
+    Configure {
+        epoch: u32,
+        configuration: Configuration,
+    },
+    Launch {
+        epoch: u32,
+        configuration: Option<Configuration>,
+    },
+    Return {
+        epoch: u32,
+    },
+    Ready {
+        epoch: u32,
+        checksum: [u8; 32],
+    },
+    LoadFailed {
+        epoch: u32,
+        reason: String,
+    },
+    Ping {
+        nonce: u64,
+        previous_ms: Option<u64>,
+    },
     Packet {
+        epoch: u32,
         to: u16,
         bytes: Vec<u8>,
     },
@@ -60,21 +129,34 @@ pub enum ClientMessage {
 #[derive(Debug, Serialize, Deserialize)]
 pub enum ServerMessage {
     Welcome {
-        slot: u16,
-        configuration: Configuration,
+        id: u16,
+        history: Vec<LogEntry>,
     },
-    Waiting {
-        joined: u16,
-        ready: u16,
+    Log(LogEntry),
+    Lobby(Lobby),
+    Start {
+        epoch: u32,
     },
-    Start,
     Pulse,
+    Pong(u64),
     Packet {
+        epoch: u32,
         from: u16,
         bytes: Vec<u8>,
     },
-    Left(u16),
+    Left {
+        epoch: u32,
+        slot: u16,
+    },
     Rejected(String),
+}
+
+pub fn valid_name(name: &str) -> bool {
+    name.trim() == name
+        && !name.is_empty()
+        && name.chars().count() <= 24
+        && name.len() <= 96
+        && !name.chars().any(char::is_control)
 }
 
 pub fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
@@ -101,4 +183,12 @@ pub fn valid_room(room: &str) -> bool {
         && room
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+}
+
+pub fn valid_chat(message: &str) -> bool {
+    message.trim() == message
+        && !message.is_empty()
+        && message.chars().count() <= 240
+        && message.len() <= 960
+        && !message.chars().any(char::is_control)
 }

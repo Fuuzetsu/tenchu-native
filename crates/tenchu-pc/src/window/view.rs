@@ -9,6 +9,8 @@ pub(super) use state::State;
 
 pub(super) struct Frame<'a> {
     pub campaign: &'a Campaign,
+    pub network_names: &'a [String],
+    pub network_summary: &'a str,
     pub paused: bool,
     pub error: Option<&'a str>,
     pub settings: &'a Settings,
@@ -1014,6 +1016,8 @@ impl View {
         self.dirty = true;
         let Frame {
             campaign,
+            network_names,
+            network_summary,
             paused,
             error,
             settings,
@@ -1282,7 +1286,7 @@ impl View {
             self.text.clear();
         }
         self.labels.clear();
-        if game.coop.is_some() && !debug.photo_mode {
+        if game.coop.is_some() && campaign.scene_visible() && !debug.photo_mode {
             let aspect = self.config.width as f32 / self.config.height as f32;
             let projection =
                 crate::debug::overlay::Builder::new(debug.matrix(game, aspect), aspect, false);
@@ -1296,7 +1300,15 @@ impl View {
                 if let Some(point) = projection.project(position) {
                     self.labels.push(crate::debug::Label(
                         crate::debug::Anchor::Projected(point),
-                        format!("P{} · {} HP", slot + 1, actor.health.max(0)),
+                        format!(
+                            "{} · {}",
+                            network_names.get(slot).map_or("Ninja", String::as_str),
+                            if !game.coop_connected(slot) {
+                                "Disconnected".into()
+                            } else {
+                                format!("{} HP", actor.health.max(0))
+                            }
+                        ),
                         [0.55, 0.9, 1.0],
                     ));
                 }
@@ -1310,11 +1322,7 @@ impl View {
                         36.0
                     },
                 ]),
-                format!(
-                    "CO-OP · Player {} / {}",
-                    game.selected_player() + 1,
-                    game.player_count()
-                ),
+                network_summary.to_owned(),
                 [0.55, 0.9, 1.0],
             ));
         }

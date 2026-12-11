@@ -339,7 +339,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "play" && args.get(1).is_some_and(|s| s == "--help") {
         println!(
-            "tenchu-native play [DISC] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N]]\nUse --players to create a network co-op room; omit it to join. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, disc folder, ZIP or compressed TAR. Repeat --tenchu2 to connect both Europe and Japan; their paths are remembered. F6 selects Gaisen missions or either imported edition's areas.\nWithout the Gaisen DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Requires Shinobi Gaisen SLPS-019.01; executables and base artwork are checked with SHA-256. F1: settings and benchmarks."
+            "tenchu-native play [DISC] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME]]\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, disc folder, ZIP or compressed TAR. Repeat --tenchu2 to connect both Europe and Japan; their paths are remembered. F6 selects Gaisen missions or either imported edition's areas.\nWithout the Gaisen DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Requires Shinobi Gaisen SLPS-019.01; executables and base artwork are checked with SHA-256. F1: settings and benchmarks."
         );
         return Ok(());
     }
@@ -353,6 +353,7 @@ fn run() -> Result<()> {
         let mut relay = None;
         let mut room = None;
         let mut players = None;
+        let mut network_name = None;
         let mut startup = window::Startup::default();
         let mut arguments = args[if disc.is_some() { 2 } else { 1 }..].iter();
         while let Some(key) = arguments.next() {
@@ -365,6 +366,8 @@ fn run() -> Result<()> {
                 relay = Some(value.to_string_lossy().into_owned());
             } else if key == "--room" {
                 room = Some(value.to_string_lossy().into_owned());
+            } else if key == "--name" {
+                network_name = Some(value.to_string_lossy().into_owned());
             } else if key == "--players" {
                 players = Some(
                     value
@@ -386,6 +389,8 @@ fn run() -> Result<()> {
         let options = session::Options::parse(&launch)?;
         if relay.is_some() || room.is_some() || players.is_some() {
             startup.multiplayer = Some(crate::netplay::Launch {
+                name: network_name,
+                auto_start: players.is_some(),
                 relay: relay.ok_or("Multiplayer needs --relay URL and --room CODE")?,
                 room: room.ok_or("Multiplayer needs --relay URL and --room CODE")?,
                 create: players.map(|players| crate::netplay::protocol::Configuration {

@@ -209,6 +209,9 @@ impl Game {
     }
 
     pub(super) fn stage_sequence(&mut self) -> Result<()> {
+        if self.coop.is_some() {
+            return self.coop_stage_sequence();
+        }
         if !self.events.enabled || self.cinematic.active || self.events.outcome != Outcome::Running
         {
             return Ok(());
@@ -293,5 +296,79 @@ impl Game {
             }
         }
         Err("Stage events form a non-yielding cycle".into())
+    }
+}
+
+impl Game {
+    fn coop_stage_sequence(&mut self) -> Result<()> {
+        if self.events.outcome != Outcome::Running {
+            return Ok(());
+        }
+        let living: Vec<_> = (0..self.player_count())
+            .filter(|&slot| self.coop_connected(slot))
+            .filter_map(|slot| self.player_actor(slot))
+            .filter(|&id| self.roster.get(id).health > 0)
+            .collect();
+        if living.is_empty() {
+            // Let resurrection and the source death motions finish first.
+            let finished = (0..self.player_count())
+                .filter(|&slot| self.coop_connected(slot))
+                .filter_map(|slot| self.player_actor(slot))
+                .all(|id| {
+                    let actor = self.roster.get(id);
+                    actor.status == ActorState::Dead
+                        && actor.motion.loops < 0
+                        && actor.velocity[1] == 0
+                });
+            if finished {
+                self.events.outcome = Outcome::GameOver;
+            }
+            return Ok(());
+        }
+        if !self.events.enabled {
+            return Ok(());
+        }
+        self.events.time = self.events.time.wrapping_add(1);
+        for _ in 0..4096 {
+            let mut handoff = false;
+            for slot in self.events.slots.into_iter().flatten() {
+                let event = &self.mission.scripts.events[slot.event];
+                if (2..=3).contains(&event.id) {
+                    continue;
+                }
+                if !living.iter().any(|&id| {
+                    let player = self.roster.get(id);
+                    let target = if event.target == 255 {
+                        player
+                    } else {
+                        self.roster.get(slot.target)
+                    };
+                    triggered(event, target, player, self.events.time)
+                }) {
+                    continue;
+                }
+                if event.mode == 8 {
+                    self.music.push(Some(event.value));
+                }
+                let pending = Pending {
+                    event: slot.event,
+                    target_kind: self
+                        .roster
+                        .get(slot.target)
+                        .script_kind
+                        .unwrap_or(self.roster.get(slot.target).kind),
+                    clock: self.clock,
+                };
+                if self.event_handoff(pending) {
+                    return Ok(());
+                }
+                handoff = true;
+                break;
+            }
+            if !handoff {
+                return Ok(());
+            }
+        }
+        Err("Co-op stage events form a non-yielding cycle".into())
     }
 }

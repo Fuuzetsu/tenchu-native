@@ -21,7 +21,7 @@ await rm(`${output}/native.json`, { force: true });
 await writeFile(`${output}/settings.json`, JSON.stringify({ pause_on_defocus: true, show_fps: true,
   navigation: { camera_relative: true }, graphics: { interpolation: true } }));
 console.log(`Room ${room}: ${players} players${android ? " (including Android)" : ""}`);
-const host = spawn(native, ["play", process.env.TENCHU_DISC, "--relay", relay, "--room", room, "--players", String(players)], {
+const host = spawn(native, ["play", process.env.TENCHU_DISC, "--relay", relay, "--room", room, "--players", String(players), "--name", "Desktop"], {
   env: { ...process.env, TENCHU_NETWORK_STATUS: `${output}/native.json`,
     TENCHU_SETTINGS: `${output}/settings.json`, TENCHU_SAVE: `${output}/progress.sav`,
     TENCHU_LAST_DISC: `${output}/disc.json` }, stdio: ["ignore", "pipe", "pipe"],
@@ -72,7 +72,7 @@ try {
   }, "Chromium did not expose its test connection", 15000);
   // The default context must have no Playwright focus/visibility overrides.
   browser = await chromium.connectOverCDP(endpoint, { noDefaults: true });
-  await until(async () => { try { return (await nativeState()).network.client?.slot === 0; } catch { return false; } }, "Native room did not start");
+  await until(async () => { try { return (await nativeState()).network.client?.id === 0; } catch { return false; } }, "Native room did not start");
   const context = browser.contexts()[0];
   await context.addInitScript(() => {
     const settings = { pause_on_defocus: true, show_fps: true, navigation: { camera_relative: true }, graphics: { interpolation: true } };
@@ -84,7 +84,7 @@ try {
     pages.push(page);
     page.on("pageerror", error => { errors.push(String(error)); console.error(error); });
     page.on("console", message => { if (message.type() === "error") { errors.push(message.text()); console.error(message.text()); } });
-    await page.goto(`${base}/?renderer=${process.env.TENCHU_WEBGL === "1" ? "webgl2" : "webgpu"}&relay=${encodeURIComponent(relay)}&room=${room}`);
+    await page.goto(`${base}/?renderer=${process.env.TENCHU_WEBGL === "1" ? "webgl2" : "webgpu"}&relay=${encodeURIComponent(relay)}&room=${room}&name=Browser${i+1}`);
     await page.click("#quick");
     await page.waitForFunction(() => document.body.dataset.ready === "true", null, { timeout: 90000 });
     await page.evaluate(async () => { window.port = await import("./pkg/tenchu_pc.js"); });

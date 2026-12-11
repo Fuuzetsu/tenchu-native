@@ -118,6 +118,11 @@ impl Application {
     }
 
     pub(super) fn frontend_action(&mut self, action: Action) {
+        if self.multiplayer.client.is_some() {
+            self.multiplayer.open = true;
+            self.update_view();
+            return;
+        }
         if self.demo.is_some() || self.tenchu2.open {
             return;
         }
@@ -192,6 +197,12 @@ impl Application {
     }
 
     pub(super) fn frontend_events(&mut self, events: &ActiveEventLoop) {
+        if self.multiplayer.client.is_some() {
+            if let Some(frontend) = &mut self.frontend {
+                frontend.events.clear();
+            }
+            return;
+        }
         let Some(frontend) = &mut self.frontend else {
             return;
         };

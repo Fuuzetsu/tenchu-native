@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use super::protocol::{self, ClientMessage, Configuration, ServerMessage};
 use std::{
     collections::BTreeMap,
@@ -23,32 +26,89 @@ pub struct Faults {
 
 struct Peer {
     sender: SyncSender<ServerMessage>,
+    failed: Arc<AtomicBool>,
+    name: String,
     ready: Option<[u8; 32]>,
+    ping_ms: Option<u64>,
 }
 
 struct Room {
     configuration: Configuration,
     build: String,
     peers: Vec<Option<Peer>>,
-    started: bool,
+    phase: protocol::Phase,
+    epoch: u32,
+    roster: Vec<u16>,
+    notice: Option<String>,
+    changed: Instant,
+    reported: Instant,
+    history: std::collections::VecDeque<protocol::LogEntry>,
+    sequence: u64,
 }
 
 impl Room {
+    fn log(&mut self, name: Option<String>, text: String) {
+        self.sequence += 1;
+        let entry = protocol::LogEntry {
+            sequence: self.sequence,
+            name,
+            text,
+        };
+        self.history.push_back(entry.clone());
+        while self.history.len() > 48 {
+            self.history.pop_front();
+        }
+        self.broadcast(|| ServerMessage::Log(entry.clone()));
+    }
+
     fn broadcast(&self, message: impl Fn() -> ServerMessage) {
         for peer in self.peers.iter().flatten() {
-            let _ = peer.sender.try_send(message());
+            if peer.sender.try_send(message()).is_err() {
+                // Losing a lobby transition is unsafe: disconnect a stalled
+                // recipient instead of silently leaving it in a different stage.
+                peer.failed.store(true, Ordering::Relaxed);
+            }
         }
     }
 
-    fn waiting(&self) {
-        let joined = self.peers.iter().flatten().count() as u16;
-        let ready = self
-            .peers
-            .iter()
-            .flatten()
-            .filter(|p| p.ready.is_some())
-            .count() as u16;
-        self.broadcast(|| ServerMessage::Waiting { joined, ready });
+    fn snapshot(&self) -> protocol::Lobby {
+        protocol::Lobby {
+            epoch: self.epoch,
+            phase: self.phase,
+            capacity: self.peers.len() as u16,
+            configuration: self.configuration,
+            members: self
+                .peers
+                .iter()
+                .enumerate()
+                .filter_map(|(id, p)| {
+                    p.as_ref().map(|p| protocol::Member {
+                        id: id as u16,
+                        name: p.name.clone(),
+                        ready: p.ready.is_some(),
+                        ping_ms: p.ping_ms,
+                    })
+                })
+                .collect(),
+            roster: self.roster.clone(),
+            notice: self.notice.clone(),
+        }
+    }
+
+    fn publish(&self) {
+        self.broadcast(|| ServerMessage::Lobby(self.snapshot()));
+    }
+
+    fn lobby(&mut self, notice: Option<String>) {
+        self.epoch = self.epoch.wrapping_add(1);
+        self.phase = protocol::Phase::Lobby;
+        self.roster.clear();
+        self.notice = notice;
+        self.changed = Instant::now();
+        for peer in self.peers.iter_mut().flatten() {
+            peer.ready = None;
+        }
+        self.publish();
     }
 }
 
@@ -62,11 +122,12 @@ impl Hub {
         &mut self,
         message: ClientMessage,
         sender: SyncSender<ServerMessage>,
-    ) -> Result<(String, usize)> {
+    ) -> Result<(String, usize, Arc<AtomicBool>)> {
         let ClientMessage::Join {
             version,
             build,
             room,
+            name,
             create,
         } = message
         else {
@@ -78,8 +139,14 @@ impl Hub {
         if !protocol::valid_room(&room) {
             return Err("Invalid room code".into());
         }
+        if !protocol::valid_name(&name) {
+            return Err("Use a player name of 1–24 characters".into());
+        }
         if let Some(configuration) = create {
             configuration.validate()?;
+            if configuration.players < 2 {
+                return Err("Lobby capacity must be at least two".into());
+            }
             if self.rooms.contains_key(&room) {
                 return Err("That room already exists; use Join".into());
             }
@@ -92,7 +159,14 @@ impl Hub {
                     configuration,
                     build: build.clone(),
                     peers: (0..configuration.players).map(|_| None).collect(),
-                    started: false,
+                    phase: protocol::Phase::Lobby,
+                    epoch: 0,
+                    roster: Vec::new(),
+                    notice: None,
+                    changed: Instant::now(),
+                    reported: Instant::now(),
+                    history: Default::default(),
+                    sequence: 0,
                 },
             );
         }
@@ -103,8 +177,8 @@ impl Hub {
         if state.build != build {
             return Err("All players must use the same game build".into());
         }
-        if state.started {
-            return Err("This mission has already started".into());
+        if state.phase != protocol::Phase::Lobby {
+            return Err("This group is in a mission. Ask a player to return everyone to the lobby, then join".into());
         }
         let slot = state
             .peers
@@ -113,24 +187,103 @@ impl Hub {
             .ok_or("Room is full")?;
         sender
             .try_send(ServerMessage::Welcome {
-                slot: slot as u16,
-                configuration: state.configuration,
+                id: slot as u16,
+                history: state.history.iter().cloned().collect(),
             })
             .map_err(|e| e.to_string())?;
+        let failed = Arc::new(AtomicBool::new(false));
         state.peers[slot] = Some(Peer {
             sender,
+            failed: failed.clone(),
+            name: name.clone(),
             ready: None,
+            ping_ms: None,
         });
-        state.waiting();
-        Ok((room, slot))
+        state.log(None, format!("{name} joined the room"));
+        state.publish();
+        Ok((room, slot, failed))
     }
 
     fn message(&mut self, room: &str, slot: usize, message: ClientMessage) -> Result<()> {
+        use protocol::Phase;
         let state = self.rooms.get_mut(room).ok_or("Room closed")?;
         match message {
-            ClientMessage::Ready(checksum) => {
-                if state.started || state.peers[slot].as_ref().unwrap().ready.is_some() {
-                    return Err("Mission was already marked ready".into());
+            ClientMessage::Rename(name) => {
+                if !protocol::valid_name(&name) {
+                    return Err("Use a player name of 1–24 characters".into());
+                }
+                let old =
+                    std::mem::replace(&mut state.peers[slot].as_mut().unwrap().name, name.clone());
+                if old != name {
+                    state.log(None, format!("{old} is now {name}"));
+                }
+                state.publish();
+            }
+            ClientMessage::Chat(message) => {
+                if !protocol::valid_chat(&message) {
+                    return Err("Chat messages must be 1–240 characters".into());
+                }
+                state.log(
+                    Some(state.peers[slot].as_ref().unwrap().name.clone()),
+                    message,
+                );
+            }
+            ClientMessage::Configure {
+                epoch,
+                configuration,
+            } => {
+                if epoch != state.epoch || state.phase != Phase::Lobby {
+                    return Ok(());
+                }
+                configuration.validate()?;
+                state.configuration = configuration;
+                state.notice = None;
+                state.publish();
+            }
+            ClientMessage::Launch {
+                epoch,
+                configuration,
+            } => {
+                if epoch != state.epoch || state.phase == Phase::Loading {
+                    return Ok(());
+                }
+                if let Some(configuration) = configuration {
+                    configuration.validate()?;
+                    state.configuration = configuration;
+                }
+                for peer in state.peers.iter_mut().flatten() {
+                    peer.ready = None;
+                }
+                state.epoch = state.epoch.wrapping_add(1);
+                state.roster = state
+                    .peers
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.is_some())
+                    .map(|(id, _)| id as u16)
+                    .collect();
+                state.configuration.players = state.roster.len() as u16;
+                state.phase = Phase::Loading;
+                state.log(
+                    None,
+                    format!(
+                        "{} started mission {}",
+                        state.peers[slot].as_ref().unwrap().name,
+                        state.configuration.options.mission
+                    ),
+                );
+                state.notice = None;
+                state.changed = Instant::now();
+                state.publish();
+            }
+            ClientMessage::Return { epoch } => {
+                if epoch == state.epoch {
+                    state.lobby(None);
+                }
+            }
+            ClientMessage::Ready { epoch, checksum } => {
+                if epoch != state.epoch || state.phase != Phase::Loading {
+                    return Ok(());
                 }
                 if state
                     .peers
@@ -139,34 +292,63 @@ impl Hub {
                     .filter_map(|p| p.ready)
                     .any(|h| h != checksum)
                 {
-                    return Err(
-                        "Mission content differs: use the same disc, mission and game build".into(),
-                    );
+                    state.lobby(Some("Mission content differs. Use matching discs and game builds; nobody started the mission".into()));
+                    return Ok(());
                 }
                 state.peers[slot].as_mut().unwrap().ready = Some(checksum);
-                state.waiting();
-                if state
-                    .peers
-                    .iter()
-                    .all(|p| p.as_ref().is_some_and(|p| p.ready.is_some()))
-                {
-                    state.started = true;
-                    state.broadcast(|| ServerMessage::Start);
+                if state.peers.iter().flatten().all(|p| p.ready.is_some()) {
+                    state.phase = Phase::Playing;
+                    state.publish();
+                    state.broadcast(|| ServerMessage::Start { epoch });
+                } else {
+                    state.publish();
                 }
             }
-            ClientMessage::Packet { to, bytes } => {
-                if !state.started || usize::from(to) == slot {
+            ClientMessage::LoadFailed { epoch, reason } => {
+                if epoch == state.epoch && state.phase == Phase::Loading {
+                    let name = &state.peers[slot].as_ref().unwrap().name;
+                    state.lobby(Some(format!(
+                        "{name} could not load the mission: {}",
+                        reason.chars().take(300).collect::<String>()
+                    )));
+                }
+            }
+            ClientMessage::Ping { nonce, previous_ms } => {
+                let peer = state.peers[slot].as_mut().unwrap();
+                peer.ping_ms = previous_ms;
+                if peer.sender.try_send(ServerMessage::Pong(nonce)).is_err() {
+                    peer.failed.store(true, Ordering::Relaxed);
+                }
+                if state.phase == Phase::Loading
+                    && state.changed.elapsed() > Duration::from_secs(120)
+                {
+                    state.lobby(Some("Mission loading timed out. Everyone is back in the lobby; retry when all devices are ready".into()));
+                } else if state.reported.elapsed() > Duration::from_secs(1) {
+                    state.reported = Instant::now();
+                    state.publish();
+                }
+            }
+            ClientMessage::Packet { epoch, to, bytes } => {
+                // Packets already in flight from an earlier mission must never
+                // reach the new rollback session, even with reordered delivery.
+                if epoch != state.epoch || state.phase != Phase::Playing {
+                    return Ok(());
+                }
+                let Some(from) = state.roster.iter().position(|&id| usize::from(id) == slot) else {
+                    return Ok(());
+                };
+                if usize::from(to) == from {
                     return Err("Invalid packet destination".into());
                 }
-                let target = state
-                    .peers
+                let id = *state
+                    .roster
                     .get(usize::from(to))
                     .ok_or("Invalid player address")?;
-                if let Some(peer) = target {
-                    // A slow connection cannot hold up the room. GGRS retransmits
-                    // unacknowledged inputs if a bounded delivery queue fills.
+                if let Some(peer) = &state.peers[usize::from(id)] {
+                    // Game packets are retransmitted by GGRS.
                     let _ = peer.sender.try_send(ServerMessage::Packet {
-                        from: slot as u16,
+                        epoch,
+                        from: from as u16,
                         bytes,
                     });
                 }
@@ -180,11 +362,23 @@ impl Hub {
         let Some(state) = self.rooms.get_mut(room) else {
             return;
         };
-        state.peers[slot] = None;
-        if state.started {
-            state.broadcast(|| ServerMessage::Left(slot as u16));
-        } else {
-            state.waiting();
+        if let Some(peer) = state.peers[slot].take() {
+            state.log(None, format!("{} left the room", peer.name));
+        }
+        match state.phase {
+            protocol::Phase::Playing => {
+                if let Some(index) = state.roster.iter().position(|&id| usize::from(id) == slot) {
+                    state.broadcast(|| ServerMessage::Left {
+                        epoch: state.epoch,
+                        slot: index as u16,
+                    });
+                }
+                state.publish();
+            }
+            protocol::Phase::Loading => state.lobby(Some(
+                "A player left while loading. Choose Start when the group is ready".into(),
+            )),
+            protocol::Phase::Lobby => state.publish(),
         }
         if state.peers.iter().all(Option::is_none) {
             self.rooms.remove(room);
@@ -284,7 +478,7 @@ fn connection(
         .lock()
         .map_err(|e| e.to_string())?
         .join(protocol::decode(&bytes)?, tx);
-    let (room, slot) = match assignment {
+    let (room, slot, failed) = match assignment {
         Ok(assignment) => assignment,
         Err(error) => {
             send(&mut socket, &ServerMessage::Rejected(error))?;
@@ -299,7 +493,7 @@ fn connection(
         let mut random = 0x1234_5678u32.wrapping_add(slot as u32);
         let mut queued = Vec::<(Instant, ServerMessage)>::new();
         let mut pulse = Instant::now();
-        while !stop.load(Ordering::Relaxed) {
+        while !stop.load(Ordering::Relaxed) && !failed.load(Ordering::Relaxed) {
             if pulse.elapsed() >= Duration::from_millis(33) {
                 send(&mut socket, &ServerMessage::Pulse)?;
                 pulse = Instant::now();

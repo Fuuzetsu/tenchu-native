@@ -109,3 +109,51 @@ fn four_players_aim_and_release_their_own_shuriken() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; actual player damage with friendly melee enabled/disabled"]
+fn friendly_melee_rules_preserve_enemy_damage_and_protect_teammates() {
+    for enabled in [false, true] {
+        let mut game = oracle::game(0, 0);
+        let enemy = arena(&mut game, 0x10);
+        game.enable_coop(2).unwrap();
+        game.roster.coop_rules.as_mut().unwrap().melee = enabled;
+        let victim = game.player_actor(1).unwrap();
+        let lead = game.player_actor(0).unwrap();
+        with_actor(&mut game, enemy, |actor, ctx, _| {
+            actor.position = Position::new(25000, 0, 0);
+            ctx.scene.update(actor.root_model, actor.root(ctx.math));
+        });
+        with_actor(&mut game, lead, |actor, ctx, _| {
+            actor.position = Position::ZERO;
+            actor.rotation = [0; 3];
+            actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+            ctx.scene.update(actor.root_model, actor.root(ctx.math));
+        });
+        with_actor(&mut game, victim, |actor, ctx, _| {
+            actor.position = Position::new(0, 0, -800);
+            actor.rotation = [0; 3];
+            actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+            actor.map =
+                terrain::vector(&ctx.mission.terrain, ctx.cursor, actor.position, 500, 0).unwrap();
+            ctx.scene.update(actor.root_model, actor.root(ctx.math));
+        });
+        let initial = game.roster.get(victim).health;
+        for frame in 0..60 {
+            game.step_coop(&[
+                Command {
+                    buttons: if frame == 0 { crate::input::SQUARE } else { 0 },
+                    ..Default::default()
+                },
+                Command::default(),
+            ])
+            .unwrap();
+        }
+        assert_eq!(
+            game.roster.get(victim).health < initial,
+            enabled,
+            "melee enabled={enabled}, health={}",
+            game.roster.get(victim).health
+        );
+    }
+}

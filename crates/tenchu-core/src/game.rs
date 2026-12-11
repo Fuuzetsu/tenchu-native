@@ -275,6 +275,7 @@ impl Game {
         };
         let input = self.drag_input(input)?;
         self.collision.compute(&mut self.scene)?;
+        self.filter_coop_contacts();
         if self.trial.is_none() {
             self.clock = self.clock.wrapping_add(1);
         }

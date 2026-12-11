@@ -17,10 +17,12 @@ tenchu-native net-relay --bind 0.0.0.0:9099
 ```
 
 Open **F1 / Settings > General > Network co-op** on each device. Enter the same
-relay address, such as `ws://192.168.1.50:9099`, and room code. One participant
-selects the mission, character and exact player count and chooses **Create room**.
-The others choose **Join room**. Loading and synchronization finish before the
-mission starts. Everyone uses the character selected for that room.
+relay address, such as `ws://192.168.1.50:9099`, and room code. Set your player name and choose **Create lobby** or **Join lobby**. Capacity is
+an upper bound; any member can select a mission and start with the players
+currently present, including alone after others leave. Everyone uses the room's
+character, equipment and gameplay settings. Each launch waits for all devices
+to load and verify identical initial state. Rooms stay connected between stages;
+additional members can join while the group is in its lobby.
 
 For an HTTPS browser build, expose the relay through a TLS reverse proxy and
 enter its `wss://` address. The relay speaks ordinary WebSockets, so it works
@@ -33,36 +35,48 @@ Desktop launch shortcuts:
 
 ```sh
 # Create a four-player room in Mission 1.
-tenchu-native play GAME.cue --relay ws://127.0.0.1:9099 --room ninja-party --players 4
+tenchu-native play GAME.cue --relay ws://127.0.0.1:9099 --room ninja-party --players 4 --name Rikimaru
 
 # Join it from another process or computer.
-tenchu-native play GAME.cue --relay ws://127.0.0.1:9099 --room ninja-party
+tenchu-native play GAME.cue --relay ws://127.0.0.1:9099 --room ninja-party --name Ayame
 ```
 
 A prepared browser build also accepts `?relay=ws%3A%2F%2F127.0.0.1%3A9099&room=ninja-party`.
 Click Play or Quick launcher to initialize browser graphics and audio. Adding
-`&players=4` creates a room instead of joining it.
+`&players=4` creates a room and automatically starts when all four join.
+`&name=Ayame` sets a name. CLI `--players` uses the same automatic-start shortcut;
+the in-game Create lobby button waits for an explicit Start.
 
 ## During play
 
 - **F1, Escape, Pause or controller Start** opens the room panel. The world
   continues; that player's controls become neutral while the panel is open.
 - Switching focus away clears input without pausing the other players.
-- The first connected player can restart the mission for everyone with **F5**
-  or the room button. After that participant leaves, the next connected player
-  becomes the restart leader.
+- **Enter** opens room chat. Names, join/leave messages and chat remain available
+  between missions. New arrivals receive the latest 48 entries; clients retain
+  up to 100 entries locally. Messages are limited to 240 characters.
+- Any player can retry, advance a stage or return everyone to the lobby. **F5**
+  also restarts the current mission. The creator has no special authority, so
+  their departure does not end play or prevent further stage launches. The
+  separately running relay must remain reachable.
 - **Leave room** restores the offline screen and world that preceded the room.
 - Android leaves the room when the OS suspends the activity. A background
   service, reconnect and joining a mission already in progress are not included.
 
 The room runs original T1 combat and items, with optional co-op changes to enemy
-activation and target ownership. Campaign cutscenes, mission completion
-progression, scores and persistent unlocks are omitted. There is currently no
-revive or automatic respawn; restart the mission when needed. Other players can
-be struck by attacks. All participants use the room's character and starting
-equipment. Local graphics and camera-control preferences remain independent.
-Gameplay-changing shortcuts, manual savestates and local rewind are unavailable
-inside a room.
+activation and target ownership. Any living connected player can satisfy shared
+mission objectives; the team loses when all connected players have finished dying.
+Campaign cinematics and persistent unlock/save progression are omitted. There is
+no automatic co-op respawn; retry or advance the stage to restore the team.
+
+Melee, projectiles, explosives and status effects each have a separate teammate
+friendly-fire switch, off by default. Self damage and player body collision are
+separate switches, on by default. The supported gameplay settings, equipment,
+seed and timing configuration are shared and frozen for each mission. Use **Use
+my gameplay settings** in the lobby to copy your device's supported rules.
+Graphics, audio, input bindings and camera preferences remain local. Custom
+character/weapon replacements, imported movesets, debug edits, manual savestates
+and local rewind are unavailable in rooms.
 
 ## Timing and capacity
 
@@ -78,7 +92,7 @@ exhaust prediction and briefly stall the room; WebSocket/TCP retransmission can
 cause such stalls even when average ping is good. A disconnected player becomes
 neutral while the others continue.
 
-The player list is dynamic, and the protocol currently accepts 2–64 players.
+The player list is dynamic, and the room capacity currently accepts 2–64 players (one remaining player can continue).
 Four and eight players are the validation targets. This is not a claim that 64
 players run at full speed: every client simulates the shared world, and command
 traffic grows with the number of player pairs. There is no campaign or server
@@ -120,6 +134,14 @@ desktop connection/state report once per second. Android writes the equivalent
 existing `snapshot()` diagnostic includes the same connection information.
 
 ## Verified scope — December 11, 2026
+
+The persistent-lobby follow-up additionally passes ten core co-op fixtures,
+six regular protocol/relay tests (including chat/history), and two application
+lifecycle tests covering nondefault shared settings, stage changes, loading
+cancellation, names, departure and rejoin. Four/eight-client fault tests still
+agree with offline replay. These are optional-mode fixtures, not retail mission
+playthroughs. The mixed-platform measurements below describe the initial
+network implementation; the expanded lobby UI is being rechecked separately.
 
 - 408 regular workspace tests, strict workspace/all-target Clippy and formatting.
 - Six disc-backed co-op fixtures: independent four/eight-player controls and

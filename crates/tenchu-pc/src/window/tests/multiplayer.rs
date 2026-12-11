@@ -61,25 +61,22 @@ fn network_focus_restart_and_departure_keep_the_room_running() {
         .map(|app| postcard::to_allocvec(&app.campaign.game).unwrap())
         .collect();
     apps[0].start_multiplayer(Launch {
+        name: None,
+        auto_start: true,
         relay: url.clone(),
         room: "lifecycle".into(),
         create: Some(configuration),
     });
     let deadline = Instant::now() + Duration::from_secs(120);
-    while apps[0]
-        .multiplayer
-        .client
-        .as_ref()
-        .unwrap()
-        .assignment
-        .is_none()
-    {
+    while apps[0].multiplayer.client.as_ref().unwrap().lobby.is_none() {
         apps[0].advance_multiplayer();
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(1));
     }
     for app in &mut apps[1..] {
         app.start_multiplayer(Launch {
+            name: None,
+            auto_start: true,
             relay: url.clone(),
             room: "lifecycle".into(),
             create: None,
@@ -208,5 +205,267 @@ fn network_focus_restart_and_departure_keep_the_room_running() {
             postcard::to_allocvec(&app.campaign.game).unwrap(),
             previous[slot]
         );
+    }
+}
+
+fn pump_until(apps: &mut [Application], label: &str, done: impl Fn(&[Application]) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !done(apps) {
+        for app in apps
+            .iter_mut()
+            .filter(|app| app.multiplayer.client.is_some())
+        {
+            app.advance_multiplayer();
+        }
+        assert!(
+            apps.iter().all(|app| app.multiplayer.error.is_none()),
+            "{label}: {:?}",
+            apps.iter()
+                .map(|app| app.multiplayer.status())
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            Instant::now() < deadline,
+            "{label}: {:?}",
+            apps.iter()
+                .map(|app| app.multiplayer.status())
+                .collect::<Vec<_>>()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+fn in_lobby(apps: &[Application], count: usize) -> bool {
+    apps.iter().all(|app| {
+        app.multiplayer
+            .client
+            .as_ref()
+            .and_then(|c| c.lobby.as_ref())
+            .is_some_and(|l| {
+                l.phase == crate::netplay::protocol::Phase::Lobby && l.members.len() == count
+            })
+    })
+}
+fn running(apps: &[Application], frame: i32) -> bool {
+    apps.iter().all(|app| {
+        app.multiplayer
+            .client
+            .as_ref()
+            .and_then(|c| c.rollback.as_ref())
+            .is_some_and(|r| r.session.confirmed_frame() > frame)
+    })
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; menu lobby, shared nondefault rules, stages, cancellation, name change and rejoin under jitter"]
+fn persistent_lobby_stages_settings_and_names_survive_transitions() {
+    use super::super::multiplayer::Event;
+    let relay = Relay::start(
+        "127.0.0.1:0",
+        Faults {
+            latency_ms: 100,
+            jitter_ms: 40,
+            loss_percent: 2,
+        },
+    )
+    .unwrap();
+    let url = format!("ws://{}", relay.address);
+    let mut apps: Vec<_> = (0..3).map(|_| application(Options::default())).collect();
+    for app in &mut apps {
+        app.campaign.screen = Screen::Launcher;
+    }
+    apps[0].settings.sight_percent = 125;
+    apps[0].settings.walking.enabled = true;
+    apps[0].settings.sheathing.enabled = true;
+    apps[0].settings.bleeding.enabled = true;
+    apps[1].settings.sight_percent = 20;
+    apps[2].settings.sight_percent = 200;
+    let previous: Vec<_> = apps
+        .iter()
+        .map(|app| postcard::to_allocvec(&app.campaign.game).unwrap())
+        .collect();
+    apps[0].start_multiplayer(Launch {
+        relay: url.clone(),
+        room: "stages".into(),
+        name: Some("Host".into()),
+        auto_start: false,
+        create: Some(Configuration {
+            players: 8,
+            ..Default::default()
+        }),
+    });
+    pump_until(&mut apps[..1], "create lobby", |apps| in_lobby(apps, 1));
+    for (index, app) in apps[1..].iter_mut().enumerate() {
+        app.start_multiplayer(Launch {
+            relay: url.clone(),
+            room: "stages".into(),
+            name: Some(format!("Guest {}", index + 1)),
+            auto_start: false,
+            create: None,
+        });
+    }
+    pump_until(&mut apps, "join in menu", |apps| in_lobby(apps, 3));
+    for (index, app) in apps.iter().enumerate() {
+        assert_eq!(
+            postcard::to_allocvec(&app.campaign.game).unwrap(),
+            previous[index]
+        );
+        assert!(matches!(app.campaign.screen, Screen::Launcher));
+    }
+    apps[2].multiplayer_action(Event::Start);
+    pump_until(&mut apps, "first stage", |apps| running(apps, 120));
+    agree(&apps, 60);
+    for app in &apps {
+        assert_eq!(
+            app.campaign.game.player_count(),
+            3,
+            "capacity 8 starts the three present players"
+        );
+        assert_eq!(app.campaign.game.intelligence.sight_percent, 125);
+        assert!(app.campaign.game.walking.is_some());
+        assert!(app.campaign.game.player().sheathing.is_some());
+        assert!(app.campaign.game.player().bleeding.is_some());
+    }
+    apps[1].multiplayer.name = "忍者 guest".into();
+    apps[1].multiplayer_action(Event::Name);
+    apps[1].controls.key(KeyCode::KeyH, true);
+    apps[2].focused = false;
+    pump_until(&mut apps, "shared optional input", |apps| {
+        running(apps, 160)
+    });
+    apps[1].controls.key(KeyCode::KeyH, false);
+    pump_until(&mut apps, "settled optional input", |apps| {
+        running(apps, 230)
+    });
+    agree(&apps, 180);
+    for app in &apps {
+        let guest_slot = app
+            .multiplayer
+            .client
+            .as_ref()
+            .unwrap()
+            .names
+            .iter()
+            .position(|name| name == "忍者 guest")
+            .unwrap();
+        let actor = app
+            .campaign
+            .game
+            .roster
+            .get(app.campaign.game.player_actor(guest_slot).unwrap());
+        assert_eq!(
+            actor.attribute & tenchu_core::ids::ATTR_WEAPON_DRAWN,
+            0,
+            "sheathe input is replicated"
+        );
+    }
+    assert_eq!(apps[1].settings.sight_percent, 20);
+    assert_eq!(apps[2].settings.sight_percent, 200);
+    apps[1].multiplayer_action(Event::Next);
+    pump_until(&mut apps, "second stage", |apps| {
+        apps.iter().all(|app| app.campaign.options.mission == 2) && running(apps, 120)
+    });
+    agree(&apps, 60);
+    apps[0].multiplayer_action(Event::Leave);
+    assert_eq!(
+        postcard::to_allocvec(&apps[0].campaign.game).unwrap(),
+        previous[0]
+    );
+    apps[2].multiplayer_action(Event::Lobby);
+    pump_until(&mut apps[1..], "hostless lobby", |apps| in_lobby(apps, 2));
+    apps[0].start_multiplayer(Launch {
+        relay: url,
+        room: "stages".into(),
+        name: Some("Returned".into()),
+        auto_start: false,
+        create: None,
+    });
+    pump_until(&mut apps, "rejoin between stages", |apps| in_lobby(apps, 3));
+    // One device loads first, then cancels before the other devices acknowledge.
+    apps[0].multiplayer_action(Event::Start);
+    pump_until(&mut apps[..1], "partially loaded", |apps| {
+        apps[0]
+            .multiplayer
+            .client
+            .as_ref()
+            .unwrap()
+            .assignment
+            .is_some()
+    });
+    apps[0].multiplayer_action(Event::Lobby);
+    pump_until(&mut apps, "cancelled loading", |apps| in_lobby(apps, 3));
+    apps[1].multiplayer.configuration.options.mission = 3;
+    apps[1].multiplayer.configuration.simulation.sight_percent = 150;
+    apps[1].multiplayer.configuration.coop.projectiles = true;
+    apps[1].multiplayer.configuration.coop.self_damage = false;
+    apps[1].multiplayer.configuration.inventory[4] = 8;
+    apps[1].multiplayer_action(Event::Start);
+    pump_until(&mut apps, "third stage", |apps| {
+        apps.iter().all(|app| app.campaign.options.mission == 3) && running(apps, 120)
+    });
+    agree(&apps, 60);
+    pump_until(&mut apps, "latency reports after rejoin", |apps| {
+        apps.iter().all(|app| {
+            app.multiplayer
+                .client
+                .as_ref()
+                .unwrap()
+                .lobby
+                .as_ref()
+                .unwrap()
+                .members
+                .iter()
+                .all(|m| m.ping_ms.is_some())
+        })
+    });
+    for app in &apps {
+        assert_eq!(app.campaign.game.intelligence.sight_percent, 150);
+        assert_eq!(app.campaign.game.player().inventory[4], 8);
+        assert!(
+            app.campaign
+                .game
+                .roster
+                .coop_rules
+                .as_ref()
+                .unwrap()
+                .projectiles
+        );
+        assert!(
+            !app.campaign
+                .game
+                .roster
+                .coop_rules
+                .as_ref()
+                .unwrap()
+                .self_damage
+        );
+        assert!(
+            app.multiplayer
+                .client
+                .as_ref()
+                .unwrap()
+                .names
+                .iter()
+                .any(|n| n == "Returned")
+        );
+        assert!(
+            app.multiplayer
+                .client
+                .as_ref()
+                .unwrap()
+                .lobby
+                .as_ref()
+                .unwrap()
+                .members
+                .iter()
+                .all(|m| m.ping_ms.is_some())
+        );
+    }
+    for (index, app) in apps.iter_mut().enumerate() {
+        app.multiplayer_action(Event::Leave);
+        assert_eq!(
+            postcard::to_allocvec(&app.campaign.game).unwrap(),
+            previous[index]
+        );
+        assert!(matches!(app.campaign.screen, Screen::Launcher));
     }
 }

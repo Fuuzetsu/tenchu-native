@@ -13,6 +13,7 @@ pub struct Roster {
     pub actors: Vec<Option<Actor>>,
     pub order: Vec<usize>,
     pub players: Vec<usize>,
+    pub coop_rules: Option<crate::game::coop::Rules>,
     reserved: Option<usize>,
     retired: Vec<usize>,
 }

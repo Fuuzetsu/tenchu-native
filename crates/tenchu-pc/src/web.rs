@@ -334,6 +334,8 @@ async fn start(quick: bool) -> Result<()> {
     .map_err(js_error)?;
     let multiplayer = if let Some(room) = query.get("room") {
         Some(crate::netplay::Launch {
+            name: query.get("name"),
+            auto_start: query.get("players").is_some(),
             relay: query
                 .get("relay")
                 .ok_or("A room link needs a relay address")?,

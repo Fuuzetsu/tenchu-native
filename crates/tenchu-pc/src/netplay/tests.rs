@@ -27,11 +27,15 @@ fn wire_rejects_invalid_rooms_settings_and_trailing_data() {
     assert!(!protocol::valid_room("ab"));
     assert!(protocol::valid_room("ninja-four_8"));
     let configuration = Configuration {
-        players: 1,
+        players: 0,
         ..Default::default()
     };
     assert!(configuration.validate().is_err());
-    let mut bytes = protocol::encode(&ClientMessage::Ready([3; 32])).unwrap();
+    let mut bytes = protocol::encode(&ClientMessage::Ready {
+        epoch: 1,
+        checksum: [3; 32],
+    })
+    .unwrap();
     bytes.push(0);
     assert!(protocol::decode::<ClientMessage>(&bytes).is_err());
     let command = rollback::Input {
@@ -87,10 +91,17 @@ fn exercise(players: u16, faults: relay::Faults) {
         players,
         ..Configuration::default()
     };
-    let mut host = Client::connect(&url, "fixture".into(), Some(configuration), || {}).unwrap();
+    let mut host = Client::connect(
+        &url,
+        "fixture".into(),
+        "Host".into(),
+        Some(configuration),
+        || {},
+    )
+    .unwrap();
     let mut host_game = configuration.options.load(&assets).unwrap();
     let deadline = Instant::now() + Duration::from_secs(180);
-    while host.assignment.is_none() {
+    while host.lobby.is_none() {
         host.poll(&assets, &mut host_game).unwrap();
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(1));
@@ -98,15 +109,20 @@ fn exercise(players: u16, faults: relay::Faults) {
     let mut clients = vec![(host, host_game)];
     for _ in 1..players {
         clients.push((
-            Client::connect(&url, "fixture".into(), None, || {}).unwrap(),
+            Client::connect(&url, "fixture".into(), "Guest".into(), None, || {}).unwrap(),
             configuration.options.load(&assets).unwrap(),
         ));
     }
+    let mut launched = false;
     while clients.iter().any(|(c, _)| {
         c.rollback
             .as_ref()
             .is_none_or(|r| r.session.confirmed_frame() <= 240 || r.session.current_frame() <= 240)
     }) {
+        if !launched && clients[0].0.waiting.0 == players {
+            clients[0].0.launch(None).unwrap();
+            launched = true;
+        }
         for (client, game) in &mut clients {
             client.poll(&assets, game).unwrap();
             if let Some(rollback) = &mut client.rollback {
@@ -123,6 +139,10 @@ fn exercise(players: u16, faults: relay::Faults) {
         thread::sleep(Duration::from_millis(1));
     }
     let mut reference = configuration.options.load(&assets).unwrap();
+    configuration
+        .simulation
+        .apply(&mut reference, &assets)
+        .unwrap();
     reference.enable_coop(usize::from(players)).unwrap();
     for frame in 0..240 {
         let commands = (0..players)

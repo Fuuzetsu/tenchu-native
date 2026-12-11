@@ -217,6 +217,8 @@ impl Application {
         if let Some(view) = &mut self.view {
             view.update(view::Frame {
                 campaign: &self.campaign,
+                network_names: &self.multiplayer.names,
+                network_summary: &self.multiplayer.summary,
                 paused: self.paused && self.demo.is_none(),
                 error: self.fault.as_deref(),
                 settings: &self.settings,
@@ -434,6 +436,18 @@ impl Application {
     }
 
     fn action(&mut self, action: Action) {
+        if self.multiplayer.client.is_some() {
+            match action {
+                Action::Confirm | Action::Start => {
+                    self.multiplayer_action(multiplayer::Event::Start)
+                }
+                _ => {
+                    self.multiplayer.open = true;
+                    self.update_view();
+                }
+            }
+            return;
+        }
         if matches!(self.campaign.screen, Screen::Launcher)
             && !self.tenchu2.open
             && !self.randomizer.open
@@ -652,6 +666,16 @@ impl Application {
                 Command::Pause | Command::Menu(Action::Back) => self.toggle_menu(),
                 Command::Menu(Action::Replay) => {
                     self.multiplayer_action(multiplayer::Event::Restart)
+                }
+                Command::Menu(Action::Confirm | Action::Start)
+                    if self
+                        .multiplayer
+                        .client
+                        .as_ref()
+                        .is_some_and(|c| c.rollback.is_none()) =>
+                {
+                    self.multiplayer.open = true;
+                    self.update_view();
                 }
                 _ => {}
             }
@@ -1184,6 +1208,13 @@ impl ApplicationHandler for Application {
                     match code {
                         KeyCode::F1 | KeyCode::Escape => {
                             self.toggle_menu();
+                            return;
+                        }
+                        KeyCode::Enter => {
+                            self.multiplayer.open = true;
+                            self.multiplayer.chat_focus = true;
+                            self.controls.clear();
+                            self.update_view();
                             return;
                         }
                         KeyCode::F5 => {

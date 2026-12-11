@@ -13,18 +13,24 @@ use crate::{
     roster::Actors,
 };
 
+mod rules;
 #[cfg(test)]
 mod tests;
+pub use rules::Rules;
 
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Command {
     pub buttons: u16,
     pub navigation: Navigation,
     pub walking: bool,
+    pub sheathe: bool,
+    pub bandage: bool,
+    pub disconnected: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Player {
+    connected: bool,
     actor: usize,
     camera: Camera,
     hud: Hud,
@@ -76,11 +82,11 @@ impl Game {
         self.coop.as_ref().map_or(0, |s| s.selected)
     }
 
-    /// Starts a shared mission without campaign cinematics or progression.
+    /// Starts a shared mission with shared objectives and without campaign cinematics.
     /// Capacity is chosen by the session, not fixed at two in the simulation.
     pub fn enable_coop(&mut self, count: usize) -> Result<()> {
-        if self.coop.is_some() || self.trial.is_some() || count < 2 {
-            return Err("Co-op requires a new mission and at least two players".into());
+        if self.coop.is_some() || self.trial.is_some() || count == 0 {
+            return Err("Co-op requires a new mission and at least one player".into());
         }
         let original = self.player().clone();
         let mut players = Vec::with_capacity(count);
@@ -117,6 +123,7 @@ impl Game {
             let mut disguise = self.items.disguise.clone();
             disguise.player = actor;
             players.push(Player {
+                connected: true,
                 actor,
                 camera: self.camera.clone(),
                 hud: self.hud.clone(),
@@ -141,7 +148,8 @@ impl Game {
         self.roster
             .order
             .sort_by_key(|id| ids.iter().position(|p| p == id).unwrap_or(ids.len()));
-        self.events = super::events::Events::default();
+        self.events =
+            super::events::Events::new(&self.mission.scripts.events, &self.roster, self.player_id);
         self.cinematic = super::cinematic::Cinematic::default();
         self.intelligence.cinematic = false;
         for spawn in &self.mission.story {
@@ -158,6 +166,7 @@ impl Game {
             let model = self.scene.add(Some(0), Matrix::default());
             self.items.slots.push(crate::items::Item::new(model));
         }
+        self.roster.coop_rules = Some(Rules::default());
         self.coop = Some(Coop {
             players,
             selected: 0,
@@ -210,6 +219,14 @@ impl Game {
         }
         for (slot, command) in commands.iter().enumerate() {
             self.select_coop_player(slot)?;
+            self.coop.as_mut().unwrap().players[slot].connected = !command.disconnected;
+            let player = self.roster.get_mut(self.player_id);
+            if let Some(state) = &mut player.sheathing {
+                state.input(command.sheathe);
+            }
+            if let Some(state) = &mut player.bleeding {
+                state.input(command.bandage);
+            }
             self.input = command.buttons;
             self.navigation = command.navigation;
             if let Some(walk) = &mut self.walking {
@@ -289,7 +306,7 @@ impl Game {
         let actor = self.roster.get(id);
         let distance = |slot: usize| {
             let player = self.roster.get(state.players[slot].actor);
-            if player.health <= 0 {
+            if player.health <= 0 || !state.players[slot].connected {
                 return i32::MAX;
             }
             self.math.length_wide(Position::from_fn(|i| {
@@ -376,7 +393,8 @@ impl Game {
             } else {
                 &player.intelligence
             };
-            let visible = target.health > 0
+            let visible = player.connected
+                && target.health > 0
                 && !intelligence.ignore_player
                 && !matches!(target.active_item, 11 | 18)
                 && Sight::default().search(
@@ -417,7 +435,11 @@ impl Game {
             if actor.health < 0 || (actor.kind == 0xa9 && actor.script_kind.is_none()) {
                 continue;
             }
-            if near || actor.status == State::Action || actor.health == 0 {
+            if self.roster.keep_all_active
+                || near
+                || actor.status == State::Action
+                || actor.health == 0
+            {
                 actor.attribute &= !ATTR_SUSPEND;
                 if self.scene.models[actor.parts[0]].conflict.is_some() {
                     self.scene.models[actor.parts[0]].attribute |= crate::scene::COLLIDE;

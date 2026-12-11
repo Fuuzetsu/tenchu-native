@@ -63,6 +63,12 @@ impl Items {
                     return Ok(());
                 }
                 for target in actors.roster.order.clone() {
+                    if actors.roster.coop_rules.is_some_and(|rules| !rules.effects)
+                        && actors.roster.players.contains(&used.owner)
+                        && actors.roster.players.contains(&target)
+                    {
+                        continue;
+                    }
                     let actor = actors.get_mut(target);
                     if target_distance(actor, position, 2000, ctx).is_none() {
                         continue;

@@ -22,6 +22,8 @@ pub struct Input {
     pub aim: Option<i16>,
     pub camera: Option<[i32; 6]>,
     pub walking: bool,
+    pub sheathe: bool,
+    pub bandage: bool,
     pub restart: u32,
 }
 
@@ -44,6 +46,9 @@ impl Input {
                 }),
             },
             walking: self.walking,
+            sheathe: self.sheathe,
+            bandage: self.bandage,
+            disconnected: false,
         })
     }
 }
@@ -66,6 +71,8 @@ impl From<Command> for Input {
             aim: command.navigation.aim_pitch,
             camera,
             walking: command.walking,
+            sheathe: command.sheathe,
+            bandage: command.bandage,
             restart: 0,
         }
     }
@@ -115,6 +122,8 @@ pub struct Rollback {
     last_update: Instant,
     wait: u32,
     pub disconnected: Vec<u16>,
+    pub interrupted: Vec<u16>,
+    outcomes: BTreeMap<i32, tenchu_core::game::events::Outcome>,
 }
 
 pub fn capture(game: &mut Game, recorder: &mut Recorder) -> Result<Snapshot> {
@@ -176,7 +185,16 @@ impl Rollback {
             last_update: Instant::now(),
             wait: 0,
             disconnected: Vec::new(),
+            interrupted: Vec::new(),
+            outcomes: BTreeMap::new(),
         })
+    }
+
+    pub fn outcome(&self) -> tenchu_core::game::events::Outcome {
+        self.outcomes
+            .range(..=self.session.confirmed_frame())
+            .next_back()
+            .map_or(Default::default(), |(_, outcome)| *outcome)
     }
 
     pub fn poll(&mut self) -> Result<()> {
@@ -191,6 +209,14 @@ impl Rollback {
                 }
                 ggrs::GgrsEvent::WaitRecommendation { skip_frames } => {
                     self.wait = self.wait.max(skip_frames.min(3));
+                }
+                ggrs::GgrsEvent::NetworkInterrupted { addr, .. } => {
+                    if !self.interrupted.contains(&addr) {
+                        self.interrupted.push(addr);
+                    }
+                }
+                ggrs::GgrsEvent::NetworkResumed { addr } => {
+                    self.interrupted.retain(|id| *id != addr)
                 }
                 ggrs::GgrsEvent::Disconnected { addr } if !self.disconnected.contains(&addr) => {
                     self.disconnected.push(addr);
@@ -256,6 +282,10 @@ impl Rollback {
         for request in requests {
             match request {
                 GgrsRequest::SaveGameState { cell, frame } => {
+                    self.outcomes.insert(frame, game.events.outcome);
+                    while self.outcomes.len() > 120 {
+                        self.outcomes.pop_first();
+                    }
                     let begin = Instant::now();
                     let snapshot = Arc::new(capture(game, &mut self.recorder)?);
                     let checksum = if frame % 30 == 0 {
@@ -283,6 +313,7 @@ impl Rollback {
                         .max(begin.elapsed().as_secs_f64() * 1000.0);
                 }
                 GgrsRequest::LoadGameState { cell, frame } => {
+                    self.outcomes.retain(|&tick, _| tick <= frame);
                     let begin = Instant::now();
                     let checkpoint = cell.load().ok_or("Missing rollback checkpoint")?;
                     self.restarts.clone_from(&checkpoint.restarts);
@@ -301,13 +332,11 @@ impl Rollback {
                     replaying = present.saturating_sub(frame + 1);
                 }
                 GgrsRequest::AdvanceFrame { inputs } => {
-                    let restart = inputs
-                        .iter()
-                        .enumerate()
-                        .find(|(_, (_, status))| *status != InputStatus::Disconnected)
-                        .is_some_and(|(slot, (input, _))| {
-                            input.restart != 0 && input.restart != self.restarts[slot]
-                        });
+                    let restart = inputs.iter().enumerate().any(|(slot, (input, status))| {
+                        *status != InputStatus::Disconnected
+                            && input.restart != 0
+                            && input.restart != self.restarts[slot]
+                    });
                     for (slot, (input, _)) in inputs.iter().enumerate() {
                         self.restarts[slot] = input.restart;
                     }
@@ -318,7 +347,10 @@ impl Rollback {
                         .into_iter()
                         .map(|(input, status)| {
                             if status == InputStatus::Disconnected {
-                                Ok(Command::default())
+                                Ok(Command {
+                                    disconnected: true,
+                                    ..Default::default()
+                                })
                             } else {
                                 input.command()
                             }

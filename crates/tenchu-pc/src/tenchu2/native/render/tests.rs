@@ -2759,3 +2759,5 @@ pub(in crate::tenchu2::native) fn capture_unarmed_death(
 }
 
 mod blood_water;
+
+mod wrath;

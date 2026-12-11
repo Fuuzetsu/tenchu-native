@@ -10,7 +10,7 @@ pub struct Corner {
     pub uv: [f32; 2],
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Triangle {
     pub corners: [Corner; 3],
     pub material: String,

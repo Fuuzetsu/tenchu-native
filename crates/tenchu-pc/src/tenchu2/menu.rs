@@ -109,7 +109,7 @@ impl Menu {
         let mut event = None;
         let mut open = true;
         let width = (ctx.screen_rect().width() - 32.0).clamp(240.0, 540.0);
-        egui::Window::new("Connect Tenchu 2 discs")
+        egui::Window::new("Connect game discs")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -121,7 +121,7 @@ impl Menu {
                 egui::ScrollArea::vertical()
                     .max_height((ctx.screen_rect().height() - 100.0).max(160.0))
                     .show(ui, |ui| {
-                        ui.label("Connect your Tenchu 2 Europe or Japan disc. Both editions stay available in F6 and in the F1 model gallery.");
+                        ui.label("Connect your Tenchu 2 Europe/Japan disc or Wrath of Heaven USA ISO. Imported models stay available in their own tabs in the F1 model gallery.");
                         ui.horizontal_wrapped(|ui| {
                             for (name, path) in &self.discs {
                                 if ui.selectable_label(self.path == *path, name.name()).clicked() {
@@ -133,7 +133,7 @@ impl Menu {
                         ui.horizontal(|ui| {
                             ui.add(egui::TextEdit::singleline(&mut self.path)
                                 .desired_width((width - 150.0).max(100.0))
-                                .hint_text("CUE, disc folder or archive path"));
+                                .hint_text("ISO, CUE, disc folder or archive path"));
                             if ui.button("Browse…").clicked() { event = Some(Event::Browse); }
                             if ui.button("Connect").clicked() { event = Some(Event::Connect); }
                         });

@@ -1,0 +1,185 @@
+use crate::visuals::{
+    appearance::{
+        Body, BodyPart,
+        skin::{Influence, InverseBind},
+    },
+    obj,
+    pack::{Material, Pack},
+    pixels::Image,
+};
+use glam::{Mat3, Mat4, Vec3};
+use std::sync::Arc;
+use tenchu_assets::{
+    ReadAt, Result,
+    disc::Disc,
+    wrath::characters::{self, Character},
+};
+
+const SCALE: f32 = 10.0;
+const PARENTS: [Option<usize>; 15] = [
+    None,
+    Some(0),
+    Some(1),
+    Some(1),
+    Some(3),
+    Some(1),
+    Some(5),
+    Some(0),
+    Some(7),
+    Some(8),
+    Some(0),
+    Some(10),
+    Some(11),
+    Some(4),
+    Some(6),
+];
+const ANCHORS: [usize; 15] = [20, 8, 11, 13, 14, 17, 18, 22, 23, 24, 27, 28, 29, 15, 19];
+const JOINTS: [u8; 33] = [
+    0, 0, 9, 12, 13, 13, 14, 14, 1, 1, 2, 2, 1, 3, 4, 13, 1, 5, 6, 14, 0, 0, 7, 8, 9, 9, 0, 10, 11,
+    12, 12, 2, 2,
+];
+
+pub fn load(disc: &Disc<impl ReadAt>) -> Result<Pack> {
+    let mut pack = Pack::default();
+    for character in characters::load(disc)? {
+        include(&mut pack, character)?;
+    }
+    Ok(pack)
+}
+
+fn label(character: &Character) -> String {
+    super::catalog::name(character.offset)
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("Model {:08X}", character.offset))
+}
+
+fn include(pack: &mut Pack, character: Character) -> Result<()> {
+    let id = format!("woh/{:08x}", character.offset);
+    let positions: Vec<Vec3> = ANCHORS
+        .iter()
+        .map(|&joint| {
+            Mat4::from_cols_array(&character.mesh.inverse_bind[joint])
+                .inverse()
+                .transform_point3(Vec3::ZERO)
+                * SCALE
+        })
+        .collect();
+    if positions.iter().any(|p| !p.is_finite()) {
+        return Err("Invalid Wrath of Heaven bind pose".into());
+    }
+    let rotations: Vec<_> = (0..15)
+        .map(
+            |joint| match (super::catalog::humanoid(character.offset), joint) {
+                (true, 3 | 4 | 13) => Mat3::from_rotation_z(-std::f32::consts::FRAC_PI_2),
+                (true, 5 | 6 | 14) => Mat3::from_rotation_z(std::f32::consts::FRAC_PI_2),
+                _ => Mat3::IDENTITY,
+            },
+        )
+        .collect();
+    let mut rest = positions.clone();
+    for (shoulder, joints) in [(3, [4, 13]), (5, [6, 14])] {
+        for joint in joints {
+            rest[joint] =
+                positions[shoulder] + rotations[joint] * (positions[joint] - positions[shoulder]);
+        }
+    }
+    let mut parts = Vec::new();
+    let mut roots = Vec::new();
+    for i in 0..15 {
+        let delta = rest[i] - PARENTS[i].map_or(Vec3::ZERO, |p| rest[p]);
+        if delta.abs().max_element() > i16::MAX as f32 {
+            return Err("Wrath of Heaven model exceeds the animation rig range".into());
+        }
+        let position = delta.to_array().map(|v| v.round() as i16);
+        roots.push(
+            Vec3::from(position.map(f32::from)) + PARENTS[i].map_or(Vec3::ZERO, |p| roots[p]),
+        );
+        parts.push(BodyPart {
+            file: None,
+            skin: None,
+            parent: PARENTS[i],
+            position,
+        });
+    }
+    let bind = (0..15)
+        .map(|i| InverseBind {
+            rotation: rotations[i].transpose().to_cols_array_2d(),
+            translation: (-rotations[i] * positions[i]).to_array(),
+        })
+        .collect();
+    let name = label(&character);
+    for (i, texture) in character.textures.into_iter().enumerate() {
+        let material = format!("wrath/{:08x}/{i}", character.offset);
+        pack.images.insert(
+            material.clone(),
+            Arc::new(Image {
+                size: texture.size,
+                rgba: texture.rgba,
+            }),
+        );
+        pack.materials.insert(
+            material.clone(),
+            Material {
+                texture: Some(material),
+                blend: 0,
+                double_sided: false,
+            },
+        );
+    }
+    let mut triangles: [Vec<obj::Triangle>; 15] = std::array::from_fn(|_| Vec::new());
+    let mut weights: [Vec<Influence>; 15] = std::array::from_fn(|_| Vec::new());
+    for triangle in character.mesh.triangles {
+        let skin = triangle.vertices.map(|v| Influence {
+            joints: [
+                JOINTS[usize::from(v.joints[0])],
+                JOINTS[usize::from(v.joints[1])],
+                0,
+                0,
+            ],
+            weights: [v.weights[0], v.weights[1], 0.0, 0.0],
+        });
+        let mut totals = [0.0; 15];
+        for influence in skin {
+            for (joint, weight) in influence.joints.into_iter().zip(influence.weights) {
+                totals[usize::from(joint)] += weight;
+            }
+        }
+        let part = (0..15)
+            .max_by(|&a, &b| totals[a].total_cmp(&totals[b]))
+            .unwrap();
+        let index = weights[part].len();
+        let corners = std::array::from_fn(|i| {
+            let v = triangle.vertices[i];
+            obj::Corner {
+                index: index + i,
+                position: (Vec3::from(v.position) * SCALE - roots[part]).to_array(),
+                normal: Vec3::from(v.normal).normalize_or_zero().to_array(),
+                color: [1.0; 3],
+                uv: [v.uv[0], 1.0 - v.uv[1]],
+            }
+        });
+        weights[part].extend(skin);
+        triangles[part].push(obj::Triangle {
+            corners,
+            material: format!("wrath/{:08x}/{}", character.offset, triangle.texture),
+        });
+    }
+    for (i, (triangles, weights)) in triangles.into_iter().zip(weights).enumerate() {
+        let key = format!("player/{id}/{i}");
+        if !triangles.is_empty() {
+            parts[i].file = Some(key.clone());
+            parts[i].skin = Some(key.clone());
+            pack.skins.insert(key.clone(), weights);
+        }
+        pack.models.insert(key, triangles);
+    }
+    let body = Body {
+        name,
+        parts,
+        inverse_bind: Some(bind),
+        ambient_shading: false,
+    };
+    body.validate()?;
+    pack.player_models.insert(id, body);
+    Ok(())
+}

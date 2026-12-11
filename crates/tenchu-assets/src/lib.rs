@@ -21,6 +21,7 @@ pub mod terrain;
 pub mod texture;
 pub mod trial;
 pub mod weapon;
+pub mod wrath;
 
 pub type Result<T> = std::result::Result<T, String>;
 

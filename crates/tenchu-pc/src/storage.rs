@@ -76,6 +76,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2,
     #[cfg(not(target_arch = "wasm32"))]
+    Wrath,
+    #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Progress,
 }
 
@@ -205,6 +207,12 @@ impl UserFile {
             Self::Tenchu2 => (
                 "tenchu2-disc.json",
                 "TENCHU_T2_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Wrath => (
+                "wrath-disc.json",
+                "TENCHU_WOH_CONFIG",
                 "XDG_CONFIG_HOME",
                 ".config",
             ),

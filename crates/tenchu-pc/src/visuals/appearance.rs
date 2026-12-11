@@ -106,7 +106,12 @@ pub fn choices(
         }
     }
     for (id, body) in &pack.player_models {
-        choices.push((format!("pack:{id}"), format!("{} — folder", body.name)));
+        let name = if id.starts_with("woh/") {
+            body.name.clone()
+        } else {
+            format!("{} — folder", body.name)
+        };
+        choices.push((format!("pack:{id}"), name));
     }
     choices
 }

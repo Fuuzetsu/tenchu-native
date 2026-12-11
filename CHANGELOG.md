@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Connect a USA Wrath of Heaven ISO to use its 89 character and special model
+  packages in the T1/T2 model gallery. The new Wrath of Heaven tab provides
+  names, search and animated previews; appearance changes keep the selected
+  engine's controls and combat rules. The disc location is remembered.
+
 ## 0.47.0 — 2026-12-11
 
 - Preserve the selected alternate player death when T1 boss cutscenes replay it,

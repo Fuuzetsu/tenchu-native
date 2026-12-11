@@ -132,8 +132,8 @@ impl Application {
             Event::Browse => {
                 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                 if let Some(path) = rfd::FileDialog::new()
-                    .set_title("Select your Tenchu 2 disc")
-                    .add_filter("Tenchu 2 disc or archive", crate::source::DISC_EXTENSIONS)
+                    .set_title("Select your Tenchu 2 or Wrath of Heaven disc")
+                    .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
                     .pick_file()
                 {
                     self.tenchu2.path = path.to_string_lossy().into();
@@ -149,6 +149,21 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
+                    if disc.find("SLUS_203.97").is_ok() {
+                        let count = crate::wrath::connect(&path)?;
+                        if let Some(view) = &mut self.view {
+                            view.load_bodies(
+                                &self.settings.model_directory,
+                                &self.campaign.game,
+                                &self.settings,
+                            )?;
+                        }
+                        self.tenchu2.notice = format!(
+                            "Wrath of Heaven: {count} character models connected. Open the Wrath of Heaven tab in F1 → Player model. Disc path remembered."
+                        );
+                        self.tenchu2.path.clone_from(&self.tenchu2.connected);
+                        return Ok(());
+                    }
                     let maps = tenchu_assets::tenchu2::level::Level::available(&disc)?;
                     let layouts = tenchu_assets::tenchu2::layout::Layout::available(&disc)?;
                     let music = tenchu_assets::tenchu2::music::tracks(&disc)?;

@@ -5301,3 +5301,33 @@ and T2 `src/shared/actor_death.inc` and event.bin story actor motion code were
 reviewed read-only. Simulation death controls, RNG, collision and failure timing
 are retained; selection and replay are presentation state. The optional stump
 star is generated geometry and the cosmetic particle budget is bounded at 512.
+
+
+## Wrath of Heaven asset import (unreleased, December 2026)
+
+The user's USA PS2 disc, SLUS-20397, supplies every imported byte at runtime.
+ISO9660 access reuses the portable Disc reader. `ARC/CHARA.BIN` contains 89
+MDSP model packages. The bounded decoders follow executable functions 263e50
+(MDSP), 264da0 (KMDs), 260cf0 (TEXx) and the VIF/GIF batches: signed fixed-point
+positions/normals, two-bone weights, restart-aware triangle strips, 31 source
+joints plus two head/neck rendering helpers, and indexed K2Tx textures.
+K2Tx PSMT8 swizzling and CLUT bank exchange were checked against the source
+uploads and private texture captures. No external extractor code was imported.
+
+The presentation adapter maps those joints onto the existing 15-bone model
+replacement rig. It retains skin weights (normalizing authored nonunit sums),
+uses source inverse bind transforms for bone anchors, converts centimetres to
+T1/T2 units, and brings humanoid arms into the PS1 rest pose. Nonhumanoid and
+partial/scenery assets remain identified separately by name. These replacements
+use the active engine's animations; source WoH movesets are not yet imported.
+The existing T1/T2 pose and attachment paths, originally referenced against
+`../tenchu-viewer` and the decomp repositories above, are reused unchanged.
+
+All 89 primary body meshes and 255 textures decode. Owned-disc fixtures exercise
+both T1 heroes and the three native T2 heroes, compare simulation state before
+and after presentation changes, and capture gallery/native renderings. These
+are optional presentation fixtures, not retail ordinary-play parity evidence.
+Stage MDL/VIF and texture decoders are also being developed against the 20 SMP
+files; decoding alone does not establish playable stages. All captures and
+extracted data are kept outside Git. No models, textures or executable data
+are bundled with the port.

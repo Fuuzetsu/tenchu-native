@@ -185,6 +185,14 @@ impl Pack {
             }
             pack
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let pack = {
+            let mut pack = pack;
+            if let Err(error) = crate::wrath::include_models(&mut pack) {
+                eprintln!("Wrath of Heaven models unavailable: {error}");
+            }
+            pack
+        };
         Ok(Arc::new(pack))
     }
     pub fn interface_from_env(originals: BTreeMap<String, Image>) -> Result<Self> {

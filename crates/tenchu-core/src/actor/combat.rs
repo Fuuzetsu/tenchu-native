@@ -211,6 +211,7 @@ impl Actor {
                 ctx.math,
             )
         {
+            let multiplayer = !world.roster.players.is_empty();
             let victim = world.roster.get_mut(id);
             let page = victim.kind & 0xf0;
             if !(matches!(page, 0x80 | 0x90 | 0xa0)
@@ -267,6 +268,9 @@ impl Actor {
                     ctx.scene
                         .set_translation(victim.root_model, victim.position);
                     victim.health = 0;
+                    if multiplayer {
+                        victim.target = Some(self.root_model);
+                    }
                     if imported {
                         victim.clear_attack(ctx, 3)?;
                         victim.target = Some(self.root_model);

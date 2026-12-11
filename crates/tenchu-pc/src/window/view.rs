@@ -1282,6 +1282,42 @@ impl View {
             self.text.clear();
         }
         self.labels.clear();
+        if game.coop.is_some() && !debug.photo_mode {
+            let aspect = self.config.width as f32 / self.config.height as f32;
+            let projection =
+                crate::debug::overlay::Builder::new(debug.matrix(game, aspect), aspect, false);
+            for slot in 0..game.player_count() {
+                if slot == game.selected_player() {
+                    continue;
+                }
+                let actor = game.roster.get(game.player_actor(slot).unwrap());
+                let position = glam::Vec3::from(actor.position.map(|n| n as f32).to_array())
+                    - glam::Vec3::Y * 2000.0;
+                if let Some(point) = projection.project(position) {
+                    self.labels.push(crate::debug::Label(
+                        crate::debug::Anchor::Projected(point),
+                        format!("P{} · {} HP", slot + 1, actor.health.max(0)),
+                        [0.55, 0.9, 1.0],
+                    ));
+                }
+            }
+            self.labels.push(crate::debug::Label(
+                crate::debug::Anchor::TopLeft([
+                    10.0,
+                    if cfg!(target_os = "android") {
+                        80.0
+                    } else {
+                        36.0
+                    },
+                ]),
+                format!(
+                    "CO-OP · Player {} / {}",
+                    game.selected_player() + 1,
+                    game.player_count()
+                ),
+                [0.55, 0.9, 1.0],
+            ));
+        }
         if campaign.scene_visible() && error.is_none() && !debug.photo_mode {
             if settings.graphics.lighting.markers {
                 let overlay = crate::debug::light_markers(

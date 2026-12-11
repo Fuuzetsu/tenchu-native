@@ -1,0 +1,201 @@
+use super::*;
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
+use tenchu_core::input;
+
+fn input(slot: usize, frame: i32) -> rollback::Input {
+    rollback::Input {
+        buttons: if frame < 180 {
+            match (frame / 15 + slot as i32) % 4 {
+                0 => input::UP,
+                1 => input::RIGHT,
+                2 => input::R1 | input::UP,
+                _ => 0,
+            }
+        } else {
+            0
+        },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn wire_rejects_invalid_rooms_settings_and_trailing_data() {
+    assert!(!protocol::valid_room("../secret"));
+    assert!(!protocol::valid_room("ab"));
+    assert!(protocol::valid_room("ninja-four_8"));
+    let configuration = Configuration {
+        players: 1,
+        ..Default::default()
+    };
+    assert!(configuration.validate().is_err());
+    let mut bytes = protocol::encode(&ClientMessage::Ready([3; 32])).unwrap();
+    bytes.push(0);
+    assert!(protocol::decode::<ClientMessage>(&bytes).is_err());
+    let command = rollback::Input {
+        camera: Some([i32::MAX; 6]),
+        ..Default::default()
+    };
+    assert!(command.command().is_err());
+}
+
+#[test]
+fn departure_during_initial_sync_does_not_rollback_an_unsimulated_frame() {
+    struct Socket;
+    impl ggrs::NonBlockingSocket<u16> for Socket {
+        fn send_to(&mut self, _: &ggrs::Message, _: &u16) {}
+        fn receive_all_messages(&mut self) -> Vec<(u16, ggrs::Message)> {
+            Vec::new()
+        }
+    }
+    let mut session = ggrs::SessionBuilder::<rollback::Config>::new()
+        .with_num_players(2)
+        .unwrap()
+        .add_player(ggrs::PlayerType::Local, 0)
+        .unwrap()
+        .add_player(ggrs::PlayerType::Remote(1), 1)
+        .unwrap()
+        .start_p2p_session(Socket)
+        .unwrap();
+    session.disconnect_player(1).unwrap();
+    session
+        .add_local_input(0, rollback::Input::default())
+        .unwrap();
+    let requests = session.advance_frame().unwrap();
+    assert_eq!(session.current_frame(), 1);
+    assert!(
+        !requests
+            .iter()
+            .any(|r| matches!(r, ggrs::GgrsRequest::LoadGameState { .. }))
+    );
+    assert!(
+        requests
+            .iter()
+            .any(|r| matches!(r, ggrs::GgrsRequest::AdvanceFrame { inputs }
+        if inputs[1].1 == ggrs::InputStatus::Disconnected))
+    );
+}
+
+fn exercise(players: u16, faults: relay::Faults) {
+    let source = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");
+    let assets = GameAssets::open(crate::source::open_disc(source.as_ref()).unwrap()).unwrap();
+    let relay = relay::Relay::start("127.0.0.1:0", faults).unwrap();
+    let url = format!("ws://{}", relay.address);
+    let configuration = Configuration {
+        players,
+        ..Configuration::default()
+    };
+    let mut host = Client::connect(&url, "fixture".into(), Some(configuration), || {}).unwrap();
+    let mut host_game = configuration.options.load(&assets).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(180);
+    while host.assignment.is_none() {
+        host.poll(&assets, &mut host_game).unwrap();
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    let mut clients = vec![(host, host_game)];
+    for _ in 1..players {
+        clients.push((
+            Client::connect(&url, "fixture".into(), None, || {}).unwrap(),
+            configuration.options.load(&assets).unwrap(),
+        ));
+    }
+    while clients.iter().any(|(c, _)| {
+        c.rollback
+            .as_ref()
+            .is_none_or(|r| r.session.confirmed_frame() <= 240 || r.session.current_frame() <= 240)
+    }) {
+        for (client, game) in &mut clients {
+            client.poll(&assets, game).unwrap();
+            if let Some(rollback) = &mut client.rollback {
+                for _ in 0..4 {
+                    if !rollback.due().unwrap() {
+                        break;
+                    }
+                    let controls = input(rollback.local, rollback.session.current_frame());
+                    rollback.advance(game, controls).unwrap();
+                }
+            }
+        }
+        assert!(Instant::now() < deadline, "network fixture timed out");
+        thread::sleep(Duration::from_millis(1));
+    }
+    let mut reference = configuration.options.load(&assets).unwrap();
+    reference.enable_coop(usize::from(players)).unwrap();
+    for frame in 0..240 {
+        let commands = (0..players)
+            .map(|slot| {
+                if frame < i32::from(configuration.delay) {
+                    rollback::Input::default()
+                } else {
+                    input(usize::from(slot), frame - i32::from(configuration.delay))
+                }
+                .command()
+                .unwrap()
+            })
+            .collect::<Vec<_>>();
+        reference.step_coop(&commands).unwrap();
+    }
+    let snapshot =
+        rollback::capture(&mut reference, &mut crate::rewind::Recorder::default()).unwrap();
+    let hash = rollback::fingerprint(&snapshot).unwrap();
+    let expected = u128::from_le_bytes(hash[..16].try_into().unwrap());
+    for (client, _) in &clients {
+        let session = client.rollback.as_ref().unwrap();
+        assert_eq!(
+            session.metrics.checksums.get(&240),
+            Some(&expected),
+            "player {} disagrees with offline replay",
+            session.local
+        );
+        println!(
+            "players={players} latency={} jitter={} loss={} slot={} metrics={}",
+            faults.latency_ms,
+            faults.jitter_ms,
+            faults.loss_percent,
+            session.local,
+            serde_json::to_string(&session.metrics).unwrap()
+        );
+    }
+    if faults.latency_ms > 0 {
+        assert!(
+            clients
+                .iter()
+                .any(|(c, _)| c.rollback.as_ref().unwrap().metrics.rollbacks > 0)
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; real loopback WebSockets and four deterministic games"]
+fn four_clients_over_loopback_match_offline_replay() {
+    exercise(4, relay::Faults::default());
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; 200 ms RTT with application packet jitter and loss"]
+fn four_clients_at_200ms_with_jitter_and_loss() {
+    exercise(
+        4,
+        relay::Faults {
+            latency_ms: 100,
+            jitter_ms: 40,
+            loss_percent: 2,
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; eight clients, 200 ms RTT, jitter and loss"]
+fn eight_clients_at_200ms_with_jitter_and_loss() {
+    exercise(
+        8,
+        relay::Faults {
+            latency_ms: 100,
+            jitter_ms: 40,
+            loss_percent: 2,
+        },
+    );
+}

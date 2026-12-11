@@ -7,6 +7,9 @@ endings and the mission editor. Japanese Tenchu 2 has its own native gameplay
 and campaign; see [supported features and remaining limits](docs/tenchu2-native.md).
 No PlayStation BIOS needed.
 
+[Network co-op](docs/network-multiplayer.md) shares T1 missions across desktop,
+Android and browser clients, with one player per device and more than two players.
+
 **Bring your own Shinobi Gaisen disc:** select its **`.cue`** and keep all referenced
 **`.bin` files** beside it. Original game data is not included; other Tenchu 1 discs
 cannot replace the base SLPS-019.01 disc. Connect an additional Japanese Tenchu 2

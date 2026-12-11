@@ -7,6 +7,7 @@ mod bleeding;
 mod camera;
 mod campaign_saves;
 mod death;
+mod multiplayer;
 mod rewind;
 mod savestate;
 mod sheathing;
@@ -36,6 +37,7 @@ pub(super) fn application(options: Options) -> Application {
         studio_previous: None,
         assets,
         campaign,
+        multiplayer: Default::default(),
         storage: Storage::temporary(),
         view: None,
         clock: GameClock::default(),

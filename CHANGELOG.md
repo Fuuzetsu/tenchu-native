@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add network co-op rooms for T1 missions through **F1 / Settings > General >
+  Network co-op**. Each desktop, Android or browser client controls one player
+  with its own camera, HUD and inventory. A portable WebSocket relay and bounded
+  rollback handle delayed inputs; menus and lost focus keep the shared mission
+  running with neutral controls. Rooms support more than two players, shared
+  mission restart and continued play after a participant leaves. Campaign
+  progression and split-screen are outside this mode. See
+  [setup and tested limits](docs/network-multiplayer.md).
 - Add the shared T1 mission simulation for network co-op: independent player
   controls, cameras, inventory and awareness; enemy activation around every
   player; stable targets with visibility and damage handoffs. The player list

@@ -32,7 +32,7 @@ fn four_players_finish_simultaneous_stealth_pairs() {
                 actor.rotation = [0; 3];
                 actor.attribute = 0;
                 actor.inventory.fill(0);
-                actor.target = Some(world.roster.get(world.player).root_model);
+                actor.target = Some(world.roster.get(world.roster.players[0]).root_model);
                 actor.enter(ctx, MOT_NORMAL, true);
                 ctx.scene.update(actor.root_model, actor.root(ctx.math));
             });
@@ -94,6 +94,7 @@ fn four_players_aim_and_release_their_own_shuriken() {
         assert_eq!(game.player().inventory[1], 2);
         assert!(game.player().aiming);
         assert_eq!(game.camera.mode, crate::camera::Mode::Direction);
+        assert_eq!(game.items.sprites.len(), 1);
     }
     game.step_coop(&[Command::default(); 4]).unwrap();
     for slot in 0..4 {

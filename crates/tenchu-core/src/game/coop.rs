@@ -36,6 +36,7 @@ struct Player {
     rendered_view: Matrix,
     disguise: crate::items::disguise::Disguise,
     dog_actor: Option<usize>,
+    sprites: Vec<crate::hud::Sprite>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -46,6 +47,20 @@ pub struct Coop {
 }
 
 impl Game {
+    pub(crate) fn voices(&self) -> impl Iterator<Item = &crate::audio::Voice> {
+        self.intelligence
+            .voices
+            .iter()
+            .chain(self.coop.iter().flat_map(|state| {
+                state
+                    .players
+                    .iter()
+                    .enumerate()
+                    .filter(|(slot, _)| *slot != state.selected)
+                    .flat_map(|(_, player)| player.intelligence.voices.iter())
+            }))
+    }
+
     pub fn player_count(&self) -> usize {
         self.coop.as_ref().map_or(1, |s| s.players.len())
     }
@@ -110,6 +125,7 @@ impl Game {
                 navigation: Navigation::default(),
                 walking: self.walking,
                 input: 0,
+                sprites: Vec::new(),
                 rendered_view: self.rendered_view,
                 disguise,
                 dog_actor: if slot == 0 {
@@ -137,6 +153,7 @@ impl Game {
                 }
             }
         }
+        self.items.multiplayer = true;
         while self.items.slots.len() < crate::items::CAPACITY * count {
             let model = self.scene.add(Some(0), Matrix::default());
             self.items.slots.push(crate::items::Item::new(model));
@@ -170,6 +187,7 @@ impl Game {
             let player = &mut state.players[index];
             std::mem::swap(&mut self.items.disguise, &mut player.disguise);
             std::mem::swap(&mut self.items.dog_actor, &mut player.dog_actor);
+            std::mem::swap(&mut self.items.sprites, &mut player.sprites);
             std::mem::swap(&mut self.camera, &mut player.camera);
             std::mem::swap(&mut self.hud, &mut player.hud);
             std::mem::swap(&mut self.intelligence, &mut player.intelligence);
@@ -207,6 +225,7 @@ impl Game {
             for slot in 0..self.player_count() {
                 self.select_coop_player(slot)?;
                 self.intelligence.voices.clear();
+                self.items.sprites.clear();
             }
             self.select_coop_player(0)?;
         }
@@ -255,6 +274,16 @@ impl Game {
         };
         if let Some(slot) = state.players.iter().position(|p| p.actor == id) {
             return Ok(slot);
+        }
+        if let Some(owner) = self
+            .items
+            .slots
+            .iter()
+            .find(|item| item.summoned_dog() == Some(id))
+            .and_then(|item| item.owner())
+            .and_then(|owner| state.players.iter().position(|p| p.actor == owner))
+        {
+            return Ok(owner);
         }
         state.owners.resize(self.roster.actors.len(), None);
         let actor = self.roster.get(id);

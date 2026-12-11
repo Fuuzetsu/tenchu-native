@@ -7,6 +7,7 @@ mod demo;
 mod diagnostics;
 mod enemy_replacements;
 mod frontend;
+mod multiplayer;
 mod navigation;
 pub(crate) mod overlay;
 mod playback;
@@ -62,6 +63,7 @@ struct Application {
     disc: PathBuf,
     assets: GameAssets<DiscSource>,
     campaign: Campaign,
+    multiplayer: multiplayer::Multiplayer,
     storage: Storage,
     view: Option<View>,
     clock: GameClock,
@@ -183,8 +185,16 @@ impl Application {
             &self.campaign,
             self.is_suspended(),
             self.fault.as_deref().unwrap_or(""),
+            self.multiplayer.status(),
         );
-        let alpha = if let Some(demo) = &self.demo {
+        let alpha = if let Some(session) = self
+            .multiplayer
+            .client
+            .as_ref()
+            .and_then(|c| c.rollback.as_ref())
+        {
+            session.fraction()
+        } else if let Some(demo) = &self.demo {
             demo.alpha()
         } else if self.reverse.active {
             if self.reverse.forward {
@@ -280,6 +290,12 @@ impl Application {
     }
 
     fn is_suspended(&self) -> bool {
+        if self.multiplayer.client.is_some() {
+            return self.faulted;
+        }
+        if self.multiplayer.open {
+            return true;
+        }
         if self.report_save.active() {
             return true;
         }
@@ -361,6 +377,13 @@ impl Application {
     }
 
     fn toggle_menu(&mut self) {
+        if self.multiplayer.client.is_some() || self.multiplayer.open {
+            self.multiplayer.open = !self.multiplayer.open;
+            self.controls.clear();
+            self.release_pointer();
+            self.update_view();
+            return;
+        }
         self.menu.campaigns.open = false;
         self.release_pointer();
         self.menu.edit = None;
@@ -390,6 +413,9 @@ impl Application {
     }
 
     fn save(&mut self) {
+        if self.multiplayer.client.is_some() {
+            return;
+        }
         if self.demo.is_some()
             || self.campaign.randomized.is_some()
             || self.campaign.game.trial.is_some()
@@ -587,6 +613,12 @@ impl Application {
     }
 
     fn set_paused(&mut self, paused: bool) {
+        if self.multiplayer.client.is_some() {
+            self.multiplayer.open = paused;
+            self.controls.clear();
+            self.release_pointer();
+            return;
+        }
         if !paused && (self.reverse.active || self.reverse.preview) {
             if let Err(error) = self.resume_rewind() {
                 self.state_notice(error);
@@ -611,6 +643,20 @@ impl Application {
     }
 
     fn command(&mut self, command: Command, events: &ActiveEventLoop) {
+        if self.multiplayer.open && matches!(command, Command::Menu(Action::Back)) {
+            self.multiplayer_action(multiplayer::Event::Close);
+            return;
+        }
+        if self.multiplayer.client.is_some() {
+            match command {
+                Command::Pause | Command::Menu(Action::Back) => self.toggle_menu(),
+                Command::Menu(Action::Replay) => {
+                    self.multiplayer_action(multiplayer::Event::Restart)
+                }
+                _ => {}
+            }
+            return;
+        }
         if self.studio.open {
             return;
         }
@@ -747,6 +793,10 @@ impl Application {
 }
 
 impl ApplicationHandler for Application {
+    fn user_event(&mut self, _: &ActiveEventLoop, _: ()) {
+        self.advance_multiplayer();
+    }
+
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         #[cfg(not(target_arch = "wasm32"))]
         if self.native_tenchu2.is_some() {
@@ -798,6 +848,9 @@ impl ApplicationHandler for Application {
 
     #[cfg(target_os = "android")]
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        if cfg!(target_os = "android") && self.multiplayer.client.is_some() {
+            self.multiplayer_action(multiplayer::Event::Leave);
+        }
         self.focused = false;
         if let Some(view) = &mut self.view {
             if !view.preparing() {
@@ -1118,6 +1171,40 @@ impl ApplicationHandler for Application {
                 };
                 if code == KeyCode::BrowserBack {
                     code = KeyCode::Escape;
+                }
+                if self.multiplayer.open {
+                    if event.state == ElementState::Pressed
+                        && matches!(code, KeyCode::Escape | KeyCode::F1)
+                    {
+                        self.multiplayer_action(multiplayer::Event::Close);
+                    }
+                    return;
+                }
+                if self.multiplayer.client.is_some() && event.state == ElementState::Pressed {
+                    match code {
+                        KeyCode::F1 | KeyCode::Escape => {
+                            self.toggle_menu();
+                            return;
+                        }
+                        KeyCode::F5 => {
+                            self.multiplayer_action(multiplayer::Event::Restart);
+                            return;
+                        }
+                        KeyCode::F9 => {
+                            self.screenshot = true;
+                            return;
+                        }
+                        KeyCode::F2
+                        | KeyCode::F3
+                        | KeyCode::F4
+                        | KeyCode::F6
+                        | KeyCode::F7
+                        | KeyCode::F8
+                        | KeyCode::F10
+                        | KeyCode::F11
+                        | KeyCode::F12 => return,
+                        _ => {}
+                    }
                 }
                 if self.benchmarks.run.is_some() {
                     if code == KeyCode::Escape
@@ -1608,6 +1695,12 @@ impl ApplicationHandler for Application {
     }
 
     fn about_to_wait(&mut self, _events: &ActiveEventLoop) {
+        self.advance_multiplayer();
+        if self.multiplayer.client.is_some() {
+            _events.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                Instant::now() + std::time::Duration::from_millis(16),
+            ));
+        }
         #[cfg(not(target_arch = "wasm32"))]
         let events = _events;
         #[cfg(target_os = "android")]
@@ -1665,6 +1758,7 @@ impl ApplicationHandler for Application {
 
 #[derive(Default)]
 pub struct Startup {
+    pub multiplayer: Option<crate::netplay::Launch>,
     #[cfg(target_os = "android")]
     pub android: Option<winit::platform::android::activity::AndroidApp>,
     pub quick_launcher: bool,
@@ -1832,6 +1926,7 @@ pub fn run(
         disc: disc.to_owned(),
         assets,
         campaign,
+        multiplayer: Default::default(),
         storage,
         view: None,
         clock: GameClock::default(),
@@ -1919,6 +2014,10 @@ pub fn run(
             .build()
             .map_err(|e| e.to_string())?
     };
+    application.multiplayer.wake = Some(event_loop.create_proxy());
+    if let Some(launch) = startup.multiplayer {
+        application.start_multiplayer(launch);
+    }
     #[cfg(target_arch = "wasm32")]
     {
         use winit::platform::web::EventLoopExtWebSys;

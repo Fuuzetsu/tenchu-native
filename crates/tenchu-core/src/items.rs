@@ -163,6 +163,7 @@ pub(crate) struct Request {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Items {
+    pub(crate) multiplayer: bool,
     pub wall_item: Option<Kind>,
     pub slots: Vec<Item>,
     pub drawings: Vec<effects::Drawing>,
@@ -219,6 +220,7 @@ impl Items {
             id
         });
         Self {
+            multiplayer: false,
             wall_item: Some(Kind::Grapple),
             slots,
             drawings: Vec::new(),
@@ -251,12 +253,15 @@ impl Items {
         ctx.scene.copy_coordinate(model, self.slots[id].model);
         let matrix = ctx.scene.world(model)?;
         let view = ctx.camera.view.compose(&matrix);
-        if let Some(clip) = visibility::clip(&view, ctx.scene.models[model].attribute, [0; 3]) {
+        let clip = visibility::clip(&view, ctx.scene.models[model].attribute, [0; 3]);
+        let asset = [20, 21, 27, 28][mesh];
+        if let Some(clip) = clip {
             ctx.drawing.fog = clip.fog;
-            let asset = [20, 21, 27, 28][mesh];
             if let Some(geometry) = ctx.mission.common_models[&asset].first() {
                 ctx.drawing.bytes += crate::packets::draw_tmd(geometry, &view, ctx.drawing.fog);
             }
+        }
+        if clip.is_some() || self.multiplayer {
             self.models.push((asset, matrix));
         }
         Ok(())
@@ -269,7 +274,15 @@ impl Items {
                 return Ok(self.cursor);
             }
         }
-        self.dispose(self.cursor, actors, ctx)?;
+        if self.multiplayer {
+            // A full pool must not dispose another player's disguise or dog
+            // using the caller's player-local item state.
+            self.cursor = self.slots.len();
+            self.slots
+                .push(Item::new(ctx.scene.add(Some(0), Matrix::default())));
+        } else {
+            self.dispose(self.cursor, actors, ctx)?;
+        }
         Ok(self.cursor)
     }
 

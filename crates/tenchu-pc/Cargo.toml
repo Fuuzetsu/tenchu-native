@@ -26,12 +26,15 @@ flate2 = "1"
 zip = { version = "9.4.1", default-features = false, features = ["deflate-flate2"] }
 sha2.workspace = true
 web-time = "1.1"
+ggrs = { version = "=0.13.0", features = ["wasm-bindgen"] }
+ewebsock = { version = "=0.8.0", features = ["tls"] }
 log = "0.4"
 semver = "1"
 base64 = "0.23.1"
 symphonia = { version = "0.6.1", default-features = false, features = ["wav", "pcm", "ogg", "vorbis", "mp3", "flac"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tungstenite = "=0.24.0"
 cpal.workspace = true
 pollster.workspace = true
 tar = { version = "0.4", default-features = false }
@@ -55,7 +58,7 @@ web-sys = { version = "=0.3.98", features = [
     "HtmlVideoElement", "HtmlMediaElement", "CanvasRenderingContext2d", "ImageData",
     "AudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioDestinationNode",
     "GainNode", "AudioParam", "Blob", "Url", "console", "Performance", "Location",
-    "RequestInit", "AbortController", "AbortSignal",
+    "RequestInit", "AbortController", "AbortSignal", "UrlSearchParams",
 ] }
 
 [target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]

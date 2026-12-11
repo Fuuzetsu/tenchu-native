@@ -98,7 +98,12 @@ pub(crate) fn decoded_audio(
     }))
 }
 
-pub fn update_snapshot(campaign: &crate::campaign::Campaign, paused: bool, fault: &str) {
+pub fn update_snapshot(
+    campaign: &crate::campaign::Campaign,
+    paused: bool,
+    fault: &str,
+    network: serde_json::Value,
+) {
     use crate::campaign::Screen;
     let game = &campaign.game;
     let player = game.player();
@@ -113,13 +118,18 @@ pub fn update_snapshot(campaign: &crate::campaign::Campaign, paused: bool, fault
         Screen::GameOver => "game-over",
         Screen::Complete => "complete",
     };
-    let data = serde_json::json!({ "tick": game.tick, "screen": screen, "paused": paused, "fault": fault,
+    let data = serde_json::json!({ "tick": game.tick, "screen": screen, "paused": paused, "fault": fault, "network": network,
+        "players": (0..game.player_count()).map(|slot| {
+            let actor = game.roster.get(game.player_actor(slot).unwrap());
+            serde_json::json!({"slot": slot, "position": actor.position.to_array(), "health": actor.health})
+        }).collect::<Vec<_>>(),
         "trial": game.mission.trial.as_ref().map(|s| serde_json::json!({"title": s.mission.title, "theme": s.mission.theme, "objective": s.mission.objective.label(), "phase": format!("{:?}", game.trial.as_ref().unwrap().phase)})),
         "mission": campaign.options.mission, "character": campaign.options.character, "health": player.health,
         "position": [player.position[0], player.position[1], player.position[2]], "motion": player.motion.action,
         "yaw": player.rotation[1], "camera_position": game.camera.position.to_array(),
         "camera_target": game.camera.reference.to_array(),
         "rng": game.random.seed, "inventory": &player.inventory[..19],
+        "visible": game.visible.len(), "hud_sprites": game.hud.sprites.len(), "fades": game.effects.fades,
         "god_mode": player.invulnerable, "stealth": game.intelligence.ignore_player });
     STATE.with_borrow_mut(|s| s.as_mut().unwrap().snapshot = data.to_string());
     frame(game.tick, campaign.playing(), fault);
@@ -314,6 +324,34 @@ async fn start(quick: bool) -> Result<()> {
         }
     });
     let assets = GameAssets::open(disc()?)?;
+    let query = web_sys::UrlSearchParams::new_with_str(
+        &web_sys::window()
+            .unwrap()
+            .location()
+            .search()
+            .map_err(js_error)?,
+    )
+    .map_err(js_error)?;
+    let multiplayer = if let Some(room) = query.get("room") {
+        Some(crate::netplay::Launch {
+            relay: query
+                .get("relay")
+                .ok_or("A room link needs a relay address")?,
+            room,
+            create: query
+                .get("players")
+                .map(|value| -> Result<_> {
+                    let players = value.parse::<u16>().map_err(|e| e.to_string())?;
+                    Ok(crate::netplay::protocol::Configuration {
+                        players,
+                        ..Default::default()
+                    })
+                })
+                .transpose()?,
+        })
+    } else {
+        None
+    };
     crate::window::run(
         assets,
         crate::session::Options::default(),
@@ -321,7 +359,8 @@ async fn start(quick: bool) -> Result<()> {
         None,
         None,
         crate::window::Startup {
-            quick_launcher: quick,
+            quick_launcher: quick || multiplayer.is_some(),
+            multiplayer,
             ..Default::default()
         },
     )

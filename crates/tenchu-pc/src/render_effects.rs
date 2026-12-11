@@ -472,6 +472,7 @@ pub(crate) fn build_presented_with_stage(
 ) -> Geometry {
     let sharp_text = style.sharp_text;
     let inspection = camera.is_some();
+    let world_effects = inspection || game.coop.is_some();
     let view = camera.unwrap_or_else(|| frame.map_or(game.rendered_view, |f| f.view));
     let mut surfaces = Vec::new();
     if stage.is_none() {
@@ -556,7 +557,7 @@ pub(crate) fn build_presented_with_stage(
         }
     }
     for wire in &game.effects.wires {
-        let hook = if inspection {
+        let hook = if world_effects {
             wire.world_hook.map(|m| (m, false))
         } else {
             wire.hook
@@ -575,12 +576,12 @@ pub(crate) fn build_presented_with_stage(
         for &(points, sort_depth) in wire
             .lines
             .iter()
-            .filter(|_| !inspection && !models.is_some_and(|m| m.grapple))
+            .filter(|_| !world_effects && !models.is_some_and(|m| m.grapple))
         {
             line(&mut surfaces, points, sort_depth, [80, 72, 56], 0);
         }
     }
-    if inspection {
+    if world_effects {
         world::sprites(&mut surfaces, game, view, style, frame, models);
         for bolt in game.effects.bolts.iter().filter(|_| !style.lightning) {
             for points in bolt.points.windows(2) {
@@ -609,14 +610,14 @@ pub(crate) fn build_presented_with_stage(
             }
         }
     }
-    if !inspection {
+    if !world_effects {
         world::items(&mut surfaces, game, view);
     }
     for segment in game
         .effects
         .lines
         .iter()
-        .filter(|_| !inspection && !style.lightning)
+        .filter(|_| !world_effects && !style.lightning)
     {
         line(
             &mut surfaces,
@@ -670,7 +671,7 @@ pub(crate) fn build_presented_with_stage(
             models,
         );
     }
-    if !inspection && style.blood.water() {
+    if !world_effects && style.blood.water() {
         world::billboards(
             &mut surfaces,
             game,
@@ -686,7 +687,7 @@ pub(crate) fn build_presented_with_stage(
         .chain(&game.items.drawings)
         .chain(&game.misc.drawings)
         .filter(|drawing| {
-            !inspection
+            !world_effects
                 && !world::item_icon(&drawing.graphic)
                 && !style.replaces(&drawing.graphic, drawing.color)
                 && !(style.blood.water()
@@ -745,7 +746,7 @@ pub(crate) fn build_presented_with_stage(
         .iter()
         .flat_map(|&id| game.roster.get(id).trails.iter().flatten());
     for trail in actor_trails.chain(&game.items.trails) {
-        if inspection {
+        if world_effects {
             world::trail(&mut surfaces, trail, game.mission.images[10], view);
             continue;
         }

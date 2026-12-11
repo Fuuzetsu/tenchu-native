@@ -251,8 +251,17 @@ impl Game {
         effects: impl IntoIterator<Item = EffectSound>,
         burning: Option<BurningSound>,
     ) -> Result<Vec<Sourced<Sound>>> {
+        let override_listener = override_listener.or_else(|| {
+            self.coop.as_ref().map(|_| {
+                Listener::new(
+                    self.player().position,
+                    self.player().rotation[1],
+                    &self.camera,
+                )
+            })
+        });
         let mut sounds = Vec::new();
-        for event in &self.intelligence.voices {
+        for event in self.voices() {
             if event.id & crate::game::moveset::stealth::SOUND_EVENT != 0 {
                 if let Some(sound) = override_listener.unwrap_or(event.listener).sound(
                     &self.math,

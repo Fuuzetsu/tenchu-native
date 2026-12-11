@@ -62,6 +62,29 @@ impl Application {
                 retry_seed: self.campaign.game.random.seed,
             };
         }
+        if !self.present_game_tick() {
+            return false;
+        }
+        if let Err(error) = self.studio_tick() {
+            self.pause_error(error);
+            return false;
+        }
+        if self.studio.open {
+            self.clock.discard_host_backlog();
+            return false;
+        }
+        self.trial_record_check();
+        self.record_rewind(recorded_input);
+        if !self.campaign.playing() && !observing {
+            self.finish_recording();
+            self.controls.clear();
+            self.clock.discard_host_backlog();
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn present_game_tick(&mut self) -> bool {
         if self.settings.graphics.interpolation
             && let Some(view) = &mut self.view
         {
@@ -128,26 +151,13 @@ impl Application {
             }
             sound.weather(self.view.as_ref().and_then(View::thunder), storm, ambience);
         }
-        if let Err(error) = self.studio_tick() {
-            self.pause_error(error);
-            return false;
-        }
-        if self.studio.open {
-            self.clock.discard_host_backlog();
-            return false;
-        }
-        self.trial_record_check();
-        self.record_rewind(recorded_input);
-        if !self.campaign.playing() && !observing {
-            self.finish_recording();
-            self.controls.clear();
-            self.clock.discard_host_backlog();
-            return false;
-        }
         true
     }
 
     pub(super) fn advance_simulation(&mut self, elapsed: Duration) {
+        if self.multiplayer.client.is_some() {
+            return;
+        }
         if self.is_suspended()
             || !self.simulating()
             || !self.focused

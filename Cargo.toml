@@ -1,7 +1,7 @@
 [workspace]
 members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-pc"]
 resolver = "3"
-exclude = ["vendor/gilrs", "vendor/winit"]
+exclude = ["vendor/gilrs", "vendor/winit", "vendor/ggrs"]
 
 [workspace.package]
 version = "0.45.1"
@@ -38,3 +38,4 @@ lto = "thin"
 [patch.crates-io]
 gilrs = { path = "vendor/gilrs" }
 winit = { path = "vendor/winit" }
+ggrs = { path = "vendor/ggrs" }

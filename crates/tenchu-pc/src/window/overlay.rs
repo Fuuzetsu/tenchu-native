@@ -22,6 +22,7 @@ pub(crate) struct Overlay {
 }
 
 pub(super) struct Extras<'a> {
+    pub multiplayer: Option<&'a mut super::multiplayer::Multiplayer>,
     pub studio: Option<(
         &'a mut crate::level_editor::Editor,
         &'a tenchu_assets::game::GameAssets<crate::source::DiscSource>,
@@ -57,6 +58,7 @@ pub(super) struct Extras<'a> {
 }
 
 pub(super) struct Updates {
+    multiplayer: Option<super::multiplayer::Event>,
     studio: Option<crate::level_editor::Command>,
     trial: Option<crate::trial::Event>,
     edits: Vec<Edit>,
@@ -198,6 +200,7 @@ impl Overlay {
             && menu.edit.is_none()
             && !menu.campaigns.open
             && !menu.combat_sounds.open
+            && !extras.multiplayer.as_ref().is_some_and(|m| m.open)
             && !extras.trial.as_ref().is_some_and(|(e, _, _)| e.open)
             && !extras.studio.as_ref().is_some_and(|(e, _, _)| e.open)
             && !extras.controls.as_ref().is_some_and(|c| c.editor.open)
@@ -207,6 +210,7 @@ impl Overlay {
                 .events
                 .retain(|event| !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_)));
         }
+        let mut multiplayer_action = None;
         let mut trial_action = None;
         let mut studio_action = None;
         let mut edits = Vec::new();
@@ -363,6 +367,9 @@ impl Overlay {
                 }
                 tenchu2_action = tenchu2.show(ctx).or(tenchu2_action.take());
             }
+            if let Some(multiplayer) = &mut extras.multiplayer {
+                multiplayer_action = multiplayer.show(ctx);
+            }
             if let Some((touch, playing, tools, camera)) = &mut extras.touch {
                 touch.layout(
                     ctx.screen_rect(),
@@ -409,6 +416,7 @@ impl Overlay {
             output.textures_delta,
         );
         Updates {
+            multiplayer: multiplayer_action,
             studio: studio_action,
             trial: trial_action,
             edits,
@@ -484,15 +492,17 @@ impl super::Application {
             return;
         }
         let was_open = self.menu.open;
+        let multiplayer_open = self.multiplayer.open;
         let campaigns_were_open = self.menu.campaigns.open;
         let randomizer_was_open = self.randomizer.open;
         let library_was_open = self.demo.as_ref().is_some_and(|d| d.library);
         let frontend_visible = self.frontend_visible();
         let trial_open = self.trial.open;
-        if (self.settings.model_moveset
-            || self.campaign.game.moveset.kind.is_some()
-            || self.settings.weapon_model != self.campaign.game.moveset.weapon_model
-            || self.settings.voice_model != self.campaign.game.moveset.voice_model)
+        if self.multiplayer.client.is_none()
+            && (self.settings.model_moveset
+                || self.campaign.game.moveset.kind.is_some()
+                || self.settings.weapon_model != self.campaign.game.moveset.weapon_model
+                || self.settings.voice_model != self.campaign.game.moveset.voice_model)
             && !self.campaign.game.cinematic.active
             && !self.campaign.game.player().scripted
             && self.campaign.playing()
@@ -592,6 +602,7 @@ impl super::Application {
                 samples: &view.renderer.sample_counts,
             },
             Extras {
+                multiplayer: Some(&mut self.multiplayer),
                 studio: Some((&mut self.studio, &self.assets, &self.campaign.game)),
                 touch: video_time.is_none().then_some((
                     &mut self.touch,
@@ -607,6 +618,7 @@ impl super::Application {
                         crate::touch::Mode::Menus
                     },
                     was_open
+                        || multiplayer_open
                         || trial_open
                         || self.tenchu2.open
                         || self.randomizer.open
@@ -669,6 +681,9 @@ impl super::Application {
                 },
             },
         );
+        if let Some(event) = updates.multiplayer {
+            self.multiplayer_action(event);
+        }
         if let Some(event) = updates.studio
             && self.demo.is_none()
         {
@@ -790,6 +805,11 @@ impl super::Application {
                 }
                 Edit::PresetLibrary => {
                     self.presets.open = true;
+                    Ok(())
+                }
+                Edit::Multiplayer => {
+                    self.multiplayer.open = true;
+                    self.menu.open = false;
                     Ok(())
                 }
                 Edit::Controls => {

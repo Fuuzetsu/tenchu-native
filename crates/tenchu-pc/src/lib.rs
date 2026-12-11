@@ -16,6 +16,7 @@ mod frontend;
 mod level_editor;
 mod lighting;
 mod navigation;
+mod netplay;
 mod online;
 mod performance;
 mod randomizer;

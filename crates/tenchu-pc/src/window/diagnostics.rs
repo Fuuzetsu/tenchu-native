@@ -61,6 +61,7 @@ impl Application {
         };
         let mut report = crate::diagnostics::report(&self.settings, &self.debug, &self.controls);
         let details = json!({
+            "network": self.multiplayer.status(),
             "recording_source": self.reverse.source_report.as_ref().and_then(|s| serde_json::from_str::<Value>(s).ok()),
             "input_encoding": "PS1 pad mask (Gaisen; directional buttons in high byte)",
             "engine": "gaisen",

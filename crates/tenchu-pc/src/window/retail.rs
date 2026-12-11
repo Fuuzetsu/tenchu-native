@@ -215,6 +215,7 @@ impl Recorder {
                 samples: &view.renderer.sample_counts,
             },
             Extras {
+                multiplayer: None,
                 studio: None,
                 tenchu2: None,
                 launcher: None,

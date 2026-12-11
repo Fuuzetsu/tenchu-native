@@ -2,7 +2,9 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 5;
+pub const CHAT_LIMIT: usize = 1024;
+
 pub const PACKET_LIMIT: usize = 64 * 1024;
 pub const PLAYER_LIMIT: u16 = 64;
 
@@ -38,6 +40,21 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    pub fn load(
+        &self,
+        assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>,
+    ) -> Result<tenchu_core::game::Game> {
+        self.validate()?;
+        let mut game = self
+            .options
+            .load_equipped(assets, self.seed, self.inventory)?;
+        self.simulation.apply(&mut game, assets)?;
+        game.enable_coop(usize::from(self.players))?;
+        game.roster.coop_rules = Some(self.coop);
+        game.configure_arena(self.arena)?;
+        Ok(game)
+    }
+
     pub fn validate(&self) -> Result<()> {
         if !(1..=PLAYER_LIMIT).contains(&self.players)
             || self.options.mission > 10
@@ -85,6 +102,8 @@ pub struct Lobby {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LogEntry {
     pub sequence: u64,
+    /// Relay-assigned UTC Unix milliseconds, independent of simulation ticks.
+    pub utc_ms: i64,
     pub name: Option<String>,
     pub text: String,
 }
@@ -196,7 +215,26 @@ pub fn valid_room(room: &str) -> bool {
 pub fn valid_chat(message: &str) -> bool {
     message.trim() == message
         && !message.is_empty()
-        && message.chars().count() <= 240
-        && message.len() <= 960
+        && message.len() <= CHAT_LIMIT
         && !message.chars().any(char::is_control)
+}
+
+impl LogEntry {
+    pub fn local_time(&self) -> String {
+        use chrono::TimeZone;
+        chrono::Local
+            .timestamp_millis_opt(self.utc_ms)
+            .single()
+            .map_or_else(
+                || "--:--:--".into(),
+                |date| date.format("%H:%M:%S").to_string(),
+            )
+    }
+    pub fn local_label(&self) -> String {
+        let author = self
+            .name
+            .as_ref()
+            .map_or(String::new(), |name| format!("{name}: "));
+        format!("[{}] {author}{}", self.local_time(), self.text)
+    }
 }

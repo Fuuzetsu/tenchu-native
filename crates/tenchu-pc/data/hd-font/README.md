@@ -21,3 +21,15 @@ Regenerate from the downloaded source at the repository root:
 ```
 
 Retain the upstream OFL copyright and license text beside the font.
+
+## Multiplayer Unicode fallback
+
+`TenchuUICJK-Regular.otf` adds the 37,164 Unicode mappings absent from the
+original UI subset, including simplified/traditional Chinese and Hangul. It is a
+static weight-400 subset of Noto Sans CJK 2.004, Japanese face of
+`NotoSansCJK-VF.otf.ttc`, supplied by the pinned Nix development environment.
+Source SHA-256: `d3d8256cdec8dbcb3552284bc6b20c734dd60c2ee9df83b5758e34807c4bac32`.
+Copyright 2014–2021 Adobe; the same OFL-1.1 license applies. The renamed fallback
+is packaged on desktop, Android and WASM, without a runtime font download.
+Regenerate with `./dev.sh python tools/make_chat_font.py SOURCE OUTPUT`.
+Native text editors retain Unicode that falls outside the installed glyph set.

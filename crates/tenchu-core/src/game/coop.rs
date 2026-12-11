@@ -220,6 +220,13 @@ impl Game {
         for (slot, command) in commands.iter().enumerate() {
             self.select_coop_player(slot)?;
             self.coop.as_mut().unwrap().players[slot].connected = !command.disconnected;
+            if !command.disconnected
+                && self.hud.flag_selected()
+                && command.buttons & crate::input::TRIANGLE != 0
+                && self.player().pad.held & crate::input::TRIANGLE == 0
+            {
+                self.drop_carried_flag(slot);
+            }
             let player = self.roster.get_mut(self.player_id);
             if let Some(state) = &mut player.sheathing {
                 state.input(command.sheathe);
@@ -422,7 +429,13 @@ impl Game {
             .map(|&id| self.roster.get(id).position)
             .collect();
         for &id in &self.roster.order {
-            if self.roster.players.contains(&id) {
+            if self.roster.players.contains(&id)
+                || self
+                    .roster
+                    .arena
+                    .as_ref()
+                    .is_some_and(|s| s.escort_actor == Some(id))
+            {
                 continue;
             }
             let actor = self.roster.actors[id].as_mut().unwrap();

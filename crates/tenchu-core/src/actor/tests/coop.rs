@@ -216,3 +216,79 @@ fn arena_combat_scores_opponents_and_protects_teammates_and_spawns() {
         assert_eq!(state.players[1].deaths, u32::from(damage));
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; sword and released shuriken must transfer It only under their selected rule"]
+fn tag_hits_use_actual_sword_and_projectile_damage_without_harming_players() {
+    use crate::game::arena::{Mode, Settings, TagRule};
+    for projectile in [false, true] {
+        for rule in [TagRule::Sword, TagRule::AnyDamage] {
+            let mut game = oracle::game(0, 0);
+            arena(&mut game, 0x10);
+            game.enable_coop(2).unwrap();
+            game.configure_arena(Settings {
+                mode: Mode::Tag,
+                tag_rule: rule,
+                protection_seconds: 0,
+                score_limit: 999,
+                ..Default::default()
+            })
+            .unwrap();
+            for _ in 0..65 {
+                game.step_coop(&[Command::default(); 2]).unwrap();
+            }
+            game.roster.arena.as_mut().unwrap().summary.it = Some(0);
+            for slot in 0..2 {
+                game.select_coop_player(slot).unwrap();
+                game.hud.cursor = 1;
+                let id = game.player_id;
+                with_actor(&mut game, id, |actor, ctx, _| {
+                    actor.position =
+                        Position::new(0, 0, -(if projectile { 5000 } else { 800 }) * slot as i32);
+                    actor.rotation = [0; 3];
+                    actor.health = 100;
+                    actor.inventory[1] = 5;
+                    actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+                    actor.map =
+                        terrain::vector(&ctx.mission.terrain, ctx.cursor, actor.position, 500, 0)
+                            .unwrap();
+                    ctx.scene.update(actor.root_model, actor.root(ctx.math));
+                });
+            }
+            game.step_coop(&[Command::default(); 2]).unwrap();
+            for tick in 0..50 {
+                let buttons = if projectile {
+                    if tick == 0 { crate::input::TRIANGLE } else { 0 }
+                } else if tick == 0 {
+                    crate::input::SQUARE
+                } else {
+                    0
+                };
+                game.step_coop(&[
+                    Command {
+                        buttons,
+                        ..Default::default()
+                    },
+                    Command::default(),
+                ])
+                .unwrap();
+            }
+
+            assert_eq!(
+                game.roster.arena.as_ref().unwrap().summary.it,
+                Some(if !projectile || rule == TagRule::AnyDamage {
+                    1
+                } else {
+                    0
+                }),
+                "{rule:?} projectile={projectile}"
+            );
+            for slot in 0..2 {
+                assert_eq!(
+                    game.roster.get(game.player_actor(slot).unwrap()).health,
+                    100
+                );
+            }
+        }
+    }
+}

@@ -21,6 +21,8 @@ pub enum Feature {
     Flag,
     Tag,
     Hill,
+    SwordTag,
+    Escort,
 }
 
 pub fn setup(game: &mut Game, scene: &mut Scene, feature: Feature) -> Result<()> {
@@ -37,7 +39,8 @@ pub fn setup(game: &mut Game, scene: &mut Scene, feature: Feature) -> Result<()>
         Feature::Coop => Mode::Coop,
         Feature::Squad | Feature::Duel => Mode::TeamDeathmatch,
         Feature::Flag => Mode::CaptureTheFlag,
-        Feature::Tag => Mode::Tag,
+        Feature::Tag | Feature::SwordTag => Mode::Tag,
+        Feature::Escort => Mode::Escort,
         Feature::Hill => Mode::TeamKingOfTheHill,
     };
     game.configure_arena(Settings {
@@ -45,10 +48,16 @@ pub fn setup(game: &mut Game, scene: &mut Scene, feature: Feature) -> Result<()>
         blue_team: 0b1100,
         score_limit: 10,
         protection_seconds: 0,
+        tag_rule: if feature == Feature::SwordTag {
+            tenchu_core::game::arena::TagRule::Sword
+        } else {
+            Default::default()
+        },
         ..Default::default()
     })?;
     let offsets = match feature {
         Feature::Flag => [[-1800, 0], [-2200, -1900], [2200, -1900], [2200, 1900]],
+        Feature::Escort => [[-2500, -1000], [-2500, 1000], [2500, -3000], [2500, 3000]],
         Feature::Duel => [[-1200, -1200], [-1200, 1200], [1200, -1200], [1200, 1200]],
         Feature::Hill => [[-1300, -1300], [1300, -1300], [2600, 2600], [-2600, 2600]],
         _ => [[-1300, 1300], [-1300, -1300], [1300, 1300], [1300, -1300]],
@@ -81,6 +90,16 @@ pub fn setup(game: &mut Game, scene: &mut Scene, feature: Feature) -> Result<()>
             flag.position = flag.base;
         }
         state.summary.it = Some(0);
+        if let Some(escort) = &mut state.summary.escort {
+            escort.route = vec![
+                origin.wrapping_add(Position::new(-3000, 0, 0)),
+                origin.wrapping_add(Position::new(3000, 0, 0)),
+            ];
+            escort.position = escort.route[0];
+            escort.distance = 0;
+            escort.length = 6000;
+            scene.actor = state.escort_actor;
+        }
     }
     scene.player_start = origin;
     scene.target = Vec3::from(origin.to_array().map(|n| n as f32)) - Vec3::Y * 800.0;
@@ -184,15 +203,54 @@ pub fn advance(game: &mut Game, scene: &Scene, feature: Feature, tick: u64) -> R
                     *command = toward(game, slot, state.flags[flag].base, 200)?;
                 }
             }
-            Feature::Tag => {
+            Feature::Tag | Feature::SwordTag => {
                 let state = &game.roster.arena.as_ref().unwrap().summary;
                 if state.it == Some(slot) {
                     let target = game
                         .roster
                         .get(game.player_actor((slot + 1) % 4).unwrap())
                         .position;
-                    *command = toward(game, slot, target, 150)?;
+                    *command = toward(
+                        game,
+                        slot,
+                        target,
+                        if feature == Feature::SwordTag {
+                            900
+                        } else {
+                            150
+                        },
+                    )?;
+                    if feature == Feature::SwordTag && command.buttons == 0 && tick % 24 < 2 {
+                        command.buttons |= input::SQUARE;
+                    }
                 }
+            }
+            Feature::Escort => {
+                let npc = game
+                    .roster
+                    .arena
+                    .as_ref()
+                    .unwrap()
+                    .summary
+                    .escort
+                    .as_ref()
+                    .unwrap()
+                    .position;
+                let near = if slot < 2 {
+                    !(125..205).contains(&tick)
+                } else {
+                    (35..215).contains(&tick)
+                };
+                let target = if near {
+                    npc
+                } else {
+                    origin.wrapping_add(Position::new(
+                        if slot < 2 { -3000 } else { 3000 },
+                        0,
+                        if slot % 2 == 0 { -4500 } else { 4500 },
+                    ))
+                };
+                *command = toward(game, slot, target, if near { 1000 } else { 200 })?;
             }
             Feature::Hill => {
                 let start = if slot < 2 { 20 } else { 130 };
@@ -250,7 +308,11 @@ mod tests {
                     .iter()
                     .map(|&id| (game.roster.get(id).position, game.roster.get(id).health))
                     .collect::<Vec<_>>(),
-                game.roster.arena.as_ref().map(|s| &s.summary)
+                game.roster.arena.as_ref().map(|s| (
+                    s.summary.team_scores,
+                    s.summary.it,
+                    s.summary.escort.as_ref().map(|e| (e.distance, e.status))
+                ))
             );
             match feature {
                 Feature::Squad => assert!(
@@ -270,7 +332,19 @@ mod tests {
                 Feature::Flag => {
                     assert!(game.roster.arena.as_ref().unwrap().summary.team_scores[0] > 0)
                 }
-                Feature::Tag => assert!(tagged),
+                Feature::Tag | Feature::SwordTag => assert!(tagged),
+                Feature::Escort => assert!(
+                    game.roster
+                        .arena
+                        .as_ref()
+                        .unwrap()
+                        .summary
+                        .escort
+                        .as_ref()
+                        .unwrap()
+                        .distance
+                        > 0
+                ),
                 Feature::Hill => {
                     assert!(game.roster.arena.as_ref().unwrap().summary.team_scores[0] > 0)
                 }

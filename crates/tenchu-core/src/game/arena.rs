@@ -1,7 +1,11 @@
 //! Optional multiplayer match rules over the original movement and combat.
+mod escort;
+mod flags;
+mod routes;
 #[cfg(test)]
 mod tests;
 mod world;
+pub use escort::{Escort, EscortStatus};
 
 use crate::math::Position;
 use serde::{Deserialize, Serialize};
@@ -16,9 +20,10 @@ pub enum Mode {
     Tag,
     KingOfTheHill,
     TeamKingOfTheHill,
+    Escort,
 }
 impl Mode {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Coop,
         Self::Deathmatch,
         Self::TeamDeathmatch,
@@ -26,6 +31,7 @@ impl Mode {
         Self::Tag,
         Self::KingOfTheHill,
         Self::TeamKingOfTheHill,
+        Self::Escort,
     ];
     pub fn parse(key: &str) -> crate::Result<Self> {
         match key {
@@ -36,8 +42,9 @@ impl Mode {
             "tag" => Ok(Self::Tag),
             "hill" => Ok(Self::KingOfTheHill),
             "team-hill" => Ok(Self::TeamKingOfTheHill),
+            "escort" => Ok(Self::Escort),
             _ => Err(
-                "Unknown mode: use coop, deathmatch, team-deathmatch, ctf, tag, hill or team-hill"
+                "Unknown mode: use coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill or escort"
                     .into(),
             ),
         }
@@ -51,16 +58,20 @@ impl Mode {
             Self::Tag => "Tag",
             Self::KingOfTheHill => "King of the hill",
             Self::TeamKingOfTheHill => "Team king of the hill",
+            Self::Escort => "Escort",
         }
     }
     pub fn teams(self) -> bool {
         matches!(
             self,
-            Self::TeamDeathmatch | Self::CaptureTheFlag | Self::TeamKingOfTheHill
+            Self::TeamDeathmatch | Self::CaptureTheFlag | Self::TeamKingOfTheHill | Self::Escort
         )
     }
     pub fn description(self) -> &'static str {
         match self {
+            Self::Escort => {
+                "Stay near the courier to escort them to the goal. Both teams nearby: contested. Defenders alone slowly push back. Respawns are always on; the courier is immune to attacks, items and blocking."
+            }
             Self::Coop => {
                 "Complete the mission together. Retry or advance to restore fallen players."
             }
@@ -72,7 +83,7 @@ impl Mode {
                 "Take the enemy flag to your base while your flag is home. Touch your dropped flag to return it; dropped flags also return after 20 seconds."
             }
             Self::Tag => {
-                "Touch another player to pass It. Everyone who is not It earns a point per second. Weapons do no damage; tags have a two-second cooldown."
+                "Pass It by touch, sword hit or any damaging hit. Runners earn a point per second. Hits never reduce health; tags have a two-second cooldown."
             }
             Self::KingOfTheHill | Self::TeamKingOfTheHill => {
                 "Hold the marked hill to earn a point per second. Opposing occupants contest it and stop scoring."
@@ -81,9 +92,33 @@ impl Mode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TagRule {
+    #[default]
+    Touch,
+    Sword,
+    AnyDamage,
+}
+impl TagRule {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Touch => "Touch",
+            Self::Sword => "Sword hit",
+            Self::AnyDamage => "Any damaging hit",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub mode: Mode,
+    pub tag_rule: TagRule,
+    pub enemy_names: bool,
+    pub enemy_health: bool,
+    pub swap_bases: bool,
+    pub escort_route: u8,
+    pub escort_attackers: u8,
+    pub escort_reverse: bool,
     pub respawn: bool,
     pub respawn_seconds: u16,
     pub protection_seconds: u16,
@@ -97,6 +132,13 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             mode: Mode::Coop,
+            tag_rule: TagRule::Touch,
+            enemy_names: true,
+            enemy_health: true,
+            swap_bases: false,
+            escort_route: 0,
+            escort_attackers: 0,
+            escort_reverse: false,
             respawn: true,
             respawn_seconds: 5,
             protection_seconds: 2,
@@ -109,7 +151,10 @@ impl Default for Settings {
 }
 impl Settings {
     pub fn validate(self) -> crate::Result<()> {
-        if self.respawn_seconds > 60
+        if self.escort_route > 1
+            || self.escort_attackers > 1
+            || self.mode == Mode::Escort && !self.respawn
+            || self.respawn_seconds > 60
             || self.protection_seconds > 10
             || !(1..=999).contains(&self.score_limit)
             || self.time_limit > 3600
@@ -144,15 +189,35 @@ pub struct Flag {
     pub position: Position,
     pub carrier: Option<usize>,
     pub dropped: u16,
+    pub pickup_cooldown: u16,
+    drop_requested: bool,
+    pub pickup: Option<(usize, u8)>,
+    pub rolling: Option<crate::items::Rolling>,
 }
 impl Flag {
     pub fn home(&self) -> bool {
         self.carrier.is_none() && self.dropped == 0
     }
+    fn drop(&mut self) {
+        self.carrier = None;
+        self.dropped = 600;
+        self.pickup_cooldown = 15;
+        self.drop_requested = false;
+        self.pickup = None;
+        self.rolling = Some(crate::items::Rolling {
+            velocity: [0, -120, 0],
+            ..Default::default()
+        });
+    }
+
     fn reset(&mut self) {
         self.position = self.base;
         self.carrier = None;
         self.dropped = 0;
+        self.pickup_cooldown = 0;
+        self.drop_requested = false;
+        self.pickup = None;
+        self.rolling = None;
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -166,13 +231,16 @@ pub struct Summary {
     pub hill: Position,
     pub hill_owner: Option<Winner>,
     pub it: Option<usize>,
+    pub escort: Option<Escort>,
     tag_cooldown: u16,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct State {
     pub summary: Summary,
     spawns: Vec<Position>,
+    team_spawns: Option<[Vec<Position>; 2]>,
     originals: Vec<world::Original>,
+    pub escort_actor: Option<usize>,
 }
 
 pub(super) fn distance(a: Position, b: Position) -> i64 {
@@ -209,11 +277,16 @@ impl Summary {
                 position: base,
                 carrier: None,
                 dropped: 0,
+                pickup_cooldown: 0,
+                drop_requested: false,
+                pickup: None,
+                rolling: None,
             }),
             hill,
             hill_owner: None,
             it: (count > 0).then_some(0),
             tag_cooldown: 60,
+            escort: None,
         }
     }
     pub fn teammates(&self, a: usize, b: usize) -> bool {
@@ -286,6 +359,17 @@ impl Summary {
             .map(|(slot, _)| slot)
             .collect();
         match self.settings.mode {
+            Mode::Escort => {
+                if let Some(escort) = &mut self.escort {
+                    let mut teams = [false; 2];
+                    for &slot in &active {
+                        if near(positions[slot], escort.position, 3000) {
+                            teams[usize::from(self.players[slot].team)] = true;
+                        }
+                    }
+                    escort.update(teams, usize::from(self.settings.escort_attackers));
+                }
+            }
             Mode::CaptureTheFlag => self.capture_flags(positions, &active),
             Mode::Tag => {
                 self.tag_cooldown = self.tag_cooldown.saturating_sub(1);
@@ -297,7 +381,8 @@ impl Summary {
                     self.tag_cooldown = 60;
                 }
                 if let Some(it) = self.it {
-                    if self.tag_cooldown == 0
+                    if self.settings.tag_rule == TagRule::Touch
+                        && self.tag_cooldown == 0
                         && let Some(&next) = active
                             .iter()
                             .find(|&&slot| slot != it && near(positions[it], positions[slot], 1200))
@@ -335,11 +420,14 @@ impl Summary {
     }
     fn capture_flags(&mut self, positions: &[Position], active: &[usize]) {
         for flag in &mut self.flags {
+            flag.pickup_cooldown = flag.pickup_cooldown.saturating_sub(1);
             if let Some(carrier) = flag.carrier {
                 flag.position = positions[carrier];
-                if !self.players[carrier].alive || !self.players[carrier].connected {
-                    flag.carrier = None;
-                    flag.dropped = 600;
+                if flag.drop_requested
+                    || !self.players[carrier].alive
+                    || !self.players[carrier].connected
+                {
+                    flag.drop();
                 }
             } else if flag.dropped > 0 {
                 flag.dropped -= 1;
@@ -351,19 +439,8 @@ impl Summary {
         // Returns are processed before pickups and captures, independent of slot ordering.
         for &slot in active {
             let own = usize::from(self.players[slot].team);
-            if self.flags[own].dropped > 0 && near(positions[slot], self.flags[own].position, 1500)
-            {
+            if self.flags[own].dropped > 0 && near(positions[slot], self.flags[own].position, 750) {
                 self.flags[own].reset();
-            }
-        }
-        for &slot in active {
-            let own = usize::from(self.players[slot].team);
-            let enemy = 1 - own;
-            if self.flags[enemy].carrier.is_none()
-                && near(positions[slot], self.flags[enemy].position, 1500)
-            {
-                self.flags[enemy].carrier = Some(slot);
-                self.flags[enemy].dropped = 0;
             }
         }
         for &slot in active {
@@ -379,6 +456,16 @@ impl Summary {
         }
     }
     fn finish(&mut self) {
+        if let Some(escort) = &self.escort {
+            if escort.distance == escort.length {
+                self.winner = Some(Winner::Team(self.settings.escort_attackers));
+            } else if self.settings.time_limit != 0
+                && self.elapsed >= u32::from(self.settings.time_limit) * 30
+            {
+                self.winner = Some(Winner::Team(1 - self.settings.escort_attackers));
+            }
+            return;
+        }
         let contenders: Vec<_> = if self.settings.mode.teams() {
             (0..2)
                 .filter(|&team| self.players.iter().any(|p| usize::from(p.team) == team))
@@ -439,13 +526,16 @@ impl crate::roster::Roster {
     }
     pub(crate) fn protected(&self, actor: usize) -> bool {
         self.arena.as_ref().is_some_and(|state| {
-            self.players
-                .iter()
-                .position(|&id| id == actor)
-                .is_some_and(|slot| {
-                    state.summary.players[slot].protected > 0
-                        || state.summary.settings.mode == Mode::Tag
-                })
+            state.escort_actor == Some(actor)
+                || self
+                    .players
+                    .iter()
+                    .position(|&id| id == actor)
+                    .is_some_and(|slot| {
+                        state.summary.players[slot].protected > 0
+                            || (state.summary.settings.mode == Mode::Tag
+                                && state.summary.settings.tag_rule == TagRule::Touch)
+                    })
         })
     }
     pub(crate) fn record_damage(
@@ -454,16 +544,58 @@ impl crate::roster::Roster {
         attacker: Option<usize>,
         previous: i16,
         health: i16,
+        hit: Hit,
     ) {
-        if health >= previous {
-            return;
-        }
         let Some(state) = &mut self.arena else { return };
         let Some(victim) = self.players.iter().position(|&id| id == victim) else {
             return;
         };
-        state.summary.players[victim].last_hit = attacker
-            .and_then(|attacker| self.players.iter().position(|&id| id == attacker))
-            .map(|slot| (slot, state.summary.elapsed));
+        let attacker = attacker.and_then(|id| self.players.iter().position(|&p| p == id));
+        let summary = &mut state.summary;
+        if let Some(attacker) = attacker {
+            summary.hit(victim, attacker, hit);
+        }
+        if health < previous {
+            summary.players[victim].last_hit = attacker.map(|slot| (slot, summary.elapsed));
+            if attacker.is_some_and(|slot| !summary.teammates(slot, victim)) {
+                for flag in &mut summary.flags {
+                    if flag.carrier == Some(victim) {
+                        flag.drop_requested = true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub(crate) struct Hit {
+    pub sword: bool,
+    pub damaging: bool,
+}
+impl Summary {
+    fn hit(&mut self, victim: usize, attacker: usize, hit: Hit) {
+        if self.settings.mode != Mode::Tag
+            || self.it != Some(attacker)
+            || attacker == victim
+            || self.tag_cooldown != 0
+            || self.winner.is_some()
+            || [victim, attacker].iter().any(|&slot| {
+                !self.players[slot].alive
+                    || !self.players[slot].connected
+                    || self.players[slot].protected > 0
+            })
+        {
+            return;
+        }
+        if hit.damaging
+            && match self.settings.tag_rule {
+                TagRule::Touch => false,
+                TagRule::Sword => hit.sword,
+                TagRule::AnyDamage => true,
+            }
+        {
+            self.it = Some(victim);
+            self.tag_cooldown = 60;
+        }
     }
 }

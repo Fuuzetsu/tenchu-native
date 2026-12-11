@@ -25,6 +25,7 @@ pub struct Input {
     pub sheathe: bool,
     pub bandage: bool,
     pub restart: u32,
+    pub reset_flags: u32,
 }
 
 impl Input {
@@ -74,6 +75,7 @@ impl From<Command> for Input {
             sheathe: command.sheathe,
             bandage: command.bandage,
             restart: 0,
+            reset_flags: 0,
         }
     }
 }
@@ -88,6 +90,7 @@ impl ggrs::InputPredictor<Input> for Predictor {
 pub struct Checkpoint {
     game: Arc<Snapshot>,
     restarts: Vec<u32>,
+    flag_resets: Vec<u32>,
 }
 
 pub struct Config;
@@ -114,10 +117,13 @@ pub struct Metrics {
 pub struct Rollback {
     pub session: ggrs::P2PSession<Config>,
     pub local: usize,
+    #[cfg(not(target_arch = "wasm32"))]
+    capture: Option<crate::recording::network::Capture>,
     pub metrics: Metrics,
     recorder: Recorder,
     initial: Arc<Snapshot>,
     restarts: Vec<u32>,
+    flag_resets: Vec<u32>,
     accumulator: Duration,
     last_update: Instant,
     wait: u32,
@@ -177,10 +183,13 @@ impl Rollback {
                 .start_p2p_session(socket)
                 .map_err(|e| e.to_string())?,
             local: usize::from(local),
+            #[cfg(not(target_arch = "wasm32"))]
+            capture: None,
             recorder,
             initial,
             metrics: Metrics::default(),
             restarts: vec![0; usize::from(configuration.players)],
+            flag_resets: vec![0; usize::from(configuration.players)],
             accumulator: Duration::ZERO,
             last_update: Instant::now(),
             wait: 0,
@@ -188,6 +197,16 @@ impl Rollback {
             interrupted: Vec::new(),
             outcomes: BTreeMap::new(),
         })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start_recording(
+        &mut self,
+        configuration: Configuration,
+        names: &[String],
+    ) -> Result<()> {
+        self.capture = crate::recording::network::Capture::new(configuration, names)?;
+        Ok(())
     }
 
     pub fn outcome(&self) -> tenchu_core::game::events::Outcome {
@@ -279,6 +298,8 @@ impl Rollback {
         let start = Instant::now();
         let present = self.session.current_frame();
         let mut replaying = 0;
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut recording_frame = before;
         for request in requests {
             match request {
                 GgrsRequest::SaveGameState { cell, frame } => {
@@ -290,6 +311,10 @@ impl Rollback {
                     let snapshot = Arc::new(capture(game, &mut self.recorder)?);
                     let checksum = if frame % 30 == 0 {
                         let hash = fingerprint(&snapshot)?;
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if let Some(capture) = &mut self.capture {
+                            capture.checksum(frame as usize, hash);
+                        }
                         let checksum = u128::from_le_bytes(hash[..16].try_into().unwrap());
                         self.metrics.checksums.insert(frame, checksum);
                         while self.metrics.checksums.len() > 64 {
@@ -304,6 +329,7 @@ impl Rollback {
                         Some(Arc::new(Checkpoint {
                             game: snapshot,
                             restarts: self.restarts.clone(),
+                            flag_resets: self.flag_resets.clone(),
                         })),
                         checksum,
                     );
@@ -313,10 +339,15 @@ impl Rollback {
                         .max(begin.elapsed().as_secs_f64() * 1000.0);
                 }
                 GgrsRequest::LoadGameState { cell, frame } => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        recording_frame = frame;
+                    }
                     self.outcomes.retain(|&tick, _| tick <= frame);
                     let begin = Instant::now();
                     let checkpoint = cell.load().ok_or("Missing rollback checkpoint")?;
                     self.restarts.clone_from(&checkpoint.restarts);
+                    self.flag_resets.clone_from(&checkpoint.flag_resets);
                     let mut restored: Game = checkpoint.game.decode()?;
                     restored.reuse_scene(game);
                     *game = restored;
@@ -337,11 +368,20 @@ impl Rollback {
                             && input.restart != 0
                             && input.restart != self.restarts[slot]
                     });
+                    let reset_flags = inputs.iter().enumerate().any(|(slot, (input, status))| {
+                        *status != InputStatus::Disconnected
+                            && input.reset_flags != 0
+                            && input.reset_flags != self.flag_resets[slot]
+                    });
                     for (slot, (input, _)) in inputs.iter().enumerate() {
                         self.restarts[slot] = input.restart;
+                        self.flag_resets[slot] = input.reset_flags;
                     }
                     if restart {
                         *game = self.initial.decode()?;
+                    }
+                    if reset_flags {
+                        game.reset_arena_flags();
                     }
                     let commands = inputs
                         .into_iter()
@@ -356,6 +396,20 @@ impl Rollback {
                             }
                         })
                         .collect::<Result<Vec<_>>>()?;
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        if let Some(capture) = &mut self.capture {
+                            capture.frame(
+                                recording_frame as usize,
+                                crate::recording::network::Frame {
+                                    commands: commands.clone(),
+                                    restart,
+                                    reset_flags,
+                                },
+                            );
+                        }
+                        recording_frame += 1;
+                    }
                     game.step_coop(&commands)?;
                     if replaying > 0 {
                         self.metrics.replayed_ticks += 1;
@@ -363,6 +417,10 @@ impl Rollback {
                     }
                 }
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(capture) = &mut self.capture {
+            capture.flush(self.session.confirmed_frame())?;
         }
         game.select_coop_player(self.local)?;
         let advanced = self.session.current_frame() > before;

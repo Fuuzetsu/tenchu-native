@@ -52,6 +52,7 @@ impl Room {
         self.sequence += 1;
         let entry = protocol::LogEntry {
             sequence: self.sequence,
+            utc_ms: chrono::Utc::now().timestamp_millis(),
             name,
             text,
         };
@@ -224,7 +225,9 @@ impl Hub {
             }
             ClientMessage::Chat(message) => {
                 if !protocol::valid_chat(&message) {
-                    return Err("Chat messages must be 1–240 characters".into());
+                    return Err(
+                        "Chat messages must contain text and fit within 1 KiB of UTF-8".into(),
+                    );
                 }
                 state.log(
                     Some(state.peers[slot].as_ref().unwrap().name.clone()),

@@ -12,6 +12,36 @@ impl Player {
         let recording = clip.recording.as_ref().unwrap();
         let text = std::fs::read_to_string(&recording.path)
             .map_err(|e| format!("{}: {e}", recording.path.display()))?;
+        if text.trim_start().starts_with('{') {
+            let data: crate::recording::network::Recording =
+                serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            data.validate()?;
+            let options = data.configuration.options;
+            if options.mission != clip.mission || options.character != clip.character {
+                return Err("Multiplayer recording does not match demo mission/character".into());
+            }
+            let end = recording.start_tick as usize + usize::from(clip.seconds) * 30;
+            if data.frames.len() < end {
+                return Err(format!("Multiplayer demo needs {end} recorded frames"));
+            }
+            let mut game = data.configuration.load(assets)?;
+            data.verify(0, &mut game)?;
+            let initial = crate::netplay::rollback::capture(
+                &mut game,
+                &mut crate::rewind::Recorder::default(),
+            )?;
+            let replay = crate::recording::network::Replay {
+                recording: data,
+                initial,
+                start: recording.start_tick as usize,
+            };
+            for frame in 0..replay.start {
+                replay.recording.frames[frame].advance(&mut game, &replay.initial)?;
+                replay.recording.verify(frame + 1, &mut game)?;
+            }
+            self.network = Some(replay);
+            return Ok((game, options));
+        }
         let start = Start::parse(&text)?.ok_or("Demo recordings need a self-contained header")?;
         if start.options.mission != clip.mission || start.options.character != clip.character {
             return Err(format!(

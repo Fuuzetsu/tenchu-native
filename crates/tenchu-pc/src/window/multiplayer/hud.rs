@@ -32,7 +32,9 @@ pub(in crate::window) fn overlay(
         u32::from(state.settings.time_limit).saturating_sub(state.elapsed / 30)
     };
     let player = &state.players[local];
-    let scores = if state.settings.mode.teams() {
+    let scores = if state.settings.mode == Mode::Escort {
+        format!("You: {}", if player.team == 0 { "Red" } else { "Blue" })
+    } else if state.settings.mode.teams() {
         format!(
             "You: {} · Red {} · Blue {}",
             if player.team == 0 { "Red" } else { "Blue" },
@@ -60,11 +62,15 @@ pub(in crate::window) fn overlay(
     } else {
         "Tab / F1: scores and room · Enter: chat".into()
     };
+    let target = if state.settings.mode == Mode::Escort {
+        String::new()
+    } else {
+        format!(" / {}", state.settings.score_limit)
+    };
     lines.labels.push(Label(
         Anchor::TopLeft([10.0, y]),
         format!(
-            "{scores} / {} · {}:{:02} · {status}",
-            state.settings.score_limit,
+            "{scores}{target} · {}:{:02} · {status}",
             seconds / 60,
             seconds % 60
         ),
@@ -73,6 +79,50 @@ pub(in crate::window) fn overlay(
     let red = [1.0, 0.4, 0.35];
     let blue = [0.4, 0.7, 1.0];
     match state.settings.mode {
+        Mode::Escort => {
+            if let Some(escort) = &state.escort {
+                let team = if state.settings.escort_attackers == 0 {
+                    "Red"
+                } else {
+                    "Blue"
+                };
+                let color = if state.settings.escort_attackers == 0 {
+                    red
+                } else {
+                    blue
+                };
+                let status = match escort.status {
+                    tenchu_core::game::arena::EscortStatus::Waiting => "Waiting for escort",
+                    tenchu_core::game::arena::EscortStatus::Advancing => "Advancing",
+                    tenchu_core::game::arena::EscortStatus::Contested => "CONTESTED",
+                    tenchu_core::game::arena::EscortStatus::Reversing => "Defenders pushing back",
+                };
+                lines.labels.push(Label(
+                    Anchor::Progress {
+                        at: [0.35, 0.08],
+                        fraction: escort.progress() as f32 / 1000.0,
+                    },
+                    format!(
+                        "{team} escort  {}.{}% · {status}",
+                        escort.progress() / 10,
+                        escort.progress() % 10
+                    ),
+                    color,
+                ));
+                ring(&mut lines, escort.position, 3000.0, color);
+                marker(&mut lines, matrix, escort.position, "Courier".into(), color);
+                for pair in escort.route.windows(2) {
+                    lines.line(
+                        point(pair[0]) - Vec3::Y * 40.0,
+                        point(pair[1]) - Vec3::Y * 40.0,
+                        color.map(|c| c * 0.7),
+                    );
+                }
+                if let Some(&goal) = escort.route.last() {
+                    marker(&mut lines, matrix, goal, "Escort goal".into(), color);
+                }
+            }
+        }
         Mode::CaptureTheFlag => {
             for (team, flag) in state.flags.iter().enumerate() {
                 let color = if team == 0 { red } else { blue };
@@ -98,6 +148,46 @@ pub(in crate::window) fn overlay(
             }
         }
         Mode::KingOfTheHill | Mode::TeamKingOfTheHill => {
+            let leaders: Vec<(String, i32, [f32; 3])> = if state.settings.mode.teams() {
+                (0..2)
+                    .map(|t| {
+                        (
+                            if t == 0 { "Red".into() } else { "Blue".into() },
+                            state.team_scores[t],
+                            if t == 0 { red } else { blue },
+                        )
+                    })
+                    .collect()
+            } else {
+                let mut slots: Vec<_> = (0..state.players.len()).collect();
+                slots.sort_by_key(|&s| std::cmp::Reverse(state.players[s].score));
+                slots
+                    .into_iter()
+                    .take(4)
+                    .map(|s| {
+                        (
+                            name(s).into(),
+                            state.players[s].score,
+                            if s == local {
+                                [0.5, 1.0, 0.7]
+                            } else {
+                                [0.9; 3]
+                            },
+                        )
+                    })
+                    .collect()
+            };
+            for (index, (name, score, color)) in leaders.into_iter().enumerate() {
+                lines.labels.push(Label(
+                    Anchor::Progress {
+                        at: [0.35, 0.08 + index as f32 * 0.055],
+                        fraction: score as f32 / f32::from(state.settings.score_limit),
+                    },
+                    format!("{name}  {score} / {}", state.settings.score_limit),
+                    color,
+                ));
+            }
+
             let text = match state.hill_owner {
                 Some(Winner::Team(t)) => {
                     format!("Hill · {} controls", if t == 0 { "Red" } else { "Blue" })
@@ -121,7 +211,7 @@ pub(in crate::window) fn overlay(
                 lines.labels.push(Label(
                     Anchor::TopLeft([10.0, y + 22.0]),
                     if slot == local {
-                        "You are It · touch another player".into()
+                        format!("You are It · {}", state.settings.tag_rule.name())
                     } else {
                         format!("Keep away from {}", name(slot))
                     },
@@ -131,7 +221,28 @@ pub(in crate::window) fn overlay(
         }
         _ => {}
     }
-    lines.finish()
+    let mut overlay = lines.finish();
+    if state.settings.mode == Mode::CaptureTheFlag {
+        let mut items = Builder::new(matrix, aspect, false);
+        for (team, flag) in state.flags.iter().enumerate() {
+            let color = if team == 0 { red } else { blue };
+            let base =
+                point(flag.position) - Vec3::Y * if flag.carrier.is_some() { 1800.0 } else { 0.0 };
+            let top = base - Vec3::Y * 1200.0;
+            items.line(base, top, [0.85; 3]);
+            items.surface(
+                [
+                    top,
+                    top + Vec3::X * 800.0,
+                    top + Vec3::Y * 550.0,
+                    top + Vec3::new(800.0, 550.0, 0.0),
+                ],
+                color,
+            );
+        }
+        overlay.geometry.append(items.finish().geometry);
+    }
+    overlay
 }
 fn point(p: Position) -> Vec3 {
     Vec3::new(p.x as f32, p.y as f32, p.z as f32)
@@ -180,4 +291,113 @@ fn marker(lines: &mut Builder, matrix: Mat4, p: Position, text: String, color: [
     lines
         .labels
         .push(Label(Anchor::Projected(anchor), text, color));
+}
+
+pub(in crate::window) fn players(
+    game: &Game,
+    names: &[String],
+    local: usize,
+    matrix: Mat4,
+    aspect: f32,
+    eye: Vec3,
+    surfaces: &crate::visuals::surfaces::Surfaces,
+) -> Vec<Label> {
+    let projection = Builder::new(matrix, aspect, false);
+    let mut labels = Vec::new();
+    let state = game.roster.arena.as_ref().map(|s| &s.summary);
+    let view = game.selected_player();
+    let local_eye = point(game.player().position) - Vec3::Y * 1500.0;
+    for slot in 0..game.player_count() {
+        if !game.coop_connected(slot) {
+            continue;
+        }
+        let actor = game.roster.get(game.player_actor(slot).unwrap());
+        if actor.health <= 0 {
+            continue;
+        }
+        let friend = state.is_none_or(|s| s.teammates(local, slot));
+        let team = state
+            .filter(|s| s.settings.mode.teams())
+            .map(|s| s.players[slot].team);
+        let color = team.map_or([0.55, 0.9, 1.0], |t| {
+            if t == 0 {
+                [1.0, 0.4, 0.35]
+            } else {
+                [0.4, 0.7, 1.0]
+            }
+        });
+        let name = names.get(slot).map_or("Ninja", String::as_str);
+        if friend && game.hud.map.mode >= 2 {
+            let [x, y] = tenchu_core::hud::map::project(
+                actor.position,
+                game.mission.map_placement,
+                &game.math,
+            );
+            let at = [
+                0.5 + f32::from(x) / (240.0 * aspect),
+                0.5 + f32::from(y) / 240.0,
+            ];
+            labels.push(Label(
+                Anchor::SmallProjected(at),
+                format!("◆ {name}"),
+                color,
+            ));
+        }
+        if slot == view {
+            continue;
+        }
+        let target = point(actor.position) - Vec3::Y * 1400.0;
+        if !friend && !clear_view(surfaces, eye, local_eye, target) {
+            continue;
+        }
+        let show_name = friend || state.is_none_or(|s| s.settings.enemy_names);
+        let show_health = friend || state.is_none_or(|s| s.settings.enemy_health);
+        let text = match (show_name, show_health) {
+            (true, true) => format!("{name} · {} HP", actor.health),
+            (true, false) => name.to_owned(),
+            (false, true) => format!("{} HP", actor.health),
+            _ => continue,
+        };
+        if let Some(at) = projection.project(point(actor.position) - Vec3::Y * 2100.0) {
+            labels.push(Label(Anchor::Projected(at), text, color));
+        }
+    }
+    labels
+}
+
+fn clear_view(
+    surfaces: &crate::visuals::surfaces::Surfaces,
+    camera: Vec3,
+    player: Vec3,
+    target: Vec3,
+) -> bool {
+    !surfaces.blocked(camera, target) && !surfaces.blocked(player, target)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn enemy_labels_need_both_camera_and_player_line_of_sight() {
+        use bytemuck::Zeroable;
+        let wall = crate::visuals::surfaces::Surfaces::new(
+            &[
+                Vec3::new(0.0, -5000.0, -5000.0),
+                Vec3::new(0.0, 5000.0, -5000.0),
+                Vec3::new(0.0, 0.0, 5000.0),
+            ]
+            .map(|p| crate::render_mesh::Vertex {
+                position: p.to_array(),
+                ..crate::render_mesh::Vertex::zeroed()
+            }),
+        );
+        let a = Vec3::new(-1000.0, 0.0, 0.0);
+        let b = -a;
+        assert!(!clear_view(&wall, a, a, b));
+        assert!(
+            !clear_view(&wall, b, a, b * 2.0),
+            "camera peeking must not reveal a hidden enemy"
+        );
+        assert!(clear_view(&wall, a, a * 2.0, a * 3.0));
+    }
 }

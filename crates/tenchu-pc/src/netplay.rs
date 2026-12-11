@@ -205,6 +205,11 @@ impl Client {
                         transport::Socket(self.link.clone(), epoch),
                         game,
                     )?);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    self.rollback
+                        .as_mut()
+                        .unwrap()
+                        .start_recording(configuration, &self.names)?;
                     game.select_coop_player(usize::from(slot))?;
                 }
                 ServerMessage::Left { epoch, slot } => {
@@ -240,15 +245,7 @@ impl Client {
                 return Ok(None);
             }
             let mission = (|| -> Result<Game> {
-                let mut mission = configuration.options.load_equipped(
-                    assets,
-                    configuration.seed,
-                    configuration.inventory,
-                )?;
-                configuration.simulation.apply(&mut mission, assets)?;
-                mission.enable_coop(usize::from(configuration.players))?;
-                mission.roster.coop_rules = Some(configuration.coop);
-                mission.configure_arena(configuration.arena)?;
+                let mut mission = configuration.load(assets)?;
                 let snapshot =
                     rollback::capture(&mut mission, &mut crate::rewind::Recorder::default())?;
                 self.link.borrow_mut().send(&ClientMessage::Ready {

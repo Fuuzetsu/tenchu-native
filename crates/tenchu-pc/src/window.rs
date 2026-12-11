@@ -1204,7 +1204,9 @@ impl ApplicationHandler for Application {
                 }
                 if self.multiplayer.open {
                     if event.state == ElementState::Pressed
-                        && matches!(code, KeyCode::Escape | KeyCode::F1 | KeyCode::Tab)
+                        && (code == KeyCode::F1
+                            || matches!(code, KeyCode::Escape | KeyCode::Tab)
+                                && !self.view.as_ref().is_some_and(|v| v.overlay.editing()))
                     {
                         self.multiplayer_action(multiplayer::Event::Close);
                     }

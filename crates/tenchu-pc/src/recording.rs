@@ -1,3 +1,5 @@
+pub mod network;
+
 use crate::session::Options;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::source::DiscSource;

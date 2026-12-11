@@ -69,6 +69,7 @@ fn chat_and_membership_log_keep_order_names_and_bounded_history_across_rejoins()
         logs.iter().map(|e| e.sequence).collect::<Vec<_>>(),
         [1, 2, 3, 4, 5]
     );
+    assert!(logs.iter().all(|e| e.utc_ms > 1_700_000_000_000));
     assert_eq!(logs[2].name.as_deref(), Some("B"));
     assert_eq!(logs[2].text, "Hello 忍者");
     assert_eq!(logs[4].name.as_deref(), Some("Ayame"));
@@ -77,8 +78,12 @@ fn chat_and_membership_log_keep_order_names_and_bounded_history_across_rejoins()
             .is_err()
     );
     assert!(
-        hub.message("group", a, ClientMessage::Chat("x".repeat(241)))
-            .is_err()
+        hub.message(
+            "group",
+            a,
+            ClientMessage::Chat("x".repeat(protocol::CHAT_LIMIT + 1))
+        )
+        .is_err()
     );
     hub.leave("group", b);
     assert_eq!(
@@ -287,4 +292,31 @@ fn team_choices_are_mapped_to_dense_mission_slots_after_lobby_departures() {
         0,
         "team changes cannot affect a loading or running match"
     );
+}
+
+#[test]
+fn unicode_chat_round_trips_at_the_utf8_byte_boundary() {
+    let mut hub = Hub::default();
+    let (id, rx) = join(&mut hub, true, "忍者");
+    rx.try_iter().for_each(drop);
+    for message in [
+        "x".repeat(1024),
+        format!("{}a", "忍".repeat(341)),
+        "にんじゃ 🥷 café e\u{301} 👨‍👩‍👧‍👦".into(),
+    ] {
+        hub.message("group", id, ClientMessage::Chat(message.clone()))
+            .unwrap();
+        let ServerMessage::Log(entry) = rx.recv().unwrap() else {
+            panic!("expected chat");
+        };
+        let bytes = protocol::encode(&entry).unwrap();
+        let decoded: protocol::LogEntry = protocol::decode(&bytes).unwrap();
+        assert_eq!(decoded.text, message);
+        assert_eq!(decoded.utc_ms, entry.utc_ms);
+        assert_eq!(decoded.local_time().len(), 8);
+        assert!(
+            hub.message("group", id, ClientMessage::Chat("忍".repeat(342)))
+                .is_err()
+        );
+    }
 }

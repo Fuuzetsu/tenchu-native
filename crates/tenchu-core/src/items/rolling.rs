@@ -33,7 +33,7 @@ pub struct Rolling {
 }
 
 impl Rolling {
-    pub(super) fn step(&mut self, position: &mut Position, ctx: &mut Context) -> Result<()> {
+    pub(crate) fn step(&mut self, position: &mut Position, ctx: &mut Context) -> Result<()> {
         if self.status == Status::Settled {
             return Ok(());
         }

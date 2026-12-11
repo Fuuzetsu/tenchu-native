@@ -383,8 +383,28 @@ impl Game {
         for slot in 0..self.player_count() {
             self.select_coop_player(slot)?;
             self.rendered_view = self.camera.view;
+            self.hud.carried_flag = self
+                .roster
+                .arena
+                .as_ref()
+                .and_then(|s| {
+                    s.summary
+                        .flags
+                        .iter()
+                        .position(|flag| flag.carrier == Some(slot))
+                })
+                .map(|i| i as u8);
             for (actor, health, maximum) in self.combat.life_bars.drain(..) {
-                self.hud.request_life(actor, health, maximum);
+                let hidden = self
+                    .roster
+                    .arena
+                    .as_ref()
+                    .is_some_and(|s| !s.summary.settings.enemy_health)
+                    && self.roster.players.contains(&actor)
+                    && !self.roster.teammates(self.player_id, actor);
+                if !hidden {
+                    self.hud.request_life(actor, health, maximum);
+                }
             }
             if self.cinematic.active
                 || self
@@ -461,6 +481,16 @@ impl Game {
         let mut index = 0;
         while index < self.roster.order.len() {
             let id = self.roster.order[index];
+            if self
+                .roster
+                .arena
+                .as_ref()
+                .is_some_and(|state| state.escort_actor == Some(id))
+            {
+                self.visible.push(id);
+                index += 1;
+                continue;
+            }
             if self.coop.is_some() {
                 let owner = self.coop_owner(id)?;
                 self.select_coop_player(owner)?;

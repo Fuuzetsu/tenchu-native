@@ -34,6 +34,7 @@ pub(super) struct Multiplayer {
     previous: Option<Previous>,
     pub(super) error: Option<String>,
     restart: u32,
+    reset_flags: u32,
     #[cfg(not(target_arch = "wasm32"))]
     reported: Instant,
 }
@@ -63,6 +64,7 @@ impl Default for Multiplayer {
             previous: None,
             error: None,
             restart: 0,
+            reset_flags: 0,
             #[cfg(not(target_arch = "wasm32"))]
             reported: Instant::now(),
         }
@@ -75,6 +77,7 @@ pub(super) enum Event {
     Leave,
     Close,
     Restart,
+    ResetFlags,
     Name,
     Chat,
     Team(u8),
@@ -198,6 +201,9 @@ impl Application {
                 self.multiplayer.restart = self.multiplayer.restart.wrapping_add(1).max(1);
                 self.multiplayer.open = false;
             }
+            Event::ResetFlags => {
+                self.multiplayer.reset_flags = self.multiplayer.reset_flags.wrapping_add(1).max(1);
+            }
             Event::Leave => {
                 self.multiplayer.client = None;
                 self.multiplayer.names.clear();
@@ -207,6 +213,7 @@ impl Application {
                 self.multiplayer.last_log = 0;
                 self.multiplayer.auto_start = false;
                 self.multiplayer.restart = 0;
+                self.multiplayer.reset_flags = 0;
                 if let Some(previous) = self.multiplayer.previous.take() {
                     self.campaign.game = *previous.game;
                     self.campaign.options = previous.options;
@@ -295,6 +302,7 @@ impl Application {
                     });
                 }
                 self.multiplayer.restart = 0;
+                self.multiplayer.reset_flags = 0;
                 self.multiplayer.outcome = Default::default();
                 self.multiplayer.spectating = None;
                 self.multiplayer.match_info = None;
@@ -351,11 +359,7 @@ impl Application {
                     .take(3)
                     .rev()
                     .map(|entry| {
-                        let text = if let Some(name) = &entry.name {
-                            format!("{name}: {}", entry.text)
-                        } else {
-                            entry.text.clone()
-                        };
+                        let text = entry.local_label();
                         if text.chars().count() > 90 {
                             format!("{}…", text.chars().take(90).collect::<String>())
                         } else {
@@ -400,6 +404,7 @@ impl Application {
                     let mut input =
                         self.multiplayer_input(client.assignment.unwrap().1.simulation.walking);
                     input.restart = self.multiplayer.restart;
+                    input.reset_flags = self.multiplayer.reset_flags;
                     if session.advance(&mut self.campaign.game, input)? {
                         self.multiplayer_spectate(session.local)?;
                         self.present_game_tick();

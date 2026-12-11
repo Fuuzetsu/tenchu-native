@@ -5,6 +5,26 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add escort with an invulnerable courier, contested movement, slower defender
+  pushback, respawns and two terrain-checked routes on every stage. Choose the
+  route, direction and escorting team in the shared mission menu.
+- Add touch, sword-hit and any-damage tag rules; show persistent hill scores and
+  escort progress to both teams. Configure enemy names and health independently;
+  enemy labels require unobstructed camera and player sight. Mark teammates on
+  the map with small names.
+- Make flags physical pickups with the original pickup animation and drop motion.
+  Enemy hits, entering water and using a selected inventory flag drop it. Unsafe
+  drops recover on the nearest connected walkable ground instead of returning
+  home. Add always-visible flag/carrier beacons, terrain-checked bases with side
+  swapping, and a synchronized **Reset flags to bases** safety action that also
+  returns carried flags.
+- Raise chat to 1 KiB of UTF-8, timestamp history in each device's local timezone,
+  preserve IME composition, and use native text editing on browser and Android.
+  Package additional Chinese/Korean glyph coverage across platforms. Network
+  protocol 5 and save format 54 require matching clients/new compatible saves.
+- Extend multiplayer demos with sword tag and escort, and allow confirmed network
+  recordings to be checksum-verified and rendered through the 4K/60 exporter.
+
 - Add an exportable multiplayer showcase catalog with staged four-player co-op,
   team combat, flag capture, tag and hill control, using the game renderer and BGM.
 - Clarify the shared player body collision toggle: disabling it lets teammates

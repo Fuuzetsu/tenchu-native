@@ -1292,48 +1292,18 @@ impl View {
         self.labels.clear();
         if game.coop.is_some() && campaign.scene_visible() && !debug.photo_mode {
             let aspect = self.config.width as f32 / self.config.height as f32;
-            let projection =
-                crate::debug::overlay::Builder::new(debug.matrix(game, aspect), aspect, false);
-            for slot in 0..game.player_count() {
-                if slot == game.selected_player() {
-                    continue;
-                }
-                let actor = game.roster.get(game.player_actor(slot).unwrap());
-                let position = glam::Vec3::from(actor.position.map(|n| n as f32).to_array())
-                    - glam::Vec3::Y * 2000.0;
-                if let Some(point) = projection.project(position) {
-                    let team = game
-                        .roster
-                        .arena
-                        .as_ref()
-                        .filter(|s| s.summary.settings.mode.teams())
-                        .map(|s| s.summary.players[slot].team);
-                    let name = network_names.get(slot).map_or("Ninja", String::as_str);
-                    let name = team.map_or_else(
-                        || name.to_owned(),
-                        |team| format!("{name} [{}]", if team == 0 { "Red" } else { "Blue" }),
-                    );
-                    self.labels.push(crate::debug::Label(
-                        crate::debug::Anchor::Projected(point),
-                        format!(
-                            "{} · {}",
-                            name,
-                            if !game.coop_connected(slot) {
-                                "Disconnected".into()
-                            } else {
-                                format!("{} HP", actor.health.max(0))
-                            }
-                        ),
-                        team.map_or([0.55, 0.9, 1.0], |team| {
-                            if team == 0 {
-                                [1.0, 0.4, 0.35]
-                            } else {
-                                [0.4, 0.7, 1.0]
-                            }
-                        }),
-                    ));
-                }
-            }
+            let matrix = debug.matrix(game, aspect);
+            let eye = debug.eye(game);
+            let labels = super::multiplayer::hud::players(
+                game,
+                network_names,
+                network_local,
+                matrix,
+                aspect,
+                eye,
+                self.navigation_surfaces(game),
+            );
+            self.labels.extend(labels);
             self.labels.push(crate::debug::Label(
                 crate::debug::Anchor::TopLeft([
                     10.0,

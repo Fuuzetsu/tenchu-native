@@ -1,6 +1,7 @@
 pub(crate) mod bandage;
 pub(crate) mod bleeding;
 mod combat;
+mod flag;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use combat::{blood, gun_impact, impact_flash, soft_patch};
 mod style;
@@ -777,6 +778,7 @@ pub(crate) fn build_presented_with_stage(
     let ui_start = surfaces.len();
     if show_hud {
         bandage::draw(&mut surfaces, game);
+        flag::draw(&mut surfaces, game);
         if !style.bleeding_details
             && !game.cinematic.active
             && !game.hud.sprites.is_empty()

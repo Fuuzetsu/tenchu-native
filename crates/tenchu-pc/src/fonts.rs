@@ -29,13 +29,20 @@ pub fn install(ctx: &egui::Context) {
         egui::FontData::from_static(include_bytes!("../data/hd-font/TenchuUISans-Regular.ttf"))
             .into(),
     );
-    fonts.families.insert(family(), vec!["game-text".into()]);
+    fonts.font_data.insert(
+        "chat-cjk".into(),
+        egui::FontData::from_static(include_bytes!("../data/hd-font/TenchuUICJK-Regular.otf"))
+            .into(),
+    );
+    fonts
+        .families
+        .insert(family(), vec!["game-text".into(), "chat-cjk".into()]);
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
         fonts
             .families
             .entry(family)
             .or_default()
-            .push("game-text".into());
+            .extend(["game-text".into(), "chat-cjk".into()]);
     }
     ctx.set_fonts(fonts);
 }
@@ -173,6 +180,19 @@ pub fn game_text(
             color: Color32::WHITE,
             size: 10.0,
             width: 180.0,
+            align: Align::Center,
+        });
+    }
+    if show_hud
+        && game.hud.flag_selected()
+        && let Some([x, y]) = game.hud.flag_position(game.player())
+    {
+        text.push(Text {
+            position: Pos2::new(f32::from(x).clamp(-120.0, 120.0), f32::from(y) - 24.0),
+            text: "Flag · use to drop".into(),
+            color: Color32::WHITE,
+            size: 9.0,
+            width: 100.0,
             align: Align::Center,
         });
     }

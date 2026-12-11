@@ -404,7 +404,14 @@ impl Application {
             Shot::Cinematic | Shot::Gameplay => {}
         }
         if let Feature::Multiplayer(feature) = clip.feature {
-            demo::multiplayer::setup(&mut game, &mut scene, feature)?;
+            if let Some(network) = &player.network {
+                scene.names.clone_from(&network.recording.names);
+                scene.target = Vec3::from(game.player().position.to_array().map(|n| n as f32))
+                    - Vec3::Y * 800.0;
+                scene.player_start = game.player().position;
+            } else {
+                demo::multiplayer::setup(&mut game, &mut scene, feature)?;
+            }
             demo::framing::unobstructed_area(&mut scene, &geometry, 1800.0);
             self.debug.god_mode = false;
         }
@@ -486,29 +493,31 @@ impl Application {
             demo::animate(player, &mut self.settings, &mut self.debug);
         }
         self.debug.camera = demo::camera(player, &game, self.settings.graphics.interpolation);
-        self.settings.apply_activation(&mut game.roster);
-        game.intelligence.sight_percent = self.debug.sight_percent;
-        game.intelligence.independent_attacks = self.settings.independent_attacks;
-        game.intelligence.quick_shuriken_dodge = self.settings.quick_shuriken_dodge;
-        game.intelligence.strict_corpse_sight = self.settings.strict_corpse_sight;
-        game.intelligence.guard_controls = self.settings.guard_controls;
-        game.intelligence.guard_draw = self.settings.guard_draw;
-        game.intelligence.unarmed_guard = self.settings.unarmed_guard;
-        game.intelligence.circle_action = self.settings.circle_action;
-        crate::walking::configure(&mut game, &self.assets, self.settings.walking.enabled)?;
-        let sheathing = self.settings.sheathing_for(game.player().kind as usize);
-        crate::sheathing::configure(&mut game, &self.assets, sheathing)?;
-        game.set_bleeding(self.settings.bleeding);
-        game.combat.dismemberment = self.settings.dismemberment;
-        game.set_damage_escalation(self.settings.damage_escalation);
-        game.combat.multi_target = self.settings.multi_target_attacks;
-        game.combat.full_enemy_melee_damage = self.settings.full_enemy_melee_damage;
-        game.combat.back_special = self.settings.back_special;
-        game.combat
-            .dragging
-            .configure(self.settings.corpse_dragging);
-        game.combat.attack_assist = self.settings.attack_assist;
-        game.set_behavior_profiles(self.settings.behavior_profiles);
+        if player.network.is_none() {
+            self.settings.apply_activation(&mut game.roster);
+            game.intelligence.sight_percent = self.debug.sight_percent;
+            game.intelligence.independent_attacks = self.settings.independent_attacks;
+            game.intelligence.quick_shuriken_dodge = self.settings.quick_shuriken_dodge;
+            game.intelligence.strict_corpse_sight = self.settings.strict_corpse_sight;
+            game.intelligence.guard_controls = self.settings.guard_controls;
+            game.intelligence.guard_draw = self.settings.guard_draw;
+            game.intelligence.unarmed_guard = self.settings.unarmed_guard;
+            game.intelligence.circle_action = self.settings.circle_action;
+            crate::walking::configure(&mut game, &self.assets, self.settings.walking.enabled)?;
+            let sheathing = self.settings.sheathing_for(game.player().kind as usize);
+            crate::sheathing::configure(&mut game, &self.assets, sheathing)?;
+            game.set_bleeding(self.settings.bleeding);
+            game.combat.dismemberment = self.settings.dismemberment;
+            game.set_damage_escalation(self.settings.damage_escalation);
+            game.combat.multi_target = self.settings.multi_target_attacks;
+            game.combat.full_enemy_melee_damage = self.settings.full_enemy_melee_damage;
+            game.combat.back_special = self.settings.back_special;
+            game.combat
+                .dragging
+                .configure(self.settings.corpse_dragging);
+            game.combat.attack_assist = self.settings.attack_assist;
+            game.set_behavior_profiles(self.settings.behavior_profiles);
+        }
         self.campaign.game = game;
         self.campaign.options = options;
         self.campaign.screen = Screen::Playing;
@@ -635,35 +644,39 @@ impl Application {
                 }
                 frontend.events.clear();
             }
-            self.settings
-                .apply_activation(&mut self.campaign.game.roster);
-            self.campaign.game.intelligence.sight_percent = self.debug.sight_percent;
-            self.campaign.game.intelligence.independent_attacks = self.settings.independent_attacks;
-            self.campaign.game.intelligence.quick_shuriken_dodge =
-                self.settings.quick_shuriken_dodge;
-            self.campaign.game.intelligence.strict_corpse_sight = self.settings.strict_corpse_sight;
-            self.campaign.game.intelligence.guard_controls = self.settings.guard_controls;
-            self.campaign.game.intelligence.guard_draw = self.settings.guard_draw;
-            self.campaign.game.intelligence.unarmed_guard = self.settings.unarmed_guard;
-            self.campaign.game.intelligence.circle_action = self.settings.circle_action;
-            self.campaign.game.set_bleeding(self.settings.bleeding);
-            self.campaign.game.combat.dismemberment = self.settings.dismemberment;
-            self.campaign
-                .game
-                .set_damage_escalation(self.settings.damage_escalation);
-            self.campaign.game.combat.multi_target = self.settings.multi_target_attacks;
-            self.campaign.game.combat.full_enemy_melee_damage =
-                self.settings.full_enemy_melee_damage;
-            self.campaign.game.combat.back_special = self.settings.back_special;
-            self.campaign
-                .game
-                .combat
-                .dragging
-                .configure(self.settings.corpse_dragging);
-            self.campaign.game.combat.attack_assist = self.settings.attack_assist;
-            self.campaign
-                .game
-                .set_behavior_profiles(self.settings.behavior_profiles);
+            if player.network.is_none() {
+                self.settings
+                    .apply_activation(&mut self.campaign.game.roster);
+                self.campaign.game.intelligence.sight_percent = self.debug.sight_percent;
+                self.campaign.game.intelligence.independent_attacks =
+                    self.settings.independent_attacks;
+                self.campaign.game.intelligence.quick_shuriken_dodge =
+                    self.settings.quick_shuriken_dodge;
+                self.campaign.game.intelligence.strict_corpse_sight =
+                    self.settings.strict_corpse_sight;
+                self.campaign.game.intelligence.guard_controls = self.settings.guard_controls;
+                self.campaign.game.intelligence.guard_draw = self.settings.guard_draw;
+                self.campaign.game.intelligence.unarmed_guard = self.settings.unarmed_guard;
+                self.campaign.game.intelligence.circle_action = self.settings.circle_action;
+                self.campaign.game.set_bleeding(self.settings.bleeding);
+                self.campaign.game.combat.dismemberment = self.settings.dismemberment;
+                self.campaign
+                    .game
+                    .set_damage_escalation(self.settings.damage_escalation);
+                self.campaign.game.combat.multi_target = self.settings.multi_target_attacks;
+                self.campaign.game.combat.full_enemy_melee_damage =
+                    self.settings.full_enemy_melee_damage;
+                self.campaign.game.combat.back_special = self.settings.back_special;
+                self.campaign
+                    .game
+                    .combat
+                    .dragging
+                    .configure(self.settings.corpse_dragging);
+                self.campaign.game.combat.attack_assist = self.settings.attack_assist;
+                self.campaign
+                    .game
+                    .set_behavior_profiles(self.settings.behavior_profiles);
+            }
             if let Some(audio) = &mut self.audio {
                 audio.fast_forward(
                     player.speed() != 100
@@ -697,7 +710,15 @@ impl Application {
                 }
                 let scene = &mut self.demo.as_mut().unwrap().scene;
                 scene.previous_player = scene.current_player;
-                let running = if let Feature::Multiplayer(feature) = feature {
+                let running = if let Some(network) = &self.demo.as_ref().unwrap().network {
+                    match network.advance(&mut self.campaign.game, first + index as u64) {
+                        Ok(()) => self.present_game_tick(),
+                        Err(error) => {
+                            self.pause_error(error);
+                            false
+                        }
+                    }
+                } else if let Feature::Multiplayer(feature) = feature {
                     let player = self.demo.as_ref().unwrap();
                     let result = demo::multiplayer::advance(
                         &mut self.campaign.game,

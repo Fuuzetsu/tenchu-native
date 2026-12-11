@@ -608,6 +608,7 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
         Mode::Tag,
         Mode::KingOfTheHill,
         Mode::TeamKingOfTheHill,
+        Mode::Escort,
         Mode::Coop,
     ] {
         let epoch = apps[2]
@@ -621,6 +622,12 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
             .epoch;
         apps[2].multiplayer.configuration.arena.mode = mode;
         apps[2].multiplayer.configuration.arena.score_limit = 999;
+        apps[2].multiplayer.configuration.arena.tag_rule =
+            tenchu_core::game::arena::TagRule::AnyDamage;
+        apps[2].multiplayer.configuration.arena.enemy_health = false;
+        apps[2].multiplayer.configuration.arena.enemy_names = false;
+        apps[2].multiplayer.configuration.arena.escort_route = 1;
+        apps[2].multiplayer.configuration.arena.escort_reverse = true;
         apps[2].multiplayer.configuration.options.mission = 0;
         apps[2].multiplayer_action(Event::Start);
         pump_until(&mut apps, "direct mode switch", |apps| {
@@ -637,6 +644,13 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
             }) && running(apps, 100)
         });
         agree(&apps, 60);
+        if mode == Mode::CaptureTheFlag {
+            apps[1].multiplayer_action(Event::ResetFlags);
+            pump_until(&mut apps, "synchronized flag reset", |apps| {
+                running(apps, 160)
+            });
+            agree(&apps, 120);
+        }
         for app in &apps {
             let client = app.multiplayer.client.as_ref().unwrap();
             assert_eq!(client.assignment.unwrap().1.arena.mode, mode);
@@ -645,7 +659,10 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
                 for (slot, name) in client.names.iter().enumerate() {
                     assert_eq!(state.players[slot].team, u8::from(name == "Host"));
                 }
-                assert_eq!(app.campaign.game.roster.order.len(), 3);
+                assert_eq!(
+                    app.campaign.game.roster.order.len(),
+                    if mode == Mode::Escort { 4 } else { 3 }
+                );
             } else {
                 assert!(app.campaign.game.roster.arena.is_none());
             }

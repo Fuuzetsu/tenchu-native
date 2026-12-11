@@ -1,6 +1,6 @@
 use super::*;
 use crate::netplay::protocol::Phase;
-use tenchu_core::game::arena::{Mode, Summary, Winner};
+use tenchu_core::game::arena::{Mode, Summary, TagRule, Winner};
 
 impl Multiplayer {
     pub fn show(&mut self, context: &egui::Context) -> Option<Event> {
@@ -92,6 +92,7 @@ impl Multiplayer {
                                 }
                                 if let Some(info) = &self.match_info {
                                     score(ui,info,&client.names);
+                                    if info.settings.mode == Mode::CaptureTheFlag && ui.button("Reset flags to bases").on_hover_text("Safety reset: returns both flags, including carried flags, without restarting the round.").clicked() { event = Some(Event::ResetFlags); }
                                     if let Some((local,_)) = client.assignment && !info.players[usize::from(local)].alive {
                                         let player = &info.players[usize::from(local)];
                                         if info.settings.respawn { ui.label(format!("Respawn in {} s",player.respawn_in.div_ceil(30))); }
@@ -124,15 +125,16 @@ impl Multiplayer {
                     ui.label("Room log and chat");
                     egui::ScrollArea::vertical().id_salt("room-chat-history").max_height(130.0).stick_to_bottom(true).show(ui, |ui| {
                         for entry in &client.history {
-                            if let Some(name) = &entry.name { ui.label(format!("{name}: {}", entry.text)); }
-                            else { ui.weak(&entry.text); }
+                            if entry.name.is_some() { ui.label(entry.local_label()); }
+                            else { ui.weak(entry.local_label()); }
                         }
                     });
                     ui.horizontal(|ui| {
-                        let input = ui.add(egui::TextEdit::singleline(&mut self.chat).hint_text("Message the room (240 characters)").char_limit(240));
+                        let input = ui.add(egui::TextEdit::singleline(&mut self.chat).hint_text("Message the room (1 KiB UTF-8)"));
                         if self.chat_focus { input.request_focus(); input.scroll_to_me(Some(egui::Align::BOTTOM)); self.chat_focus = false; }
-                        if (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) || ui.button("Send").clicked()) && !self.chat.trim().is_empty() { event = Some(Event::Chat); }
+                        if (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) || ui.add_enabled(crate::netplay::protocol::valid_chat(self.chat.trim()), egui::Button::new("Send")).clicked()) && crate::netplay::protocol::valid_chat(self.chat.trim()) { event = Some(Event::Chat); }
                     });
+                    ui.weak(format!("{} / {} bytes · timestamps use your local timezone", self.chat.len(), crate::netplay::protocol::CHAT_LIMIT));
                     ui.horizontal(|ui| {
                         if ui.button("Close panel").clicked() { event = Some(Event::Close); }
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
@@ -178,12 +180,48 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
         };
     }
     ui.label(c.arena.mode.description());
+    if c.arena.mode == Mode::Escort {
+        c.arena.respawn = true;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Route");
+            ui.selectable_value(&mut c.arena.escort_route, 0, "Long route");
+            ui.selectable_value(&mut c.arena.escort_route, 1, "Alternate approach");
+            ui.checkbox(&mut c.arena.escort_reverse, "Reverse route");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Escorting team");
+            ui.selectable_value(&mut c.arena.escort_attackers, 0, "Red");
+            ui.selectable_value(&mut c.arena.escort_attackers, 1, "Blue");
+        });
+    }
+    if c.arena.mode == Mode::CaptureTheFlag {
+        ui.checkbox(&mut c.arena.swap_bases, "Swap red / blue starting sides");
+        ui.weak("Connected, dry bases use the same pickup radius. Swap sides for a rematch on asymmetric stages.");
+    }
+    if c.arena.mode == Mode::Tag {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Tag by");
+            for rule in [TagRule::Touch, TagRule::Sword, TagRule::AnyDamage] {
+                ui.selectable_value(&mut c.arena.tag_rule, rule, rule.name());
+            }
+        });
+    }
     if c.arena.mode != Mode::Coop {
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut c.arena.respawn, "Respawns");
+            ui.checkbox(&mut c.arena.enemy_names, "Enemy nametags");
+            ui.checkbox(&mut c.arena.enemy_health, "Enemy health");
+        });
+        ui.weak("Enemy labels appear only with a clear view. Teammates remain marked on the map.");
+        ui.horizontal_wrapped(|ui| {
+            ui.add_enabled(
+                c.arena.mode != Mode::Escort,
+                egui::Checkbox::new(&mut c.arena.respawn, "Respawns"),
+            );
             ui.checkbox(&mut c.arena.spectate, "Spectate after death");
-            ui.label("Score to win");
-            ui.add(egui::DragValue::new(&mut c.arena.score_limit).range(1..=999));
+            if c.arena.mode != Mode::Escort {
+                ui.label("Score to win");
+                ui.add(egui::DragValue::new(&mut c.arena.score_limit).range(1..=999));
+            }
         });
         ui.horizontal_wrapped(|ui| {
             ui.label("Time limit (seconds, 0 = none)");
@@ -197,7 +235,7 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
                 ui.add(egui::DragValue::new(&mut c.arena.protection_seconds).range(0..=10));
             });
         }
-        ui.weak("Respawns off: last player/team standing wins. Arena modes remove mission NPCs; spawns, bases and hills use the mission's authored positions. Spawn protection prevents attacks and objective scoring.");
+        ui.weak("Respawns off: last player/team standing wins. Arena modes replace mission objectives. Flag bases and escort routes use connected, dry terrain. Spawn protection prevents attacks and objective scoring.");
     }
     ui.horizontal_wrapped(|ui| {
         ui.label("Mission");
@@ -337,7 +375,12 @@ fn score(ui: &mut egui::Ui, state: &Summary, names: &[String]) {
         state.elapsed / 1800,
         state.elapsed / 30 % 60
     ));
-    if state.settings.mode.teams() {
+    if let Some(escort) = &state.escort {
+        ui.add(
+            egui::ProgressBar::new(escort.progress() as f32 / 1000.0)
+                .text(format!("Escort · {}%", escort.progress() / 10)),
+        );
+    } else if state.settings.mode.teams() {
         ui.label(format!(
             "Red {} · Blue {} · target {}",
             state.team_scores[0], state.team_scores[1], state.settings.score_limit

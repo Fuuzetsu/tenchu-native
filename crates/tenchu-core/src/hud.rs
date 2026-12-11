@@ -59,6 +59,7 @@ pub struct Hud {
     pub map: map::Map,
     pub selected: Option<Kind>,
     pub cursor: usize,
+    pub carried_flag: Option<u8>,
     pub cursor_rotation: i32,
     pub strain_phase: u16,
     pub bars: [LifeBar; 5],
@@ -68,6 +69,21 @@ pub struct Hud {
 
 impl Hud {
     const BANDAGE: usize = 26;
+    const FLAG: usize = 27;
+
+    pub fn flag_selected(&self) -> bool {
+        self.cursor == Self::FLAG
+    }
+
+    pub fn flag_position(&self, player: &Actor) -> Option<[i16; 2]> {
+        self.carried_flag?;
+        let items = Kind::ALL
+            .into_iter()
+            .filter(|k| player.inventory[k.index()] != 0)
+            .count()
+            + usize::from(player.bleeding.as_ref().is_some_and(|s| s.bandages > 0));
+        Some([140 - 20 * items as i16, 92])
+    }
 
     pub fn bandage_selected(&self) -> bool {
         self.cursor == Self::BANDAGE
@@ -90,6 +106,7 @@ impl Hud {
             map: map::Map::default(),
             selected: Some(Kind::Grapple),
             cursor: 0,
+            carried_flag: None,
             cursor_rotation: 0,
             strain_phase: 0,
             bars: [LifeBar::default(); 5],
@@ -211,7 +228,13 @@ impl Hud {
         } = ctx;
         let images = &mission.images;
         self.sprites.clear();
-        let slots = if player.bleeding.is_some() { 27 } else { 26 };
+        let slots = if self.carried_flag.is_some() {
+            28
+        } else if player.bleeding.is_some() {
+            27
+        } else {
+            26
+        };
         self.cursor %= slots;
         if player.pad.held & TRIANGLE == 0 {
             let step = if player.pad.trigger & R2 != 0 {
@@ -228,6 +251,7 @@ impl Hud {
                     // Retail lets the aiming flag occupy an invisible selection slot.
                     let available = match self.cursor {
                         Self::BANDAGE => player.bleeding.as_ref().is_some_and(|s| s.bandages > 0),
+                        Self::FLAG => self.carried_flag.is_some(),
                         25 => player.aiming,
                         item => player.inventory[item] != 0,
                     };
@@ -266,6 +290,11 @@ impl Hud {
             if self.bandage_selected() {
                 self.item_cursor(images[50], [x, 92]);
             }
+        }
+        if self.flag_selected()
+            && let Some(position) = self.flag_position(player)
+        {
+            self.item_cursor(images[50], position);
         }
         self.life(
             images,

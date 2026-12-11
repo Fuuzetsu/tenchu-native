@@ -68,13 +68,42 @@ impl Game {
                 spawns.push(position);
             }
         }
+        let layout = if matches!(settings.mode, Mode::CaptureTheFlag | Mode::Escort) {
+            Some(routes::Layout::build(&self.mission.terrain, &spawns)?)
+        } else {
+            None
+        };
+        let mut route = layout
+            .as_ref()
+            .map(|l| l.routes[usize::from(settings.escort_route)].clone());
+        if settings.escort_reverse
+            && let Some(route) = &mut route
+        {
+            route.reverse();
+        }
+
         let mut bases = [spawns[0]; 2];
-        for &a in &spawns {
-            for &b in &spawns {
-                if distance(a, b) > distance(bases[0], bases[1]) {
-                    bases = [a, b];
+        if settings.mode == Mode::CaptureTheFlag {
+            bases = layout.as_ref().unwrap().bases;
+        } else if let Some(route) = &route {
+            bases = [route[0], *route.last().unwrap()];
+        } else {
+            for &a in &spawns {
+                for &b in &spawns {
+                    if distance(a, b) > distance(bases[0], bases[1]) {
+                        bases = [a, b];
+                    }
                 }
             }
+        }
+        if settings.mode == Mode::CaptureTheFlag && settings.swap_bases
+            || settings.mode == Mode::Escort && settings.escort_attackers == 1
+        {
+            bases.swap(0, 1);
+        }
+        let team_spawns = layout.as_ref().map(|layout| layout.team_spawns(bases));
+        if let Some(layout) = layout {
+            spawns = layout.spawns;
         }
         let hill = *spawns
             .iter()
@@ -126,12 +155,22 @@ impl Game {
         let mut state = State {
             summary: Summary::new(settings, self.player_count(), bases, hill),
             spawns,
+            team_spawns,
             originals,
+            escort_actor: None,
         };
+        if settings.mode == Mode::Escort {
+            let escort = Escort::new(route.unwrap());
+            state.escort_actor = Some(self.create_escort(escort.position)?);
+            state.summary.escort = Some(escort);
+        }
         let mut placed = Vec::new();
         for slot in 0..self.player_count() {
             let position = state.spawn(slot, &placed);
             self.respawn_arena_player(slot, &state.originals[slot], position)?;
+            if settings.mode == Mode::Tag {
+                self.roster.get_mut(self.player_id).invulnerable = true;
+            }
             placed.push(position);
         }
         state.summary.it = Some(self.random.next15() as usize % self.player_count());
@@ -160,7 +199,20 @@ impl Game {
             let connected: Vec<_> = (0..self.player_count())
                 .map(|slot| self.coop_connected(slot))
                 .collect();
+            for flag in &mut state.summary.flags {
+                if let Some(slot) = flag.carrier
+                    && self.roster.get(self.roster.players[slot]).map.attribute & 4 != 0
+                {
+                    flag.drop_requested = true;
+                }
+            }
             let respawns = state.summary.update(&positions, &alive, &connected);
+            if state.summary.settings.mode == Mode::CaptureTheFlag {
+                self.step_flags(&mut state.summary, &state.spawns)?;
+            }
+            if let (Some(id), Some(escort)) = (state.escort_actor, &state.summary.escort) {
+                self.pose_escort(id, escort)?;
+            }
             if state.summary.winner.is_some() {
                 self.events.outcome = crate::game::events::Outcome::Complete;
                 return Ok(());
@@ -252,11 +304,15 @@ impl Game {
 impl State {
     fn spawn(&self, slot: usize, occupied: &[Position]) -> Position {
         let team = usize::from(self.summary.players[slot].team);
-        let mut candidates: Vec<_> = self.spawns.to_vec();
+        let mut candidates: Vec<_> = self
+            .team_spawns
+            .as_ref()
+            .map_or_else(|| self.spawns.to_vec(), |spawns| spawns[team].clone());
         if self.summary.settings.mode.teams() {
             candidates.retain(|&p| {
-                distance(p, self.summary.flags[team].base)
-                    <= distance(p, self.summary.flags[1 - team].base)
+                distance(p, self.summary.flags[team].base) <= 6000 * 6000
+                    && distance(p, self.summary.flags[team].base)
+                        <= distance(p, self.summary.flags[1 - team].base)
             });
         }
         candidates

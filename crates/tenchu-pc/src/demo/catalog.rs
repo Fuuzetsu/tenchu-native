@@ -197,10 +197,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
             ));
         }
         if matches!(c.feature, Feature::Multiplayer(_))
-            && (c.shot != Shot::Wide
-                || c.recording.is_some()
-                || c.frontend.is_some()
-                || c.randomizer.is_some())
+            && (c.shot != Shot::Wide || c.frontend.is_some() || c.randomizer.is_some())
         {
             return Err(format!(
                 "Multiplayer demo '{}' supplies its own shared scene",
@@ -240,7 +237,10 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
                 return Err(format!("Invalid randomizer shot in '{}'", c.id));
             }
         }
-        if c.recording.is_some() && (c.feature != Feature::Artwork || c.shot != Shot::Gameplay) {
+        if c.recording.is_some()
+            && !matches!(c.feature, Feature::Multiplayer(_))
+            && (c.feature != Feature::Artwork || c.shot != Shot::Gameplay)
+        {
             return Err(format!(
                 "Demo '{}' recordings require the artwork feature and gameplay shot",
                 c.id

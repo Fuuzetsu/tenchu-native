@@ -69,6 +69,7 @@ pub struct Player {
     pub randomized: Option<(crate::randomizer::Run, crate::randomizer::Plan)>,
     pub scene: Scene,
     inputs: Option<Vec<u16>>,
+    pub network: Option<crate::recording::network::Replay>,
     phase: u128,
     simulation_phase: u16,
     last_speed: u16,
@@ -216,6 +217,7 @@ impl Player {
             randomized: None,
             scene: Scene::default(),
             inputs: None,
+            network: None,
         }
     }
 
@@ -245,6 +247,7 @@ impl Player {
         library: Option<&crate::visuals::appearance::library::Library>,
     ) -> Result<(tenchu_core::game::Game, crate::session::Options)> {
         self.inputs = None;
+        self.network = None;
         self.randomized = None;
         if self.clip().randomizer.is_some() {
             return self.load_randomized(

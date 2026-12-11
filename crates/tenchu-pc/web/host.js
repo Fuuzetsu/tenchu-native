@@ -222,3 +222,57 @@ export function export_trial(bytes) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+let textDialog, textField, editedText = "", composingText = false;
+export function text_edit(value) {
+  if (!textDialog) {
+    textDialog = document.createElement("dialog");
+    textDialog.id = "native-text-editor";
+    textDialog.style.cssText = "color:#dee5ee;background:#171b21;border:1px solid #626975;border-radius:8px;padding:24px;width:min(560px,80vw);font:16px system-ui";
+    const title = document.createElement("label");
+    title.textContent = "Edit text";
+    title.htmlFor = "native-text-value";
+    textField = document.createElement("textarea");
+    textField.id = "native-text-value";
+    textField.rows = 4;
+    textField.style.cssText = "box-sizing:border-box;width:100%;margin:12px 0;padding:10px;font:inherit;color:inherit;background:#252c36;border:1px solid #626975;resize:vertical";
+    const actions = document.createElement("div");
+    const finish = accepted => {
+      editedText = JSON.stringify(accepted ? textField.value : null);
+      textDialog.close();
+      document.getElementById("game")?.focus();
+    };
+    for (const [label, accepted] of [["Apply", true], ["Cancel", false]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.type = "button";
+      button.style.cssText = "padding:8px 18px;margin-right:8px;font:inherit";
+      button.onclick = () => finish(accepted);
+      actions.append(button);
+    }
+    textField.addEventListener("compositionstart", () => { composingText = true; });
+    textField.addEventListener("compositionend", () => { composingText = false; });
+    textField.addEventListener("keydown", event => {
+      event.stopPropagation();
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing && !composingText) {
+        event.preventDefault(); finish(true);
+      }
+    });
+    textDialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      if (!composingText) finish(false);
+    });
+    textDialog.append(title, textField, actions);
+    document.body.append(textDialog);
+  }
+  textField.value = value;
+  composingText = false;
+  textDialog.showModal();
+  textField.focus();
+  textField.setSelectionRange(value.length, value.length);
+}
+export function text_result() {
+  const value = editedText;
+  editedText = "";
+  return value;
+}

@@ -104,8 +104,8 @@
   {
     "id": "network-flag",
     "title": "Steal the flag",
-    "description": "Carry it home. Teams, flag returns and shared scores.",
-    "seconds": 8,
+    "description": "Pick up the flag, steal it home. Hits drop it; water sends it to nearby ground.",
+    "seconds": 10,
     "mission": 1,
     "character": 0,
     "preset": 8,
@@ -137,12 +137,44 @@
     "id": "network-hill",
     "title": "Hold your ground",
     "description": "Solo or team king of the hill. Contest the zone to stop the score.",
-    "seconds": 7,
+    "seconds": 10,
     "mission": 1,
     "character": 0,
     "preset": 8,
     "feature": {
       "multiplayer": "hill"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2
+  },
+  {
+    "id": "network-sword-tag",
+    "title": "Tag with an edge",
+    "description": "Touch, sword hit or any damage. Choose the chase.",
+    "seconds": 8,
+    "mission": 1,
+    "character": 1,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "sword-tag"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2
+  },
+  {
+    "id": "network-escort",
+    "title": "Stay with the courier",
+    "description": "Escort together. Contest to halt the advance; defenders push it back.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "escort"
     },
     "shot": "wide",
     "hud": false,

@@ -18,7 +18,7 @@ pub struct Map {
     pub lines: Vec<Line>,
 }
 
-fn project(position: Position, placement: MapPlacement, math: &Math) -> [i16; 2] {
+pub fn project(position: Position, placement: MapPlacement, math: &Math) -> [i16; 2] {
     let [sin, cos] = math.pair(placement.rotation as i16);
     let divisor = placement.divisor.max(1);
     let x = position[0] / divisor;

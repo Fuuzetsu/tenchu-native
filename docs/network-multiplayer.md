@@ -54,7 +54,12 @@ the in-game Create lobby button waits for an explicit Start.
 - Switching focus away clears input without pausing the other players.
 - **Enter** opens room chat. Names, join/leave messages and chat remain available
   between missions. New arrivals receive the latest 48 entries; clients retain
-  up to 100 entries locally. Messages are limited to 240 characters.
+  up to 100 entries locally. Messages accept up to 1,024 UTF-8 bytes (ASCII uses
+  one byte; most CJK characters use three). The relay stamps UTC milliseconds;
+  every client displays local time. IME confirmation does not send a message.
+  Browser and Android text fields open a native editor; Apply returns text to
+  the room panel, then Send sends it. Chinese, Japanese and Korean glyphs are
+  bundled; arbitrary Unicode remains intact even for unavailable glyphs.
 - Any player can retry, advance a stage or return everyone to the lobby. **F5**
   also restarts the current mission. The creator has no special authority, so
   their departure does not end play or prevent further stage launches. The
@@ -95,15 +100,37 @@ also work. This is a gameplay mode, independent of graphical presets.
 | Deathmatch | Opponent kills give one point; suicides cost one. |
 | Team deathmatch | Red versus blue; team kills and suicides cost a point. |
 | Capture the flag | Carry the enemy flag to your base while your flag is home. Touch your dropped flag to return it; unattended flags return after 20 seconds. |
-| Tag | Touch another player to transfer It, with a two-second cooldown. Living runners earn one point per second; weapons do no damage. |
+| Tag | Choose touch, sword hit or any damaging hit (including projectiles) to transfer It, with a two-second cooldown. Living runners earn one point per second; players retain their health. |
 | King of the hill | An uncontested occupant earns one point per second. |
-| Team king of the hill | An uncontested team earns one point per second, regardless of occupant count. |
+| Team king of the hill | An uncontested team earns one point per second, regardless of occupant count. Both teams see both progress counters. |
+| Escort | Stay within 3,000 units of the courier to advance. Both teams present stops it; defenders alone reverse it at one-third speed. Delivery wins for the escorting team; timeout wins for defenders. |
 
-Team members choose Red or Blue in the lobby. Arena modes remove mission NPCs
-and use authored actor positions for spawns and objectives; these are adapted
-mission maps, not individually balanced arena layouts. Colored beacons, floor
-rings and edge labels mark flags, bases, the hill and It. NPC mission goals and
-cutscenes do not end arena rounds.
+Team members choose Red or Blue in the lobby. Arenas remove mission NPCs; escort
+adds a courier with no attack or body colliders, immune to damage, items and
+blocking. Two deterministic routes per stage follow connected, dry retail
+collision terrain, with headroom and step-height checks. Routes can be reversed;
+the escorting team is selectable. Escort always uses respawns.
+
+CTF flags use the original ten-tick pickup pose. Enemy damage knocks a flag loose;
+entering water drops it immediately on nearby dry ground. Select the carried flag
+with the usual item controls and use it to drop it intentionally. Unsafe drops
+recover at the nearest connected walkable terrain sample, refined to 25-unit
+spacing; they do not warp to the base. Normal friendly returns and the 20-second
+unattended return still apply. **Reset flags to bases** in the running CTF menu
+returns both flags, even if carried, without restarting or changing scores. This
+trusted-room safety action is available to every player and synchronized through
+the same rollback inputs.
+
+Flag bases are connected, at comparable elevation and have matched clear space;
+spawns are reachable on foot from each base. Retail maps remain asymmetric, so
+**Swap red / blue starting sides** supports a fairer rematch. Other arenas use
+authored actor positions. Beacons and screen-edge labels always identify flags
+and carriers. Mission goals and cutscenes do not end arena rounds.
+
+Enemy names and health have independent shared switches. Enemy labels require
+both the camera and local player's unobstructed view through stage geometry.
+Teammates remain labeled and have small names on the expanded map. CTF carrier
+beacons intentionally remain visible regardless of the enemy-label setting.
 
 Choose a score limit and optional time limit. **Respawns** restores a player and
 the starting loadout after the configured delay; spawn protection blocks attacks
@@ -114,7 +141,7 @@ dead player to follow living players (teammates in team modes); choose a view in
 the room panel. Spectators send neutral gameplay input. Original resurrection
 items can still prevent death if included in the loadout.
 
-CLI creators can use `--mode coop|deathmatch|team-deathmatch|ctf|tag|hill|team-hill`;
+CLI creators can use `--mode coop|deathmatch|team-deathmatch|ctf|tag|hill|team-hill|escort`;
 browser creators accept the same keys in `&mode=ctf`. The in-game panel exposes
 all match settings. Scores reset on retry or a new mission; chat and membership
 remain in the room.
@@ -225,3 +252,19 @@ its simulation still advances. This has not been established as a pre-existing
 issue. WebGPU, other browsers and mobile browser background throttling need
 separate verification. An OS may freeze a background process entirely; such a
 participant eventually disconnects, and the remaining clients continue.
+
+## Confirmed network recordings
+
+Set `TENCHU_NETWORK_RECORDING=/absolute/private/directory` on a desktop client to
+save up to five minutes of confirmed inputs per mission, with configuration,
+player names and state fingerprints. Files are replaced atomically at confirmed
+one-second checkpoints; speculative inputs are excluded. They contain no game
+assets.
+
+A demo catalog clip with a `multiplayer` feature and `wide` shot may reference
+one of these JSON files using `recording: {"path":"network-….json",
+"start_tick":300}`. The existing exporter replays and verifies recorded
+checkpoints before/during rendering. An incompatible simulation fails clearly.
+Use an authored camera path to show the shared action. Output is rendered at
+3840×2160/60 without depending on real-time capture speed; it is a replay of the
+network session, not evidence that a particular device rendered live at 60 fps.

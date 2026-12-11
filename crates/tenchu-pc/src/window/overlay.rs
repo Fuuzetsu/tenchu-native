@@ -12,6 +12,7 @@ mod studio_tests;
 pub(crate) struct Overlay {
     pub opaque: bool,
     pub dirty: bool,
+    ime_composing: bool,
     renderer: egui_wgpu::Renderer,
     state: egui_winit::State,
     context: egui::Context,
@@ -108,6 +109,7 @@ impl Overlay {
         Self {
             opaque: false,
             dirty: true,
+            ime_composing: false,
             renderer: overlay_renderer,
             state,
             context,
@@ -166,10 +168,20 @@ impl Overlay {
             false
         };
         #[cfg(target_arch = "wasm32")]
+        let edited = if let Some(events) = crate::web::text::events(&self.context) {
+            input.events.extend(events);
+            input.focused = true;
+            true
+        } else {
+            false
+        };
+        #[cfg(target_arch = "wasm32")]
         {
-            input
-                .events
-                .retain(|event| !matches!(event, egui::Event::Paste(_)));
+            if !edited {
+                input
+                    .events
+                    .retain(|event| !matches!(event, egui::Event::Paste(_)));
+            }
             let pasted = crate::web::clipboard_paste();
             if (self.editing() || extras.studio.as_ref().is_some_and(|(s, _, _)| s.open))
                 && !pasted.is_empty()
@@ -179,6 +191,7 @@ impl Overlay {
                     .push(egui::Event::Paste(pasted.replace("\r\n", "\n")));
             }
         }
+        filter_ime_keys(&mut input.events, &mut self.ime_composing);
         if let Some(time) = extras.video_time {
             self.context.set_zoom_factor(3.0);
             self.context.style_mut(|s| s.animation_time = 0.0);
@@ -408,10 +421,11 @@ impl Overlay {
             }
         }
         let platform_output = output.platform_output;
-        #[cfg(target_os = "android")]
+        #[cfg(any(target_os = "android", target_arch = "wasm32"))]
         let platform_output = {
             let mut output = platform_output;
             if edited {
+                #[cfg(target_os = "android")]
                 self.context.memory_mut(|m| {
                     if let Some(id) = m.focused() {
                         m.surrender_focus(id);
@@ -419,7 +433,10 @@ impl Overlay {
                 });
                 output.ime = None;
             }
+            #[cfg(target_os = "android")]
             crate::android::platform_output(&self.context, &mut output);
+            #[cfg(target_arch = "wasm32")]
+            crate::web::text::output(&self.context, &mut output);
             output
         };
         self.state.handle_platform_output(window, platform_output);
@@ -864,5 +881,91 @@ impl super::Application {
         }
         self.sync_pause();
         self.update_view();
+    }
+}
+
+// An IME confirmation key commits composition; it is not a second UI action.
+fn filter_ime_keys(events: &mut Vec<egui::Event>, composing: &mut bool) {
+    let mut consume = *composing;
+    for event in events.iter() {
+        if let egui::Event::Ime(ime) = event {
+            match ime {
+                egui::ImeEvent::Preedit(text) => {
+                    *composing = !text.is_empty();
+                    consume |= *composing;
+                }
+                egui::ImeEvent::Commit(_) => {
+                    consume = true;
+                    *composing = false;
+                }
+                egui::ImeEvent::Disabled => *composing = false,
+                _ => {}
+            }
+        }
+    }
+    if consume {
+        events.retain(|event| {
+            !matches!(
+                event,
+                egui::Event::Key {
+                    key: egui::Key::Enter | egui::Key::Escape | egui::Key::Tab,
+                    ..
+                }
+            ) && !matches!(event, egui::Event::Text(text) if text == "\n" || text == "\r")
+        });
+    }
+}
+
+#[cfg(test)]
+mod ime_tests {
+    use super::*;
+    #[test]
+    fn composition_confirmation_does_not_send_chat_or_drop_the_text() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("chat-ime-regression");
+        let mut text = String::new();
+        let mut composing = false;
+        let key = || egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let frames = [
+            vec![],
+            vec![
+                egui::Event::Ime(egui::ImeEvent::Enabled),
+                egui::Event::Ime(egui::ImeEvent::Preedit("にんじゃ".into())),
+            ],
+            vec![
+                egui::Event::Ime(egui::ImeEvent::Commit("忍者🥷".into())),
+                key(),
+            ],
+            vec![key()],
+        ];
+        for (frame, mut events) in frames.into_iter().enumerate() {
+            filter_ime_keys(&mut events, &mut composing);
+            let mut sent = false;
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let response = ui.add(egui::TextEdit::singleline(&mut text).id(id));
+                        if frame == 0 {
+                            response.request_focus();
+                        }
+                        sent =
+                            response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    });
+                },
+            );
+            assert_eq!(sent, frame == 3);
+        }
+        assert_eq!(text, "忍者🥷");
     }
 }

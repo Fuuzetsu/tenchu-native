@@ -11,6 +11,8 @@ pub struct Overlay {
 
 pub enum Anchor {
     Projected([f32; 2]),
+    SmallProjected([f32; 2]),
+    Progress { at: [f32; 2], fraction: f32 },
     TopLeft([f32; 2]),
     BottomLeft([f32; 2]),
 }
@@ -209,7 +211,9 @@ pub fn paint_labels(ctx: &egui::Context, labels: &[crate::debug::Label]) {
     let painter = ctx.layer_painter(egui::LayerId::background());
     for Label(anchor, text, color) in labels {
         let origin = match *anchor {
-            Anchor::Projected([x, y]) => {
+            Anchor::Projected([x, y])
+            | Anchor::SmallProjected([x, y])
+            | Anchor::Progress { at: [x, y], .. } => {
                 screen.min + egui::vec2(x * screen.width(), y * screen.height())
             }
             Anchor::TopLeft([x, y]) => screen.min + egui::vec2(x, y),
@@ -217,7 +221,25 @@ pub fn paint_labels(ctx: &egui::Context, labels: &[crate::debug::Label]) {
         };
         let color = color.map(|v| (v * 255.0).clamp(0.0, 255.0) as u8);
         let color = egui::Color32::from_rgb(color[0], color[1], color[2]);
-        let text = painter.layout_no_wrap(text.clone(), egui::FontId::monospace(15.0), color);
+        let size = if matches!(anchor, Anchor::SmallProjected(_)) {
+            11.0
+        } else {
+            15.0
+        };
+        let text = painter.layout_no_wrap(text.clone(), egui::FontId::proportional(size), color);
+        if let Anchor::Progress { fraction, .. } = anchor {
+            let bar =
+                egui::Rect::from_min_size(origin - egui::vec2(0.0, 9.0), egui::vec2(180.0, 6.0));
+            painter.rect_filled(bar, 2.0, egui::Color32::from_black_alpha(200));
+            painter.rect_filled(
+                egui::Rect::from_min_size(
+                    bar.min,
+                    egui::vec2(bar.width() * fraction.clamp(0.0, 1.0), bar.height()),
+                ),
+                2.0,
+                color,
+            );
+        }
         let origin = egui::pos2(
             origin.x.min(screen.right() - text.size().x - 5.0).max(5.0),
             origin.y,

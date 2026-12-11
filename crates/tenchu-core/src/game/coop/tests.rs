@@ -90,7 +90,9 @@ fn player_body_collision_switch_covers_every_mode_and_team() {
             if mode == Mode::CaptureTheFlag {
                 let state = &mut game.roster.arena.as_mut().unwrap().summary;
                 state.flags[1].position = Position::ZERO;
-                game.step_coop(&[Command::default(); 3]).unwrap();
+                for _ in 0..12 {
+                    game.step_coop(&[Command::default(); 3]).unwrap();
+                }
                 assert!(
                     game.roster.arena.as_ref().unwrap().summary.flags[1]
                         .carrier

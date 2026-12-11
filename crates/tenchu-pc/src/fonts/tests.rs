@@ -586,3 +586,19 @@ fn localized_captions_change_only_presentation_and_render_at_720p_and_4k() {
         .unwrap();
     }
 }
+
+#[test]
+fn multiplayer_font_has_common_cjk_names() {
+    let ctx = egui::Context::default();
+    install(&ctx);
+    let _ = ctx.run(Default::default(), |ctx| {
+        for family in [
+            FontFamily::Proportional,
+            FontFamily::Monospace,
+            super::family(),
+        ] {
+            let id = FontId::new(16.0, family);
+            assert!(ctx.fonts(|fonts| fonts.has_glyphs(&id, "忍者 你好繁體中文 안녕하세요 カゲ")));
+        }
+    });
+}

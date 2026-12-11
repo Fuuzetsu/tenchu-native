@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add an exportable multiplayer showcase catalog with staged four-player co-op,
+  team combat, flag capture, tag and hill control, using the game renderer and BGM.
+- Clarify the shared player body collision toggle: disabling it lets teammates
+  and opponents pass through each other in every mode, independently of damage
+  and objective touches.
 - Add network deathmatch, team deathmatch, capture the flag, tag, king of the hill
   and team king of the hill. Choose a mission and mode in the lobby or switch
   the group directly from the current mission. Add teams, score/time limits,

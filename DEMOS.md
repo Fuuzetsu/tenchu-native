@@ -1,5 +1,25 @@
 # Native feature showcase
 
+## Multiplayer scenes
+
+The multiplayer catalog stages four ninjas in co-op combat, team deathmatch,
+capture the flag, tag and team king of the hill, using the real shared-world
+controllers, combat and scoring. It uses Modern High; Original is unchanged.
+These are feature demonstrations, not network transport or ordinary-play parity
+recordings. The separate network checks are in [network multiplayer](docs/network-multiplayer.md).
+Bases and starting positions are staged close together to show objectives within
+a short clip. No player preferences or campaign saves are changed.
+
+```sh
+./dev.sh cargo run --release -- demo '/path/to/game.cue' \
+  --catalog crates/tenchu-pc/data/multiplayer-demos.json
+./dev.sh cargo run --release -- demo '/path/to/game.cue' \
+  --catalog crates/tenchu-pc/data/multiplayer-demos.json \
+  --clean --video "$HOME/Videos/multiplayer-scenes.mp4" --sound
+```
+
+## General showcase
+
 Run the full sequence using your own disc:
 
 ```sh

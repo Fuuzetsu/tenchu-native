@@ -54,6 +54,55 @@ fn arena(count: usize) -> Game {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; body collision is independent of teams and objective rules"]
+fn player_body_collision_switch_covers_every_mode_and_team() {
+    use crate::game::arena::{Mode, Settings};
+    for mode in Mode::ALL {
+        for enabled in [false, true] {
+            let mut game = arena(3);
+            game.configure_arena(Settings {
+                mode,
+                protection_seconds: 0,
+                ..Default::default()
+            })
+            .unwrap();
+            game.roster.coop_rules.as_mut().unwrap().player_collision = enabled;
+            let bodies: Vec<_> = (0..3)
+                .map(|slot| {
+                    let id = game.player_actor(slot).unwrap();
+                    game.select_coop_player(slot).unwrap();
+                    game.teleport_player(Position::ZERO, true).unwrap();
+                    game.scene.models[game.roster.get(id).parts[0]]
+                        .conflict
+                        .unwrap()
+                })
+                .collect();
+            game.collision.compute(&mut game.scene).unwrap();
+            for &other in &bodies[1..] {
+                assert_ne!(game.collision.slots[bodies[0]].results[other], 0);
+            }
+            game.filter_coop_contacts();
+            for &other in &bodies[1..] {
+                for (a, b) in [(bodies[0], other), (other, bodies[0])] {
+                    assert_eq!(game.collision.slots[a].results[b] != 0, enabled, "{mode:?}");
+                }
+            }
+            if mode == Mode::CaptureTheFlag {
+                let state = &mut game.roster.arena.as_mut().unwrap().summary;
+                state.flags[1].position = Position::ZERO;
+                game.step_coop(&[Command::default(); 3]).unwrap();
+                assert!(
+                    game.roster.arena.as_ref().unwrap().summary.flags[1]
+                        .carrier
+                        .is_some(),
+                    "body collision must not disable flag pickup"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC; shared mission optional-mode fixture"]
 fn four_and_eight_players_have_independent_controls_and_views() {
     for count in [4, 8] {

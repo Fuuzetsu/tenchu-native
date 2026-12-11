@@ -403,6 +403,11 @@ impl Application {
             }
             Shot::Cinematic | Shot::Gameplay => {}
         }
+        if let Feature::Multiplayer(feature) = clip.feature {
+            demo::multiplayer::setup(&mut game, &mut scene, feature)?;
+            demo::framing::unobstructed_area(&mut scene, &geometry, 1800.0);
+            self.debug.god_mode = false;
+        }
         if clip.feature == Feature::Bleeding {
             bleeding::setup(&mut game, &mut scene)?;
             demo::framing::unobstructed_area(&mut scene, &geometry, 1600.0);
@@ -455,7 +460,7 @@ impl Application {
             self.debug.light = Some(scene.target + Vec3::new(-2000.0, -2500.0, -2000.0));
             self.settings.graphics.lighting.ambient = 65;
         }
-        if clip.randomizer.is_some() {
+        if clip.randomizer.is_some() || matches!(clip.feature, Feature::Multiplayer(_)) {
             let camera = debug::camera::Camera {
                 position: Vec3::ZERO,
                 yaw: scene.yaw,
@@ -692,7 +697,24 @@ impl Application {
                 }
                 let scene = &mut self.demo.as_mut().unwrap().scene;
                 scene.previous_player = scene.current_player;
-                let running = self.game_tick(buttons);
+                let running = if let Feature::Multiplayer(feature) = feature {
+                    let player = self.demo.as_ref().unwrap();
+                    let result = demo::multiplayer::advance(
+                        &mut self.campaign.game,
+                        &player.scene,
+                        feature,
+                        first + index as u64,
+                    );
+                    match result {
+                        Ok(()) => self.present_game_tick(),
+                        Err(error) => {
+                            self.pause_error(error);
+                            false
+                        }
+                    }
+                } else {
+                    self.game_tick(buttons)
+                };
                 self.demo.as_mut().unwrap().scene.current_player = Vec3::from(
                     self.campaign
                         .game

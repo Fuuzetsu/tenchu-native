@@ -1,5 +1,6 @@
 mod catalog;
 pub mod framing;
+pub mod multiplayer;
 pub mod overlay;
 mod presentation;
 mod randomized;
@@ -277,7 +278,10 @@ impl Player {
         } else {
             options.load(assets)?
         };
-        if self.clip().feature != Feature::Cinematics {
+        if !matches!(
+            self.clip().feature,
+            Feature::Cinematics | Feature::Multiplayer(_)
+        ) {
             game.events = Default::default();
             for _ in 0..30 {
                 game.step(0)?;

@@ -217,7 +217,11 @@ impl Application {
         if let Some(view) = &mut self.view {
             view.update(view::Frame {
                 campaign: &self.campaign,
-                network_names: &self.multiplayer.names,
+                network_names: self
+                    .demo
+                    .as_ref()
+                    .filter(|d| matches!(d.clip().feature, crate::demo::Feature::Multiplayer(_)))
+                    .map_or(&self.multiplayer.names, |d| &d.scene.names),
                 network_summary: &self.multiplayer.summary,
                 network_local: self.multiplayer.local,
                 network_feed: &self.multiplayer.feed,

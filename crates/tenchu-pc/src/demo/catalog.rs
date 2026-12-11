@@ -5,6 +5,7 @@ use tenchu_assets::Result;
 #[serde(rename_all = "kebab-case")]
 pub enum Feature {
     Randomizer,
+    Multiplayer(super::multiplayer::Feature),
     Studio(super::studio::Feature),
     Remake(super::remake::Feature),
     Presets,
@@ -192,6 +193,17 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
         {
             return Err(format!(
                 "Studio demo '{}' supplies its own scene and camera",
+                c.id
+            ));
+        }
+        if matches!(c.feature, Feature::Multiplayer(_))
+            && (c.shot != Shot::Wide
+                || c.recording.is_some()
+                || c.frontend.is_some()
+                || c.randomizer.is_some())
+        {
+            return Err(format!(
+                "Multiplayer demo '{}' supplies its own shared scene",
                 c.id
             ));
         }

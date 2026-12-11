@@ -17,6 +17,7 @@ pub struct Scene {
     pub current_player: Vec3,
     pub bodies: Vec<(String, String)>,
     pub samples: Vec<u32>,
+    pub names: Vec<String>,
 }
 
 impl Default for Scene {
@@ -32,6 +33,7 @@ impl Default for Scene {
             current_player: Vec3::ZERO,
             bodies: vec![(String::new(), "Original".into())],
             samples: vec![1],
+            names: Vec::new(),
         }
     }
 }
@@ -126,6 +128,7 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
         | Feature::UnarmedKills
         | Feature::UnarmedAttacks => target.y += 700.0,
         Feature::HeroModels | Feature::RikimaruSheath => camera.yaw += p * 1.6,
+        Feature::Multiplayer(_) => camera.yaw += (p - 0.5) * 0.12,
         Feature::Randomizer if player.clip().shot != Shot::Guard => {
             camera.yaw += (p - 0.5) * 0.25;
         }
@@ -163,6 +166,9 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
     }
     match player.clip().feature {
         Feature::Randomizer | Feature::Studio(_) => {}
+        Feature::Multiplayer(feature) => {
+            debug.photo_mode = feature == super::multiplayer::Feature::Squad;
+        }
         Feature::ShopLighting => {
             g.shop_lighting = p >= 0.12;
             g.sky.enabled = true;
@@ -863,6 +869,7 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
     let on = |yes| if yes { "On" } else { "Off" };
     match player.clip().feature {
         Feature::Studio(feature) => text(feature.readout().into()),
+        Feature::Multiplayer(_) => text("Staged multiplayer gameplay · original movement and combat".into()),
         Feature::Randomizer => {
             let (run, plan) = player.randomized.as_ref().unwrap();
             let body = plan

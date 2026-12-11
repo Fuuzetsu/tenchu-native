@@ -70,7 +70,11 @@ Campaign cinematics and persistent unlock/save progression are omitted. There is
 no automatic co-op respawn; retry or advance the stage to restore the team.
 
 Melee, projectiles, explosives and status effects each have a separate teammate
-friendly-fire switch, off by default. Self damage and player body collision are
+friendly-fire switch, off by default. The **Player body collision (all teams)**
+checkbox is independent of damage: turn it off to prevent players blocking one
+another, including opponents in CTF and other arenas. Flag pickups, tag touches,
+hill occupancy, terrain collision and weapon damage retain their own rules.
+Self damage and player body collision are
 separate switches, on by default. The supported gameplay settings, equipment,
 seed and timing configuration are shared and frozen for each mission. Use **Use
 my gameplay settings** in the lobby to copy your device's supported rules.

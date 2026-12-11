@@ -1,0 +1,152 @@
+[
+  {
+    "id": "network-squad",
+    "title": "Never infiltrate alone",
+    "description": "Four ninjas, one shared world.",
+    "seconds": 6,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "squad"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2,
+    "camera": {
+      "eye": [
+        -12445,
+        -2800,
+        -37795
+      ],
+      "end_eye": [
+        -13445,
+        -2400,
+        -38695
+      ],
+      "target": [
+        -19945,
+        -800,
+        -38495
+      ],
+      "fov": 55
+    }
+  },
+  {
+    "id": "network-coop",
+    "title": "Take the mission together",
+    "description": "Shared enemies and objectives. Advance from one mission to the next as a group.",
+    "seconds": 9,
+    "mission": 1,
+    "character": 1,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "coop"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2,
+    "camera": {
+      "eye": [
+        -19645,
+        -3000,
+        -44995
+      ],
+      "end_eye": [
+        -20445,
+        -2700,
+        -44495
+      ],
+      "target": [
+        -19945,
+        -800,
+        -38495
+      ],
+      "fov": 55
+    }
+  },
+  {
+    "id": "network-duel",
+    "title": "Friends become rivals",
+    "description": "Deathmatch and team deathmatch, with respawns or elimination and spectating.",
+    "seconds": 8,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "duel"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2,
+    "camera": {
+      "eye": [
+        -28445,
+        -4000,
+        -39995
+      ],
+      "end_eye": [
+        -27445,
+        -3500,
+        -39495
+      ],
+      "target": [
+        -19945,
+        -800,
+        -38495
+      ],
+      "fov": 55
+    }
+  },
+  {
+    "id": "network-flag",
+    "title": "Steal the flag",
+    "description": "Carry it home. Teams, flag returns and shared scores.",
+    "seconds": 8,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "flag"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2
+  },
+  {
+    "id": "network-tag",
+    "title": "You are it",
+    "description": "Chase, touch, escape. Tag without weapon damage.",
+    "seconds": 6,
+    "mission": 1,
+    "character": 1,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "tag"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2
+  },
+  {
+    "id": "network-hill",
+    "title": "Hold your ground",
+    "description": "Solo or team king of the hill. Contest the zone to stop the score.",
+    "seconds": 7,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": {
+      "multiplayer": "hill"
+    },
+    "shot": "wide",
+    "hud": false,
+    "sharp_text": true,
+    "music": 2
+  }
+]

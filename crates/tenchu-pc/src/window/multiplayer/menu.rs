@@ -241,8 +241,11 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
         ui.checkbox(&mut c.coop.explosives, "Teammate explosives and fire damage");
         ui.checkbox(&mut c.coop.effects, "Teammate caltrops, smoke and sleeping gas");
         ui.checkbox(&mut c.coop.self_damage, "Self damage from your own items");
-        ui.checkbox(&mut c.coop.player_collision, "Players collide with each other");
         ui.weak("Applies to teammates in co-op and team modes. Opponents can damage each other. Tag disables weapon damage.");
+        ui.separator();
+        ui.checkbox(&mut c.coop.player_collision, "Player body collision (all teams)")
+            .on_hover_text("Turn off to let all players pass through one another, including opponents. Weapon damage and objective touches are separate rules.");
+        ui.weak("Disable body collision to prevent blocking. Applies to every player in every mode; flag pickups and tag touches still work.");
     });
     ui.collapsing("Gameplay rules (shared)", |ui| {
         let s = &mut c.simulation;

@@ -5,6 +5,20 @@ fn player(args: &[&str]) -> Player {
 }
 
 #[test]
+fn multiplayer_showcase_catalog_requires_shared_scenes() {
+    let bytes = include_bytes!("../../data/multiplayer-demos.json");
+    let clips = catalog::parse(bytes).unwrap();
+    assert!(
+        clips
+            .iter()
+            .all(|c| matches!(c.feature, Feature::Multiplayer(_)))
+    );
+    let mut invalid: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    invalid[0]["shot"] = serde_json::json!("player");
+    assert!(catalog::parse(&serde_json::to_vec(&invalid).unwrap()).is_err());
+}
+
+#[test]
 fn timeline_and_speed_changes_do_not_depend_on_display_cadence() {
     for id in [
         "moon",

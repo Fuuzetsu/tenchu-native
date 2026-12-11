@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.45.0 — 2026-12-11
+
 - Restore Rikimaru and Ayame's original grave backgrounds and localized title on
   the T1 game-over screen, with immediate retry/menu controls. Optional HD grave
   paintings are available in artwork-v5; Original retains the disc artwork.

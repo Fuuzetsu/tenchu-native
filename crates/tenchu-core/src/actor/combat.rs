@@ -588,7 +588,9 @@ impl Actor {
             }
             MOT_ATTACK_STEALTH_BACK..=MOT_ATTACK_STEALTH_SIDE_AYAME => {
                 if self.motion.count == 1 {
-                    world.intelligence.action_halt = crate::ai::Halt::Active;
+                    if world.combat.executions.attacker != Some(self.id) {
+                        world.intelligence.action_halt = crate::ai::Halt::Active;
+                    }
                     ctx.camera.set_mode(
                         crate::camera::Mode::Critical,
                         self,

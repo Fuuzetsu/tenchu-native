@@ -13,7 +13,9 @@ impl Actor {
                 return Ok(Some((MOT_DEAD, true)));
             }
             self.clear_attack(ctx, 3)?;
-            world.intelligence.action_halt = crate::ai::Halt::Active;
+            if world.combat.executions.attacker != Some(self.id) {
+                world.intelligence.action_halt = crate::ai::Halt::Active;
+            }
             ctx.camera.set_mode(
                 crate::camera::Mode::Critical,
                 self,
@@ -227,8 +229,9 @@ impl Actor {
             }
             Some(effect @ (StealthEffect::HoldWeapon | StealthEffect::ReleaseWeapon)) => {
                 let hold = effect == StealthEffect::HoldWeapon;
-                let hold = if (MOT_DEAD_ENEMY_T2 + 8..=MOT_DEAD_ENEMY_T2_LAST)
+                let hold = if (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST)
                     .contains(&self.motion.action)
+                    && stealth::enemy_pair(self.motion.action - MOT_DEAD_ENEMY_T2).0 == 2
                 {
                     !hold
                 } else {

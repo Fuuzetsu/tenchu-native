@@ -21,7 +21,7 @@ const FOCUS: i16 = 0x27;
 pub struct Imported {
     pub motions: Vec<MotionRegistration>,
     pub clips: Vec<Clip>,
-    pub events: [Vec<StealthEvent>; 4],
+    pub events: [Vec<StealthEvent>; 7],
     pub sound: Arc<VoiceSet>,
 }
 
@@ -47,8 +47,13 @@ pub(crate) fn events(
     mission: &tenchu_assets::stage::MissionAssets,
     action: i16,
 ) -> Option<&[DeathEvent]> {
-    let index = if (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&action) {
-        TABLES + (action - MOT_DEAD_IMPORTED_FRONT) as usize
+    let index = if (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LAST).contains(&action) {
+        let style = (action - MOT_DEAD_IMPORTED_FRONT) as usize;
+        if style < 4 {
+            TABLES + style
+        } else {
+            TABLES + 4 + 21 + style - 4
+        }
     } else if (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action) {
         TABLES + 4 + (action - MOT_DEAD_ENEMY_T2) as usize
     } else {
@@ -75,18 +80,35 @@ pub(crate) fn effect(event: &DeathEvent) -> Result<StealthEffect> {
 }
 
 pub(crate) fn attack(action: i16) -> bool {
-    (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&action)
+    (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LAST).contains(&action)
         || (MOT_ATTACK_ENEMY_T2..=MOT_ATTACK_ENEMY_T2_LAST).contains(&action)
 }
 
 pub(crate) fn death(action: i16) -> bool {
-    (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&action)
+    (MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LAST).contains(&action)
         || (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action)
+}
+
+// The first four pairs retain their v0.43 action IDs; extra pairs follow them.
+pub fn enemy_offset(hero: i16, style: i16) -> i16 {
+    if style < 4 {
+        hero * 4 + style
+    } else {
+        12 + hero * 3 + style - 4
+    }
+}
+
+pub(crate) fn enemy_pair(offset: i16) -> (i16, i16) {
+    if offset < 12 {
+        (offset / 4, offset % 4)
+    } else {
+        ((offset - 12) / 3, 4 + (offset - 12) % 3)
+    }
 }
 
 pub(crate) fn sound(action: i16, cue: i16) -> i16 {
     let bank = if (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&action) {
-        (action - MOT_DEAD_ENEMY_T2) / 4 + 1
+        enemy_pair(action - MOT_DEAD_ENEMY_T2).0 + 1
     } else {
         0
     };
@@ -104,12 +126,19 @@ pub(crate) fn install_events(
     hero: Option<i16>,
 ) {
     let bank = hero.map_or(0, |hero| hero + 1);
-    let start = TABLES + bank as usize * 4;
-    if mission.death_events.len() < start + 4 {
-        mission.death_events.resize_with(start + 4, Vec::new);
-    }
-    for (index, events) in source.events.iter().enumerate() {
-        mission.death_events[start + index] = events.iter().copied().map(stored).collect();
+    for (style, events) in source.events.iter().enumerate() {
+        // Keep the four original registrations/event slots stable for existing saves.
+        let index = if let Some(hero) = hero {
+            TABLES + 4 + enemy_offset(hero, style as i16) as usize
+        } else if style < 4 {
+            TABLES + style
+        } else {
+            TABLES + 4 + 21 + style - 4
+        };
+        if mission.death_events.len() <= index {
+            mission.death_events.resize_with(index + 1, Vec::new);
+        }
+        mission.death_events[index] = events.iter().copied().map(stored).collect();
     }
     Arc::make_mut(&mut mission.moveset_voices)
         .insert(sound_bank(SOUND_EVENT | bank << 8), source.sound.clone());
@@ -117,7 +146,7 @@ pub(crate) fn install_events(
 
 impl Game {
     pub fn imported_kill_active(&self) -> bool {
-        (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+        (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LAST)
             .contains(&self.player().motion.action)
             || self.roster.order.iter().any(|&id| {
                 let actor = self.roster.get(id);
@@ -138,7 +167,15 @@ impl Game {
                     .find(|m| m.action == MOT_ATTACK_IMPORTED_FRONT)
             })
             .map(|m| m.clip);
-        if current == desired {
+        if current == desired
+            && source.is_none_or(|source| {
+                source.motions.iter().all(|new| {
+                    motions
+                        .iter()
+                        .any(|old| old.action == new.action && old.clip == new.clip)
+                })
+            })
+        {
             return Ok(false);
         }
         if self.cinematic.active
@@ -164,8 +201,8 @@ impl Game {
         }
         let motions = &mut self.mission.characters[index].motions;
         motions.retain(|m| {
-            !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT).contains(&m.action)
-                && !(MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LEFT).contains(&m.action)
+            !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LAST).contains(&m.action)
+                && !(MOT_DEAD_IMPORTED_FRONT..=MOT_DEAD_IMPORTED_LAST).contains(&m.action)
         });
         if let Some(source) = source {
             motions.extend(source.motions.iter().cloned());
@@ -181,7 +218,7 @@ impl Game {
     }
 
     pub(crate) fn imported_kill_focus(&self) -> Option<usize> {
-        if !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+        if !(MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LAST)
             .contains(&self.player().motion.action)
         {
             return None;

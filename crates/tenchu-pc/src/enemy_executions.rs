@@ -37,10 +37,11 @@ pub fn configure(
             let hero = settings.animations.hero(family).unwrap();
             game.mission.characters.iter().any(|c| {
                 self::family(c.kind) == Some(family)
-                    && !c
-                        .motions
-                        .iter()
-                        .any(|m| m.action == MOT_ATTACK_ENEMY_T2 + hero * 4)
+                    && !c.motions.iter().any(|m| {
+                        m.action
+                            == MOT_ATTACK_ENEMY_T2
+                                + tenchu_core::game::moveset::stealth::enemy_offset(hero, 6)
+                    })
             })
         })
     {

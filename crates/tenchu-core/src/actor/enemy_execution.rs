@@ -105,7 +105,7 @@ impl Actor {
         }
         let imported = settings.animations.hero(family);
         let actions = if settings.variants {
-            if imported.is_some() { 4 } else { 3 }
+            if imported.is_some() { 7 } else { 3 }
         } else {
             1
         };
@@ -113,8 +113,8 @@ impl Actor {
             if let Some(hero) = imported {
                 let style = if settings.variants { variant } else { 1 };
                 (
-                    MOT_ATTACK_ENEMY_T2 + hero * 4 + style,
-                    MOT_DEAD_ENEMY_T2 + hero * 4 + style,
+                    MOT_ATTACK_ENEMY_T2 + crate::game::moveset::stealth::enemy_offset(hero, style),
+                    MOT_DEAD_ENEMY_T2 + crate::game::moveset::stealth::enemy_offset(hero, style),
                 )
             } else {
                 (
@@ -173,6 +173,7 @@ impl Actor {
         victim.enter_definition(ctx, definition, death, true, None);
         victim.play_pose(ctx)?;
         ctx.collision.remove(ctx.scene, victim.parts[0]);
+        world.intelligence.action_halt = crate::ai::Halt::StageEnd;
         world.combat.executions.attacker = Some(self.id);
         world.combat.executions.death_voice = false;
         Ok(Some((attack, true)))
@@ -196,6 +197,26 @@ impl Actor {
         world: &mut ActionContext,
     ) -> Result<()> {
         if !self.execution_voice(ctx, world) {
+            return Ok(());
+        }
+        let rear = matches!(
+            self.motion.action,
+            MOT_DEAD_STEALTH_BACK | MOT_DEAD_STEALTH_BACK_AYAME
+        ) || (MOT_DEAD_ENEMY_T2..=MOT_DEAD_ENEMY_T2_LAST).contains(&self.motion.action)
+            && crate::game::moveset::stealth::enemy_pair(self.motion.action - MOT_DEAD_ENEMY_T2).1
+                == 1;
+        if !rear
+            || world
+                .combat
+                .executions
+                .attacker
+                .is_none_or(|id| family(world.roster.get(id).kind).is_none())
+        {
+            return Ok(());
+        }
+        let attacker = world.roster.get(world.combat.executions.attacker.unwrap());
+        if attacker.kind == 0x61 {
+            // ONIKERAI carries a naginata, despite sharing the male execution family.
             return Ok(());
         }
         let chance = world.combat.executions.settings.decapitation;

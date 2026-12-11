@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Stop guards fighting the dead player during optional enemy executions, including
+  long T2 pairs; retain the death halt through completion and interruption.
+- Include all seven T2 enemy execution pairs per hero in **All animations**,
+  including falling, crouching and drawing/back-to-back kills. Existing saves
+  retain their original direction-pair registrations and sound/event tables.
+- Limit enemy execution decapitation to rear animations. The polearm-wielding
+  ONIKERAI retains its executions but cannot decapitate the player with them.
+  Clarify the separate ordinary combat-death dismemberment controls, and prevent
+  that option from severing parts after an interrupted execution.
+
 - Avoid a reproduced Mali Vulkan shader-compiler crash when preparing alpha
   effects, preserving texture cutouts and Original HD blood coverage. The
   separate startup failure reported on Mali-G76 r26 still needs a phone retest.

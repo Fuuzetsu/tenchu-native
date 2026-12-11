@@ -118,7 +118,7 @@ fn imported_enemy_execution_pairs() {
             } {
                 let (game, enemy) = ready(&assets, hero, kind);
                 let ready = serde_json::to_vec(&game).unwrap();
-                for style in 0..4 {
+                for style in 0..7 {
                     let mut game: Game = serde_json::from_slice(&ready).unwrap();
                     executions::install_imported(&mut game.mission, source, source_hero).unwrap();
                     // Installing the player's other source must not replace the enemy's events/audio.
@@ -137,7 +137,7 @@ fn imported_enemy_execution_pairs() {
                         ..Default::default()
                     };
                     let seed = (0..1000)
-                        .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 4 == style)
+                        .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 7 == style)
                         .unwrap();
                     game.random = tenchu_core::random::Random::new(seed);
                     let kills = game.statistics.criticals;
@@ -153,11 +153,19 @@ fn imported_enemy_execution_pairs() {
                     assert_eq!(game.combat.executions.attacker, Some(enemy));
                     assert_eq!(
                         game.roster.get(enemy).motion.action,
-                        MOT_ATTACK_ENEMY_T2 + source_hero * 4 + style as i16
+                        MOT_ATTACK_ENEMY_T2
+                            + tenchu_core::game::moveset::stealth::enemy_offset(
+                                source_hero,
+                                style as i16
+                            )
                     );
                     assert_eq!(
                         game.player().motion.action,
-                        MOT_DEAD_ENEMY_T2 + source_hero * 4 + style as i16
+                        MOT_DEAD_ENEMY_T2
+                            + tenchu_core::game::moveset::stealth::enemy_offset(
+                                source_hero,
+                                style as i16
+                            )
                     );
                     assert_eq!(game.player().health, 0);
                     let mut screams = 0;
@@ -208,9 +216,16 @@ fn imported_enemy_execution_pairs() {
                     assert_eq!(game.combat.executions.attacker, None);
                     assert_eq!(
                         game.intelligence.action_halt,
-                        tenchu_core::ai::Halt::Running
+                        tenchu_core::ai::Halt::StageEnd
                     );
                     assert!(game.player().motion.loops < 0);
+                    let mut expected_slots: [_; 5] = slots.clone().try_into().unwrap();
+                    if game.roster.get(enemy).attribute & ATTR_WEAPON_DRAWN == 0 {
+                        tenchu_assets::weapon::Draw::gaisen(
+                            game.mission.characters[game.roster.get(enemy).definition].weapon,
+                        )
+                        .swap(&mut expected_slots);
+                    }
                     assert_eq!(
                         game.roster
                             .get(enemy)
@@ -218,7 +233,8 @@ fn imported_enemy_execution_pairs() {
                             .iter()
                             .map(|slot| slot.as_ref().map(|w| (w.kind, w.model)))
                             .collect::<Vec<_>>(),
-                        slots
+                        expected_slots,
+                        "{hero}/{source_hero}/{style}/{kind:x}"
                     );
                     let attacker = game.roster.get(enemy);
                     assert!(
@@ -231,7 +247,7 @@ fn imported_enemy_execution_pairs() {
                     );
                     assert_eq!(
                         game.player().severed.as_ref().map(|s| s.index),
-                        (hero == 1).then_some(2)
+                        (hero == 1 && style == 1 && kind != 0x61).then_some(2)
                     );
                     let mut restored: Game = serde_json::from_slice(&checkpoint.unwrap()).unwrap();
                     for _ in 46..400 {
@@ -263,7 +279,7 @@ fn imported_enemy_execution_interrupts_frozen_root() {
         ..Default::default()
     };
     let seed = (0..1000)
-        .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 4 == 2)
+        .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 7 == 2)
         .unwrap();
     game.random = tenchu_core::random::Random::new(seed);
     let weapons = slots(&game, enemy);
@@ -285,7 +301,7 @@ fn imported_enemy_execution_interrupts_frozen_root() {
     assert_ne!(game.player().motion.mask & 1, 0);
     assert_eq!(
         game.intelligence.action_halt,
-        tenchu_core::ai::Halt::Running
+        tenchu_core::ai::Halt::StageEnd
     );
     for _ in 0..240 {
         game.step(0).unwrap();
@@ -336,5 +352,71 @@ fn imported_enemy_execution_configuration() {
         )
         .unwrap();
         assert_eq!(game.combat.executions.settings.animations, animations);
+    }
+}
+
+#[test]
+#[ignore = "requires both discs; imported enemy executions retain the death halt through game over"]
+fn imported_enemy_execution_game_over() {
+    use tenchu_core::{ai::Halt, game::events::Outcome};
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let sources = crate::visuals::appearance::library::load_execution_sources(&disc).unwrap();
+    for (&hero, source) in &sources {
+        let (game, enemy) = ready(&assets, 0, if hero == 1 { 0x22 } else { 0x21 });
+        let ready = serde_json::to_vec(&game).unwrap();
+        for style in 0..7 {
+            let mut game: Game = serde_json::from_slice(&ready).unwrap();
+            executions::install_imported(&mut game.mission, source, hero).unwrap();
+            game.combat.executions.settings = Settings {
+                chance: 100,
+                variants: true,
+                animations: if hero == 2 {
+                    executions::Animations::Tenchu2Tatsumaru
+                } else {
+                    executions::Animations::Tenchu2Rikimaru
+                },
+                ..Default::default()
+            };
+            let seed = (0..1000)
+                .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 7 == style)
+                .unwrap();
+            game.random = tenchu_core::random::Random::new(seed);
+            game.step(SQUARE).unwrap();
+            assert_eq!(game.combat.executions.attacker, Some(enemy));
+            game.roster.get_mut(enemy).think.idle = Idle::None;
+            game.events = serde_json::from_value(serde_json::json!({
+                "time":0, "outcome":"Running", "slots":[{"event":0,"target":game.player_id},null],
+                "pending":null,"dying":false,"enabled":true
+            }))
+            .unwrap();
+            assert_eq!(game.intelligence.action_halt, Halt::StageEnd);
+            let mut halted = false;
+            for tick in 0..600 {
+                game.step(0).unwrap();
+                if game.intelligence.action_halt == Halt::StageEnd {
+                    halted = true;
+                }
+                if halted {
+                    assert_eq!(
+                        game.intelligence.action_halt,
+                        Halt::StageEnd,
+                        "hero {hero} style {style} tick {tick} player {:?} attacker {:?}",
+                        game.player().motion,
+                        game.roster.get(enemy).motion
+                    );
+                }
+                if game.events.outcome == Outcome::GameOver {
+                    break;
+                }
+            }
+            assert_eq!(
+                game.events.outcome,
+                Outcome::GameOver,
+                "hero {hero} style {style}"
+            );
+            assert!(halted);
+        }
     }
 }

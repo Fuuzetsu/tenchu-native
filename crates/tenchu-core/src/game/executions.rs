@@ -120,12 +120,20 @@ pub fn install_imported(
         .iter()
         .map(|motion| {
             let mut motion = motion.clone();
-            motion.action = if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+            motion.action = if (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LAST)
                 .contains(&motion.action)
             {
-                MOT_ATTACK_ENEMY_T2 + hero * 4 + motion.action - MOT_ATTACK_IMPORTED_FRONT
+                MOT_ATTACK_ENEMY_T2
+                    + crate::game::moveset::stealth::enemy_offset(
+                        hero,
+                        motion.action - MOT_ATTACK_IMPORTED_FRONT,
+                    )
             } else {
-                MOT_DEAD_ENEMY_T2 + hero * 4 + motion.action - MOT_DEAD_IMPORTED_FRONT
+                MOT_DEAD_ENEMY_T2
+                    + crate::game::moveset::stealth::enemy_offset(
+                        hero,
+                        motion.action - MOT_DEAD_IMPORTED_FRONT,
+                    )
             };
             motion
         })

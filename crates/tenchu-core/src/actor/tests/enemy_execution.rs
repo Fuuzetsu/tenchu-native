@@ -59,6 +59,10 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                     .find(|&seed| crate::random::Random::new(seed).next15() % 3 == variant)
                     .unwrap();
                 game.random = crate::random::Random::new(seed);
+                game.combat.executions.settings.decapitation = 100;
+                // Ordinary death severing must not leak into non-rear execution variants.
+                game.combat.dismemberment.player = true;
+                game.combat.dismemberment.player_head = 100;
                 let criticals = game.statistics.criticals;
                 with_actor(&mut game, enemy, |actor, ctx, world| {
                     let action = actor
@@ -112,8 +116,12 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                 assert_eq!(screams, 1, "one death scream for {hero}/{family}/{variant}");
                 assert_eq!(game.statistics.criticals, criticals);
                 assert_eq!(game.combat.executions.attacker, None);
-                assert_eq!(game.intelligence.action_halt, crate::ai::Halt::Running);
+                assert_eq!(game.intelligence.action_halt, crate::ai::Halt::StageEnd);
                 assert!(game.player().motion.loops < 0);
+                assert_eq!(
+                    game.player().severed.as_ref().map(|s| s.index),
+                    (variant == 0).then_some(2)
+                );
                 let mut restored: Game = serde_json::from_slice(&checkpoint.unwrap()).unwrap();
                 for _ in 21..240 {
                     restored.step(0).unwrap();
@@ -155,7 +163,7 @@ fn enemy_execution_interruption_releases_the_pair() {
             actor.enter(ctx, MOT_DEAD, true);
         });
         assert_eq!(game.combat.executions.attacker, None);
-        assert_eq!(game.intelligence.action_halt, crate::ai::Halt::Running);
+        assert_eq!(game.intelligence.action_halt, crate::ai::Halt::StageEnd);
         assert_eq!(game.player().target, None);
         for _ in 0..240 {
             game.step(0).unwrap();
@@ -342,7 +350,7 @@ fn enemy_execution_normal_ai_reaches_game_over() {
                 assert_eq!(game.combat.executions.attacker, None);
                 assert_eq!(
                     game.player().severed.as_ref().map(|s| s.index),
-                    (decapitation == 100).then_some(2)
+                    (decapitation == 100 && kind != 0x61).then_some(2)
                 );
                 assert_eq!(screams, 1);
                 assert_eq!(

@@ -552,12 +552,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::ExecutionVariants,
                 "Enemy execution variants",
                 if s.enemy_executions.variants {
-                    "All directions"
+                    "All animations"
                 } else {
                     "Rear only"
                 }
                 .into(),
-                "Use the matching rear execution, or choose among all available pairs using gameplay RNG (three in T1, four in T2). Every variant still requires an attack from behind. Does not change player execution selection.",
+                "Use the matching rear execution, or choose among all available pairs using gameplay RNG (three in T1, seven in T2, including crouching, jumping and drawing/back-to-back kills). Every variant still requires an attack from behind. Does not change player execution selection.",
             ),
             (
                 Item::ExecutionAnimations,
@@ -569,7 +569,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::ExecutionDecapitation,
                 "Enemy execution decapitation",
                 format!("{}%", s.enemy_executions.decapitation),
-                "Chance of losing your head at the execution's killing blow. Independent of ordinary player dismemberment and Persistent Effects; 0% keeps the head attached. Applies only when an enemy executes you.",
+                "Chance of losing your head during the rear execution animation only. Front, side, crouching, jumping and drawing/back-to-back animations keep the head attached. Applies only to sword ninja/kunoichi and female demon executions; the polearm-wielding ONIKERAI cannot decapitate you. Ordinary combat deaths use the separate Player dismemberment settings in Persistent Effects.",
             ),
             (
                 Item::BehaviorProfiles,
@@ -1460,9 +1460,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
             (
                 Item::PlayerSeverHead,
-                "Player death: head",
+                "Combat death: head (any enemy)",
                 format!("{}%", s.dismemberment.player_head),
-                "Chance on combat death, before the arm roll. Defaults to 4%; this is a port extension, not a retail SA rule.",
+                "Chance on ordinary combat death from any armed enemy, including halberd guards, before the arm roll. Disable Player dismemberment or set this to 0% to prevent it. Independent of Enemy execution decapitation; defaults to 4%.",
             ),
             (
                 Item::PlayerSeverArms,

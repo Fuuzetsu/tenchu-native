@@ -1,5 +1,32 @@
 # Source provenance
 
+## Enemy execution variants and death halt (2026-12-11, #82 follow-up)
+
+The T2 importer now includes all seven registered pairs at 0x920–0x926 /
+0xb10–0xb16. The event-table order is drawing, falling, crouching, front, back,
+right, left; the animation-action order is front, back, right, left, falling,
+crouching, drawing. This mapping is verified against the owned JP/EU registries,
+`../tenchu-2-decomp/src/shared/actor_attack_start.inc`, `actor_attack.inc`,
+`actor_death.inc` and `src/game/datamng.bin/stealth_events.c` at
+7ea7aee6d9b5f3f3dd886b6d7139be6f152d96e8. The existing importer retains authored
+30 Hz timing. This optional enemy selection plays those full paired animations
+from the existing rear-facing grounded trigger; it does not import T2 enemy AI.
+
+The four original action IDs and event slots remain stable. Extra enemy pairs
+append at 0x73c–0x744 / 0x112c–0x1134; extra player event slots follow the enemy
+tables. Source bone/root conversion remains the existing scalar implementation,
+checked against `../tenchu-viewer/src/motion.rs`. T1 halt/state behavior was
+rechecked in the read-only decomp and glitch-research MOTION.C/CHRANIM.C copies.
+The optional enemy trigger enters StageEnd immediately and retains it through
+pair completion/interruption so guards stop fighting the dead player.
+
+Execution decapitation is restricted to rear animation pairs and distinct from
+ordinary combat-death dismemberment. MAIN.EXE character table 0x80088a8c identifies
+ONIKERAI (0x61) with NAGI (0x27), a polearm. Its explicitly requested execution
+animations remain available, but its execution cannot remove the player's head.
+Other non-ninja actor kinds cannot initiate this feature. No game assets or
+reference-repository files are included or modified.
+
 ## Mali scene-shader compilation (2026-12-11, #173)
 
 The supplied v0.40.0 Android report identifies realme RMX2151, Android 12,

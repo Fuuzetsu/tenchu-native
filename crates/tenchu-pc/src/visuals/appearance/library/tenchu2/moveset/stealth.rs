@@ -14,7 +14,7 @@ pub(crate) fn load(
         disc,
         (0..3)
             .flat_map(|hero| {
-                (0..4)
+                (0..7)
                     .flat_map(move |style| [0x920 + style, 0xb10 + style])
                     .filter_map(move |action| registry.clip(hero, action))
             })
@@ -28,7 +28,7 @@ pub(crate) fn load(
         } + hero * 0x800;
         let mut clips = BTreeMap::new();
         let mut motions = Vec::new();
-        for style in 0..4 {
+        for style in 0..7 {
             for (action, original) in [
                 (MOT_ATTACK_IMPORTED_FRONT + style, 0x920 + style),
                 (MOT_DEAD_IMPORTED_FRONT + style, 0xb10 + style),
@@ -69,7 +69,9 @@ pub(crate) fn load(
             Imported {
                 motions,
                 clips: clips.into_values().collect(),
-                events: std::array::from_fn(|style| events[hero as usize][style + 3].clone()),
+                events: std::array::from_fn(|style| {
+                    events[hero as usize][[3, 4, 5, 6, 1, 2, 0][style]].clone()
+                }),
                 sound: Arc::new(VoiceSet {
                     bank: Arc::new(bank),
                     dialect: Dialect::Tenchu2,

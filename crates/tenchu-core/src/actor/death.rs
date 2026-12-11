@@ -167,6 +167,8 @@ impl Actor {
         let mut sever = None;
         if self.id == world.player
             && dismemberment.player
+            && world.combat.executions.attacker.is_none()
+            && !world.combat.executions.death_voice
             && !self.unarmed_death
             && self.motion.count == 5
             && matches!(self.motion.action, MOT_DEAD | MOT_DEAD_ALT)

@@ -222,6 +222,35 @@ fn enemy_execution_eligibility_preserves_source_defaults() {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; execution reach has an exclusive boundary and preserves RNG on rejected attempts"]
+fn enemy_execution_range_boundaries() {
+    for percent in [25, 100, 300, 500] {
+        for offset in [-1, 0, 1] {
+            let (mut game, enemy) = ready(0, 0);
+            game.combat.executions.settings.range_percent = percent;
+            game.combat.executions.settings.variants = false;
+            let width = game.mission.characters[game.roster.get(enemy).definition].width;
+            let limit = (i32::from(width) + 1000) * i32::from(percent) / 100;
+            // The original square-root lookup quantizes distance, even on one axis.
+            let boundary = (0..limit * 2)
+                .find(|&z| game.math.length(Position::new(0, 0, z)) >= limit)
+                .unwrap();
+            game.roster.get_mut(enemy).position.z = boundary + offset;
+            let random = game.random;
+            with_actor(&mut game, enemy, |actor, ctx, world| {
+                assert_eq!(
+                    actor.enemy_execution(ctx, world).unwrap().is_some(),
+                    offset < 0,
+                    "range {percent}%, offset {offset}"
+                );
+            });
+            assert_eq!(game.random, random);
+            assert_eq!(game.player().health == 0, offset < 0);
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC; real enemy attack decisions at melee range, immediate pose, death audio, decapitation and stage-end recovery"]
 fn enemy_execution_normal_ai_reaches_game_over() {
     use crate::game::events::Outcome;

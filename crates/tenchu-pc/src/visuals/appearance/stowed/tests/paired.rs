@@ -62,6 +62,77 @@ fn source_id(library: &library::Library, name: &str) -> String {
 }
 
 #[test]
+#[ignore = "requires both discs; mixed kills retain directional T1 and T2 pairs, default RNG and checkpoint continuation"]
+fn mixed_paired_kills_keep_both_games() {
+    let (assets, library) = load();
+    for hero in 0..2 {
+        for style in 0..4 {
+            let (mut initial, victim) = setup(&assets, hero, style);
+            let mut settings = Settings {
+                model_moveset: true,
+                moveset_model: source_id(&library, if hero == 0 { "rikimaru" } else { "ayame" }),
+                model_stealth_kills: true,
+                mix_stealth_kills: true,
+                ..Default::default()
+            };
+            library.apply_player(&mut initial, &settings).unwrap();
+            let initial = postcard::to_allocvec(&initial).unwrap();
+            let mut choices = [false; 2];
+            for seed in 0..8 {
+                let mut game: Game = postcard::from_bytes(&initial).unwrap();
+                game.random = tenchu_core::random::Random::new(seed);
+                let expected = game.random.next15() & 1 != 0;
+                game.random = tenchu_core::random::Random::new(seed);
+                game.step(SQUARE).unwrap();
+                let imported = (MOT_ATTACK_IMPORTED_FRONT..=MOT_ATTACK_IMPORTED_LEFT)
+                    .contains(&game.player().motion.action);
+                assert_eq!(
+                    imported, expected,
+                    "hero {hero}, direction {style}, seed {seed}"
+                );
+                choices[usize::from(imported)] = true;
+                let action = if imported {
+                    MOT_ATTACK_IMPORTED_FRONT + style
+                } else {
+                    MOT_ATTACK_STEALTH_BACK
+                        + hero * 3
+                        + match style {
+                            0 => 1,
+                            1 => 0,
+                            _ => 2,
+                        }
+                };
+                assert_eq!(game.player().motion.action, action);
+                let mut restored: Game =
+                    postcard::from_bytes(&postcard::to_allocvec(&game).unwrap()).unwrap();
+                for _ in 0..180 {
+                    game.step(0).unwrap();
+                    restored.step(0).unwrap();
+                }
+                assert_eq!(game.roster.get(victim).health, 0);
+                assert!(game.roster.get(victim).motion.loops < 0);
+                assert_eq!(
+                    postcard::to_allocvec(&game).unwrap(),
+                    postcard::to_allocvec(&restored).unwrap()
+                );
+            }
+            assert_eq!(choices, [true, true]);
+            // Without imported motions the mix setting must consume no extra RNG.
+            settings.model_stealth_kills = false;
+            let mut states = Vec::new();
+            for mixed in [false, true] {
+                let mut game: Game = postcard::from_bytes(&initial).unwrap();
+                settings.mix_stealth_kills = mixed;
+                library.apply_player(&mut game, &settings).unwrap();
+                game.step(SQUARE).unwrap();
+                states.push((game.player().motion.action, game.random));
+            }
+            assert_eq!(states[0], states[1]);
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires both discs; T2 paired source tracks, event frames, weapon slots and complete T1 recovery"]
 fn imported_paired_kills_complete_source_sequences() {
     let (assets, library) = load();
@@ -322,6 +393,13 @@ fn imported_paired_kills_off_keeps_host_state() {
                     .apply_moveset(&mut legacy, settings.model_moveset_options)
                     .unwrap();
                 library.apply_player(&mut off, &settings).unwrap();
+                // The new custom-audio lookup is presentation metadata; gameplay
+                // and RNG must still match the direct importer byte for byte.
+                assert!(
+                    std::sync::Arc::make_mut(&mut off.mission.moveset_voices)
+                        .remove(&tenchu_core::game::moveset::CAMPAIGN_WEAPON_VOICE)
+                        .is_some()
+                );
                 assert_eq!(
                     postcard::to_allocvec(&legacy).unwrap(),
                     postcard::to_allocvec(&off).unwrap()
@@ -531,7 +609,10 @@ fn imported_paired_kills_first_frame_death() {
 fn imported_paired_kills_setting_defaults_and_presets() {
     let mut settings: Settings = serde_json::from_str("{}").unwrap();
     assert!(!settings.model_stealth_kills);
+    assert!(!settings.mix_stealth_kills);
+    assert_eq!(settings.enemy_executions.range_percent, 300);
     settings.model_stealth_kills = true;
+    settings.mix_stealth_kills = true;
     for preset in [
         0,
         crate::settings::presets::MODERN_HIGH,
@@ -539,12 +620,14 @@ fn imported_paired_kills_setting_defaults_and_presets() {
     ] {
         settings.set_visual_preset(preset);
         assert!(settings.model_stealth_kills);
+        assert!(settings.mix_stealth_kills);
     }
     let saved: Settings = serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
     assert!(saved.model_stealth_kills);
     let mut restored = Settings::default();
     restored.restore_playback_preferences(&saved);
     assert!(restored.model_stealth_kills);
+    assert!(restored.mix_stealth_kills);
     assert!(crate::settings::menu::Item::ModelStealthKills.reset_setting(&mut settings));
     assert!(!settings.model_stealth_kills);
 }

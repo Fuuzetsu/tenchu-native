@@ -64,6 +64,7 @@ impl Audio {
             sound,
             combat: None,
             player_death: None,
+            campaign_sound: None,
             context: None,
         };
         self.output.send(if preview {

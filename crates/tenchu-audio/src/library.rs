@@ -345,8 +345,12 @@ pub(super) fn voice(
     id: i16,
     note: u8,
     context: Option<Context>,
+    campaign: Option<(&Arc<Bank>, i16)>,
 ) -> Option<Replacement> {
     prepare_bank(library, bank);
+    if let Some((bank, _)) = campaign {
+        prepare_bank(library, bank);
+    }
     let mut library = library.lock().unwrap();
     let key = library
         .banks
@@ -355,6 +359,15 @@ pub(super) fn voice(
         .1
         .get(&id)?
         .clone();
+    let campaign_key = campaign.and_then(|(bank, id)| {
+        library
+            .banks
+            .iter()
+            .find(|(p, _)| p.ptr_eq(&Arc::downgrade(bank)))?
+            .1
+            .get(&id)
+            .cloned()
+    });
     library.record(
         key.clone(),
         format!("Bank sound {:03X}", id as u16),
@@ -375,9 +388,21 @@ pub(super) fn voice(
                 note,
             },
         );
-        if let Some(replacement) = library.choose(&scoped) {
+    }
+    if let Some(campaign_key) = campaign_key {
+        if let Some(context) = context
+            && let Some(replacement) = library.choose(&contextual_id(context, &campaign_key))
+        {
             return Some(replacement);
         }
+        if let Some(replacement) = library.choose(&campaign_key) {
+            return Some(replacement);
+        }
+    }
+    if let Some(context) = context
+        && let Some(replacement) = library.choose(&contextual_id(context, &key))
+    {
+        return Some(replacement);
     }
     library.choose(&key)
 }

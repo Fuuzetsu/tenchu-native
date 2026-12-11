@@ -50,6 +50,63 @@ fn rule(clips: Vec<Arc<Clip>>) -> Rule {
 }
 
 #[test]
+fn imported_weapon_sounds_keep_campaign_rules_without_changing_original_audio() {
+    let library = shared();
+    let campaign = bank();
+    let mut imported = (*campaign).clone();
+    imported.samples[0].frames.fill(-2000);
+    let imported = Arc::new(imported);
+    let mut mixer = Mixer::new(8000);
+    mixer.set_bank(campaign.clone());
+    mixer.set_library(library.clone());
+    mixer.play(2, 127, 64);
+    let campaign_id = library.lock().unwrap().recent[0].id.clone();
+    mixer.clear_effects();
+    mixer.play_from(&imported, 2, 127, 64);
+    let imported_id = library.lock().unwrap().recent[0].id.clone();
+    assert_ne!(campaign_id, imported_id);
+    let context = Context::DrawWeapon;
+    for mode in 0..6 {
+        let mut rules = BTreeMap::new();
+        if mode > 0 {
+            rules.insert(imported_id.clone(), rule(vec![clip(2000, 800)]));
+        }
+        if mode > 1 {
+            rules.insert(campaign_id.clone(), rule(vec![clip(8000, 800)]));
+        }
+        if mode > 2 {
+            let mut scoped = rule(vec![clip(-8000, 800)]);
+            if mode == 4 {
+                scoped.muted = true;
+            }
+            if mode == 5 {
+                scoped.clips.clear();
+            }
+            rules.insert(contextual_id(context, &campaign_id), scoped);
+        }
+        library.lock().unwrap().install(true, rules);
+        mixer.clear_effects();
+        mixer.effect_context(Some(context));
+        mixer.play_imported(&imported, 2, 127, 64, Some((&campaign, 2)));
+        let actual: Vec<_> = (0..80).map(|_| mixer.frame()).collect();
+        let mut expected = Mixer::new(8000);
+        match mode {
+            0 | 5 => expected.play_from(&imported, 2, 127, 64),
+            1 => expected.replace_effect(clip(2000, 800), 127, 64),
+            2 => expected.replace_effect(clip(8000, 800), 127, 64),
+            3 => expected.replace_effect(clip(-8000, 800), 127, 64),
+            _ => (),
+        }
+        let expected: Vec<_> = (0..80).map(|_| expected.frame()).collect();
+        assert_eq!(actual, expected, "rule mode {mode}");
+    }
+    // A separately selected voice or native T2 event has no campaign alias.
+    mixer.clear_effects();
+    mixer.play_from(&imported, 2, 127, 64);
+    assert!((0..80).map(|_| mixer.frame()[0]).sum::<f32>() > 0.0);
+}
+
+#[test]
 fn action_overrides_isolate_shared_samples_and_retain_global_and_original_fallbacks() {
     let library = shared();
     let mut mixer = Mixer::new(8000);

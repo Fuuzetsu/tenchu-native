@@ -79,6 +79,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                             bank: Some(source.clone()),
                             combat: marker,
                             player_death: None,
+                            campaign_sound: None,
                             context: None,
                         }))
                         .unwrap();
@@ -98,6 +99,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                             bank: Some(source.clone()),
                             combat: marker,
                             player_death: None,
+                            campaign_sound: None,
                             context: None,
                         }))
                         .unwrap();
@@ -120,6 +122,7 @@ fn combat_replacement_commands_preserve_unmarked_effects_and_original_fallback()
                         bank: None,
                         combat: marker,
                         player_death: None,
+                        campaign_sound: None,
                         context: None,
                     }))
                     .unwrap();

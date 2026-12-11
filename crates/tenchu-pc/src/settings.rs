@@ -102,6 +102,7 @@ pub struct Settings {
     pub player_model: String,
     pub model_moveset: bool,
     pub model_stealth_kills: bool,
+    pub mix_stealth_kills: bool,
     pub moveset_model: String,
     pub combat_styles: [Option<String>; 3],
     pub weapon_model: String,
@@ -174,6 +175,7 @@ impl Default for Settings {
             player_model: String::new(),
             model_moveset: false,
             model_stealth_kills: false,
+            mix_stealth_kills: false,
             moveset_model: String::new(),
             combat_styles: Default::default(),
             weapon_model: String::new(),
@@ -210,6 +212,7 @@ impl Settings {
         self.player_model.clone_from(&saved.player_model);
         self.model_moveset = saved.model_moveset;
         self.model_stealth_kills = saved.model_stealth_kills;
+        self.mix_stealth_kills = saved.mix_stealth_kills;
         self.moveset_model.clone_from(&saved.moveset_model);
         self.combat_styles.clone_from(&saved.combat_styles);
         self.weapon_model.clone_from(&saved.weapon_model);
@@ -260,6 +263,7 @@ impl Settings {
     pub(crate) fn validate(&mut self) {
         self.enemy_executions.chance = self.enemy_executions.chance.min(100);
         self.enemy_executions.decapitation = self.enemy_executions.decapitation.min(100);
+        self.enemy_executions.range_percent = self.enemy_executions.range_percent.clamp(25, 500);
         self.bleeding.validate();
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));

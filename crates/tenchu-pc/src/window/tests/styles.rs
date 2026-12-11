@@ -2,6 +2,147 @@ use super::*;
 use crate::{settings::styles, visuals::appearance::library::Library};
 use tenchu_core::{game::sheathing::Settings as Sheathing, ids::*, input};
 
+#[test]
+#[ignore = "requires both discs and X11 GPU; profile sustained presentation across combat-style changes"]
+fn combat_style_live_frame_cost() {
+    use winit::platform::x11::EventLoopBuilderExtX11;
+    let mut app = application(Default::default());
+    app.settings
+        .set_visual_preset(settings::presets::MODERN_HIGH);
+    app.settings.player_model = "disc:0".into();
+    app.settings.weapon_model = "tenchu2-jp:rikia".into();
+    app.settings.voice_model = "voice:ja:disc:0".into();
+    if let Some(path) = std::env::var_os("TENCHU_STYLE_REPORT") {
+        let report: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        app.settings = serde_json::from_value(report["settings"].clone()).unwrap();
+    }
+    app.settings.frontend.auto_save = false;
+    app.settings.rewind_seconds = 0;
+    app.settings.combat_styles = [Some("disc:0".into()), Some("tenchu2-jp:rikia".into()), None];
+    app.settings.model_moveset = true;
+    app.settings.moveset_model = "disc:0".into();
+    let mut library = Library::load(&app.assets).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    app.campaign.game.events = Default::default();
+    for _ in 0..30 {
+        app.campaign.game.step(0).unwrap();
+    }
+    library
+        .apply_player(&mut app.campaign.game, &app.settings)
+        .unwrap();
+    app.set_sheathing(app.settings.sheathing).unwrap();
+    app.set_behavior_profiles(app.settings.behavior_profiles);
+    app.settings.apply_activation(&mut app.campaign.game.roster);
+    let active = std::env::var_os("TENCHU_STYLE_ACTIVE").is_some();
+    let mut mixer = tenchu_audio::Mixer::new(48000);
+    mixer.set_bank(Arc::new(
+        crate::audio::game_bank(&app.assets, &app.campaign.game).unwrap(),
+    ));
+    mixer.set_library(Arc::new(std::sync::Mutex::new(Default::default())));
+    let mut audio = [[0.0; 2]; 1600];
+    let mut builder = EventLoop::builder();
+    builder.with_x11().with_any_thread(true);
+    let events = builder.build().unwrap();
+    #[allow(deprecated)]
+    let window = events
+        .create_window(
+            Window::default_attributes()
+                .with_visible(false)
+                .with_inner_size(winit::dpi::PhysicalSize::new(1920, 1080)),
+        )
+        .unwrap();
+    app.view = Some(
+        pollster::block_on(View::from_window(
+            Arc::new(window),
+            &app.assets,
+            &app.campaign.game,
+            &app.settings,
+        ))
+        .unwrap(),
+    );
+    app.view.as_mut().unwrap().model_library = Some(library);
+    app.view.as_mut().unwrap().renderer.profiling = true;
+    for cycle in 0..6 {
+        let mut ticks = Vec::new();
+        let mut geometry = Vec::new();
+        let mut draws = Vec::new();
+        let mut gpu = Vec::new();
+        let mut serial = 0;
+        for frame in 0..180 {
+            let start = Instant::now();
+            if frame % 2 == 0 {
+                let buttons = if active {
+                    match frame % 180 {
+                        0..30 => input::UP,
+                        30..60 => input::DOWN,
+                        60 | 100 => input::SQUARE,
+                        _ => 0,
+                    }
+                } else {
+                    0
+                };
+                assert!(app.game_tick(buttons));
+                for event in app.campaign.game.audio_with_burning([], None).unwrap() {
+                    let sound = event.sound;
+                    mixer.effect_context(event.context);
+                    if let Some(bank) = event.bank {
+                        mixer.play_imported(
+                            &bank,
+                            sound.id,
+                            sound.volume,
+                            sound.pan,
+                            event.campaign_sound.as_ref().map(|(bank, id)| (bank, *id)),
+                        );
+                    } else {
+                        mixer.play(sound.id, sound.volume, sound.pan);
+                    }
+                }
+                mixer.render(&mut audio);
+            }
+            if frame >= 60 {
+                ticks.push(start.elapsed().as_secs_f64() * 1000.);
+            }
+            let start = Instant::now();
+            app.update_view();
+            if frame >= 60 {
+                geometry.push(start.elapsed().as_secs_f64() * 1000.);
+            }
+            let view = app.view.as_mut().unwrap();
+            let draw = view.draw(&app.campaign.game, &app.debug).unwrap().unwrap();
+            view.renderer.device.poll(wgpu::Maintain::Wait);
+            if frame >= 60 {
+                draws.push(f64::from(draw.submit));
+                if let Some(sample) = view.renderer.timings.as_ref().and_then(|t| t.latest)
+                    && sample.serial != serial
+                {
+                    serial = sample.serial;
+                    gpu.push(f64::from(sample.milliseconds.iter().sum::<f32>()));
+                }
+            }
+        }
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        eprintln!(
+            "style cycle {cycle} {}: tick {:.3} geometry {:.3} submit {:.3} gpu {:.3}",
+            app.settings.moveset_model,
+            mean(&ticks),
+            mean(&geometry),
+            mean(&draws),
+            mean(&gpu)
+        );
+        eprintln!("{}", app.view.as_ref().unwrap().diagnostic_snapshot());
+        for _ in 0..120 {
+            if styles::gaisen_ready(&app.campaign.game) {
+                break;
+            }
+            assert!(app.game_tick(0));
+        }
+        app.switch_combat_style().unwrap();
+    }
+}
+
 fn unarmed_state(game: &Game) -> serde_json::Value {
     let mut state = serde_json::to_value(game.player().sheathing.as_ref().unwrap()).unwrap();
     // The fallback draw/turn/sheath clips follow the selected hero; the unarmed

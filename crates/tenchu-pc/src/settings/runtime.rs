@@ -166,7 +166,7 @@ impl Runtime {
             return None;
         }
         match item {
-            ModelStealthKills => Some(
+            ModelStealthKills | MixStealthKills => Some(
                 "This imports T2 hero executions into the T1 runtime. Native T2 retains its campaign's paired kills.",
             ),
             RikimaruSheath => Some(

@@ -557,6 +557,7 @@ impl SoundRequest {
             bank: self.source.map(|(bank, _)| bank),
             combat: self.combat,
             player_death: None,
+            campaign_sound: None,
             context: None,
         }
     }

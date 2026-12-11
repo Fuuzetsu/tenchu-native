@@ -28,13 +28,26 @@ impl Animations {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub chance: u16,
     pub variants: bool,
     pub decapitation: u16,
     pub animations: Animations,
+    pub range_percent: u16,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            chance: 0,
+            variants: false,
+            decapitation: 0,
+            animations: Animations::default(),
+            range_percent: 300,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]

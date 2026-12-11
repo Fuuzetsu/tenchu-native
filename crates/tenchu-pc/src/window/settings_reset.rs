@@ -130,12 +130,14 @@ impl Application {
             Item::BackSpecial => self.set_back_special(s.back_special),
             Item::CorpseDragging => self.set_corpse_dragging(s.corpse_dragging),
             Item::EnemyExecutions
+            | Item::ExecutionRange
             | Item::ExecutionVariants
             | Item::ExecutionDecapitation
             | Item::ExecutionAnimations => {
                 let mut value = self.settings.enemy_executions;
                 match item {
                     Item::EnemyExecutions => value.chance = s.enemy_executions.chance,
+                    Item::ExecutionRange => value.range_percent = s.enemy_executions.range_percent,
                     Item::ExecutionVariants => value.variants = s.enemy_executions.variants,
                     Item::ExecutionDecapitation => {
                         value.decapitation = s.enemy_executions.decapitation

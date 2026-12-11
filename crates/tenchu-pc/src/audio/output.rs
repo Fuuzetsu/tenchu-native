@@ -163,6 +163,9 @@ impl Output {
                     if let Some(bank) = &e.bank {
                         prepare_bank(library, bank);
                     }
+                    if let Some((bank, _)) = &e.campaign_sound {
+                        prepare_bank(library, bank);
+                    }
                 }
                 Command::Tenchu2Effect(e) => {
                     if let Some(bank) = &e.bank {
@@ -224,8 +227,13 @@ impl Playback {
                     self.mixer.effect_context(event.context);
                     self.mixer.fallback_effect(self.replacement(event.combat));
                     if let Some(bank) = event.bank {
-                        self.mixer
-                            .play_from(&bank, sound.id, sound.volume, sound.pan);
+                        self.mixer.play_imported(
+                            &bank,
+                            sound.id,
+                            sound.volume,
+                            sound.pan,
+                            event.campaign_sound.as_ref().map(|(bank, id)| (bank, *id)),
+                        );
                     } else {
                         self.mixer.play(sound.id, sound.volume, sound.pan);
                     }

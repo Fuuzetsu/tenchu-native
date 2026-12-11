@@ -17,6 +17,7 @@ const COLORS: [Color32; 8] = [
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct CpuFrame {
+    pub gameplay: bool,
     pub interval: f32,
     pub simulation: f32,
     pub rewind: f32,
@@ -54,6 +55,7 @@ pub(super) struct DrawTimes {
 #[derive(Default)]
 pub(super) struct Performance {
     cpu: VecDeque<CpuFrame>,
+    gameplay: VecDeque<CpuFrame>,
     pending_cpu: Option<CpuFrame>,
     gpu: VecDeque<[f32; 4]>,
     scene: VecDeque<[f32; SCENE_COUNT]>,
@@ -65,20 +67,27 @@ pub(super) struct Performance {
 impl Performance {
     pub fn diagnostic_snapshot(&self) -> serde_json::Value {
         let (average, p95) = stats(self.cpu.iter().map(|f| f.interval));
-        let cpu: Vec<_> = self
-            .cpu
-            .iter()
-            .map(|f| {
-                let mut row = vec![f.interval];
-                row.extend(f.phases());
-                row
-            })
-            .collect();
+        let rows = |frames: &VecDeque<CpuFrame>| {
+            frames
+                .iter()
+                .map(|f| {
+                    let mut row = vec![f.interval];
+                    row.extend(f.phases());
+                    row
+                })
+                .collect::<Vec<_>>()
+        };
+        let (gameplay_average, gameplay_p95) = stats(self.gameplay.iter().map(|f| f.interval));
         serde_json::json!({
             "units": "milliseconds", "frozen": self.frozen,
             "frame_average": average, "frame_p95": p95,
             "cpu_columns": ["interval", "simulation_audio", "rewind", "geometry_uploads", "overlay", "submit", "present_wait", "event_loop_other"],
-            "cpu": cpu,
+            "cpu": rows(&self.cpu),
+            "last_gameplay": {
+                "frame_average": gameplay_average, "frame_p95": gameplay_p95,
+                "cpu": rows(&self.gameplay),
+                "note": "Last 300 active gameplay frames, using cpu_columns above; retained while menus are open or gameplay is suspended. May include multiple styles/scenes."
+            },
             "gpu_columns": ["shadows", "world_effects", "post_processing", "hud"],
             "gpu": self.gpu,
             "gpu_scene_columns": SCENE_COLUMNS,
@@ -117,6 +126,9 @@ impl Performance {
         if let Some(mut previous) = previous {
             // The start-to-start interval completes the preceding frame's work.
             previous.interval = cpu.interval;
+            if previous.gameplay {
+                push(&mut self.gameplay, previous);
+            }
             push(&mut self.cpu, previous);
         }
         if let Some(sample) = gpu
@@ -154,6 +166,7 @@ impl Performance {
                     ui.checkbox(&mut self.frozen, "Freeze");
                     if ui.button("Clear").clicked() {
                         self.cpu.clear();
+                        self.gameplay.clear();
                         self.pending_cpu = None;
                         self.gpu.clear();
                         self.scene.clear();
@@ -328,6 +341,52 @@ fn chart<const N: usize>(ui: &mut egui::Ui, values: &[[f32; N]], line: Option<&[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_the_menu_retains_completed_gameplay_timings() {
+        let mut performance = Performance::default();
+        for _ in 0..400 {
+            performance.record(
+                CpuFrame {
+                    gameplay: true,
+                    interval: 20.0,
+                    prepare: 12.0,
+                    ..Default::default()
+                },
+                None,
+            );
+        }
+        for _ in 0..400 {
+            performance.record(
+                CpuFrame {
+                    interval: 5.0,
+                    ..Default::default()
+                },
+                None,
+            );
+        }
+        let report = performance.diagnostic_snapshot();
+        assert_eq!(report["frame_average"], 5.0);
+        let active = &report["last_gameplay"]["cpu"];
+        assert_eq!(active.as_array().unwrap().len(), HISTORY);
+        assert_eq!(active[0][0], 20.0);
+        assert_eq!(active[HISTORY - 1][0], 5.0);
+        assert_eq!(active[HISTORY - 1][3], 12.0);
+        let frozen = active.clone();
+        performance.frozen = true;
+        performance.record(
+            CpuFrame {
+                gameplay: true,
+                interval: 40.0,
+                ..Default::default()
+            },
+            None,
+        );
+        assert_eq!(
+            performance.diagnostic_snapshot()["last_gameplay"]["cpu"],
+            frozen
+        );
+    }
 
     #[test]
     fn wall_clock_preserves_loading_time_and_does_not_mix_offline_intervals() {

@@ -1043,6 +1043,8 @@ fn enemy_execution_controls_keep_independent_preferences() {
     );
     app.apply_item(Item::ExecutionVariants, 0).unwrap();
     assert!(app.settings.enemy_executions.variants);
+    app.apply_item(Item::ExecutionRange, 1).unwrap();
+    assert_eq!(app.settings.enemy_executions.range_percent, 325);
     let saved: Settings =
         serde_json::from_slice(&serde_json::to_vec(&app.settings).unwrap()).unwrap();
     assert_eq!(saved.enemy_executions, app.settings.enemy_executions);
@@ -1060,5 +1062,7 @@ fn enemy_execution_controls_keep_independent_preferences() {
     assert_eq!(app.settings.enemy_executions.decapitation, 1);
     app.reset_item(Item::ExecutionDecapitation).unwrap();
     app.reset_item(Item::ExecutionVariants).unwrap();
+    assert_eq!(app.settings.enemy_executions.range_percent, 325);
+    app.reset_item(Item::ExecutionRange).unwrap();
     assert_eq!(app.settings.enemy_executions, Executions::default());
 }

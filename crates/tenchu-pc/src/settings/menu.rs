@@ -48,6 +48,7 @@ pub enum Item {
     BackSpecial,
     CorpseDragging,
     EnemyExecutions,
+    ExecutionRange,
     ExecutionVariants,
     ExecutionDecapitation,
     ExecutionAnimations,
@@ -186,6 +187,7 @@ pub enum Item {
     ModelPlayerMovement,
     ModelNoIdleTaunts,
     ModelStealthKills,
+    MixStealthKills,
     AlternateDeathChance,
     ReloadModels,
     Preset,
@@ -538,7 +540,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::EnemyExecutions,
                 "Enemy executions from behind",
                 format!("{}%", s.enemy_executions.chance),
-                "T1 gameplay option, off by default. Katana ninjas and kunoichi in missions 2/9 can execute you on their next attack from behind, within melee range (three times the original limit) on unobstructed flat ground. Uses existing T1 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
+                "T1 gameplay option, off by default. Sword ninjas, kunoichi and their demon counterparts can execute you on their next attack from behind, within the chosen range on unobstructed flat ground. Uses your T1/T2 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
+            ),
+            (
+                Item::ExecutionRange,
+                "Enemy execution range",
+                format!("{}%", s.enemy_executions.range_percent),
+                "25–500% of the original close-range limit (enemy body width plus 1000 source units). Default 300% retains the expanded reach. Changes execution eligibility only; enemies still choose attacks with their existing AI. Walls, rear-facing and flat-ground checks always apply.",
             ),
             (
                 Item::ExecutionVariants,
@@ -1753,7 +1761,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::WeaponModel,
                 "Weapon equipment",
                 s.weapon_model.clone(),
-                "Choose another character's weapons and weapon sounds independently of body, moveset and voice. Includes held, stowed and sheath models. Animations, attack reach and damage follow the moveset; select a matching single/dual-sword moveset for matching attacks. Follow moveset restores its equipment.",
+                "Choose another character's weapons and weapon sounds independently of body, moveset and voice. In T1, custom sound rules for the campaign hero's weapon cues also apply to imported T2 equipment, with action-specific rules taking priority. Includes held, stowed and sheath models. Animations, attack reach and damage follow the moveset; select a matching single/dual-sword moveset for matching attacks. Follow moveset restores its equipment.",
             ),
             (
                 Item::VoiceModel,
@@ -1766,6 +1774,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 "Import T2 stealth kills",
                 on(s.model_stealth_kills),
                 "GAMEPLAY EDIT: in T1, a selected T2 hero moveset supplies both execution tracks and authored events for the existing front, back and side kills. Includes Tatsumaru's weapon cues. T1 eligibility, terrain interruption, recovery and blood effects remain in use; this does not add T2's crouching, falling or drawing kills. Body and campaign identity stay selected. Off by default; change after an execution finishes.",
+            ),
+            (
+                Item::MixStealthKills,
+                "Keep T1 stealth kills too",
+                on(s.mix_stealth_kills),
+                "With Import T2 stealth kills enabled, choose the T1 or T2 pair with equal probability at each eligible kill. Both use the existing directional selection. Without an imported pair, T1 remains available. Off keeps the previous T2-only selection; saves and rewind retain the choice.",
             ),
             (
                 Item::ModelPlayerMovement,

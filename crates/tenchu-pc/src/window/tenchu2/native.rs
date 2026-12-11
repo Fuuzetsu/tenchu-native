@@ -491,6 +491,10 @@ impl Application {
         view.renderer.profiling = self.settings.show_performance;
         let native = self.native_tenchu2.as_mut().unwrap();
         let randomized = native.playback.randomized().is_some();
+        timing.gameplay = !suspended
+            && !native.menu.panel.open
+            && !native.menu.modal_open()
+            && matches!(native.playback.content, Content::Gameplay(_));
         let wants_models = !randomized
             && ((native.menu.panel.open && native.menu.panel.page.uses_models())
                 || self

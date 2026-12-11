@@ -266,6 +266,7 @@ impl Game {
                             .map(|v| v.bank.clone()),
                         combat: None,
                         player_death: None,
+                        campaign_sound: None,
                         context: event.context,
                     });
                 }
@@ -304,6 +305,21 @@ impl Game {
                 })
                 .flatten()
                 .filter(|voice| sound & 0xf0 == 0 || voice.gaisen_player_cue(sound));
+            let campaign_sound = (!unarmed
+                && (0..=5).contains(&sound)
+                && voice.is_some_and(|voice| voice.dialect == Dialect::Tenchu2))
+            .then(|| {
+                self.mission
+                    .moveset_voices
+                    .get(&crate::game::moveset::CAMPAIGN_WEAPON_VOICE)
+            })
+            .flatten()
+            .map(|voice| {
+                (
+                    voice.bank.clone(),
+                    voice.cue(Dialect::Gaisen, sound as u8, false),
+                )
+            });
             if sound & 0xf0 == 0 {
                 if sound > 5 && (self.cinematic.frame || actor.attribute & ATTR_SUSPEND != 0) {
                     continue;
@@ -351,6 +367,7 @@ impl Game {
                         .combat
                         .or((event.id == 0x36).then_some(CombatSound::Clash)),
                     player_death,
+                    campaign_sound,
                     context: event.context,
                 });
             }
@@ -381,6 +398,7 @@ impl Game {
                     bank: voice.map(|v| v.bank.clone()),
                     combat: (sound.id == 0x36).then_some(CombatSound::Clash),
                     player_death: None,
+                    campaign_sound: None,
                     context,
                 });
             }

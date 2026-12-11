@@ -1479,6 +1479,7 @@ impl ApplicationHandler for Application {
                 }
                 let profile = self.settings.show_performance || self.benchmarks.run.is_some();
                 let mut timing = performance::CpuFrame {
+                    gameplay: self.simulating() && !self.is_suspended() && !self.menu.open,
                     interval: elapsed.as_secs_f32() * 1000.0,
                     ..Default::default()
                 };

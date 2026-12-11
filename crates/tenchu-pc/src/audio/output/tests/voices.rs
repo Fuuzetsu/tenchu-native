@@ -14,6 +14,131 @@ fn prepared(assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>)
     game
 }
 
+#[test]
+#[ignore = "requires Gaisen and T2 discs; custom campaign weapon rules survive imported styles and preserve source PCM without overrides"]
+fn imported_combat_styles_preserve_campaign_sound_rules() {
+    use tenchu_assets::audio::context::Context;
+    use tenchu_audio::library::{Library as Sounds, Rule, Selection, contextual_id};
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut different = 0;
+    for hero in 0..2 {
+        let mut game = crate::session::Options {
+            character: hero,
+            ..Default::default()
+        }
+        .load(&assets)
+        .unwrap();
+        game.events = Default::default();
+        for _ in 0..30 {
+            game.step(0).unwrap();
+        }
+        let campaign = Arc::new(crate::audio::game_bank(&assets, &game).unwrap());
+        for name in ["rikimaru", "ayame", "tatumaru"] {
+            let id = ["tenchu2-jp", "tenchu2-eu"]
+                .into_iter()
+                .map(|p| format!("{p}:{name}"))
+                .find(|id| library.get(id).is_some())
+                .unwrap();
+            let settings = Settings {
+                model_moveset: true,
+                moveset_model: id,
+                model_stealth_kills: true,
+                voice_model: format!("disc:{hero}"),
+                ..Default::default()
+            };
+            library.apply_player(&mut game, &settings).unwrap();
+            let campaign_voice = game.mission.moveset_voices
+                [&tenchu_core::game::moveset::CAMPAIGN_WEAPON_VOICE]
+                .clone();
+            for cue in 0..6 {
+                for context in [Context::DrawWeapon, Context::StealthKill] {
+                    let mut voice = game.voice_event(game.player_id, cue);
+                    voice.context = Some(context);
+                    game.intelligence.voices = vec![voice];
+                    let event = game.audio_with_burning([], None).unwrap().remove(0);
+                    let (campaign_bank, campaign_id) = event.campaign_sound.as_ref().unwrap();
+                    assert!(Arc::ptr_eq(campaign_bank, &campaign_voice.bank));
+                    assert_eq!(
+                        *campaign_id,
+                        campaign_voice.cue(
+                            tenchu_assets::audio::voice::Dialect::Gaisen,
+                            cue as u8,
+                            false
+                        )
+                    );
+                    let bank = event.bank.as_ref().unwrap();
+                    let sound = event.sound;
+                    let sounds = Arc::new(std::sync::Mutex::new(Sounds::default()));
+                    let mut original = Mixer::new(48000);
+                    original.set_library(sounds.clone());
+                    original.set_bank(campaign.clone());
+                    original.play_from(campaign_bank, *campaign_id, sound.volume, sound.pan);
+                    let key = sounds.lock().unwrap().recent[0].id.clone();
+                    original.clear_effects();
+                    original.play_from(bank, sound.id, sound.volume, sound.pan);
+                    different += usize::from(sounds.lock().unwrap().recent[0].id != key);
+                    let expected: Vec<_> = (0..4800).map(|_| original.frame()).collect();
+                    assert!(expected.iter().flatten().any(|&v| v != 0.0));
+                    for rules in [None, Some(false), Some(true)] {
+                        let (sender, receiver) = mpsc::channel();
+                        let mut output = Playback::new(48000, receiver);
+                        let key = if rules == Some(true) {
+                            contextual_id(voice.context.unwrap(), &key)
+                        } else {
+                            key.clone()
+                        };
+                        sounds.lock().unwrap().install(
+                            true,
+                            rules
+                                .map(|_| {
+                                    [(
+                                        key,
+                                        Rule {
+                                            clips: vec![],
+                                            selection: Selection::First,
+                                            gain: 1.0,
+                                            muted: true,
+                                        },
+                                    )]
+                                    .into()
+                                })
+                                .unwrap_or_default(),
+                        );
+                        sender.send(Command::Bank(campaign.clone())).unwrap();
+                        sender.send(Command::Library(sounds.clone())).unwrap();
+                        sender.send(Command::Effect(event.clone())).unwrap();
+                        output.update();
+                        let actual: Vec<_> = (0..4800).map(|_| output.mixer.frame()).collect();
+                        if rules.is_some() {
+                            assert!(actual.iter().flatten().all(|&v| v == 0.0));
+                        } else {
+                            assert_eq!(actual, expected);
+                        }
+                    }
+                }
+            }
+            game.intelligence.voices = vec![game.voice_event(game.player_id, 6)];
+            assert!(
+                game.audio_with_burning([], None)
+                    .unwrap()
+                    .iter()
+                    .all(|e| e.campaign_sound.is_none())
+            );
+        }
+    }
+    assert!(
+        different > 0,
+        "owned T2 imports expose distinct sound identities"
+    );
+    eprintln!(
+        "{different} imported cues use a different identity while retaining campaign overrides"
+    );
+}
+
 fn selected(id: &str, follow: bool) -> Settings {
     Settings {
         player_model: id.into(),

@@ -15,6 +15,7 @@ pub fn configure(
 ) -> Result<()> {
     settings.chance = settings.chance.min(100);
     settings.decapitation = settings.decapitation.min(100);
+    settings.range_percent = settings.range_percent.clamp(25, 500);
     if settings.chance > 0 {
         for hero in 0..=1 {
             if !game.mission.characters.iter().any(|c| {

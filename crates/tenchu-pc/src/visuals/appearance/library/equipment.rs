@@ -176,12 +176,31 @@ impl Library {
             }
         }
         let mut changed_language = false;
+        if moveset
+            .into_iter()
+            .chain(weapon)
+            .any(|body| body.is_tenchu2())
+            && let Some(voice) = self.voice_in(&format!("disc:{}", game.player().kind), language)?
+        {
+            let key = tenchu_core::game::moveset::CAMPAIGN_WEAPON_VOICE;
+            if game
+                .mission
+                .moveset_voices
+                .get(&key)
+                .is_none_or(|old| !Arc::ptr_eq(old, voice))
+            {
+                Arc::make_mut(&mut game.mission.moveset_voices).insert(key, voice.clone());
+                changed_language = true;
+            }
+        }
         let changed_kills = game.set_imported_player_kills(
             moveset
                 .filter(|_| settings.model_stealth_kills)
                 .and_then(|b| b.imported_moveset.as_ref())
                 .and_then(|m| m.stealth.as_ref()),
         )?;
+        let changed_mix = game.combat.mix_stealth_kills != settings.mix_stealth_kills;
+        game.combat.mix_stealth_kills = settings.mix_stealth_kills;
         if let Some(body) = moveset.filter(|b| !b.is_tenchu2() && b.voice_set.is_some())
             && let Some(kind) = game.moveset.kind
             && let Some(localized) = self.voice_in(&body.id, language)?
@@ -221,7 +240,12 @@ impl Library {
                 voices.insert(tenchu_core::game::moveset::SELECTED_VOICE, voice.clone());
             }
         }
-        Ok(changed_moves || changed_weapon || changed_voice || changed_language || changed_kills)
+        Ok(changed_moves
+            || changed_weapon
+            || changed_voice
+            || changed_language
+            || changed_kills
+            || changed_mix)
     }
 }
 

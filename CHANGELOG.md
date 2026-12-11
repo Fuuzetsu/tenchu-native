@@ -5,6 +5,19 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep T1 custom weapon-sound rules when using imported T2 combat styles or
+  equipment, including draw/sheath and action-specific overrides. Unmodified
+  cues retain their imported audio; independently selected voices stay separate.
+- Add **Keep T1 stealth kills too** under Player model. With imported T2 kills
+  enabled, each eligible directional kill can use either game's animation pair
+  with equal probability. The option defaults off and supports saves/rewind.
+- Add an **Enemy execution range** slider under Enemy behavior, adjustable from
+  25% to 500% of the original reach calculation. The existing 300% default and
+  rear-facing, grounded and unobstructed-path requirements are preserved.
+- Retain the last 300 active gameplay CPU timings in diagnostic reports when
+  menus are opened, so reports can capture slow play even while paused. The
+  reported persistent combat-style slowdown remains under investigation.
+
 ## 0.43.0 — 2026-12-10
 
 - Improve optional enemy executions from behind (#82): triple the trigger range,

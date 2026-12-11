@@ -424,6 +424,7 @@ impl Application {
         }
         if (self.settings.model_moveset != previous.model_moveset
             || self.settings.model_stealth_kills != previous.model_stealth_kills
+            || self.settings.mix_stealth_kills != previous.mix_stealth_kills
             || self.settings.moveset_model != previous.moveset_model
             || self.settings.weapon_model != previous.weapon_model
             || self.settings.voice_model != previous.voice_model
@@ -964,6 +965,14 @@ impl Application {
                 self.set_enemy_executions(tenchu_core::game::executions::Settings {
                     chance: (i32::from(self.settings.enemy_executions.chance) + direction * 5)
                         .clamp(0, 100) as u16,
+                    ..self.settings.enemy_executions
+                })?
+            }
+            Item::ExecutionRange => {
+                self.set_enemy_executions(tenchu_core::game::executions::Settings {
+                    range_percent: (i32::from(self.settings.enemy_executions.range_percent)
+                        + direction * 25)
+                        .clamp(25, 500) as u16,
                     ..self.settings.enemy_executions
                 })?
             }

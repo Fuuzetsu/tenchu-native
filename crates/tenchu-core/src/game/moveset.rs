@@ -7,6 +7,7 @@ pub const SELECTED_WEAPON_VOICE: i16 = -1;
 pub const SELECTED_VOICE: i16 = -2;
 pub const UNARMED_VOICE: i16 = -3;
 pub const UNARMED_SWING_FALLBACK: i16 = -5;
+pub const CAMPAIGN_WEAPON_VOICE: i16 = -9;
 
 pub struct Imported {
     pub voice: Option<std::sync::Arc<tenchu_assets::audio::voice::VoiceSet>>,

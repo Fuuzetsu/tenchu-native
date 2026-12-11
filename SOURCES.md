@@ -5112,3 +5112,32 @@ references `7d5cddc279921e20a9e1e0066370d08b1f0dd8e81a2b047d46e0995ef5df7a82`;
 T2 `stealth_events.c` `de7f1b4aba82f30048bc1631fb1397737bc98274fa102d3d2ca56f0eadcbc02e`
 and `actor_death.inc` `091cb7d93eae9393b697cc809d84050330d82e12f738e44ac1cbcdac774bda51`;
 viewer `motion.rs` `124849546ac1135c963f6e9cd6c1e2077d06b2aecc6315d9a3c491ca411949a7`.
+
+## Combat style feedback and configurable enemy reach (2026-12-11)
+
+The optional enemy execution trigger still uses the verified T1 scalar facing,
+grounding, source length lookup and terrain queries described above. The new
+25–500% reach setting scales `character.width + 1000`, with the previous 300%
+value as its default. This is a user-requested gameplay option, not a PS2 AI
+port. Quantized distance boundaries were checked using the actual source math.
+
+Optional mixed player kills use the existing T1 directional pairs and T2 JP/EU
+imported tracks/events. One source RNG draw selects the pair family only when
+mixing is enabled and both imported tracks exist; disabled behavior and fallback
+consume no extra draws. Owned-disc fixtures cover both heroes, all four directions,
+both outcomes, pair completion and identical checkpoint continuation.
+
+Imported weapon cues retain their decoded PCM. Custom sound lookup additionally
+checks the equivalent campaign hero cue, including the existing T1 ninja-bank
+draw/sheath mapping in `visuals/appearance/library/voices.rs`. Campaign action
+rules take precedence over campaign shared rules, then imported action/shared
+rules; independently selected vocals and unarmed impacts retain their own sources.
+Owned Gaisen/T2 JP checks cover all six weapon cues for both T1 heroes and three
+imported T2 heroes, normal and stealth-kill contexts, mute overrides and exact
+unmodified PCM. No new retail code or assets were imported for these changes.
+
+Six repeated style switches with the reporter's visual settings, active movement,
+attacks and audio are a diagnostic fixture, not ordinary-play/BizHawk parity.
+The Windows RTX 2070 SUPER persistent slowdown has not been reproduced on the
+Linux GTX 1080 Ti test system. Reports now retain active gameplay CPU timings;
+no verified fix for that reported slowdown is claimed.

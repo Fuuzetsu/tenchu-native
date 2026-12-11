@@ -101,8 +101,13 @@ impl Sound {
                     .replace_effect(clip, event.sound.volume, event.sound.pan);
             } else if let Some(bank) = event.bank {
                 let sound = event.sound;
-                self.mixer
-                    .play_from(&bank, sound.id, sound.volume, sound.pan);
+                self.mixer.play_imported(
+                    &bank,
+                    sound.id,
+                    sound.volume,
+                    sound.pan,
+                    event.campaign_sound.as_ref().map(|(bank, id)| (bank, *id)),
+                );
             } else {
                 let sound = event.sound;
                 self.mixer.play(sound.id, sound.volume, sound.pan);

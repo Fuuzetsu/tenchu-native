@@ -91,9 +91,11 @@ impl Effect {
         library: Option<&library::Shared>,
         fallback: Option<Arc<Clip>>,
         context: Option<tenchu_assets::audio::context::Context>,
+        campaign: Option<(&Arc<Bank>, i16)>,
     ) -> Option<Self> {
-        let replacement =
-            library.and_then(|lib| library::voice(lib, &voice.bank, voice.id, voice.note, context));
+        let replacement = library.and_then(|lib| {
+            library::voice(lib, &voice.bank, voice.id, voice.note, context, campaign)
+        });
         if replacement.is_none()
             && let Some(clip) = fallback
         {
@@ -368,12 +370,30 @@ impl Mixer {
     }
 
     pub fn play_from(&mut self, bank: &Arc<Bank>, id: i16, volume: u8, pan: u8) {
+        self.play_imported(bank, id, volume, pan, None);
+    }
+
+    /// Imported equipment retains the campaign's custom weapon sound rules.
+    pub fn play_imported(
+        &mut self,
+        bank: &Arc<Bank>,
+        id: i16,
+        volume: u8,
+        pan: u8,
+        campaign_sound: Option<(&Arc<Bank>, i16)>,
+    ) {
         let fallback = self.fallback_effect.take();
         let context = self.effect_context.take();
         self.next_voice = (self.next_voice + 1) % self.voices.len();
         if let Some(voice) = Voice::new(bank, id, volume, pan, 36, self.rate, false) {
-            self.voices[self.next_voice] =
-                Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
+            self.voices[self.next_voice] = Effect::source(
+                voice,
+                self.rate,
+                self.library.as_ref(),
+                fallback,
+                context,
+                campaign_sound,
+            );
         }
     }
 
@@ -394,7 +414,14 @@ impl Mixer {
                 .as_ref()
                 .and_then(|bank| Voice::stereo(bank, id, volume, note, self.rate))
         {
-            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
+            *slot = Effect::source(
+                voice,
+                self.rate,
+                self.library.as_ref(),
+                fallback,
+                context,
+                None,
+            );
         }
     }
 
@@ -411,7 +438,14 @@ impl Mixer {
         if let Some(slot) = self.voices.get_mut(slot)
             && let Some(voice) = Voice::stereo(bank, id, volume, note, self.rate)
         {
-            *slot = Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
+            *slot = Effect::source(
+                voice,
+                self.rate,
+                self.library.as_ref(),
+                fallback,
+                context,
+                None,
+            );
         }
     }
 
@@ -424,8 +458,14 @@ impl Mixer {
             .as_ref()
             .and_then(|bank| Voice::new(bank, id, volume, pan, note, self.rate, during_pause))
         {
-            self.voices[self.next_voice] =
-                Effect::source(voice, self.rate, self.library.as_ref(), fallback, context);
+            self.voices[self.next_voice] = Effect::source(
+                voice,
+                self.rate,
+                self.library.as_ref(),
+                fallback,
+                context,
+                None,
+            );
         }
     }
 

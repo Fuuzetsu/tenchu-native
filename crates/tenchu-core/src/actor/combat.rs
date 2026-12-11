@@ -19,6 +19,8 @@ pub struct Combat {
     pub back_special: bool,
     pub attack_assist: bool,
     pub dragging: crate::game::dragging::Dragging,
+    #[serde(default)]
+    pub mix_stealth_kills: bool,
 }
 
 impl Combat {
@@ -256,7 +258,8 @@ impl Actor {
                     };
                     let imported = self.id == world.player
                         && self.registered(ctx, MOT_ATTACK_IMPORTED_FRONT + style)
-                        && self.registered(ctx, MOT_DEAD_IMPORTED_FRONT + style);
+                        && self.registered(ctx, MOT_DEAD_IMPORTED_FRONT + style)
+                        && (!world.combat.mix_stealth_kills || ctx.random.next15() & 1 != 0);
                     let variant = variant + if self.kind == 1 { 3 } else { 0 };
                     victim.rotation[1] = self.rotation[1];
                     victim.position.x = self.position.x;

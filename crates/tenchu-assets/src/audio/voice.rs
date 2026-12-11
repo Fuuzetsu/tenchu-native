@@ -24,6 +24,8 @@ pub struct Sourced<T> {
     pub combat: Option<CombatSound>,
     // Original Gaisen player death cue, before an optional voice translation.
     pub player_death: Option<i16>,
+    // Equivalent campaign weapon cue for custom rules on an imported sound.
+    pub campaign_sound: Option<(Arc<Bank>, i16)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,7 @@ impl<T> From<T> for Sourced<T> {
             bank: None,
             combat: None,
             player_death: None,
+            campaign_sound: None,
             context: None,
         }
     }

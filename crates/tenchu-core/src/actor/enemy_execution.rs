@@ -51,7 +51,9 @@ impl Actor {
         }
         let dx = victim.position.x.wrapping_sub(self.position.x);
         let dz = victim.position.z.wrapping_sub(self.position.z);
-        let limit = (i32::from(ctx.mission.characters[self.definition].width) + 1000) * 3;
+        let limit = (i32::from(ctx.mission.characters[self.definition].width) + 1000)
+            * i32::from(settings.range_percent.clamp(25, 500))
+            / 100;
         if world
             .roster
             .distance(ctx.math, crate::math::Position::new(dx, 0, dz))

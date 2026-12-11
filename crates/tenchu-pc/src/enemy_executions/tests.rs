@@ -134,6 +134,7 @@ fn imported_enemy_execution_pairs() {
                         variants: true,
                         decapitation: if hero == 0 { 0 } else { 100 },
                         animations,
+                        ..Default::default()
                     };
                     let seed = (0..1000)
                         .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 4 == style)

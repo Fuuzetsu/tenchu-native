@@ -55,7 +55,25 @@ pub fn show(
     menu: &mut Menu,
     state: State<'_>,
     library: Option<&super::library::Library>,
+    models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
+) -> Vec<Edit> {
+    show_on_screen(
+        ctx,
+        menu,
+        state,
+        library,
+        models,
+        cfg!(target_os = "android"),
+    )
+}
+
+fn show_on_screen(
+    ctx: &egui::Context,
+    menu: &mut Menu,
+    state: State<'_>,
+    library: Option<&super::library::Library>,
     mut models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
+    mobile: bool,
 ) -> Vec<Edit> {
     let State {
         runtime,
@@ -155,29 +173,22 @@ pub fn show(
     let mut open = true;
     let screen = ctx.screen_rect();
     let compact = screen.height() < 560.0 || screen.width() < 720.0;
-    let body_height = (screen.height() - 205.0).max(100.0);
     let window = egui::Window::new("Settings & tools")
         .open(&mut open)
-        .default_pos(if cfg!(target_os = "android") {
-            [12.0, 64.0]
-        } else {
-            [24.0, 24.0]
-        })
-        .default_size([610.0, (screen.height() - 48.0).max(200.0)])
-        .min_width(480.0_f32.min(screen.width() - 32.0))
-        .max_height(
-            screen.height()
-                - if cfg!(target_os = "android") {
-                    80.0
-                } else {
-                    24.0
-                },
-        )
-        .vscroll(true)
+        .default_pos(if mobile { [12.0, 64.0] } else { [24.0, 24.0] })
+        .default_size([
+            610.0_f32.min(screen.width() - 40.0),
+            (screen.height() - 80.0).max(64.0),
+        ])
+        .min_width(280.0_f32.min(screen.width() - 40.0))
+        .min_height(64.0)
+        .max_height(screen.height() - if mobile { 80.0 } else { 24.0 })
+        .vscroll(false)
+        .constrain_to(screen.shrink(8.0))
         .max_width(screen.width() - 32.0)
         .resizable(true)
         .collapsible(false);
-    let window = if cfg!(target_os = "android") {
+    let window = if mobile {
         window
             .fixed_pos([12.0, 64.0])
             .fixed_size([screen.width() - 40.0, (screen.height() - 112.0).max(120.0)])
@@ -185,15 +196,13 @@ pub fn show(
         window
     };
     window.show(ctx, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.weak(if paused || settings.pause_in_menu {
                     "Paused"
                 } else {
                     "Game running"
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.weak(if cfg!(target_os = "android") { "Settings / Back: close · Swipe lists to scroll" } else { "F1 / Esc: close · Tab / Shift+Tab: category" });
-                });
+                ui.weak(if mobile { "Back: close · Swipe to scroll" } else { "F1 / Esc: close · Tab / Shift+Tab: category" });
             });
             crate::online::ui::update_notice(ui);
             if ui.button("Campaign saves…").clicked() {
@@ -210,10 +219,25 @@ pub fn show(
                 ui.label("Retro comparison is on. F8 restores your selected graphics; edits below are kept for that view.");
             }
             ui.separator();
+            let narrow = ui.available_width() < 570.0;
+            if narrow {
+                egui::ComboBox::from_id_salt("settings-category")
+                    .selected_text(menu.page.title())
+                    .width(ui.available_width().min(280.0))
+                    .show_ui(ui, |ui| {
+                        for page in Page::ALL {
+                            if ui.selectable_label(menu.page == page, page.title()).clicked() {
+                                menu.select_page(page);
+                            }
+                        }
+                    });
+                ui.separator();
+            }
+            let body_height = ui.available_height().max(24.0);
             ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
+                if !narrow { ui.vertical(|ui| {
                     ui.set_width(if compact { 110.0 } else { 126.0 });
-                    egui::ScrollArea::vertical().id_salt("settings-categories").max_height(if compact { body_height } else { (screen.height() - 235.0).max(100.0) }).show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
                     for page in Page::ALL {
                         let response = ui.selectable_label(menu.page == page, page.title());
                         if menu.page == page && menu.reveal_row {
@@ -227,14 +251,15 @@ pub fn show(
                     });
                 });
                 ui.add_space(10.0);
+                }
                 ui.vertical(|ui| {
+                    ui.set_width(ui.available_width());
                     egui::ScrollArea::vertical()
                         .id_salt(("settings-page", menu.page))
-                        .scroll([false, compact])
-                        .max_height(if compact { body_height } else { f32::INFINITY })
+                        .max_height(body_height)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                    ui.set_min_width(335.0);
+                    ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
                     if menu.page == Page::Time {
                         super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
                     }
@@ -329,19 +354,16 @@ pub fn show(
                         }
                         ui.separator();
                     }
-                    egui::ScrollArea::vertical()
-                        .id_salt(("settings", menu.page))
-                        .scroll([false, !compact])
-                        .max_height(if compact { f32::INFINITY } else { (screen.height() - 215.0).clamp(130.0, 360.0) })
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
                             ui.vertical(|ui| {
                                 if menu.page == Page::Actor {
                                     actors::show(ui, menu, models.as_deref(), runtime, &mut edits);
                                 }
                                 for (index, row) in rows.iter().enumerate() {
                                     ui.push_id(index, |ui| {
-                                        available_ui(ui, runtime, row.item, |ui| { ui.horizontal(|ui| {
+                                        available_ui(ui, runtime, row.item, |ui| { ui.allocate_ui_with_layout(
+                                            egui::vec2(ui.available_width(), 25.0),
+                                            if ui.available_width() < 380.0 && row.value != "On" && row.value != "Off" { egui::Layout::top_down(egui::Align::Min) }
+                                            else { egui::Layout::left_to_right(egui::Align::Center) }, |ui| {
                                             ui.set_min_height(25.0);
                                             let selected = menu.row == index;
                                             let text =
@@ -350,13 +372,11 @@ pub fn show(
                                                 } else {
                                                     ui.visuals().text_color()
                                                 });
-                                            let label = ui
-                                                .add_sized(
-                                                    [190.0, 22.0],
-                                                    egui::Label::new(text)
-                                                        .halign(egui::Align::Min)
-                                                        .wrap(),
-                                                )
+                                            let label = ui.allocate_ui_with_layout(
+                                                    egui::vec2(190.0_f32.min(ui.available_width()), 22.0),
+                                                    egui::Layout::top_down(egui::Align::Min),
+                                                    |ui| ui.add(egui::Label::new(text).wrap()),
+                                                ).inner
                                                 .on_hover_text(runtime.help(row.item, row.help));
                                             let response = if row.item == Item::Preset && let Some(library) = library {
                                                 preset_widget(ui, library, settings, &mut edits)
@@ -391,7 +411,6 @@ pub fn show(
                                     });
                                 }
                             });
-                        });
                     ui.separator();
                     let selected = &rows[menu.row.min(rows.len() - 1)];
                     let help = runtime.unavailable(selected.item).unwrap_or(runtime.help(selected.item, selected.help));
@@ -414,14 +433,11 @@ pub fn show(
                             models.show(ui, menu, settings, &mut edits);
                         }
                     }
-                    });
-                });
-            });
             ui.separator();
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let rows = menu::rows(menu.page, settings, debug, paused);
-                action_button(ui, "Reset selected (R)", Edit::Reset(rows[menu.row.min(rows.len()-1)].item), runtime, &mut edits);
-                ui.weak("Arrows / D-pad: select & change · Double-click numbers to type");
+                action_button(ui, if mobile { "Reset selected" } else { "Reset selected (R)" }, Edit::Reset(rows[menu.row.min(rows.len()-1)].item), runtime, &mut edits);
+                if !mobile { ui.weak("Arrows / D-pad: select & change · Double-click numbers to type"); }
             });
             if !menu.notice.is_empty() {
                 ui.label(
@@ -430,6 +446,9 @@ pub fn show(
                         .color(Color32::from_rgb(231, 179, 104)),
                 );
             }
+                    });
+                });
+            });
         });
     menu.open &= open;
     edits.retain(|edit| runtime.unavailable_edit(edit).is_none());
@@ -853,6 +872,360 @@ fn number(text: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn phone_context() -> egui::Context {
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        ctx.style_mut(|style| {
+            style.spacing.interact_size.y = 32.0;
+            style.visuals.override_text_color = Some(Color32::from_rgb(222, 229, 238));
+            style.visuals.window_fill = Color32::from_rgb(23, 27, 33);
+        });
+        ctx
+    }
+
+    #[test]
+    fn portrait_experiment_toggles_fit_without_oversized_rows() {
+        let ctx = phone_context();
+        let settings = Settings::default();
+        let debug = Debug::default();
+        let mut menu = Menu {
+            open: true,
+            page: Page::Experiment,
+            ..Default::default()
+        };
+        let mut output = Default::default();
+        for frame in 0..5 {
+            output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(360.0, 740.0),
+                    )),
+                    time: Some(f64::from(frame) / 10.0),
+                    ..Default::default()
+                },
+                |ctx| {
+                    show_on_screen(
+                        ctx,
+                        &mut menu,
+                        State {
+                            runtime: Runtime::Gaisen,
+                            settings: &settings,
+                            debug: &debug,
+                            paused: false,
+                            lights: 0,
+                            samples: &[1],
+                        },
+                        None,
+                        None,
+                        true,
+                    );
+                },
+            );
+        }
+        let mut previous = output
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.job.text == "Experiment" => {
+                    Some(text.pos.y + text.galley.size().y)
+                }
+                _ => None,
+            })
+            .expect("Category selector is visible");
+        for row in menu::rows(Page::Experiment, &settings, &debug, false) {
+            let rect = output
+                .shapes
+                .iter()
+                .find_map(|shape| match &shape.shape {
+                    egui::Shape::Text(text) if text.galley.job.text == row.label => {
+                        let rect = egui::Rect::from_min_size(text.pos, text.galley.size());
+                        shape.clip_rect.contains_rect(rect).then_some(rect)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{} is not visible", row.label));
+            assert!(
+                rect.top() - previous < 65.0,
+                "Oversized row before {}",
+                row.label
+            );
+            previous = rect.bottom();
+        }
+    }
+
+    #[test]
+    fn phone_swipes_reach_the_bottom_without_editing_settings() {
+        for size in [egui::vec2(640.0, 360.0), egui::vec2(360.0, 740.0)] {
+            let ctx = phone_context();
+            let settings = Settings::default();
+            let debug = Debug::default();
+            let mut menu = Menu {
+                open: true,
+                page: Page::EnemyBehavior,
+                ..Default::default()
+            };
+            let last = menu::rows(menu.page, &settings, &debug, false)
+                .last()
+                .unwrap()
+                .label;
+            let mut time = 0.0;
+            let mut frame = |events| {
+                time += 0.1;
+                ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        time: Some(time),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        assert!(
+                            show_on_screen(
+                                ctx,
+                                &mut menu,
+                                State {
+                                    runtime: Runtime::Gaisen,
+                                    settings: &settings,
+                                    debug: &debug,
+                                    paused: false,
+                                    lights: 0,
+                                    samples: &[1, 4],
+                                },
+                                None,
+                                None,
+                                true
+                            )
+                            .is_empty(),
+                            "A swipe edited a control"
+                        );
+                    },
+                )
+            };
+            for _ in 0..4 {
+                frame(Vec::new());
+            }
+            let start = egui::pos2(size.x - 45.0, size.y - 65.0);
+            let end = egui::pos2(start.x, 190.0);
+            let touch = |phase, pos| egui::Event::Touch {
+                device_id: egui::TouchDeviceId(0),
+                id: egui::TouchId(1),
+                phase,
+                pos,
+                force: None,
+            };
+            for _ in 0..60 {
+                frame(vec![
+                    touch(egui::TouchPhase::Start, start),
+                    egui::Event::PointerMoved(start),
+                    egui::Event::PointerButton {
+                        pos: start,
+                        button: egui::PointerButton::Primary,
+                        pressed: true,
+                        modifiers: Default::default(),
+                    },
+                ]);
+                for step in 1..=6 {
+                    let pos = start.lerp(end, step as f32 / 6.0);
+                    frame(vec![
+                        touch(egui::TouchPhase::Move, pos),
+                        egui::Event::PointerMoved(pos),
+                    ]);
+                }
+                frame(vec![
+                    touch(egui::TouchPhase::End, end),
+                    egui::Event::PointerButton {
+                        pos: end,
+                        button: egui::PointerButton::Primary,
+                        pressed: false,
+                        modifiers: Default::default(),
+                    },
+                    egui::Event::PointerGone,
+                ]);
+            }
+            let output = frame(Vec::new());
+            assert!(
+                output.shapes.iter().any(|shape| match &shape.shape {
+                    egui::Shape::Text(text) if text.galley.job.text == last => {
+                        shape
+                            .clip_rect
+                            .contains_rect(egui::Rect::from_min_size(text.pos, text.galley.size()))
+                    }
+                    _ => false,
+                }),
+                "Swiping could not reach {last} at {size}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires graphics adapter and TENCHU_SETTINGS_REVIEW; captures actual small-screen settings layout"]
+    fn small_settings_screenshots() {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_SETTINGS_REVIEW").unwrap());
+        std::fs::create_dir_all(&path).unwrap();
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::from_env_or_default());
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let settings = Settings::default();
+        let debug = Debug::default();
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        for size in [[640, 360], [360, 740], [1280, 720]] {
+            let mut renderer = pollster::block_on(crate::renderer::Renderer::new(
+                &adapter,
+                format,
+                size,
+                &tenchu_assets::texture::Vram::default(),
+            ))
+            .unwrap();
+            for (page, last) in [
+                (Page::Experiment, false),
+                (Page::Experiment, true),
+                (Page::General, true),
+                (Page::EnemyBehavior, true),
+            ] {
+                let ctx = phone_context();
+                ctx.style_mut(|style| style.animation_time = 0.0);
+                let mut menu = Menu {
+                    open: true,
+                    page,
+                    ..Default::default()
+                };
+                if last {
+                    menu.row = menu::rows(page, &settings, &debug, false).len() - 1;
+                }
+                let mut overlay =
+                    egui_wgpu::Renderer::new(&renderer.device, format, None, 1, false);
+                let mut free = Vec::new();
+                let mut jobs = Vec::new();
+                for frame in 0..8 {
+                    menu.reveal_row = true;
+                    let output = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(size[0] as f32, size[1] as f32),
+                            )),
+                            time: Some(f64::from(frame) / 10.0),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            show_on_screen(
+                                ctx,
+                                &mut menu,
+                                State {
+                                    runtime: Runtime::Gaisen,
+                                    settings: &settings,
+                                    debug: &debug,
+                                    paused: false,
+                                    lights: 0,
+                                    samples: &[1, 4],
+                                },
+                                None,
+                                None,
+                                size[0] < 1000,
+                            );
+                        },
+                    );
+                    renderer.update_overlay_textures(
+                        &mut overlay,
+                        &mut free,
+                        output.textures_delta,
+                    );
+                    jobs = ctx.tessellate(output.shapes, 1.0);
+                }
+                let screen = egui_wgpu::ScreenDescriptor {
+                    size_in_pixels: size,
+                    pixels_per_point: 1.0,
+                };
+                crate::capture::render_to_png(
+                    &mut renderer,
+                    size,
+                    format,
+                    &path.join(format!("{page:?}-{}x{}-last-{last}.png", size[0], size[1])),
+                    |renderer, view| {
+                        renderer.draw_overlay(view, &mut overlay, &jobs, &screen);
+                        Ok(())
+                    },
+                )
+                .unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn phone_settings_can_reveal_the_last_control_on_every_page() {
+        let settings = Settings::default();
+        let debug = Debug::default();
+        for runtime in [Runtime::Gaisen, Runtime::Tenchu2] {
+            for size in [
+                egui::vec2(640.0, 360.0),
+                egui::vec2(800.0, 360.0),
+                egui::vec2(360.0, 740.0),
+                egui::vec2(320.0, 480.0),
+            ] {
+                for page in Page::ALL {
+                    let ctx = phone_context();
+                    ctx.style_mut(|style| style.animation_time = 0.0);
+                    let rows = menu::rows(page, &settings, &debug, false);
+                    let last = rows.last().unwrap();
+                    let mut menu = Menu {
+                        open: true,
+                        page,
+                        row: rows.len() - 1,
+                        ..Default::default()
+                    };
+                    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+                    let mut output = Default::default();
+                    for frame in 0..8 {
+                        menu.reveal_row = true;
+                        output = ctx.run(
+                            egui::RawInput {
+                                screen_rect: Some(screen),
+                                time: Some(f64::from(frame) / 10.0),
+                                ..Default::default()
+                            },
+                            |ctx| {
+                                assert!(
+                                    show_on_screen(
+                                        ctx,
+                                        &mut menu,
+                                        State {
+                                            runtime,
+                                            settings: &settings,
+                                            debug: &debug,
+                                            paused: false,
+                                            lights: 0,
+                                            samples: &[1, 4],
+                                        },
+                                        None,
+                                        None,
+                                        true
+                                    )
+                                    .is_empty()
+                                );
+                            },
+                        );
+                    }
+                    let visible = output.shapes.iter().any(|shape| {
+                        if let egui::Shape::Text(text) = &shape.shape {
+                            let rect = egui::Rect::from_min_size(text.pos, text.galley.size());
+                            text.galley.job.text == last.label
+                                && screen.contains_rect(rect)
+                                && shape.clip_rect.expand(1.0).contains_rect(rect)
+                        } else {
+                            false
+                        }
+                    });
+                    assert!(
+                        visible,
+                        "{}: {} is clipped at {size}",
+                        page.title(),
+                        last.label
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn native_menu_browsing_preserves_preferences_and_explains_disabled_controls() {

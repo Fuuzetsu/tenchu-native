@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep every settings page scrollable on small Android screens. Size the page
+  to the space below its header, use a category dropdown in narrow windows,
+  and stack controls when the screen is too narrow for two columns.
+
 ## 0.46.0 — 2026-12-11
 
 - Add cross-platform network co-op for T1 missions on desktop, Android and

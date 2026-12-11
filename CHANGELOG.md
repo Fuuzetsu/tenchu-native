@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.44.0 — 2026-12-11
+
 - Keep T1 custom weapon-sound rules when using imported T2 combat styles or
   equipment, including draw/sheath and action-specific overrides. Unmodified
   cues retain their imported audio; independently selected voices stay separate.

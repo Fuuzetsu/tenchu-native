@@ -3099,7 +3099,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-assets"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "encoding_rs",
  "serde",
@@ -3109,7 +3109,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-audio"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "serde",
  "sha2 0.10.9",
@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-core"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3129,7 +3129,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-pc"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "base64",
  "bytemuck",

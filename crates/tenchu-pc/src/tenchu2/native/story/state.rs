@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tenchu_assets::texture::Vram;
 
-const SIGNATURE: &str = "native-tenchu2-story-3";
+const SIGNATURE: &str = "native-tenchu2-story-4";
 
 #[derive(Serialize, Deserialize)]
 pub(in crate::tenchu2::native) struct State<P, V> {
@@ -17,6 +17,7 @@ pub(in crate::tenchu2::native) struct State<P, V> {
     interpolation: Option<crate::visuals::interpolation::History>,
     models: super::super::models::story::Override,
     contact: super::super::contact::History,
+    injuries: BTreeMap<usize, super::injuries::Injury>,
 }
 
 pub(in crate::tenchu2::native) type Owned = State<Playback, Vram>;
@@ -38,6 +39,7 @@ impl Borrowed<'_> {
             interpolation,
             models,
             contact,
+            injuries,
         } = self;
         out.value(signature)?;
         out.value(sequence)?;
@@ -52,7 +54,8 @@ impl Borrowed<'_> {
         }
         out.value(interpolation)?;
         models.capture(out)?;
-        out.value(contact)
+        out.value(contact)?;
+        out.value(injuries)
     }
 }
 
@@ -69,6 +72,7 @@ impl Story {
             models,
             sprites: _,
             contact,
+            injuries,
             rules: _,
             basis: _,
             phase,
@@ -88,6 +92,7 @@ impl Story {
             interpolation: interpolation.clone(),
             models: models.clone(),
             contact: contact.clone(),
+            injuries: injuries.clone(),
         }
     }
 
@@ -129,6 +134,7 @@ impl Owned {
         std::mem::swap(&mut self.interpolation, &mut story.interpolation);
         std::mem::swap(&mut self.models, &mut story.models);
         std::mem::swap(&mut self.contact, &mut story.contact);
+        std::mem::swap(&mut self.injuries, &mut story.injuries);
         std::mem::swap(&mut self.phase, &mut story.phase);
     }
 
@@ -153,6 +159,7 @@ impl Owned {
             interpolation,
             models,
             contact,
+            injuries,
             phase,
             ..
         } = self;
@@ -164,6 +171,7 @@ impl Owned {
         restored.models = models;
         restored.contact = contact;
         restored.phase = phase;
+        restored.injuries = injuries;
         Ok(restored)
     }
 }
@@ -228,6 +236,16 @@ impl Owned {
             })
         {
             return Err("Invalid native T2 facial texture state".into());
+        }
+        if self.injuries.iter().any(|(&slot, injury)| {
+            resources
+                .script
+                .actors
+                .get(slot)
+                .and_then(|a| resources.models.get(&a.model))
+                .is_none_or(|model| injury.index >= model.parts.len())
+        }) {
+            return Err("Invalid cutscene dismemberment".into());
         }
         self.models.validate_state(resources)
     }

@@ -51,7 +51,7 @@ impl Actor {
         self.dismemberment.as_ref()?.part.as_ref()
     }
 
-    pub(crate) fn attached_mask(&self) -> u32 {
+    pub fn attached_mask(&self) -> u32 {
         self.severed().map_or(u32::MAX, |part| {
             !((1 << part.index) | (1 << BONES[13]) | (1 << BONES[14]))
         })

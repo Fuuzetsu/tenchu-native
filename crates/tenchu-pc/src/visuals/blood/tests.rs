@@ -659,7 +659,7 @@ fn combat_replay_stains_surfaces_without_changing_gameplay() {
                     );
                 }
                 let mesh = blood.geometry(&game, &models, None, Some(game.rendered_view), 0.5);
-                assert!(mesh.vertices.len() <= VERTEX_LIMIT + DROP_LIMIT * 6);
+                assert!(mesh.vertices.len() <= VERTEX_LIMIT + drop_limit(&blood.settings) * 6);
                 assert!(
                     mesh.vertices
                         .iter()
@@ -963,7 +963,7 @@ fn wound_drips_stop_and_player_death_leaves_a_pool() {
                 .drops
                 .iter()
                 .any(|drop| drop.life == 89 && drop.velocity.length() > 40.0);
-            assert!(blood.drops.len() <= DROP_LIMIT);
+            assert!(blood.drops.len() <= drop_limit(&settings));
             assert!(
                 blood
                     .drops

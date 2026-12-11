@@ -50,6 +50,7 @@ impl Owned {
             core: (world, assets, frame),
             feedback,
             contact,
+            deaths,
             bank,
             actor_voices,
             pending,
@@ -74,6 +75,7 @@ impl Owned {
         std::mem::swap(frame, &mut session.frame);
         std::mem::swap(feedback, &mut session.feedback);
         std::mem::swap(contact, &mut session.contact);
+        std::mem::swap(deaths, &mut session.deaths);
         std::mem::swap(bank, &mut session.bank);
         std::mem::swap(actor_voices, &mut session.actor_voices);
         std::mem::swap(pending, &mut session.pending);

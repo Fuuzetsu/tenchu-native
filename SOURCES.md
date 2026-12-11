@@ -5286,3 +5286,18 @@ T1 AI and event timing with this feature disabled are unchanged. The tests use
 the existing owned-disc scalar fixtures, including a lone attacker, witnesses,
 all original pairs, and the imported T2 tracks/events already documented above.
 No additional retail code or assets were imported.
+
+
+## Death presentation and cutscene continuity (December 2026)
+
+The expanded optional catalogue reads humanoid death registrations from the
+user's T1 executable and HUMAN/MOTION AMD archives, and T2 registry/MOT resources
+from the connected Japanese or European disc. Skeleton parents are checked
+against each game's Rikimaru; animal rigs and T2's corpse-drag loop are excluded.
+No animation data is bundled. The existing T2 BONES conversion, source spline
+basis and PAL load-time rate conversion are reused. T1 CHRANIM.C in both
+`../tenchu-decomp` and `../tenchu-decomp-glitch-research`, `../tenchu-viewer/src/motion.rs`,
+and T2 `src/shared/actor_death.inc` and event.bin story actor motion code were
+reviewed read-only. Simulation death controls, RNG, collision and failure timing
+are retained; selection and replay are presentation state. The optional stump
+star is generated geometry and the cosmetic particle budget is bounded at 512.

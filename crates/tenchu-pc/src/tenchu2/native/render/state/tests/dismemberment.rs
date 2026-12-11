@@ -248,3 +248,142 @@ fn floor() -> Vec<crate::render_mesh::Vertex> {
     }
     floor
 }
+
+#[test]
+#[ignore = "requires both discs, TENCHU_MODEL_REVIEW and GPU; cutscene injuries on native and imported bodies"]
+fn native_story_dismemberment_visual_review() {
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let library = crate::visuals::appearance::library::Library::load(&assets).unwrap();
+    let campaign = tenchu_assets::tenchu2::campaign::Campaign::load(&disc).unwrap();
+    let sequence = campaign
+        .sequences
+        .iter()
+        .position(|s| s.kind == tenchu_assets::tenchu2::campaign::Kind::Event && s.resource == 5)
+        .unwrap();
+    let out = output();
+    let graphics = Graphics {
+        fog: false,
+        ..Default::default()
+    };
+    let (mut session, _) = fixture::fixture(0);
+    let player = session.world.player;
+    fixture::death(&mut session, player, 100, 100);
+    for _ in 0..120 {
+        session.step(0).unwrap();
+    }
+    for model in ["", "disc:1"] {
+        for injured in [false, true] {
+            let mut story = Story::load(&disc, sequence, 5, 17).unwrap();
+            for _ in 0..=305 {
+                story.step(true).unwrap();
+            }
+            if injured {
+                story
+                    .inherit_injuries(
+                        crate::tenchu2::native::story::injuries::gameplay(&session).unwrap(),
+                    )
+                    .unwrap();
+            }
+            story
+                .models
+                .sync(
+                    &story.resources,
+                    0,
+                    &library,
+                    &Default::default(),
+                    &Settings {
+                        player_model: model.into(),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let vram = story.sprites.vram.clone();
+            let path = out.join(format!(
+                "story-{}-injured-{injured}.png",
+                if model.is_empty() {
+                    "native"
+                } else {
+                    "imported"
+                }
+            ));
+            capture_frame(&vram, &graphics, &path, |renderer| {
+                let mut drawing = StoryDrawing::new(&story, &graphics, renderer)?;
+                drawing.update(&story, renderer, None)?;
+                Ok((drawing.scene, story.state.view, drawing.texts))
+            })
+            .unwrap();
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires both discs, TENCHU_MODEL_REVIEW and GPU; alternate deaths from both games render in native T2"]
+fn native_alternate_death_visual_review() {
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let out = output();
+    let graphics = Graphics {
+        fog: false,
+        blood: crate::settings::Blood::modern(),
+        ..Default::default()
+    };
+    for (name, source) in [
+        ("t1", crate::visuals::death::Source::Tenchu1),
+        ("t2", crate::visuals::death::Source::Tenchu2),
+    ] {
+        let (mut session, _) = fixture::fixture(0);
+        session.deaths.import_tenchu1(&assets).unwrap();
+        session
+            .deaths
+            .configure(
+                &disc,
+                &Settings {
+                    alternate_death_chance: 100,
+                    death_source: source,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let player = session.world.player;
+        fixture::death(&mut session, player, 100, 100);
+        let vram = session.assets.sprites.vram.clone();
+        capture_frame(
+            &vram,
+            &graphics,
+            &out.join(format!("alternate-{name}.png")),
+            |renderer| {
+                let mut drawing = Drawing::new(&session, &graphics, renderer)?;
+                for _ in 0..60 {
+                    session.step_world(0, true)?;
+                    drawing.tick(&session, &graphics)?;
+                }
+                assert!(session.deaths.frame.is_some());
+                let center = Vec3::from(
+                    session.world.actors[player]
+                        .actor
+                        .position
+                        .to_array()
+                        .map(|v| v as f32),
+                ) - Vec3::Y * 500.0;
+                let mut camera =
+                    crate::debug::camera::Camera::from_view(session.world.camera.view, 300.0);
+                camera.position = center + Vec3::new(1800.0, -1800.0, 2200.0);
+                let direction = (center - camera.position).normalize();
+                camera.yaw = direction.x.atan2(direction.z);
+                camera.pitch = (-direction.y).asin();
+                drawing.camera = Some(camera);
+                drawing.show_hud = false;
+                drawing.alpha = 1.0;
+                drawing.update(&session, renderer, None)?;
+                drawing.scene.terrain = renderer.upload(&floor());
+                drawing.scene.props = renderer.upload(&[]);
+                drawing.scene.backgrounds.clear();
+                Ok((drawing.scene, camera.source_view(), Vec::new()))
+            },
+        )
+        .unwrap();
+    }
+}

@@ -4,10 +4,14 @@ use tenchu_assets::{ReadAt, Result, executable::Executable, game::GameAssets, mo
 use tenchu_core::{actor::State, game::Game, ids::*, math::Matrix, motion::Motion};
 
 pub mod blood;
+pub(crate) mod catalog;
+pub use catalog::Source;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Deaths {
     clips: Vec<Clip>,
+    t1_count: usize,
+    source: Source,
     death: Option<Death>,
     pub frame: Option<Frame>,
 }
@@ -18,6 +22,9 @@ struct Death {
     tick: u64,
     root: usize,
     clip: usize,
+    source_action: i16,
+    source_count: i16,
+    cinematic: bool,
     motion: Option<Motion>,
     settled: Option<Matrix>,
     pose: Matrix,
@@ -26,38 +33,45 @@ struct Death {
 
 impl Deaths {
     pub fn load(assets: &GameAssets<impl ReadAt>) -> Result<Self> {
-        let characters = Executable::new(&assets.executable)?.characters()?;
-        let mut clips = tenchu_assets::motion::parse(&assets.asset("HUMAN/MOTION/STAGE2.AMD")?)?;
-        clips.extend(tenchu_assets::motion::parse(
-            &assets.asset("HUMAN/MOTION/RIKIMARU.AMD")?,
-        )?);
-        let mut deaths = Vec::<Clip>::new();
-        for character in characters
-            .iter()
-            .filter(|c| matches!(c.kind, 0 | 1 | 0x20..=0x22))
-        {
-            for registration in character
-                .motions
-                .iter()
-                .filter(|r| matches!(r.action, MOT_DEAD | MOT_DEAD_ALT))
-            {
-                if deaths.iter().any(|c| c.id == registration.clip) {
-                    continue;
-                }
-                deaths.push(
-                    clips
-                        .iter()
-                        .find(|c| c.id == registration.clip)
-                        .ok_or("Missing player/ninja death motion")?
-                        .clone(),
-                );
-            }
-        }
+        let clips = catalog::tenchu1(assets)?;
         Ok(Self {
-            clips: deaths,
+            t1_count: clips.len(),
+            clips,
+            source: Source::Tenchu1,
             death: None,
             frame: None,
         })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn import_tenchu2(&mut self, disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<()> {
+        if self.clips.len() == self.t1_count {
+            self.clips.extend(catalog::tenchu2(disc)?);
+        }
+        Ok(())
+    }
+
+    pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
+        self.source = settings.death_source;
+        if settings.alternate_death_chance > 0
+            && settings.death_source != Source::Tenchu1
+            && self.clips.len() == self.t1_count
+        {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let disc = crate::tenchu2::menu::known_discs()
+                    .iter()
+                    .rev()
+                    .find_map(|(_, path)| crate::source::open_disc(path).ok())
+                    .ok_or("Import a T2 disc (F6) to use its player death animations")?;
+                self.import_tenchu2(&disc)?;
+            }
+            #[cfg(target_arch = "wasm32")]
+            return Err(
+                "Import T2 death animations in the desktop or Android version first".into(),
+            );
+        }
+        Ok(())
     }
 
     pub fn reset(&mut self) {
@@ -85,7 +99,7 @@ impl Deaths {
         if self.death.is_none() {
             let eligible = !game.cinematic.active
                 && !actor.scripted
-                && game.moveset.kind.is_none()
+                && actor.parts.len() == 15
                 && matches!(actor.kind, 0 | 1)
                 && actor.status == State::Dead
                 && matches!(actor.motion.action, MOT_DEAD | MOT_DEAD_ALT)
@@ -94,10 +108,10 @@ impl Deaths {
             let random = roll(game.random.seed, game.tick);
             let original = &game.mission.clips[clip];
             let variants = || {
-                self.clips
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, c)| c.id != original.id)
+                self.clips.iter().enumerate().filter(|(i, c)| {
+                    self.source.accepts(*i < self.t1_count)
+                        && (*i >= self.t1_count || c.id != original.id)
+                })
             };
             let count = variants().count();
             let selected = eligible && count != 0 && random % 100 < u64::from(chance.min(100));
@@ -122,6 +136,9 @@ impl Deaths {
                 tick: game.tick,
                 root: actor.root_model,
                 clip,
+                source_action: actor.motion.action,
+                source_count: actor.motion.count,
+                cinematic: game.cinematic.active,
                 motion,
                 settled: None,
                 pose: actor.root(&game.math),
@@ -129,15 +146,34 @@ impl Deaths {
             });
         }
         let death = self.death.as_mut().unwrap();
-        if death.clip != clip || actor.scripted || game.cinematic.active {
-            death.motion = None;
-            self.frame = None;
-        }
         if death.tick == game.tick && self.frame.is_some() {
             return Ok(());
         }
-        let advance = death.tick != game.tick;
+        let ordinary = matches!(actor.motion.action, MOT_DEAD | MOT_DEAD_ALT);
+        let restart = ordinary
+            && (death.clip != clip
+                || death.source_action != actor.motion.action
+                || (game.cinematic.active || actor.scripted)
+                    && actor.motion.count < death.source_count
+                || game.cinematic.active && !death.cinematic);
+        if restart {
+            death.started = game.tick;
+            death.settled = None;
+            death.pose = actor.root(&game.math);
+            if death.blood.is_some() {
+                death.blood = Some(blood::Blood::new(game));
+            }
+        }
+        let advance = death.tick != game.tick && !restart;
         death.tick = game.tick;
+        death.clip = clip;
+        death.source_action = actor.motion.action;
+        death.source_count = actor.motion.count;
+        death.cinematic = game.cinematic.active;
+        if !ordinary {
+            self.frame = None;
+            return Ok(());
+        }
         let Some(motion) = &mut death.motion else {
             return Ok(());
         };
@@ -266,7 +302,7 @@ impl Deaths {
     }
 }
 
-fn roll(seed: u32, tick: u64) -> u64 {
+pub(crate) fn roll(seed: u32, tick: u64) -> u64 {
     let mut value = u64::from(seed) ^ tick;
     value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
     value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);

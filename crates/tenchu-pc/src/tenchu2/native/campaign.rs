@@ -177,6 +177,7 @@ impl<S: ReadAt> Playback<S> {
             session.world.controls.attack_assist = settings.attack_assist;
             session.world.controls.unarmed_guard = settings.unarmed_guard;
             session.world.controls.back_special = settings.back_special;
+            session.deaths.configure(&self.disc, settings)?;
             session.world.controls.dismemberment = settings.dismemberment;
             session.world.controls.stealth_heads = settings.native_stealth_heads;
             session.world.controls.blade_heads = settings.native_blade_heads;
@@ -476,6 +477,12 @@ impl<S: ReadAt> Playback<S> {
                     [weather.thunder_time, weather.thunder_delay] = self.run.weather_thunder;
                 }
                 story.step(true)?;
+                let injuries = match &self.content {
+                    Content::Gameplay(session) => super::story::injuries::gameplay(session)?,
+                    Content::Story { story, .. } => story.carry_injuries()?,
+                    _ => Vec::new(),
+                };
+                story.inherit_injuries(injuries)?;
                 let audio = story.audio(&self.disc)?;
                 Content::Story {
                     story: Box::new(story),

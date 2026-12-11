@@ -371,6 +371,16 @@ impl Item {
     }
 
     pub fn change_setting(self, settings: &mut Settings, direction: i32) -> bool {
+        if self == Self::DeathSource {
+            let choices = crate::visuals::death::Source::ALL;
+            let index = choices
+                .iter()
+                .position(|s| *s == settings.death_source)
+                .unwrap();
+            settings.death_source =
+                choices[(index as i32 + direction).rem_euclid(choices.len() as i32) as usize];
+            return true;
+        }
         if let Some(value) = self.blood_style(settings) {
             *value = value.cycle(direction);
         } else if let Some(value) = self.boolean(settings) {
@@ -537,6 +547,10 @@ impl Item {
     }
 
     pub fn reset_setting(self, settings: &mut Settings) -> bool {
+        if self == Self::DeathSource {
+            settings.death_source = Default::default();
+            return true;
+        }
         if let Self::CombatStyle(slot) = self {
             settings.combat_styles[slot] = None;
             return true;

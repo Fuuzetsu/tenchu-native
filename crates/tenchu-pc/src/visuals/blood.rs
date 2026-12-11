@@ -49,6 +49,16 @@ use wounds::Wound;
 const WOUND_LIMIT: usize = 64;
 const DROP_LIMIT: usize = 128;
 
+fn drop_limit(settings: &settings::Blood) -> usize {
+    let strength = settings
+        .spurts
+        .max(settings.death_gush)
+        .max(settings.severed)
+        .max(settings.weapon_flow)
+        .clamp(100, 200);
+    DROP_LIMIT * usize::from(settings.amount.clamp(100, 200)) * usize::from(strength) / 10_000
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
 struct Patch {
     part: Option<Part>,
@@ -186,6 +196,7 @@ pub struct Blood {
     wounds: VecDeque<Wound>,
     gushes: BTreeMap<usize, Gush>,
     severed: BTreeMap<usize, u16>,
+    stars: BTreeMap<usize, severed::Star>,
     weapons: weapons::Weapons,
     drops: Vec<Drop>,
     runoff: Vec<Runoff>,
@@ -213,6 +224,7 @@ impl Blood {
             wounds,
             gushes,
             severed,
+            stars,
             weapons,
             drops,
             runoff,
@@ -232,6 +244,7 @@ impl Blood {
         out.value(wounds)?;
         out.value(gushes)?;
         out.value(severed)?;
+        out.value(stars)?;
         out.value(weapons)?;
         out.value(drops)?;
         out.value(runoff)?;
@@ -384,6 +397,7 @@ impl Blood {
             self.drops.retain(|d| d.kind != DropKind::Gush);
         }
         if !settings.severed_bleeding() {
+            self.stars.clear();
             self.severed.values_mut().for_each(|age| *age = u16::MAX);
             self.drops.retain(|d| d.kind != DropKind::Severed);
         }
@@ -400,6 +414,7 @@ impl Blood {
         self.wounds.clear();
         self.gushes.values_mut().for_each(|g| *g = Gush::Finished);
         self.severed.values_mut().for_each(|age| *age = u16::MAX);
+        self.stars.clear();
         self.pending_wounds.clear();
         self.weapons.clear();
         self.drops.clear();

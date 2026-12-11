@@ -143,7 +143,7 @@ impl Blood {
             // STAGE8A/R.CAD sequence 15 and CHRANIM.C use repeated upward bursts,
             // unlike the directed SetGore jets used for ordinary deaths.
             let count = (20.0 / 3.0 * strength * amount * pressure).ceil() as usize;
-            let budget = DROP_LIMIT
+            let budget = drop_limit(settings)
                 .saturating_sub(self.drops.len())
                 .div_ceil(emitting.max(1));
             emitting = emitting.saturating_sub(1);
@@ -306,7 +306,7 @@ mod tests {
                     assert!(new.iter().all(|d| d.previous.distance(expected) < 0.01));
                     followed += 1;
                 }
-                assert!(blood.drops.len() <= DROP_LIMIT);
+                assert!(blood.drops.len() <= drop_limit(&settings));
                 assert!(
                     blood
                         .drops
@@ -374,9 +374,42 @@ mod tests {
         }
         for _ in 0..90 {
             blood.emit_gushes(&settings, &transforms);
-            assert!(blood.drops.len() <= DROP_LIMIT);
+            assert!(blood.drops.len() <= drop_limit(&settings));
             blood.drops.clear();
         }
         assert!(blood.gushes.values().all(|g| !g.active()));
+    }
+    #[test]
+    fn maximum_blood_settings_raise_capacity_without_changing_normal_cost() {
+        let mut blood = Blood::default();
+        let mut transforms = BTreeMap::new();
+        for root in 0..64 {
+            let part = Part::Actor {
+                root,
+                model: root,
+                kind: 0,
+                inspection: false,
+            };
+            transforms.insert(part, Matrix::default());
+            blood.gushes.insert(
+                root,
+                Gush::Active {
+                    part,
+                    position: Vec3::ZERO,
+                    age: 0,
+                },
+            );
+        }
+        let mut full = blood.clone();
+        let normal = settings::Blood {
+            death_gush: 100,
+            ..settings::Blood::modern()
+        };
+        let strong = settings::Blood::exaggerated();
+        blood.emit_gushes(&normal, &transforms);
+        full.emit_gushes(&strong, &transforms);
+        assert!(full.drops.len() > blood.drops.len() * 2);
+        assert!(blood.drops.len() <= DROP_LIMIT);
+        assert!(full.drops.len() <= drop_limit(&strong));
     }
 }

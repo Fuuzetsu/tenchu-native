@@ -719,6 +719,9 @@ fn widget(
         Item::ExecutionVariants => strings(&["Rear only", "All animations"]),
         Item::Tenchu2Difficulty => strings(&["Easy", "Normal", "Hard"]),
         Item::Tenchu2Cinematics => strings(&["Japanese · Original", "English · Europe"]),
+        Item::DeathSource => crate::visuals::death::Source::ALL
+            .map(|s| s.name().into())
+            .into(),
         Item::HeadRest => tenchu_core::game::dismemberment::HeadRest::ALL
             .iter()
             .map(|s| s.name().into())

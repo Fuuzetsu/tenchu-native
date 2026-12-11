@@ -1193,6 +1193,21 @@ scale. Extra wound drips use small rounded drops in the original color. It works
 with either texture pack setting and has the same optional retention as Original.
 Existing presets keep their chosen blood styles; select Original HD per category.
 
+**Alternate player deaths** on Player model sets a 0–100% chance for the next
+ordinary player death. **Death animation source** selects Tenchu 1, Tenchu 2,
+or Both. These pools include all compatible humanoid death clips, including
+bosses and execution victims; a victim's pose plays without its paired attacker.
+Actual drowning, falling and enemy execution sequences retain their own logic.
+Open/import the source disc to make its animations available. The choice survives
+T1 cutscene replays and savestates; severed heads and arms stay detached in both
+games' cutscenes. The default chance is 0%, and simulation RNG/timing is unchanged.
+
+Severed wound bleeding now includes pulsing stars at the stump. Its existing
+style, strength and duration controls govern stars and jets together. Maximum
+amount/strength settings allow up to 512 cosmetic droplets; normal settings keep
+the 128-droplet budget. Modern High/Ultra and Showcase retain their existing blood
+choices, and the dismemberment demo includes the stump effect.
+
 Pools start after the death animation finishes and the body lands. **Death pool
 size** scales original stars and modern pools from 10–200% (default 100%), without
 changing other blood effects. Changing size clears and regrows cosmetic pools.

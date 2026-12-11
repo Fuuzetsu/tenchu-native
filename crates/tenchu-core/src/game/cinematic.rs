@@ -120,9 +120,12 @@ impl Game {
         };
         match action {
             ActorCommand::Activate { placement } => {
-                actor.restore_severed(ctx.scene);
                 actor.attribute &= !ATTR_SUSPEND;
-                actor.motion.mask = 0x7fff;
+                actor.motion.mask = 0x7fff
+                    & !actor
+                        .severed
+                        .as_ref()
+                        .map_or(0, |part| (1 << part.index) | 0x6000);
                 if self.cinematic.actors.iter().all(Option::is_some) {
                     actor.enter(&ctx, MOT_ENGAGE_STANCE, true);
                 }

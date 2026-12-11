@@ -927,6 +927,11 @@ impl View {
     }
 
     pub(super) fn settings(&mut self, settings: &Settings, game: &Game) -> Result<()> {
+        if let Err(error) = self.deaths.configure(settings) {
+            eprintln!(
+                "Player death catalogue: {error}; unavailable clips keep the original animation"
+            );
+        }
         let configured = settings;
         let rendered = settings.rendering();
         let settings = &*rendered;

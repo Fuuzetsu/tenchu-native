@@ -39,6 +39,7 @@ impl Blood {
         vertices: &mut Vec<Vertex>,
     ) {
         let camera = rotation(camera).transpose();
+        self.append_stars(camera, alpha, vertices);
         for drop in &self.drops {
             let style = match drop.kind {
                 DropKind::Wound => self.settings.drips,
@@ -126,6 +127,6 @@ impl Blood {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn has_drops(&self) -> bool {
-        !self.drops.is_empty()
+        !self.drops.is_empty() || !self.stars.is_empty()
     }
 }

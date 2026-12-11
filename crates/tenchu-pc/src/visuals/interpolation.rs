@@ -176,7 +176,7 @@ impl History {
 }
 
 impl Frame {
-    pub(super) fn new(parts: BTreeMap<Part, Matrix>, view: Matrix) -> Self {
+    pub(crate) fn new(parts: BTreeMap<Part, Matrix>, view: Matrix) -> Self {
         Self {
             parts,
             hinges: Vec::new(),

@@ -18,6 +18,8 @@ pub(super) mod execution;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) mod state;
 
+pub(super) mod injuries;
+
 pub struct Story {
     pub sequence: usize,
     pub event: u16,
@@ -29,6 +31,7 @@ pub struct Story {
     pub models: super::models::story::Override,
     pub sprites: Sprites,
     pub contact: super::contact::History,
+    pub(super) injuries: std::collections::BTreeMap<usize, injuries::Injury>,
     rules: Rules,
     basis: [[i16; 4]; 33],
     phase: u8,
@@ -72,6 +75,7 @@ impl Story {
             sprites: Sprites::load(disc)?,
             rules,
             contact: Default::default(),
+            injuries: Default::default(),
             math: Math {
                 tables: math_tables(disc)?,
             },
@@ -157,11 +161,33 @@ impl Story {
             return Ok(None);
         };
         let motion = &self.state.actors[slot];
-        Ok(Some(
-            motion
-                .pose(&model.parts)?
-                .matrices(&self.math, Matrix::default()),
-        ))
+        let pose = motion.pose(&model.parts)?;
+        let mut matrices = pose.matrices(&self.math, Matrix::default());
+        if let Some(injury) = self.injuries.get(&slot) {
+            let parents = crate::visuals::appearance::parents(&model.parts);
+            let mut detached = vec![false; matrices.len()];
+            matrices[injury.index] = injury.matrix;
+            detached[injury.index] = true;
+            for _ in 0..matrices.len() {
+                let mut changed = false;
+                for index in 0..matrices.len() {
+                    if !detached[index]
+                        && let Some(parent) = parents[index].filter(|&p| detached[p])
+                    {
+                        matrices[index] = matrices[parent].compose(&Matrix {
+                            rotation: self.math.rotate_yxz(pose.rotation[index]),
+                            translation: pose.translation[index],
+                        });
+                        detached[index] = true;
+                        changed = true;
+                    }
+                }
+                if !changed {
+                    break;
+                }
+            }
+        }
+        Ok(Some(matrices))
     }
 
     #[cfg(test)]

@@ -160,7 +160,7 @@ impl Wounds {
                 world,
                 &session.assets,
                 &mut world.scene.clone(),
-                None,
+                session.deaths.frame.as_ref(),
                 |key, meshes, part, matrix, _| {
                     if needed.contains(&key) {
                         transforms.insert(key, matrix);

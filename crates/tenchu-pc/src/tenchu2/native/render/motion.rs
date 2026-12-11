@@ -95,7 +95,7 @@ impl Models {
                 &session.world,
                 &session.assets,
                 &mut scene,
-                None,
+                session.deaths.frame.as_ref(),
                 |key, meshes, part, matrix, _| {
                     if let Some(rules) = meshes.motion_rules(part.geometry.as_ptr() as usize) {
                         Input::append(

@@ -36,6 +36,7 @@ mod bleeding_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod campaign;
 mod contact;
+mod deaths;
 #[cfg(not(target_arch = "wasm32"))]
 mod demo;
 #[cfg(not(target_arch = "wasm32"))]
@@ -115,6 +116,7 @@ pub struct Session {
     pub frame: Frame,
     pub feedback: tenchu_core::tenchu2::feedback::Feedback,
     contact: contact::History,
+    deaths: deaths::Deaths,
     pub bank: Arc<tenchu_assets::audio::bank::Bank>,
     actor_voices: BTreeMap<usize, Option<Arc<VoiceSet>>>,
     pub pending: BTreeSet<String>,
@@ -237,6 +239,7 @@ impl Session {
             frame: Frame::default(),
             feedback: Default::default(),
             contact: Default::default(),
+            deaths: Default::default(),
             bank,
             actor_voices: BTreeMap::new(),
             pending: BTreeSet::new(),
@@ -410,8 +413,12 @@ impl Session {
             );
             self.frame.transition_fade = self.world.mission.fade;
         }
+        self.deaths.tick(&self.world, &self.assets)?;
         if let Some(history) = &mut self.interpolation {
             history.record(interpolation::gameplay(&self.world, &self.assets)?);
+            if let Some(frame) = &self.deaths.frame {
+                history.present(u64::from(self.world.tick), frame);
+            }
         }
         Ok(sounds)
     }

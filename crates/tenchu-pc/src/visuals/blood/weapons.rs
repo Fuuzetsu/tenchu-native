@@ -228,7 +228,7 @@ impl Weapons {
             if flow > 0.0 && c.wet > 0.0 && r.determinant().abs() >= 0.0001 {
                 c.flow += r.inverse() * Vec3::Y * (8.0 * flow * c.wet);
             }
-            if c.amount <= 0.08 || c.wet == 0.0 || drops.len() >= DROP_LIMIT {
+            if c.amount <= 0.08 || c.wet == 0.0 || drops.len() >= drop_limit(settings) {
                 return true;
             }
             let swing = attacking && velocity.length() > 75.0 && velocity.length() < 1500.0;
@@ -868,7 +868,7 @@ mod tests {
                 postcard::to_allocvec(&moving).unwrap(),
                 postcard::to_allocvec(&restored).unwrap()
             );
-            assert!(moving_drops.len() <= DROP_LIMIT);
+            assert!(moving_drops.len() <= drop_limit(&graphics.blood));
             let mut flowing = idle.clone();
             let flow_settings = settings::Blood {
                 weapon_flow: 100,

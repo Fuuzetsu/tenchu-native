@@ -339,7 +339,7 @@ impl Models {
             let Some(actor) = self.actor(story, slot, pose)? else {
                 continue;
             };
-            actor.meshes.pose_skin(&actor.matrices, None);
+            actor.meshes.pose_skin(&actor.matrices, actor.attached);
             for (joint, (part, &matrix)) in actor.parts.iter().zip(&actor.matrices).enumerate() {
                 let deformation = motion.and_then(|frame| {
                     actor.meshes.deformation(
@@ -466,29 +466,50 @@ impl Models {
                 )
             })
             .collect::<Vec<_>>();
+        let attached = story.attached_injury(slot)?;
         if let Some(player) = self.overrides.get(&animation.model) {
-            let mut target = player.pose(
+            let mut target = player.pose_detached(
                 &matrices,
                 Matrix {
                     translation: model.parts[0].position.map(i32::from).into(),
                     rotation: matrices[0].rotation,
                 },
+                attached.map(|(index, _)| index),
             );
-            if let (Some(source), Some(replacement)) = (
-                pose_bottom(&self.actors[&animation.model], &model.parts, &matrices),
-                pose_bottom(&player.appearance.meshes, &player.appearance.parts, &target),
-            ) {
+            if attached.is_none()
+                && let (Some(source), Some(replacement)) = (
+                    pose_bottom(&self.actors[&animation.model], &model.parts, &matrices),
+                    pose_bottom(&player.appearance.meshes, &player.appearance.parts, &target),
+                )
+            {
                 let offset = (source - replacement).round() as i32;
                 for matrix in &mut target {
                     matrix.translation.y = matrix.translation.y.wrapping_add(offset);
                 }
             }
+            let attached = attached.map(|(index, matrix)| {
+                let bone = tenchu_assets::tenchu2::BONES
+                    .iter()
+                    .position(|&b| b == index)
+                    .expect("compatible detached humanoid bone");
+                let mut connected = matrices.clone();
+                connected[index] = matrix;
+                let pose = player.pose(
+                    &connected,
+                    Matrix {
+                        translation: model.parts[0].position.map(i32::from).into(),
+                        rotation: matrices[0].rotation,
+                    },
+                );
+                (bone, pose[bone])
+            });
             Ok(Some(Actor {
                 id: animation.model,
                 parts: &player.appearance.parts,
                 meshes: &player.appearance.meshes,
                 matrices: target,
                 original: Some(matrices),
+                attached,
                 style: ModelStyle::Imported { concealed: false },
             }))
         } else {
@@ -498,6 +519,7 @@ impl Models {
                 meshes: &self.actors[&animation.model],
                 matrices,
                 original: None,
+                attached,
                 style: ModelStyle::Actor,
             }))
         }
@@ -560,6 +582,7 @@ struct Actor<'a> {
     meshes: &'a Meshes,
     matrices: Vec<Matrix>,
     original: Option<Vec<Matrix>>,
+    attached: Option<(usize, Matrix)>,
     style: ModelStyle,
 }
 

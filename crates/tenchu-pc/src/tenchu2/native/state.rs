@@ -2,7 +2,7 @@ use super::*;
 use serde::{Deserialize, Serialize};
 use tenchu_core::tenchu2::world::gaisen::Director;
 
-const SIGNATURE: &str = "native-tenchu2-jp-session-5";
+const SIGNATURE: &str = "native-tenchu2-jp-session-6";
 
 mod reuse;
 
@@ -12,6 +12,7 @@ pub(super) struct State<C, D> {
     pub(super) core: C,
     feedback: tenchu_core::tenchu2::feedback::Feedback,
     contact: contact::History,
+    deaths: deaths::Deaths,
     bank: Arc<tenchu_assets::audio::bank::Bank>,
     actor_voices: BTreeMap<usize, Option<Arc<VoiceSet>>>,
     pending: BTreeSet<String>,
@@ -37,6 +38,7 @@ impl Borrowed<'_> {
             core: (world, assets, frame),
             feedback,
             contact,
+            deaths,
             bank,
             actor_voices,
             pending,
@@ -54,6 +56,7 @@ impl Borrowed<'_> {
         out.value(frame)?;
         out.value(feedback)?;
         out.value(contact)?;
+        out.value(deaths)?;
         out.shared_arc(bank, true)?;
         out.value(&actor_voices.len())?;
         for (actor, voice) in actor_voices {
@@ -90,6 +93,7 @@ impl Session {
             frame,
             feedback,
             contact,
+            deaths,
             bank,
             actor_voices,
             pending,
@@ -107,6 +111,7 @@ impl Session {
             core: (world, assets, frame),
             feedback: *feedback,
             contact: contact.clone(),
+            deaths: deaths.clone(),
             bank: bank.clone(),
             actor_voices: actor_voices.clone(),
             pending: pending.clone(),
@@ -172,6 +177,7 @@ impl Owned {
             core: (world, assets, frame),
             feedback,
             contact,
+            deaths,
             bank,
             actor_voices,
             pending,
@@ -190,6 +196,7 @@ impl Owned {
             frame,
             feedback,
             contact,
+            deaths,
             bank,
             actor_voices,
             pending,

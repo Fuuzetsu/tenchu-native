@@ -1,5 +1,13 @@
 use super::*;
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(super) struct Star {
+    previous: Vec3,
+    position: Vec3,
+    radius: f32,
+    phase: u16,
+}
+
 pub(crate) struct Source {
     pub root: usize,
     pub part: Part,
@@ -74,8 +82,10 @@ impl Blood {
         settings: &settings::Blood,
     ) {
         if !settings.severed_bleeding() {
+            self.stars.clear();
             return;
         }
+        let previous = std::mem::take(&mut self.stars);
         self.severed
             .retain(|root, _| sources.iter().any(|s| s.root == *root));
         let duration = settings.severed_seconds * 30;
@@ -88,6 +98,22 @@ impl Blood {
                 continue;
             }
             let pressure = (1.0 - f32::from(*age) / f32::from(duration)).sqrt();
+            if let Some((parent, local)) = source.parent
+                && let Some(&matrix) = matrices.get(&parent)
+            {
+                let position = translation(matrix.compose(&local));
+                self.stars.insert(
+                    source.root,
+                    Star {
+                        previous: previous
+                            .get(&source.root)
+                            .map_or(position, |star| star.position),
+                        position,
+                        radius: 105.0 * (strength * amount).sqrt() * pressure,
+                        phase: *age,
+                    },
+                );
+            }
             if age.is_multiple_of(5) {
                 emitters.push((source.part, Vec3::ZERO, -source.direction, pressure, false));
             }
@@ -106,7 +132,7 @@ impl Blood {
         }
         let mut remaining = emitters.len();
         for (part, local, normal, pressure, body) in emitters {
-            let budget = DROP_LIMIT
+            let budget = drop_limit(settings)
                 .saturating_sub(self.drops.len())
                 .div_ceil(remaining);
             remaining -= 1;
@@ -135,6 +161,35 @@ impl Blood {
                     velocity,
                     life: 90,
                 });
+            }
+        }
+    }
+
+    pub(super) fn append_stars(&self, camera: Mat3, alpha: f32, vertices: &mut Vec<Vertex>) {
+        for star in self.stars.values() {
+            let pulse = 1.0 - f32::from(star.phase % 12) / 12.0;
+            let radius = star.radius * (0.35 + 0.65 * pulse);
+            let center = star.previous.lerp(star.position, alpha.clamp(0.0, 1.0));
+            let angle = f32::from(star.phase / 3) * 0.37;
+            let point = |index: usize| {
+                let theta = angle + index as f32 * std::f32::consts::TAU / 16.0;
+                let length = radius * if index.is_multiple_of(2) { 1.0 } else { 0.28 };
+                center + camera.x_axis * theta.cos() * length + camera.y_axis * theta.sin() * length
+            };
+            for index in 0..16 {
+                for (position, opacity) in [
+                    (center, 0.95),
+                    (point(index), 0.75),
+                    (point((index + 1) % 16), 0.75),
+                ] {
+                    vertices.push(Vertex {
+                        position: position.to_array(),
+                        color: [0.48, 0.008, 0.016],
+                        opacity,
+                        flags: render_mesh::ALPHA | render_mesh::FOG | render_mesh::DOUBLE_SIDED,
+                        ..Vertex::zeroed()
+                    });
+                }
             }
         }
     }
@@ -250,6 +305,10 @@ mod tests {
                         let saved = postcard::to_allocvec(&blood).unwrap();
                         let restored: Blood = postcard::from_bytes(&saved).unwrap();
                         assert_eq!(restored.severed, blood.severed);
+                        assert_eq!(
+                            postcard::to_allocvec(&restored.stars).unwrap(),
+                            postcard::to_allocvec(&blood.stars).unwrap()
+                        );
                         assert_eq!(restored.sounds(game.tick).count(), 0);
                     }
                     if [20, 140].contains(&tick)
@@ -257,6 +316,27 @@ mod tests {
                     {
                         let path = std::path::PathBuf::from(path);
                         std::fs::create_dir_all(&path).unwrap();
+                        if tick == 20 {
+                            let mut before = blood.clone();
+                            before.stars.clear();
+                            crate::visuals::death::tests::capture(
+                                &game,
+                                &models,
+                                &before,
+                                deaths.frame.as_ref(),
+                                None,
+                                &path
+                                    .join(format!("hero-{character}-head-{head}-without-star.png")),
+                            );
+                            crate::visuals::death::tests::capture(
+                                &game,
+                                &models,
+                                &blood,
+                                deaths.frame.as_ref(),
+                                None,
+                                &path.join(format!("hero-{character}-head-{head}-with-star.png")),
+                            );
+                        }
                         crate::visuals::death::tests::capture(
                             &game,
                             &models,
@@ -276,6 +356,7 @@ mod tests {
                 assert!(splashes > 0);
                 assert!(!blood.marks.is_empty());
                 assert!(blood.drops.iter().all(|d| d.kind != DropKind::Severed));
+                assert!(blood.stars.is_empty());
                 blood.clear();
                 for _ in 0..30 {
                     game.step(0).unwrap();

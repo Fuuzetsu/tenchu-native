@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Preserve the selected alternate player death when T1 boss cutscenes replay it,
+  and keep detached heads and arms through T1/T2 cutscenes and saved playback.
+- Expand alternate player deaths to the compatible humanoid death catalogues
+  from T1, T2, or both, including boss and execution-victim poses, in both engines.
+  Connect the source discs to import animations; the chance remains off by default.
+- Add pulsing blood stars at severed necks and arms. Strong blood settings now
+  increase the shared particle budget, so maximum intensity is no longer capped
+  at the normal setting's 128 droplets. Original presentation remains unchanged.
+- Savestates use format 55 for remembered death poses and cutscene injuries;
+  older savestates need to be recreated. Campaign saves and settings still load.
+
 - Let optional enemy executions finish both paired animations before guards
   become unaware, sheathe weapons or enter a death cutscene.
 

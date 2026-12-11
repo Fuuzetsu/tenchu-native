@@ -977,7 +977,7 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             "Original targeting · the closer guard behind is selected · same positions and inputs"
         }.into()),
         Feature::UnarmedKills => text("Blades stay stowed during the unarmed paired kill · F1 → Player model · off by default".into()),
-        Feature::Dismemberment => text("SA dismemberment · forced 100% head chance for demonstration · default 4% · disabled by default".into()),
+        Feature::Dismemberment => text("SA dismemberment · stump blood stars and jets · forced 100% head chance for demo · gameplay off by default".into()),
         Feature::DeathGush => text(format!("{} death gush · 100% · 6 seconds · Original / Original HD / Modern selectable in F1", s.graphics.blood.gush_style.label())),
         Feature::Bleeding => text(match player.simulation_ticks {
             0..150 => "Optional gameplay: enemy hits start bleeding · 3 HP/s in this demonstration",

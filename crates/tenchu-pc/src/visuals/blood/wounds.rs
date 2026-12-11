@@ -57,7 +57,7 @@ impl Blood {
                 let wound = &self.wounds[index];
                 let m = transforms[&wound.part];
                 let position = rotation(m) * wound.position + translation(m);
-                if self.drops.len() >= DROP_LIMIT || self.random() > amount {
+                if self.drops.len() >= drop_limit(settings) || self.random() > amount {
                     break;
                 }
                 let velocity = Vec3::new(
@@ -74,7 +74,7 @@ impl Blood {
                 });
             }
         }
-        if settings.spurts == 0 || self.drops.len() >= DROP_LIMIT {
+        if settings.spurts == 0 || self.drops.len() >= drop_limit(settings) {
             return;
         }
         let strength = f32::from(settings.spurts.min(200)) / 100.0;
@@ -94,7 +94,7 @@ impl Blood {
             let position = r * wound.position + translation(m) + normal * 12.0;
             let pressure = (1.0 - f32::from(wound.age) / f32::from(duration)).sqrt();
             for _ in 0..(strength * 2.0).ceil() as usize {
-                if self.drops.len() >= DROP_LIMIT {
+                if self.drops.len() >= drop_limit(settings) {
                     return;
                 }
                 if self.random() > amount * pressure {

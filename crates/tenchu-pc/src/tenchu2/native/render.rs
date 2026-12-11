@@ -332,7 +332,8 @@ impl Drawing {
             .interpolation
             .as_ref()
             .filter(|_| renderer.graphics().interpolation)
-            .and_then(|history| history.sample(u64::from(session.world.tick), self.alpha));
+            .and_then(|history| history.sample(u64::from(session.world.tick), self.alpha))
+            .or_else(|| session.deaths.frame.clone());
         let view = pose
             .as_ref()
             .map_or(session.world.camera.view, |frame| frame.view);

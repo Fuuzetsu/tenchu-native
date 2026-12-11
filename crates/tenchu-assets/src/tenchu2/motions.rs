@@ -34,6 +34,34 @@ pub fn spline_basis(disc: &Disc<impl ReadAt>) -> Result<[[i16; 4]; 33]> {
 }
 
 impl Clip {
+    pub fn from_gaisen(clip: &motion::Clip, id: i16) -> Self {
+        let mut bones = vec![
+            vec![
+                motion::Key {
+                    time: 0,
+                    value: [0; 3]
+                },
+                motion::Key {
+                    time: clip.duration,
+                    value: [0; 3]
+                }
+            ];
+            15
+        ];
+        for (&bone, keys) in BONES.iter().zip(&clip.bones) {
+            bones[bone].clone_from(keys);
+        }
+        Self {
+            id,
+            duration: clip.duration,
+            blend: i16::from(clip.sweep).saturating_neg().max(0),
+            forward_speed: clip.forward_speed,
+            side_speed: clip.side_speed,
+            root: clip.root.clone(),
+            bones,
+        }
+    }
+
     pub fn at_gameplay_rate(mut self, edition: Edition) -> Self {
         if edition == Edition::Europe && self.duration != 0 {
             self.duration = ((i32::from(self.duration) * 5) / 6) as i16;

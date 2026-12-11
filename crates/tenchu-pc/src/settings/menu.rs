@@ -191,6 +191,7 @@ pub enum Item {
     ModelStealthKills,
     MixStealthKills,
     AlternateDeathChance,
+    DeathSource,
     ReloadModels,
     Preset,
     GameplayPreset,
@@ -1512,7 +1513,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::SeveredBlood,
                 "Severed wound bleeding",
                 format!("{}%", s.graphics.blood.severed),
-                "0 disables. Detached heads/arms drip and their wounds on the body spurt, with weakening pressure. Cosmetic only. Ground marks use Ground blood spots and its retention setting.",
+                "0 disables. Detached heads/arms drip; their stumps pulse with blood stars and jets, with weakening pressure. Cosmetic only. Ground marks use Ground blood spots and its retention setting.",
             ),
             (
                 Item::SeveredSeconds,
@@ -1724,7 +1725,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::AlternateDeathChance,
                 "Alternate player deaths",
                 format!("{}%", s.alternate_death_chance),
-                "Chance of a different collapse on your next ordinary death. Both heroes share all four player/ninja death motions, without gender restrictions. Blood follows the chosen pose. Try 50% for variety; 0% keeps retail. Visual only: failure timing, retry and RNG are unchanged. Special deaths and model movesets keep their own animations.",
+                "Chance of an alternate pose on your next ordinary death. Uses the selected game's full compatible humanoid death catalogue, including bosses and execution victims. Blood follows the chosen pose. 0% keeps retail. Visual only; failure timing and RNG are unchanged. Actual special deaths keep their own sequences.",
+            ),
+            (
+                Item::DeathSource,
+                "Death animation source",
+                s.death_source.name().into(),
+                "Choose Tenchu 1, Tenchu 2 or both for alternate player deaths. T2 requires an imported disc (F6). The choice is remembered for each death, including its cutscene replay. Animal rigs are excluded; paired victim poses play solo.",
             ),
             (
                 Item::PlayerModel,

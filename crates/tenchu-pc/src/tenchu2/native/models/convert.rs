@@ -287,25 +287,7 @@ pub(in crate::tenchu2::native) fn gaisen_clip(
     clip: &tenchu_assets::motion::Clip,
     id: i16,
 ) -> motions::Clip {
-    let mut bones = vec![
-        vec![tenchu_assets::motion::Key {
-            time: 0,
-            value: [0; 3]
-        }];
-        15
-    ];
-    for (&bone, keys) in BONES.iter().zip(&clip.bones) {
-        bones[bone].clone_from(keys);
-    }
-    motions::Clip {
-        id,
-        duration: clip.duration,
-        blend: i16::from(clip.sweep).saturating_neg().max(0),
-        forward_speed: clip.forward_speed,
-        side_speed: clip.side_speed,
-        root: clip.root.clone(),
-        bones,
-    }
+    motions::Clip::from_gaisen(clip, id)
 }
 
 pub(in crate::tenchu2::native) fn gaisen_attack(

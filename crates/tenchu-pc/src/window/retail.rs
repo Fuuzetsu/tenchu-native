@@ -194,6 +194,8 @@ impl Recorder {
                 campaign: &self.campaign,
                 network_names: &[],
                 network_summary: "",
+                network_local: 0,
+                network_feed: &[],
                 paused: false,
                 error: None,
                 settings: &self.settings,

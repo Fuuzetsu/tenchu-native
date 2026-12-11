@@ -28,6 +28,7 @@ struct Peer {
     sender: SyncSender<ServerMessage>,
     failed: Arc<AtomicBool>,
     name: String,
+    team: u8,
     ready: Option<[u8; 32]>,
     ping_ms: Option<u64>,
 }
@@ -85,6 +86,7 @@ impl Room {
                     p.as_ref().map(|p| protocol::Member {
                         id: id as u16,
                         name: p.name.clone(),
+                        team: p.team,
                         ready: p.ready.is_some(),
                         ping_ms: p.ping_ms,
                     })
@@ -196,6 +198,7 @@ impl Hub {
             sender,
             failed: failed.clone(),
             name: name.clone(),
+            team: (slot % 2) as u8,
             ready: None,
             ping_ms: None,
         });
@@ -227,6 +230,16 @@ impl Hub {
                     Some(state.peers[slot].as_ref().unwrap().name.clone()),
                     message,
                 );
+            }
+            ClientMessage::Team { epoch, team } => {
+                if epoch != state.epoch || state.phase != Phase::Lobby {
+                    return Ok(());
+                }
+                if team > 1 {
+                    return Err("Invalid team".into());
+                }
+                state.peers[slot].as_mut().unwrap().team = team;
+                state.publish();
             }
             ClientMessage::Configure {
                 epoch,
@@ -263,12 +276,22 @@ impl Hub {
                     .map(|(id, _)| id as u16)
                     .collect();
                 state.configuration.players = state.roster.len() as u16;
+                state.configuration.arena.blue_team =
+                    state
+                        .roster
+                        .iter()
+                        .enumerate()
+                        .fold(0u64, |mask, (dense, id)| {
+                            mask | (u64::from(state.peers[usize::from(*id)].as_ref().unwrap().team)
+                                << dense)
+                        });
                 state.phase = Phase::Loading;
                 state.log(
                     None,
                     format!(
-                        "{} started mission {}",
+                        "{} started {} · mission {}",
                         state.peers[slot].as_ref().unwrap().name,
+                        state.configuration.arena.mode.name(),
                         state.configuration.options.mission
                     ),
                 );

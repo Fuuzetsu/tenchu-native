@@ -1,4 +1,4 @@
-# Network co-op
+# Network multiplayer
 
 This optional mode shares a Tenchu 1 mission between devices. Each participant
 has one character, camera, HUD, inventory and controls. Use another game process
@@ -16,7 +16,7 @@ Run the relay on a reachable desktop or server:
 tenchu-native net-relay --bind 0.0.0.0:9099
 ```
 
-Open **F1 / Settings > General > Network co-op** on each device. Enter the same
+Open **F1 / Settings > General > Network multiplayer** on each device. Enter the same
 relay address, such as `ws://192.168.1.50:9099`, and room code. Set your player name and choose **Create lobby** or **Join lobby**. Capacity is
 an upper bound; any member can select a mission and start with the players
 currently present, including alone after others leave. Everyone uses the room's
@@ -78,6 +78,43 @@ Graphics, audio, input bindings and camera preferences remain local. Custom
 character/weapon replacements, imported movesets, debug edits, manual savestates
 and local rewind are unavailable in rooms.
 
+## Arena modes
+
+Choose the mode alongside the mission in the lobby. During a mission, open
+**Switch mission / mode now**, choose the next setup and select **Switch everyone
+now**. The same group loads the new mission together without reconnecting.
+**Tab** opens the room and scoreboard on desktop; F1, Escape and the touch menu
+also work. This is a gameplay mode, independent of graphical presets.
+
+| Mode | Scoring |
+| --- | --- |
+| Deathmatch | Opponent kills give one point; suicides cost one. |
+| Team deathmatch | Red versus blue; team kills and suicides cost a point. |
+| Capture the flag | Carry the enemy flag to your base while your flag is home. Touch your dropped flag to return it; unattended flags return after 20 seconds. |
+| Tag | Touch another player to transfer It, with a two-second cooldown. Living runners earn one point per second; weapons do no damage. |
+| King of the hill | An uncontested occupant earns one point per second. |
+| Team king of the hill | An uncontested team earns one point per second, regardless of occupant count. |
+
+Team members choose Red or Blue in the lobby. Arena modes remove mission NPCs
+and use authored actor positions for spawns and objectives; these are adapted
+mission maps, not individually balanced arena layouts. Colored beacons, floor
+rings and edge labels mark flags, bases, the hill and It. NPC mission goals and
+cutscenes do not end arena rounds.
+
+Choose a score limit and optional time limit. **Respawns** restores a player and
+the starting loadout after the configured delay; spawn protection blocks attacks
+in both directions and prevents objective scoring. Turn respawns off for
+elimination: the last connected player or team standing wins. A tied time limit
+or simultaneous elimination draws the round. **Spectate after death** allows a
+dead player to follow living players (teammates in team modes); choose a view in
+the room panel. Spectators send neutral gameplay input. Original resurrection
+items can still prevent death if included in the loadout.
+
+CLI creators can use `--mode coop|deathmatch|team-deathmatch|ctf|tag|hill|team-hill`;
+browser creators accept the same keys in `&mode=ctf`. The in-game panel exposes
+all match settings. Scores reset on retry or a new mission; chat and membership
+remain in the room.
+
 ## Timing and capacity
 
 The simulation runs at 30 ticks per second independently of render cadence.
@@ -106,6 +143,7 @@ ordinary-play BizHawk parity recordings.
 
 ```sh
 ./dev.sh cargo test --release -p tenchu-core coop -- --ignored
+./dev.sh cargo test --release -p tenchu-core arena -- --include-ignored
 ./dev.sh cargo test --release -p tenchu-pc netplay::tests -- --ignored --nocapture
 ./dev.sh cargo test --release -p tenchu-pc window::tests::multiplayer -- --ignored --nocapture
 ```
@@ -122,11 +160,14 @@ isolated user/network namespace, never on the workstation's interfaces.
 
 `tools/test-web-network.mjs` uses the existing browser image probe and a real
 desktop client. It checks shared confirmed hashes, independent controls, menus
-and a 65-second background interval with browser focus emulation disabled.
+chat, creator departure and a 65-second background interval with browser focus
+emulation disabled.
 Set `TENCHU_WEB_URL`, `TENCHU_NETWORK_RELAY`, `TENCHU_DISC`, and optionally
 `TENCHU_WEBGL=1`. `TENCHU_NETWORK_ANDROID=emulator-5580` includes an Android
 participant instead of two of the browser clients; supply `ADB` and enter the
-printed room code in the Android UI.
+printed room code in the Android UI. The Android touch probe expects the
+verification AVD's 1280×720 landscape display. `TENCHU_NETWORK_MODE=ctf` selects
+an arena for the run.
 
 For diagnostics, `TENCHU_NETWORK_STATUS=/absolute/path/status.json` writes a
 desktop connection/state report once per second. Android writes the equivalent
@@ -135,46 +176,43 @@ existing `snapshot()` diagnostic includes the same connection information.
 
 ## Verified scope — December 11, 2026
 
-The persistent-lobby follow-up additionally passes ten core co-op fixtures,
-six regular protocol/relay tests (including chat/history), and two application
-lifecycle tests covering nondefault shared settings, stage changes, loading
-cancellation, names, departure and rejoin. Four/eight-client fault tests still
-agree with offline replay. These are optional-mode fixtures, not retail mission
-playthroughs. The mixed-platform measurements below describe the initial
-network implementation; the expanded lobby UI is being rechecked separately.
+These checks cover the current persistent lobby, chat and arena implementation.
+They are optional-mode tests, not retail mission playthroughs or proof of a
+complete game.
 
-- 408 regular workspace tests, strict workspace/all-target Clippy and formatting.
-- Six disc-backed co-op fixtures: independent four/eight-player controls and
-  views, target handoff and activation, save/restore determinism, all eleven
-  stages with four players for both heroes, simultaneous stealth pairs and
-  independently aimed shuriken. Original activation/combat C oracles and both
-  heroes' original stealth-pair fixtures also pass.
-- Real WebSocket rooms with four and eight clients at nominal 200 ms RTT,
-  ±40 ms delivery jitter and 2% dropped application messages agree with offline
-  replay. Some prediction stalls occur under these faults; this is not a
-  guarantee of uninterrupted play on every 200 ms connection.
-- A four-client, 1100-tick lifecycle fixture verifies neutral input on defocus
-  and menus, synchronized restart, host departure, restart by the next connected
-  slot, shared checksums afterward and exact restoration of each offline world.
-  A separate startup regression covers a departure before the first tick.
-  A two-client Android/desktop UI check also verifies continued solo play after
-  the only remote participant leaves.
-- Four clients also agree with offline replay under actual TCP packet loss:
-  isolated loopback `netem delay 50ms 15ms loss 0.2%`, applied to all four
-  client/relay transits in a peer round trip.
-- One Linux desktop plus three Chromium/WASM WebGL clients: independent controls,
-  visible scenes, room menus, and matching confirmed checksums. All browser game
-  tabs stayed hidden for 65 seconds while the desktop was unfocused. Browser
-  clients advanced 1949–1950 ticks with zero prediction stalls in that interval;
-  sampled peer RTT was 220–271 ms at the end.
-- A mixed room with Linux desktop, Chromium/WebGL and Android API 35 x86_64
-  emulator clients agrees through Android touch movement and the same 65-second
-  hidden-browser/unfocused-desktop interval (1918–1926 ticks, zero stalls in that
-  interval). Suspending Android cleanly disconnects it; desktop and browser
-  continue with matching checksums. Android used OpenGL ES through the emulator's
-  llvmpipe backend and ADB TCP forwarding; the relay still injected the same
-  100 ms ±40 ms delay and 2% message loss.
-- Native, WASM, Android x86_64 and Android arm64 release builds compile and both
+- 418 regular workspace tests, 66 GGRS unit tests, strict workspace/all-target
+  Clippy and formatting pass. Disconnect regressions check both corrected
+  departure boundaries and detection of genuine state mismatches afterward.
+- Eleven disc-backed co-op fixtures cover four/eight-player controls and views,
+  AI ownership/activation, simultaneous combat/items, friendly-fire categories
+  and mission objectives. Seven arena checks cover scoring, flag return/capture,
+  tag, contested hills, elimination, PvP protection, and respawn/save/replay on
+  all eleven maps with both heroes. Original activation/combat C oracles and
+  both heroes' original stealth-pair fixtures also pass.
+- Five application fixtures verify shared nondefault gameplay settings,
+  equipment, names/chat, loading cancellation, departure/rejoin, all seven mode
+  choices, direct mission switches and spectator input neutrality. Co-op and
+  CTF each pass a four-client, 1100-tick focus/menu/restart/creator-departure
+  sequence, with surviving clients compared before and after another restart.
+- Four/eight-client real WebSocket rooms at nominal 200 ms RTT, ±40 ms delivery
+  jitter and 2% dropped application messages agree with offline replay. Four
+  clients also agree under actual TCP loss: isolated loopback
+  `netem delay 50ms 15ms loss 0.2%`. Some prediction stalls occur under these
+  faults; average ping alone does not guarantee uninterrupted play.
+- Linux desktop plus three Chromium/WASM WebGL clients agree in CTF through
+  independent controls, room chat and actual browser backgrounding for 65
+  seconds while the desktop is unfocused. They advance 1937–1951 ticks with
+  zero prediction stalls during that interval (sampled peer RTT 210–267 ms).
+  The three browsers remain synchronized after the creator leaves.
+- Linux desktop, Chromium/WebGL and Android API 35 x86_64 emulator clients agree
+  through Android touch movement and chat, then the same background interval
+  (1924–1935 ticks, zero stalls during that interval, sampled RTT 222–292 ms).
+  Android suspension leaves desktop/browser synchronized; creator departure
+  leaves the browser playing. The remaining browser also selects team hill,
+  switches directly into it, advances a stage and returns to the lobby using
+  the room UI. Android uses OpenGL ES with the emulator's llvmpipe backend and
+  ADB TCP forwarding through the same fault-injecting relay.
+- Native, WASM, Android x86_64 and Android arm64 release builds compile; both
   Android APKs package successfully. Physical Android hardware is not tested.
 
 WebGL is the verified browser renderer on this machine. WebGPU renders a black

@@ -1,5 +1,6 @@
 use super::*;
 use crate::netplay::protocol::Phase;
+use tenchu_core::game::arena::{Mode, Summary, Winner};
 
 impl Multiplayer {
     pub fn show(&mut self, context: &egui::Context) -> Option<Event> {
@@ -8,8 +9,14 @@ impl Multiplayer {
         }
         let mut event = None;
         let mut open = true;
-        egui::Window::new("Network co-op").id(egui::Id::new("network-coop"))
-            .open(&mut open).collapsible(false).resizable(true).default_width(480.0)
+        let available = context.screen_rect();
+        let size = egui::vec2(
+            (available.width() - 32.0).clamp(240.0, 560.0),
+            (available.height() - 64.0).clamp(260.0, 720.0),
+        );
+        egui::Window::new("Network multiplayer").id(egui::Id::new("network-multiplayer"))
+            .open(&mut open).collapsible(false).resizable(false)
+            .fixed_size(size).anchor(egui::Align2::CENTER_CENTER,egui::Vec2::ZERO)
             .vscroll(true).show(context, |ui| {
                 ui.label("Tenchu 1 · one player per device");
                 ui.horizontal(|ui| {
@@ -22,9 +29,17 @@ impl Multiplayer {
                     if let Some(lobby) = &client.lobby {
                         ui.label(format!("{} / {} players · {:?}", lobby.members.len(), lobby.capacity, lobby.phase));
                         egui::Grid::new("network-roster").striped(true).show(ui, |ui| {
-                            ui.strong("Player"); ui.strong("Status"); ui.strong("Latency"); ui.end_row();
+                            ui.strong("Player"); ui.strong("Team"); ui.strong("Status"); ui.strong("Latency"); ui.end_row();
                             for member in &lobby.members {
                                 ui.label(format!("{}{}", member.name, if Some(member.id) == client.id { " (you)" } else { "" }));
+                                if lobby.configuration.arena.mode.teams() {
+                                    if lobby.phase == Phase::Lobby && Some(member.id) == client.id {
+                                        ui.horizontal(|ui| {
+                                            if ui.selectable_label(member.team == 0,"Red").clicked() { event = Some(Event::Team(0)); }
+                                            if ui.selectable_label(member.team == 1,"Blue").clicked() { event = Some(Event::Team(1)); }
+                                        });
+                                    } else { ui.label(if member.team == 0 { "Red" } else { "Blue" }); }
+                                } else { ui.label("—"); }
                                 let slot = lobby.roster.iter().position(|&id| id == member.id);
                                 let rollback = client.rollback.as_ref();
                                 let disconnected = rollback.zip(slot).is_some_and(|(r, slot)| r.disconnected.contains(&(slot as u16)));
@@ -44,7 +59,7 @@ impl Multiplayer {
                             for (slot, id) in lobby.roster.iter().enumerate() {
                                 if !lobby.members.iter().any(|m| m.id == *id) {
                                     ui.label(client.names.get(slot).map_or("Ninja", String::as_str));
-                                    ui.label("Left room"); ui.label("—"); ui.end_row();
+                                    ui.label("—"); ui.label("Left room"); ui.label("—"); ui.end_row();
                                 }
                             }
                         });
@@ -69,16 +84,37 @@ impl Multiplayer {
                             Phase::Playing => {
                                 if let Some(r) = &client.rollback {
                                     match r.outcome() {
-                                        tenchu_core::game::events::Outcome::Complete => { ui.heading("Mission complete"); }
+                                        tenchu_core::game::events::Outcome::Complete => { ui.heading(self.match_info.as_ref().and_then(|s| s.winner).map_or_else(|| "Mission complete".into(), |winner| winner_label(winner,&client.names))); }
                                         tenchu_core::game::events::Outcome::GameOver => { ui.heading("The team has fallen"); }
                                         _ => { ui.label(format!("Mission {} · the mission continues with this panel open", lobby.configuration.options.mission)); }
                                     }
                                     ui.label(format!("{} rollbacks · {} prediction stalls · {} tick prediction window", r.metrics.rollbacks, r.metrics.prediction_stalls, lobby.configuration.prediction));
                                 }
+                                if let Some(info) = &self.match_info {
+                                    score(ui,info,&client.names);
+                                    if let Some((local,_)) = client.assignment && !info.players[usize::from(local)].alive {
+                                        let player = &info.players[usize::from(local)];
+                                        if info.settings.respawn { ui.label(format!("Respawn in {} s",player.respawn_in.div_ceil(30))); }
+                                        else { ui.label("Eliminated · wait for the next round"); }
+                                        if info.settings.spectate {
+                                            ui.horizontal_wrapped(|ui| {
+                                                ui.label("Watch");
+                                                for (slot,p) in info.players.iter().enumerate() {
+                                                    if p.alive && p.connected && (!info.settings.mode.teams() || info.teammates(usize::from(local),slot)) && ui.selectable_label(self.spectating == Some(slot),client.names.get(slot).map_or("Ninja",String::as_str)).clicked() { event = Some(Event::Spectate(slot)); }
+                                                }
+                                            });
+                                        }
+                                    }
+                                }
                                 ui.horizontal_wrapped(|ui| {
                                     if ui.button("Retry mission together").clicked() { event = Some(Event::Retry); }
                                     if ui.add_enabled(lobby.configuration.options.mission < 10, egui::Button::new("Next stage together")).clicked() { event = Some(Event::Next); }
                                     if ui.button("Return everyone to lobby").clicked() { event = Some(Event::Lobby); }
+                                });
+                                ui.collapsing("Switch mission / mode now", |ui| {
+                                    mission(ui,&mut self.configuration);
+                                    if ui.button("Switch everyone now").clicked() { event = Some(Event::Start); }
+                                    ui.weak("Starts a fresh mission with the current group. Scores and equipment reset.");
                                 });
                                 ui.collapsing("Shared mission rules", |ui| { ui.add_enabled_ui(false, |ui| { let mut c = lobby.configuration; mission(ui, &mut c); }); });
                             }
@@ -94,7 +130,7 @@ impl Multiplayer {
                     });
                     ui.horizontal(|ui| {
                         let input = ui.add(egui::TextEdit::singleline(&mut self.chat).hint_text("Message the room (240 characters)").char_limit(240));
-                        if self.chat_focus { input.request_focus(); self.chat_focus = false; }
+                        if self.chat_focus { input.request_focus(); input.scroll_to_me(Some(egui::Align::BOTTOM)); self.chat_focus = false; }
                         if (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) || ui.button("Send").clicked()) && !self.chat.trim().is_empty() { event = Some(Event::Chat); }
                     });
                     ui.horizontal(|ui| {
@@ -126,6 +162,43 @@ impl Multiplayer {
 
 fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
     let c = configuration;
+    let old = c.arena.mode;
+    egui::ComboBox::from_id_salt("network-mode")
+        .selected_text(c.arena.mode.name())
+        .show_ui(ui, |ui| {
+            for mode in Mode::ALL {
+                ui.selectable_value(&mut c.arena.mode, mode, mode.name());
+            }
+        });
+    if c.arena.mode != old {
+        c.arena.score_limit = match c.arena.mode {
+            Mode::CaptureTheFlag => 3,
+            Mode::Tag | Mode::KingOfTheHill | Mode::TeamKingOfTheHill => 90,
+            _ => 10,
+        };
+    }
+    ui.label(c.arena.mode.description());
+    if c.arena.mode != Mode::Coop {
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut c.arena.respawn, "Respawns");
+            ui.checkbox(&mut c.arena.spectate, "Spectate after death");
+            ui.label("Score to win");
+            ui.add(egui::DragValue::new(&mut c.arena.score_limit).range(1..=999));
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Time limit (seconds, 0 = none)");
+            ui.add(egui::DragValue::new(&mut c.arena.time_limit).range(0..=3600));
+        });
+        if c.arena.respawn {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Respawn delay (s)");
+                ui.add(egui::DragValue::new(&mut c.arena.respawn_seconds).range(0..=60));
+                ui.label("Spawn protection (s)");
+                ui.add(egui::DragValue::new(&mut c.arena.protection_seconds).range(0..=10));
+            });
+        }
+        ui.weak("Respawns off: last player/team standing wins. Arena modes remove mission NPCs; spawns, bases and hills use the mission's authored positions. Spawn protection prevents attacks and objective scoring.");
+    }
     ui.horizontal_wrapped(|ui| {
         ui.label("Mission");
         egui::ComboBox::from_id_salt("coop-mission")
@@ -162,14 +235,14 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
         ui.label("Layout (0 = random)");
         ui.add(egui::DragValue::new(&mut c.options.layout).range(0..=3));
     });
-    ui.collapsing("Co-op rules / friendly fire", |ui| {
+    ui.collapsing("Friendly fire and collision", |ui| {
         ui.checkbox(&mut c.coop.melee, "Teammate melee damage and weapon contact");
         ui.checkbox(&mut c.coop.projectiles, "Teammate projectile damage (shuriken, darts)");
         ui.checkbox(&mut c.coop.explosives, "Teammate explosives and fire damage");
         ui.checkbox(&mut c.coop.effects, "Teammate caltrops, smoke and sleeping gas");
         ui.checkbox(&mut c.coop.self_damage, "Self damage from your own items");
         ui.checkbox(&mut c.coop.player_collision, "Players collide with each other");
-        ui.weak("One death does not end the mission. Retry or start the next stage to restore the whole team.");
+        ui.weak("Applies to teammates in co-op and team modes. Opponents can damage each other. Tag disables weapon damage.");
     });
     ui.collapsing("Gameplay rules (shared)", |ui| {
         let s = &mut c.simulation;
@@ -245,4 +318,52 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
             ui.add(egui::DragValue::new(&mut c.prediction).range(8..=30));
         });
     });
+}
+
+fn winner_label(winner: Winner, names: &[String]) -> String {
+    match winner {
+        Winner::Player(slot) => format!("{} wins", names.get(slot).map_or("Ninja", String::as_str)),
+        Winner::Team(team) => format!("{} team wins", if team == 0 { "Red" } else { "Blue" }),
+        Winner::Draw => "Round drawn".into(),
+    }
+}
+fn score(ui: &mut egui::Ui, state: &Summary, names: &[String]) {
+    ui.strong(format!(
+        "{} · {}:{:02}",
+        state.settings.mode.name(),
+        state.elapsed / 1800,
+        state.elapsed / 30 % 60
+    ));
+    if state.settings.mode.teams() {
+        ui.label(format!(
+            "Red {} · Blue {} · target {}",
+            state.team_scores[0], state.team_scores[1], state.settings.score_limit
+        ));
+    }
+    egui::Grid::new("network-scoreboard")
+        .striped(true)
+        .show(ui, |ui| {
+            ui.strong("Player");
+            ui.strong("Score");
+            ui.strong("Kills");
+            ui.strong("Deaths");
+            ui.end_row();
+            for (slot, p) in state.players.iter().enumerate() {
+                ui.label(format!(
+                    "{}{}",
+                    names.get(slot).map_or("Ninja", String::as_str),
+                    if !p.connected {
+                        " (left)"
+                    } else if !p.alive {
+                        " (dead)"
+                    } else {
+                        ""
+                    }
+                ));
+                ui.label(p.score.to_string());
+                ui.label(p.kills.to_string());
+                ui.label(p.deaths.to_string());
+                ui.end_row();
+            }
+        });
 }

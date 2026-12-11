@@ -118,6 +118,13 @@ impl Client {
             .send(&ClientMessage::Return { epoch })
     }
 
+    pub fn team(&mut self, team: u8) -> Result<()> {
+        let epoch = self.lobby.as_ref().ok_or("Not joined yet")?.epoch;
+        self.link
+            .borrow_mut()
+            .send(&ClientMessage::Team { epoch, team })
+    }
+
     pub fn chat(&mut self, message: String) -> Result<()> {
         if !protocol::valid_chat(&message) {
             return Err("Chat messages must be 1–240 characters".into());
@@ -241,6 +248,7 @@ impl Client {
                 configuration.simulation.apply(&mut mission, assets)?;
                 mission.enable_coop(usize::from(configuration.players))?;
                 mission.roster.coop_rules = Some(configuration.coop);
+                mission.configure_arena(configuration.arena)?;
                 let snapshot =
                     rollback::capture(&mut mission, &mut crate::rewind::Recorder::default())?;
                 self.link.borrow_mut().send(&ClientMessage::Ready {

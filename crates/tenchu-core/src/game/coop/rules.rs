@@ -53,7 +53,7 @@ impl Game {
                     (owner, allowed, true)
                 } else if let Some(owner) = contact.actor() {
                     (
-                        owner,
+                        self.items.damage_owner(owner),
                         if contact.class & HIT != 0 {
                             rules.melee
                         } else {
@@ -76,9 +76,16 @@ impl Game {
                 }
                 if !self.roster.players.contains(&target)
                     || (if owner == target {
-                        !attack || rules.self_damage
+                        !attack || rules.self_damage && !self.roster.protected(target)
                     } else {
-                        allowed
+                        if attack && (self.roster.protected(owner) || self.roster.protected(target))
+                        {
+                            false
+                        } else if attack && !self.roster.teammates(owner, target) {
+                            true
+                        } else {
+                            allowed
+                        }
                     })
                 {
                     continue;

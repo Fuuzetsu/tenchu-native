@@ -1,4 +1,4 @@
-// Optional co-op integration checks; this is not a retail input/parity recording.
+// Optional multiplayer integration checks; this is not a retail input/parity recording.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { spawn, execFile } from "node:child_process";
@@ -21,12 +21,12 @@ await rm(`${output}/native.json`, { force: true });
 await writeFile(`${output}/settings.json`, JSON.stringify({ pause_on_defocus: true, show_fps: true,
   navigation: { camera_relative: true }, graphics: { interpolation: true } }));
 console.log(`Room ${room}: ${players} players${android ? " (including Android)" : ""}`);
-const host = spawn(native, ["play", process.env.TENCHU_DISC, "--relay", relay, "--room", room, "--players", String(players), "--name", "Desktop"], {
+const host = spawn(native, ["play", process.env.TENCHU_DISC, "--relay", relay, "--room", room, "--players", String(players), "--name", "Desktop", "--mode", process.env.TENCHU_NETWORK_MODE ?? "coop"], {
   env: { ...process.env, TENCHU_NETWORK_STATUS: `${output}/native.json`,
     TENCHU_SETTINGS: `${output}/settings.json`, TENCHU_SAVE: `${output}/progress.sav`,
     TENCHU_LAST_DISC: `${output}/disc.json` }, stdio: ["ignore", "pipe", "pipe"],
 });
-let nativeLog = "";
+let nativeLog = "", hostLeft = false;
 host.stdout.on("data", data => { nativeLog += data; });
 host.stderr.on("data", data => { nativeLog += data; });
 const browserArguments = ["--no-sandbox", "--mute-audio", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist",
@@ -43,13 +43,13 @@ const session = data => data.network?.client?.session;
 async function until(check, message, timeout = 90000) {
   const deadline = Date.now() + timeout;
   while (!await check()) {
-    if (host.exitCode !== null) throw new Error(`Native client exited: ${nativeLog}`);
+    if (!hostLeft && host.exitCode !== null) throw new Error(`Native client exited: ${nativeLog}`);
     assert(Date.now() < deadline, message);
     await new Promise(resolve => setTimeout(resolve, 100));
   }
 }
 async function checkpoint(label, includeAndroid = true) {
-  const states = [await nativeState(), ...await Promise.all(pages.map(state))];
+  const states = [...(hostLeft ? [] : [await nativeState()]), ...await Promise.all(pages.map(state))];
   if (android && includeAndroid) states.push(await androidState());
   for (const data of states) assert(!data.network.error && session(data)?.running, JSON.stringify(data.network));
   const frames = Object.keys(session(states[0]).checksums).map(Number).reverse();
@@ -92,6 +92,15 @@ try {
   }
   await until(async () => (await Promise.all(pages.map(state))).every(data => session(data)?.confirmed > 120), "Browser clients did not synchronize");
   await checkpoint("initial");
+  if (android) {
+    // The verification AVD uses a 1280x720 landscape display.
+    const before = await androidState();
+    await promisify(execFile)(process.env.ADB ?? "adb", ["-s", android, "shell", "input", "swipe", "142", "570", "142", "485", "1200"]);
+    await pages[0].waitForTimeout(500);
+    const after = await androidState();
+    assert.notDeepEqual(after.position, before.position, "Android touch controls must move the local player");
+    await checkpoint("Android touch movement");
+  }
   for (const [i, page] of pages.entries()) {
     await page.bringToFront();
     await page.locator("#game").click();
@@ -113,6 +122,15 @@ try {
   await active.waitForTimeout(2200);
   assert((await state(active)).tick > menuTick + 40, "A room menu must not pause the mission");
   await active.screenshot({ path: `${output}/room-menu.png` });
+  await active.keyboard.press("Escape");
+  console.log("Checking room chat");
+  await active.keyboard.press("Enter");
+  await active.waitForTimeout(200);
+  const greeting = "Hello from the browser";
+  await active.keyboard.type(greeting);
+  await active.keyboard.press("Enter");
+  await until(async () => (await nativeState()).network.client.history.some(entry => entry.text === greeting), "Browser chat did not reach the native player");
+  await active.screenshot({ path: `${output}/chat-panel.png` });
   await active.keyboard.press("Escape");
   console.log("Minimizing browser windows");
   const unfocusedContext = await browser.newContext();
@@ -154,6 +172,13 @@ try {
     const remaining = await checkpoint("Android suspended; other clients continue", false);
     assert(session(remaining[0]).frame > session(after[0]).frame + 60);
   }
+  console.log("Checking creator departure");
+  const departedFrame = session(await state(active)).frame;
+  hostLeft = true;
+  host.kill("SIGTERM");
+  await until(async () => (await Promise.all(pages.map(state))).every(data => session(data)?.disconnected.includes(0) && session(data).confirmed > departedFrame + 90), "Remaining clients did not continue after the creator left");
+  await checkpoint("Creator left; remaining clients continue", false);
+  await active.screenshot({ path: `${output}/creator-left.png` });
   assert.deepEqual(errors, []);
 } finally {
   const finalStates = await Promise.all(pages.map(page => state(page).catch(error => ({ error: String(error) }))));

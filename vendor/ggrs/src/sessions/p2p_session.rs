@@ -365,7 +365,8 @@ impl<T: Config> P2PSession<T> {
         // resimulation of it, at which point that frame's new checksum will not be stored yet), we
         // must examine our checksum state *before* the sync layer is able to mark any frames as
         // confirmed.
-        if self.desync_detection != DesyncDetection::Off {
+        self.update_player_disconnects();
+        if self.desync_detection != DesyncDetection::Off && self.disconnect_frame == NULL_FRAME {
             self.check_checksum_send_interval();
             self.compare_local_checksums_against_peers();
         }
@@ -387,9 +388,6 @@ impl<T: Config> P2PSession<T> {
             trace!("Saving state of first frame");
             requests.push(self.sync_layer.save_current_state());
         }
-
-        // propagate disconnects to multiple players
-        self.update_player_disconnects();
 
         if lockstep {
             self.advance_lockstep_frame(&mut requests);
@@ -567,8 +565,20 @@ impl<T: Config> P2PSession<T> {
     pub fn confirmed_frame(&self) -> Frame {
         let mut confirmed_frame = i32::MAX;
 
-        for con_stat in &self.local_connect_status {
-            if !con_stat.disconnected {
+        for (handle, con_stat) in self.local_connect_status.iter().enumerate() {
+            if !con_stat.disconnected
+                || self
+                    .player_reg
+                    .remotes
+                    .values()
+                    .filter(|peer| peer.is_running())
+                    .any(|peer| {
+                        let remote = peer.peer_connect_status(handle);
+                        !remote.disconnected || remote.last_frame != con_stat.last_frame
+                    })
+            {
+                // A departure changes input status, even for neutral input. Keep
+                // its rollback window until all survivors agree on the boundary.
                 confirmed_frame = std::cmp::min(confirmed_frame, con_stat.last_frame);
             }
         }
@@ -754,6 +764,18 @@ impl<T: Config> P2PSession<T> {
                     .get_mut(addr)
                     .expect("There should be no address without registered endpoint");
 
+                let changed = endpoint.handles().iter().any(|&handle| {
+                    !self.local_connect_status[handle].disconnected
+                        || self.local_connect_status[handle].last_frame != last_frame
+                });
+                if changed {
+                    self.local_checksum_history.clear();
+                    if let DesyncDetection::On { interval } = self.desync_detection {
+                        self.last_sent_checksum_frame = self
+                            .last_sent_checksum_frame
+                            .min((last_frame.max(0) / interval as i32) * interval as i32);
+                    }
+                }
                 // mark the affected players as disconnected
                 for &handle in endpoint.handles() {
                     self.local_connect_status[handle].disconnected = true;
@@ -1174,13 +1196,28 @@ impl<T: Config> P2PSession<T> {
         }
     }
 
+    fn disconnect_signature(&self) -> Vec<(usize, Frame)> {
+        self.local_connect_status
+            .iter()
+            .enumerate()
+            .filter(|(_, status)| status.disconnected)
+            .map(|(handle, status)| (handle, status.last_frame))
+            .collect()
+    }
+
     fn compare_local_checksums_against_peers(&mut self) {
+        let disconnects = self.disconnect_signature();
         match self.desync_detection {
             DesyncDetection::On { .. } => {
                 for remote in self.player_reg.remotes.values_mut() {
                     let mut checked_frames = Vec::new();
 
-                    for (&remote_frame, &remote_checksum) in &remote.pending_checksums {
+                    for (&remote_frame, report) in &remote.pending_checksums {
+                        if report.disconnects != disconnects {
+                            checked_frames.push(remote_frame);
+                            continue;
+                        }
+                        let remote_checksum = report.checksum;
                         if remote_frame >= self.sync_layer.last_confirmed_frame() {
                             // we're still waiting for inputs for this frame
                             continue;
@@ -1234,8 +1271,13 @@ impl<T: Config> P2PSession<T> {
 
                     if let Some(checksum) = cell.checksum() {
                         let checksum_frame = cell.frame();
+                        let disconnects = self.disconnect_signature();
                         for remote in self.player_reg.remotes.values_mut() {
-                            remote.send_checksum_report(checksum_frame, checksum);
+                            remote.send_checksum_report(
+                                checksum_frame,
+                                checksum,
+                                disconnects.clone(),
+                            );
                         }
                         self.last_sent_checksum_frame = checksum_frame;
                         // collect locally for later comparison
@@ -1252,5 +1294,94 @@ impl<T: Config> P2PSession<T> {
             }
             DesyncDetection::Off => (),
         }
+    }
+}
+
+#[cfg(test)]
+mod disconnect_checksum_tests {
+    use super::*;
+    use crate::network::messages::ChecksumReport;
+    struct TestConfig;
+    impl Config for TestConfig {
+        type Input = u8;
+        type InputPredictor = crate::PredictRepeatLast;
+        type State = ();
+        type Address = u8;
+    }
+    struct Socket;
+    impl NonBlockingSocket<u8> for Socket {
+        fn send_to(&mut self, _: &crate::Message, _: &u8) {}
+        fn receive_all_messages(&mut self) -> Vec<(u8, crate::Message)> {
+            Vec::new()
+        }
+    }
+    #[test]
+    fn checksums_from_different_disconnect_boundaries_do_not_hide_genuine_desyncs() {
+        let mut session = crate::SessionBuilder::<TestConfig>::new()
+            .with_num_players(3)
+            .unwrap()
+            .with_desync_detection_mode(DesyncDetection::On { interval: 1 })
+            .add_player(PlayerType::Local, 0)
+            .unwrap()
+            .add_player(PlayerType::Remote(1), 1)
+            .unwrap()
+            .add_player(PlayerType::Remote(2), 2)
+            .unwrap()
+            .start_p2p_session(Socket)
+            .unwrap();
+        for _ in 0..10 {
+            session.sync_layer.advance_frame();
+        }
+        session.sync_layer.set_last_confirmed_frame(10, false);
+        session.local_connect_status[1] = ConnectionStatus {
+            disconnected: true,
+            last_frame: 5,
+        };
+        session.local_checksum_history.insert(6, 77);
+        for disconnects in [vec![], vec![(1, 7)]] {
+            session
+                .player_reg
+                .remotes
+                .get_mut(&2)
+                .unwrap()
+                .pending_checksums
+                .insert(
+                    6,
+                    ChecksumReport {
+                        frame: 6,
+                        checksum: 99,
+                        disconnects,
+                    },
+                );
+            session.compare_local_checksums_against_peers();
+            assert!(!session
+                .event_queue
+                .iter()
+                .any(|event| matches!(event, GgrsEvent::DesyncDetected { .. })));
+        }
+        session
+            .player_reg
+            .remotes
+            .get_mut(&2)
+            .unwrap()
+            .pending_checksums
+            .insert(
+                6,
+                ChecksumReport {
+                    frame: 6,
+                    checksum: 99,
+                    disconnects: vec![(1, 5)],
+                },
+            );
+        session.compare_local_checksums_against_peers();
+        assert!(session.event_queue.iter().any(|event| matches!(
+            event,
+            GgrsEvent::DesyncDetected {
+                frame: 6,
+                local_checksum: 77,
+                remote_checksum: 99,
+                ..
+            }
+        )));
     }
 }

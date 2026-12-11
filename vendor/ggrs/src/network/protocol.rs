@@ -202,7 +202,7 @@ where
     last_recv_time: Instant,
 
     // debug desync
-    pub(crate) pending_checksums: HashMap<Frame, u128>,
+    pub(crate) pending_checksums: HashMap<Frame, ChecksumReport>,
     desync_detection: DesyncDetection,
 }
 
@@ -699,12 +699,18 @@ impl<T: Config> UdpProtocol<T> {
         } else {
             // update the peer connection status
             for i in 0..self.peer_connect_status.len() {
-                self.peer_connect_status[i].disconnected = body.peer_connect_status[i].disconnected
-                    || self.peer_connect_status[i].disconnected;
-                self.peer_connect_status[i].last_frame = std::cmp::max(
-                    self.peer_connect_status[i].last_frame,
-                    body.peer_connect_status[i].last_frame,
-                );
+                let incoming = body.peer_connect_status[i];
+                let previous = &mut self.peer_connect_status[i];
+                if incoming.disconnected {
+                    previous.last_frame = if previous.disconnected {
+                        previous.last_frame.min(incoming.last_frame)
+                    } else {
+                        incoming.last_frame
+                    };
+                    previous.disconnected = true;
+                } else if !previous.disconnected {
+                    previous.last_frame = previous.last_frame.max(incoming.last_frame);
+                }
             }
         }
 
@@ -806,7 +812,7 @@ impl<T: Config> UdpProtocol<T> {
             self.pending_checksums
                 .retain(|&frame, _| frame >= oldest_frame_to_keep);
         }
-        self.pending_checksums.insert(body.frame, body.checksum);
+        self.pending_checksums.insert(body.frame, body.clone());
     }
 
     /// Returns the frame of the last received input
@@ -817,10 +823,16 @@ impl<T: Config> UdpProtocol<T> {
         }
     }
 
-    pub(crate) fn send_checksum_report(&mut self, frame_to_send: Frame, checksum: u128) {
+    pub(crate) fn send_checksum_report(
+        &mut self,
+        frame_to_send: Frame,
+        checksum: u128,
+        disconnects: Vec<(usize, Frame)>,
+    ) {
         let body = ChecksumReport {
             frame: frame_to_send,
             checksum,
+            disconnects,
         };
         self.queue_message(MessageBody::ChecksumReport(body));
     }
@@ -873,6 +885,40 @@ mod protocol_tests {
             header: MessageHeader { magic: 0 },
             body: MessageBody::Input(body),
         }
+    }
+
+    #[test]
+    fn late_disconnect_boundary_replaces_received_frames_and_rejects_stale_status() {
+        let mut protocol = running_protocol(vec![0], 2);
+        let reference = protocol.recv_inputs[&NULL_FRAME].bytes.clone();
+        let bytes = encode(
+            &reference,
+            [bincode::serialize(&TestInput { inp: 0 }).unwrap()].iter(),
+        );
+        for (disconnected, last_frame, expected) in [
+            (false, 10, 10),
+            (true, 9, 9),
+            (false, 15, 9),
+            (true, 8, 8),
+            (true, 9, 8),
+        ] {
+            let message = input_message(Input {
+                peer_connect_status: vec![
+                    ConnectionStatus::default(),
+                    ConnectionStatus {
+                        disconnected,
+                        last_frame,
+                    },
+                ],
+                disconnect_requested: false,
+                start_frame: 0,
+                ack_frame: NULL_FRAME,
+                bytes: bytes.clone(),
+            });
+            protocol.handle_message(&message);
+            assert_eq!(protocol.peer_connect_status[1].last_frame, expected);
+        }
+        assert!(protocol.peer_connect_status[1].disconnected);
     }
 
     #[test]

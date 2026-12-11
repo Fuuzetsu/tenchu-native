@@ -107,10 +107,11 @@ pub(crate) struct QualityReply {
     pub pong: u128,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub(crate) struct ChecksumReport {
     pub checksum: u128,
     pub frame: Frame,
+    pub disconnects: Vec<(usize, Frame)>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]

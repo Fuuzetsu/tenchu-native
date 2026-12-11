@@ -196,6 +196,14 @@ fn target_distance(actor: &Actor, position: Position, radius: i32, ctx: &Context
 }
 
 impl Items {
+    pub(crate) fn damage_owner(&self, actor: usize) -> usize {
+        self.slots
+            .iter()
+            .find(|item| item.summoned_dog() == Some(actor))
+            .and_then(Item::owner)
+            .unwrap_or(actor)
+    }
+
     fn update_coordinate(&self, id: usize, ctx: &mut Context) {
         let item = &self.slots[id];
         ctx.scene.models[item.model].local.rotation = ctx.math.rotate_yxz(item.rotation);
@@ -286,7 +294,12 @@ impl Items {
         Ok(self.cursor)
     }
 
-    fn dispose(&mut self, id: usize, actors: &mut Actors, ctx: &mut Context) -> Result<()> {
+    pub(crate) fn dispose(
+        &mut self,
+        id: usize,
+        actors: &mut Actors,
+        ctx: &mut Context,
+    ) -> Result<()> {
         match self.slots[id].behavior {
             Behavior::Inactive => return Ok(()),
             Behavior::Poison(used) => self.restore_poison_target(id, used.owner, actors),

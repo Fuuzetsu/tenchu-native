@@ -187,6 +187,12 @@ impl Actor {
                         .health
                         .wrapping_sub(self.damage_from(damage, source, world));
                 }
+                world.roster.record_damage(
+                    self.id,
+                    source.map(|id| world.items.damage_owner(id)),
+                    previous,
+                    self.health,
+                );
                 self.bleeding_hit(previous, source, world.player);
                 if self.health < 0 || self.attribute & ATTR_WEAPON_DRAWN == 0 {
                     self.health = 0;
@@ -402,6 +408,12 @@ impl Actor {
                 .health
                 .wrapping_sub(self.damage_from(damage, Some(source), world));
         }
+        world.roster.record_damage(
+            self.id,
+            Some(world.items.damage_owner(source)),
+            previous,
+            self.health,
+        );
         self.bleeding_hit(previous, Some(source), world.player);
         let (mut next, movement);
         if self.health <= 0 {
@@ -592,6 +604,12 @@ impl Actor {
                 .health
                 .wrapping_sub(self.damage_from(damage, source, world));
         }
+        world.roster.record_damage(
+            self.id,
+            source.map(|id| world.items.damage_owner(id)),
+            previous,
+            self.health,
+        );
         if matches!(kind, Kind::Shuriken | Kind::Darts | Kind::Gun | Kind::Arrow) {
             self.bleeding_hit(previous, source, world.player);
         }

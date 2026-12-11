@@ -265,3 +265,26 @@ fn content_mismatch_loading_failure_and_departure_return_everyone_to_a_reusable_
     ready(&mut hub, new, 4);
     assert_eq!(hub.rooms["group"].phase, Phase::Playing);
 }
+
+#[test]
+fn team_choices_are_mapped_to_dense_mission_slots_after_lobby_departures() {
+    let mut hub = Hub::default();
+    let (a, _a) = join(&mut hub, true, "A");
+    let (b, _b) = join(&mut hub, false, "B");
+    let (c, _c) = join(&mut hub, false, "C");
+    hub.message("group", a, ClientMessage::Team { epoch: 0, team: 1 })
+        .unwrap();
+    hub.message("group", c, ClientMessage::Team { epoch: 0, team: 0 })
+        .unwrap();
+    hub.leave("group", b);
+    launch(&mut hub, c);
+    assert_eq!(hub.rooms["group"].roster, [a as u16, c as u16]);
+    assert_eq!(hub.rooms["group"].configuration.arena.blue_team, 1);
+    hub.message("group", c, ClientMessage::Team { epoch: 1, team: 1 })
+        .unwrap();
+    assert_eq!(
+        hub.rooms["group"].peers[c].as_ref().unwrap().team,
+        0,
+        "team changes cannot affect a loading or running match"
+    );
+}

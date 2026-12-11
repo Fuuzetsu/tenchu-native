@@ -44,6 +44,16 @@ fn agree(apps: &[Application], after: i32) {
 #[test]
 #[ignore = "requires TENCHU_DISC; real WebSockets, 200 ms RTT, focus/menu neutrality, restart and leader departure"]
 fn network_focus_restart_and_departure_keep_the_room_running() {
+    departure_lifecycle(tenchu_core::game::arena::Mode::Coop);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; arena creator departure across checkpoint and disconnect correction boundaries"]
+fn arena_creator_departure_corrects_shared_state_and_keeps_checksums_agreed() {
+    departure_lifecycle(tenchu_core::game::arena::Mode::CaptureTheFlag);
+}
+
+fn departure_lifecycle(mode: tenchu_core::game::arena::Mode) {
     let relay = Relay::start(
         "127.0.0.1:0",
         Faults {
@@ -54,7 +64,13 @@ fn network_focus_restart_and_departure_keep_the_room_running() {
     )
     .unwrap();
     let url = format!("ws://{}", relay.address);
-    let configuration = Configuration::default();
+    let configuration = Configuration {
+        arena: tenchu_core::game::arena::Settings {
+            mode,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let mut apps: Vec<_> = (0..4).map(|_| application(configuration.options)).collect();
     let previous: Vec<_> = apps
         .iter()
@@ -158,6 +174,7 @@ fn network_focus_restart_and_departure_keep_the_room_running() {
             left = true;
         }
         if frame > 800 && !new_leader_restarted {
+            agree(&apps[1..], 700);
             let leader = apps[1..]
                 .iter_mut()
                 .min_by_key(|app| {
@@ -467,5 +484,174 @@ fn persistent_lobby_stages_settings_and_names_survive_transitions() {
             previous[index]
         );
         assert!(matches!(app.campaign.screen, Screen::Launcher));
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; spectating keeps the dead player's input neutral and canonical state unchanged"]
+fn arena_spectator_follows_living_teammates_without_controlling_them() {
+    use tenchu_core::game::arena::{Mode, Settings};
+    let mut app = application(Options::default());
+    app.campaign.game.enable_coop(4).unwrap();
+    app.campaign
+        .game
+        .configure_arena(Settings {
+            mode: Mode::TeamDeathmatch,
+            respawn: false,
+            ..Default::default()
+        })
+        .unwrap();
+    let local = app.campaign.game.player_actor(0).unwrap();
+    app.campaign.game.roster.get_mut(local).health = 0;
+    app.campaign
+        .game
+        .roster
+        .arena
+        .as_mut()
+        .unwrap()
+        .summary
+        .players[0]
+        .alive = false;
+    app.campaign.game.select_coop_player(0).unwrap();
+    let original = postcard::to_allocvec(&app.campaign.game).unwrap();
+    app.multiplayer_spectate(0).unwrap();
+    assert_eq!(app.campaign.game.selected_player(), 2);
+    app.campaign.game.select_coop_player(0).unwrap();
+    assert_eq!(postcard::to_allocvec(&app.campaign.game).unwrap(), original);
+    app.controls.key(KeyCode::KeyJ, true);
+    app.focused = true;
+    assert_eq!(
+        app.multiplayer_input(Default::default()),
+        crate::netplay::rollback::Input::default()
+    );
+    app.campaign
+        .game
+        .roster
+        .arena
+        .as_mut()
+        .unwrap()
+        .summary
+        .settings
+        .spectate = false;
+    app.multiplayer_spectate(0).unwrap();
+    assert_eq!(app.campaign.game.selected_player(), 0);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; all modes, team choices, chat and direct transitions over delayed WebSockets"]
+fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
+    use super::super::multiplayer::Event;
+    use tenchu_core::game::arena::Mode;
+    let relay = Relay::start(
+        "127.0.0.1:0",
+        Faults {
+            latency_ms: 100,
+            jitter_ms: 40,
+            loss_percent: 2,
+        },
+    )
+    .unwrap();
+    let url = format!("ws://{}", relay.address);
+    let mut apps: Vec<_> = (0..3).map(|_| application(Options::default())).collect();
+    apps[0].start_multiplayer(Launch {
+        name: Some("Host".into()),
+        auto_start: false,
+        relay: url.clone(),
+        room: "modes".into(),
+        create: Some(Configuration::default()),
+    });
+    pump_until(&mut apps[..1], "create modes room", |apps| {
+        in_lobby(apps, 1)
+    });
+    for (i, app) in apps[1..].iter_mut().enumerate() {
+        app.start_multiplayer(Launch {
+            name: Some(format!("Guest {i}")),
+            auto_start: false,
+            relay: url.clone(),
+            room: "modes".into(),
+            create: None,
+        });
+    }
+    pump_until(&mut apps, "join modes room", |apps| in_lobby(apps, 3));
+    apps[0].multiplayer.configuration.arena.mode = Mode::TeamDeathmatch;
+    apps[0].multiplayer_action(Event::Configure);
+    apps[0].multiplayer_action(Event::Team(1));
+    apps[1].multiplayer_action(Event::Team(0));
+    apps[2].multiplayer_action(Event::Team(0));
+    apps[1]
+        .multiplayer
+        .client
+        .as_mut()
+        .unwrap()
+        .chat("Let's try the next arena".into())
+        .unwrap();
+    pump_until(&mut apps, "teams and chat", |apps| {
+        apps.iter().all(|app| {
+            let client = app.multiplayer.client.as_ref().unwrap();
+            client
+                .lobby
+                .as_ref()
+                .unwrap()
+                .members
+                .iter()
+                .all(|m| m.team == u8::from(m.name == "Host"))
+                && client
+                    .history
+                    .iter()
+                    .any(|e| e.text == "Let's try the next arena")
+        })
+    });
+    for mode in [
+        Mode::TeamDeathmatch,
+        Mode::Deathmatch,
+        Mode::CaptureTheFlag,
+        Mode::Tag,
+        Mode::KingOfTheHill,
+        Mode::TeamKingOfTheHill,
+        Mode::Coop,
+    ] {
+        let epoch = apps[2]
+            .multiplayer
+            .client
+            .as_ref()
+            .unwrap()
+            .lobby
+            .as_ref()
+            .unwrap()
+            .epoch;
+        apps[2].multiplayer.configuration.arena.mode = mode;
+        apps[2].multiplayer.configuration.arena.score_limit = 999;
+        apps[2].multiplayer.configuration.options.mission = 0;
+        apps[2].multiplayer_action(Event::Start);
+        pump_until(&mut apps, "direct mode switch", |apps| {
+            apps.iter().all(|app| {
+                app.multiplayer
+                    .client
+                    .as_ref()
+                    .unwrap()
+                    .lobby
+                    .as_ref()
+                    .unwrap()
+                    .epoch
+                    > epoch
+            }) && running(apps, 100)
+        });
+        agree(&apps, 60);
+        for app in &apps {
+            let client = app.multiplayer.client.as_ref().unwrap();
+            assert_eq!(client.assignment.unwrap().1.arena.mode, mode);
+            if mode != Mode::Coop {
+                let state = &app.campaign.game.roster.arena.as_ref().unwrap().summary;
+                for (slot, name) in client.names.iter().enumerate() {
+                    assert_eq!(state.players[slot].team, u8::from(name == "Host"));
+                }
+                assert_eq!(app.campaign.game.roster.order.len(), 3);
+            } else {
+                assert!(app.campaign.game.roster.arena.is_none());
+            }
+        }
+    }
+    for app in &mut apps {
+        app.multiplayer_action(Event::Leave);
     }
 }

@@ -157,3 +157,62 @@ fn friendly_melee_rules_preserve_enemy_damage_and_protect_teammates() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; actual PvP melee, team protection, spawn shield and kill attribution"]
+fn arena_combat_scores_opponents_and_protects_teammates_and_spawns() {
+    use crate::game::arena::{Mode, Settings};
+    for (mode, blue_team, protection, damage) in [
+        (Mode::Deathmatch, 0, 0, true),
+        (Mode::TeamDeathmatch, 2, 0, true),
+        (Mode::TeamDeathmatch, 0, 0, false),
+        (Mode::Deathmatch, 0, 10, false),
+        (Mode::Tag, 0, 0, false),
+    ] {
+        let mut game = oracle::game(0, 0);
+        arena(&mut game, 0x10);
+        game.enable_coop(2).unwrap();
+        game.configure_arena(Settings {
+            mode,
+            blue_team,
+            protection_seconds: protection,
+            respawn_seconds: 30,
+            score_limit: 50,
+            ..Default::default()
+        })
+        .unwrap();
+        for slot in 0..2 {
+            let id = game.player_actor(slot).unwrap();
+            with_actor(&mut game, id, |actor, ctx, _| {
+                actor.position = Position::new(0, 0, -800 * slot as i32);
+                actor.rotation = [0; 3];
+                actor.health = 1;
+                actor.inventory[10] = 0;
+                actor.enter(ctx, MOT_ENGAGE_STANCE, true);
+                actor.map =
+                    terrain::vector(&ctx.mission.terrain, ctx.cursor, actor.position, 500, 0)
+                        .unwrap();
+                ctx.scene.update(actor.root_model, actor.root(ctx.math));
+            });
+        }
+        let victim = game.player_actor(1).unwrap();
+        for frame in 0..60 {
+            game.step_coop(&[
+                Command {
+                    buttons: if frame == 0 { crate::input::SQUARE } else { 0 },
+                    ..Default::default()
+                },
+                Command::default(),
+            ])
+            .unwrap();
+        }
+        let state = &game.roster.arena.as_ref().unwrap().summary;
+        assert_eq!(
+            game.roster.get(victim).health == 0,
+            damage,
+            "{mode:?} team mask {blue_team} shield {protection}"
+        );
+        assert_eq!(state.players[0].kills, u32::from(damage));
+        assert_eq!(state.players[1].deaths, u32::from(damage));
+    }
+}

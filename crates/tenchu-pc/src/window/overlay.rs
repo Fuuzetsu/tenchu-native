@@ -69,6 +69,15 @@ pub(super) struct Updates {
     tenchu2: Option<crate::tenchu2::menu::Event>,
 }
 
+impl Extras<'_> {
+    fn paint_touch(&mut self, ctx: &egui::Context, settings: crate::touch::Settings) {
+        if let Some((touch, mode, tools, camera)) = &mut self.touch {
+            touch.layout(ctx.screen_rect(), settings, *mode, *tools, *camera);
+            touch.paint(ctx, settings);
+        }
+    }
+}
+
 impl Overlay {
     pub fn new(window: &Window, renderer: &Renderer, format: wgpu::TextureFormat) -> Self {
         let context = egui::Context::default();
@@ -227,10 +236,11 @@ impl Overlay {
                 }
                 if !multiplayer.open && multiplayer.client.as_ref().and_then(|c| c.rollback.as_ref()).is_none() {
                     egui::Area::new("network-lobby-entry".into()).anchor(egui::Align2::CENTER_TOP, [0.0, 24.0]).show(ctx, |ui| {
-                        if ui.button("Open network lobby · F1").clicked() { multiplayer.open = true; }
+                        if ui.button(if cfg!(target_os = "android") { "Open network lobby" } else { "Open network lobby · F1" }).clicked() { multiplayer.open = true; }
                     });
                 }
                 multiplayer_action = multiplayer.show(ctx);
+                extras.paint_touch(ctx, state.settings.touch);
                 return;
             }
             if let Some((studio, assets, _)) = &mut extras.studio {
@@ -383,16 +393,7 @@ impl Overlay {
             if let Some(multiplayer) = &mut extras.multiplayer {
                 multiplayer_action = multiplayer.show(ctx);
             }
-            if let Some((touch, playing, tools, camera)) = &mut extras.touch {
-                touch.layout(
-                    ctx.screen_rect(),
-                    state.settings.touch,
-                    *playing,
-                    *tools,
-                    *camera,
-                );
-                touch.paint(ctx, state.settings.touch);
-            }
+            extras.paint_touch(ctx, state.settings.touch);
             if show_performance != profiling {
                 edits.push(Edit::Change(crate::settings::menu::Item::Performance, 1));
             }

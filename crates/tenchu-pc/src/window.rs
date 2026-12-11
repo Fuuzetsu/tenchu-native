@@ -219,6 +219,8 @@ impl Application {
                 campaign: &self.campaign,
                 network_names: &self.multiplayer.names,
                 network_summary: &self.multiplayer.summary,
+                network_local: self.multiplayer.local,
+                network_feed: &self.multiplayer.feed,
                 paused: self.paused && self.demo.is_none(),
                 error: self.fault.as_deref(),
                 settings: &self.settings,
@@ -1198,7 +1200,7 @@ impl ApplicationHandler for Application {
                 }
                 if self.multiplayer.open {
                     if event.state == ElementState::Pressed
-                        && matches!(code, KeyCode::Escape | KeyCode::F1)
+                        && matches!(code, KeyCode::Escape | KeyCode::F1 | KeyCode::Tab)
                     {
                         self.multiplayer_action(multiplayer::Event::Close);
                     }
@@ -1206,7 +1208,7 @@ impl ApplicationHandler for Application {
                 }
                 if self.multiplayer.client.is_some() && event.state == ElementState::Pressed {
                     match code {
-                        KeyCode::F1 | KeyCode::Escape => {
+                        KeyCode::F1 | KeyCode::Escape | KeyCode::Tab => {
                             self.toggle_menu();
                             return;
                         }
@@ -1278,7 +1280,7 @@ impl ApplicationHandler for Application {
                 }
                 if self.menu.combat_sounds.open {
                     if event.state == ElementState::Pressed {
-                        if matches!(code, KeyCode::Escape | KeyCode::F1) {
+                        if matches!(code, KeyCode::Escape | KeyCode::F1 | KeyCode::Tab) {
                             self.settings_action(crate::campaign::Action::Back);
                         } else if code == KeyCode::F9 {
                             self.screenshot = true;
@@ -1303,7 +1305,7 @@ impl ApplicationHandler for Application {
                 }
                 if self.randomizer.open {
                     if event.state == ElementState::Pressed
-                        && matches!(code, KeyCode::Escape | KeyCode::F1)
+                        && matches!(code, KeyCode::Escape | KeyCode::F1 | KeyCode::Tab)
                     {
                         self.toggle_randomizer();
                     }

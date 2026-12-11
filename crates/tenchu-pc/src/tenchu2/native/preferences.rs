@@ -688,7 +688,7 @@ impl Menu {
             return;
         }
         let result = match edit {
-            Edit::Multiplayer => Err("Network co-op currently supports T1 missions".into()),
+            Edit::Multiplayer => Err("Network multiplayer currently supports T1 missions".into()),
             Edit::EnemyReplacements(_) => {
                 Err("Mission enemy replacement tables currently support T1 campaigns".into())
             }

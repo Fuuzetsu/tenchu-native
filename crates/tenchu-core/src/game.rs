@@ -1,3 +1,4 @@
+pub mod arena;
 mod checkpoint;
 pub mod coop;
 use crate::actor::State as ActorState;

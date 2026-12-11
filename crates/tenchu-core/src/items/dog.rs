@@ -157,10 +157,26 @@ impl Items {
                     return Ok(());
                 }
                 let owner_id = used.owner;
-                let attribute = actors.get(owner_id).attribute;
-                actors.get_mut(owner_id).attribute = ATTR_SUSPEND;
+                let mut ignored = vec![owner_id];
+                ignored.extend(
+                    actors
+                        .roster
+                        .players
+                        .iter()
+                        .copied()
+                        .filter(|&id| id != owner_id && actors.roster.teammates(owner_id, id)),
+                );
+                let attributes: Vec<_> = ignored
+                    .iter()
+                    .map(|&id| (id, actors.get(id).attribute))
+                    .collect();
+                for &(id, _) in &attributes {
+                    actors.get_mut(id).attribute = ATTR_SUSPEND;
+                }
                 let nearest = actors.roster.nearest(actors.get(slave), 10000, ctx.math);
-                actors.get_mut(owner_id).attribute = attribute;
+                for (id, attribute) in attributes {
+                    actors.get_mut(id).attribute = attribute;
+                }
                 if let Some(nearest) = nearest {
                     let target = actors.get(nearest).root_model;
                     let actor = actors.get_mut(slave);

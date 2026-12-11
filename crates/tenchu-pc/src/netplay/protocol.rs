@@ -2,7 +2,7 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 4;
 pub const PACKET_LIMIT: usize = 64 * 1024;
 pub const PLAYER_LIMIT: u16 = 64;
 
@@ -15,6 +15,7 @@ pub struct Configuration {
     pub prediction: u8,
     pub inventory: [u8; 20],
     pub simulation: super::simulation::Simulation,
+    pub arena: tenchu_core::game::arena::Settings,
     pub coop: tenchu_core::game::coop::Rules,
 }
 
@@ -31,6 +32,7 @@ impl Default for Configuration {
             ],
             simulation: Default::default(),
             coop: Default::default(),
+            arena: Default::default(),
         }
     }
 }
@@ -46,6 +48,7 @@ impl Configuration {
         {
             return Err("Invalid multiplayer mission configuration".into());
         }
+        self.arena.validate()?;
         self.simulation.validate()
     }
 }
@@ -63,6 +66,7 @@ pub struct Member {
     pub id: u16,
     pub name: String,
     pub ready: bool,
+    pub team: u8,
     pub ping_ms: Option<u64>,
 }
 
@@ -96,6 +100,10 @@ pub enum ClientMessage {
     },
     Rename(String),
     Chat(String),
+    Team {
+        epoch: u32,
+        team: u8,
+    },
     Configure {
         epoch: u32,
         configuration: Configuration,

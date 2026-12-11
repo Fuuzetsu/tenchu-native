@@ -10,6 +10,8 @@ pub(super) use state::State;
 pub(super) struct Frame<'a> {
     pub campaign: &'a Campaign,
     pub network_names: &'a [String],
+    pub network_local: usize,
+    pub network_feed: &'a [String],
     pub network_summary: &'a str,
     pub paused: bool,
     pub error: Option<&'a str>,
@@ -1018,6 +1020,8 @@ impl View {
             campaign,
             network_names,
             network_summary,
+            network_local,
+            network_feed,
             paused,
             error,
             settings,
@@ -1298,18 +1302,35 @@ impl View {
                 let position = glam::Vec3::from(actor.position.map(|n| n as f32).to_array())
                     - glam::Vec3::Y * 2000.0;
                 if let Some(point) = projection.project(position) {
+                    let team = game
+                        .roster
+                        .arena
+                        .as_ref()
+                        .filter(|s| s.summary.settings.mode.teams())
+                        .map(|s| s.summary.players[slot].team);
+                    let name = network_names.get(slot).map_or("Ninja", String::as_str);
+                    let name = team.map_or_else(
+                        || name.to_owned(),
+                        |team| format!("{name} [{}]", if team == 0 { "Red" } else { "Blue" }),
+                    );
                     self.labels.push(crate::debug::Label(
                         crate::debug::Anchor::Projected(point),
                         format!(
                             "{} · {}",
-                            network_names.get(slot).map_or("Ninja", String::as_str),
+                            name,
                             if !game.coop_connected(slot) {
                                 "Disconnected".into()
                             } else {
                                 format!("{} HP", actor.health.max(0))
                             }
                         ),
-                        [0.55, 0.9, 1.0],
+                        team.map_or([0.55, 0.9, 1.0], |team| {
+                            if team == 0 {
+                                [1.0, 0.4, 0.35]
+                            } else {
+                                [0.4, 0.7, 1.0]
+                            }
+                        }),
                     ));
                 }
             }
@@ -1325,6 +1346,32 @@ impl View {
                 network_summary.to_owned(),
                 [0.55, 0.9, 1.0],
             ));
+        }
+        if game.coop.is_some() && campaign.scene_visible() && !debug.photo_mode {
+            let aspect = self.config.width as f32 / self.config.height as f32;
+            let overlay = super::multiplayer::hud::overlay(
+                game,
+                network_names,
+                network_local,
+                debug.matrix(game, aspect),
+                aspect,
+            );
+            geometry.append(overlay.geometry);
+            self.labels.extend(overlay.labels);
+            for (line, text) in network_feed.iter().enumerate() {
+                self.labels.push(crate::debug::Label(
+                    crate::debug::Anchor::TopLeft([
+                        10.0,
+                        (if cfg!(target_os = "android") {
+                            160.0
+                        } else {
+                            116.0
+                        }) + line as f32 * 22.0,
+                    ]),
+                    text.clone(),
+                    [0.8, 0.9, 1.0],
+                ));
+            }
         }
         if campaign.scene_visible() && error.is_none() && !debug.photo_mode {
             if settings.graphics.lighting.markers {

@@ -13,6 +13,7 @@ pub struct Roster {
     pub actors: Vec<Option<Actor>>,
     pub order: Vec<usize>,
     pub players: Vec<usize>,
+    pub arena: Option<crate::game::arena::State>,
     pub coop_rules: Option<crate::game::coop::Rules>,
     reserved: Option<usize>,
     retired: Vec<usize>,
@@ -135,7 +136,7 @@ impl Roster {
             let Some(other) = self.actors[id].as_ref() else {
                 continue;
             };
-            if (self.players.contains(&actor.id) && self.players.contains(&id))
+            if self.teammates(actor.id, id)
                 || id == actor.id
                 || other.status == ActorState::Dead
                 || other.attribute & crate::ids::ATTR_SUSPEND != 0

@@ -1,3 +1,4 @@
+pub(super) mod hud;
 mod menu;
 use super::*;
 use crate::netplay::protocol::Phase;
@@ -20,6 +21,12 @@ pub(super) struct Multiplayer {
     outcome: tenchu_core::game::events::Outcome,
     pub names: Vec<String>,
     pub summary: String,
+    pub local: usize,
+    pub feed: Vec<String>,
+    last_log: u64,
+    feed_time: Instant,
+    pub(super) match_info: Option<tenchu_core::game::arena::Summary>,
+    spectating: Option<usize>,
     chat: String,
     pub(super) chat_focus: bool,
     room: String,
@@ -43,6 +50,12 @@ impl Default for Multiplayer {
             outcome: Default::default(),
             names: Vec::new(),
             summary: String::new(),
+            local: 0,
+            feed: Vec::new(),
+            last_log: 0,
+            feed_time: Instant::now(),
+            match_info: None,
+            spectating: None,
             chat: String::new(),
             chat_focus: false,
             room: "ninja-party".into(),
@@ -64,6 +77,8 @@ pub(super) enum Event {
     Restart,
     Name,
     Chat,
+    Team(u8),
+    Spectate(usize),
     Configure,
     Settings,
     Start,
@@ -75,7 +90,7 @@ pub(super) enum Event {
 impl Multiplayer {
     pub fn status(&self) -> serde_json::Value {
         serde_json::json!({"open": self.open, "error": self.error,
-            "client": self.client.as_ref().map(Client::status)})
+            "client": self.client.as_ref().map(Client::status), "arena": self.match_info})
     }
 }
 
@@ -111,6 +126,14 @@ impl Application {
 
     fn apply_multiplayer(&mut self, event: Event) -> Result<()> {
         match event {
+            Event::Team(team) => {
+                if let Some(client) = &mut self.multiplayer.client {
+                    client.team(team)?;
+                }
+            }
+            Event::Spectate(slot) => {
+                self.multiplayer.spectating = Some(slot);
+            }
             Event::Chat => {
                 if let Some(client) = &mut self.multiplayer.client {
                     client.chat(self.multiplayer.chat.trim().to_owned())?;
@@ -179,6 +202,9 @@ impl Application {
                 self.multiplayer.client = None;
                 self.multiplayer.names.clear();
                 self.multiplayer.summary.clear();
+                self.multiplayer.match_info = None;
+                self.multiplayer.feed.clear();
+                self.multiplayer.last_log = 0;
                 self.multiplayer.auto_start = false;
                 self.multiplayer.restart = 0;
                 if let Some(previous) = self.multiplayer.previous.take() {
@@ -270,6 +296,8 @@ impl Application {
                 }
                 self.multiplayer.restart = 0;
                 self.multiplayer.outcome = Default::default();
+                self.multiplayer.spectating = None;
+                self.multiplayer.match_info = None;
                 self.campaign.screen = Screen::Playing;
                 self.campaign.options = client.assignment.unwrap().1.options;
                 self.paused = false;
@@ -311,6 +339,37 @@ impl Application {
                 }
             }
             self.multiplayer.names.clone_from(&client.names);
+            if let Some(last) = client.history.back()
+                && last.sequence != self.multiplayer.last_log
+            {
+                self.multiplayer.last_log = last.sequence;
+                self.multiplayer.feed_time = Instant::now();
+                self.multiplayer.feed = client
+                    .history
+                    .iter()
+                    .rev()
+                    .take(3)
+                    .rev()
+                    .map(|entry| {
+                        let text = if let Some(name) = &entry.name {
+                            format!("{name}: {}", entry.text)
+                        } else {
+                            entry.text.clone()
+                        };
+                        if text.chars().count() > 90 {
+                            format!("{}…", text.chars().take(90).collect::<String>())
+                        } else {
+                            text
+                        }
+                    })
+                    .collect();
+            }
+            if self.multiplayer.feed_time.elapsed().as_secs() > 12 {
+                self.multiplayer.feed.clear();
+            }
+            if let Some((slot, _)) = client.assignment {
+                self.multiplayer.local = usize::from(slot);
+            }
             self.multiplayer.summary = if let Some(r) = &client.rollback {
                 let name = client.names.get(r.local).map_or("Ninja", String::as_str);
                 let ping = r
@@ -321,7 +380,8 @@ impl Application {
                     .map(|s| s.ping)
                     .max();
                 format!(
-                    "CO-OP · {name}{}",
+                    "{} · {name}{}",
+                    client.assignment.unwrap().1.arena.mode.name(),
                     ping.map_or_else(String::new, |ms| format!(" · {ms} ms"))
                 )
             } else {
@@ -336,16 +396,26 @@ impl Application {
                     if !session.due()? {
                         break;
                     }
+                    self.campaign.game.select_coop_player(session.local)?;
                     let mut input =
                         self.multiplayer_input(client.assignment.unwrap().1.simulation.walking);
                     input.restart = self.multiplayer.restart;
                     if session.advance(&mut self.campaign.game, input)? {
+                        self.multiplayer_spectate(session.local)?;
                         self.present_game_tick();
                     }
                     if Instant::now() >= deadline {
                         break;
                     }
                 }
+                self.multiplayer_spectate(session.local)?;
+                self.multiplayer.match_info = self
+                    .campaign
+                    .game
+                    .roster
+                    .arena
+                    .as_ref()
+                    .map(|s| s.summary.clone());
                 let outcome = session.outcome();
                 if outcome != self.multiplayer.outcome {
                     self.multiplayer.outcome = outcome;
@@ -392,9 +462,45 @@ impl Application {
         }
     }
 
-    fn multiplayer_input(&mut self, walking: crate::settings::Walking) -> Input {
+    pub(super) fn multiplayer_spectate(&mut self, local: usize) -> Result<()> {
+        let game = &mut self.campaign.game;
+        let dead = game.roster.get(game.player_actor(local).unwrap()).health <= 0;
+        if dead
+            && let Some(state) = &game.roster.arena
+            && state.summary.settings.spectate
+        {
+            let valid = |slot: usize| {
+                state
+                    .summary
+                    .players
+                    .get(slot)
+                    .is_some_and(|p| p.connected && p.alive)
+                    && (!state.summary.settings.mode.teams()
+                        || state.summary.teammates(local, slot))
+            };
+            let target = self
+                .multiplayer
+                .spectating
+                .filter(|&slot| valid(slot))
+                .or_else(|| (0..game.player_count()).find(|&slot| valid(slot)));
+            self.multiplayer.spectating = target;
+            if let Some(slot) = target {
+                game.select_coop_player(slot)?;
+            }
+        } else {
+            self.multiplayer.spectating = None;
+            game.select_coop_player(local)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn multiplayer_input(&mut self, walking: crate::settings::Walking) -> Input {
         self.controls.take_style_switch();
-        if !self.focused || self.multiplayer.open || self.backgrounded() {
+        if !self.focused
+            || self.multiplayer.open
+            || self.backgrounded()
+            || self.campaign.game.player().health <= 0
+        {
             return Input::default();
         }
         let (buttons, magnitude) = if self.navigation_enabled() {

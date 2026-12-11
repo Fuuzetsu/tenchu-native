@@ -301,6 +301,9 @@ impl Game {
 
 impl Game {
     fn coop_stage_sequence(&mut self) -> Result<()> {
+        if self.roster.arena.is_some() {
+            return self.step_arena();
+        }
         if self.events.outcome != Outcome::Running {
             return Ok(());
         }

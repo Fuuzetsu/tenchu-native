@@ -346,6 +346,12 @@ async fn start(quick: bool) -> Result<()> {
                     let players = value.parse::<u16>().map_err(|e| e.to_string())?;
                     Ok(crate::netplay::protocol::Configuration {
                         players,
+                        arena: tenchu_core::game::arena::Settings {
+                            mode: tenchu_core::game::arena::Mode::parse(
+                                &query.get("mode").unwrap_or_else(|| "coop".into()),
+                            )?,
+                            ..Default::default()
+                        },
                         ..Default::default()
                     })
                 })

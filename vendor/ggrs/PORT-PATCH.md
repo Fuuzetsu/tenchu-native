@@ -26,3 +26,22 @@ leader, and matching confirmed state checksums afterward.
 The local manifest omits upstream example/integration-test targets and their
 development dependencies, as for the other vendored runtime patches. Runtime
 source, documentation and original licensing are retained.
+
+The expanded CTF browser check found another disconnect boundary: a checksum
+could already have been sent before a late departure correction replayed that
+frame. Reports now include the ordered `(handle, last_input_frame)` disconnect
+signature. Peers compare only reports with their current signature, invalidate
+local checksum history when that signature changes, and send corrected state
+reports after pending rollback is applied. Confirmation is held at a departure
+boundary until surviving endpoints agree, preserving the saved-state window.
+This changes the embedded GGRS wire message; the application protocol version is
+bumped accordingly. Detection remains active for divergent states with matching
+membership, rather than suppressing desync checks after any disconnect.
+
+The peer-status merge also used `max(last_frame)` after a disconnect, so an older
+connected report could overwrite a corrected, earlier disconnect boundary.
+Disconnected boundaries now merge by minimum and cannot be raised by delayed
+connected reports. A protocol unit test sends these reports out of order. A
+checksum unit test verifies both rejection of obsolete membership reports and
+continued detection of genuine checksum disagreement. The lifecycle fixtures
+now compare surviving clients before the subsequent restart as well as after it.

@@ -63,9 +63,10 @@ impl Items {
                     return Ok(());
                 }
                 for target in actors.roster.order.clone() {
-                    if actors.roster.coop_rules.is_some_and(|rules| !rules.effects)
-                        && actors.roster.players.contains(&used.owner)
-                        && actors.roster.players.contains(&target)
+                    if actors.roster.protected(target)
+                        || actors.roster.protected(used.owner)
+                        || actors.roster.coop_rules.is_some_and(|rules| !rules.effects)
+                            && actors.roster.teammates(used.owner, target)
                     {
                         continue;
                     }

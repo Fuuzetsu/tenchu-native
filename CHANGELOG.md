@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Avoid rebuilding unchanged player artwork when switching combat styles. Treat
+  style preparation as a loading pause instead of accumulating catch-up ticks;
+  existing pending gameplay time is preserved. This addresses the brief FPS drop
+  after switching between T1 and T2 styles.
+
 - Stop guards fighting the dead player during optional enemy executions, including
   long T2 pairs; retain the death halt through completion and interruption.
 - Include all seven T2 enemy execution pairs per hero in **All animations**,

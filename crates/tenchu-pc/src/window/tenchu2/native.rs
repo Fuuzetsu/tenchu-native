@@ -36,6 +36,13 @@ impl Native {
 
 impl Application {
     fn native_switch_combat_style(&mut self) -> Result<String> {
+        let started = Instant::now();
+        let result = self.native_apply_combat_style();
+        self.last_frame += started.elapsed();
+        result
+    }
+
+    fn native_apply_combat_style(&mut self) -> Result<String> {
         let native = self.native_tenchu2.as_mut().unwrap();
         if native.rewind.active || native.rewind.preview || native.playback.randomized().is_some() {
             return Err(

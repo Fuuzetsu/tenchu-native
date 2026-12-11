@@ -344,6 +344,11 @@ impl Models {
         Ok(self)
     }
 
+    pub(crate) fn reset_pose(&mut self) {
+        self.pose_generation = Arc::default();
+        self.motion.clear();
+    }
+
     pub(crate) fn replace_player(&mut self, mut player: Self) {
         self.player = player.player.take();
         for (key, index) in player.imported_geometry {

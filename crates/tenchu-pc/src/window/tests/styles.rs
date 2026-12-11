@@ -64,6 +64,11 @@ fn combat_style_live_frame_cost() {
         .unwrap(),
     );
     app.view.as_mut().unwrap().model_library = Some(library);
+    app.view
+        .as_mut()
+        .unwrap()
+        .refresh_actor_assets(&app.campaign.game, &app.settings)
+        .unwrap();
     app.view.as_mut().unwrap().renderer.profiling = true;
     for cycle in 0..6 {
         let mut ticks = Vec::new();
@@ -102,18 +107,18 @@ fn combat_style_live_frame_cost() {
                 }
                 mixer.render(&mut audio);
             }
-            if frame >= 60 {
+            if frame < 60 {
                 ticks.push(start.elapsed().as_secs_f64() * 1000.);
             }
             let start = Instant::now();
             app.update_view();
-            if frame >= 60 {
+            if frame < 60 {
                 geometry.push(start.elapsed().as_secs_f64() * 1000.);
             }
             let view = app.view.as_mut().unwrap();
             let draw = view.draw(&app.campaign.game, &app.debug).unwrap().unwrap();
             view.renderer.device.poll(wgpu::Maintain::Wait);
-            if frame >= 60 {
+            if frame < 60 {
                 draws.push(f64::from(draw.submit));
                 if let Some(sample) = view.renderer.timings.as_ref().and_then(|t| t.latest)
                     && sample.serial != serial
@@ -139,7 +144,49 @@ fn combat_style_live_frame_cost() {
             }
             assert!(app.game_tick(0));
         }
+        // Include an existing fractional tick: only loading time must be excluded.
+        app.clock.discard_host_backlog();
+        app.clock.elapse(std::time::Duration::from_millis(10));
+        app.last_frame = Instant::now();
+        let phase = app.clock.interpolation();
+        let started = app.last_frame;
         app.switch_combat_style().unwrap();
+        let loading = started.elapsed();
+        assert_eq!(app.clock.interpolation(), phase);
+        assert!(
+            app.last_frame.duration_since(started)
+                >= loading.saturating_sub(std::time::Duration::from_millis(2))
+        );
+        let game = &app.campaign.game;
+        let pack = crate::visuals::pack::Pack::from_env(&game.mission).unwrap();
+        let mut expected =
+            crate::visuals::models::Models::build(&game.mission, &pack, &app.settings.graphics)
+                .unwrap()
+                .with_player(
+                    game,
+                    &app.settings.player_model,
+                    &pack,
+                    &app.view.as_ref().unwrap().bodies,
+                    &app.settings.graphics,
+                    app.view.as_ref().unwrap().model_library.as_ref(),
+                )
+                .unwrap();
+        app.view
+            .as_mut()
+            .unwrap()
+            .renderer
+            .bind_models(&mut expected);
+        // Reused geometry and materials must match a fresh preparation.
+        let actual = render_mesh::characters(game, Some(&app.view.as_ref().unwrap().models));
+        let expected = render_mesh::characters(game, Some(&expected));
+        assert_eq!(actual.len(), expected.len());
+        for (actual, expected) in actual.into_iter().zip(expected) {
+            assert_eq!(bytemuck::bytes_of(&actual), bytemuck::bytes_of(&expected));
+        }
+        eprintln!(
+            "switch preparation: {:.3} ms",
+            loading.as_secs_f64() * 1000.0
+        );
     }
 }
 

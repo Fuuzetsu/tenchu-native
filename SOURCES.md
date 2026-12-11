@@ -1,5 +1,24 @@
 # Source provenance
 
+## Combat-style loading and presentation (2026-12-11)
+
+The supplied v0.42 report and corrected feedback identify a temporary slowdown
+across T1/T2 switches. The real application switch rebuilt the unchanged selected
+body through `Appearance::build`, including artwork-pack reads. With the supplied
+body/weapon settings this took 231–234 ms per switch locally. Reusing the existing
+appearance when the rendered body and scabbard identity are unchanged reduces it
+to 2.3–2.6 ms across six switches. New weapon geometry still takes the full path;
+changed scabbards still refresh the player. A full rebuild comparison covers
+rendered vertices and bound materials. Motion caches/interpolation are reset.
+
+Only the host time spent preparing the style is excluded from the next display
+interval; already-pending logic ticks and fractional phase are preserved. This
+also applies to the native T2 switch. No source tick, RNG, motion, collision or
+AI arithmetic is changed. The isolated Linux Vulkan fixture measures the first
+60 presented frames, including active movement/attacks/audio; it explicitly
+waits for GPU completion and is not an ordinary-play/BizHawk parity recording or
+a test of the reporter's Windows driver.
+
 ## Enemy execution variants and death halt (2026-12-11, #82 follow-up)
 
 The T2 importer now includes all seven registered pairs at 0x920–0x926 /

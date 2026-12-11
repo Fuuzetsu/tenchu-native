@@ -601,6 +601,12 @@ impl View {
         Ok(())
     }
 
+    pub(super) fn refresh_player_pose(&mut self, game: &Game) {
+        self.models.reset_pose();
+        self.reset_interpolation(game);
+        self.dirty = true;
+    }
+
     pub(super) fn refresh_player_assets(&mut self, game: &Game, settings: &Settings) -> Result<()> {
         let rendered = settings.rendering();
         let mut player = Models::default().with_player(

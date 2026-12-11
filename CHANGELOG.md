@@ -16,7 +16,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Use a portable WebSocket relay and bounded rollback for delayed inputs.
   Menus and lost focus send neutral controls while the mission continues.
   Rooms accept 2–64 players; four and eight are the tested sizes. A separately
-  running relay is required. See [setup and tested limits](docs/network-multiplayer.md).
+  running relay is required. See
+  [setup and tested limits](https://github.com/Fuuzetsu/tenchu-native/blob/v0.46.0/docs/network-multiplayer.md).
 - Add deathmatch, team deathmatch, capture the flag, tag, solo/team king of the
   hill and escort. Choose modes in the lobby or switch the whole group directly
   from a running mission. Configure teams, score/time limits, respawns or

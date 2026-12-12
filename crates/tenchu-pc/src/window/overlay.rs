@@ -252,7 +252,7 @@ impl Overlay {
                         if ui.button(if cfg!(target_os = "android") { "Open network lobby" } else { "Open network lobby · F1" }).clicked() { multiplayer.open = true; }
                     });
                 }
-                multiplayer_action = multiplayer.show(ctx);
+                multiplayer_action = multiplayer.show(ctx, || self.state.clipboard_text());
                 extras.paint_touch(ctx, state.settings.touch);
                 return;
             }
@@ -404,7 +404,7 @@ impl Overlay {
                 tenchu2_action = tenchu2.show(ctx).or(tenchu2_action.take());
             }
             if let Some(multiplayer) = &mut extras.multiplayer {
-                multiplayer_action = multiplayer.show(ctx);
+                multiplayer_action = multiplayer.show(ctx, || self.state.clipboard_text());
             }
             extras.paint_touch(ctx, state.settings.touch);
             if show_performance != profiling {

@@ -1,3 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
+pub mod direct;
+pub mod invite;
 pub mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod relay;

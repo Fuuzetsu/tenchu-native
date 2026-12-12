@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Host T1 multiplayer from desktop or Android and invite friends by code
+  or QR. **Host online** requests temporary UPnP port forwarding and can
+  use STUN to find your public address. **Host on LAN** works on local
+  and virtual networks. The host must stay connected. Separate relays
+  remain available for HTTPS browsers and networks that block hosting.
+  See [Network multiplayer](https://github.com/Fuuzetsu/tenchu-native/blob/v0.49.0/docs/network-multiplayer.md).
 - Fix **Remember Experiment toggles** losing edited item counts on stage
   changes, retries and restarts. T1 and native T2 remember equipment
   separately. Untouched slots keep their usual stage loadout.

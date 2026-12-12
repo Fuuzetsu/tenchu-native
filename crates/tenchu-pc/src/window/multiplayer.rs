@@ -1,8 +1,10 @@
 pub(super) mod hud;
 mod menu;
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::netplay::direct::{self, Host};
 use crate::netplay::protocol::Phase;
-use crate::netplay::{Client, protocol::Configuration, rollback::Input};
+use crate::netplay::{Client, invite::Invite, protocol::Configuration, rollback::Input};
 
 struct Previous {
     game: Box<Game>,
@@ -15,6 +17,14 @@ pub(super) struct Multiplayer {
     pub open: bool,
     pub client: Option<Client>,
     pub wake: Option<winit::event_loop::EventLoopProxy<()>>,
+    pub(super) invite: String,
+    direct_since: Option<Instant>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) host: Option<Host>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) host_ip: Option<std::net::Ipv4Addr>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) port: u16,
     url: String,
     pub(super) name: String,
     auto_start: bool,
@@ -45,6 +55,14 @@ impl Default for Multiplayer {
             open: false,
             client: None,
             wake: None,
+            invite: String::new(),
+            direct_since: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            host: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            host_ip: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            port: 9099,
             url: "ws://127.0.0.1:9099".into(),
             name: "Ninja".into(),
             auto_start: false,
@@ -71,9 +89,18 @@ impl Default for Multiplayer {
     }
 }
 
+pub(super) enum Connection {
+    RelayCreate,
+    RelayJoin,
+    Invite,
+    #[cfg(not(target_arch = "wasm32"))]
+    Host {
+        online: bool,
+    },
+}
+
 pub(super) enum Event {
-    Create,
-    Join,
+    Connect(Connection),
     Leave,
     Close,
     Restart,
@@ -108,9 +135,9 @@ impl Application {
         self.multiplayer.open = true;
         let event = if let Some(configuration) = launch.create {
             self.multiplayer.configuration = configuration;
-            Event::Create
+            Event::Connect(Connection::RelayCreate)
         } else {
-            Event::Join
+            Event::Connect(Connection::RelayJoin)
         };
         self.multiplayer_action(event);
     }
@@ -206,6 +233,10 @@ impl Application {
             }
             Event::Leave => {
                 self.multiplayer.client = None;
+                self.multiplayer.direct_since = None;
+                #[cfg(not(target_arch = "wasm32"))]
+                self.multiplayer.host.take();
+                self.multiplayer.error = None;
                 self.multiplayer.names.clear();
                 self.multiplayer.summary.clear();
                 self.multiplayer.match_info = None;
@@ -223,7 +254,7 @@ impl Application {
                 }
                 self.multiplayer.open = true;
             }
-            Event::Create | Event::Join => {
+            Event::Connect(connection) => {
                 if self.multiplayer.client.is_some() {
                     return Ok(());
                 }
@@ -235,7 +266,23 @@ impl Application {
                 {
                     return Err("Exit the demo, Studio or benchmark before joining a room".into());
                 }
-                if matches!(event, Event::Create) {
+                self.apply_multiplayer(Event::Name)?;
+                #[cfg(not(target_arch = "wasm32"))]
+                let mut host = None;
+                let (invite, create) = match connection {
+                    Connection::RelayCreate => (None, true),
+                    Connection::RelayJoin => (None, false),
+                    Connection::Invite => (Some(Invite::parse(&self.multiplayer.invite)?), false),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Connection::Host { online } => {
+                        let server =
+                            Host::start(self.multiplayer.host_ip, self.multiplayer.port, online)?;
+                        let invite = server.local;
+                        host = Some(server);
+                        (Some(invite), true)
+                    }
+                };
+                if create {
                     self.multiplayer.configuration.options = self.campaign.options;
                     self.multiplayer.configuration.simulation =
                         crate::netplay::simulation::Simulation::from_settings(
@@ -243,19 +290,30 @@ impl Application {
                             self.campaign.options.character as usize,
                         );
                 }
-                self.apply_multiplayer(Event::Name)?;
+                let (url, room) = match invite {
+                    Some(invite) => (invite.url(), invite.room()),
+                    None => (
+                        self.multiplayer.url.clone(),
+                        self.multiplayer.room.trim().to_owned(),
+                    ),
+                };
                 let proxy = self.multiplayer.wake.clone();
                 self.multiplayer.client = Some(Client::connect(
-                    &self.multiplayer.url,
-                    self.multiplayer.room.trim().to_owned(),
+                    &url,
+                    room,
                     self.multiplayer.name.clone(),
-                    matches!(event, Event::Create).then_some(self.multiplayer.configuration),
+                    create.then_some(self.multiplayer.configuration),
                     move || {
                         if let Some(proxy) = &proxy {
                             let _ = proxy.send_event(());
                         }
                     },
                 )?);
+                self.multiplayer.direct_since = invite.map(|_| Instant::now());
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    self.multiplayer.host = host;
+                }
                 self.multiplayer.error = None;
                 self.menu.open = false;
                 self.controls.editor.open = false;
@@ -290,6 +348,18 @@ impl Application {
             return;
         };
         let result = (|| -> Result<()> {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(host) = &mut self.multiplayer.host {
+                host.poll();
+            }
+            if client.lobby.is_none()
+                && self
+                    .multiplayer
+                    .direct_since
+                    .is_some_and(|at| at.elapsed() >= std::time::Duration::from_secs(12))
+            {
+                return Err("Host did not respond. Check the code and firewall, or try a virtual LAN or relay.".into());
+            }
             let starting = client.rollback.is_none();
             let old_lobby = client.lobby.clone();
             if let Some(previous) = client.poll(&self.assets, &mut self.campaign.game)? {

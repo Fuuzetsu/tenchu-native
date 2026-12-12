@@ -672,3 +672,52 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
         app.multiplayer_action(Event::Leave);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; in-game LAN host, invite, rollback, guest rejoin and host shutdown"]
+fn direct_invite_carries_the_group_between_missions_and_closes_with_the_host() {
+    use super::super::multiplayer::{Connection, Event};
+    let mut apps = [
+        application(Options::default()),
+        application(Options::default()),
+    ];
+    let offline = apps
+        .each_ref()
+        .map(|a| postcard::to_allocvec(&a.campaign.game).unwrap());
+    apps[0].multiplayer.host_ip = Some(std::net::Ipv4Addr::LOCALHOST);
+    apps[0].multiplayer.port = 0;
+    apps[0].multiplayer_action(Event::Connect(Connection::Host { online: false }));
+    pump_until(&mut apps[..1], "host", |a| in_lobby(a, 1));
+    let invite = apps[0].multiplayer.host.as_ref().unwrap().local;
+    apps[1].multiplayer.invite = invite.code().to_lowercase();
+    apps[1].multiplayer_action(Event::Connect(Connection::Invite));
+    pump_until(&mut apps, "invite", |a| in_lobby(a, 2));
+    apps[0].multiplayer_action(Event::Start);
+    pump_until(&mut apps, "mission", |a| running(a, 90));
+    agree(&apps, 30);
+    apps[1].multiplayer_action(Event::Lobby);
+    pump_until(&mut apps, "return", |a| in_lobby(a, 2));
+    apps[1].multiplayer_action(Event::Leave);
+    pump_until(&mut apps[..1], "guest departure", |a| in_lobby(a, 1));
+    apps[1].multiplayer.invite = invite.code();
+    apps[1].multiplayer_action(Event::Connect(Connection::Invite));
+    pump_until(&mut apps, "same invite", |a| in_lobby(a, 2));
+    apps[0].multiplayer.configuration.options.mission = 2;
+    apps[0].multiplayer_action(Event::Start);
+    pump_until(&mut apps, "another mission", |a| running(a, 90));
+    agree(&apps, 30);
+    assert_eq!(apps[1].campaign.options.mission, 2);
+    apps[0].multiplayer_action(Event::Leave);
+    assert!(apps[0].multiplayer.host.is_none());
+    assert!(std::net::TcpStream::connect(invite.address).is_err());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while apps[1].multiplayer.client.is_some() {
+        apps[1].advance_multiplayer();
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(apps[1].multiplayer.error.is_some());
+    for (app, original) in apps.iter().zip(offline) {
+        assert_eq!(postcard::to_allocvec(&app.campaign.game).unwrap(), original);
+    }
+}

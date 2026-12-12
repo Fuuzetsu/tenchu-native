@@ -117,6 +117,7 @@ impl Room {
 
 #[derive(Default)]
 struct Hub {
+    private_room: Option<String>,
     rooms: BTreeMap<String, Room>,
 }
 
@@ -138,6 +139,9 @@ impl Hub {
         };
         if version != protocol::VERSION || build.len() > 128 {
             return Err("Multiplayer protocol version does not match this relay".into());
+        }
+        if self.private_room.as_ref().is_some_and(|key| key != &room) {
+            return Err("This invite has expired. Ask the host for a new code.".into());
         }
         if !protocol::valid_room(&room) {
             return Err("Invalid room code".into());
@@ -420,6 +424,18 @@ pub struct Relay {
 
 impl Relay {
     pub fn start(address: &str, faults: Faults) -> Result<Self> {
+        Self::listen(address, faults, None)
+    }
+
+    pub(super) fn private(address: std::net::SocketAddrV4, room: String) -> Result<Self> {
+        Self::listen(address, Faults::default(), Some(room))
+    }
+
+    fn listen(
+        address: impl std::net::ToSocketAddrs,
+        faults: Faults,
+        private_room: Option<String>,
+    ) -> Result<Self> {
         if faults.loss_percent > 100 || faults.jitter_ms > 10_000 || faults.latency_ms > 10_000 {
             return Err("Invalid relay test latency, jitter or loss".into());
         }
@@ -428,19 +444,30 @@ impl Relay {
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
-        let hub = Arc::new(Mutex::new(Hub::default()));
+        let private = private_room.is_some();
+        let hub = Arc::new(Mutex::new(Hub {
+            private_room,
+            ..Default::default()
+        }));
         let worker = thread::Builder::new()
             .name("tenchu-room-relay".into())
             .spawn(move || {
                 while !stopping.load(Ordering::Relaxed) {
                     match listener.accept() {
-                        Ok((stream, _)) => {
+                        Ok((stream, peer)) => {
+                            // Bound in-flight handshakes as well as admitted players.
+                            if private
+                                && Arc::strong_count(&hub) > usize::from(protocol::PLAYER_LIMIT) + 8
+                            {
+                                continue;
+                            }
+                            let allow_create = !private || peer.ip() == address.ip();
                             let hub = hub.clone();
                             let stopping = stopping.clone();
                             let _ = thread::Builder::new()
                                 .name("tenchu-room-peer".into())
                                 .spawn(move || {
-                                    let _ = connection(stream, hub, stopping, faults);
+                                    let _ = connection(stream, hub, stopping, faults, allow_create);
                                 });
                         }
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -479,6 +506,7 @@ fn connection(
     hub: Arc<Mutex<Hub>>,
     stop: Arc<AtomicBool>,
     faults: Faults,
+    allow_create: bool,
 ) -> Result<()> {
     stream.set_nodelay(true).map_err(|e| e.to_string())?;
     stream
@@ -499,11 +527,23 @@ fn connection(
     let Message::Binary(bytes) = socket.read().map_err(|e| e.to_string())? else {
         return Err("Expected a binary room request".into());
     };
+    let request = protocol::decode(&bytes)?;
+    if !allow_create
+        && matches!(
+            request,
+            ClientMessage::Join {
+                create: Some(_),
+                ..
+            }
+        )
+    {
+        return send(
+            &mut socket,
+            &ServerMessage::Rejected("Only the host can create this room.".into()),
+        );
+    }
     let (tx, rx) = mpsc::sync_channel(256);
-    let assignment = hub
-        .lock()
-        .map_err(|e| e.to_string())?
-        .join(protocol::decode(&bytes)?, tx);
+    let assignment = hub.lock().map_err(|e| e.to_string())?.join(request, tx);
     let (room, slot, failed) = match assignment {
         Ok(assignment) => assignment,
         Err(error) => {

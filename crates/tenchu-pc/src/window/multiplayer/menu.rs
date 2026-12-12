@@ -1,18 +1,30 @@
+mod invites;
 use super::*;
 use crate::netplay::protocol::Phase;
 use tenchu_core::game::arena::{Mode, Summary, TagRule, Winner};
 
 impl Multiplayer {
-    pub fn show(&mut self, context: &egui::Context) -> Option<Event> {
+    pub fn show(
+        &mut self,
+        context: &egui::Context,
+        mut clipboard: impl FnMut() -> Option<String>,
+    ) -> Option<Event> {
         if !self.open {
             return None;
         }
         let mut event = None;
         let mut open = true;
         let available = context.screen_rect();
+        let max_height = if self.client.is_some() {
+            720.0
+        } else if available.width() < 500.0 || cfg!(target_os = "android") {
+            460.0
+        } else {
+            390.0
+        };
         let size = egui::vec2(
             (available.width() - 32.0).clamp(240.0, 560.0),
-            (available.height() - 64.0).clamp(260.0, 720.0),
+            (available.height() - 64.0).clamp(220.0, max_height),
         );
         egui::Window::new("Network multiplayer").id(egui::Id::new("network-multiplayer"))
             .open(&mut open).collapsible(false).resizable(false)
@@ -21,11 +33,12 @@ impl Multiplayer {
                 ui.label("Tenchu 1 · one player per device");
                 ui.horizontal(|ui| {
                     ui.label("Your name");
-                    ui.text_edit_singleline(&mut self.name);
+                    ui.add(egui::TextEdit::singleline(&mut self.name).desired_width((ui.available_width()-92.0).clamp(62.0,230.0)));
                     if ui.button("Save name").clicked() { event = Some(Event::Name); }
                 });
+                if let Some(error) = &self.error { ui.colored_label(egui::Color32::LIGHT_RED, error); }
                 if let Some(client) = &self.client {
-                    ui.label(format!("Room: {}", self.room));
+                    self.room_header(ui);
                     if let Some(lobby) = &client.lobby {
                         ui.label(format!("{} / {} players · {:?}", lobby.members.len(), lobby.capacity, lobby.phase));
                         egui::Grid::new("network-roster").striped(true).show(ui, |ui| {
@@ -53,7 +66,7 @@ impl Multiplayer {
                                     .and_then(|(r, slot)| r.session.network_stats(slot).ok()).map(|s| s.ping);
                                 ui.label(if disconnected { "—".into() } else if let Some(ms) = peer_ping {
                                     format!("{ms} ms peer")
-                                } else { member.ping_ms.map_or_else(|| "Measuring…".into(), |ms| format!("{ms} ms relay")) });
+                                } else { member.ping_ms.map_or_else(|| "Measuring…".into(), |ms| format!("{ms} ms to room")) });
                                 ui.end_row();
                             }
                             for (slot, id) in lobby.roster.iter().enumerate() {
@@ -120,7 +133,7 @@ impl Multiplayer {
                                 ui.collapsing("Shared mission rules", |ui| { ui.add_enabled_ui(false, |ui| { let mut c = lobby.configuration; mission(ui, &mut c); }); });
                             }
                         }
-                    } else { ui.label("Connecting to relay…"); }
+                    } else { ui.label(if self.direct_since.is_some() { "Connecting to host…" } else { "Connecting to relay…" }); }
                     ui.separator();
                     ui.label("Room log and chat");
                     egui::ScrollArea::vertical().id_salt("room-chat-history").max_height(130.0).stick_to_bottom(true).show(ui, |ui| {
@@ -147,20 +160,10 @@ impl Multiplayer {
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
-                    ui.label("Join from the main menu or a mission; stay together between stages.");
-                    ui.label("Relay address"); ui.text_edit_singleline(&mut self.url);
-                    ui.label("Room code"); ui.text_edit_singleline(&mut self.room);
-                    ui.horizontal(|ui| {
-                        ui.label("Room capacity");
-                        ui.add(egui::DragValue::new(&mut self.configuration.players).range(2..=crate::netplay::protocol::PLAYER_LIMIT));
-                    });
-                    ui.horizontal(|ui| {
-                        if ui.button("Create lobby").clicked() { event = Some(Event::Create); }
-                        if ui.button("Join lobby").clicked() { event = Some(Event::Join); }
-                    });
-                    ui.weak("Capacity is a maximum. Start with whoever is present; additional players can join between missions.");
+                    if let Some(connect) = self.connect_panel(ui, &mut clipboard) {
+                        event = Some(connect);
+                    }
                 }
-                if let Some(error) = &self.error { ui.colored_label(egui::Color32::LIGHT_RED, error); }
             });
         if !open {
             event = Some(Event::Close);

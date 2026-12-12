@@ -1458,6 +1458,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2517,6 +2527,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
+
+[[package]]
 name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2672,6 +2688,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -3298,14 +3323,17 @@ dependencies = [
  "chrono",
  "console_error_panic_hook",
  "cpal",
+ "data-encoding",
  "egui",
  "egui-wgpu",
  "egui-winit",
  "ewebsock",
  "flate2",
+ "getrandom 0.4.3",
  "ggrs",
  "gilrs",
  "glam",
+ "if-addrs",
  "jni",
  "js-sys",
  "log",
@@ -3315,7 +3343,9 @@ dependencies = [
  "pollster",
  "postcard",
  "pulseaudio",
+ "qrcode",
  "rfd",
+ "roxmltree",
  "ruzstd",
  "sdl3",
  "semver",
@@ -3329,6 +3359,7 @@ dependencies = [
  "tenchu-core",
  "tungstenite",
  "ureq",
+ "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Direct multiplayer rooms (2026-12-12)
+
+The [Return from Darkness recompilation's online guide](https://github.com/Llamapixels/TenchuRFDRecomp/blob/v0.1.6-alpha/docs/release/ONLINE.txt)
+informed the request for join codes and automatic forwarding. This
+implementation uses the existing T1 room protocol and GGRS rollback. Its
+invite format includes an IPv4 address, TCP port and random room key. It
+uses [STUN Binding](https://www.rfc-editor.org/rfc/rfc8489.html#section-14.2)
+for address discovery and UPnP IGD WANIPConnection or WANPPPConnection
+for a single TCP lease. The LAN option uses neither. No recompilation
+code, Xbox services, game data or sibling-repository code was imported.
+
 ## Remembered Experiment equipment (2026-12-12)
 
 The opt-in F1 feature from `ecf06d8d` now remembers explicit equipment edits.

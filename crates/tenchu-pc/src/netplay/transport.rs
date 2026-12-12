@@ -120,8 +120,8 @@ impl Link {
                         event => self.events.push_back(event),
                     }
                 }
-                WsEvent::Error(error) => return Err(format!("Relay connection: {error}")),
-                WsEvent::Closed => return Err("Disconnected from the room relay".into()),
+                WsEvent::Error(error) => return Err(format!("Room connection: {error}")),
+                WsEvent::Closed => return Err("Disconnected from the room".into()),
                 _ => {}
             }
         }

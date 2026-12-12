@@ -850,6 +850,8 @@ impl ApplicationHandler for Application {
     }
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.multiplayer.host.take();
         if let Err(error) = self.studio.persist() {
             eprintln!("Level Studio save: {error}");
         }

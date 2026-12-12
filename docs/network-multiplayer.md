@@ -8,28 +8,66 @@ All participants need the same game build and their own Shinobi Gaisen data.
 Desktop, Android and browser clients use the same simulation and wire protocol.
 Original single-player mode is unchanged.
 
-## Start a room
+## Play with friends
 
-Run the relay on a reachable desktop or server:
+Open **F1 / Settings → General → Network multiplayer**. Pick your name.
+Use the same version of Tenchu Native on every device.
+
+1. On desktop or Android, choose **Host online** for internet play or
+   **Host on LAN** for the same Wi-Fi or virtual LAN. Leave the game running.
+   You can change the player limit before hosting.
+2. Click **Copy code** beside the appropriate invite and send it privately.
+   Friends on the same network should use the LAN invite. **Show QR code**
+   lets a phone camera read the same text.
+3. Guests can click **Paste & join** on desktop or paste the text into
+   **Join a friend** and choose **Join by code**. Only the host needs to
+   accept incoming TCP connections.
+4. Once everyone is in the lobby, pick the mission and select **Start mission
+   for everyone**. Anyone in the room can choose a mission and start with
+   whoever is present. Everyone loads and verifies the same rules before play.
+   Friends can reuse the code between missions while the lobby is open.
+
+The host's game runs a private room server. Hosting leaves the rollback
+simulation, cameras and controls on each player's own device. Leaving as
+host ends the room for everyone. Hosting again creates a new invite.
+
+**Keep invites private.** Both the text and the QR code contain the host's
+IPv4 address, TCP port and a random room key. Anyone with the code can
+join an open lobby. Direct connections use unencrypted WebSockets. Play
+with people you trust.
+
+### If a friend cannot connect
+
+- **Host on LAN** skips router setup and public address lookup. To use a
+  virtual LAN, choose its IPv4 address under **Host network and port**.
+- **Host online** asks the router for temporary UPnP forwarding on one
+  TCP port (default 9099). It checks the router's reply, renews the
+  ten-minute lease while hosting and requests removal when the room ends.
+  An existing rule is left alone. The game may use Cloudflare or Google
+  STUN to find the public IPv4 address. That lookup cannot confirm that a
+  guest can connect.
+- If forwarding fails, LAN play still works. If you already forward the
+  selected TCP port to the host, use **Internet invite for manual
+  forwarding**. Check that the host firewall allows the game. With carrier
+  NAT or double NAT, try a virtual LAN, a different host or a separate relay.
+- Browsers can join by code where the page permits plain WebSockets.
+  An HTTPS page requires a secure relay. Android leaves when the system
+  suspends the game, so a desktop is a better host if you need to switch apps.
+
+## Use a separate relay
+
+For a room that survives its creator leaving, run the relay on a reachable
+desktop or server.
 
 ```sh
 tenchu-native net-relay --bind 0.0.0.0:9099
 ```
 
-Open **F1 / Settings > General > Network multiplayer** on each device. Enter the same
-relay address, such as `ws://192.168.1.50:9099`, and room code. Set your player name and choose **Create lobby** or **Join lobby**. Capacity is
-an upper bound; any member can select a mission and start with the players
-currently present, including alone after others leave. Everyone uses the room's
-character, equipment and gameplay settings. Each launch waits for all devices
-to load and verify identical initial state. Rooms stay connected between stages;
-additional members can join while the group is in its lobby.
-
-For an HTTPS browser build, expose the relay through a TLS reverse proxy and
-enter its `wss://` address. The relay speaks ordinary WebSockets, so it works
-through the same proxy used for other web applications. A browser on localhost
-can use `ws://` for local testing. Each client connects outward to the relay;
-players do not need to forward ports individually. The room code controls which
-session a client joins; this initial relay is intended for a trusted group.
+In **Network multiplayer → Use a separate relay**, enter the same address
+(such as `ws://192.168.1.50:9099`) and room code on every device. Choose
+**Create lobby** or **Join lobby**. For an HTTPS browser build, expose the
+relay through a TLS reverse proxy and use its `wss://` address. Each client
+connects outward to the relay. Use a private room code and trusted players.
 
 Desktop launch shortcuts:
 
@@ -61,9 +99,9 @@ the in-game Create lobby button waits for an explicit Start.
   the room panel, then Send sends it. Chinese, Japanese and Korean glyphs are
   bundled; arbitrary Unicode remains intact even for unavailable glyphs.
 - Any player can retry, advance a stage or return everyone to the lobby. **F5**
-  also restarts the current mission. The creator has no special authority, so
-  their departure does not end play or prevent further stage launches. The
-  separately running relay must remain reachable.
+  also restarts the current mission. The device running the room server
+  must stay connected. With a separate relay, the creator can leave while
+  everyone else keeps playing.
 - **Leave room** restores the offline screen and world that preceded the room.
 - Android leaves the room when the OS suspends the activity. A background
   service, reconnect and joining a mission already in progress are not included.

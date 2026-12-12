@@ -237,12 +237,7 @@ impl Editor {
             ));
         }
         let (a, b) = bounds(a, b);
-        let height = i32::from(self.theme.as_ref().unwrap().height(
-            &self.project.mission,
-            a.x,
-            a.z,
-            false,
-        )) * 1000;
+        let height = self.cell_world(a)[1];
         self.history.begin(&self.project);
         self.event = self.project.events.len();
         self.project.events.push(project::Event {

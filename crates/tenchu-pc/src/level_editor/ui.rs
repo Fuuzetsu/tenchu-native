@@ -401,6 +401,7 @@ impl Editor {
             return;
         }
         ui.heading("Terrain palette");
+        self.building_palette(ui);
         self.area_controls(ui);
         ui.small("I samples the tile under the cursor, including its rotation.");
         ui.horizontal(|ui| {
@@ -933,7 +934,7 @@ impl Editor {
         {
             self.notice = e;
         }
-        ui.small("Projects reference your discs and bundle your custom imports. Retail .msn keeps the terrain, original characters, patrols and mission rules; Studio appearances, scenery, events and environment need a project.");
+        ui.small("Projects reference your discs and bundle your custom imports. Retail .msn keeps the terrain, original characters, patrols and mission rules; Studio buildings, appearances, scenery, events and environment need a project.");
         if ui.button("Copy project").clicked() {
             match self.project.encode() {
                 Ok(bytes) => {
@@ -950,7 +951,7 @@ impl Editor {
             )
             .clicked()
         {
-            match self.project.mission.encode() {
+            match self.retail_mission() {
                 Ok(bytes) => {
                     self.share = crate::trial::library::share(&bytes);
                     ui.ctx().copy_text(self.share.clone());

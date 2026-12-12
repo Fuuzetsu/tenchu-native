@@ -522,16 +522,7 @@ impl Editor {
         if self.project.campaign.is_some() {
             self.campaign_cursor
         } else {
-            let mut point = self.cursor.world();
-            if let Some(theme) = &self.theme {
-                point[1] = i32::from(theme.height(
-                    &self.project.mission,
-                    self.cursor.x,
-                    self.cursor.z,
-                    false,
-                )) * 1000;
-            }
-            point
+            self.cell_world(self.cursor)
         }
     }
 }

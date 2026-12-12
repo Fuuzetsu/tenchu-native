@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add town houses, tiered pagodas and castle keeps to **Level Studio → Terrain
+  → Buildings** in all twelve tile themes. Rotate and place whole buildings,
+  edit individual sections and use the solid rooftops in playtests. Save maps
+  with buildings as `.tenchu` projects.
 - Reduce repeated rendering work in native Tenchu 2 story scenes by reusing
   fogged terrain while the camera and fog settings stay the same.
 - Fix uneven playback of European Tenchu 2 3D cutscenes. Camera and animation

@@ -106,6 +106,32 @@ text entry alone.
 
 ## Building tools
 
+In a tile mission, open **Terrain → Buildings** and choose a building. Move
+the outline in Map or 3D view, press **R** to rotate, then click to replace both
+terrain layers. **Esc** cancels placement. A red outline means the footprint
+crosses the map edge. Move characters out of the way first. Each building uses
+one ornament slot per cell. Adjust **Limits** for a larger settlement.
+
+| Building | Footprint in cells | Walkable roof heights | Ornament slots |
+| --- | --- | --- | --- |
+| Town house | 4 × 2 | 3 m | 8 |
+| Pagoda | 5 × 5 | 3, 5 and 7 m | 25 |
+| Castle keep | 6 × 5 | 4, 6 and 8 m | 30 |
+
+All twelve themes support these buildings. Map view shows roof heights in
+metres. To extend a roof or change its shape, paint individual sections under
+**Ornaments / traps** on flat ground or ledges. These sections are solid from
+the foundation to the roof. Overhanging trim is decorative. Characters need
+clear ground for starting positions. Use **Undo** to restore the entire area
+or erase individual sections and repaint the ground beneath them.
+
+These are Studio designs for tile projects. Campaign templates keep their
+existing geometry tools. The Cave theme, pits and ramps can shape a ravine
+but the tiles have no hollow interiors or tunnels. Available traps depend on
+the theme. Use **Characters** for supported animals and enemies and **Events**
+for objectives. Building stamps add no boss scripts or native T2 dynamic
+scenery. Models placed through the scenery browser remain decorative.
+
 Choose **Area**, then drag a rectangle in Map or 3D view. **Terrain → Areas &
 reusable stamps** copies both terrain layers, fills the rectangle with the current
 brush, or creates an event region covering it. **Ctrl+V** arms placement; **R**
@@ -242,6 +268,10 @@ single-block `.mcs` format. Retail share codes also work. **Export retail map
 only** and **Copy retail share code** preserve original terrain, characters,
 patrols, objectives, passwords and records. Studio scenery, character overrides,
 events and graphics require a project and are excluded from retail exports.
+Maps containing Studio building sections require **Export project** or
+**Copy project**. Both retail export options reject these maps because the
+original editor lacks those tiles. Share them with someone running a build
+that includes Buildings.
 Retail text must fit the original Shift-JIS fields; Studio project text is UTF-8.
 
 The project data, editing rules and event runtime are portable. The browser has

@@ -143,6 +143,9 @@ impl Editor {
         if self.project.campaign.is_some() {
             self.campaign_scenery(ui);
         }
+        if self.buildings.is_some() {
+            ui.small("For solid houses, pagodas and keeps, use Terrain → Buildings.");
+        }
         ui.heading("Scenery from your discs");
         if ui.button("Browse models…").clicked() {
             match self

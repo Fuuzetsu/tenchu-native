@@ -516,6 +516,25 @@ source hashes and comparison evidence when updating current documentation.
 No retail assets are included. The supported executable is identified at runtime
 by SHA-256 `0690a5c14ff3e975ebcb3de26e196a4dbb6afc992677d0de2cbcf86af9993558`.
 
+## Level Studio buildings (2026-12-12, #136)
+
+An inventory of the twelve owned Gaisen themes found 14–24 retail tiles per
+theme, including flat 0, 2 and 4 m foundations. Studio appends three original
+untextured sections to each tile project's palette. Their meshes, colours and
+layouts are new work. The first six bits of a cell hold the theme tile index,
+leaving the top two bits for orientation. The original TRIAL editor, campaign
+templates and disc data stay unchanged.
+
+Verified the thick ornament flag (0x0400) and tile masks in read-only
+`../tenchu-decomp/src/trial.exe/mission_editor.h`. The collision and terrain
+builders there match the hashes recorded below. The shared Rust builders place
+each ornament on its ground and use the combined height for full-cell collision.
+The research checkout lacks the TRIAL terrain builders. The viewer's
+`src/mesh.rs` confirms F4 quad ordering and untextured colour scaling.
+No meshes, assets or code were copied. The Studio tour's terrain and stamp
+chapters and Modern High/Ultra were reviewed. Buildings are project content
+and leave graphical presets and demo maps unchanged.
+
 ## Level Studio (2026-11-13)
 
 `tenchu-pc::level_editor` and `window::studio` are new PC authoring and host code.

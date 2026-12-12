@@ -11,6 +11,7 @@ mod project;
 mod provenance;
 mod showcase;
 mod store;
+mod structures;
 #[cfg(test)]
 mod tests;
 mod ui;
@@ -71,6 +72,7 @@ pub struct Editor {
     pub notice: String,
     pub tables: Option<Tables>,
     pub theme: Option<Theme>,
+    buildings: Option<structures::Buildings>,
     pub revision: u64,
     pub preview_revision: u64,
     pub runtime: Runtime,
@@ -154,6 +156,7 @@ impl Editor {
             notice: String::new(),
             tables: None,
             theme: None,
+            buildings: None,
             revision: 0,
             preview_revision: u64::MAX,
             runtime: Runtime::default(),
@@ -278,8 +281,16 @@ impl Editor {
 
     fn select(&mut self, project: Project, assets: &GameAssets<DiscSource>) -> Result<()> {
         project.validate()?;
-        let theme = Theme::load(assets, project.mission.theme)?;
+        let mut theme = Theme::load(assets, project.mission.theme)?;
+        let buildings = if project.campaign.is_none() {
+            structures::Buildings::install(&mut theme)
+        } else {
+            None
+        };
         theme.validate(&project.mission)?;
+        if let Some(buildings) = buildings {
+            buildings.validate(&theme, &project.mission)?;
+        }
         if let Some(campaign) = &project.campaign {
             self.load_campaign_cache(assets, &campaign.source, project.character)?;
             self.campaign_cursor = campaign.start;
@@ -313,6 +324,7 @@ impl Editor {
         }
         self.project = project;
         self.theme = Some(theme);
+        self.buildings = buildings;
         self.textures.clear();
         self.history = History::default();
         self.actor = 0;
@@ -344,6 +356,20 @@ impl Editor {
         }
     }
 
+    fn cell_world(&self, point: Point) -> [i32; 3] {
+        let mut position = point.world();
+        let mission = &self.project.mission;
+        if let Some(theme) = &self.theme {
+            let roof = self.buildings.is_some_and(|b| {
+                mission
+                    .cell(point.x, point.z)
+                    .is_some_and(|c| b.contains(c.ornament))
+            });
+            position[1] = i32::from(theme.height(mission, point.x, point.z, roof)) * 1000;
+        }
+        position
+    }
+
     fn use_cell(&mut self, point: Point) {
         self.cursor = point;
         if !self.unlocked {
@@ -351,17 +377,12 @@ impl Editor {
         }
         self.history.begin(&self.project);
         if self.tool == Tool::Select && self.panel == Panel::Scenery {
+            let position = self.cell_world(point);
             if let Some(prop) = self
                 .scenery_selection
                 .and_then(|i| self.project.scenery.get_mut(i))
             {
-                prop.position = point.world();
-                prop.position[1] = i32::from(self.theme.as_ref().unwrap().height(
-                    &self.project.mission,
-                    point.x,
-                    point.z,
-                    false,
-                )) * 1000;
+                prop.position = position;
             }
             return;
         }

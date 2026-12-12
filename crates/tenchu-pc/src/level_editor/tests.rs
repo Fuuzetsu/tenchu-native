@@ -595,3 +595,96 @@ fn project_limits_roundtrip_and_undo_without_truncating_scenery_or_events() {
     assert!(project.validate().is_err());
     assert_eq!(project.scenery.len(), 513);
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; verify building placement, collision and project storage for every theme"]
+fn studio_buildings_match_roofs_and_preserve_retail_maps() {
+    use tenchu_core::{
+        math::Position,
+        terrain::{Cursor, level},
+    };
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = GameAssets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let tables = Tables::load(&assets).unwrap();
+    let mut editor = Editor::new(Default::default());
+    for theme in 0..12 {
+        let original =
+            Mission::new(theme, Objective::ReachLord, tables.appearance[theme][2]).unwrap();
+        editor
+            .select(Project::new(original.clone()), &assets)
+            .unwrap();
+        let buildings = editor
+            .buildings
+            .expect("all twelve retail themes support buildings");
+        let at = Point { x: 4, z: 5 };
+        for (index, peak) in [3000, 7000, 8000].into_iter().enumerate() {
+            let mut stamp = buildings.stamp(theme, index);
+            for turn in 0..4 {
+                let terrain = editor.theme.as_ref().unwrap();
+                let mut mission = original.clone();
+                stamp.paste(&mut mission, terrain, at).unwrap();
+                let built = terrain.build(&mission, &tables, || 1).unwrap();
+                assert_eq!(built.ornaments.len(), stamp.cells.len());
+                let mut highest = 0;
+                for &(cell, placement) in &built.ornaments {
+                    let prop = &built.placements[placement];
+                    assert_eq!(prop.facing, turn * 1024);
+                    let mesh = &built.objects[prop.part].geometry[0];
+                    let roof = prop.position[1]
+                        + i32::from(
+                            crate::render_mesh::draw_tmd_faces(mesh)
+                                .flat_map(|f| &f.corners)
+                                .map(|c| mesh.vertices[c.vertex as usize][1])
+                                .min()
+                                .unwrap(),
+                        );
+                    highest = highest.min(roof);
+                    let [x, _, z] = cell.world();
+                    for offset in [-900, 0, 900] {
+                        let mut cursor = Cursor::new(&built.collision);
+                        assert_eq!(
+                            level(
+                                &built.collision,
+                                &mut cursor,
+                                Position::new(x + offset, -10_000, z + offset),
+                                0
+                            )
+                            .unwrap(),
+                            roof
+                        );
+                        assert_eq!(cursor.attribute, 0x2001);
+                    }
+                }
+                assert_eq!(highest, -peak);
+                stamp.rotate();
+            }
+        }
+
+        let stamp = buildings.stamp(theme, 2);
+        let terrain = editor.theme.as_ref().unwrap();
+        let mut limited = original.clone();
+        limited.limits.ornaments = stamp.cells.len() - 1;
+        assert!(stamp.paste(&mut limited, terrain, at).is_err());
+        assert_eq!(limited.map, original.map);
+        editor.tool = Tool::Stamp;
+        editor.clipboard = Some(stamp);
+        for point in [Point { x: 30, z: 30 }, Point { x: 14, z: 12 }] {
+            editor.use_cell(point);
+            editor.commit();
+            assert_eq!(editor.project.mission, original);
+        }
+        editor.use_cell(at);
+        editor.commit();
+        assert!(editor.retail_mission().unwrap_err().contains(".tenchu"));
+        let project = Project::decode(&editor.project.encode().unwrap()).unwrap();
+        editor.undo(false);
+        assert_eq!(editor.retail_mission().unwrap(), original.encode().unwrap());
+        editor.undo(true);
+        assert_eq!(editor.project.mission, project.mission);
+        let mut invalid = project.clone();
+        invalid.mission.placements[0].point = at;
+        assert!(editor.select(invalid, &assets).is_err());
+        editor.select(project, &assets).unwrap();
+        assert_eq!(editor.cell_world(Point { x: 6, z: 7 })[1], -8000);
+    }
+}

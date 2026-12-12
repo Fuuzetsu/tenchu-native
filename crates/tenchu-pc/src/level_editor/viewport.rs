@@ -55,6 +55,22 @@ impl Editor {
         let position = ui
             .input(|i| i.pointer.hover_pos())
             .filter(|pos| rect.contains(*pos));
+        let footprint = match (self.tool, &self.clipboard) {
+            (Tool::Stamp, Some(stamp)) => [stamp.width, stamp.height],
+            _ => [1, 1],
+        };
+        let outline = |point: Point| {
+            let end = Point {
+                x: point.x + footprint[0] - 1,
+                z: point.z + footprint[1] - 1,
+            };
+            let color = if end.valid() {
+                Color32::WHITE
+            } else {
+                Color32::LIGHT_RED
+            };
+            (end, Stroke::new(2.0_f32, color))
+        };
         let mut cell = None;
         let mut surface_point = None;
         let mut targets = vec![];
@@ -85,10 +101,11 @@ impl Editor {
             };
             let theme = self.theme.as_ref().unwrap();
             for (i, tile) in self.project.mission.map.iter().enumerate() {
-                let r = cell_rect(Point {
+                let point = Point {
                     x: (i % 32) as i16,
                     z: (i / 32) as i16,
-                });
+                };
+                let r = cell_rect(point);
                 if !r.intersects(rect) {
                     continue;
                 }
@@ -122,27 +139,45 @@ impl Editor {
                     mesh.indices.extend([0, 1, 2, 0, 2, 3]);
                     painter.add(mesh);
                 }
-                if let Some(ground) = theme.tile(tile.ground)
-                    && ground.height() != 0
-                    && size >= 18.0
-                {
-                    let text = if ground.kind() == 7 {
-                        "W".into()
-                    } else if ground.kind() == 8 {
-                        "×".into()
-                    } else {
-                        format!("{}", -ground.height())
-                    };
-                    painter.text(
-                        r.left_top() + Vec2::splat(2.0),
-                        egui::Align2::LEFT_TOP,
-                        text,
-                        egui::FontId::monospace(12.0),
-                        Color32::WHITE,
-                    );
-                }
-                if tile.ornament != 255 {
-                    painter.circle_filled(r.center(), size * 0.23, Color32::from_rgb(230, 165, 72));
+                if self.buildings.is_some_and(|b| b.contains(tile.ornament)) {
+                    let height = -theme.height(&self.project.mission, point.x, point.z, true);
+                    painter.rect_filled(r, 0.0, Color32::from_rgb(47, 65 + height as u8 * 10, 101));
+                    if size >= 14.0 {
+                        painter.text(
+                            r.center(),
+                            egui::Align2::CENTER_CENTER,
+                            height.to_string(),
+                            egui::FontId::monospace(12.0),
+                            Color32::WHITE,
+                        );
+                    }
+                } else {
+                    if let Some(ground) = theme.tile(tile.ground)
+                        && ground.height() != 0
+                        && size >= 18.0
+                    {
+                        let text = if ground.kind() == 7 {
+                            "W".into()
+                        } else if ground.kind() == 8 {
+                            "×".into()
+                        } else {
+                            format!("{}", -ground.height())
+                        };
+                        painter.text(
+                            r.left_top() + Vec2::splat(2.0),
+                            egui::Align2::LEFT_TOP,
+                            text,
+                            egui::FontId::monospace(12.0),
+                            Color32::WHITE,
+                        );
+                    }
+                    if tile.ornament != 255 {
+                        painter.circle_filled(
+                            r.center(),
+                            size * 0.23,
+                            Color32::from_rgb(230, 165, 72),
+                        );
+                    }
                 }
                 painter.rect_stroke(
                     r,
@@ -199,10 +234,11 @@ impl Editor {
                 };
                 if point.valid() {
                     cell = Some(point);
+                    let (end, stroke) = outline(point);
                     painter.rect_stroke(
-                        cell_rect(point),
+                        cell_rect(point).union(cell_rect(end)),
                         0.0,
-                        Stroke::new(2.0_f32, Color32::WHITE),
+                        stroke,
                         StrokeKind::Inside,
                     );
                 }
@@ -226,15 +262,7 @@ impl Editor {
                 )
             };
             let world = |point: Point| {
-                let mut position = point.world().map(|v| v as f32);
-                position[1] = f32::from(self.theme.as_ref().unwrap().height(
-                    &self.project.mission,
-                    point.x,
-                    point.z,
-                    false,
-                )) * 1000.0
-                    - 50.0;
-                Vec3::from_array(position)
+                Vec3::from_array(self.cell_world(point).map(|v| v as f32)) - Vec3::Y * 50.0
             };
             for pair in self.project.mission.placements[self.actor]
                 .route
@@ -338,20 +366,20 @@ impl Editor {
                     if cursor.valid() {
                         cell = Some(cursor);
                         let center = world(cursor);
+                        let (_, stroke) = outline(cursor);
+                        let right = f32::from(footprint[0]) * 2000.0 - 1000.0;
+                        let far = 1000.0 - f32::from(footprint[1]) * 2000.0;
                         let corners: Vec<_> = [
-                            (-1000.0, -1000.0),
-                            (1000.0, -1000.0),
-                            (1000.0, 1000.0),
+                            (-1000.0, far),
+                            (right, far),
+                            (right, 1000.0),
                             (-1000.0, 1000.0),
                         ]
                         .into_iter()
                         .filter_map(|(x, z)| project(center + glam::vec3(x, 0.0, z)))
                         .collect();
                         if corners.len() == 4 {
-                            painter.add(egui::Shape::closed_line(
-                                corners,
-                                Stroke::new(2.0_f32, Color32::WHITE),
-                            ));
+                            painter.add(egui::Shape::closed_line(corners, stroke));
                         }
                     }
                 }

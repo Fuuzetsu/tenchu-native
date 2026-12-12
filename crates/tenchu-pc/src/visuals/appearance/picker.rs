@@ -40,6 +40,7 @@ enum Source {
     Europe,
     Japan,
     Darkness,
+    Wrath,
     Folder,
 }
 
@@ -51,6 +52,8 @@ impl Source {
             Self::Japan
         } else if id.starts_with("pack:rfd/") {
             Self::Darkness
+        } else if id.starts_with("pack:woh/") {
+            Self::Wrath
         } else if id.starts_with("pack:") {
             Self::Folder
         } else {
@@ -64,6 +67,7 @@ impl Source {
             Self::Europe => "Tenchu 2 (EU)",
             Self::Japan => "Tenchu 2 (JP)",
             Self::Darkness => "Return from Darkness",
+            Self::Wrath => "Wrath of Heaven",
             Self::Folder => "Custom folder",
         }
     }
@@ -399,12 +403,21 @@ impl State<'_> {
             self.picker.selection = Some(settings.player_model.clone());
         }
         let previous_source = self.picker.source;
+        if matches!(previous_source, Source::Darkness | Source::Wrath) {
+            self.picker.source = menu
+                .player_models
+                .iter()
+                .map(|(id, _)| Source::of(id))
+                .find(|source| matches!(source, Source::Darkness | Source::Wrath))
+                .unwrap_or_default();
+        }
         ui.horizontal_wrapped(|ui| {
             for source in [
                 Source::Gaisen,
                 Source::Europe,
                 Source::Japan,
                 Source::Darkness,
+                Source::Wrath,
                 Source::Folder,
             ] {
                 if source == Source::Gaisen

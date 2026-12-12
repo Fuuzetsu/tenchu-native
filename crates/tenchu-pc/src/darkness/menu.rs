@@ -3,6 +3,8 @@ use tenchu_assets::{Result, darkness::stages};
 
 pub struct Menu {
     pub path: Option<PathBuf>,
+    edition: super::Edition,
+    alternate: Option<(super::Edition, PathBuf)>,
     pub stages: Vec<u8>,
     pub stage: u8,
     area_count: usize,
@@ -19,6 +21,8 @@ impl Default for Menu {
     fn default() -> Self {
         Self {
             path: None,
+            edition: Default::default(),
+            alternate: None,
             stages: Vec::new(),
             stage: 0,
             area_count: 0,
@@ -34,6 +38,7 @@ impl Default for Menu {
 }
 
 pub enum Event {
+    Switch(PathBuf),
     Refresh,
     AreaList,
     Play,
@@ -42,10 +47,17 @@ pub enum Event {
 impl Menu {
     pub fn refresh(&mut self) -> Result<()> {
         let path = super::path();
+        self.alternate = [super::Edition::Xbox, super::Edition::Ps2]
+            .into_iter()
+            .find_map(|edition| {
+                let other = edition.remembered()?;
+                (path.as_ref() != Some(&other) && other.exists()).then_some((edition, other))
+            });
         if self.path == path && !self.stages.is_empty() && self.area_count > 0 {
             return Ok(());
         }
         self.path = path;
+        self.music = None;
         self.stages.clear();
         self.area_count = 0;
         self.tracks.clear();
@@ -54,6 +66,7 @@ impl Menu {
         };
         let disc = crate::source::open_disc(path)?;
         tenchu_assets::darkness::executable(&disc)?;
+        self.edition = super::Edition::of(&disc);
         self.tracks = tenchu_assets::darkness::music::tracks(&disc)?;
         self.stages = stages::available(&disc);
         if !self.stages.contains(&self.stage) {
@@ -61,7 +74,7 @@ impl Menu {
                 .stages
                 .first()
                 .copied()
-                .ok_or("No Return from Darkness stages found")?;
+                .ok_or("No stages found on the resource disc")?;
         }
         self.area_list()
     }
@@ -72,7 +85,7 @@ impl Menu {
         let disc = crate::source::open_disc(
             self.path
                 .as_ref()
-                .ok_or("Connect your Return from Darkness ISO first")?,
+                .ok_or("Connect Return from Darkness or Wrath of Heaven first")?,
         )?;
         self.area_count = stages::catalogue(&disc, self.stage)?.len();
         self.notice.clear();
@@ -82,12 +95,17 @@ impl Menu {
     pub fn show(&mut self, ui: &mut egui::Ui, tenchu2: bool) -> Option<Event> {
         let mut event = None;
         ui.separator();
-        ui.strong("Return from Darkness stages");
+        if let Some((edition, path)) = &self.alternate
+            && ui.button(format!("Switch to {}", edition.name())).clicked()
+        {
+            return Some(Event::Switch(path.clone()));
+        }
         if self.path.is_none() {
-            ui.weak("Connect your Xbox ISO above to unlock its stages and character models.");
+            ui.weak("Connect an Xbox RFD or USA PS2 WoH disc for stages and character models.");
             return None;
         }
-        ui.label("Explore individual areas with T1 or T2 controls and guards. The Xbox stages include ST29 and ST30. Mission scripts stay with the original game.");
+        ui.strong(format!("{} stages", self.edition.name()));
+        ui.label("Explore individual areas with T1 or T2 controls and guards. Mission scripts stay with the original game.");
         ui.small("Uses the disc's ground and building collision. Bonus scenery without a matching collision set uses its visible triangles.");
         let previous = self.stage;
         egui::ComboBox::from_id_salt("rfd-stage")

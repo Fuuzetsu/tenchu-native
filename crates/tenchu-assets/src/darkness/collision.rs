@@ -28,26 +28,44 @@ fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
-    if !matches!(id, 0..=18 | 26 | 29 | 30) {
-        return Err("Invalid Return from Darkness stage".into());
+    if !matches!(id, 0..=18 | 26) && !(disc.is_xbox() && matches!(id, 29 | 30)) {
+        return Err("Invalid stage".into());
     }
     let executable = super::executable(disc)?;
-    let at = slice(&executable, 0x499490 + usize::from(id) * 4, 4)?;
-    let size = slice(&executable, 0x499510 + usize::from(id) * 4, 4)?;
+    let (offsets, sizes, archive) = if disc.is_xbox() {
+        (0x499490, 0x499510, "MEDIA/K2/STG/BOH.BIN")
+    } else {
+        (0x3b20f0 - 0x0fff80, 0x3b2160 - 0x0fff80, "STG/BOH.BIN")
+    };
+    let at = slice(&executable, offsets + usize::from(id) * 4, 4)?;
+    let size = slice(&executable, sizes + usize::from(id) * 4, 4)?;
     let (at, size) = (u32_le(at, 0)? as usize, u32_le(size, 0)? as usize);
     if size == 0 || size > 8 * 1024 * 1024 {
-        return Err("Missing Return from Darkness collision".into());
+        return Err("Missing stage collision".into());
     }
-    let entry = disc.find("MEDIA/K2/STG/BOH.BIN")?;
+    let entry = disc.find(archive)?;
     if at
         .checked_add(size)
         .is_none_or(|end| end > entry.size as usize)
     {
-        return Err("Return from Darkness collision exceeds its archive".into());
+        return Err("Stage collision exceeds its archive".into());
     }
     let triangles = objects(&disc.file(&entry).read(at as u64, size)?)?;
-    let map = if id == 16 { 0 } else { id };
-    let path = format!("MEDIA/K2/STG/BGH/ST{map:02}BGH.K2V");
+    let path = if disc.is_xbox() {
+        let map = if id == 16 { 0 } else { id };
+        format!("MEDIA/K2/STG/BGH/ST{map:02}BGH.K2V")
+    } else {
+        let pointer = u32_le(
+            super::address(&executable, 0x412d20 + usize::from(id) * 4, 4)?,
+            0,
+        )? as usize;
+        let path = super::address(&executable, pointer, 96)?;
+        let path = path.split(|&v| v == 0).next().unwrap();
+        let path = std::str::from_utf8(path).map_err(|_| "Invalid Wrath of Heaven ground path")?;
+        path.trim_start_matches('\\')
+            .trim_end_matches(";1")
+            .replace('\\', "/")
+    };
     let data = super::read(disc, &path, 32 * 1024 * 1024)?;
     let mut grounds = Vec::new();
     for (i, chunk) in data.chunks_exact(16).enumerate() {
@@ -56,7 +74,7 @@ pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
         }
     }
     if grounds.is_empty() || grounds.len() > 64 {
-        return Err("Missing Return from Darkness ground grids".into());
+        return Err("Missing stage ground grids".into());
     }
     Ok(Collision { triangles, grounds })
 }
@@ -64,7 +82,7 @@ pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
 pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
     let count = usize::from(u16_le(data, 0)?);
     if count == 0 || count > 4096 {
-        return Err("Invalid RFD collision object count".into());
+        return Err("Invalid collision object count".into());
     }
     let table = u32_le(data, 4)? as usize;
     let mut triangles = Vec::new();
@@ -101,7 +119,7 @@ pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
                 attributes: u32_le(data, at + 12)?,
             };
             if triangle.normal.iter().any(|v| v.abs() > 1.01) {
-                return Err("Invalid RFD collision plane".into());
+                return Err("Invalid collision plane".into());
             }
             triangles.push(triangle);
         }
@@ -111,12 +129,12 @@ pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
 
 pub fn ground(data: &[u8]) -> Result<Ground> {
     if slice(data, 0, 4)? != b"THIT" || u16_le(data, 4)? != 1 {
-        return Err("Invalid RFD ground grid".into());
+        return Err("Invalid ground grid".into());
     }
     let dimensions = [u16_le(data, 6)?, u16_le(data, 8)?].map(usize::from);
     let cell_size = float(data, 24)?;
     if dimensions.iter().any(|&n| n == 0 || n > 2048) || !(1.0..=1024.0).contains(&cell_size) {
-        return Err("Invalid RFD ground dimensions".into());
+        return Err("Invalid ground dimensions".into());
     }
     let count = (dimensions[0] + 1) * (dimensions[1] + 1);
     let at = u32_le(data, 48)? as usize;

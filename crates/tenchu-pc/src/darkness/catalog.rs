@@ -1,3 +1,5 @@
+pub(super) mod ps2;
+
 // S4 package stems are stable across the model picker and the moveset selector.
 pub fn name(id: &str) -> String {
     let (base, variant) = id.split_once("-tex").unwrap_or((id, ""));

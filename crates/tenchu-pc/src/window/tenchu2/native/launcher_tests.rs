@@ -364,3 +364,84 @@ fn f6_connects_removes_and_plays_the_xbox_disc() {
     assert_eq!((scene.stage, scene.variant), (29, 1));
     assert!(app.campaign.game.mission.enemies.is_empty());
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_RFD_ISO, TENCHU_WOH_ISO and isolated preferences"]
+fn f6_switches_and_removes_resource_discs_independently() {
+    for key in [
+        "TENCHU_T2_CONFIG",
+        "TENCHU_RFD_CONFIG",
+        "TENCHU_WOH_CONFIG",
+        "TENCHU_LAST_DISC",
+        "TENCHU_DISC_CACHE",
+    ] {
+        assert!(
+            !PathBuf::from(std::env::var_os(key).expect(key)).exists(),
+            "Use a fresh {key}"
+        );
+    }
+    assert!(std::env::var_os("TENCHU_RFD_DISC").is_none());
+    assert!(std::env::var_os("TENCHU_WOH_DISC").is_none());
+    let iso = |key: &str| {
+        PathBuf::from(std::env::var_os(key).unwrap())
+            .canonicalize()
+            .unwrap()
+    };
+    let xbox = iso("TENCHU_RFD_ISO");
+    let ps2 = iso("TENCHU_WOH_ISO");
+    let mut app = crate::window::tests::application(Default::default());
+    app.campaign.screen = Screen::Launcher;
+    app.apply_tenchu2(Event::Open).unwrap();
+    let connect = |app: &mut Application, path: &std::path::Path| {
+        app.tenchu2.path = path.to_string_lossy().into_owned();
+        app.apply_tenchu2(Event::Connect).unwrap();
+    };
+    let check = |app: &Application, path: &PathBuf, tracks, prefix: &str| {
+        assert_eq!(crate::darkness::path().as_ref(), Some(path));
+        assert_eq!(app.tenchu2.darkness.path.as_ref(), Some(path));
+        assert_eq!(app.tenchu2.darkness.tracks.len(), tracks);
+        assert_eq!(
+            app.tenchu2.darkness.stages.ends_with(&[29, 30]),
+            path == &xbox
+        );
+        let mut pack = crate::visuals::pack::Pack::default();
+        crate::darkness::include_models(&mut pack).unwrap();
+        assert!(!pack.player_models.is_empty());
+        assert!(pack.player_models.keys().all(|id| id.starts_with(prefix)));
+    };
+    let remove = |app: &mut Application, path: &PathBuf| {
+        let entry = crate::disc_storage::list()
+            .unwrap()
+            .into_iter()
+            .find(|e| e.path.as_ref() == Some(path))
+            .unwrap();
+        app.apply_tenchu2(Event::RemoveDisc(entry)).unwrap();
+        assert!(path.is_file());
+    };
+    connect(&mut app, &ps2);
+    check(&app, &ps2, 63, "woh/");
+    connect(&mut app, &xbox);
+    check(&app, &xbox, 65, "rfd/");
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    for _ in 0..3 {
+        paint(&mut app, &ctx, vec![]);
+    }
+    click(&mut app, &ctx, "Switch to Wrath of Heaven");
+    check(&app, &ps2, 63, "woh/");
+    remove(&mut app, &xbox);
+    check(&app, &ps2, 63, "woh/");
+    assert!(
+        text_rect(
+            &paint(&mut app, &ctx, vec![]),
+            "Switch to Return from Darkness"
+        )
+        .is_none()
+    );
+    connect(&mut app, &xbox);
+    remove(&mut app, &xbox);
+    check(&app, &ps2, 63, "woh/");
+    remove(&mut app, &ps2);
+    assert!(crate::darkness::path().is_none());
+    assert!(app.tenchu2.darkness.stages.is_empty());
+}

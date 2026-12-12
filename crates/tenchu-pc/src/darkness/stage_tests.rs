@@ -1,9 +1,9 @@
 use super::*;
 
 #[test]
-#[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC; validates every selectable region has a safe spawn"]
+#[ignore = "requires TENCHU_DISC and a resource disc; validates every selectable region has a safe spawn"]
 fn darkness_all_region_spawns() {
-    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let path = crate::darkness::path().unwrap();
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc = crate::source::open_disc(&path).unwrap();
     let mut failures = Vec::new();
@@ -42,9 +42,9 @@ fn darkness_all_region_spawns() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC; loads owned RFD geometry/collision as T1 scenery sandboxes"]
+#[ignore = "requires TENCHU_DISC and a resource disc; loads owned resource geometry/collision as T1 scenery sandboxes"]
 fn darkness_stage_sandboxes() {
-    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let path = crate::darkness::path().unwrap();
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let ids = std::env::var("TENCHU_RFD_STAGES")
         .map(|s| {
@@ -89,7 +89,12 @@ fn darkness_stage_sandboxes() {
         if let Some(output) = &output {
             let mut settings = crate::settings::Settings::default();
             settings.graphics.fog = false;
-            settings.player_model = "pack:rfd/pl00".into();
+            settings.player_model = if crate::source::open_disc(&path).unwrap().is_xbox() {
+                "pack:rfd/pl00"
+            } else {
+                "pack:woh/00000000"
+            }
+            .into();
             crate::capture::frame_with_settings(
                 &game,
                 &output.join(format!("stage-{stage:02}-t1.png")),

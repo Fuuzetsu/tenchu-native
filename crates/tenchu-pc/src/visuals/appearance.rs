@@ -106,7 +106,7 @@ pub fn choices(
         }
     }
     for (id, body) in &pack.player_models {
-        let name = if id.starts_with("rfd/") {
+        let name = if id.starts_with("rfd/") || id.starts_with("woh/") {
             body.name.clone()
         } else {
             format!("{} — folder", body.name)

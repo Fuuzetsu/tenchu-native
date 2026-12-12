@@ -1,3 +1,4 @@
+use super::Edition;
 use crate::{storage::UserFile, visuals::pack::Pack};
 use std::{
     path::{Path, PathBuf},
@@ -22,33 +23,71 @@ pub fn clear_cache() {
     }
 }
 
-fn remembered() -> Option<PathBuf> {
-    let bytes = crate::storage::read(&UserFile::Darkness.path().ok()?).ok()?;
-    serde_json::from_slice(&bytes).ok()
+impl Edition {
+    fn preference(self) -> Result<PathBuf> {
+        match self {
+            Self::Xbox => UserFile::Darkness,
+            Self::Ps2 => UserFile::Wrath,
+        }
+        .path()
+    }
+
+    pub(super) fn remembered(self) -> Option<PathBuf> {
+        let bytes = crate::storage::read(&self.preference().ok()?).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+}
+
+fn selection() -> Result<PathBuf> {
+    Ok(UserFile::Darkness
+        .path()?
+        .with_file_name("resource-edition.txt"))
+}
+
+pub fn active() -> Option<(Edition, PathBuf)> {
+    for (edition, key) in [
+        (Edition::Xbox, "TENCHU_RFD_DISC"),
+        (Edition::Ps2, "TENCHU_WOH_DISC"),
+    ] {
+        if let Some(path) = std::env::var_os(key) {
+            return Some((edition, path.into()));
+        }
+    }
+    let preference = selection()
+        .ok()
+        .and_then(|file| crate::storage::read(&file).ok());
+    let mut editions = [Edition::Xbox, Edition::Ps2];
+    if preference.as_deref() == Some(b"woh") {
+        editions.reverse();
+    }
+    editions.into_iter().find_map(|edition| {
+        let path = edition.remembered()?;
+        path.exists().then_some((edition, path))
+    })
 }
 
 pub fn path() -> Option<PathBuf> {
-    std::env::var_os("TENCHU_RFD_DISC")
-        .map(PathBuf::from)
-        .or_else(remembered)
+    active().map(|(_, path)| path)
 }
 
 pub fn connect(path: &Path) -> Result<usize> {
     let disc = crate::source::open_disc(path)?;
     let pack = super::models::load(&disc)?;
     let movesets = super::movesets::load(&disc)?;
-    let previous = remembered();
+    let edition = Edition::of(&disc);
+    let previous = edition.remembered();
     crate::storage::atomic_write(
-        &UserFile::Darkness.path()?,
+        &edition.preference()?,
         &serde_json::to_vec(path).map_err(|e| e.to_string())?,
     )?;
+    crate::storage::atomic_write(&selection()?, edition.prefix().as_bytes())?;
     if let Some(old) = previous.filter(|p| p != path) {
         crate::disc_storage::discard_previous(&old);
     }
     let count = pack.player_models.len();
     *cache()
         .lock()
-        .map_err(|_| "Return from Darkness model cache unavailable")? = Some(Connected {
+        .map_err(|_| "Resource model cache unavailable")? = Some(Connected {
         path: path.to_owned(),
         models: Arc::new(pack),
         movesets,
@@ -60,7 +99,7 @@ pub fn include_models(pack: &mut Pack) -> Result<()> {
     let Some(path) = path() else { return Ok(()) };
     let mut cached = cache()
         .lock()
-        .map_err(|_| "Return from Darkness model cache unavailable")?;
+        .map_err(|_| "Resource model cache unavailable")?;
     if cached.as_ref().is_none_or(|c| c.path != path) {
         *cached = Some(load(path)?);
     }
@@ -115,9 +154,7 @@ fn load(path: PathBuf) -> Result<Connected> {
 
 pub fn include_movesets(library: &mut crate::visuals::appearance::library::Library) -> Result<()> {
     let Some(path) = path() else { return Ok(()) };
-    let mut cached = cache()
-        .lock()
-        .map_err(|_| "Return from Darkness cache unavailable")?;
+    let mut cached = cache().lock().map_err(|_| "Resource cache unavailable")?;
     if cached.as_ref().is_none_or(|c| c.path != path) {
         *cached = Some(load(path)?);
     }

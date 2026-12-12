@@ -119,6 +119,7 @@ impl Library {
             UserFile::LastDisc.path()?,
             UserFile::Tenchu2.path()?,
             UserFile::Darkness.path()?,
+            UserFile::Wrath.path()?,
             archive::cache_directory()?,
         )
     }
@@ -128,15 +129,13 @@ impl Library {
         gaisen: PathBuf,
         t2_file: PathBuf,
         darkness: PathBuf,
+        wrath: PathBuf,
         cache: PathBuf,
     ) -> Result<Self> {
         let mut paths = Vec::new();
         for (file, name) in [
             (gaisen, GAISEN),
-            (
-                darkness.with_file_name("wrath-disc.json"),
-                "Wrath of Heaven",
-            ),
+            (wrath, "Wrath of Heaven"),
             (darkness, DARKNESS),
         ] {
             if let Some(data) = read(&file)? {
@@ -216,11 +215,13 @@ impl Library {
             let path = entry.path.as_deref().unwrap();
             owners.push(locations(path, &dirs)?);
         }
-        let external = std::env::var_os("TENCHU_RFD_DISC")
-            .map(PathBuf::from)
-            .map(|p| locations(&p, &dirs))
-            .transpose()?
-            .unwrap_or_default();
+        let mut external = Vec::new();
+        for path in ["TENCHU_RFD_DISC", "TENCHU_WOH_DISC"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+        {
+            external.extend(locations(Path::new(&path), &dirs)?);
+        }
         if let Some(root) = &self.android {
             dirs.extend(folders(root, android_copy)?);
         }

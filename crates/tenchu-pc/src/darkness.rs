@@ -1,23 +1,30 @@
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "requires TENCHU_RFD_DISC; validates all music extents and both character recording catalogues"]
+    #[ignore = "requires TENCHU_RFD_DISC or TENCHU_WOH_DISC; validates all music extents and both character recording catalogues"]
     fn darkness_audio_archive() {
-        let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+        let path = crate::darkness::path().unwrap();
         let disc = crate::source::open_disc(path.as_ref()).unwrap();
         let tracks = tenchu_assets::darkness::music::tracks(&disc).unwrap();
-        assert_eq!(tracks.len(), 65);
+        assert_eq!(tracks.len(), if disc.is_xbox() { 65 } else { 63 });
         for (index, track) in tracks.iter().enumerate() {
             let clip = tenchu_assets::audio::stream::Clip::load(&disc, track).unwrap();
             assert_eq!(clip.rate, 48000);
-            assert_eq!(clip.frames.len(), track.end as usize * 48);
+            assert_eq!(
+                clip.frames.len(),
+                if disc.is_xbox() {
+                    track.end as usize * 48
+                } else {
+                    (track.end - track.start) as usize / 4
+                }
+            );
             assert!(
                 clip.frames.iter().flatten().any(|&s| s != 0),
                 "silent track {index}"
             );
         }
         for japanese in [false, true] {
-            for bank in 0..19 {
+            for bank in 0..tenchu_assets::darkness::sounds::bank_count(disc.is_xbox()) {
                 let clips = tenchu_assets::darkness::sounds::load(&disc, bank, japanese)
                     .unwrap_or_else(|e| panic!("bank {bank}, Japanese={japanese}: {e}"));
                 assert!(clips.iter().all(|c| !c.frames.is_empty()));
@@ -26,12 +33,12 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "requires TENCHU_RFD_DISC; checks every geometry area and stage texture against the source headers"]
+    #[ignore = "requires TENCHU_RFD_DISC or TENCHU_WOH_DISC; checks every geometry area and stage texture against the source headers"]
     fn stage_archive() {
-        let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+        let path = crate::darkness::path().unwrap();
         let disc = crate::source::open_disc(path.as_ref()).unwrap();
         let stages = tenchu_assets::darkness::stages::available(&disc);
-        assert_eq!(stages.len(), 22);
+        assert_eq!(stages.len(), if disc.is_xbox() { 22 } else { 20 });
         let mut regions = 0;
         for id in stages {
             let stage = tenchu_assets::darkness::stages::load(&disc, id).unwrap();
@@ -52,21 +59,35 @@ mod tests {
                 stage.areas.iter().map(|a| a.textures.len()).sum::<usize>()
             );
         }
-        assert_eq!(regions, 121);
+        assert_eq!(regions, if disc.is_xbox() { 121 } else { 114 });
     }
     #[test]
-    #[ignore = "requires TENCHU_RFD_DISC; decodes every primary character package from the owned Xbox ISO"]
+    #[ignore = "requires TENCHU_RFD_DISC or TENCHU_WOH_DISC; decodes every primary character package from the owned resource ISO"]
     fn character_archive() {
-        let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+        let path = crate::darkness::path().unwrap();
         let disc = crate::source::open_disc(path.as_ref()).unwrap();
         let characters = tenchu_assets::darkness::characters::load(&disc).unwrap();
-        assert_eq!(characters.len(), 98);
-        for (id, triangles) in [
-            ("pl00", 4085),
-            ("pl01", 5578),
-            ("pl02", 4953),
-            ("em00", 4881),
-        ] {
+        if disc.is_xbox() {
+            assert_eq!(characters.len(), 98);
+        } else {
+            assert!(characters.len() >= 89);
+        }
+        let expected = if disc.is_xbox() {
+            [
+                ("pl00", 4085),
+                ("pl01", 5578),
+                ("pl02", 4953),
+                ("em00", 4881),
+            ]
+        } else {
+            [
+                ("00000000", 3698),
+                ("005648d0", 5573),
+                ("009c3f90", 4621),
+                ("02272320", 2640),
+            ]
+        };
+        for (id, triangles) in expected {
             let character = characters.iter().find(|c| c.id == id).unwrap();
             assert_eq!(
                 character.mesh.triangles.len(),
@@ -75,7 +96,7 @@ mod tests {
             );
         }
         let mut winding = [0; 2];
-        for c in characters.iter().filter(|c| c.id == "pl00") {
+        for c in characters.iter().filter(|c| c.id == expected[0].0) {
             for t in &c.mesh.triangles {
                 let [a, b, c] = t.vertices.map(|v| glam::Vec3::from(v.position));
                 let normal = t
@@ -98,6 +119,37 @@ mod tests {
         );
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Edition {
+    #[default]
+    Xbox,
+    Ps2,
+}
+
+impl Edition {
+    pub fn of(disc: &tenchu_assets::disc::Disc<impl tenchu_assets::ReadAt>) -> Self {
+        if disc.is_xbox() {
+            Self::Xbox
+        } else {
+            Self::Ps2
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Xbox => "Return from Darkness",
+            Self::Ps2 => "Wrath of Heaven",
+        }
+    }
+
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Self::Xbox => "rfd",
+            Self::Ps2 => "woh",
+        }
+    }
+}
+
 pub mod catalog;
 pub mod menu;
 pub mod models;
@@ -106,7 +158,7 @@ pub mod movesets;
 mod source;
 pub mod stages;
 #[cfg(not(target_arch = "wasm32"))]
-pub use source::{clear_cache, connect, include_models, include_movesets, path};
+pub use source::{active, clear_cache, connect, include_models, include_movesets, path};
 
 #[cfg(test)]
 mod stage_tests;

@@ -120,7 +120,7 @@ impl Library {
             self.bodies.push(body);
         }
         if let Err(error) = crate::darkness::include_movesets(self) {
-            eprintln!("Return from Darkness combat styles: {error}");
+            eprintln!("Resource disc combat styles: {error}");
         }
         Ok(())
     }

@@ -33,13 +33,20 @@ pub struct Vertex {
     pub color: [u8; 3],
 }
 
+fn directory(xbox: bool) -> &'static str {
+    if xbox { "MEDIA/K2/STG" } else { "STG" }
+}
+
 pub fn available(disc: &Disc<impl ReadAt>) -> Vec<u8> {
     (0..=26)
-        .filter(|id| disc.find(&format!("MEDIA/K2/STG/STG{id:02}.SMP")).is_ok())
+        .filter(|id| {
+            disc.find(&format!("{}/STG{id:02}.SMP", directory(disc.is_xbox())))
+                .is_ok()
+        })
         .chain(
             [29, 30]
                 .into_iter()
-                .filter(|_| disc.find("MEDIA/G.CON").is_ok()),
+                .filter(|_| disc.is_xbox() && disc.find("MEDIA/G.CON").is_ok()),
         )
         .collect()
 }
@@ -53,7 +60,9 @@ pub fn load_region(disc: &Disc<impl ReadAt>, id: u8, region: usize) -> Result<St
 }
 
 pub fn catalogue(disc: &Disc<impl ReadAt>, id: u8) -> Result<Vec<Region>> {
-    if let Some(regions) = xbox::regions(id) {
+    if disc.is_xbox()
+        && let Some(regions) = xbox::regions(id)
+    {
         return Ok(regions);
     }
     Ok(source(disc, id)?.regions)
@@ -67,11 +76,11 @@ struct Source {
 
 fn source(disc: &Disc<impl ReadAt>, id: u8) -> Result<Source> {
     if id > 26 {
-        return Err("Invalid Return from Darkness stage".into());
+        return Err("Invalid stage".into());
     }
     let bytes = super::read(
         disc,
-        &format!("MEDIA/K2/STG/STG{id:02}.SMP"),
+        &format!("{}/STG{id:02}.SMP", directory(disc.is_xbox())),
         96 * 1024 * 1024,
     )?;
     let offsets: Vec<_> = bytes
@@ -80,9 +89,13 @@ fn source(disc: &Disc<impl ReadAt>, id: u8) -> Result<Source> {
         .filter_map(|(i, data)| (i.is_multiple_of(16) && data == SIGNATURE).then_some(i))
         .collect();
     if offsets.is_empty() || offsets.len() > 64 {
-        return Err("Invalid RFD stage model catalogue".into());
+        return Err("Invalid stage model catalogue".into());
     }
-    let regions = regions(&bytes, &offsets)?;
+    let regions = if disc.is_xbox() {
+        regions(&bytes, &offsets)?
+    } else {
+        ps2_regions(&super::executable(disc)?, &bytes, id, &offsets)?
+    };
     Ok(Source {
         bytes,
         offsets,
@@ -91,7 +104,9 @@ fn source(disc: &Disc<impl ReadAt>, id: u8) -> Result<Source> {
 }
 
 fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> Result<Stage> {
-    if let Some(regions) = xbox::regions(id) {
+    if disc.is_xbox()
+        && let Some(regions) = xbox::regions(id)
+    {
         return xbox::load(disc, id, regions, selected);
     }
     let Source {
@@ -100,12 +115,7 @@ fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> R
         mut regions,
     } = source(disc, id)?;
     if let Some(index) = selected {
-        regions = vec![
-            regions
-                .get(index)
-                .ok_or("Missing Return from Darkness area")?
-                .clone(),
-        ];
+        regions = vec![regions.get(index).ok_or("Missing stage area")?.clone()];
     }
     let mut areas = Vec::new();
     let mut remap = vec![0; offsets.len()];
@@ -119,7 +129,7 @@ fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> R
         }
         let end = offsets.get(index + 1).copied().unwrap_or(bytes.len());
         let mut area =
-            area(&bytes[offset..end]).map_err(|e| format!("RFD stage {id}, area {index}: {e}"))?;
+            area(&bytes[offset..end]).map_err(|e| format!("Stage {id}, area {index}: {e}"))?;
         area.offset = offset;
         remap[index] = areas.len();
         areas.push(area);
@@ -134,20 +144,20 @@ fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> R
 
 pub fn area(data: &[u8]) -> Result<Area> {
     if slice(data, 0, SIGNATURE.len())? != SIGNATURE {
-        return Err("Invalid RFD stage model".into());
+        return Err("Invalid stage model".into());
     }
     let count = u32_le(data, 0x24)? as usize;
     let start = u32_le(data, 0x28)? as usize;
     if count == 0 || count > 128 {
-        return Err("Invalid RFD stage textures".into());
+        return Err("Invalid stage textures".into());
     }
     let mut textures = Vec::new();
     let mut texture_names = Vec::new();
     for i in 0..count {
         let at = start
             .checked_add(i * 0x480)
-            .ok_or("RFD texture offset overflow")?;
-        let bytes = data.get(at..).ok_or("Missing RFD stage texture")?;
+            .ok_or("Stage texture offset overflow")?;
+        let bytes = data.get(at..).ok_or("Missing stage texture")?;
         textures.push(texture::stage(bytes)?);
         texture_names.push(crate::text(slice(bytes, 0x400, 32)?)?);
     }
@@ -161,7 +171,7 @@ pub fn area(data: &[u8]) -> Result<Area> {
         let tag = u32_le(data, dma)?;
         let size = (tag & 65535) as usize * 16;
         if size == 0 || !matches!(tag >> 28, 1 | 6) {
-            return Err("Unsupported RFD stage DMA tag".into());
+            return Err("Unsupported stage DMA tag".into());
         }
         let packet = slice(data, dma + 16, size)?;
         let mut at = 0;
@@ -178,7 +188,7 @@ pub fn area(data: &[u8]) -> Result<Area> {
                 0x6c => num * 16,
                 0x6a => num * 3,
                 0x69 => num * 6,
-                _ => return Err(format!("Unsupported RFD stage VIF packet {command:08x}")),
+                _ => return Err(format!("Unsupported stage VIF packet {command:08x}")),
             };
             let block = slice(packet, at, size)?;
             at = (at + size + 3) & !3;
@@ -299,7 +309,7 @@ fn regions(data: &[u8], models: &[usize]) -> Result<Vec<Region>> {
             for i in 0..count {
                 let offset = u32_le(data, at + 8 + i * 8)? as usize;
                 if at.checked_add(offset) != Some(models[next + i]) {
-                    return Err("Invalid RFD stage layer offset".into());
+                    return Err("Invalid stage layer offset".into());
                 }
                 layers.push(Layer {
                     area: next + i,
@@ -316,6 +326,72 @@ fn regions(data: &[u8], models: &[usize]) -> Result<Vec<Region>> {
             variant: regions.len() as u32,
             layers,
         });
+    }
+    Ok(regions)
+}
+
+fn ps2_regions(executable: &[u8], data: &[u8], id: u8, models: &[usize]) -> Result<Vec<Region>> {
+    let pointer = |at| u32_le(super::address(executable, at, 4)?, 0).map(|n| n as usize);
+    let descriptor = pointer(0x412f20 + usize::from(id) * 4)?;
+    let table = pointer(descriptor + 8)?;
+    let mut end = descriptor;
+    for hero in 0..3 {
+        let allocation = pointer(descriptor + hero * 16 + 12)?;
+        if allocation > table {
+            end = end.min(allocation);
+        }
+    }
+    let count = end
+        .checked_sub(table)
+        .filter(|n| n.is_multiple_of(16))
+        .ok_or("Invalid WoH geometry table")?
+        / 16;
+    if count == 0 || count > 64 {
+        return Err("Invalid WoH geometry table length".into());
+    }
+    let mut regions = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for index in 0..count {
+        let row = super::address(executable, table + index * 16, 16)?;
+        let (slot, offset, size, variant) = (
+            u32_le(row, 0)?,
+            u32_le(row, 4)? as usize,
+            u32_le(row, 8)? as usize,
+            u32_le(row, 12)?,
+        );
+        if slot > 15 || offset.checked_add(size).is_none_or(|end| end > data.len()) || variant > 99
+        {
+            break;
+        }
+        if size == 0 {
+            continue;
+        }
+        if size < 16 {
+            return Err("Invalid WoH geometry segment size".into());
+        }
+        let group = slice(data, offset, size)?;
+        let count = u32_le(group, 0)? as usize;
+        if count == 0 || count > 32 {
+            break;
+        }
+        let mut layers = Vec::new();
+        for i in 0..count {
+            let at = offset + u32_le(group, 8 + i * 8)? as usize;
+            let index = models
+                .iter()
+                .position(|&m| m == at)
+                .ok_or("WoH region references a missing model")?;
+            layers.push(Layer {
+                area: index,
+                kind: (u32_le(group, 12 + i * 8)? >> 16) as u16,
+            });
+        }
+        if seen.insert(offset) {
+            regions.push(Region { variant, layers });
+        }
+    }
+    if regions.is_empty() {
+        return Err("Missing WoH stage regions".into());
     }
     Ok(regions)
 }

@@ -47,12 +47,12 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
     let dimensions =
         std::array::from_fn(|i| ((end[i] - origin[i] + 1).max(1) as usize).div_ceil(size as usize));
     if dimensions.iter().any(|&n| n > 64) {
-        return Err("RFD region exceeds the collision grid".into());
+        return Err("Stage region exceeds the collision grid".into());
     }
     let grid = Grid {
         origin: [
-            i16::try_from(origin[0]).map_err(|_| "RFD region coordinate out of range")?,
-            i16::try_from(origin[1]).map_err(|_| "RFD region coordinate out of range")?,
+            i16::try_from(origin[0]).map_err(|_| "Stage region coordinate out of range")?,
+            i16::try_from(origin[1]).map_err(|_| "Stage region coordinate out of range")?,
         ],
         dimensions,
         cell_size: size as i16,
@@ -134,7 +134,7 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
             .iter()
             .any(|&n| n < i32::from(i16::MIN) || n >= i32::from(i16::MAX))
         {
-            return Err("RFD ground exceeds native coordinate range".into());
+            return Err("Stage ground exceeds native coordinate range".into());
         }
         nodes.push(Node {
             y: 0,

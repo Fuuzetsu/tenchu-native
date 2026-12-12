@@ -1,7 +1,13 @@
 use super::archive::Archive;
 use crate::{ReadAt, Result, audio::stream::Clip, disc::Disc, slice, u32_le};
 
-pub const BANKS: [(&str, &str); 19] = [
+mod ps2;
+
+pub fn bank_count(xbox: bool) -> usize {
+    if xbox { BANKS.len() } else { 17 }
+}
+
+const BANKS: [(&str, &str); 19] = [
     ("Shared effects", "common"),
     ("Rikimaru", "playrikimaru"),
     ("Ayame", "playayame"),
@@ -23,11 +29,18 @@ pub const BANKS: [(&str, &str); 19] = [
     ("Yuge", "playyuge"),
 ];
 
-pub fn label(bank: usize) -> String {
-    BANKS[bank].0.to_owned()
+pub fn label(bank: usize, xbox: bool) -> String {
+    if xbox || bank < 4 {
+        BANKS.get(bank).map_or("Unknown bank", |b| b.0).to_owned()
+    } else {
+        format!("Character voice bank {bank:02}")
+    }
 }
 
 pub fn load(disc: &Disc<impl ReadAt>, bank: usize, japanese: bool) -> Result<Vec<Clip>> {
+    if !disc.is_xbox() {
+        return ps2::load(disc, bank, japanese);
+    }
     let (_, name) = BANKS.get(bank).ok_or("Missing RFD voice bank")?;
     let (archive, folder) = if bank != 0 && japanese {
         ("MEDIA/S.CON", "japan")

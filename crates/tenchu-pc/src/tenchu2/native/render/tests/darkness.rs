@@ -3,7 +3,7 @@ use super::*;
 #[test]
 #[ignore = "requires all three owned discs; imported collision, native T2 heroes, guards and textured scenery"]
 fn darkness_stages_on_native_heroes() {
-    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let path = crate::darkness::path().unwrap();
     let t1 = std::path::PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap());
     let assets = crate::startup::open(&t1).unwrap();
     let disc =
@@ -12,7 +12,11 @@ fn darkness_stages_on_native_heroes() {
     if let Some(output) = &output {
         std::fs::create_dir_all(output).unwrap();
     }
-    for (hero, stage) in [(0, 0), (1, 0), (2, 0), (0, 29), (1, 30)] {
+    let mut stages = vec![(0, 0), (1, 0), (2, 0)];
+    if crate::source::open_disc(&path).unwrap().is_xbox() {
+        stages.extend([(0, 29), (1, 30)]);
+    }
+    for (hero, stage) in stages {
         let options = crate::session::Options {
             character: i16::from(hero == 1),
             ..Default::default()
@@ -102,7 +106,7 @@ fn darkness_stages_on_native_heroes() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC, TENCHU2_DISC and TENCHU_RFD_DISC; exercises all imported bodies on the three native T2 hero rigs"]
+#[ignore = "requires TENCHU_DISC, TENCHU2_DISC and a resource disc; exercises all imported bodies on the three native T2 hero rigs"]
 fn darkness_models_on_native_heroes() {
     use crate::settings::Settings;
     use crate::tenchu2::native::models;
@@ -111,8 +115,7 @@ fn darkness_models_on_native_heroes() {
     let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
-    let source =
-        crate::source::open_disc(std::env::var_os("TENCHU_RFD_DISC").unwrap().as_ref()).unwrap();
+    let source = crate::source::open_disc(&crate::darkness::path().unwrap()).unwrap();
     let pack = Arc::new(crate::darkness::models::load(&source).unwrap());
     let mut donor = models::donor(&gaisen).unwrap();
     let layouts = tenchu_assets::tenchu2::layout::Layout::available(&disc).unwrap();
@@ -166,7 +169,11 @@ fn darkness_models_on_native_heroes() {
                 "{id} changes simulation"
             );
         }
-        let id = ["rfd/pl00", "rfd/pl01", "rfd/pl02"][player];
+        let id = if source.is_xbox() {
+            ["rfd/pl00", "rfd/pl01", "rfd/pl02"]
+        } else {
+            ["woh/00000000", "woh/005648d0", "woh/009c3f90"]
+        }[player];
         let settings = Settings {
             player_model: format!("pack:{id}"),
             ..Default::default()

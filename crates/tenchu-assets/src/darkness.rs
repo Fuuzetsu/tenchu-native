@@ -14,16 +14,21 @@ pub mod texture;
 pub fn read(disc: &Disc<impl ReadAt>, path: &str, limit: usize) -> Result<Vec<u8>> {
     let entry = disc.find(path)?;
     if entry.size as usize > limit {
-        return Err(format!(
-            "Return from Darkness resource exceeds its limit: {path}"
-        ));
+        return Err(format!("Disc resource exceeds its limit: {path}"));
     }
     disc.file(&entry).read(0, entry.size as usize)
 }
 
 pub fn executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
+    if !disc.is_xbox() {
+        let data = read(disc, "SLUS_203.97", 8 * 1024 * 1024)?;
+        if slice(&data, 0, 5)? != b"\x7fELF\x01" || u32_le(&data, 24)? != 0x100008 {
+            return Err("Connect the USA Wrath of Heaven PS2 disc (SLUS-20397)".into());
+        }
+        return Ok(data);
+    }
     let data = read(disc, "DEFAULT.XBE", 8 * 1024 * 1024)?;
-    if !disc.is_xbox() || slice(&data, 0, 4)? != b"XBEH" || data.len() != 0x502000 {
+    if slice(&data, 0, 4)? != b"XBEH" || data.len() != 0x502000 {
         return Err("Connect the retail Return from Darkness Xbox game partition".into());
     }
     let certificate = u32_le(&data, 0x118)?
@@ -37,10 +42,24 @@ pub fn executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
     Ok(data)
 }
 
+pub fn supports(disc: &Disc<impl ReadAt>) -> bool {
+    disc.is_xbox() || disc.find("SLUS_203.97").is_ok()
+}
+
+pub(crate) fn address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
+    slice(
+        data,
+        address
+            .checked_sub(0x0fff80)
+            .ok_or("Invalid WoH executable address")?,
+        size,
+    )
+}
+
 pub(crate) fn float(data: &[u8], at: usize) -> Result<f32> {
     let value = f32::from_bits(u32_le(data, at)?);
     if !value.is_finite() || value.abs() > 10_000_000.0 {
-        return Err("Invalid Return from Darkness coordinate".into());
+        return Err("Invalid model coordinate".into());
     }
     Ok(value)
 }

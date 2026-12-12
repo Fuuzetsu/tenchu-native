@@ -13,6 +13,7 @@ use tenchu_assets::{
 use tenchu_core::{game::moveset::Imported, ids::*};
 
 pub struct Style {
+    edition: super::Edition,
     index: usize,
     clips: Vec<Clip>,
     character: Character,
@@ -20,9 +21,17 @@ pub struct Style {
 }
 
 const NAMES: [&str; 3] = ["Rikimaru", "Ayame", "Tesshu"];
+const WOH_IDS: [&str; 3] = ["woh:rikimaru", "woh:ayame", "woh:tesshu"];
 const IDS: [&str; 3] = ["rfd:rikimaru", "rfd:ayame", "rfd:tesshu"];
 
 pub fn for_body(id: &str) -> Option<&'static str> {
+    if let Some(offset) = id.strip_prefix("pack:woh/") {
+        let name = super::catalog::ps2::name(usize::from_str_radix(offset, 16).ok()?)?;
+        return NAMES
+            .iter()
+            .position(|hero| name.split(" · ").next() == Some(hero))
+            .map(|i| WOH_IDS[i]);
+    }
     match id.strip_prefix("pack:rfd/")? {
         "pl00" | "pl10" | "pl20" => Some(IDS[0]),
         "pl01" | "pl11" => Some(IDS[1]),
@@ -32,7 +41,10 @@ pub fn for_body(id: &str) -> Option<&'static str> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Style>> {
-    motions::load(disc)?.iter().map(convert).collect()
+    motions::load(disc)?
+        .iter()
+        .map(|hero| convert(hero, super::Edition::of(disc)))
+        .collect()
 }
 
 fn actions(index: usize, action: u16) -> &'static [i16] {
@@ -54,7 +66,7 @@ fn actions(index: usize, action: u16) -> &'static [i16] {
     }
 }
 
-fn convert(hero: &Hero) -> Result<Style> {
+fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
     let base = 0x1000 + hero.index as i16 * 0x100;
     let mut character = Character {
         kind: base,
@@ -127,6 +139,7 @@ fn convert(hero: &Hero) -> Result<Style> {
         });
     }
     Ok(Style {
+        edition,
         index: hero.index,
         clips,
         character,
@@ -154,7 +167,7 @@ fn retarget(hero: &Hero, motion: &Motion) -> Result<Clip> {
         .w_axis
         .truncate();
     if !bind.is_finite() || bind.y.abs() < 1. {
-        return Err("Invalid RFD motion root".into());
+        return Err("Invalid imported motion root".into());
     }
     let mut previous = [Vec3::ZERO; 15];
     let moving = clip.forward_speed != 0;
@@ -237,7 +250,7 @@ fn stride_ticks(rig: &Rig, motion: &Motion, speed: i16) -> Result<usize> {
     // The two extremes of foot separation span one full stride.
     let ticks = ((max - min) / f32::from(speed).abs()).round() as usize;
     if !(2..=4096).contains(&ticks) {
-        return Err("Invalid RFD stride".into());
+        return Err("Invalid imported stride".into());
     }
     Ok(ticks)
 }
@@ -278,7 +291,7 @@ fn align_steps(clip: &mut Clip, feet: &[[f32; 2]]) -> Result<()> {
     for (key, offset) in clip.root.iter_mut().zip(offsets) {
         let z = (offset - center).round() as i32;
         key.value[2] = i16::try_from(i32::from(key.value[2]).saturating_add(z))
-            .map_err(|_| "RFD stride exceeds the host animation range")?;
+            .map_err(|_| "imported stride exceeds the host animation range")?;
     }
     Ok(())
 }
@@ -288,7 +301,7 @@ fn checked(values: [f32; 3]) -> Result<[i16; 3]> {
         .iter()
         .any(|v| !v.is_finite() || *v < i16::MIN as f32 || *v > i16::MAX as f32)
     {
-        return Err("RFD motion exceeds the host animation range".into());
+        return Err("imported motion exceeds the host animation range".into());
     }
     Ok(values.map(|v| v.round() as i16))
 }
@@ -339,9 +352,7 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
                         )
                 })
             })
-            .ok_or(
-                "Connect a T1 or T2 player library to prepare Return from Darkness combat styles",
-            )?;
+            .ok_or("Connect a T1 or T2 player library to prepare imported combat styles")?;
         let equipment = if style.index == 2 {
             Equipment {
                 draw: Draw::Fixed,
@@ -421,8 +432,13 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
             stealth: None,
         });
         bodies.push(Body {
-            id: IDS[style.index].into(),
-            name: format!("{} · Return from Darkness", NAMES[style.index]),
+            id: if style.edition == super::Edition::Xbox {
+                IDS
+            } else {
+                WOH_IDS
+            }[style.index]
+                .into(),
+            name: format!("{} · {}", NAMES[style.index], style.edition.name()),
             resource: format!("darkness/movesets/{}", NAMES[style.index]),
             parts: source.parts.clone(),
             vram: source.vram.clone(),

@@ -298,7 +298,7 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "requires all three discs; RFD styles keep native hero rules and play their combos on all three T2 heroes"]
+    #[ignore = "requires all three discs; imported styles keep native hero rules and play their combos on all three T2 heroes"]
     fn darkness_native_hero_combos_and_restore() {
         use tenchu_core::tenchu2::actor::Velocity;
         let gaisen =

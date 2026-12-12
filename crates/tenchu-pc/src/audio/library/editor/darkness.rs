@@ -11,6 +11,7 @@ pub enum Event {
 
 #[derive(Default)]
 pub struct Browser {
+    source: Option<(crate::darkness::Edition, std::path::PathBuf)>,
     bank: usize,
     japanese: bool,
     samples: Vec<Arc<Clip>>,
@@ -19,16 +20,24 @@ pub struct Browser {
 
 impl Browser {
     pub fn show(&mut self, ui: &mut egui::Ui, target: bool) -> Option<Event> {
-        crate::darkness::path()?;
+        let source = crate::darkness::active()?;
+        let edition = source.0;
+        let xbox = edition == crate::darkness::Edition::Xbox;
+        if self.source.as_ref() != Some(&source) {
+            *self = Self {
+                source: Some(source),
+                ..Default::default()
+            };
+        }
         let mut event = None;
-        ui.collapsing("Return from Darkness · disc sounds", |ui| {
+        ui.collapsing(format!("{} · disc sounds",edition.name()), |ui| {
             ui.label("Preview the connected disc's effects and character recordings, then use a recording for the selected game sound. These choices work in both engines.");
             let previous = (self.bank, self.japanese);
             egui::ComboBox::from_id_salt("rfd-sound-bank")
-                .selected_text(sounds::label(self.bank))
+                .selected_text(sounds::label(self.bank,xbox))
                 .show_ui(ui, |ui| {
-                    for bank in 0..sounds::BANKS.len() {
-                        ui.selectable_value(&mut self.bank, bank, sounds::label(bank));
+                    for bank in 0..sounds::bank_count(xbox) {
+                        ui.selectable_value(&mut self.bank, bank, sounds::label(bank,xbox));
                     }
                 });
             ui.add_enabled(
@@ -84,7 +93,7 @@ impl Editor {
             Event::Stop => self.action(super::Event::Stop, output),
             Event::Load => {
                 let path = crate::darkness::path()
-                    .ok_or("Connect your Return from Darkness disc first")?;
+                    .ok_or("Connect Return from Darkness or Wrath of Heaven first")?;
                 let disc = crate::source::open_disc(&path)?;
                 self.darkness.samples =
                     sounds::load(&disc, self.darkness.bank, self.darkness.japanese)?
@@ -116,9 +125,14 @@ impl Editor {
                     .samples
                     .get(self.darkness.sample)
                     .ok_or("Choose a recording")?;
+                let (edition, _) = crate::darkness::active().ok_or("Resource disc disconnected")?;
                 let name = format!(
-                    "RFD {} {} {:02}.wav",
-                    sounds::label(self.darkness.bank),
+                    "{} {} {} {:02}.wav",
+                    edition.prefix().to_uppercase(),
+                    sounds::label(
+                        self.darkness.bank,
+                        edition == crate::darkness::Edition::Xbox
+                    ),
                     if self.darkness.japanese { "JP" } else { "EN" },
                     self.darkness.sample + 1
                 );

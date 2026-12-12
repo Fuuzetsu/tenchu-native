@@ -150,7 +150,7 @@ impl Menu {
                             event = self.manage_discs(ui);
                             if self.storage.is_some() || event.is_some() { return; }
                         }
-                        ui.label("Connect your Tenchu 2 Europe/Japan disc or Return from Darkness Xbox ISO. Imported models stay available in their own tabs in the F1 model gallery.");
+                        ui.label("Connect Tenchu 2 (Europe or Japan), Return from Darkness (Xbox) or Wrath of Heaven (USA PS2). Choose imported models in F1 → Player model.");
                         ui.horizontal_wrapped(|ui| {
                             for (name, path) in &self.discs {
                                 if ui.selectable_label(self.path == *path, name.name()).clicked() {

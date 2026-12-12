@@ -299,7 +299,7 @@ impl Library {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = crate::darkness::include_movesets(&mut library) {
-            eprintln!("Return from Darkness combat styles: {error}");
+            eprintln!("Resource disc combat styles: {error}");
         }
         Ok(library)
     }

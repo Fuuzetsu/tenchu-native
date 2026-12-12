@@ -42,6 +42,9 @@ fn header(data: &[u8], size: usize) -> Result<(usize, u32)> {
 }
 
 pub fn tracks(disc: &Disc<impl ReadAt>) -> Result<Vec<Track>> {
+    if !disc.is_xbox() {
+        return ps2(disc);
+    }
     let archive = Archive::open(disc, ARCHIVE)?;
     archive
         .files
@@ -62,7 +65,45 @@ pub fn tracks(disc: &Disc<impl ReadAt>) -> Result<Vec<Track>> {
         .collect()
 }
 
+fn ps2(disc: &Disc<impl ReadAt>) -> Result<Vec<Track>> {
+    let executable = super::executable(disc)?;
+    let positions = super::address(&executable, 0x3c3b80, 63 * 4)?;
+    let sizes = super::address(&executable, 0x3c3c7c, 63 * 4)?;
+    let file = disc.find("BIN/IS.BIN")?;
+    (0..63)
+        .map(|i| {
+            let start = u32_le(positions, i * 4)?;
+            let size = u32_le(sizes, i * 4)?;
+            let end = start.checked_add(size).ok_or("WoH music extent overflow")?;
+            if size == 0
+                || end > file.size
+                || !start.is_multiple_of(1024)
+                || !size.is_multiple_of(1024)
+            {
+                return Err("Invalid WoH music table".into());
+            }
+            Ok(Track {
+                encoding: Encoding::Ps2Pcm,
+                path: "BIN/IS.BIN".into(),
+                channel: 0,
+                start,
+                end,
+                repeat: true,
+            })
+        })
+        .collect()
+}
+
 pub fn label(index: usize, track: &Track) -> String {
+    if track.encoding == Encoding::Ps2Pcm {
+        let seconds = track.end.saturating_sub(track.start) / (48000 * 4);
+        return format!(
+            "Disc track {:02} · {}:{:02}",
+            index + 1,
+            seconds / 60,
+            seconds % 60
+        );
+    }
     let seconds = track.end / 1000;
     let name = track
         .path

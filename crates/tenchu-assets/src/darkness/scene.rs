@@ -27,10 +27,7 @@ pub struct Chunk {
 
 impl Scene {
     pub fn new(stage: &Stage, region: usize) -> Result<Self> {
-        let region = stage
-            .regions
-            .get(region)
-            .ok_or("Missing Return from Darkness region")?;
+        let region = stage.regions.get(region).ok_or("Missing stage region")?;
         let mut out = Self {
             stage: stage.id,
             variant: region.variant,
@@ -72,9 +69,7 @@ impl Scene {
                         .iter()
                         .any(|v| *v < f32::from(i16::MIN) || *v > f32::from(i16::MAX))
                     {
-                        return Err(
-                            "Return from Darkness geometry exceeds native coordinates".into()
-                        );
+                        return Err("Stage geometry exceeds native coordinates".into());
                     }
                     if triangle
                         .vertices

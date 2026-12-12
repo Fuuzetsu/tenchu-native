@@ -14,9 +14,9 @@ fn euler_retarget_keeps_rotations_continuous() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_RFD_DISC; validates all supported hero motions and authored melee event windows"]
+#[ignore = "requires TENCHU_RFD_DISC or TENCHU_WOH_DISC; validates all supported hero motions and authored melee event windows"]
 fn darkness_motion_archives() {
-    let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+    let path = crate::darkness::path().unwrap();
     let disc = crate::source::open_disc(path.as_ref()).unwrap();
     let heroes = motions::load(&disc).unwrap();
     assert_eq!(heroes.len(), 3);
@@ -33,7 +33,7 @@ fn darkness_motion_archives() {
             "{} idle feet disagree; quaternion handedness",
             NAMES[hero.index]
         );
-        let style = convert(hero).unwrap();
+        let style = convert(hero, crate::darkness::Edition::of(&disc)).unwrap();
         assert_eq!(style.clips.len(), if hero.index == 2 { 13 } else { 15 });
         for (source, clip) in hero.motions.iter().zip(&style.clips) {
             assert!(clip.duration > 0);
@@ -72,7 +72,7 @@ fn darkness_motion_archives() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC; imported combos hit guards on both host heroes, preserve rules and survive checkpoints"]
+#[ignore = "requires TENCHU_DISC and a resource disc; imported combos hit guards on both host heroes, preserve rules and survive checkpoints"]
 fn darkness_combos_hit_t1_guards() {
     use tenchu_core::{ids::ATTR_WEAPON_DRAWN, input::SQUARE};
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
@@ -181,9 +181,9 @@ fn darkness_combos_hit_t1_guards() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_RFD_DISC; checks foot travel through the compressed 15-joint rig, including the loop seam"]
+#[ignore = "requires TENCHU_RFD_DISC or TENCHU_WOH_DISC; checks foot travel through the compressed 15-joint rig, including the loop seam"]
 fn darkness_foot_travel() {
-    let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+    let path = crate::darkness::path().unwrap();
     let disc = crate::source::open_disc(path.as_ref()).unwrap();
     for hero in motions::load(&disc).unwrap() {
         let rest = hero

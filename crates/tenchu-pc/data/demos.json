@@ -12,6 +12,18 @@
     "shot": "player"
   },
   {
+    "id": "wrath-rikimaru",
+    "title": "Wrath of Heaven: Rikimaru",
+    "description": "Select your USA PS2 Wrath of Heaven ISO in F6. This demo shows Rikimaru using T1 animations. Explore the rest of the PS2 gallery and the three combat styles under Player model, or try a stage area with F6.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": "player-models",
+    "player_model": "pack:woh/00000000",
+    "shot": "player"
+  },
+  {
     "id": "rikimaru-t2-sheath",
     "title": "Rikimaru: Tenchu 2 sheath",
     "description": "Compare Rikimaru's original built-in sheath with the optional Tenchu 2 sheath. Import a T2 JP or EU disc with F6 first. Keeps his T1 sword, animations and combat; enable it under Player model.",

@@ -1,6 +1,8 @@
 use super::{archive::Archive, float, motions::Rig, texture};
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, text, u16_le, u32_le};
 
+mod ps2;
+
 pub struct Character {
     pub id: String,
     pub mesh: Mesh,
@@ -13,7 +15,7 @@ pub struct Mesh {
     pub triangles: Vec<Triangle>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
@@ -30,6 +32,9 @@ pub struct Triangle {
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Character>> {
     super::executable(disc)?;
+    if !disc.is_xbox() {
+        return ps2::parse(&super::read(disc, "ARC/CHARA.BIN", 128 * 1024 * 1024)?);
+    }
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
     let mut out = Vec::new();
     for member in &archive.files {

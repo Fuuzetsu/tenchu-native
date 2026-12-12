@@ -1,9 +1,9 @@
 use super::*;
 
 #[test]
-#[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC; retargets the owned RFD catalogue onto both T1 heroes and captures previews"]
+#[ignore = "requires TENCHU_DISC and a resource disc; retargets the resource catalogue onto both T1 heroes and captures previews"]
 fn darkness_character_gallery() {
-    let path = std::env::var_os("TENCHU_RFD_DISC").unwrap();
+    let path = crate::darkness::path().unwrap();
     let disc = crate::source::open_disc(path.as_ref()).unwrap();
     let bodies = crate::darkness::models::load(&disc).unwrap();
     let assets = tenchu_assets::game::GameAssets::open(
@@ -32,7 +32,14 @@ fn darkness_character_gallery() {
         };
         for id in bodies.player_models.keys() {
             let selection = format!("pack:{id}");
-            assert!(Source::of(&selection) == Source::Darkness);
+            assert!(
+                Source::of(&selection)
+                    == if disc.is_xbox() {
+                        Source::Darkness
+                    } else {
+                        Source::Wrath
+                    }
+            );
             let mut preview = Preview::new(&selection, &state).unwrap();
             for (pose, time) in [0.0, 0.5, 1.0].into_iter().enumerate() {
                 let mut canvas = crate::frontend::raster::Canvas::with_size([384, 384]);
@@ -95,10 +102,9 @@ fn darkness_character_gallery() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC; renders every imported motion on RFD and host rigs without changing simulation"]
+#[ignore = "requires TENCHU_DISC and a resource disc; renders every imported motion on RFD and host rigs without changing simulation"]
 fn darkness_motion_previews() {
-    let disc =
-        crate::source::open_disc(std::env::var_os("TENCHU_RFD_DISC").unwrap().as_ref()).unwrap();
+    let disc = crate::source::open_disc(crate::darkness::path().unwrap().as_ref()).unwrap();
     let bodies = crate::darkness::models::load(&disc).unwrap();
     let heroes = tenchu_assets::darkness::motions::load(&disc).unwrap();
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
@@ -125,7 +131,11 @@ fn darkness_motion_previews() {
             original_model: None,
         };
         for hero in &heroes {
-            let id = format!("rfd/{}", hero.model);
+            let id = format!(
+                "{}/{}",
+                crate::darkness::Edition::of(&disc).prefix(),
+                hero.model
+            );
             let style = &library.extra_movesets[hero.index];
             for clip in style.clips.iter() {
                 let selection = if character == 0 {

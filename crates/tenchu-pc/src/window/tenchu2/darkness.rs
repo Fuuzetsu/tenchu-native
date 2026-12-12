@@ -5,13 +5,17 @@ impl Application {
         use crate::darkness::menu::Event;
         let menu = &mut self.tenchu2.darkness;
         match action {
+            Event::Switch(path) => {
+                self.tenchu2.path = path.to_string_lossy().into_owned();
+                self.apply_tenchu2(crate::tenchu2::menu::Event::Connect)
+            }
             Event::Refresh => menu.refresh(),
             Event::AreaList => menu.area_list(),
             Event::Play => {
                 let path = menu
                     .path
                     .clone()
-                    .ok_or("Connect your Return from Darkness ISO first")?;
+                    .ok_or("Connect Return from Darkness or Wrath of Heaven first")?;
                 let native = menu.native;
                 let hero = menu.hero;
                 let options = crate::session::Options {

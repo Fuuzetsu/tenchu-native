@@ -42,7 +42,7 @@ const JOINTS: [u8; 33] = [
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Pack> {
     let mut pack = Pack::default();
     for character in characters::load(disc)? {
-        include(&mut pack, character)?;
+        include(&mut pack, character, super::Edition::of(disc))?;
     }
     Ok(pack)
 }
@@ -55,8 +55,22 @@ pub(super) fn rest_rotation(joint: usize) -> Mat3 {
     }
 }
 
-fn include(pack: &mut Pack, character: Character) -> Result<()> {
-    let id = format!("rfd/{}", character.id);
+fn include(pack: &mut Pack, character: Character, edition: super::Edition) -> Result<()> {
+    let id = format!("{}/{}", edition.prefix(), character.id);
+    let (name, humanoid) = match edition {
+        super::Edition::Xbox => (
+            super::catalog::name(&character.id),
+            super::catalog::humanoid(&character.id),
+        ),
+        super::Edition::Ps2 => {
+            let offset =
+                usize::from_str_radix(&character.id, 16).map_err(|_| "Invalid PS2 model offset")?;
+            let name = super::catalog::ps2::name(offset)
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("Model {offset:08X}"));
+            (name, super::catalog::ps2::humanoid(offset))
+        }
+    };
     let positions: Vec<Vec3> = ANCHORS
         .iter()
         .map(|&joint| {
@@ -67,11 +81,11 @@ fn include(pack: &mut Pack, character: Character) -> Result<()> {
         })
         .collect();
     if positions.iter().any(|p| !p.is_finite()) {
-        return Err("Invalid Return from Darkness bind pose".into());
+        return Err("Invalid imported character bind pose".into());
     }
     let rotations: Vec<_> = (0..15)
         .map(|joint| {
-            if super::catalog::humanoid(&character.id) {
+            if humanoid {
                 rest_rotation(joint)
             } else {
                 Mat3::IDENTITY
@@ -90,7 +104,7 @@ fn include(pack: &mut Pack, character: Character) -> Result<()> {
     for i in 0..15 {
         let delta = rest[i] - PARENTS[i].map_or(Vec3::ZERO, |p| rest[p]);
         if delta.abs().max_element() > i16::MAX as f32 {
-            return Err("Return from Darkness model exceeds the animation rig range".into());
+            return Err("Imported character model exceeds the animation rig range".into());
         }
         let position = delta.to_array().map(|v| v.round() as i16);
         roots.push(
@@ -109,7 +123,6 @@ fn include(pack: &mut Pack, character: Character) -> Result<()> {
             translation: (-rotations[i] * positions[i]).to_array(),
         })
         .collect();
-    let name = super::catalog::name(&character.id);
     for (i, texture) in character.textures.into_iter().enumerate() {
         let material = format!("darkness/{}/{i}", character.id);
         pack.images.insert(

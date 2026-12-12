@@ -2,6 +2,8 @@ use super::{archive::Archive, characters, data_offset, float};
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, u16_le, u32_le};
 use std::collections::BTreeMap;
 
+pub(super) mod ps2;
+
 pub struct Rig {
     pub parents: [Option<usize>; 31],
     pub translations: [[f32; 3]; 31],
@@ -73,6 +75,9 @@ fn bank_name(id: u16) -> Result<&'static str> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Hero>> {
+    if !disc.is_xbox() {
+        return ps2::load(disc);
+    }
     let executable = super::executable(disc)?;
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
     let mut archives = BTreeMap::new();

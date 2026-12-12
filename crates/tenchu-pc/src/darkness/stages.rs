@@ -47,9 +47,12 @@ pub fn prepare(
     mission.placements.clear();
     mission.balma_terrain = None;
     mission.world_vram = Some(Arc::new(mission.vram.clone()));
-    mission.stage.directory = format!("darkness/stage{stage:02}/region{region}");
+    let edition = super::Edition::of(&disc);
+    let directory = if disc.is_xbox() { "darkness" } else { "wrath" };
+    mission.stage.directory = format!("{directory}/stage{stage:02}/region{region}");
     mission.stage.name = format!(
-        "Return from Darkness · {} · Area {}",
+        "{} · {} · Area {}",
+        edition.name(),
         label(stage),
         region + 1
     );

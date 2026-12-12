@@ -172,6 +172,9 @@ impl Application {
                         menu.darkness = Default::default();
                         crate::darkness::clear_cache();
                     }
+                    if let Err(error) = menu.darkness.refresh() {
+                        menu.darkness.notice = error;
+                    }
                     if let Some(view) = &mut self.view {
                         view.model_library = None;
                         view.model_picker.clear();
@@ -193,7 +196,7 @@ impl Application {
             Event::Browse => {
                 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                 if let Some(path) = rfd::FileDialog::new()
-                    .set_title("Select your Tenchu 2 or Return from Darkness disc")
+                    .set_title("Select Tenchu 2, Return from Darkness or Wrath of Heaven")
                     .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
                     .pick_file()
                 {
@@ -210,10 +213,13 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
-                    if disc.is_xbox() {
+                    if tenchu_assets::darkness::supports(&disc) {
+                        let name = crate::darkness::Edition::of(&disc).name();
                         let count = crate::darkness::connect(&path)?;
+                        self.tenchu2.darkness = Default::default();
                         self.tenchu2.darkness.refresh()?;
                         if let Some(view) = &mut self.view {
+                            view.model_picker.clear();
                             view.load_bodies(
                                 &self.settings.model_directory,
                                 &self.campaign.game,
@@ -223,9 +229,10 @@ impl Application {
                                 crate::darkness::include_movesets(library)?;
                             }
                         }
+                        self.menu.player_models.clear();
                         self.menu.moveset_models.clear();
                         self.tenchu2.notice = format!(
-                            "Return from Darkness: {count} character models and 3 combat styles connected. Choose a body or combat style in F1 → Player model. Disc path remembered."
+                            "{name} connected with {count} character models and 3 combat styles. Choose a body or combat style in F1 → Player model. Disc path remembered."
                         );
                         self.tenchu2.path.clone_from(&self.tenchu2.connected);
                         return Ok(());

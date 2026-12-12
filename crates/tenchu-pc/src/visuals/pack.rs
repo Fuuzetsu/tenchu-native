@@ -189,7 +189,7 @@ impl Pack {
         let pack = {
             let mut pack = pack;
             if let Err(error) = crate::darkness::include_models(&mut pack) {
-                eprintln!("Return from Darkness models unavailable: {error}");
+                eprintln!("Resource disc models unavailable: {error}");
             }
             pack
         };

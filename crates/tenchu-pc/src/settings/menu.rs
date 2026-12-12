@@ -1767,7 +1767,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::MovesetModel,
                 "Moveset source",
                 s.moveset_model.clone(),
-                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect a Return from Darkness Xbox ISO in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. RFD paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
+                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect Return from Darkness (Xbox) or Wrath of Heaven (USA PS2) in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. Paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
             ),
             (
                 Item::CombatStyle(0),

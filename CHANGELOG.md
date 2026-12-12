@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Wrath of Heaven** (USA PS2) works alongside **Return from Darkness**
+  (Xbox) again. Connect either ISO in F6 or on Android and switch between
+  remembered discs without reimporting. Each provides models, combat
+  styles, scenery and audio for T1 and native T2.
+- The PS2 gallery also reads extra compatible models in modified character
+  archives. The ZIP/TAR import limit is now 5 GiB to fit a PS2 DVD.
+
 - **Preview death animations** can stay open alongside the character gallery.
   The random pools and previews omit Hikone’s knockdown and a seated T2 pose.
 - **Original HD** applies to the airborne death spray of dismembered characters.

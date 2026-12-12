@@ -307,9 +307,16 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
                 .map_err(|e| e.to_string())?;
             let preference = if tenchu2 {
                 let disc = crate::source::open_disc(&path)?;
-                if disc.is_xbox() {
+                if tenchu_assets::darkness::supports(&disc) {
                     crate::darkness::connect(&path)?;
-                    return Ok((path, "darkness-path"));
+                    return Ok((
+                        path,
+                        if disc.is_xbox() {
+                            "darkness-path"
+                        } else {
+                            "wrath-path"
+                        },
+                    ));
                 }
                 tenchu_assets::tenchu2::level::Level::available(&disc)?;
                 tenchu_assets::tenchu2::layout::Layout::available(&disc)?;

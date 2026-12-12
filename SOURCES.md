@@ -20,6 +20,17 @@ and additive draw mode. Music rows follow `../tenchu-decomp/src/main.exe/music.h
 Mission 4 starts on 111 before 126, so observation can need the stage row
 without a preceding request for it. No disc data or screenshots are bundled.
 
+## Switchable resource discs (2026-12-13)
+
+The PS2 readers and character labels come from this repository's v0.50.1
+Wrath of Heaven importer. See the original asset and combat notes below.
+The updated readers share the Xbox importer's stage, rig, motion timing and
+host combat paths. PS2 key rotations are conjugated at the decoder boundary.
+The supplied US SLUS-20397 image was checked alongside the Xbox game
+partition. Character discovery walks 16-byte-aligned MDSP records in
+`ARC/CHARA.BIN` and keeps their offsets as identities. The importer does
+not require a fixed number of models.
+
 ## Xbox Return from Darkness resource import (2026-12-12)
 
 The source is the privately supplied Xbox game partition with XBE title ID

@@ -35,6 +35,7 @@ impl Fixture {
             self.0.join("last-disc.json"),
             self.0.join("tenchu2-disc.json"),
             self.0.join("darkness-disc.json"),
+            self.0.join("wrath-disc.json"),
             self.0.join("cache/discs"),
         )
         .unwrap()

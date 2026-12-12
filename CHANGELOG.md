@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.50.1 — 2026-12-12
+
 - In **F1 → Experiment**, **Remember item counts** now works independently
   of armour and other toggles. T1 and native T2 restore your edited counts
   at each stage start and retry. Existing saved counts carry over.

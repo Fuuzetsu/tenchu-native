@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.50.0 — 2026-12-12
+
 - **Manage discs** on the Android launcher or under **F6 → Connect another
   disc** lets you remove a remembered path, free its app-owned copies and
   extracted files, and clean up unused imports. Original files, saves,

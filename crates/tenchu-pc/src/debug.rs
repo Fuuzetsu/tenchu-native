@@ -62,6 +62,8 @@ pub struct Debug {
     pub god_mode: bool,
     pub stealth: bool,
     pub inventory: Vec<InventorySlot>,
+    // Explicit F1 edits made this stage before enabling Remember.
+    pub pending_items: [Option<u8>; 21],
     pub inventory_unlimited: bool,
     pub bandages: Option<u16>,
     pub armor: bool,
@@ -119,6 +121,7 @@ impl Default for Debug {
             god_mode: false,
             stealth: false,
             inventory: Vec::new(),
+            pending_items: [None; 21],
             inventory_unlimited: true,
             bandages: None,
             armor: false,

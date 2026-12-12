@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix **Remember Experiment toggles** losing edited item counts on stage
+  changes, retries and restarts. T1 and native T2 remember equipment
+  separately. Untouched slots keep their usual stage loadout.
 - Add town houses, tiered pagodas and castle keeps to **Level Studio → Terrain
   → Buildings** in all twelve tile themes. Rotate and place whole buildings,
   edit individual sections and use the solid rooftops in playtests. Save maps

@@ -688,11 +688,21 @@ impl Menu {
             self.panel.notice = reason.into();
             return;
         }
-        let remember = match &edit {
-            Edit::Change(item, _) | Edit::Reset(item) => item.remembers_experiment(),
-            Edit::GameplayPreset(_) => true,
-            _ => false,
+        let change = match &edit {
+            Edit::Change(item, _) => Some((*item, false)),
+            Edit::Reset(item) => Some((*item, true)),
+            Edit::GameplayPreset(_) => Some((Item::GameplayPreset, false)),
+            _ => None,
         };
+        if matches!(
+            change,
+            Some((Item::Inventory(_) | Item::GiveItems | Item::ClearItems, _))
+        ) && !self.tools.player_editable
+        {
+            self.panel.notice =
+                "Equipment edits require a living player outside scripted transitions.".into();
+            return;
+        }
         let result = match edit {
             Edit::Multiplayer => Err("Network multiplayer currently supports T1 missions".into()),
             Edit::EnemyReplacements(_) => {
@@ -1039,7 +1049,6 @@ impl Menu {
                                 self.panel.model_directory.clear();
                                 self.fast_forward = false;
                             } else {
-                                state.settings.experiment.remember = false;
                                 state.settings.keep_enemies_active = defaults.keep_enemies_active;
                                 state.settings.circle_action = defaults.circle_action;
                                 state.settings.unarmed_guard = defaults.unarmed_guard;
@@ -1253,8 +1262,11 @@ impl Menu {
         };
         if let Err(error) = result {
             self.panel.notice = error;
-        } else if remember {
-            state.settings.experiment.capture(&self.tools.debug);
+        } else if let Some((item, reset)) = change {
+            state
+                .settings
+                .experiment
+                .capture(Runtime::Tenchu2, &mut self.tools.debug, item, reset);
         }
     }
 }

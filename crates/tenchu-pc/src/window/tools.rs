@@ -579,8 +579,17 @@ impl Application {
         if self.debug.armor {
             self.apply_item(Item::Armor, 1)?;
         }
-        self.settings.experiment.capture(&self.debug);
+        self.capture_experiment(Item::GameplayPreset, false);
         Ok(())
+    }
+
+    pub(super) fn capture_experiment(&mut self, item: Item, reset: bool) {
+        self.settings.experiment.capture(
+            settings::runtime::Runtime::Gaisen,
+            &mut self.debug,
+            item,
+            reset,
+        );
     }
 
     pub(super) fn apply_item(&mut self, item: Item, direction: i32) -> Result<()> {
@@ -600,7 +609,7 @@ impl Application {
         }
         if item.change_setting(&mut self.settings, direction) {
             if item == Item::RememberExperiment {
-                self.settings.experiment.capture(&self.debug);
+                self.capture_experiment(item, false);
                 if self.settings.experiment.remember {
                     self.stop_edited_recording();
                 }
@@ -1118,7 +1127,6 @@ impl Application {
                 self.menu.open = false;
             }
             Item::ResetTweaks => {
-                self.settings.experiment.remember = false;
                 self.set_god_mode(false)?;
                 self.set_stealth(false)?;
                 self.debug.click_teleport = false;
@@ -1150,9 +1158,7 @@ impl Application {
             }
             _ => return Err("This control has no editable value".into()),
         }
-        if item.remembers_experiment() {
-            self.settings.experiment.capture(&self.debug);
-        }
+        self.capture_experiment(item, false);
         Ok(())
     }
 

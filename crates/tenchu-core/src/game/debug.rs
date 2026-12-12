@@ -72,6 +72,24 @@ impl Game {
             return Err("Inventory editing requires a living player outside a cutscene".into());
         }
         self.roster.get_mut(self.player_id).inventory[kind] = count;
+        self.refresh_inventory_selection();
+        Ok(())
+    }
+
+    pub fn apply_inventory_overrides(&mut self, overrides: &[Option<u8>; 19]) {
+        if overrides.iter().all(Option::is_none) {
+            return;
+        }
+        let player = self.roster.get_mut(self.player_id);
+        for (slot, count) in player.inventory.iter_mut().zip(overrides) {
+            if let Some(count) = count {
+                *slot = *count;
+            }
+        }
+        self.refresh_inventory_selection();
+    }
+
+    fn refresh_inventory_selection(&mut self) {
         if self
             .hud
             .selected
@@ -83,7 +101,6 @@ impl Game {
                 .map(|i| Kind::ALL[i]);
             self.hud.cursor = self.hud.selected.map_or(0, Kind::index);
         }
-        Ok(())
     }
 
     fn edit_destination(

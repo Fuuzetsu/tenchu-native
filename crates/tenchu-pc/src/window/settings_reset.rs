@@ -24,6 +24,9 @@ impl Application {
             return Err(reason.into());
         }
         if item.reset_setting(&mut self.settings) {
+            if item == Item::RememberExperiment {
+                self.capture_experiment(item, true);
+            }
             if item == Item::CircleAction {
                 self.set_circle_action(self.settings.circle_action);
             }
@@ -178,9 +181,7 @@ impl Application {
             Item::Pause if !self.faulted => self.paused = false,
             _ => return Err("This action has no value to reset".into()),
         }
-        if item.remembers_experiment() {
-            self.settings.experiment.capture(&self.debug);
-        }
+        self.capture_experiment(item, true);
         Ok(())
     }
 }

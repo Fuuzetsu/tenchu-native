@@ -84,7 +84,7 @@ pub struct Playback<S> {
     pub(super) origin: Origin,
     pub death: death::Hold,
     pub(super) keep_all_active: bool,
-    pub(super) experiment: crate::settings::Experiment,
+    pub(super) experiment: Option<crate::settings::Experiment>,
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
     execution_scene: bool,
@@ -129,10 +129,16 @@ impl<S: ReadAt> Playback<S> {
     }
 
     pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
-        if self.experiment != settings.experiment {
-            self.experiment = settings.experiment;
+        if self.experiment != Some(settings.experiment) {
+            // Quick starts can load a world before the first configure call.
+            // Later F1 changes must not refill equipment spent in this area.
+            let first = self.experiment.replace(settings.experiment).is_none();
             if let Content::Gameplay(session) = &mut self.content {
-                self.experiment.apply_native(&mut session.world);
+                if first {
+                    settings.experiment.apply_native(&mut session.world);
+                } else {
+                    settings.experiment.apply_native_toggles(&mut session.world);
+                }
             }
         }
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
@@ -453,7 +459,9 @@ impl<S: ReadAt> Playback<S> {
                     Session::for_run(&self.disc, &self.run)?
                 };
                 session.world.set_bleeding(self.bleeding);
-                self.experiment.apply_native(&mut session.world);
+                if let Some(experiment) = self.experiment {
+                    experiment.apply_native(&mut session.world);
+                }
                 if let Some(active) = &self.randomizer.active {
                     self.randomizer
                         .resources

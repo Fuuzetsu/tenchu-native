@@ -36,7 +36,7 @@ pub struct Tools {
     player_orbit: bool,
     menu_input: Option<bool>,
     reset_simulation: bool,
-    player_editable: bool,
+    pub(super) player_editable: bool,
 }
 
 impl Tools {
@@ -133,6 +133,7 @@ impl Tools {
                 && session.world.actors[session.world.player].actor.health > 0);
         let changed = self.generation != Some(generation);
         if changed {
+            self.debug.pending_items.fill(None);
             self.actor_models = match content {
                 Content::Gameplay(session) => session
                     .assets

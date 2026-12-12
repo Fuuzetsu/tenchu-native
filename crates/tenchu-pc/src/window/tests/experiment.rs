@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-#[ignore = "requires TENCHU_DISC; remembered Experiment menu edits survive fresh missions without retaining inventory or refilling health"]
+#[ignore = "requires TENCHU_DISC; remembered Experiment menu edits survive fresh missions without changing untouched inventory or refilling health"]
 fn remembered_experiment_toggles_follow_missions_and_explicit_resets() {
     let mut app = application(Options {
         mission: 1,
@@ -69,4 +69,66 @@ fn remembered_experiment_toggles_follow_missions_and_explicit_resets() {
     app.apply_item(Item::RememberExperiment, 1).unwrap();
     app.apply_item(Item::ResetTweaks, 1).unwrap();
     assert!(!app.settings.experiment.remember);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; F1 equipment choices survive a different stage loadout and retry"]
+fn remembered_experiment_items_overlay_only_the_edited_slots() {
+    let mut app = application(Options {
+        mission: 1,
+        ..Default::default()
+    });
+    app.apply_item(Item::Inventory(1), 7).unwrap();
+    app.apply_item(Item::RememberExperiment, 1).unwrap();
+    app.apply_item(Item::Inventory(0), -255).unwrap();
+    app.apply_item(Item::Inventory(18), 255).unwrap();
+    // Spending equipment and changing another toggle must not change the saved count.
+    app.campaign.game.set_inventory(1, 11).unwrap();
+    app.debug.update(&app.campaign.game);
+    app.apply_item(Item::Armor, 1).unwrap();
+    app.settings = serde_json::from_slice(&serde_json::to_vec(&app.settings).unwrap()).unwrap();
+
+    let mut loadout = [0; 20];
+    loadout[..4].copy_from_slice(&[255, 3, 8, 1]);
+    let reload = |app: &mut Application| {
+        app.campaign.options.mission = 2;
+        app.campaign.game = app
+            .campaign
+            .options
+            .load_equipped(&app.assets, 17, loadout)
+            .unwrap();
+        app.reload_game().unwrap();
+    };
+    let stock = app.campaign.progress.stock;
+    for _ in 0..2 {
+        reload(&mut app);
+        assert_eq!(&app.campaign.game.player().inventory[..4], &[0, 17, 8, 1]);
+        assert_eq!(app.debug.inventory[18].count, 255);
+        assert_eq!(
+            app.campaign.game.hud.selected,
+            Some(tenchu_core::items::Kind::Shuriken)
+        );
+        assert_eq!(app.campaign.progress.stock, stock);
+    }
+    app.reset_item(Item::Inventory(1)).unwrap();
+    reload(&mut app);
+    assert_eq!(app.debug.inventory[1].count, 3);
+    assert_eq!(app.debug.inventory[18].count, 255);
+    app.apply_item(Item::ClearItems, 1).unwrap();
+    reload(&mut app);
+    assert!(app.campaign.game.hud.selected.is_none());
+    assert!(app.debug.inventory.iter().all(|slot| slot.count == 0));
+    app.apply_item(Item::GiveItems, 1).unwrap();
+    reload(&mut app);
+    assert_eq!(app.debug.inventory[0].count, 255);
+    assert!(app.debug.inventory[1..].iter().all(|slot| slot.count == 10));
+    app.apply_item(Item::RememberExperiment, 1).unwrap();
+    assert_eq!(app.debug.inventory[1].count, 10);
+    reload(&mut app);
+    assert_eq!(app.campaign.game.player().inventory[..20], loadout);
+    app.apply_item(Item::Inventory(2), -3).unwrap();
+    reload(&mut app);
+    app.apply_item(Item::RememberExperiment, 1).unwrap();
+    reload(&mut app);
+    assert_eq!(app.campaign.game.player().inventory[..20], loadout);
 }

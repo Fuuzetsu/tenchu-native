@@ -1,5 +1,17 @@
 # Source provenance
 
+## Remembered Experiment equipment (2026-12-12)
+
+The opt-in F1 feature from `ecf06d8d` now remembers explicit equipment edits.
+The two read-only decomp checkouts agree on `src/main.exe/ResetInventory.c`
+and `ITEM.C`. The first initializes persistent stock and the second handles
+live item counts including ITEM_INFINITE. The viewer's `src/world_items.rs`
+covers active item instances separately. These settings apply after mission
+loadout construction and leave the campaign stock and active item systems
+alone. Gaisen reuses the live editor's HUD selection repair. Native T2 uses
+its own inventory IDs and `Inventory::set_amount`, including the separate
+resurrection count. The feature imports no sibling code or disc data.
+
 ## Execution alert cleanup and Mission 9 identity (2026-12-11, #82 follow-up)
 
 Mortimer's edited feedback corrects the intended male demon from ONIKERAI to

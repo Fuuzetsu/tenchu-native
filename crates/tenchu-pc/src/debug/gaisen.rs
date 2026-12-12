@@ -49,6 +49,7 @@ impl Debug {
     }
 
     pub fn reload(&mut self, game: &Game) -> Result<()> {
+        self.pending_items.fill(None);
         self.click_teleport = false;
         self.click_kill = false;
         self.update(game);

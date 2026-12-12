@@ -935,7 +935,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::RememberExperiment,
                     "Remember Experiment toggles",
                     on(s.experiment.remember),
-                    "Keep God mode, Never noticed, armour protection and click tools across missions, areas, retries and game restarts. Captures the current toggles when enabled. Equipment quantities and one-time actions are not repeated. Off keeps the current state until the next mission loads; off by default. Disables input recording and TRIAL records.",
+                    "Keep God mode, Never noticed, armour protection, click tools and edited equipment across stages, retries and restarts. Includes edits made this stage before enabling. T1 and T2 save item counts separately. Turning this off forgets saved choices and leaves the current stage unchanged. Off by default. Disables input recording and TRIAL records.",
                 ),
                 (
                     Item::GodMode,
@@ -965,13 +965,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::GiveItems,
                     "Give all equipment",
                     "10 each".into(),
-                    "Refill mission equipment and the grappling hook. No edits to campaign stock or unlocks.",
+                    "Refill mission equipment and the grappling hook. With Remember Experiment toggles on, this sets every equipment slot for future stages.",
                 ),
                 (
                     Item::ClearItems,
                     "Clear equipment",
                     "Clear".into(),
-                    "Empty carried equipment. Already active items finish normally.",
+                    "Empty carried equipment. Already active items finish normally. With Remember Experiment toggles on, future stages also start empty.",
                 ),
                 (
                     Item::Armor,
@@ -983,9 +983,9 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             rows.extend(d.inventory.iter().map(|slot| (
                 Item::Inventory(slot.id), slot.name, format!("{}", slot.count),
                 if d.inventory_unlimited {
-                    "Edit the mission quantity: 0 removes the item, 255 is unlimited. Internal item timers are preserved."
+                    "0 removes the item. 255 is unlimited. With Remember Experiment toggles on, reset this slider to use the normal loadout from the next stage."
                 } else {
-                    "Edit the mission quantity: 0 removes the item, up to 255 carried. Active items and timers are preserved; the grappling hook is not consumed."
+                    "0 removes the item. Carry up to 255. The grappling hook is reusable. With Remember Experiment toggles on, reset this slider to use the normal loadout from the next stage."
                 },
             )));
             rows

@@ -1136,15 +1136,30 @@ asynchronous and optional when the adapter lacks timestamp queries; they exclude
 the egui overlay. CPU and GPU overlap, so their totals should not be added.
 Photo mode hides the charts along with the other inspection overlays.
 
-**F1 → Experiment** provides mission-only tools: god mode (health is preserved,
-with normal hit reactions), never-noticed stealth, and click-to-teleport. Close
-F1 and left-click a collision floor to teleport repeatedly; Escape cancels the
-mode. It works with the normal camera or the free camera. Item sliders edit
-carried quantities, including 0 to remove and 255 for unlimited; Give all
-supplies ten of each and Clear empties the equipment. Armour protection can be
-toggled independently of the outfit selected at mission load. Internal item
-timers and campaign stock/unlocks are preserved. These edits end input recording;
-a new mission restores ordinary gameplay. Cutscenes retain their scripted behavior.
+**F1 → Experiment** provides god mode (health is preserved, with normal hit
+reactions), never-noticed stealth and click-to-teleport. Close F1 and
+left-click a collision floor to teleport repeatedly. Escape cancels the
+mode. It works with the normal camera or the free camera. You can toggle
+armour protection independently of the outfit selected at mission load.
+These edits end input recording. Cutscenes retain their scripted behavior.
+
+Item sliders change the quantities you carry. A count of 255 gives unlimited
+uses in T1. Native T2 still consumes items at 255. **Give all equipment**
+supplies the grappling hook and ten of each other item. **Clear equipment**
+empties your inventory. Active items keep their timers.
+
+By default these changes last for the current mission. Turn on **Remember
+Experiment toggles** to keep the switches and your edited quantities across
+missions, area changes, retries and restarts. This includes F1 changes made
+earlier in the current stage. T1 and native T2 keep separate item lists.
+Each new stage starts with its own loadout, then applies the counts you set.
+Using or picking up an item leaves its saved count alone.
+
+Give all and Clear set every editable slot. To keep an item absent, set it
+to zero. To let a stage supply its usual quantity again, reset that item's
+slider. Reset clears the current count and forgets the override for future
+loads. Turning off Remember forgets both lists and leaves your current
+inventory intact.
 
 **F1 → Persistent effects** also offers optional **Stealth Assassins
 dismemberment**, with USA Rev 1 chances by default. **Player dismemberment** has

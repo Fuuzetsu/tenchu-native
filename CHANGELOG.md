@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.52.0 — 2026-12-12
+
 - **Wrath of Heaven** (USA PS2) works alongside **Return from Darkness**
   (Xbox) again. Connect either ISO in F6 or on Android and switch between
   remembered discs without reimporting. Each provides models, combat

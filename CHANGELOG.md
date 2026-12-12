@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Manage discs** on the Android launcher or under **F6 → Connect another
+  disc** lets you remove a remembered path, free its app-owned copies and
+  extracted files, and clean up unused imports. Original files, saves,
+  settings, HD artwork and other connected editions stay in place.
 - Restore the three lines of the Game Over poem for both T1 characters in
   English, Japanese, French and Italian, with original and HD backgrounds.
 

@@ -75,6 +75,18 @@ TRIAL missions and imports live in Android's app storage; uninstalling the app
 removes them. The usual F1 diagnostic/rewind/TRIAL/seed exports use Android's
 Save dialog so you can put those files outside app storage.
 
+### Reclaim disc space
+
+Tap **Manage discs…** in the launcher. Pick the game and edition, review
+the amount of space and tap **Remove**. The launcher deletes its private
+ISO or CUE/BIN copy, including files unpacked from an archive. Choose
+**Unused disc files** to clear leftover imports. Original files, saved games,
+settings and HD artwork stay in place. You can reimport a disc later.
+
+While the game is open use **Quick → Connect another disc… → Manage discs…**.
+Removing Shinobi Gaisen closes the game and requires another Gaisen import
+before you can play.
+
 ## Physical controllers
 
 Connect an Android-recognized USB or Bluetooth gamepad before or during play.

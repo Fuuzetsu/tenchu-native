@@ -16,23 +16,35 @@ fn cache() -> &'static Mutex<Option<Connected>> {
 }
 use tenchu_assets::Result;
 
+pub fn clear_cache() {
+    if let Ok(mut cached) = cache().lock() {
+        *cached = None;
+    }
+}
+
+fn remembered() -> Option<PathBuf> {
+    let bytes = crate::storage::read(&UserFile::Wrath.path().ok()?).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
 pub fn path() -> Option<PathBuf> {
     std::env::var_os("TENCHU_WOH_DISC")
         .map(PathBuf::from)
-        .or_else(|| {
-            let bytes = crate::storage::read(&UserFile::Wrath.path().ok()?).ok()?;
-            serde_json::from_slice(&bytes).ok()
-        })
+        .or_else(remembered)
 }
 
 pub fn connect(path: &Path) -> Result<usize> {
     let disc = crate::source::open_disc(path)?;
     let pack = super::models::load(&disc)?;
     let movesets = super::movesets::load(&disc)?;
+    let previous = remembered();
     crate::storage::atomic_write(
         &UserFile::Wrath.path()?,
         &serde_json::to_vec(path).map_err(|e| e.to_string())?,
     )?;
+    if let Some(old) = previous.filter(|p| p != path) {
+        crate::disc_storage::discard_previous(&old);
+    }
     let count = pack.player_models.len();
     *cache()
         .lock()

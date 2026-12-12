@@ -10,6 +10,8 @@ mod controls;
 mod debug;
 mod demo;
 mod diagnostics;
+#[cfg(not(target_arch = "wasm32"))]
+mod disc_storage;
 mod enemy_executions;
 mod enemy_replacements;
 mod fonts;

@@ -8,7 +8,7 @@ use std::{
 };
 use tenchu_assets::{ReadAt, Result, cache::PAGE_SIZE, check_span, cue, disc::Disc};
 #[path = "source_archive.rs"]
-mod archive;
+pub(crate) mod archive;
 pub use archive::resolve_disc;
 pub const DISC_EXTENSIONS: &[&str] = &[
     "cue", "bin", "iso", "zip", "tar", "gz", "tgz", "zst", "tzst", "xz", "txz",

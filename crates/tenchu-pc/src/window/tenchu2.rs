@@ -105,6 +105,8 @@ impl Application {
                 self.campaign.cursor = 7;
             }
             Event::Close => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.tenchu2.close_storage();
                 self.tenchu2.open = false;
                 self.tenchu2.title = false;
                 self.controls.clear();
@@ -141,6 +143,52 @@ impl Application {
                     self.tenchu2.path = path.to_string_lossy().into();
                     return self.apply_tenchu2(Event::Connect);
                 }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::RemoveDisc(entry) => {
+                if entry.gaisen() {
+                    self.tenchu2.remove_on_exit = Some(entry);
+                    return Ok(());
+                }
+                let result = entry.remove();
+                self.tenchu2.refresh_discs();
+                let menu = &mut self.tenchu2;
+                if let Some(path) = &entry.path {
+                    if path == std::path::Path::new(&menu.path) {
+                        menu.path.clear();
+                    }
+                    if path == std::path::Path::new(&menu.connected) {
+                        menu.connected.clear();
+                        menu.selected = None;
+                        menu.maps.clear();
+                        menu.layouts.clear();
+                        menu.music_tracks = 0;
+                        menu.sequence = None;
+                    }
+                    if menu.japanese_disc().is_none() {
+                        menu.gaisen_t2 = false;
+                    }
+                    if menu.wrath.path.as_ref() == Some(path) {
+                        menu.wrath = Default::default();
+                        crate::wrath::clear_cache();
+                    }
+                    if let Some(view) = &mut self.view {
+                        view.model_library = None;
+                        view.model_picker.clear();
+                        view.load_bodies(
+                            &self.settings.model_directory,
+                            &self.campaign.game,
+                            &self.settings,
+                        )
+                        .unwrap_or_else(|error| eprintln!("Refresh player models: {error}"));
+                    }
+                    self.menu.moveset_models.clear();
+                    self.menu.weapon_models.clear();
+                    self.menu.voice_models.clear();
+                }
+                menu.refresh_storage()?;
+                result?;
+                menu.notice = format!("Removed {}.", entry.name);
             }
             Event::Browse => {
                 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]

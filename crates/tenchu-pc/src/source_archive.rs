@@ -50,6 +50,63 @@ impl Format {
     }
 }
 
+pub(crate) fn is_archive(path: &Path) -> bool {
+    Format::for_path(path).is_some() && !path.is_dir()
+}
+
+pub(crate) fn cache_directory() -> Result<PathBuf> {
+    match std::env::var_os("TENCHU_DISC_CACHE") {
+        Some(path) => Ok(PathBuf::from(path)),
+        None => Ok(crate::storage::cache_directory()?.join("discs")),
+    }
+}
+
+fn source_marker(path: &Path) -> String {
+    let id = Sha256::digest(path.as_os_str().as_encoded_bytes());
+    format!(".tenchu-source-{id:x}")
+}
+
+pub(crate) fn installed(root: &Path) -> bool {
+    root.file_name()
+        .and_then(|s| s.to_str())
+        .is_some_and(|name| name.len() == 64 && name.bytes().all(|c| c.is_ascii_hexdigit()))
+        && root
+            .join(READY)
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= 1024)
+        && fs::read_to_string(root.join(READY)).is_ok_and(|name| relative(&name).is_ok())
+}
+
+// Older caches have only the content hash. Never unpack an archive when
+// looking up its storage, even if the source has changed or gone offline.
+pub(crate) fn cached(path: &Path, folders: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    if folders.is_empty() || !is_archive(path) {
+        return Ok(Vec::new());
+    }
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let marker = source_marker(&path);
+    let matches: Vec<_> = folders
+        .iter()
+        .filter(|root| root.join(&marker).is_file())
+        .cloned()
+        .collect();
+    if !matches.is_empty() || !path.is_file() {
+        return Ok(matches);
+    }
+    let mut file = File::open(&path).map_err(|e| e.to_string())?;
+    if file.metadata().map_err(|e| e.to_string())?.len() > MAX_BYTES {
+        return Ok(Vec::new());
+    }
+    let mut hash = Sha256::new();
+    io::copy(&mut file, &mut hash).map_err(|e| e.to_string())?;
+    let id = format!("{:x}", hash.finalize());
+    Ok(folders
+        .iter()
+        .filter(|root| root.ends_with(&id))
+        .cloned()
+        .collect())
+}
+
 pub fn resolve_disc(path: &Path) -> Result<PathBuf> {
     if path.is_dir() {
         return find_disc(path);
@@ -81,11 +138,14 @@ pub fn resolve_disc(path: &Path) -> Result<PathBuf> {
     let mut hash = Sha256::new();
     io::copy(&mut file, &mut hash).map_err(|e| e.to_string())?;
     file.rewind().map_err(|e| e.to_string())?;
-    let cache = match std::env::var_os("TENCHU_DISC_CACHE") {
-        Some(path) => PathBuf::from(path),
-        None => crate::storage::cache_directory()?.join("discs"),
-    };
-    let disc = unpack(file, format, &cache, &format!("{:x}", hash.finalize()))?;
+    let cache = cache_directory()?;
+    let id = format!("{:x}", hash.finalize());
+    let disc = unpack(file, format, &cache, &id)?;
+    #[cfg(not(target_os = "android"))]
+    {
+        // Keep a path fingerprint, including when the original later goes offline.
+        let _ = File::create_new(cache.join(&id).join(source_marker(&stamp.path)));
+    }
     if recent.len() == 8 {
         recent.remove(0);
     }

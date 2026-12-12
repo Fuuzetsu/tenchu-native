@@ -31,21 +31,24 @@ fn select_with<T>(
     open: impl Fn(&Path) -> Result<T>,
     choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
 ) -> Result<Option<(PathBuf, T)>> {
+    let registered = saved.and_then(registered_path);
     let selected = if let Some(path) = explicit {
         Some((path.to_owned(), open(path)?))
     } else {
-        let previous = saved
-            .and_then(remembered_path)
-            .and_then(|path| match open(&path) {
-                Ok(assets) => {
-                    println!("Using previous disc: {}", path.display());
-                    Some((path, assets))
-                }
-                Err(error) => {
-                    eprintln!("Previous disc could not be opened; choose it again: {error}");
-                    None
-                }
-            });
+        let previous =
+            registered
+                .as_ref()
+                .filter(|path| path.exists())
+                .and_then(|path| match open(path) {
+                    Ok(assets) => {
+                        println!("Using previous disc: {}", path.display());
+                        Some((path.clone(), assets))
+                    }
+                    Err(error) => {
+                        eprintln!("Previous disc could not be opened; choose it again: {error}");
+                        None
+                    }
+                });
         match previous {
             Some(previous) => Some(previous),
             None => choose()?,
@@ -57,7 +60,11 @@ fn select_with<T>(
         let remember = || {
             let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
             let bytes = serde_json::to_vec(&absolute).map_err(|e| e.to_string())?;
-            crate::storage::atomic_write(saved, &bytes)
+            crate::storage::atomic_write(saved, &bytes)?;
+            if let Some(old) = registered.filter(|old| *old != absolute) {
+                crate::disc_storage::discard_previous(&old);
+            }
+            Ok::<_, String>(())
         };
         if let Err(error) = remember() {
             eprintln!("Game disc opened, but its path could not be saved: {error}");
@@ -67,6 +74,10 @@ fn select_with<T>(
 }
 
 pub(crate) fn remembered_path(saved: &Path) -> Option<PathBuf> {
+    registered_path(saved).filter(|path| path.exists())
+}
+
+fn registered_path(saved: &Path) -> Option<PathBuf> {
     let load = || {
         let bytes = match crate::storage::read(saved) {
             Ok(bytes) => bytes,
@@ -74,7 +85,7 @@ pub(crate) fn remembered_path(saved: &Path) -> Option<PathBuf> {
             Err(error) => return Err(error.to_string()),
         };
         let path: PathBuf = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-        Ok((path.is_absolute() && path.exists()).then_some(path))
+        Ok(path.is_absolute().then_some(path))
     };
     load().unwrap_or_else(|error: String| {
         eprintln!(

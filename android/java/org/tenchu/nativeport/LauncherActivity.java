@@ -14,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class LauncherActivity extends Activity {
   private static final String LIBRARY_ERROR;
@@ -29,6 +31,9 @@ public final class LauncherActivity extends Activity {
   }
 
   private static native String[] prepareDisc(String root, String path, boolean tenchu2) throws IOException;
+
+  private static native String discStorage(String root, String operation, String argument)
+      throws IOException;
 
   private static native String[] discFiles(String path) throws IOException;
 
@@ -75,6 +80,7 @@ public final class LauncherActivity extends Activity {
         });
     button(
         "Import game disc…", () -> chooseDisc(false));
+    button("Manage discs…", this::manageDiscs);
     button(
         "Import HD artwork (.tar.zst)…",
         () ->
@@ -101,6 +107,70 @@ public final class LauncherActivity extends Activity {
     if (state == null && getIntent().getBooleanExtra("import-tenchu2", false)) {
       chooseDisc(true);
     }
+  }
+
+  private void manageDiscs() {
+    android.app.ActivityManager manager = getSystemService(android.app.ActivityManager.class);
+    List<android.app.ActivityManager.RunningAppProcessInfo> processes =
+        manager.getRunningAppProcesses();
+    if (processes != null) {
+      for (android.app.ActivityManager.RunningAppProcessInfo p : processes) {
+        if (p.processName.equals(getPackageName() + ":game")) {
+          status.setText("Close the game first or use Quick → Connect another disc → Manage discs.");
+          return;
+        }
+      }
+    }
+    work(
+        "Checking disc storage",
+        () -> {
+          String root = getFilesDir().getAbsolutePath();
+          JSONArray entries = new JSONArray(discStorage(root, "list", ""));
+          String[] labels = new String[entries.length()];
+          JSONObject[] discs = new JSONObject[entries.length()];
+          for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            String size = android.text.format.Formatter.formatFileSize(this, entry.getLong("bytes"));
+            labels[i] = entry.getString("name") + " · " + size;
+            discs[i] = entry;
+          }
+          runOnUiThread(
+              () -> {
+                AlertDialog.Builder dialog =
+                    new AlertDialog.Builder(this)
+                        .setTitle("Manage discs")
+                        .setNegativeButton("Close", null);
+                if (labels.length == 0) dialog.setMessage("No imported discs or unused files.");
+                else dialog.setItems(labels, (d, i) -> confirmRemoval(labels[i], discs[i]));
+                dialog.show();
+              });
+        });
+  }
+
+  private void confirmRemoval(String label, JSONObject disc) {
+    String details =
+        disc.isNull("path")
+            ? "Clear leftover imports and unpacked files that no connected game uses?"
+            : "Forget this disc and delete its private copies and unpacked files?\n\n"
+                + disc.optString("path");
+    if (disc.optString("name").equals("Shinobi Gaisen")) {
+      details += "\n\nImport Shinobi Gaisen again before playing.";
+    }
+    new AlertDialog.Builder(this)
+        .setTitle(label)
+        .setMessage(details + "\n\nYour original files, saves, settings and HD artwork are kept.")
+        .setNegativeButton("Cancel", null)
+        .setPositiveButton(
+            "Remove",
+            (d, i) ->
+                work(
+                    "Removing disc files",
+                    () -> {
+                      discStorage(getFilesDir().getAbsolutePath(), "remove", disc.toString());
+                      runOnUiThread(
+                          () -> Toast.makeText(this, "Removed " + label, Toast.LENGTH_LONG).show());
+                    }))
+        .show();
   }
 
   private void chooseDisc(boolean tenchu2) {
@@ -159,7 +229,7 @@ public final class LauncherActivity extends Activity {
                     : "Original artwork; HD pack is optional.")
                 + (new File(getFilesDir(), "tenchu2-hd.tar.zst").isFile()
                     ? " Tenchu 2 HD artwork installed." : "")
-            : "No disc imported yet.");
+            : "Shinobi Gaisen has not been imported.");
   }
 
   private void graphicsBackend() {
@@ -221,19 +291,23 @@ public final class LauncherActivity extends Activity {
   }
 
   private void work(Job job) {
+    work("Importing", job);
+  }
+
+  private void work(String operation, Job job) {
     if (LIBRARY_ERROR != null) {
       status.setText("Cannot load the game: " + LIBRARY_ERROR);
       return;
     }
     busy = true;
-    status.setText("Importing… Keep this screen open. Large files can take a little while.");
+    status.setText(operation + "… Keep this screen open. Large files can take a little while.");
     new Thread(
             () -> {
               String error = null;
               try {
                 job.run();
               } catch (Exception e) {
-                android.util.Log.e("TenchuImport", "Import failed", e);
+                android.util.Log.e("TenchuImport", operation + " failed", e);
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
               }
               final String message = error;
@@ -248,7 +322,7 @@ public final class LauncherActivity extends Activity {
                       }
                     } else
                       new AlertDialog.Builder(this)
-                          .setTitle("Import failed")
+                          .setTitle(operation + " failed")
                           .setMessage(message)
                           .setNeutralButton(
                               "Copy error",
@@ -256,7 +330,7 @@ public final class LauncherActivity extends Activity {
                                   getSystemService(android.content.ClipboardManager.class)
                                       .setPrimaryClip(
                                           android.content.ClipData.newPlainText(
-                                              "Tenchu import error", message)))
+                                              "Tenchu error", message)))
                           .setPositiveButton("OK", null)
                           .setOnDismissListener(d -> refresh())
                           .show();
@@ -399,7 +473,6 @@ public final class LauncherActivity extends Activity {
 
   private void installDisc(File input, boolean tenchu2) throws Exception {
     String[] prepared = prepareDisc(getFilesDir().getAbsolutePath(), input.getAbsolutePath(), tenchu2);
-    File disc = new File(prepared[0]);
     String preference = prepared[1];
     File saved = new File(getFilesDir(), preference + ".txt");
     String previous = saved.isFile()
@@ -409,10 +482,9 @@ public final class LauncherActivity extends Activity {
       saveDiscPath("connected-disc-path", prepared[0]);
       if (!preference.equals("wrath-path")) saveDiscPath("tenchu2-path", prepared[0]);
     }
-    File old = new File(previous).getParentFile();
-    if (old != null && getFilesDir().equals(old.getParentFile())
-        && old.getName().startsWith(tenchu2 ? "tenchu2-disc-" : "disc-")
-        && !old.equals(disc.getParentFile())) remove(old);
+    if (!previous.isEmpty() && !previous.equals(prepared[0])) {
+      discStorage(getFilesDir().getAbsolutePath(), "replaced", previous);
+    }
   }
 
   private void saveDiscPath(String preference, String path) throws IOException {

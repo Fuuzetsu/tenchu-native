@@ -3,9 +3,15 @@ pub use super::discs::{connect, disc_path, known_discs, remember};
 use tenchu_assets::tenchu2::{Edition, layout::Layout};
 
 mod launcher;
+#[cfg(not(target_arch = "wasm32"))]
+mod storage;
 mod theme;
 
 pub struct Menu {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) remove_on_exit: Option<crate::disc_storage::Entry>,
+    #[cfg(not(target_arch = "wasm32"))]
+    storage: Option<storage::Storage>,
     #[cfg(not(target_arch = "wasm32"))]
     pub wrath: crate::wrath::menu::Menu,
     pub open: bool,
@@ -37,6 +43,10 @@ pub struct Menu {
 impl Default for Menu {
     fn default() -> Self {
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            remove_on_exit: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            storage: None,
             #[cfg(not(target_arch = "wasm32"))]
             wrath: Default::default(),
             open: false,
@@ -73,6 +83,8 @@ pub enum Event {
     Open,
     Close,
     Browse,
+    #[cfg(not(target_arch = "wasm32"))]
+    RemoveDisc(crate::disc_storage::Entry),
     Connect,
     Play,
     ImportTheme,
@@ -90,6 +102,11 @@ pub enum Event {
 }
 
 impl Menu {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn close_storage(&mut self) {
+        self.storage = None;
+    }
+
     pub fn imported(&self) -> bool {
         self.selected.is_none() && self.gaisen_t2 && !cfg!(target_arch = "wasm32")
     }
@@ -127,6 +144,12 @@ impl Menu {
                 egui::ScrollArea::vertical()
                     .max_height((ctx.screen_rect().height() - 100.0).max(160.0))
                     .show(ui, |ui| {
+                        if !self.notice.is_empty() { ui.label(&self.notice); }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            event = self.manage_discs(ui);
+                            if self.storage.is_some() || event.is_some() { return; }
+                        }
                         ui.label("Connect your Tenchu 2 Europe/Japan disc or Wrath of Heaven USA ISO. Imported models stay available in their own tabs in the F1 model gallery.");
                         ui.horizontal_wrapped(|ui| {
                             for (name, path) in &self.discs {
@@ -143,7 +166,6 @@ impl Menu {
                             if ui.button("Browse…").clicked() { event = Some(Event::Browse); }
                             if ui.button("Connect").clicked() { event = Some(Event::Connect); }
                         });
-                        if !self.notice.is_empty() { ui.label(&self.notice); }
                         #[cfg(not(target_arch = "wasm32"))]
                         {
                             let connected = self.japanese_disc().is_some();

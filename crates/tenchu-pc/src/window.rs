@@ -1670,6 +1670,11 @@ impl ApplicationHandler for Application {
                 let phase = Instant::now();
                 self.update_overlay();
                 #[cfg(not(target_arch = "wasm32"))]
+                if self.tenchu2.remove_on_exit.is_some() {
+                    events.exit();
+                    return;
+                }
+                #[cfg(not(target_arch = "wasm32"))]
                 if self.native_tenchu2.is_some() {
                     return;
                 }
@@ -2107,6 +2112,12 @@ pub fn run(
             .map_err(|e| e.to_string());
         application.finish_recording();
         result?;
-        application.error.map_or(Ok(()), Err)
+        let error = application.error.take();
+        if let Some(entry) = application.tenchu2.remove_on_exit.take() {
+            // Release the active disc and its audio streams before deleting the cache.
+            drop(application);
+            entry.remove()?;
+        }
+        error.map_or(Ok(()), Err)
     }
 }

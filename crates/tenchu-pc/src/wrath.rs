@@ -103,7 +103,7 @@ pub mod movesets;
 mod source;
 pub mod stages;
 #[cfg(not(target_arch = "wasm32"))]
-pub use source::{connect, include_models, include_movesets, path};
+pub use source::{clear_cache, connect, include_models, include_movesets, path};
 
 #[cfg(test)]
 mod stage_tests;

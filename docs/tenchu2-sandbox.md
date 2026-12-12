@@ -17,6 +17,8 @@ the **Game** selector switches their area lists. On Android, **Browse…** or th
 archive should contain one disc. ZIP, TAR, TAR.GZ/TGZ, TAR.XZ/TXZ and
 TAR.ZST/TZST are supported. Archives are extracted once into a local cache;
 keep the original archive on desktop. Android copies and prepares it for you.
+[Manage discs](install.md#remove-a-disc-and-free-space) lets you remove either
+edition independently and clear its private files.
 No external unpacking tools are needed. `TENCHU_DISC_CACHE` can override the
 native extraction directory.
 

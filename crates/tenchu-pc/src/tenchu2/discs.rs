@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use tenchu_assets::{Result, tenchu2::Edition};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-struct Discs {
-    selected: Option<PathBuf>,
-    entries: Vec<(Edition, PathBuf)>,
+pub(crate) struct Discs {
+    pub(crate) selected: Option<PathBuf>,
+    pub(crate) entries: Vec<(Edition, PathBuf)>,
     #[serde(default)]
     english_cinematics: bool,
 }
@@ -17,21 +17,35 @@ impl Discs {
         )
     }
 
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self> {
+        if let Ok(discs) = serde_json::from_slice(bytes) {
+            return Ok(discs);
+        }
+        Ok(Self {
+            selected: Some(serde_json::from_slice(bytes).map_err(|e| e.to_string())?),
+            ..Self::default()
+        })
+    }
+
+    pub(crate) fn forget(&mut self, path: &Path) {
+        self.entries.retain(|(_, p)| p != path);
+        if self.selected.as_deref() == Some(path) {
+            self.selected = self.entries.last().map(|(_, p)| p.clone());
+        }
+    }
+
     fn read() -> Self {
         let mut discs = crate::storage::UserFile::Tenchu2
             .path()
             .ok()
             .and_then(|p| crate::storage::read(&p).ok())
-            .map(|bytes| {
-                serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-                    let mut legacy = Self::default();
-                    if let Ok(path) = serde_json::from_slice::<PathBuf>(&bytes) {
-                        legacy.include(path);
-                    }
-                    legacy
-                })
-            })
+            .and_then(|bytes| Self::decode(&bytes).ok())
             .unwrap_or_default();
+        if discs.entries.is_empty()
+            && let Some(path) = discs.selected.take()
+        {
+            discs.include(path);
+        }
         #[cfg(target_os = "android")]
         if let Some(path) = crate::android::data_dir()
             .ok()
@@ -101,8 +115,17 @@ pub fn connect(path: &Path) -> Result<PathBuf> {
 pub fn remember(path: &Path) -> Result<()> {
     let edition = Edition::detect(&crate::source::open_disc(path)?)?;
     let mut discs = Discs::read();
+    let previous = discs
+        .entries
+        .iter()
+        .find(|(old, _)| *old == edition)
+        .map(|(_, p)| p.clone());
     discs.entries.retain(|(old, _)| *old != edition);
     discs.entries.push((edition, path.into()));
     discs.selected = Some(path.into());
-    discs.save()
+    discs.save()?;
+    if let Some(old) = previous.filter(|p| p != path) {
+        crate::disc_storage::discard_previous(&old);
+    }
+    Ok(())
 }

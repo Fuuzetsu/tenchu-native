@@ -244,6 +244,53 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_discFiles<'lo
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_discStorage<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    root: jni::objects::JString<'local>,
+    operation: jni::objects::JString<'local>,
+    argument: jni::objects::JString<'local>,
+) -> jni::objects::JString<'local> {
+    env.with_env(|env| -> jni::errors::Result<_> {
+        let _ = DATA.set(PathBuf::from(root.to_string()));
+        let action = || -> Result<String> {
+            match operation.to_string().as_str() {
+                "list" => {
+                    return serde_json::to_string(&crate::disc_storage::list()?)
+                        .map_err(|e| e.to_string());
+                }
+                "remove" => {
+                    let selection: serde_json::Value =
+                        serde_json::from_str(&argument.to_string()).map_err(|e| e.to_string())?;
+                    let entry = crate::disc_storage::list()?
+                        .into_iter()
+                        .find(|entry| {
+                            serde_json::to_value(entry).is_ok_and(|value| value == selection)
+                        })
+                        .ok_or("Disc storage changed. Refresh and try again.")?;
+                    entry.remove()?;
+                }
+                "replaced" => {
+                    crate::disc_storage::discard_previous(Path::new(&argument.to_string()))
+                }
+                _ => return Err("Unknown disc storage operation".into()),
+            }
+            Ok(String::new())
+        };
+        match action() {
+            Ok(result) => env.new_string(result),
+            Err(error) => env
+                .throw_new(
+                    jni_str!("java/io/IOException"),
+                    jni::strings::JNIString::from(error),
+                )
+                .map(|()| jni::objects::JString::null()),
+        }
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'local>(
     mut env: jni::EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
@@ -253,8 +300,11 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
 ) -> jni::objects::JObjectArray<'local, jni::objects::JString<'local>> {
     env.with_env(|env| -> jni::errors::Result<_> {
         let _ = DATA.set(PathBuf::from(root.to_string()));
+        let input = PathBuf::from(path.to_string());
         let check = || -> Result<(PathBuf, &'static str)> {
-            let path = crate::source::resolve_disc(Path::new(&path.to_string()))?;
+            let path = crate::source::resolve_disc(&input)?
+                .canonicalize()
+                .map_err(|e| e.to_string())?;
             let preference = if tenchu2 {
                 let disc = crate::source::open_disc(&path)?;
                 if disc.find("SLUS_203.97").is_ok() {
@@ -278,6 +328,9 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
         let (path, preference) = match check() {
             Ok(result) => result,
             Err(error) => {
+                if crate::source::archive::is_archive(&input) {
+                    crate::disc_storage::discard_previous(&input);
+                }
                 return env
                     .throw_new(
                         jni_str!("java/io/IOException"),

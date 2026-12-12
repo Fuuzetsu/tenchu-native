@@ -12,7 +12,13 @@ fn paint(app: &mut Application, ctx: &egui::Context, events: Vec<egui::Event>) -
             events,
             ..Default::default()
         },
-        |ctx| event = app.tenchu2.show_launcher(ctx, &app.campaign),
+        |ctx| {
+            event = if app.tenchu2.open {
+                app.tenchu2.show(ctx)
+            } else {
+                app.tenchu2.show_launcher(ctx, &app.campaign)
+            };
+        },
     );
     if let Some(event) = event {
         app.apply_tenchu2(event).unwrap();
@@ -257,4 +263,50 @@ fn f6_launches_gaisen_stages_with_native_t2_rules() {
             .contains("Connect a Japanese")
     );
     assert!(app.native_tenchu2.is_none());
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU2_JP_ARCHIVE and empty private disc preferences and cache"]
+fn f6_removes_archive_and_reconnects_without_losing_the_original() {
+    for key in [
+        "TENCHU_T2_CONFIG",
+        "TENCHU_WOH_CONFIG",
+        "TENCHU_LAST_DISC",
+        "TENCHU_DISC_CACHE",
+    ] {
+        assert!(
+            !PathBuf::from(std::env::var_os(key).expect(key)).exists(),
+            "Use a fresh {key}"
+        );
+    }
+    let archive = PathBuf::from(std::env::var_os("TENCHU2_JP_ARCHIVE").unwrap());
+    let original = archive.metadata().unwrap().len();
+    let mut app = crate::window::tests::application(Default::default());
+    app.campaign.screen = Screen::Launcher;
+    app.tenchu2.path = archive.to_string_lossy().into_owned();
+    app.apply_tenchu2(Event::Connect).unwrap();
+    let extracted = crate::source::resolve_disc(&archive).unwrap();
+    assert_ne!(archive, extracted);
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    app.apply_tenchu2(Event::Open).unwrap();
+    for _ in 0..3 {
+        paint(&mut app, &ctx, vec![]);
+    }
+    click(&mut app, &ctx, "Manage discs…");
+    click(&mut app, &ctx, "Remove…");
+    click(&mut app, &ctx, "Cancel");
+    assert!(extracted.is_file() && !app.tenchu2.maps.is_empty());
+    click(&mut app, &ctx, "Remove…");
+    click(&mut app, &ctx, "Confirm removal");
+    assert!(!extracted.exists());
+    assert_eq!(archive.metadata().unwrap().len(), original);
+    assert!(app.tenchu2.maps.is_empty() && app.tenchu2.selected.is_none());
+    assert!(app.tenchu2.connected.is_empty() && app.tenchu2.path.is_empty());
+    assert!(crate::tenchu2::menu::known_discs().is_empty());
+    assert!(crate::tenchu2::menu::disc_path().is_none());
+    app.apply_tenchu2(Event::Close).unwrap();
+    app.tenchu2.path = archive.to_string_lossy().into_owned();
+    app.apply_tenchu2(Event::Connect).unwrap();
+    assert!(extracted.is_file() && app.tenchu2.native());
 }

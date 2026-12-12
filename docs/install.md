@@ -29,6 +29,21 @@
    `TENCHU_FFMPEG` path is still supported; video export requires FFmpeg. See
    [platform details](guide.md#build-and-inspect-a-disc).
 
+## Remove a disc and free space
+
+Open **F6 → Connect another disc… → Manage discs…**. On Android you can also
+use **Manage discs…** on the launcher before pressing Play. Check the game,
+path and space shown, then choose **Remove…** and confirm. Each Tenchu 2
+edition has its own entry. Removing the required Shinobi Gaisen disc in the
+game closes it. Select or import Gaisen again to play.
+
+Desktop ISO, BIN and CUE files stay where you put them. Removing a direct
+path can show zero space to reclaim. Android imports private copies, and both
+platforms unpack disc archives. The game removes those files when no other
+connected disc uses them, including when replacing an import. **Unused disc
+files** lets you clear leftovers from earlier imports. Your original files,
+save data, settings, custom content and separately installed HD packs are kept.
+
 ## Add HD artwork
 
 The game download and HD pack are separate. A graphics preset cannot supply a

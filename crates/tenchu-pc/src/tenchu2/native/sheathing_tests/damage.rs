@@ -126,6 +126,18 @@ fn native_sheathing_damage_modifiers() {
                 if fatal && resurrection {
                     assert_eq!(actor.inventory.resurrections, 0);
                 }
+                if fatal && !resurrection {
+                    let weapons = session.world.instances[player].rig.weapons;
+                    for agent in &mut session.world.actors {
+                        agent.actor.flags &= !HIT;
+                        agent.actor.hit = None;
+                    }
+                    for _ in 0..240 {
+                        session.step(0).unwrap();
+                        assert!(!session.world.actors[player].actor.weapon_drawn());
+                        assert_eq!(session.world.instances[player].rig.weapons, weapons);
+                    }
+                }
             }
         }
     }

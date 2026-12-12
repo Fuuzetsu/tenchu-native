@@ -106,6 +106,163 @@ fn ready(assets: &GameAssets<DiscSource>, hero: i16, kind: i16) -> (Game, usize)
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC and TENCHU2_DISC; stowed victims keep their weapon slots and rendered grips through ordinary and all imported execution deaths"]
+fn death_and_imported_executions_keep_sheathed_weapons() {
+    use crate::visuals::{
+        death::Deaths,
+        interpolation::{Frame, Part},
+    };
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let sources = crate::visuals::appearance::library::load_execution_sources(&disc).unwrap();
+    let geometry = |game: &Game| {
+        let player = game.player();
+        let mut parts = std::collections::BTreeMap::new();
+        crate::render_mesh::visit_character_parts(game, true, |key, geometry, _| {
+            if let Part::Actor { root, model, .. } = key
+                && root == player.root_model
+                && player.weapons.iter().flatten().any(|w| w.model == model)
+            {
+                parts.insert(model, geometry.as_ptr() as usize);
+            }
+        });
+        parts
+    };
+    for hero in 0..2 {
+        for (&source_hero, source) in &sources {
+            let (mut game, enemy) =
+                ready(&assets, hero, if source_hero == 1 { 0x22 } else { 0x21 });
+            crate::sheathing::configure(
+                &mut game,
+                &assets,
+                tenchu_core::game::sheathing::Settings {
+                    enabled: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let player = game.player_id;
+            game.roster
+                .get_mut(player)
+                .sheathing
+                .as_mut()
+                .unwrap()
+                .input(true);
+            for _ in 0..90 {
+                game.step(0).unwrap();
+            }
+            game.roster
+                .get_mut(player)
+                .sheathing
+                .as_mut()
+                .unwrap()
+                .input(false);
+            // Only the fixture's attacker consumes Square; the victim receives no draw input.
+            game.roster.get_mut(player).think.idle = Idle::None;
+            assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+            game.teleport_player(Position::ZERO, true).unwrap();
+            game.roster.get_mut(player).rotation = [0; 3];
+            game.move_actor(enemy, Position::new(0, 0, 800), 0, true)
+                .unwrap();
+            executions::install_imported(&mut game.mission, source, source_hero).unwrap();
+            game.combat.executions.settings = Settings {
+                chance: 100,
+                variants: true,
+                decapitation: 0,
+                animations: if source_hero == 2 {
+                    executions::Animations::Tenchu2Tatsumaru
+                } else {
+                    executions::Animations::Tenchu2Rikimaru
+                },
+                ..Default::default()
+            };
+            let ready = serde_json::to_vec(&game).unwrap();
+            for style in 0..if source_hero == 0 { 8 } else { 7 } {
+                let mut game: Game = serde_json::from_slice(&ready).unwrap();
+                let weapons = slots(&game, player);
+                let grips = geometry(&game);
+                assert_eq!(grips.len(), if hero == 0 { 1 } else { 2 });
+                if style == 7 {
+                    let actor = game.roster.get_mut(player);
+                    actor.health = 0;
+                    actor.status = State::Dead;
+                    actor.motion.change(
+                        MOT_DEAD,
+                        &game.mission.characters[actor.definition].motions,
+                        &game.mission.common_motions,
+                        &game.mission.clips,
+                    );
+                } else {
+                    let seed = (0..1000)
+                        .find(|&seed| tenchu_core::random::Random::new(seed).next15() % 7 == style)
+                        .unwrap();
+                    game.random = tenchu_core::random::Random::new(seed);
+                    game.step(SQUARE).unwrap();
+                    assert_eq!(
+                        game.combat.executions.attacker,
+                        Some(enemy),
+                        "hero {hero}, source {source_hero}, style {style}: victim {:?}/{:x}, attacker {:?}/{:x}",
+                        game.player().status,
+                        game.player().motion.action,
+                        game.roster.get(enemy).status,
+                        game.roster.get(enemy).motion.action
+                    );
+                    assert_eq!(
+                        game.player().motion.action,
+                        MOT_DEAD_ENEMY_T2
+                            + tenchu_core::game::moveset::stealth::enemy_offset(
+                                source_hero,
+                                style as i16
+                            )
+                    );
+                }
+                game.roster.get_mut(enemy).think.idle = Idle::None;
+                let mut deaths = Deaths::load(&assets).unwrap();
+                for tick in 0..400 {
+                    game.step(0).unwrap();
+                    deaths.tick(&game, 100).unwrap();
+                    assert_eq!(
+                        game.player().attribute & ATTR_WEAPON_DRAWN,
+                        0,
+                        "{hero}/{source_hero}/{style}/{tick}"
+                    );
+                    assert_eq!(slots(&game, player), weapons);
+                    assert_eq!(geometry(&game), grips);
+                    let actor = game.player();
+                    for slot in 2..4 {
+                        let Some((bone, mount)) = crate::sheathing::stowed_mount(actor, slot)
+                        else {
+                            continue;
+                        };
+                        let weapon = actor.weapons[slot].as_ref().unwrap();
+                        let part = |model, kind| Part::Actor {
+                            root: actor.root_model,
+                            model,
+                            kind,
+                            inspection: true,
+                        };
+                        let body = Frame::transform(
+                            deaths.frame.as_ref(),
+                            part(actor.parts[bone], actor.mesh_kind),
+                            actor.rendered[bone],
+                        );
+                        let grip = Frame::transform(
+                            deaths.frame.as_ref(),
+                            part(weapon.model, weapon.kind),
+                            actor.rendered[bone].compose(&mount),
+                        );
+                        assert_eq!(grip, body.compose(&mount));
+                    }
+                }
+                assert_eq!(game.player().health, 0);
+                assert!(game.player().motion.loops < 0);
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC and TENCHU2_DISC; all imported enemy pairs on both T1 heroes and ninja/demon bodies, independent player tables, audio, decapitation and saves"]
 fn imported_enemy_execution_pairs() {
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();

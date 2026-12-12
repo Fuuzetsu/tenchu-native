@@ -123,6 +123,14 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
         for family in 0..=1 {
             for variant in 0..3 {
                 let (mut game, enemy) = ready(hero, family);
+                let player = game.player_id;
+                let weapons = with_actor(&mut game, player, |actor, ctx, _| {
+                    actor.equip(ctx, false);
+                    actor
+                        .weapons
+                        .each_ref()
+                        .map(|w| w.as_ref().map(|w| w.model))
+                });
                 let seed = (0..1000)
                     .find(|&seed| crate::random::Random::new(seed).next15() % 3 == variant)
                     .unwrap();
@@ -174,14 +182,26 @@ fn enemy_execution_pairs_finish_without_awarding_player_kills() {
                         .executions
                         .playing(&game.roster, game.player().root_model);
                     game.step(0).unwrap();
+                    assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+                    assert_eq!(
+                        game.player()
+                            .weapons
+                            .each_ref()
+                            .map(|w| w.as_ref().map(|w| w.model)),
+                        weapons
+                    );
                     if !playing {
                         assert_eq!(game.intelligence.alert, 0);
                         assert!(
                             game.intelligence.strain > 0,
                             "KI must leave combat after execution"
                         );
-                        assert!(game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
-                            && sprite.image == game.mission.images[46]));
+                        assert_eq!(
+                            game.hud.sprites.iter().any(|sprite| sprite.xy == [-134, 92]
+                                && sprite.image == game.mission.images[46]),
+                            game.intelligence.strain <= 20000,
+                            "hero {hero}, family {family}, variant {variant}, tick {tick}"
+                        );
                     }
                     for id in [enemy, witness] {
                         let guard = game.roster.get(id);

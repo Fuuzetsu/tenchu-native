@@ -114,6 +114,24 @@ fn sheathing_damage_tradeoffs_apply_only_while_stowed() {
         for tick in 0..600 {
             game.step(0).unwrap();
             if game.player().health != initial {
+                if game.player().health == 0 && !armed {
+                    let weapons = game
+                        .player()
+                        .weapons
+                        .each_ref()
+                        .map(|w| w.as_ref().map(|w| w.model));
+                    for _ in 0..240 {
+                        assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+                        assert_eq!(
+                            game.player()
+                                .weapons
+                                .each_ref()
+                                .map(|w| w.as_ref().map(|w| w.model)),
+                            weapons
+                        );
+                        game.step(0).unwrap();
+                    }
+                }
                 return (tick, initial - game.player().health);
             }
         }
@@ -363,8 +381,9 @@ fn death_cinematics_preserve_weapon_state() {
             let action = MOT_DEAD;
             let (mut game, _) = ready(character, Settings::default());
             let player = game.player_id;
-            with_actor(&mut game, player, |a, ctx, _| {
+            let weapons = with_actor(&mut game, player, |a, ctx, _| {
                 a.equip(ctx, drawn);
+                let weapons = a.weapons.each_ref().map(|w| w.as_ref().map(|w| w.model));
                 a.health = 0;
                 a.status = ActorState::Dead;
                 assert!(
@@ -375,7 +394,19 @@ fn death_cinematics_preserve_weapon_state() {
                 a.motion.action = -1;
                 assert!(a.enter_cinematic(ctx, action));
                 assert_eq!(a.attribute & ATTR_WEAPON_DRAWN != 0, drawn);
+                weapons
             });
+            for _ in 0..240 {
+                game.step(0).unwrap();
+                assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN != 0, drawn);
+                assert_eq!(
+                    game.player()
+                        .weapons
+                        .each_ref()
+                        .map(|w| w.as_ref().map(|w| w.model)),
+                    weapons
+                );
+            }
         }
     }
 }

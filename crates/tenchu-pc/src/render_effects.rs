@@ -686,7 +686,9 @@ pub(crate) fn build_presented_with_stage(
         .filter(|drawing| {
             !world_effects
                 && !world::item_icon(&drawing.graphic)
-                && !style.replaces(&drawing.graphic, drawing.color)
+                && !style
+                    .for_gore(game, drawing.gore_source)
+                    .replaces(&drawing.graphic, drawing.color)
                 && !(style.blood.water()
                     && crate::visuals::blood::water::ground_sprite(&drawing.graphic))
         })
@@ -731,7 +733,12 @@ pub(crate) fn build_presented_with_stage(
         for vertex in &mut vertices {
             vertex.flags |= world::flags(&drawing.graphic, drawing.color);
         }
-        let blend = style.present(&drawing.graphic, drawing.color, &mut vertices, blend);
+        let blend = style.for_gore(game, drawing.gore_source).present(
+            &drawing.graphic,
+            drawing.color,
+            &mut vertices,
+            blend,
+        );
         surfaces.push(Surface {
             depth: z,
             blend,

@@ -290,7 +290,7 @@ impl Game {
                     .executions
                     .playing(&self.roster, self.player().root_model)
             {
-                self.intelligence.clear_execution_alert();
+                self.intelligence.clear_death_alert();
             }
             self.rendered_view = self.camera.view;
         }

@@ -356,20 +356,6 @@ impl Audio {
         burning: tenchu_core::audio::BurningSound,
         extra: impl IntoIterator<Item = tenchu_core::audio::EffectSound>,
     ) -> Result<()> {
-        if !self.fast_forward {
-            for mut sound in game.audio_with_burning(
-                crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
-                Some(burning),
-            )? {
-                self.output.send(
-                    if let Some(clip) = voices::selected_death(game, &mut sound) {
-                        Command::EffectClip(sound.sound, clip)
-                    } else {
-                        Command::Effect(sound)
-                    },
-                );
-            }
-        }
         if let Some((index, repeat)) = game.trial.as_ref().and_then(|s| s.music) {
             let track = self.catalog.music(index as i32).cloned().map(|mut t| {
                 t.repeat = repeat;
@@ -386,8 +372,34 @@ impl Audio {
                 && track.as_ref().is_some_and(|track| track.repeat)
             {
                 self.mission_track = track.clone().map(Source::Disc);
+            } else if self.mission_track.is_none()
+                && self.sandbox_music.is_none()
+                && cue.is_some_and(|id| matches!(id, 111 | 114 | 115 | 130))
+                && game.mission.stage.id < 11
+            {
+                // Mission 4 opens in combat. The first area theme (cue 126)
+                // only plays after the first boss, so a loss has no prior cue.
+                self.mission_track = self
+                    .catalog
+                    .music(game.mission.stage.id as i32)
+                    .cloned()
+                    .map(Source::Disc);
             }
             self.track(track);
+        }
+        if !self.fast_forward {
+            for mut sound in game.audio_with_burning(
+                crate::visuals::death::blood::sounds(&game.effects, frame).chain(extra),
+                Some(burning),
+            )? {
+                self.output.send(
+                    if let Some(clip) = voices::selected_death(game, &mut sound) {
+                        Command::EffectClip(sound.sound, clip)
+                    } else {
+                        Command::Effect(sound)
+                    },
+                );
+            }
         }
         Ok(())
     }

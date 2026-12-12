@@ -79,6 +79,18 @@ impl Blood {
                 reference: game.camera.reference,
             },
         )?;
+        // This private effect scene mounts its torso at zero. Restore the
+        // game model ID on outgoing sprites so style selection sees the owner.
+        for source in effects
+            .drawings
+            .iter_mut()
+            .map(|d| &mut d.gore_source)
+            .chain(effects.billboards.iter_mut().map(|b| &mut b.gore_source))
+        {
+            if source.is_some() {
+                *source = Some(presented.source);
+            }
+        }
         self.scene.finish_tick();
         Ok(Arc::clone(&self.presented))
     }
@@ -268,12 +280,22 @@ mod tests {
                 .iter()
                 .any(|b| b.gore_source == Some(source))
         );
-        assert!(billboards(&game.effects, Some(&frame)).all(|b| b.gore_source != Some(source)));
+        assert_eq!(
+            billboards(&game.effects, Some(&frame))
+                .filter(|b| b.gore_source == Some(source))
+                .count(),
+            blood.presented.effects.billboards.len()
+        );
         assert!(
             billboards(&game.effects, Some(&frame))
                 .any(|b| b.gore_source == Some(game.player().parts[2]))
         );
-        assert!(drawings(&game.effects, Some(&frame)).all(|d| d.gore_source != Some(source)));
+        assert_eq!(
+            drawings(&game.effects, Some(&frame))
+                .filter(|d| d.gore_source == Some(source))
+                .count(),
+            blood.presented.effects.drawings.len()
+        );
         let camera = crate::debug::camera::Camera {
             position: glam::Vec3::from(torso.translation.to_array().map(|v| v as f32))
                 - glam::Vec3::Z * 5000.0,

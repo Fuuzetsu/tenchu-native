@@ -1405,7 +1405,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::Dismemberment,
                 "Stealth Assassins dismemberment",
                 on(s.dismemberment.enabled),
-                "Optional USA Rev 1 rules using Gaisen models: rear stealth kills / dive attacks can remove heads, ordinary deaths can remove a forearm. Excludes players, animals and bosses (except Kataoka's execution). Changes gameplay RNG; off by default.",
+                "Optional USA Rev 1 rules using Gaisen models: rear stealth kills / dive attacks can remove heads, ordinary deaths can remove a forearm. Includes final humanoid boss death replays and Kataoka's execution. Player and animal deaths are excluded. Changes gameplay RNG. Off by default.",
             ),
             (
                 Item::SeverStealth,

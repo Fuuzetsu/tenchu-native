@@ -12,6 +12,17 @@ impl Actor {
         }
     }
 
+    pub(in crate::actor) fn boss_death_replay(&self, world: &ActionContext) -> bool {
+        // Only terminal humanoid fight replays. Hikone and Onikage also
+        // receive scripted dead poses in scenes that they survive.
+        world.intelligence.cinematic
+            && self.scripted
+            && self.id != world.player
+            && self.parts.len() == 15
+            && matches!(self.kind, 0x80 | 0x81 | 0x83..=0x85 | 0x8c)
+            && matches!(self.motion.action, MOT_DEAD | MOT_DEAD_ALT)
+    }
+
     pub(in crate::actor) fn sever_part(
         &mut self,
         ctx: &mut Context,
@@ -22,7 +33,7 @@ impl Actor {
             || if self.id == world.player {
                 !world.combat.dismemberment.player && world.combat.executions.attacker.is_none()
             } else {
-                self.kind & 0xf0 == 0x80 && self.kind != 0x8f
+                self.kind & 0xf0 == 0x80 && self.kind != 0x8f && !self.boss_death_replay(world)
             }
         {
             return Ok(());

@@ -335,17 +335,25 @@ pub(super) fn geometry(
     blood.append_drops(
         view.camera.unwrap_or(session.world.camera.view),
         view.alpha,
-        [session.assets.sprites.effects[1]; 2],
+        session.assets.sprites.effects[1],
         &mut vertices,
     );
     let count = vertices.len() as u32;
-    Ok(render_effects::Geometry {
+    let mut geometry = render_effects::Geometry {
         vertices,
         batches: vec![render_effects::Batch {
             blend: 5,
             range: 0..count,
         }],
-    })
+    };
+    blood.append_stars(
+        view.camera.unwrap_or(session.world.camera.view),
+        view.alpha,
+        session.assets.sprites.effects[1],
+        0,
+        &mut geometry,
+    );
+    Ok(geometry)
 }
 
 fn point(position: Position) -> Vec3 {

@@ -331,6 +331,11 @@ impl Blood {
             .map(Into::into)
     }
 
+    #[cfg(test)]
+    pub(super) fn review_style(&self) -> settings::Blood {
+        self.settings
+    }
+
     pub fn configure(&mut self, settings: &settings::Blood) {
         if self.settings == *settings {
             return;
@@ -1128,7 +1133,8 @@ impl Blood {
         vertices.clear();
         vertices.reserve(self.marks.attached.iter().map(|(_, mark)| mark.len()).sum());
         vertices.extend(self.pool_vertices());
-        if !self.marks.attached.is_empty() || !self.drops.is_empty() || !self.weapons.is_empty() {
+        let view_matrix = camera.unwrap_or_else(|| frame.map_or(game.rendered_view, |f| f.view));
+        if !self.marks.attached.is_empty() || self.has_drops() || !self.weapons.is_empty() {
             let transforms = if !self.marks.attached.is_empty() || !self.weapons.is_empty() {
                 let needed = self
                     .marks
@@ -1160,12 +1166,7 @@ impl Blood {
                 },
                 &mut vertices,
             );
-            self.append_drops(
-                camera.unwrap_or_else(|| frame.map_or(game.rendered_view, |f| f.view)),
-                alpha,
-                [game.mission.images[0], game.mission.images[12]],
-                &mut vertices,
-            );
+            self.append_drops(view_matrix, alpha, game.mission.images[0], &mut vertices);
         }
         let count = vertices.len() as u32;
         let mut geometry = Geometry {
@@ -1175,6 +1176,14 @@ impl Blood {
                 range: 0..count,
             }],
         };
+        // Match the additive, unfogged Impact(2) in Effects::gore_at.
+        self.append_stars(
+            view_matrix,
+            alpha,
+            game.mission.images[12],
+            2,
+            &mut geometry,
+        );
         if !self.clouds.is_empty() {
             geometry.append(self.water_geometry(models.water_surfaces(game), alpha));
         }

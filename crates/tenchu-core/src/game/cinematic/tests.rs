@@ -350,3 +350,86 @@ fn map_input_lifetime_and_cinematic_suppression() {
     game.step(SELECT).unwrap();
     assert_eq!((game.hud.map.mode, game.hud.map.slide), (1, 160));
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; boss defeat replays, detached pose and live observation"]
+fn boss_loss_defers_the_cut_and_releases_the_player() {
+    for character in 0..2 {
+        for head in [true, false] {
+            let mut game = oracle::game(0, character);
+            game.events = Events::new(&game.mission.scripts.events, &game.roster, game.player_id);
+            game.step(0).unwrap();
+            game.teleport_player(Position::new(1000, 0, 5000), false)
+                .unwrap();
+            game.step(0).unwrap();
+            finish(&mut game);
+            game.step(0).unwrap();
+            let boss = game.roster.find(0x81).unwrap();
+            let settings = &mut game.combat.dismemberment;
+            settings.player = true;
+            settings.player_head = if head { 100 } else { 0 };
+            settings.player_arms = 100;
+            mark_dead(&mut game, character);
+            let mut first = None;
+            for _ in 0..500 {
+                game.step(0).unwrap();
+                if let Some(part) = &game.player().severed
+                    && first.is_none()
+                {
+                    assert!(game.cinematic.active);
+                    assert_eq!(game.cinematic.sequence, 250);
+                    assert_eq!(game.player().motion.count, 6);
+                    assert_eq!(part.index == 2, head);
+                    first = Some(part.index);
+                }
+                if game.death_wait_ticks() == Some(1) {
+                    break;
+                }
+            }
+            assert!(first.is_some());
+            for tick in 0..300 {
+                game.observe_death().unwrap();
+                let enemy = game.roster.get(boss);
+                assert_eq!(enemy.target, None);
+                assert_eq!(enemy.attribute & (ATTR_SEARCH | ATTR_PHASE), 0);
+                assert_ne!(enemy.status, crate::actor::State::Attack);
+                assert_eq!(game.intelligence.alert, 0);
+                if tick > 90 {
+                    assert_eq!(enemy.attribute & ATTR_WEAPON_DRAWN, 0);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; Hanbe's scripted replay after a delayed handoff"]
+fn boss_victory_detaches_once_in_the_replay() {
+    let mut game = oracle::game(0, 0);
+    game.events = Events::new(&game.mission.scripts.events, &game.roster, game.player_id);
+    game.roster.get_mut(game.player_id).position = Position::new(1000, 0, 5000);
+    game.step(0).unwrap();
+    finish(&mut game);
+    game.step(0).unwrap();
+    game.combat.dismemberment.enabled = true;
+    game.combat.dismemberment.arms = 100;
+    let boss = game.roster.find(0x81).unwrap();
+    game.kill_actor(boss).unwrap();
+    // The death sound can finish before the player's attack releases the event.
+    let events = std::mem::take(&mut game.events);
+    for _ in 0..12 {
+        game.step(0).unwrap();
+    }
+    assert!(game.roster.get(boss).severed.is_none());
+    game.events = events;
+    for _ in 0..12 {
+        game.step(0).unwrap();
+    }
+    assert!(game.cinematic.active);
+    assert_eq!(game.cinematic.sequence, 220);
+    assert!(matches!(
+        game.roster.get(boss).severed.as_ref().map(|p| p.index),
+        Some(4 | 6)
+    ));
+    finish(&mut game);
+}

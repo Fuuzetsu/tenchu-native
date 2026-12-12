@@ -95,6 +95,34 @@ impl Controller<'_, '_> {
             self.actor.pad.update(pad);
             return Ok(());
         }
+        // Scripted bosses can finish a loss scene in the armed stance with
+        // the corpse still targeted, even after the normal alert bits clear.
+        if self.state.ignore_player
+            && self.player.status == ActorState::Dead
+            && !player
+            && !self.actor.scripted
+            && self.actor.health > 0
+            && self.actor.script_kind.unwrap_or(self.actor.kind) & 0xf0 == 0x80
+            && (self.player_target() || self.actor.target.is_none())
+        {
+            self.actor.target = None;
+            self.actor.heard_alert = false;
+            self.actor.pad = Default::default();
+            self.actor.attribute = base & !(ATTR_HIT | ATTR_PUSH);
+            if self.actor.motion.action != MOT_STATE_SHEATHE
+                && (self.attribute & (ATTR_PHASE | ATTR_WEAPON_DRAWN) != 0
+                    || matches!(self.actor.status, ActorState::Attack | ActorState::Engage)
+                    || self.actor.motion.action == MOT_STATE_DRAW)
+            {
+                self.actor.clear_attack(self.ctx, 3)?;
+                self.actor.brain = Default::default();
+                if self.attribute & ATTR_WEAPON_DRAWN == 0 || !self.motion(MOT_STATE_SHEATHE) {
+                    self.actor.equip(self.ctx, false);
+                    self.motion(MOT_NORMAL);
+                }
+            }
+            return Ok(());
+        }
         if self.attribute & ATTR_CUSTOMAI == 0 {
             if player && self.state.alert != 0 {
                 self.state.alert = self.state.alert.wrapping_sub(1).max(0);

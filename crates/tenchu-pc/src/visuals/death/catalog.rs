@@ -62,6 +62,8 @@ pub fn tenchu1(assets: &GameAssets<impl ReadAt>) -> Result<Vec<Clip>> {
             .filter(|r| matches!(r.action, MOT_DEAD | MOT_DEAD_ALT) && r.clip >= 0)
             .map(|r| r.clip),
     );
+    // Hikone survives this knockdown. Bizenya also registers it as MOT_DEAD.
+    wanted.remove(&422);
     let mut found = BTreeMap::new();
     for path in assets
         .archive
@@ -113,6 +115,8 @@ pub fn tenchu2(disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<Vec<Clip
             );
         }
     }
+    // The civilian collapse ends seated on the player rig.
+    wanted.remove(&725);
     let found = motions::collect(disc, wanted.clone())?;
     if let Some(id) = wanted.iter().find(|id| !found.contains_key(id)) {
         return Err(format!("Missing T2 humanoid death motion {id}"));
@@ -143,6 +147,8 @@ mod tests {
         let t2 = tenchu2(&disc).unwrap();
         println!("Humanoid death catalogue: T1={} T2={}", t1.len(), t2.len());
         assert!(t1.len() > 4 && t2.len() > 5);
+        assert!(!t1.iter().any(|c| c.id == 422));
+        assert!(!t2.iter().any(|c| c.id == 725));
         assert!(t1.iter().chain(&t2).all(|clip| clip.duration > 0));
         for hero in 0..2 {
             let game = crate::session::Options {

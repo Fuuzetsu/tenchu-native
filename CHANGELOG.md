@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Preview death animations** can stay open alongside the character gallery.
+  The random pools and previews omit Hikone’s knockdown and a seated T2 pose.
+- **Original HD** applies to the airborne death spray of dismembered characters.
+  T1 wound stars now use the same lighting and blending as regular death stars.
+- In T1 boss fights, optional cuts happen during the real-time death replay.
+  Surviving bosses disengage during live post-death observation. Sheathed
+  weapons stay put during introductions, including Mission 9 against Onikage.
+- Mission 4 now has stage music during post-death observation even if the
+  first fight ends before the stage theme has played.
+
 ## 0.51.0 — 2026-12-12
 
 - **Return from Darkness** replaces Wrath of Heaven as the optional resource

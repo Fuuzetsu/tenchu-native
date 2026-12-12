@@ -196,8 +196,11 @@ pub(super) fn draw(
         camera: rotation(view).transpose(),
         view,
     };
-    if style.blood.hit == crate::settings::BloodStyle::Modern {
-        painter.blood(game, style.alpha, style.gunfire, frame);
+    if style.blood.hit == crate::settings::BloodStyle::Modern
+        || (style.blood.severed_bleeding()
+            && style.blood.severed_style == crate::settings::BloodStyle::Modern)
+    {
+        painter.blood(game, style, frame);
     }
     if style.lightning {
         painter.lightning(game, style.alpha);

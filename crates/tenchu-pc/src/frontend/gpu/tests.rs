@@ -822,3 +822,44 @@ fn game_over_graves_original_and_hd() {
     }
     assert_eq!(state, crate::session::tests::state(&campaign.game));
 }
+
+#[test]
+#[ignore = "requires a GPU; egui prepares both callbacks before painting either preview"]
+fn gallery_and_death_viewer_keep_their_own_images() {
+    let preview = |word| {
+        let mut canvas = Canvas::new(320);
+        canvas.frame = Some(Frame::new(canvas.size, Arc::default()));
+        canvas.sprite(Sprite::new(&image(&[word], [1, 1]), 0.0, 0.0).scale(320.0, 240.0));
+        Arc::new(canvas.frame.take().unwrap())
+    };
+    let gallery = preview(0x001f);
+    let death = preview(0x03e0);
+    let mut capture = Capture::new([640, 240]);
+    let ctx = egui::Context::default();
+    let output = ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(640., 240.),
+            )),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            for (x, callback) in [
+                (0., Paint::DeathPreview(death.clone())),
+                (320., Paint::Models(gallery.clone())),
+            ] {
+                let rect = egui::Rect::from_min_size(egui::pos2(x, 0.), egui::vec2(320., 240.));
+                painter.add(egui_wgpu::Callback::new_paint_callback(rect, callback));
+            }
+        },
+    );
+    let pixels = capture.draw_output(&ctx, output);
+    let center = |x: usize| {
+        let i = (120 * 640 + x) * 4;
+        &pixels[i..i + 3]
+    };
+    assert_eq!(center(160), [0, 255, 0]);
+    assert_eq!(center(480), [255, 0, 0]);
+}

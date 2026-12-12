@@ -107,7 +107,7 @@ impl Preview {
             .library
             .and_then(|l| l.get(if id.is_empty() { &original } else { id }));
         let clip = if let Some(body) = body.filter(|_| external) {
-            body.idle.map(|i| &body.clips[i])
+            body.idle.and_then(|i| body.clips.get(i))
         } else {
             let definition = &state.game.mission.characters[state.game.player().definition];
             definition

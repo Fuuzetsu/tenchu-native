@@ -167,6 +167,8 @@ impl Actor {
         let mut sever = None;
         if self.id == world.player
             && dismemberment.player
+            && !world.replay_death
+            && self.severed.is_none()
             && world.combat.executions.attacker.is_none()
             && !world.combat.executions.death_voice
             && !self.unarmed_death
@@ -289,9 +291,16 @@ impl Actor {
                     {
                         sever = Some(2);
                     }
-                    if self.motion.count == 5 && world.combat.death_sound == Some(self.id) {
-                        world.voice(self, ctx, self.id, 0x38);
+                    let sound = world.combat.death_sound == Some(self.id);
+                    let boss_replay = self.boss_death_replay(world);
+                    if self.motion.count == 5 && (sound || boss_replay) {
+                        if sound {
+                            world.voice(self, ctx, self.id, 0x38);
+                            world.combat.death_sound = None;
+                        }
                         if dismemberment.enabled
+                            && self.severed.is_none()
+                            && (self.kind & 0xf0 != 0x80 || boss_replay)
                             && !self.unarmed_death
                             && !(self.id == world.player && dismemberment.player)
                         {
@@ -323,7 +332,6 @@ impl Actor {
                                 );
                             }
                         }
-                        world.combat.death_sound = None;
                     }
                     gore = Some((1, 100, 0));
                 }

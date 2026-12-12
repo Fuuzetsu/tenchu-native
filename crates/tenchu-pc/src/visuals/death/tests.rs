@@ -382,11 +382,11 @@ pub(in crate::visuals) fn capture(
         Some(models),
         frame,
         crate::render_effects::Style {
-            blood: crate::settings::Blood::modern(),
+            blood: blood.review_style(),
             ..Default::default()
         },
     );
-    geometry.append(blood.geometry(game, models, frame, None, 1.0));
+    geometry.append(blood.geometry(game, models, frame, Some(camera.source_view()), 1.0));
     let effects = review.renderer.upload_effects(geometry);
     review
         .capture(

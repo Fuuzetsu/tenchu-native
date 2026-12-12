@@ -180,7 +180,7 @@ impl Default for Intelligence {
 }
 
 impl Intelligence {
-    pub(crate) fn clear_execution_alert(&mut self) {
+    pub(crate) fn clear_death_alert(&mut self) {
         self.alert = 0;
         self.strain = i32::MAX;
         self.player_strain = i32::MAX;

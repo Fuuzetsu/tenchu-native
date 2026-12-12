@@ -60,6 +60,25 @@ impl From<&Settings> for Style {
 }
 
 impl Style {
+    pub(super) fn for_gore(
+        mut self,
+        game: &tenchu_core::game::Game,
+        source: Option<tenchu_core::scene::ModelId>,
+    ) -> Self {
+        if let Some(model) = source
+            && self.blood.severed_bleeding()
+            && game
+                .roster
+                .actors
+                .iter()
+                .flatten()
+                .any(|actor| actor.severed.is_some() && actor.parts.contains(&model))
+        {
+            self.blood.hit = self.blood.severed_style;
+        }
+        self
+    }
+
     fn blood_style(self, graphic: &Graphic, color: [u8; 3]) -> Option<BloodStyle> {
         match graphic {
             Graphic::TimedBlood { .. } => Some(self.blood.ground),

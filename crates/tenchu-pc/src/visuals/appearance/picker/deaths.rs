@@ -135,6 +135,9 @@ impl Viewer {
         let width = ui.available_width().min(480.0);
         let (rect, _) =
             ui.allocate_exact_size(egui::vec2(width, width * 0.7), egui::Sense::hover());
+        if !rect.is_positive() || !ui.is_rect_visible(rect) {
+            return;
+        }
         ui.painter()
             .rect_filled(rect, 6.0, egui::Color32::from_rgb(16, 24, 30));
         match self.preview.as_mut().unwrap() {
@@ -146,7 +149,7 @@ impl Viewer {
                 preview.paint(&mut frame, rect, rect.min, self.frame / 30.0, state.game);
                 ui.painter().add(egui_wgpu::Callback::new_paint_callback(
                     rect,
-                    gpu::Paint::Models(Arc::new(frame)),
+                    gpu::Paint::DeathPreview(Arc::new(frame)),
                 ));
             }
             Err(error) => {

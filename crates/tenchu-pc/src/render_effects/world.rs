@@ -168,7 +168,11 @@ pub(super) fn sprites(
         view,
         style,
         crate::visuals::death::blood::billboards(&game.effects, frame)
-            .filter(|sprite| !style.replaces(&sprite.graphic, sprite.color))
+            .filter(|sprite| {
+                !style
+                    .for_gore(game, sprite.gore_source)
+                    .replaces(&sprite.graphic, sprite.color)
+            })
             .filter(|sprite| {
                 !style.blood.water()
                     || !crate::visuals::blood::water::replaces_water_sprite(game, models, sprite)
@@ -217,7 +221,12 @@ pub(super) fn billboards<'a>(
                 | render_mesh::UNLIT
                 | flags(&sprite.graphic, sprite.color);
         }
-        let blend = style.present(&sprite.graphic, sprite.color, &mut vertices, blend);
+        let blend = style.for_gore(game, sprite.gore_source).present(
+            &sprite.graphic,
+            sprite.color,
+            &mut vertices,
+            blend,
+        );
         if let Graphic::TimedBlood { started, ticks, .. } = sprite.graphic {
             for vertex in &mut vertices {
                 vertex.flags |= render_mesh::ALPHA;

@@ -310,6 +310,68 @@ pub(crate) mod tests {
     pub(crate) mod audio;
 
     #[test]
+    #[ignore = "requires TENCHU_DISC; actual Mission 9 encounter, movement, guard and dialogue commands"]
+    fn onikage_intro_keeps_heroes_sheathed() {
+        let assets =
+            crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+        for character in 0..2 {
+            let mut game = crate::session::Options {
+                mission: 9,
+                character,
+                ..Default::default()
+            }
+            .load(&assets)
+            .unwrap();
+            configure(
+                &mut game,
+                &assets,
+                Settings {
+                    enabled: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            game.step(0).unwrap();
+            game.roster
+                .get_mut(game.player_id)
+                .sheathing
+                .as_mut()
+                .unwrap()
+                .input(true);
+            for _ in 0..90 {
+                game.step(0).unwrap();
+            }
+            assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+            let mounts = game
+                .player()
+                .weapons
+                .each_ref()
+                .map(|w| w.as_ref().map(|w| w.model));
+            game.teleport_player(tenchu_core::math::Position::new(0, -18000, 0), false)
+                .unwrap();
+            game.step(0).unwrap();
+            assert!(game.cinematic.active);
+            assert_eq!(game.cinematic.sequence, 10);
+            while game.cinematic.active {
+                assert_eq!(
+                    game.player().attribute & ATTR_WEAPON_DRAWN,
+                    0,
+                    "frame {}",
+                    game.cinematic.elapsed
+                );
+                assert_eq!(
+                    game.player()
+                        .weapons
+                        .each_ref()
+                        .map(|w| w.as_ref().map(|w| w.model)),
+                    mounts
+                );
+                game.step(0).unwrap();
+            }
+        }
+    }
+
+    #[test]
     #[ignore = "requires TENCHU_DISC; saved unarmed controls must start from the browser boot cache without background pages"]
     fn cached_boot_can_configure_both_heroes_before_background_downloads() {
         use std::{

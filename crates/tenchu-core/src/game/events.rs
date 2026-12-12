@@ -112,6 +112,40 @@ fn triggered(
 }
 
 impl Game {
+    // The loss event restarts MOT_DEAD after the first 30 frames. Only roll
+    // the optional effect during that replay, leaving ordinary deaths alone.
+    pub(super) fn replays_player_death(&self) -> bool {
+        if !self.events.enabled
+            || self.coop.is_some()
+            || self.cinematic.active
+            || self.events.slots.iter().all(Option::is_none)
+        {
+            return false;
+        }
+        let scripts = &self.mission.scripts;
+        let mut loss = Events::default();
+        for id in [2, 3] {
+            loss.update(0, id, &scripts.events, &self.roster, self.player_id);
+            let Some(slot) = loss.slots[0] else { continue };
+            let event = &scripts.events[slot.event];
+            if event.sequence != 255
+                && triggered(
+                    event,
+                    self.roster.get(slot.target),
+                    self.player(),
+                    self.events.time,
+                )
+                && scripts
+                    .cutscenes
+                    .sequence(i16::from(event.sequence))
+                    .is_some()
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn death_wait_ticks(&self) -> Option<u32> {
         let player = self.player();
         if self.events.outcome != Outcome::Running || self.cinematic.active || player.health != 0 {
@@ -147,6 +181,7 @@ impl Game {
         let halt = std::mem::replace(&mut self.intelligence.action_halt, crate::ai::Halt::Running);
         let ignore_player = std::mem::replace(&mut self.intelligence.ignore_player, true);
         let result = self.step(0);
+        self.intelligence.clear_death_alert();
         self.events.enabled = events;
         self.intelligence.action_halt = halt;
         self.intelligence.ignore_player = ignore_player;

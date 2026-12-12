@@ -145,6 +145,7 @@ fn create_renderer(device: &wgpu::Device, format: wgpu::TextureFormat) -> Render
 pub enum Paint {
     Frontend(Arc<Frame>),
     Models(Arc<Frame>),
+    DeathPreview(Arc<Frame>),
 }
 
 #[derive(Default)]
@@ -155,6 +156,7 @@ impl Paint {
         match self {
             Self::Frontend(frame) => (0, frame),
             Self::Models(frame) => (1, frame),
+            Self::DeathPreview(frame) => (2, frame),
         }
     }
 }

@@ -1220,15 +1220,17 @@ Existing presets keep their chosen blood styles; select Original HD per category
 
 **Alternate player deaths** on Player model sets a 0–100% chance for the next
 ordinary player death. **Death animation source** selects Tenchu 1, Tenchu 2,
-or Both. These pools include all compatible humanoid death clips, including
-bosses and execution victims; a victim's pose plays without its paired attacker.
+or Both. These pools use ordinary humanoid deaths. The gallery and random pool
+exclude boss-only poses, executions, Hikone’s knockdown and a seated T2 collapse.
 Actual drowning, falling and enemy execution sequences retain their own logic.
 Open/import the source disc to make its animations available. The choice survives
-T1 cutscene replays and savestates; severed heads and arms stay detached in both
-games' cutscenes. The default chance is 0%, and simulation RNG/timing is unchanged.
+T1 cutscene replays and savestates. When a T1 boss scene replays the death,
+the optional cut happens in the replay. Scripted defeats where the boss
+survives are excluded. Native T2 retains its own timing. The default chance is 0%, and simulation RNG/timing is unchanged.
 
 Severed wound bleeding now includes pulsing stars at the stump. Its existing
-style, strength and duration controls govern stars and jets together. Maximum
+style, strength and duration controls govern stars and jets together. In T1
+the severed style also applies to that actor’s airborne death spray. Maximum
 amount/strength settings allow up to 512 cosmetic droplets; normal settings keep
 the 128-droplet budget. Modern High/Ultra and Showcase retain their existing blood
 choices, and the dismemberment demo includes the stump effect.

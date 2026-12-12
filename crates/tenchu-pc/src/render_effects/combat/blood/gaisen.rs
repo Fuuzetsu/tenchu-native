@@ -7,13 +7,12 @@ impl Painter<'_> {
     pub(in crate::render_effects::combat) fn blood(
         &mut self,
         game: &Game,
-        alpha: f32,
-        gunfire: bool,
+        style: crate::render_effects::Style,
         frame: Option<&crate::visuals::interpolation::Frame>,
     ) {
         for (slot, effect) in crate::visuals::death::blood::slots(&game.effects, frame).enumerate()
         {
-            if gunfire
+            if style.gunfire
                 && game.effects.gun_sources[..game.effects.active_slots().len()]
                     .get(slot)
                     .is_some_and(Option::is_some)
@@ -32,9 +31,13 @@ impl Painter<'_> {
                 }
                 _ => continue,
             };
+            let source = crate::visuals::death::blood::gore_source(&game.effects, frame, slot);
+            if style.for_gore(game, source).blood.hit != crate::settings::BloodStyle::Modern {
+                continue;
+            }
             let velocity = Vec3::from(velocity.map(f32::from));
             let position = Vec3::from(position.map(|n| n as f32).to_array())
-                - velocity * (1.0 - alpha.clamp(0.0, 1.0));
+                - velocity * (1.0 - style.alpha.clamp(0.0, 1.0));
             super::Drop {
                 position,
                 velocity,

@@ -1,5 +1,25 @@
 # Source provenance
 
+## Death replays and observation (2026-12-13)
+
+The owned Gaisen MAIN character registrations give both Hikone (0x8d) and
+Bizenya (0x94) clip 422. STAGE11's health threshold and the discussion in
+`../tenchu-decomp-glitch-research/tools/tenchu-sim/src/scenario.rs` distinguish
+Hikone's knockdown from a completed kill. See also the HIKONE CAD notes in
+`../tenchu-decomp/docs/psx-sym.md`. The existing AMD reader (compare
+`../tenchu-viewer/src/motion.rs`) and preview fixture were used to check both
+heroes. T2 JP civilian kinds 61, 65, 67 and 6b (hex) register the seated 725
+pose at action b00. Only optional presentation catalogues omit these clips.
+
+Owned STAGE1, STAGE7 and STAGE10 scripts cover Hanbe's victory/loss scenes,
+Onikage's Mission 9 entrance and the opening Mission 4 boss fight. Gaisen
+ESD 2/3 use live target and player bounds before replaying MOT_DEAD. The
+optional dismemberment timing and post-death boss withdrawal are port
+extensions. T1 stars follow the existing Effects::gore_at Impact(2) sprite
+and additive draw mode. Music rows follow `../tenchu-decomp/src/main.exe/music.h`.
+Mission 4 starts on 111 before 126, so observation can need the stage row
+without a preceding request for it. No disc data or screenshots are bundled.
+
 ## Xbox Return from Darkness resource import (2026-12-12)
 
 The source is the privately supplied Xbox game partition with XBE title ID

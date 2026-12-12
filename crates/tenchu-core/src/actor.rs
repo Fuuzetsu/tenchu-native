@@ -72,6 +72,7 @@ impl Context<'_> {
 }
 
 pub struct ActionContext<'a> {
+    pub replay_death: bool,
     pub walking: Option<crate::game::walking::State>,
     pub items: &'a mut crate::items::Items,
     pub roster: &'a mut crate::roster::Roster,
@@ -610,7 +611,11 @@ impl Actor {
             .and_then(|kind| ctx.mission.characters.iter().position(|c| c.kind == kind))
             .unwrap_or(self.definition);
         let entered = self.enter_definition(ctx, definition, action, true, None);
-        if entered && self.sheathing.is_some() && self.health > 0 {
+        if entered
+            && self.sheathing.is_some()
+            && self.health > 0
+            && State::from_motion(action) == State::Attack
+        {
             self.equip(ctx, true);
         }
         entered

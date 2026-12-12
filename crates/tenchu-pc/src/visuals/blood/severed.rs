@@ -165,17 +165,20 @@ impl Blood {
         }
     }
 
-    pub(super) fn append_stars(
+    pub(crate) fn append_stars(
         &self,
-        camera: Mat3,
+        camera: Matrix,
         alpha: f32,
         image: tenchu_assets::texture::Image,
-        vertices: &mut Vec<Vertex>,
+        blend: u8,
+        geometry: &mut Geometry,
     ) {
         let style = self.settings.severed_style;
-        if style == BloodStyle::Off {
+        if style == BloodStyle::Off || self.stars.is_empty() {
             return;
         }
+        let camera = rotation(camera).transpose();
+        let start = geometry.vertices.len() as u32;
         for star in self.stars.values() {
             let pulse = 1.0 - f32::from(star.phase % 12) / 12.0;
             let radius = star.radius * (0.35 + 0.65 * pulse);
@@ -194,23 +197,23 @@ impl Blood {
                 points.map(|p| p.to_array()),
                 [[1.0; 3]; 4],
                 Some(image),
-                0,
+                blend,
             );
             for vertex in &mut sprite {
-                vertex.flags = render_mesh::TEXTURED
-                    | render_mesh::ALPHA
-                    | render_mesh::FOG
+                vertex.flags = (vertex.flags & !render_mesh::SCREEN)
+                    | render_mesh::UNLIT
                     | render_mesh::DOUBLE_SIDED
-                    | render_mesh::STAIN
-                    | if style == BloodStyle::Original {
-                        0
-                    } else {
-                        render_mesh::BLOOD_HD
-                    };
-                vertex.opacity = 1.0;
+                    | render_mesh::STAIN;
+                if style != BloodStyle::Original {
+                    vertex.flags |= render_mesh::BLOOD_HD;
+                }
             }
-            vertices.extend(sprite);
+            geometry.vertices.extend(sprite);
         }
+        geometry.batches.push(Batch {
+            blend,
+            range: start..geometry.vertices.len() as u32,
+        });
     }
 }
 
@@ -339,13 +342,22 @@ mod tests {
                                 severed_style: style,
                                 ..settings
                             });
-                            let mut vertices = Vec::new();
-                            styled.append_stars(Mat3::IDENTITY, 1.0, image, &mut vertices);
+                            let mut geometry = Geometry {
+                                vertices: Vec::new(),
+                                batches: Vec::new(),
+                            };
+                            styled.append_stars(Matrix::default(), 1.0, image, 2, &mut geometry);
+                            let vertices = geometry.vertices;
                             assert_eq!(vertices.is_empty(), style == BloodStyle::Off);
                             for vertex in &vertices {
                                 assert_eq!(
                                     vertex.color, [1.0; 3],
                                     "source blood texture must retain its shade"
+                                );
+                                assert_ne!(vertex.flags & render_mesh::TRANSLUCENT, 0);
+                                assert_eq!(
+                                    vertex.flags & (render_mesh::ALPHA | render_mesh::FOG),
+                                    0
                                 );
                                 assert_eq!(vertex.page, u32::from(image.page));
                                 assert_eq!(vertex.palette, u32::from(image.palette));

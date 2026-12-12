@@ -36,6 +36,7 @@ impl Game {
                 drawing: &mut self.drawing,
             },
             &mut crate::actor::ActionContext {
+                replay_death: false,
                 walking: self.walking,
                 items: &mut self.items,
                 roster: &mut self.roster,

@@ -326,3 +326,69 @@ fn tenchu2_music_uses_its_disc_and_survives_playback_transitions() {
     );
     wait(&mut audio);
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; Mission 4 starts with boss music before its first stage cue"]
+fn mission_four_boss_music_handoff() {
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap()).unwrap();
+    for player_dies in [false, true] {
+        let (mut audio, commands) = recording(disc.as_ref(), &assets);
+        let mut game = crate::session::Options {
+            mission: 4,
+            ..Default::default()
+        }
+        .load(&assets)
+        .unwrap();
+        audio.screen(&Screen::Playing);
+        let step = |game: &mut tenchu_core::game::Game, audio: &mut Audio| {
+            game.step(0).unwrap();
+            audio.tick(game, None, Default::default(), []).unwrap();
+        };
+        step(&mut game, &mut audio);
+        while game.cinematic.active {
+            step(&mut game, &mut audio);
+        }
+        step(&mut game, &mut audio);
+        assert_eq!(
+            audio.current_track,
+            audio.catalog.event(111).cloned().map(Source::Disc)
+        );
+        let id = if player_dies {
+            game.player_id
+        } else {
+            game.roster.find(0x8c).unwrap()
+        };
+        let victim = game.roster.get_mut(id);
+        victim.health = 0;
+        victim.status = State::Dead;
+        victim.motion.change(
+            MOT_DEAD,
+            &game.mission.characters[victim.definition].motions,
+            &game.mission.common_motions,
+            &game.mission.clips,
+        );
+        for _ in 0..4000 {
+            step(&mut game, &mut audio);
+            if player_dies && game.death_wait_ticks() == Some(1) {
+                audio.screen(&Screen::DeathHold { retry_seed: 0 });
+                break;
+            }
+            if !player_dies && game.music.contains(&Some(126)) {
+                break;
+            }
+        }
+        let stage = audio.catalog.event(126).cloned().map(Source::Disc);
+        assert_eq!(audio.current_track, stage, "player died {player_dies}");
+        let end = Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            audio.poll();
+            if commands.try_iter().any(|c| matches!(c, Command::Music(Some(clip),true) if clip.frames.iter().any(|frame| *frame != [0,0]))) {break;}
+            assert!(
+                Instant::now() < end,
+                "Mission 4 stage audio did not reach the mixer"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+}

@@ -320,7 +320,7 @@ impl Game {
                 .playing(&self.roster, self.player().root_model)
         {
             // The paired victim has no collision body, so its AI no longer resets KI.
-            self.intelligence.clear_execution_alert();
+            self.intelligence.clear_death_alert();
         }
         self.advance_coop_cameras()?;
         self.update_actors(input)?;
@@ -331,7 +331,7 @@ impl Game {
                 .executions
                 .playing(&self.roster, self.player().root_model)
         {
-            self.intelligence.clear_execution_alert();
+            self.intelligence.clear_death_alert();
         }
         for slot in 0..self.player_count() {
             self.select_coop_player(slot)?;
@@ -523,6 +523,11 @@ impl Game {
                 input
             };
             if self.roster.get(id).attribute & crate::ids::ATTR_SUSPEND == 0 {
+                let replay_death = id == self.player_id
+                    && self.combat.dismemberment.player
+                    && self.player().status == ActorState::Dead
+                    && self.player().motion.count == 5
+                    && self.replays_player_death();
                 let execution_active = self
                     .combat
                     .executions
@@ -600,6 +605,7 @@ impl Game {
                             actor.corpse(
                                 &mut context,
                                 &mut crate::actor::ActionContext {
+                                    replay_death,
                                     items: &mut self.items,
                                     roster: &mut self.roster,
                                     intelligence: &mut self.intelligence,
@@ -620,6 +626,7 @@ impl Game {
                         &self.commands,
                         center,
                         &mut crate::actor::ActionContext {
+                            replay_death,
                             items: &mut self.items,
                             roster: &mut self.roster,
                             intelligence: &mut self.intelligence,

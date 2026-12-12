@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.51.0 — 2026-12-12
+
 - **Return from Darkness** replaces Wrath of Heaven as the optional resource
   disc. Connect your Xbox game-partition ISO in **F6 → Connect another disc…**
   or the Android launcher. Old PS2 connections can be removed in **Manage discs…**.

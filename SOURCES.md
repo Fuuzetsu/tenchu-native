@@ -5453,3 +5453,19 @@ IK solvers, physics, skill unlocks, multi-hit specials, paired grapples or
 execution controllers are claimed. Source voices remain explicitly assignable
 through the disc audio browser. The 34 source clips produce three independent
 style entries; three directional variants per hero reuse those tracks.
+
+### WoH separate character parts (0.48.1)
+
+Close-up showcase capture exposed missing faces/hands and Ayame's hair in the
+primary-body-only import. USA SLUS-20397 loader 263e50 assigns the four KMDs
+body detail levels, hair 14/18, accessory 20, and KMDp upper/lower face and hands.
+The part selector 2dec20 chooses 28/4c/70/94 for detail zero and b8/dc/100/124
+for detail one; renderer 264f70 uses the main body's joint matrices for these
+parts. KMDp VIF 7c/8000 batches store float positions/normals, a rigid joint
+index and a texture index; they reuse the restart-aware 7d/8079 strips. The
+importer now includes the neutral shape of each available part, with the
+source hair-detail fallback. Expression morphing remains outside the adapter.
+Owned-disc coverage checks every package and complete triangle inventories for
+Rikimaru, Ayame, Tesshu and a detail-one guard; synthetic packets cover float
+coordinates, joint attachment, strip winding and malformed/truncated data.
+Before/after captures remain outside Git under private/woh-video.

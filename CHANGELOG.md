@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restore missing Wrath of Heaven faces, hands, hair and accessories in the
+  model gallery and both game engines. Import the separate neutral facial and
+  hand meshes alongside each body's matching detail level.
+
 ## 0.48.0 — 2026-12-12
 
 - Restrict alternate player deaths to ordinary humanoid combat deaths: 8 from

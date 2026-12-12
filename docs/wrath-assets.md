@@ -15,6 +15,9 @@ bosses, guards, civilians, alternate outfits, animals and special/scenery parts.
 The latter are labelled as such; they keep their unusual proportions on the
 host animation rig. Appearances work in ordinary T1/T2 stages as well as the
 imported scenery. Choose the original model to return to the host appearance.
+Separate face, hand, hair and accessory meshes are included. Facial expressions
+and finger poses use their neutral source shape; WoH's expression controller
+is not imported.
 
 The ISO path is remembered. `TENCHU_WOH_DISC` can supply it for development,
 and `TENCHU_WOH_CONFIG` can select a separate preferences file. Keep the ISO

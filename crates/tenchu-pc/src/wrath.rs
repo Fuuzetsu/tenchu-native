@@ -58,6 +58,19 @@ mod tests {
         let disc = crate::source::open_disc(path.as_ref()).unwrap();
         let characters = tenchu_assets::wrath::characters::load(&disc).unwrap();
         assert_eq!(characters.len(), 89);
+        for (offset, triangles) in [
+            (0, 3698),
+            (0x5648d0, 5573),
+            (0x9c3f90, 4621),
+            (0x2272320, 2640),
+        ] {
+            let character = characters.iter().find(|c| c.offset == offset).unwrap();
+            assert_eq!(
+                character.mesh.triangles.len(),
+                triangles,
+                "missing body/face/hair/hand parts at {offset:x}"
+            );
+        }
         let mut winding = [0; 2];
         for c in characters.iter().filter(|c| c.offset == 0) {
             for t in &c.mesh.triangles {

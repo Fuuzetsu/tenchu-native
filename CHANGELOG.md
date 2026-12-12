@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restore the three lines of the Game Over poem for both T1 characters in
+  English, Japanese, French and Italian, with original and HD backgrounds.
+
 ## 0.49.0 — 2026-12-12
 
 - Host T1 multiplayer from desktop or Android and invite friends by code

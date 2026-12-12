@@ -1,24 +1,30 @@
 use super::*;
-use raster::Sprite;
+use raster::{Blend, Sprite};
 
-fn first(assets: &GameAssets<DiscSource>, path: &str) -> Result<Image> {
-    let archive = assets.asset(path)?;
-    Image::parse(tenchu_assets::model::arc_entry(&archive, 0)?)
+pub(super) struct GameOver {
+    pub(super) graves: [[Image; 4]; 2],
+    title: Image,
 }
 
-pub(super) fn backgrounds(assets: &GameAssets<DiscSource>) -> Result<[Image; 2]> {
-    // Entry zero is identical in every localized Gov_* archive.
-    Ok([
-        first(assets, "DEMO/GOVER_R.ARC")?,
-        first(assets, "DEMO/GOVER_A.ARC")?,
-    ])
-}
+impl GameOver {
+    pub(super) fn load(assets: &GameAssets<DiscSource>, language: Language) -> Result<Self> {
+        let suffix = language_suffix(language);
+        let grave = |hero: char| -> Result<[Image; 4]> {
+            let path = format!("DEMO/GOV_{suffix}_{hero}.ARC");
+            Image::archive(&assets.asset(&path)?)?
+                .try_into()
+                .map_err(|_| format!("{path}: expected a grave and three poem lines"))
+        };
+        let titles = assets.asset(&format!("DEMO/GOV_{suffix}.ARC"))?;
+        Ok(Self {
+            graves: [grave('r')?, grave('a')?],
+            title: Image::parse(tenchu_assets::model::arc_entry(&titles, 0)?)?,
+        })
+    }
 
-pub(super) fn title(assets: &GameAssets<DiscSource>, language: Language) -> Result<Image> {
-    first(
-        assets,
-        &format!("DEMO/GOV_{}.ARC", language_suffix(language)),
-    )
+    pub(super) fn images(&self) -> impl Iterator<Item = &Image> {
+        self.graves.iter().flatten().chain([&self.title])
+    }
 }
 
 impl Frontend {
@@ -28,10 +34,10 @@ impl Frontend {
 
     pub(super) fn paint_game_over(&mut self, campaign: &Campaign) {
         let hero = usize::from(campaign.options.character != 0);
-        self.canvas
-            .sprite(Sprite::new(&self.game_over_backgrounds[hero], 0.0, 0.0));
+        let grave = &self.game_over.graves[hero];
+        self.canvas.sprite(Sprite::new(&grave[0], 0.0, 0.0));
         self.canvas.label(
-            Sprite::new(&self.game_over_title, 0.0, -40.0),
+            Sprite::new(&self.game_over.title, 0.0, -40.0).blend(Blend::Add),
             match self.language {
                 Language::English => "GAME OVER",
                 Language::French => "PARTIE TERMINÉE",
@@ -40,5 +46,10 @@ impl Frontend {
             },
             egui::Color32::from_rgb(230, 220, 208),
         );
+        // Retail's fully revealed (skip) frame, with our existing retry controls.
+        for (line, y) in grave[1..].iter().zip([0.0, 20.0, 40.0]) {
+            self.canvas
+                .sprite(Sprite::new(line, 0.0, y).blend(Blend::Add));
+        }
     }
 }

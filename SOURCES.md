@@ -63,6 +63,15 @@ existing SoundEx vertical-distance subtraction at i32::MIN. It now explicitly
 wraps, preserving release arithmetic; the SEMNG.C/PlaySE oracle includes that
 edge instead of letting debug builds panic.
 
+## T1 Game Over poems (2026-12-12)
+
+Both decomp trees' `src/main.exe/game_over_screen_.c` and `images.h` select
+`DEMO/GOV_<language>_<r/a>.ARC` entry 0 for the grave and entries 1–3 for the
+additively blended poem at centered y offsets 0, 20 and 40. The localized
+title is entry 0 of `GOV_<language>.ARC`. Read these TIMs from the player's
+disc at startup and language changes. Use the fully revealed skip frame with
+the port's immediate retry/menu actions. No transcription or bundled text.
+
 ## T1 game-over grave backgrounds (2026-12-11)
 
 `../tenchu-decomp/src/main.exe/game_over_screen_.c` selects `Gov_<language>_<r/a>.ARC`

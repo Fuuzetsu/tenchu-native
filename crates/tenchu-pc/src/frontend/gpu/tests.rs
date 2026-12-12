@@ -696,7 +696,7 @@ fn original_pages_keep_their_layout_and_gameplay_state_with_gpu_presentation() {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC, HD artwork and GPU; both grave backgrounds, source raster parity, localized titles and modern text"]
+#[ignore = "requires TENCHU_DISC, HD artwork and GPU; both grave backgrounds, source raster parity, localized titles, poems and modern text"]
 fn game_over_graves_original_and_hd() {
     use crate::{
         campaign::{Campaign, Screen},
@@ -716,9 +716,7 @@ fn game_over_graves_original_and_hd() {
     let mut interfaces = [[640, 480], [1280, 720], [360, 740]].map(Capture::new);
     for hero in 0..2 {
         campaign.options.character = hero;
-        let id = draw::identity(&draw::pixels(
-            &frontend.game_over_backgrounds[hero as usize],
-        ));
+        let id = draw::identity(&draw::pixels(&frontend.game_over.graves[hero as usize][0]));
         assert!(frontend.artwork.contains_key(&id), "Missing HD grave {id}");
         for language in [
             Language::English,
@@ -734,6 +732,19 @@ fn game_over_graves_original_and_hd() {
             frontend.canvas.frame = None;
             frontend.paint(&campaign);
             let original = frontend.canvas.pixels.clone();
+            let mut background = crate::frontend::raster::Canvas::new(320);
+            background.sprite(crate::frontend::raster::Sprite::new(
+                &frontend.game_over.graves[hero as usize][0],
+                0.0,
+                0.0,
+            ));
+            for y in [120, 140, 160] {
+                let band = (y - 8) * 320 * 4..(y + 8) * 320 * 4;
+                assert!(
+                    original[band.clone()] != background.pixels[band],
+                    "missing poem line at {y} for {hero}/{language:?}"
+                );
+            }
             frontend.canvas.frame = Some(Frame::new(frontend.canvas.size, Arc::default()));
             frontend.paint(&campaign);
             let pixels = small.draw(frontend.canvas.frame.take().unwrap());

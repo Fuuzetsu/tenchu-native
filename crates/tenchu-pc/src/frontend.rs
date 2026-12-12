@@ -118,8 +118,7 @@ pub struct Frontend {
     mission_images: Vec<Image>,
     option_images: Vec<Image>,
     result_background: Image,
-    game_over_backgrounds: [Image; 2],
-    game_over_title: Image,
+    game_over: game_over::GameOver,
     result_numbers: Image,
     result_ranks: Vec<Image>,
     mission_art: preparation::Artwork,
@@ -212,8 +211,7 @@ impl Frontend {
             result_background: Image::parse(
                 &assets.asset(&format!("DEMO/RS_E_{}.TIM", result_suffix(language)))?,
             )?,
-            game_over_backgrounds: game_over::backgrounds(assets)?,
-            game_over_title: game_over::title(assets, language)?,
+            game_over: game_over::GameOver::load(assets, language)?,
             result_numbers: Image::parse(&assets.asset("DEMO/NUMBER.TIM")?)?,
             result_ranks: archive(&format!("DEMO/RANKS_{suffix}.ARC"))?,
             mission_art: preparation::Artwork::load(assets, campaign, language)?,
@@ -294,7 +292,7 @@ impl Frontend {
             Image::archive(&assets.asset(&format!("DEMO/SCORE/SELSTG_{suffix}.ARC"))?)?;
         self.result_background =
             Image::parse(&assets.asset(&format!("DEMO/RS_E_{}.TIM", result_suffix(language)))?)?;
-        self.game_over_title = game_over::title(assets, language)?;
+        self.game_over = game_over::GameOver::load(assets, language)?;
         self.result_ranks = Image::archive(&assets.asset(&format!("DEMO/RANKS_{suffix}.ARC"))?)?;
         self.mission_art.localized(assets, language)?;
         self.language = language;
@@ -317,12 +315,8 @@ impl Frontend {
             .chain(&self.mission_images)
             .chain(&self.option_images)
             .chain(&self.result_ranks)
-            .chain([
-                &self.result_background,
-                &self.result_numbers,
-                &self.game_over_title,
-            ])
-            .chain(&self.game_over_backgrounds)
+            .chain([&self.result_background, &self.result_numbers])
+            .chain(self.game_over.images())
             .chain(self.mission_art.images())
             .chain(
                 self.briefing

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.48.0 — 2026-12-12
+
 - Restrict alternate player deaths to ordinary humanoid combat deaths: 8 from
   T1 and 10 from T2. Exclude animals, special bosses, execution victims and
   zero-length placeholder poses. Preview the choices in Player model settings

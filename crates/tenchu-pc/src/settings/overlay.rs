@@ -891,7 +891,8 @@ mod tests {
     #[test]
     fn portrait_experiment_toggles_fit_without_oversized_rows() {
         let ctx = phone_context();
-        let settings = Settings::default();
+        let mut settings = Settings::default();
+        settings.experiment.remember_items = true;
         let debug = Debug::default();
         let mut menu = Menu {
             open: true,

@@ -309,9 +309,11 @@ idle/patrol behavior and suppresses player/corpse alerts. Already committed atta
 projectiles and traps can still hurt; use God mode for protection. Scripted
 sequences and combat against other actors remain active. Sight distance resets
 on a new area. **Remember Experiment toggles** keeps Never noticed, God mode,
-armour, click tools and edited equipment quantities across
-areas and retries. Native T2 keeps its own item choices and consumes finite
-items even at 255. Previous detection penalties remain. Sight overlays show
+armour and click tools across areas and retries. **Remember item counts**
+restores edited quantities separately each time an area loads. Native T2
+keeps its own item choices and normally consumes finite items even at 255.
+Turn off **Reduce counts on use** to hold edited counts at their saved values
+during play. Previous detection penalties remain. Sight overlays show
 the effective range and query result, with ignored-player cones dimmed. Diagnostic
 reports include the active values.
 

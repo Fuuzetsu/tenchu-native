@@ -164,7 +164,7 @@ impl Application {
             || self.settings.corpse_dragging
             || self.settings.sight_percent != 100
             || self.settings.model_moveset
-            || self.settings.experiment.remember
+            || self.settings.experiment.persistent()
             || game.player().invulnerable
             || game.intelligence.ignore_player
             || self.debug.speed != 100

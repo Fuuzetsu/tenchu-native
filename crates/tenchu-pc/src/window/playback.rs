@@ -46,6 +46,12 @@ impl Application {
         } else {
             self.recent_inputs.record(&self.campaign.game, buttons);
             self.record_input(buttons);
+            self.campaign.game.fixed_items = if self.demo.is_none() && self.benchmarks.run.is_none()
+            {
+                self.settings.experiment.fixed_items()
+            } else {
+                None
+            };
             self.campaign.tick(buttons)
         };
         if let Err(error) = result {

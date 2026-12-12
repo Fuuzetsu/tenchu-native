@@ -24,7 +24,7 @@ impl Application {
             return Err(reason.into());
         }
         if item.reset_setting(&mut self.settings) {
-            if item == Item::RememberExperiment {
+            if matches!(item, Item::RememberExperiment | Item::RememberItems) {
                 self.capture_experiment(item, true);
             }
             if item == Item::CircleAction {

@@ -517,7 +517,7 @@ impl Application {
             && matches!(action, Action::Confirm)
             && !self.campaign.quick_launcher;
         let start = if self.recording_directory.is_some()
-            && !self.settings.experiment.remember
+            && !self.settings.experiment.persistent()
             && self.debug.sight_percent == 100
             && !self.settings.keep_enemies_active
             && !self.settings.independent_attacks
@@ -579,7 +579,7 @@ impl Application {
                 } else if reload
                     && self.campaign.playing()
                     && self.recording_directory.is_some()
-                    && (self.settings.experiment.remember
+                    && (self.settings.experiment.persistent()
                         || self.debug.sight_percent != 100
                         || self.settings.keep_enemies_active
                         || self.settings.independent_attacks

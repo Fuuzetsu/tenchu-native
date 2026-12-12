@@ -53,6 +53,8 @@ pub struct Game {
     pub random: Random,
     pub effects: Effects,
     pub items: crate::items::Items,
+    #[serde(skip)]
+    pub fixed_items: Option<[Option<u8>; 19]>,
     pub misc: crate::misc::Misc,
     pub hud: crate::hud::Hud,
     pub tick: u64,
@@ -149,6 +151,7 @@ impl Game {
             random,
             effects,
             items,
+            fixed_items: None,
             misc,
             hud: crate::hud::Hud::new(executable)?,
             roster,
@@ -394,6 +397,10 @@ impl Game {
                 self.player_id,
                 self.clock,
             )?;
+            // Restore fixed quantities before the HUD reads counts and selects the next item.
+            if let Some(counts) = self.fixed_items {
+                self.set_inventory_counts(&counts);
+            }
         }
         for slot in 0..self.player_count() {
             self.select_coop_player(slot)?;

@@ -15,6 +15,7 @@ impl Game {
             random,
             effects,
             items,
+            fixed_items: _,
             misc,
             hud,
             tick,

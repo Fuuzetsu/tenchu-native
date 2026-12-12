@@ -1148,18 +1148,23 @@ uses in T1. Native T2 still consumes items at 255. **Give all equipment**
 supplies the grappling hook and ten of each other item. **Clear equipment**
 empties your inventory. Active items keep their timers.
 
-By default these changes last for the current mission. Turn on **Remember
-Experiment toggles** to keep the switches and your edited quantities across
-missions, area changes, retries and restarts. This includes F1 changes made
-earlier in the current stage. T1 and native T2 keep separate item lists.
-Each new stage starts with its own loadout, then applies the counts you set.
-Using or picking up an item leaves its saved count alone.
+By default these changes last for the current mission. **Remember Experiment
+toggles** keeps armour, God mode, Never noticed and click tools across missions
+and restarts. **Remember item counts** separately saves the quantities you
+edit here, including edits made earlier in the current stage. T1 and native
+T2 keep separate lists. Each stage, area and retry starts with its own
+loadout, then applies your saved counts.
+
+With **Remember item counts** enabled, **Reduce counts on use** is checked
+by default. Set a count to 7 and use one to leave 6. A retry or new stage
+restores 7. Uncheck it to hold the count at 7 during play, even after a
+pickup. Items you haven't edited always work normally.
 
 Give all and Clear set every editable slot. To keep an item absent, set it
 to zero. To let a stage supply its usual quantity again, reset that item's
 slider. Reset clears the current count and forgets the override for future
-loads. Turning off Remember forgets both lists and leaves your current
-inventory intact.
+loads. Turning off **Remember item counts** forgets both lists and leaves
+your current inventory intact. It also resets **Reduce counts on use** to on.
 
 **F1 → Persistent effects** also offers optional **Stealth Assassins
 dismemberment**, with USA Rev 1 chances by default. **Player dismemberment** has

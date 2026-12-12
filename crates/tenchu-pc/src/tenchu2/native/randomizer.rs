@@ -324,7 +324,14 @@ impl Active {
         }
         let inventory = &mut session.world.actors[session.world.player].actor.inventory;
         for (id, &amount) in self.plan.inventory.iter().enumerate() {
-            if amount == 255 && Source::Tenchu2.consumable(id) {
+            if amount == 255
+                && Source::Tenchu2.consumable(id)
+                && session
+                    .world
+                    .fixed_items
+                    .as_ref()
+                    .is_none_or(|items| items[id].is_none())
+            {
                 if id == 20 {
                     inventory.resurrections = 255;
                 } else {

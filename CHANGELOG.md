@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **F1 → Experiment**, **Remember item counts** now works independently
+  of armour and other toggles. T1 and native T2 restore your edited counts
+  at each stage start and retry. Existing saved counts carry over.
+- **Reduce counts on use** is on by default. Turn it off to keep the
+  quantities you set fixed during play. Untouched items still work normally.
+
 ## 0.50.0 — 2026-12-12
 
 - **Manage discs** on the Android launcher or under **F6 → Connect another

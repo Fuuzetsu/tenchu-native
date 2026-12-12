@@ -88,6 +88,8 @@ pub struct World {
     pub tutorial: Option<super::tutorial::Training>,
     pub audio: super::audio::Audio,
     pub items: super::items::Items,
+    #[serde(skip)]
+    pub fixed_items: Option<[Option<u8>; 21]>,
     pub effects: super::effects::Effects,
     pub camera: super::camera::Camera,
     pub terrain: tenchu_assets::tenchu2::collision::Collision,
@@ -148,6 +150,7 @@ impl World {
             tutorial: None,
             audio: super::audio::Audio::default(),
             items: super::items::Items::default(),
+            fixed_items: None,
             effects,
             camera: super::camera::Camera::new(&assets.camera),
             terrain: assets.level.collision.clone(),

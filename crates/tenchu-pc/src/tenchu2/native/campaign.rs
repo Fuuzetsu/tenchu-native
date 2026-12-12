@@ -758,6 +758,10 @@ impl<S: ReadAt> Playback<S> {
                     }
                     Some(self.run.finish_area(&session.world, &self.campaign)?)
                 } else {
+                    session.world.fixed_items = self
+                        .experiment
+                        .as_ref()
+                        .and_then(|e| e.fixed_native_items());
                     update.sounds = session.step(buttons)?;
                     update.weather_sound = session.weather_sound;
                     update.music = session.music.audio(&self.disc)?;

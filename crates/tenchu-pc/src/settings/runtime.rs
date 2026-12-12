@@ -248,10 +248,11 @@ impl Runtime {
             | PlayerSeverArms | PlayerSeverSide | SeveredBlood | SeveredStyle | SeveredSeconds => {
                 None
             }
-            RememberExperiment | GodMode | Armor | SightDistance | Stealth | KeepEnemiesActive
-            | GiveItems | ClearItems | Inventory(_) | Reset | ResetTweaks | GameplayPreset
-            | QuickShurikenDodge | StrictCorpseSight | MultiTargetAttacks
-            | FullEnemyMeleeDamage | AttackAssist | DetectionDamage | DetectionDamageLimit => None,
+            RememberExperiment | RememberItems | ReduceItemCounts | GodMode | Armor
+            | SightDistance | Stealth | KeepEnemiesActive | GiveItems | ClearItems
+            | Inventory(_) | Reset | ResetTweaks | GameplayPreset | QuickShurikenDodge
+            | StrictCorpseSight | MultiTargetAttacks | FullEnemyMeleeDamage | AttackAssist
+            | DetectionDamage | DetectionDamageLimit => None,
             BehaviorProfiles
             | BehaviorCombat
             | BehaviorIdle

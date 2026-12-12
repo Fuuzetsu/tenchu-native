@@ -175,6 +175,8 @@ impl Item {
     fn boolean(self, settings: &mut Settings) -> Option<&mut bool> {
         Some(match self {
             Self::RememberExperiment => &mut settings.experiment.remember,
+            Self::RememberItems => &mut settings.experiment.remember_items,
+            Self::ReduceItemCounts => &mut settings.experiment.reduce_item_counts,
             Self::BurningSpatial => &mut settings.burning_sound.spatial,
             Self::Bleeding => &mut settings.bleeding.enabled,
             Self::BleedingDetails => &mut settings.bleeding_details,

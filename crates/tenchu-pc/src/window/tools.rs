@@ -608,9 +608,9 @@ impl Application {
             return Err("Start a mission before following an actor".into());
         }
         if item.change_setting(&mut self.settings, direction) {
-            if item == Item::RememberExperiment {
+            if matches!(item, Item::RememberExperiment | Item::RememberItems) {
                 self.capture_experiment(item, false);
-                if self.settings.experiment.remember {
+                if self.settings.experiment.persistent() {
                     self.stop_edited_recording();
                 }
             }

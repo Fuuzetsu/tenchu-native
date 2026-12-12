@@ -123,6 +123,20 @@ impl Inventory {
         }
     }
 
+    pub fn apply_overrides(&mut self, overrides: &[Option<u8>; 21]) {
+        for (id, &count) in overrides.iter().enumerate() {
+            // Slots 3 and 19 are outside the native equipment menu.
+            if let Some(count) = count
+                && !matches!(id, 3 | 19)
+            {
+                let item = Item(id as u8);
+                if self.count(item) != count {
+                    self.set_amount(item, count);
+                }
+            }
+        }
+    }
+
     pub fn select(&mut self, previous: bool) {
         let Some(selected) = self.selected else {
             return;

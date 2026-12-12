@@ -2,10 +2,12 @@ use super::{menu::Item, runtime::Runtime};
 use crate::debug::Debug;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SavedExperiment")]
 pub struct Experiment {
     pub remember: bool,
+    pub remember_items: bool,
+    pub reduce_item_counts: bool,
     pub god_mode: bool,
     pub stealth: bool,
     pub armor: bool,
@@ -16,7 +18,77 @@ pub struct Experiment {
     tenchu2_items: [Option<u8>; 21],
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct SavedExperiment {
+    remember: bool,
+    remember_items: Option<bool>,
+    reduce_item_counts: Option<bool>,
+    god_mode: bool,
+    stealth: bool,
+    armor: bool,
+    click_teleport: bool,
+    click_kill: bool,
+    gaisen_items: [Option<u8>; 19],
+    tenchu2_items: [Option<u8>; 21],
+}
+
+impl Default for Experiment {
+    fn default() -> Self {
+        SavedExperiment::default().into()
+    }
+}
+
+impl From<SavedExperiment> for Experiment {
+    fn from(saved: SavedExperiment) -> Self {
+        // v0.49 and v0.50 used one switch. Preserve actual item choices, including zero.
+        let remember_items = saved.remember_items.unwrap_or_else(|| {
+            saved.remember
+                && saved
+                    .gaisen_items
+                    .iter()
+                    .chain(&saved.tenchu2_items)
+                    .any(Option::is_some)
+        });
+        let mut experiment = Self {
+            remember: saved.remember,
+            remember_items,
+            reduce_item_counts: saved.reduce_item_counts.unwrap_or(true),
+            god_mode: saved.god_mode,
+            stealth: saved.stealth,
+            armor: saved.armor,
+            click_teleport: saved.click_teleport,
+            click_kill: saved.click_kill,
+            gaisen_items: saved.gaisen_items,
+            tenchu2_items: saved.tenchu2_items,
+        };
+        if !remember_items {
+            experiment.forget_items();
+        }
+        experiment
+    }
+}
+
 impl Experiment {
+    fn forget_items(&mut self) {
+        self.reduce_item_counts = true;
+        self.gaisen_items.fill(None);
+        self.tenchu2_items.fill(None);
+    }
+
+    pub fn persistent(&self) -> bool {
+        self.remember || self.remember_items
+    }
+
+    pub fn fixed_items(&self) -> Option<[Option<u8>; 19]> {
+        (self.remember_items && !self.reduce_item_counts).then_some(self.gaisen_items)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn fixed_native_items(&self) -> Option<[Option<u8>; 21]> {
+        (self.remember_items && !self.reduce_item_counts).then_some(self.tenchu2_items)
+    }
+
     pub fn capture(&mut self, runtime: Runtime, debug: &mut Debug, item: Item, reset: bool) {
         let saved: &mut [Option<u8>] = match runtime {
             Runtime::Gaisen => &mut self.gaisen_items,
@@ -24,7 +96,7 @@ impl Experiment {
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {
-                let edits = if self.remember {
+                let edits = if self.remember_items {
                     saved
                 } else {
                     &mut debug.pending_items
@@ -39,19 +111,26 @@ impl Experiment {
                 }
                 return;
             }
-            Item::RememberExperiment if self.remember => {
+            Item::RememberItems if self.remember_items => {
                 for (slot, pending) in saved.iter_mut().zip(&mut debug.pending_items) {
                     if let Some(count) = pending.take() {
                         *slot = Some(count);
                     }
                 }
+                return;
             }
-            Item::RememberExperiment | Item::ResetTweaks | Item::Reset => {
+            Item::RememberItems => {
+                self.forget_items();
+                debug.pending_items.fill(None);
+                return;
+            }
+            Item::ResetTweaks | Item::Reset => {
                 *self = Self::default();
                 debug.pending_items.fill(None);
                 return;
             }
-            Item::GodMode
+            Item::RememberExperiment
+            | Item::GodMode
             | Item::Stealth
             | Item::Armor
             | Item::ClickTeleport
@@ -59,13 +138,11 @@ impl Experiment {
             | Item::GameplayPreset => {}
             _ => return,
         }
-        if self.remember {
-            self.god_mode = debug.god_mode;
-            self.stealth = debug.stealth;
-            self.armor = debug.armor;
-            self.click_teleport = debug.click_teleport;
-            self.click_kill = debug.click_kill;
-        }
+        self.god_mode = self.remember && debug.god_mode;
+        self.stealth = self.remember && debug.stealth;
+        self.armor = self.remember && debug.armor;
+        self.click_teleport = self.remember && debug.click_teleport;
+        self.click_kill = self.remember && debug.click_kill;
     }
 
     pub fn restore_tools(self, debug: &mut Debug) {
@@ -79,30 +156,24 @@ impl Experiment {
         if self.remember {
             game.roster.get_mut(game.player_id).invulnerable = self.god_mode;
             game.combat.armor = self.armor;
-            game.apply_inventory_overrides(&self.gaisen_items);
             game.intelligence.ignore_player = self.stealth;
             if self.stealth {
                 game.intelligence.alert = 0;
             }
+        }
+        if self.remember_items {
+            game.apply_inventory_overrides(&self.gaisen_items);
         }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn apply_native(self, world: &mut tenchu_core::tenchu2::world::World) {
         self.apply_native_toggles(world);
-        if self.remember {
-            let inventory = &mut world.actors[world.player].actor.inventory;
-            // Only the native equipment menu slots can be restored from settings.
-            for (id, count) in self.tenchu2_items.into_iter().enumerate() {
-                if let Some(count) = count
-                    && !matches!(id, 3 | 19)
-                {
-                    inventory.set_amount(
-                        tenchu_core::tenchu2::inventory::Item::try_from(id as u8).unwrap(),
-                        count,
-                    );
-                }
-            }
+        if self.remember_items {
+            world.actors[world.player]
+                .actor
+                .inventory
+                .apply_overrides(&self.tenchu2_items);
         }
     }
 
@@ -121,9 +192,12 @@ fn legacy_experiment_settings_keep_armor_and_separate_the_two_item_lists() {
     use crate::debug::InventorySlot;
 
     let mut saved: Experiment = serde_json::from_str(r#"{"remember":true,"armor":true}"#).unwrap();
+    assert!(saved.remember && saved.armor && !saved.remember_items);
+    assert!(saved.reduce_item_counts);
     assert!(saved.gaisen_items.iter().all(Option::is_none));
     assert!(saved.tenchu2_items.iter().all(Option::is_none));
 
+    saved.remember_items = true;
     for (runtime, name, count) in [
         (Runtime::Gaisen, "Shuriken", 255),
         (Runtime::Tenchu2, "Healing potion", 0),
@@ -137,4 +211,66 @@ fn legacy_experiment_settings_keep_armor_and_separate_the_two_item_lists() {
     assert!(restored.armor);
     assert_eq!(restored.gaisen_items[1], Some(255));
     assert_eq!(restored.tenchu2_items[1], Some(0));
+}
+
+#[test]
+fn upgrading_a_combined_preference_keeps_disabled_items_but_respects_explicit_opt_out() {
+    let mut items = [None; 21];
+    items[1] = Some(0);
+    let mut old = serde_json::json!({"remember":true, "armor":true, "tenchu2_items":items});
+    let upgraded: Experiment = serde_json::from_value(old.clone()).unwrap();
+    assert!(upgraded.remember_items && upgraded.remember && upgraded.armor);
+    assert!(upgraded.reduce_item_counts);
+    assert_eq!(upgraded.tenchu2_items[1], Some(0));
+    old["remember_items"] = false.into();
+    let opted_out: Experiment = serde_json::from_value(old).unwrap();
+    assert!(!opted_out.remember_items && opted_out.armor);
+    assert!(opted_out.tenchu2_items.iter().all(Option::is_none));
+}
+
+#[test]
+fn resetting_either_checkbox_only_forgets_its_own_edits() {
+    use crate::debug::InventorySlot;
+    let mut saved = Experiment {
+        remember: true,
+        remember_items: true,
+        reduce_item_counts: false,
+        armor: true,
+        ..Default::default()
+    };
+    let mut debug = Debug::default();
+    debug.armor = true;
+    debug.inventory.push(InventorySlot {
+        id: 1,
+        name: "Shuriken",
+        count: 7,
+    });
+    saved.capture(Runtime::Gaisen, &mut debug, Item::Inventory(1), false);
+    debug.inventory[0].count = 3;
+    saved.capture(Runtime::Tenchu2, &mut debug, Item::Inventory(1), false);
+    saved.remember = false;
+    saved.capture(Runtime::Tenchu2, &mut debug, Item::RememberExperiment, true);
+    assert!(!saved.armor && debug.armor);
+    assert!(!saved.reduce_item_counts);
+    assert_eq!(saved.gaisen_items[1], Some(7));
+    assert_eq!(saved.tenchu2_items[1], Some(3));
+    saved.remember = true;
+    saved.capture(
+        Runtime::Tenchu2,
+        &mut debug,
+        Item::RememberExperiment,
+        false,
+    );
+    saved.remember_items = false;
+    saved.capture(Runtime::Tenchu2, &mut debug, Item::RememberItems, true);
+    assert!(saved.armor && saved.remember);
+    assert!(saved.reduce_item_counts);
+    assert!(
+        saved
+            .gaisen_items
+            .iter()
+            .chain(&saved.tenchu2_items)
+            .all(Option::is_none)
+    );
+    assert_eq!(debug.inventory[0].count, 3);
 }

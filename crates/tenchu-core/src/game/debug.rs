@@ -80,13 +80,17 @@ impl Game {
         if overrides.iter().all(Option::is_none) {
             return;
         }
+        self.set_inventory_counts(overrides);
+        self.refresh_inventory_selection();
+    }
+
+    pub(super) fn set_inventory_counts(&mut self, overrides: &[Option<u8>; 19]) {
         let player = self.roster.get_mut(self.player_id);
         for (slot, count) in player.inventory.iter_mut().zip(overrides) {
             if let Some(count) = count {
                 *slot = *count;
             }
         }
-        self.refresh_inventory_selection();
     }
 
     fn refresh_inventory_selection(&mut self) {

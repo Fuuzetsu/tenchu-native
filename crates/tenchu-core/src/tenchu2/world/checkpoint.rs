@@ -9,6 +9,7 @@ impl World {
             tutorial,
             audio,
             items,
+            fixed_items: _,
             effects,
             camera,
             terrain,

@@ -21,7 +21,11 @@ covers active item instances separately. These settings apply after mission
 loadout construction and leave the campaign stock and active item systems
 alone. Gaisen reuses the live editor's HUD selection repair. Native T2 uses
 its own inventory IDs and `Inventory::set_amount`, including the separate
-resurrection count. The feature imports no sibling code or disc data.
+resurrection count. Item persistence now has its own switch. The optional
+fixed-count mode restores edited slots after item updates and before HUD
+selection. Normal consumption remains the default. The fixed quantities
+come from preferences on each tick and stay out of checkpoint data.
+The feature imports no sibling code or disc data.
 
 ## Execution alert cleanup and Mission 9 identity (2026-12-11, #82 follow-up)
 

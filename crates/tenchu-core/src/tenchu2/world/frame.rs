@@ -69,6 +69,12 @@ impl World {
         } else {
             Default::default()
         };
+        if let Some(counts) = &self.fixed_items {
+            self.actors[self.player]
+                .actor
+                .inventory
+                .apply_overrides(counts);
+        }
         if self.mission.items_running() {
             self.sync_bandages();
             let player = &self.actors[self.player].actor;

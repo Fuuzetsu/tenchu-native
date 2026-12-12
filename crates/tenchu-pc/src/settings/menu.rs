@@ -77,6 +77,8 @@ pub enum Item {
     RecenterOrbit,
     Randomizer,
     RememberExperiment,
+    RememberItems,
+    ReduceItemCounts,
     GodMode,
     Stealth,
     ClickTeleport,
@@ -935,8 +937,24 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::RememberExperiment,
                     "Remember Experiment toggles",
                     on(s.experiment.remember),
-                    "Keep God mode, Never noticed, armour protection, click tools and edited equipment across stages, retries and restarts. Includes edits made this stage before enabling. T1 and T2 save item counts separately. Turning this off forgets saved choices and leaves the current stage unchanged. Off by default. Disables input recording and TRIAL records.",
+                    "Keep God mode, Never noticed, armour protection and click tools across stages, retries and restarts. Turn off to forget these switches after this stage. Disables input recording and TRIAL records.",
                 ),
+                (
+                    Item::RememberItems,
+                    "Remember item counts",
+                    on(s.experiment.remember_items),
+                    "Start each stage and retry with the counts you edit here. T1 and T2 keep separate lists. Turn off to forget both lists and keep your current inventory. Disables input recording and TRIAL records.",
+                ),
+            ];
+            if s.experiment.remember_items {
+                rows.push((
+                    Item::ReduceItemCounts,
+                    "Reduce counts on use",
+                    on(s.experiment.reduce_item_counts),
+                    "Spend items normally until the next stage or retry. Turn off to hold edited counts at their saved values during play. Untouched items always work normally.",
+                ));
+            }
+            rows.extend([
                 (
                     Item::GodMode,
                     "God mode",
@@ -965,13 +983,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::GiveItems,
                     "Give all equipment",
                     "10 each".into(),
-                    "Refill mission equipment and the grappling hook. With Remember Experiment toggles on, this sets every equipment slot for future stages.",
+                    "Refill mission equipment and the grappling hook. With Remember item counts enabled, this saves every slot for future stages.",
                 ),
                 (
                     Item::ClearItems,
                     "Clear equipment",
                     "Clear".into(),
-                    "Empty carried equipment. Already active items finish normally. With Remember Experiment toggles on, future stages also start empty.",
+                    "Empty carried equipment. Already active items finish normally. With Remember item counts enabled, future stages also start empty.",
                 ),
                 (
                     Item::Armor,
@@ -979,13 +997,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     on(d.armor),
                     "Toggle the armour damage reduction. The equipped outfit is chosen when the mission loads.",
                 ),
-            ];
+            ]);
             rows.extend(d.inventory.iter().map(|slot| (
                 Item::Inventory(slot.id), slot.name, format!("{}", slot.count),
                 if d.inventory_unlimited {
-                    "0 removes the item. 255 is unlimited. With Remember Experiment toggles on, reset this slider to use the normal loadout from the next stage."
+                    "0 removes the item. 255 is unlimited. Reset this slider to use the normal loadout from the next stage."
                 } else {
-                    "0 removes the item. Carry up to 255. The grappling hook is reusable. With Remember Experiment toggles on, reset this slider to use the normal loadout from the next stage."
+                    "0 removes the item. Carry up to 255. The grappling hook is reusable. Reset this slider to use the normal loadout from the next stage."
                 },
             )));
             rows

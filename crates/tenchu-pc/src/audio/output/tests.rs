@@ -272,3 +272,63 @@ fn battle_tracks_leave_other_cues_and_streamed_voice_priority_unchanged() {
         }
     }
 }
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+#[ignore = "requires TENCHU_DISC and TENCHU_RETAIL_TAPE with Mission 4"]
+fn recorded_mission_four_returns_to_audible_stage_music() {
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(disc.as_ref()).unwrap();
+    let tape =
+        crate::retail::tape::Tape::open(std::env::var_os("TENCHU_RETAIL_TAPE").unwrap().as_ref())
+            .unwrap();
+    let mission = &tape.missions[3];
+    let mut game = mission.initial.load(&assets).unwrap();
+    assert_eq!(game.mission.stage.id, 9);
+    let (mut audio, commands) = crate::audio::tests::recording(disc.as_ref(), &assets);
+    let mut playback = Playback::new(48000, commands);
+    playback.mixer.effects_volume = 0.;
+    let mut resumed = false;
+    let mut frames = [[0.; 2]; 1600];
+    let mut ticks = 0;
+    let mut audible = 0;
+    for update in &mission.updates {
+        while game.cinematic.tail > 0 {
+            game.step(0).unwrap();
+            audio.tick(&game, None, Default::default(), []).unwrap();
+        }
+        update.apply(&mut game).unwrap();
+        audio.tick(&game, None, Default::default(), []).unwrap();
+        if game.music.contains(&Some(126)) {
+            let stage = audio.catalog.event(126).unwrap().clone();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while !audio.track_ready(&stage) {
+                audio.poll();
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "Stage music did not load"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            resumed = true;
+        }
+        playback.update();
+        if resumed {
+            playback.mixer.render(&mut frames);
+            assert!(
+                playback.mixer.music_seconds().is_some(),
+                "Music stopped at field {}",
+                update.field
+            );
+            ticks += 1;
+            audible += usize::from(frames.iter().any(|sample| *sample != [0.; 2]));
+            if ticks == 300 {
+                break;
+            }
+        }
+    }
+    assert!(
+        ticks == 300 && audible > 240,
+        "{audible} audible ticks / {ticks}"
+    );
+}

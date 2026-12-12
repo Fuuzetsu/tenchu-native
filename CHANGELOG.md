@@ -12,8 +12,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - In T1 boss fights, optional cuts happen during the real-time death replay.
   Surviving bosses disengage during live post-death observation. Sheathed
   weapons stay put during introductions, including Mission 9 against Onikage.
-- Mission 4 now has stage music during post-death observation even if the
-  first fight ends before the stage theme has played.
+- A sound effect error can no longer drop a boss-to-stage music cue.
+  In Mission 4, losing the opening fight also brings back the stage
+  theme during post-death observation.
 
 ## 0.51.0 — 2026-12-12
 

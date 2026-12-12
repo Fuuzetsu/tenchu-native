@@ -332,10 +332,11 @@ fn tenchu2_music_uses_its_disc_and_survives_playback_transitions() {
 fn mission_four_boss_music_handoff() {
     let disc = std::env::var_os("TENCHU_DISC").unwrap();
     let assets = GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap()).unwrap();
-    for player_dies in [false, true] {
+    for (character, player_dies) in [(0, false), (1, false), (0, true), (1, true)] {
         let (mut audio, commands) = recording(disc.as_ref(), &assets);
         let mut game = crate::session::Options {
             mission: 4,
+            character,
             ..Default::default()
         }
         .load(&assets)
@@ -375,6 +376,9 @@ fn mission_four_boss_music_handoff() {
                 break;
             }
             if !player_dies && game.music.contains(&Some(126)) {
+                for _ in 0..300 {
+                    step(&mut game, &mut audio);
+                }
                 break;
             }
         }
@@ -383,7 +387,11 @@ fn mission_four_boss_music_handoff() {
         let end = Instant::now() + std::time::Duration::from_secs(30);
         loop {
             audio.poll();
-            if commands.try_iter().any(|c| matches!(c, Command::Music(Some(clip),true) if clip.frames.iter().any(|frame| *frame != [0,0]))) {break;}
+            if commands.try_iter().any(|c| {
+                matches!(c, Command::Music(Some(clip),true) if clip.frames.iter().any(|frame| *frame != [0,0]))
+            }) {
+                break;
+            }
             assert!(
                 Instant::now() < end,
                 "Mission 4 stage audio did not reach the mixer"

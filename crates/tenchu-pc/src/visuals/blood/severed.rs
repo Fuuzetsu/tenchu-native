@@ -165,32 +165,51 @@ impl Blood {
         }
     }
 
-    pub(super) fn append_stars(&self, camera: Mat3, alpha: f32, vertices: &mut Vec<Vertex>) {
+    pub(super) fn append_stars(
+        &self,
+        camera: Mat3,
+        alpha: f32,
+        image: tenchu_assets::texture::Image,
+        vertices: &mut Vec<Vertex>,
+    ) {
+        let style = self.settings.severed_style;
+        if style == BloodStyle::Off {
+            return;
+        }
         for star in self.stars.values() {
             let pulse = 1.0 - f32::from(star.phase % 12) / 12.0;
             let radius = star.radius * (0.35 + 0.65 * pulse);
             let center = star.previous.lerp(star.position, alpha.clamp(0.0, 1.0));
             let angle = f32::from(star.phase / 3) * 0.37;
-            let point = |index: usize| {
-                let theta = angle + index as f32 * std::f32::consts::TAU / 16.0;
-                let length = radius * if index.is_multiple_of(2) { 1.0 } else { 0.28 };
-                center + camera.x_axis * theta.cos() * length + camera.y_axis * theta.sin() * length
-            };
-            for index in 0..16 {
-                for (position, opacity) in [
-                    (center, 0.95),
-                    (point(index), 0.75),
-                    (point((index + 1) % 16), 0.75),
-                ] {
-                    vertices.push(Vertex {
-                        position: position.to_array(),
-                        color: [0.48, 0.008, 0.016],
-                        opacity,
-                        flags: render_mesh::ALPHA | render_mesh::FOG | render_mesh::DOUBLE_SIDED,
-                        ..Vertex::zeroed()
-                    });
-                }
+            let (sin, cos) = angle.sin_cos();
+            let right = (camera.x_axis * cos + camera.y_axis * sin) * radius;
+            let up = (camera.y_axis * cos - camera.x_axis * sin) * radius;
+            let points = [
+                center - right - up,
+                center + right - up,
+                center - right + up,
+                center + right + up,
+            ];
+            let mut sprite = crate::render_effects::quad(
+                points.map(|p| p.to_array()),
+                [[1.0; 3]; 4],
+                Some(image),
+                0,
+            );
+            for vertex in &mut sprite {
+                vertex.flags = render_mesh::TEXTURED
+                    | render_mesh::ALPHA
+                    | render_mesh::FOG
+                    | render_mesh::DOUBLE_SIDED
+                    | render_mesh::STAIN
+                    | if style == BloodStyle::Original {
+                        0
+                    } else {
+                        render_mesh::BLOOD_HD
+                    };
+                vertex.opacity = 1.0;
             }
+            vertices.extend(sprite);
         }
     }
 }
@@ -310,6 +329,48 @@ mod tests {
                             postcard::to_allocvec(&blood.stars).unwrap()
                         );
                         assert_eq!(restored.sounds(game.tick).count(), 0);
+                    }
+                    if tick == 20 {
+                        assert!(!blood.stars.is_empty());
+                        let image = game.mission.images[12];
+                        for style in BloodStyle::ALL {
+                            let mut styled = blood.clone();
+                            styled.configure(&settings::Blood {
+                                severed_style: style,
+                                ..settings
+                            });
+                            let mut vertices = Vec::new();
+                            styled.append_stars(Mat3::IDENTITY, 1.0, image, &mut vertices);
+                            assert_eq!(vertices.is_empty(), style == BloodStyle::Off);
+                            for vertex in &vertices {
+                                assert_eq!(
+                                    vertex.color, [1.0; 3],
+                                    "source blood texture must retain its shade"
+                                );
+                                assert_eq!(vertex.page, u32::from(image.page));
+                                assert_eq!(vertex.palette, u32::from(image.palette));
+                                assert_eq!(
+                                    vertex.flags & render_mesh::BLOOD_HD != 0,
+                                    style != BloodStyle::Original
+                                );
+                            }
+                            if style != BloodStyle::Off
+                                && character == 0
+                                && head
+                                && let Some(path) = std::env::var_os("TENCHU_SEVERED_REVIEW")
+                            {
+                                let path = std::path::PathBuf::from(path);
+                                std::fs::create_dir_all(&path).unwrap();
+                                crate::visuals::death::tests::capture(
+                                    &game,
+                                    &models,
+                                    &styled,
+                                    deaths.frame.as_ref(),
+                                    None,
+                                    &path.join(format!("style-{style:?}.png")),
+                                );
+                            }
+                        }
                     }
                     if [20, 140].contains(&tick)
                         && let Some(path) = std::env::var_os("TENCHU_SEVERED_REVIEW")

@@ -109,7 +109,7 @@ fn native_wound_drips_follow_ticks_styles_and_surface_contacts() {
                     sample.append_drops(
                         session.world.camera.view,
                         1.0,
-                        session.assets.sprites.effects[0],
+                        [session.assets.sprites.effects[1]; 2],
                         &mut vertices,
                     );
                     assert!(!vertices.is_empty());

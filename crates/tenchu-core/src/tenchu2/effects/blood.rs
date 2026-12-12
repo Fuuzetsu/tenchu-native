@@ -56,6 +56,7 @@ pub struct Blood {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Pool {
+    pub owner: Option<usize>,
     pub position: Position,
     pub parent: Option<ModelId>,
     pub age: i16,
@@ -411,6 +412,7 @@ impl Effects {
     pub fn death_pool(
         &mut self,
         mut position: Position,
+        owner: Option<usize>,
         map: &Collision,
         cursor: &mut Cursor,
     ) -> Result<()> {
@@ -427,6 +429,7 @@ impl Effects {
             }
         }
         self.insert(Effect::Pool(Pool {
+            owner,
             position,
             parent: None,
             age,

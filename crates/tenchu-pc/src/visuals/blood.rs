@@ -897,6 +897,11 @@ impl Blood {
     ) {
         for &id in &game.roster.order {
             let actor = game.roster.get(id);
+            if super::death::blood::for_actor(frame, actor).is_some() && !corpse_ready(actor, frame)
+            {
+                self.dead.remove(&actor.root_model);
+                self.pools.remove(&actor.root_model);
+            }
             if !corpse_ready(actor, frame) || !self.settings.custom_death(id == game.player_id) {
                 continue;
             }
@@ -1158,7 +1163,7 @@ impl Blood {
             self.append_drops(
                 camera.unwrap_or_else(|| frame.map_or(game.rendered_view, |f| f.view)),
                 alpha,
-                game.mission.images[0],
+                [game.mission.images[0], game.mission.images[12]],
                 &mut vertices,
             );
         }

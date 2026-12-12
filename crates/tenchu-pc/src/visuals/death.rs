@@ -151,11 +151,11 @@ impl Deaths {
         }
         let ordinary = matches!(actor.motion.action, MOT_DEAD | MOT_DEAD_ALT);
         let restart = ordinary
+            && game.cinematic.active
             && (death.clip != clip
                 || death.source_action != actor.motion.action
-                || (game.cinematic.active || actor.scripted)
-                    && actor.motion.count < death.source_count
-                || game.cinematic.active && !death.cinematic);
+                || actor.motion.loops == 0 && actor.motion.count < death.source_count
+                || !death.cinematic);
         if restart {
             death.started = game.tick;
             death.settled = None;

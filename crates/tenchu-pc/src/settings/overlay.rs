@@ -427,10 +427,11 @@ fn show_on_screen(
                         }
                         ui.weak(format!("{:.1} MiB stored", debug.rewind_bytes as f64 / 1048576.0));
                     }
-                    if menu.page == Page::PlayerModel && !compact && runtime.unavailable(Item::PlayerModel).is_none() {
+                    if menu.page == Page::PlayerModel && runtime.unavailable(Item::PlayerModel).is_none() {
                         ui.separator();
                         if let Some(models) = &mut models {
-                            models.show(ui, menu, settings, &mut edits);
+                            models.show_deaths(ui, settings);
+                            if !compact { models.show(ui, menu, settings, &mut edits); }
                         }
                     }
             ui.separator();

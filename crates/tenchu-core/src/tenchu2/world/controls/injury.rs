@@ -555,7 +555,7 @@ impl<E: Events> Context<'_, E> {
                         .translation
                         .wrapping_sub(Position::new(0, 1024, 0));
                     self.effects
-                        .death_pool(position, terrain.map, terrain.cursor)
+                        .death_pool(position, Some(self.index), terrain.map, terrain.cursor)
                 }
                 DeathCue::RemoveJoint(joint) => {
                     if let Some(&joint) = self.instances[self.index].rig.joints.get(joint) {

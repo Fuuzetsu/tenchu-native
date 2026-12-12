@@ -188,6 +188,7 @@ impl Effects {
             Pool => {
                 self.particles.death_pool(
                     position.wrapping_sub(Position::new(0, 1000, 0)),
+                    None,
                     terrain,
                     &mut self.cursor,
                 )?;

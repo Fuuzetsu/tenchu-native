@@ -5389,3 +5389,34 @@ and the demo catalogue were reviewed: disc imports remain explicit content
 choices, with a source-disc model demo for discoverability. Original presets
 and gameplay RNG are unchanged. These are optional-mode fixtures, not a retail
 WoH ordinary-play comparison.
+
+### Ordinary player death corrections (0.47 feedback)
+
+The optional death catalogue now follows the actor and motion enums in the
+read-only `tenchu-decomp/src/main.exe/game_types.h` and
+`tenchu-2-decomp/include/actor.h`: T1 ordinary human pages through the oni
+guards plus the civilian page, actions 0x1100/0x1101; T2 heroes, palace
+civilians, guards/ninja and town civilians, actions 0xb00..0xb05. Model
+hierarchy compatibility remains required. Animals, named special bosses,
+undead, poison/drowning, paired execution victims and zero-duration bind
+poses are excluded. The owned discs yield 8 T1 and 10 T2 animated clips.
+
+The independent presentation clock distinguishes explicit cutscene animation
+restarts from the source motion counter's natural wrap. The chosen corpse
+holds through the optional post-death observation mode. Cosmetic pools are
+gated by that visible pose; native T2 effect frames identify the owning actor's
+source pool quads so presentation can substitute a delayed pool without
+changing source emissions, lifetimes, RNG or collision. The animation viewer
+uses the same catalogue and pose evaluator without updating gameplay.
+
+T1 `music.h` identifies stage event cues 100..108, 126 and 127; the latter two
+are the bonus stages, while 109/110 are outcome themes and 111/114/115/130
+include combat themes. The optional death view remembers stage cues only.
+Dead players retain their optional sheathing state when cinematic animation
+commands select a motion; living cinematic equip behavior stays intact.
+
+Severed stars use the same disc texture as source blood: T1 impact-star image
+12, and T2 blood-drop effect image 1 (T2's hit sparks are not red blood stars).
+White modulation preserves the source shade, with the existing Original HD
+shader selected by the severed-blood style. Modern presets and demo settings
+retain their existing severed bleeding levels; Original remains unchanged.

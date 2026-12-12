@@ -1814,6 +1814,7 @@ fn native_blood_hit_styles_preserve_source_particles_and_ground_effects() {
         .effects
         .death_pool(
             position,
+            None,
             &session.assets.level.collision,
             &mut Default::default(),
         )
@@ -2166,6 +2167,7 @@ fn native_death_pools_share_styles_and_keep_source_timing() {
         .effects
         .death_pool(
             position,
+            None,
             &session.assets.level.collision,
             &mut Default::default(),
         )

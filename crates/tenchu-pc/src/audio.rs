@@ -382,7 +382,9 @@ impl Audio {
                 eprintln!("Audio tick {}: {cue:?}", game.tick);
             }
             let track = cue.and_then(|cue| self.catalog.event(cue)).cloned();
-            if track.as_ref().is_some_and(|track| track.repeat) {
+            if cue.is_some_and(|id| matches!(id, 100..=108 | 126 | 127))
+                && track.as_ref().is_some_and(|track| track.repeat)
+            {
                 self.mission_track = track.clone().map(Source::Disc);
             }
             self.track(track);

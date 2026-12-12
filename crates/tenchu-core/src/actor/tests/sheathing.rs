@@ -354,3 +354,28 @@ fn sheathing_respects_committed_actions_and_cinematics() {
         assert_eq!(game.player().motion.action, MOT_ATTACK);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; death motions preserve the player's sheathed or drawn weapons through cinematics"]
+fn death_cinematics_preserve_weapon_state() {
+    for character in 0..2 {
+        for drawn in [false, true] {
+            let action = MOT_DEAD;
+            let (mut game, _) = ready(character, Settings::default());
+            let player = game.player_id;
+            with_actor(&mut game, player, |a, ctx, _| {
+                a.equip(ctx, drawn);
+                a.health = 0;
+                a.status = ActorState::Dead;
+                assert!(
+                    a.enter(ctx, action, true),
+                    "hero {character}, action {action:x}"
+                );
+                assert_eq!(a.attribute & ATTR_WEAPON_DRAWN != 0, drawn);
+                a.motion.action = -1;
+                assert!(a.enter_cinematic(ctx, action));
+                assert_eq!(a.attribute & ATTR_WEAPON_DRAWN != 0, drawn);
+            });
+        }
+    }
+}

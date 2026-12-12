@@ -35,11 +35,12 @@ impl Blood {
         &self,
         camera: Matrix,
         alpha: f32,
-        image: Image,
+        images: [Image; 2],
         vertices: &mut Vec<Vertex>,
     ) {
         let camera = rotation(camera).transpose();
-        self.append_stars(camera, alpha, vertices);
+        let [image, star] = images;
+        self.append_stars(camera, alpha, star, vertices);
         for drop in &self.drops {
             let style = match drop.kind {
                 DropKind::Wound => self.settings.drips,

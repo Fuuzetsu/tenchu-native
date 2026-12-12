@@ -343,9 +343,16 @@ impl Session {
                 }),
             )?;
         }
+        self.deaths.tick(&self.world, &self.assets)?;
+        self.deaths
+            .hide_source_pools(self.world.player, &mut self.frame.effects);
         self.contact
             .record(u64::from(self.world.tick), &self.frame.effects);
-        self.contact.record_player(&self.world);
+        if self.deaths.frame.is_some() {
+            self.deaths.record_player(&self.world, &mut self.contact);
+        } else {
+            self.contact.record_player(&self.world);
+        }
         self.contact.record_corpses(&self.world);
         self.contact.wounds = events.wounds;
         self.contact.melee_hits = events.melee_hits;
@@ -413,7 +420,6 @@ impl Session {
             );
             self.frame.transition_fade = self.world.mission.fade;
         }
-        self.deaths.tick(&self.world, &self.assets)?;
         if let Some(history) = &mut self.interpolation {
             history.record(interpolation::gameplay(&self.world, &self.assets)?);
             if let Some(frame) = &self.deaths.frame {

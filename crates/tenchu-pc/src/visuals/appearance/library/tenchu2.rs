@@ -13,6 +13,17 @@ impl Library {
         let voices = tenchu_assets::tenchu2::audio::voices(disc, &registry)?;
         let movesets = moveset::load(disc, &registry, &voices)?;
         let equipment = moveset::equipment_catalog(disc, &registry)?;
+        if !self
+            .death_clips
+            .iter()
+            .any(|(source, _)| *source == crate::visuals::death::Source::Tenchu2)
+        {
+            self.death_clips.extend(
+                crate::visuals::death::catalog::tenchu2(disc)?
+                    .into_iter()
+                    .map(|clip| (crate::visuals::death::Source::Tenchu2, clip)),
+            );
+        }
         let suzaku = models
             .iter()
             .find(|m| m.name == "tatu2")

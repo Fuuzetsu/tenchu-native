@@ -30,6 +30,11 @@ pub fn tenchu1(assets: &GameAssets<impl ReadAt>) -> Result<Vec<Clip>> {
     let mut wanted = BTreeSet::new();
     let mut compatible = BTreeMap::new();
     for character in executable.characters()? {
+        // game_types.h character pages: ordinary people, guards and ninja.
+        // Bosses, undead and beasts can share the human hierarchy.
+        if !matches!(character.kind, 0x00..=0x63 | 0x90..=0x96) {
+            continue;
+        }
         let human = if let Some(human) = compatible.get(&character.model) {
             *human
         } else {
@@ -45,9 +50,7 @@ pub fn tenchu1(assets: &GameAssets<impl ReadAt>) -> Result<Vec<Clip>> {
                 character
                     .motions
                     .iter()
-                    .filter(|r| {
-                        (MOT_DEAD..=MOT_DEAD_STEALTH_SIDE_AYAME).contains(&r.action) && r.clip >= 0
-                    })
+                    .filter(|r| matches!(r.action, MOT_DEAD | MOT_DEAD_ALT) && r.clip >= 0)
                     .map(|r| r.clip),
             );
         }
@@ -56,7 +59,7 @@ pub fn tenchu1(assets: &GameAssets<impl ReadAt>) -> Result<Vec<Clip>> {
         executable
             .common_motions()?
             .iter()
-            .filter(|r| (MOT_DEAD..=MOT_DEAD_STEALTH_SIDE_AYAME).contains(&r.action) && r.clip >= 0)
+            .filter(|r| matches!(r.action, MOT_DEAD | MOT_DEAD_ALT) && r.clip >= 0)
             .map(|r| r.clip),
     );
     let mut found = BTreeMap::new();
@@ -75,7 +78,10 @@ pub fn tenchu1(assets: &GameAssets<impl ReadAt>) -> Result<Vec<Clip>> {
     if let Some(id) = wanted.iter().find(|id| !found.contains_key(id)) {
         return Err(format!("Missing humanoid death motion {id}"));
     }
-    Ok(found.into_values().collect())
+    Ok(found
+        .into_values()
+        .filter(|clip| clip.duration > 0)
+        .collect())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -87,6 +93,11 @@ pub fn tenchu2(disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<Vec<Clip
     let mut compatible = BTreeMap::new();
     let mut wanted = BTreeSet::new();
     for actor in &registry.actors {
+        // actor.h: heroes, palace civilians, guards/ninja and town civilians.
+        // The ninja dog (0x1a), animal page and named bosses are separate.
+        if !matches!(actor.kind, 0x00..=0x02 | 0x10..=0x13 | 0x20..=0x6f) {
+            continue;
+        }
         let human = if let Some(human) = compatible.get(&actor.model) {
             *human
         } else {
@@ -96,9 +107,9 @@ pub fn tenchu2(disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<Vec<Clip
         };
         if human {
             wanted.extend(
-                (0xb01..=0xb16)
-                    .filter(|action| *action != 0xb09)
-                    .filter_map(|action| registry.clip(actor.kind, action)),
+                (0xb00..=0xb05)
+                    .filter_map(|action| registry.clip(actor.kind, action))
+                    .filter(|&id| id >= 0),
             );
         }
     }
@@ -108,6 +119,7 @@ pub fn tenchu2(disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<Vec<Clip
     }
     Ok(found
         .into_values()
+        .filter(|clip| clip.duration > 0)
         .map(|clip| {
             let mut converted = clip.gaisen_pose();
             converted.forward_speed = clip.forward_speed;
@@ -131,6 +143,7 @@ mod tests {
         let t2 = tenchu2(&disc).unwrap();
         println!("Humanoid death catalogue: T1={} T2={}", t1.len(), t2.len());
         assert!(t1.len() > 4 && t2.len() > 5);
+        assert!(t1.iter().chain(&t2).all(|clip| clip.duration > 0));
         for hero in 0..2 {
             let game = crate::session::Options {
                 character: hero,

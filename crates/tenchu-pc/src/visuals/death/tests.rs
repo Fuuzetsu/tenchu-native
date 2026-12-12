@@ -538,5 +538,125 @@ fn selected_death_survives_boss_scene_and_checkpoint() {
             }
         }
         assert!(seen > 10);
+        let started = deaths.death.as_ref().unwrap().started;
+        let mut finished_pose = None;
+        for _ in 0..480 {
+            if game.death_wait_ticks() == Some(1) {
+                game.observe_death().unwrap();
+            } else {
+                game.step(0).unwrap();
+            }
+            deaths.tick(&game, 0).unwrap();
+            let death = deaths.death.as_ref().unwrap();
+            assert_eq!(
+                death.started, started,
+                "The cutscene handoff restarted the death"
+            );
+            let motion = death.motion.as_ref().unwrap();
+            if motion.loops > 0 {
+                let pose = postcard::to_allocvec(&motion.pose).unwrap();
+                if let Some(previous) = &finished_pose {
+                    assert_eq!(&pose, previous, "Completed death must hold its final pose");
+                }
+                finished_pose = Some(pose);
+            }
+        }
+        assert!(
+            finished_pose.is_some(),
+            "The chosen death must finish during observation"
+        );
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; cinematic replay defers its pool, then source wraps and the handoff must keep the completed visible pose"]
+fn cinematic_replay_waits_for_the_visible_death_once() {
+    let assets = assets();
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    for _ in 0..30 {
+        game.step(0).unwrap();
+    }
+    let graphics = Graphics {
+        blood: crate::settings::Blood {
+            hit: BloodStyle::Off,
+            drips: BloodStyle::Off,
+            ground: BloodStyle::Off,
+            death: BloodStyle::Modern,
+            player_death: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let models = Models::build(&game.mission, &Default::default(), &graphics).unwrap();
+    let surfaces = Surfaces::new(&render_mesh::stage(
+        &game.mission,
+        &game.math,
+        Some(&models),
+    ));
+    let mut blood = Blood::default();
+    let mut deaths = Deaths::load(&assets).unwrap();
+    kill(&mut game, MOT_DEAD);
+    deaths.tick(&game, 100).unwrap();
+    game.tick += 300;
+    deaths.tick(&game, 100).unwrap();
+    blood.tick(
+        &game,
+        &models,
+        &surfaces,
+        &graphics.blood,
+        deaths.frame.as_ref(),
+    );
+    game.tick += 1;
+    deaths.tick(&game, 100).unwrap();
+    blood.tick(
+        &game,
+        &models,
+        &surfaces,
+        &graphics.blood,
+        deaths.frame.as_ref(),
+    );
+    assert!(
+        !blood
+            .geometry(&game, &models, deaths.frame.as_ref(), None, 1.0)
+            .vertices
+            .is_empty()
+    );
+    game.cinematic.active = true;
+    game.tick += 1;
+    deaths.tick(&game, 100).unwrap();
+    blood.tick(
+        &game,
+        &models,
+        &surfaces,
+        &graphics.blood,
+        deaths.frame.as_ref(),
+    );
+    assert!(
+        blood
+            .geometry(&game, &models, deaths.frame.as_ref(), None, 1.0)
+            .vertices
+            .is_empty()
+    );
+    let started = deaths.death.as_ref().unwrap().started;
+    game.tick += 300;
+    deaths.tick(&game, 100).unwrap();
+    let pose = postcard::to_allocvec(&deaths.death.as_ref().unwrap().motion.as_ref().unwrap().pose)
+        .unwrap();
+    let player = game.roster.get_mut(game.player_id);
+    player.motion.loops = 1;
+    player.motion.count = 0;
+    game.tick += 1;
+    deaths.tick(&game, 100).unwrap();
+    assert_eq!(deaths.death.as_ref().unwrap().started, started);
+    game.cinematic.active = false;
+    game.roster.get_mut(game.player_id).motion.action = MOT_DEAD_ALT;
+    game.tick += 1;
+    deaths.tick(&game, 100).unwrap();
+    assert_eq!(deaths.death.as_ref().unwrap().started, started);
+    assert_eq!(
+        postcard::to_allocvec(&deaths.death.as_ref().unwrap().motion.as_ref().unwrap().pose)
+            .unwrap(),
+        pose
+    );
 }

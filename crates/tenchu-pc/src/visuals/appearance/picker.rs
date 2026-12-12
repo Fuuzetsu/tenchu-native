@@ -20,9 +20,11 @@ use std::{
 };
 use tenchu_assets::{Result, motion::Clip};
 use tenchu_core::{game::Game, math::Matrix, motion::Motion};
+mod deaths;
 
 #[derive(Default)]
 pub struct Picker {
+    deaths: deaths::Viewer,
     search: String,
     source: Source,
     selection: Option<String>,
@@ -346,6 +348,7 @@ impl Preview {
 
 impl Picker {
     pub fn clear(&mut self) {
+        self.deaths = Default::default();
         self.previews.clear();
         self.thumbnails.clear();
     }

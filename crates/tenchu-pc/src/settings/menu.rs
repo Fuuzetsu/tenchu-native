@@ -1507,7 +1507,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::SeveredStyle,
                 "Severed blood style",
                 s.graphics.blood.severed_style.label().into(),
-                "Original disc droplets, smoothed Original HD, or modern jets from detached parts and their body wounds. Off hides both. Independent of wound drips, hit spurts and ground blood.",
+                "Original blood stars and droplets, smoothed Original HD, or modern jets from detached parts and their body wounds. Off hides both. Independent of wound drips, hit spurts and ground blood.",
             ),
             (
                 Item::SeveredBlood,
@@ -1725,13 +1725,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::AlternateDeathChance,
                 "Alternate player deaths",
                 format!("{}%", s.alternate_death_chance),
-                "Chance of an alternate pose on your next ordinary death. Uses the selected game's full compatible humanoid death catalogue, including bosses and execution victims. Blood follows the chosen pose. 0% keeps retail. Visual only; failure timing and RNG are unchanged. Actual special deaths keep their own sequences.",
+                "Chance of an alternate pose on your next ordinary death. Uses regular combat deaths from humanoid players, guards, ninja, kunoichi and civilians. Excludes animals, special bosses and stealth-kill victims. Blood follows the chosen pose. 0% keeps retail. Visual only; failure timing and RNG are unchanged.",
             ),
             (
                 Item::DeathSource,
                 "Death animation source",
                 s.death_source.name().into(),
-                "Choose Tenchu 1, Tenchu 2 or both for alternate player deaths. T2 requires an imported disc (F6). The choice is remembered for each death, including its cutscene replay. Animal rigs are excluded; paired victim poses play solo.",
+                "Choose Tenchu 1, Tenchu 2 or both for alternate player deaths. T2 requires an imported disc (F6). The choice is remembered through cutscenes, and the final corpse pose is held afterwards.",
             ),
             (
                 Item::PlayerModel,

@@ -89,6 +89,8 @@ pub struct Frame {
     pub sprites: Vec<sprites::Drawing>,
     pub points: Vec<points::Drawing>,
     pub quads: Vec<surface::Quad>,
+    /// Presentation ownership; source pool lifetime and RNG remain unchanged.
+    pub pool_quads: Vec<(usize, std::ops::Range<usize>)>,
     pub ribbons: Vec<ribbon::Drawing>,
     pub blood_sounds: Vec<Position>,
     #[serde(default)]
@@ -156,7 +158,14 @@ impl Effects {
                     points.update(scene, view, &mut frame.points)?
                 }
                 Effect::Blood(blood) => blood.update(scene, view, terrain, cursor, &mut frame)?,
-                Effect::Pool(pool) => pool.update(&mut frame.quads)?,
+                Effect::Pool(pool) => {
+                    let start = frame.quads.len();
+                    let alive = pool.update(&mut frame.quads)?;
+                    if let Some(owner) = pool.owner {
+                        frame.pool_quads.push((owner, start..frame.quads.len()));
+                    }
+                    alive
+                }
                 Effect::Ripple(ripple) => {
                     if ripple.age == 0 && ripple.parent.is_none() {
                         frame.contacts.push(Contact::Ripple {

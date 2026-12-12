@@ -51,6 +51,7 @@ pub struct Native {
 #[derive(Default)]
 pub struct Library {
     pub bodies: Vec<Body>,
+    pub death_clips: Vec<(crate::visuals::death::Source, Clip)>,
     aliases: BTreeMap<String, usize>,
     voices: BTreeMap<(String, String), Arc<tenchu_assets::audio::voice::VoiceSet>>,
 }
@@ -250,6 +251,10 @@ impl Library {
         }
         library.load_voices(assets)?;
         library.load_equipment(assets)?;
+        library.death_clips = crate::visuals::death::catalog::tenchu1(assets)?
+            .into_iter()
+            .map(|clip| (crate::visuals::death::Source::Tenchu1, clip))
+            .collect();
         library.bodies.sort_by(|a, b| a.name.cmp(&b.name));
         for (index, body) in library.bodies.iter().enumerate() {
             library.aliases.insert(body.id.clone(), index);

@@ -5,6 +5,19 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restrict alternate player deaths to ordinary humanoid combat deaths: 8 from
+  T1 and 10 from T2. Exclude animals, special bosses, execution victims and
+  zero-length placeholder poses. Preview the choices in Player model settings
+  with pause, scrubbing, replay and copyable source/clip IDs.
+- Play the selected death once through the end of T1 boss cutscenes, then hold
+  its final pose. Blood pools wait for the visible collapse in both engines;
+  replayed cutscene deaths clear an unfinished pool until the animation ends.
+- Preserve sheathed weapons during player death cutscenes. After a boss death
+  cutscene, the optional live death view restores the stage theme instead of
+  repeating boss music.
+- Use the game's blood artwork and shade for severed-wound stars. The severed
+  blood style now controls both stars and droplets, including Original,
+  Original HD and Off.
 - Connect a USA Wrath of Heaven ISO to use its 89 character and special model
   packages in the T1/T2 model gallery. The new Wrath of Heaven tab provides
   names, search and animated previews; appearance changes keep the selected

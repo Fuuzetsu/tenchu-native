@@ -184,7 +184,7 @@ fn native_water_and_blood_contacts_match_source() {
                     &rules,
                     &mut random,
                 ),
-                "pool" => effects.death_pool(position(), map, &mut cursor),
+                "pool" => effects.death_pool(position(), None, map, &mut cursor),
                 "ripple" => effects.ripple(position(), int("speed")),
                 "splash" => effects.splash(position(), int("size"), &math, &mut random),
                 "impact" => effects.impact(

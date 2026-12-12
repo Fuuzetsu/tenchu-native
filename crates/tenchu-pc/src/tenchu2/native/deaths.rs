@@ -28,6 +28,59 @@ struct Selection {
 }
 
 impl Deaths {
+    pub fn hide_source_pools(
+        &self,
+        player: usize,
+        effects: &mut tenchu_core::tenchu2::effects::Frame,
+    ) {
+        if self.frame.is_none() {
+            return;
+        }
+        let mut index = 0;
+        effects.quads.retain(|_| {
+            let keep = !effects
+                .pool_quads
+                .iter()
+                .any(|(owner, range)| *owner == player && range.contains(&index));
+            index += 1;
+            keep
+        });
+        effects.pool_quads.clear();
+    }
+
+    pub fn record_player(&self, world: &World, history: &mut super::contact::History) {
+        let Some(selected) = &self.selection else {
+            return;
+        };
+        let actor = &world.actors[world.player].actor;
+        if world.tick - selected.started < selected.clips[&0].duration.max(0) as u32
+            || actor.velocity.y != 0
+            || actor.terrain.height.abs() > 500
+            || matches!(actor.terrain.material & 0xf00, 0x200 | 0x300)
+        {
+            history.player_corpse = None;
+            return;
+        }
+        if history.player_corpse.is_some() {
+            return;
+        }
+        let rig = &world.instances[world.player].rig;
+        let matrix = PoseFrame::transform(
+            self.frame.as_ref(),
+            super::interpolation::part(rig.root, rig.joints[1], actor.definition_kind()),
+            tenchu_core::math::Matrix::default(),
+        );
+        history.player_corpse = Some(super::contact::Corpse {
+            tick: u64::from(world.tick),
+            position: tenchu_core::math::Position::new(
+                matrix.translation.x,
+                actor.terrain.floor.unwrap_or(actor.position.y),
+                matrix.translation.z,
+            ),
+            source_pool: false,
+        });
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn import_tenchu1(
         &mut self,
@@ -159,6 +212,66 @@ impl Deaths {
 mod tests {
     use super::*;
     use tenchu_core::math::Matrix;
+
+    #[test]
+    #[ignore = "requires both discs; native source pools stay hidden until the imported visible death finishes"]
+    fn native_pool_waits_for_the_selected_death() {
+        let assets =
+            crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+        let clip = catalog::tenchu1(&assets)
+            .unwrap()
+            .into_iter()
+            .max_by_key(|c| c.duration)
+            .unwrap();
+        for hero in 0..3 {
+            let (mut session, _) = super::super::dismemberment_tests::fixture(hero);
+            session.deaths = Deaths {
+                t1: vec![clip.clone()],
+                source: Source::Tenchu1,
+                chance: 100,
+                ..Default::default()
+            };
+            let player = session.world.player;
+            super::super::dismemberment_tests::death(&mut session, player, 0, 0);
+            let mut source_pool = false;
+            let mut visible_pool = false;
+            for _ in 0..400 {
+                session.step_world(0, true).unwrap();
+                let selected = session
+                    .deaths
+                    .selection
+                    .as_ref()
+                    .expect("selected imported death");
+                let age = session.world.tick - selected.started;
+                let duration = selected.clips[&0].duration as u32;
+                source_pool |= session.world.effects.entries.iter().any(|effect| matches!(effect, tenchu_core::tenchu2::effects::Effect::Pool(pool) if pool.owner == Some(player)));
+                assert!(
+                    session
+                        .frame
+                        .effects
+                        .quads
+                        .iter()
+                        .all(|q| q.blood
+                            != Some(tenchu_core::tenchu2::effects::surface::Blood::Death)),
+                    "source pool leaked into the replacement"
+                );
+                if age < duration {
+                    assert!(
+                        session.contact.player_corpse.is_none(),
+                        "pool appeared before the visible collapse ended"
+                    );
+                } else if let Some(pool) = session.contact.player_corpse {
+                    visible_pool = true;
+                    assert!(!pool.source_pool);
+                }
+            }
+            assert!(
+                source_pool && visible_pool,
+                "hero {hero}: exercise both the source and visible pool"
+            );
+        }
+    }
+
     #[test]
     #[ignore = "requires both discs; imported deaths leave native simulation unchanged and retain detached parts after restore"]
     fn native_alternate_death_catalogues_and_checkpoints() {

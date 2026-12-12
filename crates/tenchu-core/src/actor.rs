@@ -610,7 +610,7 @@ impl Actor {
             .and_then(|kind| ctx.mission.characters.iter().position(|c| c.kind == kind))
             .unwrap_or(self.definition);
         let entered = self.enter_definition(ctx, definition, action, true, None);
-        if entered && self.sheathing.is_some() {
+        if entered && self.sheathing.is_some() && self.health > 0 {
             self.equip(ctx, true);
         }
         entered

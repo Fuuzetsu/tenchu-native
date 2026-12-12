@@ -5,6 +5,29 @@ mod cultist;
 mod theme;
 
 #[test]
+#[ignore = "requires TENCHU_DISC; every stage theme survives boss and outcome music cues"]
+fn death_hold_remembers_all_eleven_stage_themes() {
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap()).unwrap();
+    let (mut audio, _) = recording(disc.as_ref(), &assets);
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    for (stage, cue) in (100..=108).chain([126, 127]).enumerate() {
+        game.music = vec![Some(cue)];
+        audio.tick(&game, None, Default::default(), []).unwrap();
+        let expected = audio.catalog.music(stage as i32).cloned().map(Source::Disc);
+        assert_eq!(audio.mission_track, expected);
+        for cue in [109, 110, 111, 114, 115, 130] {
+            game.music = vec![Some(cue)];
+            audio.tick(&game, None, Default::default(), []).unwrap();
+            assert_eq!(audio.mission_track, expected);
+        }
+        audio.screen(&Screen::DeathHold { retry_seed: 0 });
+        assert_eq!(audio.current_track, expected);
+        audio.screen(&Screen::Playing);
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC; ordinary deaths retain music and boss failure cutscenes restore the last mission track"]
 fn death_observation_preserves_audio_until_confirmation() {
     let disc = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");
@@ -14,6 +37,7 @@ fn death_observation_preserves_audio_until_confirmation() {
         let mut game = crate::session::Options::default().load(&assets).unwrap();
         game.step(0).unwrap();
         audio.tick(&game, None, Default::default(), []).unwrap();
+        let stage_music = audio.current_track.clone().unwrap();
         if boss {
             game.teleport_player(Position::new(1000, 0, 5000), false)
                 .unwrap();
@@ -33,8 +57,10 @@ fn death_observation_preserves_audio_until_confirmation() {
             game.step(0).unwrap();
             audio.tick(&game, None, Default::default(), []).unwrap();
         }
-        let music = audio.current_track.clone().unwrap();
-        assert!(music.repeat());
+        assert!(audio.current_track.as_ref().unwrap().repeat());
+        if boss {
+            assert_ne!(audio.current_track, Some(stage_music.clone()));
+        }
         let player = game.roster.get_mut(game.player_id);
         player.health = 0;
         player.status = State::Dead;
@@ -64,14 +90,14 @@ fn death_observation_preserves_audio_until_confirmation() {
         } else {
             assert!(entry.is_empty(), "Ordinary death restarted audio");
         }
-        assert_eq!(audio.current_track, Some(music.clone()));
+        assert_eq!(audio.current_track, Some(stage_music.clone()));
         for _ in 0..600 {
             game.observe_death().unwrap();
             audio.tick(&game, None, Default::default(), []).unwrap();
             audio.screen(&hold);
             assert!(commands.try_iter().all(|c| matches!(c, Command::Effect(_))));
         }
-        assert_eq!(audio.current_track, Some(music));
+        assert_eq!(audio.current_track, Some(stage_music));
         audio.fast_forward(true);
         commands.try_iter().for_each(drop);
         audio.screen(&hold);

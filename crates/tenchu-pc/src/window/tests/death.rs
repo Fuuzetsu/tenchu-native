@@ -154,15 +154,38 @@ fn boss_death_cutscene_keeps_the_world_alive_until_confirmation() {
             assert!(particles > 0, "Death cutscene effects disappeared on entry");
             assert_eq!(particles, reference.campaign.game.effects.billboards.len());
             let tick = app.campaign.game.tick;
+            let mut settled_pose = None;
             for _ in 0..600 {
                 assert_eq!(app.game_tick(0), live);
+                if live {
+                    let pose =
+                        postcard::to_allocvec(&app.campaign.game.player().motion.pose).unwrap();
+                    if let Some(previous) = &settled_pose {
+                        assert!(
+                            &pose == previous,
+                            "Completed player death replayed during observation"
+                        );
+                    } else if app.campaign.game.player().motion.loops < 0 {
+                        settled_pose = Some(pose);
+                    }
+                }
                 if !live {
                     assert_eq!(app.campaign.game.effects.billboards.len(), particles);
                 }
             }
             if live {
+                assert!(settled_pose.is_some(), "Death animation never finished");
                 let game = &app.campaign.game;
                 assert!(game.scene.models[game.player().parts[0]].conflict.is_none());
+                assert_eq!(game.intelligence.alert, 0);
+                for actor in game.roster.actors.iter().flatten().filter(|a| a.health > 0) {
+                    assert_eq!(
+                        actor.attribute & tenchu_core::ids::ATTR_PHASE,
+                        0,
+                        "Actor {:x} stayed alert after the player's death",
+                        actor.kind
+                    );
+                }
             }
             assert_eq!(app.campaign.game.tick, tick + if live { 600 } else { 0 });
             assert_eq!(app.campaign.game.death_wait_ticks(), Some(1));

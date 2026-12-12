@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix uneven playback of European Tenchu 2 3D cutscenes. Camera and animation
+  updates now fall 40 ms apart at normal speed, with smooth interpolation
+  across the extra input tick. Japanese scenes and gameplay retain 30 Hz.
+
 ## 0.48.1 — 2026-12-12
 
 - Restore missing Wrath of Heaven faces, hands, hair and accessories in the

@@ -128,14 +128,12 @@ fn european_execution_preserves_authored_scene_and_restores() {
     );
     assert!((80.0..82.0).contains(&(clip.frames.len() as f64 / f64::from(clip.rate))));
     let mut presented = 0.0;
-    let mut held = None;
+    let mut boundary = 0.0;
     for tick in 0..=1201 {
         story.step(tick % 7 != 3).unwrap();
         assert_eq!(i32::from(story.state.frame), tick * 25 / 30);
         let before = f32::from(story.state.frame) - 1.0;
-        if let Some(frame) = held {
-            assert_eq!(before + story.interpolation_alpha(0.0), frame);
-        }
+        assert_eq!((before + story.interpolation_alpha(0.0)).max(0.0), boundary);
         for alpha in [0.0, 0.25, 0.5, 0.75, 0.999] {
             let frame = (before + story.interpolation_alpha(alpha)).max(0.0);
             assert!(
@@ -144,7 +142,7 @@ fn european_execution_preserves_authored_scene_and_restores() {
             );
             presented = frame;
         }
-        held = (story.phase == 25).then_some(f32::from(story.state.frame));
+        boundary = (before + story.interpolation_alpha(1.0)).max(0.0);
     }
     assert_eq!(story.phase, 25);
     let saved = story.capture_state().unwrap();

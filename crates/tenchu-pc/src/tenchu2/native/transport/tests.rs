@@ -528,3 +528,86 @@ fn presentation_observer_follows_logic_ticks_instead_of_redraws() {
     }
     assert!(reached_boundary);
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC, TENCHU2_EU_DISC and isolated TENCHU_T2_CONFIG"]
+fn european_story_deadlines_preserve_nominal_updates_and_audio() {
+    use tenchu_assets::tenchu2::{Edition, campaign::Kind};
+    std::env::var_os("TENCHU_T2_CONFIG").expect("Use isolated disc preferences");
+    let europe = std::env::var_os("TENCHU2_EU_DISC").unwrap();
+    crate::tenchu2::menu::remember(europe.as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let sequence = tenchu_assets::tenchu2::campaign::Campaign::load(&disc)
+        .unwrap()
+        .sequences
+        .iter()
+        .position(|s| s.kind == Kind::Event && s.resource == 113)
+        .unwrap();
+    let mut playback = Playback::load(disc, sequence, 2, 17, Some([0; 21]), None).unwrap();
+    let mut settings = crate::settings::Settings::default();
+    settings.dismemberment.execution_scene = true;
+    playback.configure(&settings).unwrap();
+    let Content::Story { story, .. } = &playback.content else {
+        unreachable!()
+    };
+    assert_eq!(story.resources.edition, Edition::Europe);
+    playback.content.interpolate(true).unwrap();
+    let initial = playback.capture_state().unwrap();
+    let mut expected = Vec::new();
+    for _ in 0..30 {
+        playback.step(0).unwrap();
+        expected.push(playback.content.tick());
+    }
+    let final_state = playback.capture_state().unwrap();
+    for fps in [25, 60, 144, 10] {
+        playback.restore_state(&initial).unwrap();
+        let mut transport = Transport::default();
+        let mut observed = Vec::new();
+        let mut prior = Duration::ZERO;
+        for i in 1..=fps {
+            let now = Duration::from_nanos(i * 1_000_000_000 / fps);
+            let mut elapsed = now - prior;
+            prior = now;
+            // A slow host can exhaust the per-draw budget mid-frame.
+            loop {
+                let before = observed.len();
+                let update = transport
+                    .advance(&mut playback, elapsed, input(1), None, |p, _| {
+                        observed.push(p.content.tick());
+                        Ok(())
+                    })
+                    .unwrap();
+                assert!(!update.changed);
+                if observed.len() == before {
+                    break;
+                }
+                elapsed = Duration::ZERO;
+            }
+            let frames = now.as_nanos() * 25;
+            assert_eq!(
+                playback.content.tick(),
+                (frames / 1_000_000_000) as i64,
+                "{fps} Hz at {now:?}"
+            );
+            let alpha = transport.interpolation(&playback, input(1));
+            assert!(
+                (f64::from(alpha) - (frames % 1_000_000_000) as f64 / 1e9).abs() < 1e-6,
+                "{fps} Hz at {now:?}: {alpha}"
+            );
+        }
+        assert_eq!(observed, expected);
+        assert!(playback.capture_state().unwrap() == final_state);
+    }
+
+    // Resume from both the held input tick and the first actual PAL frame.
+    playback.restore_state(&initial).unwrap();
+    for seconds in [1.0 / 30.0, 0.04] {
+        playback.step(0).unwrap();
+        let (output, commands) = Output::recording();
+        Transport::default().restored(&mut playback, Some(&output));
+        assert!(commands.try_iter().any(
+            |command| matches!(command, Command::SeekMusic(t) if (t - seconds).abs() < 1e-12)
+        ));
+    }
+}

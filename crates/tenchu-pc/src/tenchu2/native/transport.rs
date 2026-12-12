@@ -82,7 +82,7 @@ impl Transport {
         if input.paused || input.pacing(&playback.content).0 == 0.0 || playback.death.frozen() {
             1.0
         } else if let Content::Story { story, .. } = &playback.content {
-            story.interpolation_alpha(self.clock.interpolation())
+            story.interpolation_alpha(self.clock.interpolation_at_rate(story.next_tick_rate()))
         } else {
             self.clock.interpolation()
         }
@@ -224,7 +224,11 @@ impl Transport {
         }
         let deadline = Instant::now() + Duration::from_millis(8);
         for _ in 0..2048 {
-            if speed != 0.0 && self.clock.step().is_none() {
+            let rate = match &playback.content {
+                Content::Story { story, .. } => story.next_tick_rate(),
+                _ => tenchu_core::TICKS_PER_SECOND,
+            };
+            if speed != 0.0 && self.clock.step_at_rate(rate).is_none() {
                 break;
             }
             let buttons = input.buttons | std::mem::take(&mut self.menu_pending);

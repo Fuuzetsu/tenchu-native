@@ -134,14 +134,28 @@ impl Story {
     }
 
     pub fn seconds(&self) -> f64 {
-        (f64::from(self.state.frame.max(0)) + f64::from(self.phase) / 30.0)
-            / f64::from(self.frames_per_second())
+        f64::from(self.state.frame.max(0)) / f64::from(self.frames_per_second())
+            + if self.phase == 25 { 1.0 / 30.0 } else { 0.0 }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn next_tick_rate(&self) -> u32 {
+        // Six recorded ticks cover five PAL frames. Keep the extra input/rewind
+        // tick at 1/30 s, then spend just 1/25 - 1/30 s finishing that frame.
+        match self.phase {
+            0 => 30,
+            25 => 150,
+            _ => 25,
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn interpolation_alpha(&self, alpha: f32) -> f32 {
-        // A held EU source tick must not replay the previous interpolation pair.
-        if self.phase == 25 { 1.0 } else { alpha }
+        match self.phase {
+            0 if self.frames_per_second() == 25 => alpha * 5.0 / 6.0,
+            25 => (5.0 + alpha) / 6.0,
+            _ => alpha,
+        }
     }
 
     pub fn interpolate(&mut self, enabled: bool) -> Result<()> {

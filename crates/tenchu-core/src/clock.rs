@@ -3,6 +3,10 @@ use std::time::Duration;
 
 const SECOND: u128 = 1_000_000_000;
 
+fn interval(hz: u32) -> u128 {
+    SECOND * u128::from(TICKS_PER_SECOND) / u128::from(hz)
+}
+
 #[derive(Default)]
 pub struct GameClock {
     phase: u128,
@@ -17,17 +21,27 @@ impl GameClock {
     }
 
     pub fn step(&mut self) -> Option<u64> {
-        if self.phase < SECOND {
+        self.step_at_rate(TICKS_PER_SECOND)
+    }
+
+    pub fn step_at_rate(&mut self, hz: u32) -> Option<u64> {
+        let interval = interval(hz);
+        if self.phase < interval {
             return None;
         }
-        self.phase -= SECOND;
+        self.phase -= interval;
         let tick = self.ticks;
         self.ticks += 1;
         Some(tick)
     }
 
     pub fn interpolation(&self) -> f32 {
-        (self.phase.min(SECOND) as f64 / SECOND as f64) as f32
+        self.interpolation_at_rate(TICKS_PER_SECOND)
+    }
+
+    pub fn interpolation_at_rate(&self, hz: u32) -> f32 {
+        let interval = interval(hz);
+        (self.phase.min(interval) as f64 / interval as f64) as f32
     }
 
     pub fn ticks(&self) -> u64 {

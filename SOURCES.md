@@ -220,6 +220,16 @@ These checks do not claim hardware pixel parity or ordinary-play validation.
 
 ## Optional European English cinematics (2026-12-03)
 
+Host pacing follow-up (2026-12-12, #174). The existing 30 Hz recording uses
+six updates for five European story frames. Waiting a full 30 Hz interval
+for each update delayed the first frame in each group to 66⅔ ms. The host
+now splits the first 40 ms into the original input-only tick at 33⅓ ms and
+the remaining 6⅔ ms, then schedules four 40 ms frames. Interpolation spans
+the split and audio seeks use the same deadlines. This is host scheduling
+code. Scene data, script steps, recorded tick order and save formats are
+unchanged. The disc-backed timing fixture compares E113 at 10, 25, 60 and
+144 display updates per second with direct playback and checkpoint bytes.
+
 This extends the existing EU Toda event importer to the 141 event IDs reachable
 from the JP campaign starts through next/failure links. The user's JP and EU
 `GAME.EXE` sequence records have identical event identities and link topology;

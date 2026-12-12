@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.48.1 — 2026-12-12
+
 - Restore missing Wrath of Heaven faces, hands, hair and accessories in the
   model gallery and both game engines. Import the separate neutral facial and
   hand meshes alongside each body's matching detail level.

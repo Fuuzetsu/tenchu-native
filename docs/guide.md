@@ -516,6 +516,11 @@ cues. This follows the selected body in Original and Modern presets; it needs
 no additional setting. T1 bodies and custom meshes without compatible T2 facial
 textures retain their existing appearance.
 
+**Return from Darkness** is available under **F6 → Connect another disc…**.
+Connect your Xbox game-partition ISO to use its models, combat styles, stage
+sandboxes and audio in T1 and native T2. See the
+[Return from Darkness guide](darkness-assets.md) for setup and limitations.
+
 **Tenchu 2 Rikimaru sheath** on the same page replaces T1 Rikimaru's built-in
 scabbard with T2's slimmer model. Import your Tenchu 2 JP or EU disc through
 **F6** first. The checkbox is off by default; missing T2 assets keep the original.
@@ -1702,8 +1707,7 @@ counterparts can execute the player when their next attack starts close behind
 them. Both actors must be grounded on level terrain. **Execution variants**
 chooses the rear pair or a random one of all three original paired animations.
 The setting uses your existing T1 disc and survives mission reloads and saves;
-gameplay presets reset it. It does not import Wrath of Heaven AI or require that
-disc. T2 is not included. Modified gameplay disables source input recordings.
+gameplay presets reset it. This option applies to T1 only. Modified gameplay disables source input recordings.
 The master switch defaults to off, preserving authored AI and its RNG. It does
 not affect bosses, story/objective actors, civilians or animals, including
 randomizer replacements that retain those story roles. Turning it on changes

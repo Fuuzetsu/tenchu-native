@@ -53,7 +53,7 @@ pub(super) fn level(
                     {
                         continue;
                     }
-                    let value = if let Some(source) = &source.map.wrath {
+                    let value = if let Some(source) = &source.map.darkness {
                         source
                             .height(at, position.x / 10, position.z / 10)
                             .map_or(terrain::NONE, |h| h as i32)

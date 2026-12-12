@@ -339,11 +339,11 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "requires all three owned discs; imported PCM music retains its source and playback position through saves"]
-    fn wrath_music_survives_native_save_restore_and_host_cues() {
-        let path = PathBuf::from(std::env::var_os("TENCHU_WOH_DISC").unwrap());
+    #[ignore = "requires all three owned discs; imported WMA music retains its source and playback position through saves"]
+    fn darkness_music_survives_native_save_restore_and_host_cues() {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let disc = open_disc(&path).unwrap();
-        let track = tenchu_assets::wrath::music::tracks(&disc)
+        let track = tenchu_assets::darkness::music::tracks(&disc)
             .unwrap()
             .into_iter()
             .min_by_key(|t| t.end - t.start)

@@ -127,7 +127,7 @@ impl Application {
             tenchu_core::ai::Difficulty::Normal => 2,
             tenchu_core::ai::Difficulty::Hard => 3,
         };
-        let playback = if let Entry::Wrath {
+        let playback = if let Entry::Darkness {
             mission,
             hero,
             music,
@@ -187,7 +187,7 @@ impl Application {
             let disc = crate::source::open_disc(self.tenchu2.path.as_ref())?;
             let save = Some(crate::tenchu2::native::save::SaveFile::new()?);
             match entry {
-                Entry::Wrath { .. } => unreachable!(),
+                Entry::Darkness { .. } => unreachable!(),
                 Entry::Title => Playback::title(disc, difficulty, self.campaign.seed, save)?,
                 Entry::Selection => Playback::menu(disc, difficulty, self.campaign.seed, save)?,
                 Entry::Mission => Playback::load(

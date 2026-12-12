@@ -198,7 +198,7 @@ impl Assets {
         let level = &mut self.level;
         level.id = 24 + source.stage.id;
         level.gaisen = Some(source.stage.clone());
-        level.wrath = source.wrath.clone();
+        level.darkness = source.darkness.clone();
         level.draw_distance = 17000;
         self.draw_distance = level.draw_distance;
         level.collision = collision::Collision::from_gaisen(&source.terrain)?;

@@ -39,7 +39,7 @@ enum Source {
     Gaisen,
     Europe,
     Japan,
-    Wrath,
+    Darkness,
     Folder,
 }
 
@@ -49,8 +49,8 @@ impl Source {
             Self::Europe
         } else if id.starts_with("tenchu2-jp:") {
             Self::Japan
-        } else if id.starts_with("pack:woh/") {
-            Self::Wrath
+        } else if id.starts_with("pack:rfd/") {
+            Self::Darkness
         } else if id.starts_with("pack:") {
             Self::Folder
         } else {
@@ -63,7 +63,7 @@ impl Source {
             Self::Gaisen => "Shinobi Gaisen",
             Self::Europe => "Tenchu 2 (EU)",
             Self::Japan => "Tenchu 2 (JP)",
-            Self::Wrath => "Wrath of Heaven",
+            Self::Darkness => "Return from Darkness",
             Self::Folder => "Custom folder",
         }
     }
@@ -404,7 +404,7 @@ impl State<'_> {
                 Source::Gaisen,
                 Source::Europe,
                 Source::Japan,
-                Source::Wrath,
+                Source::Darkness,
                 Source::Folder,
             ] {
                 if source == Source::Gaisen
@@ -581,8 +581,8 @@ impl State<'_> {
 }
 
 #[cfg(test)]
-#[path = "../../wrath/gallery_tests.rs"]
-mod wrath_tests;
+#[path = "../../darkness/gallery_tests.rs"]
+mod darkness_tests;
 
 #[cfg(test)]
 mod tests {

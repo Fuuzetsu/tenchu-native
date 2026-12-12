@@ -1,5 +1,45 @@
 # Source provenance
 
+## Xbox Return from Darkness resource import (2026-12-12)
+
+The source is the privately supplied Xbox game partition with XBE title ID
+`41560026`. The disc reader checks the XDVDFS descriptor at sector 32 before
+the ISO-9660 compatibility stub. The directory word links were cross-checked
+against the local `tenchu-3-decomp/tools/extract.py` and that project's
+research notes. The older PS2 importer in this repository and private
+`tenchu-native-wrath-assets` observations helped identify shared structures.
+The T1 and T2 adapters retain this project's ordinary scalar host paths.
+No code or media was copied from sibling repositories.
+
+- The Xbox ConnectFile directories and member sizes were checked against
+  the ISO. M.CON supplies S4 parts, skin indices, bind matrices, DDS textures,
+  alternate palettes and the V2 tracks. The primary body packages and the
+  gallery use the same identifiers. The S4 bind tree is in traversal order
+  while motion tracks are keyed by joint ID.
+- The supported DEFAULT.XBE's player records and action tables select the
+  banks and speeds. Its melee events and combo tables supply attack frames
+  and damage. These file offsets are specific to the checked build. Rig
+  reduction, rest-pose alignment, directional host slots, foot tracking
+  and gait timing are local adaptations. The walk period is derived from
+  the two extremes of foot separation at the disc speed. The cyclic
+  correction offsets the residual fore/aft motion without changing actor
+  velocity. Dash and contact timelines keep their original tick counts.
+- The shared SMP files contain their own layer groups. The extra ST29 and
+  ST30 segments come from G.CON with T.CON textures. BOH offsets and lengths
+  are from DEFAULT.XBE at file offsets `0x499490` and `0x499510`. BGH ground
+  grids, including ST16's shared ST00 grid, were checked on the same disc.
+  Spawn selection, collision adaptation and guards belong to the host sandbox.
+- E.CON and S.CON pair MLP prefixes with MLS tails. The S.CON soundtrack
+  uses fixed-size ASF packets. The game passes their WMAv2 payloads to
+  [oxideav-wma](https://github.com/OxideAV/oxideav-wma) through oxideav-core.
+  A private FFmpeg comparison of AM01 found a two-block decoder delay.
+  Removing it and clipping to the ASF duration aligned the streams with
+  a correlation of 0.998 over the sampled left channel.
+
+All proprietary data is read locally. Private catalogue scans, decoded audio
+and screenshots stay outside Git. The tests exercise imported resources and
+host rules, without claiming Xbox campaign or retail gameplay parity.
+
 ## Direct multiplayer rooms (2026-12-12)
 
 The [Return from Darkness recompilation's online guide](https://github.com/Llamapixels/TenchuRFDRecomp/blob/v0.1.6-alpha/docs/release/ONLINE.txt)

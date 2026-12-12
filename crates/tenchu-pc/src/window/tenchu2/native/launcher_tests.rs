@@ -270,7 +270,7 @@ fn f6_launches_gaisen_stages_with_native_t2_rules() {
 fn f6_removes_archive_and_reconnects_without_losing_the_original() {
     for key in [
         "TENCHU_T2_CONFIG",
-        "TENCHU_WOH_CONFIG",
+        "TENCHU_RFD_CONFIG",
         "TENCHU_LAST_DISC",
         "TENCHU_DISC_CACHE",
     ] {
@@ -309,4 +309,58 @@ fn f6_removes_archive_and_reconnects_without_losing_the_original() {
     app.tenchu2.path = archive.to_string_lossy().into_owned();
     app.apply_tenchu2(Event::Connect).unwrap();
     assert!(extracted.is_file() && app.tenchu2.native());
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_RFD_ISO and isolated disc preferences without TENCHU_RFD_DISC"]
+fn f6_connects_removes_and_plays_the_xbox_disc() {
+    for key in [
+        "TENCHU_T2_CONFIG",
+        "TENCHU_RFD_CONFIG",
+        "TENCHU_LAST_DISC",
+        "TENCHU_DISC_CACHE",
+    ] {
+        assert!(
+            !PathBuf::from(std::env::var_os(key).expect(key)).exists(),
+            "Use a fresh {key}"
+        );
+    }
+    assert!(std::env::var_os("TENCHU_RFD_DISC").is_none());
+    let iso = PathBuf::from(std::env::var_os("TENCHU_RFD_ISO").unwrap())
+        .canonicalize()
+        .unwrap();
+    let mut app = crate::window::tests::application(Default::default());
+    app.campaign.screen = Screen::Launcher;
+    app.apply_tenchu2(Event::Open).unwrap();
+    app.tenchu2.path = iso.to_string_lossy().into_owned();
+    app.apply_tenchu2(Event::Connect).unwrap();
+    assert_eq!(crate::darkness::path().as_ref(), Some(&iso));
+    assert!(crate::tenchu2::menu::known_discs().is_empty());
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    for _ in 0..3 {
+        paint(&mut app, &ctx, vec![]);
+    }
+    click(&mut app, &ctx, "Manage discs…");
+    click(&mut app, &ctx, "Remove…");
+    click(&mut app, &ctx, "Confirm removal");
+    assert!(crate::darkness::path().is_none());
+    assert!(app.tenchu2.darkness.stages.is_empty());
+    assert!(iso.is_file());
+    app.apply_tenchu2(Event::Close).unwrap();
+    app.apply_tenchu2(Event::Open).unwrap();
+    app.tenchu2.path = iso.to_string_lossy().into_owned();
+    app.apply_tenchu2(Event::Connect).unwrap();
+    let menu = &mut app.tenchu2.darkness;
+    assert_eq!(menu.tracks.len(), 65);
+    assert!(menu.stages.ends_with(&[29, 30]));
+    menu.stage = 29;
+    menu.area_list().unwrap();
+    menu.area = 1;
+    menu.guards = 0;
+    app.apply_tenchu2(Event::Darkness(crate::darkness::menu::Event::Play))
+        .unwrap();
+    let scene = app.campaign.game.mission.darkness.as_ref().unwrap();
+    assert_eq!((scene.stage, scene.variant), (29, 1));
+    assert!(app.campaign.game.mission.enemies.is_empty());
 }

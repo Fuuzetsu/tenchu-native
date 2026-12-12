@@ -298,8 +298,8 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "requires all three discs; WoH styles keep native hero rules and play their combos on all three T2 heroes"]
-    fn wrath_native_hero_combos_and_restore() {
+    #[ignore = "requires all three discs; RFD styles keep native hero rules and play their combos on all three T2 heroes"]
+    fn darkness_native_hero_combos_and_restore() {
         use tenchu_core::tenchu2::actor::Velocity;
         let gaisen =
             crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
@@ -336,6 +336,25 @@ mod tests {
                     .actor
                     .change_motion(0x100, Velocity::Stop, &session.assets.resources)
                     .unwrap();
+                let before = session.capture_state().unwrap();
+                let start = session.world.actors[owner].actor.position;
+                for _ in 0..30 {
+                    session.step(tenchu_core::tenchu2::input::UP).unwrap();
+                }
+                let player = &session.world.actors[owner].actor;
+                assert_eq!(player.motion.action, 0x103);
+                assert!(player.motion.loops >= 1);
+                assert_ne!(player.position, start);
+                let clip = &session.assets.resources.clips[&player.motion.clip.unwrap()];
+                let source = body.imported_moveset.as_ref().unwrap();
+                let stride = source
+                    .clips
+                    .iter()
+                    .find(|c| c.id == source.character.kind + 2)
+                    .unwrap();
+                assert_eq!(clip.root, stride.root);
+                assert_eq!(clip.forward_speed, stride.forward_speed);
+                session.restore_state(&before).unwrap();
                 let mut actions = std::collections::BTreeSet::new();
                 for tick in 0..120 {
                     session

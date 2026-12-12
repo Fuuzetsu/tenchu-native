@@ -5,7 +5,7 @@ use tenchu_core::game::Game;
 
 pub enum Sandbox {
     Tenchu2(Box<crate::tenchu2::Sandbox>),
-    Wrath {
+    Darkness {
         mission: Arc<MissionAssets>,
         music: Music,
     },
@@ -21,19 +21,19 @@ impl Sandbox {
     pub fn music(&self) -> &Music {
         match self {
             Self::Tenchu2(source) => &source.music,
-            Self::Wrath { music, .. } => music,
+            Self::Darkness { music, .. } => music,
         }
     }
     pub fn music_mut(&mut self) -> &mut Music {
         match self {
             Self::Tenchu2(source) => &mut source.music,
-            Self::Wrath { music, .. } => music,
+            Self::Darkness { music, .. } => music,
         }
     }
     pub fn load(&self, assets: &GameAssets<DiscSource>, options: Options) -> Result<Game> {
         match self {
             Self::Tenchu2(source) => source.load(assets, options),
-            Self::Wrath { mission, .. } => {
+            Self::Darkness { mission, .. } => {
                 let mut game = Game::new(
                     mission.as_ref().clone(),
                     &Executable::new(&assets.executable)?,

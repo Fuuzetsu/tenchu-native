@@ -1,8 +1,8 @@
 use super::*;
 use crate::tenchu2::menu::Event;
-mod theme;
 #[cfg(not(target_arch = "wasm32"))]
-mod wrath;
+mod darkness;
+mod theme;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
@@ -11,7 +11,7 @@ pub(super) use native::Native;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) enum Entry {
-    Wrath {
+    Darkness {
         mission: Arc<tenchu_assets::stage::MissionAssets>,
         hero: usize,
         music: crate::tenchu2::Music,
@@ -34,7 +34,7 @@ impl Application {
     pub(super) fn apply_tenchu2(&mut self, event: Event) -> Result<()> {
         match event {
             #[cfg(not(target_arch = "wasm32"))]
-            Event::Wrath(action) => return self.wrath_action(action),
+            Event::Darkness(action) => return self.darkness_action(action),
             Event::ImportTheme => self.import_sandbox_theme_file()?,
             Event::RemoveTheme => self
                 .tenchu2
@@ -131,8 +131,8 @@ impl Application {
                 self.tenchu2.open = true;
                 self.tenchu2.title = false;
                 #[cfg(not(target_arch = "wasm32"))]
-                if let Err(error) = self.tenchu2.wrath.refresh() {
-                    self.tenchu2.wrath.notice = error;
+                if let Err(error) = self.tenchu2.darkness.refresh() {
+                    self.tenchu2.darkness.notice = error;
                 }
                 self.randomizer.open = false;
                 self.menu.open = false;
@@ -168,9 +168,9 @@ impl Application {
                     if menu.japanese_disc().is_none() {
                         menu.gaisen_t2 = false;
                     }
-                    if menu.wrath.path.as_ref() == Some(path) {
-                        menu.wrath = Default::default();
-                        crate::wrath::clear_cache();
+                    if menu.darkness.path.as_ref() == Some(path) {
+                        menu.darkness = Default::default();
+                        crate::darkness::clear_cache();
                     }
                     if let Some(view) = &mut self.view {
                         view.model_library = None;
@@ -193,7 +193,7 @@ impl Application {
             Event::Browse => {
                 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                 if let Some(path) = rfd::FileDialog::new()
-                    .set_title("Select your Tenchu 2 or Wrath of Heaven disc")
+                    .set_title("Select your Tenchu 2 or Return from Darkness disc")
                     .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
                     .pick_file()
                 {
@@ -210,9 +210,9 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
-                    if disc.find("SLUS_203.97").is_ok() {
-                        let count = crate::wrath::connect(&path)?;
-                        self.tenchu2.wrath.refresh()?;
+                    if disc.is_xbox() {
+                        let count = crate::darkness::connect(&path)?;
+                        self.tenchu2.darkness.refresh()?;
                         if let Some(view) = &mut self.view {
                             view.load_bodies(
                                 &self.settings.model_directory,
@@ -220,12 +220,12 @@ impl Application {
                                 &self.settings,
                             )?;
                             if let Some(library) = &mut view.model_library {
-                                crate::wrath::include_movesets(library)?;
+                                crate::darkness::include_movesets(library)?;
                             }
                         }
                         self.menu.moveset_models.clear();
                         self.tenchu2.notice = format!(
-                            "Wrath of Heaven: {count} character models and 3 combat styles connected. Choose a body or combat style in F1 → Player model. Disc path remembered."
+                            "Return from Darkness: {count} character models and 3 combat styles connected. Choose a body or combat style in F1 → Player model. Disc path remembered."
                         );
                         self.tenchu2.path.clone_from(&self.tenchu2.connected);
                         return Ok(());

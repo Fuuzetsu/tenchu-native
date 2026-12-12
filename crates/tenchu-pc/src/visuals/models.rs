@@ -190,8 +190,8 @@ impl Models {
             terrain = meshes;
             terrain_pack = Some(pack);
         }
-        if mission.wrath.is_some() {
-            let pack = super::wrath::pack(mission);
+        if mission.darkness.is_some() {
+            let pack = super::darkness::pack(mission);
             let mut graphics = graphics.clone();
             graphics.asset_pack = true;
             terrain = Meshes::build(

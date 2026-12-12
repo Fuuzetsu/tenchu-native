@@ -1009,9 +1009,9 @@ impl Models {
             ));
         }
         let (mut scenery, lamps) = if let (Some(scene), Some(stage)) =
-            (&assets.level.wrath, &assets.level.gaisen)
+            (&assets.level.darkness, &assets.level.gaisen)
         {
-            let pack = crate::visuals::wrath::scene_pack(scene, &stage.directory);
+            let pack = crate::visuals::darkness::scene_pack(scene, &stage.directory);
             let mut graphics = graphics.clone();
             graphics.asset_pack = true;
             let mut meshes = Meshes::build(&assets.level.vram, &pack, &graphics, scenery, true)?;

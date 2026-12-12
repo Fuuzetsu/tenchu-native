@@ -1,4 +1,5 @@
 use crate::{ReadAt, Result, check_span, text, u32_be, u32_le};
+mod xdvdfs;
 
 const BLOCK: u64 = 2048;
 
@@ -62,6 +63,7 @@ pub struct Disc<S> {
     start_sector: u64,
     length: u64,
     root: Entry,
+    xbox: bool,
 }
 
 impl<S: ReadAt> Disc<S> {
@@ -77,6 +79,7 @@ impl<S: ReadAt> Disc<S> {
         let length = source.byte_len() / format.layout().0;
         let mut disc = Self {
             source,
+            xbox: false,
             format,
             start_sector,
             length: length
@@ -90,6 +93,13 @@ impl<S: ReadAt> Disc<S> {
                 directory: true,
             },
         };
+        if format == SectorFormat::Iso
+            && let Some(root) = xdvdfs::root(&disc)?
+        {
+            disc.root = root;
+            disc.xbox = true;
+            return Ok(disc);
+        }
         for sector in 16..48 {
             let data = disc.read(sector * BLOCK, BLOCK as usize)?;
             if &data[1..6] != b"CD001" || data[6] != 1 {
@@ -118,6 +128,9 @@ impl<S: ReadAt> Disc<S> {
     }
 
     pub fn detect(source: S) -> Result<Self> {
+        if xdvdfs::present(&source) {
+            return Self::open(source, SectorFormat::Iso, 0);
+        }
         for format in [
             SectorFormat::Iso,
             SectorFormat::Mode2,
@@ -140,6 +153,10 @@ impl<S: ReadAt> Disc<S> {
 
     pub fn format(&self) -> SectorFormat {
         self.format
+    }
+
+    pub fn is_xbox(&self) -> bool {
+        self.xbox
     }
 
     pub fn xa_sector(&self, sector: u32) -> Result<[u8; 2336]> {
@@ -165,6 +182,9 @@ impl<S: ReadAt> Disc<S> {
             return Err("Invalid or excessive ISO directory".into());
         }
         let data = self.file(directory).read(0, directory.size as usize)?;
+        if self.xbox {
+            return xdvdfs::entries(&data, self.length);
+        }
         let mut entries = Vec::new();
         let mut at = 0;
         while at < data.len() {

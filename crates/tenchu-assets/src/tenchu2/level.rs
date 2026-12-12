@@ -13,7 +13,7 @@ pub use shading::Shading;
 pub struct Level {
     pub id: usize,
     pub gaisen: Option<crate::game::Stage>,
-    pub wrath: Option<std::sync::Arc<crate::wrath::scene::Scene>>,
+    pub darkness: Option<std::sync::Arc<crate::darkness::scene::Scene>>,
     pub draw_distance: i32,
     pub grid: grid::Grid,
     /// MDL corner colors retain shade indices for the stage's distance palette.
@@ -190,7 +190,7 @@ impl Level {
         Ok(Self {
             id,
             gaisen: None,
-            wrath: None,
+            darkness: None,
             draw_distance,
             grid,
             map,

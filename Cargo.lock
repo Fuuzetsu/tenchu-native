@@ -2320,6 +2320,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxideav-core"
+version = "0.1.43"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce90bfbe978dfc46d0c98d137b7c4566ac8eaae8c9209585eb53a8aedb0ef53c"
+dependencies = [
+ "bytemuck",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "oxideav-wma"
+version = "0.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "513576c79cea3d33695e217e1cbc72480706e2be0a14fb551c88c94c2fe3a09f"
+dependencies = [
+ "oxideav-core",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3289,6 +3309,8 @@ name = "tenchu-assets"
 version = "0.50.1"
 dependencies = [
  "encoding_rs",
+ "oxideav-core",
+ "oxideav-wma",
  "serde",
  "serde-big-array",
  "sha2 0.10.9",

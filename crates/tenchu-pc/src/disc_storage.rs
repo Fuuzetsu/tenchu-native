@@ -11,12 +11,13 @@ use std::{
 use tenchu_assets::Result;
 
 const GAISEN: &str = "Shinobi Gaisen";
-const WRATH: &str = "Wrath of Heaven";
-const ANDROID_PATHS: [(&str, &str); 6] = [
+const DARKNESS: &str = "Return from Darkness";
+const ANDROID_PATHS: [(&str, &str); 7] = [
     ("disc-path.txt", GAISEN),
     ("tenchu2-japan-path.txt", "Tenchu 2 (Japan)"),
     ("tenchu2-europe-path.txt", "Tenchu 2 (Europe)"),
-    ("wrath-path.txt", WRATH),
+    ("darkness-path.txt", DARKNESS),
+    ("wrath-path.txt", "Wrath of Heaven"),
     ("tenchu2-path.txt", "Tenchu 2"),
     ("connected-disc-path.txt", "Additional disc"),
 ];
@@ -117,7 +118,7 @@ impl Library {
             android,
             UserFile::LastDisc.path()?,
             UserFile::Tenchu2.path()?,
-            UserFile::Wrath.path()?,
+            UserFile::Darkness.path()?,
             archive::cache_directory()?,
         )
     }
@@ -126,11 +127,18 @@ impl Library {
         android: Option<PathBuf>,
         gaisen: PathBuf,
         t2_file: PathBuf,
-        wrath: PathBuf,
+        darkness: PathBuf,
         cache: PathBuf,
     ) -> Result<Self> {
         let mut paths = Vec::new();
-        for (file, name) in [(gaisen, GAISEN), (wrath, WRATH)] {
+        for (file, name) in [
+            (gaisen, GAISEN),
+            (
+                darkness.with_file_name("wrath-disc.json"),
+                "Wrath of Heaven",
+            ),
+            (darkness, DARKNESS),
+        ] {
             if let Some(data) = read(&file)? {
                 let path: PathBuf = serde_json::from_slice(&data)
                     .map_err(|e| format!("{}: {e}", file.display()))?;
@@ -208,7 +216,7 @@ impl Library {
             let path = entry.path.as_deref().unwrap();
             owners.push(locations(path, &dirs)?);
         }
-        let external = std::env::var_os("TENCHU_WOH_DISC")
+        let external = std::env::var_os("TENCHU_RFD_DISC")
             .map(PathBuf::from)
             .map(|p| locations(&p, &dirs))
             .transpose()?

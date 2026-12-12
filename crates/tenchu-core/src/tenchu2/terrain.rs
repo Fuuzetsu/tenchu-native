@@ -166,7 +166,7 @@ fn imported_blocked(map: &Collision, from: Position, to: Position) -> bool {
     map.gaisen.as_ref().is_some_and(|source| {
         source
             .map
-            .wrath
+            .darkness
             .as_ref()
             .is_some_and(|terrain| terrain.blocked(&source.map, from.to_array(), to.to_array()))
     })

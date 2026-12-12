@@ -92,7 +92,7 @@ public final class LauncherActivity extends Activity {
     button("Graphics compatibility…", this::graphicsBackend);
     button("Startup/crash report…", this::startupReport);
     button(
-        "Import Tenchu 2 / Wrath of Heaven disc…", () -> chooseDisc(true));
+        "Import Tenchu 2 / Return from Darkness disc…", () -> chooseDisc(true));
     button(
         "Import Tenchu 2 HD artwork (.tar.zst)…",
         () -> startActivityForResult(
@@ -175,7 +175,7 @@ public final class LauncherActivity extends Activity {
 
   private void chooseDisc(boolean tenchu2) {
     new AlertDialog.Builder(this)
-        .setTitle(tenchu2 ? "Import Tenchu 2 / Wrath of Heaven" : "Import Shinobi Gaisen")
+        .setTitle(tenchu2 ? "Import Tenchu 2 / Return from Darkness" : "Import Shinobi Gaisen")
         .setItems(new String[] {"CUE/BIN folder", tenchu2 ? "ISO or ZIP/TAR archive" : "ZIP or TAR archive (gz/xz/zst supported)"},
             (dialog, index) -> {
               if (index == 0) {
@@ -480,7 +480,7 @@ public final class LauncherActivity extends Activity {
     saveDiscPath(preference, prepared[0]);
     if (tenchu2) {
       saveDiscPath("connected-disc-path", prepared[0]);
-      if (!preference.equals("wrath-path")) saveDiscPath("tenchu2-path", prepared[0]);
+      if (!preference.equals("darkness-path")) saveDiscPath("tenchu2-path", prepared[0]);
     }
     if (!previous.isEmpty() && !previous.equals(prepared[0])) {
       discStorage(getFilesDir().getAbsolutePath(), "replaced", previous);

@@ -1,14 +1,14 @@
 [
   {
-    "id": "wrath-rikimaru",
-    "title": "Wrath of Heaven: Rikimaru",
-    "description": "Connect your USA Wrath of Heaven ISO with F6 first. Its model gallery tab offers 89 character and special appearances for either engine; this view shows Rikimaru using T1 animations. Try the three WoH combat styles in Player model settings, or explore the imported stage areas from F6's Connect discs window.",
+    "id": "darkness-rikimaru",
+    "title": "Return from Darkness: Rikimaru",
+    "description": "Connect your Return from Darkness Xbox ISO with F6 first. Its model gallery tab offers 98 character and special appearances for either engine. This view shows Rikimaru using T1 animations. Try the three RFD combat styles in Player model settings, or explore the imported stage areas from F6's Connect discs window.",
     "seconds": 12,
     "mission": 1,
     "character": 0,
     "preset": 8,
     "feature": "player-models",
-    "player_model": "pack:woh/00000000",
+    "player_model": "pack:rfd/pl00",
     "shot": "player"
   },
   {

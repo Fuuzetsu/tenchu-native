@@ -5,7 +5,7 @@ impl AreaMap {
     /// Authoring edits address nodes in the original map. Unaffected rows retain
     /// their source lookup tables and ordering; changed rows get fresh lists.
     pub fn edited(&self, changes: &[(usize, usize, Node)]) -> Result<Self> {
-        if self.wrath.is_some() {
+        if self.darkness.is_some() {
             return Err("Imported triangle terrain is read-only".into());
         }
         let mut pending = BTreeMap::<usize, BTreeMap<usize, Node>>::new();

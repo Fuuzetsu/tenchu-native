@@ -5,6 +5,20 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** replaces Wrath of Heaven as the optional resource
+  disc. Connect your Xbox game-partition ISO in **F6 → Connect another disc…**
+  or the Android launcher. Old PS2 connections can be removed in **Manage discs…**.
+- Choose from **98 appearances** in **F1 → Player model**. Rikimaru, Ayame
+  and Tesshu combat styles now match their steps to their stride in both
+  T1 and native T2, reducing foot sliding during walks and dashes.
+- Explore **121 areas across 22 stage packages**, including Xbox-exclusive
+  ST29 and ST30, with T1 or T2 controls and guards. These are scenery
+  sandboxes without the Xbox campaign or mission scripts.
+- Select from 65 music tracks in the stage launcher. **Custom audio** offers
+  79 shared effects and 18 character banks in English and Japanese.
+- The ZIP/TAR importer now accepts disc archives up to 3 GiB to accommodate
+  the Xbox game partition.
+
 ## 0.50.1 — 2026-12-12
 
 - In **F1 → Experiment**, **Remember item counts** now works independently

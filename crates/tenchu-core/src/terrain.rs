@@ -2,8 +2,8 @@ use crate::Result;
 use crate::math::Position;
 use tenchu_assets::terrain::{AreaMap, Node};
 
+mod darkness;
 mod grid;
-mod wrath;
 
 pub const NONE: i32 = i32::MIN;
 pub const STEP_DOWN: u16 = 1;
@@ -45,7 +45,7 @@ pub fn passage(
                 position[i] = position[i].wrapping_add(i32::from(step[i]));
             }
             if map
-                .wrath
+                .darkness
                 .as_ref()
                 .is_some_and(|source| source.blocked(map, previous.to_array(), position.to_array()))
             {
@@ -121,8 +121,8 @@ pub fn node_level(node: Node, x: i32, z: i32) -> Result<i32> {
 }
 
 pub fn level(map: &AreaMap, cursor: &mut Cursor, position: Position, mode: u16) -> Result<i32> {
-    if map.wrath.is_some() {
-        return wrath::level(map, cursor, position, mode);
+    if map.darkness.is_some() {
+        return darkness::level(map, cursor, position, mode);
     }
     if map.grid.is_some() {
         return grid::level(map, cursor, position, mode);
@@ -245,7 +245,7 @@ pub fn vector(
             ),
             mode,
         )?;
-        let blocked = map.wrath.as_ref().is_some_and(|source| {
+        let blocked = map.darkness.as_ref().is_some_and(|source| {
             let y = position.y - if mode & STEP_DOWN != 0 { 1500 } else { 0 };
             source.blocked(
                 map,
@@ -276,7 +276,7 @@ pub fn particle_floor(
     hint: &mut Option<Node>,
     mode: u16,
 ) -> Result<i32> {
-    if map.wrath.is_some() {
+    if map.darkness.is_some() {
         *hint = None;
         return level(
             map,
@@ -330,7 +330,7 @@ pub fn ground_ray(
     while time < 4096 {
         let point = Position::from_fn(|i| from[i].wrapping_add(delta[i].wrapping_mul(time) / 4096));
         if map
-            .wrath
+            .darkness
             .as_ref()
             .is_some_and(|source| source.blocked(map, last.to_array(), point.to_array()))
             || particle_floor(map, cursor, point, &mut hint, mode)? < point.y

@@ -7,6 +7,7 @@ mod blizzard;
 mod blood_composite;
 mod blood_palette;
 mod contact;
+mod darkness;
 mod feedback;
 mod flames;
 mod light_grid;
@@ -29,7 +30,6 @@ mod weather;
 mod weather_shelter;
 mod weather_wind;
 mod wet_lighting;
-mod wrath;
 
 #[test]
 #[ignore = "requires GPU timestamps; validates asynchronous scene timing without changing rendered pixels"]

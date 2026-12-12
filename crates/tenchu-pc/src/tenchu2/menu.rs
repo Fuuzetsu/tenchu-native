@@ -13,7 +13,7 @@ pub struct Menu {
     #[cfg(not(target_arch = "wasm32"))]
     storage: Option<storage::Storage>,
     #[cfg(not(target_arch = "wasm32"))]
-    pub wrath: crate::wrath::menu::Menu,
+    pub darkness: crate::darkness::menu::Menu,
     pub open: bool,
     pub title: bool,
     pub path: String,
@@ -48,7 +48,7 @@ impl Default for Menu {
             #[cfg(not(target_arch = "wasm32"))]
             storage: None,
             #[cfg(not(target_arch = "wasm32"))]
-            wrath: Default::default(),
+            darkness: Default::default(),
             open: false,
             title: false,
             path: String::new(),
@@ -79,7 +79,7 @@ impl Default for Menu {
 
 pub enum Event {
     #[cfg(not(target_arch = "wasm32"))]
-    Wrath(crate::wrath::menu::Event),
+    Darkness(crate::darkness::menu::Event),
     Open,
     Close,
     Browse,
@@ -150,7 +150,7 @@ impl Menu {
                             event = self.manage_discs(ui);
                             if self.storage.is_some() || event.is_some() { return; }
                         }
-                        ui.label("Connect your Tenchu 2 Europe/Japan disc or Wrath of Heaven USA ISO. Imported models stay available in their own tabs in the F1 model gallery.");
+                        ui.label("Connect your Tenchu 2 Europe/Japan disc or Return from Darkness Xbox ISO. Imported models stay available in their own tabs in the F1 model gallery.");
                         ui.horizontal_wrapped(|ui| {
                             for (name, path) in &self.discs {
                                 if ui.selectable_label(self.path == *path, name.name()).clicked() {
@@ -169,7 +169,7 @@ impl Menu {
                         #[cfg(not(target_arch = "wasm32"))]
                         {
                             let connected = self.japanese_disc().is_some();
-                            if let Some(action) = self.wrath.show(ui, connected) { event = Some(Event::Wrath(action)); }
+                            if let Some(action) = self.darkness.show(ui, connected) { event = Some(Event::Darkness(action)); }
                         }
                     });
             });

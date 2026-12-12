@@ -39,7 +39,7 @@ impl Collision {
     /// probes, ledges and rays. Flattening the rows changes overlapping roofs.
     pub fn from_gaisen(map: &AreaMap) -> Result<Self> {
         if let Some(grid) = &map.grid {
-            if map.wrath.is_none() {
+            if map.darkness.is_none() {
                 return Err("Expected a Gaisen height-row terrain map".into());
             }
             let mut cells = Vec::new();

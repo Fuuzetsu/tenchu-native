@@ -34,7 +34,7 @@ impl Fixture {
             Some(self.0.clone()),
             self.0.join("last-disc.json"),
             self.0.join("tenchu2-disc.json"),
-            self.0.join("wrath-disc.json"),
+            self.0.join("darkness-disc.json"),
             self.0.join("cache/discs"),
         )
         .unwrap()
@@ -64,8 +64,8 @@ fn android_iso_and_folder_cleanup_preserves_originals_and_other_imports() {
     let f = Fixture::new();
     let original = f.file("Download/disc.iso", b"original");
     let iso = f.file("tenchu2-disc-1777777777777/disc.iso", b"original");
-    f.json("wrath-disc.json", json!(iso));
-    for alias in ["wrath-path.txt", "connected-disc-path.txt"] {
+    f.json("darkness-disc.json", json!(iso));
+    for alias in ["darkness-path.txt", "connected-disc-path.txt"] {
         f.file(alias, iso.to_str().unwrap().as_bytes());
     }
     let cue = f.file("disc-1777777777778/disc.cue", b"cue");
@@ -81,8 +81,8 @@ fn android_iso_and_folder_cleanup_preserves_originals_and_other_imports() {
     assert_eq!(f.library().entries().unwrap().len(), 2);
     assert_eq!(f.remove(Some(&iso)), 8);
     for name in [
-        "wrath-disc.json",
-        "wrath-path.txt",
+        "darkness-disc.json",
+        "darkness-path.txt",
         "connected-disc-path.txt",
         "tenchu2-disc-1777777777777",
     ] {
@@ -154,8 +154,8 @@ fn a_nested_archive_is_reclaimed_only_after_its_last_reference() {
 #[test]
 fn raw_and_missing_legacy_paths_can_be_forgotten_without_deleting_user_data() {
     let f = Fixture::new();
-    let iso = f.file("Downloads/wrath.iso", b"user-owned");
-    f.json("wrath-disc.json", json!(iso));
+    let iso = f.file("Downloads/darkness.iso", b"user-owned");
+    f.json("darkness-disc.json", json!(iso));
     let missing = f.0.join("old/absent.cue");
     f.json("tenchu2-disc.json", json!(missing));
     assert_eq!(f.remove(Some(&missing)), 0);
@@ -194,14 +194,30 @@ fn orphan_cleanup_rechecks_ownership_and_rejects_lookalikes() {
 #[test]
 fn launcher_and_game_aliases_remove_one_copy() {
     let f = Fixture::new();
-    let iso = f.file("tenchu2-disc-1777777777777/wrath.iso", b"one copy");
+    let iso = f.file("tenchu2-disc-1777777777777/darkness.iso", b"one copy");
     let alias = f.0.join("alternate-app-root");
     std::os::unix::fs::symlink(&f.0, &alias).unwrap();
     let other = alias.join(iso.strip_prefix(&f.0).unwrap());
-    f.file("wrath-path.txt", other.to_str().unwrap().as_bytes());
-    f.json("wrath-disc.json", json!(iso));
+    f.file("darkness-path.txt", other.to_str().unwrap().as_bytes());
+    f.json("darkness-disc.json", json!(iso));
     assert_eq!(f.library().entries().unwrap().len(), 1);
     assert_eq!(f.remove(Some(&iso)), 8);
-    assert!(!iso.exists() && !f.0.join("wrath-path.txt").exists());
+    assert!(!iso.exists() && !f.0.join("darkness-path.txt").exists());
     assert!(f.library().entries().unwrap().is_empty());
+}
+
+#[test]
+fn retired_ps2_import_can_be_removed_independently() {
+    let f = Fixture::new();
+    let old = f.file("tenchu2-disc-1777777777777/old.iso", b"old");
+    f.json("wrath-disc.json", json!(old));
+    f.file("wrath-path.txt", old.to_str().unwrap().as_bytes());
+    let current = f.file("tenchu2-disc-1777777777778/game.iso", b"current");
+    f.json("darkness-disc.json", json!(current));
+    assert_eq!(f.remove(Some(&old)), 3);
+    assert!(!old.exists());
+    assert!(!f.0.join("wrath-path.txt").exists());
+    assert!(!f.0.join("wrath-disc.json").exists());
+    assert_eq!(fs::read(&current).unwrap(), b"current");
+    assert_eq!(f.library().entries().unwrap().len(), 1);
 }

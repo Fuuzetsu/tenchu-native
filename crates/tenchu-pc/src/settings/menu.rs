@@ -545,7 +545,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::EnemyExecutions,
                 "Enemy executions from behind",
                 format!("{}%", s.enemy_executions.chance),
-                "T1 gameplay option, off by default. Sword ninjas, kunoichi and their demon counterparts can execute you on their next attack from behind, within the chosen range on unobstructed flat ground. Uses your T1/T2 animations; no Wrath of Heaven disc is needed. Disables retail input recording.",
+                "T1 gameplay option, off by default. Sword ninjas, kunoichi and their demon counterparts can execute you on their next attack from behind, within the chosen range on unobstructed flat ground. Uses your T1/T2 animations. Disables retail input recording.",
             ),
             (
                 Item::ExecutionPolearmDemon,
@@ -1767,7 +1767,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::MovesetModel,
                 "Moveset source",
                 s.moveset_model.clone(),
-                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect a USA WoH ISO in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. WoH paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
+                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect a Return from Darkness Xbox ISO in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. RFD paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
             ),
             (
                 Item::CombatStyle(0),

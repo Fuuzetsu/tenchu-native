@@ -696,7 +696,7 @@ fn imported_native_attacks_damage_guards() {
             session.step(0).unwrap();
         }
         let settings = Settings {
-            player_model: if id.starts_with("woh:") {
+            player_model: if id.starts_with("rfd:") {
                 String::new()
             } else {
                 id.into()

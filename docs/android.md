@@ -217,7 +217,7 @@ which was reviewed as a design reference. No code or artwork was copied from it.
 
 ## Tenchu 2 disc
 
-Use **Import T2 / Wrath of Heaven disc…** in the Android launcher, or **Tenchu 2… →
+Use **Import Tenchu 2 / Return from Darkness disc…** in the Android launcher, or **Tenchu 2… →
 Browse…** in the title/quick-launch menu. Select a CUE/BIN folder or archive containing the Europe (SLES-02452) or Japan
 (SLPS-03040) disc. Both editions can remain imported together, separately from
 Gaisen; the map selector and player-model gallery distinguish them. The map menu
@@ -229,6 +229,10 @@ Its optional artwork is a separate **tenchu2-hd.tar.zst** download. Use
 game. This leaves the Gaisen pack installed. The Replacement artwork setting
 toggles both packs; the Tenchu 2 disc is still required.
 
-The additional-disc importer also accepts the USA Wrath of Heaven ISO through the same
-additional-disc picker. See [Wrath of Heaven assets](wrath-assets.md) for its
-model gallery, scenery sandboxes and audio browser.
+## Return from Darkness disc
+
+Choose **Import Tenchu 2 / Return from Darkness disc… → ISO or ZIP/TAR archive**
+and select the Xbox game partition (XISO). Allow about 2.2 GiB for the installed
+copy. You can clear an old PS2 import through **Manage discs…**. See the
+[Return from Darkness guide](darkness-assets.md) for heroes, combat styles,
+stages, music and voices.

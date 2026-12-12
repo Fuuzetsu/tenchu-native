@@ -19,7 +19,7 @@ impl MissionAssets {
             balma_terrain,
             vram,
             world_vram,
-            wrath,
+            darkness,
             images,
             characters,
             models,
@@ -63,7 +63,7 @@ impl MissionAssets {
         if let Some(vram) = world_vram {
             out.shared_arc(vram, true)?;
         }
-        out.shared(wrath)?;
+        out.shared(darkness)?;
         out.value(images)?;
         out.value(characters)?;
         out.shared_arc(models, true)?;

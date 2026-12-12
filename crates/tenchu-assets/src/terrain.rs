@@ -32,7 +32,7 @@ pub struct AreaMap {
     data: Vec<u8>,
     pub rows: Vec<Row>,
     pub grid: Option<Grid>,
-    pub wrath: Option<crate::wrath::terrain::Terrain>,
+    pub darkness: Option<crate::darkness::terrain::Terrain>,
 }
 
 #[derive(Eq, PartialEq, Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -134,7 +134,8 @@ impl AreaMap {
 
     pub fn parse(mut data: Vec<u8>) -> Result<Self> {
         let mut rows = Vec::new();
-        for i in 0..4096 {
+        // A full 64 by 64 grid still needs the following zero-offset sentinel.
+        for i in 0..=4096 {
             let at = i * 16;
             let record = slice(&data, at, 16)?;
             let offset = u32_le(record, 4)? as usize;
@@ -143,7 +144,7 @@ impl AreaMap {
                     data,
                     rows,
                     grid: None,
-                    wrath: None,
+                    darkness: None,
                 });
             }
             let count = i16_le(record, 2)?;
@@ -219,6 +220,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn full_grid_includes_the_last_cell() {
+        let grid = Grid {
+            origin: [0, 0],
+            dimensions: [64, 64],
+            cell_size: 16,
+        };
+        let map = AreaMap::from_grid(grid, vec![Vec::new(); 64 * 64]).unwrap();
+        let last = map.grid.unwrap().cell(1023, 1023).unwrap();
+        assert_eq!(map.rows[last].bounds, [1008, 1008, 1023, 1023]);
+    }
+
+    #[test]
     fn indexed_edge_ignores_bytes_after_the_lookup_table() {
         let row = Row {
             height: 0,
@@ -231,7 +244,7 @@ mod tests {
             data: vec![0; 36],
             rows: vec![row.clone()],
             grid: None,
-            wrath: None,
+            darkness: None,
         };
         for index in 0..16u16 {
             let at = 4 + usize::from(index) * 2;
@@ -255,7 +268,7 @@ mod tests {
     fn unaligned_nodes_preserve_signed_fields_and_surface_edits() {
         let mut map = AreaMap {
             grid: None,
-            wrath: None,
+            darkness: None,
             data: vec![
                 0xaa, 0x00, 0x80, 0xff, 0x7f, 0xff, 0xff, 0x00, 0x00, 0xd2, 0x04, 0x00, 0xf8, 0x23,
                 0x81, 0xdc, 0xfe,

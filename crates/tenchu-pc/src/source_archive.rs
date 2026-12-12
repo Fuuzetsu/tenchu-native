@@ -12,7 +12,8 @@ use std::{
 };
 use tenchu_assets::{Result, cue};
 
-const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+// The supported Return from Darkness Xbox game partition is just over 2 GiB.
+const MAX_BYTES: u64 = 3 * 1024 * 1024 * 1024;
 const MAX_FILES: usize = 4096;
 const READY: &str = ".tenchu-disc-ready";
 
@@ -120,7 +121,7 @@ pub fn resolve_disc(path: &Path) -> Result<PathBuf> {
     let mut file = File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
     if metadata.len() > MAX_BYTES {
-        return Err("Disc archive exceeds 2 GiB".into());
+        return Err("Disc archive exceeds 3 GiB".into());
     }
     let stamp = Stamp {
         path,
@@ -309,7 +310,7 @@ impl Extractor<'_> {
             .checked_add(size)
             .ok_or("Disc archive size overflow")?;
         if self.total > MAX_BYTES || (directory && size != 0) {
-            return Err("Disc archive exceeds 2 GiB or has invalid directory data".into());
+            return Err("Disc archive exceeds 3 GiB or has invalid directory data".into());
         }
         let target = self.root.join(path);
         if directory {

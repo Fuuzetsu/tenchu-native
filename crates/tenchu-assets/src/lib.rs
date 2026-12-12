@@ -3,6 +3,7 @@ pub mod audio;
 pub mod cache;
 pub mod camera;
 pub mod cue;
+pub mod darkness;
 pub mod disc;
 pub mod executable;
 pub mod font;
@@ -21,7 +22,6 @@ pub mod terrain;
 pub mod texture;
 pub mod trial;
 pub mod weapon;
-pub mod wrath;
 
 pub type Result<T> = std::result::Result<T, String>;
 

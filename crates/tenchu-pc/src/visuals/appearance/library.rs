@@ -86,7 +86,7 @@ impl Library {
 
     pub fn style(&self, id: &str) -> Option<&Body> {
         #[cfg(not(target_arch = "wasm32"))]
-        let id = crate::wrath::movesets::for_body(id).unwrap_or(id);
+        let id = crate::darkness::movesets::for_body(id).unwrap_or(id);
         self.get(id).filter(|body| body.has_moveset())
     }
 
@@ -298,8 +298,8 @@ impl Library {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Err(error) = crate::wrath::include_movesets(&mut library) {
-            eprintln!("Wrath of Heaven combat styles: {error}");
+        if let Err(error) = crate::darkness::include_movesets(&mut library) {
+            eprintln!("Return from Darkness combat styles: {error}");
         }
         Ok(library)
     }

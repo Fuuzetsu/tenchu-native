@@ -188,8 +188,8 @@ impl Pack {
         #[cfg(not(target_arch = "wasm32"))]
         let pack = {
             let mut pack = pack;
-            if let Err(error) = crate::wrath::include_models(&mut pack) {
-                eprintln!("Wrath of Heaven models unavailable: {error}");
+            if let Err(error) = crate::darkness::include_models(&mut pack) {
+                eprintln!("Return from Darkness models unavailable: {error}");
             }
             pack
         };

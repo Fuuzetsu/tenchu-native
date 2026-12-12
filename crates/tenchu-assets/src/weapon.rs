@@ -78,6 +78,11 @@ pub struct ImportedAttack {
     pub contacts: [Option<Contact>; 2],
     /// Next action with no horizontal direction, right, or left held.
     pub combo: [Option<i16>; 3],
+    #[serde(default)]
+    pub combo_window: Option<[i16; 2]>,
+    /// T1 removes contacts before later actors consume the last computed pose.
+    #[serde(default)]
+    pub defer_contact_end: bool,
     pub turn_on_exit: bool,
     pub holster: Option<[i16; 2]>,
 }

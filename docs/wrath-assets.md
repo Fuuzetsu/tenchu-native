@@ -1,7 +1,6 @@
 # Wrath of Heaven assets
 
-This feature is on the unreleased `feature/wrath-assets` branch. It reads the
-user's **USA PS2 disc, SLUS-20397**. A supported T1 disc remains the base game;
+The importer reads your **USA PS2 disc, SLUS-20397**. A supported T1 disc remains the base game;
 the native T2 engine additionally needs the Japanese T2 disc. No PS2 emulator
 or BIOS is needed, and no disc assets are bundled.
 
@@ -20,6 +19,25 @@ imported scenery. Choose the original model to return to the host appearance.
 The ISO path is remembered. `TENCHU_WOH_DISC` can supply it for development,
 and `TENCHU_WOH_CONFIG` can select a separate preferences file. Keep the ISO
 available when starting new sessions or opening the catalogue.
+
+## Combat styles
+
+In **F1 → Player model**, enable **Override moveset** and choose **Rikimaru,
+Ayame or Tesshu · Wrath of Heaven** as the moveset source. Each can also occupy
+a combat-style slot. The body and independent weapon/voice choices remain
+separate. With **Selected player body**, the nine Rikimaru/Ayame/Tesshu body
+variants select their corresponding WoH style when the override is enabled.
+Turn it off to restore the campaign moves.
+
+These adapters provide WoH idle, walking, running, crouching, basic melee
+chains and crouch attacks; Rikimaru and Ayame also have their forward lunge.
+The source strike poses, damage, active frames and combo windows come from
+your disc, adapted to the host's 30 Hz updates and collision order. Side/rear inputs reorient the basic strike for the host controller.
+Tesshu's two-strike chain stays unarmed. His subsequent paired grapple,
+WoH skill unlocks, multi-hit specials and paired executions are not imported.
+Jumping, grappling hooks, items, guard behavior and stealth kills remain with
+the host engine. The styles use host swords/fist contacts; PS2 weapon
+attachments and physics are not imported. Voices can be assigned below.
 
 ## Explore the scenery
 
@@ -43,9 +61,8 @@ campaign progress.
 These are scenery sandboxes. WoH mission objectives, enemy placements, AI,
 scripted doors, interactive props, water rules, dynamic water reflections,
 moving scenery and cutscenes are not imported. Areas do not stream into one
-another; select another area
-from F6. The PS2 character motions have a different rig and gameplay timing;
-models currently use the selected T1/T2 moveset and equipment.
+another; select another area from F6. Choose a combat style independently
+from its appearance.
 
 ## Music, effects and voices
 

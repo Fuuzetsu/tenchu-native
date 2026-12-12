@@ -606,9 +606,7 @@ impl super::Application {
                 .push((String::new(), "Selected player body".into()));
             self.menu.moveset_models.extend(
                 library
-                    .bodies
-                    .iter()
-                    .filter(|body| body.has_moveset())
+                    .styles()
                     .map(|body| (body.id.clone(), body.name.clone())),
             );
         }

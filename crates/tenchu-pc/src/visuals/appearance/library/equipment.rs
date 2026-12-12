@@ -54,6 +54,7 @@ impl Library {
             1,
         )?;
         game.events = Default::default();
+        self.moveset_contacts = game.mission.weapons.hitboxes.clone();
         for _ in 0..30 {
             game.step(0)?;
         }

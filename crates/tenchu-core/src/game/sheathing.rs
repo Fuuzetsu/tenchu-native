@@ -391,6 +391,8 @@ impl Game {
                 self.mission.weapons.imported_attacks.insert(
                     clip.id,
                     ImportedAttack {
+                        combo_window: None,
+                        defer_contact_end: false,
                         contacts: [
                             Some(Contact {
                                 part: source.part,

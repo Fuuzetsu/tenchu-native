@@ -7,6 +7,7 @@ use std::{
 struct Connected {
     path: PathBuf,
     models: Arc<Pack>,
+    movesets: Vec<super::movesets::Style>,
 }
 static CONNECTED: OnceLock<Mutex<Option<Connected>>> = OnceLock::new();
 
@@ -27,6 +28,7 @@ pub fn path() -> Option<PathBuf> {
 pub fn connect(path: &Path) -> Result<usize> {
     let disc = crate::source::open_disc(path)?;
     let pack = super::models::load(&disc)?;
+    let movesets = super::movesets::load(&disc)?;
     crate::storage::atomic_write(
         &UserFile::Wrath.path()?,
         &serde_json::to_vec(path).map_err(|e| e.to_string())?,
@@ -37,6 +39,7 @@ pub fn connect(path: &Path) -> Result<usize> {
         .map_err(|_| "Wrath of Heaven model cache unavailable")? = Some(Connected {
         path: path.to_owned(),
         models: Arc::new(pack),
+        movesets,
     });
     Ok(count)
 }
@@ -47,8 +50,7 @@ pub fn include_models(pack: &mut Pack) -> Result<()> {
         .lock()
         .map_err(|_| "Wrath of Heaven model cache unavailable")?;
     if cached.as_ref().is_none_or(|c| c.path != path) {
-        let models = Arc::new(super::models::load(&crate::source::open_disc(&path)?)?);
-        *cached = Some(Connected { path, models });
+        *cached = Some(load(path)?);
     }
     let source = &cached.as_ref().unwrap().models;
     pack.textures.extend(
@@ -88,4 +90,24 @@ pub fn include_models(pack: &mut Pack) -> Result<()> {
             .map(|(id, value)| (id.clone(), value.clone())),
     );
     Ok(())
+}
+
+fn load(path: PathBuf) -> Result<Connected> {
+    let disc = crate::source::open_disc(&path)?;
+    Ok(Connected {
+        models: Arc::new(super::models::load(&disc)?),
+        movesets: super::movesets::load(&disc)?,
+        path,
+    })
+}
+
+pub fn include_movesets(library: &mut crate::visuals::appearance::library::Library) -> Result<()> {
+    let Some(path) = path() else { return Ok(()) };
+    let mut cached = cache()
+        .lock()
+        .map_err(|_| "Wrath of Heaven cache unavailable")?;
+    if cached.as_ref().is_none_or(|c| c.path != path) {
+        *cached = Some(load(path)?);
+    }
+    super::movesets::include(library, &cached.as_ref().unwrap().movesets)
 }

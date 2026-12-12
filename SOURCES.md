@@ -5376,11 +5376,9 @@ at 48 kHz. Recordings reuse the existing ADPCM decoder and sound-library
 preview/import path. Action mapping is explicit in the editor. All track
 extents and both recording catalogues decode in owned-disc fixtures.
 
-KMTv motion loading (267030/267e80) and rig evaluation (268f20/269940) were
-inspected. The rig includes IK/helper joints, root motion and action-dependent
-updates beyond the 15-bone host pose. Motion bytes alone do not specify the
-combat hit windows or state transitions; no WoH moveset is claimed. The active
-T1/T2 moveset continues to drive imported appearances.
+KMTv motion loading and rig evaluation supply the optional hero combat adapters
+described below. Appearances still use the active combat style; choosing a model
+alone does not enable a gameplay override.
 
 Verification includes every area's spawn in both terrain adapters, all five
 host hero rigs, 20 T1 stage captures, native T2 movement/retry/state restoration,
@@ -5420,3 +5418,38 @@ Severed stars use the same disc texture as source blood: T1 impact-star image
 White modulation preserves the source shade, with the existing Original HD
 shader selected by the severed-blood style. Modern presets and demo settings
 retain their existing severed bleeding levels; Original remains unchanged.
+
+### Wrath of Heaven hero combat adapters
+
+Owned USA SLUS_203.97: player definitions 41aa20/41c880/41e2a0 point to
+six-byte action rows at 417b40/41ac80/41cae0. Their clip/resource/model indices
+use the 101-row archive table at 433040. Loader 2ccba0 chooses the default
+motion extent at row offsets 16/20; 267770 resolves indices including the two
+MTLt header words. KMTv frames use 30 eight-byte entries, quaternions /4096
+and root/helper translations /32. 267e80/268f20 interpolate two 60 Hz source
+frames per authored sample. The 30 Hz adapter retains the preceding sample
+at each even source frame. Quaternion rotations are conjugated for the host
+matrix convention; source hierarchy 268940, KMDs translations/inverse bind
+matrices and the established model anchors supply the 15-part retarget.
+Euler branches are unwrapped before conversion to the host's YXZ tracks.
+
+Normal combo dispatchers 271ff0 (Rikimaru), 2793e0 (Ayame) and 27ad10 (Tesshu),
+with callbacks 271dd0/271c60, 279360/279210 and 27ac80/27ac10, select the imported
+chains. 274db0 selects crouch attacks; 2749d0 selects the forward lunge.
+20e8d0 reads 12-byte animation events: opcodes 14/15/16 set damage, enable
+contacts and disable them. The adapter reads those windows from the disc.
+The six-byte combo tables at 418950, 41ba90 and 41d8e0 supply explicit opening
+and closing frames; existing T1/T2 metadata keeps its original centered input
+window. Imported metadata allows a source window so early host input cannot
+cancel a WoH strike before it becomes active. T1 retains the final WoH contact
+through its next collision-consumption pass: otherwise its player-first actor
+update removes a one-tick contact before the guard can consume it. This adapter
+flag leaves original T1/T2 contact lifetimes unchanged.
+
+Host directional slots reorient the basic strike, not unverified WoH special
+moves. Contact shape and sword equipment come from the host weapon library;
+Tesshu uses empty equipment and hand contacts. No WoH mission logic, enemy AI,
+IK solvers, physics, skill unlocks, multi-hit specials, paired grapples or
+execution controllers are claimed. Source voices remain explicitly assignable
+through the disc audio browser. The 34 source clips produce three independent
+style entries; three directional variants per hero reuse those tracks.

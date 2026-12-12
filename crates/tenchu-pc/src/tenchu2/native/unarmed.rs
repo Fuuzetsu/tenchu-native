@@ -86,6 +86,8 @@ impl Session {
                     },
                 });
             let metadata = ImportedAttack {
+                combo_window: None,
+                defer_contact_end: false,
                 contacts: [contacts.next(), contacts.next()],
                 combo: [None; 3],
                 turn_on_exit: false,
@@ -167,6 +169,8 @@ impl Session {
                 .ok_or("Invalid Onikage clip ID")?;
             clips.insert(id, super::models::gaisen_clip(&clip, id));
             let metadata = ImportedAttack {
+                combo_window: None,
+                defer_contact_end: false,
                 contacts: [
                     Some(Contact {
                         part: BONES[8],

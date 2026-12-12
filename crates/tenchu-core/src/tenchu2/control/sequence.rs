@@ -47,8 +47,14 @@ impl Actor {
             .attacks
             .get(self.attack.index.unwrap_or(usize::MAX))
             .map_or(0, |attack| attack.combo);
-        let combo = (i32::from(frame) - i32::from(combo_at)).abs() < 4
-            && input & !self.pad.previous & ATTACK != 0;
+        let in_window = self
+            .imported_attack()
+            .and_then(|attack| attack.combo_window)
+            .map_or_else(
+                || (i32::from(frame) - i32::from(combo_at)).abs() < 4,
+                |[start, end]| (start..=end).contains(&frame),
+            );
+        let combo = in_window && input & !self.pad.previous & ATTACK != 0;
         if let Some(attack) = self.imported_attack().cloned() {
             if let Some([start, end]) = attack.holster {
                 self.attack_grip(request, frame, start, end, 0, &mut cue)?;

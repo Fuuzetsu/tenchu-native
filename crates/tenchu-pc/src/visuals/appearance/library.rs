@@ -51,6 +51,8 @@ pub struct Native {
 #[derive(Default)]
 pub struct Library {
     pub bodies: Vec<Body>,
+    pub extra_movesets: Vec<Body>,
+    pub(crate) moveset_contacts: Vec<tenchu_assets::weapon::Hitbox>,
     pub death_clips: Vec<(crate::visuals::death::Source, Clip)>,
     aliases: BTreeMap<String, usize>,
     voices: BTreeMap<(String, String), Arc<tenchu_assets::audio::voice::VoiceSet>>,
@@ -61,7 +63,7 @@ impl Library {
         let Some(id) = settings.moveset_id() else {
             return Ok(None);
         };
-        let body = self.get(id).filter(|body| body.has_moveset());
+        let body = self.style(id);
         if body.is_none() && !settings.moveset_model.is_empty() {
             return Err(format!("Moveset unavailable: {id}"));
         }
@@ -69,7 +71,23 @@ impl Library {
     }
 
     pub fn get(&self, id: &str) -> Option<&Body> {
-        self.aliases.get(id).map(|&index| &self.bodies[index])
+        self.aliases
+            .get(id)
+            .map(|&index| &self.bodies[index])
+            .or_else(|| self.extra_movesets.iter().find(|body| body.id == id))
+    }
+
+    pub fn styles(&self) -> impl Iterator<Item = &Body> {
+        self.bodies
+            .iter()
+            .chain(&self.extra_movesets)
+            .filter(|body| body.has_moveset())
+    }
+
+    pub fn style(&self, id: &str) -> Option<&Body> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let id = crate::wrath::movesets::for_body(id).unwrap_or(id);
+        self.get(id).filter(|body| body.has_moveset())
     }
 
     pub fn load(assets: &GameAssets<impl ReadAt>) -> Result<Self> {
@@ -278,6 +296,10 @@ impl Library {
                 Ok(()) => {}
                 Err(error) => eprintln!("Tenchu 2 model library: {error}"),
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Err(error) = crate::wrath::include_movesets(&mut library) {
+            eprintln!("Wrath of Heaven combat styles: {error}");
         }
         Ok(library)
     }

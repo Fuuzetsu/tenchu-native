@@ -171,9 +171,13 @@ impl Application {
                                 &self.campaign.game,
                                 &self.settings,
                             )?;
+                            if let Some(library) = &mut view.model_library {
+                                crate::wrath::include_movesets(library)?;
+                            }
                         }
+                        self.menu.moveset_models.clear();
                         self.tenchu2.notice = format!(
-                            "Wrath of Heaven: {count} character models connected. Open the Wrath of Heaven tab in F1 → Player model. Disc path remembered."
+                            "Wrath of Heaven: {count} character models and 3 combat styles connected. Choose a body or combat style in F1 → Player model. Disc path remembered."
                         );
                         self.tenchu2.path.clone_from(&self.tenchu2.connected);
                         return Ok(());

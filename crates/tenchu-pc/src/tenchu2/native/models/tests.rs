@@ -687,13 +687,21 @@ fn imported_native_attacks_damage_guards() {
         "tenchu2-jp:tatumaru",
         "tenchu2-jp:busi",
         "tenchu2-jp:tatu2",
-    ] {
+    ]
+    .into_iter()
+    .chain(library.extra_movesets.iter().map(|body| body.id.as_str()))
+    {
         let mut session = super::super::Session::load(&disc, 9, 1).unwrap();
         for _ in 0..30 {
             session.step(0).unwrap();
         }
         let settings = Settings {
-            player_model: id.into(),
+            player_model: if id.starts_with("woh:") {
+                String::new()
+            } else {
+                id.into()
+            },
+            moveset_model: id.into(),
             model_moveset: true,
             ..Default::default()
         };

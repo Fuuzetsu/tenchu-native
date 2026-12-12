@@ -85,11 +85,12 @@ mod tests {
 pub mod catalog;
 pub mod menu;
 pub mod models;
+pub mod movesets;
 #[cfg(not(target_arch = "wasm32"))]
 mod source;
 pub mod stages;
 #[cfg(not(target_arch = "wasm32"))]
-pub use source::{connect, include_models, path};
+pub use source::{connect, include_models, include_movesets, path};
 
 #[cfg(test)]
 mod stage_tests;

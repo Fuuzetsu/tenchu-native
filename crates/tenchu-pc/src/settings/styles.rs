@@ -34,7 +34,7 @@ pub fn next(
     for id in settings.combat_styles.iter().flatten() {
         let choice = if id.is_empty() {
             (String::new(), "Campaign original".into())
-        } else if let Some(body) = library.get(id).filter(|b| compatible(b)) {
+        } else if let Some(body) = library.style(id).filter(|b| compatible(b)) {
             (body.id.clone(), body.name.clone())
         } else {
             continue;
@@ -47,7 +47,7 @@ pub fn next(
         return Err("Choose at least two different available styles in F1 → Player model → Combat style slots. Missing or incompatible sources are skipped.".into());
     }
     let current = settings.moveset_id().unwrap_or_default();
-    let current = library.get(current).map_or(current, |body| &body.id);
+    let current = library.style(current).map_or(current, |body| &body.id);
     let next = cycle
         .iter()
         .position(|(id, _)| id == current)

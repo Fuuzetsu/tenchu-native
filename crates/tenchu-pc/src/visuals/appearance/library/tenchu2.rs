@@ -119,6 +119,9 @@ impl Library {
             self.aliases.insert(id, self.bodies.len());
             self.bodies.push(body);
         }
+        if let Err(error) = crate::wrath::include_movesets(self) {
+            eprintln!("Wrath of Heaven combat styles: {error}");
+        }
         Ok(())
     }
 }

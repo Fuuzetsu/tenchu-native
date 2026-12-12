@@ -22,6 +22,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   packages in the T1/T2 model gallery. The new Wrath of Heaven tab provides
   names, search and animated previews; appearance changes keep the selected
   engine's controls and combat rules. The disc location is remembered.
+- Add optional Wrath of Heaven combat styles for Rikimaru, Ayame and Tesshu
+  in both engines, independently of the chosen body. Import locomotion,
+  crouch attacks and basic melee chains with the disc's damage, hit timing
+  and combo windows; adapt directional strikes to the host controls. Keep
+  host equipment, items and paired kills. Styles work in the combat-style slots.
 - Explore 114 scenery areas from 20 Wrath of Heaven stage archives with the T1
   or native T2 engine. F6 offers stage/area, hero, guard count and soundtrack
   choices. Imported ground, building collision, textures and soft transparency

@@ -167,7 +167,7 @@ impl Viewer {
 }
 
 impl Preview {
-    fn death(id: &str, clip: &Clip, state: &State<'_>) -> Result<Self> {
+    pub(super) fn death(id: &str, clip: &Clip, state: &State<'_>) -> Result<Self> {
         let mut preview = Self::new(id, state)?;
         if preview.appearance.parts.len() != 15 {
             return Err("Choose a humanoid player model to preview these deaths".into());

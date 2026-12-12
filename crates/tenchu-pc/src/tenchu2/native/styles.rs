@@ -297,4 +297,79 @@ mod tests {
             }
         }
     }
+    #[test]
+    #[ignore = "requires all three discs; WoH styles keep native hero rules and play their combos on all three T2 heroes"]
+    fn wrath_native_hero_combos_and_restore() {
+        use tenchu_core::tenchu2::actor::Velocity;
+        let gaisen =
+            crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+        let disc =
+            crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+        let library = Library::load(&gaisen).unwrap();
+        assert_eq!(library.extra_movesets.len(), 3);
+        let mut donor = super::super::models::donor(&gaisen).unwrap();
+        for sequence in [9, 119, 191] {
+            for (style_index, body) in library.extra_movesets.iter().enumerate() {
+                let mut session = super::super::sheathing_tests::ready(sequence);
+                let hero = session.assets.hero;
+                let kind = session.world.actors[session.world.player].actor.kind;
+                let settings = Settings {
+                    model_moveset: true,
+                    moveset_model: body.id.clone(),
+                    ..Default::default()
+                };
+                session
+                    .models
+                    .sync(
+                        &mut session.world,
+                        &mut session.assets,
+                        &mut donor,
+                        &library,
+                        &Arc::default(),
+                        &settings,
+                    )
+                    .unwrap();
+                let owner = session.world.player;
+                session.world.actors[owner].actor.health = 30000;
+                super::super::sheathing_tests::weapon(&mut session, true);
+                session.world.actors[owner]
+                    .actor
+                    .change_motion(0x100, Velocity::Stop, &session.assets.resources)
+                    .unwrap();
+                let mut actions = std::collections::BTreeSet::new();
+                for tick in 0..120 {
+                    session
+                        .step(if tick % 2 == 0 { ATTACK } else { 0 })
+                        .unwrap();
+                    actions.insert(session.world.actors[owner].actor.motion.action);
+                }
+                assert!(
+                    actions.contains(&0x901),
+                    "{sequence}, {}: {actions:?}",
+                    body.id
+                );
+                if style_index < 2 {
+                    assert!(
+                        actions.contains(&0x904),
+                        "{sequence}, {}: {actions:?}",
+                        body.id
+                    );
+                }
+                assert_eq!(session.assets.hero, hero);
+                assert_eq!(session.world.actors[owner].actor.kind, kind);
+                let mut restored = Session::load(&disc, sequence, 17).unwrap();
+                restored
+                    .restore_state(&session.capture_state().unwrap())
+                    .unwrap();
+                for _ in 0..30 {
+                    session.step(0).unwrap();
+                    restored.step(0).unwrap();
+                }
+                assert_eq!(
+                    postcard::to_allocvec(&session.world).unwrap(),
+                    postcard::to_allocvec(&restored.world).unwrap()
+                );
+            }
+        }
+    }
 }

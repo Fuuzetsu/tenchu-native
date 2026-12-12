@@ -574,8 +574,7 @@ impl Menu {
                 self.panel.voice_models = library.voice_choices();
                 self.panel.moveset_models.extend(
                     library
-                        .bodies
-                        .iter()
+                        .styles()
                         .filter(|b| super::models::compatible_moveset(b))
                         .map(|b| (b.id.clone(), b.name.clone())),
                 );

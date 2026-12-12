@@ -200,6 +200,8 @@ pub fn load(
                         },
                     },
                     ImportedAttack {
+                        combo_window: None,
+                        defer_contact_end: false,
                         contacts: [contacts.next(), contacts.next()],
                         combo,
                         turn_on_exit: matches!(original, 0x907..=0x90c | 0x915),

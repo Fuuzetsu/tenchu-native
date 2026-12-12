@@ -673,10 +673,14 @@ impl Actor {
                 _ => None,
             }
         };
+        let combo_window = self
+            .imported_attack(ctx)
+            .and_then(|attack| attack.combo_window)
+            .map(|[start, end]| i32::from(start)..=i32::from(end))
+            .unwrap_or_else(|| i32::from(battle.combo) - 3..=i32::from(battle.combo) + 3);
         if let Some(next) = combo
             && self.pad.trigger & SQUARE != 0
-            && (i32::from(battle.combo) - 3..=i32::from(battle.combo) + 3)
-                .contains(&i32::from(self.motion.count))
+            && combo_window.contains(&i32::from(self.motion.count))
         {
             self.pad.time = 0;
             self.clear_attack(ctx, 3)?;
@@ -735,6 +739,11 @@ impl Actor {
         if battle.clip == 0 || battle.start < 1 {
             return Ok(pending);
         }
+        let contact_end = battle.end
+            + i16::from(
+                self.imported_attack(ctx)
+                    .is_some_and(|attack| attack.defer_contact_end),
+            );
         let hands = self.hands(ctx)?;
         if self.motion.count == battle.start {
             for (hand, &model) in hands.iter().enumerate() {
@@ -759,10 +768,10 @@ impl Actor {
             }
             world.voice(self, ctx, self.id, 2);
             ctx.effects.rumble(self.id, RumbleAction::Attack, 255, 5, 0);
-        } else if self.motion.count == battle.end {
+        } else if self.motion.count == contact_end {
             self.clear_attack(ctx, 1)?;
         }
-        if self.motion.count < battle.end && self.kind & 0xf0 != 0xa0 {
+        if self.motion.count < contact_end && self.kind & 0xf0 != 0xa0 {
             for model in hands.into_iter().flatten() {
                 if ctx.scene.models[model].conflict.is_some() {
                     self.weapon_clash(ctx, world, model)?;

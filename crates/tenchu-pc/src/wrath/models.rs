@@ -15,8 +15,8 @@ use tenchu_assets::{
     wrath::characters::{self, Character},
 };
 
-const SCALE: f32 = 10.0;
-const PARENTS: [Option<usize>; 15] = [
+pub(super) const SCALE: f32 = 10.0;
+pub(super) const PARENTS: [Option<usize>; 15] = [
     None,
     Some(0),
     Some(1),
@@ -33,7 +33,7 @@ const PARENTS: [Option<usize>; 15] = [
     Some(4),
     Some(6),
 ];
-const ANCHORS: [usize; 15] = [20, 8, 11, 13, 14, 17, 18, 22, 23, 24, 27, 28, 29, 15, 19];
+pub(super) const ANCHORS: [usize; 15] = [20, 8, 11, 13, 14, 17, 18, 22, 23, 24, 27, 28, 29, 15, 19];
 const JOINTS: [u8; 33] = [
     0, 0, 9, 12, 13, 13, 14, 14, 1, 1, 2, 2, 1, 3, 4, 13, 1, 5, 6, 14, 0, 0, 7, 8, 9, 9, 0, 10, 11,
     12, 12, 2, 2,
@@ -45,6 +45,14 @@ pub fn load(disc: &Disc<impl ReadAt>) -> Result<Pack> {
         include(&mut pack, character)?;
     }
     Ok(pack)
+}
+
+pub(super) fn rest_rotation(joint: usize) -> Mat3 {
+    match joint {
+        3 | 4 | 13 => Mat3::from_rotation_z(-std::f32::consts::FRAC_PI_2),
+        5 | 6 | 14 => Mat3::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        _ => Mat3::IDENTITY,
+    }
 }
 
 fn label(character: &Character) -> String {
@@ -68,13 +76,13 @@ fn include(pack: &mut Pack, character: Character) -> Result<()> {
         return Err("Invalid Wrath of Heaven bind pose".into());
     }
     let rotations: Vec<_> = (0..15)
-        .map(
-            |joint| match (super::catalog::humanoid(character.offset), joint) {
-                (true, 3 | 4 | 13) => Mat3::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                (true, 5 | 6 | 14) => Mat3::from_rotation_z(std::f32::consts::FRAC_PI_2),
-                _ => Mat3::IDENTITY,
-            },
-        )
+        .map(|joint| {
+            if super::catalog::humanoid(character.offset) {
+                rest_rotation(joint)
+            } else {
+                Mat3::IDENTITY
+            }
+        })
         .collect();
     let mut rest = positions.clone();
     for (shoulder, joints) in [(3, [4, 13]), (5, [6, 14])] {

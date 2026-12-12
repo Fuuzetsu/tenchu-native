@@ -190,6 +190,8 @@ pub(super) fn convert_moves(
                         })
                 });
                 ImportedAttack {
+                    combo_window: None,
+                    defer_contact_end: false,
                     contacts,
                     combo: native_combo(native).map(|a| {
                         a.and_then(|a| T2_ACTIONS.iter().find(|&&(_, n)| n == a).map(|&(g, _)| g))

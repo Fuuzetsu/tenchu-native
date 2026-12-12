@@ -217,6 +217,6 @@ Its optional artwork is a separate **tenchu2-hd.tar.zst** download. Use
 game. This leaves the Gaisen pack installed. The Replacement artwork setting
 toggles both packs; the Tenchu 2 disc is still required.
 
-Unreleased builds also accept the USA Wrath of Heaven ISO through the same
+The additional-disc importer also accepts the USA Wrath of Heaven ISO through the same
 additional-disc picker. See [Wrath of Heaven assets](wrath-assets.md) for its
 model gallery, scenery sandboxes and audio browser.

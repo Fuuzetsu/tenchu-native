@@ -174,7 +174,9 @@ impl Override {
             Some(body)
         };
         let weapon = if settings.weapon_model.is_empty() {
-            library.get(weapon_selected)
+            library
+                .get(weapon_selected)
+                .or_else(|| library.style(weapon_selected))
         } else {
             library.weapon(weapon_selected)?
         };

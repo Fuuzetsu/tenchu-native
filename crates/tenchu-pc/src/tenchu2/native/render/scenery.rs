@@ -15,6 +15,7 @@ pub(super) struct Terrain {
 struct TerrainKey {
     phases: Vec<i16>,
     atmosphere: bool,
+    fog: Option<(tenchu_core::math::Matrix, u16)>,
 }
 
 impl Terrain {
@@ -50,15 +51,20 @@ impl Terrain {
                 })
                 .collect(),
             atmosphere: super::atmosphere(graphics),
+            fog: graphics.fog.then_some((view, graphics.fog_distance)),
         };
         if self.key.as_ref() == Some(&key) {
             return;
         }
-        // Source fog changes vertex colours with the camera; only fog-free terrain is retained.
-        // Transparent faces retain their geometry but are sorted at the current view depth.
+        // Source fog bakes camera depth into vertex colours. Reuse the buffer
+        // as the camera moves, and keep sorting transparent faces each draw.
         let mut output = super::Builder::new(view, source.level, graphics);
         source.draw(&mut output, true);
-        *mesh = renderer.upload(&output.terrain);
+        if graphics.fog {
+            renderer.update_mesh(mesh, &mut output.terrain);
+        } else {
+            *mesh = renderer.upload_owned(output.terrain);
+        }
         self.surfaces = output.surfaces;
         self.key = Some(key);
     }

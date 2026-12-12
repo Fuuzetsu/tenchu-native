@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reduce repeated rendering work in native Tenchu 2 story scenes by reusing
+  fogged terrain while the camera and fog settings stay the same.
 - Fix uneven playback of European Tenchu 2 3D cutscenes. Camera and animation
   updates now fall 40 ms apart at normal speed, with smooth interpolation
   across the extra input tick. Japanese scenes and gameplay retain 30 Hz.

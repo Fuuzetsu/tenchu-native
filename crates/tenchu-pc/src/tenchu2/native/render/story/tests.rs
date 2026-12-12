@@ -537,3 +537,72 @@ fn native_story_secondary_motion_tracks_authored_poses() {
     )
     .unwrap();
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC, TENCHU_MODEL_REVIEW and a GPU"]
+fn castle_terrain_redraw_matches_full_build_across_camera_and_fog_changes() {
+    use super::super::{Presentation, capture_scene};
+    use crate::debug::camera::Camera;
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_MODEL_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let mut story = Story::load(&disc, 190, 105, 17).unwrap();
+    for _ in 0..=330 {
+        story.step(true).unwrap();
+    }
+    let graphics = Graphics {
+        asset_pack: false,
+        ..Default::default()
+    };
+    capture_frame(
+        &story.level.vram,
+        &graphics,
+        &output.join("castle-final.png"),
+        |renderer| {
+            let mut drawing = Drawing::new(&story, &graphics, renderer)?;
+            let mut graphics = graphics.clone();
+            let mut camera = Camera::from_view(story.state.view, 300.0);
+            camera.position += camera.forward() * 1800.0;
+            let before = postcard::to_allocvec(&story.state).unwrap();
+            for (i, (free, fog, distance)) in [
+                (false, true, 100),
+                (true, true, 100),
+                (true, true, 60),
+                (true, false, 60),
+                (false, true, 100),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                graphics.fog = fog;
+                graphics.fog_distance = distance;
+                renderer.configure(&graphics);
+                drawing.camera = free.then_some(camera);
+                drawing.update(&story, renderer, None)?;
+                drawing.update(&story, renderer, None)?;
+                let view = drawing.camera.map_or(story.state.view, |c| c.source_view());
+                let cached = output.join(format!("castle-{i}-cached.png"));
+                capture_scene(&drawing.scene, view, &drawing.texts, renderer, &cached)?;
+                let (geometry, texts) = drawing.models.geometry(
+                    &story,
+                    renderer,
+                    Presentation {
+                        camera: drawing.camera,
+                        ..Default::default()
+                    },
+                )?;
+                let reference = SceneDrawing::new(geometry, renderer, &story.level);
+                let rebuilt = output.join(format!("castle-{i}-rebuilt.png"));
+                capture_scene(&reference, view, &texts, renderer, &rebuilt)?;
+                assert!(
+                    std::fs::read(cached).unwrap() == std::fs::read(rebuilt).unwrap(),
+                    "mismatch at step {i}"
+                );
+            }
+            assert!(postcard::to_allocvec(&story.state).unwrap() == before);
+            Ok((drawing.scene, drawing.view, drawing.texts))
+        },
+    )
+    .unwrap();
+}

@@ -135,22 +135,17 @@ impl Drawing {
             .as_ref()
             .filter(|_| renderer.graphics().interpolation)
             .and_then(|history| history.sample(story.state.frame.max(0) as u64, self.alpha));
-        let cached_terrain = !renderer.graphics().fog;
-        if cached_terrain {
-            self.terrain.prepare(
-                super::scenery::Static {
-                    level: &story.level,
-                    meshes: &self.models.terrain,
-                    math: &story.math,
-                    phases: None,
-                },
-                story.state.view,
-                renderer,
-                &mut self.scene.terrain,
-            );
-        } else {
-            self.terrain.invalidate();
-        }
+        self.terrain.prepare(
+            super::scenery::Static {
+                level: &story.level,
+                meshes: &self.models.terrain,
+                math: &story.math,
+                phases: None,
+            },
+            self.camera.map_or(story.state.view, |c| c.source_view()),
+            renderer,
+            &mut self.scene.terrain,
+        );
         let (mut geometry, texts) = self.models.geometry(
             story,
             renderer,
@@ -158,7 +153,7 @@ impl Drawing {
                 camera: self.camera,
                 pose: pose.as_ref(),
                 motion: Some(&motion),
-                terrain: cached_terrain.then_some(self.terrain.surfaces()),
+                terrain: Some(self.terrain.surfaces()),
                 actors: std::mem::take(&mut self.scene.actor_vertices),
                 effect_vertices: std::mem::take(&mut self.scene.effect_vertices),
                 ..Default::default()
@@ -184,11 +179,7 @@ impl Drawing {
             },
             renderer,
         );
-        if cached_terrain {
-            self.scene.update_dynamic(geometry, renderer);
-        } else {
-            self.scene.update(geometry, renderer);
-        }
+        self.scene.update_dynamic(geometry, renderer);
         self.texts = texts;
         self.view = story.state.view;
         Ok(())

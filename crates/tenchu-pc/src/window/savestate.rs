@@ -138,9 +138,7 @@ impl Application {
             && (self.campaign.sandbox.is_none()
                 || state.game.mission.stage.directory != self.campaign.game.mission.stage.directory)
         {
-            return Err(
-                "Open the same Tenchu 2 sandbox map and sequence before loading this state".into(),
-            );
+            return Err("Open the same scenery sandbox and area before loading this state".into());
         }
         let recorded_graphics = rewind && self.reverse.recorded_visuals == Some(true);
         if recorded_graphics {
@@ -229,7 +227,7 @@ impl Application {
         if let Some(audio) = &state.audio {
             audio.restore_session(&mut self.campaign);
         } else if let Some(sandbox) = &mut self.campaign.sandbox {
-            sandbox.music.custom = None;
+            sandbox.music_mut().custom = None;
         }
         self.campaign.frontend = state.frontend;
         self.campaign.quick_launcher = state.quick_launcher;

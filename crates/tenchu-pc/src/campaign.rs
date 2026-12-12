@@ -65,7 +65,7 @@ pub struct Campaign {
     pub frontend: bool,
     pub quick_launcher: bool,
     pub randomized: Option<Randomized>,
-    pub sandbox: Option<crate::tenchu2::Sandbox>,
+    pub sandbox: Option<crate::sandbox::Sandbox>,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -113,9 +113,10 @@ impl Campaign {
 
     pub fn start_sandbox(
         &mut self,
-        sandbox: crate::tenchu2::Sandbox,
+        sandbox: impl Into<crate::sandbox::Sandbox>,
         assets: &GameAssets<DiscSource>,
     ) -> Result<()> {
+        let sandbox = sandbox.into();
         let game = sandbox.load(assets, self.options)?;
         if let Some(save) = &self.saved {
             self.progress = save.progress.clone();

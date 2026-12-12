@@ -4,9 +4,13 @@ use crate::audio::output::{Command, Output};
 use crate::level_editor::custom::FILE_LIMIT;
 use crate::level_editor::custom::{Asset, Kind};
 use tenchu_audio::library::{Original, Recent};
+#[cfg(not(target_arch = "wasm32"))]
+mod wrath;
 
 #[derive(Clone)]
 pub enum Event {
+    #[cfg(not(target_arch = "wasm32"))]
+    Wrath(wrath::Event),
     Save,
     ImportAudio,
     ImportPack,
@@ -39,6 +43,8 @@ pub struct Editor {
     notice: String,
     preview: bool,
     preview_paused: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    wrath: wrath::Browser,
 }
 
 impl Editor {
@@ -297,6 +303,13 @@ impl Editor {
             });
             ui.small("WAV, Ogg/Vorbis, MP3 or FLAC · up to 32 variants. Original preview ignores all replacements. Labels/settings are saved with the button above.");
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(event) = self.wrath.show(
+            ui,
+            self.selected.is_some() && self.draft.variants.len() < 32,
+        ) {
+            events.push(Event::Wrath(event));
+        }
         if !self.notice.is_empty() {
             ui.label(&self.notice);
         }
@@ -333,6 +346,8 @@ impl Editor {
     fn action(&mut self, event: Event, output: Option<&Output>) -> Result<()> {
         let mut prefs = self.preferences.clone();
         match event {
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::Wrath(event) => self.wrath_action(event, output),
             Event::Save => {
                 prefs.entries.insert(
                     self.selected.clone().ok_or("Select a sound")?,

@@ -205,7 +205,7 @@ which was reviewed as a design reference. No code or artwork was copied from it.
 
 ## Tenchu 2 disc
 
-Use **Import Tenchu 2 disc…** in the Android launcher, or **Tenchu 2… →
+Use **Import T2 / Wrath of Heaven disc…** in the Android launcher, or **Tenchu 2… →
 Browse…** in the title/quick-launch menu. Select a CUE/BIN folder or archive containing the Europe (SLES-02452) or Japan
 (SLPS-03040) disc. Both editions can remain imported together, separately from
 Gaisen; the map selector and player-model gallery distinguish them. The map menu
@@ -216,3 +216,7 @@ Its optional artwork is a separate **tenchu2-hd.tar.zst** download. Use
 **Import Tenchu 2 HD artwork (.tar.zst)…** in the launcher, then restart the
 game. This leaves the Gaisen pack installed. The Replacement artwork setting
 toggles both packs; the Tenchu 2 disc is still required.
+
+Unreleased builds also accept the USA Wrath of Heaven ISO through the same
+additional-disc picker. See [Wrath of Heaven assets](wrath-assets.md) for its
+model gallery, scenery sandboxes and audio browser.

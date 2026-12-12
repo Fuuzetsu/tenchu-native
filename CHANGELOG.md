@@ -9,6 +9,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   packages in the T1/T2 model gallery. The new Wrath of Heaven tab provides
   names, search and animated previews; appearance changes keep the selected
   engine's controls and combat rules. The disc location is remembered.
+- Explore 114 scenery areas from 20 Wrath of Heaven stage archives with the T1
+  or native T2 engine. F6 offers stage/area, hero, guard count and soundtrack
+  choices. Imported ground, building collision, textures and soft transparency
+  are retained; retries and savestates return to the selected sandbox.
+- Play any of the disc's 63 music tracks in those sandboxes. Preview shared
+  effects and English/Japanese character recordings in Custom audio, then
+  assign them to existing T1/T2 sound actions.
+- Android's additional-disc importer accepts the Wrath of Heaven ISO and keeps
+  it alongside installed T1 and T2 discs.
+- Savestates use format 56 for imported scenery, collision and PCM soundtracks;
+  older savestates need to be recreated. Campaign saves and settings still load.
 
 ## 0.47.0 — 2026-12-11
 

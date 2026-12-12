@@ -162,6 +162,16 @@ pub fn segment(
     passage(map, cursor, position, step, count, math)
 }
 
+fn imported_blocked(map: &Collision, from: Position, to: Position) -> bool {
+    map.gaisen.as_ref().is_some_and(|source| {
+        source
+            .map
+            .wrath
+            .as_ref()
+            .is_some_and(|terrain| terrain.blocked(&source.map, from.to_array(), to.to_array()))
+    })
+}
+
 pub fn passage(
     map: &Collision,
     cursor: &mut Cursor,
@@ -184,7 +194,11 @@ pub fn passage(
         {
             return Ok(Some(position.wrapping_sub(step.map(i32::from))));
         }
-        position = position.wrapping_add(step.map(i32::from));
+        let next = position.wrapping_add(step.map(i32::from));
+        if imported_blocked(map, position, next) {
+            return Ok(Some(position));
+        }
+        position = next;
         let old_count = count;
         count = count.wrapping_sub(1);
         if old_count <= 0 {
@@ -247,7 +261,11 @@ pub fn traverse(
             1
         };
         count = count.wrapping_sub(steps as i16);
-        position = position.wrapping_add(step.map(|v| i32::from(v).wrapping_mul(steps)));
+        let next = position.wrapping_add(step.map(|v| i32::from(v).wrapping_mul(steps)));
+        if imported_blocked(map, position, next) {
+            return Ok(Some(position));
+        }
+        position = next;
         if skip && position.y.wrapping_sub(height.unwrap()).wrapping_abs() > 499 {
             cursor.current = None;
         }

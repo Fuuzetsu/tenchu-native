@@ -222,7 +222,7 @@ impl Stage {
             .chunks_exact(3)
             .map(|vertices| Surface {
                 depth: triangle_depth(std::array::from_fn(|i| &vertices[i]), view),
-                blend: ((vertices[0].page >> 5) & 3) as u8 + 1,
+                blend: vertices[0].blend(),
                 vertices,
             })
             .chain(dynamic.iter().map(|surface| Surface {
@@ -365,11 +365,7 @@ fn mesh_surfaces(
             if translucent_only { TRANSLUCENT } else { 0 },
             |triangle| {
                 let face = triangle[0];
-                let blend = if face.flags & TRANSLUCENT == 0 {
-                    0
-                } else {
-                    ((face.page >> 5) & 3) as u8 + 1
-                };
+                let blend = face.blend();
                 let depth = triangle_depth(triangle, view);
                 surfaces.push(Surface {
                     depth,

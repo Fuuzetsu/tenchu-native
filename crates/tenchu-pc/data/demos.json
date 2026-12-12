@@ -1,5 +1,17 @@
 [
   {
+    "id": "wrath-rikimaru",
+    "title": "Wrath of Heaven: Rikimaru",
+    "description": "Connect your USA Wrath of Heaven ISO with F6 first. Its model gallery tab offers 89 character and special appearances for either engine; this view shows Rikimaru using T1 animations. Explore the imported stage areas from F6's Connect discs window.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 8,
+    "feature": "player-models",
+    "player_model": "pack:woh/00000000",
+    "shot": "player"
+  },
+  {
     "id": "rikimaru-t2-sheath",
     "title": "Rikimaru: Tenchu 2 sheath",
     "description": "Compare Rikimaru's original built-in sheath with the optional Tenchu 2 sheath. Import a T2 JP or EU disc with F6 first. Keeps his T1 sword, animations and combat; enable it under Player model.",

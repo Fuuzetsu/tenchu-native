@@ -58,6 +58,18 @@ fn material_coverage_at(index: u32, coordinate: vec2<f32>) -> f32 {
     return textureLoad(material_coverage, point.xy, point.z, 0).r;
 }
 
+fn material_opacity(index: u32, coordinate: vec2<f32>, filtered: bool) -> f32 {
+    if !filtered { return material_coverage_at(index, coordinate); }
+    let source = material_source(index);
+    let uv = material_uv(index, (coordinate - source.xy + vec2(0.5)) / source.zw);
+    let rect = material_rect(index, 0u);
+    let side = textureDimensions(material_coverage).x;
+    let page = u32(rect.x) / side;
+    let origin = vec2(f32(u32(rect.x) % side), rect.y);
+    let point = origin + clamp(uv * rect.zw, vec2(0.5), rect.zw - vec2(0.5));
+    return textureSampleLevel(material_coverage, material_sampler, point / f32(side), i32(page), 0.0).r;
+}
+
 fn material_texel(index: u32, coordinate: vec2<f32>) -> vec4<f32> {
     let info = material_info(index);
     let point = material_point(index, coordinate);

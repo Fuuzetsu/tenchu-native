@@ -142,7 +142,7 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
             .sandbox
             .as_ref()
             .unwrap()
-            .music
+            .music()
             .track()
             .unwrap()
             .channel
@@ -161,7 +161,7 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
         postcard::to_allocvec(&app.campaign.game).unwrap(),
         before_game
     );
-    let music = &app.campaign.sandbox.as_ref().unwrap().music;
+    let music = app.campaign.sandbox.as_ref().unwrap().music();
     assert_eq!(music.custom.as_ref().unwrap().id(), asset_a.id());
     assert_eq!(music.selected, Some(4));
     assert_eq!(
@@ -193,7 +193,7 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
     app.campaign.action(Action::Replay, &app.assets).unwrap();
     assert_eq!(music_asset(&app).id(), asset_a.id());
     assert_eq!(
-        app.campaign.sandbox.as_ref().unwrap().music.selected,
+        app.campaign.sandbox.as_ref().unwrap().music().selected,
         Some(4)
     );
 
@@ -212,12 +212,12 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
                 .sandbox
                 .as_ref()
                 .unwrap()
-                .music
+                .music()
                 .custom
                 .is_none()
         );
         assert_eq!(
-            app.campaign.sandbox.as_ref().unwrap().music.selected,
+            app.campaign.sandbox.as_ref().unwrap().music().selected,
             fallback
         );
         assert!(
@@ -227,7 +227,7 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
         );
         app.campaign.action(Action::Replay, &app.assets).unwrap();
         assert_eq!(
-            app.campaign.sandbox.as_ref().unwrap().music.selected,
+            app.campaign.sandbox.as_ref().unwrap().music().selected,
             fallback
         );
         assert_eq!(std::fs::read(&path).unwrap(), persistent);
@@ -240,7 +240,7 @@ fn music_asset(app: &Application) -> std::sync::Arc<crate::level_editor::custom:
         .sandbox
         .as_ref()
         .unwrap()
-        .music
+        .music()
         .custom
         .clone()
         .unwrap()

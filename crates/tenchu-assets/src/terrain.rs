@@ -27,11 +27,12 @@ pub struct Row {
     pub lookup: Option<usize>,
 }
 
-#[derive(Eq, PartialEq, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(PartialEq, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AreaMap {
     data: Vec<u8>,
     pub rows: Vec<Row>,
     pub grid: Option<Grid>,
+    pub wrath: Option<crate::wrath::terrain::Terrain>,
 }
 
 #[derive(Eq, PartialEq, Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -142,6 +143,7 @@ impl AreaMap {
                     data,
                     rows,
                     grid: None,
+                    wrath: None,
                 });
             }
             let count = i16_le(record, 2)?;
@@ -229,6 +231,7 @@ mod tests {
             data: vec![0; 36],
             rows: vec![row.clone()],
             grid: None,
+            wrath: None,
         };
         for index in 0..16u16 {
             let at = 4 + usize::from(index) * 2;
@@ -252,6 +255,7 @@ mod tests {
     fn unaligned_nodes_preserve_signed_fields_and_surface_edits() {
         let mut map = AreaMap {
             grid: None,
+            wrath: None,
             data: vec![
                 0xaa, 0x00, 0x80, 0xff, 0x7f, 0xff, 0xff, 0x00, 0x00, 0xd2, 0x04, 0x00, 0xf8, 0x23,
                 0x81, 0xdc, 0xfe,

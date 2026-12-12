@@ -130,6 +130,7 @@ impl Movie {
         let file = disc.find(&path)?;
         Ok(Self {
             audio: Track {
+                encoding: crate::audio::stream::Encoding::Xa,
                 path,
                 channel: 1,
                 start: 0,
@@ -162,6 +163,7 @@ impl Movie {
         let file = disc.find(&path)?;
         Ok(Some(Self {
             audio: Track {
+                encoding: crate::audio::stream::Encoding::Xa,
                 path,
                 channel: 1,
                 start: 0,
@@ -199,6 +201,7 @@ fn narration_track(
                 return Err("Invalid Tenchu 2 narration cue".into());
             }
             return Ok(Track {
+                encoding: crate::audio::stream::Encoding::Xa,
                 path: path.into(),
                 channel: row[3],
                 start,

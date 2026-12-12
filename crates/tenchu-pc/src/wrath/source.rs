@@ -15,7 +15,7 @@ fn cache() -> &'static Mutex<Option<Connected>> {
 }
 use tenchu_assets::Result;
 
-fn path() -> Option<PathBuf> {
+pub fn path() -> Option<PathBuf> {
     std::env::var_os("TENCHU_WOH_DISC")
         .map(PathBuf::from)
         .or_else(|| {

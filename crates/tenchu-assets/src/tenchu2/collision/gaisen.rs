@@ -1,7 +1,7 @@
 use super::{Cell, Collision};
 use crate::{Result, terrain::AreaMap};
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Gaisen {
     pub map: AreaMap,
     pub offsets: Vec<Vec<usize>>,
@@ -38,8 +38,46 @@ impl Collision {
     /// Keep ACM's height rows for surface sampling, with MCD rectangles for T2's
     /// probes, ledges and rays. Flattening the rows changes overlapping roofs.
     pub fn from_gaisen(map: &AreaMap) -> Result<Self> {
-        if map.grid.is_some() {
-            return Err("Expected a Gaisen height-row terrain map".into());
+        if let Some(grid) = &map.grid {
+            if map.wrath.is_none() {
+                return Err("Expected a Gaisen height-row terrain map".into());
+            }
+            let mut cells = Vec::new();
+            let mut offsets = Vec::new();
+            for row in &map.rows {
+                let mut nodes = Vec::new();
+                let mut indices = Vec::new();
+                for i in 0..row.count {
+                    let offset = row.list + i * 16;
+                    let mut node = map.node(offset)?;
+                    for edge in &mut node.bounds[2..] {
+                        *edge = edge
+                            .checked_add(1)
+                            .ok_or("Imported terrain coordinate overflow")?;
+                    }
+                    node.attributes = Gaisen::material(node.attributes);
+                    nodes.push(node);
+                    indices.push(offset);
+                }
+                cells.push(Cell {
+                    minimum: i16::MIN,
+                    maximum: i16::MAX,
+                    starts: [0; 4],
+                    nodes,
+                });
+                offsets.push(indices);
+            }
+            return Ok(Self {
+                origin: grid.origin,
+                dimensions: grid.dimensions,
+                cell_size: grid.cell_size,
+                cells,
+                gaisen: Some(Gaisen {
+                    map: map.clone(),
+                    offsets,
+                    water_depth: 0,
+                }),
+            });
         }
         let mut nodes = Vec::new();
         let mut bounds = [i16::MAX, i16::MAX, i16::MIN, i16::MIN];

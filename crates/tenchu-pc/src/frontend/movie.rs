@@ -146,6 +146,7 @@ impl Decoder {
             let result = (|| {
                 let file = audio_disc.find(movie.path())?;
                 let track = Track {
+                    encoding: tenchu_assets::audio::stream::Encoding::Xa,
                     path: movie.path().into(),
                     channel: 1,
                     start: 0,

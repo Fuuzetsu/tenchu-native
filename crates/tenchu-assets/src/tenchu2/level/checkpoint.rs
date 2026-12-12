@@ -5,6 +5,7 @@ impl Level {
         let Self {
             id,
             gaisen,
+            wrath,
             draw_distance,
             grid,
             map,
@@ -19,6 +20,7 @@ impl Level {
         } = self;
         out.value(id)?;
         out.value(gaisen)?;
+        out.shared(wrath)?;
         out.value(draw_distance)?;
         out.value(grid)?;
         out.shared(map)?;

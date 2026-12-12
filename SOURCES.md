@@ -5327,7 +5327,65 @@ All 89 primary body meshes and 255 textures decode. Owned-disc fixtures exercise
 both T1 heroes and the three native T2 heroes, compare simulation state before
 and after presentation changes, and capture gallery/native renderings. These
 are optional presentation fixtures, not retail ordinary-play parity evidence.
-Stage MDL/VIF and texture decoders are also being developed against the 20 SMP
-files; decoding alone does not establish playable stages. All captures and
-extracted data are kept outside Git. No models, textures or executable data
-are bundled with the port.
+All captures and extracted data are kept outside Git. No models, textures or
+executable data are bundled with the port.
+
+The 20 SMP archives expose 114 scenery sections through the executable's
+412f20 descriptor tables, following loaders 24bdf0 and 24d570. The stage MDL
+decoder reads bounded DMA/VIF packets, RGB vertex colors, source strip restart
+and winding rules, GIF primitive transparency and indexed textures. Only the
+selected region's layers are decoded for play. Local mesh chunks preserve
+source coordinates while fitting the PS1 renderer's signed-short vertices.
+Layer kinds come from each group entry's upper halfword, as read by 24d570.
+Type 3 layers take a separate render path in 250b70/252980/255610; their
+`yajirusi`/`yazirusi`/`yazirushi`/`uemizu` arrow placeholder materials are omitted.
+Static water and foliage textures remain; runtime water reflections are not
+imported. This distinction was verified against private texture/contact-sheet
+captures, including the cave area's `uemizu` arrow.
+Continuous PS2 texture opacity has its own rendering path; original PS1
+palette blend classes are unchanged. The GIFtag/PRIM bit layout was checked
+against [PCSX2 GSRegs.h](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSRegs.h).
+No code was copied from that source.
+
+BOH.BIN collision extents come from 3b20f0/3b2160; THIT ground files use the
+412d20 path table. The ground sampler follows 247aa0's three-corner interpolation
+and discontinuity rule. BOH triangles retain their normals and source attributes;
+inactive objects and degenerate triangles are skipped. Imported floor and wall
+queries use the original triangles, then feed the existing T1/T2 probe responses.
+The optional scenery sandbox generates clear player/guard positions using
+visible triangles and the imported collision. Sections without a matching safe
+collision surface use visible mesh triangles. This placement and collision
+adapter is new optional-mode code, not a port of WoH physics or mission scripts.
+Source interactive props, moving scenery, water behavior and mission events
+remain outside the imported scenery.
+
+The embedded sound IRX at ELF address 3baa80 retains symbols. BG_POS_TBL and
+BG_SIZE_TBL map to ELF 3c3b80/3c3c7c and describe 63 extents in BIN/IS.BIN.
+BG_Thread, _BG_BgmOpen and _BG_PreLoad supply the streaming contract: 48 kHz
+signed PCM with successive 256-sample left/right blocks. The transfer layout
+was cross-checked against [PCSX2 AutoDMAReadBuffer](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/SPU2/Dma.cpp)
+and [PS2SDK audsrv](https://github.com/ps2dev/ps2sdk/blob/master/iop/sound/audsrv/src/upsamplers.c).
+The existing cancellable music loader handles those tracks through an explicit
+encoding tag; T1/T2 XA tracks keep their original decoder and sector units.
+
+SOUND/SE_CM.KVB supplies 77 shared effects. PLAYERS.SE1 and PLAYERS.SJ1 each
+contain 16 character banks selected by loader 2d0ff0, with count/offset/size
+tables at 462c30 and 461f40. KVB offsets address SPU ADPCM after a 2048-byte
+aligned directory; the sample rate follows _SE_SetVoiceParameter's 0x3ad pitch
+at 48 kHz. Recordings reuse the existing ADPCM decoder and sound-library
+preview/import path. Action mapping is explicit in the editor. All track
+extents and both recording catalogues decode in owned-disc fixtures.
+
+KMTv motion loading (267030/267e80) and rig evaluation (268f20/269940) were
+inspected. The rig includes IK/helper joints, root motion and action-dependent
+updates beyond the 15-bone host pose. Motion bytes alone do not specify the
+combat hit windows or state transitions; no WoH moveset is claimed. The active
+T1/T2 moveset continues to drive imported appearances.
+
+Verification includes every area's spawn in both terrain adapters, all five
+host hero rigs, 20 T1 stage captures, native T2 movement/retry/state restoration,
+music source/seek restoration and graded-alpha GPU rendering. Modern High/Ultra
+and the demo catalogue were reviewed: disc imports remain explicit content
+choices, with a source-disc model demo for discoverability. Original presets
+and gameplay RNG are unchanged. These are optional-mode fixtures, not a retail
+WoH ordinary-play comparison.

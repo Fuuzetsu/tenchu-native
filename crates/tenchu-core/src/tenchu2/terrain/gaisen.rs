@@ -53,7 +53,11 @@ pub(super) fn level(
                     {
                         continue;
                     }
-                    let value = if query == Query::Base && node.division == u16::MAX {
+                    let value = if let Some(source) = &source.map.wrath {
+                        source
+                            .height(at, position.x / 10, position.z / 10)
+                            .map_or(terrain::NONE, |h| h as i32)
+                    } else if query == Query::Base && node.division == u16::MAX {
                         i32::from(node.y)
                     } else {
                         terrain::node_level(node, position.x / 10, position.z / 10)?

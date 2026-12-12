@@ -53,6 +53,10 @@ impl Probe {
                 position.y,
                 position.z.wrapping_add(i32::from(dz) * i32::from(width)),
             );
+            if super::imported_blocked(map, position, corner) {
+                self.blocked |= 1 << i;
+                continue;
+            }
             let height = level(map, cursor, corner, Query::Uncached)?
                 .filter(|_| !(options.avoid_water && cursor.material & 0xf00 == 0x200));
             let Some(height) = height else {

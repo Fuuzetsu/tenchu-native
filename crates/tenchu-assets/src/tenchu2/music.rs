@@ -99,6 +99,7 @@ pub fn cues(disc: &Disc<impl ReadAt>) -> Result<std::collections::BTreeMap<u16, 
             return Err("Invalid Tenchu 2 music cue".into());
         }
         let track = Track {
+            encoding: crate::audio::stream::Encoding::Xa,
             path: path.clone(),
             channel: row[3],
             start,

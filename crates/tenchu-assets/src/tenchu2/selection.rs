@@ -202,6 +202,7 @@ impl Resources {
             motions,
             clips,
             music: Track {
+                encoding: crate::audio::stream::Encoding::Xa,
                 path: path.into(),
                 channel: row[3],
                 start,

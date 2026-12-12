@@ -6,8 +6,10 @@ const SIGNATURE: &[u8] = b"Activision PS2 MDL V.00";
 pub struct Stage {
     pub id: u8,
     pub areas: Vec<Area>,
+    pub regions: Vec<Region>,
 }
 
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Area {
     pub offset: usize,
     pub triangles: Vec<Triangle>,
@@ -15,12 +17,14 @@ pub struct Area {
     pub texture_names: Vec<String>,
 }
 
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Triangle {
     pub vertices: [Vertex; 3],
     pub texture: usize,
+    pub translucent: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vertex {
     pub position: [f32; 3],
     pub uv: [f32; 2],
@@ -34,7 +38,28 @@ pub fn available(disc: &Disc<impl ReadAt>) -> Vec<u8> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Stage> {
-    super::executable(disc)?;
+    load_selected(disc, id, None)
+}
+
+pub fn load_region(disc: &Disc<impl ReadAt>, id: u8, region: usize) -> Result<Stage> {
+    load_selected(disc, id, Some(region))
+}
+
+pub fn catalogue(disc: &Disc<impl ReadAt>, id: u8) -> Result<Vec<Region>> {
+    Ok(source(disc, id)?.regions)
+}
+
+struct Source {
+    bytes: Vec<u8>,
+    offsets: Vec<usize>,
+    regions: Vec<Region>,
+}
+
+fn source(disc: &Disc<impl ReadAt>, id: u8) -> Result<Source> {
+    if id > 26 {
+        return Err("Invalid Wrath of Heaven stage".into());
+    }
+    let executable = super::executable(disc)?;
     let bytes = super::read(disc, &format!("STG/STG{id:02}.SMP"), 96 * 1024 * 1024)?;
     let offsets: Vec<_> = bytes
         .windows(SIGNATURE.len())
@@ -44,18 +69,51 @@ pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Stage> {
     if offsets.is_empty() || offsets.len() > 64 {
         return Err("Invalid WoH stage model catalogue".into());
     }
-    let areas = offsets
-        .iter()
-        .enumerate()
-        .map(|(index, &offset)| {
-            let end = offsets.get(index + 1).copied().unwrap_or(bytes.len());
-            let mut area = area(&bytes[offset..end])
-                .map_err(|e| format!("WoH stage {id}, area {index}: {e}"))?;
-            area.offset = offset;
-            Ok(area)
-        })
-        .collect::<Result<_>>()?;
-    Ok(Stage { id, areas })
+    let regions = regions(&executable, &bytes, id, &offsets)?;
+    Ok(Source {
+        bytes,
+        offsets,
+        regions,
+    })
+}
+
+fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> Result<Stage> {
+    let Source {
+        bytes,
+        offsets,
+        mut regions,
+    } = source(disc, id)?;
+    if let Some(index) = selected {
+        regions = vec![
+            regions
+                .get(index)
+                .ok_or("Missing Wrath of Heaven area")?
+                .clone(),
+        ];
+    }
+    let mut areas = Vec::new();
+    let mut remap = vec![0; offsets.len()];
+    for (index, &offset) in offsets.iter().enumerate() {
+        if selected.is_some()
+            && !regions
+                .iter()
+                .any(|r| r.layers.iter().any(|l| l.area == index))
+        {
+            continue;
+        }
+        let end = offsets.get(index + 1).copied().unwrap_or(bytes.len());
+        let mut area =
+            area(&bytes[offset..end]).map_err(|e| format!("WoH stage {id}, area {index}: {e}"))?;
+        area.offset = offset;
+        remap[index] = areas.len();
+        areas.push(area);
+    }
+    for region in &mut regions {
+        for layer in &mut region.layers {
+            layer.area = remap[layer.area];
+        }
+    }
+    Ok(Stage { id, areas, regions })
 }
 
 pub fn area(data: &[u8]) -> Result<Area> {
@@ -82,6 +140,7 @@ pub fn area(data: &[u8]) -> Result<Area> {
     let mut material = None;
     let mut coordinates = Vec::<[f32; 4]>::new();
     let mut colors = Vec::<[u8; 3]>::new();
+    let mut translucent = false;
     while dma < start {
         let tag = u32_le(data, dma)?;
         let size = (tag & 65535) as usize * 16;
@@ -118,6 +177,8 @@ pub fn area(data: &[u8]) -> Result<Area> {
                     if imm != 0x8000 || num < 2 {
                         return Err("Invalid stage UV packet".into());
                     }
+                    // GIFtag PRIM starts at bit 47; ABE is bit 6 of PRIM.
+                    translucent = u32_le(block, 20)? & (1 << 21) != 0;
                     coordinates = (2..num)
                         .map(|i| {
                             Ok([
@@ -159,10 +220,14 @@ pub fn area(data: &[u8]) -> Result<Area> {
                         previous_restart = restart;
                         if i >= 2 && !restart {
                             let mut vertices = [strip[i - 2], strip[i - 1], strip[i]];
-                            if (i - start) & 1 != 0 {
+                            if (i - start) & 1 == 0 {
                                 vertices.swap(0, 1);
                             }
-                            triangles.push(Triangle { vertices, texture });
+                            triangles.push(Triangle {
+                                vertices,
+                                texture,
+                                translucent,
+                            });
                         }
                     }
                 }
@@ -183,4 +248,82 @@ pub fn area(data: &[u8]) -> Result<Area> {
         textures,
         texture_names,
     })
+}
+
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub variant: u32,
+    pub layers: Vec<Layer>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Layer {
+    pub area: usize,
+    pub kind: u16,
+}
+
+fn regions(executable: &[u8], data: &[u8], id: u8, models: &[usize]) -> Result<Vec<Region>> {
+    let pointer = |at| u32_le(super::address(executable, at, 4)?, 0).map(|n| n as usize);
+    let descriptor = pointer(0x412f20 + usize::from(id) * 4)?;
+    let table = pointer(descriptor + 8)?;
+    let mut end = descriptor;
+    for hero in 0..3 {
+        let allocation = pointer(descriptor + hero * 16 + 12)?;
+        if allocation > table {
+            end = end.min(allocation);
+        }
+    }
+    let count = end
+        .checked_sub(table)
+        .filter(|n| n.is_multiple_of(16))
+        .ok_or("Invalid WoH geometry table")?
+        / 16;
+    if count == 0 || count > 64 {
+        return Err("Invalid WoH geometry table length".into());
+    }
+    let mut regions = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for index in 0..count {
+        let row = super::address(executable, table + index * 16, 16)?;
+        let (slot, offset, size, variant) = (
+            u32_le(row, 0)?,
+            u32_le(row, 4)? as usize,
+            u32_le(row, 8)? as usize,
+            u32_le(row, 12)?,
+        );
+        if slot > 15 || offset.checked_add(size).is_none_or(|end| end > data.len()) || variant > 99
+        {
+            break;
+        }
+        if size == 0 {
+            continue;
+        }
+        if size < 16 {
+            return Err("Invalid WoH geometry segment size".into());
+        }
+        let group = slice(data, offset, size)?;
+        let count = u32_le(group, 0)? as usize;
+        if count == 0 || count > 32 {
+            break;
+        }
+        let mut layers = Vec::new();
+        for i in 0..count {
+            let at = offset + u32_le(group, 8 + i * 8)? as usize;
+            let index = models
+                .iter()
+                .position(|&m| m == at)
+                .ok_or("WoH region references a missing model")?;
+            layers.push(Layer {
+                area: index,
+                kind: (u32_le(group, 12 + i * 8)? >> 16) as u16,
+            });
+        }
+        if seen.insert(offset) {
+            regions.push(Region { variant, layers });
+        }
+    }
+    if regions.is_empty() {
+        return Err("Missing WoH stage regions".into());
+    }
+    Ok(regions)
 }

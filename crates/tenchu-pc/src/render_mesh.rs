@@ -49,6 +49,7 @@ pub const BAKED_FOG: u32 = 1 << 28;
 #[cfg(not(target_arch = "wasm32"))]
 pub const BLEND_ALL: u32 = 1 << 29;
 pub const AMBIENT_SHADING: u32 = 1 << 30;
+pub const TEXTURE_ALPHA: u32 = 1 << 31;
 pub const WIND_WEIGHT_SHIFT: u32 = 24;
 
 pub fn original_hd_blood(flags: u32) -> bool {
@@ -67,6 +68,18 @@ pub struct Vertex {
     pub(crate) material: u32,
     pub(crate) normal: [f32; 3],
     pub(crate) opacity: f32,
+}
+
+impl Vertex {
+    pub fn blend(&self) -> u8 {
+        if self.flags & (ALPHA | TEXTURE_ALPHA | FOLIAGE) == ALPHA | TEXTURE_ALPHA {
+            5
+        } else if self.flags & TRANSLUCENT != 0 {
+            ((self.page >> 5) & 3) as u8 + 1
+        } else {
+            0
+        }
+    }
 }
 
 #[repr(C)]

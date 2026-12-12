@@ -6,6 +6,8 @@ mod launcher;
 mod theme;
 
 pub struct Menu {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub wrath: crate::wrath::menu::Menu,
     pub open: bool,
     pub title: bool,
     pub path: String,
@@ -35,6 +37,8 @@ pub struct Menu {
 impl Default for Menu {
     fn default() -> Self {
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            wrath: Default::default(),
             open: false,
             title: false,
             path: String::new(),
@@ -64,6 +68,8 @@ impl Default for Menu {
 }
 
 pub enum Event {
+    #[cfg(not(target_arch = "wasm32"))]
+    Wrath(crate::wrath::menu::Event),
     Open,
     Close,
     Browse,
@@ -138,7 +144,11 @@ impl Menu {
                             if ui.button("Connect").clicked() { event = Some(Event::Connect); }
                         });
                         if !self.notice.is_empty() { ui.label(&self.notice); }
-
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            let connected = self.japanese_disc().is_some();
+                            if let Some(action) = self.wrath.show(ui, connected) { event = Some(Event::Wrath(action)); }
+                        }
                     });
             });
         if !open {

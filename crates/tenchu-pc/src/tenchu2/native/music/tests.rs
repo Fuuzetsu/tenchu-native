@@ -78,6 +78,7 @@ fn native_music_keeps_the_legacy_checkpoint_layout_and_original_clip() {
         tracks: [(
             9,
             Track {
+                encoding: tenchu_assets::audio::stream::Encoding::Xa,
                 path: "MUSIC.XA".into(),
                 channel: 3,
                 start: 150,

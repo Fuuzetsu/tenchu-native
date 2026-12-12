@@ -1,6 +1,8 @@
 use super::*;
 use crate::tenchu2::menu::Event;
 mod theme;
+#[cfg(not(target_arch = "wasm32"))]
+mod wrath;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
@@ -9,6 +11,11 @@ pub(super) use native::Native;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) enum Entry {
+    Wrath {
+        mission: Arc<tenchu_assets::stage::MissionAssets>,
+        hero: usize,
+        music: crate::tenchu2::Music,
+    },
     Mission,
     Selection,
     Title,
@@ -26,6 +33,8 @@ impl Application {
 
     pub(super) fn apply_tenchu2(&mut self, event: Event) -> Result<()> {
         match event {
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::Wrath(action) => return self.wrath_action(action),
             Event::ImportTheme => self.import_sandbox_theme_file()?,
             Event::RemoveTheme => self
                 .tenchu2
@@ -119,6 +128,10 @@ impl Application {
                 }
                 self.tenchu2.open = true;
                 self.tenchu2.title = false;
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Err(error) = self.tenchu2.wrath.refresh() {
+                    self.tenchu2.wrath.notice = error;
+                }
                 self.randomizer.open = false;
                 self.menu.open = false;
                 #[cfg(not(target_arch = "wasm32"))]
@@ -151,6 +164,7 @@ impl Application {
                     let disc = crate::source::open_disc(&path)?;
                     if disc.find("SLUS_203.97").is_ok() {
                         let count = crate::wrath::connect(&path)?;
+                        self.tenchu2.wrath.refresh()?;
                         if let Some(view) = &mut self.view {
                             view.load_bodies(
                                 &self.settings.model_directory,
@@ -381,7 +395,7 @@ mod tests {
             assert_eq!(app.campaign.game.player().kind, character);
             assert!(app.campaign.game.mission.world_vram.is_some());
             assert_eq!(
-                app.campaign.sandbox.as_ref().unwrap().music.selected,
+                app.campaign.sandbox.as_ref().unwrap().music().selected,
                 app.tenchu2.music
             );
             app.campaign.checkpoint(app.campaign.options);

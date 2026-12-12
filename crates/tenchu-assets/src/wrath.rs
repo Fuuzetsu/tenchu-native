@@ -1,7 +1,12 @@
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
 pub mod characters;
+pub mod collision;
+pub mod music;
+pub mod scene;
+pub mod sounds;
 pub mod stages;
+pub mod terrain;
 pub mod texture;
 
 pub fn read(disc: &Disc<impl ReadAt>, path: &str, limit: usize) -> Result<Vec<u8>> {
@@ -28,4 +33,14 @@ pub(crate) fn float(data: &[u8], at: usize) -> Result<f32> {
         return Err("Invalid Wrath of Heaven coordinate".into());
     }
     Ok(value)
+}
+
+pub(crate) fn address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
+    slice(
+        data,
+        address
+            .checked_sub(0x0fff80)
+            .ok_or("Invalid WoH executable address")?,
+        size,
+    )
 }

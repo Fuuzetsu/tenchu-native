@@ -1008,7 +1008,18 @@ impl Models {
                 Role::Prop,
             ));
         }
-        let (mut scenery, lamps) = lamps::prepare(&assets.level.vram, scenery, graphics)?;
+        let (mut scenery, lamps) = if let (Some(scene), Some(stage)) =
+            (&assets.level.wrath, &assets.level.gaisen)
+        {
+            let pack = crate::visuals::wrath::scene_pack(scene, &stage.directory);
+            let mut graphics = graphics.clone();
+            graphics.asset_pack = true;
+            let mut meshes = Meshes::build(&assets.level.vram, &pack, &graphics, scenery, true)?;
+            meshes.detach_textures();
+            (meshes, Default::default())
+        } else {
+            lamps::prepare(&assets.level.vram, scenery, graphics)?
+        };
         renderer.set_emitters(&lamps);
         let scrolling =
             scrolling::Scrolling::bind(&mut scenery, &world.environment.texture_scrolls, renderer);
@@ -1623,7 +1634,7 @@ impl Builder {
                         self.actors.extend_triangles(triangle);
                     }
                 } else {
-                    let blend = ((triangle[0].page >> 5) & 3) as u8 + 1;
+                    let blend = triangle[0].blend();
                     self.surface(triangle.to_vec(), blend);
                 }
             },

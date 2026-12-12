@@ -7,6 +7,7 @@ const FOG: u32 = 32u;
 const BAKED_FOG: u32 = 268435456u;
 const BLEND_ALL: u32 = 536870912u;
 const AMBIENT_SHADING: u32 = 1073741824u;
+const TEXTURE_ALPHA: u32 = 2147483648u;
 const DEBUG: u32 = 64u;
 const XRAY: u32 = 128u;
 const UI: u32 = 256u;
@@ -349,7 +350,12 @@ fn alpha_color(v: Fragment, front_facing: bool, precomputed_weather: bool, use_b
     }
     if opacity <= 0.0 { discard; }
     // Specialising rain benefits projected blood; other paths keep their combined shader.
-    let color = shade(v, front_facing, false, false, precomputed_weather, RAIN_ENABLED || !precomputed_weather, use_bounds);
+    var sample = v;
+    if (v.flags & (TEXTURE_ALPHA | FOLIAGE)) == TEXTURE_ALPHA {
+        sample.flags &= ~TRANSLUCENT;
+        opacity *= material_opacity(v.material, material_coordinate(v.material, v.world, v.uv), FILTER_MATERIALS && MATERIAL_FILTERING != 0.0);
+    }
+    let color = shade(sample, front_facing, false, false, precomputed_weather, RAIN_ENABLED || !precomputed_weather, use_bounds);
     if original_hd_blood(v.flags) && (v.flags & TEXTURED) != 0u { opacity *= color.a; }
     return vec4(color.rgb, clamp(opacity, 0.0, 1.0));
 }

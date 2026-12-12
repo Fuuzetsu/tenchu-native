@@ -150,6 +150,7 @@ impl MissionAssets {
             balma_terrain: None,
             vram,
             world_vram: None,
+            wrath: None,
             images,
             characters: tables.characters.clone(),
             models: models.into(),

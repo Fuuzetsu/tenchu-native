@@ -194,6 +194,7 @@ pub fn export(disc: &Path, destination: &Path, artwork_only: bool) -> Result<()>
         let clip = Clip::load(
             &raw,
             &tenchu_assets::audio::stream::Track {
+                encoding: tenchu_assets::audio::stream::Encoding::Xa,
                 path: movie.path().into(),
                 channel: 1,
                 start: 0,

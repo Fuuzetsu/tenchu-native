@@ -127,7 +127,28 @@ impl Application {
             tenchu_core::ai::Difficulty::Normal => 2,
             tenchu_core::ai::Difficulty::Hard => 3,
         };
-        let playback = if matches!(entry, Entry::Mission) && self.tenchu2.imported() {
+        let playback = if let Entry::Wrath {
+            mission,
+            hero,
+            music,
+        } = &entry
+        {
+            let path = self
+                .tenchu2
+                .japanese_disc()
+                .ok_or("Connect a Japanese Tenchu 2 disc first")?;
+            let disc = crate::source::open_disc(path.as_ref())?;
+            let source = crate::tenchu2::native::gaisen::Source::open(
+                &self.disc,
+                0,
+                i16::from(*hero == 1),
+                1,
+                mission.scripts.language,
+            )?
+            .with_mission(mission.clone())
+            .with_music(music.disc.clone(), music.track());
+            Playback::gaisen(disc, source, *hero, difficulty, self.campaign.seed, None, 0)?
+        } else if matches!(entry, Entry::Mission) && self.tenchu2.imported() {
             let path = self
                 .tenchu2
                 .japanese_disc()
@@ -166,6 +187,7 @@ impl Application {
             let disc = crate::source::open_disc(self.tenchu2.path.as_ref())?;
             let save = Some(crate::tenchu2::native::save::SaveFile::new()?);
             match entry {
+                Entry::Wrath { .. } => unreachable!(),
                 Entry::Title => Playback::title(disc, difficulty, self.campaign.seed, save)?,
                 Entry::Selection => Playback::menu(disc, difficulty, self.campaign.seed, save)?,
                 Entry::Mission => Playback::load(

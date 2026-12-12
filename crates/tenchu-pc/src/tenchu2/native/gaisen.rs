@@ -24,6 +24,8 @@ pub struct Source {
     character: i16,
     layout: usize,
     language: Language,
+    prepared: Option<Arc<MissionAssets>>,
+    music: Option<(PathBuf, Option<Track>)>,
 }
 
 impl Source {
@@ -41,7 +43,19 @@ impl Source {
             character,
             layout,
             language,
+            prepared: None,
+            music: None,
         })
+    }
+
+    pub fn with_mission(mut self, mission: Arc<MissionAssets>) -> Self {
+        self.prepared = Some(mission);
+        self
+    }
+
+    pub fn with_music(mut self, path: PathBuf, track: Option<Track>) -> Self {
+        self.music = Some((path, track));
+        self
     }
 
     pub fn session(
@@ -52,13 +66,17 @@ impl Source {
         water_depth: i16,
     ) -> Result<Session> {
         let source = Game::new(
-            MissionAssets::load_localized(
-                &self.assets,
-                self.stage,
-                self.character,
-                self.layout,
-                self.language,
-            )?,
+            if let Some(mission) = &self.prepared {
+                mission.as_ref().clone()
+            } else {
+                MissionAssets::load_localized(
+                    &self.assets,
+                    self.stage,
+                    self.character,
+                    self.layout,
+                    self.language,
+                )?
+            },
             &Executable::new(&self.assets.executable)?,
             self.character,
             options.seed,
@@ -135,7 +153,10 @@ impl State<Director> {
     pub(super) fn finish_reuse(&self, scene: &mut Scene) {
         if self.current != scene.audio.current {
             scene.audio.clip = None;
-            scene.audio.loader.request(scene.audio.current.clone());
+            scene.audio.loader.request_from(
+                scene.audio.current.clone(),
+                scene.audio.track_disc.as_deref(),
+            );
         }
         scene.audio.changed = true;
         scene.audio.sounds.clear();
@@ -145,6 +166,10 @@ impl State<Director> {
         let game = &self.director.source;
         crate::savestate::validate_game(game)?;
         if game.mission.stage.id != source.stage
+            || source
+                .prepared
+                .as_ref()
+                .is_some_and(|m| game.mission.stage != m.stage)
             || game.mission.layout_index >= 3
             || source.layout != 0 && Some(game.mission.layout_index) != source.layout.checked_sub(1)
             || game.mission.scripts.language != source.language
@@ -165,7 +190,9 @@ impl State<Director> {
         audio.started = self.started;
         audio.tick = self.tick;
         audio.changed = true;
-        audio.loader.request(audio.current.clone());
+        audio
+            .loader
+            .request_from(audio.current.clone(), audio.track_disc.as_deref());
         Ok(Scene {
             director: self.director,
             audio,
@@ -204,7 +231,10 @@ impl State<Director> {
         scene.audio.clip = None;
         scene.audio.sounds.clear();
         scene.audio.changed = true;
-        scene.audio.loader.request(scene.audio.current.clone());
+        scene.audio.loader.request_from(
+            scene.audio.current.clone(),
+            scene.audio.track_disc.as_deref(),
+        );
     }
 }
 
@@ -212,6 +242,7 @@ pub struct Audio {
     bank: Arc<Bank>,
     catalog: Catalog,
     loader: crate::audio::loader::Loader,
+    track_disc: Option<PathBuf>,
     current: Option<Track>,
     clip: Option<Arc<Clip>>,
     started: u64,
@@ -222,15 +253,21 @@ pub struct Audio {
 
 impl Audio {
     fn new(source: &Source, game: &Game) -> Result<Self> {
+        let mut loader = crate::audio::loader::Loader::new(&source.path)?;
+        let current = source.music.as_ref().and_then(|(_, track)| track.clone());
+        if let Some((path, track)) = &source.music {
+            loader.request_from(track.clone(), Some(path));
+        }
         Ok(Self {
             bank: Arc::new(crate::audio::game_bank(&source.assets, game)?),
             catalog: Catalog::load(&source.assets.executable, source.language)?,
-            loader: crate::audio::loader::Loader::new(&source.path)?,
-            current: None,
+            loader,
+            track_disc: source.music.as_ref().map(|(path, _)| path.clone()),
+            current,
             clip: None,
             started: 0,
             tick: 0,
-            changed: false,
+            changed: source.music.is_some(),
             sounds: Vec::new(),
         })
     }
@@ -251,7 +288,7 @@ impl Audio {
                 sound.bank = Some(self.bank.clone());
             }
         }
-        for cue in &game.music {
+        for cue in game.music.iter().filter(|_| self.track_disc.is_none()) {
             self.current = cue.and_then(|id| self.catalog.event(id)).cloned();
             self.loader.request(self.current.clone());
             self.clip = None;
@@ -300,6 +337,80 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires all three owned discs; imported PCM music retains its source and playback position through saves"]
+    fn wrath_music_survives_native_save_restore_and_host_cues() {
+        let path = PathBuf::from(std::env::var_os("TENCHU_WOH_DISC").unwrap());
+        let disc = open_disc(&path).unwrap();
+        let track = tenchu_assets::wrath::music::tracks(&disc)
+            .unwrap()
+            .into_iter()
+            .min_by_key(|t| t.end - t.start)
+            .unwrap();
+        let expected = Clip::load(&disc, &track).unwrap();
+        let source = Source::open(
+            std::env::var_os("TENCHU_DISC").unwrap().as_ref(),
+            0,
+            0,
+            1,
+            Language::English,
+        )
+        .unwrap()
+        .with_music(path.clone(), Some(track.clone()));
+        let native = open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+        let mut session = source
+            .session(
+                &native,
+                Options {
+                    hero: 0,
+                    difficulty: 2,
+                    seed: 1,
+                    inventory: Default::default(),
+                },
+                false,
+                0,
+            )
+            .unwrap();
+        let scene = session.gaisen.as_mut().unwrap();
+        scene.director.source.tick = 90;
+        scene.director.source.music = vec![None, Some(1)];
+        scene.audio.step(&scene.director.source, None).unwrap();
+        assert_eq!(scene.audio.current, Some(track.clone()));
+        let bytes = postcard::to_allocvec(&scene.snapshot()).unwrap();
+        let state: State<Director> = postcard::from_bytes(&bytes).unwrap();
+        let mut restored = state.create(&source).unwrap();
+        assert_eq!(restored.audio.track_disc.as_ref(), Some(&path));
+        assert_eq!(restored.audio.current, Some(track));
+        let (output, commands) = Output::recording();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while restored.audio.clip.is_none() {
+            restored.audio.synchronize(Some(&output), true, false);
+            assert!(std::time::Instant::now() < deadline, "PCM worker stalled");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(
+            restored.audio.clip.as_ref().unwrap().frames,
+            expected.frames
+        );
+        assert!(
+            commands
+                .try_iter()
+                .all(|c| !matches!(c, Command::Music(Some(_), _)))
+        );
+        restored.audio.synchronize(Some(&output), false, true);
+        let commands: Vec<_> = commands.try_iter().collect();
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, Command::Music(Some(_), true)))
+        );
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, Command::SeekMusic(time) if *time == 3.0))
+        );
+    }
 
     #[test]
     #[ignore = "requires both discs; original XA tracks, effect banks, cancellation and seek survive muted cinematic playback"]

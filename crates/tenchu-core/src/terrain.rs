@@ -3,6 +3,7 @@ use crate::math::Position;
 use tenchu_assets::terrain::{AreaMap, Node};
 
 mod grid;
+mod wrath;
 
 pub const NONE: i32 = i32::MIN;
 pub const STEP_DOWN: u16 = 1;
@@ -39,8 +40,16 @@ pub fn passage(
             ) * 10
         };
         loop {
+            let previous = position;
             for i in 0..3 {
                 position[i] = position[i].wrapping_add(i32::from(step[i]));
+            }
+            if map
+                .wrath
+                .as_ref()
+                .is_some_and(|source| source.blocked(map, previous.to_array(), position.to_array()))
+            {
+                return Ok(Some(previous));
             }
             remaining = remaining.wrapping_sub(1);
             if remaining == 0 {
@@ -112,6 +121,9 @@ pub fn node_level(node: Node, x: i32, z: i32) -> Result<i32> {
 }
 
 pub fn level(map: &AreaMap, cursor: &mut Cursor, position: Position, mode: u16) -> Result<i32> {
+    if map.wrath.is_some() {
+        return wrath::level(map, cursor, position, mode);
+    }
     if map.grid.is_some() {
         return grid::level(map, cursor, position, mode);
     }
@@ -233,7 +245,16 @@ pub fn vector(
             ),
             mode,
         )?;
-        if other == NONE
+        let blocked = map.wrath.as_ref().is_some_and(|source| {
+            let y = position.y - if mode & STEP_DOWN != 0 { 1500 } else { 0 };
+            source.blocked(
+                map,
+                [position.x, y, position.z],
+                [position.x + width * dx, y, position.z + width * dz],
+            )
+        });
+        if blocked
+            || other == NONE
             || (other.wrapping_sub(position.y) < -500
                 && mode & ALLOW_DEEP == 0
                 && (result.attribute | cursor.attribute) & 0xc000 == 0)
@@ -255,6 +276,15 @@ pub fn particle_floor(
     hint: &mut Option<Node>,
     mode: u16,
 ) -> Result<i32> {
+    if map.wrath.is_some() {
+        *hint = None;
+        return level(
+            map,
+            cursor,
+            Position::new(position.x, position.y.wrapping_sub(300), position.z),
+            mode,
+        );
+    }
     let Position { x, y, z } = position.map(|v| v / 10);
     // A particle can retain a node from Balma's map after the active map swaps.
     if let Some(node) = *hint
@@ -299,7 +329,12 @@ pub fn ground_ray(
     let mut time = step;
     while time < 4096 {
         let point = Position::from_fn(|i| from[i].wrapping_add(delta[i].wrapping_mul(time) / 4096));
-        if particle_floor(map, cursor, point, &mut hint, mode)? < point.y {
+        if map
+            .wrath
+            .as_ref()
+            .is_some_and(|source| source.blocked(map, last.to_array(), point.to_array()))
+            || particle_floor(map, cursor, point, &mut hint, mode)? < point.y
+        {
             break;
         }
         last = point;

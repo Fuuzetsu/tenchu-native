@@ -1,6 +1,106 @@
 use super::*;
 
 #[test]
+#[ignore = "requires all three owned discs; imported collision, native T2 heroes, guards and textured scenery"]
+fn wrath_stages_on_native_heroes() {
+    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_WOH_DISC").unwrap());
+    let t1 = std::path::PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap());
+    let assets = crate::startup::open(&t1).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let output = std::env::var_os("TENCHU_WOH_REVIEW").map(std::path::PathBuf::from);
+    if let Some(output) = &output {
+        std::fs::create_dir_all(output).unwrap();
+    }
+    for hero in 0..3 {
+        let options = crate::session::Options {
+            character: i16::from(hero == 1),
+            ..Default::default()
+        };
+        let mission = crate::wrath::stages::prepare(&path, 0, 0, 8, &assets, options).unwrap();
+        let floor = mission.stage.start[1];
+        let source = crate::tenchu2::native::gaisen::Source::open(
+            &t1,
+            0,
+            options.character,
+            1,
+            options.language.unwrap_or_default(),
+        )
+        .unwrap()
+        .with_mission(mission);
+        let mut session = source
+            .session(
+                &disc,
+                tenchu_core::tenchu2::world::Options {
+                    hero,
+                    difficulty: 2,
+                    seed: 1,
+                    inventory: Default::default(),
+                },
+                false,
+                0,
+            )
+            .unwrap();
+        for _ in 0..60 {
+            session.step(0).unwrap();
+        }
+        assert_eq!(
+            session.world.actors[session.world.player].actor.position.y, floor,
+            "hero {hero} lost the bridge floor"
+        );
+        assert!(session.world.actors.len() > 1);
+        if let Some(output) = &output {
+            let graphics = Graphics {
+                fog: false,
+                asset_pack: false,
+                ..Default::default()
+            };
+            let game = &session.gaisen.as_ref().unwrap().director.source;
+            capture_frame(
+                &game.mission.vram,
+                &graphics,
+                &output.join(format!("stage-00-t2-{hero}.png")),
+                |renderer| {
+                    let mut drawing = Drawing::new(&session, &graphics, renderer)?;
+                    drawing.update(&session, renderer, None)?;
+                    Ok((drawing.scene, session.world.camera.view, Vec::new()))
+                },
+            )
+            .unwrap();
+        }
+        let before = session.world.actors[session.world.player].actor.position;
+        let saved = session.capture_state().unwrap();
+        for _ in 0..12 {
+            session.step(tenchu_core::tenchu2::input::UP).unwrap();
+        }
+        assert_ne!(
+            session.world.actors[session.world.player].actor.position, before,
+            "hero {hero} cannot leave the spawn"
+        );
+        session.restore_state(&saved).unwrap();
+        assert_eq!(
+            session.world.actors[session.world.player].actor.position,
+            before
+        );
+        assert!(session.assets.level.wrath.is_some());
+        let retry = source
+            .session(
+                &disc,
+                tenchu_core::tenchu2::world::Options {
+                    hero,
+                    difficulty: 2,
+                    seed: 1,
+                    inventory: Default::default(),
+                },
+                false,
+                0,
+            )
+            .unwrap();
+        assert_eq!(retry.assets.level.gaisen, session.assets.level.gaisen);
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC, TENCHU2_DISC and TENCHU_WOH_DISC; exercises all imported bodies on the three native T2 hero rigs"]
 fn wrath_models_on_native_heroes() {
     use crate::settings::Settings;
@@ -17,6 +117,9 @@ fn wrath_models_on_native_heroes() {
     let layouts = tenchu_assets::tenchu2::layout::Layout::available(&disc).unwrap();
     let output = std::env::var_os("TENCHU_WOH_REVIEW").map(std::path::PathBuf::from);
     let library = Library::default();
+    if let Some(output) = &output {
+        std::fs::create_dir_all(output).unwrap();
+    }
     for player in 0..3 {
         let sequence = layouts
             .iter()

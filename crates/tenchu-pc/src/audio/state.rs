@@ -34,7 +34,7 @@ pub struct State {
 
 impl State {
     pub(crate) fn silent_sandbox(campaign: &Campaign) -> Option<Self> {
-        let music = &campaign.sandbox.as_ref()?.music;
+        let music = campaign.sandbox.as_ref()?.music();
         let source = music
             .custom
             .as_ref()
@@ -56,7 +56,7 @@ impl State {
             && let Some(previous) = campaign
                 .sandbox
                 .as_ref()
-                .and_then(|s| s.music.custom.as_ref())
+                .and_then(|s| s.music().custom.as_ref())
         {
             if asset == previous {
                 *asset = previous.clone();
@@ -69,7 +69,7 @@ impl State {
     pub(crate) fn validate(&self, sandbox: bool) -> Result<()> {
         if let Some(saved) = &self.sandbox {
             if !sandbox {
-                return Err("Sandbox music requires a Tenchu 2 scenery sandbox state".into());
+                return Err("Sandbox music requires a scenery sandbox state".into());
             }
             if let Some(asset) = &saved.asset {
                 theme::validate(asset)?;
@@ -95,7 +95,7 @@ impl State {
                 .sandbox
                 .as_ref()
                 .ok_or("Open this theme's sandbox first")?
-                .music;
+                .music();
             if theme
                 .fallback
                 .as_ref()
@@ -108,7 +108,7 @@ impl State {
     }
 
     pub(crate) fn restore_session(&self, campaign: &mut Campaign) {
-        if let Some(music) = campaign.sandbox.as_mut().map(|s| &mut s.music) {
+        if let Some(music) = campaign.sandbox.as_mut().map(|s| s.music_mut()) {
             music.custom = self.sandbox.as_ref().and_then(|theme| theme.asset.clone());
             if let Some(theme) = &self.sandbox {
                 music.selected = theme

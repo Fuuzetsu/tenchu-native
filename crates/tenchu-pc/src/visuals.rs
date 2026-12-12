@@ -31,3 +31,5 @@ pub mod weather;
 pub use export::export;
 #[cfg(not(target_arch = "wasm32"))]
 pub use export::interface::export as export_interface;
+
+pub(crate) mod wrath;

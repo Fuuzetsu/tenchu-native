@@ -257,6 +257,10 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
             let path = crate::source::resolve_disc(Path::new(&path.to_string()))?;
             let preference = if tenchu2 {
                 let disc = crate::source::open_disc(&path)?;
+                if disc.find("SLUS_203.97").is_ok() {
+                    crate::wrath::connect(&path)?;
+                    return Ok((path, "wrath-path"));
+                }
                 tenchu_assets::tenchu2::level::Level::available(&disc)?;
                 tenchu_assets::tenchu2::layout::Layout::available(&disc)?;
                 let edition = tenchu_assets::tenchu2::Edition::detect(&disc)?;

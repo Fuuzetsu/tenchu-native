@@ -16,7 +16,7 @@ fn tenchu2_saves_require_the_matching_sandbox_and_preserve_retry() {
     let normal = app.capture_state().unwrap();
     let sandbox = crate::tenchu2::Sandbox::open(disc.as_ref(), Some(0), None, None).unwrap();
     app.campaign.game = sandbox.load(&app.assets, app.campaign.options).unwrap();
-    app.campaign.sandbox = Some(sandbox);
+    app.campaign.sandbox = Some(sandbox.into());
     app.debug = crate::debug::Debug::new(&app.campaign.game).unwrap();
     for _ in 0..15 {
         app.campaign.game.step(input::UP).unwrap();

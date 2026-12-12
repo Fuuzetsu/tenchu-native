@@ -68,7 +68,7 @@ impl Menu {
         if !self.theme_notice.is_empty() {
             ui.small(&self.theme_notice);
         }
-        if let Some(music) = campaign.sandbox.as_ref().map(|s| &s.music)
+        if let Some(music) = campaign.sandbox.as_ref().map(|s| s.music())
             && (self.theme.selected().as_ref().map(|a| a.id().to_owned())
                 != music.custom.as_ref().map(|a| a.id().to_owned())
                 || self.music != music.selected)

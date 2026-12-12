@@ -175,7 +175,7 @@ public final class GameActivity extends NativeActivity {
                       "path",
                       new String(
                               Files.readAllBytes(
-                                  new File(getFilesDir(), "tenchu2-path.txt").toPath()),
+                                  new File(getFilesDir(), "connected-disc-path.txt").toPath()),
                               StandardCharsets.UTF_8)
                           .trim());
                 } else if (uri != null) {

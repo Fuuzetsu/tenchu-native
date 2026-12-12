@@ -108,6 +108,7 @@ fn owned_movie_soundtracks_have_portable_source_identities() {
         let clip = Clip::load(
             &disc,
             &Track {
+                encoding: tenchu_assets::audio::stream::Encoding::Xa,
                 path: movie.path().into(),
                 channel: 1,
                 start: 0,

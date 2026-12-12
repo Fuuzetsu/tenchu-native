@@ -243,7 +243,7 @@ fn sandbox_theme_audio_transitions_keep_disc_identity_and_source_order() {
     audio.pause(true, false);
     commands.try_iter().for_each(drop);
 
-    let disc_track = campaign.sandbox.as_ref().unwrap().music.track().unwrap();
+    let disc_track = campaign.sandbox.as_ref().unwrap().music().track().unwrap();
     // A queued XA request must never replace a newer custom clip, including when muted.
     for fast in [false, true] {
         audio.track(Some(disc_track.clone()));

@@ -604,7 +604,7 @@ impl Pack {
             );
         }
         for (name, material) in &pack.materials {
-            if material.blend > 4
+            if material.blend > 5
                 || material
                     .texture
                     .as_ref()

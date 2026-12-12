@@ -29,6 +29,7 @@ mod weather;
 mod weather_shelter;
 mod weather_wind;
 mod wet_lighting;
+mod wrath;
 
 #[test]
 #[ignore = "requires GPU timestamps; validates asynchronous scene timing without changing rendered pixels"]

@@ -124,7 +124,7 @@ impl Audio {
     }
 
     pub fn restore_playback(&mut self, campaign: &Campaign, state: Option<State>) {
-        self.sandbox_music = campaign.sandbox.as_ref().map(|s| s.music.clone());
+        self.sandbox_music = campaign.sandbox.as_ref().map(|s| s.music().clone());
         self.output.send(Command::Clear);
         self.screen = Some(discriminant(&campaign.screen));
         self.fast_forward = false;
@@ -242,7 +242,7 @@ impl Audio {
         let game = &campaign.game;
         let bank = game_bank(assets, game)?;
         self.catalog = Catalog::load(&assets.executable, game.mission.scripts.language)?;
-        self.sandbox_music = campaign.sandbox.as_ref().map(|s| s.music.clone());
+        self.sandbox_music = campaign.sandbox.as_ref().map(|s| s.music().clone());
         self.mission_track = None;
         self.track(None);
         self.output.send(output::Command::Bank(Arc::new(bank)));

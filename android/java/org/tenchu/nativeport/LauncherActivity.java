@@ -86,7 +86,7 @@ public final class LauncherActivity extends Activity {
     button("Graphics compatibility…", this::graphicsBackend);
     button("Startup/crash report…", this::startupReport);
     button(
-        "Import Tenchu 2 disc…", () -> chooseDisc(true));
+        "Import Tenchu 2 / Wrath of Heaven disc…", () -> chooseDisc(true));
     button(
         "Import Tenchu 2 HD artwork (.tar.zst)…",
         () -> startActivityForResult(
@@ -105,8 +105,8 @@ public final class LauncherActivity extends Activity {
 
   private void chooseDisc(boolean tenchu2) {
     new AlertDialog.Builder(this)
-        .setTitle(tenchu2 ? "Import Tenchu 2 (Europe or Japan)" : "Import Shinobi Gaisen")
-        .setItems(new String[] {"CUE/BIN folder", "ZIP or TAR archive (gz/xz/zst supported)"},
+        .setTitle(tenchu2 ? "Import Tenchu 2 / Wrath of Heaven" : "Import Shinobi Gaisen")
+        .setItems(new String[] {"CUE/BIN folder", tenchu2 ? "ISO or ZIP/TAR archive" : "ZIP or TAR archive (gz/xz/zst supported)"},
             (dialog, index) -> {
               if (index == 0) {
                 status.setText("Choose a subfolder containing one CUE and its BIN files.");
@@ -378,19 +378,22 @@ public final class LauncherActivity extends Activity {
     if (name == null || name.contains("/") || name.contains("\\") || name.equals(".."))
       throw new IOException("Cannot read the archive filename");
     String lower = name.toLowerCase(Locale.ROOT);
-    if (!(lower.endsWith(".zip") || lower.endsWith(".tar") || lower.endsWith(".tar.gz")
+    boolean iso = tenchu2 && lower.endsWith(".iso");
+    if (!(iso || lower.endsWith(".zip") || lower.endsWith(".tar") || lower.endsWith(".tar.gz")
         || lower.endsWith(".tgz") || lower.endsWith(".tar.xz") || lower.endsWith(".txz")
         || lower.endsWith(".tar.zst") || lower.endsWith(".tzst")))
-      throw new IOException("Choose a ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archive");
-    File folder = new File(getFilesDir(), "disc-import-" + System.currentTimeMillis());
+      throw new IOException(tenchu2 ? "Choose an ISO or ZIP/TAR archive" : "Choose a ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archive");
+    File folder = new File(getFilesDir(), (iso ? "tenchu2-disc-" : "disc-import-") + System.currentTimeMillis());
     if (!folder.mkdir()) throw new IOException("Cannot create import directory");
+    boolean complete = false;
     try {
       File archive = new File(folder, name);
-      copy(uri, archive, 2L * 1024 * 1024 * 1024);
-      runOnUiThread(() -> status.setText("Unpacking and checking disc…"));
+      copy(uri, archive, (tenchu2 ? 8L : 2L) * 1024 * 1024 * 1024);
+      runOnUiThread(() -> status.setText(iso ? "Checking disc…" : "Unpacking and checking disc…"));
       installDisc(archive, tenchu2);
+      complete = true;
     } finally {
-      remove(folder);
+      if (!iso || !complete) remove(folder);
     }
   }
 
@@ -402,7 +405,10 @@ public final class LauncherActivity extends Activity {
     String previous = saved.isFile()
         ? new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8) : "";
     saveDiscPath(preference, prepared[0]);
-    if (tenchu2) saveDiscPath("tenchu2-path", prepared[0]);
+    if (tenchu2) {
+      saveDiscPath("connected-disc-path", prepared[0]);
+      if (!preference.equals("wrath-path")) saveDiscPath("tenchu2-path", prepared[0]);
+    }
     File old = new File(previous).getParentFile();
     if (old != null && getFilesDir().equals(old.getParentFile())
         && old.getName().startsWith(tenchu2 ? "tenchu2-disc-" : "disc-")

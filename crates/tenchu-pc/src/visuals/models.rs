@@ -190,6 +190,20 @@ impl Models {
             terrain = meshes;
             terrain_pack = Some(pack);
         }
+        if mission.wrath.is_some() {
+            let pack = super::wrath::pack(mission);
+            let mut graphics = graphics.clone();
+            graphics.asset_pack = true;
+            terrain = Meshes::build(
+                &mission.vram,
+                &pack,
+                &graphics,
+                catalog::world_models(mission),
+                true,
+            )?;
+            terrain.detach_textures();
+            terrain_pack = Some(pack);
+        }
         for (&kind, source) in mission.imported_models.iter() {
             let parts = &mission.models[&kind];
             let sources: Vec<_> = parts
@@ -935,6 +949,11 @@ impl Meshes {
                                 }
                                 | if definition.blend != 0 {
                                     render_mesh::TRANSLUCENT
+                                } else {
+                                    0
+                                }
+                                | if definition.blend == 5 {
+                                    render_mesh::ALPHA | render_mesh::TEXTURE_ALPHA
                                 } else {
                                     0
                                 }

@@ -98,11 +98,7 @@ pub(crate) fn frame_with_settings(
     let pack = crate::visuals::pack::Pack::from_env(&game.mission)?;
     let directory =
         std::env::var("TENCHU_MODEL_DIR").unwrap_or_else(|_| settings.model_directory.clone());
-    let bodies = if directory.is_empty() {
-        crate::visuals::pack::Pack::default()
-    } else {
-        crate::visuals::pack::Pack::load(std::path::Path::new(&directory))?
-    };
+    let bodies = crate::visuals::pack::Pack::bodies(&directory)?;
     let library = (!settings.player_model.is_empty() || settings.graphics.models.rikimaru_sheath)
         .then(|| crate::visuals::appearance::library::Library::load(assets))
         .transpose()?;

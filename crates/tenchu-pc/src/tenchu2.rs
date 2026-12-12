@@ -177,18 +177,7 @@ impl Sandbox {
                 .directory
                 .push_str(&format!("/seq{}", layout.sequence));
         }
-        mission.map_image.size = [0; 2];
-        mission.enemies.clear();
-        mission.construction_actors.clear();
-        mission.construction_pickups.clear();
-        mission.pickups.clear();
-        mission.story.clear();
-        mission.construction.clear();
-        mission.layout.clear();
-        mission.random_layouts = None;
-        mission.misc.spawns.clear();
-        mission.scripts.events.clear();
-        mission.scripts.cutscenes = tenchu_assets::script::Cutscenes::parse(vec![255; 2])?;
+        crate::sandbox::clear_campaign(&mut mission)?;
         Ok(mission)
     }
 

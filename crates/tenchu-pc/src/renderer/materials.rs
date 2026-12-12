@@ -33,6 +33,7 @@ struct Material {
 
 struct Entry {
     region: Option<Region>,
+    continuous_alpha: bool,
     blood_hd: bool,
     shadow_caster: bool,
     id: String,
@@ -205,7 +206,7 @@ impl Materials {
                     binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
                         view_dimension: wgpu::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
@@ -367,6 +368,7 @@ impl Materials {
             let id = self.entries.len() as u32 + 1;
             self.entries.push(Entry {
                 region: None,
+                continuous_alpha: false,
                 blood_hd,
                 shadow_caster: false,
                 id: material.id.clone(),
@@ -441,9 +443,16 @@ impl Materials {
                 | render_mesh::WATER)
             == render_mesh::TEXTURED;
         if first.material != 0 {
-            if shadow_caster && let Some(entry) = self.entries.get_mut(first.material as usize - 1)
-            {
-                entry.shadow_caster = true;
+            if let Some(entry) = self.entries.get_mut(first.material as usize - 1) {
+                entry.shadow_caster |= shadow_caster;
+                if first.flags
+                    & (render_mesh::ALPHA | render_mesh::TEXTURE_ALPHA | render_mesh::FOLIAGE)
+                    == render_mesh::ALPHA | render_mesh::TEXTURE_ALPHA
+                    && !entry.continuous_alpha
+                {
+                    entry.continuous_alpha = true;
+                    entry.dirty = true;
+                }
             }
             return Some(first.material);
         }
@@ -505,6 +514,7 @@ impl Materials {
         };
         let mut entry = Entry {
             region: Some(region),
+            continuous_alpha: false,
             blood_hd,
             shadow_caster: false,
             id: catalog::image_id(
@@ -799,7 +809,11 @@ fn write_coverage(
             let sy = border_pixel(y, height, entry.repeating());
             (0..width + 2).map(move |x| {
                 let sx = border_pixel(x, width, entry.repeating());
-                match entry.image.rgba[((sy * width + sx) * 4 + 3) as usize] {
+                let alpha = entry.image.rgba[((sy * width + sx) * 4 + 3) as usize];
+                if entry.continuous_alpha {
+                    return alpha;
+                }
+                match alpha {
                     0 => 0,
                     1..192 => 128,
                     _ => 255,

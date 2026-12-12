@@ -144,6 +144,7 @@ impl Resources {
                 return Err("Invalid Tenchu 2 story audio cue".into());
             }
             Some(crate::audio::stream::Track {
+                encoding: crate::audio::stream::Encoding::Xa,
                 path,
                 start,
                 end,

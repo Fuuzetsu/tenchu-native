@@ -28,6 +28,7 @@ fn time(minute: u8, second: u8) -> Result<u32> {
 
 fn track(path: &str, row: &[u8], repeat: bool) -> Result<Track> {
     let track = Track {
+        encoding: crate::audio::stream::Encoding::Xa,
         path: path
             .replace('\\', "/")
             .split(';')

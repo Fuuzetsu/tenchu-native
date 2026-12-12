@@ -184,7 +184,7 @@ fn tenchu2_music_uses_its_disc_and_survives_playback_transitions() {
     };
     let mut signatures = std::collections::BTreeSet::new();
     for selected in 0..8 {
-        campaign.sandbox.as_mut().unwrap().music.selected = Some(selected);
+        campaign.sandbox.as_mut().unwrap().music_mut().selected = Some(selected);
         audio.reload(&assets, &campaign).unwrap();
         audio.screen(&campaign.screen);
         let Some(Source::Disc(track)) = audio.current_track.clone() else {
@@ -258,7 +258,7 @@ fn tenchu2_music_uses_its_disc_and_survives_playback_transitions() {
             Some(&Source::Disc(track.clone()))
         );
     }
-    campaign.sandbox.as_mut().unwrap().music.selected = None;
+    campaign.sandbox.as_mut().unwrap().music_mut().selected = None;
     audio.reload(&assets, &campaign).unwrap();
     audio.screen(&campaign.screen);
     assert!(audio.current_track.is_none());

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.49.0 — 2026-12-12
+
 - Host T1 multiplayer from desktop or Android and invite friends by code
   or QR. **Host online** requests temporary UPnP port forwarding and can
   use STUN to find your public address. **Host on LAN** works on local

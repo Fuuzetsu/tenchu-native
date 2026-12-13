@@ -408,6 +408,7 @@ pub struct Menu {
     pub campaigns: crate::campaign_saves::Manager,
     pub touch_controls: bool,
     pub model_picker: bool,
+    pub(crate) mix_editor: Option<super::mix::Editor>,
     pub open: bool,
     pub row: usize,
     pub hovered: Option<Item>,
@@ -1767,7 +1768,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::MovesetModel,
                 "Moveset source",
                 s.moveset_model.clone(),
-                "Choose an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect Return from Darkness (Xbox) or Wrath of Heaven (USA PS2) in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. Paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
+                "Choose a saved mix or an available actor's moves while keeping your current body. T1 and supported T2 heroes/guards/bosses provide locomotion and melee combos. Connect Return from Darkness (Xbox) or Wrath of Heaven (USA PS2) in F6 for Rikimaru, Ayame and Tesshu styles, with source melee timing and host equipment. Paired grapples, skill specials and executions are not imported. Paired kills stay with the protagonist unless Import T2 stealth kills is enabled in T1. Items, unmapped actions, T2 scripted/projectile attacks and custom-body moves are not imported.",
             ),
             (
                 Item::CombatStyle(0),
@@ -2841,7 +2842,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
 
 impl Menu {
     pub fn page(&mut self, direction: i32) {
-        if self.combat_sounds.open {
+        if self.combat_sounds.open || self.mix_editor.is_some() {
             return;
         }
         self.select_page(self.page.offset(direction));
@@ -2857,6 +2858,12 @@ impl Menu {
     }
 
     pub fn action(&mut self, action: Action, count: usize) -> Option<i32> {
+        if self.mix_editor.is_some() {
+            if matches!(action, Action::Back) {
+                self.mix_editor = None;
+            }
+            return None;
+        }
         if self.combat_sounds.open {
             if matches!(action, Action::Back) {
                 self.open = false;

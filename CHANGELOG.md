@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Player model → Mix fighting styles** lets you choose a different
+  source for each stance, combo, individual hit, special, guard and movement
+  in T1 and native T2. Choose from compatible moves on connected discs,
+  including supported Return from Darkness and Wrath of Heaven moves.
+  Name, edit, copy or delete mixes, pick them under **Moveset source** or
+  assign them to the three combat style slots.
+- Assigning a **Down + Square** back special enables the shortcut for that
+  mix. Other styles keep the usual **Movement** setting.
+
 ## 0.52.1 — 2026-12-13
 
 - **Severed wound bleeding** now uses full-size death spurts on both

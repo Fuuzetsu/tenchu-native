@@ -7,6 +7,8 @@ pub enum Preference {
     Touch(crate::touch::Settings),
     PlayerModel(String),
     MovesetModel(String),
+    SaveStyle(super::mix::Preset),
+    DeleteStyle(String),
     CombatStyle(usize, Option<String>),
     WeaponModel(String),
     VoiceModel(String),
@@ -24,6 +26,8 @@ impl Preference {
                 settings.moveset_model = id;
                 settings.model_moveset = true;
             }
+            Self::SaveStyle(style) => settings.save_style(style),
+            Self::DeleteStyle(id) => settings.delete_style(&id),
             Self::CombatStyle(slot, id) => settings.combat_styles[slot] = id,
             Self::WeaponModel(id) => settings.weapon_model = id,
             Self::VoiceModel(id) => settings.voice_model = id,
@@ -35,6 +39,8 @@ impl Preference {
             Self::CheckForUpdates(_) | Self::Touch(_) | Self::Sky(_) | Self::Blood(_) => None,
             Self::PlayerModel(_)
             | Self::MovesetModel(_)
+            | Self::SaveStyle(_)
+            | Self::DeleteStyle(_)
             | Self::CombatStyle(..)
             | Self::WeaponModel(_)
             | Self::VoiceModel(_) => Some(Item::PlayerModel),

@@ -61,7 +61,7 @@ impl<E: Events> Context<'_, E> {
                 }
             }
         }
-        if self.controls.back_special
+        if (self.controls.back_special || actor.moveset.as_ref().is_some_and(|m| m.back_special))
             && self.index == self.player
             && self.enabled
             && self.input_allowed

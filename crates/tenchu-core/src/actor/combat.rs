@@ -106,6 +106,8 @@ impl Actor {
     fn attack_weapon_kind(&self, ctx: &Context) -> i16 {
         if self.unarmed_attack() {
             FIST
+        } else if let Some(&(weapon, _)) = self.mixed_weapons.get(&self.motion.action) {
+            weapon
         } else {
             ctx.mission.characters[self.definition].weapon
         }
@@ -135,6 +137,8 @@ impl Actor {
                 .hitboxes
                 .iter()
                 .position(|h| h.kind == FIST); 2]
+        } else if let Some(&(_, hitboxes)) = self.mixed_weapons.get(&self.motion.action) {
+            hitboxes
         } else {
             self.weapon_hitbox
         };
@@ -142,7 +146,11 @@ impl Actor {
     }
 
     pub(crate) fn clear_attack(&mut self, ctx: &mut Context, mode: u8) -> Result<()> {
-        let kind = ctx.mission.characters[self.definition].weapon;
+        let kind = if self.mixed_weapons.contains_key(&self.motion.action) {
+            self.attack_weapon_kind(ctx)
+        } else {
+            ctx.mission.characters[self.definition].weapon
+        };
         if mode & 1 != 0 && kind != 0 {
             let hands = self.hands(ctx)?;
             if let Some(hand) = hands[0] {
@@ -318,7 +326,8 @@ impl Actor {
             }
         } else if held & DOWN != 0 {
             let action = if self.id == world.player
-                && world.combat.back_special
+                && (world.combat.back_special
+                    || self.mixed_weapons.contains_key(&MOT_ATTACK_LUNGE_BACK))
                 && self.health > 0
                 && !self.scripted
                 && !world.intelligence.cinematic
@@ -633,14 +642,23 @@ impl Actor {
         }
         let tatsumaru =
             self.unarmed_attack() && self.sheathing.as_ref().is_some_and(|s| s.tatsumaru());
-        let combo = if let Some(attack) = self.imported_attack(ctx) {
-            attack.combo[if held & RIGHT != 0 {
-                1
-            } else if held & LEFT != 0 {
-                2
-            } else {
-                0
-            }]
+        let direction = if held & RIGHT != 0 {
+            1
+        } else if held & LEFT != 0 {
+            2
+        } else {
+            0
+        };
+        let imported = self.imported_attack(ctx);
+        let branch = crate::game::moveset::combo(action)[direction].filter(|next| {
+            !self.unarmed_attack()
+                && self.mixed_weapons.contains_key(next)
+                && (battle.combo > 0 || imported.is_some_and(|a| a.combo_window.is_some()))
+        });
+        let combo = if branch.is_some() {
+            branch
+        } else if let Some(attack) = imported {
+            attack.combo[direction]
         } else {
             match action {
                 MOT_ATTACK => Some(if held & RIGHT != 0 {
@@ -710,6 +728,9 @@ impl Actor {
         if self.motion.count == 0 && self.motion.loops == 1 {
             self.clear_attack(ctx, 3)?;
             let turn_on_exit = self.imported_attack(ctx).is_none_or(|a| a.turn_on_exit);
+            let source_turn = action == MOT_ATTACK_LUNGE_BACK
+                && !self.unarmed_attack()
+                && self.mixed_weapons.contains_key(&action);
             let attack_rest_yaw = self
                 .unarmed_attack()
                 .then(|| self.sheathing.as_ref().and_then(|s| s.attack_rest_yaw))
@@ -725,6 +746,9 @@ impl Actor {
                 self.rotation[1] = self.rotation[1].wrapping_add(
                     self.motion.pose.rotation[0][1].wrapping_sub(attack_rest_yaw.unwrap_or(base)),
                 );
+            } else if source_turn {
+                // The T2 back special turns by half a revolution on its last loop.
+                self.rotation[1] = self.rotation[1].wrapping_add(2048);
             }
             self.motion.pose.rotation[0][1] = base;
             if self.id == world.player {

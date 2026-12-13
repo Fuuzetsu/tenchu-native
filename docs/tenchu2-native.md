@@ -585,6 +585,13 @@ locomotion with the chosen attacks; **Disable idle taunts** suppresses fidgets.
 Changes apply while alive and standing/crouching outside cutscenes. Disable the
 moveset override and select **Original** to return to the native hero.
 
+**Mix fighting styles** opens the [shared preset editor](guide.md#mixing-fighting-styles).
+Choose a base and override a stance, attack chain, individual hit, jump,
+roll or other compatible move. Select a saved mix in **Moveset source** or
+a combat style slot. An explicit back special enables Down + Square while
+the mix is active. Native T2 retains its input rules, airborne transitions
+and campaign identity.
+
 Selected bodies and the equipped weapon set also carry into imported T1
 cutscenes, including custom bodies and independent weapon choices. Attachments
 follow the displayed body and the scene's authored draw/sheath state. The

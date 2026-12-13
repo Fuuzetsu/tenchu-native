@@ -133,6 +133,7 @@ impl Menu {
 
     pub fn modal_open(&self) -> bool {
         self.panel.campaigns.open
+            || self.panel.mix_editor.is_some()
             || self.panel.combat_sounds.open
             || self.randomizer_open()
             || self.benchmarks.open()
@@ -296,6 +297,7 @@ impl Menu {
             editor.open = false;
         }
         self.panel.open = false;
+        self.panel.mix_editor = None;
         self.panel.model_picker = false;
         self.panel.touch_controls = false;
         self.panel.edit = None;
@@ -441,6 +443,8 @@ impl Menu {
             controls.close_editor();
         } else if presets.open {
             presets.open = false;
+        } else if self.panel.mix_editor.is_some() {
+            self.panel.mix_editor = None;
         } else if self.panel.touch_controls {
             self.panel.touch_controls = false;
         } else if self.panel.model_picker {
@@ -496,6 +500,7 @@ impl Menu {
         if state.controls.editor.open
             || state.presets.open
             || self.panel.touch_controls
+            || self.panel.mix_editor.is_some()
             || self.panel.combat_sounds.open
         {
             return None;
@@ -528,7 +533,7 @@ impl Menu {
 
     pub fn show(&mut self, ctx: &egui::Context, state: &mut State<'_>) -> Action {
         let mut action = Action::default();
-        if self.modal_open() && !self.panel.campaigns.open {
+        if self.randomizer_open() || self.benchmarks.open() || self.benchmarks.running() {
             if matches!(
                 self.pending.take(),
                 Some(Navigation::Action(MenuAction::Back))
@@ -578,6 +583,7 @@ impl Menu {
                         .filter(|b| super::models::compatible_moveset(b))
                         .map(|b| (b.id.clone(), b.name.clone())),
                 );
+                state.settings.include_mixes(&mut self.panel.moveset_models);
             }
         }
         let mut navigation = self.pending.take();
@@ -586,6 +592,7 @@ impl Menu {
             && !state.presets.open
             && !self.panel.touch_controls
             && !self.panel.campaigns.open
+            && self.panel.mix_editor.is_none()
             && !self.panel.combat_sounds.open
         {
             ctx.input_mut(|input| {

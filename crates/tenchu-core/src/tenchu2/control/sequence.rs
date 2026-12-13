@@ -55,7 +55,18 @@ impl Actor {
                 |[start, end]| (start..=end).contains(&frame),
             );
         let combo = in_window && input & !self.pad.previous & ATTACK != 0;
-        if let Some(attack) = self.imported_attack().cloned() {
+        // Aerial tracks still need the host's fall and landing transitions.
+        // T2 back specials also turn in the controller, outside the animation.
+        let source_turn = self.motion.action == 0x913
+            && self.moveset.as_ref().is_some_and(|m| m.back_special)
+            && !self.unarmed_attack()
+            && self
+                .imported_attack()
+                .is_some_and(|attack| !attack.turn_on_exit);
+        if !matches!(self.motion.action, 0x911 | 0x912)
+            && !source_turn
+            && let Some(attack) = self.imported_attack().cloned()
+        {
             if let Some([start, end]) = attack.holster {
                 self.attack_grip(request, frame, start, end, 0, &mut cue)?;
             }

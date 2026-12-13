@@ -82,6 +82,9 @@ pub fn load(
         let mut weapon_frames = Vec::new();
         let mut ids = BTreeMap::new();
         for &(action, original) in ACTIONS {
+            if kind >= 3 && matches!(original, 0x911 | 0x912) {
+                continue;
+            }
             let Some(id) = registry.clip(kind, original) else {
                 continue;
             };
@@ -131,7 +134,8 @@ pub fn load(
                     },
                 ));
             }
-            if original >= 0x900 && original != 0x916 {
+            // T2 carries the dive into a recovery pose with no separate attack record.
+            if original >= 0x900 && !matches!(original, 0x912 | 0x916) {
                 let Some(source_attack) = weapons.attack(id) else {
                     continue;
                 };
@@ -177,7 +181,7 @@ pub fn load(
                     ));
                 }
                 let mut contacts = contacts.into_iter();
-                let combo = combo(original)
+                let combo = tenchu_core::game::moveset::combo(action)
                     .map(|next| next.filter(|&next| character_action_exists(registry, kind, next)));
                 let trail = source_attack.trail_start > 0 && kind != 2;
                 attacks.push((
@@ -321,22 +325,6 @@ fn character_action_exists(registry: &Registry, kind: i16, action: i16) -> bool 
         .iter()
         .find(|&&(mapped, _)| mapped == action)
         .is_some_and(|&(_, original)| registry.clip(kind, original).is_some())
-}
-
-fn combo(action: i16) -> [Option<i16>; 3] {
-    match action {
-        0x900 => [
-            Some(MOT_ATTACK_SLASH2),
-            Some(MOT_ATTACK_SLASH2_RIGHT),
-            Some(MOT_ATTACK_SLASH2_LEFT),
-        ],
-        0x901..=0x903 => [Some(MOT_ATTACK_SLASH3); 3],
-        0x904 => [Some(MOT_ATTACK_SLASH4); 3],
-        0x905 => [Some(MOT_UNARMED_FINISH); 3],
-        0x907 => [None, Some(MOT_ATTACK_RIGHT2), Some(MOT_ATTACK_RIGHT2_LEFT)],
-        0x90a => [None, Some(MOT_ATTACK_LEFT2_RIGHT), Some(MOT_ATTACK_LEFT2)],
-        _ => [None; 3],
-    }
 }
 
 fn holster(clip: i16) -> Option<[i16; 2]> {

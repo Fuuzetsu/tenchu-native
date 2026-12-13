@@ -371,7 +371,7 @@ impl Application {
     }
 
     pub(super) fn settings_action(&mut self, action: Action) {
-        if self.menu.combat_sounds.open {
+        if self.menu.combat_sounds.open || self.menu.mix_editor.is_some() {
             self.menu.action(action, 0);
             self.controls.clear();
             self.sync_pause();
@@ -426,6 +426,8 @@ impl Application {
             || self.settings.model_stealth_kills != previous.model_stealth_kills
             || self.settings.mix_stealth_kills != previous.mix_stealth_kills
             || self.settings.moveset_model != previous.moveset_model
+            || self.settings.moveset_id() != previous.moveset_id()
+            || self.settings.move_overrides() != previous.move_overrides()
             || self.settings.weapon_model != previous.weapon_model
             || self.settings.voice_model != previous.voice_model
             || self.settings.model_moveset_options != previous.model_moveset_options

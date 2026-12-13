@@ -562,8 +562,53 @@ keep the campaign death recording. A voice change applies to the next death;
 saved or rewound playback retains the recording already in progress. Body-only
 changes and graphical presets leave voice selection unchanged.
 
-**Combat style slots 1–3** select a small cycle of complete movesets, including
-**Campaign original**; **Unused** removes a slot. Choose at least two different
+## Mixing fighting styles
+
+Open **F1 → Player model → Mix fighting styles**. Choose **New**, give the
+preset a name and pick a **Base style**. The base supplies moves you leave
+alone, turn speed, and the default equipment and voice. You can still choose
+a different player body, equipment or voice.
+
+For a mixed Rikimaru style, start with T1 Rikimaru and make these selections.
+
+| Move | Source |
+| --- | --- |
+| Fighting stance | T2 Rikimaru |
+| Main combo | T2 Rikimaru |
+| Left + Square → Right + Square | T2 Rikimaru |
+| Right + Square → Left + Square | T1 Rikimaru |
+| Down + Square · back special | T1 Rikimaru |
+| Forward, forward + Square | T1 Rikimaru |
+
+**Save & use** activates the preset. Pick it again from **Moveset source**,
+or open the editor and select it under **Preset**. Change the name and
+choose **Save & use** to rename it or **Save as new** to keep both versions.
+**Delete…** asks for confirmation and clears any slots using that preset.
+Deleting the selected mix disables the override. You can also turn off
+**Override moveset** at any time to return to campaign moves.
+
+- Pick a whole chain first, then open **Individual hits and branches** to
+  replace single hits. A follow-up still needs a preceding move with a
+  combo window. Its timing comes from that preceding move.
+- Assigning a back special enables **Down + Square** for this preset with
+  weapons drawn on the ground. **Use base** follows **Movement → Back +
+  attack special**. Directions are relative to your character.
+- Open the movement, crouching and jump sections for individual turns, dashes,
+  rolls, wall moves, jumps and draw or sheathe motions. Explicit selections
+  take priority over **Use player movement**.
+- Each list shows compatible moves on connected discs. Use F6 to connect
+  T2 or a supported Xbox or PS2 disc. If a move's disc is missing, the
+  preset keeps its choice and uses the base for that move. Reconnect a
+  missing base disc or select another base. The style shortcut skips
+  incomplete presets.
+- Unarmed styles, paired stealth kills and items keep their separate
+  controls. The mixer covers the shared motion list and cannot add
+  scripted boss attacks or projectile actions.
+
+## Switching styles during play
+
+**Combat style slots 1–3** select a small cycle of movesets, including
+saved mixes and **Campaign original**. **Unused** removes a slot. Choose at least two different
 available styles, then bind **Next combat style** under **F1 → General → Controls**.
 The action is unbound by default. Each fresh press selects the next available
 style and displays its name. Duplicate sources and missing or incompatible
@@ -571,7 +616,7 @@ imports are skipped. The same controls work in Gaisen and native T2; they keep
 the campaign hero and gameplay rules, body, independent equipment and voice,
 and draw/sheath and unarmed preferences. Equipment or voice set to **Follow
 moveset** follows the selected style as usual. The existing moveset options apply
-to every slot. This switches whole movesets; it does not combine their combos.
+to every slot, with explicit move selections taking priority.
 
 Switch while standing or moving on the ground. Attacks, crouching, guard dodges,
 injury, jumping, items and scenes must finish first; an unsafe press is discarded

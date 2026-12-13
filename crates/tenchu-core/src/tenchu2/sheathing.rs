@@ -88,7 +88,11 @@ impl Actor {
                 .as_ref()
                 .is_some_and(|u| u.moves.style == UnarmedStyle::Onikage)
         } else {
-            self.moveset.as_ref().is_some_and(|m| m.retain_combo_pose)
+            self.moveset.as_ref().is_some_and(|m| {
+                self.motion
+                    .clip
+                    .is_some_and(|id| m.retain_combo_pose.contains(&id))
+            })
         }
     }
 

@@ -221,6 +221,7 @@ impl Overlay {
         if !self.editing()
             && menu.edit.is_none()
             && !menu.campaigns.open
+            && menu.mix_editor.is_none()
             && !menu.combat_sounds.open
             && !extras.multiplayer.as_ref().is_some_and(|m| m.open)
             && !extras.trial.as_ref().is_some_and(|(e, _, _)| e.open)
@@ -609,6 +610,9 @@ impl super::Application {
                     .styles()
                     .map(|body| (body.id.clone(), body.name.clone())),
             );
+        }
+        if self.menu.open && self.menu.page.uses_models() && view.model_library.is_some() {
+            self.settings.include_mixes(&mut self.menu.moveset_models);
         }
         if self.menu.weapon_models.is_empty()
             && let Some(library) = &view.model_library

@@ -55,6 +55,14 @@ impl Library {
         )?;
         game.events = Default::default();
         self.moveset_contacts = game.mission.weapons.hitboxes.clone();
+        self.melee_clips = game
+            .mission
+            .weapons
+            .attacks
+            .iter()
+            .filter(|attack| attack.start > 0)
+            .map(|attack| attack.clip)
+            .collect();
         for _ in 0..30 {
             game.step(0)?;
         }
@@ -76,6 +84,8 @@ impl Library {
                 Arc::clone(equipment)
             } else {
                 game.set_player_moveset(Some(character), &body.clips, Default::default())?;
+                self.melee_hitboxes
+                    .insert(character.weapon, game.player().weapon_hitbox);
                 let equipment =
                     Arc::new(crate::sheathing::equipment(&game, character.kind, &vram)?);
                 known.insert(key, equipment.clone());
@@ -154,13 +164,15 @@ impl Library {
         let weapon = self.weapon(&settings.weapon_model)?;
         let language = game.mission.scripts.language;
         let voice = self.voice_in(&settings.voice_model, language)?;
-        let changed_moves = !game.moveset.matches(
+        let mix = self.resolve_mix(settings.move_overrides());
+        let changed_moves = !game.moveset.matches_style(
             moveset.and_then(|b| b.moveset_character()).map(|c| c.kind),
             settings.model_moveset_options,
+            &mix,
         );
         if changed_moves {
             if let Some(body) = moveset {
-                body.apply_moveset(game, settings.model_moveset_options)?;
+                body.apply_mix(game, settings.model_moveset_options, &mix)?;
             } else {
                 game.set_player_moveset(None, &[], settings.model_moveset_options)?;
             }

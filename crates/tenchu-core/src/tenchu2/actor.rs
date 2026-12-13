@@ -129,7 +129,8 @@ pub struct Override {
     pub definition: i16,
     pub attacks: BTreeMap<i16, tenchu_assets::weapon::ImportedAttack>,
     pub no_idle_taunts: bool,
-    pub retain_combo_pose: bool,
+    pub back_special: bool,
+    pub retain_combo_pose: std::collections::BTreeSet<i16>,
 }
 
 impl Actor {
@@ -183,7 +184,8 @@ impl Actor {
                     definition: source,
                     attacks: BTreeMap::new(),
                     no_idle_taunts: false,
-                    retain_combo_pose: false,
+                    back_special: false,
+                    retain_combo_pose: Default::default(),
                 })
             }),
             state: State::Normal,

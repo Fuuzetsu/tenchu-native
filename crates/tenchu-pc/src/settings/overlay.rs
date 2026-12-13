@@ -101,6 +101,7 @@ fn show_on_screen(
     }
     menu.hovered = None;
     if !menu.open {
+        menu.mix_editor = None;
         if menu.combat_sounds.open {
             menu.combat_sounds.open = false;
             edits.push(Edit::CombatSound(crate::audio::replacements::Event::Stop));
@@ -127,6 +128,12 @@ fn show_on_screen(
                 &settings.enemy_replacements,
                 &menu.notice,
             ));
+        }
+        return edits;
+    }
+    if let Some(editor) = &mut menu.mix_editor {
+        if editor.show(ctx, settings, &mut edits) {
+            menu.mix_editor = None;
         }
         return edits;
     }
@@ -304,6 +311,11 @@ fn show_on_screen(
                     }
                     if menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
+                            if let Some(library) = models.as_ref().and_then(|m| m.library)
+                                && ui.button("Mix fighting styles…").clicked()
+                            {
+                                menu.mix_editor = Some(super::mix::Editor::new(library, &menu.moveset_models, settings));
+                            }
                             if ui.button("Choose player model…").clicked() {
                                 menu.model_picker = true;
                             }
@@ -533,7 +545,11 @@ fn widget(
             _ => (
                 &menu.moveset_models,
                 &mut menu.moveset_search,
-                "Selected player body",
+                if row.value.is_empty() {
+                    "Selected player body"
+                } else {
+                    "Unavailable style"
+                },
             ),
         };
         let selected = choices

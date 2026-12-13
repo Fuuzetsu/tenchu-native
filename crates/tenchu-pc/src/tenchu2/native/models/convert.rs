@@ -59,12 +59,13 @@ pub(in crate::tenchu2::native) fn native_sources(body: &Body, count: usize) -> V
 
 pub(super) fn convert_moves(
     body: &Body,
+    mix: &tenchu_core::game::moveset::Mix<'_>,
+    retain_combo_pose: &mut BTreeSet<i16>,
     donor: Option<&Game>,
     definition: &mut registry::Actor,
     assets: &mut Assets,
     options: Options,
 ) -> Result<BTreeMap<i16, ImportedAttack>> {
-    let donor = donor.filter(|_| body.imported_moveset.is_none());
     let character = body.moveset_character().ok_or("Model has no moveset")?;
     let clips = body
         .imported_moveset
@@ -109,31 +110,35 @@ pub(super) fn convert_moves(
         };
         definition
             .motions
-            .retain(|r| !(0x900..0x916).contains(&r.action));
+            .retain(|r| !(0x900..0x916).contains(&r.action) || matches!(r.action, 0x911 | 0x912));
     }
     for &(gaisen, native) in T2_ACTIONS {
-        if tenchu_core::game::moveset::placeholder_idle(character.kind, gaisen) {
-            continue;
-        }
-        if options.player_movement
-            && native < 0x900
-            && !matches!(native, 0 | 0x100 | 0x110 | 0x700 | 0x701)
-        {
-            continue;
-        }
-        let Some(registration) = character.motions.iter().find(|m| m.action == gaisen) else {
-            continue;
+        let replacement = mix.get(&gaisen);
+        let (clip, imported, weapon_kind) = if let Some(m) = replacement {
+            (m.clip, m.imported, m.weapon)
+        } else {
+            if matches!(native, 0x911 | 0x912)
+                || tenchu_core::game::moveset::placeholder_idle(character.kind, gaisen)
+                || (options.player_movement
+                    && native < 0x900
+                    && !matches!(native, 0 | 0x100 | 0x110 | 0x700 | 0x701))
+            {
+                continue;
+            }
+            let Some(registration) = character.motions.iter().find(|m| m.action == gaisen) else {
+                continue;
+            };
+            let Some(clip) = clips.iter().find(|c| c.id == registration.clip) else {
+                continue;
+            };
+            (clip, body.imported_moveset.as_deref(), weapon_kind)
         };
-        let Some(clip) = clips.iter().find(|c| c.id == registration.clip) else {
-            continue;
-        };
+        let donor = donor.filter(|_| imported.is_none());
         let id = -2 - mapped.len() as i16;
-        let id = *mapped.entry(clip.id).or_insert(id);
+        let id = *mapped.entry((clip.id, weapon_kind)).or_insert(id);
         assets.resources.clips.insert(id, gaisen_clip(clip, id));
         if matches!(native, 0x700 | 0x701) {
-            let event = body
-                .imported_moveset
-                .as_ref()
+            let event = imported
                 .and_then(|moveset| {
                     moveset
                         .weapon_frames
@@ -149,11 +154,9 @@ pub(super) fn convert_moves(
                 );
             weapon_frames.push((id, event));
         }
-        if native >= 0x900 && native != 0x916 {
-            let source_attack = body
-                .imported_moveset
-                .as_ref()
-                .and_then(|source| source.attacks.iter().find(|(a, _)| a.clip == clip.id));
+        if native >= 0x900 && native != 0x916 && !(native == 0x912 && imported.is_some()) {
+            let source_attack =
+                imported.and_then(|source| source.attacks.iter().find(|(a, _)| a.clip == clip.id));
             let Some(attack) = source_attack.map(|(attack, _)| attack).or_else(|| {
                 donor.and_then(|donor| {
                     donor
@@ -181,8 +184,10 @@ pub(super) fn convert_moves(
                     kind::JAW => [2, 1],
                     _ => [13, 14],
                 };
+                retain_combo_pose.insert(id);
+                let hitboxes = replacement.map_or(donor.player().weapon_hitbox, |m| m.hitboxes);
                 let contacts = std::array::from_fn(|i| {
-                    donor.player().weapon_hitbox[i]
+                    hitboxes[i]
                         .and_then(|index| donor.mission.weapons.hitboxes.get(index))
                         .map(|h| Contact {
                             part: parts[i],
@@ -200,6 +205,17 @@ pub(super) fn convert_moves(
                     holster: gaisen_holster(gaisen, clip.id, weapon_kind),
                 }
             };
+            if attack.combo > 0 || metadata.combo_window.is_some() {
+                for (next, candidate) in metadata
+                    .combo
+                    .iter_mut()
+                    .zip(tenchu_core::game::moveset::combo(gaisen))
+                {
+                    if candidate.is_some_and(|a| mix.contains_key(&a)) {
+                        *next = candidate;
+                    }
+                }
+            }
             for contact in metadata.contacts.iter_mut().flatten() {
                 contact.part = BONES[contact.part];
             }

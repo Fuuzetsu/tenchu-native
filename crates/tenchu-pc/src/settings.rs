@@ -35,6 +35,7 @@ mod navigation;
 pub use navigation::Navigation;
 mod walking;
 pub use walking::Walking;
+pub mod mix;
 pub(crate) mod styles;
 pub(crate) mod unarmed;
 
@@ -108,6 +109,7 @@ pub struct Settings {
     pub model_stealth_kills: bool,
     pub mix_stealth_kills: bool,
     pub moveset_model: String,
+    pub mixed_styles: Vec<mix::Preset>,
     pub combat_styles: [Option<String>; 3],
     pub weapon_model: String,
     pub voice_model: String,
@@ -184,6 +186,7 @@ impl Default for Settings {
             model_stealth_kills: false,
             mix_stealth_kills: false,
             moveset_model: String::new(),
+            mixed_styles: Vec::new(),
             combat_styles: Default::default(),
             weapon_model: String::new(),
             voice_model: String::new(),
@@ -197,7 +200,7 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn moveset_id(&self) -> Option<&str> {
+    pub(crate) fn style_id(&self) -> Option<&str> {
         self.model_moveset
             .then_some(if self.moveset_model.is_empty() {
                 &self.player_model
@@ -222,6 +225,7 @@ impl Settings {
         self.model_stealth_kills = saved.model_stealth_kills;
         self.mix_stealth_kills = saved.mix_stealth_kills;
         self.moveset_model.clone_from(&saved.moveset_model);
+        self.mixed_styles.clone_from(&saved.mixed_styles);
         self.combat_styles.clone_from(&saved.combat_styles);
         self.weapon_model.clone_from(&saved.weapon_model);
         self.voice_model.clone_from(&saved.voice_model);

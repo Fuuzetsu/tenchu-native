@@ -329,6 +329,7 @@ impl Application {
             || (self.randomizer.open && self.demo.is_none())
             || self.demo.as_ref().is_some_and(|d| d.library || d.finished)
             || (self.menu.open && self.settings.pause_in_menu)
+            || self.menu.mix_editor.is_some()
             || self.menu.combat_sounds.open
             || self.menu.campaigns.open
             || (!self.focused && self.settings.pause_on_defocus)
@@ -1288,7 +1289,7 @@ impl ApplicationHandler for Application {
                     }
                     return;
                 }
-                if self.menu.combat_sounds.open {
+                if self.menu.combat_sounds.open || self.menu.mix_editor.is_some() {
                     if event.state == ElementState::Pressed {
                         if matches!(code, KeyCode::Escape | KeyCode::F1 | KeyCode::Tab) {
                             self.settings_action(crate::campaign::Action::Back);

@@ -3,7 +3,7 @@ use crate::visuals::appearance::library::{Body, Library};
 use tenchu_assets::Result;
 
 pub const UNUSED: &str = "unused";
-pub const HELP: &str = "Choose up to three complete movesets, including Campaign original. Bind Next combat style in F1 → Controls (unbound by default). Each press cycles different available styles while standing or moving on the ground; attacks, guard dodges, crouching, injury, jumping and scenes cannot be interrupted. Missing/incompatible sources are skipped. Body, independent equipment/voice and unarmed preferences stay selected. No switching during input recording, rewind preview, demos or randomized runs. Reset a slot to remove it.";
+pub const HELP: &str = "Choose up to three movesets, including saved mixes and Campaign original. Bind Next combat style in F1 → Controls (unbound by default). Each press cycles different available styles while standing or moving on the ground; attacks, guard dodges, crouching, injury, jumping and scenes cannot be interrupted. Missing/incompatible sources are skipped. Body, independent equipment/voice and unarmed preferences stay selected. No switching during input recording, rewind preview, demos or randomized runs. Reset a slot to remove it.";
 
 pub fn choices(models: &[(String, String)]) -> Vec<(String, String)> {
     let mut choices = vec![
@@ -34,6 +34,19 @@ pub fn next(
     for id in settings.combat_styles.iter().flatten() {
         let choice = if id.is_empty() {
             (String::new(), "Campaign original".into())
+        } else if let Some(preset) = settings.preset(id) {
+            if !library.style(&preset.base).is_some_and(&compatible)
+                || preset.moves.iter().any(|(&action, source)| {
+                    library
+                        .style(source)
+                        .filter(|b| compatible(b))
+                        .and_then(|b| library.pick_move(b, action))
+                        .is_none()
+                })
+            {
+                continue;
+            }
+            (id.clone(), preset.name.clone())
         } else if let Some(body) = library.style(id).filter(|b| compatible(b)) {
             (body.id.clone(), body.name.clone())
         } else {
@@ -46,7 +59,7 @@ pub fn next(
     if cycle.len() < 2 {
         return Err("Choose at least two different available styles in F1 → Player model → Combat style slots. Missing or incompatible sources are skipped.".into());
     }
-    let current = settings.moveset_id().unwrap_or_default();
+    let current = settings.style_id().unwrap_or_default();
     let current = library.style(current).map_or(current, |body| &body.id);
     let next = cycle
         .iter()

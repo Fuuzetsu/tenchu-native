@@ -5626,3 +5626,16 @@ Owned-disc coverage checks every package and complete triangle inventories for
 Rikimaru, Ayame, Tesshu and a detail-one guard; synthetic packets cover float
 coordinates, joint attachment, strip winding and malformed/truncated data.
 Before/after captures remain outside Git under private/woh-video.
+
+### Per-move combat styles (0.53.0)
+
+The optional mixer uses the existing Gaisen and T2 registration readers and
+the resource-disc adapters above. Compared command selection and combo
+branches against `tenchu-decomp/src/main.exe/MOTION.C` and the input
+transitions in `tenchu-decomp-glitch-research/tools/tenchu-sim/src/input_fsm/rules.rs`.
+Checked clip duration and key handling against `tenchu-viewer/src/motion.rs`.
+The registered aerial strike and recovery use T1 actions 0x70f/0x710 and
+T2 actions 0x911/0x912. The Japanese T2 hero recovery tracks have no
+separate attack record. Source clips, contact data and event times are
+read from the connected discs at runtime. No sibling code or assets were
+copied.

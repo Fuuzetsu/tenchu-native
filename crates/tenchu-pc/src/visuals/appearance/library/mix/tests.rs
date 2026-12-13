@@ -1,0 +1,173 @@
+use super::*;
+use crate::settings::{Settings, mix::Preset, styles};
+use tenchu_core::{
+    game::Game,
+    ids::*,
+    input::{DOWN, LEFT, RIGHT, SQUARE},
+};
+
+fn clip(game: &Game, action: i16) -> i16 {
+    game.mission.characters[game.player().definition]
+        .motions
+        .iter()
+        .find(|r| r.action == action)
+        .unwrap()
+        .clip
+}
+
+#[test]
+#[ignore = "requires T1 and JP T2 discs"]
+fn mixed_style_gaisen_uses_source_tracks_and_plays_both_combo_directions() {
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut settings = Settings::default();
+    let t1 = "disc:0";
+    let t2 = "tenchu2-jp:rikimaru";
+    let mut preset = Preset {
+        name: "Alternating".into(),
+        base: t1.into(),
+        ..Default::default()
+    };
+    for action in [
+        MOT_ENGAGE_STANCE,
+        MOT_ATTACK,
+        MOT_ATTACK_SLASH2,
+        MOT_ATTACK_SLASH3,
+        MOT_ATTACK_LEFT1,
+        MOT_ATTACK_LEFT2_RIGHT,
+        MOT_ATTACK_DIVE,
+        MOT_ATTACK_DIVE_LAND,
+    ] {
+        preset.moves.insert(action, t2.into());
+    }
+    preset.moves.insert(MOT_ATTACK_LUNGE_BACK, t1.into());
+    preset.moves.insert(MOT_ATTACK_LUNGE, t1.into());
+    preset.moves.insert(MOT_ATTACK_LEFT2, "disc:1".into());
+    settings.save_style(preset);
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    for _ in 0..30 {
+        game.step(0).unwrap();
+    }
+    let original = game.player().definition;
+    assert!(library.apply_player(&mut game, &settings).unwrap());
+    assert_eq!(clip(&game, MOT_ENGAGE_STANCE), 0x3042);
+    assert_eq!(clip(&game, MOT_ATTACK_LUNGE), 0xb5);
+    assert_eq!(clip(&game, MOT_ATTACK_LUNGE_BACK), 0xb8);
+    assert_eq!(clip(&game, MOT_ATTACK_SLASH3), 0x3068);
+    assert!(!game.combat.back_special);
+    for (input, attack, frame, follow, end) in [
+        (LEFT, 0x306b, 17, RIGHT, 0x306c),
+        (LEFT, 0x306b, 17, LEFT, 0xd5),
+        (RIGHT, 0xb0, 16, LEFT, 0xb1),
+        (0, 0x3066, 10, 0, 0x3067),
+        (DOWN, 0xb8, 0, 0, 0),
+    ] {
+        game.step(input | SQUARE).unwrap();
+        let current = |game: &Game| game.mission.clips[game.player().motion.clip.unwrap()].id;
+        assert_eq!(
+            current(&game),
+            attack,
+            "action {:x}",
+            game.player().motion.action
+        );
+        for _ in 0..100 {
+            assert!(!library.apply_player(&mut game, &settings).unwrap());
+            if game.player().motion.count == frame && frame > 0 {
+                game.step(follow | SQUARE).unwrap();
+                assert_eq!(current(&game), end);
+                break;
+            }
+            game.step(0).unwrap();
+        }
+        if frame > 0 {
+            assert_eq!(current(&game), end);
+        }
+        for _ in 0..90 {
+            game.step(0).unwrap();
+        }
+    }
+    game.step(tenchu_core::input::CROSS).unwrap();
+    for _ in 0..60 {
+        game.step(SQUARE).unwrap();
+        if game.player().motion.action == MOT_ATTACK_DIVE {
+            break;
+        }
+    }
+    assert_eq!(game.player().motion.action, MOT_ATTACK_DIVE);
+    assert_eq!(clip(&game, MOT_ATTACK_DIVE), 0x306f);
+    let mut landed = false;
+    for _ in 0..90 {
+        game.step(0).unwrap();
+        landed |= game.player().motion.action == MOT_ATTACK_DIVE_LAND;
+    }
+    assert!(landed && styles::gaisen_ready(&game));
+    let mut updated = settings.mixed_styles[0].clone();
+    updated.moves.insert(MOT_ATTACK_SLASH2, t1.into());
+    updated.moves.insert(MOT_ATTACK_LUNGE_BACK, t2.into());
+    settings.save_style(updated);
+    assert!(library.apply_player(&mut game, &settings).unwrap());
+    assert_eq!(clip(&game, MOT_ATTACK_SLASH2), 0xae);
+    let start = game.player().rotation[1];
+    game.step(DOWN | SQUARE).unwrap();
+    assert_eq!(game.player().motion.action, MOT_ATTACK_LUNGE_BACK);
+    for _ in 0..85 {
+        game.step(0).unwrap();
+    }
+    assert_eq!(game.player().rotation[1].wrapping_sub(start) & 4095, 2048);
+    settings.combat_styles = [Some(settings.moveset_model.clone()), Some(t1.into()), None];
+    styles::switch_gaisen(&mut game, &mut settings, &library).unwrap();
+    assert_eq!(clip(&game, MOT_ATTACK), 0xad);
+    styles::switch_gaisen(&mut game, &mut settings, &library).unwrap();
+    assert_eq!(clip(&game, MOT_ATTACK), 0x3066);
+    settings.model_moveset = false;
+    library.apply_player(&mut game, &settings).unwrap();
+    assert_eq!(game.player().definition, original);
+    assert_eq!(clip(&game, MOT_ATTACK), 0xad);
+}
+
+#[test]
+#[ignore = "requires T1, JP T2 and an Xbox or PS2 resource disc"]
+fn mixed_style_resource_disc_strike_into_t2_follow_up_on_t1_base() {
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    for _ in 0..30 {
+        game.step(0).unwrap();
+    }
+    let mut settings = Settings::default();
+    let third = &library.extra_movesets[0];
+    settings.save_style(Preset {
+        name: "Three games".into(),
+        base: "disc:0".into(),
+        moves: [
+            (MOT_ATTACK, third.id.clone()),
+            (MOT_ATTACK_SLASH2, "tenchu2-jp:rikimaru".into()),
+        ]
+        .into(),
+        ..Default::default()
+    });
+    library.apply_player(&mut game, &settings).unwrap();
+    let start = clip(&game, MOT_ATTACK);
+    let [frame, _] = game.mission.weapons.imported_attacks[&start]
+        .combo_window
+        .unwrap();
+    game.step(SQUARE).unwrap();
+    for _ in 0..90 {
+        if game.player().motion.count == frame {
+            game.step(SQUARE).unwrap();
+            break;
+        }
+        game.step(0).unwrap();
+    }
+    let motion = &game.player().motion;
+    assert_eq!(game.mission.clips[motion.clip.unwrap()].id, 0x3067);
+    assert_eq!(clip(&game, MOT_ATTACK_SLASH3), 0xaf);
+}

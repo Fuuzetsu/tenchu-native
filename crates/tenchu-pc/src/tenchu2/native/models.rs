@@ -38,6 +38,7 @@ pub(super) use convert::{gaisen_attack, gaisen_clip, native_sources, placement_p
 struct Selection {
     body: String,
     moveset: String,
+    mix: BTreeMap<i16, String>,
     weapon: String,
     options: Options,
 }
@@ -162,6 +163,7 @@ impl Override {
         };
         self.applied.body == body
             && self.applied.moveset == settings.moveset_id().unwrap_or_default()
+            && &self.applied.mix == settings.move_overrides()
             && self.applied.weapon == settings.weapon_model
             && self.applied.options == options
             && self.voice_id == settings.voice_model
@@ -197,7 +199,7 @@ impl Override {
 
     pub fn diagnostic_snapshot(&self) -> serde_json::Value {
         serde_json::json!({"body": self.applied.body, "moveset": self.applied.moveset,
-            "weapon": self.applied.weapon,
+            "mix": self.applied.mix, "weapon": self.applied.weapon,
             "custom": self.custom.as_ref().map(|c| &c.id),
             "source_voice": self.voice.as_ref().map(|v| format!("{:?}", v.dialect))})
     }
@@ -239,7 +241,7 @@ impl Override {
         bodies: &Arc<Pack>,
         settings: &Settings,
     ) -> Result<bool> {
-        if !self.holsters_checked {
+        if !self.holsters_checked && self.applied.mix.is_empty() {
             if let Some(body) = library.get(&self.applied.moveset) {
                 convert::restore_holsters(body, world, assets);
                 self.holsters_checked = true;
@@ -278,6 +280,7 @@ impl Override {
             .cloned();
         if self.applied.body == body_id
             && self.applied.moveset == moveset_id
+            && &self.applied.mix == settings.move_overrides()
             && self.applied.weapon == settings.weapon_model
             && self.applied.options == options
         {
@@ -290,11 +293,13 @@ impl Override {
         let selection = Selection {
             body: body_id.into(),
             moveset: moveset_id.into(),
+            mix: settings.move_overrides().clone(),
             weapon: settings.weapon_model.clone(),
             options,
         };
         let rig_changed = self.applied.body != selection.body
             || self.applied.moveset != selection.moveset
+            || self.applied.mix != selection.mix
             || self.applied.options != selection.options;
         let owner = world.player;
         let actor = &world.actors[owner].actor;
@@ -328,6 +333,8 @@ impl Override {
         let mut definition = original.definition.clone();
         definition.kind = -1;
         let mut imported = BTreeMap::new();
+        let mut retain_combo_pose = BTreeSet::new();
+        let mut back_special = false;
         let mut weapon_parts = None;
         if let Some(source) = moveset {
             if source.imported_moveset.is_none() {
@@ -338,8 +345,15 @@ impl Override {
                     Options::default(),
                 )?;
             }
+            let mix = library.resolve_mix(&selection.mix);
+            back_special = mix.contains_key(&tenchu_core::ids::MOT_ATTACK_LUNGE_BACK);
+            if donor.is_none() && mix.values().any(|m| m.imported.is_none()) {
+                return Err("Connect the T1 disc to use these moves".into());
+            }
             imported = convert_moves(
                 source,
+                &mix,
+                &mut retain_combo_pose,
                 donor.as_deref(),
                 &mut definition,
                 assets,
@@ -492,7 +506,8 @@ impl Override {
                 definition: -1,
                 attacks: imported,
                 no_idle_taunts: selection.options.no_idle_taunts,
-                retain_combo_pose: moveset.is_some_and(|m| m.imported_moveset.is_none()),
+                back_special,
+                retain_combo_pose,
             }));
         } else {
             actor.moveset = None;

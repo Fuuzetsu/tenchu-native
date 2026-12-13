@@ -176,6 +176,7 @@ pub struct Actor {
     pub imported_weapon_draw: Option<tenchu_assets::weapon::Draw>,
     pub imported_circle_guard: bool,
     pub weapon_hitbox: [Option<usize>; 2],
+    pub(crate) mixed_weapons: std::collections::BTreeMap<i16, (i16, [Option<usize>; 2])>,
     pub trails: [Option<trail::Trail>; 2],
 }
 
@@ -295,6 +296,7 @@ impl Actor {
             imported_weapon_draw: None,
             imported_circle_guard: false,
             weapon_hitbox: [None; 2],
+            mixed_weapons: Default::default(),
             trails: std::array::from_fn(|_| None),
         };
         actor.setup_weapons(ctx)?;

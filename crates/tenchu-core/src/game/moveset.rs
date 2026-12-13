@@ -1,5 +1,6 @@
 use super::Game;
 use crate::{Result, actor::Context, ids::*, motion::Motion, scene::ModelId};
+use std::collections::BTreeMap;
 use tenchu_assets::{executable::Character, motion::Clip};
 mod equipment;
 pub mod stealth;
@@ -22,6 +23,17 @@ pub struct Imported {
     pub stealth: Option<stealth::Imported>,
 }
 
+/// A move resolved against the connected discs, before conversion to either host.
+/// Native contact indices refer to the shared Gaisen weapon table.
+pub struct Move<'a> {
+    pub clip: &'a Clip,
+    pub imported: Option<&'a Imported>,
+    pub weapon: i16,
+    pub hitboxes: [Option<usize>; 2],
+}
+
+pub type Mix<'a> = BTreeMap<i16, Move<'a>>;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Options {
@@ -33,6 +45,7 @@ pub struct Options {
 pub struct State {
     pub kind: Option<i16>,
     pub options: Options,
+    mix: Vec<(i16, i16, i16)>,
     original: Option<usize>,
     definition: Option<usize>,
     weapons: Vec<ModelId>,
@@ -42,43 +55,57 @@ pub struct State {
 
 impl State {
     pub fn matches(&self, kind: Option<i16>, options: Options) -> bool {
-        self.kind == kind && (kind.is_none() || self.options == options)
+        self.matches_style(kind, options, &Mix::new())
+    }
+
+    pub fn matches_style(&self, kind: Option<i16>, options: Options, mix: &Mix<'_>) -> bool {
+        self.kind == kind
+            && (kind.is_none() || self.options == options)
+            && self.mix.iter().copied().eq(move_ids(mix))
     }
 }
 
+fn move_ids(mix: &Mix<'_>) -> impl Iterator<Item = (i16, i16, i16)> {
+    mix.iter().map(|(&action, m)| (action, m.clip.id, m.weapon))
+}
+
 impl Game {
+    fn register_attacks(&mut self, source: &Imported, only: Option<i16>) {
+        self.mission.weapons.imported_weapon_frames.extend(
+            source
+                .weapon_frames
+                .iter()
+                .copied()
+                .filter(|(id, _)| only.is_none_or(|c| c == *id)),
+        );
+        for (attack, contacts) in &source.attacks {
+            if only.is_some_and(|id| id != attack.clip) {
+                continue;
+            }
+            let weapons = &mut self.mission.weapons;
+            if let Some(existing) = weapons.attacks.iter_mut().find(|a| a.clip == attack.clip) {
+                *existing = attack.clone();
+            } else {
+                weapons.attacks.push(attack.clone());
+            }
+            weapons
+                .imported_attacks
+                .insert(attack.clip, contacts.clone());
+        }
+    }
+
     pub fn set_imported_player_moveset(
         &mut self,
         source: &Imported,
         options: Options,
     ) -> Result<()> {
-        if self.moveset.matches(Some(source.character.kind), options) {
-            return Ok(());
-        }
-        self.set_player_moveset(Some(&source.character), &source.clips, options)?;
-        self.mission
-            .weapons
-            .imported_weapon_frames
-            .extend(source.weapon_frames.iter().copied());
-        for (attack, contacts) in &source.attacks {
-            let attacks = &mut self.mission.weapons.attacks;
-            if let Some(existing) = attacks.iter_mut().find(|a| a.clip == attack.clip) {
-                *existing = attack.clone();
-            } else {
-                attacks.push(attack.clone());
-            }
-            self.mission
-                .weapons
-                .imported_attacks
-                .insert(attack.clip, contacts.clone());
-        }
-        self.import_player_weapons(&source.equipment)?;
-        self.roster.get_mut(self.player_id).imported_circle_guard = true;
-        if let Some(voice) = &source.voice {
-            std::sync::Arc::make_mut(&mut self.mission.moveset_voices)
-                .insert(source.character.kind, voice.clone());
-        }
-        Ok(())
+        self.set_player_style(
+            Some(&source.character),
+            &source.clips,
+            Some(source),
+            options,
+            &Mix::new(),
+        )
     }
 
     fn import_player_weapons(
@@ -147,8 +174,19 @@ impl Game {
         clips: &[Clip],
         options: Options,
     ) -> Result<()> {
+        self.set_player_style(character, clips, None, options, &Mix::new())
+    }
+
+    pub fn set_player_style(
+        &mut self,
+        character: Option<&Character>,
+        clips: &[Clip],
+        imported: Option<&Imported>,
+        options: Options,
+        mix: &Mix<'_>,
+    ) -> Result<()> {
         let kind = character.map(|c| c.kind);
-        if self.moveset.matches(kind, options) {
+        if self.moveset.matches_style(kind, options, mix) {
             return Ok(());
         }
         if self.cinematic.active
@@ -168,19 +206,33 @@ impl Game {
             if !options.player_movement {
                 result.turn = source.turn;
             }
-            let owns_attack = source.motions.iter().any(|r| r.action == MOT_ATTACK && clips.iter().any(|c| c.id == r.clip));
+            let owns_attack = source.motions.iter().any(|r| {
+                r.action == MOT_ATTACK && clips.iter().any(|c| c.id == r.clip)
+            });
             if owns_attack {
                 result.weapon = source.weapon;
-                result.motions.retain(|r| !matches!(r.action, MOT_ATTACK..=MOT_ATTACK_LUNGE | MOT_ATTACK_BACK..=MOT_ATTACK_TAUNT));
+                result.motions.retain(|r| {
+                    !matches!(r.action, MOT_ATTACK..=MOT_ATTACK_LUNGE | MOT_ATTACK_BACK..=MOT_ATTACK_TAUNT)
+                });
             }
             for entry in &source.motions {
-                if options.player_movement && is_movement(entry.action) {
+                // An imported full style historically kept the host aerial pair.
+                if (imported.is_some() && matches!(entry.action, MOT_ATTACK_DIVE | MOT_ATTACK_DIVE_LAND))
+                    || (options.player_movement && is_movement(entry.action))
+                {
                     continue;
                 }
                 if clips.iter().any(|c| c.id == entry.clip) {
                     result.motions.retain(|r| r.action != entry.action);
                     result.motions.push(entry.clone());
                 }
+            }
+            for (&action, m) in mix {
+                result.motions.retain(|r| r.action != action);
+                result.motions.push(tenchu_assets::executable::MotionRegistration {
+                    action,
+                    clip: m.clip.id,
+                });
             }
             result
         });
@@ -201,7 +253,10 @@ impl Game {
         if let Some(replacement) = replacement {
             for registration in &replacement.motions {
                 if !ctx.mission.clips.iter().any(|c| c.id == registration.clip)
-                    && let Some(clip) = clips.iter().find(|c| c.id == registration.clip)
+                    && let Some(clip) = mix
+                        .get(&registration.action)
+                        .map(|m| m.clip)
+                        .or_else(|| clips.iter().find(|c| c.id == registration.clip))
                 {
                     std::sync::Arc::make_mut(&mut ctx.mission.clips).push(clip.clone());
                 }
@@ -215,30 +270,43 @@ impl Game {
         } else {
             actor.definition = original;
         }
+        actor.mixed_weapons.clear();
+        for (&action, m) in mix {
+            if matches!(action, MOT_ATTACK..=MOT_ATTACK_TAUNT | MOT_UNARMED_FINISH) {
+                actor.mixed_weapons.insert(action, (m.weapon, m.hitboxes));
+            }
+        }
         actor.sheathing_motions = character
             .into_iter()
             .flat_map(|source| &source.motions)
+            .filter(|r| !mix.contains_key(&r.action))
             .filter(|r| kind.is_none_or(|kind| !placeholder_idle(kind, r.action)))
             .filter(|r| {
+                !options.player_movement || !matches!(r.action, MOT_MOVE..=MOT_MOVE_DASH_LEFT)
+            })
+            .map(|r| (r.action, r.clip))
+            .chain(mix.iter().map(|(&action, m)| (action, m.clip.id)))
+            .filter(|&(action, _)| {
                 matches!(
-                    r.action,
+                    action,
                     MOT_NORMAL
                         | MOT_NORMAL_TURN_L
                         | MOT_NORMAL_TURN_R
                         | MOT_STATE_DRAW
                         | MOT_STATE_SHEATHE
-                ) || (!options.player_movement && matches!(r.action, MOT_MOVE..=MOT_MOVE_DASH_LEFT))
+                        | MOT_MOVE..=MOT_MOVE_DASH_LEFT
+                )
             })
-            .filter_map(|r| {
+            .filter_map(|(action, id)| {
                 ctx.mission
                     .clips
                     .iter()
-                    .position(|clip| clip.id == r.clip)
-                    .map(|clip| (r.action, clip))
+                    .position(|clip| clip.id == id)
+                    .map(|clip| (action, clip))
             })
             .collect();
         actor.rebuild_weapons(&mut ctx, &mut self.moveset.weapons)?;
-        actor.imported_circle_guard = false;
+        actor.imported_circle_guard = imported.is_some() || mix.contains_key(&MOT_ENGAGE_GUARD);
         self.moveset.weapon_model.clear();
         std::sync::Arc::make_mut(&mut ctx.mission.moveset_voices).remove(&SELECTED_WEAPON_VOICE);
         actor.motion = Motion::new(&ctx.mission.models[&actor.mesh_kind])?;
@@ -255,6 +323,20 @@ impl Game {
             Options::default()
         };
         actor.suppress_idle_taunts = self.moveset.options.no_idle_taunts;
+        self.moveset.mix = move_ids(mix).collect();
+        if let Some(source) = imported {
+            self.register_attacks(source, None);
+            self.import_player_weapons(&source.equipment)?;
+            if let Some(voice) = &source.voice {
+                std::sync::Arc::make_mut(&mut self.mission.moveset_voices)
+                    .insert(source.character.kind, voice.clone());
+            }
+        }
+        for m in mix.values() {
+            if let Some(source) = m.imported {
+                self.register_attacks(source, Some(m.clip.id));
+            }
+        }
         Ok(())
     }
 }
@@ -278,6 +360,24 @@ fn is_movement(action: i16) -> bool {
 pub fn placeholder_idle(kind: i16, action: i16) -> bool {
     // T1 heroes start armed; their neutral registration is a static attention pose.
     matches!(kind, 0 | 1) && action == MOT_NORMAL
+}
+
+/// Potential follow-ups in neutral, right, left order. The original source
+/// filters these to its own registrations. A mix may supply additional branches.
+pub fn combo(action: i16) -> [Option<i16>; 3] {
+    match action {
+        MOT_ATTACK => [
+            Some(MOT_ATTACK_SLASH2),
+            Some(MOT_ATTACK_SLASH2_RIGHT),
+            Some(MOT_ATTACK_SLASH2_LEFT),
+        ],
+        MOT_ATTACK_SLASH2..=MOT_ATTACK_SLASH2_LEFT => [Some(MOT_ATTACK_SLASH3); 3],
+        MOT_ATTACK_SLASH3 => [Some(MOT_ATTACK_SLASH4); 3],
+        MOT_ATTACK_SLASH4 => [Some(MOT_UNARMED_FINISH); 3],
+        MOT_ATTACK_RIGHT1 => [None, Some(MOT_ATTACK_RIGHT2), Some(MOT_ATTACK_RIGHT2_LEFT)],
+        MOT_ATTACK_LEFT1 => [None, Some(MOT_ATTACK_LEFT2_RIGHT), Some(MOT_ATTACK_LEFT2)],
+        _ => [None; 3],
+    }
 }
 
 // Gaisen actions with an equivalent in T2's standing, crouch, jump and melee
@@ -335,6 +435,8 @@ pub const T2_ACTIONS: &[(i16, i16)] = &[
     (MOT_ATTACK_LEFT2, 0x90b),
     (MOT_ATTACK_LEFT2_RIGHT, 0x90c),
     (MOT_ATTACK_LUNGE, 0x910),
+    (MOT_ATTACK_DIVE, 0x911),
+    (MOT_ATTACK_DIVE_LAND, 0x912),
     (MOT_ATTACK_LUNGE_BACK, 0x913),
     (MOT_ATTACK_CROUCH, 0x914),
     (MOT_ATTACK_BACK, 0x915),

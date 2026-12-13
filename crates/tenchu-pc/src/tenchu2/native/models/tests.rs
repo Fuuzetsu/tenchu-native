@@ -890,3 +890,148 @@ fn native_heroes_restore_their_weapons_and_movement() {
 
 mod equipment;
 mod sheathing;
+
+#[test]
+#[ignore = "requires T1 and JP T2 discs"]
+fn mixed_style_native_runs_both_combo_directions_and_lands() {
+    use super::super::sheathing_tests::{disc, ready, weapon};
+    use tenchu_core::{
+        ids::*,
+        tenchu2::input::{JUMP, LEFT, RIGHT},
+    };
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut game = donor(&assets).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc()).unwrap();
+    let mut settings = Settings::default();
+    let mut preset = crate::settings::mix::Preset {
+        name: "Alternating".into(),
+        base: "tenchu2-jp:rikimaru".into(),
+        ..Default::default()
+    };
+    for action in [
+        MOT_ATTACK_RIGHT1,
+        MOT_ATTACK_RIGHT2_LEFT,
+        MOT_ATTACK_LUNGE_BACK,
+        MOT_ATTACK_LUNGE,
+        MOT_ATTACK_DIVE,
+        MOT_ATTACK_DIVE_LAND,
+    ] {
+        preset.moves.insert(action, "disc:0".into());
+    }
+    settings.save_style(preset);
+    let mut session = ready(9);
+    let sync = |s: &mut super::super::Session, game: &mut Game, settings: &Settings| {
+        s.models
+            .sync(
+                &mut s.world,
+                &mut s.assets,
+                game,
+                &library,
+                &Arc::default(),
+                settings,
+            )
+            .unwrap()
+    };
+    assert!(sync(&mut session, &mut game, &settings));
+    weapon(&mut session, true);
+    let owner = session.world.player;
+    let regs = &session.assets.resources.registry;
+    let overrides = session.world.actors[owner].actor.moveset.as_ref().unwrap();
+    for (action, start, t1) in [
+        (0x900, 4, false),
+        (0x907, 9, true),
+        (0x909, 14, true),
+        (0x90a, 10, false),
+        (0x90c, 11, false),
+        (0x910, 6, true),
+        (0x913, 12, true),
+    ] {
+        let id = regs.clip(-1, action).unwrap();
+        assert!(id < 0);
+        assert_eq!(
+            session.assets.resources.weapons.attack(id).unwrap().start,
+            start
+        );
+        assert_eq!(overrides.retain_combo_pose.contains(&id), t1);
+    }
+    for (input, first, frame, follow, second) in [
+        (LEFT, 0x90a, 17, RIGHT, 0x90c),
+        (RIGHT, 0x907, 16, LEFT, 0x909),
+        (0, 0x900, 10, 0, 0x901),
+    ] {
+        session.step(input | ATTACK).unwrap();
+        assert_eq!(session.world.actors[owner].actor.motion.action, first);
+        for _ in 0..70 {
+            if session.world.actors[owner].actor.motion.frame == frame {
+                session.step(follow | ATTACK).unwrap();
+                break;
+            }
+            session.step(0).unwrap();
+        }
+        assert_eq!(session.world.actors[owner].actor.motion.action, second);
+        for _ in 0..65 {
+            session.step(0).unwrap();
+        }
+    }
+    assert!(!session.world.controls.back_special);
+    session
+        .step(tenchu_core::tenchu2::input::DOWN | ATTACK)
+        .unwrap();
+    assert_eq!(session.world.actors[owner].actor.motion.action, 0x913);
+    for _ in 0..80 {
+        session.step(0).unwrap();
+    }
+    session.step(JUMP).unwrap();
+    for _ in 0..60 {
+        session.step(ATTACK).unwrap();
+        if session.world.actors[owner].actor.motion.action == 0x911 {
+            break;
+        }
+    }
+    assert_eq!(session.world.actors[owner].actor.motion.action, 0x911);
+    let mut landed = false;
+    for _ in 0..90 {
+        session.step(0).unwrap();
+        landed |= session.world.actors[owner].actor.motion.action == 0x912;
+    }
+    assert!(landed && session.world.player_can_steer());
+    assert!(!sync(&mut session, &mut game, &settings));
+    let mut changed = settings.mixed_styles[0].clone();
+    changed.moves.insert(MOT_ATTACK_SLASH2, "disc:1".into());
+    changed
+        .moves
+        .insert(MOT_ATTACK_LUNGE_BACK, "tenchu2-jp:rikimaru".into());
+    settings.save_style(changed);
+    assert!(!session.models.current(&settings));
+    assert!(sync(&mut session, &mut game, &settings));
+    let id = session.assets.resources.registry.clip(-1, 0x901).unwrap();
+    let contact = &session.world.actors[owner]
+        .actor
+        .moveset
+        .as_ref()
+        .unwrap()
+        .attacks[&id]
+        .contacts;
+    assert_eq!(contact[1].as_ref().unwrap().hitbox.kind, kind::KODATI);
+    let start = session.world.actors[owner].actor.rotation.y;
+    session
+        .step(tenchu_core::tenchu2::input::DOWN | ATTACK)
+        .unwrap();
+    assert_eq!(session.world.actors[owner].actor.motion.action, 0x913);
+    for _ in 0..85 {
+        session.step(0).unwrap();
+    }
+    assert_eq!(
+        session.world.actors[owner]
+            .actor
+            .rotation
+            .y
+            .wrapping_sub(start)
+            & 4095,
+        2048
+    );
+    let saved = session.capture_state().unwrap();
+    session.restore_state(&saved).unwrap();
+    assert!(session.models.current(&settings));
+}

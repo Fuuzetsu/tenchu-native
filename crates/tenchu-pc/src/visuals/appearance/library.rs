@@ -1,5 +1,6 @@
 mod equipment;
 mod import;
+mod mix;
 #[cfg(not(target_arch = "wasm32"))]
 mod tenchu2;
 #[cfg(not(target_arch = "wasm32"))]
@@ -52,6 +53,8 @@ pub struct Native {
 pub struct Library {
     pub bodies: Vec<Body>,
     pub extra_movesets: Vec<Body>,
+    melee_hitboxes: BTreeMap<i16, [Option<usize>; 2]>,
+    melee_clips: std::collections::BTreeSet<i16>,
     pub(crate) moveset_contacts: Vec<tenchu_assets::weapon::Hitbox>,
     pub death_clips: Vec<(crate::visuals::death::Source, Clip)>,
     aliases: BTreeMap<String, usize>,
@@ -375,17 +378,25 @@ impl Body {
         game: &mut tenchu_core::game::Game,
         options: tenchu_core::game::moveset::Options,
     ) -> Result<()> {
-        if let Some(source) = &self.imported_moveset {
-            game.set_imported_player_moveset(source, options)
-        } else {
-            game.set_player_moveset(self.moveset_character(), &self.clips, options)?;
-            if let Some(kind) = game.moveset.kind
-                && let Some(voice) = self.moveset_voice()
-            {
-                Arc::make_mut(&mut game.mission.moveset_voices).insert(kind, voice.clone());
-            }
-            Ok(())
+        self.apply_mix(game, options, &Default::default())
+    }
+
+    fn apply_mix(
+        &self,
+        game: &mut tenchu_core::game::Game,
+        options: tenchu_core::game::moveset::Options,
+        mix: &tenchu_core::game::moveset::Mix<'_>,
+    ) -> Result<()> {
+        let imported = self.imported_moveset.as_deref();
+        let clips = imported.map_or(self.clips.as_slice(), |m| m.clips.as_slice());
+        game.set_player_style(self.moveset_character(), clips, imported, options, mix)?;
+        if imported.is_none()
+            && let Some(kind) = game.moveset.kind
+            && let Some(voice) = self.moveset_voice()
+        {
+            Arc::make_mut(&mut game.mission.moveset_voices).insert(kind, voice.clone());
         }
+        Ok(())
     }
 
     pub fn sources(&self) -> Vec<catalog::ModelSource<'_>> {

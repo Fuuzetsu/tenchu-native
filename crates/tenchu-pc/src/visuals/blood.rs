@@ -53,7 +53,6 @@ fn drop_limit(settings: &settings::Blood) -> usize {
     let strength = settings
         .spurts
         .max(settings.death_gush)
-        .max(settings.severed)
         .max(settings.weapon_flow)
         .clamp(100, 200);
     DROP_LIMIT * usize::from(settings.amount.clamp(100, 200)) * usize::from(strength) / 10_000
@@ -155,7 +154,6 @@ enum DropKind {
     Wound,
     Weapon,
     Gush,
-    Severed,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
@@ -196,7 +194,7 @@ pub struct Blood {
     wounds: VecDeque<Wound>,
     gushes: BTreeMap<usize, Gush>,
     severed: BTreeMap<usize, u16>,
-    stars: BTreeMap<usize, severed::Star>,
+    sprays: BTreeMap<usize, severed::Spray>,
     weapons: weapons::Weapons,
     drops: Vec<Drop>,
     runoff: Vec<Runoff>,
@@ -224,7 +222,7 @@ impl Blood {
             wounds,
             gushes,
             severed,
-            stars,
+            sprays,
             weapons,
             drops,
             runoff,
@@ -244,7 +242,7 @@ impl Blood {
         out.value(wounds)?;
         out.value(gushes)?;
         out.value(severed)?;
-        out.value(stars)?;
+        out.value(sprays)?;
         out.value(weapons)?;
         out.value(drops)?;
         out.value(runoff)?;
@@ -363,7 +361,12 @@ impl Blood {
         let player_changed = previous.player_death != settings.player_death;
         if ground_changed {
             self.original.clear();
-            for sample in self.samples.iter_mut().flatten() {
+            for sample in self
+                .samples
+                .iter_mut()
+                .chain(self.sprays.values_mut().flat_map(|s| &mut s.samples))
+                .flatten()
+            {
                 sample.stained = false;
             }
         }
@@ -402,9 +405,8 @@ impl Blood {
             self.drops.retain(|d| d.kind != DropKind::Gush);
         }
         if !settings.severed_bleeding() {
-            self.stars.clear();
+            self.sprays.clear();
             self.severed.values_mut().for_each(|age| *age = u16::MAX);
-            self.drops.retain(|d| d.kind != DropKind::Severed);
         }
         if !settings.runoff || ground_changed || !settings.retained_ground() {
             self.runoff.clear();
@@ -419,7 +421,7 @@ impl Blood {
         self.wounds.clear();
         self.gushes.values_mut().for_each(|g| *g = Gush::Finished);
         self.severed.values_mut().for_each(|age| *age = u16::MAX);
-        self.stars.clear();
+        self.sprays.clear();
         self.pending_wounds.clear();
         self.weapons.clear();
         self.drops.clear();
@@ -654,6 +656,99 @@ impl Blood {
         self.wound_body(&parts, position, approach, settings);
     }
 
+    fn track_blood<'a, 'b>(
+        &mut self,
+        game: &Game,
+        receivers: &impl std::ops::Deref<Target = Receivers<'a>>,
+        slots: impl Iterator<Item = Option<&'b Effect>>,
+        samples: &mut Vec<Option<Sample>>,
+        mut on_new: impl FnMut(usize, Vec3),
+    ) {
+        let settings = self.settings;
+        let limit = usize::from(settings.marks.max(32));
+        let amount = f32::from(settings.amount.min(200)) / 100.0;
+        let mut current_samples = Vec::with_capacity(samples.len());
+        let mut impacts = 0;
+        for (index, slot) in slots.enumerate() {
+            let mut current = sample(slot, false);
+            let old = samples.get(index).copied().flatten();
+            if let Some(next) = &mut current {
+                let continuous = old.filter(|old| {
+                    (old.mode != next.mode || next.time <= old.time + 1)
+                        && (old.mode == next.mode || old.mode + 1 == next.mode)
+                        && old.position.distance_squared(next.position) < 1000.0_f32.powi(2)
+                });
+                if continuous.is_none() && next.mode == 0 {
+                    on_new(index, next.position);
+                }
+                if settings.water() {
+                    next.stained = continuous.is_some_and(|old| old.stained);
+                    if !next.stained {
+                        let start =
+                            continuous.map_or(next.position - Vec3::Y * 80.0, |old| old.position);
+                        let landed = receivers
+                            .world
+                            .cast(start, next.position + Vec3::Y * 1.0)
+                            .filter(|hit| hit.flags & render_mesh::WATER != 0);
+                        if let Some(hit) = landed {
+                            self.water_hit(receivers.world, hit, 80.0 * amount.sqrt(), game.tick);
+                            next.stained = true;
+                        } else if next.mode > 0 {
+                            next.stained = self.water_contact(
+                                receivers.world,
+                                next.position,
+                                80.0 * amount.sqrt(),
+                                game.tick,
+                            );
+                        }
+                    }
+                }
+                if (settings.retain_original || settings.timed_original())
+                    && settings.ground.uses_original()
+                    && settings.amount != 0
+                {
+                    self.retain_retail(old, next, continuous.is_some(), game, receivers);
+                }
+                if let Some(old) = continuous {
+                    if settings.ground == BloodStyle::Modern {
+                        next.stained |= old.stained;
+                    }
+                    if !next.stained
+                        && impacts < 12
+                        && settings.ground == BloodStyle::Modern
+                        && settings.retained_ground()
+                    {
+                        let (start, end) = if old.mode == 0 && next.mode == 1 {
+                            (
+                                next.position - Vec3::Y * 250.0,
+                                next.position + Vec3::Y * 350.0,
+                            )
+                        } else {
+                            (old.position, next.position)
+                        };
+                        next.stained = self.stain(
+                            &game.mission.images,
+                            receivers,
+                            start,
+                            end,
+                            45.0 + amount * 65.0,
+                            limit,
+                        );
+                        impacts += usize::from(next.stained);
+                    }
+                }
+            }
+            if current.is_none()
+                && (settings.retain_original || settings.timed_original())
+                && settings.ground.uses_original()
+            {
+                self.retain_missing_retail(old, game, receivers);
+            }
+            current_samples.push(current);
+        }
+        *samples = current_samples;
+    }
+
     pub fn tick(
         &mut self,
         game: &Game,
@@ -699,88 +794,19 @@ impl Blood {
         let limit = usize::from(settings.marks.max(32));
         let amount = f32::from(settings.amount.min(200)) / 100.0;
         let mut new_blood = Vec::new();
-        let mut samples = Vec::with_capacity(self.samples.len());
-        let mut impacts = 0;
-        for (index, slot) in super::death::blood::slots(&game.effects, frame).enumerate() {
-            let mut current = sample(slot, false);
-            let old = self.samples.get(index).copied().flatten();
-            if let Some(next) = &mut current {
-                let continuous = old.filter(|old| {
-                    (old.mode != next.mode || next.time <= old.time + 1)
-                        && (old.mode == next.mode || old.mode + 1 == next.mode)
-                        && old.position.distance_squared(next.position) < 1000.0_f32.powi(2)
+        let mut samples = std::mem::take(&mut self.samples);
+        self.track_blood(
+            game,
+            &receivers,
+            super::death::blood::slots(&game.effects, frame),
+            &mut samples,
+            |index, position| {
+                new_blood.push(Contact {
+                    position,
+                    source: super::death::blood::gore_source(&game.effects, frame, index),
                 });
-                if continuous.is_none() && next.mode == 0 {
-                    new_blood.push(Contact {
-                        position: next.position,
-                        source: super::death::blood::gore_source(&game.effects, frame, index),
-                    });
-                }
-                if settings.water() {
-                    next.stained = continuous.is_some_and(|old| old.stained);
-                    if !next.stained {
-                        let start =
-                            continuous.map_or(next.position - Vec3::Y * 80.0, |old| old.position);
-                        let landed = receivers
-                            .world
-                            .cast(start, next.position + Vec3::Y * 1.0)
-                            .filter(|hit| hit.flags & render_mesh::WATER != 0);
-                        if let Some(hit) = landed {
-                            self.water_hit(receivers.world, hit, 80.0 * amount.sqrt(), game.tick);
-                            next.stained = true;
-                        } else if next.mode > 0 {
-                            next.stained = self.water_contact(
-                                receivers.world,
-                                next.position,
-                                80.0 * amount.sqrt(),
-                                game.tick,
-                            );
-                        }
-                    }
-                }
-                if (settings.retain_original || settings.timed_original())
-                    && settings.ground.uses_original()
-                    && settings.amount != 0
-                {
-                    self.retain_retail(old, next, continuous.is_some(), game, &receivers);
-                }
-                if let Some(old) = continuous {
-                    if settings.ground == BloodStyle::Modern {
-                        next.stained |= old.stained;
-                    }
-                    if !next.stained
-                        && impacts < 12
-                        && settings.ground == BloodStyle::Modern
-                        && settings.retained_ground()
-                    {
-                        let (start, end) = if old.mode == 0 && next.mode == 1 {
-                            (
-                                next.position - Vec3::Y * 250.0,
-                                next.position + Vec3::Y * 350.0,
-                            )
-                        } else {
-                            (old.position, next.position)
-                        };
-                        next.stained = self.stain(
-                            &game.mission.images,
-                            &receivers,
-                            start,
-                            end,
-                            45.0 + amount * 65.0,
-                            limit,
-                        );
-                        impacts += usize::from(next.stained);
-                    }
-                }
-            }
-            if current.is_none()
-                && (settings.retain_original || settings.timed_original())
-                && settings.ground.uses_original()
-            {
-                self.retain_missing_retail(old, game, &receivers);
-            }
-            samples.push(current);
-        }
+            },
+        );
         self.samples = samples;
         let wounds = settings.wounds();
         for &id in &game.roster.order {
@@ -874,7 +900,7 @@ impl Blood {
         });
         self.emit_wounds(game.tick, settings, &transforms);
         self.emit_gushes(settings, &transforms);
-        self.emit_severed(game, models, settings, frame);
+        self.emit_severed(game, models, frame, &receivers);
         self.advance_drops(game.tick, &game.mission.images, &receivers);
         if !self.runoff.is_empty() {
             self.advance_runoff(&game.mission.images, &receivers, limit);
@@ -1176,14 +1202,16 @@ impl Blood {
                 range: 0..count,
             }],
         };
-        // Match the additive, unfogged Impact(2) in Effects::gore_at.
-        self.append_stars(
-            view_matrix,
-            alpha,
-            game.mission.images[12],
-            2,
-            &mut geometry,
-        );
+        for spray in self.sprays.values() {
+            geometry.append(crate::render_effects::severed_blood(
+                game,
+                models,
+                view_matrix,
+                self.settings,
+                alpha,
+                &spray.effects,
+            ));
+        }
         if !self.clouds.is_empty() {
             geometry.append(self.water_geometry(models.water_surfaces(game), alpha));
         }

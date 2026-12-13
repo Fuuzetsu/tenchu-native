@@ -1346,10 +1346,7 @@ fn extra_jets_select_original_artwork_without_changing_ground_blood() {
     if let Some(output) = &output {
         std::fs::create_dir_all(output).unwrap();
     }
-    for (index, kind) in [DropKind::Wound, DropKind::Gush, DropKind::Severed]
-        .into_iter()
-        .enumerate()
-    {
+    for (index, kind) in [DropKind::Wound, DropKind::Gush].into_iter().enumerate() {
         for style in BloodStyle::ALL {
             let mut blood = Blood::default();
             blood.configure(&settings::Blood {

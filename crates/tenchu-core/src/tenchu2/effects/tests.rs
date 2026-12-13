@@ -196,9 +196,9 @@ fn particles_match_source_spawning_eviction_animation_and_expiry() {
                             &mut Vec::new(),
                         )
                         .unwrap(),
-                    Effect::Points(effect) => {
-                        effect.update(&mut scene, view, &mut Vec::new()).unwrap()
-                    }
+                    Effect::Points(effect) => effect
+                        .update(&mut scene, Some(view), &mut Vec::new())
+                        .unwrap(),
                     _ => panic!("Unexpected surface effect"),
                 };
                 if alive {
@@ -278,7 +278,7 @@ fn surface_geometry_and_fading_match_source() {
             Effect::Pool(pool) => pool.update(&mut frame.quads),
             Effect::Blood(blood) => blood.update(
                 &mut Scene::default(),
-                view,
+                Some(view),
                 &map,
                 &mut Cursor::default(),
                 &mut frame,

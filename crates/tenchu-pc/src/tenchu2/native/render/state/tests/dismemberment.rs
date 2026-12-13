@@ -31,7 +31,11 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
     let mut donor = models::donor(&gaisen).unwrap();
     let mut library = crate::visuals::appearance::library::Library::load(&gaisen).unwrap();
     library.load_tenchu2(&disc).unwrap();
-    let folder = out.join(format!("custom-body-{}", std::process::id()));
+    let folder = out.join(format!(
+        "custom-body-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
     crate::visuals::export(&donor.mission, &folder).unwrap();
     let mut manifest: crate::visuals::pack::Manifest =
         serde_json::from_slice(&std::fs::read(folder.join("pack.json")).unwrap()).unwrap();
@@ -99,13 +103,21 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
             assert!(session.world.actors[player].actor.dismemberment.is_some(), "lethal contact did not record optional death");
             let mut drops = false;
             let mut recorded = false;
+            let mut recorder = crate::rewind::Recorder::default();
+            let mut snapshot = |session: &crate::tenchu2::native::Session| {
+                recorder.begin();
+                session.snapshot().capture(&mut recorder).unwrap();
+                recorder.finish().unwrap().bytes().unwrap()
+            };
             for tick in 0..160 {
-                let state = session.capture_state()?;
+                let state = snapshot(&session);
                 drawing.tick(&session, &graphics)?;
-                assert!(state == session.capture_state()?);
-                drops |= drawing.scene.environment.as_ref().unwrap().blood.has_drops();
+                assert!(state == snapshot(&session));
+                drops |= drawing.wounds.spurt_frame().is_some_and(|frame| !frame.points.is_empty() || !frame.sprites.is_empty());
                 if tick == 20 {
                     assert!(session.world.actors[player].actor.severed().is_some());
+                    let spray = drawing.wounds.spurt_frame().expect("severed burst");
+                    assert!(!spray.points.is_empty(), "{name}: the gameplay camera hid the free-camera burst");
                     let original = postcard::to_allocvec(&drawing.capture_state()).unwrap();
                     let mut restored = Drawing::new(&session, &graphics, renderer)?;
                     restored.restore_state(postcard::from_bytes(&original).unwrap(), &session, renderer)?;
@@ -123,7 +135,7 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
                 session.step_world(0, true)?;
             }
             assert!(recorded && drops);
-            assert!(!drawing.scene.environment.as_ref().unwrap().blood.has_drops(), "severed blood outlived duration and drop lifetime");
+            assert!(drawing.wounds.spurt_frame().is_none_or(|frame| frame.points.is_empty() && frame.sprites.is_empty()), "severed blood outlived duration and drop lifetime");
             let part = session.world.actors[player].actor.severed().unwrap();
             let rig = &session.world.instances[player].rig;
             let detached = session.world.scene.models[rig.joints[part.index]].local;
@@ -138,7 +150,7 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
             assert!(found);
             drawing.clear_blood();
             for _ in 0..10 { session.step_world(0, true)?; drawing.tick(&session, &graphics)?; }
-            assert!(!drawing.scene.environment.as_ref().unwrap().blood.has_drops());
+            assert!(drawing.wounds.spurt_frame().is_none());
             let mut camera = crate::debug::camera::Camera::from_view(session.world.camera.view, 300.0);
             let center = Vec3::from(detached.translation.to_array().map(|v| v as f32));
             camera.position = center + Vec3::new(1800.0, -1800.0, 1500.0);
@@ -196,13 +208,7 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
                     drawing.alpha = 1.0;
                     drawing.update(&session, renderer, None)?;
                     assert_eq!(
-                        drawing
-                            .scene
-                            .environment
-                            .as_ref()
-                            .unwrap()
-                            .blood
-                            .has_drops(),
+                        drawing.wounds.spurt_frame().is_some(),
                         style != BloodStyle::Off
                     );
                     drawing.scene.terrain = renderer.upload(&floor());
@@ -225,7 +231,10 @@ fn check_dismemberment_rendering(cases: &[(usize, &str, u16, u16)]) {
                     .zip(without_blood.chunks_exact(4))
                     .filter(|(a, b)| a != b && a[0] > 20 && a[0] / 2 > a[1] && a[0] / 2 > a[2])
                     .count();
-                assert!(red > 5, "{name} {suffix}: severed droplets are not red");
+                assert!(
+                    red > 5,
+                    "{name} {suffix}: missing red pixels in the severed burst"
+                );
             }
         }
     }

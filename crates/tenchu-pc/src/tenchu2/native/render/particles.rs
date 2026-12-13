@@ -54,14 +54,26 @@ impl Builder {
         if projected[2] <= 0.0 {
             return;
         }
-        let adjustment = if reproject {
-            let source_depth =
-                (view.apply_large(sprite.position).z + view.translation.z).max(0) as f32;
-            source_depth / projected[2] * self.distance / 300.0
+        let scale = if sprite.depth == 0 {
+            let depth = (projected[2] as u16) >> 4;
+            if depth == 0 {
+                return;
+            }
+            sprite.size.map(|radius| {
+                let scale =
+                    tenchu_core::tenchu2::effects::blood::billboard_scale(i32::from(radius), depth);
+                f32::from(scale) / 4096.0 * self.distance / 300.0
+            })
         } else {
-            1.0
+            let adjustment = if reproject {
+                let source_depth =
+                    (view.apply_large(sprite.position).z + view.translation.z).max(0) as f32;
+                source_depth / projected[2] * self.distance / 300.0
+            } else {
+                1.0
+            };
+            sprite.scale.map(|v| f32::from(v) / 4096.0 * adjustment)
         };
-        let scale = sprite.scale.map(|v| f32::from(v) / 4096.0 * adjustment);
         self.screen_sprite(
             projected,
             image.size.map(f32::from),

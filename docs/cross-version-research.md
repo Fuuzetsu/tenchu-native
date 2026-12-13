@@ -49,8 +49,8 @@ an ordinary combat death: 4% head, then 50% forearm if the head stays attached,
 with either arm equally likely. All three chances are configurable. Drowning
 and special death sequences are excluded. Alternate player death poses preserve
 the detached hierarchy. The optional **Severed wound bleeding** visual effect
-adds weakening body jets and small drips from the detached part for three seconds;
-ground stains follow the independently selected ground-blood style.
+uses each engine's death spurts at both ends of a cut for three seconds by
+default. Ground stains follow the independently selected ground-blood style.
 
 PAL SA is not merely a different display rate: its stealth roll is `rand % 20`,
 its event frames are converted by `frame * 25 / 30`, and detached-part gravity is

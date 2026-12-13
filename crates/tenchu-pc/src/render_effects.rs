@@ -921,6 +921,41 @@ pub(crate) fn build_presented_with_stage(
     }
 }
 
+pub(crate) fn severed_blood(
+    game: &Game,
+    models: &crate::visuals::models::Models,
+    view: Matrix,
+    mut blood: crate::settings::Blood,
+    alpha: f32,
+    effects: &tenchu_core::effects::Effects,
+) -> Geometry {
+    blood.hit = blood.severed_style;
+    let style = Style {
+        blood,
+        alpha,
+        ..Default::default()
+    };
+    let mut surfaces = Vec::new();
+    world::billboards(
+        &mut surfaces,
+        game,
+        view,
+        style,
+        effects
+            .billboards
+            .iter()
+            .filter(|s| !style.replaces(&s.graphic, s.color))
+            .filter(|s| {
+                !blood.water()
+                    || !crate::visuals::blood::water::replaces_water_sprite(game, Some(models), s)
+            }),
+    );
+    if blood.hit == crate::settings::BloodStyle::Modern {
+        combat::severed(&mut surfaces, view, alpha, effects);
+    }
+    surface_geometry(surfaces)
+}
+
 pub(crate) fn retained_blood<'a>(
     game: &Game,
     view: Matrix,

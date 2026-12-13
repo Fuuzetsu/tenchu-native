@@ -551,9 +551,10 @@ lifetimes, allocation, RNG and combat are unchanged. Modern High/Ultra retain
 their existing permanent Modern styles; the blood demo's final comparison now
 shows a three-second Original HD fade.
 
-**Severed blood style**, strength and duration use the shared finite droplets
-and body-wound jets, including imported/custom player bodies. They advance on
-logic ticks and respect Clear blood. Modern High/Ultra already enable this
+**Severed blood style**, strength and duration control native T2 blood
+bursts from both ends of a cut, including on imported and custom player
+bodies. The bursts use the usual T2 particles, surface contacts and ground
+settings. They advance on logic ticks and respect **Clear blood**. Modern High/Ultra already enable this
 presentation effect when a part exists; Original remains unchanged. The shared
 dismemberment demo covers Gaisen; native demo playback is still pending.
 

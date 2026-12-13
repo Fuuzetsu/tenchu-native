@@ -119,6 +119,28 @@ impl Effects {
         cursor: &mut Cursor,
         math: &Math,
     ) -> Result<Frame> {
+        self.advance(scene, Some(view), terrain, cursor, math)
+    }
+
+    /// Standalone spurts need their world positions even when the gameplay
+    /// camera is elsewhere. The renderer supplies the projection at draw time.
+    pub fn update_spurts(
+        &mut self,
+        terrain: &Collision,
+        cursor: &mut Cursor,
+        math: &Math,
+    ) -> Result<Frame> {
+        self.advance(&mut Scene::default(), None, terrain, cursor, math)
+    }
+
+    fn advance(
+        &mut self,
+        scene: &mut Scene,
+        view: Option<View>,
+        terrain: &Collision,
+        cursor: &mut Cursor,
+        math: &Math,
+    ) -> Result<Frame> {
         let mut frame = Frame::default();
         let mut index = 0;
         while index < self.entries.len() {
@@ -142,7 +164,7 @@ impl Effects {
                     }
                     sprites.update(
                         scene,
-                        view,
+                        view.ok_or("A sprite animation needs a source camera")?,
                         &mut self.sprite_rotations,
                         &mut frame.sprites,
                         &mut frame.emitters,

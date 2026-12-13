@@ -260,7 +260,11 @@ fn compare(actual: &Value, expected: &Value, path: &str) {
         }
         (Value::Object(a), Value::Object(b)) => {
             let fields = || {
-                a.iter().filter(|(key, _)| {
+                a.iter().filter(|(key, value)| {
+                    // Source pools predate the port's optional presentation owner.
+                    if key.as_str() == "owner" && path.ends_with("/Pool") && value.is_null() {
+                        return b.contains_key("owner");
+                    }
                     b.contains_key(key.as_str())
                         || !matches!(key.as_str(), "contact" | "emission" | "blood")
                 })

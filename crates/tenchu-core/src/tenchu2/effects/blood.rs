@@ -110,7 +110,7 @@ impl Blood {
     pub fn update(
         &mut self,
         scene: &mut Scene,
-        view: View,
+        view: Option<View>,
         map: &Collision,
         cursor: &mut Cursor,
         frame: &mut Frame,
@@ -212,6 +212,10 @@ impl Blood {
     }
 }
 
+pub fn billboard_scale(radius: i32, depth: u16) -> i16 {
+    (radius.wrapping_mul(9600) / (i32::from(depth) * 4)) as i16
+}
+
 impl Drop {
     fn billboard(
         &self,
@@ -219,7 +223,7 @@ impl Drop {
         blend: Blend,
         shade: u8,
         parent: Option<Matrix>,
-        view: View,
+        view: Option<View>,
         drawings: &mut Vec<sprites::Drawing>,
     ) {
         let mut matrix = Matrix {
@@ -229,27 +233,32 @@ impl Drop {
         if let Some(parent) = parent {
             matrix = parent.compose(&matrix);
         }
-        if let Some(depth) = view.actor(&matrix) {
-            let scale = self.radius.wrapping_mul(9600) / (i32::from(depth) * 4);
-            drawings.push(sprites::Drawing {
-                contact: None,
-                blood: (image == 1).then(|| Particle {
-                    velocity: parent.map_or(self.velocity.map(i32::from), |m| {
-                        m.apply_large(self.velocity.map(i32::from))
-                    }),
-                    index: 0,
-                    radius: Some(self.radius as i16),
+        let (depth, scale) = if let Some(view) = view {
+            let Some(depth) = view.actor(&matrix) else {
+                return;
+            };
+            (depth, billboard_scale(self.radius, depth))
+        } else {
+            (0, 0)
+        };
+        drawings.push(sprites::Drawing {
+            contact: None,
+            blood: (image == 1).then(|| Particle {
+                velocity: parent.map_or(self.velocity.map(i32::from), |m| {
+                    m.apply_large(self.velocity.map(i32::from))
                 }),
-                image,
-                position: matrix.translation,
-                size: [self.radius as i16; 2],
-                scale: [scale as i16; 2],
-                color: [shade; 3],
-                rotation: 0,
-                depth: depth as i16,
-                blend,
-            });
-        }
+                index: 0,
+                radius: Some(self.radius as i16),
+            }),
+            image,
+            position: matrix.translation,
+            size: [self.radius as i16; 2],
+            scale: [scale; 2],
+            color: [shade; 3],
+            rotation: 0,
+            depth: depth as i16,
+            blend,
+        });
     }
 
     fn land(&mut self, map: &Collision, cursor: &mut Cursor, lifetime: i16) -> Result<bool> {

@@ -382,6 +382,7 @@ impl Drawing {
                 pose: pose.as_ref(),
                 motion: Some(&motion),
                 ambient,
+                spurt: self.wounds.spurt_frame(),
                 terrain: cached_terrain.then_some(self.terrain.surfaces()),
                 actors: std::mem::take(&mut self.scene.actor_vertices),
                 effect_vertices: std::mem::take(&mut self.scene.effect_vertices),
@@ -867,6 +868,7 @@ pub struct Presentation<'a> {
     pub pose: Option<&'a PoseFrame>,
     pub motion: Option<&'a crate::visuals::motion::Frame>,
     pub ambient: Vec<Surface>,
+    pub spurt: Option<&'a tenchu_core::tenchu2::effects::Frame>,
     pub terrain: Option<&'a [Surface]>,
     pub actors: render_mesh::Indexed,
     pub effect_vertices: Vec<Vertex>,
@@ -883,6 +885,7 @@ impl Default for Presentation<'_> {
             pose: None,
             motion: None,
             ambient: Vec::new(),
+            spurt: None,
             terrain: None,
             actors: Default::default(),
             effect_vertices: Vec::new(),
@@ -1157,6 +1160,7 @@ impl Models {
             pose,
             motion,
             ambient,
+            spurt,
             terrain,
             mut actors,
             effect_vertices,
@@ -1315,6 +1319,21 @@ impl Models {
             alpha,
             camera.is_some(),
         )?;
+        if let Some(frame) = spurt.filter(|_| graphics.blood.severed_bleeding()) {
+            let mut style = graphics.clone();
+            style.blood.hit = style.blood.severed_style;
+            output.particles(
+                particles::Particles {
+                    scene: &world.scene,
+                    view: world.camera.view,
+                    sprites: &assets.sprites,
+                    frame,
+                },
+                &style,
+                alpha,
+                camera.is_some(),
+            )?;
+        }
         if show_hud {
             hud::append(
                 &mut output,

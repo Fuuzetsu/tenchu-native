@@ -1,5 +1,17 @@
 # Source provenance
 
+## Severed wound effects (2026-12-13)
+
+T1 reuses the port's `Effects::gore_world` and `Effects::step` in an isolated
+scene for the two wound positions. See `../tenchu-decomp/src/main.exe/MOTION.C`
+(the death emission window), `EFFECT.C` (`SetGore`, `DrawGore` and `DrawImpact`)
+and `../tenchu-viewer/src/effects.rs` (impact image 12, scale, rotation and
+frame timing). T2 reuses the native `Event::Blood` spurt, including the
+three scheduled point waves and the normal contact and fading code.
+Placement on both ends, strength, duration and independent cosmetic RNG are
+port features. Neither engine borrows source effect slots. Comparison
+captures from the locally supplied discs stay outside Git in `private/spurts`.
+
 ## T1 movement audio (2026-12-13)
 
 `../tenchu-decomp/src/main.exe/sound.h` and `MOTION.C` use

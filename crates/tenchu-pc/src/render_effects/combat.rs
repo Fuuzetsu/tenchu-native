@@ -184,6 +184,22 @@ impl Painter<'_> {
     }
 }
 
+pub(super) fn severed(
+    surfaces: &mut Vec<Surface>,
+    view: Matrix,
+    alpha: f32,
+    effects: &tenchu_core::effects::Effects,
+) {
+    let mut painter = Painter {
+        surfaces,
+        camera: rotation(view).transpose(),
+        view,
+    };
+    for (slot, effect) in effects.active_slots().iter().enumerate() {
+        painter.blood_drop(slot, effect.as_ref(), alpha);
+    }
+}
+
 pub(super) fn draw(
     surfaces: &mut Vec<Surface>,
     game: &Game,

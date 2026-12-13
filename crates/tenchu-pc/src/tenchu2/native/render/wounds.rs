@@ -5,7 +5,19 @@ use crate::visuals::{
 };
 use glam::Vec3;
 use std::collections::BTreeSet;
-use tenchu_core::tenchu2::actor::State;
+use tenchu_core::{
+    random::Random,
+    tenchu2::{actor::State, effects, terrain::Cursor},
+};
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Spray {
+    random: Random,
+    effects: effects::Effects,
+    frame: effects::Frame,
+    cursor: Cursor,
+    history: super::super::contact::blood::History,
+}
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Wounds {
@@ -14,6 +26,7 @@ pub(super) struct Wounds {
     pending: BTreeSet<usize>,
     deaths: BTreeSet<usize>,
     sounds: Vec<Position>,
+    spray: Option<Spray>,
 }
 
 impl Wounds {
@@ -21,6 +34,7 @@ impl Wounds {
         self.pending.clear();
         self.deaths.clear();
         self.sounds.clear();
+        self.spray = None;
     }
 
     pub fn tick(
@@ -32,6 +46,9 @@ impl Wounds {
     ) -> Result<()> {
         let world = &session.world;
         environment.configure_blood(settings);
+        if !settings.severed_bleeding() {
+            self.spray = None;
+        }
         let blood = &mut environment.blood;
         if !settings.gush(false) {
             self.deaths.clear();
@@ -228,9 +245,68 @@ impl Wounds {
             blood.wound_body(parts, position, approach, settings);
         }
         blood.advance_weapons(u64::from(world.tick), &weapons.live, &transforms);
-        blood.emit_severed_sources(&severed, &transforms, settings);
+        let math = &session.assets.resources.math;
+        for burst in blood.severed_bursts(&severed, &transforms) {
+            // Each native spurt already schedules waves at ticks 0, 4 and 8.
+            if !burst.age.is_multiple_of(12) {
+                continue;
+            }
+            for (matrix, direction) in burst.ends.into_iter().flatten() {
+                let yaw = math.atan2(
+                    (-direction.x * 4096.0) as i32,
+                    (-direction.z * 4096.0) as i32,
+                )?;
+                for _ in 0..burst.count(burst.age / 12) {
+                    let spray = self.spray.get_or_insert_with(|| Spray {
+                        random: Random::new(world.tick ^ burst.root as u32),
+                        effects: Default::default(),
+                        frame: Default::default(),
+                        cursor: world.cursor.clone(),
+                        history: Default::default(),
+                    });
+                    spray.effects.blood(
+                        effects::blood::Spurt {
+                            position: matrix.translation,
+                            yaw,
+                            speed: 100,
+                            gravity: 20,
+                        },
+                        math,
+                        &session.assets.effect_rules,
+                        &mut spray.random,
+                    )?;
+                }
+            }
+        }
+        if let Some(spray) = &mut self.spray {
+            let tick = u64::from(world.tick);
+            spray.frame = spray
+                .effects
+                .update_spurts(&world.terrain, &mut spray.cursor, math)?;
+            spray.history.record(tick, &spray.frame.quads);
+            for (id, phase, quad) in spray.history.drain() {
+                environment.blood_event(
+                    (id, phase, &quad),
+                    tick,
+                    &session.assets.sprites,
+                    settings,
+                );
+            }
+            if tick.is_multiple_of(4)
+                && let Some(&hit) = spray.frame.blood_sounds.first()
+            {
+                self.sounds.push(hit);
+            }
+            if spray.effects.entries.is_empty() && spray.frame.quads.is_empty() {
+                self.spray = None;
+            }
+        }
         self.advance(session, environment, &transforms);
         Ok(())
+    }
+
+    pub(super) fn spurt_frame(&self) -> Option<&effects::Frame> {
+        self.spray.as_ref().map(|s| &s.frame)
     }
 
     fn advance(
@@ -339,20 +415,13 @@ pub(super) fn geometry(
         &mut vertices,
     );
     let count = vertices.len() as u32;
-    let mut geometry = render_effects::Geometry {
+    let geometry = render_effects::Geometry {
         vertices,
         batches: vec![render_effects::Batch {
             blend: 5,
             range: 0..count,
         }],
     };
-    blood.append_stars(
-        view.camera.unwrap_or(session.world.camera.view),
-        view.alpha,
-        session.assets.sprites.effects[1],
-        0,
-        &mut geometry,
-    );
     Ok(geometry)
 }
 

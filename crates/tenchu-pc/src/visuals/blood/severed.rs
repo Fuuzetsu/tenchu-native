@@ -1,11 +1,103 @@
 use super::*;
 
+use tenchu_core::{
+    effects::{Effects, Environment},
+    random::Random,
+    scene::Scene,
+    terrain::Cursor,
+};
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub(super) struct Star {
-    previous: Vec3,
-    position: Vec3,
-    radius: f32,
-    phase: u16,
+pub(super) struct Spray {
+    pub(super) effects: Effects,
+    pub(super) samples: Vec<Option<Sample>>,
+    scene: Scene,
+    random: Random,
+    cursor: Cursor,
+}
+
+pub(crate) struct Burst {
+    pub root: usize,
+    pub age: u16,
+    rate: u32,
+    pub ends: [Option<(Matrix, Vec3)>; 2],
+}
+
+impl Burst {
+    // Scale the particle count, keeping the source size and speed.
+    pub fn count(&self, index: u16) -> u32 {
+        let n = u32::from(index);
+        ((n + 1) * self.rate).div_ceil(10_000) - (n * self.rate).div_ceil(10_000)
+    }
+
+    fn gaisen_count(&self) -> u32 {
+        // MOTION.C emits on four consecutive ticks out of eight.
+        let phase = self.age % 8;
+        if phase < 4 {
+            self.count(self.age / 8 * 4 + phase)
+        } else {
+            0
+        }
+    }
+}
+
+impl Spray {
+    fn new(game: &Game, root: usize) -> Self {
+        let mut scene = Scene::default();
+        scene.add(None, Matrix::default());
+        Self {
+            effects: Effects::default(),
+            samples: Vec::new(),
+            scene,
+            random: Random::new(game.tick as u32 ^ root as u32),
+            cursor: Cursor::new(&game.mission.terrain),
+        }
+    }
+
+    fn tick(&mut self, game: &Game, burst: Option<&Burst>) -> tenchu_assets::Result<()> {
+        self.effects.begin_tick();
+        if let Some(burst) = burst {
+            for (index, end) in burst.ends.iter().enumerate() {
+                let Some((matrix, direction)) = *end else {
+                    continue;
+                };
+                self.scene.update(index, matrix);
+                for i in 0..burst.gaisen_count() {
+                    let mut velocity = direction * 100.0;
+                    if i != 0 {
+                        velocity += Vec3::from(std::array::from_fn(|_| {
+                            (self.random.next15() % 61 - 30) as f32
+                        }));
+                    }
+                    // A death burst has one rotating impact per four emission ticks.
+                    self.effects.gore_world(
+                        index,
+                        velocity.to_array().map(|n| n.round() as i16),
+                        if i == 0 { i32::from(burst.age) } else { 1 },
+                        &mut self.random,
+                        &mut self.scene,
+                    )?;
+                }
+            }
+        }
+        self.effects.step(
+            &mut self.random,
+            tenchu_core::effects::View {
+                position: game.camera.position,
+                matrix: game.camera.view,
+            },
+            &mut self.scene,
+            &mut Environment {
+                terrain: &game.mission.terrain,
+                cursor: &mut self.cursor,
+                clock: game.clock,
+                owner_position: game.player().position,
+                reference: game.camera.reference,
+            },
+        )?;
+        self.scene.finish_tick();
+        Ok(())
+    }
 }
 
 pub(crate) struct Source {
@@ -22,14 +114,14 @@ impl Source {
 }
 
 impl Blood {
-    pub(super) fn emit_severed(
+    pub(super) fn emit_severed<'a>(
         &mut self,
         game: &Game,
         models: &Models,
-        settings: &settings::Blood,
         frame: Option<&Frame>,
+        receivers: &impl std::ops::Deref<Target = Receivers<'a>>,
     ) {
-        if !settings.severed_bleeding() {
+        if !self.settings.severed_bleeding() {
             return;
         }
         let mut sources = Vec::new();
@@ -72,155 +164,87 @@ impl Blood {
         }
         let needed = sources.iter().flat_map(Source::parts).collect();
         let matrices = transforms(game, models, frame, true, &needed);
-        self.emit_severed_sources(&sources, &matrices, settings);
+        let bursts = self.severed_bursts(&sources, &matrices);
+        let mut sprays = std::mem::take(&mut self.sprays);
+        for burst in &bursts {
+            if burst.gaisen_count() != 0 {
+                sprays
+                    .entry(burst.root)
+                    .or_insert_with(|| Spray::new(game, burst.root));
+            }
+        }
+        sprays.retain(|root, spray| {
+            let burst = bursts.iter().find(|b| b.root == *root);
+            if spray.tick(game, burst).is_err() {
+                return false;
+            }
+            self.track_blood(
+                game,
+                receivers,
+                spray.effects.active_slots().iter().map(Option::as_ref),
+                &mut spray.samples,
+                |_, _| {},
+            );
+            if self.sounds.is_empty()
+                && game.tick.is_multiple_of(4)
+                && let Some(sound) = spray.effects.sounds.first()
+            {
+                self.sounds.push((sound.0, sound.1));
+            }
+            spray.effects.active_slots().iter().any(Option::is_some)
+                || !spray.effects.billboards.is_empty()
+        });
+        self.sprays = sprays;
     }
 
-    pub(crate) fn emit_severed_sources(
+    pub(crate) fn severed_bursts(
         &mut self,
         sources: &[Source],
         matrices: &BTreeMap<Part, Matrix>,
-        settings: &settings::Blood,
-    ) {
+    ) -> Vec<Burst> {
+        let settings = self.settings;
         if !settings.severed_bleeding() {
-            self.stars.clear();
-            return;
+            return Vec::new();
         }
-        let previous = std::mem::take(&mut self.stars);
         self.severed
             .retain(|root, _| sources.iter().any(|s| s.root == *root));
         let duration = settings.severed_seconds * 30;
-        let strength = f32::from(settings.severed) / 100.0;
-        let amount = f32::from(settings.amount) / 100.0;
-        let mut emitters = Vec::new();
+        let rate = u32::from(settings.severed) * u32::from(settings.amount);
+        let mut bursts = Vec::new();
         for source in sources {
             let age = self.severed.entry(source.root).or_default();
             if *age >= duration {
                 continue;
             }
-            let pressure = (1.0 - f32::from(*age) / f32::from(duration)).sqrt();
-            if let Some((parent, local)) = source.parent
-                && let Some(&matrix) = matrices.get(&parent)
-            {
-                let position = translation(matrix.compose(&local));
-                self.stars.insert(
-                    source.root,
-                    Star {
-                        previous: previous
-                            .get(&source.root)
-                            .map_or(position, |star| star.position),
-                        position,
-                        radius: 105.0 * (strength * amount).sqrt() * pressure,
-                        phase: *age,
-                    },
-                );
-            }
-            if age.is_multiple_of(5) {
-                emitters.push((source.part, Vec3::ZERO, -source.direction, pressure, false));
-            }
-            if *age % 12 < 3
-                && let Some((parent, local)) = source.parent
-            {
-                emitters.push((
-                    parent,
-                    translation(local),
-                    rotation(local) * source.direction,
-                    pressure,
-                    true,
-                ));
-            }
+            let body = source.parent.and_then(|(part, local)| {
+                let matrix = matrices.get(&part)?.compose(&local);
+                Some((
+                    matrix,
+                    (rotation(matrix) * source.direction).normalize_or_zero(),
+                ))
+            });
+            let detached = matrices.get(&source.part).map(|&matrix| {
+                (
+                    matrix,
+                    (rotation(matrix) * -source.direction).normalize_or_zero(),
+                )
+            });
+            bursts.push(Burst {
+                root: source.root,
+                age: *age,
+                rate,
+                ends: [body, detached],
+            });
             *age += 1;
         }
-        let mut remaining = emitters.len();
-        for (part, local, normal, pressure, body) in emitters {
-            let budget = drop_limit(settings)
-                .saturating_sub(self.drops.len())
-                .div_ceil(remaining);
-            remaining -= 1;
-            let Some(&matrix) = matrices.get(&part) else {
-                continue;
-            };
-            let normal = (rotation(matrix) * normal).normalize_or_zero();
-            let position =
-                translation(matrix) + rotation(matrix) * local + normal * 12.0 - Vec3::Y * 12.0;
-            let count =
-                ((if body { 3.0 } else { 1.0 }) * strength * amount * pressure).ceil() as usize;
-            for _ in 0..count.min(budget) {
-                let spread =
-                    Vec3::new(self.random(), self.random(), self.random()) - Vec3::splat(0.5);
-                let velocity = if body {
-                    (normal * 55.0 - Vec3::Y * (90.0 + self.random() * 45.0) + spread * 45.0)
-                        * pressure
-                        * strength.sqrt()
-                } else {
-                    normal * 8.0 + Vec3::Y * 8.0 + spread * 12.0
-                };
-                self.drops.push(Drop {
-                    kind: DropKind::Severed,
-                    previous: position,
-                    position,
-                    velocity,
-                    life: 90,
-                });
-            }
-        }
-    }
-
-    pub(crate) fn append_stars(
-        &self,
-        camera: Matrix,
-        alpha: f32,
-        image: tenchu_assets::texture::Image,
-        blend: u8,
-        geometry: &mut Geometry,
-    ) {
-        let style = self.settings.severed_style;
-        if style == BloodStyle::Off || self.stars.is_empty() {
-            return;
-        }
-        let camera = rotation(camera).transpose();
-        let start = geometry.vertices.len() as u32;
-        for star in self.stars.values() {
-            let pulse = 1.0 - f32::from(star.phase % 12) / 12.0;
-            let radius = star.radius * (0.35 + 0.65 * pulse);
-            let center = star.previous.lerp(star.position, alpha.clamp(0.0, 1.0));
-            let angle = f32::from(star.phase / 3) * 0.37;
-            let (sin, cos) = angle.sin_cos();
-            let right = (camera.x_axis * cos + camera.y_axis * sin) * radius;
-            let up = (camera.y_axis * cos - camera.x_axis * sin) * radius;
-            let points = [
-                center - right - up,
-                center + right - up,
-                center - right + up,
-                center + right + up,
-            ];
-            let mut sprite = crate::render_effects::quad(
-                points.map(|p| p.to_array()),
-                [[1.0; 3]; 4],
-                Some(image),
-                blend,
-            );
-            for vertex in &mut sprite {
-                vertex.flags = (vertex.flags & !render_mesh::SCREEN)
-                    | render_mesh::UNLIT
-                    | render_mesh::DOUBLE_SIDED
-                    | render_mesh::STAIN;
-                if style != BloodStyle::Original {
-                    vertex.flags |= render_mesh::BLOOD_HD;
-                }
-            }
-            geometry.vertices.extend(sprite);
-        }
-        geometry.batches.push(Batch {
-            blend,
-            range: start..geometry.vertices.len() as u32,
-        });
+        bursts
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tenchu_core::{actor::State, ids::MOT_DEAD};
+    use tenchu_core::{actor::State, effects::Graphic, ids::MOT_DEAD};
 
     #[test]
     #[ignore = "requires TENCHU_DISC; detached parts, alternate deaths, finite bleeding, stains and serialized continuation"]
@@ -249,6 +273,14 @@ mod tests {
                     Some(&models),
                 ));
                 let settings = settings::Blood {
+                    severed_style: BloodStyle::OriginalHd,
+                    ground: if character == 0 {
+                        BloodStyle::OriginalHd
+                    } else {
+                        BloodStyle::Modern
+                    },
+                    retain_original: true,
+                    conform_retained: !head,
                     death: BloodStyle::Off,
                     drips: BloodStyle::Off,
                     hit: BloodStyle::Off,
@@ -257,6 +289,12 @@ mod tests {
                     runoff: false,
                     ..settings::Blood::modern()
                 };
+                let mut baseline = Blood::default();
+                let disabled = settings::Blood {
+                    severed: 0,
+                    ..settings
+                };
+                baseline.tick(&game, &models, &surfaces, &disabled, None);
                 let mut blood = Blood::default();
                 blood.tick(&game, &models, &surfaces, &settings, None);
                 let mut deaths = crate::visuals::death::Deaths::load(&assets).unwrap();
@@ -278,11 +316,14 @@ mod tests {
                 let mut detached_drops = 0;
                 let mut jets = 0;
                 let mut splashes = 0;
-                for tick in 0..210 {
+                let mut rotations = BTreeSet::new();
+                let mut checked_styles = false;
+                for tick in 0..250 {
                     game.step(0).unwrap();
                     deaths.tick(&game, 100).unwrap();
                     let before = crate::session::tests::state(&game);
                     blood.tick(&game, &models, &surfaces, &settings, deaths.frame.as_ref());
+                    baseline.tick(&game, &models, &surfaces, &disabled, deaths.frame.as_ref());
                     let sounds: Vec<_> = blood.sounds(game.tick).collect();
                     assert!(sounds.len() <= 1);
                     assert!(sounds.is_empty() || game.tick.is_multiple_of(4));
@@ -310,132 +351,105 @@ mod tests {
                                 "alternate death reattached a severed part"
                             );
                         }
-                        for drop in blood
-                            .drops
-                            .iter()
-                            .filter(|d| d.kind == DropKind::Severed && d.life == 89)
-                        {
-                            if drop.velocity.length() > 35.0 {
-                                jets += 1;
+                        if let Some(spray) = blood.sprays.get(&actor.root_model) {
+                            for sprite in &spray.effects.billboards {
+                                match sprite.graphic {
+                                    Graphic::Impact(2) => {
+                                        rotations.insert(sprite.rotation / 4096);
+                                        assert_eq!(sprite.scale, [8192; 2]);
+                                        // DrawImpact truncates each half of the color mix.
+                                        let shade = if matches!(sprite.rotation / 4096, 80 | 160) {
+                                            127
+                                        } else {
+                                            128
+                                        };
+                                        assert_eq!(sprite.color, [shade; 3]);
+                                        if sprite.gore_source == Some(1) {
+                                            assert_eq!(sprite.position, actual.translation);
+                                            detached_drops += 1;
+                                        }
+                                    }
+                                    Graphic::Blood { airborne: true, .. } => {
+                                        assert_eq!(sprite.color, [128; 3]);
+                                        assert_eq!(sprite.scale, [8192; 2]);
+                                        jets += 1;
+                                    }
+                                    _ => {}
+                                }
                             }
-                            if drop.previous.distance(translation(actual)) < 60.0 {
-                                detached_drops += 1;
-                            }
-                        }
-                    }
-                    if tick == 35 {
-                        let saved = postcard::to_allocvec(&blood).unwrap();
-                        let restored: Blood = postcard::from_bytes(&saved).unwrap();
-                        assert_eq!(restored.severed, blood.severed);
-                        assert_eq!(
-                            postcard::to_allocvec(&restored.stars).unwrap(),
-                            postcard::to_allocvec(&blood.stars).unwrap()
-                        );
-                        assert_eq!(restored.sounds(game.tick).count(), 0);
-                    }
-                    if tick == 20 {
-                        assert!(!blood.stars.is_empty());
-                        let image = game.mission.images[12];
-                        for style in BloodStyle::ALL {
-                            let mut styled = blood.clone();
-                            styled.configure(&settings::Blood {
-                                severed_style: style,
-                                ..settings
-                            });
-                            let mut geometry = Geometry {
-                                vertices: Vec::new(),
-                                batches: Vec::new(),
-                            };
-                            styled.append_stars(Matrix::default(), 1.0, image, 2, &mut geometry);
-                            let vertices = geometry.vertices;
-                            assert_eq!(vertices.is_empty(), style == BloodStyle::Off);
-                            for vertex in &vertices {
-                                assert_eq!(
-                                    vertex.color, [1.0; 3],
-                                    "source blood texture must retain its shade"
-                                );
-                                assert_ne!(vertex.flags & render_mesh::TRANSLUCENT, 0);
-                                assert_eq!(
-                                    vertex.flags & (render_mesh::ALPHA | render_mesh::FOG),
-                                    0
-                                );
-                                assert_eq!(vertex.page, u32::from(image.page));
-                                assert_eq!(vertex.palette, u32::from(image.palette));
-                                assert_eq!(
-                                    vertex.flags & render_mesh::BLOOD_HD != 0,
-                                    style != BloodStyle::Original
-                                );
-                            }
-                            if style != BloodStyle::Off
-                                && character == 0
-                                && head
-                                && let Some(path) = std::env::var_os("TENCHU_SEVERED_REVIEW")
-                            {
-                                let path = std::path::PathBuf::from(path);
-                                std::fs::create_dir_all(&path).unwrap();
-                                crate::visuals::death::tests::capture(
-                                    &game,
-                                    &models,
-                                    &styled,
-                                    deaths.frame.as_ref(),
-                                    None,
-                                    &path.join(format!("style-{style:?}.png")),
-                                );
+                            if !checked_styles && !rotations.is_empty() {
+                                checked_styles = true;
+                                for style in BloodStyle::ALL {
+                                    let mut styled = blood.clone();
+                                    styled.configure(&settings::Blood {
+                                        severed_style: style,
+                                        ..settings
+                                    });
+                                    assert_eq!(styled.sprays.is_empty(), style == BloodStyle::Off);
+                                    if style != BloodStyle::Off
+                                        && character == 0
+                                        && head
+                                        && let Some(path) =
+                                            std::env::var_os("TENCHU_SEVERED_REVIEW")
+                                    {
+                                        let path = std::path::PathBuf::from(path);
+                                        std::fs::create_dir_all(&path).unwrap();
+                                        crate::visuals::death::tests::capture(
+                                            &game,
+                                            &models,
+                                            &styled,
+                                            deaths.frame.as_ref(),
+                                            None,
+                                            &path.join(format!("style-{style:?}.png")),
+                                        );
+                                    }
+                                }
                             }
                         }
                     }
-                    if [20, 140].contains(&tick)
-                        && let Some(path) = std::env::var_os("TENCHU_SEVERED_REVIEW")
+                    if character == 0
+                        && head
+                        && [9, 13, 20, 24, 26, 27, 28, 35, 60, 90, 140, 200].contains(&tick)
+                        && let Some(path) = std::env::var_os("TENCHU_SPURT_REVIEW")
                     {
                         let path = std::path::PathBuf::from(path);
                         std::fs::create_dir_all(&path).unwrap();
-                        if tick == 20 {
-                            let mut before = blood.clone();
-                            before.stars.clear();
-                            crate::visuals::death::tests::capture(
-                                &game,
-                                &models,
-                                &before,
-                                deaths.frame.as_ref(),
-                                None,
-                                &path
-                                    .join(format!("hero-{character}-head-{head}-without-star.png")),
-                            );
-                            crate::visuals::death::tests::capture(
-                                &game,
-                                &models,
-                                &blood,
-                                deaths.frame.as_ref(),
-                                None,
-                                &path.join(format!("hero-{character}-head-{head}-with-star.png")),
-                            );
-                        }
                         crate::visuals::death::tests::capture(
                             &game,
                             &models,
                             &blood,
                             deaths.frame.as_ref(),
-                            game.player().severed.as_ref().map(|part| {
-                                translation(
-                                    game.scene.models[game.player().parts[part.index]].local,
-                                )
-                            }),
-                            &path.join(format!("hero-{character}-head-{head}-tick-{tick}.png")),
+                            None,
+                            &path.join(format!("tick-{tick}.png")),
                         );
+                    }
+                    if tick == 35 {
+                        let saved = postcard::to_allocvec(&blood).unwrap();
+                        let restored: Blood = postcard::from_bytes(&saved).unwrap();
+                        assert_eq!(postcard::to_allocvec(&restored).unwrap(), saved);
+                        assert_eq!(restored.sounds(game.tick).count(), 0);
+                        blood = restored;
                     }
                 }
                 assert!(game.player().severed.is_some());
                 assert!(jets > 0 && detached_drops > 0);
+                assert_eq!(rotations, BTreeSet::from([0, 80, 160, 240]));
                 assert!(splashes > 0);
-                assert!(!blood.marks.is_empty());
-                assert!(blood.drops.iter().all(|d| d.kind != DropKind::Severed));
-                assert!(blood.stars.is_empty());
+                if settings.ground.uses_original() && !settings.conform_retained {
+                    assert!(blood.original.len() > baseline.original.len());
+                    assert_eq!(blood.marks.len(), baseline.marks.len());
+                    assert!(blood.original.iter().all(|sprite| sprite.color == [128; 3]));
+                } else {
+                    assert!(blood.marks.len() > baseline.marks.len());
+                    assert!(blood.original.is_empty());
+                }
+                assert!(blood.sprays.is_empty());
                 blood.clear();
                 for _ in 0..30 {
                     game.step(0).unwrap();
                     blood.tick(&game, &models, &surfaces, &settings, deaths.frame.as_ref());
                     assert!(
-                        blood.drops.is_empty(),
+                        blood.sprays.is_empty(),
                         "clearing blood restarted severed bleeding"
                     );
                 }

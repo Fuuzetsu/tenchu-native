@@ -127,6 +127,12 @@ impl History {
             })
     }
 
+    pub fn drain(&mut self) -> impl Iterator<Item = (usize, Phase, Quad)> + '_ {
+        self.events
+            .drain(..)
+            .map(|(_, id, phase, quad)| (id, phase, quad))
+    }
+
     pub fn latest(&self) -> usize {
         self.serial
     }

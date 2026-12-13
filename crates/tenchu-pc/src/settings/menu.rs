@@ -1525,13 +1525,13 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                 Item::SeveredStyle,
                 "Severed blood style",
                 s.graphics.blood.severed_style.label().into(),
-                "Original blood stars and droplets, smoothed Original HD, or modern jets from detached parts and their body wounds. Off hides both. Independent of wound drips, hit spurts and ground blood.",
+                "Both ends of the cut use the regular death burst. Choose Original, smoothed Original HD or Modern. Off hides these extra bursts. Use Ground blood spots to choose how they land.",
             ),
             (
                 Item::SeveredBlood,
                 "Severed wound bleeding",
                 format!("{}%", s.graphics.blood.severed),
-                "0 disables. Detached heads/arms drip; their stumps pulse with blood stars and jets, with weakening pressure. Cosmetic only. Ground marks use Ground blood spots and its retention setting.",
+                "Sets the amount of blood from the body wound and detached part. 0 disables the effect. T1 includes rotating blood stars. Ground spots follow your retention and surface settings.",
             ),
             (
                 Item::SeveredSeconds,

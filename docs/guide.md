@@ -1175,8 +1175,8 @@ your current inventory intact. It also resets **Reduce counts on use** to on.
 **F1 → Persistent effects** also offers optional **Stealth Assassins
 dismemberment**, with USA Rev 1 chances by default. **Player dismemberment** has
 its own toggle and head/forearm/side probabilities; both toggles start off.
-**Severed wound bleeding** and its duration control extra jets from the body and
-drips from detached parts. Ground marks still use your selected ground-blood style.
+**Severed wound bleeding** and its duration control extra bursts from both
+the body wound and the detached part. Ground marks use your selected ground-blood style.
 **Uncensored execution scenes** separately restores Rikimaru's Mission 5 execution
 shots and severed head, while keeping the selected language's dialogue and audio.
 This T1 scene needs no extra disc. In [native T2](tenchu2-native.md), the same option
@@ -1229,12 +1229,13 @@ T1 cutscene replays and savestates. When a T1 boss scene replays the death,
 the optional cut happens in the replay. Scripted defeats where the boss
 survives are excluded. Native T2 retains its own timing. The default chance is 0%, and simulation RNG/timing is unchanged.
 
-Severed wound bleeding now includes pulsing stars at the stump. Its existing
-style, strength and duration controls govern stars and jets together. In T1
-the severed style also applies to that actor’s airborne death spray. Maximum
-amount/strength settings allow up to 512 cosmetic droplets; normal settings keep
-the 128-droplet budget. Modern High/Ultra and Showcase retain their existing blood
-choices, and the dismemberment demo includes the stump effect.
+In T1, both ends of the cut emit regular death spurts with rotating blood
+stars. The style also applies to the actor’s airborne death spray. Strength
+changes how many particles appear. To keep the bright, camera-facing spots
+on the floor, choose **Original** or **Original HD** for **Ground blood spots**,
+enable **Retain original blood** and turn **Retained original blood follows surfaces** off.
+Turn it on to fit the spots to the surface. Modern High/Ultra and Showcase
+keep their existing blood choices. The dismemberment demo shows the effect.
 
 Pools start after the death animation finishes and the body lands. **Death pool
 size** scales original stars and modern pools from 10–200% (default 100%), without
@@ -1274,8 +1275,8 @@ surface; extra Original drips use the retail square-particle appearance.
 
 **Death gush strength** adds repeated upward bursts inspired by Onikage's final
 scene. **Death gush style** chooses Off, Original, Original HD or Modern;
-**Severed blood style** independently chooses the appearance of detached-part
-drips and the jets from their wounds. Original uses the disc blood artwork,
+**Severed blood style** independently chooses the appearance of the spurts
+from both ends of a cut. Original uses the disc blood artwork,
 Original HD smooths that artwork, and Modern uses elongated droplets. Ordinary
 wound jets follow **Wound drips**. Ground stains always follow **Ground blood**.
 The death gush starts at the original death-blood cue,

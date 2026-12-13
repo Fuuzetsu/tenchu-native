@@ -76,15 +76,17 @@ fn execution_severed_wounds_bleed_without_changing_the_scene() {
             assert_eq!(actor.health, -1);
             let elapsed = game.tick - *detached_at.get_or_insert(game.tick);
             let part = game.scene.models[actor.parts[severed.index]].local;
-            for drop in blood
-                .drops
-                .iter()
-                .filter(|d| d.kind == DropKind::Severed && d.life == 89)
-            {
-                drops += usize::from(drop.previous.distance(translation(part)) < 60.0);
-                jets += usize::from(drop.velocity.length() > 35.0);
+            if let Some(spray) = blood.sprays.get(&actor.root_model) {
+                for sprite in &spray.effects.billboards {
+                    if matches!(sprite.graphic, tenchu_core::effects::Graphic::Impact(2)) {
+                        drops += usize::from(
+                            sprite.gore_source == Some(1) && sprite.position == part.translation,
+                        );
+                        jets += usize::from(sprite.gore_source == Some(0));
+                    }
+                }
             }
-            assert!(baseline.drops.iter().all(|d| d.kind != DropKind::Severed));
+            assert!(baseline.sprays.is_empty());
             if elapsed == 60 {
                 restored =
                     Some(postcard::from_bytes(&postcard::to_allocvec(&blood).unwrap()).unwrap());
@@ -113,21 +115,15 @@ fn execution_severed_wounds_bleed_without_changing_the_scene() {
                     );
                 }
             }
-            if elapsed == 300 {
-                assert!(
-                    blood.drops.iter().all(|d| d.kind != DropKind::Severed),
-                    "bleeding did not stop"
-                );
+            if elapsed == 360 {
+                assert!(blood.sprays.is_empty(), "bleeding did not stop");
                 let extra_stains = blood.marks.len().saturating_sub(baseline.marks.len());
                 results.push((language, drops, jets, extra_stains));
                 blood.clear();
                 for _ in 0..30 {
                     game.step(0).unwrap();
                     blood.tick(&game, &models, &surfaces, &settings, None);
-                    assert!(
-                        blood.drops.iter().all(|d| d.kind != DropKind::Severed),
-                        "clear restarted bleeding"
-                    );
+                    assert!(blood.sprays.is_empty(), "clear restarted bleeding");
                 }
                 finished = true;
                 break;

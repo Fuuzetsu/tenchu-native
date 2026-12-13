@@ -215,6 +215,85 @@ impl Environment {
         self.blood_pools_changed |= self.blood.configure_ground(settings);
     }
 
+    pub(super) fn blood_event(
+        &mut self,
+        (id, phase, quad): (
+            usize,
+            super::super::contact::blood::Phase,
+            &tenchu_core::tenchu2::effects::surface::Quad,
+        ),
+        tick: u64,
+        sprites: &tenchu_assets::tenchu2::effects::Sprites,
+        settings: &crate::settings::Blood,
+    ) {
+        use super::super::contact::blood::Phase;
+        if let Phase::WaterAt(started) = phase {
+            self.blood.water_contact(
+                &self.surfaces,
+                Vec3::from(quad.position.to_array().map(|n| n as f32)),
+                90.0 * (f32::from(settings.amount) / 100.0).sqrt(),
+                started,
+            );
+            return;
+        }
+        let death = quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Death);
+        let accepted = match phase {
+            Phase::Landed => {
+                if death {
+                    settings.death == crate::settings::BloodStyle::Modern
+                } else {
+                    settings.ground == crate::settings::BloodStyle::Modern
+                }
+            }
+            Phase::Faded | Phase::FadedAt(_) => {
+                if death {
+                    settings.custom_death(false)
+                } else {
+                    settings.ground.uses_original()
+                        && (settings.retain_original || settings.timed_original())
+                }
+            }
+            Phase::WaterAt(_) => unreachable!(),
+            Phase::Changed => death && settings.death == crate::settings::BloodStyle::Modern,
+        };
+        if !accepted {
+            return;
+        }
+        let tenchu_core::tenchu2::effects::surface::Image::Effect(image_id) = quad.image else {
+            return;
+        };
+        let corners = quad.corners.map(|p| {
+            Vec3::from(
+                quad.position
+                    .wrapping_add(p.map(i32::from))
+                    .to_array()
+                    .map(|v| v as f32),
+            )
+        });
+        let image = sprites.effects[usize::from(image_id)];
+        let started = if let Phase::FadedAt(at) = phase {
+            at
+        } else {
+            tick
+        };
+        if death {
+            self.blood.surface_pool(
+                &self.surfaces,
+                crate::visuals::blood::SurfacePool {
+                    id,
+                    player: false,
+                    corners,
+                    image,
+                    finished: matches!(phase, Phase::Faded | Phase::FadedAt(_)),
+                    tick: started,
+                },
+            );
+        } else {
+            self.blood
+                .ground_stamp(&self.surfaces, corners, image, started);
+        }
+    }
+
     pub fn advance(&mut self, frame: &Frame<'_>, graphics: &Graphics) {
         self.configure_blood(&graphics.blood);
         let Frame {
@@ -332,83 +411,12 @@ impl Environment {
                     .blood
                     .ground_tick(tick, &self.surfaces, &[image; 3], &graphics.blood);
             if let Some(history) = frame.contact {
-                use super::super::contact::blood::Phase;
                 for (id, phase, quad) in history
                     .blood
                     .since(self.blood_serial)
                     .chain(history.blood.pools().filter(|_| pools_changed))
                 {
-                    if let Phase::WaterAt(started) = phase {
-                        self.blood.water_contact(
-                            &self.surfaces,
-                            Vec3::from(quad.position.to_array().map(|n| n as f32)),
-                            90.0 * (f32::from(graphics.blood.amount) / 100.0).sqrt(),
-                            started,
-                        );
-                        continue;
-                    }
-                    let death =
-                        quad.blood == Some(tenchu_core::tenchu2::effects::surface::Blood::Death);
-                    let accepted = match phase {
-                        Phase::Landed => {
-                            if death {
-                                graphics.blood.death == crate::settings::BloodStyle::Modern
-                            } else {
-                                graphics.blood.ground == crate::settings::BloodStyle::Modern
-                            }
-                        }
-                        Phase::Faded | Phase::FadedAt(_) => {
-                            if death {
-                                graphics.blood.custom_death(false)
-                            } else {
-                                graphics.blood.ground.uses_original()
-                                    && (graphics.blood.retain_original
-                                        || graphics.blood.timed_original())
-                            }
-                        }
-                        Phase::WaterAt(_) => unreachable!(),
-                        Phase::Changed => {
-                            death && graphics.blood.death == crate::settings::BloodStyle::Modern
-                        }
-                    };
-                    if !accepted {
-                        continue;
-                    }
-                    let tenchu_core::tenchu2::effects::surface::Image::Effect(image_id) =
-                        quad.image
-                    else {
-                        continue;
-                    };
-                    let corners = quad.corners.map(|p| {
-                        Vec3::from(
-                            quad.position
-                                .wrapping_add(p.map(i32::from))
-                                .to_array()
-                                .map(|v| v as f32),
-                        )
-                    });
-                    let image = frame.sprites.effects[usize::from(image_id)];
-                    let started = if let Phase::FadedAt(at) = phase {
-                        at
-                    } else {
-                        tick
-                    };
-                    if death {
-                        self.blood.surface_pool(
-                            &self.surfaces,
-                            crate::visuals::blood::SurfacePool {
-                                id,
-                                player: false,
-                                corners,
-                                image,
-                                finished: matches!(phase, Phase::Faded | Phase::FadedAt(_)),
-                                tick: started,
-                            },
-                        );
-                    } else {
-                        self.blood
-                            .ground_stamp(&self.surfaces, corners, image, started);
-                    }
+                    self.blood_event((id, phase, quad), tick, frame.sprites, &graphics.blood);
                 }
                 self.blood_serial = history.blood.latest();
                 self.corpse_pool_ages

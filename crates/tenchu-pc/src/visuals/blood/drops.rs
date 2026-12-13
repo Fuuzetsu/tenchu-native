@@ -44,7 +44,6 @@ impl Blood {
                 DropKind::Wound => self.settings.drips,
                 DropKind::Weapon => BloodStyle::Modern,
                 DropKind::Gush => self.settings.gush_style,
-                DropKind::Severed => self.settings.severed_style,
             };
             if style == BloodStyle::Off {
                 continue;
@@ -52,7 +51,7 @@ impl Blood {
             let center = drop.previous.lerp(drop.position, alpha.clamp(0.0, 1.0));
             let projected = drop.velocity - camera.z_axis * drop.velocity.dot(camera.z_axis);
             let modern = style == BloodStyle::Modern;
-            let scale = if matches!(drop.kind, DropKind::Gush | DropKind::Severed) {
+            let scale = if drop.kind == DropKind::Gush {
                 2.5
             } else {
                 1.0
@@ -75,7 +74,7 @@ impl Blood {
                 center - right + up,
                 center + right + up,
             ];
-            if style.uses_original() && matches!(drop.kind, DropKind::Gush | DropKind::Severed) {
+            if style.uses_original() && drop.kind == DropKind::Gush {
                 let mut sprite = crate::render_effects::quad(
                     points.map(|p| p.to_array()),
                     [[1.0; 3]; 4],
@@ -125,6 +124,6 @@ impl Blood {
     }
 
     pub(crate) fn has_drops(&self) -> bool {
-        !self.drops.is_empty() || !self.stars.is_empty()
+        !self.drops.is_empty()
     }
 }

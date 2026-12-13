@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Severed wound bleeding** now uses full-size death spurts on both
+  the body and the detached part. T1 uses its rotating blood star and
+  bright spray. With **Original** or **Original HD** ground blood, enable
+  **Retain original blood** and turn off **Retained original blood follows
+  surfaces** to keep the spots as camera-facing sprites. Native T2 uses its
+  own burst animation and ground effects, including in the free camera.
+
 - **Custom audio** now lists T1 crouching rolls, feints and step-ups
   separately. Each still plays the original shared recording by default.
   Assign an action replacement to change just that move.

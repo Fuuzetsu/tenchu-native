@@ -19,35 +19,44 @@ impl Painter<'_> {
             {
                 continue;
             }
-            let (position, velocity, count, size) = match effect {
-                Some(Effect::Blood(blood)) if blood.mode == 0 => (
-                    blood.position,
-                    blood.velocity,
-                    5,
-                    (blood.scale as f32 / 8192.0).clamp(0.5, 2.0) * 19.0,
-                ),
-                Some(Effect::Bleed(bleed)) if blood_color(bleed.color) => {
-                    (bleed.position, bleed.velocity, 1, 11.0)
-                }
-                _ => continue,
-            };
             let source = crate::visuals::death::blood::gore_source(&game.effects, frame, slot);
             if style.for_gore(game, source).blood.hit != crate::settings::BloodStyle::Modern {
                 continue;
             }
-            let velocity = Vec3::from(velocity.map(f32::from));
-            let position = Vec3::from(position.map(|n| n as f32).to_array())
-                - velocity * (1.0 - style.alpha.clamp(0.0, 1.0));
-            super::Drop {
-                position,
-                velocity,
-                count,
-                size,
-                seed: slot as u32 * 37,
-            }
-            .draw(self.camera, |center, axes, color| {
-                self.patch(center, axes, color, false, true);
-            });
+            self.blood_drop(slot, effect, style.alpha);
         }
+    }
+
+    pub(in crate::render_effects::combat) fn blood_drop(
+        &mut self,
+        slot: usize,
+        effect: Option<&Effect>,
+        alpha: f32,
+    ) {
+        let (position, velocity, count, size) = match effect {
+            Some(Effect::Blood(blood)) if blood.mode == 0 => (
+                blood.position,
+                blood.velocity,
+                5,
+                (blood.scale as f32 / 8192.0).clamp(0.5, 2.0) * 19.0,
+            ),
+            Some(Effect::Bleed(bleed)) if blood_color(bleed.color) => {
+                (bleed.position, bleed.velocity, 1, 11.0)
+            }
+            _ => return,
+        };
+        let velocity = Vec3::from(velocity.map(f32::from));
+        let position = Vec3::from(position.map(|n| n as f32).to_array())
+            - velocity * (1.0 - alpha.clamp(0.0, 1.0));
+        super::Drop {
+            position,
+            velocity,
+            count,
+            size,
+            seed: slot as u32 * 37,
+        }
+        .draw(self.camera, |center, axes, color| {
+            self.patch(center, axes, color, false, true);
+        });
     }
 }

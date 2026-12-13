@@ -81,7 +81,7 @@ impl Points {
     pub fn update(
         &mut self,
         scene: &mut Scene,
-        view: View,
+        view: Option<View>,
         drawings: &mut Vec<Drawing>,
     ) -> Result<bool> {
         if self.age >= 0 {
@@ -97,7 +97,7 @@ impl Points {
             if let Some(parent) = self.parent {
                 matrix = scene.world(parent)?.compose(&matrix);
             }
-            let projection = view.matrix.compose(&matrix);
+            let projection = view.map(|view| (view.matrix.compose(&matrix), view.distance >> 4));
             for (group_index, group) in self.particles.chunks_exact_mut(3).enumerate() {
                 for particle in group.iter_mut() {
                     for axis in 0..3 {
@@ -105,16 +105,23 @@ impl Points {
                             particle.position[axis].wrapping_add(particle.velocity[axis]);
                     }
                 }
-                let depth =
-                    crate::visibility::project(&projection, group[2].position.to_array()).1 >> 4;
+                let clip = projection.as_ref().map(|(projection, limit)| {
+                    let depth =
+                        crate::visibility::project(projection, group[2].position.to_array()).1 >> 4;
+                    (projection, depth != 0 && i32::from(depth) <= *limit)
+                });
                 for (index, particle) in group.iter_mut().enumerate() {
-                    let screen =
-                        crate::visibility::project(&projection, particle.position.to_array()).0;
                     if self.size.is_some()
-                        || (depth != 0
-                            && i32::from(depth) <= view.distance >> 4
-                            && i32::from(screen[0]).abs() <= 160
-                            && i32::from(screen[1]).abs() <= 120)
+                        || clip.is_none_or(|(projection, in_range)| {
+                            let screen = crate::visibility::project(
+                                projection,
+                                particle.position.to_array(),
+                            )
+                            .0;
+                            in_range
+                                && i32::from(screen[0]).abs() <= 160
+                                && i32::from(screen[1]).abs() <= 120
+                        })
                     {
                         drawings.push(Drawing {
                             blood: self.blood.then(|| super::blood::Particle {

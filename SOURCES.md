@@ -1,5 +1,14 @@
 # Source provenance
 
+## T1 movement audio (2026-12-13)
+
+`../tenchu-decomp/src/main.exe/sound.h` and `MOTION.C` use
+`SE_ACROBATIC_MOVE` (0x13) for directional rolls and dashes, climbing and
+the crouching backflip. Compare the ledge and roll branches in
+`../tenchu-decomp-glitch-research/tools/tenchu-sim/src/hang.rs` and
+`input_fsm/rules.rs`. The first three actions get separate optional audio
+rules at emission. The backflip keeps the shared recording.
+
 ## Death replays and observation (2026-12-13)
 
 The owned Gaisen MAIN character registrations give both Hikone (0x8d) and

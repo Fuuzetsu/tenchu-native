@@ -15,6 +15,73 @@ fn prepared(assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>)
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; one acrobatic recording, independent action overrides"]
+fn acrobatic_actions_share_retail_audio_but_accept_independent_overrides() {
+    use tenchu_assets::audio::context::Context;
+    use tenchu_audio::library::{Library as Sounds, Rule, Selection, context_source};
+    use tenchu_core::ids::*;
+
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut game = prepared(&assets);
+    let bank = Arc::new(crate::audio::game_bank(&assets, &game).unwrap());
+    let sounds = Arc::new(std::sync::Mutex::new(Sounds::default()));
+    let mut play = |action| {
+        game.roster.get_mut(game.player_id).motion.action = action;
+        game.intelligence.voices = vec![game.voice_event(game.player_id, 0x13)];
+        let event = game.audio_with_burning([], None).unwrap().remove(0);
+        let (tx, rx) = mpsc::channel();
+        let mut playback = Playback::new(48000, rx);
+        tx.send(Command::Bank(bank.clone())).unwrap();
+        tx.send(Command::Library(sounds.clone())).unwrap();
+        tx.send(Command::Effect(event)).unwrap();
+        playback.update();
+        (0..4800)
+            .map(|_| playback.mixer.frame())
+            .collect::<Vec<_>>()
+    };
+    let original = play(MOT_SQUAT_BACKFLIP);
+    assert!(original.iter().flatten().any(|&v| v != 0.0));
+    let shared = sounds.lock().unwrap().recent[0].id.clone();
+    let actions = [
+        (MOT_SQUAT_ROLL_F, Context::CrouchRoll),
+        (MOT_MOVE_DASH_LEFT, Context::Feint),
+        (MOT_CHASE_DASH_BACK, Context::Feint),
+        (MOT_STATE_CLIMB, Context::StepUp),
+    ];
+    for (action, context) in actions {
+        assert_eq!(play(action), original);
+        let id = sounds.lock().unwrap().recent[0].id.clone();
+        assert_eq!(context_source(&id), Some((context, shared.as_str())));
+    }
+    for (action, context) in actions {
+        play(action);
+        let id = sounds.lock().unwrap().recent[0].id.clone();
+        sounds.lock().unwrap().install(
+            true,
+            [(
+                id,
+                Rule {
+                    clips: vec![],
+                    selection: Selection::First,
+                    gain: 1.0,
+                    muted: true,
+                },
+            )]
+            .into(),
+        );
+        for (other, target) in actions {
+            let pcm = play(other);
+            if context == target {
+                assert!(pcm.iter().flatten().all(|&v| v == 0.0));
+            } else {
+                assert_eq!(pcm, original);
+            }
+        }
+        assert_eq!(play(MOT_SQUAT_BACKFLIP), original);
+    }
+}
+
+#[test]
 #[ignore = "requires Gaisen and T2 discs; custom campaign weapon rules survive imported styles and preserve source PCM without overrides"]
 fn imported_combat_styles_preserve_campaign_sound_rules() {
     use tenchu_assets::audio::context::Context;

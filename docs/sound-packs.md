@@ -49,8 +49,8 @@ events shares a global override. Regional recordings or differently authored ton
 have different IDs. This lets original and imported versions of a sound share
 one pack entry without relying on exhaustive hand-authored names.
 
-T1 item, grapple, shuriken, weapon draw/sheath and stealth-kill emissions also
-appear as named action rows. **Actions only** filters the list. Select one of
+T1 items, grappling, shuriken, weapon drawing and sheathing, stealth kills,
+crouching rolls, feints and step-ups also appear as named action rows. **Actions only** filters the list. Select one of
 these rows to replace that recording only in that action. The shared recording
 remains available beside it and through **Edit shared recording**. Action IDs
 use `action:<context>:sample:<hash>`; copy the ID from the panel instead of

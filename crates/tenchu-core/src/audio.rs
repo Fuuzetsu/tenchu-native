@@ -193,6 +193,16 @@ impl Voice {
                 match id {
                     0 => Some(SoundContext::DrawWeapon),
                     1 => Some(SoundContext::SheatheWeapon),
+                    0x13 => {
+                        use crate::ids::*;
+                        match actor.motion.action {
+                            MOT_SQUAT_ROLL_F..=MOT_SQUAT_ROLL_L => Some(SoundContext::CrouchRoll),
+                            MOT_MOVE_DASH_FWD..=MOT_MOVE_DASH_LEFT
+                            | MOT_CHASE_DASH_BACK..=MOT_CHASE_DASH_FWD => Some(SoundContext::Feint),
+                            MOT_STATE_CLIMB => Some(SoundContext::StepUp),
+                            _ => None,
+                        }
+                    }
                     _ => None,
                 }
             },

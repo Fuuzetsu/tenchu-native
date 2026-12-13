@@ -16,10 +16,13 @@ pub enum Context {
     StealthKill,
     DrawWeapon,
     SheatheWeapon,
+    CrouchRoll,
+    Feint,
+    StepUp,
 }
 
 impl Context {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 17] = [
         Self::SmokeBomb,
         Self::Decoy,
         Self::Grapple,
@@ -34,6 +37,9 @@ impl Context {
         Self::StealthKill,
         Self::DrawWeapon,
         Self::SheatheWeapon,
+        Self::CrouchRoll,
+        Self::Feint,
+        Self::StepUp,
     ];
 
     pub fn key(self) -> &'static str {
@@ -52,6 +58,9 @@ impl Context {
             Self::StealthKill => "t1-stealth-kill",
             Self::DrawWeapon => "t1-draw-weapon",
             Self::SheatheWeapon => "t1-sheathe-weapon",
+            Self::CrouchRoll => "t1-crouch-roll",
+            Self::Feint => "t1-feint",
+            Self::StepUp => "t1-step-up",
         }
     }
 
@@ -71,6 +80,9 @@ impl Context {
             Self::StealthKill => "T1 · Stealth kill",
             Self::DrawWeapon => "T1 · Draw weapon",
             Self::SheatheWeapon => "T1 · Sheathe weapon",
+            Self::CrouchRoll => "T1 · Crouching roll",
+            Self::Feint => "T1 · Feint",
+            Self::StepUp => "T1 · Step-up",
         }
     }
 }

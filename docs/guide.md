@@ -2351,6 +2351,12 @@ without replacements; **Pause preview**, **Resume preview** and **Stop preview**
 control the audition independently of gameplay. Each replacement variant has its
 own **Play** button. Opening the panel retains an already paused game on exit.
 
+In T1, perform a **Crouching roll**, **Feint** (directional dash) or
+**Step-up** (climb onto a ledge) to see its own entry alongside the shared
+bank sound. Each plays the original recording by default. Choose the action
+entry to change just that move. A shared replacement still applies to moves
+without individual overrides.
+
 Use **Add replacement / variant…** to import a file for the selected sound.
 Add a custom label and choose **Save label / settings** to retain it. Search
 matches labels, sound IDs, source descriptions and imported filenames. **Configured

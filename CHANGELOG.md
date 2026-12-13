@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Custom audio** now lists T1 crouching rolls, feints and step-ups
+  separately. Each still plays the original shared recording by default.
+  Assign an action replacement to change just that move.
+
 ## 0.52.0 — 2026-12-12
 
 - **Wrath of Heaven** (USA PS2) works alongside **Return from Darkness**

@@ -587,6 +587,9 @@ choose **Save & use** to rename it or **Save as new** to keep both versions.
 Deleting the selected mix disables the override. You can also turn off
 **Override moveset** at any time to return to campaign moves.
 
+- Changing **Fighting stance** keeps each attack's original turn when you
+  return to that stance. For combos, the last hit you perform determines
+  how you finish.
 - Pick a whole chain first, then open **Individual hits and branches** to
   replace single hits. A follow-up still needs a preceding move with a
   combo window. Its timing comes from that preceding move.

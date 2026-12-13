@@ -131,10 +131,19 @@ impl Actor {
             let turn_on_exit = self
                 .imported_attack()
                 .map_or(matches!(old, 0x907..=0x90c | 0x915), |a| a.turn_on_exit);
-            let retain_combo_pose = request.action >> 8 == 9 && self.retain_combo_pose();
-            let rest_yaw = (request.action >> 8 != 9 && self.unarmed_attack())
-                .then(|| self.unarmed.as_ref().and_then(|u| u.moves.rest_yaw))
-                .flatten();
+            let chaining = request.action >> 8 == 9;
+            let retain_combo_pose = chaining && self.retain_combo_pose();
+            let rest_yaw = if chaining {
+                None
+            } else if self.unarmed_attack() {
+                self.unarmed.as_ref().and_then(|u| u.moves.rest_yaw)
+            } else if request.action == 0x100 {
+                self.moveset
+                    .as_ref()
+                    .and_then(|m| m.mixed_attack_yaws.get(&old).copied())
+            } else {
+                None
+            };
             if self
                 .change_motion(request.action, request.velocity, resources)?
                 .is_some()

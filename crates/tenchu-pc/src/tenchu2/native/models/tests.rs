@@ -516,8 +516,14 @@ fn cross_game_models_move_attack_and_restore_in_native_t2() {
             for event in session.step(input).unwrap() {
                 if let Some(bank) = event.bank {
                     assert!(std::sync::Arc::ptr_eq(&bank, &voice.bank));
-                    assert!(event.sound.id < 16);
-                    heard_voice = true;
+                    let cue = event.sound.id;
+                    if cue & 15 <= 1 {
+                        // T1 heroes use a separate program for draw and sheathe.
+                        assert_eq!(cue >> 4, voice.weapon_cue_program.unwrap_or(0), "{id}");
+                    } else {
+                        assert!(cue < 16, "{id} cue {cue}");
+                        heard_voice = true;
+                    }
                 }
             }
             let player = &session.world.actors[owner].actor;
@@ -1034,4 +1040,102 @@ fn mixed_style_native_runs_both_combo_directions_and_lands() {
     let saved = session.capture_state().unwrap();
     session.restore_state(&saved).unwrap();
     assert!(session.models.current(&settings));
+}
+
+#[test]
+#[ignore = "requires T1 and JP T2 discs"]
+fn mixed_style_native_stance_preserves_rikimaru_attack_turns() {
+    use super::super::sheathing_tests::{disc, ready, weapon};
+    use tenchu_core::{
+        ids::*,
+        tenchu2::input::{CROUCH, DOWN, LEFT, RIGHT},
+    };
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut game = donor(&assets).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc()).unwrap();
+    let mut run = |stance: &str| {
+        let mut session = ready(9);
+        let mut settings = Settings::default();
+        settings.model_moveset_options.no_idle_taunts = true;
+        let mut preset = crate::settings::mix::Preset {
+            name: "Rikimaru".into(),
+            base: "tenchu2-jp:rikimaru".into(),
+            ..Default::default()
+        };
+        preset.moves.insert(MOT_ENGAGE_STANCE, stance.into());
+        for action in [
+            MOT_ATTACK_CROUCH,
+            MOT_ATTACK_RIGHT1,
+            MOT_ATTACK_RIGHT2_LEFT,
+            MOT_ATTACK_LUNGE_BACK,
+            MOT_ATTACK_LUNGE,
+        ] {
+            preset.moves.insert(action, "disc:0".into());
+        }
+        settings.save_style(preset);
+        session
+            .models
+            .sync(
+                &mut session.world,
+                &mut session.assets,
+                &mut game,
+                &library,
+                &Arc::default(),
+                &settings,
+            )
+            .unwrap();
+        weapon(&mut session, true);
+        let id = session.world.player;
+        let mut results = Vec::new();
+        let idle = session.world.actors[id].actor.motion.clip.unwrap();
+        let stance_yaw = session.assets.resources.clips[&idle].bones[0][0].value[1];
+        for (inputs, action) in [
+            (&[CROUCH, CROUCH | ATTACK][..], 0x914),
+            (&[RIGHT | ATTACK], 0x909),
+            (&[DOWN | ATTACK], 0x913),
+            (&[UP, 0, UP, ATTACK], 0x910),
+            (&[LEFT | ATTACK], 0x90a),
+        ] {
+            let initial = session.world.actors[id].actor.rotation.y;
+            for &buttons in inputs {
+                session.step(buttons).unwrap();
+            }
+            if action == 0x909 {
+                assert_eq!(session.world.actors[id].actor.motion.action, 0x907);
+                for _ in 0..40 {
+                    if session.world.actors[id].actor.motion.frame == 16 {
+                        break;
+                    }
+                    session.step(0).unwrap();
+                }
+                session.step(LEFT | ATTACK).unwrap();
+                let saved = session.capture_state().unwrap();
+                session.restore_state(&saved).unwrap();
+            }
+            assert_eq!(session.world.actors[id].actor.motion.action, action);
+            for _ in 0..80 {
+                session.step(0).unwrap();
+            }
+            assert_eq!(session.world.actors[id].actor.motion.action, 0x100);
+            let turn = session.world.actors[id]
+                .actor
+                .rotation
+                .y
+                .wrapping_sub(initial);
+            let camera = &session.world.camera;
+            let heading = session
+                .assets
+                .resources
+                .math
+                .vector_rotation(camera.eye, camera.look)
+                .unwrap()[1];
+            results.push((turn, heading));
+        }
+        (stance_yaw, results)
+    };
+    let (t1, original) = run("disc:0");
+    let (t2, mixed) = run("tenchu2-jp:rikimaru");
+    assert_ne!(t1, t2);
+    assert_eq!(mixed, original);
 }

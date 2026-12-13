@@ -731,14 +731,12 @@ impl Actor {
             let source_turn = action == MOT_ATTACK_LUNGE_BACK
                 && !self.unarmed_attack()
                 && self.mixed_weapons.contains_key(&action);
-            let attack_rest_yaw = self
-                .unarmed_attack()
-                .then(|| self.sheathing.as_ref().and_then(|s| s.attack_rest_yaw))
-                .flatten();
-            let stance = if self.unarmed_attack() {
-                self.return_normal(ctx, world.player)?
+            let (stance, attack_rest_yaw) = if self.unarmed_attack() {
+                let yaw = self.sheathing.as_ref().and_then(|s| s.attack_rest_yaw);
+                (self.return_normal(ctx, world.player)?, yaw)
             } else {
-                MOT_ENGAGE_STANCE
+                let yaw = self.mixed_attack_yaws.get(&action).copied();
+                (MOT_ENGAGE_STANCE, yaw)
             };
             self.enter_unless_scripted(ctx, stance, true);
             let base = ctx.mission.clips[self.motion.clip.unwrap()].bones[0][0].value[1];

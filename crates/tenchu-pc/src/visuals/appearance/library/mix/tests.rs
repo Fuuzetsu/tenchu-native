@@ -171,3 +171,79 @@ fn mixed_style_resource_disc_strike_into_t2_follow_up_on_t1_base() {
     assert_eq!(game.mission.clips[motion.clip.unwrap()].id, 0x3067);
     assert_eq!(clip(&game, MOT_ATTACK_SLASH3), 0xaf);
 }
+
+#[test]
+#[ignore = "requires T1 and JP T2 discs"]
+fn mixed_style_gaisen_stance_preserves_rikimaru_attack_turns() {
+    use tenchu_core::input::{CIRCLE, UP};
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let run = |stance: &str| {
+        let mut game = crate::session::Options::default().load(&assets).unwrap();
+        game.events = Default::default();
+        for _ in 0..30 {
+            game.step(0).unwrap();
+        }
+        let mut settings = Settings::default();
+        settings.model_moveset_options.no_idle_taunts = true;
+        settings.save_style(Preset {
+            name: "Rikimaru".into(),
+            base: "disc:0".into(),
+            moves: [
+                (MOT_ENGAGE_STANCE, stance.into()),
+                (MOT_ATTACK_LEFT1, "tenchu2-jp:rikimaru".into()),
+                (MOT_ATTACK_LUNGE_BACK, "disc:0".into()),
+                (MOT_ATTACK_LUNGE, "disc:0".into()),
+            ]
+            .into(),
+            ..Default::default()
+        });
+        library.apply_player(&mut game, &settings).unwrap();
+        let mut results = Vec::new();
+        let idle = game.player().motion.clip.unwrap();
+        let stance_yaw = game.mission.clips[idle].bones[0][0].value[1];
+        for (inputs, action) in [
+            (&[CIRCLE | SQUARE][..], MOT_ATTACK_CROUCH),
+            (&[RIGHT | SQUARE], MOT_ATTACK_RIGHT2_LEFT),
+            (&[DOWN | SQUARE], MOT_ATTACK_LUNGE_BACK),
+            (&[UP, 0, UP, SQUARE], MOT_ATTACK_LUNGE),
+            (&[LEFT | SQUARE], MOT_ATTACK_LEFT1),
+        ] {
+            let initial = game.player().rotation[1];
+            for &buttons in inputs {
+                game.step(buttons).unwrap();
+            }
+            if action == MOT_ATTACK_RIGHT2_LEFT {
+                assert_eq!(game.player().motion.action, MOT_ATTACK_RIGHT1);
+                for _ in 0..40 {
+                    if game.player().motion.count == 16 {
+                        break;
+                    }
+                    game.step(0).unwrap();
+                }
+                game.step(LEFT | SQUARE).unwrap();
+                game = postcard::from_bytes(&postcard::to_allocvec(&game).unwrap()).unwrap();
+            }
+            assert_eq!(game.player().motion.action, action);
+            for _ in 0..80 {
+                game.step(0).unwrap();
+            }
+            assert_eq!(game.player().motion.action, MOT_ENGAGE_STANCE);
+            let turn = game.player().rotation[1].wrapping_sub(initial);
+            let camera = &game.camera;
+            let heading = game
+                .math
+                .vector_rotation(camera.position, camera.reference)
+                .unwrap()[1];
+            results.push((turn, heading));
+        }
+        (stance_yaw, results)
+    };
+    let (t1, original) = run("disc:0");
+    let (t2, mixed) = run("tenchu2-jp:rikimaru");
+    assert_ne!(t1, t2);
+    assert_eq!(mixed, original);
+}

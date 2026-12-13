@@ -30,9 +30,37 @@ pub struct Move<'a> {
     pub imported: Option<&'a Imported>,
     pub weapon: i16,
     pub hitboxes: [Option<usize>; 2],
+    pub stance_yaw: Option<i16>,
 }
 
 pub type Mix<'a> = BTreeMap<i16, Move<'a>>;
+
+pub fn stance_yaw(character: &Character, clips: &[Clip]) -> Option<i16> {
+    let stance = character
+        .motions
+        .iter()
+        .find(|r| r.action == MOT_ENGAGE_STANCE)?;
+    let clip = clips.iter().find(|c| c.id == stance.clip)?;
+    Some(clip.bones.first()?.first()?.value[1])
+}
+
+/// Gaisen action, T2 action and source stance yaw for attacks that would
+/// otherwise inherit a different waist angle from the selected stance.
+pub fn mixed_attack_yaws(
+    character: &Character,
+    clips: &[Clip],
+    mix: &Mix<'_>,
+) -> impl Iterator<Item = (i16, i16, i16)> {
+    let base = stance_yaw(character, clips);
+    let stance = mix.get(&MOT_ENGAGE_STANCE).map_or(base, |m| m.stance_yaw);
+    T2_ACTIONS.iter().filter_map(move |&(action, native)| {
+        if !(0x900..0x916).contains(&native) {
+            return None;
+        }
+        let source = mix.get(&action).map_or(base, |m| m.stance_yaw)?;
+        (Some(source) != stance).then_some((action, native, source))
+    })
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -45,7 +73,7 @@ pub struct Options {
 pub struct State {
     pub kind: Option<i16>,
     pub options: Options,
-    mix: Vec<(i16, i16, i16)>,
+    mix: Vec<(i16, i16, i16, Option<i16>)>,
     original: Option<usize>,
     definition: Option<usize>,
     weapons: Vec<ModelId>,
@@ -65,8 +93,9 @@ impl State {
     }
 }
 
-fn move_ids(mix: &Mix<'_>) -> impl Iterator<Item = (i16, i16, i16)> {
-    mix.iter().map(|(&action, m)| (action, m.clip.id, m.weapon))
+fn move_ids(mix: &Mix<'_>) -> impl Iterator<Item = (i16, i16, i16, Option<i16>)> {
+    mix.iter()
+        .map(|(&action, m)| (action, m.clip.id, m.weapon, m.stance_yaw))
 }
 
 impl Game {
@@ -269,6 +298,12 @@ impl Game {
             actor.definition = index;
         } else {
             actor.definition = original;
+        }
+        actor.mixed_attack_yaws.clear();
+        if let Some(source) = character {
+            actor.mixed_attack_yaws.extend(
+                mixed_attack_yaws(source, clips, mix).map(|(action, _, yaw)| (action, yaw)),
+            );
         }
         actor.mixed_weapons.clear();
         for (&action, m) in mix {

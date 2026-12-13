@@ -332,9 +332,11 @@ impl Override {
             .transpose()?;
         let mut definition = original.definition.clone();
         definition.kind = -1;
-        let mut imported = BTreeMap::new();
-        let mut retain_combo_pose = BTreeSet::new();
-        let mut back_special = false;
+        let mut style = actor::Override {
+            definition: definition.kind,
+            no_idle_taunts: selection.options.no_idle_taunts,
+            ..Default::default()
+        };
         let mut weapon_parts = None;
         if let Some(source) = moveset {
             if source.imported_moveset.is_none() {
@@ -346,14 +348,14 @@ impl Override {
                 )?;
             }
             let mix = library.resolve_mix(&selection.mix);
-            back_special = mix.contains_key(&tenchu_core::ids::MOT_ATTACK_LUNGE_BACK);
+            style.back_special = mix.contains_key(&tenchu_core::ids::MOT_ATTACK_LUNGE_BACK);
             if donor.is_none() && mix.values().any(|m| m.imported.is_none()) {
                 return Err("Connect the T1 disc to use these moves".into());
             }
-            imported = convert_moves(
+            convert_moves(
                 source,
                 &mix,
-                &mut retain_combo_pose,
+                &mut style,
                 donor.as_deref(),
                 &mut definition,
                 assets,
@@ -364,7 +366,7 @@ impl Override {
                     source,
                     donor.as_deref(),
                     definition.weapon,
-                    &imported,
+                    &style.attacks,
                     assets,
                 )?);
             }
@@ -502,13 +504,7 @@ impl Override {
         if active {
             assets.resources.registry.actors.retain(|a| a.kind != -1);
             assets.resources.registry.actors.push(definition.clone());
-            actor.moveset = Some(Box::new(actor::Override {
-                definition: -1,
-                attacks: imported,
-                no_idle_taunts: selection.options.no_idle_taunts,
-                back_special,
-                retain_combo_pose,
-            }));
+            actor.moveset = Some(Box::new(style));
         } else {
             actor.moveset = None;
         }

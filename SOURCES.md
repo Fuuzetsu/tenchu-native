@@ -5639,3 +5639,12 @@ T2 actions 0x911/0x912. The Japanese T2 hero recovery tracks have no
 separate attack record. Source clips, contact data and event times are
 read from the connected discs at runtime. No sibling code or assets were
 copied.
+
+### Mixed stance recovery (0.53.1)
+
+At the end of an attack, `tenchu-decomp/src/main.exe/MOTION.C` subtracts
+the first waist yaw of `MOT_ENGAGE_STANCE` from the current waist yaw
+and adds that difference to the actor's facing. The mixer uses the attack
+source's own stance for that subtraction and the selected stance for the
+new pose. Compared the transition and key layout against the simulator
+and viewer references above. No motion data is bundled.

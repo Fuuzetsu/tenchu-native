@@ -60,12 +60,12 @@ pub(in crate::tenchu2::native) fn native_sources(body: &Body, count: usize) -> V
 pub(super) fn convert_moves(
     body: &Body,
     mix: &tenchu_core::game::moveset::Mix<'_>,
-    retain_combo_pose: &mut BTreeSet<i16>,
+    style: &mut actor::Override,
     donor: Option<&Game>,
     definition: &mut registry::Actor,
     assets: &mut Assets,
     options: Options,
-) -> Result<BTreeMap<i16, ImportedAttack>> {
+) -> Result<()> {
     let character = body.moveset_character().ok_or("Model has no moveset")?;
     let clips = body
         .imported_moveset
@@ -82,7 +82,10 @@ pub(super) fn convert_moves(
     }
     assets.resources.clips.retain(|&id, _| id >= 0);
     assets.resources.weapons.attacks.retain(|a| a.clip >= 0);
-    let mut attacks = BTreeMap::new();
+    style.mixed_attack_yaws.extend(
+        tenchu_core::game::moveset::mixed_attack_yaws(character, clips, mix)
+            .map(|(_, native, yaw)| (native, yaw)),
+    );
     let mut mapped = BTreeMap::new();
     let mut weapon_frames = Vec::new();
     let owns_attack = character
@@ -184,7 +187,7 @@ pub(super) fn convert_moves(
                     kind::JAW => [2, 1],
                     _ => [13, 14],
                 };
-                retain_combo_pose.insert(id);
+                style.retain_combo_pose.insert(id);
                 let hitboxes = replacement.map_or(donor.player().weapon_hitbox, |m| m.hitboxes);
                 let contacts = std::array::from_fn(|i| {
                     hitboxes[i]
@@ -236,7 +239,7 @@ pub(super) fn convert_moves(
                 .weapons
                 .attacks
                 .push(gaisen_attack(attack, id, bones));
-            attacks.insert(id, metadata);
+            style.attacks.insert(id, metadata);
         }
         definition.motions.retain(|r| r.action != native);
         definition.motions.push(registry::Registration {
@@ -245,7 +248,7 @@ pub(super) fn convert_moves(
         });
     }
     let supported: BTreeSet<_> = definition.motions.iter().map(|m| m.action).collect();
-    for attack in attacks.values_mut() {
+    for attack in style.attacks.values_mut() {
         for next in &mut attack.combo {
             *next = next.filter(|action| supported.contains(action));
         }
@@ -254,7 +257,7 @@ pub(super) fn convert_moves(
         .resources
         .registry
         .replace_imported_weapon_events(weapon_frames);
-    Ok(attacks)
+    Ok(())
 }
 
 fn gaisen_holster(action: i16, clip: i16, weapon: i16) -> Option<[i16; 2]> {

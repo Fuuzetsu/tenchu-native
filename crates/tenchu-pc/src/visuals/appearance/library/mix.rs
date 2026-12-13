@@ -1,7 +1,7 @@
 use super::{Body, Library};
 use std::collections::BTreeMap;
 use tenchu_assets::weapon::kind;
-use tenchu_core::game::moveset::{Mix, Move, T2_ACTIONS, placeholder_idle};
+use tenchu_core::game::moveset::{Mix, Move, T2_ACTIONS, placeholder_idle, stance_yaw};
 
 impl Library {
     // Both the picker and the two hosts resolve through this filter. A
@@ -47,6 +47,7 @@ impl Library {
             imported,
             weapon,
             hitboxes,
+            stance_yaw: stance_yaw(character, clips),
         })
     }
 

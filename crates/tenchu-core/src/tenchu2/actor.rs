@@ -124,12 +124,13 @@ pub struct Actor {
     pub inventory: Inventory,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Override {
     pub definition: i16,
     pub attacks: BTreeMap<i16, tenchu_assets::weapon::ImportedAttack>,
     pub no_idle_taunts: bool,
     pub back_special: bool,
+    pub mixed_attack_yaws: BTreeMap<i16, i16>,
     pub retain_combo_pose: std::collections::BTreeSet<i16>,
 }
 
@@ -182,10 +183,7 @@ impl Actor {
             moveset: (source != kind).then(|| {
                 Box::new(Override {
                     definition: source,
-                    attacks: BTreeMap::new(),
-                    no_idle_taunts: false,
-                    back_special: false,
-                    retain_combo_pose: Default::default(),
+                    ..Default::default()
                 })
             }),
             state: State::Normal,

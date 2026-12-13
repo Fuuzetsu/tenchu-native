@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.53.1 — 2026-12-13
+
 - Mixing fighting stances and attacks now preserves the attack's original
   turn in T1 and native T2. Using Rikimaru's T2 stance with his T1 crouch
   attack, right-to-left combo, back special or forward lunge no longer

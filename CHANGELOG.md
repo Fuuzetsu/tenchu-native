@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.52.1 — 2026-12-13
+
 - **Severed wound bleeding** now uses full-size death spurts on both
   the body and the detached part. T1 uses its rotating blood star and
   bright spray. With **Original** or **Original HD** ground blood, enable

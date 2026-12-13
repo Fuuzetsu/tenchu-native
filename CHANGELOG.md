@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.53.0 — 2026-12-13
+
 - **F1 → Player model → Mix fighting styles** lets you choose a different
   source for each stance, combo, individual hit, special, guard and movement
   in T1 and native T2. Choose from compatible moves on connected discs,

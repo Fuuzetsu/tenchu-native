@@ -1,4 +1,4 @@
-use super::{Edition, Event, Menu};
+use super::{Edition, Event, Game, Menu};
 use crate::campaign::{Action, Campaign};
 use tenchu_assets::{script::Language, tenchu2::music::THEMES};
 use tenchu_core::ai::Difficulty;
@@ -9,7 +9,13 @@ impl Menu {
         {
             self.discs = super::known_discs()
                 .into_iter()
-                .map(|(edition, path)| (edition, path.to_string_lossy().into_owned()))
+                .map(|(edition, path)| (Game::Tenchu2(edition), path))
+                .chain(
+                    crate::darkness::known_discs()
+                        .into_iter()
+                        .map(|(edition, path)| (Game::Stages(edition), path)),
+                )
+                .map(|(game, path)| (game, path.to_string_lossy().into_owned()))
                 .collect();
         }
         if !self.initialized {
@@ -18,23 +24,33 @@ impl Menu {
         self.initialized = true;
     }
 
+    fn games(&self) -> impl Iterator<Item = Game> + '_ {
+        std::iter::once(Game::Gaisen).chain(self.discs.iter().map(|(game, _)| *game))
+    }
+
     pub fn navigate(&mut self, action: Action, campaign: &mut Campaign) -> (bool, Option<Event>) {
         if !self.initialized {
             self.refresh_discs();
         }
-        let sandbox = self.selected.is_some() && !self.native();
+        let sandbox = matches!(self.selected, Game::Tenchu2(_)) && !self.native();
         let rows: &[usize] = if self.native() {
             &[7, 4, 5, 3, 11, 1, 12, 8]
         } else if self.imported() {
             &[7, 13, 4, 5, 2, 3, 14, 1, 8]
-        } else if self.selected == Some(Edition::Japan) {
+        } else if self.selected == Game::Tenchu2(Edition::Japan) {
             &[7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
-        } else if self.selected.is_some() {
+        } else if matches!(self.selected, Game::Tenchu2(_)) {
             &[7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
         } else if cfg!(target_arch = "wasm32") {
             &[4, 5, 2, 3, 6, 1, 0]
         } else {
             &[7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let rows: &[usize] = if matches!(self.selected, Game::Stages(_)) {
+            &[7, 4, 5, 13, 2, 9, 6, 1, 8]
+        } else {
+            rows
         };
         match action {
             Action::Up | Action::Down => {
@@ -55,13 +71,62 @@ impl Menu {
                 };
                 match campaign.cursor {
                     7 => {
-                        let choices: Vec<_> = std::iter::once(None)
-                            .chain(self.discs.iter().map(|(e, _)| Some(*e)))
-                            .collect();
+                        let choices: Vec<_> = self.games().collect();
                         let selected = cycle(&choices, &self.selected, delta);
                         return (true, Some(Event::Select(selected)));
                     }
                     8 => return (true, Some(Event::Open)),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    row if matches!(self.selected, Game::Stages(_)) => {
+                        use crate::darkness::menu::Event as Stage;
+                        let jp = self.japanese_disc().is_some();
+                        let menu = &mut self.darkness;
+                        let event = match row {
+                            4 if !menu.stages.is_empty() => {
+                                menu.stage = cycle(&menu.stages, &menu.stage, delta);
+                                Some(Stage::AreaList)
+                            }
+                            5 if menu.area_count > 0 => {
+                                menu.area = (menu.area as i32 + delta)
+                                    .rem_euclid(menu.area_count as i32)
+                                    as usize;
+                                None
+                            }
+                            13 if jp => {
+                                menu.native = !menu.native;
+                                if !menu.native {
+                                    menu.hero = menu.hero.min(1);
+                                }
+                                None
+                            }
+                            2 => {
+                                menu.hero = (menu.hero as i32 + delta).rem_euclid(if menu.native {
+                                    3
+                                } else {
+                                    2
+                                }) as usize;
+                                None
+                            }
+                            9 => {
+                                menu.guards = (menu.guards as i32 + delta).clamp(0, 24) as usize;
+                                None
+                            }
+                            6 => {
+                                let tracks: Vec<_> = std::iter::once(None)
+                                    .chain((0..menu.tracks.len()).map(Some))
+                                    .collect();
+                                menu.music = cycle(&tracks, &menu.music, delta);
+                                None
+                            }
+                            1 if matches!(action, Action::Confirm | Action::Start)
+                                && menu.area_count > 0 =>
+                            {
+                                Some(Stage::Play)
+                            }
+                            _ => None,
+                        };
+                        return (true, event.map(Event::Darkness));
+                    }
                     13 => {
                         if self.japanese_disc().is_none() {
                             return (true, Some(Event::Open));
@@ -90,19 +155,19 @@ impl Menu {
                     12 if self.native() && matches!(action, Action::Confirm | Action::Start) => {
                         return (true, Some(Event::MissionSelection));
                     }
-                    1 if self.selected.is_some()
+                    1 if matches!(self.selected, Game::Tenchu2(_))
                         && matches!(action, Action::Confirm | Action::Start) =>
                     {
                         self.character = campaign.options.character;
                         return (true, Some(Event::Play));
                     }
-                    4 if self.selected.is_some() => {
+                    4 if matches!(self.selected, Game::Tenchu2(_)) => {
                         if !self.maps.is_empty() {
                             self.map = cycle(&self.maps, &self.map, delta);
                             self.select_map();
                         }
                     }
-                    5 if self.selected.is_some() => {
+                    5 if matches!(self.selected, Game::Tenchu2(_)) => {
                         let layouts: Vec<_> = self
                             .layouts
                             .iter()
@@ -171,27 +236,37 @@ impl Menu {
             .collapsible(false).resizable(false)
             .fixed_size(egui::vec2(width, (ctx.screen_rect().height() - 70.0).min(590.0)))
             .show(ctx, |ui| {
+                crate::ui::theme::style(ui);
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let selected = |row, name: &str| {
                         if campaign.cursor == row { format!("> {name}") } else { name.to_owned() }
                     };
                     if !cfg!(target_arch = "wasm32") {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(7, "Game"));
                             let mut game = self.selected;
-                            egui::ComboBox::from_id_salt("quick-game").selected_text(game.map_or("Shinobi Gaisen", Edition::name)).show_ui(ui, |ui| {
-                                ui.selectable_value(&mut game, None, "Shinobi Gaisen");
-                                for &(edition, _) in &self.discs {
-                                    ui.selectable_value(&mut game, Some(edition), edition.name());
+                            egui::ComboBox::from_id_salt("quick-game").selected_text(game.name()).show_ui(ui, |ui| {
+                                for choice in self.games() {
+                                    ui.selectable_value(&mut game, choice, choice.name());
                                 }
                             });
                             if game != self.selected { event = Some(Event::Select(game)); }
                         });
                     }
                     ui.separator();
-                    if self.selected.is_some() {
-                        if self.selected == Some(Edition::Japan) {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Game::Stages(_) = self.selected {
+                        let jp = self.japanese_disc().is_some();
+                        if let Some(action) = self.darkness.show(ui, jp, &selected) {
+                            event = Some(Event::Darkness(action));
+                        }
+                        if ui.button(selected(8, "Connect another disc…")).clicked() { event = Some(Event::Open); }
+                        ui.small("Arrows or D-pad to change settings · Confirm to play · Back to title");
+                        return;
+                    }
+                    if matches!(self.selected, Game::Tenchu2(_)) {
+                        if self.selected == Game::Tenchu2(Edition::Japan) {
                             ui.checkbox(&mut self.sandbox, selected(11, "Use Gaisen scenery sandbox"));
                         }
                         if self.native() {
@@ -202,7 +277,7 @@ impl Menu {
                             ui.label("Scenery sandbox · Gaisen gameplay and AI");
                             ui.small("Story events, cutscenes and mission objectives are not simulated here.");
                         }
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(4, "Area"));
                             let old = self.map;
                             egui::ComboBox::from_id_salt("quick-area").selected_text(format!("Area {}", self.map)).show_ui(ui, |ui| {
@@ -210,7 +285,7 @@ impl Menu {
                             });
                             if old != self.map { self.select_map(); }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(5, "Patrol layout"));
                             egui::ComboBox::from_id_salt("quick-sequence").selected_text(self.sequence.map_or_else(|| "None".into(), |s| format!("Sequence {s}"))).show_ui(ui, |ui| {
                                 for layout in self.layouts.iter().filter(|l| l.map == self.map) {
@@ -235,37 +310,37 @@ impl Menu {
                         if self.imported() {
                             ui.small("Experimental: T1 missions and cutscenes with T2 guards, movement, AI and HUD. Cutscenes retain the original cast; Tatsumaru follows Rikimaru's story.");
                         }
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(4, "Mission"));
                             egui::ComboBox::from_id_salt("quick-mission").selected_text(mission_name(campaign, options.mission)).show_ui(ui, |ui| {
                                 for mission in 0..=10 { ui.selectable_value(&mut options.mission, mission, mission_name(campaign, mission)); }
                             });
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(5, "Layout"));
                             egui::ComboBox::from_id_salt("quick-layout").selected_text(layout_name(options.layout)).show_ui(ui, |ui| {
                                 for layout in usize::from(self.imported())..=3 { ui.selectable_value(&mut options.layout, layout, layout_name(layout)); }
                             });
                         });
                     }
-                    if self.imported() { ui.horizontal(|ui| {
+                    if self.imported() { ui.horizontal_wrapped(|ui| {
                         ui.label(selected(2, "Character"));
                         for (hero, name) in ["Rikimaru", "Ayame", "Tatsumaru"].into_iter().enumerate() {
                             ui.selectable_value(&mut self.gaisen_hero, hero, name);
                         }
-                    }); } else if !self.native() { ui.horizontal(|ui| {
+                    }); } else if !self.native() { ui.horizontal_wrapped(|ui| {
                         ui.label(selected(2, "Character"));
                         ui.selectable_value(&mut options.character, 0, "Rikimaru");
                         ui.selectable_value(&mut options.character, 1, "Ayame");
                     }); }
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(selected(3, "Difficulty"));
                         for difficulty in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
                             ui.selectable_value(&mut options.difficulty, difficulty, format!("{difficulty:?}"));
                         }
                     });
-                    if self.selected.is_some() && !self.native() {
-                        ui.horizontal(|ui| {
+                    if matches!(self.selected, Game::Tenchu2(_)) && !self.native() {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(6, if self.theme.enabled { "Disc fallback" } else { "Music" }));
                             let mut music = self.music;
                             egui::ComboBox::from_id_salt("quick-music").selected_text(music.and_then(|i| THEMES.get(i)).map_or("Stage ambience (retail)", |&(_, name)| name)).show_ui(ui, |ui| {
@@ -283,13 +358,13 @@ impl Menu {
                         });
                         ui.checkbox(&mut self.source_models, selected(10, "Use Tenchu 2 guard models"));
                     } else if self.imported() {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(14, "Water depth"));
                             ui.add(egui::Slider::new(&mut self.gaisen_water_depth, 0..=16000).step_by(10.0).suffix(" units"));
                         });
                         ui.small("Added depth allows swimming and diving. 0 disables it; T1 has no underwater floor artwork.");
-                    } else if self.selected.is_none() {
-                        ui.horizontal(|ui| {
+                    } else if self.selected == Game::Gaisen {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(6, "Language"));
                             let mut language = options.language.unwrap_or_default();
                             egui::ComboBox::from_id_salt("quick-language").selected_text(format!("{language:?}")).show_ui(ui, |ui| {
@@ -302,11 +377,11 @@ impl Menu {
                     }
                     ui.separator();
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button(selected(1, if self.selected.is_some() && !self.native() { "Explore area" } else { "Start mission" })).clicked() {
+                        if ui.button(selected(1, if matches!(self.selected, Game::Tenchu2(_)) && !self.native() { "Explore area" } else { "Start mission" })).clicked() {
                             self.character = options.character;
-                            event = Some(if self.imported() { Event::GaisenTenchu2 } else if self.selected.is_some() { Event::Play } else { Event::Gaisen(false) });
+                            event = Some(if self.imported() { Event::GaisenTenchu2 } else if matches!(self.selected, Game::Tenchu2(_)) { Event::Play } else { Event::Gaisen(false) });
                         }
-                        if self.selected.is_none() && !self.imported() && ui.add_enabled(campaign.saved.is_some(), egui::Button::new(selected(0, "Continue saved game"))).clicked() {
+                        if self.selected == Game::Gaisen && !self.imported() && ui.add_enabled(campaign.saved.is_some(), egui::Button::new(selected(0, "Continue saved game"))).clicked() {
                             event = Some(Event::Gaisen(true));
                         }
                         if !cfg!(target_arch = "wasm32") && ui.button(selected(8, "Connect another disc…")).clicked() { event = Some(Event::Open); }

@@ -5,10 +5,6 @@ impl Application {
         use crate::darkness::menu::Event;
         let menu = &mut self.tenchu2.darkness;
         match action {
-            Event::Switch(path) => {
-                self.tenchu2.path = path.to_string_lossy().into_owned();
-                self.apply_tenchu2(crate::tenchu2::menu::Event::Connect)
-            }
             Event::Refresh => menu.refresh(),
             Event::AreaList => menu.area_list(),
             Event::Play => {

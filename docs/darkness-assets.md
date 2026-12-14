@@ -20,10 +20,11 @@ the Japanese Tenchu 2 disc.
   for PS2 and extra space for archives. The archive limit is 5 GiB before
   and after unpacking.
 
-The most recently connected disc supplies the gallery, combat styles,
-stages and audio. Connect both and use **Switch to Wrath of Heaven** or
-**Switch to Return from Darkness** in the same F6 window. The port remembers
-both paths and your choice. Removing one through **Manage discs…** leaves
+Choose **Back to launcher** after connecting. In **F6 → Game**, choose
+**Return from Darkness** or **Wrath of Heaven** to open its stage controls.
+If both are connected, choosing either also switches the gallery, combat
+styles and audio to that disc. The port remembers both paths and the active
+source for these assets. Removing one through **Manage discs…** leaves
 the other available. Your original files and saves stay in place.
 
 Modified PS2 images need the USA executable layout and compatible archives.
@@ -63,7 +64,7 @@ skill progression and special attacks are outside this import.
 
 ## Explore a stage
 
-In **F6 → Connect another disc…**, scroll to the selected disc's stages.
+Open **F6 → Game** and select **Return from Darkness** or **Wrath of Heaven**.
 Choose a stage, area, engine, hero and guard count, then **Play this area**.
 Look for **ST29** and **ST30** for the Xbox-exclusive scenery.
 

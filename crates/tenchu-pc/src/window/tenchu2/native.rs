@@ -184,7 +184,7 @@ impl Application {
                 self.tenchu2.gaisen_water_depth,
             )?
         } else {
-            let disc = crate::source::open_disc(self.tenchu2.path.as_ref())?;
+            let disc = crate::source::open_disc(self.tenchu2.connected.as_ref())?;
             let save = Some(crate::tenchu2::native::save::SaveFile::new()?);
             match entry {
                 Entry::Darkness { .. } => unreachable!(),

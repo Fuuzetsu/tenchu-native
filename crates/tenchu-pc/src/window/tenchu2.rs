@@ -1,5 +1,5 @@
 use super::*;
-use crate::tenchu2::menu::Event;
+use crate::tenchu2::menu::{Event, Game as LauncherGame};
 #[cfg(not(target_arch = "wasm32"))]
 mod darkness;
 mod theme;
@@ -23,9 +23,20 @@ pub(super) enum Entry {
 
 impl Application {
     pub(super) fn tenchu2_action(&mut self, event: Event) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let stage_action = matches!(event, Event::Darkness(_));
         if let Err(error) = self.apply_tenchu2(event) {
-            self.tenchu2.notice = error;
-            self.tenchu2.open = true;
+            #[cfg(not(target_arch = "wasm32"))]
+            if stage_action {
+                self.tenchu2.darkness.notice = error;
+            } else {
+                self.tenchu2.notice = error;
+                self.tenchu2.open = true;
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                self.tenchu2.notice = error;
+            }
         }
         self.sync_pause();
         self.update_view();
@@ -60,9 +71,10 @@ impl Application {
                 }
             }
             Event::Options(options) => self.campaign.options = options,
-            Event::MissionSelection => {
+            Event::MissionSelection =>
+            {
                 #[cfg(not(target_arch = "wasm32"))]
-                if self.tenchu2.native() && self.tenchu2.path == self.tenchu2.connected {
+                if self.tenchu2.native() {
                     return self.start_native_tenchu2(Entry::Selection);
                 }
             }
@@ -86,23 +98,31 @@ impl Application {
                 }
                 return Err("Select Tenchu 2 gameplay rules for a Gaisen stage first".into());
             }
-            Event::Select(edition) => {
-                if let Some(edition) = edition {
-                    let path = self
-                        .tenchu2
-                        .discs
-                        .iter()
-                        .find(|(e, _)| *e == edition)
-                        .ok_or("Connect this edition's disc first")?
-                        .1
-                        .clone();
-                    self.tenchu2.path = path;
-                    self.apply_tenchu2(Event::Connect)?;
-                } else {
-                    self.tenchu2.selected = None;
-                    self.tenchu2.notice.clear();
+            Event::Select(game) => {
+                self.tenchu2.notice.clear();
+                match game {
+                    LauncherGame::Gaisen => self.tenchu2.selected = game,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    LauncherGame::Stages(edition)
+                        if crate::darkness::active()
+                            .is_some_and(|(active, _)| active == edition) =>
+                    {
+                        self.tenchu2.darkness.refresh()?;
+                        self.tenchu2.selected = game;
+                    }
+                    _ => {
+                        self.tenchu2.path = self
+                            .tenchu2
+                            .disc(game)
+                            .ok_or("Connect this edition's disc first")?
+                            .to_owned();
+                        self.apply_tenchu2(Event::Connect)?;
+                    }
                 }
                 self.campaign.cursor = 7;
+                if self.tenchu2.open {
+                    self.apply_tenchu2(Event::Close)?;
+                }
             }
             Event::Close => {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -130,19 +150,11 @@ impl Application {
                 }
                 self.tenchu2.open = true;
                 self.tenchu2.title = false;
-                #[cfg(not(target_arch = "wasm32"))]
-                if let Err(error) = self.tenchu2.darkness.refresh() {
-                    self.tenchu2.darkness.notice = error;
-                }
+                self.tenchu2.notice.clear();
+                self.tenchu2.path.clear();
+                self.tenchu2.refresh_discs();
                 self.randomizer.open = false;
                 self.menu.open = false;
-                #[cfg(not(target_arch = "wasm32"))]
-                if self.tenchu2.path.is_empty()
-                    && let Some(path) = crate::tenchu2::menu::disc_path()
-                {
-                    self.tenchu2.path = path.to_string_lossy().into();
-                    return self.apply_tenchu2(Event::Connect);
-                }
             }
             #[cfg(not(target_arch = "wasm32"))]
             Event::RemoveDisc(entry) => {
@@ -159,7 +171,9 @@ impl Application {
                     }
                     if path == std::path::Path::new(&menu.connected) {
                         menu.connected.clear();
-                        menu.selected = None;
+                        if matches!(menu.selected, LauncherGame::Tenchu2(_)) {
+                            menu.selected = LauncherGame::Gaisen;
+                        }
                         menu.maps.clear();
                         menu.layouts.clear();
                         menu.music_tracks = 0;
@@ -171,6 +185,11 @@ impl Application {
                     if menu.darkness.path.as_ref() == Some(path) {
                         menu.darkness = Default::default();
                         crate::darkness::clear_cache();
+                    }
+                    if let LauncherGame::Stages(_) = menu.selected
+                        && menu.disc(menu.selected).is_none()
+                    {
+                        menu.selected = LauncherGame::Gaisen;
                     }
                     if let Err(error) = menu.darkness.refresh() {
                         menu.darkness.notice = error;
@@ -214,10 +233,14 @@ impl Application {
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
                     if tenchu_assets::darkness::supports(&disc) {
-                        let name = crate::darkness::Edition::of(&disc).name();
+                        let edition = crate::darkness::Edition::of(&disc);
+                        let name = edition.name();
                         let count = crate::darkness::connect(&path)?;
-                        self.tenchu2.darkness = Default::default();
+                        self.tenchu2.refresh_discs();
                         self.tenchu2.darkness.refresh()?;
+                        self.tenchu2.selected = LauncherGame::Stages(edition);
+                        self.campaign.cursor = 7;
+                        self.tenchu2.path.clear();
                         if let Some(view) = &mut self.view {
                             view.model_picker.clear();
                             view.load_bodies(
@@ -232,9 +255,8 @@ impl Application {
                         self.menu.player_models.clear();
                         self.menu.moveset_models.clear();
                         self.tenchu2.notice = format!(
-                            "{name} connected with {count} character models and 3 combat styles. Choose a body or combat style in F1 → Player model. Disc path remembered."
+                            "{name} connected. Return to the launcher to play stages. Find {count} models and 3 combat styles in F1 → Player model."
                         );
-                        self.tenchu2.path.clone_from(&self.tenchu2.connected);
                         return Ok(());
                     }
                     let maps = tenchu_assets::tenchu2::level::Level::available(&disc)?;
@@ -245,9 +267,13 @@ impl Application {
                     }
                     crate::tenchu2::menu::remember(&path)?;
                     self.tenchu2.refresh_discs();
-                    self.tenchu2.selected = Some(tenchu_assets::tenchu2::Edition::detect(&disc)?);
-                    self.tenchu2.path = path.to_string_lossy().into();
-                    self.tenchu2.connected.clone_from(&self.tenchu2.path);
+                    let edition = tenchu_assets::tenchu2::Edition::detect(&disc)?;
+                    self.tenchu2.selected = LauncherGame::Tenchu2(edition);
+                    if self.tenchu2.open && !self.tenchu2.title {
+                        self.campaign.cursor = 7;
+                    }
+                    self.tenchu2.connected = path.to_string_lossy().into();
+                    self.tenchu2.path.clear();
                     self.tenchu2.maps = maps;
                     self.tenchu2.layouts = layouts;
                     self.tenchu2.music_tracks = music.len();
@@ -261,8 +287,8 @@ impl Application {
                         .find(|l| l.map == self.tenchu2.map)
                         .map(|l| l.sequence);
                     self.tenchu2.notice = format!(
-                        "{}: {} areas available. Disc path remembered.",
-                        tenchu_assets::tenchu2::Edition::detect(&disc)?.name(),
+                        "{} connected. {} areas available.",
+                        edition.name(),
                         self.tenchu2.maps.len()
                     );
                     if let Some(view) = &mut self.view {
@@ -273,7 +299,7 @@ impl Application {
                         self.menu.voice_models.clear();
                     }
                     if self.tenchu2.title {
-                        if self.tenchu2.selected != Some(tenchu_assets::tenchu2::Edition::Japan) {
+                        if edition != tenchu_assets::tenchu2::Edition::Japan {
                             return Err("This disc is connected. The native title menu currently requires the Japanese edition.".into());
                         }
                         return self.start_native_tenchu2(Entry::Title);
@@ -283,7 +309,9 @@ impl Application {
             Event::Play => {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    if self.tenchu2.path != self.tenchu2.connected {
+                    if !matches!(self.tenchu2.selected, LauncherGame::Tenchu2(_))
+                        || self.tenchu2.connected.is_empty()
+                    {
                         return Err("Load the selected disc first".into());
                     }
                     if self.tenchu2.native() {
@@ -291,7 +319,7 @@ impl Application {
                     }
                     let guard = self.tenchu2.sequence.and(self.tenchu2.guard);
                     let mut sandbox = crate::tenchu2::Sandbox::open(
-                        self.tenchu2.path.as_ref(),
+                        self.tenchu2.connected.as_ref(),
                         Some(self.tenchu2.map),
                         self.tenchu2.sequence,
                         guard,
@@ -364,6 +392,11 @@ mod tests {
         assert_eq!(app.tenchu2.discs.len(), 2);
         app.tenchu2 = Default::default();
         app.apply_tenchu2(Event::Open).unwrap();
+        assert_eq!(app.tenchu2.selected, LauncherGame::Gaisen);
+        app.apply_tenchu2(Event::Select(LauncherGame::Tenchu2(
+            tenchu_assets::tenchu2::Edition::Japan,
+        )))
+        .unwrap();
         assert_eq!(Path::new(&app.tenchu2.connected), japan);
         app.tenchu2.path = europe.to_string_lossy().into();
         app.apply_tenchu2(Event::Connect).unwrap();
@@ -374,8 +407,9 @@ mod tests {
             tenchu_assets::tenchu2::Edition::Japan,
             tenchu_assets::tenchu2::Edition::Europe,
         ] {
-            app.apply_tenchu2(Event::Select(Some(edition))).unwrap();
-            assert_eq!(app.tenchu2.selected, Some(edition));
+            app.apply_tenchu2(Event::Select(LauncherGame::Tenchu2(edition)))
+                .unwrap();
+            assert_eq!(app.tenchu2.selected, LauncherGame::Tenchu2(edition));
             app.action(Action::Down);
             assert_eq!(app.campaign.cursor, 4);
             app.action(Action::Right);
@@ -387,15 +421,18 @@ mod tests {
                     .any(|l| l.map == app.tenchu2.map && Some(l.sequence) == app.tenchu2.sequence)
             );
         }
-        app.apply_tenchu2(Event::Select(None)).unwrap();
+        app.apply_tenchu2(Event::Select(LauncherGame::Gaisen))
+            .unwrap();
         for edition in [
-            Some(tenchu_assets::tenchu2::Edition::Europe),
-            Some(tenchu_assets::tenchu2::Edition::Japan),
-            None,
+            LauncherGame::Tenchu2(tenchu_assets::tenchu2::Edition::Europe),
+            LauncherGame::Tenchu2(tenchu_assets::tenchu2::Edition::Japan),
+            LauncherGame::Gaisen,
         ] {
             app.action(Action::Right);
             assert_eq!(app.tenchu2.selected, edition);
         }
+        app.action(Action::Down);
+        assert_eq!(app.campaign.cursor, 13);
         app.action(Action::Down);
         app.action(Action::Right);
         assert_eq!(app.campaign.options.mission, (mission + 1) % 11);
@@ -425,8 +462,8 @@ mod tests {
         let disc = std::env::var_os("TENCHU2_DISC").unwrap();
         let mut app = super::super::tests::application(Options::default());
         app.campaign.screen = Screen::Launcher;
-        app.tenchu2.path = disc.to_string_lossy().into();
         app.apply_tenchu2(Event::Open).unwrap();
+        app.tenchu2.path = disc.to_string_lossy().into();
         assert!(app.is_suspended());
         app.apply_tenchu2(Event::Connect).unwrap();
         assert_eq!(app.tenchu2.maps.len(), 23);
@@ -470,7 +507,7 @@ mod tests {
             assert_eq!(app.campaign.saved.as_ref().unwrap().encode(), saved);
             app.apply_tenchu2(Event::Open).unwrap();
         }
-        app.tenchu2.path.push_str(".missing");
+        app.tenchu2.path = format!("{}.missing", disc.to_string_lossy());
         assert!(app.apply_tenchu2(Event::Connect).is_err());
         assert_eq!(
             crate::tenchu2::menu::disc_path().unwrap(),

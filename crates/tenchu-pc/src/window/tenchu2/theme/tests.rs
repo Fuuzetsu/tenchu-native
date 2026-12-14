@@ -1,5 +1,8 @@
 use super::*;
-use crate::{level_editor::custom::tests::wav, tenchu2::menu::Event};
+use crate::{
+    level_editor::custom::tests::wav,
+    tenchu2::menu::{Event, Game as LauncherGame},
+};
 use tenchu_assets::tenchu2::Edition;
 
 fn application() -> Application {
@@ -7,7 +10,7 @@ fn application() -> Application {
     assert!(std::env::var_os("TENCHU_SANDBOX_MUSIC").is_some());
     let mut app = crate::window::tests::application(Default::default());
     app.tenchu2.refresh_discs();
-    app.tenchu2.selected = Some(Edition::Japan);
+    app.tenchu2.selected = LauncherGame::Tenchu2(Edition::Japan);
     app.tenchu2.sandbox = true;
     app.tenchu2.music_tracks = 8;
     app.tenchu2.maps = vec![0];
@@ -97,7 +100,10 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
             ));
         }
     }
-    for (edition, scenery) in [(None, false), (Some(Edition::Japan), false)] {
+    for (edition, scenery) in [
+        (LauncherGame::Gaisen, false),
+        (LauncherGame::Tenchu2(Edition::Japan), false),
+    ] {
         app.tenchu2.selected = edition;
         app.tenchu2.sandbox = scenery;
         for row in [6, 15, 16, 17] {
@@ -115,7 +121,7 @@ fn sandbox_theme_import_actions_and_saved_sessions_are_independent() {
                 .any(|s| s.contains("custom theme"))
         );
     }
-    app.tenchu2.selected = Some(Edition::Japan);
+    app.tenchu2.selected = LauncherGame::Tenchu2(Edition::Japan);
     app.tenchu2.sandbox = true;
     app.campaign.cursor = 15;
     assert!(matches!(
@@ -247,7 +253,7 @@ fn music_asset(app: &Application) -> std::sync::Arc<crate::level_editor::custom:
 }
 
 #[test]
-#[ignore = "requires both discs and private TENCHU_SANDBOX_MUSIC/TENCHU_T2_CONFIG; invalid theme notice survives the initial auto-connect"]
+#[ignore = "requires both discs and private TENCHU_SANDBOX_MUSIC/TENCHU_T2_CONFIG; invalid theme notice survives selecting a connected disc"]
 fn sandbox_theme_invalid_preferences_notice_survives_disc_connection() {
     assert!(std::env::var_os("TENCHU_SANDBOX_MUSIC").is_some());
     assert!(std::env::var_os("TENCHU_T2_CONFIG").is_some());
@@ -262,6 +268,9 @@ fn sandbox_theme_invalid_preferences_notice_survives_disc_connection() {
     let mut app = crate::window::tests::application(Default::default());
     app.campaign.screen = Screen::Launcher;
     app.apply_tenchu2(Event::Open).unwrap();
+    assert!(app.tenchu2.theme_notice.contains("missing"));
+    app.apply_tenchu2(Event::Select(app.tenchu2.discs[0].0))
+        .unwrap();
     assert!(app.tenchu2.notice.contains("areas available"));
     assert!(app.tenchu2.theme_notice.contains("missing"));
     assert_eq!(app.tenchu2.music, Some(2));
@@ -298,7 +307,7 @@ fn sandbox_theme_launcher_capture() {
         "native",
         "gaisen",
     ] {
-        app.tenchu2.selected = Some(Edition::Japan);
+        app.tenchu2.selected = LauncherGame::Tenchu2(Edition::Japan);
         app.tenchu2.sandbox = true;
         app.campaign.cursor = 6;
         app.tenchu2.theme = if name == "sandbox-disc" {
@@ -316,7 +325,7 @@ fn sandbox_theme_launcher_capture() {
             app.tenchu2.sandbox = false;
         }
         if name == "gaisen" {
-            app.tenchu2.selected = None;
+            app.tenchu2.selected = LauncherGame::Gaisen;
         }
         let ctx = egui::Context::default();
         crate::fonts::install(&ctx);

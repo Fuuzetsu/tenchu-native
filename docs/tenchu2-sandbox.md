@@ -10,9 +10,10 @@ Development builds now default Japanese selections to the
 F6, or add `--mode sandbox` below, to use the mode described on this page.
 
 Use **F6 → Connect another disc…** (or **Quick launcher…** on the title screen).
-Select the CUE, disc folder or archive, then choose the game, area, patrol layout,
-player, music and optional Gaisen guards in F6. Both editions stay connected;
-the **Game** selector switches their area lists. On Android, **Browse…** or the launcher's
+Use **Browse…** for either edition. Select the CUE or archive, or paste a disc
+folder path on desktop. Choose **Back to launcher**, then select the game,
+area, patrol layout, player, music and optional Gaisen guards. Both editions
+stay connected. The **Game** selector switches their area lists. On Android, **Browse…** or the launcher's
 **Import Tenchu 2 disc…** offers a CUE/BIN folder or an archive. Each folder or
 archive should contain one disc. ZIP, TAR, TAR.GZ/TGZ, TAR.XZ/TXZ and
 TAR.ZST/TZST are supported. Archives are extracted once into a local cache;

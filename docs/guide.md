@@ -517,9 +517,9 @@ no additional setting. T1 bodies and custom meshes without compatible T2 facial
 textures retain their existing appearance.
 
 **F6 → Connect another disc…** accepts both **Return from Darkness** (Xbox)
-and **Wrath of Heaven** (USA PS2). You can keep both discs connected and
-switch which one supplies models, combat styles, scenery and audio for
-T1 and native T2. See the [resource disc guide](darkness-assets.md) for
+and **Wrath of Heaven** (USA PS2). Choose **Browse…** for either game.
+Both can stay connected. In **F6 → Game**, select a title to explore its
+stages and use its models, combat styles and audio in T1 and native T2. See the [resource disc guide](darkness-assets.md) for
 setup and limitations.
 
 **Tenchu 2 Rikimaru sheath** on the same page replaces T1 Rikimaru's built-in

@@ -7,6 +7,25 @@ mod launcher;
 mod storage;
 mod theme;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Game {
+    Gaisen,
+    Tenchu2(Edition),
+    #[cfg(not(target_arch = "wasm32"))]
+    Stages(crate::darkness::Edition),
+}
+
+impl Game {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Gaisen => "Shinobi Gaisen",
+            Self::Tenchu2(edition) => edition.name(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Stages(edition) => edition.name(),
+        }
+    }
+}
+
 pub struct Menu {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) remove_on_exit: Option<crate::disc_storage::Entry>,
@@ -31,8 +50,8 @@ pub struct Menu {
     pub layouts: Vec<Layout>,
     #[cfg(not(target_arch = "wasm32"))]
     pub connected: String,
-    pub discs: Vec<(Edition, String)>,
-    pub selected: Option<Edition>,
+    pub discs: Vec<(Game, String)>,
+    pub selected: Game,
     pub sandbox: bool,
     pub gaisen_t2: bool,
     pub gaisen_hero: usize,
@@ -67,7 +86,7 @@ impl Default for Menu {
             #[cfg(not(target_arch = "wasm32"))]
             connected: String::new(),
             discs: Vec::new(),
-            selected: None,
+            selected: Game::Gaisen,
             sandbox: false,
             gaisen_t2: false,
             gaisen_hero: 0,
@@ -92,7 +111,7 @@ pub enum Event {
     ThemeEnabled(bool),
     ThemeFallback(Option<usize>),
     MissionSelection,
-    Select(Option<Edition>),
+    Select(Game),
     Options(crate::session::Options),
     Gaisen(bool),
     GaisenTenchu2,
@@ -108,18 +127,22 @@ impl Menu {
     }
 
     pub fn imported(&self) -> bool {
-        self.selected.is_none() && self.gaisen_t2 && !cfg!(target_arch = "wasm32")
+        self.selected == Game::Gaisen && self.gaisen_t2 && !cfg!(target_arch = "wasm32")
     }
 
     pub fn japanese_disc(&self) -> Option<&str> {
+        self.disc(Game::Tenchu2(Edition::Japan))
+    }
+
+    pub fn disc(&self, game: Game) -> Option<&str> {
         self.discs
             .iter()
-            .find(|(edition, _)| *edition == Edition::Japan)
+            .find(|(known, _)| *known == game)
             .map(|(_, path)| path.as_str())
     }
 
     pub fn native(&self) -> bool {
-        self.selected == Some(Edition::Japan) && !self.sandbox
+        self.selected == Game::Tenchu2(Edition::Japan) && !self.sandbox
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Option<Event> {
@@ -137,6 +160,8 @@ impl Menu {
             .collapsible(false)
             .resizable(false)
             .default_width(width)
+            .default_height(530.0)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .max_width(width)
             .show(ctx, |ui| {
                 ui.set_width(width);
@@ -144,32 +169,21 @@ impl Menu {
                 egui::ScrollArea::vertical()
                     .max_height((ctx.screen_rect().height() - 100.0).max(160.0))
                     .show(ui, |ui| {
-                        if !self.notice.is_empty() { ui.label(&self.notice); }
+                        #[cfg(target_arch = "wasm32")]
+                        ui.label(
+                            "Use the desktop or Android app to connect additional game discs.",
+                        );
                         #[cfg(not(target_arch = "wasm32"))]
                         {
-                            event = self.manage_discs(ui);
-                            if self.storage.is_some() || event.is_some() { return; }
-                        }
-                        ui.label("Connect Tenchu 2 (Europe or Japan), Return from Darkness (Xbox) or Wrath of Heaven (USA PS2). Choose imported models in F1 → Player model.");
-                        ui.horizontal_wrapped(|ui| {
-                            for (name, path) in &self.discs {
-                                if ui.selectable_label(self.path == *path, name.name()).clicked() {
-                                    self.path.clone_from(path);
-                                    event = Some(Event::Connect);
+                            crate::ui::theme::style(ui);
+                            if self.storage.is_some() {
+                                if !self.notice.is_empty() {
+                                    ui.label(&self.notice);
                                 }
+                                event = self.manage_discs(ui);
+                            } else {
+                                event = self.connect_discs(ui);
                             }
-                        });
-                        ui.horizontal(|ui| {
-                            ui.add(egui::TextEdit::singleline(&mut self.path)
-                                .desired_width((width - 150.0).max(100.0))
-                                .hint_text("ISO, CUE, disc folder or archive path"));
-                            if ui.button("Browse…").clicked() { event = Some(Event::Browse); }
-                            if ui.button("Connect").clicked() { event = Some(Event::Connect); }
-                        });
-                        #[cfg(not(target_arch = "wasm32"))]
-                        {
-                            let connected = self.japanese_disc().is_some();
-                            if let Some(action) = self.darkness.show(ui, connected) { event = Some(Event::Darkness(action)); }
                         }
                     });
             });

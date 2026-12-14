@@ -3,11 +3,9 @@ use tenchu_assets::{Result, darkness::stages};
 
 pub struct Menu {
     pub path: Option<PathBuf>,
-    edition: super::Edition,
-    alternate: Option<(super::Edition, PathBuf)>,
     pub stages: Vec<u8>,
     pub stage: u8,
-    area_count: usize,
+    pub area_count: usize,
     pub area: usize,
     pub native: bool,
     pub hero: usize,
@@ -21,8 +19,6 @@ impl Default for Menu {
     fn default() -> Self {
         Self {
             path: None,
-            edition: Default::default(),
-            alternate: None,
             stages: Vec::new(),
             stage: 0,
             area_count: 0,
@@ -38,7 +34,6 @@ impl Default for Menu {
 }
 
 pub enum Event {
-    Switch(PathBuf),
     Refresh,
     AreaList,
     Play,
@@ -47,12 +42,6 @@ pub enum Event {
 impl Menu {
     pub fn refresh(&mut self) -> Result<()> {
         let path = super::path();
-        self.alternate = [super::Edition::Xbox, super::Edition::Ps2]
-            .into_iter()
-            .find_map(|edition| {
-                let other = edition.remembered()?;
-                (path.as_ref() != Some(&other) && other.exists()).then_some((edition, other))
-            });
         if self.path == path && !self.stages.is_empty() && self.area_count > 0 {
             return Ok(());
         }
@@ -66,7 +55,6 @@ impl Menu {
         };
         let disc = crate::source::open_disc(path)?;
         tenchu_assets::darkness::executable(&disc)?;
-        self.edition = super::Edition::of(&disc);
         self.tracks = tenchu_assets::darkness::music::tracks(&disc)?;
         self.stages = stages::available(&disc);
         if !self.stages.contains(&self.stage) {
@@ -92,48 +80,49 @@ impl Menu {
         Ok(())
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, tenchu2: bool) -> Option<Event> {
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        tenchu2: bool,
+        selected: &impl Fn(usize, &str) -> String,
+    ) -> Option<Event> {
         let mut event = None;
-        ui.separator();
-        if let Some((edition, path)) = &self.alternate
-            && ui.button(format!("Switch to {}", edition.name())).clicked()
-        {
-            return Some(Event::Switch(path.clone()));
-        }
-        if self.path.is_none() {
-            ui.weak("Connect an Xbox RFD or USA PS2 WoH disc for stages and character models.");
-            return None;
-        }
-        ui.strong(format!("{} stages", self.edition.name()));
-        ui.label("Explore individual areas with T1 or T2 controls and guards. Mission scripts stay with the original game.");
-        ui.small("Uses the disc's ground and building collision. Bonus scenery without a matching collision set uses its visible triangles.");
+        ui.label("Stage sandbox · Explore with Tenchu 1 or 2 gameplay.");
+        ui.small("Story events and mission objectives are unavailable. Choose imported models in F1 → Player model.");
         let previous = self.stage;
-        egui::ComboBox::from_id_salt("rfd-stage")
-            .selected_text(super::stages::label(self.stage))
-            .show_ui(ui, |ui| {
-                for &id in &self.stages {
-                    ui.selectable_value(&mut self.stage, id, super::stages::label(id));
-                }
-            });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(4, "Stage"));
+            egui::ComboBox::from_id_salt("rfd-stage")
+                .selected_text(super::stages::label(self.stage))
+                .show_ui(ui, |ui| {
+                    for &id in &self.stages {
+                        ui.selectable_value(&mut self.stage, id, super::stages::label(id));
+                    }
+                });
+        });
         if self.stage != previous {
             self.area_count = 0;
             event = Some(Event::AreaList);
         }
-        egui::ComboBox::from_id_salt("rfd-area")
-            .selected_text(if self.area_count == 0 {
-                String::from("Choose area")
-            } else {
-                format!("Area {} of {}", self.area + 1, self.area_count)
-            })
-            .show_ui(ui, |ui| {
-                for index in 0..self.area_count {
-                    ui.selectable_value(&mut self.area, index, format!("Area {}", index + 1));
-                }
-            });
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.native, false, "Tenchu 1 engine");
+            ui.label(selected(5, "Area"));
+            egui::ComboBox::from_id_salt("rfd-area")
+                .selected_text(if self.area_count == 0 {
+                    String::from("Choose area")
+                } else {
+                    format!("Area {} of {}", self.area + 1, self.area_count)
+                })
+                .show_ui(ui, |ui| {
+                    for index in 0..self.area_count {
+                        ui.selectable_value(&mut self.area, index, format!("Area {}", index + 1));
+                    }
+                });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(13, "Gameplay rules"));
+            ui.selectable_value(&mut self.native, false, "Tenchu 1");
             ui.add_enabled_ui(tenchu2, |ui| {
-                ui.selectable_value(&mut self.native, true, "Tenchu 2 engine");
+                ui.selectable_value(&mut self.native, true, "Tenchu 2");
             });
         });
         if !tenchu2 {
@@ -142,44 +131,57 @@ impl Menu {
         }
         let names = ["Rikimaru", "Ayame", "Tatsumaru"];
         self.hero = self.hero.min(if self.native { 2 } else { 1 });
-        egui::ComboBox::from_id_salt("rfd-hero")
-            .selected_text(names[self.hero])
-            .show_ui(ui, |ui| {
-                for (index, name) in names
-                    .iter()
-                    .enumerate()
-                    .take(if self.native { 3 } else { 2 })
-                {
-                    ui.selectable_value(&mut self.hero, index, *name);
-                }
-            });
-        ui.weak("Choose any imported appearance in the Player model gallery during play.");
-        ui.add(egui::Slider::new(&mut self.guards, 0..=24).text("Sandbox guards"));
-        egui::ComboBox::from_id_salt("rfd-music")
-            .selected_text(
-                self.music
-                    .and_then(|i| {
-                        self.tracks
-                            .get(i)
-                            .map(|t| tenchu_assets::darkness::music::label(i, t))
-                    })
-                    .unwrap_or_else(|| "Music off".into()),
-            )
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.music, None, "Music off");
-                for (i, track) in self.tracks.iter().enumerate() {
-                    ui.selectable_value(
-                        &mut self.music,
-                        Some(i),
-                        tenchu_assets::darkness::music::label(i, track),
-                    );
-                }
-            });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(2, "Character"));
+            egui::ComboBox::from_id_salt("rfd-hero")
+                .selected_text(names[self.hero])
+                .show_ui(ui, |ui| {
+                    for (index, name) in
+                        names
+                            .iter()
+                            .enumerate()
+                            .take(if self.native { 3 } else { 2 })
+                    {
+                        ui.selectable_value(&mut self.hero, index, *name);
+                    }
+                });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(9, "Sandbox guards"));
+            ui.add(egui::Slider::new(&mut self.guards, 0..=24));
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(6, "Music"));
+            egui::ComboBox::from_id_salt("rfd-music")
+                .selected_text(
+                    self.music
+                        .and_then(|i| {
+                            self.tracks
+                                .get(i)
+                                .map(|t| tenchu_assets::darkness::music::label(i, t))
+                        })
+                        .unwrap_or_else(|| "Music off".into()),
+                )
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.music, None, "Music off");
+                    for (i, track) in self.tracks.iter().enumerate() {
+                        ui.selectable_value(
+                            &mut self.music,
+                            Some(i),
+                            tenchu_assets::darkness::music::label(i, track),
+                        );
+                    }
+                });
+        });
+        ui.separator();
         if !self.notice.is_empty() {
             ui.label(&self.notice);
         }
         if ui
-            .add_enabled(self.area_count > 0, egui::Button::new("Play this area"))
+            .add_enabled(
+                self.area_count > 0,
+                egui::Button::new(selected(1, "Play this area")),
+            )
             .clicked()
         {
             event = Some(Event::Play);

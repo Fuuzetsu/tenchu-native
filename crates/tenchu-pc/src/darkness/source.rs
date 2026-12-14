@@ -66,6 +66,22 @@ pub fn active() -> Option<(Edition, PathBuf)> {
     })
 }
 
+pub fn known_discs() -> Vec<(Edition, PathBuf)> {
+    let active = active();
+    [Edition::Xbox, Edition::Ps2]
+        .into_iter()
+        .filter_map(|edition| {
+            if let Some((current, path)) = &active
+                && *current == edition
+            {
+                return Some((edition, path.clone()));
+            }
+            let path = edition.remembered()?;
+            path.exists().then_some((edition, path))
+        })
+        .collect()
+}
+
 pub fn path() -> Option<PathBuf> {
     active().map(|(_, path)| path)
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::tenchu2::menu::Event;
+use crate::tenchu2::menu::{Event, Game as LauncherGame};
 
 fn paint(app: &mut Application, ctx: &egui::Context, events: Vec<egui::Event>) -> egui::FullOutput {
     let mut event = None;
@@ -43,6 +43,7 @@ fn text_rect(output: &egui::FullOutput, label: &str) -> Option<egui::Rect> {
 }
 
 fn click(app: &mut Application, ctx: &egui::Context, label: &str) {
+    paint(app, ctx, Vec::new());
     let output = paint(app, ctx, Vec::new());
     let position = text_rect(&output, label)
         .unwrap_or_else(|| panic!("missing launcher control {label}"))
@@ -65,6 +66,52 @@ fn click(app: &mut Application, ctx: &egui::Context, label: &str) {
 }
 
 #[test]
+fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
+    use tenchu_assets::tenchu2::Edition;
+    for size in [egui::vec2(360.0, 740.0), egui::vec2(1280.0, 900.0)] {
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let mut menu = crate::tenchu2::menu::Menu::default();
+        menu.open = true;
+        menu.discs = [Edition::Europe, Edition::Japan]
+            .map(|edition| (LauncherGame::Tenchu2(edition), String::new()))
+            .into();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let mut output = egui::FullOutput::default();
+        for _ in 0..3 {
+            output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ctx| {
+                    menu.show(ctx);
+                },
+            );
+        }
+        let mut bottom = text_rect(&output, "Browse…").unwrap().bottom();
+        for label in [
+            "Shinobi Gaisen",
+            "Tenchu 2 (Europe)",
+            "Tenchu 2 (Japan)",
+            "Return from Darkness · Xbox",
+            "Wrath of Heaven · PS2 USA",
+            "Back to launcher",
+        ] {
+            let rect =
+                text_rect(&output, label).unwrap_or_else(|| panic!("missing {label} at {size:?}"));
+            assert!(
+                screen.contains_rect(rect) && rect.top() > bottom,
+                "{label} at {rect:?} on {size:?}"
+            );
+            bottom = rect.bottom();
+        }
+        assert!(text_rect(&output, "Not connected").is_some());
+        assert!(text_rect(&output, "Connected").is_some());
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC, TENCHU2_JP_DISC and isolated TENCHU_T2_CONFIG/TENCHU_T2_SAVE; F6 pointer/controller rules, three heroes, equipment and both campaigns' save isolation"]
 fn f6_launches_gaisen_stages_with_native_t2_rules() {
     std::env::var_os("TENCHU_T2_CONFIG").expect("Isolate disc preferences");
@@ -81,7 +128,8 @@ fn f6_launches_gaisen_stages_with_native_t2_rules() {
     let gaisen_save = app.campaign.saved.as_ref().unwrap().encode();
     app.tenchu2.path = disc.to_string_lossy().into_owned();
     app.apply_tenchu2(Event::Connect).unwrap();
-    app.apply_tenchu2(Event::Select(None)).unwrap();
+    app.apply_tenchu2(Event::Select(LauncherGame::Gaisen))
+        .unwrap();
     let ctx = egui::Context::default();
     crate::fonts::install(&ctx);
     for _ in 0..3 {
@@ -301,7 +349,7 @@ fn f6_removes_archive_and_reconnects_without_losing_the_original() {
     click(&mut app, &ctx, "Confirm removal");
     assert!(!extracted.exists());
     assert_eq!(archive.metadata().unwrap().len(), original);
-    assert!(app.tenchu2.maps.is_empty() && app.tenchu2.selected.is_none());
+    assert!(app.tenchu2.maps.is_empty() && app.tenchu2.selected == LauncherGame::Gaisen);
     assert!(app.tenchu2.connected.is_empty() && app.tenchu2.path.is_empty());
     assert!(crate::tenchu2::menu::known_discs().is_empty());
     assert!(crate::tenchu2::menu::disc_path().is_none());
@@ -332,34 +380,56 @@ fn f6_connects_removes_and_plays_the_xbox_disc() {
     let mut app = crate::window::tests::application(Default::default());
     app.campaign.screen = Screen::Launcher;
     app.apply_tenchu2(Event::Open).unwrap();
-    app.tenchu2.path = iso.to_string_lossy().into_owned();
-    app.apply_tenchu2(Event::Connect).unwrap();
-    assert_eq!(crate::darkness::path().as_ref(), Some(&iso));
-    assert!(crate::tenchu2::menu::known_discs().is_empty());
     let ctx = egui::Context::default();
     crate::fonts::install(&ctx);
     for _ in 0..3 {
         paint(&mut app, &ctx, vec![]);
     }
+    app.tenchu2.path = iso.to_string_lossy().into_owned();
+    click(&mut app, &ctx, "Connect");
+    let game = LauncherGame::Stages(crate::darkness::Edition::Xbox);
+    assert_eq!(app.tenchu2.selected, game);
+    assert!(app.tenchu2.path.is_empty());
+    assert_eq!(crate::darkness::path().as_ref(), Some(&iso));
+    assert!(crate::tenchu2::menu::known_discs().is_empty());
     click(&mut app, &ctx, "Manage discs…");
     click(&mut app, &ctx, "Remove…");
     click(&mut app, &ctx, "Confirm removal");
     assert!(crate::darkness::path().is_none());
     assert!(app.tenchu2.darkness.stages.is_empty());
     assert!(iso.is_file());
+    assert_eq!(app.tenchu2.selected, LauncherGame::Gaisen);
+    assert!(app.tenchu2.disc(game).is_none());
     app.apply_tenchu2(Event::Close).unwrap();
     app.apply_tenchu2(Event::Open).unwrap();
     app.tenchu2.path = iso.to_string_lossy().into_owned();
     app.apply_tenchu2(Event::Connect).unwrap();
+    click(&mut app, &ctx, "Back to launcher");
+    assert!(!app.tenchu2.open);
+    app.tenchu2 = Default::default();
+    for _ in 0..3 {
+        paint(&mut app, &ctx, vec![]);
+    }
+    click(&mut app, &ctx, "Shinobi Gaisen");
+    click(&mut app, &ctx, "Return from Darkness");
+    assert_eq!(app.tenchu2.selected, game);
+    assert_eq!(app.campaign.cursor, 7);
+    app.action(Action::Right);
+    assert_eq!(app.tenchu2.selected, LauncherGame::Gaisen);
+    app.action(Action::Left);
+    assert_eq!(app.tenchu2.selected, game);
+    app.action(Action::Down);
+    app.action(Action::Left);
+    app.action(Action::Left);
     let menu = &mut app.tenchu2.darkness;
     assert_eq!(menu.tracks.len(), 65);
     assert!(menu.stages.ends_with(&[29, 30]));
-    menu.stage = 29;
-    menu.area_list().unwrap();
-    menu.area = 1;
+    assert_eq!(menu.stage, 29);
     menu.guards = 0;
-    app.apply_tenchu2(Event::Darkness(crate::darkness::menu::Event::Play))
-        .unwrap();
+    app.action(Action::Down);
+    app.action(Action::Right);
+    assert_eq!(app.tenchu2.darkness.area, 1);
+    click(&mut app, &ctx, "Play this area");
     let scene = app.campaign.game.mission.darkness.as_ref().unwrap();
     assert_eq!((scene.stage, scene.variant), (29, 1));
     assert!(app.campaign.game.mission.enemies.is_empty());
@@ -427,16 +497,24 @@ fn f6_switches_and_removes_resource_discs_independently() {
     for _ in 0..3 {
         paint(&mut app, &ctx, vec![]);
     }
-    click(&mut app, &ctx, "Switch to Wrath of Heaven");
+    click(&mut app, &ctx, "Return from Darkness · Xbox");
+    assert!(!app.tenchu2.open);
+    for _ in 0..3 {
+        paint(&mut app, &ctx, vec![]);
+    }
+    click(&mut app, &ctx, "Return from Darkness");
+    click(&mut app, &ctx, "Wrath of Heaven");
     check(&app, &ps2, 63, "woh/");
     remove(&mut app, &xbox);
     check(&app, &ps2, 63, "woh/");
     assert!(
-        text_rect(
-            &paint(&mut app, &ctx, vec![]),
-            "Switch to Return from Darkness"
-        )
-        .is_none()
+        app.tenchu2
+            .disc(LauncherGame::Stages(crate::darkness::Edition::Xbox))
+            .is_none()
+    );
+    assert_eq!(
+        app.tenchu2.selected,
+        LauncherGame::Stages(crate::darkness::Edition::Ps2)
     );
     connect(&mut app, &xbox);
     remove(&mut app, &xbox);

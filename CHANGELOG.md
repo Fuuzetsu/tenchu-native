@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F6 → Game** now lists connected Return from Darkness and Wrath of
+  Heaven discs alongside Shinobi Gaisen and Tenchu 2. Choose a title to
+  open its stage sandbox directly, with keyboard and controller support.
+- **Connect another disc…** puts **Browse…** first and shows which games
+  are supported, connected and selected. Opening the window or trying a
+  different path keeps the current game available.
+
 ## 0.53.1 — 2026-12-13
 
 - Mixing fighting stances and attacks now preserves the attack's original

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.55.0 — 2026-12-14
+
 - **Return from Darkness** and **Wrath of Heaven** now load neighboring
   areas together in one stage. **F6 → Starting point** also lets you
   enter sections reached by scripted transitions in the original game.

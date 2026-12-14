@@ -1,5 +1,5 @@
 use super::{
-    stages::{Stage, Triangle, Vertex},
+    stages::{Layer, Stage, Triangle, Vertex},
     texture::Image,
 };
 use crate::{
@@ -26,11 +26,36 @@ pub struct Chunk {
 }
 
 impl Scene {
+    const ARENA: u32 = u32::MAX;
+
     pub fn new(stage: &Stage, region: usize) -> Result<Self> {
         let region = stage.regions.get(region).ok_or("Missing stage region")?;
+        Self::build(stage, region.variant, &region.layers)
+    }
+
+    pub fn arena(stage: &Stage) -> Result<Self> {
+        let mut layers = Vec::new();
+        let mut used = std::collections::BTreeSet::new();
+        // Geometry is already in shared stage coordinates. Draw slots are
+        // streaming destinations, so distinct meshes can reuse a slot.
+        for region in &stage.regions {
+            let mesh = region.variant;
+            if (stage.id, mesh) == (0, 14) {
+                // Tesshu's event-only room replaces the normal scenery.
+                continue;
+            }
+            if matches!(stage.id, 4 | 5 | 10) && !used.insert(mesh) {
+                continue;
+            }
+            layers.extend_from_slice(&region.layers);
+        }
+        Self::build(stage, Self::ARENA, &layers)
+    }
+
+    fn build(stage: &Stage, variant: u32, layers: &[Layer]) -> Result<Self> {
         let mut out = Self {
             stage: stage.id,
-            variant: region.variant,
+            variant,
             chunks: Vec::new(),
             textures: Vec::new(),
             texture_names: Vec::new(),
@@ -43,7 +68,8 @@ impl Scene {
             mesh_collision: false,
         };
         let mut chunks = BTreeMap::<[i16; 3], Vec<Triangle>>::new();
-        for layer in &region.layers {
+        let mut shared = std::collections::HashMap::new();
+        for layer in layers {
             let area = &stage.areas[layer.area];
             let base = out.textures.len();
             out.textures.extend(area.textures.iter().cloned());
@@ -58,6 +84,16 @@ impl Scene {
                     )
                 {
                     continue;
+                }
+                // Neighboring meshes repeat faces along their common edge.
+                // Preserve intentional passes in the same model.
+                if variant == Self::ARENA && stage.regions.len() > 1 {
+                    let mut key = triangle.vertices.map(|v| v.position.map(f32::to_bits));
+                    let first = (0..3).min_by_key(|&i| key[i]).unwrap();
+                    key.rotate_left(first);
+                    if *shared.entry(key).or_insert(layer.area) != layer.area {
+                        continue;
+                    }
                 }
                 let mut pending = vec![triangle.clone()];
                 while let Some(mut triangle) = pending.pop() {
@@ -159,8 +195,10 @@ impl Scene {
                         })
                     }));
                     geometry.faces.push(Face {
-                        mode: 0,
-                        flags: 0,
+                        // The host mesh carries baked vertex colors and no normals.
+                        // The separate scene pack supplies its full textures.
+                        mode: 0x30,
+                        flags: 1,
                         corners: triangle
                             .vertices
                             .iter()
@@ -185,5 +223,62 @@ impl Scene {
                 }
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::darkness::stages::{Area, Region};
+
+    #[test]
+    fn arena_keeps_neighboring_geometry_and_remaps_textures_across_a_shared_edge() {
+        let triangle = |x: f32| Triangle {
+            vertices: [[x, 0., 0.], [x + 50., 0., 0.], [x, 0., 50.]].map(|position| Vertex {
+                position,
+                uv: [0.; 2],
+                color: [128; 3],
+            }),
+            texture: 0,
+            translucent: false,
+        };
+        let area = |name: &str, triangles| Area {
+            offset: 0,
+            triangles,
+            textures: vec![Image {
+                size: [1, 1],
+                rgba: vec![255; 4],
+            }],
+            texture_names: vec![name.into()],
+        };
+        let mut shared = triangle(0.);
+        shared.vertices.rotate_left(2);
+        let stage = Stage {
+            id: 4,
+            areas: vec![
+                area("west", vec![triangle(-2500.), triangle(0.)]),
+                area("east", vec![shared, triangle(2500.)]),
+                area("alternate", vec![triangle(5000.)]),
+            ],
+            regions: [0, 1, 1]
+                .into_iter()
+                .enumerate()
+                .map(|(area, variant)| Region {
+                    variant,
+                    layers: vec![Layer { area, kind: 0 }],
+                })
+                .collect(),
+        };
+        let scene = Scene::arena(&stage).unwrap();
+        assert_eq!(scene.bounds, [-2500., 0., 2550., 50.]);
+        assert_eq!(scene.texture_names, ["west", "east"]);
+        let textures: Vec<_> = scene
+            .chunks
+            .iter()
+            .flat_map(|c| &c.triangles)
+            .map(|t| t.texture)
+            .collect();
+        assert_eq!(textures, [0, 0, 1]);
+        assert_eq!(Scene::new(&stage, 2).unwrap().texture_names, ["alternate"]);
     }
 }

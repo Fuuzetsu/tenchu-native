@@ -3,6 +3,7 @@ use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 mod archive;
 pub mod characters;
 pub mod collision;
+pub mod layout;
 pub mod motions;
 pub mod music;
 pub mod scene;

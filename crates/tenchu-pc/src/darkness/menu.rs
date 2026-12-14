@@ -1,12 +1,17 @@
 use std::path::PathBuf;
-use tenchu_assets::{Result, darkness::stages};
+use tenchu_assets::{
+    Result,
+    darkness::{
+        layout::{self, Selection},
+        stages,
+    },
+};
+use tenchu_core::ai::Difficulty;
 
 pub struct Menu {
     pub path: Option<PathBuf>,
     pub stages: Vec<u8>,
-    pub stage: u8,
-    pub area_count: usize,
-    pub area: usize,
+    pub choice: Selection,
     pub native: bool,
     pub hero: usize,
     pub guards: usize,
@@ -20,12 +25,10 @@ impl Default for Menu {
         Self {
             path: None,
             stages: Vec::new(),
-            stage: 0,
-            area_count: 0,
-            area: 0,
+            choice: Selection::default(),
             native: false,
             hero: 0,
-            guards: 8,
+            guards: 32,
             tracks: Vec::new(),
             music: None,
             notice: String::new(),
@@ -35,20 +38,18 @@ impl Default for Menu {
 
 pub enum Event {
     Refresh,
-    AreaList,
     Play,
 }
 
 impl Menu {
     pub fn refresh(&mut self) -> Result<()> {
         let path = super::path();
-        if self.path == path && !self.stages.is_empty() && self.area_count > 0 {
+        if self.path == path && !self.stages.is_empty() {
             return Ok(());
         }
         self.path = path;
         self.music = None;
         self.stages.clear();
-        self.area_count = 0;
         self.tracks.clear();
         let Some(path) = &self.path else {
             return Ok(());
@@ -57,67 +58,94 @@ impl Menu {
         tenchu_assets::darkness::executable(&disc)?;
         self.tracks = tenchu_assets::darkness::music::tracks(&disc)?;
         self.stages = stages::available(&disc);
-        if !self.stages.contains(&self.stage) {
-            self.stage = self
+        if !self.stages.contains(&self.choice.stage) {
+            self.choice.stage = self
                 .stages
                 .first()
                 .copied()
                 .ok_or("No stages found on the resource disc")?;
         }
-        self.area_list()
+        self.reset_stage();
+        Ok(())
     }
 
-    pub fn area_list(&mut self) -> Result<()> {
-        self.area_count = 0;
-        self.area = 0;
-        let disc = crate::source::open_disc(
-            self.path
-                .as_ref()
-                .ok_or("Connect Return from Darkness or Wrath of Heaven first")?,
-        )?;
-        self.area_count = stages::catalogue(&disc, self.stage)?.len();
+    pub fn reset_stage(&mut self) {
+        self.choice.layout = 0;
+        self.reset_start();
+    }
+
+    pub fn reset_start(&mut self) {
+        self.choice.entry = 0;
+        self.choice.route = usize::from(self.hero == 1 && layout::routes(self.choice.stage) > 1);
         self.notice.clear();
-        Ok(())
+    }
+
+    pub fn rows(&self) -> Vec<usize> {
+        let stage = self.choice.stage;
+        let mut rows = vec![7, 4];
+        if layout::entry_count(stage) > 1 {
+            rows.push(5);
+        }
+        rows.extend([13, 2]);
+        if layout::routes(stage) > 1 {
+            rows.push(18);
+        }
+        if layout::layout_count(stage) > 1 {
+            rows.push(19);
+        }
+        rows.extend([3, 9, 6, 1, 8]);
+        rows
     }
 
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
         tenchu2: bool,
+        difficulty: &mut Difficulty,
         selected: &impl Fn(usize, &str) -> String,
     ) -> Option<Event> {
         let mut event = None;
-        ui.label("Stage sandbox · Explore with Tenchu 1 or 2 gameplay.");
-        ui.small("Story events and mission objectives are unavailable. Choose imported models in F1 → Player model.");
-        let previous = self.stage;
+        ui.label("Stage sandbox · Neighboring areas load together.");
+        ui.small(
+            "Story events and objectives are unavailable. Choose models in F1 → Player model.",
+        );
+        let previous = self.choice.stage;
         ui.horizontal_wrapped(|ui| {
             ui.label(selected(4, "Stage"));
             egui::ComboBox::from_id_salt("rfd-stage")
-                .selected_text(super::stages::label(self.stage))
+                .selected_text(super::stages::label(self.choice.stage))
                 .show_ui(ui, |ui| {
                     for &id in &self.stages {
-                        ui.selectable_value(&mut self.stage, id, super::stages::label(id));
+                        ui.selectable_value(&mut self.choice.stage, id, super::stages::label(id));
                     }
                 });
         });
-        if self.stage != previous {
-            self.area_count = 0;
-            event = Some(Event::AreaList);
+        if self.choice.stage != previous {
+            self.reset_stage();
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.label(selected(5, "Area"));
-            egui::ComboBox::from_id_salt("rfd-area")
-                .selected_text(if self.area_count == 0 {
-                    String::from("Choose area")
+        let stage = self.choice.stage;
+        let count = layout::entry_count(stage);
+        if count > 1 {
+            let label = |i| {
+                if i == 0 {
+                    "Stage start".to_owned()
                 } else {
-                    format!("Area {} of {}", self.area + 1, self.area_count)
-                })
-                .show_ui(ui, |ui| {
-                    for index in 0..self.area_count {
-                        ui.selectable_value(&mut self.area, index, format!("Area {}", index + 1));
-                    }
-                });
-        });
+                    format!("Arrival {i}")
+                }
+            };
+            ui.horizontal_wrapped(|ui| {
+                ui.label(selected(5, "Starting point"));
+                egui::ComboBox::from_id_salt("rfd-entry")
+                    .selected_text(label(self.choice.entry))
+                    .show_ui(ui, |ui| {
+                        for i in 0..count {
+                            ui.selectable_value(&mut self.choice.entry, i, label(i));
+                        }
+                    });
+            });
+            ui.small("Choose an arrival to start beyond a scripted transition.");
+        }
+        let previous_hero = self.hero;
         ui.horizontal_wrapped(|ui| {
             ui.label(selected(13, "Gameplay rules"));
             ui.selectable_value(&mut self.native, false, "Tenchu 1");
@@ -146,10 +174,62 @@ impl Menu {
                     }
                 });
         });
+        if previous_hero != self.hero {
+            self.reset_start();
+        }
+        if layout::routes(stage) > 1 {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(selected(18, "Stage route"));
+                for (i, name) in ["Rikimaru", "Ayame", "Tesshu"]
+                    .iter()
+                    .enumerate()
+                    .take(layout::routes(stage))
+                {
+                    if ui
+                        .selectable_value(&mut self.choice.route, i, *name)
+                        .changed()
+                    {
+                        self.choice.entry = 0;
+                    }
+                }
+            });
+            ui.small("The route sets starting positions independently of your character.");
+        }
+        if let Some(setups) = layout::bonus_setups(stage) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(selected(19, "Stage setup"));
+                for (i, id) in setups.into_iter().enumerate() {
+                    ui.selectable_value(&mut self.choice.layout, i, format!("ST{id}"));
+                }
+            });
+            ui.small("These stages share a map. Each has its own starting positions.");
+        } else if layout::story(stage) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(selected(19, "Guard layout"));
+                for i in 0..3 {
+                    ui.selectable_value(&mut self.choice.layout, i, (i + 1).to_string());
+                }
+            });
+        }
         ui.horizontal_wrapped(|ui| {
-            ui.label(selected(9, "Sandbox guards"));
-            ui.add(egui::Slider::new(&mut self.guards, 0..=24));
+            ui.label(selected(3, "Difficulty"));
+            for d in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+                ui.selectable_value(difficulty, d, format!("{d:?}"));
+            }
         });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(selected(9, "Guard limit"));
+            ui.add(
+                egui::Slider::new(&mut self.guards, 0..=32).custom_formatter(|n, _| {
+                    match n as usize {
+                        0 => "Off".to_owned(),
+                        32 => "All".to_owned(),
+                        count => count.to_string(),
+                    }
+                }),
+            );
+        });
+        ui.small("Guards use starting positions from the disc. Some stages have none.");
         ui.horizontal_wrapped(|ui| {
             ui.label(selected(6, "Music"));
             egui::ComboBox::from_id_salt("rfd-music")
@@ -179,14 +259,14 @@ impl Menu {
         }
         if ui
             .add_enabled(
-                self.area_count > 0,
-                egui::Button::new(selected(1, "Play this area")),
+                !self.stages.is_empty(),
+                egui::Button::new(selected(1, "Play stage")),
             )
             .clicked()
         {
             event = Some(Event::Play);
         }
-        if self.area_count == 0 && ui.button("Retry disc connection").clicked() {
+        if self.stages.is_empty() && ui.button("Retry disc connection").clicked() {
             event = Some(Event::Refresh);
         }
         event

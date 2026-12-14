@@ -1,17 +1,78 @@
 use super::*;
+use tenchu_assets::darkness::layout::{self, Selection};
 
 #[test]
-#[ignore = "requires TENCHU_DISC and a resource disc; validates every selectable region has a safe spawn"]
-fn darkness_all_region_spawns() {
+#[ignore = "requires a resource disc; checks all route, layout and difficulty banks"]
+fn darkness_guard_layouts() {
+    let path = crate::darkness::path().unwrap();
+    let disc = crate::source::open_disc(&path).unwrap();
+    let mut banks = 0;
+    for stage in tenchu_assets::darkness::stages::available(&disc) {
+        if !layout::story(stage) {
+            continue;
+        }
+        for route in 0..layout::routes(stage) {
+            for layout in 0..3 {
+                let choice = Selection {
+                    stage,
+                    route,
+                    layout,
+                    entry: 0,
+                };
+                let mut counts = [0; 3];
+                for (difficulty, count) in counts.iter_mut().enumerate() {
+                    let spawns = layout::load(&disc, choice, difficulty as u8).unwrap();
+                    *count = spawns.guards.len();
+                    assert!((1..=32).contains(count));
+                }
+                if (stage, route) == (0, 0) {
+                    assert_eq!(counts, [[20, 20, 21], [15, 15, 15], [13, 13, 13]][layout]);
+                }
+                banks += 1;
+            }
+        }
+    }
+    assert_eq!(banks, if disc.is_xbox() { 96 } else { 78 });
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC and a resource disc; validates every stage start and relocated arrival on both host collision systems"]
+fn darkness_all_stage_spawns() {
     let path = crate::darkness::path().unwrap();
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc = crate::source::open_disc(&path).unwrap();
     let mut failures = Vec::new();
     for id in tenchu_assets::darkness::stages::available(&disc) {
-        let stage = tenchu_assets::darkness::stages::load(&disc, id).unwrap();
-        for region in 0..stage.regions.len() {
-            match stages::prepare(&path, id, region, 8, &assets, Default::default()) {
+        let starts = (0..layout::routes(id)).map(|route| (route, 0, 0));
+        let arrivals = (1..layout::entry_count(id)).map(|entry| (0, entry, 0));
+        let alternate = layout::bonus_setups(id).map(|_| (0, 0, 1));
+        for (route, entry, layout) in starts.chain(arrivals).chain(alternate) {
+            let choice = Selection {
+                stage: id,
+                route,
+                entry,
+                layout,
+            };
+            match stages::prepare(&path, choice, 32, &assets, Default::default()) {
                 Ok(mission) => {
+                    assert!(!mission.darkness.as_ref().unwrap().mesh_collision);
+                    if (id, route, entry) == (0, 0, 0) {
+                        assert_eq!(mission.stage.start, [4300, -15000, -116300]);
+                        assert_eq!(mission.enemies.len(), 20);
+                        let first = &mission.enemies[0];
+                        let last = mission.enemies.last().unwrap();
+                        assert_eq!(
+                            (first.position, first.facing),
+                            ([15800, -15000, -108100], 2048)
+                        );
+                        assert_eq!(
+                            (last.position, last.facing),
+                            ([138000, -4000, -69700], 1024)
+                        );
+                    }
+                    if matches!(id, 10 | 12..=15) && layout == 0 {
+                        assert!(!mission.enemies.is_empty(), "STG{id} has no guards");
+                    }
                     let native =
                         tenchu_assets::tenchu2::collision::Collision::from_gaisen(&mission.terrain)
                             .unwrap();
@@ -26,15 +87,15 @@ fn darkness_all_region_spawns() {
                     assert_eq!(
                         floor,
                         Some(mission.stage.start[1]),
-                        "T2 {id}/{region} spawn floor differs"
+                        "T2 {id}/{route}/{entry}/{layout} spawn floor differs"
                     );
                     eprintln!(
-                        "{id}/{region}: {:?}, {} guards",
+                        "{id}/{route}/{entry}/{layout}: {:?}, {} guards",
                         mission.stage.start,
                         mission.enemies.len()
                     );
                 }
-                Err(error) => failures.push(format!("{id}/{region}: {error}")),
+                Err(error) => failures.push(format!("{id}/{route}/{entry}/{layout}: {error}")),
             }
         }
     }
@@ -61,8 +122,17 @@ fn darkness_stage_sandboxes() {
     }
     for stage in ids {
         let options = crate::session::Options::default();
-        let mission = stages::prepare(&path, stage, 0, 8, &assets, options)
-            .unwrap_or_else(|e| panic!("stage {stage}: {e}"));
+        let mission = stages::prepare(
+            &path,
+            Selection {
+                stage,
+                ..Default::default()
+            },
+            32,
+            &assets,
+            options,
+        )
+        .unwrap_or_else(|e| panic!("stage {stage}: {e}"));
         let mut game = tenchu_core::game::Game::new(
             mission.as_ref().clone(),
             &tenchu_assets::executable::Executable::new(&assets.executable).unwrap(),
@@ -71,8 +141,20 @@ fn darkness_stage_sandboxes() {
         )
         .unwrap();
         let position = game.player().position;
+        assert_eq!(position.to_array(), mission.stage.start);
+        assert_eq!(game.roster.order.len(), mission.enemies.len() + 1);
+        for (&id, spawn) in game.roster.order[1..].iter().zip(&mission.enemies) {
+            let actor = game.roster.get(id);
+            assert_eq!(
+                actor.position.to_array(),
+                spawn.position,
+                "T1 stage {stage}, guard {id}"
+            );
+            assert_eq!(actor.rotation[1], spawn.facing);
+        }
         for _ in 0..60 {
-            game.step(0).unwrap();
+            game.step(0)
+                .unwrap_or_else(|e| panic!("stage {stage}: {e}"));
         }
         assert_eq!(
             game.player().position.y,

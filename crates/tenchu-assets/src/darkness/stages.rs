@@ -295,6 +295,7 @@ fn regions(data: &[u8], models: &[usize]) -> Result<Vec<Region>> {
     let mut next = 0;
     while next < models.len() {
         let mut layers = Vec::new();
+        let mut variant = 0;
         for size in [32, 64] {
             let Some(at) = models[next].checked_sub(size) else {
                 continue;
@@ -306,6 +307,7 @@ fn regions(data: &[u8], models: &[usize]) -> Result<Vec<Region>> {
             {
                 continue;
             }
+            variant = u32::from(data[at + 13]);
             for i in 0..count {
                 let offset = u32_le(data, at + 8 + i * 8)? as usize;
                 if at.checked_add(offset) != Some(models[next + i]) {
@@ -322,10 +324,7 @@ fn regions(data: &[u8], models: &[usize]) -> Result<Vec<Region>> {
             return Err("Missing RFD scenery group".into());
         }
         next += layers.len();
-        regions.push(Region {
-            variant: regions.len() as u32,
-            layers,
-        });
+        regions.push(Region { variant, layers });
     }
     Ok(regions)
 }

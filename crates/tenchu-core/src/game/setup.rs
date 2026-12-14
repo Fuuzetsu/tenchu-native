@@ -103,6 +103,13 @@ pub(super) fn construct(
         let id = roster.spawn(spawn.kind, spawn.position.into(), 0, ctx)?;
         let actor = roster.get_mut(id);
         actor.rotation[1] = spawn.facing;
+        if ctx.mission.darkness.is_some() {
+            // Imported placements already have a verified floor. The normal
+            // step-down probe can pick a different level on stacked scenery.
+            actor.position = spawn.position.into();
+            ctx.scene.update(actor.root_model, actor.root(ctx.math));
+            actor.initialize_rendered(ctx.scene, ctx.math);
+        }
         actor.attribute |= ATTR_SUSPEND;
         actor.target = Some(player_model);
         ctx.scene.models[actor.parts[0]].attribute &= !COLLIDE;

@@ -424,14 +424,17 @@ fn f6_connects_removes_and_plays_the_xbox_disc() {
     let menu = &mut app.tenchu2.darkness;
     assert_eq!(menu.tracks.len(), 65);
     assert!(menu.stages.ends_with(&[29, 30]));
-    assert_eq!(menu.stage, 29);
+    assert_eq!(menu.choice.stage, 29);
     menu.guards = 0;
     app.action(Action::Down);
     app.action(Action::Right);
-    assert_eq!(app.tenchu2.darkness.area, 1);
-    click(&mut app, &ctx, "Play this area");
+    assert_eq!(app.tenchu2.darkness.choice.entry, 1);
+    click(&mut app, &ctx, "Play stage");
     let scene = app.campaign.game.mission.darkness.as_ref().unwrap();
-    assert_eq!((scene.stage, scene.variant), (29, 1));
+    assert_eq!(scene.stage, 29);
+    assert!(scene.bounds[0] < 0.0 && scene.bounds[2] > 15000.0);
+    let [x, _, z] = app.campaign.game.mission.stage.start;
+    assert_eq!([x, z], [37980, -51380]);
     assert!(app.campaign.game.mission.enemies.is_empty());
 }
 

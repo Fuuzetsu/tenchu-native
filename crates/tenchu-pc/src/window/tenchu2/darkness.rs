@@ -6,7 +6,6 @@ impl Application {
         let menu = &mut self.tenchu2.darkness;
         match action {
             Event::Refresh => menu.refresh(),
-            Event::AreaList => menu.area_list(),
             Event::Play => {
                 let path = menu
                     .path
@@ -20,8 +19,7 @@ impl Application {
                 };
                 let mission = crate::darkness::stages::prepare(
                     &path,
-                    menu.stage,
-                    menu.area,
+                    menu.choice,
                     menu.guards,
                     &self.assets,
                     options,

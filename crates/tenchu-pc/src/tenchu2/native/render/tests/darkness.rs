@@ -12,18 +12,34 @@ fn darkness_stages_on_native_heroes() {
     if let Some(output) = &output {
         std::fs::create_dir_all(output).unwrap();
     }
-    let mut stages = vec![(0, 0), (1, 0), (2, 0)];
-    if crate::source::open_disc(&path).unwrap().is_xbox() {
-        stages.extend([(0, 29), (1, 30)]);
-    }
+    let resource = crate::source::open_disc(&path).unwrap();
+    let stages = tenchu_assets::darkness::stages::available(&resource)
+        .into_iter()
+        .map(|stage| (usize::from(stage == 30), stage))
+        .chain([(1, 0), (2, 0)]);
     for (hero, stage) in stages {
         let options = crate::session::Options {
             character: i16::from(hero == 1),
             ..Default::default()
         };
-        let mission =
-            crate::darkness::stages::prepare(&path, stage, 0, 8, &assets, options).unwrap();
+        let mission = crate::darkness::stages::prepare(
+            &path,
+            tenchu_assets::darkness::layout::Selection {
+                stage,
+                route: usize::from(hero == 1),
+                ..Default::default()
+            },
+            32,
+            &assets,
+            options,
+        )
+        .unwrap();
         let floor = mission.stage.start[1];
+        let guards = mission
+            .enemies
+            .iter()
+            .map(|guard| guard.position)
+            .collect::<Vec<_>>();
         let source = crate::tenchu2::native::gaisen::Source::open(
             &t1,
             0,
@@ -46,14 +62,29 @@ fn darkness_stages_on_native_heroes() {
                 0,
             )
             .unwrap();
+        let positions = session
+            .world
+            .actors
+            .iter()
+            .skip(1)
+            .map(|a| a.actor.position.to_array())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            positions, guards,
+            "T2 changed guard starts on stage {stage}"
+        );
         for _ in 0..60 {
-            session.step(0).unwrap();
+            session
+                .step(0)
+                .unwrap_or_else(|e| panic!("stage {stage}: {e}"));
         }
         assert_eq!(
             session.world.actors[session.world.player].actor.position.y, floor,
             "hero {hero} lost the starting floor in stage {stage}"
         );
-        assert!(session.world.actors.len() > 1);
+        if !matches!(stage, 0 | 29 | 30) {
+            continue;
+        }
         if let Some(output) = &output {
             let graphics = Graphics {
                 fog: false,

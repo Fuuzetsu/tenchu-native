@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** and **Wrath of Heaven** now load neighboring
+  areas together in one stage. **F6 → Starting point** also lets you
+  enter sections reached by scripted transitions in the original game.
+- The stage sandbox uses player starts and guard positions from your
+  disc. Choose a **Stage route**, **Guard layout** and **Difficulty**
+  where available. STG10 through STG15 also offer their alternate
+  **Stage setup**. Set **Guard limit** to **Off** to explore alone.
+- Fixed a Tenchu 1 error when the camera came close to imported scenery
+  on stages including STG16 and ST29.
+
 ## 0.54.0 — 2026-12-14
 
 - **F6 → Game** now lists connected Return from Darkness and Wrath of

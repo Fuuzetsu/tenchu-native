@@ -48,7 +48,7 @@ impl Menu {
         };
         #[cfg(not(target_arch = "wasm32"))]
         let rows: &[usize] = if matches!(self.selected, Game::Stages(_)) {
-            &[7, 4, 5, 13, 2, 9, 6, 1, 8]
+            &self.darkness.rows()
         } else {
             rows
         };
@@ -83,19 +83,23 @@ impl Menu {
                         let menu = &mut self.darkness;
                         let event = match row {
                             4 if !menu.stages.is_empty() => {
-                                menu.stage = cycle(&menu.stages, &menu.stage, delta);
-                                Some(Stage::AreaList)
+                                menu.choice.stage = cycle(&menu.stages, &menu.choice.stage, delta);
+                                menu.reset_stage();
+                                None
                             }
-                            5 if menu.area_count > 0 => {
-                                menu.area = (menu.area as i32 + delta)
-                                    .rem_euclid(menu.area_count as i32)
+                            5 => {
+                                menu.choice.entry = (menu.choice.entry as i32 + delta)
+                                    .rem_euclid(tenchu_assets::darkness::layout::entry_count(
+                                        menu.choice.stage,
+                                    ) as i32)
                                     as usize;
                                 None
                             }
                             13 if jp => {
                                 menu.native = !menu.native;
-                                if !menu.native {
-                                    menu.hero = menu.hero.min(1);
+                                if !menu.native && menu.hero == 2 {
+                                    menu.hero = 1;
+                                    menu.reset_start();
                                 }
                                 None
                             }
@@ -105,10 +109,36 @@ impl Menu {
                                 } else {
                                     2
                                 }) as usize;
+                                menu.reset_start();
+                                None
+                            }
+                            18 => {
+                                menu.choice.route = (menu.choice.route as i32 + delta)
+                                    .rem_euclid(tenchu_assets::darkness::layout::routes(
+                                        menu.choice.stage,
+                                    ) as i32)
+                                    as usize;
+                                menu.choice.entry = 0;
+                                None
+                            }
+                            19 => {
+                                menu.choice.layout = (menu.choice.layout as i32 + delta)
+                                    .rem_euclid(tenchu_assets::darkness::layout::layout_count(
+                                        menu.choice.stage,
+                                    ) as i32)
+                                    as usize;
+                                None
+                            }
+                            3 => {
+                                campaign.options.difficulty = cycle(
+                                    &[Difficulty::Easy, Difficulty::Normal, Difficulty::Hard],
+                                    &campaign.options.difficulty,
+                                    delta,
+                                );
                                 None
                             }
                             9 => {
-                                menu.guards = (menu.guards as i32 + delta).clamp(0, 24) as usize;
+                                menu.guards = (menu.guards as i32 + delta).clamp(0, 32) as usize;
                                 None
                             }
                             6 => {
@@ -119,7 +149,7 @@ impl Menu {
                                 None
                             }
                             1 if matches!(action, Action::Confirm | Action::Start)
-                                && menu.area_count > 0 =>
+                                && !menu.stages.is_empty() =>
                             {
                                 Some(Stage::Play)
                             }
@@ -258,7 +288,7 @@ impl Menu {
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Game::Stages(_) = self.selected {
                         let jp = self.japanese_disc().is_some();
-                        if let Some(action) = self.darkness.show(ui, jp, &selected) {
+                        if let Some(action) = self.darkness.show(ui, jp, &mut options.difficulty, &selected) {
                             event = Some(Event::Darkness(action));
                         }
                         if ui.button(selected(8, "Connect another disc…")).clicked() { event = Some(Event::Open); }

@@ -65,19 +65,35 @@ skill progression and special attacks are outside this import.
 ## Explore a stage
 
 Open **F6 → Game** and select **Return from Darkness** or **Wrath of Heaven**.
-Choose a stage, area, engine, hero and guard count, then **Play this area**.
-Look for **ST29** and **ST30** for the Xbox-exclusive scenery.
+Choose a stage and select **Play stage**. **ST29** and **ST30** are the
+two Xbox-exclusive stages. **Gameplay rules** chooses the host engine.
+T1 offers Rikimaru and Ayame. T2 adds Tatsumaru.
 
-T1 offers Rikimaru and Ayame. T2 adds Tatsumaru. Up to 24 host guards can
-spawn where space permits. Set the count to zero to explore alone.
-The game uses the disc's ground and building data for collision. Sections
-without suitable collision use the visible mesh. To restore a file
-savestate, open the same engine and area first.
+The original games stream scenery as you move. The sandbox loads neighboring
+pieces together in their original positions, with one collision map for the
+stage. Leave **Starting point** at **Stage start** for the normal entrance.
+Some sections rely on scripted doors or a fade and relocation in the original
+game. Where available, **Arrival 1**, **Arrival 2** and the other destinations
+start you at those points in the same stage.
 
-These areas are individual sandboxes. Choose another area in F6 to move
-between them. They carry no campaign progress. The host engine supplies the
-guards and AI. Original mission objectives, scripted doors, moving props,
-water rules, cutscenes and area transitions are outside the sandbox.
+- **Stage route** chooses the original character's starting position and
+  enemy placement tables independently of the hero you control. Available
+  routes vary by stage.
+- **Stage setup** appears on STG10 through STG15. These maps also serve
+  ST20 through ST25. Select either setup to use its player and guard starts.
+  STG10 and STG12 default to ST20 and ST22 because those setups have
+  usable guard positions.
+- **Guard layout** selects one of the three story layouts from the disc.
+  **Difficulty** also affects which guards appear.
+- **Guard limit** defaults to **All**. Lower it to use fewer guards, or set
+  it to **Off** to explore alone. Guards keep their disc positions and
+  facing. Starts without a nearby floor are skipped. Some extra maps have
+  no usable guard starts.
+
+To restore a file savestate, open the same engine and stage first. These
+sandboxes carry no campaign progress. The host engine supplies guard models
+and AI. Original patrol scripts, event spawns, mission objectives, moving
+props, water rules, cutscenes and scripted transitions are outside the sandbox.
 
 ## Music, effects and voices
 

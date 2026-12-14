@@ -80,7 +80,8 @@ No code or media was copied from sibling repositories.
   ST30 segments come from G.CON with T.CON textures. BOH offsets and lengths
   are from DEFAULT.XBE at file offsets `0x499490` and `0x499510`. BGH ground
   grids, including ST16's shared ST00 grid, were checked on the same disc.
-  Spawn selection, collision adaptation and guards belong to the host sandbox.
+  The host engines handle collision queries and guard behavior. See the
+  stage and placement notes below for starting positions.
 - E.CON and S.CON pair MLP prefixes with MLS tails. The S.CON soundtrack
   uses fixed-size ASF packets. The game passes their WMAv2 payloads to
   [oxideav-wma](https://github.com/OxideAV/oxideav-wma) through oxideav-core.
@@ -5648,3 +5649,39 @@ and adds that difference to the actor's facing. The mixer uses the attack
 source's own stance for that subtraction and the selected stance for the
 new pose. Compared the transition and key layout against the simulator
 and viewer references above. No motion data is bundled.
+
+### Return from Darkness and Wrath of Heaven stages (2026-12-14)
+
+Compared the user's Xbox game partition and USA PS2 ISO with
+`tenchu-3-decomp` at `6591254`. The reference files are
+`src/stage/initial_areas.cpp`, `area_tables.cpp`, `replacements.cpp`,
+`bonus_areas.cpp`, `map_tables.cpp`, `enemy_data.cpp`, `enemy_placements.cpp`,
+`enemy_update.cpp`, `include/enemy_data.h` and the disc checks in
+`tools/check_areas.py` and `tools/check_disc.py`. No sibling source or
+disc data is bundled.
+
+- Checked the Xbox player loader at `0x29fd30` in the supplied DEFAULT.XBE.
+  It indexes starts by stage and actor at `0x4d9320`, with ST29 and ST30
+  following the ten story stages. Extra maps use `0x4d9560`. The fourth
+  component of each vector is the facing angle in radians. Compared the
+  corresponding USA PS2 tables at `0x41ecc0` and `0x41eea0` and the
+  separate relocation records for both builds.
+- The stage paths and BOH collision offsets pair ST10–15 with ST20–25
+  respectively. Checked the second set of fixed enemy records against
+  the corresponding USA PS2 executable. ST21 is an encounter with no
+  regular guards. ST12's records do not land on this map's floors.
+  ST20 and ST22 are the default setups for STG10 and STG12 so the
+  player and guards start on the same map. The standalone STG18 file
+  remains available as extra scenery.
+- The Xbox block tables at `0x4a6248` and `0x4a6518` and the PS2 table at
+  `0x3afa50` index ARC/EN_SDATA.BIN by character, guard layout and stage.
+  Checked all 96 Xbox and 78 PS2 block lengths. The executable supplies
+  fixed placements on some additional stages. Host guards use the original
+  X/Z, heading and difficulty mask. The host floor query resolves Y.
+  Enemy command scripts, actor identities and event spawns are outside
+  this sandbox.
+- The Xbox mesh index in the SMP layer header and the PS2 geometry table
+  identify stage pieces. The sandbox holds adjacent scenery together in
+  world coordinates. The retail engine streams pieces into shared slots.
+  Arrival points let players enter sections normally reached through
+  scripted transitions.

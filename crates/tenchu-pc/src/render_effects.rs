@@ -823,6 +823,7 @@ pub(crate) fn build_presented_with_stage(
             });
         }
     }
+    let regional = models.and_then(|models| models.hud.as_ref());
     for sprite in game
         .items
         .sprites
@@ -830,6 +831,7 @@ pub(crate) fn build_presented_with_stage(
         // Retail prepends HUD packets, so equal-depth sprites draw in reverse submission order.
         .chain(game.hud.sprites.iter().rev().filter(|sprite| {
             show_hud
+                && regional.is_none_or(|hud| hud.number(game, sprite).is_some())
                 && (style.show_trial_timer
                     || crate::fonts::trial::timer(game, sprite.image).is_none())
                 && !(sharp_text
@@ -850,6 +852,16 @@ pub(crate) fn build_presented_with_stage(
             ),
         )
     {
+        if regional.is_some_and(|hud| hud.replace(&mut surfaces, game, sprite)) {
+            continue;
+        }
+        let Some(sprite) = regional.map_or_else(
+            || Some(std::borrow::Cow::Borrowed(sprite)),
+            |hud| hud.number(game, sprite),
+        ) else {
+            continue;
+        };
+        let sprite = &*sprite;
         if crate::fonts::trial::extended_counter(game).is_some()
             && crate::fonts::trial::candle(game, sprite).is_some()
         {

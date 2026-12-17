@@ -92,7 +92,7 @@ public final class LauncherActivity extends Activity {
     button("Graphics compatibility…", this::graphicsBackend);
     button("Startup/crash report…", this::startupReport);
     button(
-        "Import Tenchu 2 / Return from Darkness / Wrath of Heaven disc…", () -> chooseDisc(true));
+        "Connect another game / resource disc…", () -> chooseDisc(true));
     button(
         "Import Tenchu 2 HD artwork (.tar.zst)…",
         () -> startActivityForResult(
@@ -175,7 +175,7 @@ public final class LauncherActivity extends Activity {
 
   private void chooseDisc(boolean tenchu2) {
     new AlertDialog.Builder(this)
-        .setTitle(tenchu2 ? "Import Tenchu 2 / Return from Darkness / Wrath of Heaven" : "Import Shinobi Gaisen")
+        .setTitle(tenchu2 ? "Connect another game / resource disc" : "Import Shinobi Gaisen")
         .setItems(new String[] {"CUE/BIN folder", tenchu2 ? "ISO or ZIP/TAR archive" : "ZIP or TAR archive (gz/xz/zst supported)"},
             (dialog, index) -> {
               if (index == 0) {

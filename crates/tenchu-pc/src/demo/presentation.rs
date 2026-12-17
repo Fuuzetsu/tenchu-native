@@ -54,8 +54,10 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
         }
         return Some(camera);
     }
-    if player.clip().feature == Feature::StealthCamera
-        || matches!(player.clip().shot, Shot::Cinematic | Shot::Gameplay)
+    if matches!(
+        player.clip().feature,
+        Feature::StealthCamera | Feature::RegionalHud
+    ) || matches!(player.clip().shot, Shot::Cinematic | Shot::Gameplay)
         || matches!(
             player.clip().feature,
             Feature::Remake(super::remake::Feature::Grapple | super::remake::Feature::WaterContact)
@@ -128,9 +130,10 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
         | Feature::Dismemberment
         | Feature::UnarmedKills
         | Feature::UnarmedAttacks => target.y += 700.0,
-        Feature::HeroModels | Feature::RikimaruSheath | Feature::KagamiCostume => {
-            camera.yaw += p * 1.6
-        }
+        Feature::HeroModels
+        | Feature::RikimaruSheath
+        | Feature::KagamiCostume
+        | Feature::DemoCharacters => camera.yaw += p * 1.6,
         Feature::Multiplayer(_) => camera.yaw += (p - 0.5) * 0.12,
         Feature::Randomizer if player.clip().shot != Shot::Guard => {
             camera.yaw += (p - 0.5) * 0.25;
@@ -269,6 +272,12 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             g.effects.spark_density = 150;
             g.lighting.enabled = true;
             g.interpolation = true;
+        }
+        Feature::DemoCharacters => {
+            g.interpolation = true;
+        }
+        Feature::RegionalHud => {
+            g.hud_art = crate::tenchu1::HudArt::ALL[section(p, 3)];
         }
         Feature::StealthCamera => {
             g.stealth_camera = true;
@@ -988,6 +997,8 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
         } else {
             "Original targeting · the closer guard behind is selected · same positions and inputs"
         }.into()),
+        Feature::DemoCharacters => text("PAPX-90029 models and textures · F1 → Player model → T1 demo".into()),
+        Feature::RegionalHud => text(format!("{} · connect its retail disc in F6 · missing artwork keeps Gaisen", g.hud_art.label())),
         Feature::StealthCamera => text("Smooth T1 stealth-kill camera · F1 → Graphics · source gameplay timing".into()),
         Feature::UnarmedKills => text("Blades stay stowed during the unarmed paired kill · F1 → Player model · off by default".into()),
         Feature::Dismemberment => text("SA dismemberment · death spurts and rotating stars on both ends · forced 100% head chance for demo · gameplay off by default".into()),

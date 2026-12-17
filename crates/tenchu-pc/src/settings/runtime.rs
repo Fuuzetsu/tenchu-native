@@ -166,6 +166,9 @@ impl Runtime {
             return None;
         }
         match item {
+            HudArt | StealthCamera => {
+                Some("This presentation option is available during T1 gameplay.")
+            }
             ModelStealthKills | MixStealthKills => Some(
                 "This imports T2 hero executions into the T1 runtime. Native T2 retains its campaign's paired kills.",
             ),

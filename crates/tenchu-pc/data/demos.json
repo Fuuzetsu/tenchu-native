@@ -1,5 +1,65 @@
 [
   {
+    "id": "demo-character-130",
+    "title": "TUZI: the unused town boss",
+    "description": "Original model and textures from your connected PAPX-90029 disc. Select it as a player appearance, combat style or enemy replacement. The host game retains its gameplay rules.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "demo-characters",
+    "shot": "player",
+    "player_model": "demo:130"
+  },
+  {
+    "id": "demo-character-96",
+    "title": "Mei-Oh guard: KIMEN13",
+    "description": "Original model and textures from your connected PAPX-90029 disc. Select it as a player appearance, combat style or enemy replacement. The host game retains its gameplay rules.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "demo-characters",
+    "shot": "player",
+    "player_model": "demo:96"
+  },
+  {
+    "id": "demo-character-97",
+    "title": "Gold Mei-Oh guard: ONIKERAI",
+    "description": "Original model and textures from your connected PAPX-90029 disc. Select it as a player appearance, combat style or enemy replacement. The host game retains its gameplay rules.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "demo-characters",
+    "shot": "player",
+    "player_model": "demo:97"
+  },
+  {
+    "id": "demo-character-98",
+    "title": "Mei-Oh guard: ONIKUNO",
+    "description": "Original model and textures from your connected PAPX-90029 disc. Select it as a player appearance, combat style or enemy replacement. The host game retains its gameplay rules.",
+    "seconds": 12,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "demo-characters",
+    "shot": "player",
+    "player_model": "demo:98"
+  },
+  {
+    "id": "regional-hud",
+    "title": "T1 regional HUD artwork",
+    "description": "Compare Gaisen, Stealth Assassins Ki symbols and original Japanese RNK health bars and Ki symbols. Connect the matching retail discs in F6; missing resources keep Gaisen artwork.",
+    "seconds": 18,
+    "mission": 1,
+    "character": 0,
+    "preset": 4,
+    "feature": "regional-hud",
+    "shot": "player",
+    "hud": true
+  },
+  {
     "id": "kagami-costume",
     "title": "Kagami: cape and shoulder armor",
     "description": "Connect your Japanese Tenchu 2 disc with F6. Compare all four cape and collar/shoulder-pad combinations. Find the independent toggles under F1 → Player model or the model gallery's gear menu. The EU model supports the same controls. Only the costume's appearance changes.",

@@ -1,0 +1,54 @@
+use crate::storage::{self, UserFile};
+use std::path::{Path, PathBuf};
+use tenchu_assets::{
+    Result,
+    tenchu1::{Edition, Resources},
+};
+
+pub fn path(edition: Edition) -> Option<PathBuf> {
+    let bytes = storage::read(&UserFile::Tenchu1(edition).path().ok()?).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+pub fn connect(path: &Path) -> Result<Edition> {
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let disc = crate::source::open_disc(&path)?;
+    let resources = Resources::open(&disc)?;
+    resources.hud()?;
+    if resources.edition == Edition::Demo {
+        resources.demo_bodies()?;
+    }
+    let previous = self::path(resources.edition);
+    storage::atomic_write(
+        &UserFile::Tenchu1(resources.edition).path()?,
+        &serde_json::to_vec(&path).map_err(|e| e.to_string())?,
+    )?;
+    if let Some(old) = previous.filter(|old| *old != path) {
+        crate::disc_storage::discard_previous(&old);
+    }
+    Ok(resources.edition)
+}
+
+pub fn hud(style: super::HudArt) -> Option<tenchu_assets::tenchu1::Hud> {
+    let editions: &[_] = match style {
+        super::HudArt::Gaisen => return None,
+        super::HudArt::StealthAssassins => {
+            &[Edition::StealthAssassinsUs, Edition::StealthAssassinsEurope]
+        }
+        super::HudArt::Rittai => &[Edition::Rittai],
+    };
+    editions.iter().find_map(|&edition| {
+        let path = path(edition)?;
+        let load = || {
+            let disc = crate::source::open_disc(&path)?;
+            let resources = Resources::open(&disc)?;
+            if resources.edition != edition {
+                return Err("Resource disc edition changed".into());
+            }
+            resources.hud()
+        };
+        load()
+            .map_err(|e: String| eprintln!("{} HUD: {e}", edition.name()))
+            .ok()
+    })
+}

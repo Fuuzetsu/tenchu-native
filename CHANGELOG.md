@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Connect **PAPX-90029** in **F6 → Connect another disc…** to add the demo's
+  unused town boss TUZI and three Mei-Oh guard variants, including the gold
+  ONIKERAI guard. Find them in **F1 → Player model → T1 demo**, fighting styles
+  and enemy replacements. Models and compatible animations come from your disc;
+  host gameplay rules remain in use. Includes four character demos.
+- **F1 → Graphics → T1 HUD artwork** offers **Stealth Assassins Ki symbols**
+  and **Rittai Ninja Katsugeki health bars + Ki symbols**. Connect the matching
+  USA/Europe SA or SLPS-01272 RNK retail disc in F6. Gaisen remains the default
+  and fallback. Ki detection and animation retain the current game's behavior.
+  These optional desktop/Android resource discs do not add separate campaigns.
+
 - **Cinematic stealth-kill camera** in F1 → Graphics smoothly pans into
   T1 kill shots and back to play. Uses the source shot selection and terrain
   queries without changing gameplay timing. Modern presets enable it;

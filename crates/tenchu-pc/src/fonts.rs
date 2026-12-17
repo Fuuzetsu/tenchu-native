@@ -165,12 +165,31 @@ pub fn caption_sprites(game: &Game) -> usize {
     game.cinematic.sprites.len().saturating_sub(poems)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn game_text(
     game: &Game,
     show_hud: bool,
     show_trial_timer: bool,
     sharp_text: bool,
     subtitles: Option<tenchu_assets::script::Language>,
+) -> Vec<Text> {
+    game_text_presented(
+        game,
+        show_hud,
+        show_trial_timer,
+        sharp_text,
+        subtitles,
+        None,
+    )
+}
+
+pub fn game_text_presented(
+    game: &Game,
+    show_hud: bool,
+    show_trial_timer: bool,
+    sharp_text: bool,
+    subtitles: Option<tenchu_assets::script::Language>,
+    regional: Option<&crate::tenchu1::hud::Hud>,
 ) -> Vec<Text> {
     let mut text = Vec::new();
     if show_hud && let Some(remaining) = trial::extended_counter(game) {
@@ -211,6 +230,13 @@ pub fn game_text(
         }
         let mut numbers = Vec::new();
         for sprite in &game.hud.sprites {
+            let Some(sprite) = regional.map_or_else(
+                || Some(std::borrow::Cow::Borrowed(sprite)),
+                |hud| hud.number(game, sprite),
+            ) else {
+                continue;
+            };
+            let sprite = &*sprite;
             if sprite.rotation == 0
                 && let Some(character) = trial::timer(game, sprite.image)
             {

@@ -42,6 +42,8 @@ pub enum Feature {
     RikimaruSheath,
     KagamiCostume,
     StealthCamera,
+    DemoCharacters,
+    RegionalHud,
     SecondaryMotion,
     Breeze,
     Blood,
@@ -153,8 +155,8 @@ pub fn builtin() -> Result<Vec<Clip>> {
 pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
     let clips: Vec<Clip> =
         serde_json::from_slice(bytes).map_err(|e| format!("Demo catalog: {e}"))?;
-    if clips.is_empty() || clips.len() > 128 {
-        return Err("Demo catalog needs 1–128 clips".into());
+    if clips.is_empty() || clips.len() > 256 {
+        return Err("Demo catalog needs 1–256 clips".into());
     }
     let mut ids = std::collections::BTreeSet::new();
     for c in &clips {

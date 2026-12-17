@@ -1,5 +1,43 @@
 # Source provenance
 
+## Demo characters and regional HUD artwork (2026-12-17)
+
+The resource readers reuse the existing portable ISO/AFS, TPD/TIM, MAD/AMD and
+PS-X executable parsers. Read-only references were `tenchu-decomp`'s
+`tools/extract-demo.py`, demo symbol tables and `src/main.exe` HUD/motion sources,
+`tenchu-viewer`'s texture and motion readers, and the scalar character/motion
+lookup already checked against `tenchu-decomp-glitch-research`. No disc bytes or
+reference repository files are imported into Git.
+
+PAPX-90029's active `GAME.EXE` HumanData at `0x8007f8cc` and common registrations
+at `0x8007dedc` identify TUZI `0x82`, KIMEN13 `0x60`, ONIKERAI `0x61` and ONIKUNO
+`0x62`. TUZI occupies JOUKA `IE_1` slot 13 in the demo and is absent from that
+retail RNK layout. Its stage directory is at `0x80010afc`, order 2; CASTLE is at
+`0x80010b88`, order 7. The importer therefore uses COMMON/RIKIMARU plus STAGE2
+or STAGE7 AMD banks, not the unused ACTIONS bank with conflicting IDs. The shared
+guard clip 192 is identical in the RIKIMARU and AYAME banks. Character registrations take priority over common actions. `IMAGE/TIM.TPD` supplies each
+model's own texture/palette data. The gold ONIKERAI appearance was compared with
+Gaisen's guard in matching model-preview captures. Host AI, equipment and voice
+fallbacks apply; this is not a demo campaign or a claim of demo gameplay parity.
+
+RNK SLPS-01272 `GAME.EXE` places PutNumber at `0x8003cc74`, PutStrain at
+`0x8003cd38`, PutLifeBar at `0x8003ced0`, PutLifeBarS at `0x8003d0e4` and the
+64-byte bar styles at `0x80082f2c`. Verified bar masks are `(-27,2,58,4)` and
+`(-27,-3,54,6)`, mask RGB `(24,20,16)`, number glyph width 4/advance 6, and the
+low-health flash threshold is one seventh on odd source clocks. The retail
+52-image `IMAGE/IMAGES.TPD` supplies bars 6/7, digits 19 and Ki images 20/38/39.
+Its SHA-256 is `68f4528cc2bad464ddfa617a30eba3013455743a7e59d64326b9f678be6d60bd`;
+the demo bank differs and is never used as an RNK fallback. Both supplied USA
+SLUS-00706 Rev 1 and Europe SLES-01374 SA discs use Ki images 46–49 in
+`IMAGE/IMAGES.ARC`. Resources stay separate from the host VRAM.
+
+This option changes artwork: Gaisen's Ki detection/scaling/blink and distance
+number remain in use. RNK's red symbol covers both of Gaisen's alert states,
+and the five host enemy bars remain available instead of RNK's four. Missing
+resource discs fall back to Gaisen. Owned-disc checks cover all four imports,
+player/enemy replacements, health/alert and pixel/sharp-text combinations.
+Review captures remain outside Git under `private/dec17-feedback`.
+
 ## Optional stealth camera (2026-12-17)
 
 The PAPX-90029 GAME.EXE critical-camera table at 0x80080984 contains three
@@ -10,7 +48,10 @@ This option is a new presentation transition, not an assertion that the
 retail camera was removed for performance or a restoration of demo code.
 It retains Gaisen camera selection/RNG and uses the existing ground_ray
 query with its own cursor. Easing advances on nominal logic ticks and
-render sampling is read-only. The camera and gameplay state remain separate.
+render sampling is read-only. The transition orbits around a blended focus so
+large camera cuts keep the subject framed. Source ground-ray results at time
+4096 mean the path is clear, not a shortened final sample. The camera and
+gameplay state remain separate.
 
 ## Severed wound effects (2026-12-13)
 

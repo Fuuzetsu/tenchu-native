@@ -101,6 +101,7 @@ pub enum Item {
     KagamiShoulders,
     HideCinematicBars,
     StealthCamera,
+    HudArt,
     FoliageDetail,
     GrappleDetail,
     ContactSparks,
@@ -2195,6 +2196,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
         ],
         Page::Graphics => vec![
+            (
+                Item::HudArt,
+                "T1 HUD artwork",
+                s.graphics.hud_art.label().into(),
+                "Choose Gaisen, Stealth Assassins Ki symbols or original Japanese RNK health bars and Ki symbols. Connect the matching retail disc in F6 → Connect another disc. Missing resources fall back to Gaisen. Uses the current game’s Ki detection and animation.",
+            ),
             (
                 Item::StealthCamera,
                 "Cinematic stealth-kill camera",

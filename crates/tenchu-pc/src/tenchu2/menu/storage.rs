@@ -96,6 +96,23 @@ impl Menu {
             });
         }
         ui.separator();
+        ui.strong("T1 resource discs");
+        ui.small(
+            "Demo characters and regional HUD artwork. Shinobi Gaisen remains the T1 game disc.",
+        );
+        for edition in tenchu_assets::tenchu1::Edition::ALL {
+            let connected = crate::tenchu1::discs::path(edition).is_some_and(|p| p.exists());
+            ui.label(format!(
+                "{} · {}",
+                edition.name(),
+                if connected {
+                    "Connected"
+                } else {
+                    "Not connected"
+                }
+            ));
+        }
+        ui.separator();
         if ui.button("Back to launcher").clicked() {
             event = Some(Event::Close);
         }

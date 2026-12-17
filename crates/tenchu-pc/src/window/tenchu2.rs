@@ -197,6 +197,7 @@ impl Application {
                     if let Some(view) = &mut self.view {
                         view.model_library = None;
                         view.model_picker.clear();
+                        view.refresh_actor_assets(&self.campaign.game, &self.settings)?;
                         view.load_bodies(
                             &self.settings.model_directory,
                             &self.campaign.game,
@@ -215,7 +216,7 @@ impl Application {
             Event::Browse => {
                 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                 if let Some(path) = rfd::FileDialog::new()
-                    .set_title("Select Tenchu 2, Return from Darkness or Wrath of Heaven")
+                    .set_title("Select a Tenchu game or resource disc")
                     .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
                     .pick_file()
                 {
@@ -232,6 +233,26 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
+                    if tenchu_assets::tenchu1::Edition::detect(&disc).is_ok() {
+                        let edition = crate::tenchu1::discs::connect(&path)?;
+                        self.tenchu2.path.clear();
+                        self.tenchu2.refresh_discs();
+                        if let Some(view) = &mut self.view {
+                            view.load_model_library(
+                                &self.assets,
+                                &self.campaign.game,
+                                &self.settings,
+                            )?;
+                            view.refresh_actor_assets(&self.campaign.game, &self.settings)?;
+                        }
+                        self.menu.player_models.clear();
+                        self.menu.moveset_models.clear();
+                        self.tenchu2.notice = format!(
+                            "{} connected for resources. Choose T1 HUD artwork in F1 → Graphics; demo characters appear under F1 → Player model → T1 demo. These discs do not start a separate campaign.",
+                            edition.name()
+                        );
+                        return Ok(());
+                    }
                     if tenchu_assets::darkness::supports(&disc) {
                         let edition = crate::darkness::Edition::of(&disc);
                         let name = edition.name();

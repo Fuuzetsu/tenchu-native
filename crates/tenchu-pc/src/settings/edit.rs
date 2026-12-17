@@ -427,6 +427,13 @@ impl Item {
                     let current = settings.graphics.blood.preset().unwrap_or(0) as i32;
                     settings.graphics.blood = presets[(current + direction).rem_euclid(3) as usize];
                 }
+                Item::HudArt => {
+                    settings.graphics.hud_art = cycle(
+                        settings.graphics.hud_art,
+                        &crate::tenchu1::HudArt::ALL,
+                        direction,
+                    )
+                }
                 Item::MenuButtons => settings.set_menu_buttons(cycle(
                     settings.menu_buttons(),
                     &super::MenuButtons::ALL,

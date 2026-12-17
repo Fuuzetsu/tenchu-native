@@ -51,6 +51,7 @@ pub struct Models {
     studio_terrain_textures: catalog::TextureCache,
     weapons: Meshes,
     pub weapon_materials: bool,
+    pub hud: Option<crate::tenchu1::hud::Hud>,
     imported: Vec<Meshes>,
     imported_geometry: BTreeMap<usize, usize>,
     pub(super) player: Option<super::appearance::Appearance>,
@@ -247,6 +248,7 @@ impl Models {
             imported.push(meshes);
         }
         Ok(Self {
+            hud: crate::tenchu1::hud::Hud::configured(graphics.hud_art),
             pose_generation: Arc::default(),
             replacements: world.replacements
                 + terrain.replacements
@@ -454,6 +456,9 @@ impl Models {
 
     pub fn bind(&mut self, mut bind: impl FnMut(&Material) -> u32) {
         self.pose_generation = Arc::default();
+        if let Some(hud) = &mut self.hud {
+            hud.bind(&mut bind);
+        }
         self.world.bind(&mut bind);
         self.terrain.bind(&mut bind);
         self.weapons.bind(&mut bind);

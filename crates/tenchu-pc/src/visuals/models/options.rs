@@ -12,6 +12,7 @@ pub struct Options {
     rikimaru_sheath: bool,
     stow_unarmed_kills: bool,
     kagami: [bool; 2],
+    hud_art: crate::tenchu1::HudArt,
     foliage: u16,
     variation: bool,
     grapple: bool,
@@ -25,6 +26,7 @@ impl From<&Graphics> for Options {
     fn from(graphics: &Graphics) -> Self {
         Self {
             artwork: graphics.asset_pack,
+            hud_art: graphics.hud_art,
             smooth: graphics.smooth_models,
             detail: graphics.model_detail,
             water: graphics.water.enabled || graphics.blood.water(),

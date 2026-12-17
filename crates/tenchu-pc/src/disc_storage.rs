@@ -12,8 +12,12 @@ use tenchu_assets::Result;
 
 const GAISEN: &str = "Shinobi Gaisen";
 const DARKNESS: &str = "Return from Darkness";
-const ANDROID_PATHS: [(&str, &str); 7] = [
+const ANDROID_PATHS: [(&str, &str); 11] = [
     ("disc-path.txt", GAISEN),
+    ("demo-path.txt", "Rittai Ninja Katsugeki demo (PAPX-90029)"),
+    ("rnk-path.txt", "Rittai Ninja Katsugeki (Japan)"),
+    ("sa-us-path.txt", "Stealth Assassins (USA)"),
+    ("sa-eu-path.txt", "Stealth Assassins (Europe)"),
     ("tenchu2-japan-path.txt", "Tenchu 2 (Japan)"),
     ("tenchu2-europe-path.txt", "Tenchu 2 (Europe)"),
     ("darkness-path.txt", DARKNESS),
@@ -114,14 +118,27 @@ impl Library {
         let android = Some(crate::android::data_dir()?.to_owned());
         #[cfg(not(target_os = "android"))]
         let android = None;
-        Self::load(
+        let mut library = Self::load(
             android,
             UserFile::LastDisc.path()?,
             UserFile::Tenchu2.path()?,
             UserFile::Darkness.path()?,
             UserFile::Wrath.path()?,
             archive::cache_directory()?,
-        )
+        )?;
+        for edition in tenchu_assets::tenchu1::Edition::ALL {
+            let file = UserFile::Tenchu1(edition).path()?;
+            if let Some(data) = read(&file)? {
+                let path = serde_json::from_slice(&data)
+                    .map_err(|e| format!("{}: {e}", file.display()))?;
+                library.paths.push(Preference {
+                    file,
+                    name: edition.name(),
+                    path,
+                });
+            }
+        }
+        Ok(library)
     }
 
     fn load(

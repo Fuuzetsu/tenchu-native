@@ -215,9 +215,18 @@ The touch controller follows the familiar independent-stick/button approach used
 by mobile game ports, including [Dragon-Burst](https://github.com/dfdx047/Dragon-Burst),
 which was reviewed as a design reference. No code or artwork was copied from it.
 
+## T1 demo and regional artwork
+
+**Connect another game / resource disc…** in the launcher, or **Quick →
+Connect another disc… → Browse…**, also accepts PAPX-90029, SLPS-01272 and
+USA/Europe Stealth Assassins discs. The demo adds the unused town boss and
+Mei-Oh guard variants to the **T1 demo** model tab. The retail discs unlock
+**T1 HUD artwork** in **F1 → Graphics**. Gaisen is still required and these
+resource imports do not add separate campaigns. See [disc setup](install.md#t1-demo-characters-and-regional-hud).
+
 ## Tenchu 2 disc
 
-Use **Import Tenchu 2 / Return from Darkness / Wrath of Heaven disc…** in the Android launcher, or **Quick → Connect another disc… →
+Use **Connect another game / resource disc…** in the Android launcher, or **Quick → Connect another disc… →
 Browse…** in the game. Select a CUE/BIN folder or archive containing the Europe (SLES-02452) or Japan
 (SLPS-03040) disc. Both editions can remain imported together, separately from
 Gaisen; the map selector and player-model gallery distinguish them. The map menu
@@ -231,7 +240,7 @@ toggles both packs; the Tenchu 2 disc is still required.
 
 ## Return from Darkness and Wrath of Heaven
 
-Choose **Import Tenchu 2 / Return from Darkness / Wrath of Heaven disc… → ISO or ZIP/TAR archive**.
+Choose **Connect another game / resource disc… → ISO or ZIP/TAR archive**.
 Select the Xbox game partition (XISO) or the USA PS2 ISO. Allow about
 2.2 GiB for the Xbox copy and 3.7 GiB for the PS2 copy. Importing both
 keeps both files. Choose either game in **Quick → Game** to open its stages or reclaim

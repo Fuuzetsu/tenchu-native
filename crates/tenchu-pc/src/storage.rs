@@ -76,6 +76,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2,
     #[cfg(not(target_arch = "wasm32"))]
+    Tenchu1(tenchu_assets::tenchu1::Edition),
+    #[cfg(not(target_arch = "wasm32"))]
     Darkness,
     #[cfg(not(target_arch = "wasm32"))]
     Wrath,
@@ -203,6 +205,30 @@ impl UserFile {
             Self::LastDisc => (
                 "last-disc.json",
                 "TENCHU_LAST_DISC",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Tenchu1(tenchu_assets::tenchu1::Edition::Demo) => (
+                "demo-disc.json",
+                "TENCHU_DEMO_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Tenchu1(tenchu_assets::tenchu1::Edition::Rittai) => (
+                "rittai-disc.json",
+                "TENCHU_RNK_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Tenchu1(tenchu_assets::tenchu1::Edition::StealthAssassinsUs) => (
+                "stealth-assassins-us-disc.json",
+                "TENCHU_SA_US_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Tenchu1(tenchu_assets::tenchu1::Edition::StealthAssassinsEurope) => (
+                "stealth-assassins-eu-disc.json",
+                "TENCHU_SA_EU_CONFIG",
                 "XDG_CONFIG_HOME",
                 ".config",
             ),

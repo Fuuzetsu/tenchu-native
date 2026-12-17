@@ -307,6 +307,18 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
                 .map_err(|e| e.to_string())?;
             let preference = if tenchu2 {
                 let disc = crate::source::open_disc(&path)?;
+                if tenchu_assets::tenchu1::Edition::detect(&disc).is_ok() {
+                    let edition = crate::tenchu1::discs::connect(&path)?;
+                    return Ok((
+                        path,
+                        match edition {
+                            tenchu_assets::tenchu1::Edition::Demo => "demo-path",
+                            tenchu_assets::tenchu1::Edition::Rittai => "rnk-path",
+                            tenchu_assets::tenchu1::Edition::StealthAssassinsUs => "sa-us-path",
+                            tenchu_assets::tenchu1::Edition::StealthAssassinsEurope => "sa-eu-path",
+                        },
+                    ));
+                }
                 if tenchu_assets::darkness::supports(&disc) {
                     crate::darkness::connect(&path)?;
                     return Ok((

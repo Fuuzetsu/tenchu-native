@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+mod demo;
 mod equipment;
 mod import;
 mod mix;
@@ -304,6 +306,13 @@ impl Library {
         if let Err(error) = crate::darkness::include_movesets(&mut library) {
             eprintln!("Resource disc combat styles: {error}");
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = crate::tenchu1::discs::path(tenchu_assets::tenchu1::Edition::Demo)
+            && let Err(error) =
+                crate::source::open_disc(&path).and_then(|disc| library.load_demo(&disc))
+        {
+            eprintln!("Demo character library: {error}");
+        }
         Ok(library)
     }
 }
@@ -407,7 +416,7 @@ impl Body {
                 let id = self
                     .character
                     .as_ref()
-                    .filter(|_| !self.is_tenchu2())
+                    .filter(|_| !self.is_tenchu2() && !self.resource.starts_with("demo/"))
                     .map_or_else(
                         || format!("{}/{i}", self.resource),
                         |c| format!("actors/{:04x}/{i}", c.kind),
@@ -470,7 +479,11 @@ mod tests {
             start.elapsed()
         );
         assert_eq!(
-            library.bodies.iter().filter(|b| !b.is_tenchu2()).count(),
+            library
+                .bodies
+                .iter()
+                .filter(|b| b.resource.starts_with("HUMAN/"))
+                .count(),
             assets
                 .archive
                 .files

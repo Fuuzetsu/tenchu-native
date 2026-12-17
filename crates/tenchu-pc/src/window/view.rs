@@ -1186,12 +1186,13 @@ impl View {
                 }
             } else {
                 if !debug.photo_mode {
-                    self.text = crate::fonts::game_text(
+                    self.text = crate::fonts::game_text_presented(
                         game,
                         settings.show_hud,
                         settings.show_trial_timer,
                         settings.sharp_text,
                         settings.subtitle_language,
+                        self.models.hud.as_ref(),
                     );
                 }
                 render_effects::build_presented_with_stage(

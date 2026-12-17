@@ -38,6 +38,7 @@ pub struct Picker {
 enum Source {
     #[default]
     Gaisen,
+    Demo,
     Europe,
     Japan,
     Darkness,
@@ -47,7 +48,9 @@ enum Source {
 
 impl Source {
     fn of(id: &str) -> Self {
-        if id.starts_with("tenchu2:") {
+        if id.starts_with("demo:") {
+            Self::Demo
+        } else if id.starts_with("tenchu2:") {
             Self::Europe
         } else if id.starts_with("tenchu2-jp:") {
             Self::Japan
@@ -65,6 +68,7 @@ impl Source {
     fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",
+            Self::Demo => "T1 demo",
             Self::Europe => "Tenchu 2 (EU)",
             Self::Japan => "Tenchu 2 (JP)",
             Self::Darkness => "Return from Darkness",
@@ -430,6 +434,7 @@ impl State<'_> {
         ui.horizontal_wrapped(|ui| {
             for source in [
                 Source::Gaisen,
+                Source::Demo,
                 Source::Europe,
                 Source::Japan,
                 Source::Darkness,
@@ -630,6 +635,8 @@ mod darkness_tests;
 
 #[cfg(test)]
 mod costume_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod demo_tests;
 
 #[cfg(test)]
 mod tests {

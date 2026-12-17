@@ -21,13 +21,35 @@
 
 3. Choose the `.cue` from your own **Tenchu: Shinobi Gaisen (SLPS-019.01)** disc
    dump. Keep every `.bin` it references at the path named inside the CUE.
-   Other editions of Tenchu are not supported. The game verifies the required
-   disc data and remembers this path for next time. No PlayStation BIOS is needed.
+   This is the required T1 campaign disc. Additional resource discs can be
+   connected after startup (see below). The game verifies the required disc data and remembers this path for next time. No PlayStation BIOS is needed.
 
 4. Opening/ending movies use the built-in decoder if **FFmpeg** is not installed.
    Playback needs no extra download. An existing FFmpeg installation or explicit
    `TENCHU_FFMPEG` path is still supported; video export requires FFmpeg. See
    [platform details](guide.md#build-and-inspect-a-disc).
+
+## T1 demo characters and regional HUD
+
+Use **F6 → Connect another disc…** to connect your **PAPX-90029** demo,
+**SLPS-01272** original Japanese RNK, or **SLUS-00706 / SLES-01374**
+Stealth Assassins disc. Desktop and Android can use these resources alongside
+Gaisen; they do not start separate campaigns.
+
+The demo adds TUZI (the unused town boss), the gold ONIKERAI guard and two
+other Mei-Oh guard variants under **F1 → Player model → T1 demo**. They are
+also available to fighting styles and enemy replacements, using host rules,
+equipment and voice fallbacks. **F1 → Graphics → T1 HUD artwork** selects SA
+Ki symbols or RNK bars and Ki symbols from the matching retail disc. Gaisen
+is the default and the fallback if that disc is unavailable. Ki detection and
+animation still use Gaisen's behavior. The Demo gallery includes comparisons.
+
+**Cinematic stealth-kill camera** in F1 → Graphics adds smooth T1 camera
+transitions; Modern presets enable it and Original keeps the source camera.
+**Hide cinematic black bars** in that menu removes T1/T2 in-engine letterbox
+overlays while keeping subtitles and framing. **F1 → Player model** and the
+**⚙ Kagami costume** gallery menu independently hide her cape and raised
+collar/shoulder pads. Both controls are off by default.
 
 ## Remove a disc and free space
 

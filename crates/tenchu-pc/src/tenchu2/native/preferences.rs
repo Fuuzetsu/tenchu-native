@@ -26,6 +26,7 @@ pub fn graphics(settings: &Settings) -> crate::settings::Graphics {
     let settings = settings.rendering();
     let g = &settings.graphics;
     crate::settings::Graphics {
+        hide_cinematic_bars: g.hide_cinematic_bars,
         fog: g.fog,
         fog_distance: g.fog_distance,
         distant_doors: g.distant_doors,
@@ -1491,7 +1492,7 @@ mod tests {
     }
 
     #[test]
-    fn native_dismemberment_menu_preserves_renderer_preferences() {
+    fn native_effects_menu_preserves_renderer_preferences() {
         let mut menu = Menu::default();
         let mut settings = Settings::default();
         let mut paused = true;
@@ -1507,6 +1508,9 @@ mod tests {
             models: None,
         };
         let items = [
+            Item::HideCinematicBars,
+            Item::BloodMarks,
+            Item::BloodMemory,
             Item::Dismemberment,
             Item::PlayerDismemberment,
             Item::HeadRest,
@@ -1538,6 +1542,7 @@ mod tests {
                 "menu edit had no effect"
             );
         }
+        assert!(graphics(state.settings).hide_cinematic_bars);
         assert_eq!(
             graphics(state.settings).blood,
             state.settings.rendering().graphics.blood
@@ -1554,6 +1559,7 @@ mod tests {
             menu.apply(Edit::Reset(item), &mut state, &mut action);
             assert!(menu.panel.notice.is_empty(), "{}", menu.panel.notice);
         }
+        assert!(!graphics(state.settings).hide_cinematic_bars);
         assert_eq!(state.settings.dismemberment, Default::default());
         assert_eq!(state.settings.native_stealth_heads, [0; 4]);
         for index in 0..4 {

@@ -44,12 +44,13 @@ fn cinematic_bars_review() {
             &settings,
         )
         .unwrap();
+        let graphics = super::super::super::preferences::graphics(&settings);
         capture_frame(
             &story.sprites.vram,
-            &settings.graphics,
+            &graphics,
             &output.join(format!("t2-bars-hidden-{hidden}.png")),
             |renderer| {
-                let mut drawing = Drawing::new(&story, &settings.graphics, renderer)?;
+                let mut drawing = Drawing::new(&story, &graphics, renderer)?;
                 drawing.update(&story, renderer, None)?;
                 Ok((drawing.scene, story.state.view, drawing.texts))
             },
@@ -63,7 +64,10 @@ fn cinematic_bars_review() {
             )
             .unwrap()
         });
-        assert_ne!(images[0].rgba, images[1].rgba);
+        assert!(
+            images[0].rgba != images[1].rgba,
+            "{engine}: hiding cinematic bars changed no pixels"
+        );
         assert_eq!(
             &images[0].rgba[120 * 1280 * 4..600 * 1280 * 4],
             &images[1].rgba[120 * 1280 * 4..600 * 1280 * 4],

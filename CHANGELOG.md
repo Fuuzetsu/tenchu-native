@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Hide cinematic black bars** now works through native T2's settings menu
+  and saved preferences, including paused cutscenes. Captions, fades, camera
+  framing and timing are preserved.
+
 - **Blood memory budget** is now configurable in MiB. **Retained stain limit**
   accepts counts above 65,535; set either limit to **0 / Unlimited** to disable
   it. Type larger values directly. Existing blood settings keep their saved

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.56.0 — 2026-12-17
+
 - Connect **PAPX-90029** in **F6 → Connect another disc…** to add the demo's
   unused town boss TUZI and three Mei-Oh guard variants, including the gold
   ONIKERAI guard. Find them in **F1 → Player model → T1 demo**, fighting styles

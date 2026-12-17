@@ -6,6 +6,8 @@ pub struct Models {
     pub heroes: bool,
     pub rikimaru_sheath: bool,
     pub stow_unarmed_kills: bool,
+    pub hide_kagami_cape: bool,
+    pub hide_kagami_shoulders: bool,
     pub characters: u16,
     pub foliage: u16,
     pub variation: bool,
@@ -48,6 +50,9 @@ mod tests {
         ] {
             graphics.set_preset(preset);
             assert!(!graphics.models.stow_unarmed_kills);
+            assert!(!graphics.models.hide_kagami_cape);
+            assert!(!graphics.models.hide_kagami_shoulders);
+            assert!(!graphics.hide_cinematic_bars);
         }
     }
 }

@@ -127,7 +127,9 @@ pub fn camera(player: &Player, game: &Game, interpolate: bool) -> Option<Camera>
         | Feature::Dismemberment
         | Feature::UnarmedKills
         | Feature::UnarmedAttacks => target.y += 700.0,
-        Feature::HeroModels | Feature::RikimaruSheath => camera.yaw += p * 1.6,
+        Feature::HeroModels | Feature::RikimaruSheath | Feature::KagamiCostume => {
+            camera.yaw += p * 1.6
+        }
         Feature::Multiplayer(_) => camera.yaw += (p - 0.5) * 0.12,
         Feature::Randomizer if player.clip().shot != Shot::Guard => {
             camera.yaw += (p - 0.5) * 0.25;
@@ -626,6 +628,11 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
             settings
                 .player_model
                 .clone_from(&player.scene.bodies[section(p, count)].0);
+        }
+        Feature::KagamiCostume => {
+            let variant = section(p, 4);
+            g.models.hide_kagami_cape = variant & 1 != 0;
+            g.models.hide_kagami_shoulders = variant & 2 != 0;
         }
         Feature::ContactShading => {
             let (stage, t) = part(p, 2);
@@ -1143,6 +1150,10 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
                 .map_or("Original", |(_, name)| name)
                 .into(),
         ),
+        Feature::KagamiCostume => text(format!(
+            "Cape {} · collar and shoulder pads {} · F1 → Player model → ⚙ Kagami costume",
+            on(!g.models.hide_kagami_cape), on(!g.models.hide_kagami_shoulders)
+        )),
         Feature::ContactShading => {
             if p < 0.5 {
                 meter("Contact shading (%)", post.occlusion, 100)

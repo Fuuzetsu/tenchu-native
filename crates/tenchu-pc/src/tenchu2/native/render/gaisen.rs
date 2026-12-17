@@ -186,6 +186,7 @@ impl super::Drawing {
             None,
             render_effects::Style {
                 sharp_text: self.sharp_text,
+                hide_cinematic_bars: graphics.hide_cinematic_bars,
                 subtitle_language: self.subtitle_language,
                 blood: graphics.blood,
                 hinged: false,

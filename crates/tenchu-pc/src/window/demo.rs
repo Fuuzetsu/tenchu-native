@@ -461,6 +461,7 @@ impl Application {
                 | Feature::Gunfire
                 | Feature::BloodSnow
                 | Feature::PlayerModels
+                | Feature::KagamiCostume
                 | Feature::MovableLight
                 | Feature::Artwork
         ) {

@@ -1,5 +1,17 @@
 [
   {
+    "id": "kagami-costume",
+    "title": "Kagami: cape and shoulder armor",
+    "description": "Connect your Japanese Tenchu 2 disc with F6. Compare all four cape and collar/shoulder-pad combinations. Find the independent toggles under F1 → Player model or the model gallery's gear menu. The EU model supports the same controls. Only the costume's appearance changes.",
+    "seconds": 16,
+    "mission": 1,
+    "character": 1,
+    "preset": 8,
+    "feature": "kagami-costume",
+    "player_model": "tenchu2-jp:kagami",
+    "shot": "player"
+  },
+  {
     "id": "darkness-rikimaru",
     "title": "Return from Darkness: Rikimaru",
     "description": "Connect your Return from Darkness Xbox ISO with F6 first. Its model gallery tab offers 98 character and special appearances for either engine. This view shows Rikimaru using T1 animations. Try the three RFD combat styles in Player model settings, or explore the imported stage areas from F6's Connect discs window.",

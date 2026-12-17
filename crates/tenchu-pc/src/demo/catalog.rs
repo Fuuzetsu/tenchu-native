@@ -40,6 +40,7 @@ pub enum Feature {
     CharacterRefinement,
     HeroModels,
     RikimaruSheath,
+    KagamiCostume,
     SecondaryMotion,
     Breeze,
     Blood,

@@ -11,6 +11,7 @@ pub struct Options {
     heroes: bool,
     rikimaru_sheath: bool,
     stow_unarmed_kills: bool,
+    kagami: [bool; 2],
     foliage: u16,
     variation: bool,
     grapple: bool,
@@ -32,6 +33,10 @@ impl From<&Graphics> for Options {
             heroes: graphics.models.heroes,
             rikimaru_sheath: graphics.models.rikimaru_sheath,
             stow_unarmed_kills: graphics.models.stow_unarmed_kills,
+            kagami: [
+                graphics.models.hide_kagami_cape,
+                graphics.models.hide_kagami_shoulders,
+            ],
             foliage: graphics.models.foliage,
             variation: graphics.models.variation,
             grapple: graphics.models.grapple,

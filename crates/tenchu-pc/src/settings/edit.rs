@@ -6,6 +6,7 @@ pub enum Preference {
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
     PlayerModel(String),
+    KagamiCostume { cape: bool, shoulders: bool },
     MovesetModel(String),
     SaveStyle(super::mix::Preset),
     DeleteStyle(String),
@@ -22,6 +23,10 @@ impl Preference {
             Self::Touch(value) => settings.touch = value,
             Self::Sky(value) => settings.graphics.sky = value,
             Self::PlayerModel(id) => settings.player_model = id,
+            Self::KagamiCostume { cape, shoulders } => {
+                settings.graphics.models.hide_kagami_cape = cape;
+                settings.graphics.models.hide_kagami_shoulders = shoulders;
+            }
             Self::MovesetModel(id) => {
                 settings.moveset_model = id;
                 settings.model_moveset = true;
@@ -38,6 +43,7 @@ impl Preference {
         match self {
             Self::CheckForUpdates(_) | Self::Touch(_) | Self::Sky(_) | Self::Blood(_) => None,
             Self::PlayerModel(_)
+            | Self::KagamiCostume { .. }
             | Self::MovesetModel(_)
             | Self::SaveStyle(_)
             | Self::DeleteStyle(_)
@@ -203,6 +209,8 @@ impl Item {
             Self::HeroModels => &mut settings.graphics.models.heroes,
             Self::RikimaruSheath => &mut settings.graphics.models.rikimaru_sheath,
             Self::StowUnarmedKills => &mut settings.graphics.models.stow_unarmed_kills,
+            Self::KagamiCape => &mut settings.graphics.models.hide_kagami_cape,
+            Self::KagamiShoulders => &mut settings.graphics.models.hide_kagami_shoulders,
             Self::ContactSparks => &mut settings.graphics.effects.sparks,
             Self::Lightning => &mut settings.graphics.effects.lightning,
             Self::StormBolts => &mut settings.graphics.weather.storm_bolts,
@@ -232,6 +240,7 @@ impl Item {
             Self::BloodRunoff => &mut settings.graphics.blood.runoff,
             Self::BloodPlayerDeath => &mut settings.graphics.blood.player_death,
             Self::Interpolation => &mut settings.graphics.interpolation,
+            Self::HideCinematicBars => &mut settings.graphics.hide_cinematic_bars,
             Self::Retro => &mut settings.retro,
             Self::Post => &mut settings.graphics.post.enabled,
             Self::Filmic => &mut settings.graphics.post.filmic,

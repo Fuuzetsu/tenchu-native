@@ -25,6 +25,7 @@ mod deaths;
 #[derive(Default)]
 pub struct Picker {
     deaths: deaths::Viewer,
+    costume: [bool; 2],
     search: String,
     source: Source,
     selection: Option<String>,
@@ -97,12 +98,15 @@ impl Preview {
             .clone()
             .unwrap_or_else(|| format!("disc:{}", state.game.player().rendered_mesh_kind));
         let external = !id.is_empty() || state.original_model.is_some();
+        let mut graphics = Graphics::default();
+        graphics.models.hide_kagami_cape = state.picker.costume[0];
+        graphics.models.hide_kagami_shoulders = state.picker.costume[1];
         let mut appearance = Appearance::build(
             state.game,
             if id.is_empty() { &original } else { id },
             &Pack::default(),
             state.bodies,
-            &Graphics::default(),
+            &graphics,
             if external { state.library } else { None },
         )?
         .ok_or("Model unavailable")?;
@@ -351,6 +355,17 @@ impl Preview {
 }
 
 impl Picker {
+    fn costume(&mut self, settings: &Settings) {
+        let costume = [
+            settings.graphics.models.hide_kagami_cape,
+            settings.graphics.models.hide_kagami_shoulders,
+        ];
+        if self.costume != costume {
+            self.clear();
+            self.costume = costume;
+        }
+    }
+
     pub fn clear(&mut self) {
         self.deaths = Default::default();
         self.previews.clear();
@@ -394,6 +409,7 @@ impl State<'_> {
         settings: &Settings,
         edits: &mut Vec<Edit>,
     ) {
+        self.picker.costume(settings);
         if self.picker.original_model != self.original_model {
             self.picker.previews.remove("");
             self.picker.original_model.clone_from(&self.original_model);
@@ -431,6 +447,21 @@ impl State<'_> {
                 }
             }
         });
+        if matches!(self.picker.source, Source::Europe | Source::Japan) {
+            ui.menu_button("⚙ Kagami costume", |ui| {
+                let [mut cape, mut shoulders] = self.picker.costume;
+                let changed = ui.checkbox(&mut cape, "Hide cape").changed()
+                    | ui.checkbox(&mut shoulders, "Hide collar and shoulder pads")
+                        .changed();
+                ui.weak("Visual only · applies in both engines");
+                if changed {
+                    edits.push(Edit::Preference(Preference::KagamiCostume {
+                        cape,
+                        shoulders,
+                    }));
+                }
+            });
+        }
         let previous_search = self.picker.search.clone();
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -596,6 +627,9 @@ impl State<'_> {
 #[cfg(test)]
 #[path = "../../darkness/gallery_tests.rs"]
 mod darkness_tests;
+
+#[cfg(test)]
+mod costume_tests;
 
 #[cfg(test)]
 mod tests {

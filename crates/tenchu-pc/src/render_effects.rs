@@ -901,7 +901,7 @@ pub(crate) fn build_presented_with_stage(
             vertices: screen_band(-120.0, 120.0, color.map(|v| f32::from(v) / 255.0), 2),
         });
     }
-    if game.cinematic.frame && !inspection {
+    if game.cinematic.frame && !inspection && !style.hide_cinematic_bars {
         for (top, bottom) in [(-120.0, -90.0), (90.0, 120.0)] {
             let mut vertices = screen_band(top, bottom, [1.0 / 255.0; 3], 0);
             for vertex in &mut vertices {

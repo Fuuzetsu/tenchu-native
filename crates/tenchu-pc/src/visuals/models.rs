@@ -1,3 +1,4 @@
+mod costume;
 mod options;
 pub use options::Options;
 #[cfg(test)]
@@ -894,6 +895,7 @@ impl Meshes {
                 && !secondary
                 && !wind
                 && !grapple
+                && !costume::enabled(&source.id, &graphics.models)
             {
                 continue;
             }
@@ -975,6 +977,9 @@ impl Meshes {
                         return Err(format!("{}: invalid vertex joints", source.id));
                     }
                     for face in render_mesh::draw_tmd_faces(geometry) {
+                        if costume::hidden(&source.id, face, &graphics.models) {
+                            continue;
+                        }
                         let start = vertices.len();
                         render_mesh::append_face(
                             &mut vertices,

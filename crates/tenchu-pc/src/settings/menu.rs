@@ -97,6 +97,9 @@ pub enum Item {
     HeroModels,
     RikimaruSheath,
     StowUnarmedKills,
+    KagamiCape,
+    KagamiShoulders,
+    HideCinematicBars,
     FoliageDetail,
     GrappleDetail,
     ContactSparks,
@@ -1729,6 +1732,18 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
         ],
         Page::PlayerModel => vec![
             (
+                Item::KagamiCape,
+                "Hide Kagami's cape",
+                on(s.graphics.models.hide_kagami_cape),
+                "Hide Lady Kagami's cape, including its upper attachments. Applies to her original JP/EU model in both engines and the model gallery. Visual only; off by default.",
+            ),
+            (
+                Item::KagamiShoulders,
+                "Hide Kagami's collar and shoulder pads",
+                on(s.graphics.models.hide_kagami_shoulders),
+                "Hide Lady Kagami's raised collar and shoulder armor while retaining her neck and arms. Independent of the cape. Custom replacement meshes are unchanged. Visual only; off by default.",
+            ),
+            (
                 Item::StowUnarmedKills,
                 "Stow blades for unarmed kills",
                 on(s.graphics.models.stow_unarmed_kills),
@@ -2179,6 +2194,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
         ],
         Page::Graphics => vec![
+            (
+                Item::HideCinematicBars,
+                "Hide cinematic black bars",
+                on(s.graphics.hide_cinematic_bars),
+                "Remove the top and bottom letterbox overlays from in-engine T1 and T2 cutscenes. Keeps subtitles, fades, camera framing and gameplay timing. Does not crop movies or change the display aspect ratio. Off by default.",
+            ),
             (
                 Item::Retro,
                 "Retro comparison (F8)",

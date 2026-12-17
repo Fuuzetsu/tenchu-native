@@ -14,6 +14,7 @@ pub(super) struct Viewer {
 
 impl State<'_> {
     pub fn show_deaths(&mut self, ui: &mut egui::Ui, settings: &Settings) {
+        self.picker.costume(settings);
         ui.collapsing("Preview death animations", |ui| {
             let Some(library) = self.library else {
                 ui.weak("Load the character library to preview death animations.");

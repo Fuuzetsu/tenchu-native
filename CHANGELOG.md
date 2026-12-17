@@ -10,6 +10,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   ground selection and layout tables. Animated door panels are omitted in the
   scenery sandbox, where their original controllers are not available.
 - Older diagnostic save states must be recreated. Campaign saves are unchanged.
+- **F1 → Player model** now offers independent Kagami cape and collar/shoulder
+  pad toggles. The **⚙ Kagami costume** menu in the T2 model gallery updates
+  her preview immediately. Both JP and EU models work in T1 and native T2.
+- **F1 → Graphics → Hide cinematic black bars** removes the letterbox overlays
+  from in-engine T1 and T2 cutscenes while retaining subtitles and framing.
+  Movie borders and the display aspect ratio are unchanged. Off by default.
 
 ## 0.55.0 — 2026-12-14
 

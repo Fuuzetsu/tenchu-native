@@ -5701,3 +5701,15 @@ behind STG00's unused fourth panel, remain. The scenery sandbox does not run
 door or stage event scripts. No reference code or disc data is bundled.
 The separately exposed Xbox STG18 scenery retains its own single THIT grid;
 retail stage 18's table aliases STG13 and does not describe this unused file.
+
+### Kagami costume visibility (2026-12-17)
+
+Verified the JP and EU T2 `kagami.mdl` and its texture archive through the
+existing owned-disc readers. Page 23 palette 24856 identifies the cape on
+the torso and native joint 16. Palettes 24600/24664 on the torso and shoulders
+identify the raised collar and pads; skin uses a different material. The right
+shoulder is native joint 9 and converted joint 5. Rendering omits 18 cape
+triangles and 48 collar/pad triangles while retaining the original rig, skin,
+animation and gameplay data. Custom replacement meshes keep their own geometry.
+Both native and converted rigs and all four costume combinations were checked;
+comparison images remain outside Git under `private/dec17-feedback/costumes`.

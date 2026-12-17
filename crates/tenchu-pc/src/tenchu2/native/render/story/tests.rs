@@ -1,6 +1,80 @@
 use super::*;
 
 #[test]
+#[ignore = "requires T1/T2 discs, GPU and TENCHU_MODEL_REVIEW; compare cinematic bars with identical captions, fades and game state"]
+fn cinematic_bars_review() {
+    let output = std::path::PathBuf::from(std::env::var_os("TENCHU_MODEL_REVIEW").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut game = crate::session::Options {
+        mission: 2,
+        ..Default::default()
+    }
+    .load(&assets)
+    .unwrap();
+    for _ in 0..600 {
+        game.step(0).unwrap();
+        if game.cinematic.frame && !game.cinematic.displayed_caption.is_empty() {
+            break;
+        }
+    }
+    assert!(game.cinematic.frame && !game.cinematic.displayed_caption.is_empty());
+    let before = postcard::to_allocvec(&game).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let campaign = tenchu_assets::tenchu2::campaign::Campaign::load(&disc).unwrap();
+    let sequence = campaign
+        .sequences
+        .iter()
+        .position(|s| s.kind == tenchu_assets::tenchu2::campaign::Kind::Event && s.resource == 10)
+        .unwrap();
+    let mut story = Story::load(&disc, sequence, 10, 17).unwrap();
+    for _ in 0..=553 {
+        story.step(true).unwrap();
+    }
+    let story_before = postcard::to_allocvec(&story.state).unwrap();
+    for hidden in [false, true] {
+        let mut settings = crate::settings::Settings::default();
+        settings.graphics.asset_pack = false;
+        settings.graphics.hide_cinematic_bars = hidden;
+        crate::capture::frame_with_settings(
+            &game,
+            &output.join(format!("t1-bars-hidden-{hidden}.png")),
+            &assets,
+            &settings,
+        )
+        .unwrap();
+        capture_frame(
+            &story.sprites.vram,
+            &settings.graphics,
+            &output.join(format!("t2-bars-hidden-{hidden}.png")),
+            |renderer| {
+                let mut drawing = Drawing::new(&story, &settings.graphics, renderer)?;
+                drawing.update(&story, renderer, None)?;
+                Ok((drawing.scene, story.state.view, drawing.texts))
+            },
+        )
+        .unwrap();
+    }
+    for engine in ["t1", "t2"] {
+        let images = [false, true].map(|hidden| {
+            crate::visuals::pack::decode_png(
+                &std::fs::read(output.join(format!("{engine}-bars-hidden-{hidden}.png"))).unwrap(),
+            )
+            .unwrap()
+        });
+        assert_ne!(images[0].rgba, images[1].rgba);
+        assert_eq!(
+            &images[0].rgba[120 * 1280 * 4..600 * 1280 * 4],
+            &images[1].rgba[120 * 1280 * 4..600 * 1280 * 4],
+            "{engine}: center framing or captions changed"
+        );
+    }
+    assert_eq!(postcard::to_allocvec(&game).unwrap(), before);
+    assert_eq!(postcard::to_allocvec(&story.state).unwrap(), story_before);
+}
+
+#[test]
 #[ignore = "requires TENCHU2_DISC, TENCHU_MODEL_REVIEW and GPU; authored effects, sprite textures and checkpoint continuation"]
 fn completed_story_effects_render_and_resume() {
     let disc =

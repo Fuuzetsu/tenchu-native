@@ -287,7 +287,7 @@ fn native_stealth_blood_pools_and_exaggerated_emissions() {
                 spurts: 200,
                 death_gush: 200,
                 gush_seconds: 15,
-                marks: u16::MAX,
+                marks: 0,
                 ..crate::settings::Blood::modern()
             },
             ..Default::default()

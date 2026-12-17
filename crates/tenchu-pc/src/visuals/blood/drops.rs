@@ -3,7 +3,7 @@ use tenchu_assets::texture::Image;
 
 impl Blood {
     pub(super) fn advance_drops(&mut self, tick: u64, images: &[Image], receivers: &Receivers<'_>) {
-        let limit = usize::from(self.settings.marks.max(32));
+        let limit = self.settings.mark_limit();
         let amount = f32::from(self.settings.amount.min(200)) / 100.0;
         let mut drops = std::mem::take(&mut self.drops);
         drops.retain_mut(|drop| {

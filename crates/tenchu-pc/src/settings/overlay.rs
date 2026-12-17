@@ -690,13 +690,35 @@ fn widget(
         let mut value = current;
         let response = ui.add(
             egui::Slider::new(&mut value, min..=max)
-                .clamping(egui::SliderClamping::Edits)
-                .step_by(step)
+                .clamping(if matches!(item, Item::BloodMarks | Item::BloodMemory) {
+                    egui::SliderClamping::Never
+                } else {
+                    egui::SliderClamping::Edits
+                })
+                .step_by(if matches!(item, Item::BloodMarks | Item::BloodMemory) {
+                    1.0
+                } else {
+                    step
+                })
+                .logarithmic(matches!(item, Item::BloodMarks | Item::BloodMemory))
                 .custom_formatter(move |v, _| {
+                    if matches!(item, Item::BloodMarks | Item::BloodMemory) {
+                        return if v <= 0.0 {
+                            "Unlimited".into()
+                        } else if item == Item::BloodMemory {
+                            format!("{} MiB", v.round() as u32)
+                        } else {
+                            (v.round() as u32).to_string()
+                        };
+                    }
                     let value = (v * scale).round() as i32;
                     if item == Item::TimeOfDay {
                         format!("{:02}:{:02}", value / 60, value % 60)
-                    } else if item == Item::ReinforcementLimit && value == 0 {
+                    } else if matches!(
+                        item,
+                        Item::ReinforcementLimit | Item::BloodMarks | Item::BloodMemory
+                    ) && value == 0
+                    {
                         "Unlimited".into()
                     } else if item == Item::PoolingSpeed {
                         format!("{:.2}x", v / 100.0)
@@ -707,10 +729,14 @@ fn widget(
                 .custom_parser(move |text| {
                     if item == Item::TimeOfDay {
                         clock_minutes(text)
-                    } else if item == Item::ReinforcementLimit
-                        && text.trim().eq_ignore_ascii_case("unlimited")
+                    } else if matches!(
+                        item,
+                        Item::ReinforcementLimit | Item::BloodMarks | Item::BloodMemory
+                    ) && text.trim().eq_ignore_ascii_case("unlimited")
                     {
                         Some(0.0)
+                    } else if item == Item::BloodMemory {
+                        text.trim().trim_end_matches("MiB").trim().parse().ok()
                     } else if item == Item::PoolingSpeed {
                         text.trim_end_matches('x')
                             .parse::<f64>()
@@ -722,6 +748,13 @@ fn widget(
                 }),
         );
         if response.changed() {
+            if matches!(item, Item::BloodMarks | Item::BloodMemory) {
+                edits.push(Edit::Preference(Preference::BloodLimit {
+                    memory: item == Item::BloodMemory,
+                    value: value.round().clamp(0.0, f64::from(u32::MAX)) as u32,
+                }));
+                return response;
+            }
             let delta = ((value - current) / step).round() as i32;
             if delta != 0 {
                 edits.push(Edit::Change(item, delta));
@@ -1343,6 +1376,10 @@ mod tests {
     #[test]
     fn displaying_sliders_preserves_values_between_steps_or_outside_drag_range() {
         for (item, value) in [
+            (Item::BloodMarks, "Unlimited"),
+            (Item::BloodMarks, "4294967295"),
+            (Item::BloodMemory, "65536 MiB"),
+            (Item::BloodMemory, "Unlimited"),
             (Item::SkyTint, "15%"),
             (Item::SkyTint, "25%"),
             (Item::SkyTint, "55%"),

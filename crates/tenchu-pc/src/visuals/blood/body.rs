@@ -12,14 +12,16 @@ pub(crate) struct Attachment<'a> {
 }
 
 impl Blood {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn clear_model_stains(&mut self) {
         self.marks.retain_attached(|mark| mark.1 != Kind::Body);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn invalidate_models(&mut self) {
         self.clear_model_stains();
+        self.marks
+            .retain_attached(|mark| mark.0.iter().all(|patch| patch.part.is_none()));
+        self.sprays.clear();
+        self.runoff.clear();
         self.wounds.clear();
         self.weapons.clear();
         self.gushes.values_mut().for_each(|g| *g = Gush::Finished);
@@ -113,10 +115,7 @@ impl Blood {
             }
         }
         if settings.model_stains {
-            self.retain(
-                Mark(patches, Kind::Body),
-                usize::from(settings.marks.max(32)),
-            );
+            self.retain(Mark(patches, Kind::Body), settings.mark_limit());
         }
         if settings.drips == BloodStyle::Off || settings.seconds == 0 {
             return;

@@ -411,8 +411,8 @@ impl Blood {
         if !settings.runoff || ground_changed || !settings.retained_ground() {
             self.runoff.clear();
         }
-        self.trim(usize::from(settings.marks.max(32)));
         self.settings = *settings;
+        self.trim(settings.mark_limit());
     }
 
     pub fn clear(&mut self) {
@@ -439,15 +439,25 @@ impl Blood {
         (self.seed >> 8) as f32 / 16_777_216.0
     }
 
-    fn retain(&mut self, mark: Mark, limit: usize) {
-        self.retain_at(mark, limit, self.tick.unwrap_or_default());
+    fn retain(&mut self, mark: Mark, limit: usize) -> bool {
+        self.retain_at(mark, limit, self.tick.unwrap_or_default())
     }
 
     fn trim(&mut self, limit: usize) {
-        while self.marks.len() + self.original.len() > limit && !self.original.is_empty() {
+        let sprite_vertices = std::mem::size_of::<tenchu_core::effects::Billboard>()
+            .div_ceil(std::mem::size_of::<Vertex>());
+        let budget = self.settings.vertex_limit();
+        while !self.original.is_empty()
+            && (self.marks.len() + self.original.len() > limit
+                || self
+                    .marks
+                    .vertices
+                    .saturating_add(self.original.len().saturating_mul(sprite_vertices))
+                    > budget)
+        {
             self.original.pop_front();
         }
-        self.marks.trim(limit);
+        self.marks.trim(limit, budget);
     }
 
     #[cfg(test)]
@@ -665,7 +675,7 @@ impl Blood {
         mut on_new: impl FnMut(usize, Vec3),
     ) {
         let settings = self.settings;
-        let limit = usize::from(settings.marks.max(32));
+        let limit = settings.mark_limit();
         let amount = f32::from(settings.amount.min(200)) / 100.0;
         let mut current_samples = Vec::with_capacity(samples.len());
         let mut impacts = 0;
@@ -791,7 +801,7 @@ impl Blood {
         self.tick = Some(game.tick);
         self.expire();
         let receivers = std::cell::LazyCell::new(|| Receivers::new(game, models, surfaces));
-        let limit = usize::from(settings.marks.max(32));
+        let limit = settings.mark_limit();
         let amount = f32::from(settings.amount.min(200)) / 100.0;
         let mut new_blood = Vec::new();
         let mut samples = std::mem::take(&mut self.samples);
@@ -1261,5 +1271,7 @@ fn sample(effect: Option<&Effect>, stained: bool) -> Option<Sample> {
     }
 }
 
+#[cfg(test)]
+mod retention;
 #[cfg(test)]
 mod tests;

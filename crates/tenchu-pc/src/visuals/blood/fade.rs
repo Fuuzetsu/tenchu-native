@@ -29,7 +29,7 @@ impl Kind {
 }
 
 impl Blood {
-    pub(super) fn retain_at(&mut self, mut mark: Mark, limit: usize, started: u64) {
+    pub(super) fn retain_at(&mut self, mut mark: Mark, limit: usize, started: u64) -> bool {
         if self.settings.timed_original() {
             let ticks = self.settings.fade_seconds.min(60) * 30;
             mark.1 = match mark.1 {
@@ -50,7 +50,9 @@ impl Blood {
             }
         }
         if mark.1.opacity(self.tick.unwrap_or(started)) > 0.0 {
-            self.marks.insert(mark, limit);
+            self.marks.insert(mark, limit, self.settings.vertex_limit())
+        } else {
+            false
         }
     }
 

@@ -2,10 +2,9 @@ use super::{Kind, Mark, Vertex};
 use crate::visuals::surfaces::SourceRange;
 use std::{collections::VecDeque, sync::Arc};
 
+#[cfg(test)]
 pub(super) const VERTEX_LIMIT: usize = 4_194_304;
 const PAGE_MARKS: usize = 128;
-const MARK_VERTEX_LIMIT: usize = 3072;
-const BODY_VERTEX_LIMIT: usize = 65_536;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct Page {
@@ -108,15 +107,10 @@ impl Marks {
         })
     }
 
-    pub fn insert(&mut self, mark: Mark, limit: usize) {
+    pub fn insert(&mut self, mark: Mark, limit: usize, vertex_limit: usize) -> bool {
         let len = mark.len();
-        let vertex_limit = if mark.1 == Kind::Body {
-            BODY_VERTEX_LIMIT
-        } else {
-            MARK_VERTEX_LIMIT
-        };
         if len == 0 || len > vertex_limit {
-            return;
+            return false;
         }
         let id = self.serial;
         self.serial += 1;
@@ -148,14 +142,19 @@ impl Marks {
                 }));
                 vertices.extend(patch.vertices);
             }
+            if page.entries.len() == PAGE_MARKS {
+                vertices.shrink_to_fit();
+                sources.shrink_to_fit();
+            }
         } else {
             self.attached.push_back((id, Arc::new(mark)));
         }
-        self.trim(limit);
+        self.trim(limit, vertex_limit);
+        true
     }
 
-    pub fn trim(&mut self, limit: usize) {
-        while self.count > limit || self.vertices > VERTEX_LIMIT {
+    pub fn trim(&mut self, limit: usize, vertex_limit: usize) {
+        while self.count > limit || self.vertices > vertex_limit {
             let world = self
                 .pages
                 .front()
@@ -303,6 +302,7 @@ mod tests {
                     },
                 ),
                 8,
+                VERTEX_LIMIT,
             );
             if tick == 12 {
                 marks.retain_kind(|kind| kind != Kind::Ground);
@@ -356,6 +356,7 @@ mod tests {
                     Kind::Ground,
                 ),
                 16384,
+                VERTEX_LIMIT,
             );
         }
         let mut history = crate::rewind::History::default();

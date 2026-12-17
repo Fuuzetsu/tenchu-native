@@ -207,7 +207,7 @@ fn modern(ultra: bool) -> Graphics {
     g.blood.weapon_flow = 100;
     g.weapon_reflections = if ultra { 100 } else { 65 };
     g.shop_lighting = true;
-    g.blood.marks = if ultra { 16384 } else { 8192 };
+    g.blood.memory_mib = if ultra { 512 } else { 256 };
     g.water.enabled = true;
     g.water.detail = if ultra { 2 } else { 1 };
     g.models.characters = if ultra { 2 } else { 1 };
@@ -290,7 +290,7 @@ mod tests {
                         && graphics.effects.gunfire
                 );
                 assert_eq!(graphics.blood.seconds, 3);
-                assert!(graphics.blood.marks >= 2048);
+                assert!(graphics.blood.marks == 0 || graphics.blood.marks >= 2048);
             }
         }
         graphics.fog_distance = 177;

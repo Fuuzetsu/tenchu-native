@@ -947,11 +947,12 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             "Original painted room".into()
         }),
         Feature::Blood => text(format!(
-            "{} hit spray · {} wound drips · {} ground spots · {}",
+            "{} hit spray · {} wound drips · {} ground spots · {} · {} MiB budget",
             s.graphics.blood.hit.label(),
             s.graphics.blood.drips.label(),
             s.graphics.blood.ground.label(),
-            if s.graphics.blood.timed_original() { "3-second fade" } else { "retained blood" },
+            if s.graphics.blood.timed_original() { "3-second fade" } else { "no stain-count limit" },
+            s.graphics.blood.memory_mib,
         )),
         Feature::BloodSnow => text("Blood stains the snow; the covered ground stays intact".into()),
         Feature::GuardControls => text(match player.simulation_ticks {

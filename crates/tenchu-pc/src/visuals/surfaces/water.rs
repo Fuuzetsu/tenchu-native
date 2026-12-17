@@ -79,7 +79,7 @@ impl Surfaces {
         let mut vertices = Vec::new();
         let _ = self.visit(
             |node| node.overlaps(bounds),
-            |triangle| {
+            |_, triangle| {
                 if triangle[0].flags & (render_mesh::WATER | render_mesh::WATERFALL)
                     == render_mesh::WATER
                 {

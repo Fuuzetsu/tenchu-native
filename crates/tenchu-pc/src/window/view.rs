@@ -737,6 +737,7 @@ impl View {
     }
 
     pub(super) fn reload(&mut self, game: &Game, settings: &Settings) -> Result<()> {
+        self.blood = Default::default();
         self.deaths.reset();
         self.model_picker.clear();
         let rendered = settings.rendering();
@@ -825,6 +826,7 @@ impl View {
                 self.renderer.bind_meshes(meshes)
             })?;
         self.models.rekey_scenery(old_scenery, next_scenery);
+        self.blood = Default::default();
         self.reset_stage(game);
         self.reset_interpolation(game);
         self.emitters = Emitters::build_with_textures(
@@ -841,6 +843,7 @@ impl View {
         self.dirty = true;
         self.renderer.bind_models(&mut models);
         self.models = models;
+        self.blood.invalidate_models();
         self.reset_stage(game);
     }
 
@@ -848,7 +851,6 @@ impl View {
         self.dirty = true;
         self.shadow_stage = None;
         self.surfaces = None;
-        self.blood = Default::default();
         self.weather.invalidate_surfaces();
         self.motion = Default::default();
         self.spray = crate::visuals::water::Spray::stage(&game.mission, &game.math, &self.models);
@@ -1550,6 +1552,82 @@ impl View {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires TENCHU_DISC and X11 GPU; HUD/model changes retain ground drops and death pools"]
+    fn model_rebuilds_preserve_ground_blood_until_mission_reload() {
+        use crate::visuals::{blood::SurfacePool, surfaces::Surfaces};
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        let disc = std::env::var_os("TENCHU_DISC").unwrap();
+        let assets = GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap()).unwrap();
+        let game = Options::default().load(&assets).unwrap();
+        let mut settings = Settings::default();
+        settings.graphics.blood = settings::Blood::modern();
+        let mut builder = EventLoop::builder();
+        builder.with_x11().with_any_thread(true);
+        let events = builder.build().unwrap();
+        #[allow(deprecated)]
+        let window = events
+            .create_window(Window::default_attributes().with_visible(false))
+            .unwrap();
+        let mut view = pollster::block_on(View::from_window(
+            Arc::new(window),
+            &assets,
+            &game,
+            &settings,
+        ))
+        .unwrap();
+        let surfaces = Surfaces::stage(&game.mission, &game.math, Some(&view.models));
+        let center = glam::Vec3::from(game.player().position.map(|v| v as f32).to_array());
+        let floor = surfaces
+            .cast(
+                center - glam::Vec3::Y * 1000.0,
+                center + glam::Vec3::Y * 1000.0,
+            )
+            .unwrap()
+            .position;
+        let corners = [
+            floor + glam::Vec3::new(-100.0, 0.0, -100.0),
+            floor + glam::Vec3::new(100.0, 0.0, -100.0),
+            floor + glam::Vec3::new(-100.0, 0.0, 100.0),
+            floor + glam::Vec3::new(100.0, 0.0, 100.0),
+        ];
+        view.blood
+            .ground_stamp(&surfaces, corners, game.mission.images[0], game.tick);
+        view.blood.surface_pool(
+            &surfaces,
+            SurfacePool {
+                id: usize::MAX,
+                player: false,
+                corners,
+                image: game.mission.images[0],
+                finished: true,
+                tick: game.tick,
+            },
+        );
+        let pages: Vec<_> = view.blood.pages().cloned().collect();
+        assert!(!pages.is_empty());
+        let before = crate::session::tests::state(&game);
+        for index in 0..3 {
+            match index {
+                0 => settings.graphics.hud_art = crate::tenchu1::HudArt::StealthAssassins,
+                1 => settings.graphics.smooth_models = !settings.graphics.smooth_models,
+                _ => settings.graphics.model_detail += 1,
+            }
+            view.settings(&settings, &game).unwrap();
+            assert_eq!(view.blood.pages().count(), pages.len());
+            assert!(
+                view.blood
+                    .pages()
+                    .zip(&pages)
+                    .all(|(a, b)| Arc::ptr_eq(a, b))
+            );
+        }
+        assert_eq!(before, crate::session::tests::state(&game));
+        view.reload(&game, &settings).unwrap();
+        assert!(view.blood.pages().next().is_none());
+        view.renderer.device.poll(wgpu::Maintain::Wait);
+    }
 
     #[test]
     #[ignore = "requires TENCHU_DISC and X11 GPU; a newly constructed view must apply graphics and interpolation before its first frame"]

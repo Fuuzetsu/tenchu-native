@@ -2,6 +2,7 @@ use super::{Settings, menu::Item};
 
 pub enum Preference {
     Blood(super::Blood),
+    BloodLimit { memory: bool, value: u32 },
     Sky(super::Sky),
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
@@ -19,6 +20,13 @@ impl Preference {
     pub fn apply(self, settings: &mut Settings) {
         match self {
             Self::Blood(value) => settings.graphics.blood = value,
+            Self::BloodLimit { memory, value } => {
+                if memory {
+                    settings.graphics.blood.memory_mib = value;
+                } else {
+                    settings.graphics.blood.marks = value;
+                }
+            }
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
             Self::Touch(value) => settings.touch = value,
             Self::Sky(value) => settings.graphics.sky = value,
@@ -41,7 +49,11 @@ impl Preference {
 
     pub fn capability(&self) -> Option<Item> {
         match self {
-            Self::CheckForUpdates(_) | Self::Touch(_) | Self::Sky(_) | Self::Blood(_) => None,
+            Self::CheckForUpdates(_)
+            | Self::Touch(_)
+            | Self::Sky(_)
+            | Self::Blood(_)
+            | Self::BloodLimit { .. } => None,
             Self::PlayerModel(_)
             | Self::KagamiCostume { .. }
             | Self::MovesetModel(_)
@@ -136,7 +148,8 @@ impl Item {
             Item::BloodWaterFlow => (0, 200, 10, 1),
             Item::BloodSeconds | Item::BloodFadeSeconds => (0, 60, 1, 1),
             Item::GushSeconds => (0, 15, 1, 1),
-            Item::BloodMarks => (32, i32::from(u16::MAX), 256, 1),
+            Item::BloodMarks => (0, 1_000_000, 1024, 1),
+            Item::BloodMemory => (0, 16_384, 16, 1),
             Item::ReinforcementLimit => (0, 1000, 10, 1),
             Item::DetectionDamage => (0, 100, 10, 1),
             Item::DetectionDamageLimit => (0, 400, 25, 1),
@@ -275,6 +288,14 @@ impl Item {
         })
     }
 
+    fn wide_number(self, settings: &mut Settings) -> Option<&mut u32> {
+        match self {
+            Self::BloodMarks => Some(&mut settings.graphics.blood.marks),
+            Self::BloodMemory => Some(&mut settings.graphics.blood.memory_mib),
+            _ => None,
+        }
+    }
+
     fn number(self, settings: &mut Settings) -> Option<&mut u16> {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
@@ -355,7 +376,7 @@ impl Item {
             Self::WeaponBloodCoverage => &mut settings.graphics.blood.weapon_coverage,
             Self::WeaponBloodFlow => &mut settings.graphics.blood.weapon_flow,
             Self::AlternateDeathChance => &mut settings.alternate_death_chance,
-            Self::BloodMarks => &mut settings.graphics.blood.marks,
+
             Self::Bloom => &mut settings.graphics.post.bloom,
             Self::BloomThreshold => &mut settings.graphics.post.bloom_threshold,
             Self::Occlusion => &mut settings.graphics.post.occlusion,
@@ -406,6 +427,10 @@ impl Item {
             if self == Self::LiveDeathScene && *value {
                 settings.wait_after_death = true;
             }
+        } else if let Some(value) = self.wide_number(settings) {
+            let step = self.slider().unwrap().step;
+            *value = (i64::from(*value) + i64::from(direction) * i64::from(step))
+                .clamp(0, i64::from(u32::MAX)) as u32;
         } else if let Some(value) = self.number(settings) {
             let slider = self.slider().expect("numeric preference has a slider");
             let next = i32::from(*value) + direction * slider.step;
@@ -600,6 +625,8 @@ impl Item {
             *value = *self.blood_style(&mut defaults).unwrap();
         } else if let Some(value) = self.boolean(settings) {
             *value = *self.boolean(&mut defaults).unwrap();
+        } else if let Some(value) = self.wide_number(settings) {
+            *value = *self.wide_number(&mut defaults).unwrap();
         } else if let Some(value) = self.number(settings) {
             *value = *self.number(&mut defaults).unwrap();
         } else {

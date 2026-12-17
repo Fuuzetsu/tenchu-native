@@ -158,6 +158,7 @@ fn disabling_and_expiring_blood_cannot_leave_an_infinite_footprint_source() {
     let mut blood = blood(&floor);
     blood.settings.ground = BloodStyle::OriginalHd;
     blood.settings.fade_seconds = 1;
+    blood.settings.retain_original = false;
     for tick in 1..=5 {
         step(
             &mut blood,

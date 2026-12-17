@@ -186,6 +186,7 @@ pub enum Item {
     GushStyle,
     GushSeconds,
     BloodMarks,
+    BloodMemory,
     ClearBlood,
     PlayerModel,
     ModelMoveset,
@@ -1721,9 +1722,23 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
             (
                 Item::BloodMarks,
-                "Retained stains",
-                s.graphics.blood.marks.to_string(),
-                "Retain up to 65,535 stains. Oldest marks are removed at this limit; a 256 MiB geometry budget also bounds memory. Ground stains are cached on the GPU.",
+                "Retained stain limit",
+                if s.graphics.blood.marks == 0 {
+                    "Unlimited".into()
+                } else {
+                    s.graphics.blood.marks.to_string()
+                },
+                "Maximum retained stains. 0 / Unlimited removes the count limit; the memory budget still applies. Type a value for an exact limit. Original / Original HD also need Retain original blood enabled.",
+            ),
+            (
+                Item::BloodMemory,
+                "Blood memory budget",
+                if s.graphics.blood.memory_mib == 0 {
+                    "Unlimited".into()
+                } else {
+                    format!("{} MiB", s.graphics.blood.memory_mib)
+                },
+                "Budget for retained blood geometry. Oldest stains are removed when full. 0 / Unlimited disables budget eviction; memory grows as blood accumulates. Type a value above the slider range if needed. GPU copies, rendering caches and rewind history use additional memory.",
             ),
             (
                 Item::ClearBlood,

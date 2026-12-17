@@ -1413,3 +1413,97 @@ fn extra_jets_select_original_artwork_without_changing_ground_blood() {
         }
     }
 }
+
+#[test]
+fn selected_budgets_retain_large_marks_and_trim_immediately_without_restyling() {
+    let mut blood = Blood {
+        settings: settings::Blood {
+            marks: 0,
+            memory_mib: 8,
+            ..settings::Blood::modern()
+        },
+        ..Default::default()
+    };
+    for i in 0..8 {
+        let mut vertices = vec![Vertex::zeroed(); 12_000];
+        vertices[0].position[0] = i as f32;
+        assert!(blood.retain(
+            Mark(
+                vec![Patch {
+                    vertices,
+                    ..Default::default()
+                }],
+                Kind::Ground
+            ),
+            usize::MAX
+        ));
+    }
+    assert_eq!(blood.marks.len(), 8);
+    let last = blood.pages().next().unwrap().last().unwrap().position;
+    blood.configure(&settings::Blood {
+        memory_mib: 1,
+        ..blood.settings
+    });
+    assert_eq!(blood.marks.len(), 1);
+    assert_eq!(blood.pages().next().unwrap()[0].position[0], 7.0);
+    assert_eq!(blood.pages().next().unwrap().last().unwrap().position, last);
+    blood.configure(&settings::Blood {
+        memory_mib: 0,
+        ..blood.settings
+    });
+    for _ in 0..100 {
+        blood.retain(
+            Mark(
+                vec![Patch {
+                    vertices: vec![Vertex::zeroed(); 6],
+                    ..Default::default()
+                }],
+                Kind::Ground,
+            ),
+            usize::MAX,
+        );
+    }
+    blood.configure(&settings::Blood {
+        marks: 32,
+        ..blood.settings
+    });
+    assert_eq!(blood.marks.len(), 32);
+}
+
+#[test]
+fn unlimited_count_exceeds_16_bit_capacity_and_sealed_pages_release_spare_capacity() {
+    let mut blood = Blood {
+        settings: settings::Blood {
+            marks: 0,
+            ..settings::Blood::modern()
+        },
+        ..Default::default()
+    };
+    for index in 0..100_000 {
+        blood.retain(
+            Mark(
+                vec![Patch {
+                    vertices: vec![Vertex::zeroed(); 6 + (index % 5) * 3],
+                    ..Default::default()
+                }],
+                Kind::Ground,
+            ),
+            blood.settings.mark_limit(),
+        );
+    }
+    assert_eq!(blood.marks.len(), 100_000);
+    let pages: Vec<_> = blood.pages().collect();
+    assert!(
+        pages[..pages.len() - 1]
+            .iter()
+            .all(|page| page.len() == page.capacity())
+    );
+    eprintln!(
+        "100,000 stains: {} payload bytes, {} allocated vertex bytes",
+        blood.marks.vertices * std::mem::size_of::<Vertex>(),
+        pages
+            .iter()
+            .map(|p| p.capacity() * std::mem::size_of::<Vertex>())
+            .sum::<usize>()
+    );
+}

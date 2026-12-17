@@ -2,9 +2,9 @@ use super::*;
 use tenchu_core::effects::{Billboard, Graphic};
 
 impl Blood {
-    fn retain_spot(&mut self, sample: Sample, game: &Game, surfaces: &Receivers<'_>) {
+    fn retain_spot(&mut self, sample: Sample, game: &Game, surfaces: &Receivers<'_>) -> bool {
         if self.settings.water() && surfaces.world.water_at(sample.position).is_some() {
-            return;
+            return true;
         }
         if self.settings.conform_retained {
             let start = sample.position - Vec3::Y * 200.0;
@@ -17,37 +17,38 @@ impl Blood {
                     nearest = Some((Some(index), hit));
                 }
             }
-            let Some((hinge, hit)) = nearest.filter(|(_, hit)| hit.flags & render_mesh::WATER == 0)
-            else {
-                return;
-            };
-            let image = game.mission.images[[0, 2, 4, 56][usize::from(sample.sprite)]];
-            let half_size = glam::Vec2::from(
-                image
-                    .size
-                    .map(|n| f32::from(n) * sample.scale.abs() as f32 / 2048.0),
-            );
-            let stamp = Stamp {
-                center: hit.position,
-                normal: hit.normal,
-                radius: half_size.length(),
-                depth: 80.0,
-                seed: 0,
-                shape: None,
-            };
-            let angle = (sample.rotation as f32 / 4096.0).to_radians();
-            let tangent = Vec3::new(angle.cos(), 0.0, angle.sin());
-            let mark = Self::project_original(
-                surfaces,
-                hinge,
-                &stamp,
-                tangent,
-                half_size,
-                image,
-                self.settings.ground,
-            );
-            self.retain(mark, usize::from(self.settings.marks));
-            return;
+            if let Some((hinge, hit)) =
+                nearest.filter(|(_, hit)| hit.flags & render_mesh::WATER == 0)
+            {
+                let image = game.mission.images[[0, 2, 4, 56][usize::from(sample.sprite)]];
+                let half_size = glam::Vec2::from(
+                    image
+                        .size
+                        .map(|n| f32::from(n) * sample.scale.abs() as f32 / 2048.0),
+                );
+                let stamp = Stamp {
+                    center: hit.position,
+                    normal: hit.normal,
+                    radius: half_size.length(),
+                    depth: 80.0,
+                    seed: 0,
+                    shape: None,
+                };
+                let angle = (sample.rotation as f32 / 4096.0).to_radians();
+                let tangent = Vec3::new(angle.cos(), 0.0, angle.sin());
+                let mark = Self::project_original(
+                    surfaces,
+                    hinge,
+                    &stamp,
+                    tangent,
+                    half_size,
+                    image,
+                    self.settings.ground,
+                );
+                if self.retain(mark, self.settings.mark_limit()) {
+                    return true;
+                }
+            }
         }
         self.original.push_back(Billboard {
             gore_source: None,
@@ -70,6 +71,7 @@ impl Blood {
             color: [128; 3],
             rotation: sample.rotation,
         });
+        true
     }
 
     pub(super) fn retain_missing_retail(
@@ -97,12 +99,11 @@ impl Blood {
             self.retain_missing_retail(old, game, surfaces);
         }
         if next.mode == 3 && !next.stained {
-            self.retain_spot(
+            next.stained = self.retain_spot(
                 old.filter(|s| continuous && s.mode > 0).unwrap_or(*next),
                 game,
                 surfaces,
             );
-            next.stained = true;
         }
     }
 }

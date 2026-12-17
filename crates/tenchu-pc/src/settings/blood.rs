@@ -65,7 +65,8 @@ pub struct Blood {
     pub gush_seconds: u16,
     pub severed: u16,
     pub severed_seconds: u16,
-    pub marks: u16,
+    pub marks: u32,
+    pub memory_mib: u32,
 }
 
 impl Default for Blood {
@@ -102,17 +103,37 @@ impl Default for Blood {
             severed: 0,
             severed_seconds: 3,
             marks: 8192,
+            memory_mib: 256,
         }
     }
 }
 
 impl Blood {
+    pub fn mark_limit(self) -> usize {
+        if self.marks == 0 {
+            usize::MAX
+        } else {
+            self.marks as usize
+        }
+    }
+
+    pub fn vertex_limit(self) -> usize {
+        if self.memory_mib == 0 {
+            return usize::MAX;
+        }
+        let vertices = u64::from(self.memory_mib) * 1024 * 1024
+            / std::mem::size_of::<crate::render_mesh::Vertex>() as u64;
+        usize::try_from(vertices).unwrap_or(usize::MAX)
+    }
+
     pub fn timed_original(self) -> bool {
         self.fade_seconds != 0 && !self.retain_original
     }
 
     pub fn modern() -> Self {
         Self {
+            marks: 0,
+            retain_original: true,
             hit: Style::Modern,
             drips: Style::Modern,
             death: Style::Modern,
@@ -141,7 +162,8 @@ impl Blood {
             severed_seconds: 15,
             weapon_coverage: 200,
             weapon_flow: 150,
-            marks: u16::MAX,
+            marks: 0,
+            memory_mib: 1024,
             ..Self::modern()
         }
     }
@@ -219,7 +241,6 @@ impl Blood {
         self.severed_seconds = self.severed_seconds.min(15);
         self.weapon_coverage = self.weapon_coverage.min(200);
         self.weapon_flow = self.weapon_flow.min(200);
-        self.marks = self.marks.max(32);
     }
 }
 
@@ -258,7 +279,8 @@ struct SavedBlood {
     gush_seconds: Option<u16>,
     severed: Option<u16>,
     severed_seconds: Option<u16>,
-    marks: Option<u16>,
+    marks: Option<u32>,
+    memory_mib: Option<u32>,
 }
 
 impl From<SavedBlood> for Blood {
@@ -304,6 +326,7 @@ impl From<SavedBlood> for Blood {
             severed: saved.severed.unwrap_or(default.severed),
             severed_seconds: saved.severed_seconds.unwrap_or(default.severed_seconds),
             marks: saved.marks.unwrap_or(default.marks),
+            memory_mib: saved.memory_mib.unwrap_or(default.memory_mib),
         }
     }
 }
@@ -311,6 +334,34 @@ impl From<SavedBlood> for Blood {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retention_budgets_migrate_and_accept_large_or_unlimited_values() {
+        let old: Blood = serde_json::from_str(r#"{"marks":65535,"retain_original":true}"#).unwrap();
+        assert_eq!(old.marks, 65535);
+        assert_eq!(old.memory_mib, 256);
+        for (marks, memory_mib) in [(1, 1), (200_000, 4096), (u32::MAX, u32::MAX), (0, 0)] {
+            let mut blood: Blood = serde_json::from_value(serde_json::json!({
+                "marks": marks, "memory_mib": memory_mib
+            }))
+            .unwrap();
+            blood.validate();
+            assert_eq!((blood.marks, blood.memory_mib), (marks, memory_mib));
+            assert_eq!(
+                serde_json::from_slice::<Blood>(&serde_json::to_vec(&blood).unwrap()).unwrap(),
+                blood
+            );
+            if marks == 0 {
+                assert_eq!(blood.mark_limit(), usize::MAX);
+            }
+            if memory_mib == 0 {
+                assert_eq!(blood.vertex_limit(), usize::MAX);
+            }
+        }
+        assert!(!Blood::default().retain_original);
+        assert_eq!(Blood::modern().marks, 0);
+        assert_eq!(Blood::exaggerated().memory_mib, 1024);
+    }
 
     #[test]
     fn temporary_fade_is_opt_in_and_retention_overrides_it() {

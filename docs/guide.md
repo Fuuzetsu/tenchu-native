@@ -1363,10 +1363,25 @@ These presentation options are enabled in fresh Modern/Exaggerated blood presets
 (and Modern High/Ultra); existing saved configurations retain their choices.
 They do not enable T1 corpse dragging or change native T2 pickup controls.
 
-Retention goes up to **65,535 stains** (Modern High: 8,192; Ultra: 16,384), with a
-shared 256 MiB vertex budget (CPU and GPU each retain a copy). Oldest marks are
-removed when either budget fills. Static marks use cached, culled GPU pages;
-unchanged pages require no uploads. `demo --clips blood` compares retained
+**Blood memory budget** controls retained geometry in MiB. **Retained stain
+limit** optionally limits the count as well; it now accepts values above 65,535.
+Set either to **0 / Unlimited** to disable that limit. With an unlimited count,
+only the chosen memory budget removes old stains. With both unlimited, retained
+blood grows for the rest of the mission. Values above the slider's drag range
+can be typed directly. The geometry budget excludes GPU copies, rendering caches
+and rewind history, which consume additional memory.
+
+Modern High uses a **256 MiB** budget, Ultra **512 MiB**, and the Exaggerated blood
+preset **1,024 MiB**, all without a stain-count limit. Existing preferences keep
+their saved count and receive the previous 256 MiB budget. Original and Original HD
+still need **Retain original blood** for permanent pools and ground spots; choosing
+a large budget alone does not enable it. The Original preset preserves retail timing.
+
+Static marks use cached, culled GPU pages; unchanged pages require no uploads.
+Finished pages release unused vertex capacity, and overlapping stains share their
+floor geometry. Large projected pools no longer disappear at an unrelated per-stain
+cap, and changing model detail or HUD artwork preserves ground blood. Mission
+changes and Clear blood still remove it. `demo --clips blood` compares retained
 Original, Original HD, Modern and mixed styles in an ordinary guard encounter.
 
 **F1 → Effects → Modern gunfire** replaces Echigoya's gun sprites with brief muzzle

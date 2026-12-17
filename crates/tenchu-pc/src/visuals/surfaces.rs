@@ -2,7 +2,7 @@ use crate::render_mesh::Vertex;
 use glam::Vec3;
 use std::{
     ops::{ControlFlow, Range},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 mod projected;
@@ -52,6 +52,7 @@ pub struct Hit {
 #[derive(Default)]
 pub struct Surfaces {
     triangles: Vec<[Vertex; 3]>,
+    sources: Vec<OnceLock<Arc<Source>>>,
     nodes: Vec<Node>,
     flags: u32,
     flows: Vec<water::Flow>,
@@ -101,6 +102,7 @@ impl Surfaces {
                 .chunks_exact(3)
                 .map(|t| [t[0], t[1], t[2]])
                 .collect(),
+            sources: Vec::new(),
             nodes: Vec::new(),
             flows: Vec::new(),
             flags: vertices
@@ -111,6 +113,7 @@ impl Surfaces {
         if !out.triangles.is_empty() {
             out.partition(0..out.triangles.len());
         }
+        out.sources.resize_with(out.triangles.len(), OnceLock::new);
         out
     }
 
@@ -155,7 +158,7 @@ impl Surfaces {
     fn visit(
         &self,
         intersects: impl Fn(Bounds) -> bool,
-        mut visit: impl FnMut(&[Vertex; 3]) -> ControlFlow<()>,
+        mut visit: impl FnMut(usize, &[Vertex; 3]) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         let mut index = 0;
         while let Some(node) = self.nodes.get(index) {
@@ -163,8 +166,8 @@ impl Surfaces {
                 index = node.subtree_end;
                 continue;
             }
-            for triangle in &self.triangles[node.triangles.clone()] {
-                visit(triangle)?;
+            for index in node.triangles.clone() {
+                visit(index, &self.triangles[index])?;
             }
             index += 1;
         }
@@ -179,7 +182,7 @@ impl Surfaces {
         let inverse = (end - start).recip();
         self.visit(
             |node| node.overlaps(bounds) && node.intersects_segment(start, inverse),
-            |triangle| {
+            |_, triangle| {
                 if intersect(triangle, start, end).is_some() {
                     ControlFlow::Break(())
                 } else {
@@ -202,7 +205,7 @@ impl Surfaces {
         let inverse = (end - start).recip();
         let _ = self.visit(
             |node| node.overlaps(bounds) && node.intersects_segment(start, inverse),
-            |triangle| {
+            |_, triangle| {
                 if triangle[0].flags & excluded == 0
                     && let Some(hit) = intersect(triangle, start, end)
                     && nearest.is_none_or(|old| hit.fraction < old.fraction)
@@ -216,7 +219,7 @@ impl Surfaces {
     }
 
     pub fn project(&self, stamp: &Stamp) -> Vec<Vertex> {
-        self.project_with(&stamp.prepare(), |_, _| {})
+        self.project_with(&stamp.prepare(), |_, _, _| {})
     }
 
     pub fn project_rectangle(
@@ -239,7 +242,7 @@ impl Surfaces {
             }),
             rotation: Some(glam::Mat2::IDENTITY),
         };
-        let mut vertices = self.project_with(&projection, |_, _| {});
+        let mut vertices = self.project_with(&projection, |_, _, _| {});
         for v in &mut vertices {
             v.color[0] *= stamp.radius / half_size.x.max(0.001);
             v.color[1] *= stamp.radius / half_size.y.max(0.001);
@@ -249,7 +252,7 @@ impl Surfaces {
 
     pub(crate) fn project_decal(&self, stamp: &Stamp) -> Projected {
         let mut sources = Vec::new();
-        let vertices = self.project_with(&stamp.prepare(), |triangle, vertices| {
+        let vertices = self.project_with(&stamp.prepare(), |index, triangle, vertices| {
             if stamp.shape.is_none()
                 && stamp.normal == Vec3::NEG_Y
                 && triangle.iter().all(|v| {
@@ -259,7 +262,9 @@ impl Surfaces {
             {
                 sources.push(SourceRange {
                     vertices,
-                    source: Arc::new(Source::new(triangle)),
+                    source: self.sources[index]
+                        .get_or_init(|| Arc::new(Source::new(triangle)))
+                        .clone(),
                 });
             }
         });
@@ -269,7 +274,7 @@ impl Surfaces {
     fn project_with(
         &self,
         projection: &StampProjection<'_>,
-        mut record: impl FnMut(&[Vertex; 3], Range<usize>),
+        mut record: impl FnMut(usize, &[Vertex; 3], Range<usize>),
     ) -> Vec<Vertex> {
         let stamp = projection.stamp;
         let extent = Vec3::splat(stamp.radius + stamp.depth);
@@ -280,11 +285,11 @@ impl Surfaces {
         };
         let _ = self.visit(
             |node| node.overlaps(bounds),
-            |triangle| {
+            |index, triangle| {
                 let first = out.len();
                 projection.project(triangle, &mut out);
                 if out.len() > first {
-                    record(triangle, first..out.len());
+                    record(index, triangle, first..out.len());
                 }
                 ControlFlow::Continue(())
             },
@@ -572,6 +577,36 @@ mod tests {
                 ..Vertex::zeroed()
             })
             .to_vec()
+    }
+
+    #[test]
+    fn overlapping_decals_share_receiver_geometry() {
+        let triangle = [
+            [-100.0, 0.0, -100.0],
+            [100.0, 0.0, -100.0],
+            [0.0, 0.0, 100.0],
+        ]
+        .map(|position| Vertex {
+            position,
+            ..bytemuck::Zeroable::zeroed()
+        });
+        let surfaces = Surfaces::new(&triangle);
+        let stamp = Stamp {
+            center: Vec3::ZERO,
+            normal: Vec3::NEG_Y,
+            radius: 10.0,
+            depth: 1.0,
+            seed: 1,
+            shape: None,
+        };
+        let a = surfaces.project_decal(&stamp);
+        let b = surfaces.project_decal(&stamp);
+        assert!(!a.sources.is_empty());
+        assert!(Arc::ptr_eq(&a.sources[0].source, &b.sources[0].source));
+        assert_eq!(
+            bytemuck::cast_slice::<_, u8>(&a.vertices),
+            bytemuck::cast_slice::<_, u8>(&b.vertices)
+        );
     }
 
     #[test]

@@ -275,7 +275,8 @@ impl Blood {
                     ticks,
                 },
             ),
-            usize::from(self.settings.marks),
+            self.settings.mark_limit(),
+            self.settings.vertex_limit(),
         );
     }
 

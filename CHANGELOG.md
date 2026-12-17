@@ -5,6 +5,18 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Blood memory budget** is now configurable in MiB. **Retained stain limit**
+  accepts counts above 65,535; set either limit to **0 / Unlimited** to disable
+  it. Type larger values directly. Existing blood settings keep their saved
+  count and receive the previous 256 MiB geometry budget.
+- Modern High/Ultra retain blood by memory budget (256/512 MiB) without a count
+  limit; Exaggerated uses 1,024 MiB. Original keeps retail blood timing. Finished
+  stain pages use less memory, and overlapping stains share floor geometry.
+- Large projected death pools no longer disappear when they finish growing
+  because of a separate per-stain cap. Original-style splats fall back to their
+  source sprite when surface projection fails. Gaisen ground blood survives HUD
+  artwork, character appearance and model-detail changes.
+
 ## 0.56.0 — 2026-12-17
 
 - Connect **PAPX-90029** in **F6 → Connect another disc…** to add the demo's

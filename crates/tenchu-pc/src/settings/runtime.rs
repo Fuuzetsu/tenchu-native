@@ -304,8 +304,8 @@ impl Runtime {
             | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow => None,
             BloodGround | BloodDeath | BloodPlayerDeath | BloodDeathSize | BloodRetain
             | BloodFadeSeconds | BloodWaterSeconds | BloodWaterFlow | BloodModels
-            | BloodConform | BloodAmount | BloodMarks | BloodRunoff | BloodyFootprints
-            | CorpseSmears | ClearBlood => None,
+            | BloodConform | BloodAmount | BloodMarks | BloodMemory | BloodRunoff
+            | BloodyFootprints | CorpseSmears | ClearBlood => None,
             Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow | WaterFoam
             | WaterSpray | WaterDetail => None,
             PlayerModel | ModelMoveset | MovesetModel | CombatStyle(_) | WeaponModel

@@ -40,7 +40,7 @@ impl Blood {
                 hinges: Vec::new(),
             };
             for _ in start..=tick {
-                self.advance_runoff(images, &receivers, usize::from(settings.marks));
+                self.advance_runoff(images, &receivers, settings.mark_limit());
             }
         }
         self.tick = Some(tick);
@@ -120,7 +120,7 @@ impl Blood {
                 Self::project_contact(&receivers, None, hit, radius, self.seed)
             }
         };
-        self.retain_at(mark, usize::from(self.settings.marks), tick);
+        self.retain_at(mark, self.settings.mark_limit(), tick);
         if let Some(hit) = hit {
             self.start_runoff(&receivers, None, hit, radius);
         }
@@ -198,7 +198,7 @@ impl Blood {
         self.dead.insert(id, player);
         if finished {
             self.pools.remove(&id);
-            self.retain_at(mark, usize::from(self.settings.marks), tick);
+            self.retain_at(mark, self.settings.mark_limit(), tick);
             if self.settings.timed_original() && self.settings.death.uses_original() {
                 self.dead.remove(&id);
             }

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.57.0 — 2026-12-17
+
 - **Hide cinematic black bars** now works through native T2's settings menu
   and saved preferences, including paused cutscenes. Captions, fades, camera
   framing and timing are preserved.

@@ -55,7 +55,7 @@ pub(super) fn level(
                     }
                     let value = if let Some(source) = &source.map.darkness {
                         source
-                            .height(at, position.x / 10, position.z / 10)
+                            .height(at, position.x / 10, position.y / 10, position.z / 10)
                             .map_or(terrain::NONE, |h| h as i32)
                     } else if query == Query::Base && node.division == u16::MAX {
                         i32::from(node.y)

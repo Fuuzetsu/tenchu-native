@@ -50,7 +50,10 @@ pub fn prepare(
         options.language.unwrap_or_default(),
     )?;
     crate::sandbox::clear_campaign(&mut mission)?;
-    mission.terrain = terrain::build(collision::load(&disc, stage)?, scene.bounds)?;
+    mission.terrain = terrain::build(
+        collision::load_layout(&disc, stage, choice.layout)?,
+        scene.bounds,
+    )?;
     mission.map = Arc::new(scene.map());
     mission.objects = Arc::default();
     mission.object_names.clear();

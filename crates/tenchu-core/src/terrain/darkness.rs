@@ -22,7 +22,7 @@ pub(super) fn level(
         if !node.contains(x, z) {
             continue;
         }
-        let Some(height) = source.height(at, x, z) else {
+        let Some(height) = source.height(at, x, y, z) else {
             continue;
         };
         let height = height as i32;
@@ -86,6 +86,7 @@ mod tests {
         let map = imported::build(
             Collision {
                 grounds: vec![ground],
+                selector: Default::default(),
                 triangles: vec![
                     roof,
                     wall([

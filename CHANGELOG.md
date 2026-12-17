@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed blocked paths and incorrect floors in imported **Return from Darkness**
+  and **Wrath of Heaven** stages. Collision now uses the source surface flags,
+  ground selection and layout tables. Animated door panels are omitted in the
+  scenery sandbox, where their original controllers are not available.
+- Older diagnostic save states must be recreated. Campaign saves are unchanged.
+
 ## 0.55.0 — 2026-12-14
 
 - **Return from Darkness** and **Wrath of Heaven** now load neighboring

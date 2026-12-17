@@ -1,0 +1,210 @@
+use super::{Ground, ground};
+use crate::{ReadAt, Result, darkness, disc::Disc, slice, u32_le};
+
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Selector {
+    stage: u8,
+    area: Option<Area>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Area {
+    width: f32,
+    layer_height: f32,
+    min_z: f32,
+    size: f32,
+    layers: usize,
+    origin: [f32; 2],
+    offsets: Vec<usize>,
+    data: Vec<u8>,
+}
+
+fn address(data: &[u8], xbox: bool, address: usize, size: usize) -> Result<&[u8]> {
+    if !xbox {
+        return darkness::address(data, address, size);
+    }
+    let base = u32_le(data, 0x104)? as usize;
+    let count = u32_le(data, 0x11c)? as usize;
+    let table = (u32_le(data, 0x120)? as usize)
+        .checked_sub(base)
+        .ok_or("Invalid XBE section table")?;
+    if count > 64 {
+        return Err("Excessive XBE sections".into());
+    }
+    for row in slice(data, table, count * 56)?.chunks_exact(56) {
+        let start = u32_le(row, 4)? as usize;
+        let length = u32_le(row, 16)? as usize;
+        if let Some(offset) = address.checked_sub(start)
+            && offset.checked_add(size).is_some_and(|end| end <= length)
+        {
+            return slice(data, u32_le(row, 12)? as usize + offset, size);
+        }
+    }
+    Err("Stage table outside XBE sections".into())
+}
+
+pub(super) fn load(
+    disc: &Disc<impl ReadAt>,
+    executable: &[u8],
+    stage: u8,
+    layout: usize,
+    data: &[u8],
+) -> Result<(Vec<Ground>, Selector)> {
+    // Retail stage 18 aliases stage 13. The sandbox also exposes the unused
+    // standalone ST18 scenery and its single THIT grid on the Xbox disc.
+    if stage == 18 && disc.is_xbox() {
+        return Ok((vec![ground(data)?], Selector { stage, area: None }));
+    }
+    let xbox = disc.is_xbox();
+    let at = |a, n| address(executable, xbox, a, n);
+    let pointer = |a| u32_le(at(a, 4)?, 0).map(|v| v as usize);
+    let (sets, counts, areas) = if xbox {
+        (0x4c0a00, 0x4c0af8, 0x4c0960)
+    } else {
+        (0x412e20, 0x412f00, 0x412d90)
+    };
+    let set = at(sets + usize::from(stage) * 8, 8)?;
+    let first = set[4 + layout.min(2)] as i8;
+    let count = usize::from(at(counts + usize::from(stage), 1)?[0]);
+    if first < 0 || !(1..=8).contains(&count) {
+        return Err("Invalid stage ground selection".into());
+    }
+    let table = u32_le(set, 0)? as usize + first as usize * 12;
+    let mut grounds = Vec::new();
+    for row in at(table, count * 12)?.chunks_exact(12) {
+        grounds.push(ground(slice(
+            data,
+            u32_le(row, 0)? as usize,
+            u32_le(row, 4)? as usize,
+        )?)?);
+    }
+    let area = if matches!(stage, 0 | 1) {
+        let row = at(pointer(areas + usize::from(stage) * 4)? + 8, 8)?;
+        let path = format!(
+            "{}/STG{stage:02}.SMP",
+            if xbox { "MEDIA/K2/STG" } else { "STG" }
+        );
+        let entry = disc.find(&path)?;
+        let offset = u32_le(row, 0)?;
+        let size = u32_le(row, 4)?;
+        if size > 2 * 1024 * 1024 || offset.checked_add(size).is_none_or(|end| end > entry.size) {
+            return Err("Invalid ground area block".into());
+        }
+        let data = disc.file(&entry).read(u64::from(offset), size as usize)?;
+        Some(Area::parse(data)?)
+    } else {
+        None
+    };
+    Ok((grounds, Selector { stage, area }))
+}
+
+impl Area {
+    fn parse(data: Vec<u8>) -> Result<Self> {
+        let float = |at| darkness::float(&data, at);
+        let width = float(0)?;
+        let layer_height = float(4)?;
+        let min_z = float(8)?;
+        let size = float(12)?;
+        let layers = float(16)?;
+        if width <= 0.0
+            || layer_height <= 0.0
+            || min_z >= 0.0
+            || size < 1.0
+            || width / size > 2048.0
+            || -min_z / size > 2048.0
+            || !(1.0..=4.0).contains(&layers)
+            || layers.fract() != 0.0
+            || width % size != 0.0
+            || min_z % size != 0.0
+        {
+            return Err("Invalid ground area grid".into());
+        }
+        let mut offsets = Vec::new();
+        let count = (width / size) as usize * (-min_z / size) as usize;
+        for i in 0..layers as usize {
+            let offset = u32_le(&data, 32 + i * 4)? as usize;
+            slice(&data, offset, count)?;
+            offsets.push(offset);
+        }
+        Ok(Self {
+            width,
+            layer_height,
+            min_z,
+            size,
+            layers: layers as usize,
+            origin: [float(20)?, float(24)?],
+            offsets,
+            data,
+        })
+    }
+
+    fn lookup(&self, [x, y, z]: [f32; 3]) -> u8 {
+        let layer = ((-y.min(0.0) / self.layer_height) as usize).min(self.layers - 1);
+        let x = x - self.origin[0];
+        let z = z + self.origin[1];
+        if x < 0.0 || x > self.width || z > 0.0 || z < self.min_z {
+            return 0;
+        }
+        let index = (x / self.size) as usize
+            + (-z / self.size) as usize * (self.width / self.size) as usize;
+        self.data
+            .get(self.offsets[layer] + index)
+            .copied()
+            .filter(|v| *v != 255)
+            .unwrap_or(0)
+    }
+}
+
+impl Selector {
+    pub(crate) fn index(&self, point: [f32; 3]) -> usize {
+        let [x, _, z] = point;
+        match self.stage {
+            0 => match self.area.as_ref().map_or(0, |a| a.lookup(point)) {
+                2 | 5 => 1,
+                3 | 4 => 2,
+                _ => 0,
+            },
+            1 if x >= 20000.0 => 3,
+            1 => match self.area.as_ref().map_or(0, |a| a.lookup(point)) {
+                2 if z >= -16100.0 => 1,
+                3 => 1,
+                4 => 2,
+                _ => 0,
+            },
+            3 if x >= 10500.0 => 2,
+            3 if z <= -7000.0 => 1,
+            9 if x <= 4500.0 && z >= -6800.0 => 1,
+            17 if x >= 10000.0 => 1,
+            _ => 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn area_layers_origin_and_missing_cells() {
+        let mut data = vec![0; 60];
+        for (i, value) in [300.0_f32, 100.0, -200.0, 100.0, 2.0, 10.0, 20.0, -1.0]
+            .into_iter()
+            .enumerate()
+        {
+            data[i * 4..i * 4 + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        data[32..36].copy_from_slice(&48_u32.to_le_bytes());
+        data[36..40].copy_from_slice(&54_u32.to_le_bytes());
+        data[48..].copy_from_slice(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 11]);
+        let area = Area::parse(data.clone()).unwrap();
+        assert_eq!(area.lookup([110.0, 25.0, -120.0]), 4);
+        assert_eq!(area.lookup([110.0, -99.0, -120.0]), 4);
+        assert_eq!(area.lookup([110.0, -100.0, -120.0]), 0);
+        assert_eq!(area.lookup([210.0, -1000.0, -120.0]), 11);
+        assert_eq!(area.lookup([9.0, 0.0, -120.0]), 0);
+        // Source bounds are inclusive: the last column advances to the next row.
+        assert_eq!(area.lookup([310.0, 0.0, -20.0]), 3);
+        data[36..40].copy_from_slice(&55_u32.to_le_bytes());
+        assert!(Area::parse(data).is_err());
+    }
+}

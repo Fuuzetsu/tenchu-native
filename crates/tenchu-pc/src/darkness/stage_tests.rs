@@ -2,6 +2,85 @@ use super::*;
 use tenchu_assets::darkness::layout::{self, Selection};
 
 #[test]
+#[ignore = "requires TENCHU_DISC and a resource disc; low roofs retain walking floors and absent animated doors leave usable passages"]
+fn darkness_collision_clearance() {
+    use tenchu_core::{math::Position, terrain};
+    let path = crate::darkness::path().unwrap();
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    for (stage, points) in [
+        (
+            0,
+            &[
+                [15183, -15552, -75380],
+                [29172, -20998, -98043],
+                [27815, -20498, -95946],
+                [31896, -20998, -95946],
+                [33263, -20498, -98043],
+                [27866, -15980, -107342],
+                [121424, -4506, -40410],
+                [135253, -4590, -55412],
+                [114413, -4602, -33380],
+            ][..],
+        ),
+        (1, &[[66560, -17817, -188413], [85480, -19816, -139020]][..]),
+    ] {
+        let mission = stages::prepare(
+            &path,
+            Selection {
+                stage,
+                ..Default::default()
+            },
+            0,
+            &assets,
+            Default::default(),
+        )
+        .unwrap();
+        let map = &mission.terrain;
+        let native = tenchu_assets::tenchu2::collision::Collision::from_gaisen(map).unwrap();
+        for &point in points {
+            let mut cursor = terrain::Cursor::new(map);
+            let point: Position = point.into();
+            let floor = terrain::level(map, &mut cursor, point, terrain::STEP_DOWN).unwrap();
+            assert_ne!(floor, terrain::NONE, "STG{stage:02}: {point:?}");
+            assert!(
+                (floor - point.y).abs() < 20,
+                "STG{stage:02}: {point:?} -> {floor}"
+            );
+            let query = Position::new(point.x, point.y - 1500, point.z);
+            let mut cursor = tenchu_core::tenchu2::terrain::Cursor::default();
+            assert_eq!(
+                tenchu_core::tenchu2::terrain::level(
+                    &native,
+                    &mut cursor,
+                    query,
+                    tenchu_core::tenchu2::terrain::Query::Uncached
+                )
+                .unwrap(),
+                Some(floor)
+            );
+        }
+        if stage == 0 {
+            for (a, b) in [
+                ([24710, -16000, -83060], [24710, -16000, -79060]),
+                ([23880, -16000, -94720], [27880, -16000, -94720]),
+                ([117490, -1500, -67470], [121490, -1500, -67470]),
+            ] {
+                assert!(
+                    !map.darkness.as_ref().unwrap().blocked(map, a, b),
+                    "Door {a:?} -> {b:?}"
+                );
+            }
+            // The fourth panel overlaps permanent building walls in the source.
+            assert!(map.darkness.as_ref().unwrap().blocked(
+                map,
+                [8000, -16000, -81630],
+                [8000, -16000, -77630]
+            ));
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires a resource disc; checks all route, layout and difficulty banks"]
 fn darkness_guard_layouts() {
     let path = crate::darkness::path().unwrap();

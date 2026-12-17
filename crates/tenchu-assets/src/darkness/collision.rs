@@ -1,6 +1,8 @@
 use super::float;
 use crate::{ReadAt, Result, disc::Disc, slice, u16_le, u32_le};
 
+mod ground;
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Triangle {
     pub points: [[f32; 3]; 3],
@@ -21,6 +23,7 @@ pub struct Ground {
 pub struct Collision {
     pub triangles: Vec<Triangle>,
     pub grounds: Vec<Ground>,
+    pub selector: ground::Selector,
 }
 
 fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
@@ -28,6 +31,10 @@ fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
+    load_layout(disc, id, 0)
+}
+
+pub fn load_layout(disc: &Disc<impl ReadAt>, id: u8, layout: usize) -> Result<Collision> {
     if !matches!(id, 0..=18 | 26) && !(disc.is_xbox() && matches!(id, 29 | 30)) {
         return Err("Invalid stage".into());
     }
@@ -67,16 +74,12 @@ pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
             .replace('\\', "/")
     };
     let data = super::read(disc, &path, 32 * 1024 * 1024)?;
-    let mut grounds = Vec::new();
-    for (i, chunk) in data.chunks_exact(16).enumerate() {
-        if chunk.starts_with(b"THIT") {
-            grounds.push(ground(&data[i * 16..])?);
-        }
-    }
-    if grounds.is_empty() || grounds.len() > 64 {
-        return Err("Missing stage ground grids".into());
-    }
-    Ok(Collision { triangles, grounds })
+    let (grounds, selector) = ground::load(disc, &executable, id, layout, &data)?;
+    Ok(Collision {
+        triangles,
+        grounds,
+        selector,
+    })
 }
 
 pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
@@ -91,7 +94,9 @@ pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
         let flags = u32_le(data, at)?;
         let count = (flags & 65535) as usize;
         slice(data, at, 0x50 + count * 0x50)?;
-        if flags & 0x100000 != 0 {
+        // Door panels are animated actors in the source game. The scenery
+        // sandbox has no door controller, so leave their openings traversable.
+        if flags & 0x500000 != 0 {
             continue;
         }
         for i in 0..count {

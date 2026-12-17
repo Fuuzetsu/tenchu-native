@@ -5685,3 +5685,19 @@ disc data is bundled.
   world coordinates. The retail engine streams pieces into shared slots.
   Arrival points let players enter sections normally reached through
   scripted transitions.
+
+### Imported stage collision (2026-12-17)
+
+Checked `tenchu-3-decomp` at `0ff3dbe`: `src/stage/map_tables.cpp`, `map_select.cpp`,
+`load_maps.cpp`, `area.cpp`, `actor_ground.cpp`, `actor_walls.cpp`, `props.cpp`
+and `doors.cpp`, plus `src/collision/group_search.inl`. The Xbox ground-set,
+count and area tables are at `0x4c0a00`, `0x4c0af8` and `0x4c0960`; the USA
+PS2 equivalents were verified at `0x412e20`, `0x412f00` and `0x412d90`.
+The adapter reads the selected THIT blocks and second SMP area map from the
+user's disc, retaining the source area thresholds and layer arithmetic.
+It uses floor mask `0x20000` and wall mask `0x840000`. Disabled groups and
+animated door groups are excluded; fixed walls, including the building wall
+behind STG00's unused fourth panel, remain. The scenery sandbox does not run
+door or stage event scripts. No reference code or disc data is bundled.
+The separately exposed Xbox STG18 scenery retains its own single THIT grid;
+retail stage 18's table aliases STG13 and does not describe this unused file.

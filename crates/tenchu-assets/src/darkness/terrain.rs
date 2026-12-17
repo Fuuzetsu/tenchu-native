@@ -113,8 +113,10 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
         for z in range(1, 0)..=range(1, 2) {
             for x in range(0, 0)..=range(0, 2) {
                 let cell = z * dimensions[0] + x;
-                walls[cell].push(index);
-                if triangle.normal[1].abs() > 0.0001 {
+                if triangle.attributes & 0x840000 != 0 {
+                    walls[cell].push(index);
+                }
+                if triangle.attributes & 0x20000 != 0 && triangle.normal[1] > 0.0001 {
                     cells[cell].push(node);
                     surfaces[cell].push(Surface::Plane(index));
                 }
@@ -162,7 +164,7 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
 }
 
 impl Terrain {
-    pub fn height(&self, offset: usize, x: i32, z: i32) -> Option<f32> {
+    pub fn height(&self, offset: usize, x: i32, y: i32, z: i32) -> Option<f32> {
         if (x as f32) < self.bounds[0]
             || (x as f32) > self.bounds[2]
             || (z as f32) < self.bounds[1]
@@ -172,7 +174,8 @@ impl Terrain {
         }
         match *self.surfaces.get(&offset)? {
             Surface::Ground => {
-                for ground in &self.source.grounds {
+                let index = self.source.selector.index([x as f32, y as f32, z as f32]);
+                if let Some(ground) = self.source.grounds.get(index) {
                     let gx = (x as f32 - ground.origin[0]) / ground.cell_size;
                     let gz = -(z as f32 - ground.origin[1]) / ground.cell_size;
                     if gx < 0.0
@@ -180,11 +183,9 @@ impl Terrain {
                         || gx >= ground.dimensions[0] as f32
                         || gz >= ground.dimensions[1] as f32
                     {
-                        continue;
+                        return None;
                     }
-                    let Some((points, _)) = ground.cell(gx as usize, gz as usize) else {
-                        continue;
-                    };
+                    let (points, _) = ground.cell(gx as usize, gz as usize)?;
                     let a = points[0];
                     return Some(
                         a[1] + (points[1][1] - a[1]) * (x as f32 - a[0]) / ground.cell_size

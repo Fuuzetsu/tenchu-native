@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Cinematic stealth-kill camera** in F1 → Graphics smoothly pans into
+  T1 kill shots and back to play. Uses the source shot selection and terrain
+  queries without changing gameplay timing. Modern presets enable it;
+  Original retains the original cuts. Includes Rikimaru and Ayame demos.
+
 - Fixed blocked paths and incorrect floors in imported **Return from Darkness**
   and **Wrath of Heaven** stages. Collision now uses the source surface flags,
   ground selection and layout tables. Animated door panels are omitted in the

@@ -191,6 +191,7 @@ fn modern(ultra: bool) -> Graphics {
         fog: false,
         blob_shadows: false,
         interpolation: true,
+        stealth_camera: true,
         smooth_models: true,
         model_detail: 1,
         magnification: 1,

@@ -74,6 +74,7 @@ pub(super) struct View {
     deaths: crate::visuals::death::Deaths,
     pub(super) interpolation: crate::visuals::interpolation::History,
     interpolation_enabled: bool,
+    stealth_camera: crate::visuals::stealth_camera::Camera,
     frame: Option<crate::visuals::interpolation::Frame>,
 }
 
@@ -212,6 +213,8 @@ impl View {
         settings: &Settings,
         debug: &crate::debug::Debug,
     ) {
+        self.stealth_camera
+            .tick(game, settings.graphics.stealth_camera && !settings.retro);
         if let Err(error) = self.deaths.tick(game, settings.alternate_death_chance) {
             eprintln!("Player death animation: {error}");
             self.deaths.frame = None;
@@ -550,6 +553,7 @@ impl View {
             deaths: crate::visuals::death::Deaths::load(assets)?,
             interpolation: Default::default(),
             interpolation_enabled: false,
+            stealth_camera: Default::default(),
             frame: None,
         };
         #[cfg(target_os = "android")]
@@ -916,6 +920,7 @@ impl View {
 
     pub(super) fn reset_interpolation(&mut self, game: &Game) {
         self.frame = None;
+        self.stealth_camera.reset();
         if self.interpolation_enabled {
             self.interpolation.reset(game);
             if let Some(frame) = &self.deaths.frame {
@@ -1050,6 +1055,15 @@ impl View {
             None
         }
         .or_else(|| (!retro).then(|| self.deaths.frame.clone()).flatten());
+        if settings.graphics.stealth_camera
+            && let Some(view) = self.stealth_camera.sample(game.tick, alpha)
+        {
+            self.frame
+                .get_or_insert_with(|| {
+                    crate::visuals::interpolation::Frame::new(Default::default(), view)
+                })
+                .view = view;
+        }
         self.renderer.daylight = self.sky.sample(&settings.graphics.sky, alpha);
         self.models.motion = if settings.graphics.motion.actors() {
             self.motion.sample(alpha)

@@ -20,6 +20,7 @@ mod refine;
 pub mod relief;
 pub mod sky;
 mod smooth;
+pub mod stealth_camera;
 pub mod surfaces;
 pub mod texture_recipe;
 pub mod vegetation;

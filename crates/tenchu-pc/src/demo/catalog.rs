@@ -41,6 +41,7 @@ pub enum Feature {
     HeroModels,
     RikimaruSheath,
     KagamiCostume,
+    StealthCamera,
     SecondaryMotion,
     Breeze,
     Blood,

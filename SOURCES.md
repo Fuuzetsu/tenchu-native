@@ -1,5 +1,17 @@
 # Source provenance
 
+## Optional stealth camera (2026-12-17)
+
+The PAPX-90029 GAME.EXE critical-camera table at 0x80080984 contains three
+position/reference pairs; the same first pair is present in SLPS-01272
+GAME.EXE at 0x80082d20. Earlier demo PSX.EXE symbols name CamPosCriticalHit
+at 0x8008e088 (see the read-only tenchu-decomp reference symbol tables).
+This option is a new presentation transition, not an assertion that the
+retail camera was removed for performance or a restoration of demo code.
+It retains Gaisen camera selection/RNG and uses the existing ground_ray
+query with its own cursor. Easing advances on nominal logic ticks and
+render sampling is read-only. The camera and gameplay state remain separate.
+
 ## Severed wound effects (2026-12-13)
 
 T1 reuses the port's `Effects::gore_world` and `Effects::step` in an isolated

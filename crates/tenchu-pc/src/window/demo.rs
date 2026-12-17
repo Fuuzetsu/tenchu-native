@@ -204,6 +204,7 @@ impl Application {
                     Feature::Blood
                         | Feature::BloodSnow
                         | Feature::DeathGush
+                        | Feature::StealthCamera
                         | Feature::Dismemberment
                         | Feature::UnarmedKills
                         | Feature::WeaponSparks
@@ -218,6 +219,7 @@ impl Application {
                         clip.feature,
                         Feature::GuardControls
                             | Feature::DeathGush
+                            | Feature::StealthCamera
                             | Feature::Dismemberment
                             | Feature::UnarmedKills
                             | Feature::UnarmedAttacks
@@ -242,6 +244,7 @@ impl Application {
                                 } else if matches!(
                                     clip.feature,
                                     Feature::DeathGush
+                                        | Feature::StealthCamera
                                         | Feature::Dismemberment
                                         | Feature::UnarmedKills
                                 ) {
@@ -264,6 +267,7 @@ impl Application {
                                 | Feature::WeaponFinishes
                                 | Feature::WoundSpurts
                                 | Feature::DeathGush
+                                | Feature::StealthCamera
                                 | Feature::Dismemberment
                                 | Feature::UnarmedKills
                                 | Feature::GuardControls
@@ -315,7 +319,10 @@ impl Application {
                     }
                     if matches!(
                         clip.feature,
-                        Feature::DeathGush | Feature::Dismemberment | Feature::UnarmedKills
+                        Feature::DeathGush
+                            | Feature::StealthCamera
+                            | Feature::Dismemberment
+                            | Feature::UnarmedKills
                     ) {
                         game.roster.get_mut(actor).setup_think(0)?;
                     }
@@ -338,6 +345,7 @@ impl Application {
                         clip.feature,
                         Feature::GuardControls
                             | Feature::DeathGush
+                            | Feature::StealthCamera
                             | Feature::Dismemberment
                             | Feature::UnarmedKills
                             | Feature::UnarmedAttacks
@@ -356,6 +364,7 @@ impl Application {
                             | Feature::GuardControls
                             | Feature::UnarmedAttacks
                             | Feature::DeathGush
+                            | Feature::StealthCamera
                             | Feature::Dismemberment
                             | Feature::UnarmedKills
                     )

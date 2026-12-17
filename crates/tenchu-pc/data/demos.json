@@ -1087,6 +1087,20 @@
     "frontend": {"page": "shop", "language": "en"}
   },
   {
+    "id": "stealth-camera-rikimaru",
+    "title": "Rikimaru: cinematic stealth-kill camera",
+    "description": "A smooth pan into the source stealth-kill shot and back to the gameplay camera. Optional presentation; AI, animations, input, RNG and kill timing stay unchanged. F1 → Graphics.",
+    "seconds": 10, "mission": 1, "character": 0, "preset": 8,
+    "feature": "stealth-camera", "shot": "guard"
+  },
+  {
+    "id": "stealth-camera-ayame",
+    "title": "Ayame: cinematic stealth-kill camera",
+    "description": "The same smooth camera transitions with Ayame. Included in Modern High and Ultra; Original retains its cuts.",
+    "seconds": 10, "mission": 1, "character": 1, "preset": 8,
+    "feature": "stealth-camera", "shot": "guard"
+  },
+  {
     "id": "unarmed-kill-rikimaru",
     "title": "Rikimaru: blades stowed during the unarmed kill",
     "description": "Optional presentation: keep the blades in their scabbards for the third T1 stealth kill. Source poses, kill timing, damage and weapon state stay unchanged. Also supports native T2 unarmed counter phases. Off by default.",

@@ -255,6 +255,16 @@ fn source_matrix(matrix: Mat4) -> Matrix {
     }
 }
 
+pub(super) fn blend_camera(a: Matrix, b: Matrix, alpha: f32) -> Matrix {
+    if alpha <= 0.0 {
+        a
+    } else if alpha >= 1.0 {
+        b
+    } else {
+        blend_view(matrix4(a).inverse(), matrix4(b).inverse(), alpha)
+    }
+}
+
 fn blend_view(a: Mat4, b: Mat4, alpha: f32) -> Matrix {
     let camera = blend_affine(a, b, alpha);
     let mut view = source_matrix(camera.inverse());

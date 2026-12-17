@@ -100,6 +100,7 @@ pub enum Item {
     KagamiCape,
     KagamiShoulders,
     HideCinematicBars,
+    StealthCamera,
     FoliageDetail,
     GrappleDetail,
     ContactSparks,
@@ -2194,6 +2195,12 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
             ),
         ],
         Page::Graphics => vec![
+            (
+                Item::StealthCamera,
+                "Cinematic stealth-kill camera",
+                on(s.graphics.stealth_camera),
+                "Smoothly pan into and out of T1 stealth-kill shots. Keeps the original shot selection, collision queries and gameplay timing. Included in Modern presets; Original keeps the source cuts.",
+            ),
             (
                 Item::HideCinematicBars,
                 "Hide cinematic black bars",

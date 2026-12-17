@@ -449,7 +449,10 @@ impl Player {
                     0
                 }
             }
-            Feature::DeathGush | Feature::Dismemberment | Feature::UnarmedKills => {
+            Feature::DeathGush
+            | Feature::Dismemberment
+            | Feature::UnarmedKills
+            | Feature::StealthCamera => {
                 if tick == 30 {
                     SQUARE
                 } else {

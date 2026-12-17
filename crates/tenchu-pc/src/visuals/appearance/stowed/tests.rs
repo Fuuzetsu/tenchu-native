@@ -1,5 +1,6 @@
 use super::*;
 use crate::visuals::{interpolation::History, models::Models, pack::Pack};
+mod camera;
 mod paired;
 
 fn fixture(

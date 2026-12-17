@@ -455,6 +455,10 @@ impl Player {
             | Feature::StealthCamera => {
                 if tick == 30 {
                     SQUARE
+                } else if self.clip().feature == Feature::StealthCamera
+                    && (240..270).contains(&tick)
+                {
+                    UP
                 } else {
                     0
                 }

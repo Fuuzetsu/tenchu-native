@@ -236,7 +236,7 @@ fn blend_affine(a: Mat4, b: Mat4, alpha: f32) -> Mat4 {
     )
 }
 
-fn source_matrix(matrix: Mat4) -> Matrix {
+pub(super) fn source_matrix(matrix: Mat4) -> Matrix {
     let rotation = Mat3::from_mat4(matrix).to_cols_array();
     Matrix {
         rotation: std::array::from_fn(|row| {
@@ -252,16 +252,6 @@ fn source_matrix(matrix: Mat4) -> Matrix {
             .to_array()
             .map(|v| v.round() as i32)
             .into(),
-    }
-}
-
-pub(super) fn blend_camera(a: Matrix, b: Matrix, alpha: f32) -> Matrix {
-    if alpha <= 0.0 {
-        a
-    } else if alpha >= 1.0 {
-        b
-    } else {
-        blend_view(matrix4(a).inverse(), matrix4(b).inverse(), alpha)
     }
 }
 

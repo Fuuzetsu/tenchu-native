@@ -1087,6 +1087,18 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::LoseItems => {
+                return crate::items::loss::select(
+                    ram,
+                    &mut self.rng,
+                    &mut self.tasks,
+                    &mut self.pool,
+                    args,
+                );
+            }
+            op::DropLost | op::DropInventory => {
+                return crate::items::loss::release(ram, &mut self.rng, &mut self.actors, op, args);
+            }
             op::CreateSpread => return crate::items::flight::spread::create(ram, args),
             op::UpdateSpread => crate::items::flight::spread::group(ram, &mut self.rng, args)?,
             op::HookOut | op::HookIn | op::HookWave => {

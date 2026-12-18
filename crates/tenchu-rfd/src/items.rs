@@ -19,6 +19,7 @@ pub(crate) mod hold;
 mod icons;
 pub(crate) use icons::controls;
 pub(crate) mod lifetime;
+pub(crate) mod loss;
 pub(crate) mod manager;
 pub(crate) mod motion;
 pub(crate) mod pickup;

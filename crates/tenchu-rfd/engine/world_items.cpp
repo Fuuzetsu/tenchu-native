@@ -28,6 +28,8 @@
 #include "enemy_data.h"
 #include "stage_resources.h"
 #include "controller.h"
+#include "item_loss.h"
+#include "stealth.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -130,6 +132,15 @@ static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
     NativeItemFactory factory;
     return request(op, (unsigned)&factory, (unsigned)data, code, mode);
 }
+
+static_assert(sizeof(LostItems) == 60 && __builtin_offsetof(LostItems, codes) == 44);
+static_assert(__builtin_offsetof(Actor, collectedFunds) == 1400 && __builtin_offsetof(Actor, drops) == 1744);
+int tryLoseItems(Actor *actor) {
+    return request(HostLoseItems, (unsigned)actor, (unsigned)dropLostItems, (unsigned)destroyOnStageEnd);
+}
+void dropLostItems(void *data) { spawn(HostDropLost, data, stageSignals & EndStage); }
+int dropDefeatedInventory(Actor *actor) { return spawn(HostDropInventory, actor); }
+int skipEquipmentDrop(Actor *actor, int) { return actor == nullptr; }
 
 static_assert(sizeof(CaltropGroup) == 240 && __builtin_offsetof(CaltropGroup, owner) == 208);
 static_assert(__builtin_offsetof(WorldItem, part) == 724 && __builtin_offsetof(WorldItem, scatterAngle) == 712);

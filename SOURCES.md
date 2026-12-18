@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness lost items and defeat drops (2026-12-19)
+
+Ported f01592ee `src/stage/item_loss.cpp` and `defeat_drops.cpp`.
+Knockdown picks scored slots and the scheduled task consumes each code
+when its delay expires. Defeat consumes items in code order. The second
+money drop uses the first balance to choose the model. The turn ignores
+the random sign but still consumes its draw.
+
 ## Return from Darkness caltrop groups (2026-12-19)
 
 Ported offline creation, staggered release and contact state from

@@ -605,6 +605,8 @@ excluded = {
     "stage/knockback_landing.cpp",
     "stage/ukemi.cpp",
     "stage/caltrop_group.cpp",
+    "stage/item_loss.cpp",
+    "stage/defeat_drops.cpp",
     "stage/get_up_events.cpp",
     "stage/enemy_knockdown.cpp",
     "stage/player_knockdown.cpp",

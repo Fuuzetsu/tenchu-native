@@ -1,5 +1,24 @@
 # Source provenance
 
+## Return from Darkness jumps and steering (2026-12-19)
+
+Ported f01592ee `src/stage/actor_jump.cpp`, `jump_action.cpp`,
+`wall_jump.cpp` and the dual button skill check in `player_motion.cpp`.
+Checked both active profile tables, the unused copy before Tesshu's
+definition and 46 animation event entries against the Xbox disc using
+`config/symbols.txt`. Rust reads the profiles and scripts from the
+user's executable. The standing jump suppresses forward drift through
+a double jump. A rebound always adds a second movement component.
+Jumps out of cover keep their initial heading through camera changes.
+Frame effects, stealth and prone attack attempts, and returning to
+cover still use callbacks.
+
+Matched 11,520 updates in 72 isolated cases at both timing rates with
+the three protagonists and a guard. These include forced actions and
+cover both steering modes, enemy side jumps, rebounds and the four
+directions out of cover. Also matched the fall, wall kick, guard
+encounter, mission scene and draw packet comparisons.
+
 ## Return from Darkness airborne strikes and landings (2026-12-19)
 
 Ported f01592ee `src/stage/fall_action.cpp` and `air_attack.cpp`

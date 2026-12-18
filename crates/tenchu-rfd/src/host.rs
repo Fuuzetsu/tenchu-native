@@ -660,8 +660,14 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.bind(ram, a)?,
             op::FallAttachment => crate::actors::air::visibility(ram, a)?,
-            op::PlayerFall..=op::AirStrike => {
+            op::JumpMotion => crate::actors::air::steer::advance(ram, args)?,
+            op::DualButtonSkill => {
+                return Ok(u32::from(crate::actors::air::steer::dual(ram, a, b)?));
+            }
+            op::PlayerFall..=op::WallJumpBack => {
                 return crate::actors::air::Air {
+                    bodies: &self.bodies,
+                    scripts: &self.files.air,
                     ram,
                     stage: &mut self.collision,
                     terrain: &self.terrain,

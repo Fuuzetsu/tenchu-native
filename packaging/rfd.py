@@ -123,6 +123,10 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
+player = Path("src/stage/player_motion.cpp").read_text()
+instrument("stage/player_motion",
+           (player[player.index("int tryDualButtonSkill("):player.index("int tryFeignDeath(")], ""))
+
 mesh = Path("src/model/mesh.cpp").read_text()
 instrument("model/mesh",
            ("        FileBone fileBones[35];", ""),
@@ -457,6 +461,9 @@ excluded = {
     "stage/grapple_ground.cpp",
     "stage/fall_motion.cpp",
     "stage/fall_action.cpp",
+    "stage/actor_jump.cpp",
+    "stage/jump_action.cpp",
+    "stage/wall_jump.cpp",
     "stage/air_attack.cpp",
     "stage/fall_attack.cpp",
     "stage/wall_kick.cpp",

@@ -18,6 +18,18 @@ pub fn draw_priorities(exe: &[u8]) -> Result<[u16; MODEL_SLOTS]> {
     Ok(priorities)
 }
 
+/// Player and enemy jumps, in lift, acceleration, speed and drag order.
+pub fn jump_profiles(exe: &[u8]) -> Result<[[[f32; 4]; 6]; 2]> {
+    let mut tables = [[[0.; 4]; 6]; 2];
+    for (table, address) in tables.iter_mut().zip([0x4cf580, 0x474808]) {
+        let start = data_offset(address)?;
+        for (i, value) in table.iter_mut().flatten().enumerate() {
+            *value = float(exe, start + 4 * i)?;
+        }
+    }
+    Ok(tables)
+}
+
 /// Rest translations used to fit clips from another character.
 #[derive(Default)]
 pub struct Proportions {

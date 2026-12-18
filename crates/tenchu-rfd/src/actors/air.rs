@@ -1,7 +1,10 @@
 //! Falling and attacking share the two landing scripts. Both camera height
 //! and impact effects must observe the position before snapping to ground.
 mod drop;
+mod jump;
+pub(crate) mod steer;
 mod strike;
+mod wall;
 use super::{Actors, actions, fall, flags, stealth::attempt::equipment, strikes, target};
 use crate::{
     collision::Stage,
@@ -11,7 +14,10 @@ use crate::{
     terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{Result, darkness::motions::frame_events};
+use tenchu_assets::{
+    Result,
+    darkness::motions::{frame_events, jump_profiles},
+};
 
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -33,7 +39,7 @@ const AIR_ATTACK: u32 = 10;
 const SHAKE: u32 = 11;
 const AURA: u32 = 12;
 
-const SCRIPTS: [(u32, usize); 7] = [
+const SCRIPTS: [(u32, usize); 17] = [
     (0x4cd9b4, 4),
     (0x4cd96c, 3),
     (0x4cd990, 3),
@@ -41,10 +47,21 @@ const SCRIPTS: [(u32, usize); 7] = [
     (0x4ceea4, 5),
     (0x461380, 13),
     (0x4d3a7c, 5),
+    (0x4cd8c4, 3),
+    (0x4d16d8, 3),
+    (0x4cd90c, 2),
+    (0x4cd924, 3),
+    (0x4cd9e4, 2),
+    (0x4cd8a0, 3),
+    (0x4cda20, 7),
+    (0x4cda78, 8),
+    (0x4cdad8, 8),
+    (0x4cdb38, 7),
 ];
 
 pub(crate) struct Scripts {
     data: Vec<Vec<u8>>,
+    jumps: [[[f32; 4]; 6]; 2],
 }
 
 impl Scripts {
@@ -53,7 +70,10 @@ impl Scripts {
         for (address, count) in SCRIPTS {
             data.push(frame_events(exe, address, count)?.to_vec());
         }
-        Ok(Self { data })
+        Ok(Self {
+            data,
+            jumps: jump_profiles(exe)?,
+        })
     }
 
     pub fn bind(&self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
@@ -80,6 +100,11 @@ pub(super) struct Scene {
     advance: u32,
     delay: u32,
     difficulty: u32,
+    jump: u32,
+    rebound: u32,
+    skills: u32,
+    stage: u32,
+    index: u32,
     scripts: [u32; SCRIPTS.len()],
 }
 
@@ -105,6 +130,8 @@ pub(crate) struct Air<'a, 'm> {
     pub terrain: &'a Terrain,
     pub actors: &'a mut Actors,
     pub rig: &'a Rig,
+    pub bodies: &'a crate::bodies::Contacts,
+    pub scripts: &'a Scripts,
 }
 
 impl Air<'_, '_> {
@@ -124,13 +151,21 @@ impl Air<'_, '_> {
             .write(a + EVENTS, bytes_of(&scene.scripts[1 + usize::from(long)]))
     }
 
-    pub(crate) fn step(&mut self, service: u32, [a, addr, resume, _]: [u32; 4]) -> Result<u32> {
+    pub(crate) fn step(
+        &mut self,
+        service: u32,
+        [a, addr, resume, success]: [u32; 4],
+    ) -> Result<u32> {
         let scene: Scene = self.ram.read(addr)?;
         match service {
             op::PlayerFall | op::EnemyFall => {
                 self.falling(&scene, a, service == op::PlayerFall, resume)
             }
             op::AirStrike => self.strike(&scene, a, resume),
+            op::PlayerStand..=op::Rebound => self.jump(&scene, a, service, resume, success != 0),
+            op::WallJump..=op::WallJumpBack => {
+                self.wall_jump(&scene, a, service, resume, success != 0)
+            }
             _ => unreachable!(),
         }
     }

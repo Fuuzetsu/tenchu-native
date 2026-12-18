@@ -8,6 +8,10 @@
 #include "actor_movement.h"
 #include "actor_walls.h"
 #include "stage_maps.h"
+#include "character.h"
+#include "ledge.h"
+#include "model.h"
+#include "item_use.h"
 #include "enemy.h"
 #include "screen.h"
 #include "gero.h"
@@ -158,17 +162,43 @@ static_assert(__builtin_offsetof(Actor, groundContact.face.flags) == 1648);
 static_assert(__builtin_offsetof(Actor, viewType) == 910);
 static_assert(__builtin_offsetof(Actor, surface) == 912);
 
-static unsigned groundCheck(Service operation, Actor *actor) {
+static_assert(__builtin_offsetof(Actor, hoverGround) == 1312);
+static_assert(__builtin_offsetof(Actor, hoverOffset) == 1352);
+static_assert(__builtin_offsetof(Actor, ceilingHeight) == 1396);
+static_assert(__builtin_offsetof(Actor, ledge.atEnd) == 1802);
+
+int aboveTerrain(CollisionBody *body, float *height) {
+    return request(HostAboveTerrain, (unsigned)&body->position, (unsigned)height);
+}
+
+extern ApiMatrix boundsTransform;
+static unsigned vertical(Service operation, Actor *actor, Vec4 *reach = nullptr) {
     struct {
         int *index;
         float spacing;
         unsigned pal;
-    } check{&((CollisionWork *)spriteBuffer)->best[0].index, heightMapSpacing, gameFlags & Timing50Hz};
-    return request(operation, (unsigned)actor, (unsigned)&check, currentStage);
+        ActorAction idle;
+        unsigned short *skills;
+        unsigned alert;
+        ModelResource *resources;
+        const ModelFiles *files;
+        ApiMatrix *bounds;
+    } check{&((CollisionWork *)spriteBuffer)->best[0].index, heightMapSpacing, gameFlags & Timing50Hz,
+            idleActor, activeSkills, stageActors.alertLevel, modelResources, modelFiles, &boundsTransform};
+    return request(operation, (unsigned)actor, (unsigned)&check, currentStage, (unsigned)reach);
 }
-void followGround(Actor *actor) { groundCheck(HostFollowGround, actor); }
-void correctClimbHeight(Actor *actor) { groundCheck(HostClimbHeight, actor); }
-int checkActorLanding(Actor *actor) { return groundCheck(HostCheckLanding, actor); }
+
+int canClimbLedge(Actor *actor) { return vertical(HostClimbClear, actor); }
+void checkVerticalMotion(Actor *actor) {
+    Vec4 reach;
+    switch (vertical(HostVerticalMotion, actor, &reach)) {
+    case 1:
+        if (!reachFromGrapple(actor, actor->stagePosition.y))
+            vertical(HostCeilingDrop, actor);
+        break;
+    case 2: tryGrabLedge(actor, &reach); break;
+    }
+}
 
 void moveOnTerrain(Actor *actor) {
     struct {

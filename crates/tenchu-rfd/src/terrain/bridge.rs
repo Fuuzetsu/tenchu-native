@@ -40,6 +40,12 @@ impl Terrain {
                 return Ok(if c != 0 && area == -1 { 0 } else { area as u32 });
             }
             op::PlaneSide => return Ok(plane_side(xyz(ram, a)?, xyz(ram, b)?, xyz(ram, c)?)),
+            op::AboveTerrain => {
+                let p = xyz(ram, a)?;
+                let height = self.height(p, false).0;
+                ram.write(b, bytes_of(&height))?;
+                return Ok(if p.y >= height { 0 } else { 1 });
+            }
             op::TerrainHeight | op::MaterialHeight => {
                 let (height, material) = self.height(xyz(ram, a)?, op == op::MaterialHeight);
                 if let Some(value) = material

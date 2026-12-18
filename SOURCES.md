@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness vertical movement and ledge grip (2026-12-19)
+
+Ported f01592ee `src/stage/{actor_vertical,ledge_grip}.cpp`, including
+hover height, ceiling skill and trigger checks, grapple recovery, the
+two stages of ceiling recoil, ledge clearance and the reach before a
+grab. Ledge selection still uses tryGrabLedge. Falling off the ceiling
+also updates the material shared by the actor ground checks.
+
+The reference can read an unwritten local face on a normal-only hover
+contact. Rust requires a direct hit to obtain a platform height. In a
+mixed diagnostic, unrelated stack bytes also replaced the missing-cell
+material. The comparison used an empty local hover result and a shared
+material initialized to zero, leaving the contact algorithms intact.
+
 ## Return from Darkness ground and landing (2026-12-19)
 
 Ported f01592ee `src/stage/actor_ground.cpp` using the Rust THIT contact

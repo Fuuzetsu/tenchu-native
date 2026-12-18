@@ -10,6 +10,8 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::darkness::collision::StageData;
 
+mod grip;
+mod vertical;
 const POSITION: u32 = 32;
 const LANDING: u32 = 680;
 const CONTACT: u32 = 1424;
@@ -22,6 +24,11 @@ struct Check {
     index: u32,
     spacing: f32,
     pal: u32,
+    idle: u32,
+    skills: u32,
+    alert: u32,
+    bank: [u32; 2],
+    bounds: u32,
 }
 
 struct Ground<'a, 'm> {
@@ -29,6 +36,8 @@ struct Ground<'a, 'm> {
     stage: &'a mut Stage,
     terrain: &'a mut Terrain,
     data: &'a StageData,
+    rig: &'a model::Rig,
+    number: u32,
     actor: u32,
     check: Check,
 }
@@ -241,8 +250,9 @@ pub(crate) fn step(
     stage: &mut Stage,
     terrain: &mut Terrain,
     data: &StageData,
+    rig: &model::Rig,
     op: u32,
-    [actor, address, _, _]: [u32; 4],
+    [actor, address, number, reach]: [u32; 4],
 ) -> Result<u32> {
     let check = ram.read(address)?;
     let mut ground = Ground {
@@ -250,13 +260,15 @@ pub(crate) fn step(
         stage,
         terrain,
         data,
+        rig,
+        number,
         actor,
         check,
     };
     match op {
-        op::FollowGround => ground.follow()?,
-        op::ClimbHeight => ground.climb()?,
-        op::CheckLanding => return Ok(ground.land()?.into()),
+        op::VerticalMotion => return ground.vertical(reach),
+        op::CeilingDrop => ground.drop_from_ceiling()?,
+        op::ClimbClear => return Ok(ground.can_climb()?.into()),
         _ => unreachable!(),
     }
     Ok(0)

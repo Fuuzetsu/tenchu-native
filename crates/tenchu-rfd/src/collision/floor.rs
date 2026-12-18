@@ -23,6 +23,16 @@ pub(crate) struct FloorHit {
     pub flags: u32,
 }
 
+impl From<super::Hit<'_>> for FloorHit {
+    fn from(hit: super::Hit<'_>) -> Self {
+        Self {
+            point: xyz(hit.point),
+            distance: hit.distance,
+            flags: hit.triangle.flags(),
+        }
+    }
+}
+
 impl Stage {
     pub(crate) fn ground_contact(
         &mut self,
@@ -36,11 +46,7 @@ impl Stage {
         let mask = if record == 0 { 0x20000 } else { 0x20080 };
         let hits = self.vertical_mask(origin, distance, ram.read(actor + 64)?, true, mask);
         hits.store(ram, record, index, true)?;
-        Ok(hits.line.map(|hit| FloorHit {
-            point: xyz(hit.point),
-            distance: hit.distance,
-            flags: hit.triangle.flags(),
-        }))
+        Ok(hits.line.map(FloorHit::from))
     }
 
     pub(crate) fn platform(
@@ -125,9 +131,20 @@ impl Stage {
 
     // These line probes do not change the shared triangle index.
     fn line(&mut self, origin: Vec3, dy: f32, mask: u32, strict: bool) -> Option<f32> {
+        self.surface_line(origin, Vec3::new(0., dy, 0.), mask, strict)
+            .map(|h| h.point.y)
+    }
+
+    pub(crate) fn surface_line(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        mask: u32,
+        strict: bool,
+    ) -> Option<FloorHit> {
         let query = Trace {
             origin,
-            delta: Vec3::new(0., dy, 0.),
+            delta,
             radius: 0.,
             mask,
             exclude: 0,
@@ -138,7 +155,7 @@ impl Stage {
         self.scene
             .trace(&query, &mut self.projection_w)
             .line
-            .map(|hit| hit.point[1])
+            .map(FloorHit::from)
     }
 
     pub(crate) fn probe(

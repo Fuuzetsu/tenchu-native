@@ -1,0 +1,61 @@
+// Callbacks still referenced by mission, weapon and effect tasks.
+#include "host.h"
+#include "actor_events.h"
+#include "item_actions.h"
+#include "screen.h"
+#include "settings.h"
+
+static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
+static_assert(__builtin_offsetof(ItemManager, slots) == 64);
+static_assert(__builtin_offsetof(ItemManager, ring) == 53056);
+static_assert(__builtin_offsetof(ItemManager, soundDelay) == 53120);
+static_assert(__builtin_offsetof(WorldItem, compound) == 716);
+static_assert(__builtin_offsetof(CompoundBody, parts) == 192);
+
+ItemManager *startItemManager() {
+    itemManager = (ItemManager *)request(HostCreateItemManager, (unsigned)updateItemManager,
+        (unsigned)drawItemManager, (unsigned)&itemDefinitions[5].legacyOffset, useDefaultRegionLayout());
+    if (itemManager) startItemShadows();
+    return itemManager;
+}
+void updateItemManager(void *data) {
+    auto *item = (Task *)request(HostBeginItems, (unsigned)data, stageActors.alertLevel);
+    for (; item; item = item->prev) item->update(item);
+    if (request(HostFinishItems, (unsigned)data, stageSignals & EndStage)) itemManager = nullptr;
+}
+void drawItemManager(void *data) {
+    for (auto *item = ((ItemManager *)data)->last; item; item = item->prev)
+        if (item->alternate) item->alternate(item);
+}
+Task *allocateWorldItem(TaskCallback update, TaskCallback draw, unsigned short flags) {
+    return (Task *)request(HostAllocateItem, (unsigned)itemManager, (unsigned)update, (unsigned)draw, flags);
+}
+void releaseWorldItem(Task *item) {
+    request(HostReleaseItem, (unsigned)itemManager, (unsigned)item);
+}
+short trackWorldItem(WorldItem *item) {
+    return request(HostTrackItem, (unsigned)itemManager, (unsigned)item);
+}
+void untrackWorldItem(WorldItem *item, short index) {
+    request(HostUntrackItem, (unsigned)itemManager, (unsigned)item, index);
+}
+void setItemEffect(short duration, void *source) {
+    request(HostSetItemEffect, (unsigned)itemManager, duration, (unsigned)source);
+}
+short itemEffectActive() { return request(HostItemEffect, (unsigned)itemManager); }
+int itemAlertSoundActive() { return request(HostItemAlertActive, (unsigned)itemManager); }
+
+static int emit(CollisionBody *source, unsigned short sound, unsigned channel, short delay) {
+    playActorSound(sound, source);
+    request(HostFinishItemSound, (unsigned)itemManager, channel, delay, gameFlags & Timing50Hz);
+    return 1;
+}
+int playItemSound(CollisionBody *source, unsigned short sound, short channel, short delay) {
+    if (!request(HostItemSound, (unsigned)itemManager, channel)) return 0;
+    return emit(source, sound, channel, delay);
+}
+int playItemAlert(CollisionBody *source, short alternate) {
+    auto cue = request(HostItemAlert, (unsigned)itemManager, alternate);
+    if (!cue) return 0;
+    return emit(source, cue, alternate ? 0x8005 : 0x8004, cue >> 16);
+}

@@ -937,6 +937,12 @@ impl<S: ReadAt> Host<S> {
                 return crate::results::request(&mut self.rng, ram, op, args);
             }
             op::SelectMission => return crate::menu::select(ram, args),
+            op::CreateItemManager => {
+                return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::BeginItems..=op::FinishItemSound => {
+                return crate::items::manager::request(ram, &mut self.rng, op, args);
+            }
             op::DispatchItem => return self.dispatch_item(ram, args),
             op::ResetDoorLocks => crate::items::dispatch::reset_locks(ram, a)?,
             op::ItemTables..=op::SelectItems => {

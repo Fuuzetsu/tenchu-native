@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness world item management (2026-12-19)
+
+Ported the local manager in f01592ee `src/stage/item_manager.cpp`,
+`item_pool.cpp` and `item_sound.cpp`. The active list is walked
+oldest first. At 60 slots the manager marks one eligible item for
+retirement, even when there are no free slots for the current request.
+A release preserves the link used to resume traversal. The 16-entry
+ring clears the displaced item's tracked bit. Sound cooldowns start
+after the sound callback and use integer scaling at 50 Hz.
+
 ## Return from Darkness item discovery, actions and locks (2026-12-19)
 
 Ported f01592ee `src/stage/item_notice.cpp`, the remainder of

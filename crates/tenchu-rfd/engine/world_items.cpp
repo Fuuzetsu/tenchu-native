@@ -2,7 +2,7 @@
 #include "host.h"
 #include "actor_events.h"
 #include "model_motion.h"
-#include "item_actions.h"
+#include "item_hook.h"
 #include "screen.h"
 #include "settings.h"
 #include "results.h"
@@ -10,6 +10,8 @@
 #include "model_draw.h"
 #include "view.h"
 #include "effects.h"
+#include "stage_collision.h"
+#include "stage_maps.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -175,4 +177,49 @@ void drawItemShadows(void *data) {
     EffectFrame frame;
     if (request(HostDrawItemShadows, (unsigned)data, (unsigned)&frame, stageSignals & EndStage))
         itemShadows = nullptr;
+}
+
+static_assert(__builtin_offsetof(ItemManager, floorChecked) == 55);
+static_assert(__builtin_offsetof(WorldItem, floorTimer) == 184);
+static unsigned support(Service service, WorldItem *item) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    unsigned data[] = {__builtin_bit_cast(unsigned, heightMapSpacing), (unsigned)throwWorldItem,
+                       gameFlags & Timing50Hz};
+    return request(service, (unsigned)item, (unsigned)itemManager, (unsigned)&work->best[0].index, (unsigned)data);
+}
+int checkItemSupport(WorldItem *item) { return support(HostItemSupport, item); }
+static void settle(Service service, WorldItem *item) {
+    if (support(service, item)) registerActor(item);
+    drawItemModel(item);
+    reuseItemShadow(item);
+    staggerItemContact(item, 2, 0);
+}
+void settleWorldItem(void *data) { settle(HostSettleItem, (WorldItem *)data); }
+void landKey(void *data) { settle(HostLandKey, (WorldItem *)data); }
+void updatePlacedItem(void *data) { settle(HostPlacedItem, (WorldItem *)data); }
+void spinDroppedItem(void *data) { request(HostSpinItem, (unsigned)data); }
+void waitToReplaceItem(void *data) {
+    request(HostWaitReplaceItem, (unsigned)data, (unsigned)updatePlacedItem);
+    drawItemModel((WorldItem *)data);
+}
+void waitToTossBait(void *data) {
+    request(HostWaitTossBait, (unsigned)data, (unsigned)tossBaitAside);
+    drawItemModel((WorldItem *)data);
+}
+
+static_assert(__builtin_offsetof(WorldItem, parentItem) == 680);
+int tryHookPickup(WorldItem *hook) {
+    TaskCallback actions[] = {returnHook, followRetrievingHook};
+    return request(HostHookPickup, (unsigned)hook, (unsigned)itemManager, gameFlags & SplitScreen,
+                   (unsigned)actions);
+}
+void followRetrievingHook(void *data) {
+    auto *item = (WorldItem *)data;
+    unsigned steps = request(HostFollowHook, (unsigned)item, (unsigned)updateDroppedItem);
+    if (steps & 1) unregisterActor(item);
+    if (steps & 2) {
+        playActorSound(21, item->owner);
+        collectWorldItem(item->owner, item);
+        retireWorldItem(item);
+    } else drawItemModel(item);
 }

@@ -18,7 +18,6 @@ const RING_INDEX: u32 = 714;
 const ALTERNATE_INDEX: u32 = 716;
 const PART: u32 = 724;
 
-const SHARED_MODEL: u32 = 2;
 const FALLEN: u32 = 16;
 const REGISTERED: u32 = 64;
 const NOTICEABLE: u32 = 128;
@@ -55,6 +54,24 @@ fn registration(ram: &mut Memory<'_>, item: u32, bit: u32, enable: bool) -> Resu
     };
     ram.write(item + FLAGS, bytes_of(&state))?;
     Ok(true)
+}
+
+pub(super) fn activate(ram: &mut Memory<'_>, item: u32) -> Result<()> {
+    ram.write(item + CONTACT, &[2, 0])?;
+    flags(ram, item + FLAGS, 0, ACTIVE)
+}
+
+pub(super) fn register(
+    ram: &mut Memory<'_>,
+    actors: &mut Actors,
+    item: u32,
+    enable: bool,
+) -> Result<bool> {
+    let changed = registration(ram, item, REGISTERED, enable)?;
+    if changed && enable {
+        ram.write(item + SERIAL, bytes_of(&actors.serial()))?;
+    }
+    Ok(changed)
 }
 
 fn shutdown(ram: &mut Memory<'_>, item: u32, manager: u32) -> Result<u32> {
@@ -109,20 +126,9 @@ pub(crate) fn request(
 ) -> Result<u32> {
     match op {
         op::InitWorldItem => init(ram, item, b, c as i16, d)?,
-        op::ActivateWorldItem => {
-            ram.write(item + CONTACT, &[2, 0])?;
-            flags(ram, item + FLAGS, 0, ACTIVE)?;
-        }
+        op::ActivateWorldItem => activate(ram, item)?,
         op::WorldAction => schedule(ram, item, b)?,
-        op::WorldRegistration => {
-            if !registration(ram, item, REGISTERED, b != 0)? {
-                return Ok(0);
-            }
-            if b != 0 {
-                ram.write(item + SERIAL, bytes_of(&actors.serial()))?;
-            }
-            return Ok(1);
-        }
+        op::WorldRegistration => return Ok(u32::from(register(ram, actors, item, b != 0)?)),
         op::WorldNotice => return Ok(u32::from(registration(ram, item, NOTICEABLE, b != 0)?)),
         op::RetireWorldItem => retire(ram, item)?,
         op::ShutdownWorldItem => return shutdown(ram, item, b),

@@ -13,8 +13,9 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
 const PREV: u32 = 12;
-const NEXT: u32 = 16;
+pub(super) const NEXT: u32 = 16;
 const HEADER: u32 = 32;
+pub(super) const FLOOR_CHECKED: u32 = HEADER + std::mem::offset_of!(Manager, floor) as u32;
 const SLOTS: u32 = 64;
 const STRIDE: u32 = 744;
 const RING: u32 = SLOTS + STRIDE * 64 + 336 * 16;
@@ -43,6 +44,11 @@ struct Manager {
     source: u32,
     time: i16,
     flags: u16,
+}
+
+pub(super) fn first(ram: &Memory<'_>, manager: u32) -> Result<(u32, i16)> {
+    let state = ram.read::<Manager>(manager + HEADER)?;
+    Ok((state.first, state.count))
 }
 
 pub(crate) fn create(

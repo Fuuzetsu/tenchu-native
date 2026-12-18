@@ -1013,6 +1013,18 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::DrawItemShadows => return crate::items::shadow::draw(ram, args),
+            op::ItemSupport | op::SettleItem | op::LandKey | op::PlacedItem => {
+                return crate::items::settle::settle(
+                    ram,
+                    &mut self.actors,
+                    (&mut self.collision, &self.terrain),
+                    op,
+                    args,
+                );
+            }
+            op::SpinItem..=op::WaitTossBait => crate::items::settle::wait(ram, op, args)?,
+            op::HookPickup => return crate::items::retrieve::catch(ram, args),
+            op::FollowHook => return crate::items::retrieve::follow(ram, &mut self.actors, args),
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

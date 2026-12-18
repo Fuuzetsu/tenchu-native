@@ -72,7 +72,7 @@ fn can_take(
     Ok(fits)
 }
 
-fn hook(ram: &mut Memory<'_>, actor: u32, item: u32, split: bool) -> Result<bool> {
+pub(super) fn hook(ram: &mut Memory<'_>, actor: u32, item: u32, split: bool) -> Result<bool> {
     let code = ram.read::<i16>(item + CATEGORY)?;
     match code {
         10056 | 10057 => Ok(true),

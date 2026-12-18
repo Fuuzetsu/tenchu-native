@@ -576,6 +576,8 @@ excluded = {
     "stage/item_pickup.cpp",
     "stage/item_collect.cpp",
     "stage/item_draw.cpp",
+    "stage/hook_pickup.cpp",
+    "stage/item_settle.cpp",
     "stage/item_shadow.cpp",
     "stage/item_shadow_draw.cpp",
     "stage/item_icons.cpp",

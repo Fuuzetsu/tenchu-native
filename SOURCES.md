@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness item landing and retrieval (2026-12-19)
+
+Ported f01592ee `src/stage/item_settle.cpp`, `item_settle.inl` and
+`hook_pickup.cpp`. Preserve the one-probe limit across all special-floor
+items each tick, key initialization, replacement and bait interruption.
+The retrieving hook searches newest first, stops at the first rejected
+inventory check, and prioritizes consumption over a simultaneous drop.
+
 ## Return from Darkness item shadows (2026-12-19)
 
 Ported f01592ee `src/stage/item_shadow.cpp` and `item_shadow_draw.cpp`.

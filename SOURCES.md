@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness terrain (2026-12-18)
+
+The live stage uses the existing `tenchu-assets` THIT and area readers.
+`tenchu-rfd/src/terrain.rs` and its submodules port `src/stage/area.cpp`,
+`map_select.cpp`, `terrain_contact.cpp`, `terrain_edges.cpp`,
+`src/collision/terrain.cpp`, `grid.cpp`, `grid_{cell,line,bounds,faces}.inl`
+and `projectHeight` from `src/lighting/patch.cpp` at f01592ee. The
+completion points in `src/stage/load_maps.cpp` and `relocate.cpp` publish
+the decoded maps to Rust. Stage 0's alternate map can be cleared. Stage 30
+can select unpopulated slots. Preserve truncation at negative boundaries,
+the local and world projection orders, the third and fourth corner material
+lookups, 20-unit step overshoot, both diagonal choices and the separate
+steep contact rules. Compared the returned bytes against 16,384 cases
+using the recovered routines, including unchanged output fields.
+
 ## Return from Darkness mission and equipment menus (2026-12-18)
 
 Ported the mission and layout selector in `src/title/mission_select.cpp`

@@ -8,7 +8,7 @@ pub struct Selector {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-struct Area {
+pub struct Area {
     width: f32,
     layer_height: f32,
     min_z: f32,
@@ -99,7 +99,7 @@ pub(super) fn load(
 }
 
 impl Area {
-    fn parse(data: Vec<u8>) -> Result<Self> {
+    pub fn parse(data: Vec<u8>) -> Result<Self> {
         let float = |at| darkness::float(&data, at);
         let width = float(0)?;
         let layer_height = float(4)?;
@@ -138,45 +138,57 @@ impl Area {
         })
     }
 
-    fn lookup(&self, [x, y, z]: [f32; 3]) -> u8 {
+    /// The raw area query uses -1 for a missing cell. Gameplay also
+    /// has a second query which maps this sentinel to area zero.
+    pub fn raw(&self, [x, y, z]: [f32; 3]) -> i8 {
         let layer = ((-y.min(0.0) / self.layer_height) as usize).min(self.layers - 1);
         let x = x - self.origin[0];
         let z = z + self.origin[1];
         if x < 0.0 || x > self.width || z > 0.0 || z < self.min_z {
-            return 0;
+            return -1;
         }
         let index = (x / self.size) as usize
             + (-z / self.size) as usize * (self.width / self.size) as usize;
         self.data
             .get(self.offsets[layer] + index)
             .copied()
-            .filter(|v| *v != 255)
-            .unwrap_or(0)
+            .unwrap_or(255) as i8
+    }
+
+    pub fn lookup(&self, point: [f32; 3]) -> u8 {
+        match self.raw(point) {
+            -1 => 0,
+            area => area as u8,
+        }
     }
 }
 
 impl Selector {
     pub(crate) fn index(&self, point: [f32; 3]) -> usize {
-        let [x, _, z] = point;
-        match self.stage {
-            0 => match self.area.as_ref().map_or(0, |a| a.lookup(point)) {
-                2 | 5 => 1,
-                3 | 4 => 2,
-                _ => 0,
-            },
-            1 if x >= 20000.0 => 3,
-            1 => match self.area.as_ref().map_or(0, |a| a.lookup(point)) {
-                2 if z >= -16100.0 => 1,
-                3 => 1,
-                4 => 2,
-                _ => 0,
-            },
-            3 if x >= 10500.0 => 2,
-            3 if z <= -7000.0 => 1,
-            9 if x <= 4500.0 && z >= -6800.0 => 1,
-            17 if x >= 10000.0 => 1,
+        map_index(self.stage, self.area.as_ref(), point)
+    }
+}
+
+pub fn map_index(stage: u8, area: Option<&Area>, point: [f32; 3]) -> usize {
+    let [x, _, z] = point;
+    match stage {
+        0 => match area.map_or(0, |a| a.lookup(point)) {
+            2 | 5 => 1,
+            3 | 4 => 2,
             _ => 0,
-        }
+        },
+        1 if x >= 20000.0 => 3,
+        1 => match area.map_or(0, |a| a.lookup(point)) {
+            2 if z >= -16100.0 => 1,
+            3 => 1,
+            4 => 2,
+            _ => 0,
+        },
+        3 if x >= 10500.0 => 2,
+        3 if z <= -7000.0 => 1,
+        9 if x <= 4500.0 && z >= -6800.0 => 1,
+        17 if x >= 10000.0 => 1,
+        _ => 0,
     }
 }
 

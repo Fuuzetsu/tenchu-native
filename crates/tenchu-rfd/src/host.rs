@@ -83,6 +83,7 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     pub files: Files<S>,
+    pub terrain: crate::terrain::Terrain,
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
@@ -100,6 +101,7 @@ impl<S: ReadAt> Host<S> {
         Ok(Self {
             input: Default::default(),
             files: Files::open(disc)?,
+            terrain: Default::default(),
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
@@ -116,6 +118,7 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = a,
             op::RandomState => return Ok(self.rng.0),
             op::RandomInt => return Ok(self.rng.next() as u32),

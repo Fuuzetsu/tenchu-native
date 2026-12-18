@@ -19,6 +19,7 @@ mod menu;
 mod movie;
 mod random;
 mod results;
+mod terrain;
 mod tools;
 pub use movie::Xmv;
 pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};

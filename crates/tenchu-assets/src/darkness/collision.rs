@@ -2,6 +2,7 @@ use super::float;
 use crate::{ReadAt, Result, disc::Disc, slice, u16_le, u32_le};
 
 mod ground;
+pub use ground::{Area, map_index};
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Triangle {

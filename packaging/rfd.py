@@ -45,6 +45,11 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
+void setTerrainMap(int);
+void setAlternateGround(bool);
+void clearTerrainMaps();
+void loadAreaMap(int slot, const void *, int length);
+void loadGroundMap(int slot, const void *, int length);
 struct Actor;
 bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
@@ -96,6 +101,41 @@ instrument("stage/enemy_run",
             "if (!change && !inEffectAction(actor) && !(change & 8) && !nativeUndetected())"))
 instrument("stage/enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
     actor->alertState = level;"""))
+
+# Publish new maps when the stage loader reports a completed transfer,
+# including replacements into existing buffers during stage transitions.
+instrument("stage/load_maps",
+    ("        ++stageMapIndex;\n        if (stageMapIndex < heightMapCounts", """
+        loadGroundMap(stageMapIndex, heightMaps[stageMapIndex], selectedHeightBlocks[stageMapIndex].bytes);
+        ++stageMapIndex;
+        if (stageMapIndex < heightMapCounts"""),
+    ("        ++stageMapIndex;\n        if (stageMapIndex < areaMapCounts", """
+        if (areaMaps[stageMapIndex])
+            loadAreaMap(stageMapIndex, areaMaps[stageMapIndex], stageAreaBlocks[currentStage][stageMapIndex].bytes);
+        ++stageMapIndex;
+        if (stageMapIndex < areaMapCounts"""))
+instrument("stage/relocate", ("        ++replacementHeight;", """
+        loadGroundMap(change->replacements[replacementHeight].slot,
+                      heightMaps[change->replacements[replacementHeight].slot],
+                      change->replacements[replacementHeight].bytes);
+        ++replacementHeight;"""))
+instrument("stage/control",
+    ("    for (i = 0; i < 16; ++i) {\n        if (areaMaps[i])", """    clearTerrainMaps();
+    for (i = 0; i < 16; ++i) {
+        if (areaMaps[i])"""),
+    ("findHeightMap = 0;", "clearTerrainMaps();"))
+for name in ("init_stage", "stage0_areas", "fixed_start"):
+    path = Path("src/stage") / (name + ".cpp")
+    text = path.read_text()
+    for slot in [0, 1, 3, 9, 17, 30]:
+        text = text.replace(f"findHeightMap = stage{slot}HeightMap;", f"setTerrainMap({slot});")
+    text = text.replace("findHeightMap = firstHeightMap;", "setTerrainMap(255);")
+    text = text.replace("alternateHeightMap = 0;", "setAlternateGround(false);")
+    text = text.replace("alternateHeightMap = heightMaps[3];", "setAlternateGround(true);")
+    assert "findHeightMap" not in text and "alternateHeightMap" not in text
+    path.chmod(0o644)
+    path.write_text('#include "native_tools.h"\n' + text)
+
 
 # Keep the title renderers while the Rust menus take the original input
 # and stock updates. The references below use the original callbacks.
@@ -165,6 +205,12 @@ excluded = {
     "save/manual.cpp",
     "save/warnings.cpp",
     "stage/skills.cpp",
+    "stage/area.cpp",
+    "stage/map_select.cpp",
+    "stage/terrain_contact.cpp",
+    "stage/terrain_edges.cpp",
+    "collision/terrain.cpp",
+    "collision/grid.cpp",
     "math/random.cpp",
     "results/score.cpp",
     "results/prizes.cpp",

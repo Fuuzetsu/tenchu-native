@@ -3,11 +3,24 @@
 #include "host.h"
 #include "block_pool.h"
 #include "body_list.h"
+#include "actor_contact.h"
+#include "actor_terrain.h"
+#include "enemy.h"
+#include "screen.h"
 #include "gero.h"
 #include "item_manager.h"
 #include "skill_demo.h"
 #include "stage.h"
 #include "stage_collision.h"
+
+static_assert(__builtin_offsetof(ActorType, contactClass) == 92);
+float actorBaseHeight(Actor *a) {
+    return __builtin_bit_cast(float, request(HostActorBase, (unsigned)a));
+}
+void updateActorPosition(Actor *a) { request(HostActorShape, (unsigned)a); }
+void resolveActorContacts(Actor *a) {
+    request(HostResolveContacts, (unsigned)a, 0, gameFlags & SplitScreen);
+}
 
 static_assert(sizeof(CollisionBody) == 0xa0 && __builtin_offsetof(CompoundBody, parts) == 0xc0);
 CollisionBody *playerBodies[2], **actorBodies;

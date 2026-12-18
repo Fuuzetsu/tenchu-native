@@ -118,10 +118,11 @@ void playerTick(void *data, Mode mode, bool redraw) {
         float *before, *after;
         ModelResource *resources;
         const ModelFiles *files;
+        unsigned split;
     } scene{mode, redraw, gameFlags & Timing50Hz, getGameMode(), currentStage, &missionFlags,
             {updateStagePlayer, redrawStagePlayer}, updateEventPlayer, playerStatus,
-            healthBeforeChange, healthAfterChange, modelResources, modelFiles};
-    static_assert(sizeof(scene) == 56);
+            healthBeforeChange, healthAfterChange, modelResources, modelFiles, gameFlags & SplitScreen};
+    static_assert(sizeof(scene) == 60);
     unsigned command = 0, reply = 0;
     for (;;) {
         command = request(HostPlayerTick, (unsigned)actor, (unsigned)&scene, command, reply);
@@ -147,16 +148,12 @@ void playerTick(void *data, Mode mode, bool redraw) {
             actor->updateAction(actor);
             actor->postAction(actor);
             updateActorAnimation(actor);
-            updateActorPosition(actor);
             break;
         case 13:
             actor->updateAction(actor);
             updateActorAnimation(actor);
             break;
-        case 14:
-            resolvePlayerContacts(actor);
-            if (mode == Stage) updateFallingActor(actor);
-            break;
+        case 14: updateFallingActor(actor); break;
         case 15: moveOnTerrain(actor); break;
         case 16: updateActorLights(actor); break;
         case 17: drawActorModel(&actor->lighting, 2); break;

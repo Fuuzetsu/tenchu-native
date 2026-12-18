@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use tenchu_assets::Result;
 
 mod bridge;
+mod contact;
 mod flame;
 mod pass;
 mod poison;

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness actor bounds and contact response (2026-12-19)
+
+Ported f01592ee `src/stage/actor_position.cpp`, `actor_contact.cpp`
+and `contact_push.inl` using the vector operations in `src/math/vector.cpp`,
+`angles.cpp` and `distance.cpp`. The cylinder follows the active joint
+anchors, with separate rules for the four appearances tracking joint ten.
+Players test the other player first. Guards can adjust their movement
+several times. Yielding ignores the forward offset of the previous
+position. Resistance includes it and drops the separating force when
+the computed strength exceeds two.
+
 ## Return from Darkness player task (2026-12-19)
 
 Ported f01592ee `src/stage/player_frame.cpp`, the update and redraw
@@ -8,7 +19,7 @@ current update path for the entire tick even if an action replaces its
 callback. Normal movement copies three components into the previous
 position, and ungrounded motion takes W from the displacement as in
 `src/math/matrix.cpp` and `vector.cpp`. The stage is updated by player
-one after body placement. Damage, animation, contact, terrain, stage
+one after body placement. Damage, animation, terrain, stage
 and checkpoint callbacks still use the shared engine interface.
 
 ## Return from Darkness player controls and recovery (2026-12-19)

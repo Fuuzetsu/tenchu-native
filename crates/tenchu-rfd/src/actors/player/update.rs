@@ -26,7 +26,7 @@ const EXIT: u32 = 10;
 const LOCK_ON: u32 = 11;
 const ACTIONS: u32 = 12;
 const REVIVAL: u32 = 13;
-const CONTACT: u32 = 14;
+const FALL: u32 = 14;
 const TERRAIN: u32 = 15;
 const LIGHTS: u32 = 16;
 const DRAW: u32 = 17;
@@ -54,11 +54,13 @@ struct Scene {
     event: u32,
     meters: [u32; 3],
     resources: [u32; 2],
+    split: u32,
 }
 
 struct Tick<'a, 'm> {
     ram: &'a mut Memory<'m>,
     lights: &'a Bank,
+    bodies: &'a crate::bodies::Contacts,
     rig: &'a Rig,
     scene: Scene,
     actor: u32,
@@ -68,6 +70,7 @@ pub(crate) fn step(
     ram: &mut Memory<'_>,
     rig: &Rig,
     lights: &Bank,
+    bodies: &crate::bodies::Contacts,
     [actor, world, resume, reply]: [u32; 4],
 ) -> Result<u32> {
     let scene = ram.read(world)?;
@@ -77,6 +80,7 @@ pub(crate) fn step(
         rig,
         scene,
         lights,
+        bodies,
     }
     .advance(resume, reply)
 }
@@ -121,12 +125,20 @@ impl Tick<'_, '_> {
             }
             RESPONSE..=DIRECTION => self.react(resume, reply),
             EXIT => self.lock(),
-            LOCK_ON => {
-                self.change(COMBAT, 0x100000, 0)?;
-                Ok(CONTACT)
+            LOCK_ON | ACTIONS => {
+                crate::actors::shape::update(self.ram, self.actor)?;
+                if self.scene.mode == STAGE {
+                    self.change(COMBAT, 0x100000, 0)?;
+                }
+                self.bodies
+                    .resolve(self.ram, self.actor, true, self.scene.split != 0)?;
+                if self.scene.mode == STAGE {
+                    Ok(FALL)
+                } else {
+                    self.move_player()
+                }
             }
-            ACTIONS => Ok(CONTACT),
-            CONTACT => self.move_player(),
+            FALL => self.move_player(),
             TERRAIN | REVIVAL => self.draw(),
             LIGHTS => Ok(
                 if self.scene.mode == STAGE && self.has(MODEL + 76, 0x20000)? {

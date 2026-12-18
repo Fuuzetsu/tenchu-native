@@ -684,11 +684,15 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
             op::StrideEvents => self.files.strides.bind(ram, a)?,
+            op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
+            op::ActorShape => crate::actors::shape::update(ram, a)?,
+            op::ResolveContacts => self.bodies.resolve(ram, a, b != 0, c != 0)?,
             op::PlayerTick => {
                 return crate::actors::player::update::step(
                     ram,
                     &self.files.rig,
                     &self.lights,
+                    &self.bodies,
                     args,
                 );
             }

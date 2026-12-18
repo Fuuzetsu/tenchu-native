@@ -66,7 +66,7 @@ impl Record {
     }
 }
 
-fn read(ram: &Memory<'_>, id: Id) -> Result<Body> {
+pub(super) fn read(ram: &Memory<'_>, id: Id) -> Result<Body> {
     let record: Record = ram.read(id + 0x20)?;
     Ok(Body {
         position: Vec3::from_slice(&record.position),
@@ -330,18 +330,11 @@ impl Contacts {
                         return Ok(id);
                     }
                 } else if d & 0x200000 == 0 {
-                    let player = self.players[(c - 2) as usize];
-                    let mut category = 0;
-                    if player != 0 {
-                        let body = read(ram, player)?;
-                        if read(ram, a)?.overlaps(&body) {
-                            category = body.category;
-                        }
-                    }
+                    let (player, category) = self
+                        .player_contact(ram, a, (c - 2) as usize)?
+                        .unwrap_or_default();
                     ram.write(b, bytes_of(&category))?;
-                    if category != 0 {
-                        return Ok(player);
-                    }
+                    return Ok(player);
                 }
             }
             op::BodyPass => self.pass(stage, ram, args)?,

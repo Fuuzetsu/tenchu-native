@@ -90,7 +90,7 @@ pub struct Host<S> {
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
-    flames: crate::flames::Flames,
+    pub flames: crate::flames::Flames,
     air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
     pub lights: crate::lighting::bank::Bank,
@@ -147,12 +147,17 @@ impl<S: ReadAt> Host<S> {
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
             op::StartFlames..=op::Flames => {
-                return self
-                    .flames
-                    .request(ram, &mut self.rng, &mut self.lights, op, args);
+                return self.flames.request(
+                    ram,
+                    &mut self.rng,
+                    &mut self.lights,
+                    &self.files.rooms,
+                    op,
+                    args,
+                );
             }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
-            op::EnemyLight..=op::StageLights | op::ResetLights..=op::RoomApply => {
+            op::EnemyLight..=op::StageLights | op::ResetLights..=op::EventLights => {
                 return self.illumination(ram, op, args);
             }
             op::EnemyLayer..=op::EnemyAlert => return self.enemy(ram, op, args),
@@ -163,7 +168,9 @@ impl<S: ReadAt> Host<S> {
                 return self.areas.request(&self.files, ram, op, args);
             }
             op::InitBody | op::BodyLists..=op::BodyPass => {
-                return self.bodies.request(&mut self.collision, ram, op, args);
+                return self
+                    .bodies
+                    .request(&mut self.collision, &self.flames.lists, ram, op, args);
             }
             op::CameraLine..=op::CameraFollow => {
                 return self

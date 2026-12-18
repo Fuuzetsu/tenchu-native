@@ -1,6 +1,9 @@
 mod bridge;
 mod draw;
+mod fixed;
+mod lists;
 mod motion;
+pub(crate) use lists::Lists;
 
 use crate::random::Random;
 use glam::Vec3;
@@ -9,11 +12,24 @@ use std::collections::BTreeMap;
 use tenchu_assets::Result;
 
 #[derive(Default)]
-pub(crate) struct Flames(BTreeMap<u32, Task>);
+pub(crate) struct Flames {
+    tasks: BTreeMap<u32, Task>,
+    fixed: Vec<Vec<Vec3>>,
+    counts: [i16; 13],
+    pub lists: Lists,
+}
 
 struct Task {
+    source: Source,
     flags: u16,
     layers: Layers,
+}
+
+#[derive(Clone, Copy)]
+enum Source {
+    Fixed(usize),
+    List(usize, bool),
+    Campfire(Vec3),
 }
 
 enum Layers {
@@ -38,21 +54,36 @@ struct Lantern {
 }
 
 impl Task {
-    fn campfire() -> Self {
+    fn campfire(p: Vec3) -> Self {
         Self {
+            source: Source::Campfire(p),
             flags: 0,
             layers: Layers::Campfire(Box::new([Particle::default(); 64])),
         }
     }
 
-    fn new(kind: u32, capacity: usize, flags: u16) -> Result<Self> {
+    fn new(batch: fixed::Batch) -> Result<Self> {
+        let capacity = batch.count as usize;
+        if capacity > 1024 {
+            return Err("Invalid RFD emitter capacity".into());
+        }
+        let kind = batch.kind;
         let layers = match kind {
             0 => Layers::Candle(vec![Fire::default(); capacity]),
             1 => Layers::Torch(vec![Fire::default(); capacity]),
             2 => Layers::Lantern(vec![Lantern::default(); capacity]),
             _ => return Err("Unknown RFD flame kind".into()),
         };
-        Ok(Self { flags, layers })
+        let source = if batch.dynamic != 0 {
+            Source::List(batch.slot as usize, batch.lit != 0)
+        } else {
+            Source::Fixed(batch.slot as usize)
+        };
+        Ok(Self {
+            source,
+            flags: batch.flags as u16,
+            layers,
+        })
     }
 
     fn len(&self) -> usize {

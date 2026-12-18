@@ -1,4 +1,4 @@
-use super::{Flames, Task};
+use super::{Flames, Source, Task, fixed};
 use crate::{
     effects::View,
     host::{Memory, op},
@@ -7,14 +7,11 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
 use glam::Vec3;
-use tenchu_assets::Result;
+use tenchu_assets::{Result, darkness::lighting::rooms::Room};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Frame {
-    sites: u32,
-    lights: u32,
-    count: i32,
     wind: u32,
     split: u32,
     online: u32,
@@ -74,40 +71,82 @@ impl Flames {
         ram: &mut Memory<'_>,
         rng: &mut Random,
         bank: &mut Bank,
+        rooms: &[Room],
         op: u32,
         [id, b, c, d]: [u32; 4],
     ) -> Result<u32> {
+        let room = |stage: u32| rooms.get(stage as usize).ok_or("Missing RFD flame stage");
+        let campfire = || -> Result<_> {
+            let [x, y, z] = room(6)?.campfire.ok_or("Missing RFD campfire")?;
+            Ok([x, y, z, 1.])
+        };
         match op {
-            op::StartFlames => {
-                if c > 1024 {
-                    return Err("Invalid RFD emitter capacity".into());
+            op::PlaceFlames => {
+                let room = room(id)?;
+                let batches = self.place(room, id, b);
+                ram.write(c, cast_slice(&batches))?;
+                return Ok(batches.len() as u32);
+            }
+            op::VisibleFlames => {
+                let visibility: fixed::Visibility = ram.read(id)?;
+                if visibility.update(room(visibility.stage)?, &mut self.counts) {
+                    self.lists.contacts.set(&[campfire()?]);
                 }
-                self.0.insert(id, Task::new(b, c as usize, d as u16)?);
+            }
+            op::SetupFlames => {
+                let batch = self.lists.setup(ram.read(id)?)?;
+                ram.write(b, bytes_of(&batch))?;
+            }
+            op::ReserveFlames => self.lists.reserve_contacts(id as usize)?,
+            op::FlameCapacity => {
+                return Ok(self.lists.contact_capacity().map_or(u32::MAX, |n| n as u32));
+            }
+            op::ClearFlames => self.lists.clear(id),
+            op::ClearFlameLights => self.lists.clear_lights(),
+            op::EquipmentFlames => ram.write(id, cast_slice(&self.lists.equipment()))?,
+            op::StartFlames => {
+                self.tasks.insert(id, Task::new(ram.read(b)?)?);
             }
             op::StartCampfire => {
-                ram.write(b, bytes_of(&[3418_f32, -4893., -1963., 1.]))?;
-                self.0.insert(id, Task::campfire());
+                let point = campfire()?;
+                ram.write(b, bytes_of(&point))?;
+                self.tasks
+                    .insert(id, Task::campfire(Vec3::from_slice(&point)));
             }
             op::DropFlames => {
-                self.0.remove(&id);
+                self.tasks.remove(&id);
             }
             op::Flames => {
                 let frame: Frame = ram.read(b)?;
-                if frame.count <= 0 {
+                let task = self.tasks.get_mut(&id).ok_or("Missing RFD emitter")?;
+                let point = |address| ram.read::<[f32; 3]>(address).map(Vec3::from);
+                let mut lights: &[i16] = &[];
+                let source = task.source;
+                let positions = match &source {
+                    Source::Fixed(i) => self
+                        .fixed
+                        .get(*i)
+                        .and_then(|batch| batch.get(..self.counts[*i] as usize))
+                        .ok_or("Invalid RFD fixed flame batch")?,
+                    Source::List(i, lit) => {
+                        let group = &self.lists.groups[*i];
+                        if *lit {
+                            lights = &group.lights[..group.count];
+                        }
+                        &group.positions[..group.count]
+                    }
+                    Source::Campfire(p) => std::slice::from_ref(p),
+                };
+                if positions.is_empty() {
                     return Ok(0);
                 }
-                let task = self.0.get_mut(&id).ok_or("Missing RFD emitter")?;
-                if frame.count as usize > task.len() {
+                if positions.len() > task.len() {
                     return Err(format!(
                         "RFD flame count {} exceeds capacity {}",
-                        frame.count,
+                        positions.len(),
                         task.len()
                     ));
                 }
-                let point = |address| ram.read::<[f32; 3]>(address).map(Vec3::from);
-                let positions: Vec<_> = (0..frame.count as u32)
-                    .map(|i| point(frame.sites + 16 * i))
-                    .collect::<Result<_>>()?;
                 if d != 0 {
                     let eyes: [u32; 2] = ram.read(d)?;
                     if ![point(eyes[0])?, point(eyes[1])?]
@@ -119,19 +158,13 @@ impl Flames {
                 }
                 if c != 0 {
                     let wind = (frame.wind != 0).then(|| point(frame.wind)).transpose()?;
-                    task.tick(&positions, wind, rng);
-                }
-                let mut lights = Vec::new();
-                if frame.lights != 0 && task.flags & 0x100 != 0 {
-                    for i in 0..frame.count as u32 {
-                        lights.push(ram.read(frame.lights + i * 2)?);
-                    }
+                    task.tick(positions, wind, rng);
                 }
                 let mut views = vec![frame.view(ram, 0)?];
                 if frame.split != 0 {
                     views.push(frame.view(ram, 1)?);
                 }
-                task.draw(&mut views, &positions, &lights, bank, rng);
+                task.draw(&mut views, positions, lights, bank, rng);
                 for view in &views {
                     frame.append(ram, view)?;
                 }

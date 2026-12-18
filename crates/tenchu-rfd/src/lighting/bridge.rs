@@ -135,22 +135,27 @@ impl<S: ReadAt> Host<S> {
                 return Ok(room.sets[b as usize].count as u32);
             }
             op::RoomApply => {
-                let [flame, torch, candles, contacts, ids] = ram.read::<[u32; 5]>(a)?;
-                let capacities = [
-                    ram.read(flame + 2)?,
-                    ram.read(torch + 2)?,
-                    ram.read(candles + 2)?,
-                ];
-                let effects = self.lamps.apply(bank, b as u8, capacities);
-                for (address, sites) in [flame, torch, candles, contacts]
-                    .into_iter()
-                    .zip(effects.sites.iter().chain([&effects.contacts]))
-                {
-                    ram.write(address, bytes_of(&(sites.positions().len() as i16)))?;
-                    ram.write(address + 4, cast_slice(sites.positions()))?;
+                let lists = &mut self.flames.lists;
+                let capacities = lists.groups.each_ref().map(|list| list.capacity as i16);
+                let effects = self.lamps.apply(bank, a as u8, capacities);
+                for (i, (group, sites)) in lists.groups.iter_mut().zip(&effects.sites).enumerate() {
+                    group.set(sites.positions());
+                    if i < 2 {
+                        group.lights[..group.count].copy_from_slice(sites.lights());
+                    }
                 }
-                for (i, sites) in effects.sites[..2].iter().enumerate() {
-                    ram.write(ids + 64 * i as u32, cast_slice(sites.lights()))?;
+                lists.contacts.set(effects.contacts.positions());
+            }
+            op::EventLights => {
+                if a & 4 == 0 {
+                    return Ok(0);
+                }
+                let lists = &mut self.flames.lists;
+                lists.clear(7);
+                let count = ram.read::<u32>(b)? & 0xffffff;
+                for i in 0..count {
+                    let command: super::scene::Command = ram.read(b + 4 + i * 32)?;
+                    command.apply(bank, lists)?;
                 }
             }
             _ => unreachable!(),

@@ -112,6 +112,5 @@ int nativeRoomLights(int stage, int set, const Vec4 *focus, int first) {
 void applyAreaLights() {
     unsigned mask = 0;
     for (int i = 0; i < stage4GroupCount; ++i) mask |= stage4Groups[i].mask;
-    void *sites[] = {flames, flames + 1, &candles, &flameContacts, flameLights};
-    request(HostRoomApply, (unsigned)sites, mask);
+    request(HostRoomApply, mask);
 }

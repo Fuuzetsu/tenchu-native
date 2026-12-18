@@ -9,6 +9,8 @@ pub struct Room {
     pub ambient: Option<[f32; 4]>,
     pub indoor: Option<[f32; 4]>,
     pub fixed: Vec<Light>,
+    pub flames: Vec<Vec<[f32; 3]>>,
+    pub campfire: Option<[f32; 3]>,
 }
 
 pub struct Set {
@@ -92,6 +94,39 @@ impl Room {
         rooms[2].fixed = group(exe, 0x4aa308, 1)?;
         rooms[5].fixed = group(exe, 0x4ad560, 4)?;
         rooms[9].fixed = group(exe, 0x4bf170, 1)?;
+        // Arrays in task creation order. Stages 5, 7, 12 and 17 have a
+        // different physical order in the data section.
+        for (stage, address, counts) in [
+            (2, 0x4b8080, &[17, 6, 8][..]),
+            (3, 0x4b8388, &[4, 3, 6, 1]),
+            (5, 0x4bac60, &[86, 82]),
+            (5, 0x4ba350, &[34, 7, 15, 13, 9, 22, 32, 13]),
+            (5, 0x4bb6e0, &[2, 21, 3]),
+            (6, 0x4bc5b8, &[25, 33, 4, 22, 2]),
+            (7, 0x4bd218, &[11]),
+            (7, 0x4bd428, &[22]),
+            (7, 0x4bd2c8, &[22]),
+            (7, 0x4bd588, &[7, 13]),
+            (8, 0x4be640, &[14, 9, 6, 9, 14]),
+            (9, 0x4bebf8, &[11, 14, 14, 9, 5]),
+            (10, 0x4b56e4, &[3]),
+            (12, 0x4b58b8, &[6]),
+            (12, 0x4b57c8, &[15]),
+            (17, 0x4bf210, &[16]),
+            (17, 0x4bf190, &[4, 4]),
+            (29, 0x4bfa10, &[17, 7]),
+            (30, 0x4bff08, &[13, 15, 1]),
+        ] {
+            let mut base = data_offset(address)?;
+            for &count in counts {
+                let positions = (0..count)
+                    .map(|i| xyz(exe, base + 16 * i))
+                    .collect::<Result<_>>()?;
+                rooms[stage].flames.push(positions);
+                base += 16 * count;
+            }
+        }
+        rooms[6].campfire = Some(xyz(exe, data_offset(0x4bd204)?)?);
         Ok(rooms)
     }
 }

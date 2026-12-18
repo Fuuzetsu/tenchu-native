@@ -69,9 +69,12 @@ struct Model;
 bool nativeActiveModel(Model *);
 void nativeForgetPlayer(Actor *);
 struct FlameTask;
-void nativeNewFlame(FlameTask *);
+void nativeEquipmentFlames();
+void nativeClearFlames(unsigned);
 void nativeDropFlame(FlameTask *);
 void nativeFlames(FlameTask *, bool);
+void nativePlaceFlames(unsigned);
+void nativeVisibleFlames(unsigned, int);
 void nativeClearGusts();
 void nativeDecayGusts();
 """)
@@ -92,13 +95,47 @@ for unit in ("model/lighting", "model/render_actor"):
 instrument("title/character_lights",
            ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
             "        snapshotSelectionLights(current->snapshot);"))
+missions = Path("src/stage/start_missions.cpp").read_text()
+changes = []
+for stage in (2, 17):
+    first = missions.index(f"createCandles(stage{stage}Candles0")
+    begin = missions.rindex("    fixedFlameCounts[0]", 0, first)
+    end = missions.index("\n", missions.index("&fixedFlameCounts[2]", first))
+    changes.append((missions[begin:end], f"    nativePlaceFlames({stage});"))
+instrument("stage/start_missions", *changes)
+scenes = Path("src/stage/fixed_scenes.cpp").read_text()
+instrument("stage/fixed_scenes",
+           (scenes[scenes.index("DATA_SECTION Vec4 stage10Candles"):scenes.index("#define LOAD_FIXED_AREA")], ""),
+           ("placeCandles(stage10Candles, 3);", "nativePlaceFlames(10);"),
+           ("placeCandles(stage12Candles, 6);\n    placeTorches(stage12Torches, 15, 10);",
+            "nativePlaceFlames(12);"))
+early = Path("src/stage/early_areas.cpp").read_text()
+first = early.index("    if (activeAreaMask & 0x40200) {\n        fixedFlameCounts")
+last = early.index("    drawMask = stage2DrawMasks", first)
+storm = "        fixedFlameCounts[0] = 0;\n        fixedFlameCounts[1] = 0;\n        fixedFlameCounts[2] = 8;"
+assert early.count(storm) == 2
+storm_body = early[early.index(storm):early.rindex(storm) + len(storm)]
+instrument("stage/early_areas",
+           (early[first:last], "    nativeVisibleFlames(2, 0);\n"),
+           (storm_body, storm_body.replace(storm, "        nativeVisibleFlames(2, 1);")))
+extra = Path("src/stage/extra_areas.cpp").read_text()
+first = extra.index("    if (lightSet == 5) {\n        fixedFlameCounts")
+last = extra.index("    for (i = 0; i < stage17LightSets", first)
+instrument("stage/extra_areas", (extra[first:last],
+                                 "    nativeVisibleFlames(17, lightSet);\n    lightSet = lightSet == 5;\n"))
+instrument("stage/extra_areas", ("flames[1].count = 0;", "nativeClearFlames(2);"))
+instrument("stage/event_setup", ("candles.count = 0;\n        flames[0].count = 0;\n        flames[1].count = 0;",
+                                 "nativeClearFlames(7);"))
+item = Path("src/title/item_load.cpp").read_text()
+instrument("title/item_load", (item[item.index("        flames[0].count = 1;"):item.index("        startSkyPreset(1);")],
+                               "        nativeEquipmentFlames();\n"))
 # Preserve resource pool allocation order until the shared task pool is retired.
 path = Path("src/stage/flame_tasks.cpp")
 text = path.read_text()
 assert text.count("destroyTask((Task *)task);") == 3
 path.chmod(0o644)
 path.write_text(text.replace("destroyTask((Task *)task);", "nativeDropFlame(effect);\n        destroyTask((Task *)task);"))
-changes = [("effect->flags = flags", "effect->flags = flags; nativeNewFlame(effect)")]
+changes = []
 for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "Lanterns")):
     changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
     changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
@@ -310,6 +347,12 @@ excluded = {
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
     "lighting/presets.cpp",
+    "stage/flame_placements.cpp",
+    "stage/flame_contact.cpp",
+    "stage/flame_lists.cpp",
+    "stage/event_lights.cpp",
+    "stage/fixed_flames.cpp",
+    "stage/visible_flames.cpp",
     "stage/campfire.cpp",
     "stage/wind.cpp",
     "stage/stage_wind.cpp",

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness flame placements and contacts (2026-12-18)
+
+`tenchu-assets/src/darkness/lighting/rooms.rs` reads the 51 placement
+groups and campfire position from the verified executable. Addresses and
+sizes follow f01592ee `config/symbols.txt`, `src/stage/flame_placements.cpp`,
+`fixed_scenes.cpp` and `visible_flames.cpp`. The stage creation order and
+visibility rules in `tenchu-rfd/src/flames/fixed.rs` also use
+`fixed_flames.cpp`, `start_missions.cpp`, `early_areas.cpp` and
+`extra_areas.cpp`. Stage 7 uses seven of its last thirteen lanterns.
+
+`flames/lists.rs`, `bodies/flame.rs` and `lighting/scene.rs` follow
+`src/stage/flame_lists.cpp`, `flame_contact.cpp`, `event_lights.cpp`,
+`event_setup.cpp` and `src/title/item_load.cpp`. Contact bodies step
+through the reserved points, including old positions after a room change.
+Compared 2,093 placements across layouts, 65,536 visibility decisions
+and 8,192 cutscene command lists with the reference. Repeated the
+campfire, world effect, combat and scene checks.
+
 ## Return from Darkness wind and campfire (2026-12-18)
 
 `tenchu-rfd/src/wind.rs` and its bridge follow f01592ee

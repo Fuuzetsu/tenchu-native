@@ -8,6 +8,7 @@ pub(crate) mod bank;
 mod bridge;
 mod model;
 mod patch;
+mod scene;
 pub(crate) mod visibility;
 
 #[repr(C)]

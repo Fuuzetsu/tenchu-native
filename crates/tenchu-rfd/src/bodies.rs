@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use tenchu_assets::Result;
 
 mod bridge;
+mod flame;
 mod pass;
 
 type Id = u32;
@@ -94,6 +95,7 @@ pub(crate) struct Contacts {
     players: [Id; 2],
     actors: Vec<Id>,
     secondary: Vec<Id>,
+    flames: BTreeMap<Id, flame::Flame>,
     stage: Id,
     player_range: f32,
     actor_range: f32,

@@ -1,5 +1,6 @@
 //! Read poses from the remaining stage tasks and publish the sorted actor
 //! list, source and contact IDs back to their consumers.
+use super::flame::{Flame, Step};
 use super::{Bodies, Body, COMPOUND, Contacts, Id, order};
 use crate::{
     collision::Stage,
@@ -17,7 +18,9 @@ struct Record {
     rotation: [f32; 4],
     radius: f32,
     height: f32,
-    health: [u32; 6],
+    health: f32,
+    damage: f32,
+    history: [u32; 4],
     start: [f32; 4],
     end: [f32; 4],
     segment_radius: f32,
@@ -32,6 +35,31 @@ struct Record {
     damage_flags: u32,
     serial: u16,
     modes: [u8; 6],
+}
+
+impl Record {
+    fn init(&mut self, radius: f32, height: f32, category: i16) {
+        self.radius = radius;
+        self.height = height;
+        self.category = category;
+        self.flags = 0;
+        self.solid = 2;
+        self.shape = 0;
+        self.source = 0;
+        self.contact = 0;
+        self.modes[..3].fill(0);
+    }
+
+    fn flame(&mut self) {
+        self.rotation = [0.; 4];
+        self.position = self.rotation;
+        self.init(40., -80., 12000);
+        self.solid = 0;
+        self.shape = super::CYLINDER;
+        self.damage_flags = 0xcf0002;
+        self.damage = 5.;
+        self.serial = 50000;
+    }
 }
 
 fn read(ram: &Memory<'_>, id: Id) -> Result<Body> {
@@ -127,6 +155,7 @@ impl Contacts {
     pub(crate) fn request(
         &mut self,
         stage: &mut Stage,
+        lists: &crate::flames::Lists,
         ram: &mut Memory<'_>,
         op: u32,
         args: [u32; 4],
@@ -135,17 +164,31 @@ impl Contacts {
         match op {
             op::InitBody => {
                 let mut body = ram.read::<Record>(a + 0x20)?;
-                body.radius = f32::from_bits(b);
-                body.height = f32::from_bits(c);
-                body.category = d as i16;
-                body.flags = 0;
-                body.solid = 2;
-                body.shape = 0;
-                body.source = 0;
-                body.contact = 0;
-                body.modes[..3].fill(0);
+                body.init(f32::from_bits(b), f32::from_bits(c), d as i16);
                 ram.write(a + 0x20, bytes_of(&body))?;
                 ram.write(a + 0x1a, &[16])?;
+            }
+            op::BodyStartFlame => {
+                let mut body: Record = ram.read(a + 0x20)?;
+                body.flame();
+                ram.write(a + 0x20, bytes_of(&body))?;
+                self.flames.insert(a, Flame::new(b as i16, c != 0));
+            }
+            op::BodyStepFlame => {
+                let fire = self.flames.get_mut(&a).ok_or("Missing RFD flame contact")?;
+                match fire.step() {
+                    Step::Wait => {}
+                    Step::Disable => ram.write(a + 0x89, &[0])?,
+                    Step::Move(index) => {
+                        let list = if fire.torches {
+                            &lists.groups[0]
+                        } else {
+                            &lists.contacts
+                        };
+                        let point = list.positions[index].extend(1.).to_array();
+                        ram.write(a + 0x20, bytes_of(&point))?;
+                    }
+                }
             }
             op::BodyLists => {
                 *self = Self {
@@ -168,6 +211,9 @@ impl Contacts {
                     list.remove(i);
                 }
                 if op == op::BodyActor {
+                    if b == 0 {
+                        self.flames.remove(&a);
+                    }
                     publish(ram, c, list)?;
                 } else if b != 0 {
                     let mut z = BTreeMap::new();

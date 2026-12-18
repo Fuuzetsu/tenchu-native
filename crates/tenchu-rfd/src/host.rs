@@ -109,6 +109,7 @@ pub struct Host<S> {
     pub collision: crate::collision::Stage,
     actors: crate::actors::Actors,
     animals: crate::animals::Animals,
+    sky: crate::sky::Sky,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
@@ -143,6 +144,7 @@ impl<S: ReadAt> Host<S> {
             collision: Default::default(),
             actors: Default::default(),
             animals: Default::default(),
+            sky: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
@@ -201,6 +203,27 @@ impl<S: ReadAt> Host<S> {
                     ram.write(c, bytemuck::bytes_of(&index))?;
                 }
                 return Ok(y.to_bits());
+            }
+            op::StartSky..=op::UpdateMoon => {
+                return self.sky.request(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &self.files.skies,
+                    op,
+                    args,
+                );
+            }
+            op::DrawSky => {
+                let mut device = ram.read(b)?;
+                let stars = self.sky.draw(
+                    &self.files.skies,
+                    ram.read(a)?,
+                    &mut device,
+                    &mut self.graphics.frame,
+                );
+                ram.write(b, bytemuck::bytes_of(&device))?;
+                return Ok(u32::from(stars));
             }
             op::StartAnimals => {
                 return self.animals.start(

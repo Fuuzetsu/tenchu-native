@@ -97,6 +97,9 @@ int lock(void *buffer, unsigned start, unsigned size, void **out) {
 }
 }
 
+unsigned deviceAddress() { return (unsigned)&device; }
+unsigned textureId(Texture *texture) { return texture ? ((Resource *)texture)->id : 0; }
+
 void initializeDevice() {
     device.viewport = {0, 0, 640, 480, 0, 1};
     device.render[DepthWriteEnable] = 1;
@@ -157,7 +160,7 @@ int SetVertexShaderConstant(int first, const void *src, unsigned count) {
 }
 int SetTexture(unsigned slot, Texture *texture) {
     if (slot >= 4) fail("Invalid texture slot", slot);
-    device.texture[slot] = texture ? ((Resource *)texture)->id : 0;
+    device.texture[slot] = textureId(texture);
     return 0;
 }
 int CreateVertexBuffer(unsigned bytes, unsigned, unsigned, int, GraphicsBuffer **out) {

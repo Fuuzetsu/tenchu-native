@@ -52,6 +52,7 @@ pub struct Draw {
     pub strides: [u32; 3],
     pub queue_slot: Option<i32>,
     pub letterbox: bool,
+    pub background: bool,
 }
 
 impl Draw {
@@ -114,6 +115,7 @@ impl Draw {
             strides: s.streams.map(|s| s[1]),
             queue_slot: (s.slot != -2).then_some(s.slot),
             letterbox: s.bar != 0,
+            background: false,
         }))
     }
 }
@@ -136,6 +138,7 @@ pub enum Command {
 pub struct Frame {
     pub commands: Vec<Command>,
     pub gamma: Option<Box<[u8; 768]>>,
+    pub(crate) sky_start: Option<usize>,
 }
 
 #[derive(Default)]
@@ -149,6 +152,7 @@ impl Graphics {
     // A surface can be released after submission but before presentation.
     pub fn begin_frame(&mut self) {
         self.frame.commands.clear();
+        self.frame.sky_start = None;
         for id in self.retired.drain(..) {
             self.textures.remove(&id);
         }

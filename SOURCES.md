@@ -1,5 +1,30 @@
 # Source provenance
 
+## Return from Darkness skies (2026-12-18)
+
+`tenchu-assets/src/darkness/sky.rs` follows f01592ee `config/symbols.txt`,
+`include/sky.h` and `src/stage/{sky_tables,sky_stars}.cpp` for the three
+layout maps, dome and landscape presets, stage 4 regions and 32 stars.
+All tables come from the player's verified executable. The -1 landscape
+overlaps the preceding region table and has zero texture frames.
+
+`tenchu-rfd/src/sky.rs` and `sky/{draw,mesh,moon}.rs` follow
+`src/stage/{sky,sky_grid,sky_points,sky_color,sky_draw,sky_stars,landscape,moon}.cpp`,
+`src/draw/{billboard,color}.cpp`, `src/camera/anchors.cpp` and
+`include/render.h`. The Rust renderer emits inline draws using the device
+state at the sky pass in `src/model/frame.cpp`. Landscape uses the previous
+dome projection for that viewport. Sky scrolling, the landscape task and
+moon visibility have distinct lifetimes. `engine/sky.cpp` passes camera,
+texture and mission state and connects task callbacks. The separate area
+moon sprite path remains in the bridge build.
+
+The recovered grid and ring builders matched all 54,516 expanded vertices
+across 39 presets. The disc-backed test hashes counts, colors and UVs in
+preset order so that it does not depend on platform trigonometry. An
+isolated comparison across 17 setups matched 2,584 frames including
+split-screen, pause, resume and preset changes. It hashes the depth-disabled
+textured draws including their state, textures, transforms and vertices.
+
 ## Return from Darkness animals and model floors (2026-12-18)
 
 `tenchu-assets/src/darkness/animals.rs` reads the model and clip selections

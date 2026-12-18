@@ -26,23 +26,6 @@ for header, declaration in [
 #define secondLayout missionStats[1].character
 """)
 
-# Entries of -1 in stageLandscapes read the last 28 bytes of the adjacent
-# stage4SkyRegions table on Xbox (0x479380..0x4793bf). Preserve those bytes
-# explicitly instead of indexing before an array in the host layout.
-landscape = Path("src/stage/landscape.cpp")
-text = landscape.read_text()
-marker = "    int *textures;"
-assert text.count(marker) == 1
-landscape.chmod(0o644)
-landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]", "").replace(
-    marker, marker + """
-    static_assert(sizeof(LandscapePreset) == 28 && sizeof(stage4SkyRegions) == 64);
-    LandscapePreset LAND;
-    if (landscapeIndex == -1)
-        __builtin_memcpy(&LAND, (const char *)stage4SkyRegions + 36, sizeof(LAND));
-    else
-        LAND = landscapePresets[landscapeIndex];"""))
-
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
@@ -418,6 +401,16 @@ excluded = {
     "stage/skills.cpp",
     "stage/actor_status.cpp",
     "stage/actor_tasks.cpp",
+    "draw/billboard.cpp",
+    "stage/landscape.cpp",
+    "stage/moon.cpp",
+    "stage/sky.cpp",
+    "stage/sky_color.cpp",
+    "stage/sky_draw.cpp",
+    "stage/sky_grid.cpp",
+    "stage/sky_points.cpp",
+    "stage/sky_stars.cpp",
+    "stage/sky_tables.cpp",
     "stage/stage_animals.cpp",
     "stage/animal_routes.cpp",
     "stage/animal_motion.cpp",

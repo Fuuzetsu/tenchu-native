@@ -36,6 +36,7 @@ mod pool;
 mod random;
 mod results;
 mod river;
+mod sky;
 mod tasks;
 mod terrain;
 mod tools;

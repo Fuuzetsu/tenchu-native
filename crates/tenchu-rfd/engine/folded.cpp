@@ -4,7 +4,6 @@
 void beginFrameEffects() {}
 void beginInputFrame() {}
 void beginResultTextures() {}
-void buildSkyAlternative() {}
 void closeBackgroundEntry(void *) {}
 void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
 void drawThunderBackdrop(struct Thunder *) {}

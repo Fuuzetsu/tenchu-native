@@ -12,6 +12,7 @@ pub mod motions;
 pub mod movies;
 pub mod music;
 pub mod scene;
+pub mod sky;
 pub mod sounds;
 pub mod stages;
 pub mod terrain;

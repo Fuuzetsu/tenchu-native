@@ -2,6 +2,11 @@ const WATER_ENABLED = true;
 const WATER = 4u;
 const WATERFALL = 8u;
 
+fn weather_eye() -> vec3f { return draw.world_from_clip[3].xyz; }
+fn weather_day() -> f32 { return lighting.source.y; }
+fn blizzard_enabled() -> bool { return lighting.rain.y > 0.0 && lighting.rain.z == 0.0; }
+fn cached_rain_haze(position: vec3f) -> f32 { return -1.0; }
+
 fn water_view() -> WaterView {
     let eye = vec4f(draw.world_from_clip[3].xyz, draw.waves.x);
     return WaterView(eye, draw.water, draw.fog_color, draw.waves.z, draw.waves.y);
@@ -18,12 +23,24 @@ fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
     let dy = dpdy(f.world);
     let n = cross(dy, dx);
     var surface = n * inverseSqrt(max(dot(n, n), 0.0000001));
-    if (f.flags & WATER) != 0u && dot(surface, water_view().eye.xyz - f.world) < 0.0 {
+    let water = (f.flags & WATER) != 0u;
+    let weather = lighting.weather.x + lighting.weather.y + lighting.weather.w + lighting.rain.y + lighting.source.z > 0.0;
+    if (water || weather) && dot(surface, weather_eye() - f.world) < 0.0 {
         surface = -surface;
     }
     let normal = water_normal(f, surface, dx, dy);
     // RFD combines textures and baked vertex colors in display space.
-    let light = illumination(f.world, normal, surface, false);
+    let light = illumination(f.world, normal, surface, false) + storm_light(f.world, normal, surface, true);
     let display = pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.2));
-    return water_color(f, rgb * display, normal, surface, display, false);
+    var shaded = water_color(f, rgb * display, normal, surface, display, false);
+    if weather {
+        let rain = lighting.rain.z > 0.0;
+        if !water && (f.flags & 32u) != 0u {
+            let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a);
+            let snow_light = select(baked, vec3f(1.0), (f.flags & 2u) != 0u) * display;
+            shaded = weather_surface(shaded, normal, surface, f.world, max(length(dx), length(dy)), false, snow_light, true, true, rain, false);
+        }
+        shaded = rain_atmosphere(shaded, f.world, false, true, rain);
+    }
+    return shaded;
 }

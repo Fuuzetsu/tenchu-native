@@ -77,6 +77,7 @@ struct Scene {
 
 #[derive(Default)]
 pub(crate) struct Stage {
+    pub revision: u32,
     scene: Scene,
     loading: archive::Loading,
     base: u32,
@@ -94,11 +95,11 @@ struct Hit<'a> {
 
 #[cfg(feature = "gpu")]
 impl Stage {
-    pub(crate) fn surfaces(&self, mut draw: impl FnMut([Vec3; 3], Vec3)) {
+    pub(crate) fn surfaces(&self, mut draw: impl FnMut([Vec3; 3], Vec3, u32)) {
         for group in self.scene.groups.iter().filter(|g| !g.disabled) {
             for t in &group.triangles {
                 if t.flags() != 0 {
-                    draw([xyz(t.a), xyz(t.b), xyz(t.c)], t.face_normal());
+                    draw([xyz(t.a), xyz(t.b), xyz(t.c)], t.face_normal(), t.flags());
                 }
             }
         }

@@ -3,6 +3,7 @@
 #include "enemy.h"
 #include "terrain.h"
 #include "model.h"
+#include "model_draw.h"
 #include "native_tools.h"
 #include "title.h"
 #include "enemy_data.h"
@@ -126,6 +127,8 @@ void inspectActors() {
         }
     }
     request(HostActors, (unsigned)records, n, sizeof(ActorInfo), (unsigned)&event);
+    if (missionLoaded())
+        request(HostFeet, (unsigned)playerActors, (unsigned)stageActors.actors, renderFrame);
 }
 
 struct Edit {

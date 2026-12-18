@@ -45,7 +45,7 @@ mod tools;
 mod weather;
 mod wind;
 pub use movie::Xmv;
-pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};
+pub use tools::{Actor, EQUIPMENT, Foot, Loadout, Tweaks};
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;
@@ -55,7 +55,7 @@ mod runtime;
 
 pub use audio::ambient::{SoundKind, SoundTrigger};
 use bytemuck::{Pod, Zeroable};
-pub use graphics::{Command, Device, Draw, Frame, Texture};
+pub use graphics::{Command, Device, Draw, Frame, Texture, WeatherLayer};
 use host::Host;
 use tenchu_assets::{ReadAt, Result, disc::Disc};
 
@@ -239,6 +239,13 @@ impl<S: ReadAt> Game<S> {
     }
     pub fn textures(&self) -> impl Iterator<Item = (u32, &Texture)> {
         self.host.graphics.textures.iter().map(|(&id, t)| (id, t))
+    }
+    /// Mute the original weather voices without changing playback or channel allocation.
+    pub fn replace_thunder(&mut self, replace: bool) {
+        self.host.audio.replace_thunder = replace;
+    }
+    pub fn effects_volume(&self) -> f32 {
+        self.host.audio.effects_volume()
     }
     pub fn samples(&self) -> &[[f32; 2]] {
         &self.host.audio.output

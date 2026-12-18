@@ -161,15 +161,11 @@ fn weather_snow(normal: vec3<f32>, position: vec3<f32>, precomputed: bool) -> f3
 }
 
 fn rain_color() -> vec3<f32> {
-    return mix(vec3(0.025, 0.04, 0.065), vec3(0.22, 0.28, 0.34), camera.detail.w)
-        + vec3(0.3, 0.34, 0.4) * lighting.source.z;
+    return sky_mist(weather_day(), lighting.source.z, false);
 }
 
 fn weather_haze_color() -> vec3<f32> {
-    if BLIZZARD_ENABLED {
-        return mix(vec3(0.035, 0.05, 0.075), vec3(0.42, 0.48, 0.56), camera.detail.w);
-    }
-    return rain_color();
+    return sky_mist(weather_day(), lighting.source.z, blizzard_enabled());
 }
 
 fn storm_light(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, precomputed: bool) -> vec3<f32> {
@@ -206,7 +202,7 @@ fn rain_ripples(position: vec3<f32>, footprint: f32, enabled: bool) -> vec3<f32>
 }
 
 fn surface_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, puddle: f32) -> vec3<f32> {
-    let view = normalize(camera.eye.xyz - position);
+    let view = normalize(weather_eye() - position);
     let fresnel = 0.025 + 0.975 * pow(1.0 - max(0.0, dot(normal, view)), 5.0);
     let sky = rain_color();
     var reflection = sky * mix(0.02 + 0.22 * fresnel, 0.06 + 0.7 * fresnel, puddle)
@@ -302,23 +298,14 @@ fn weather_surface(input: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, posi
 }
 
 fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precomputed: bool, rain_enabled: bool) -> vec3<f32> {
-    if (!rain_enabled && !BLIZZARD_ENABLED) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
-    var haze = -1.0;
-    if CACHED_RAIN && camera.motion.z != 0.0 {
-        let clip = camera.matrix * vec4(position, 1.0);
-        if clip.w > 0.0 && clip.w < RAIN_VOLUME_FAR {
-            let uv = clip.xy / clip.w * vec2(0.5, -0.5) + vec2(0.5);
-            let layers = f32(textureDimensions(rain_haze).z);
-            let depth = (rain_view_coordinate(clip.w) * (layers - 1.0) + 0.5) / layers;
-            haze = textureSampleLevel(rain_haze, rain_sampler, vec3(uv, depth), 0.0).r;
-        }
-    }
+    if (!rain_enabled && !blizzard_enabled()) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
+    var haze = cached_rain_haze(position);
     if haze < 0.0 {
-        let delta = position - camera.eye.xyz;
+        let delta = position - weather_eye();
         let distance = length(delta);
         let radius = 80.0 + min(distance / 30.0, 420.0);
-        let start0 = (lighting.weather_matrix[0] * vec4(camera.eye.xyz, 1.0)).xyz;
-        let start1 = (lighting.weather_matrix[1] * vec4(camera.eye.xyz, 1.0)).xyz;
+        let start0 = (lighting.weather_matrix[0] * vec4(weather_eye(), 1.0)).xyz;
+        let start1 = (lighting.weather_matrix[1] * vec4(weather_eye(), 1.0)).xyz;
         let delta0 = (lighting.weather_matrix[0] * vec4(delta, 0.0)).xyz;
         let delta1 = (lighting.weather_matrix[1] * vec4(delta, 0.0)).xyz;
         let shelter = rain_view_exposure(start0, start1, delta0, delta1, radius, weather_scale(0, precomputed), weather_scale(1, precomputed));

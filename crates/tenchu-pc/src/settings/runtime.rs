@@ -11,6 +11,21 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Weather => {
+                    "Original keeps the Xbox weather. Other modes replace the weather you see and hear. Mission scripts, collision and random choices stay unchanged."
+                }
+                Item::BakedSnowFootprints => {
+                    "Use the snow material from Bamboo Forest for additional tracks, including in Original weather. Requires Snow footprints. Modern High and Ultra enable this."
+                }
+                Item::Footprints => {
+                    "Leave tracks where a player or visible humanoid steps in snow. Fresh snow gradually covers them."
+                }
+                Item::RainVolume => {
+                    "Stereo rainfall in Rain and Rainstorm follows the amount of rain and becomes quieter when player one is under cover."
+                }
+                Item::WeatherDistance => {
+                    "Control how far rain and snow appear around each player. The particle budget is shared between near and distant precipitation in each view."
+                }
                 Item::MusicWhilePaused => {
                     "Keep looping mission music playing during F3, F4, F1 and focus pauses. Sound effects, cutscenes, the launcher and the Xbox pause menu stay paused."
                 }
@@ -250,6 +265,12 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
+                Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
+                | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
+                | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints
+                | FootprintSeconds | ClearFootprints | RoofRunoff | RunoffAmount | ClearWeather
+                | StormLightning | StormBolts | StormInterval | StormThunder | RainVolume
+                | WindVolume | ThunderStyle | BakedSnowFootprints => None,
                 Volume
                 | MusicWhilePaused
                 | Vsync
@@ -605,6 +626,7 @@ impl Runtime {
                     | Edit::Coordinate(..)
                     | Edit::Reset(_)
                     | Edit::Controls
+                    | Edit::WeatherPreview(_)
                     | Edit::Campaign(_)
                     | Edit::PresetLibrary
                     | Edit::Preset(_)

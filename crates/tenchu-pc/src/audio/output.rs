@@ -221,7 +221,7 @@ impl Playback {
     fn frame(&mut self) -> [f32; 2] {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(frame) = self.pcm.frame() {
-            if !self.mixer.has_preview() {
+            if !self.mixer.has_preview() && !self.mixer.has_weather() {
                 return frame;
             }
             let cue = self.mixer.frame();
@@ -355,7 +355,8 @@ impl Playback {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        self.pcm.update(self.mixer.paused);
+        self.pcm
+            .update(self.mixer.paused && !self.mixer.music_while_paused);
         self.mixer.refresh_library();
     }
 

@@ -52,7 +52,7 @@ pub struct Weather {
     storm: storm::Storm,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct SurfaceWeather {
     pub wet: f32,
     pub puddles: f32,

@@ -30,6 +30,7 @@ mod lighting;
 mod menu;
 mod practice;
 mod view;
+mod weather;
 pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
 type Game = tenchu_rfd::Game<DiscSource>;
@@ -73,7 +74,7 @@ struct Session {
     save_path: PathBuf,
     clock: GameClock,
     music_clock: GameClock,
-    sky: crate::visuals::sky::Clock,
+    environment: weather::Environment,
     last: Instant,
     fps: f32,
     frames: u32,
@@ -129,7 +130,7 @@ impl Session {
             save_path,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
-            sky: Default::default(),
+            environment: Default::default(),
             last: Instant::now(),
             fps: 0.,
             frames: 0,
@@ -205,7 +206,7 @@ impl Session {
         self.debug.return_camera();
         self.inspection = Default::default();
         self.game = game;
-        self.sky = Default::default();
+        self.environment = Default::default();
         self.reset_drawing = true;
         self.paused = false;
         self.step = false;
@@ -213,12 +214,35 @@ impl Session {
         self.reset_input();
     }
 
-    fn tick_sky(&mut self) {
-        self.sky.tick_at_rate(
+    fn tick_environment(&mut self) {
+        self.environment.sky.tick_at_rate(
             u64::from(self.game.state().unpaused),
             tenchu_rfd::TICKS_PER_SECOND,
             &self.settings.graphics.sky,
         );
+        let settings = &self.settings.graphics.weather;
+        let weather = &mut self.environment.weather;
+        let advanced = weather.advance(&self.game, settings, None);
+        let active = !self.settings.retro
+            && settings.mode != settings::WeatherMode::Original
+            && matches!(self.game.state().mode, 3 | 5);
+        self.game.replace_thunder(active);
+        if let Some(audio) = &mut self.audio {
+            let audible = active && self.game.state().flags & (1 << 31) == 0;
+            let mut bed = if audible {
+                weather.ambience(settings)
+            } else {
+                Default::default()
+            };
+            let volume = self.game.effects_volume();
+            bed.rain *= volume;
+            bed.wind *= volume;
+            let cue = weather.thunder().filter(|_| advanced).map(|mut c| {
+                c.strength *= volume;
+                c
+            });
+            audio.weather(bed, audible && settings.mode.storm(), cue);
+        }
     }
 
     fn notice(&mut self, message: String) {
@@ -413,7 +437,7 @@ impl Session {
             self.clock
                 .elapse(elapsed.min(Duration::from_millis(250)).mul_f64(factor));
         }
-        self.tick_sky();
+        self.tick_environment();
         let mut count = 0;
         while if step {
             count == 0
@@ -435,7 +459,7 @@ impl Session {
                 }
             }
             self.game.tick(pads)?;
-            self.tick_sky();
+            self.tick_environment();
             if self.debug.show_trail && self.game.state().playing() {
                 let path = &mut self.inspection.trail;
                 let position = glam::Vec3::from(self.game.state().players[0].position);

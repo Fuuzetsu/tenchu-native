@@ -55,6 +55,12 @@ impl super::darkness::Scene<'_> {
             |sun| sun.horizon,
         );
         let sky = Sky {
+            weather: [
+                self.graphics.weather.haze_strength(),
+                self.weather.flash,
+                f32::from(self.graphics.weather.mode == crate::settings::WeatherMode::Blizzard),
+                0.,
+            ],
             rays: [rays(camera), rays(self.second.unwrap_or(camera))],
             horizon: horizon
                 .extend(self.daylight.map_or(0., |sun| sun.day))
@@ -80,6 +86,12 @@ impl super::darkness::Scene<'_> {
                 .extend(exposure)
                 .to_array(),
         };
-        renderer.set_sky(device, queue, sky, panorama, include_str!("sky.wgsl"));
+        renderer.set_sky(
+            device,
+            queue,
+            sky,
+            panorama,
+            concat!(include_str!("sky.wgsl"), include_str!("mist.wgsl")),
+        );
     }
 }

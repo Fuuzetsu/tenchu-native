@@ -12,7 +12,7 @@ const VOICES: usize = 62;
 pub(super) struct Effects {
     pub voices: Vec<Effect>,
     next: usize,
-    level: i32,
+    pub level: i32,
     sequence: u64,
 }
 

@@ -9,6 +9,10 @@ fn stream(stride: u64, attributes: &'static [wgpu::VertexAttribute]) -> Layout<'
     }
 }
 
+pub(super) fn scenery(shader: u32) -> bool {
+    matches!(shader, 0x142 | 0x1006..=0x1008)
+}
+
 pub(super) fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
     use wgpu::vertex_attr_array as attrs;
     const XYZ: &[wgpu::VertexAttribute] = &attrs![0=>Float32x3,1=>Unorm8x4,2=>Float32x2];

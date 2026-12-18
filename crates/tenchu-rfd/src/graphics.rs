@@ -44,6 +44,16 @@ struct Submission {
     bar: u32,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WeatherLayer {
+    #[default]
+    None,
+    Precipitation,
+    Tracks,
+}
+
+type Effects = Vec<(std::ops::Range<u32>, WeatherLayer)>;
+
 pub struct Draw {
     pub device: Device,
     pub primitive: u32,
@@ -53,10 +63,11 @@ pub struct Draw {
     pub queue_slot: Option<i32>,
     pub letterbox: bool,
     pub background: bool,
+    pub weather: WeatherLayer,
 }
 
 impl Draw {
-    fn read(ram: &Memory<'_>, state: u32, data: u32) -> Result<Box<Self>> {
+    fn read(ram: &Memory<'_>, state: u32, data: u32, effects: &Effects) -> Result<Box<Self>> {
         let s: Submission = ram.read(data)?;
         if s.count > 65535 {
             return Err(format!("Excessive RFD primitive count {}", s.count));
@@ -116,6 +127,11 @@ impl Draw {
             queue_slot: (s.slot != -2).then_some(s.slot),
             letterbox: s.bar != 0,
             background: false,
+            weather: effects
+                .iter()
+                .rev()
+                .find(|(range, _)| range.contains(&s.streams[0][0]))
+                .map_or(WeatherLayer::None, |(_, layer)| *layer),
         }))
     }
 }
@@ -146,12 +162,14 @@ pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     retired: Vec<u32>,
+    pub(crate) effects: Effects,
 }
 
 impl Graphics {
     // A surface can be released after submission but before presentation.
     pub fn begin_frame(&mut self) {
         self.frame.commands.clear();
+        self.effects.clear();
         self.frame.sky_start = None;
         for id in self.retired.drain(..) {
             self.textures.remove(&id);
@@ -217,10 +235,11 @@ impl Graphics {
             op::Release => {
                 self.retired.push(a);
             }
-            op::Draw => self
-                .frame
-                .commands
-                .push(Command::Draw(Draw::read(ram, a, b)?)),
+            op::Draw => {
+                self.frame
+                    .commands
+                    .push(Command::Draw(Draw::read(ram, a, b, &self.effects)?))
+            }
             op::ClearTarget => self.frame.commands.push(Command::Clear {
                 target: a,
                 flags: b,

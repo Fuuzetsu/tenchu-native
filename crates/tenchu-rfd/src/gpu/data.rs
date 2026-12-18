@@ -51,6 +51,9 @@ impl Uniforms {
         }
         fog_color[3] = lights.map_or(0., |l| l.relighting);
         let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
+        if super::pipeline::scenery(state.shader) {
+            overrides |= 32;
+        }
         let closeup = if options.filtering > 0 && texel[..2] == [1.; 2] {
             u32::from(options.magnification)
         } else {

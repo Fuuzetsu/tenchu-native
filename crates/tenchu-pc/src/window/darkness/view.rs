@@ -86,7 +86,7 @@ impl Drawing {
         &mut self,
         game: &Game,
         screen: &wgpu::Texture,
-        clock: &crate::visuals::sky::Clock,
+        environment: &weather::Environment,
         settings: &Settings,
         debug: &Debug,
         camera: Option<glam::Mat4>,
@@ -118,8 +118,15 @@ impl Drawing {
         let view = matches!(game.state().mode, 3 | 5)
             .then(|| game.frame().primary_view())
             .flatten();
-        let daylight = view.and_then(|_| clock.sample(&g.sky, 1.));
+        let daylight = view.and_then(|_| environment.sky.sample(&g.sky, 1.));
+        let replace_weather = view.is_some() && g.weather.mode != settings::WeatherMode::Original;
+        let baked = view.is_some()
+            && game.state().stage == 1
+            && g.weather.baked_snow
+            && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
+            replace_weather,
+            replace_tracks: replace_weather || baked,
             collision,
             stencil_shadows: g.blob_shadows,
             camera,
@@ -158,6 +165,7 @@ impl Drawing {
         };
         let frame = Scene {
             graphics: g,
+            weather: environment.weather.sample(&g.weather),
             daylight,
             lights: &lights,
             second: view
@@ -167,6 +175,13 @@ impl Drawing {
             tick: game.state().total,
         };
         let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
+        let particles = std::array::from_fn(|half| {
+            [primary, frame.second][half]
+                .filter(|_| replace_weather || baked)
+                .map(|matrix| environment.weather.vertices(&g.weather, matrix, half))
+                .unwrap_or_default()
+        });
+        self.renderer.set_particles(&self.device, particles);
         if let Some(matrix) = primary
             && (daylight.is_some() || g.sky.scenery())
         {
@@ -181,7 +196,7 @@ impl Drawing {
             self.renderer.clear_sky();
         }
         if let Some(matrix) = primary
-            && (g.lighting.enabled || g.water.enabled || daylight.is_some())
+            && (g.lighting.enabled || g.water.enabled || daylight.is_some() || replace_weather)
         {
             let stage = self
                 .lights
@@ -356,7 +371,7 @@ impl View {
         self.gpu.draw(
             &session.game,
             &frame.texture,
-            &session.sky,
+            &session.environment,
             &session.settings,
             &session.debug,
             session.camera_matrix(),
@@ -406,7 +421,7 @@ impl View {
             gpu.draw(
                 &session.game,
                 image,
-                &session.sky,
+                &session.environment,
                 &session.settings,
                 &session.debug,
                 session.camera_matrix(),
@@ -458,6 +473,69 @@ mod tests {
                 .ok_or("No graphics adapter")?;
             Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn weather_preview_keeps_the_game_and_original_draws() -> Result<()> {
+        use settings::WeatherMode;
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 0,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let before = *game.state();
+        let mut environment = weather::Environment::default();
+        let mut settings = Settings::default();
+        let mut draw =
+            |name: &str, settings: &Settings, env: &weather::Environment| -> Result<Vec<u8>> {
+                gpu.draw(&game, &image, env, settings, &Debug::default(), None)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-weather-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+        let original = draw("original", &settings, &environment)?;
+        settings.graphics.weather.mode = WeatherMode::Clear;
+        environment
+            .weather
+            .advance(&game, &settings.graphics.weather, None);
+        let clear = draw("clear", &settings, &environment)?;
+        assert!(original != clear);
+        for (name, mode) in [
+            ("rain", WeatherMode::Rain),
+            ("snow", WeatherMode::Snow),
+            ("blizzard", WeatherMode::Blizzard),
+        ] {
+            settings.graphics.weather.mode = mode;
+            environment
+                .weather
+                .advance(&game, &settings.graphics.weather, Some(180));
+            let changed = draw(name, &settings, &environment)?;
+            assert!(changed != clear);
+            settings.retro = true;
+            assert!(draw("retro", &settings, &environment)? == original);
+            settings.retro = false;
+            assert!(draw("again", &settings, &environment)? == changed);
+        }
+        settings.graphics.weather.mode = WeatherMode::Original;
+        assert!(draw("restored", &settings, &environment)? == original);
+        assert_eq!(*game.state(), before);
+        Ok(())
     }
 
     #[test]
@@ -714,6 +792,28 @@ mod tests {
                 .filter(|(a, b)| a[side.clone()] != b[side.clone()])
                 .count();
             assert!(changed > 100, "player {i} missing day cycle");
+        }
+        let mut environment = weather::Environment::default();
+        settings.graphics.weather.mode = settings::WeatherMode::Blizzard;
+        environment
+            .weather
+            .advance(&game, &settings.graphics.weather, Some(120));
+        gpu.draw(&game, &image, &environment, &settings, &debug, None)?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            let file = PathBuf::from(dir).join("rfd-coop-blizzard.png");
+            crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+        }
+        let snow = crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)?;
+        for i in 0..2 {
+            let side = i * 320 * 4..(i + 1) * 320 * 4;
+            assert!(
+                snow.chunks_exact(640 * 4)
+                    .zip(night.chunks_exact(640 * 4))
+                    .filter(|(a, b)| a[side.clone()] != b[side.clone()])
+                    .count()
+                    > 100,
+                "player {i} missing blizzard"
+            );
         }
         Ok(())
     }

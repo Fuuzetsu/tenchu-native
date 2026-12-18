@@ -156,16 +156,28 @@ impl Stage {
                     return Ok(1);
                 }
             }
-            op::DisableGroup => self.group(a)?.disabled = b != 0,
+            op::DisableGroup => {
+                let group = self.group(a)?;
+                if group.disabled != (b != 0) {
+                    group.disabled = b != 0;
+                    self.revision = self.revision.wrapping_add(1);
+                }
+            }
             op::SetSurface => {
+                let mut changed = false;
                 for (i, t) in self.group(a)?.triangles.iter_mut().enumerate() {
+                    let old = t.flags();
                     t.a[3] = f32::from_bits(if c == 0 {
                         t.flags() | b
                     } else {
                         t.flags() & !b
                     });
+                    changed |= old != t.flags();
                     // Door tasks also pass the original faces to prop scripts.
                     ram.write(a + 80 * (1 + i as u32) + 12, bytes_of(&t.a[3]))?;
+                }
+                if changed {
+                    self.revision = self.revision.wrapping_add(1);
                 }
             }
             op::ReadFace => {

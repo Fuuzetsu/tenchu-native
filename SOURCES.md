@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness optional weather (2026-12-18)
+
+The desktop weather page reuses the shared Rust weather, footprints,
+audio, exposure and surface shaders. `window/darkness/weather.rs` converts
+the Xbox stage coordinates to millimetres and runs the existing 30 Hz
+simulation on pairs of unpaused 60 Hz ticks. The two views share the
+ground, tracks, sky time and sound mix. Each has its own precipitation.
+
+The original draws are identified from their effect queue ranges, following
+f01592ee `src/draw/effect_render.cpp`. The comparisons leave the queue, game
+tasks and effect voices running. Shelter and contact triangles come from
+the loaded THIT grids and BOH faces. Snow material 11 follows
+`src/stage/surfaces.cpp`. Foot positions use the submitted model and joints
+25 and 30 in `src/stage/snow_tracks.cpp`, with the layouts in
+`include/{lighting,stage}.h`. The original thunder sample IDs follow
+`src/stage/thunder.cpp`. The GPU separates stage surfaces and animated
+models using the programs in `src/model/{stage_pass.inl,passes.cpp,legacy_draw.cpp}`.
+
 ## Return from Darkness lightning and screen effects (2026-12-18)
 
 `tenchu-rfd/src/lightning.rs`, `lightning/{bridge,draw,izu}.rs` and

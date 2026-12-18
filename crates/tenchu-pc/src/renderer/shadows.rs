@@ -593,6 +593,7 @@ impl Shadows {
             .update(queue, &lights[..count], usize::from(settings.count));
         let mut data = vec![0.0f32; LIGHT_WORDS + FACES * 16];
         let receivers = super::culling::Volume::new(camera);
+        let other_camera = second_view;
         let second_view = second_view.map(super::culling::Volume::new);
         let eye = camera.inverse().project_point3(Vec3::ZERO);
         let mut flame_offsets = [Vec3::ZERO; MAX_SHADOW_LIGHTS];
@@ -703,8 +704,13 @@ impl Shadows {
         data.extend(frame.direction.extend(frame.strength).to_array());
         data.extend(frame.color.to_array());
         data.push(u8::from(sun_shadows) as f32);
-        let weather_matrices =
-            weather_matrices(camera, self.weather_resolution, frame.precipitation, meshes);
+        let weather_matrices = weather_matrices(
+            camera,
+            self.weather_resolution,
+            frame.precipitation,
+            meshes,
+            other_camera,
+        );
         for matrix in weather_matrices {
             data.extend(matrix.to_cols_array());
         }
@@ -1286,7 +1292,13 @@ fn weather_targets(
     )
 }
 
-fn weather_matrices(camera: Mat4, resolution: u32, direction: Vec3, meshes: &[&Mesh]) -> [Mat4; 2] {
+fn weather_matrices(
+    camera: Mat4,
+    resolution: u32,
+    direction: Vec3,
+    meshes: &[&Mesh],
+    other: Option<Mat4>,
+) -> [Mat4; 2] {
     let inverse = camera.inverse();
     let near = inverse.project_point3(Vec3::ZERO);
     let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
@@ -1294,6 +1306,15 @@ fn weather_matrices(camera: Mat4, resolution: u32, direction: Vec3, meshes: &[&M
     let focus = view.transform_point3(near + forward * 6000.0);
     let mut min = focus - Vec3::splat(20000.0);
     let mut max = focus + Vec3::splat(20000.0);
+    // RFD submits individual draws without a static stage mesh. Extend the
+    // outer shelter map around both eyes, keeping the inner texel scale.
+    if meshes.is_empty() {
+        for matrix in [Some(camera), other].into_iter().flatten() {
+            let eye = view.transform_point3(matrix.inverse().project_point3(Vec3::ZERO));
+            min = min.min(eye - Vec3::splat(70000.));
+            max = max.max(eye + Vec3::splat(70000.));
+        }
+    }
     for [a, b] in meshes.iter().filter_map(|mesh| mesh.bounds) {
         for x in [a.x, b.x] {
             for y in [a.y, b.y] {

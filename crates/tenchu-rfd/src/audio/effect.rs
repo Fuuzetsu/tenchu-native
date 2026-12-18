@@ -18,6 +18,7 @@ struct Packet {
 pub(super) struct Effect {
     pub slot: Option<Slot>,
     pub group: usize,
+    pub thunder: bool,
     pub playing: bool,
     pub sequence: u64,
     sample: usize,
@@ -48,6 +49,7 @@ impl Effect {
     ) -> Self {
         Self {
             slot: Some(slot),
+            thunder: matches!(slot.id, 3022 | 3023),
             group,
             sample,
             voice,

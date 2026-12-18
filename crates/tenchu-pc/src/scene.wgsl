@@ -385,20 +385,33 @@ fn panorama_texel(slot: u32, uv: vec2f) -> vec4f {
 
 fn sky_color(direction: vec3<f32>) -> vec4<f32> {
     let ray = normalize(direction);
-    let height = clamp(-ray.y, 0.0, 1.0);
     var color = sky_radiance(ray, camera.detail.w, camera.fog_color.rgb, camera.viewport.z != 0.0,
                              camera.sky_options, camera.backdrop, lighting.sun_direction, lighting.sun_color.rgb);
     if WEATHER_ENABLED {
-        var haze = lighting.rain.y * (0.5 + 0.4 * (1.0 - height));
-        if BLIZZARD_ENABLED { haze = min(1.0, haze); }
-        color = mix(color, weather_haze_color(), haze);
-        color += vec3(0.18, 0.22, 0.3) * lighting.source.z;
+        color = sky_weather(color, ray, camera.detail.w, lighting.rain.y, lighting.source.z, BLIZZARD_ENABLED);
     }
     color *= camera.options.x;
     if camera.viewport.z == 0.0 { color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)); }
     return vec4(color, 1.0);
 }
 
+
+fn weather_eye() -> vec3f { return camera.eye.xyz; }
+fn weather_day() -> f32 { return camera.detail.w; }
+fn blizzard_enabled() -> bool { return BLIZZARD_ENABLED; }
+fn cached_rain_haze(position: vec3f) -> f32 {
+    var haze = -1.0;
+    if CACHED_RAIN && camera.motion.z != 0.0 {
+        let clip = camera.matrix * vec4(position, 1.0);
+        if clip.w > 0.0 && clip.w < RAIN_VOLUME_FAR {
+            let uv = clip.xy / clip.w * vec2(0.5, -0.5) + vec2(0.5);
+            let layers = f32(textureDimensions(rain_haze).z);
+            let depth = (rain_view_coordinate(clip.w) * (layers - 1.0) + 0.5) / layers;
+            haze = textureSampleLevel(rain_haze, rain_sampler, vec3(uv, depth), 0.0).r;
+        }
+    }
+    return haze;
+}
 
 fn water_view() -> WaterView {
     return WaterView(camera.eye, camera.water, camera.fog_color, camera.detail.w, camera.motion.w);

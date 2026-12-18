@@ -81,6 +81,26 @@ impl Session {
                 self.debug.target[axis] = value;
                 return;
             }
+            Edit::WeatherPreview(seconds) => {
+                self.environment.weather.advance(
+                    &self.game,
+                    &self.settings.graphics.weather,
+                    Some(seconds),
+                );
+                return;
+            }
+            Edit::Change(Item::ClearFootprints, _) => {
+                self.environment.weather.clear_tracks();
+                return;
+            }
+            Edit::Change(Item::ClearWeather, _) => {
+                self.settings.graphics.weather.mode = settings::WeatherMode::Clear;
+                self.environment.weather.advance(
+                    &self.game,
+                    &self.settings.graphics.weather,
+                    Some(0),
+                );
+            }
             Edit::Change(Item::ShadowPreview, _) => {
                 if !self.game.state().playing() {
                     return self.notice("Start a mission to preview shadows.".into());

@@ -31,6 +31,9 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    pub fn cursor(&self, ram: &Memory<'_>) -> Result<u32> {
+        Ok(self.words + 4 * ram.read::<u32>(self.length)?)
+    }
     pub fn wind(&self, ram: &Memory<'_>) -> Result<Option<Vec3>> {
         (self.wind != 0)
             .then(|| ram.read(self.wind).map(Vec3::from_array))

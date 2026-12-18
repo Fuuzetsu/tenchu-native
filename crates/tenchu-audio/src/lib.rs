@@ -706,6 +706,12 @@ impl Mixer {
         }
     }
 
+    pub fn has_weather(&self) -> bool {
+        self.ambience.is_some()
+            || self.thunder.iter().any(Option::is_some)
+            || self.thunder_clips.iter().any(Option::is_some)
+    }
+
     pub fn has_preview(&self) -> bool {
         self.preview.is_some()
     }

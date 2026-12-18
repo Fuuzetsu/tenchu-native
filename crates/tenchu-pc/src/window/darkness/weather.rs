@@ -1,0 +1,241 @@
+//! Optional weather follows nominal game time, independent of redraws.
+use super::Game;
+use crate::{
+    render_mesh::{self, Vertex},
+    renderer::darkness::{Scene, UNITS},
+    settings::{Weather as Options, WeatherMode},
+    visuals::{
+        footprints::Footprints,
+        interpolation::Part,
+        sky::Clock,
+        surfaces::Surfaces,
+        weather::{SurfaceWeather, Weather},
+    },
+};
+use bytemuck::Zeroable;
+use glam::{Mat4, Vec3};
+use tenchu_rfd::gpu::Particle;
+
+#[derive(Default)]
+pub(super) struct Environment {
+    pub sky: Clock,
+    pub weather: Atmosphere,
+}
+
+#[derive(Default)]
+pub(super) struct Atmosphere {
+    stage: Option<i32>,
+    surfaces: Surfaces,
+    revision: u32,
+    centers: Vec<Vec3>,
+    clouds: [Weather; 2],
+    prints: Footprints,
+    tick: Option<u64>,
+}
+
+impl Atmosphere {
+    fn geometry(&mut self, game: &Game, players: usize) {
+        let revision = game.surface_revision();
+        if revision == self.revision
+            && self.centers.len() == players
+            && self
+                .centers
+                .iter()
+                .zip(game.state().players.iter())
+                .all(|(p, player)| {
+                    let delta = (*p - Vec3::from_array(player.position)).abs();
+                    delta.y < 300. && delta.max_element() < 900.
+                })
+        {
+            return;
+        }
+        self.centers.clear();
+        self.centers.extend(
+            game.state().players[..players]
+                .iter()
+                .map(|p| Vec3::from_array(p.position)),
+        );
+        if self.revision != revision {
+            for cloud in &mut self.clouds {
+                cloud.invalidate_surfaces();
+            }
+            self.revision = revision;
+        }
+        let mut vertices = Vec::new();
+        game.weather_surfaces(&self.centers, |face, snow| {
+            let flags = render_mesh::FOG | if snow { render_mesh::SNOW } else { 0 };
+            vertices.extend(face.map(|p| Vertex {
+                position: (p * UNITS).to_array(),
+                color: [1.; 3],
+                flags,
+                ..Vertex::zeroed()
+            }));
+        });
+        self.surfaces = Surfaces::new(&vertices);
+    }
+
+    pub fn advance(&mut self, game: &Game, settings: &Options, seek: Option<u16>) -> bool {
+        let state = game.state();
+        if !matches!(state.mode, 3 | 5)
+            || (settings.mode == WeatherMode::Original
+                && !(state.stage == 1 && settings.baked_snow && settings.footprints))
+        {
+            if self.stage.is_some() {
+                *self = Self::default();
+            }
+            return false;
+        }
+        if self.stage != Some(state.stage) {
+            *self = Self {
+                stage: Some(state.stage),
+                ..Self::default()
+            };
+        }
+        let tick = u64::from(state.unpaused) / 2;
+        let next = self.tick != Some(tick);
+        self.tick = Some(tick);
+        let players = if state.flags & (1 << 26) != 0 { 2 } else { 1 };
+        self.geometry(game, players);
+        for (cloud, player) in self.clouds.iter_mut().zip(&state.players[..players]) {
+            let center = Vec3::from_array(player.position) * UNITS - Vec3::Y * 1000.;
+            if let Some(seconds) = seek {
+                cloud.seek(seconds, tick, center, &self.surfaces, settings);
+            } else {
+                cloud.tick(tick, center, &self.surfaces, settings);
+            }
+        }
+        if seek.is_some() {
+            self.prints.clear();
+        }
+        let snow = self.sample(settings).snow;
+        self.prints.tick_contacts(
+            tick,
+            || {
+                game.feet()
+                    .iter()
+                    .filter(|foot| {
+                        if snow <= 0.01 || settings.baked_snow && state.stage == 1 {
+                            return true;
+                        }
+                        self.surfaces
+                            .exposed(foot.position * UNITS - Vec3::Y * 80., settings.direction())
+                    })
+                    .map(|foot| {
+                        let key = Part::Actor {
+                            root: foot.actor,
+                            model: foot.joint,
+                            kind: foot.model as i16,
+                            inspection: false,
+                        };
+                        (key, foot.position * UNITS, foot.forward)
+                    })
+                    .collect()
+            },
+            &self.surfaces,
+            settings,
+            snow,
+        );
+        next
+    }
+
+    pub fn clear_tracks(&mut self) {
+        self.prints.clear();
+    }
+
+    pub fn sample(&self, settings: &Options) -> SurfaceWeather {
+        self.clouds[0].sample(settings, 1.)
+    }
+
+    pub fn ambience(&self, settings: &Options) -> tenchu_audio::Ambience {
+        self.clouds[0].ambience(&self.surfaces, settings)
+    }
+
+    pub fn thunder(&self) -> Option<tenchu_audio::ThunderCue> {
+        self.clouds[0].thunder()
+    }
+
+    pub fn vertices(&self, settings: &Options, view: Mat4, half: usize) -> Vec<Particle> {
+        if self.stage.is_none() {
+            return Vec::new();
+        }
+        let projection = Scene::projection(view);
+        let mut particles = Vec::new();
+        if settings.footprints {
+            let snow = self.sample(settings).snow;
+            let prints = self.prints.geometry(settings, Some(projection), 0.);
+            particles.extend(prints.vertices.into_iter().map(|v| {
+                let strength = if settings.baked_snow && v.flags & render_mesh::SNOW != 0 {
+                    1.
+                } else {
+                    snow
+                };
+                Particle {
+                    clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
+                    color: [0.035, 0.045, 0.065, v.opacity * strength * 0.55],
+                    uv: [0.; 2],
+                }
+            }));
+        }
+        let mesh = self.clouds[half].geometry(projection, 1., settings);
+        particles.extend(mesh.vertices.into_iter().map(|v| Particle {
+            clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
+            color: [v.color[0], v.color[1], v.color[2], v.opacity],
+            uv: v.uv,
+        }));
+        particles
+    }
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn tracks_follow_bamboo_forest_materials_and_animated_joints() -> tenchu_assets::Result<()> {
+    use tenchu_rfd::{
+        Pad,
+        campaign::{Hero, Mission},
+        fixtures,
+    };
+    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut game = Game::open(
+        crate::source::open_disc(&path)?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    fixtures::enter_mission(
+        &mut game,
+        Mission {
+            hero: Hero::Rikimaru,
+            stage: 1,
+            layout: 0,
+            difficulty: 1,
+        },
+    )?;
+    let mut weather = Atmosphere::default();
+    let settings = Options {
+        baked_snow: true,
+        ..Default::default()
+    };
+    let mut tagged = false;
+    for _ in 0..50 {
+        game.tick([
+            Some(Pad {
+                left: [0, 29000],
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        tagged|=game.frame().commands.iter().any(|c|matches!(c,tenchu_rfd::Command::Draw(d) if d.weather==tenchu_rfd::WeatherLayer::Tracks));
+        weather.advance(&game, &settings, None);
+    }
+    let before = *game.state();
+    let view = game.frame().primary_view().unwrap().matrix();
+    assert!(tagged);
+    let printed = weather.vertices(&settings, view, 0);
+    assert!(printed.iter().any(|v| v.color[3] > 0.1));
+    weather.clear_tracks();
+    weather.advance(&game, &settings, None);
+    assert!(weather.vertices(&settings, view, 0).is_empty());
+    assert_eq!(before, *game.state());
+    Ok(())
+}

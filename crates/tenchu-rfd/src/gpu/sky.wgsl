@@ -5,6 +5,7 @@ struct Sky {
     backdrop: vec4f,
     sun: vec4f,
     color: vec4f,
+    weather: vec4f,
 }
 @group(0) @binding(0) var<uniform> sky: Sky;
 @group(1) @binding(0) var panorama: texture_2d<f32>;
@@ -28,7 +29,9 @@ struct Background {
 }
 
 @fragment fn pixel(input: Background) -> @location(0) vec4f {
-    let rgb = sky_radiance(normalize(input.ray), sky.horizon.w, sky.horizon.xyz, true,
+    let ray = normalize(input.ray);
+    let light = sky_radiance(ray, sky.horizon.w, sky.horizon.xyz, true,
                            sky.options, sky.backdrop, sky.sun, sky.color.rgb);
+    let rgb = sky_weather(light, ray, sky.horizon.w, sky.weather.x, sky.weather.y, sky.weather.z != 0.0);
     return vec4f(pow(max(rgb * sky.color.w, vec3f(0.0)), vec3f(1.0 / 2.2)), 1.0);
 }

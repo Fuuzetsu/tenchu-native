@@ -22,6 +22,10 @@ enum Bolt {
 }
 
 impl Lightning {
+    pub fn storm(&self, id: u32) -> bool {
+        self.active == Some(id)
+    }
+
     pub fn flashing(&self) -> bool {
         matches!(self.active.and_then(|id|self.tasks.get(&id)),Some(Bolt::Storm(storm)) if storm.intensity<2)
     }

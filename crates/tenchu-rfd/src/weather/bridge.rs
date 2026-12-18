@@ -28,6 +28,15 @@ impl Scene {
 }
 
 impl Weather {
+    pub fn layer(&self, id: u32) -> crate::WeatherLayer {
+        use crate::WeatherLayer;
+        match self.tasks.get(&id) {
+            Some(Layer::Steam(_)) | None => WeatherLayer::None,
+            Some(Layer::Tracks(_)) => WeatherLayer::Tracks,
+            _ => WeatherLayer::Precipitation,
+        }
+    }
+
     pub fn start(
         &mut self,
         ram: &mut Memory<'_>,

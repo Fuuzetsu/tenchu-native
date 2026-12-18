@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Weather** adds rain, snow, storms, blizzards and clear
+  skies. Preview the buildup of snow or puddles while paused. Adjust
+  runoff, footprints, mist, lightning, rain, wind and thunder. Both
+  split-screen views use the same settings. Modern High and Ultra add
+  tracks to the snow in Bamboo Forest. F8 restores the original weather.
+
 - RFD's **F1 → Time of day** now controls the sun and moon, daylight
   relighting, ambient light and time lapse. Add stars, distant scenery
   or a panoramic PNG. The clock pauses with the game and both players

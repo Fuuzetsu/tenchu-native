@@ -1,6 +1,6 @@
 //! RFD supplies skinned draw records and two possible receiver views.
 use super::*;
-use crate::visuals::sky::Daylight;
+use crate::visuals::{sky::Daylight, weather::SurfaceWeather};
 use tenchu_rfd::gpu::{Lighting, Renderer, ShadowFace};
 
 /// Convert the Xbox stage's centimetres to the shared light grid's millimetres.
@@ -16,6 +16,8 @@ struct Snapshot {
     camera: Mat4,
     settings: crate::settings::Lighting,
     water: crate::settings::Water,
+    weather: crate::settings::Weather,
+    sample: SurfaceWeather,
     daylight: Option<Daylight>,
     lights: Vec<Light>,
 }
@@ -25,6 +27,7 @@ pub(crate) struct Scene<'a> {
     pub lights: &'a [Light],
     pub second: Option<Mat4>,
     pub daylight: Option<Daylight>,
+    pub weather: SurfaceWeather,
     pub tick: u32,
 }
 
@@ -61,11 +64,14 @@ impl Stage {
                 && s.daylight == scene.daylight
                 && s.settings == *settings
                 && s.water == scene.graphics.water
+                && s.weather == scene.graphics.weather
+                && s.sample == scene.weather
                 && s.lights == scene.lights
         }) {
             return;
         }
-        let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight);
+        let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight)
+            .with_weather(scene.weather, &scene.graphics.weather);
         frame.visual_time = scene.time();
         frame.elapsed = self
             .last
@@ -77,6 +83,8 @@ impl Stage {
             camera,
             settings: settings.clone(),
             water: scene.graphics.water.clone(),
+            weather: scene.graphics.weather.clone(),
+            sample: scene.weather,
             daylight: scene.daylight,
             lights: Vec::new(),
         });
@@ -85,6 +93,8 @@ impl Stage {
         snapshot.daylight = scene.daylight;
         snapshot.settings.clone_from(settings);
         snapshot.water.clone_from(&scene.graphics.water);
+        snapshot.weather.clone_from(&scene.graphics.weather);
+        snapshot.sample = scene.weather;
         snapshot.lights.clear();
         snapshot.lights.extend_from_slice(scene.lights);
         let maps = &mut self.maps;
@@ -105,12 +115,15 @@ impl Stage {
                      matrix,
                      options,
                  }| {
-                    let (depth, size) = if index == FACES - 1 {
+                    let (depth, size) = if index >= FACES {
+                        (&maps.weather_layers[index - FACES], maps.weather_resolution)
+                    } else if index == FACES - 1 {
                         (&maps.sun, maps.sun_resolution)
                     } else {
                         (&maps.views[index], maps.point_sizes[index / 6])
                     };
                     ShadowFace {
+                        shelter: index >= FACES,
                         matrix,
                         depth: depth.clone(),
                         size,
@@ -122,7 +135,7 @@ impl Stage {
             .collect();
         let lighting = Lighting {
             units: UNITS,
-            enabled: frame.settings.enabled,
+            enabled: frame.settings.enabled || frame.weather_resolution > 1,
             relighting: scene.daylight.map_or(0., |sky| sky.relighting),
             day: frame.day,
             water: crate::visuals::water::darkness::prepare(
@@ -148,6 +161,9 @@ fn shader(gl: bool) -> String {
     };
     let shared = include_str!("../lighting.wgsl");
     let water = include_str!("../water.wgsl");
+    let mist = include_str!("../mist.wgsl");
+    let weather = include_str!("../weather.wgsl");
+    let ray = include_str!("../rain_ray.wgsl");
     let receiver = include_str!("darkness.wgsl");
     let bounds = include_str!("bounds_query.wgsl");
     format!(
@@ -163,12 +179,16 @@ const SHADOW_BOUND_TILE = {BOUNDS_TILE}u;
 const SHADOW_NEAR:f32 = {NEAR};
 const ADAPTIVE_SHADOWS = false;
 const COARSE_SHADOWS = false;
-const WEATHER_ENABLED = false;
+const WEATHER_ENABLED = true;
+const RAIN_ENABLED = true;
 const FLAME_MOTION = true;
 {shared}
 {depth}
 {bounds}
 {water}
+{ray}
+{mist}
+{weather}
 {receiver}
 "#
     )

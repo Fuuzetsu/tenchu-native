@@ -176,6 +176,16 @@ impl<S: ReadAt> Host<S> {
 
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, d] = args;
+        if matches!(
+            op,
+            op::ClearMaps
+                | op::LoadArea
+                | op::LoadGround
+                | op::LoadCollision
+                | op::ReleaseCollision
+        ) {
+            self.collision.revision = self.collision.revision.wrapping_add(1);
+        }
         match op {
             op::InitTasks..=op::GameplaySuspended => {
                 if op == op::BeginTasks {
@@ -220,14 +230,52 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::Flashing => return Ok(u32::from(self.lightning.flashing())),
-            op::Lightning => {
-                return self.lightning.run(
-                    ram,
-                    &self.terrain,
-                    &mut self.audio,
-                    &mut self.rng,
-                    args,
-                );
+
+            op::DrawWeather | op::DrawRain | op::Lightning => {
+                // The effect queue sorts packets before drawing them. Follow each vertex
+                // range so that an override does not also remove steam, petals or Izu.
+                use crate::WeatherLayer;
+                let scene: crate::weather::Scene = ram.read(b)?;
+                let layer = match op {
+                    op::DrawWeather => self.weather.layer(a),
+                    op::Lightning if !self.lightning.storm(a) => WeatherLayer::None,
+                    op::DrawRain if scene.stage == 4 => WeatherLayer::None,
+                    _ => WeatherLayer::Precipitation,
+                };
+                let start = scene.frame.cursor(ram)?;
+                let status = match op {
+                    op::Lightning => self.lightning.run(
+                        ram,
+                        &self.terrain,
+                        &mut self.audio,
+                        &mut self.rng,
+                        args,
+                    )?,
+                    op::DrawWeather => self.weather.run(
+                        ram,
+                        crate::weather::World {
+                            terrain: &self.terrain,
+                            collision: &mut self.collision,
+                            tables: &self.files.snow,
+                            rng: &mut self.rng,
+                        },
+                        args,
+                    )?,
+                    op::DrawRain => self.rain.run(
+                        ram,
+                        &mut self.pool,
+                        &self.terrain,
+                        &self.files.rain,
+                        &mut self.rng,
+                        args,
+                    )?,
+                    _ => unreachable!(),
+                };
+                let end = scene.frame.cursor(ram)?;
+                if start < end && layer != WeatherLayer::None {
+                    self.graphics.effects.push((start..end, layer));
+                }
+                return Ok(status);
             }
             op::ScreenQuad => {
                 let frame: crate::effects::Frame = ram.read(a)?;
@@ -246,18 +294,7 @@ impl<S: ReadAt> Host<S> {
                     .weather
                     .start(ram, &mut self.pool, &mut self.tasks, args);
             }
-            op::DrawWeather => {
-                return self.weather.run(
-                    ram,
-                    crate::weather::World {
-                        terrain: &self.terrain,
-                        collision: &mut self.collision,
-                        tables: &self.files.snow,
-                        rng: &mut self.rng,
-                    },
-                    args,
-                );
-            }
+
             op::WeatherRegion => {
                 return Ok(crate::rain::region(
                     a as i32,
@@ -267,16 +304,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartRain => return self.rain.start(ram, &mut self.pool, &mut self.tasks, args),
             op::EndRain => self.rain.stop(),
-            op::DrawRain => {
-                return self.rain.run(
-                    ram,
-                    &mut self.pool,
-                    &self.terrain,
-                    &self.files.rain,
-                    &mut self.rng,
-                    args,
-                );
-            }
+
             op::StartSky..=op::UpdateMoon => {
                 return self.sky.request(
                     ram,

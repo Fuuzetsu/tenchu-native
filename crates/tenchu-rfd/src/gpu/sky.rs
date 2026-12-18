@@ -13,6 +13,7 @@ pub struct Sky {
     pub backdrop: [f32; 4],
     pub sun: [f32; 4],
     pub color: [f32; 4],
+    pub weather: [f32; 4],
 }
 
 pub struct Panorama<'a> {

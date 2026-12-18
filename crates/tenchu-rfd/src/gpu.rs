@@ -10,6 +10,7 @@ mod resources;
 mod sky;
 mod surfaces;
 pub use sky::{Panorama, Sky};
+pub use surfaces::Particle;
 pub mod water;
 
 use crate::{Command, Draw, Game};
@@ -114,6 +115,7 @@ pub struct Renderer {
     programs: Option<lighting::Programs>,
     lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
+    particles: Option<surfaces::Drawing<Particle>>,
     sky: Option<sky::Drawing>,
 }
 
@@ -162,6 +164,7 @@ impl Renderer {
             programs: None,
             lighting: None,
             surfaces: None,
+            particles: None,
             sky: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
@@ -190,6 +193,7 @@ impl Renderer {
         if self.size != size || self.options.samples != options.samples {
             if self.options.samples != options.samples {
                 self.sky = None;
+                self.particles = None;
             }
             self.size = size;
             self.drawn = None;
@@ -409,6 +413,9 @@ impl Renderer {
                 remaining = &remaining[1..];
                 if skip_shade
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
+                    || (self.options.replace_weather
+                        && d.weather == crate::WeatherLayer::Precipitation)
+                    || (self.options.replace_tracks && d.weather == crate::WeatherLayer::Tracks)
                     || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
                     || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
@@ -499,8 +506,8 @@ impl Renderer {
                     image.begin_tick(device, encoder, game.state().total);
                 }
             }
-            if self.options.collision != CollisionView::Hidden
-                && game.state().playing()
+            if (self.particles.is_some()
+                || self.options.collision != CollisionView::Hidden && game.state().playing())
                 && let Some(view) = game.frame().primary_view()
             {
                 let split = world_end(commands);

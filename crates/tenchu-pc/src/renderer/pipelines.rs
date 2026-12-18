@@ -269,6 +269,7 @@ impl Options {
                 include_str!("blood_mask.wgsl"),
                 "\n",
                 include_str!("sky.wgsl"),
+                include_str!("mist.wgsl"),
                 "\n",
                 include_str!("../scene.wgsl")
             ),

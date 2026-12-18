@@ -23,6 +23,8 @@ pub struct Pcm {
     sender: SyncSender<Chunk>,
     mode: Mode,
     volume: u16,
+    ambience: tenchu_audio::Ambience,
+    thunder: bool,
 }
 
 impl Pcm {
@@ -38,6 +40,8 @@ impl Pcm {
             sender,
             mode: Mode::Game,
             volume: 100,
+            ambience: Default::default(),
+            thunder: false,
         }
     }
 
@@ -50,14 +54,36 @@ impl Pcm {
                 self.sender = sender;
             }
             self.output.send(Command::Pause {
-                paused: mode == Mode::Paused,
-                music_while_paused: false,
+                paused: mode != Mode::Game,
+                music_while_paused: mode == Mode::Music,
             });
             self.mode = mode;
         }
         if self.volume != volume {
             self.output.send(Command::Volume(volume));
             self.volume = volume;
+        }
+    }
+
+    pub fn weather(
+        &mut self,
+        ambience: tenchu_audio::Ambience,
+        storm: bool,
+        cue: Option<tenchu_audio::ThunderCue>,
+    ) {
+        if ambience != self.ambience {
+            self.output.send(Command::Ambience(ambience));
+            self.ambience = ambience;
+        }
+        if !storm && self.thunder {
+            self.output.send(Command::Thunder(None));
+            self.thunder = false;
+        } else if storm
+            && self.mode == Mode::Game
+            && let Some(cue) = cue
+        {
+            self.output.send(Command::Thunder(Some(cue)));
+            self.thunder = true;
         }
     }
 
@@ -224,4 +250,34 @@ fn sound_preview_mixes_with_pcm_and_can_stop_during_pause() {
     commands.send(Command::Preview(None)).unwrap();
     playback.update();
     assert_eq!(playback.frame(), [0., 0.]);
+}
+
+#[test]
+fn weather_follows_the_game_while_music_continues_during_pause() {
+    use super::Playback;
+    let (commands, rx) = mpsc::channel();
+    let mut playback = Playback::new(RATE, rx);
+    let (tx, input) = mpsc::channel();
+    commands.send(Command::Stream(input)).unwrap();
+    let song = [0.2, -0.3];
+    tx.send(vec![song; 4000].into_boxed_slice()).unwrap();
+    commands
+        .send(Command::Ambience(tenchu_audio::Ambience {
+            rain: 1.,
+            wind: 0.,
+            exposure: 1.,
+        }))
+        .unwrap();
+    playback.update();
+    assert!((0..1024).any(|_| playback.frame() != song));
+    for paused in [true, false] {
+        commands
+            .send(Command::Pause {
+                paused,
+                music_while_paused: paused,
+            })
+            .unwrap();
+        playback.update();
+        assert_eq!((0..256).all(|_| playback.frame() == song), paused);
+    }
 }

@@ -5,6 +5,7 @@ use glam::Mat4;
 use wgpu::util::DeviceExt;
 
 pub struct ShadowFace {
+    pub shelter: bool,
     pub matrix: Mat4,
     pub emission: [f32; 4],
     pub depth: wgpu::TextureView,
@@ -186,6 +187,9 @@ impl Renderer {
             pass.set_viewport(0., 0., face.size as f32, face.size as f32, 0., 1.);
             pass.set_bind_group(3, &programs.layers[i].bindings, &[]);
             for record in &draws {
+                if face.shelter && !pipeline::scenery(record.pipeline.shader) {
+                    continue;
+                }
                 pass.set_pipeline(&programs.casters[&record.pipeline.shader]);
                 record.draw(&mut pass, buffers, &self.images);
             }

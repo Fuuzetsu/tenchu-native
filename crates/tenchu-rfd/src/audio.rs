@@ -136,6 +136,7 @@ impl Voice {
 }
 
 pub struct Audio {
+    pub replace_thunder: bool,
     pub output: [[f32; 2]; 800],
     pub music: Box<[[f32; 2]; 800]>,
     player: playlist::Player,
@@ -149,6 +150,7 @@ impl Default for Audio {
     fn default() -> Self {
         Self {
             output: [[0.; 2]; 800],
+            replace_thunder: false,
             music: Box::new([[0.; 2]; 800]),
             player: Default::default(),
             effects: Default::default(),
@@ -160,6 +162,10 @@ impl Default for Audio {
 }
 
 impl Audio {
+    pub fn effects_volume(&self) -> f32 {
+        (6400 + self.effects.level.clamp(-6400, 0)) as f32 / 6400.
+    }
+
     pub fn looping(&self) -> bool {
         self.player.stream.as_ref().is_some_and(Track::looping)
     }
@@ -222,7 +228,7 @@ impl Audio {
                 self.banks.data(effect.group),
                 listener,
                 now,
-                audible.then_some(&mut self.output),
+                (audible && !(effect.thunder && self.replace_thunder)).then_some(&mut self.output),
             )?;
         }
         if let Some((_, music)) = track {

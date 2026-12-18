@@ -5,38 +5,69 @@ use glam::{Mat4, Vec3};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct Vertex {
+pub(super) struct Vertex {
     clip: [f32; 4],
     color: [u8; 4],
 }
 
-pub(super) struct Drawing {
+#[repr(C)]
+#[derive(Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Particle {
+    pub clip: [f32; 4],
+    pub color: [f32; 4],
+    pub uv: [f32; 2],
+}
+
+pub(super) struct Drawing<T = Vertex> {
     pipeline: wgpu::RenderPipeline,
     mode: CollisionView,
     samples: u32,
-    mesh: Vec<Vertex>,
+    mesh: Vec<T>,
+    middle: usize,
     buffer: Option<wgpu::Buffer>,
 }
 
-impl Drawing {
+impl<S: ReadAt> Game<S> {
+    pub fn surface_revision(&self) -> u32 {
+        self.host.collision.revision
+    }
+
+    pub fn weather_surfaces(&self, centers: &[Vec3], mut visit: impl FnMut([Vec3; 3], bool)) {
+        let data = self.host.files.stage(self.state().stage as u32).ok();
+        let snow = |id| data.is_some_and(|d| d.material(id) == 11);
+        self.host
+            .terrain
+            .surfaces(centers, |[a, b, c], _, mat| visit([a, c, b], snow(mat)));
+        self.host.collision.surfaces(|face, _, flags| {
+            if flags & 0x20000 != 0 {
+                visit(face, snow(((flags >> 8) & 7) as u8));
+            }
+        });
+    }
+}
+
+impl<T: bytemuck::Pod> Drawing<T> {
     fn new(device: &wgpu::Device, mode: CollisionView, samples: u32) -> Self {
+        let particle = mode == CollisionView::Hidden;
+        let particles = wgpu::vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x2];
+        let vertices = wgpu::vertex_attr_array![0=>Float32x4,1=>Unorm8x4];
         let shader = device.create_shader_module(wgpu::include_wgsl!("surfaces.wgsl"));
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("RFD stage contacts"),
             layout: None,
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: Some("surface"),
+                entry_point: Some(if particle { "particle" } else { "surface" }),
                 compilation_options: Default::default(),
                 buffers: &[wgpu::VertexBufferLayout {
-                    array_stride: size_of::<Vertex>() as u64,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x4,1=>Unorm8x4],
+                    array_stride: size_of::<T>() as u64,
+                    attributes: if particle { &particles } else { &vertices },
                     step_mode: wgpu::VertexStepMode::Vertex,
                 }],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("outline"),
+                entry_point: Some(if particle { "opacity" } else { "outline" }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: COLOR,
@@ -72,10 +103,13 @@ impl Drawing {
             mode,
             samples,
             mesh: Vec::new(),
+            middle: 0,
             buffer: None,
         }
     }
+}
 
+impl Drawing {
     fn append(&mut self, game: &Game<impl ReadAt>, matrix: Mat4, player: usize) {
         let alpha = match self.mode {
             CollisionView::Xray => 8,
@@ -101,7 +135,7 @@ impl Drawing {
         };
         let mut center = transform.inverse().project_point3(Vec3::ZERO);
         center.y = game.state().players[player].position[1];
-        game.host.terrain.surfaces(center, |face, steep| {
+        game.host.terrain.surfaces(&[center], |face, steep, _| {
             triangle(
                 face,
                 if steep {
@@ -111,7 +145,7 @@ impl Drawing {
                 },
             )
         });
-        game.host.collision.surfaces(|face, normal| {
+        game.host.collision.surfaces(|face, normal, _| {
             let color = if normal.y < -0.6 {
                 [112, 172, 255]
             } else if normal.y > 0.6 {
@@ -133,6 +167,24 @@ impl Renderer {
         game: &Game<impl ReadAt>,
         view: View,
     ) {
+        let views = [
+            Some(view),
+            if game.state().flags & (1 << 26) != 0 {
+                game.frame().world_view(320)
+            } else {
+                None
+            },
+        ];
+        let target = &self.images[&0];
+        if let Some(particles) = &mut self.particles
+            && self.options.collision != CollisionView::Only
+        {
+            particles.draw(device, queue, encoder, target, self.size, views);
+        }
+        if self.options.collision == CollisionView::Hidden || !game.state().playing() {
+            self.surfaces = None;
+            return;
+        }
         let mode = self.options.collision;
         let samples = self.options.samples;
         if self
@@ -149,31 +201,58 @@ impl Renderer {
             self.options.camera.unwrap_or_else(|| view.matrix()),
             0,
         );
-        let middle = drawing.mesh.len() as u32;
-        let mut views = [(view.viewport, 0..middle), ([0; 4], 0..0)];
-        if game.state().flags & (1 << 26) != 0
-            && let Some(right) = game.frame().world_view(320)
-        {
+        drawing.middle = drawing.mesh.len();
+        if let Some(right) = views[1] {
             drawing.append(game, right.matrix(), 1);
-            views[1] = (right.viewport, middle..drawing.mesh.len() as u32);
         }
+        drawing.draw(device, queue, encoder, target, self.size, views);
+    }
 
-        let bytes = bytemuck::cast_slice(&drawing.mesh);
+    pub fn set_particles(&mut self, device: &wgpu::Device, [mut left, right]: [Vec<Particle>; 2]) {
+        if left.is_empty() && right.is_empty() {
+            if self.particles.take().is_some() {
+                self.drawn = None;
+            }
+            return;
+        }
+        let drawing = self.particles.get_or_insert_with(|| {
+            Drawing::new(device, CollisionView::Hidden, self.options.samples)
+        });
+        let middle = left.len();
+        left.extend(right);
+        if middle != drawing.middle || drawing.mesh != left {
+            drawing.mesh = left;
+            drawing.middle = middle;
+            self.drawn = None;
+        }
+    }
+}
+
+impl<T: bytemuck::Pod> Drawing<T> {
+    fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &super::Image,
+        size: [u32; 2],
+        views: [Option<View>; 2],
+    ) {
+        let bytes = bytemuck::cast_slice(&self.mesh);
         let len = bytes.len() as u64;
-        if drawing.buffer.as_ref().is_none_or(|b| b.size() < len) {
-            drawing.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("RFD collision triangles"),
+        if self.buffer.as_ref().is_none_or(|b| b.size() < len) {
+            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("RFD stage triangles"),
                 size: len.max(4).next_power_of_two(),
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }));
         }
-        let buffer = drawing.buffer.as_ref().unwrap();
+        let buffer = self.buffer.as_ref().unwrap();
         if !bytes.is_empty() {
             queue.write_buffer(buffer, 0, bytes);
         }
-        let target = &self.images[&0];
-        let clear = mode == CollisionView::Only;
+        let clear = self.mode == CollisionView::Only;
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("RFD stage contacts"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -196,15 +275,22 @@ impl Renderer {
             }),
             ..Default::default()
         });
-        pass.set_pipeline(&drawing.pipeline);
+        pass.set_pipeline(&self.pipeline);
         pass.set_vertex_buffer(0, buffer.slice(..));
-        for (viewport, range) in views {
+        let middle = self.middle as u32;
+        for (view, range) in views
+            .into_iter()
+            .zip([0..middle, middle..self.mesh.len() as u32])
+        {
+            let Some(View { viewport, .. }) = view else {
+                continue;
+            };
             if range.is_empty() {
                 continue;
             }
             let [x, y, w, h] = viewport.map(|v| v as f32);
-            let sx = self.size[0] as f32 / 640.;
-            let sy = self.size[1] as f32 / 480.;
+            let sx = size[0] as f32 / 640.;
+            let sy = size[1] as f32 / 480.;
             pass.set_viewport(x * sx, y * sy, w * sx, h * sy, 0., 1.);
             pass.draw(range, 0..1);
         }

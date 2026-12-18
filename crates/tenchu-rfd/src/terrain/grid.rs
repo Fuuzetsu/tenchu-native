@@ -74,47 +74,60 @@ impl Segment {
 
 impl Terrain {
     #[cfg(feature = "gpu")]
-    pub(crate) fn surfaces(&self, focus: Vec3, mut draw: impl FnMut([Vec3; 3], bool)) {
+    pub(crate) fn surfaces(&self, centers: &[Vec3], mut draw: impl FnMut([Vec3; 3], bool, u8)) {
         // Use the active floor at this altitude, including map seams. Only
         // expand the part of each height grid near the inspection camera.
-        for map in self.maps.iter().flatten() {
-            let [cx, cz] = indices(map, focus);
-            let [width, depth] = map.dimensions;
-            let step = map.cell_size;
-            let reach = (3000. / step).ceil() as i32;
-            for z in
-                cz.saturating_sub(reach).max(0)..=cz.saturating_add(reach).min(depth as i32 - 1)
-            {
-                for x in
-                    cx.saturating_sub(reach).max(0)..=cx.saturating_add(reach).min(width as i32 - 1)
+        for (i, &focus) in centers.iter().enumerate() {
+            for map in self.maps.iter().flatten() {
+                let [cx, cz] = indices(map, focus);
+                let [width, depth] = map.dimensions;
+                let step = map.cell_size;
+                let reach = (3000. / step).ceil() as i32;
+                for z in
+                    cz.saturating_sub(reach).max(0)..=cz.saturating_add(reach).min(depth as i32 - 1)
                 {
-                    let center = Vec3::new(
-                        map.origin[0] + (x as f32 + 0.5) * step,
-                        focus.y,
-                        map.origin[1] - (z as f32 + 0.5) * step,
-                    );
-                    if !self.map(center).is_some_and(|m| std::ptr::eq(m, map)) {
-                        continue;
-                    }
-                    let corners = Cell::new(map, center, [x, z]).unwrap().corners();
-                    let (low, high) = limits(corners);
-                    if low == 1.0 && high == 1.0 {
-                        continue;
-                    }
-                    let steep = high - low > (super::contact::SLOPE * step).max(60.);
-                    let [a, b, c, d] = corners;
-                    if split_bc(corners) {
-                        draw([a, b, c], steep);
-                        draw([c, b, d], steep);
-                    } else {
-                        draw([b, d, a], steep);
-                        draw([a, d, c], steep);
+                    for x in cx.saturating_sub(reach).max(0)
+                        ..=cx.saturating_add(reach).min(width as i32 - 1)
+                    {
+                        let center = Vec3::new(
+                            map.origin[0] + (x as f32 + 0.5) * step,
+                            focus.y,
+                            map.origin[1] - (z as f32 + 0.5) * step,
+                        );
+                        if !self.map(center).is_some_and(|m| std::ptr::eq(m, map)) {
+                            continue;
+                        }
+                        if centers[..i].iter().any(|&prior| {
+                            let [px, pz] = indices(map, prior);
+                            x.abs_diff(px) <= reach as u32
+                                && z.abs_diff(pz) <= reach as u32
+                                && self
+                                    .map(center.with_y(prior.y))
+                                    .is_some_and(|m| std::ptr::eq(m, map))
+                        }) {
+                            continue;
+                        }
+                        let cell = Cell::new(map, center, [x, z]).unwrap();
+                        let material = map.materials[cell.third()];
+                        let corners = cell.corners();
+                        let (low, high) = limits(corners);
+                        if low == 1.0 && high == 1.0 {
+                            continue;
+                        }
+                        let steep = high - low > (super::contact::SLOPE * step).max(60.);
+                        let [a, b, c, d] = corners;
+                        if split_bc(corners) {
+                            draw([a, b, c], steep, material);
+                            draw([c, b, d], steep, material);
+                        } else {
+                            draw([b, d, a], steep, material);
+                            draw([a, d, c], steep, material);
+                        }
                     }
                 }
             }
         }
     }
-
     pub(crate) fn line(&self, start: Vec3, end: Vec3, diagonal: bool) -> Line {
         let direction = normalize(end - start);
         let segment = Segment {

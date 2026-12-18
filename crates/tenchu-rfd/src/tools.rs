@@ -5,6 +5,7 @@ use crate::{
     host::{Memory, op},
 };
 use bytemuck::{Pod, Zeroable};
+use glam::Vec3;
 use tenchu_assets::{ReadAt, Result};
 
 #[repr(C)]
@@ -107,10 +108,45 @@ pub(super) struct Edit {
     launch: [u8; 4],
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Foot {
+    pub actor: usize,
+    pub joint: usize,
+    pub model: u16,
+    pub position: Vec3,
+    pub forward: Vec3,
+}
+
+impl Foot {
+    fn collect(out: &mut Vec<Self>, ram: &Memory<'_>, actor: u32, frame: u32) -> Result<()> {
+        let model = actor + 160;
+        if actor == 0
+            || ram.read::<u32>(model + 40)? == 0
+            || ram.read::<u16>(model + 362)? <= 30
+            || frame.wrapping_sub(ram.read::<u32>(model + 376)?) > 1
+        {
+            return Ok(());
+        }
+        let (x, z) = ram.read::<f32>(model + 132)?.sin_cos();
+        let id = ram.read::<u16>(model + 216)?;
+        for joint in [25, 30] {
+            out.push(Self {
+                actor: actor as usize,
+                model: id,
+                joint: joint as usize,
+                position: crate::effects::joint(ram, model, joint)?,
+                forward: Vec3::new(x, 0., z),
+            });
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
+    feet: Vec<Foot>,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
@@ -156,10 +192,22 @@ impl Tools {
             )?,
             op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
+            op::Feet => {
+                for actor in ram.read::<[u32; 2]>(address)? {
+                    Foot::collect(&mut self.feet, ram, actor, c)?;
+                }
+                for actor in &self.actors {
+                    if actor.health > 0. {
+                        let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
+                        Foot::collect(&mut self.feet, ram, ptr, c)?;
+                    }
+                }
+            }
             op::Actors if b <= 128 && c as usize == size_of::<Actor>() => {
                 self.event = ram.read(d)?;
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
+                self.feet.clear();
                 let mut present = 0u128;
                 for record in data.chunks_exact(c as usize) {
                     let mut actor: Actor = bytemuck::pod_read_unaligned(record);
@@ -182,6 +230,10 @@ impl Tools {
 impl<S: ReadAt> Game<S> {
     pub fn sound_triggers(&self) -> impl Iterator<Item = crate::SoundTrigger> + '_ {
         self.host.ambience.triggers()
+    }
+
+    pub fn feet(&self) -> &[Foot] {
+        &self.host.tools.feet
     }
 
     pub fn actors(&self) -> &[Actor] {

@@ -90,10 +90,28 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
-names = Path("src/audio/names.cpp").read_text()
-instrument("audio/names", (names[names.index("DATA_SECTION const char *trackNames"):], ""))
-spatial = Path("src/audio/spatial.cpp").read_text()
-instrument("audio/spatial", (spatial[spatial.index("bool MusicStream::stopped()"):spatial.index("#define SOURCE_RADIUS")], ""))
+# Only the listener and bank commands are still invoked as methods by
+# untranslated game tasks. The Rust mixer owns all object storage.
+audio = include / "audio.h"
+text = audio.read_text()
+audio.write_text(text[:text.index("struct GameAudio {")] + """struct GameAudio {
+    void setListener(int value);
+    void setDistanceOnly(bool value);
+    void moveListener(const ApiVector3 &position);
+    void turnListener(const ApiVector3 &front, const ApiVector3 &up);
+    void closeStageBank();
+    void closeSceneBank();
+    void closePlayerBanks();
+    void clearBankCache();
+};
+
+""" + text[text.index("extern GameAudio *gameAudio;"):])
+# The offline voice service has no Xbox device or effects image.
+voice = Path("src/stage/voice_start.cpp").read_text()
+instrument("stage/voice_start",
+           (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
+           ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
+           ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
 for unit in ("model/lighting", "model/render_actor"):
@@ -332,9 +350,31 @@ prepare.write_text(text)
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
-    "audio/thread.cpp",
-    "audio/stream.cpp",
+    "audio/actor_sound.cpp",
+    "audio/bank_loader.cpp",
+    "audio/bank_paths.cpp",
+    "audio/banks.cpp",
+    "audio/effects.cpp",
+    "audio/init.cpp",
+    "audio/level.cpp",
+    "audio/listener.cpp",
+    "audio/locks.cpp",
+    "audio/mix.cpp",
+    "audio/mix_levels.cpp",
+    "audio/mixer.cpp",
+    "audio/mixer_create.cpp",
+    "audio/mixer_init.cpp",
     "audio/music.cpp",
+    "audio/names.cpp",
+    "audio/playback.cpp",
+    "audio/position.cpp",
+    "audio/reverb.cpp",
+    "audio/sample.cpp",
+    "audio/sound.cpp",
+    "audio/spatial.cpp",
+    "audio/stream.cpp",
+    "audio/thread.cpp",
+    "audio/timer.cpp",
     "audio/track_cache.cpp",
     "audio/volume.cpp",
     "model/shaders.cpp",

@@ -1,10 +1,7 @@
 //! The mixer services the WMA decoder at 30 Hz. Playback consumes 800
 //! stereo frames per game tick, independently of the service interval.
 use super::{Decoder, Voice};
-use crate::{
-    files::Files,
-    host::{Memory, op},
-};
+use crate::files::Files;
 use std::collections::VecDeque;
 use tenchu_assets::{ReadAt, Result};
 
@@ -12,7 +9,6 @@ const PACKETS: usize = 8;
 const BYTES: usize = 8192;
 pub(super) const STORAGE: usize = PACKETS * BYTES;
 const END: u64 = (BYTES as u64 / 4) * 48000;
-const ERROR: u32 = 0x80004005;
 
 struct Packet {
     index: usize,
@@ -29,7 +25,7 @@ pub(super) struct Track {
     playing: bool,
     paused: bool,
     eof: bool,
-    stopped: bool,
+    pub stopped: bool,
     mixer_level: i32,
     voice: Voice,
 }
@@ -51,24 +47,20 @@ impl Track {
             voice: Voice {
                 channels: 2,
                 rate: 48000,
-                bits: 16,
+
                 ..Default::default()
             },
         }
     }
 
-    fn level(&mut self) -> u32 {
+    pub fn level(&mut self, value: i32) -> bool {
+        self.mixer_level = value;
         if !self.ready {
-            return ERROR;
+            return false;
         }
         self.mixer_level = self.mixer_level.clamp(-6400, 0);
-        let gain = (self.mixer_level + 6400) as f32 / 6400.;
-        self.voice.volume = if gain != 0. {
-            ((gain.log10() * 2000.) as i32).clamp(-10000, 0)
-        } else {
-            -6400
-        };
-        0
+        self.voice.volume = super::decibels((self.mixer_level + 6400) as f32 / 6400.);
+        true
     }
 
     fn rewind(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
@@ -83,7 +75,7 @@ impl Track {
         self.repeat = false;
     }
 
-    fn stop(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+    pub fn stop(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
         if self.playing {
             self.flush();
             self.paused = false;
@@ -124,7 +116,7 @@ impl Track {
     pub fn update(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
         if !self.ready {
             self.ready = true;
-            self.level();
+            self.level(self.mixer_level);
         }
         while self.playing && !self.eof && self.queue.len() < PACKETS {
             let index = (0..PACKETS)
@@ -181,44 +173,22 @@ impl Track {
         self.ready && self.playing && self.repeat
     }
 
-    pub fn restore_packets(&self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
-        ram.write(address, &self.data)
+    pub fn into_storage(self) -> Vec<u8> {
+        self.data
     }
 
-    pub fn control(&mut self, files: &Files<impl ReadAt>, op: u32, arg: u32) -> Result<u32> {
-        match op {
-            op::MusicUpdate => self.update(files)?,
-            op::MusicPlay => {
-                self.repeat = arg != 0;
-                self.playing = true;
-                self.paused = false;
-                self.eof = false;
-                self.stopped = false;
-            }
-            op::MusicStop => self.stop(files)?,
-            op::MusicRelease => self.flush(),
-            op::MusicPause | op::MusicResume => {
-                let pause = op == op::MusicPause;
-                if !self.ready || pause == self.paused {
-                    return Ok(ERROR);
-                }
-                self.playing = !pause;
-                self.paused = pause;
-            }
-            op::MusicPitch => {
-                self.voice.pitch = arg as i32;
-                if !self.ready {
-                    return Ok(ERROR);
-                }
-            }
-            op::MusicLevel => {
-                self.mixer_level = arg as i32;
-                return Ok(self.level());
-            }
-            op::MusicReleasable => return Ok(u32::from(self.queue.is_empty())),
-            op::MusicStopped => return Ok(u32::from(self.stopped)),
-            _ => return Err("Unknown RFD music control".into()),
+    pub fn play(&mut self, repeat: bool) {
+        self.repeat = repeat;
+        self.playing = true;
+        self.paused = false;
+        self.eof = false;
+        self.stopped = false;
+    }
+
+    pub fn pause(&mut self, pause: bool) {
+        if self.ready && pause != self.paused {
+            self.playing = !pause;
+            self.paused = pause;
         }
-        Ok(0)
     }
 }

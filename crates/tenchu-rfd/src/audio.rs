@@ -1,12 +1,14 @@
-pub(crate) mod playlist;
+mod banks;
+mod effect;
+mod effects;
+mod listener;
+mod playlist;
 mod stream;
 use crate::{
-    files::{self, Files},
+    files::Files,
     host::{Memory, op},
 };
-use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use std::collections::HashMap;
 use stream::Track;
 use tenchu_assets::{ReadAt, Result, darkness::music::Music};
 
@@ -48,12 +50,18 @@ impl Decoder {
     }
 }
 
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
-#[repr(C)]
+fn decibels(gain: f32) -> i32 {
+    if gain != 0. {
+        ((gain.log10() * 2000.) as i32).clamp(-10000, 0)
+    } else {
+        -6400
+    }
+}
+
+#[derive(Default)]
 struct Voice {
     channels: u32,
     rate: u32,
-    bits: u32,
     volume: i32,
     pitch: i32,
     left: i32,
@@ -62,8 +70,7 @@ struct Voice {
     minimum: f32,
     maximum: f32,
     rolloff: f32,
-    spatial: u32,
-    music: u32,
+    spatial: bool,
 }
 
 impl Voice {
@@ -77,7 +84,7 @@ impl Voice {
         };
         let volume = gain(self.volume);
         let mut levels = [gain(self.left) * volume, gain(self.right) * volume];
-        if self.spatial != 0 {
+        if self.spatial {
             let offset = Vec3::from(self.position) - Vec3::from(position);
             let distance = offset
                 .length()
@@ -104,12 +111,6 @@ impl Voice {
         dest: &mut [[f32; 2]],
     ) -> Result<()> {
         let channels = self.channels as usize;
-        if !matches!(channels, 1 | 2) || self.bits != 16 {
-            return Err(format!(
-                "Unsupported RFD sound format {channels}ch {}bit",
-                self.bits
-            ));
-        }
         let stride = channels * 2;
         for pair in dest {
             let start = (phase / 48000) as usize * stride;
@@ -133,35 +134,37 @@ impl Voice {
 }
 
 pub struct Audio {
-    pub player: playlist::Player,
     pub output: [[f32; 2]; 800],
     pub music: Box<[[f32; 2]; 800]>,
-    streams: HashMap<u32, Track>,
-    current: Option<u32>,
+    player: playlist::Player,
+    effects: effects::Effects,
+    banks: banks::Banks,
+    listener: listener::Listener,
+    samples: u64,
 }
 
 impl Default for Audio {
     fn default() -> Self {
         Self {
-            player: Default::default(),
             output: [[0.; 2]; 800],
             music: Box::new([[0.; 2]; 800]),
-            streams: HashMap::new(),
-            current: None,
+            player: Default::default(),
+            effects: Default::default(),
+            banks: Default::default(),
+            listener: Default::default(),
+            samples: 0,
         }
     }
 }
 
 impl Audio {
     pub fn looping(&self) -> bool {
-        self.current
-            .and_then(|id| self.streams.get(&id))
-            .is_some_and(Track::looping)
+        self.player.stream.as_ref().is_some_and(Track::looping)
     }
 
     pub fn advance_music(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
         self.music.fill([0.; 2]);
-        if let Some(track) = self.current.and_then(|id| self.streams.get_mut(&id))
+        if let Some(track) = &mut self.player.stream
             && track.looping()
         {
             track.update(files)?;
@@ -170,61 +173,127 @@ impl Audio {
         Ok(())
     }
 
+    fn milliseconds(&self) -> u32 {
+        (self.samples / 48) as u32
+    }
+
+    fn service(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        self.effects.service(&self.banks, self.milliseconds());
+        if self.player.stream.is_some() && self.player.sequence.is_none() {
+            self.player.sequence = Some(self.effects.sequence());
+        }
+        self.player.service(files)
+    }
+
+    fn advance(&mut self, files: &Files<impl ReadAt>, audible: bool) -> Result<()> {
+        let now = self.milliseconds();
+        let listener = self.listener.orientation();
+        // Device outputs are linked newest first. The music output joins
+        // on its first service, which can be later than the open request.
+        let mut track = self.player.sequence.zip(self.player.stream.as_mut());
+        let mut song = |track: &mut Track, out: &mut [[f32; 2]; 800]| -> Result<()> {
+            track.advance(files, audible.then_some(&mut self.music))?;
+            if audible {
+                for (mix, music) in out.iter_mut().zip(self.music.iter()) {
+                    mix[0] += music[0];
+                    mix[1] += music[1];
+                }
+            }
+            Ok(())
+        };
+        for effect in self.effects.voices.iter_mut().rev() {
+            if let Some((_, music)) = track.take_if(|(seq, _)| *seq > effect.sequence) {
+                song(music, &mut self.output)?;
+            }
+            effect.advance(
+                self.banks.data(effect.group),
+                listener,
+                now,
+                audible.then_some(&mut self.output),
+            )?;
+        }
+        if let Some((_, music)) = track {
+            song(music, &mut self.output)?;
+        }
+        self.samples += 800;
+        Ok(())
+    }
+
     pub fn request(
         &mut self,
-        files: &Files<impl ReadAt>,
+        files: &mut Files<impl ReadAt>,
         ram: &mut Memory<'_>,
         op: u32,
-        [a, b, c, _]: [u32; 4],
+        args: [u32; 4],
     ) -> Result<u32> {
+        let [a, b, c, d] = args;
+        let now = self.milliseconds();
         match op {
-            op::MusicOpen => {
-                let name = files::path(&ram.string(b)?)?;
-                let decoder = Decoder::open(name, files)?;
-                let packets = ram.bytes(c, stream::STORAGE)?.into_owned();
-                self.streams.insert(a, Track::open(decoder, packets));
-            }
-            op::MusicClose => {
-                if let Some(track) = self.streams.remove(&a) {
-                    track.restore_packets(ram, b)?;
+            op::InitSongs..=op::VolumeSetting => {
+                if op == op::FadeMusic && b == 10 {
+                    self.effects.fade_scene(now, a, c != 0);
                 }
-                if self.current == Some(a) {
-                    self.current = None;
+                return self.player.request(files, ram, op, args);
+            }
+            op::ListenerMode => self.listener.mode = a,
+            op::ListenerDistance => self.listener.distance_only = a != 0,
+            op::ListenerPosition => self.listener.position = ram.read(a)?,
+            op::ListenerOrientation => {
+                self.listener.front = ram.read(a)?;
+                self.listener.up = ram.read(b)?;
+            }
+            op::EffectVolume => self.effects.volume(a),
+            op::StereoEffect => {
+                let channel = (b != u32::MAX).then_some(b as u16);
+                self.effects.stereo(
+                    &self.banks,
+                    a as u16,
+                    channel,
+                    d != 0,
+                    [c as u16, (c >> 16) as u16],
+                    now,
+                );
+            }
+            op::PositionEffect => {
+                let [x, y, z]: [f32; 3] = ram.read(b)?;
+                let point = self.listener.place(ram.read(c)?, [-x, y, z]);
+                self.effects
+                    .at(&self.banks, a as u16, Some(point), d != 0, now);
+            }
+            op::LocatedEffect => {
+                return Ok(self
+                    .located(ram.read(d)?, a as u16, ram.read(b)?, ram.read(c)?)
+                    .to_bits());
+            }
+            op::ActorEffect => self.actor(ram.read(d)?, a as u16, ram.read(b)?, c != 0),
+            op::StopEffect => return Ok(self.effects.stop(now, |s| s.id == a as u16).into()),
+            op::StopChannel => {
+                return Ok(self
+                    .effects
+                    .stop(now, |s| s.channel == Some(a as u16))
+                    .into());
+            }
+            op::ResetEffects | op::CheckVolumes => {
+                if op == op::ResetEffects || a == 0 {
+                    self.effects.stop(now, |_| true);
+                    let point = self.listener.place(ram.read(b)?, [0.; 3]);
+                    self.effects.at(&self.banks, 79, Some(point), true, now);
                 }
             }
-            op::MusicUpdate..=op::MusicStopped => {
-                let track = self.streams.get_mut(&a).ok_or("Invalid music stream")?;
-                if op == op::MusicAdvance {
-                    if b != 0 && self.current == Some(a) {
-                        track.advance(files, Some(&mut self.music))?;
-                        for (mix, song) in self.output.iter_mut().zip(self.music.iter()) {
-                            mix[0] += song[0];
-                            mix[1] += song[1];
-                        }
-                    } else {
-                        track.advance(files, (b != 0).then_some(&mut self.output))?;
-                    }
-                } else {
-                    if op == op::MusicPlay {
-                        self.current = Some(a);
-                    }
-                    return track.control(files, op, b);
+            op::UpdateAudio => {
+                self.listener.follow(ram.read(a)?);
+                self.effects.retire_ended(now);
+                self.player.tick(files)?;
+            }
+            op::AudioTick => {
+                if a & 1 != 0 {
+                    self.service(files)?;
                 }
+                self.advance(files, true)?;
             }
-            op::Mix => {
-                let voice: Voice = ram.read(a)?;
-                let [data, size, cursor, step, offset, frames]: [u32; 6] = ram.read(b)?;
-                let gains = voice.gains(ram.read(c)?);
-                let dest = self
-                    .output
-                    .get_mut(offset as usize..)
-                    .and_then(|s| s.get_mut(..frames as usize))
-                    .ok_or("Invalid audio output span")?;
-                let pcm = ram.bytes(data, size as usize)?;
-                voice.mix(&pcm, gains, u64::from(cursor), step, dest)?;
-            }
-            _ => return Err(format!("Invalid audio service {op}")),
+            op::AudioTime => return Ok(now),
+            _ => return Err(format!("Invalid RFD audio service {op}")),
         }
-        Ok(0)
+        Ok(1)
     }
 }

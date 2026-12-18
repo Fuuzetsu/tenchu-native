@@ -1,6 +1,6 @@
 use crate::host::{Memory, op};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 use tenchu_assets::{
     ReadAt, Result, darkness,
     disc::{Disc, Entry},
@@ -17,10 +17,11 @@ pub struct Files<S> {
     pub rooms: Vec<darkness::lighting::rooms::Room>,
     pub lights: Vec<darkness::lighting::Stage>,
     music: Vec<String>,
+    pub sounds: darkness::sounds::Catalog,
     pub patches: darkness::lighting::Patches,
     areas: Vec<Option<darkness::areas::Stage>>,
     entries: HashMap<String, Entry>,
-    cache: HashMap<String, Vec<u8>>,
+    cache: HashMap<String, Arc<Vec<u8>>>,
 }
 
 pub fn path(value: &str) -> Result<String> {
@@ -74,6 +75,7 @@ impl<S: ReadAt> Files<S> {
             events: darkness::events::Events::read(&exe)?,
             rooms: darkness::lighting::rooms::Room::all(&exe)?,
             lights: darkness::lighting::Stage::all(&exe)?,
+            sounds: darkness::sounds::Catalog::read(&exe)?,
             music: darkness::music::names(&exe)?
                 .into_iter()
                 .map(|name| format!("z:\\BGM\\{name}"))
@@ -109,10 +111,21 @@ impl<S: ReadAt> Files<S> {
         Ok(())
     }
 
+    pub fn clear_banks(&mut self) {
+        self.cache.retain(|key, _| {
+            !["z:/english/", "z:/english2/", "z:/japan/"]
+                .iter()
+                .any(|p| key.starts_with(p))
+        });
+    }
+
     pub fn cached(&self, name: &str) -> Result<&[u8]> {
+        self.shared(name).map(|bytes| bytes.as_slice())
+    }
+
+    pub fn shared(&self, name: &str) -> Result<&Arc<Vec<u8>>> {
         self.cache
             .get(name)
-            .map(Vec::as_slice)
             .ok_or_else(|| format!("Uncached RFD file {name}"))
     }
     fn entry(&mut self, name: &str) -> Result<Entry> {
@@ -191,11 +204,11 @@ impl<S: ReadAt> Files<S> {
                     b.checked_add(d).ok_or("RFD file overflow")?
                 } as usize;
                 if size > 128 * 1024 * 1024
-                    || self.cache.values().map(Vec::len).sum::<usize>() + size > CACHE_LIMIT
+                    || self.cache.values().map(|v| v.len()).sum::<usize>() + size > CACHE_LIMIT
                 {
                     return Err(format!("Excessive RFD file size {name}"));
                 }
-                let file = self.cache.entry(name).or_default();
+                let file = Arc::make_mut(self.cache.entry(name).or_default());
                 if op == op::Resize || size > file.len() {
                     file.resize(size, 0);
                 }

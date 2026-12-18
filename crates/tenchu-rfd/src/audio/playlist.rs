@@ -1,7 +1,11 @@
 //! Music requests first poll the pending track. A request for a different
 //! track while opening the previous one still reports the previous result.
+use super::{
+    Decoder,
+    stream::{STORAGE, Track},
+};
 use crate::{
-    files::Files,
+    files::{self, Files},
     host::{Memory, op},
 };
 use std::collections::VecDeque;
@@ -62,7 +66,11 @@ impl Cache {
 }
 
 #[derive(Default)]
-pub(crate) struct Player {
+pub(super) struct Player {
+    pub stream: Option<Track>,
+    retired: Option<Vec<u8>>,
+    storage: Option<Vec<u8>>,
+    pub sequence: Option<u64>,
     track: Option<u16>,
     cache: Cache,
     pending: Pending,
@@ -76,7 +84,7 @@ pub(crate) struct Player {
 
 const MAX: u32 = 0x3fff;
 
-fn attenuation(value: u32, range: u32) -> i32 {
+pub(super) fn attenuation(value: u32, range: u32) -> i32 {
     (value.min(MAX) * range / MAX) as i32 - 6400
 }
 
@@ -136,69 +144,123 @@ impl Player {
         (level, stop)
     }
 
+    fn close(&mut self) {
+        if let Some(track) = self.stream.take() {
+            self.retired = Some(track.into_storage());
+            self.sequence = None;
+        }
+    }
+
+    pub fn service(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        if let Some(track) = &mut self.stream {
+            track.update(files)?;
+        }
+        if let Some(data) = self.retired.take() {
+            self.storage = Some(data);
+        }
+        Ok(())
+    }
+
+    pub fn tick(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        let Some(track) = self.stream.as_ref() else {
+            return Ok(());
+        };
+        let (level, stop) = self.update(track.stopped);
+        let track = self.stream.as_mut().unwrap();
+        if let Some(level) = level {
+            track.level(level);
+        }
+        if stop {
+            track.stop(files)?;
+        }
+        Ok(())
+    }
+
+    fn volume(&mut self, value: u32) -> u32 {
+        self.level = attenuation(value, 6400);
+        self.stream
+            .as_mut()
+            .is_none_or(|track| track.level(self.level))
+            .into()
+    }
+
     pub fn request(
         &mut self,
         files: &mut Files<impl ReadAt>,
         ram: &mut Memory<'_>,
         op: u32,
-        [a, b, c, d]: [u32; 4],
+        [a, b, c, _]: [u32; 4],
     ) -> Result<u32> {
         match op {
             op::InitSongs => self.state = State::Idle,
             op::LoadSong => {
-                let (action, evict) = self.load(a as u16, b != 0, c != 0);
+                let (action, evict) = self.load(a as u16, b != 0, self.stream.is_some());
                 if let Some(old) = evict {
                     files.evict_music(old)?;
                 }
-                if matches!(action, Action::Extract | Action::Open) {
-                    let id = self.track.ok_or("Missing RFD music selection")?;
-                    let path = files.music_path(id);
-                    ram.write(d, path.as_bytes())?;
-                    ram.write(d + path.len() as u32, &[0])?;
+                match action {
+                    Action::Wait => {}
+                    Action::Ready => return Ok(1),
+                    Action::Extract => {
+                        let path = files.music_path(self.track.unwrap());
+                        ram.write(c, path.as_bytes())?;
+                        ram.write(c + path.len() as u32, &[0])?;
+                        return Ok(2);
+                    }
+                    Action::Open => {
+                        self.close();
+                        let path = files::path(files.music_path(self.track.unwrap()))?;
+                        let decoder = Decoder::open(path, files)?;
+                        let mut track = Track::open(
+                            decoder,
+                            self.storage.take().unwrap_or_else(|| vec![0; STORAGE]),
+                        );
+                        track.level(self.level);
+                        self.stream = Some(track);
+                        return Ok(1);
+                    }
+                    Action::Close => self.close(),
                 }
-                return Ok(action as u32);
+                return Ok(0);
             }
             op::SongExtracted => self.pending = Pending::Open,
             op::CloseSong => {
-                if a != 0 {
+                if self.stream.is_some() {
+                    self.close();
                     self.state = State::Idle;
                     self.track = None;
                 }
             }
             op::PlaySong => {
-                self.state = State::Playing;
-                ram.write(a, &self.level.to_le_bytes())?;
-                return Ok(self.repeat.into());
-            }
-            op::PauseSong => self.state = State::Paused,
-            op::ResumeSong => self.state = State::Playing,
-            op::StopSong => self.state = State::Stopped,
-            op::FadeSong => self.fade(a != 0, b as i32),
-            op::FadeMusic => {
-                let fraction = b as f32 / MAX as f32;
-                self.fade(a != 0, (fraction * 6400.) as i32);
-            }
-            op::UpdateSong => {
-                let (level, stop) = self.update(a != 0);
-                if let Some(level) = level {
-                    ram.write(b, &level.to_le_bytes())?;
+                if let Some(track) = &mut self.stream {
+                    track.stop(files)?;
+                    track.play(self.repeat);
+                    track.level(self.level);
+                    self.state = State::Playing;
                 }
-                return Ok(u32::from(level.is_some()) | u32::from(stop) << 1);
             }
+            op::PauseSong | op::ResumeSong => {
+                if let Some(track) = &mut self.stream {
+                    let pause = op == op::PauseSong;
+                    self.state = if pause { State::Paused } else { State::Playing };
+                    track.pause(pause);
+                }
+            }
+            op::FadeMusic => self.fade(
+                self.stream.is_some(),
+                ((a as f32 / MAX as f32) * 6400.) as i32,
+            ),
             op::SongState => return Ok(self.state as u32),
-            op::SongRepeat => self.repeat = a != 0,
-            op::SongVolume => {
-                self.level = attenuation(a, 6400);
-                return Ok(self.level as u32);
-            }
+            op::SongVolume => return Ok(self.volume(a)),
+            op::LimitSongVolume => return Ok(self.volume(a.min(u32::from(setting(b as i8))))),
             op::ChannelLevel => return Ok(attenuation(a, 6400) as u32),
-            op::EffectLevel => return Ok(attenuation(a, 5400) as u32),
             op::VolumeSetting => return Ok(setting(a as i8) as u32),
             _ => unreachable!(),
         }
-        Ok(0)
+        Ok(1)
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

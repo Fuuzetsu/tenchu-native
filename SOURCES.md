@@ -1,5 +1,33 @@
 # Source provenance
 
+## Return from Darkness mixer, listener and effects (2026-12-18)
+
+The Rust mixer follows the supplied f01592ee reference under `src/audio/`.
+
+- `tenchu-assets/src/darkness/sounds/{catalog,pcm}.rs` uses the executable
+  tables in `names.cpp` and `config/symbols.txt`, plus the MLP/MLS sample
+  layout in `include/audio_sample.h`. The catalog includes alternate stage
+  and cutscene banks and the additional playable characters.
+- `tenchu-rfd/src/audio/banks.rs` uses `bank_paths.cpp`, `banks.cpp`,
+  `bank_loader.cpp` and `init.cpp`. It shares the resource pool and
+  archive queue, including the separate poll for the stage sound map.
+- `audio/effect.rs` and `effects.rs` follow `effects.cpp`, `level.cpp`,
+  `mix.cpp`, `mix_levels.cpp`, `sample.cpp`, `sound.cpp`, `playback.cpp`,
+  `mixer.cpp`, `mixer_init.cpp` and `mixer_create.cpp`. The mixer has
+  48 game channels and 62 simultaneous voices including retiring effects.
+  Device time advances in 800-frame chunks at 48 kHz. Service on odd
+  frames replaces Xbox worker scheduling, locks and wall-clock polling.
+- `audio/listener.rs` follows `listener.cpp`, `position.cpp`, `spatial.cpp`,
+  `actor_sound.cpp`, `reverb.cpp` and `src/math/distance.cpp`. The stereo
+  output preserves the earlier port's attenuation and panning. Room
+  selection is tracked. The Xbox hardware reverb DSP is not emulated.
+
+Checked all 20,742 sample headers and extents from 531 banks on user media.
+Compared active and fading channel counts, per-channel state and stereo
+samples over 4,200 ticks across four stages. This includes replacing
+channels under load and exhausting all mixer slots. The comparison is
+against the previous portable build, separate from retail audio capture.
+
 ## Return from Darkness music selection (2026-12-18)
 
 `tenchu-rfd/src/audio/playlist.rs` follows f01592ee `src/audio/music.cpp`,
@@ -18,8 +46,8 @@ invalid track fallback. The 4,540 mission ticks below also matched.
 decoder service, volume, repeat and end callback in f01592ee
 `src/audio/stream.cpp` and the status queries in `audio/spatial.cpp`.
 It uses this port's WMA reader, sample conversion and mixer timing.
-The adapter still inserts music into the device's output order and
-preserves the previous contents of reused packet storage.
+The Rust mixer inserts music into the output order on first service and
+preserves the previous contents of reused music packet storage.
 
 Compared music state and the mixed stereo samples for 4,540 ticks over
 12 stages, including pauses, fades, stops, restarts, level changes and
@@ -435,7 +463,7 @@ From the same f01592ee source, `include/input.h` and
 `src/system/pack_controller.inl` define button bits and signed stick
 directions. The desktop maps these through the existing control bindings.
 `src/audio/stream.cpp` creates an output stream only when the decoder
-first reports ready during a mixer update. The adapter therefore reports
+first reports ready during a mixer update. The port reports the stream
 ready after the first service call, even if playback was requested earlier.
 
 `include/save.h` and `src/save/{storage,progress,auto_load,manual}.cpp`

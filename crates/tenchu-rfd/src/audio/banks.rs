@@ -1,0 +1,279 @@
+//! Extraction and preload requests share the game's archive queue. Each
+//! call to ready advances at most one step, including cache hits.
+use super::Audio;
+use crate::{
+    files::{self, Files},
+    host::{Memory, op},
+    pool::Pool,
+};
+use std::sync::Arc;
+use tenchu_assets::{ReadAt, Result, darkness::sounds::Sample};
+
+pub(super) const STAGE: usize = 3;
+const SCENE: usize = 4;
+const PLAYER: usize = 5;
+
+#[derive(Default)]
+pub(super) struct Banks {
+    slots: [Option<Bank>; 5],
+    player: usize,
+}
+
+enum Step {
+    Extract,
+    Preload,
+    Open,
+    Samples,
+    Map,
+    Ready,
+}
+
+struct Bank {
+    path: String,
+    cache: String,
+    japanese: bool,
+    step: Step,
+    data: Samples,
+    resident: u32,
+    map: u32,
+    mapping: Vec<u16>,
+}
+
+#[derive(Default)]
+pub(super) struct Samples {
+    pub rows: Vec<Sample>,
+    pub resident: Vec<u8>,
+    pub stream: Arc<Vec<u8>>,
+}
+
+fn player_index(character: u32) -> usize {
+    match character {
+        0..=2 => character as usize,
+        86 => 12,
+        87 => 11,
+        90 => 10,
+        92 => 7,
+        93 => 6,
+        94 => 8,
+        96 => 13,
+        98 | 99 => 4,
+        100 => 15,
+        102 => 5,
+        95 | 103 => 14,
+        91 => 9,
+        101 => 3,
+        104 => 16,
+        105 => 17,
+        _ => 0,
+    }
+}
+
+impl Bank {
+    fn new(files: &Files<impl ReadAt>, group: usize, name: &str, language: u32) -> Result<Self> {
+        let (folder, japanese) = match (group, language) {
+            (0, _) => ("English", false),
+            (SCENE, 6) => ("English2", false),
+            (_, 1 | 3..=6) => ("English", false),
+            _ => ("Japan", true),
+        };
+        let path = format!("{folder}\\{name}");
+        let dest = format!(
+            "z:\\{}\\{name}.mls",
+            if group == 0 { "Common" } else { folder }
+        );
+        let step = if files.cached(&files::path(&dest)?).is_ok() {
+            Step::Preload
+        } else {
+            Step::Extract
+        };
+        Ok(Self {
+            path,
+            cache: dest,
+            japanese,
+            step,
+            data: Default::default(),
+            resident: 0,
+            map: 0,
+            mapping: Vec::new(),
+        })
+    }
+
+    fn poll(
+        &mut self,
+        group: usize,
+        files: &Files<impl ReadAt>,
+        ram: &mut Memory<'_>,
+        out: u32,
+    ) -> Result<u32> {
+        let write = |ram: &mut Memory<'_>, at: u32, s: &str| -> Result<()> {
+            if s.len() >= 64 {
+                return Err("RFD sample path too long".into());
+            }
+            ram.write(at, s.as_bytes())?;
+            ram.write(at + s.len() as u32, &[0])
+        };
+        let source = u32::from(self.japanese) << 2;
+        match self.step {
+            Step::Extract => {
+                write(ram, out, &format!("{}.mls", self.path))?;
+                write(ram, out + 64, &self.cache)?;
+                Ok(2 | source)
+            }
+            Step::Preload | Step::Map => {
+                let ext = if matches!(self.step, Step::Map) {
+                    "ext"
+                } else {
+                    "mlp"
+                };
+                write(ram, out, &format!("{}.{ext}", self.path))?;
+                Ok(3 | source)
+            }
+            Step::Open => {
+                self.data.stream = files.shared(&files::path(&self.cache)?)?.clone();
+                self.step = Step::Samples;
+                Ok(0)
+            }
+            Step::Samples => {
+                self.data.rows = Sample::bank(&self.data.resident, self.data.stream.len())?;
+                self.step = if group == STAGE {
+                    Step::Map
+                } else {
+                    Step::Ready
+                };
+                Ok(0)
+            }
+            Step::Ready => Ok(1),
+        }
+    }
+
+    fn loaded(&mut self, ram: &Memory<'_>, address: u32, len: u32) -> Result<u32> {
+        match self.step {
+            Step::Extract => self.step = Step::Preload,
+            Step::Preload => {
+                self.resident = address;
+                self.data.resident = ram.bytes(address, len as usize)?.into_owned();
+                self.step = Step::Open;
+            }
+            Step::Map => {
+                self.map = address;
+                self.mapping = ram
+                    .bytes(address, len as usize)?
+                    .chunks_exact(2)
+                    .map(|v| u16::from_le_bytes([v[0], v[1]]))
+                    .collect();
+                self.step = Step::Ready;
+                return Ok(1);
+            }
+            _ => return Err("Unexpected RFD sound bank read".into()),
+        }
+        Ok(0)
+    }
+}
+
+impl Banks {
+    pub fn sample(&self, id: u16) -> Option<(usize, usize, &Sample)> {
+        let group = usize::from(id / 1000);
+        let bank = self.slots.get(group)?.as_ref()?;
+        let mut index = usize::from(id % 1000).checked_sub(1)?;
+        if group == STAGE {
+            index = usize::from(*bank.mapping.get(index)? % 1000).checked_sub(1)?;
+        }
+        Some((group, index, bank.data.rows.get(index)?))
+    }
+
+    pub fn data(&self, group: usize) -> &Samples {
+        &self.slots[group].as_ref().unwrap().data
+    }
+
+    fn pending(&mut self, index: u32) -> Result<(usize, &mut Bank)> {
+        let index = if index as usize == PLAYER {
+            self.player
+        } else {
+            index as usize
+        };
+        self.slots
+            .get_mut(index)
+            .and_then(Option::as_mut)
+            .map(|v| (index, v))
+            .ok_or_else(|| format!("No RFD sound bank {index}"))
+    }
+}
+
+impl Audio {
+    fn close_bank(
+        &mut self,
+        group: usize,
+        reopen: bool,
+        pool: &mut Pool,
+        files: &Files<impl ReadAt>,
+    ) -> Result<()> {
+        self.effects.stop_bank(group, self.milliseconds());
+        if let Some(bank) = &mut self.banks.slots[group]
+            && bank.map != 0
+        {
+            pool.release(bank.map);
+            bank.map = 0;
+            bank.mapping.clear();
+        }
+        while self.effects.uses(group) {
+            if !reopen {
+                return Ok(());
+            }
+            // A synchronous reopen services retiring effects even without
+            // another game tick. Device time advances before mixer service.
+            self.advance(files, false)?;
+            self.service(files)?;
+        }
+        if let Some(bank) = self.banks.slots[group].take()
+            && bank.resident != 0
+        {
+            pool.release(bank.resident);
+        }
+        Ok(())
+    }
+
+    pub fn bank_command(
+        &mut self,
+        pool: &mut Pool,
+        files: &mut Files<impl ReadAt>,
+        ram: &mut Memory<'_>,
+        op: u32,
+        [a, b, c, language]: [u32; 4],
+    ) -> Result<u32> {
+        let (group, name) = match op {
+            op::CommonBank => (0, "Common"),
+            op::StageBank => (
+                STAGE,
+                files.sounds.stage(b as usize, a as usize, c as usize)?,
+            ),
+            op::SceneBank => (
+                SCENE,
+                files.sounds.scene(c as usize, b as usize, a as usize)?,
+            ),
+            op::PlayerBank => {
+                let now = self.milliseconds();
+                self.effects.stop_bank(1, now);
+                self.effects.stop_bank(2, now);
+                self.banks.player = if b == 1 { 2 } else { 1 };
+                (self.banks.player, files.sounds.player(player_index(a)))
+            }
+            op::PollBank => {
+                let (group, bank) = self.banks.pending(a)?;
+                return bank.poll(group, files, ram, b);
+            }
+            op::BankLoaded => return self.banks.pending(a)?.1.loaded(ram, b, c),
+            op::ClearBanks => {
+                files.clear_banks();
+                return Ok(0);
+            }
+            op::CloseBank => {
+                self.close_bank(a as usize, false, pool, files)?;
+                return Ok(0);
+            }
+            _ => unreachable!(),
+        };
+        self.close_bank(group, true, pool, files)?;
+        self.banks.slots[group] = Some(Bank::new(files, group, name, language)?);
+        Ok(0)
+    }
+}

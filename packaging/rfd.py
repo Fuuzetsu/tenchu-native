@@ -55,7 +55,6 @@ struct Actor;
 bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
 bool nativeUndetected();
-bool nativeActiveEnemies();
 bool nativeSpawn(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
@@ -87,9 +86,6 @@ instrument("stage/enemy_update", ("        if (currentStage >= 10 && currentStag
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
 instrument("model/playback", ("if (!outside && !newMotion) {",
                               "if ((!outside || nativeActiveModel(this)) && !newMotion) {"))
-instrument("stage/enemy_area",
-           ("if (actor->enemyMode)", "if (actor->enemyMode || (includeAlert && nativeActiveEnemies()))"),
-           ("if (!active) {", "if (nativeActiveEnemies()) active = 1;\n    if (!active) {"))
 instrument("stage/enemy_sight",
            ("if (screenFadeAlpha == 128)", "if (screenFadeAlpha == 128 || nativeUndetected())"),
            ("s.range = actor->type->sightRange;", "s.range = nativeSight(actor->type->sightRange);"))
@@ -237,6 +233,11 @@ excluded = {
     "save/manual.cpp",
     "save/warnings.cpp",
     "stage/skills.cpp",
+    "stage/enemy_area.cpp",
+    "stage/enemy_layer.cpp",
+    "stage/enemy_decision.cpp",
+    "stage/enemy_behavior.cpp",
+    "stage/fallen.cpp",
     "stage/area.cpp",
     "stage/area_active.cpp",
     "stage/area_layers.cpp",

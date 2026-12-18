@@ -184,7 +184,7 @@ impl Terrain {
         self.areas.get(slot).and_then(Option::as_ref)
     }
 
-    pub(super) fn area(&self, point: [f32; 3], slot: usize) -> i8 {
+    pub(crate) fn area(&self, point: [f32; 3], slot: usize) -> i8 {
         self.areas
             .get(slot)
             .and_then(Option::as_ref)

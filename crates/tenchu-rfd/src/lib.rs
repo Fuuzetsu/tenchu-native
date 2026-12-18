@@ -6,6 +6,7 @@ mod audio;
 mod bodies;
 pub mod campaign;
 mod collision;
+mod enemy;
 mod events;
 pub use events::{EventRegion, EventState};
 mod files;

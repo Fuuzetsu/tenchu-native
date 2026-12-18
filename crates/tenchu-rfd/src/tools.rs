@@ -109,7 +109,7 @@ pub(super) struct Edit {
 
 #[derive(Default)]
 pub(super) struct Tools {
-    tweaks: Tweaks,
+    pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     pub event: crate::EventState,
     fixed: u64,

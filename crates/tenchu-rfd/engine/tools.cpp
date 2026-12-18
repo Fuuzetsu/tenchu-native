@@ -67,7 +67,6 @@ bool nativeArmor(Actor *actor) {
 }
 
 bool nativeUndetected() { return tweaks.undetected; }
-bool nativeActiveEnemies() { return tweaks.activeEnemies; }
 float nativeSight(float range) {
     return tweaks.sight == 100 ? range : range * (tweaks.sight * 0.01f);
 }

@@ -1,0 +1,101 @@
+//! Enemy activity, awareness and dispatch to the current behavior.
+use crate::{Pad, random::Random};
+use bytemuck::{Pod, Zeroable};
+
+mod area;
+mod bridge;
+mod decision;
+
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[repr(C)]
+struct Clash {
+    phase: u16,
+    attempt: u16,
+    behavior: u16,
+    minimum: u16,
+    range: u16,
+    follow: i16,
+    frame: i16,
+    reserved: u16,
+    presses: i32,
+    buttons: u32,
+}
+
+impl Clash {
+    fn choose(&mut self, rng: &mut Random) {
+        match self.phase {
+            1 => {
+                self.behavior = 0;
+                self.attempt = 0;
+            }
+            2 if self.behavior == 0 => {
+                self.presses = i32::from(self.minimum) + rng.below(i32::from(self.range));
+                self.behavior = 1;
+            }
+            3 if self.attempt == 0 && i32::from(self.frame) >= i32::from(self.follow) + 3 => {
+                if rng.below(3) != 0 {
+                    self.buttons = Pad::X.into();
+                }
+                self.attempt = 1;
+            }
+            _ => {}
+        }
+    }
+}
+
+pub(crate) struct Fallen {
+    count: i32,
+    actors: [u32; 64],
+}
+
+impl Default for Fallen {
+    fn default() -> Self {
+        Self {
+            count: 0,
+            actors: [0; 64],
+        }
+    }
+}
+
+impl Fallen {
+    fn register(&mut self, actor: u32) -> bool {
+        let Some(place) = self.actors.get_mut(self.count as usize) else {
+            return false;
+        };
+        *place = actor;
+        self.count += 1;
+        true
+    }
+
+    fn unregister(&mut self, actor: u32) {
+        // The original scans all 64 slots and doesn't clear the final
+        // element after shifting. Even a reset changes only the count.
+        for i in 0..self.actors.len() {
+            if self.actors[i] == actor {
+                self.actors[i] = 0;
+                self.count -= 1;
+                self.actors.copy_within(i + 1.., i);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_roster_retains_the_tail_after_a_middle_removal() {
+        let mut list = Fallen::default();
+        for i in 1..=64 {
+            assert!(list.register(i));
+        }
+        assert!(!list.register(65));
+        list.unregister(9);
+        assert_eq!(list.count, 63);
+        assert_eq!(list.actors[8], 10);
+        assert_eq!(&list.actors[61..], &[63, 64, 64]);
+        list.unregister(64);
+        assert_eq!(list.count, 61);
+    }
+}

@@ -1,0 +1,152 @@
+// The roster and character-specific actions still refer to original tasks.
+#include "host.h"
+#include "body_list.h"
+#include "doors.h"
+#include "enemy_behavior.h"
+#include "screen.h"
+
+int (*selectEnemyLayer)(const Vec4 *, int);
+int enemyAreaLayer(const Vec4 *p, int layer) {
+    return selectEnemyLayer ? selectEnemyLayer(p, layer) : layer;
+}
+int stage2EnemyLayer(const Vec4 *p, int layer) {
+    return request(HostEnemyLayer, 2, (unsigned)p, layer);
+}
+int stage9EnemyLayer(const Vec4 *p, int layer) {
+    return request(HostEnemyLayer, 9, (unsigned)p, layer);
+}
+
+Actor *nearbyFallen[64];
+float fallenDistance[64];
+
+int registerFallenActor(Actor *actor) {
+    return request(HostAddFallen, (unsigned)actor);
+}
+void unregisterFallenActor(Actor *actor) {
+    request(HostRemoveFallen, (unsigned)actor);
+}
+void resetFallenActors() {
+    request(HostClearFallen);
+}
+int findFallenActors(Actor ***actors, float **distances, Actor *center, float squared) {
+    int count = request(HostFindFallen, (unsigned)nearbyFallen, (unsigned)fallenDistance,
+                        (unsigned)&center->position, __builtin_bit_cast(unsigned, squared));
+    if (count < 0) return 0;
+    *actors = nearbyFallen;
+    *distances = fallenDistance;
+    return count;
+}
+
+int enemyInRange(Actor *actor, float limit, int includeAlert) {
+    unsigned flags = (actor->enemyMode ? 1 : 0) | (actor->alertState ? 2 : 0);
+    return request(HostEnemyRange, (unsigned)actor->playerDistance, __builtin_bit_cast(unsigned, limit),
+                   flags, includeAlert);
+}
+
+int updateEnemyArea(Actor *actor) {
+    int active = areaIsActive(&actor->stagePosition, &actor->areaLayer);
+    struct {
+        unsigned flags, combat;
+        short category, grace;
+        unsigned short alert, visible;
+    } area = {actor->flags, actor->combatFlags, actor->category, actor->areaGrace, actor->alertState, 0};
+    unsigned action = request(HostEnemyArea, (unsigned)&area, active);
+    actor->areaGrace = area.grace;
+    switch (action & 7) {
+    case 1: registerActor(actor); break;
+    case 2: unregisterActor(actor); break;
+    case 3: registerFallenActor(actor); break;
+    case 4: unregisterFallenActor(actor); break;
+    }
+    actor->flags = area.flags;
+    actor->combatFlags = area.combat;
+    if (action & 8) {
+        auto exit = enemyExitActions[actor->type->character];
+        if (exit) exit(actor);
+    }
+    return area.visible;
+}
+
+void drawEnemy(void *task) {
+    auto *actor = (Actor *)task;
+    if (!updateEnemyArea(actor)) return;
+    if (currentStage != 3 && gameplaySuspended()) return;
+    if (enemyInRange(actor, 3500.0f, 0)) drawActorModel(&actor->lighting, 3);
+}
+
+unsigned chooseEnemyInput(Actor *actor) {
+    struct {
+        unsigned combat, enemy, script, queued, mission, render;
+        unsigned short alert;
+        short history, recovery;
+        unsigned short phase, route, command;
+        int model, animation;
+        unsigned char action94, player, second, showWeapon;
+    } state = {
+        actor->combatFlags, actor->enemyFlags, actor->scriptFlags, actor->queuedInput,
+        missionFlags, actor->lighting.renderFlags, actor->alertState, actor->alertHistory,
+        actor->recoveryFrames, actor->behaviorPhase, actor->scriptIndex, actor->commandIndex,
+        actor->lighting.modelId, actor->animation,
+    };
+    static_assert(sizeof(state) == 48);
+    if (actor->alertState == 8) {
+        if (actor->combatFlags & AlertStance) {
+            state.action94 = actor->flags9c && actor->animations[224].offset != 25 &&
+                             actor->enemyTarget == playerActors[0];
+        } else {
+            state.player = playerActors[0] && eventEligibility(playerActors[0]) != 2;
+            state.second = (gameFlags & SplitScreen) && playerActors[1] &&
+                           eventEligibility(playerActors[1]) != 2;
+        }
+    }
+    int choice = request(HostEnemyChoice, (unsigned)&state);
+    actor->combatFlags = state.combat;
+    actor->enemyFlags = state.enemy;
+    actor->scriptFlags = state.script;
+    actor->queuedInput = state.queued;
+    actor->alertHistory = state.history;
+    actor->recoveryFrames = state.recovery;
+    actor->behaviorPhase = state.phase;
+    actor->scriptIndex = state.route;
+    actor->commandIndex = state.command;
+    if (state.showWeapon) setAttachmentVisibility(&actor->lighting, 1, 0);
+    auto &actions = enemyResponses[actor->enemyId];
+    switch (choice) {
+    case 1: return actions.patrol(actor);
+    case 2: return actions.startSearch(actor);
+    case 3: return actions.watchTarget(actor);
+    case 4: return actions.searchArea(actor);
+    case 5: return actions.assessThreat(actor);
+    case 6: return actions.combat(actor);
+    case 7: return returnToRoutePoint(actor);
+    case 8: return investigateFallen(actor);
+    case 9: return investigateObject(actor);
+    case 10: return followEnemyTarget(actor);
+    case 11: return reactToItemEffect(actor);
+    case 12: return reactToLight(actor);
+    case 13: return playEnemyScript(actor);
+    default: return choice;
+    }
+}
+
+void updateEnemyInput(Actor *actor) { actor->buttons = chooseEnemyInput(actor); }
+void advanceEnemy(Actor *actor) { actor->buttons = Up; }
+void holdEnemy(Actor *actor) { actor->buttons = 0; }
+
+void chooseEnemyClashInput(Actor *actor) {
+    struct {
+        unsigned short phase, attempt, behavior, minimum, range;
+        short follow, frame, reserved;
+        int presses;
+        unsigned buttons;
+    } clash = {
+        (unsigned short)actor->phase, actor->clashAttempt, actor->behaviorPhase,
+        actor->type->clashMinPresses, actor->type->clashPressRange, actor->type->clashFollowFrame,
+        actor->lighting.frame, 0, actor->clash.presses, actor->buttons
+    };
+    request(HostEnemyClash, (unsigned)&clash);
+    actor->clashAttempt = clash.attempt;
+    actor->behaviorPhase = clash.behavior;
+    actor->clash.presses = clash.presses;
+    actor->buttons = clash.buttons;
+}

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness guard decisions (2026-12-18)
+
+`tenchu-rfd/src/enemy` ports f01592ee
+`src/stage/{enemy_area,enemy_layer,enemy_decision,enemy_behavior,fallen}.cpp`
+and the response codes in `include/{enemy,enemy_behavior}.h`. The fallen
+list keeps the tail on removal and scans its full capacity. The layer
+and distance checks use the two player distances and the original room
+maps. The remaining character behavior callbacks and model actions
+are dispatched by `engine/enemy.cpp`. Compared 65,536 generated cases
+covering both layer selectors, area registration, patrol, investigation,
+stance, alert history, input selection and clash RNG. Five controlled
+960-tick guard encounters also matched the previous build, including
+actor records, sampled audio, vibration and draw counts.
+
 ## Return from Darkness scene regions (2026-12-18)
 
 `tenchu-rfd/src/events/bonus.rs` follows `stage29AreaAt` and

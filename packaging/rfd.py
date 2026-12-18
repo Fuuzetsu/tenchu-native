@@ -166,6 +166,17 @@ instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, 
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
+knockback = Path("src/stage/knockback.cpp").read_text()
+instrument("stage/knockback",
+           (knockback[knockback.index("void beginKnockback("):knockback.index("void knockbackAction(")], ""))
+grab = Path("src/stage/grab_action.cpp").read_text()
+instrument("stage/grab_action", (grab[grab.index("void setKnockdownTime("):], ""))
+get_up = Path("src/stage/get_up_events.cpp").read_text()
+instrument("stage/get_up_events", (get_up[get_up.index("void recoverEnemyAlert("):], ""))
+hit = Path("src/stage/hit_animation.cpp").read_text()
+instrument("stage/hit_animation",
+           (hit[hit.index("void slowHitPair("):hit.index("void vibrateAttacker(")], ""),
+           (hit[hit.index("void countFlameHit("):hit.index("void playHitAnimation(")], ""))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
            (player_camera[player_camera.index("void lockPlayerView("):player_camera.index("unsigned short playerCameraFlags(")], ""))
@@ -590,6 +601,7 @@ excluded = {
     "stage/pickup_action.cpp",
     "stage/item_use.cpp",
     "stage/hook_action.cpp",
+    "stage/hook_hit.cpp",
     "stage/aimed_throw.cpp",
     "stage/projectile_actions.cpp",
     "stage/hook_pickup.cpp",

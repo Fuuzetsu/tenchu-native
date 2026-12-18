@@ -788,7 +788,13 @@ impl<S: ReadAt> Host<S> {
             op::ResetAim => crate::actors::player::view::reset(ram, a, b, c)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
-            op::ResetAction..=op::QueuedCommand | op::UseProjectile => {
+            op::HookVelocity..=op::RecoverAlert => {
+                crate::actors::player::hit::request(ram, op, args)?
+            }
+            op::ResetAction..=op::QueuedCommand
+            | op::UseProjectile
+            | op::HookedActor
+            | op::LandHooked => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

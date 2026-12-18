@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness hooked actors and hit reactions (2026-12-19)
+
+Ported f01592ee `src/stage/hook_hit.cpp`, knockback setup from
+`knockback.cpp`, recovery timers from `grab_action.cpp`, alert recovery
+from `get_up_events.cpp` and the flame counter, paired slowdown and
+attacker camera from `hit_animation.cpp`. The pulled actor uses the
+vector heading from `src/math/angles.cpp`. Only the initial vertical
+speed uses the shorter 50 Hz duration. Landing begins a second drop
+before the ordinary player or enemy knockdown.
+
 ## Return from Darkness aimed throw and hook actions (2026-12-19)
 
 Ported f01592ee `src/stage/hook_action.cpp`, `hook_action.inl`,

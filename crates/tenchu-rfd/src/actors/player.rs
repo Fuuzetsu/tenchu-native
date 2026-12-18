@@ -6,6 +6,7 @@ pub(crate) mod cover;
 mod crouch;
 mod direction;
 mod evade;
+pub(crate) mod hit;
 mod input;
 mod passage;
 mod projectile;
@@ -161,6 +162,8 @@ pub(crate) fn step<S>(
     }
     let success = success != 0;
     match service {
+        op::HookedActor => player.hooked(resume),
+        op::LandHooked => player.land_hook(resume),
         op::UseProjectile => player.projectile(resume, &host.tools),
         op::ResetAction => {
             player.reset()?;

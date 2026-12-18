@@ -28,6 +28,11 @@
 #include "civilian.h"
 #include "stage_ripple.h"
 #include "mission.h"
+#include "hook_hit.h"
+#include "hit_action.h"
+#include "knockback.h"
+#include "knockdown.h"
+#include "grab_action.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6], hookEvents[4];
@@ -108,10 +113,47 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 24: detachActor(actor); break;
         case 25: playActorVoice(actor, 12); break;
         case 29: drawAimMarker(1, 1, id); return 0;
+        case 30:
+            playActorVoice(actor, 8);
+            playHitEffects(actor, actor->impact.source, 0);
+            break;
+        case 31: shakeCamera(-1, 1, 0, &actor->lighting.position); return 0;
+        case 32: actor->impact.landing(actor); return 0;
+        case 33: playerKnockdown(actor); return 0;
+        case 34: enemyKnockdown(actor); return 0;
         default: fail("Invalid player motion", resume);
         }
     }
 }
+
+static_assert(__builtin_offsetof(Actor, impact) == 1744);
+static_assert(__builtin_offsetof(Actor, impact.landing) == 1800);
+static_assert(__builtin_offsetof(Actor, impact.getUpAnimation) == 1824);
+static_assert(__builtin_offsetof(Actor, flameHits) == 1414 && __builtin_offsetof(Actor, knockdownTime) == 1344);
+void hookedActorAction(Actor *actor) {
+    run(actor, HostHookedActor, (unsigned)landHookedActor, enemyMode);
+}
+void landHookedActor(Actor *actor) {
+    run(actor, HostLandHooked, (unsigned)moveHookedActor, (unsigned)thrownLandingEvents);
+}
+void setHookVelocity(Actor *actor) { request(HostHookVelocity, (unsigned)actor, gameFlags & Timing50Hz); }
+void moveHookedActor(Actor *actor) { request(HostHookPull, (unsigned)actor, gameFlags & Timing50Hz); }
+void beginKnockback(Actor *actor, ActorImpact *) {
+    request(HostKnockbackStart, (unsigned)actor, (unsigned)idleActor, enemyMode);
+}
+void setKnockdownTime(Actor *actor, int frames) {
+    request(HostKnockdownTime, (unsigned)actor, frames, gameFlags & Timing50Hz);
+}
+void countFlameHit(Actor *actor, CollisionBody *source) {
+    request(HostHitFlame, (unsigned)actor, (unsigned)source);
+}
+void slowHitPair(Actor *actor, CollisionBody *source) {
+    request(HostHitDelay, (unsigned)actor, (unsigned)source);
+}
+void startHitShot(Actor *actor, CollisionBody *source) {
+    request(HostHitShot, (unsigned)actor, (unsigned)source);
+}
+void recoverEnemyAlert(Actor *actor) { request(HostRecoverAlert, (unsigned)actor, enemyMode); }
 
 static_assert(__builtin_offsetof(Actor, itemMotion.aimTime) == 1796);
 static_assert(__builtin_offsetof(Actor, itemMotion.releaseFrame) == 1832);

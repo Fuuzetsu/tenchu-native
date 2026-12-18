@@ -117,6 +117,12 @@ excluded = {
     "system/poll_input.cpp",
     "system/shared_input.cpp",
     "system/input_codes.cpp",
+    # Rust owns the save payload and transfer tasks.
+    "save/progress.cpp",
+    "save/storage.cpp",
+    "save/auto_load.cpp",
+    "save/manual.cpp",
+    "save/warnings.cpp",
 }
 
 flags = [

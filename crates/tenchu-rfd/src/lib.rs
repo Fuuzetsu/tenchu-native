@@ -5,7 +5,9 @@ mod audio;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
-pub use files::{valid_save, verify};
+pub use files::verify;
+pub mod save;
+pub use save::valid_save;
 #[cfg(feature = "gpu")]
 pub mod gpu;
 mod graphics;
@@ -218,10 +220,10 @@ impl<S: ReadAt> Game<S> {
         self.host.exit
     }
     pub fn save(&self) -> Option<&[u8]> {
-        self.host.files.save()
+        self.host.save.bytes.as_deref()
     }
     pub fn take_save_change(&mut self) -> bool {
-        std::mem::take(&mut self.host.files.save_changed)
+        std::mem::take(&mut self.host.save.changed)
     }
 
     pub fn tick(&mut self, pads: [Option<Pad>; 4]) -> Result<()> {

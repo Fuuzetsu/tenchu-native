@@ -83,6 +83,7 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     pub files: Files<S>,
+    pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub audio: Audio,
     pub movies: Box<dyn Movies>,
@@ -97,7 +98,8 @@ impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
             input: Default::default(),
-            files: Files::open(disc, save)?,
+            files: Files::open(disc)?,
+            save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             audio: Audio::default(),
             movies,
@@ -115,7 +117,8 @@ impl<S: ReadAt> Host<S> {
             op::PollPad..=op::InputCodes => return self.input.request(ram, op, args),
             op::Tweaks..=op::Intersection => return self.tools.request(ram, op, args),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
-            op::FileSize..=op::Digest => return self.files.request(ram, op, args),
+            op::NewGame..=op::UpdateTransfer => return self.save.request(ram, op, args),
+            op::FileSize..=op::ClearCache => return self.files.request(ram, op, args),
             op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self

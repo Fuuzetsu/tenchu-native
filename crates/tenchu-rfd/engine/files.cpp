@@ -2,7 +2,7 @@
 #include "audio_sample.h"
 #include "file_queue.h"
 #include "media_archive.h"
-#include "save_storage.h"
+#include "file_api.h"
 
 const char *MediaDirectory::path() { return filename; }
 TextureIndex::~TextureIndex() {}
@@ -16,7 +16,6 @@ struct File {
 };
 File files[64];
 unsigned lastError;
-const char savePath[] = "U:\\Player&Option\\saved game.dat";
 
 File &handle(int id) {
     if (id <= 0 || id > 64 || !files[id - 1].path[0]) fail("Invalid file handle", id);
@@ -132,34 +131,3 @@ extern "C" int SetEvent(int) {
 }
 
 const char *filePath(int id) { return handle(id).path; }
-
-extern "C" {
-unsigned XCreateSaveGame(const char *, const unsigned short *, unsigned mode, unsigned,
-                         char *directory, unsigned capacity) {
-    if (mode == OpenExisting && request(HostFileSize, (unsigned)savePath) == ~0u) return 2;
-    if (capacity < sizeof("U:\\Player&Option")) return 1;
-    strcpy(directory, "U:\\Player&Option");
-    return 0;
-}
-unsigned XDeleteSaveGame(const char *, const unsigned short *) {
-    return !request(HostDelete, (unsigned)savePath);
-}
-int GetDiskFreeSpaceExA(const char *, unsigned long long *available,
-                        unsigned long long *total, unsigned long long *free) {
-    *available = *total = *free = 3 * 16384;
-    return 1;
-}
-
-// The portable save uses SHA-256 in place of a console-bound signature.
-// The original read/write routines digest the complete payload in one call.
-static unsigned char digest[32];
-unsigned XCalculateSignatureGetSize(unsigned) { return sizeof(digest); }
-int XCalculateSignatureBegin(unsigned) { return 1; }
-unsigned XCalculateSignatureUpdate(int, const void *data, unsigned size) {
-    return request(HostDigest, (unsigned)data, size, (unsigned)digest);
-}
-unsigned XCalculateSignatureEnd(int, void *out) {
-    if (out) memcpy(out, digest, sizeof(digest));
-    return 0;
-}
-}

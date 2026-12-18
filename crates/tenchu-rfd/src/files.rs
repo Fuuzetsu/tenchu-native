@@ -6,7 +6,6 @@ use tenchu_assets::{
     disc::{Disc, Entry},
 };
 
-const SAVE: &str = "u:/player&option/saved game.dat";
 const EXECUTABLE: &str = "e7a2909056a56f38f857d9abb23724a10ae377b7dc39de3522ecac9e8915faef";
 const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 
@@ -14,12 +13,11 @@ pub struct Files<S> {
     disc: Disc<S>,
     entries: HashMap<String, Entry>,
     cache: HashMap<String, Vec<u8>>,
-    pub save_changed: bool,
 }
 
 pub fn path(value: &str) -> Result<String> {
     let name = value.replace('\\', "/").to_ascii_lowercase();
-    if !matches!(name.as_bytes(), [b'd' | b'u' | b'z', b':', b'/', ..])
+    if !matches!(name.as_bytes(), [b'd' | b'z', b':', b'/', ..])
         || name.split('/').any(|part| matches!(part, "." | ".."))
     {
         return Err(format!("Invalid RFD media path {value:?}"));
@@ -48,27 +46,14 @@ pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
     Ok(())
 }
 
-pub fn valid_save(data: &[u8]) -> bool {
-    data.len() == 32 + 0x434 && data[..32] == Sha256::digest(&data[32..])[..]
-}
-
 impl<S: ReadAt> Files<S> {
-    pub fn open(disc: Disc<S>, save: Option<Vec<u8>>) -> Result<Self> {
+    pub fn open(disc: Disc<S>) -> Result<Self> {
         verify(&disc)?;
-        let mut files = Self {
+        Ok(Self {
             disc,
             entries: HashMap::new(),
             cache: HashMap::new(),
-            save_changed: false,
-        };
-        if let Some(data) = save {
-            files.cache.insert(SAVE.into(), data);
-        }
-        Ok(files)
-    }
-
-    pub fn save(&self) -> Option<&[u8]> {
-        self.cache.get(SAVE).map(Vec::as_slice)
+        })
     }
     pub fn cached(&self, name: &str) -> Result<&[u8]> {
         self.cache
@@ -107,11 +92,6 @@ impl<S: ReadAt> Files<S> {
         op: u32,
         [a, b, c, d]: [u32; 4],
     ) -> Result<u32> {
-        if op == op::Digest {
-            let digest = Sha256::digest(ram.bytes(a, b as usize)?);
-            ram.write(c, &digest)?;
-            return Ok(0);
-        }
         let name = path(&ram.string(a)?)?;
         let disc = name.starts_with("d:/");
         if op == op::FileSize {
@@ -139,10 +119,9 @@ impl<S: ReadAt> Files<S> {
             ram.write(c, &source[..len])?;
             return Ok(len as u32);
         }
-        if !name.starts_with("z:/") && name != SAVE {
+        if !name.starts_with("z:/") {
             return Err(format!("RFD write denied for {name}"));
         }
-        self.save_changed |= name == SAVE;
         match op {
             op::ClearCache => {
                 let prefix = name.strip_suffix("*.*").ok_or("Invalid RFD cache search")?;
@@ -157,12 +136,7 @@ impl<S: ReadAt> Files<S> {
                 } else {
                     b.checked_add(d).ok_or("RFD file overflow")?
                 } as usize;
-                if size
-                    > if name == SAVE {
-                        4096
-                    } else {
-                        128 * 1024 * 1024
-                    }
+                if size > 128 * 1024 * 1024
                     || self.cache.values().map(Vec::len).sum::<usize>() + size > CACHE_LIMIT
                 {
                     return Err(format!("Excessive RFD file size {name}"));

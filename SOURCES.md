@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness Rust progress and save tasks (2026-12-18)
+
+The payload layout, hero stock, ranks, skill flags and defaults in
+`tenchu-rfd/src/save.rs` follow `include/save.h` and `src/save/progress.cpp`
+in the supplied f01592ee tree. The 0x434 bytes exclude the 24-byte prefix
+used by the options menu. `storage.cpp` checks the digest after reading
+the payload and restores the previous voice setting only on success.
+The portable signature remains SHA-256. `save/transfer.rs` follows
+`auto_load.cpp`, `manual.cpp`, `warnings.cpp` and `message_draw.h`.
+Preserve switch fallthrough, the 60-tick reading and writing displays,
+shared versus assigned-pad confirmation, and the deletion on accepting
+the unreadable-file notice. The local slot always has room for one file.
+The desktop persists completed writes atomically. Account and dashboard
+flows are outside this offline save path. The remaining task scheduler
+and sprite renderer use the small adapter in `engine/save.cpp`.
+
 ## Return from Darkness Rust input (2026-12-18)
 
 The Rust controller readers in `crates/tenchu-rfd/src/input.rs` and

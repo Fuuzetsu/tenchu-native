@@ -1,6 +1,7 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
 pub(crate) mod commands;
+pub(crate) mod controls;
 pub(crate) mod cover;
 mod crouch;
 mod direction;

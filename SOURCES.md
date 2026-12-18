@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness player controls and recovery (2026-12-19)
+
+Ported the pad reads from f01592ee `src/stage/player_frame.cpp`,
+`player_pad.inl` and `passage.cpp`, the timers and command dispatch in
+`enemy_input.cpp`, and equipment drain in `equipment_action.cpp`.
+Manual camera latching precedes the item/trigger mask. A camera cut
+retains the old basis until the stick turns more than 45 degrees or
+its speed reaches zero. Passage input follows the camera yaw directly.
+Repeated B presses reset the cooldown without reopening the window.
+The playback adapter retains the original frame counters. The Xbox
+Live service remains offline.
+
 ## Return from Darkness input sequences (2026-12-19)
 
 Ported f01592ee `src/stage/actor_commands.cpp`, `command_actions.cpp`,

@@ -133,7 +133,19 @@ instrument("stage/enemy_init",
 item_use = Path("src/stage/item_use.cpp").read_text()
 instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
 passage = Path("src/stage/passage.cpp").read_text()
-instrument("stage/passage", (passage[passage.index("int choosePassageExit("):passage.index("void updatePassagePlayer(")], ""))
+instrument("stage/passage",
+           (passage[passage.index("int choosePassageExit("):passage.index("void updatePassagePlayer(")],
+            "bool readStagePad(Actor *, bool);\n"),
+           (passage[passage.index("    if (controlLocks"):passage.index("    zeroVector(&actor->movement)")],
+            "    readStagePad(actor, true);\n"))
+frame = Path("src/stage/player_frame.cpp").read_text()
+instrument("stage/player_frame",
+           (frame[frame.index("#define STICK_HEADING"):frame.index("void updateStagePlayer(")],
+            "bool readStagePad(Actor *, bool);\n"),
+           (frame[frame.index("    if (controlLocks"):frame.index("    switch (currentStage)")],
+            "    if (!readStagePad(actor, false)) return;\n"))
+equipment = Path("src/stage/equipment_action.cpp").read_text()
+instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
@@ -486,6 +498,7 @@ excluded = {
     "stage/wall_kick.cpp",
     "stage/actor_attack.cpp",
     "stage/actor_action.cpp",
+    "stage/enemy_input.cpp",
     "stage/player_input.cpp",
     "stage/command_actions.cpp",
     "stage/command_patterns.cpp",

@@ -684,6 +684,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
             op::StrideEvents => self.files.strides.bind(ram, a)?,
+            op::StagePad..=op::EquipmentDrain => {
+                return crate::actors::player::controls::step(ram, op, args);
+            }
             op::InitCommands => crate::actors::player::commands::reset(ram, a, b)?,
             op::CommandCamera => {
                 return Ok(crate::actors::player::commands::camera(ram, a)?.to_bits());

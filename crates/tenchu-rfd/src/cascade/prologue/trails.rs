@@ -35,17 +35,10 @@ impl Trails {
     // The recovered draw leaves its local point uninitialized. The reference
     // build reuses the beetle's preceding model translation on update and the
     // origin on redraw, then carries the transformed point through each ring.
-    pub(crate) fn begin(&mut self, ram: &Memory<'_>, tasks: &Tasks) -> Result<()> {
+    pub(crate) fn begin(&mut self, beetle: Option<Vec3>) {
         self.point = None;
-        self.previous = [0., 0., 0., 1.];
-        if !self.tasks.is_empty()
-            && let Some(actor) = tasks.at_priority(9350)
-            && ram.read::<[u8; 4]>(actor + 27)? == *b"Ani0"
-        {
-            let [x, y, z] = ram.read::<[f32; 3]>(actor + 0x238)?;
-            self.previous = [x, -y, z, 1.];
-        }
-        Ok(())
+        let p = beetle.unwrap_or_default();
+        self.previous = [p.x, -p.y, p.z, 1.];
     }
 
     pub(crate) fn request(

@@ -206,3 +206,39 @@ impl super::Stage {
             .map(|h| (h.point, h.index as u32))
     }
 }
+
+impl super::Stage {
+    pub(crate) fn model_floor(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        point: Vec3,
+        offset: f32,
+    ) -> (f32, Option<u32>) {
+        let query = Trace {
+            origin: point - Vec3::Y * offset,
+            delta: Vec3::new(0., 0. - point.y + 10., 0.),
+            mask: 0x20000,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            radius: 0.,
+            capacity: 0,
+        };
+        let hits = self.scene.trace(&query, &mut self.projection_w);
+        if let Some(hit) = hits.line {
+            return (hit.point[1], Some(hit.index as u32));
+        }
+        if hits.count != 0 {
+            return (0., None);
+        }
+        let height = terrain.height(point, false).0;
+        (
+            if height >= point.y && height <= 0. {
+                height
+            } else {
+                10.
+            },
+            None,
+        )
+    }
+}

@@ -108,6 +108,7 @@ pub struct Host<S> {
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
     actors: crate::actors::Actors,
+    animals: crate::animals::Animals,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
@@ -141,6 +142,7 @@ impl<S: ReadAt> Host<S> {
             files: Files::open(disc)?,
             collision: Default::default(),
             actors: Default::default(),
+            animals: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
@@ -169,7 +171,7 @@ impl<S: ReadAt> Host<S> {
         match op {
             op::InitTasks..=op::GameplaySuspended => {
                 if op == op::BeginTasks {
-                    self.trails.begin(ram, &self.tasks)?;
+                    self.trails.begin(self.animals.beetle());
                 }
                 return self.tasks.request(ram, &mut self.pool, op, args);
             }
@@ -187,6 +189,39 @@ impl<S: ReadAt> Host<S> {
                     &mut self.tasks,
                     &mut self.rng,
                     op,
+                    args,
+                );
+            }
+            op::ModelFloor => {
+                let p = glam::Vec3::from_array(ram.read(a)?);
+                let (y, index) = self
+                    .collision
+                    .model_floor(&self.terrain, p, f32::from_bits(b));
+                if let Some(index) = index {
+                    ram.write(c, bytemuck::bytes_of(&index))?;
+                }
+                return Ok(y.to_bits());
+            }
+            op::StartAnimals => {
+                return self.animals.start(
+                    ram,
+                    &mut self.tasks,
+                    &mut self.pool,
+                    &self.files.animals,
+                    args,
+                );
+            }
+            op::AnimalModel => return self.animals.model(a),
+            op::ReleaseAnimal => {
+                self.animals.release(a);
+                return Ok(0);
+            }
+            op::AnimalFrame => {
+                return self.animals.frame(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    &mut self.rng,
                     args,
                 );
             }

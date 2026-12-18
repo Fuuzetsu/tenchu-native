@@ -1,5 +1,29 @@
 # Source provenance
 
+## Return from Darkness animals and model floors (2026-12-18)
+
+`tenchu-assets/src/darkness/animals.rs` reads the model and clip selections
+and route programs for 12 spawns from the verified user executable. The
+addresses and layouts follow f01592ee `config/symbols.txt` and
+`src/stage/animal_paths.cpp`. Both stage 0 variants and stages 3, 5, 26
+and 28 use these tables.
+
+`tenchu-rfd/src/animals.rs` and `animals/{route,bridge}.rs` follow
+`src/stage/{stage_animals,animal_routes,animal_motion}.cpp`,
+`include/stage_animals.h` and `src/math/{vector,angles,distance,products}.cpp`.
+The cat selects the second stance but turns toward the first player at
+equal distances. The split-screen route test checks player one twice.
+Prologue footsteps now use the beetle's previous translation directly.
+`src/collision/trace.rs` follows `src/model/floor.cpp` for the closest
+BOH hit, scratch index, THIT fallback and the separate no-line result.
+`engine/animals.cpp` still connects model loading, clip advancement,
+sound and noise events and drawing to the recovered engine.
+
+Isolated comparisons with the recovered routines matched 98,304 updates
+including 15 cat alerts. Five mission fixtures matched 6,770 ticks of
+model poses, clip state, sound, actor state and draw counts. The prologue
+comparison matched another 4,376 ticks including its effect packets.
+
 ## Return from Darkness prologue spray and footsteps (2026-12-18)
 
 `tenchu-rfd/src/cascade/prologue/{spray,step,trails}.rs` follows f01592ee

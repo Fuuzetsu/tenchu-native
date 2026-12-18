@@ -144,3 +144,9 @@ int querySurface(const Vec4 *position, float margin, float *height, unsigned cha
     if (result) *material = result >> 8;
     return result & 0xff;
 }
+
+float modelFloorHeight(const Vec4 *point, float offset) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    return __builtin_bit_cast(float, request(HostModelFloor, (unsigned)point,
+        __builtin_bit_cast(unsigned, offset), (unsigned)&work->best[0].index));
+}

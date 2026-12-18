@@ -18,7 +18,7 @@ pub(crate) struct TexturedPacket {
     color: [[u32; 2]; 4],
     st: [[f32; 2]; 4],
     pub uv: [[i16; 2]; 4],
-    flags: u32,
+    pub(crate) flags: u32,
     texture: u32,
     reserved: [u32; 2],
 }

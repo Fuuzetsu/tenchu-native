@@ -2,6 +2,9 @@
 #include "stealth_gauge.h"
 #include "stage_hud.h"
 #include "hud_frames.h"
+#include "input.h"
+#include "body_list.h"
+#include "projection.h"
 #include "controller.h"
 #include "audio.h"
 #include "camera_control.h"
@@ -128,3 +131,50 @@ static void extra(Service service, ItemDisplay *display) {
 void drawExtraItems(ItemDisplay *display) { extra(HostExtraIcons, display); }
 void advanceExtraItems(ItemDisplay *display) { extra(HostAdvanceExtra, display); }
 void drawRecordedExtra(ItemDisplay *display) { extra(HostRecordedExtra, display); }
+
+static_assert(__builtin_offsetof(StageHud, cursorMoving) == 42 && __builtin_offsetof(StageHud, bag) == 64);
+static_assert(sizeof(ItemCursor) == 216 && __builtin_offsetof(ItemCursor, quad) == 56);
+void startItemDisplay(int player, void *owner) {
+    unsigned context[] = {(unsigned)updateItemDisplay, (unsigned)redrawItemDisplay,
+        (unsigned)updateItemCursor, (unsigned)redrawItemCursor, gameFlags & SplitScreen};
+    request(HostCreateItemDisplay, player, (unsigned)owner, (unsigned)playerBodies[player], (unsigned)context);
+}
+void redrawItemDisplay(void *task) {
+    if (showStageOverlay()) drawCarriedItems((ItemDisplay *)task);
+}
+static bool beginIcons(ItemDisplay *icons, bool playback) {
+    return request(HostBeginItemDisplay, (unsigned)icons, (unsigned)&repeatInterval[icons->player],
+                   (missionFlags & 1) || hideOverlay == 1, playback);
+}
+static void clickItem() { playChannelEffect(22, 1, 0x3fff, 0x3fff); }
+void updateItemDisplay(void *task) {
+    auto *icons = (ItemDisplay *)task;
+    if (!beginIcons(icons, false)) return;
+    updatePickupNotice(icons);
+    int i = icons->player;
+    unsigned options = (unsigned short)loadouts[i].quickItem | ((controlLocks & 1) << 16);
+    if (request(HostControlItems, (unsigned)task, (unsigned)playerActors[i], repeatButtons[i], options))
+        clickItem();
+    if (screenFadeAlpha < 128 && !(displayFlags & 0x40000)) {
+        drawCarriedItems(icons);
+        drawExtraItems(icons);
+    }
+}
+void replayItemDisplay(void *task) {
+    auto *icons = (ItemDisplay *)task;
+    if (!beginIcons(icons, true)) return;
+    int flash = 0;
+    playLoadout(task, &flash);
+    if (flash) drawRecordedPickup(icons);
+    if (screenFadeAlpha < 128) {
+        drawRecordedItems(icons);
+        drawRecordedExtra(icons);
+    }
+}
+static void cursor(void *task, unsigned mode) {
+    unsigned flags = (showStageOverlay() ? 1u : 0u) | (gameFlags & Timing50Hz ? 2u : 0u);
+    if (request(HostItemCursor, (unsigned)task, (unsigned)&projection, mode, flags)) clickItem();
+}
+void updateItemCursor(void *task) { cursor(task, 1); }
+void redrawItemCursor(void *task) { cursor(task, 0); }
+void replayItemCursor(void *task) { cursor(task, 2); }

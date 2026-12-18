@@ -565,6 +565,16 @@ impl<S: ReadAt> Host<S> {
             }
             op::CheckResponse => return self.check_response(ram, a, b),
             op::FallingActor => return crate::actors::pit::update(ram, args),
+            op::CreateItemDisplay => {
+                crate::items::controls::create(ram, &mut self.pool, &mut self.tasks, args)?
+            }
+            op::BeginItemDisplay => {
+                return crate::items::controls::begin(ram, self.tasks.gameplay_suspended(), args);
+            }
+            op::ControlItems => return crate::items::controls::control(ram, args),
+            op::ItemCursor => {
+                return crate::items::controls::cursor(ram, &mut self.graphics.queue, args);
+            }
             op::HudHealth..=op::RecordedExtra => {
                 let mut hud = crate::graphics::hud::Hud {
                     queue: &mut self.graphics.queue,

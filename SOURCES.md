@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness inventory selection (2026-12-19)
+
+Ported f01592ee `src/stage/item_display.cpp`, `item_controls.cpp`,
+`item_cursor.cpp` and `item_cursor.inl`. The cursor moves before the
+selection task. During a slide the Black button gets a separate delay
+while direction repeats remain active. The highlight retains the Xbox
+projection write, integer conversion before halving Y, and different
+rotation steps for the two timing modes.
+
 ## Return from Darkness inventory icons (2026-12-19)
 
 Ported f01592ee `src/stage/item_icons.cpp` and `item_tiles.cpp`. The

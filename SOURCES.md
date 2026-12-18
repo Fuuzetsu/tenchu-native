@@ -1,5 +1,29 @@
 # Source provenance
 
+## Return from Darkness archives and texture groups (2026-12-18)
+
+The packed stream decoder in `tenchu-assets/src/darkness/archive/packed.rs`
+follows the supplied f01592ee `src/system/archive.cpp`. The shared ConnectFile
+parser in `darkness/archive.rs` also handles the 6.01 texture dimensions.
+`darkness/texture.rs` reads 266 draw queue names from the user's XBE at
+0x454ee8, following `config/symbols.txt` for `draw/texture_names.cpp`.
+
+`tenchu-rfd/src/files/media.rs` and `textures.rs` follow
+`src/system/media_index.cpp`, `media_read.cpp`, `media_archive.cpp`,
+`texture_index.cpp`, `src/model/stage_archive.cpp`, `legacy_archive.cpp`
+and `src/draw/textures.cpp`. The live model, stage and audio loaders
+share the Rust queue. The graphics adapter still turns texture bindings
+into handles for the remaining renderer. The directory and staged read
+buffers retain their allocation order in the game resource pool.
+
+Decoded 213 distinct character and item selection, game over and
+result entries from the Japanese, English and French tables. All
+29,212,016 bytes matched a standalone build of the reference decoder.
+The seven disc fixtures matched 1,745 texture creations and releases,
+1,322 transfers and 14,938 ticks of task and allocation records.
+Compared streamed uploads with synchronous uploads for all 14 groups
+larger than the batch limit, including dimensions and slot reuse.
+
 ## Return from Darkness file transfers (2026-12-18)
 
 `tenchu-rfd/src/files/queue.rs` follows the supplied f01592ee

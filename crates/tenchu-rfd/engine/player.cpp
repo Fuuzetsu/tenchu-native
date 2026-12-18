@@ -4,18 +4,9 @@
 #include "save.h"
 #include "screen.h"
 
-extern MediaArchive *musicFiles;
-
-static int load(unsigned short id, bool loop) {
-    char path[64];
-    auto state = request(HostLoadSong, id, loop, (unsigned)path);
-    if (state == 2 && musicFiles->extractFile(path + 7, path, 0)) request(HostSongExtracted);
-    return state == 1;
-}
-
 int initMusic() { request(HostInitSongs); return 0; }
-int loadMusic(unsigned short id) { return load(id, false); }
-int loadLoopingMusic(unsigned short id) { return load(id, true); }
+int loadMusic(unsigned short id) { return request(HostLoadSong, id, false); }
+int loadLoopingMusic(unsigned short id) { return request(HostLoadSong, id, true); }
 int closeMusic() { return request(HostCloseSong); }
 int musicState() { return request(HostSongState); }
 int playMusic(unsigned short) { return request(HostPlaySong); }

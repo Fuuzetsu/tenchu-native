@@ -5,7 +5,7 @@ use super::{
     stream::{STORAGE, Track},
 };
 use crate::{
-    files::{self, Files},
+    files::{self, Container, Files},
     host::{Memory, op},
 };
 use std::collections::VecDeque;
@@ -187,9 +187,10 @@ impl Player {
     pub fn request(
         &mut self,
         files: &mut Files<impl ReadAt>,
+        pool: &mut crate::pool::Pool,
         ram: &mut Memory<'_>,
         op: u32,
-        [a, b, c, _]: [u32; 4],
+        [a, b, _, _]: [u32; 4],
     ) -> Result<u32> {
         match op {
             op::InitSongs => self.state = State::Idle,
@@ -202,10 +203,10 @@ impl Player {
                     Action::Wait => {}
                     Action::Ready => return Ok(1),
                     Action::Extract => {
-                        let path = files.music_path(self.track.unwrap());
-                        ram.write(c, path.as_bytes())?;
-                        ram.write(c + path.len() as u32, &[0])?;
-                        return Ok(2);
+                        let path = files.music_path(self.track.unwrap()).to_owned();
+                        if files.extract(ram, pool, Container::Music, &path[7..], &path)? {
+                            self.pending = Pending::Open;
+                        }
                     }
                     Action::Open => {
                         self.close();
@@ -223,7 +224,6 @@ impl Player {
                 }
                 return Ok(0);
             }
-            op::SongExtracted => self.pending = Pending::Open,
             op::CloseSong => {
                 if self.stream.is_some() {
                     self.close();

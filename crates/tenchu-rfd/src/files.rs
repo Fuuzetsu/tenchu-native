@@ -1,4 +1,8 @@
+mod media;
 mod queue;
+mod textures;
+
+pub(crate) use media::Container;
 
 use crate::host::Memory;
 use sha2::{Digest, Sha256};
@@ -14,6 +18,8 @@ const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 pub struct Files<S> {
     disc: Disc<S>,
     queue: queue::Queue,
+    archives: HashMap<Container, media::Archive>,
+    textures: textures::Cache,
     stages: Vec<darkness::collision::StageData>,
     pub regions: darkness::areas::Regions,
     pub events: darkness::events::Events,
@@ -75,6 +81,8 @@ impl<S: ReadAt> Files<S> {
         Ok(Self {
             disc,
             queue: Default::default(),
+            archives: HashMap::new(),
+            textures: textures::Cache::new(&exe)?,
             stages,
             regions: darkness::areas::Regions::read(&exe)?,
             events: darkness::events::Events::read(&exe)?,

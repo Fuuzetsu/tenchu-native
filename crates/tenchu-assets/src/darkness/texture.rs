@@ -1,5 +1,20 @@
 use crate::{Result, slice, u16_le, u32_le};
 
+/// The first matching basename selects one of the HUD draw queue slots.
+pub fn slot_names(exe: &[u8]) -> Result<Vec<String>> {
+    let start = super::data_offset(0x454ee8)?;
+    (0..266)
+        .map(|id| {
+            let pointer = u32_le(exe, start + 4 * id)?;
+            let bytes = super::xbox_address(exe, pointer as usize, 44)?;
+            if !bytes.contains(&0) {
+                return Err(format!("Invalid RFD draw queue name {id}"));
+            }
+            Ok(crate::text(bytes)?.to_ascii_lowercase())
+        })
+        .collect()
+}
+
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Image {
     pub size: [u32; 2],

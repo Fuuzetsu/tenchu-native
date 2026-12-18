@@ -58,6 +58,30 @@ impl Memory<'_> {
         Err(format!("Invalid RFD write {start:#x}..{end:#x}"))
     }
 
+    pub fn edit<T>(
+        &mut self,
+        address: u32,
+        len: u32,
+        edit: impl FnOnce(&mut [u8]) -> Result<T>,
+    ) -> Result<T> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let end = address.checked_add(len).ok_or("Invalid RFD buffer")?;
+            edit(
+                self.0
+                    .get_mut(address as usize..end as usize)
+                    .ok_or("Invalid RFD buffer")?,
+            )
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut bytes = self.bytes(address, len as usize)?.into_owned();
+            let result = edit(&mut bytes)?;
+            self.write(address, &bytes)?;
+            Ok(result)
+        }
+    }
+
     pub fn write(&mut self, address: u32, bytes: &[u8]) -> Result<()> {
         self.fill(address, bytes.len(), |dst| {
             dst.copy_from_slice(bytes);
@@ -228,6 +252,9 @@ impl<S: ReadAt> Host<S> {
                     .files
                     .request(ram, &mut self.pool, &mut self.tasks, op, args);
             }
+            op::OpenArchive..=op::FindTexture => {
+                return self.files.archive_command(ram, &mut self.pool, op, args);
+            }
             op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self
@@ -295,7 +322,9 @@ impl<S: ReadAt> Host<S> {
                     .bank_command(&mut self.pool, &mut self.files, ram, op, args);
             }
             op::InitSongs..=op::VolumeSetting | op::ListenerMode..=op::AudioTime => {
-                return self.audio.request(&mut self.files, ram, op, args);
+                return self
+                    .audio
+                    .request(&mut self.files, &mut self.pool, ram, op, args);
             }
             _ => return Err(format!("Invalid RFD host operation {op}")),
         }

@@ -2,7 +2,7 @@
 //! call to ready advances at most one step, including cache hits.
 use super::Audio;
 use crate::{
-    files::{self, Files},
+    files::{self, Container, Files},
     host::{Memory, op},
     pool::Pool,
 };
@@ -101,23 +101,27 @@ impl Bank {
     fn poll(
         &mut self,
         group: usize,
-        files: &Files<impl ReadAt>,
+        files: &mut Files<impl ReadAt>,
         ram: &mut Memory<'_>,
-        out: u32,
+        pool: &mut Pool,
     ) -> Result<u32> {
-        let write = |ram: &mut Memory<'_>, at: u32, s: &str| -> Result<()> {
-            if s.len() >= 64 {
-                return Err("RFD sample path too long".into());
-            }
-            ram.write(at, s.as_bytes())?;
-            ram.write(at + s.len() as u32, &[0])
+        let source = if self.japanese {
+            Container::Music
+        } else {
+            Container::Voices
         };
-        let source = u32::from(self.japanese) << 2;
         match self.step {
             Step::Extract => {
-                write(ram, out, &format!("{}.mls", self.path))?;
-                write(ram, out + 64, &self.cache)?;
-                Ok(2 | source)
+                if files.extract(
+                    ram,
+                    pool,
+                    source,
+                    &format!("{}.mls", self.path),
+                    &self.cache,
+                )? {
+                    self.step = Step::Preload;
+                }
+                Ok(0)
             }
             Step::Preload | Step::Map => {
                 let ext = if matches!(self.step, Step::Map) {
@@ -125,8 +129,12 @@ impl Bank {
                 } else {
                     "mlp"
                 };
-                write(ram, out, &format!("{}.{ext}", self.path))?;
-                Ok(3 | source)
+                if let Some((data, len)) =
+                    files.poll_entry(ram, pool, source, &format!("{}.{ext}", self.path))?
+                {
+                    return self.loaded(ram, data, len);
+                }
+                Ok(0)
             }
             Step::Open => {
                 self.data.stream = files.shared(&files::path(&self.cache)?)?.clone();
@@ -148,7 +156,6 @@ impl Bank {
 
     fn loaded(&mut self, ram: &Memory<'_>, address: u32, len: u32) -> Result<u32> {
         match self.step {
-            Step::Extract => self.step = Step::Preload,
             Step::Preload => {
                 self.resident = address;
                 self.data.resident = ram.bytes(address, len as usize)?.into_owned();
@@ -259,9 +266,8 @@ impl Audio {
             }
             op::PollBank => {
                 let (group, bank) = self.banks.pending(a)?;
-                return bank.poll(group, files, ram, b);
+                return bank.poll(group, files, ram, pool);
             }
-            op::BankLoaded => return self.banks.pending(a)?.1.loaded(ram, b, c),
             op::ClearBanks => {
                 files.clear_banks();
                 return Ok(0);

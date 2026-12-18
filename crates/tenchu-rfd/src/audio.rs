@@ -223,6 +223,7 @@ impl Audio {
     pub fn request(
         &mut self,
         files: &mut Files<impl ReadAt>,
+        pool: &mut crate::pool::Pool,
         ram: &mut Memory<'_>,
         op: u32,
         args: [u32; 4],
@@ -234,7 +235,7 @@ impl Audio {
                 if op == op::FadeMusic && b == 10 {
                     self.effects.fade_scene(now, a, c != 0);
                 }
-                return self.player.request(files, ram, op, args);
+                return self.player.request(files, pool, ram, op, args);
             }
             op::ListenerMode => self.listener.mode = a,
             op::ListenerDistance => self.listener.distance_only = a != 0,

@@ -46,8 +46,8 @@ impl Header {
 impl Tasks {
     fn init(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, idle: u32) -> Result<u32> {
         let size = size_of::<Header>() as u32;
-        let head = pool.task(ram, size)?;
-        let tail = pool.task(ram, size)?;
+        let head = pool.buffer(ram, size)?;
+        let tail = pool.buffer(ram, size)?;
         let mut first = Header::new(idle, i16::MIN, size, *b"HEAD");
         first.group = 0;
         first.next = tail;
@@ -89,7 +89,7 @@ impl Tasks {
             alternate,
             group,
         } = spec;
-        let id = pool.task(ram, size)?;
+        let id = pool.buffer(ram, size)?;
         let mut header = Header::new(callback, priority, size, label);
         header.alternate = alternate;
         header.group = group;

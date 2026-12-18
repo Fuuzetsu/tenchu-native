@@ -100,8 +100,8 @@ impl Pool {
         )
     }
 
-    pub fn task(&mut self, ram: &mut Memory<'_>, size: u32) -> Result<u32> {
-        let span = self.reserve(size).ok_or("RFD task pool exhausted")?;
+    pub fn buffer(&mut self, ram: &mut Memory<'_>, size: u32) -> Result<u32> {
+        let span = self.reserve(size).ok_or("RFD resource pool exhausted")?;
         self.zero(ram, span)?;
         Ok(self.address(span))
     }
@@ -127,18 +127,25 @@ impl Pool {
             return self.free(ram, handle);
         }
         let address = ram.read(handle)?;
-        let Some((_, old)) = self.lookup(address) else {
+        if self.lookup(address).is_none() {
             return self.allocate(ram, handle, size);
-        };
+        }
+        let dest = self.resize_buffer(ram, address, size)?;
+        ram.write(handle, &dest.to_le_bytes())
+    }
+
+    pub fn resize_buffer(&mut self, ram: &mut Memory<'_>, address: u32, size: u32) -> Result<u32> {
+        let (_, old) = self.lookup(address).ok_or("RFD resize of missing buffer")?;
         let Some(new) = self.reserve(size) else {
-            return self.free(ram, handle);
+            self.release(address);
+            return Ok(0);
         };
         let bytes = old.count.min(new.count) * self.unit;
         let dest = self.address(new);
         let data = ram.bytes(address, bytes as usize)?.into_owned();
         ram.write(dest, &data)?;
         self.release(address);
-        ram.write(handle, &dest.to_le_bytes())
+        Ok(dest)
     }
 
     pub(crate) fn request(

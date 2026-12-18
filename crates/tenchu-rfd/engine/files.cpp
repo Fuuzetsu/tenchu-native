@@ -1,12 +1,8 @@
 #include "host.h"
 #include "file_api.h"
 #include "file_queue.h"
-#include "media_archive.h"
 #include "resource.h"
 #include "task.h"
-
-const char *MediaDirectory::path() { return filename; }
-TextureIndex::~TextureIndex() {}
 
 FileQueue fileQueue;
 FileQueue::FileQueue() {}

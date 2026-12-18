@@ -35,7 +35,7 @@ enum State {
     Ready,
 }
 
-struct Transfer {
+pub(super) struct Transfer {
     name: String,
     offset: u32,
     data: u32,
@@ -53,7 +53,7 @@ fn resource_name(suffix: &str) -> Result<String> {
 }
 
 impl Transfer {
-    fn read(name: String, offset: u32, data: u32, size: u32) -> Self {
+    pub(super) fn read(name: String, offset: u32, data: u32, size: u32) -> Self {
         Self {
             name,
             offset,
@@ -62,6 +62,20 @@ impl Transfer {
             allocated: false,
             create: false,
             write: false,
+        }
+    }
+
+    pub(super) fn allocated(name: String, offset: u32, data: u32, size: u32) -> Self {
+        Self {
+            allocated: true,
+            ..Self::read(name, offset, data, size)
+        }
+    }
+
+    pub(super) fn write(name: String, offset: u32, data: u32, size: u32) -> Self {
+        Self {
+            write: true,
+            ..Self::read(name, offset, data, size)
         }
     }
 
@@ -173,7 +187,7 @@ impl<S: ReadAt> Files<S> {
         })
     }
 
-    fn enqueue(&mut self, ram: &mut Memory<'_>, job: Transfer) -> Result<u32> {
+    pub(super) fn enqueue(&mut self, ram: &mut Memory<'_>, job: Transfer) -> Result<u32> {
         let id = self.queue.occupied.trailing_ones();
         if id == 32 {
             return Err("RFD file queue full".into());
@@ -188,7 +202,7 @@ impl<S: ReadAt> Files<S> {
         Ok(id)
     }
 
-    fn poll(&mut self, ram: &mut Memory<'_>, id: u32) -> Result<u32> {
+    pub(super) fn poll(&mut self, ram: &mut Memory<'_>, id: u32) -> Result<u32> {
         let Some((head, size)) = self.queue.head else {
             return Ok(0);
         };

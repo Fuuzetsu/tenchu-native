@@ -1,6 +1,6 @@
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
-mod archive;
+pub mod archive;
 pub mod areas;
 pub mod characters;
 pub mod collision;

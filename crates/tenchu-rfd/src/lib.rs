@@ -1,6 +1,7 @@
 //! Return from Darkness simulation and platform-independent device state.
 //! One call to Game::tick runs the game's update and task list exactly once.
 
+mod actors;
 mod areas;
 mod audio;
 mod bodies;

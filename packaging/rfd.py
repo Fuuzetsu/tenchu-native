@@ -46,6 +46,7 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
+void resetActorLocks();
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
@@ -73,6 +74,8 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+instrument("stage/player_load", ("                eventBlockers = 0;\n                actorPauseCount = 0;",
+                                 "                resetActorLocks();"))
 instrument("stage/damage_credit", (
     "actor->health -= (randomUnit() * 0.3f + 0.7f) * damage;",
     """float loss = (randomUnit() * 0.3f + 0.7f) * damage;
@@ -233,6 +236,9 @@ excluded = {
     "save/manual.cpp",
     "save/warnings.cpp",
     "stage/skills.cpp",
+    "stage/actor_status.cpp",
+    "stage/actor_tasks.cpp",
+    "stage/event_transition.cpp",
     "stage/enemy_area.cpp",
     "stage/enemy_layer.cpp",
     "stage/enemy_decision.cpp",

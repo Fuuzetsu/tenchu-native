@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness actor status and scheduling (2026-12-18)
+
+`tenchu-rfd/src/actors` follows f01592ee
+`src/stage/{actor_status,actor_tasks,event_transition,player_load}.cpp`
+and `include/{stage,task}.h`. Rust owns actor serials, event and pause
+counts, the rotating death list, inversion timers, status arithmetic and
+eligibility decisions. The task adapters apply changes to the model,
+ramp, suspension and fade callbacks. Compared 65,536 status cases and
+65,536 screen-effect updates with the supplied code, including nested
+pauses, split screen, timer expiry and cancellation by action changes.
+
 ## Return from Darkness guard decisions (2026-12-18)
 
 `tenchu-rfd/src/enemy` ports f01592ee

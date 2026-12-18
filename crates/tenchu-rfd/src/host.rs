@@ -86,6 +86,7 @@ pub struct Host<S> {
     events: crate::events::Director,
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
+    actors: crate::actors::Actors,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
@@ -109,6 +110,7 @@ impl<S: ReadAt> Host<S> {
             events: Default::default(),
             files: Files::open(disc)?,
             collision: Default::default(),
+            actors: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
@@ -128,6 +130,7 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
             op::EnemyLayer..=op::FindFallen => return self.enemy(ram, op, args),
             op::EventStart..=op::DoorInside => {
                 return self.events.request(&self.files.events, ram, op, args);

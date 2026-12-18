@@ -655,6 +655,9 @@ impl<S: ReadAt> Host<S> {
             op::JointAction => {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }
+            op::OffsetHeading..=op::StickTurn => {
+                return crate::actors::target::request(ram, &self.bodies, op, args);
+            }
             op::StealthClass => return crate::actors::stealth::selection::class(ram, a, b),
             op::PrepareVictim => {
                 return crate::actors::stealth::attempt::prepare(

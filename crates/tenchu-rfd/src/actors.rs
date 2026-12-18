@@ -12,6 +12,7 @@ pub(crate) mod scene;
 pub(crate) mod stealth;
 mod strikes;
 pub(crate) use strikes::flags;
+pub(crate) mod target;
 mod tasks;
 
 #[derive(Default)]

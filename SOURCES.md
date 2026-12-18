@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness combat targeting (2026-12-19)
+
+Ported the roster scans and turn rules in f01592ee
+`src/stage/aim_turn.cpp`, `attack_target.cpp`, `get_up_target.cpp`,
+`lock_target.cpp` and `fall_attack.cpp`. Used `actor_hit.cpp`,
+`actor_attack.cpp`, `src/math/angles.cpp` and `include/stage.h`
+for the collision and model headings, attack turns and field layout.
+Lock-on prefers a front target and retains it at extra range.
+The first nearby prone actor decides the result. Recovery can lose a
+match to a later, farther candidate. The camera and attack turns retain
+their distinct handling of the final partial step. The adapter still
+hands off to stealth preparation and the wall kick action.
+
+Compared 288 target arrangements over three heroes and two timing
+modes, including contact, stick, attack and aim turns. Also compared
+the existing guard encounters and mission scenes.
+
 ## Return from Darkness appearances and props (2026-12-19)
 
 Ported the model setup, channel binding and cleanup from f01592ee

@@ -26,7 +26,7 @@ struct Setup {
     gauge: u32,
 }
 
-pub(super) fn equipment(ram: &Memory<'_>, actor: u32) -> Result<u16> {
+pub(in crate::actors) fn equipment(ram: &Memory<'_>, actor: u32) -> Result<u16> {
     let item = ram.read::<u32>(actor + 876)?;
     ram.read(item + 164)
 }

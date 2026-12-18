@@ -28,7 +28,7 @@ struct Impact {
     direction: [f32; 4],
 }
 
-pub(super) fn allows_cut(model: u16) -> bool {
+pub(crate) fn allows_cut(model: u16) -> bool {
     !matches!(model, 43 | 44 | 54)
 }
 

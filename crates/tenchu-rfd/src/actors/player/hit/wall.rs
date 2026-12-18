@@ -134,7 +134,7 @@ impl Player<'_, '_> {
         point[0] += inset * normal.x;
         point[2] += inset * normal.z;
         self.ram.write(
-            self.world + std::mem::offset_of!(Scene, wire) as u32,
+            self.world + std::mem::offset_of!(Scene, point) as u32,
             bytes_of(&point),
         )?;
         Ok(WIRE)

@@ -62,7 +62,7 @@ impl<const N: usize> Default for Roster<N> {
 }
 
 impl<const N: usize> Roster<N> {
-    fn register(&mut self, actor: u32) -> bool {
+    pub(crate) fn register(&mut self, actor: u32) -> bool {
         let Some(place) = self.actors.get_mut(self.count as usize) else {
             return false;
         };

@@ -39,6 +39,10 @@
 #include "timed_flash.h"
 #include "vanish.h"
 #include "defeat.h"
+#include "blood_effects.h"
+#include "stealth_gauge.h"
+#include "session_packet.h"
+#include "stage_items.h"
 #include "replay_effects.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
@@ -95,7 +99,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned stage, mission;
         int enemies, online;
         Reaction reaction;
-        Vec4 wire;
+        Vec4 point;
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
@@ -163,7 +167,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 47: startArrowFire(&actor->lighting, 3, 0); break;
         case 51: startTimedFlash(1, 1); return 0;
         case 52: shakeCamera(-1, 1, 0, &actor->lighting.position); break;
-        case 53: createWireEffect(&world.wire, &actor->contactNormal, &actor->lighting); return 0;
+        case 53: createWireEffect(&world.point, &actor->contactNormal, &actor->lighting); return 0;
         case 55: playHitEffects(actor, actor->impact.source, 1); break;
         case 56:
             updateAttackerEffect(actor, actor->impact.source);
@@ -176,6 +180,18 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createDeathAura(&actor->lighting);
             break;
         case 59: stepDefeat(actor); return 0;
+        case 60: lowerGauge(-1, 0); break;
+        case 61: startDeathEffect(&world.point); break;
+        case 62: spawnEquipment(actor->attachment, &world.point, world.args[0]); break;
+        case 63:
+            createVanish(&actor->lighting);
+            playActorSound(0xd89, actor);
+            break;
+        case 64: queueSessionSignal(world.args[0]); break;
+        case 65:
+            displayActorHealth(actor, nullptr, 0, actorEffect(actor) ? 1 : 0);
+            createDeathAura(&actor->lighting);
+            break;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -194,6 +210,13 @@ void playSimpleFlinch(Actor *actor) { run(actor, HostFlinchClip, 1); }
 void playFlinch(Actor *actor) { run(actor, HostFlinchClip); }
 void flinchAction(Actor *actor) { run(actor, HostFlinch); }
 static_assert(__builtin_offsetof(WorldItem, areaEffect.remaining) == 196);
+void stepDefeat(Actor *actor) {
+    NativeItemFactory factory;
+    run(actor, HostStepDefeat, (unsigned)&factory, (unsigned)playerActors, gameFlags & SplitScreen);
+}
+void stealthDefeatAction(Actor *actor) {
+    run(actor, HostStealthDefeat, (unsigned)&stageActors.activeEnemies);
+}
 void lethalHitAction(Actor *actor) {
     run(actor, HostLethalHit, (unsigned)playerStatus, (unsigned)&stageActors.activeEnemies, gameFlags & SplitScreen);
 }

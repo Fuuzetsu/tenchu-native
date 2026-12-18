@@ -7,7 +7,7 @@ const CUT: u32 = 55;
 const ATTACKER_FEEDBACK: u32 = 56;
 const HEALTH: u32 = 57;
 const AURA: u32 = 58;
-const STEP_DEFEAT: u32 = 59;
+pub(super) const STEP_DEFEAT: u32 = 59;
 
 impl Player<'_, '_> {
     fn choose_death(&mut self) -> Result<bool> {

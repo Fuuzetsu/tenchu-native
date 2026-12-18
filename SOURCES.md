@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness defeat and revival (2026-12-19)
+
+Ported f01592ee `src/stage/defeat.cpp`, including the stealth branch,
+fallen roster, post-drop delay, equipment selection, model fade and
+death tracking. The fall, inventory, revival and detached joint paths
+share their Rust implementations with other actions. Revival can
+replace the action during a single update before tracking resumes.
+
 ## Return from Darkness lethal hits and death event playback (2026-12-19)
 
 Ported f01592ee `src/stage/lethal_hit.cpp` and read the four command

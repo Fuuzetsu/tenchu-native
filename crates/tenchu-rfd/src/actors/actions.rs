@@ -63,6 +63,17 @@ pub(super) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<(
     Ok(())
 }
 
+pub(super) fn try_revival(ram: &mut Memory<'_>, actor: u32) -> Result<bool> {
+    if ram.read::<u8>(actor + 915)? > 1
+        || ram.read::<u32>(actor + 1228)? & 0x10000000 != 0
+        || !crate::items::take_item(ram, actor + 1840, 22)?
+    {
+        return Ok(false);
+    }
+    set(ram, actor, 78)?;
+    Ok(true)
+}
+
 pub(crate) fn start_item(ram: &mut Memory<'_>, actor: u32, code: i32) -> Result<u32> {
     const ACTION_CODE: u32 = 1360;
     const BLEND: u32 = 1810;

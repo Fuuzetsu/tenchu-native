@@ -238,6 +238,19 @@ impl Drops {
     }
 }
 
+pub(crate) fn defeated(
+    ram: &mut Memory<'_>,
+    rng: &mut Random,
+    actors: &mut Actors,
+    factory: &Factory,
+    actor: u32,
+) -> Result<bool> {
+    let mut drops = ram.read::<Drops>(actor + DROPS)?;
+    let done = drops.tick(ram, rng, actors, factory, actor)?;
+    ram.write(actor + DROPS, bytes_of(&drops))?;
+    Ok(done)
+}
+
 pub(crate) fn release(
     ram: &mut Memory<'_>,
     rng: &mut Random,
@@ -247,10 +260,7 @@ pub(crate) fn release(
 ) -> Result<u32> {
     let factory = ram.read::<Factory>(context)?;
     if service == op::DropInventory {
-        let mut drops = ram.read::<Drops>(id + DROPS)?;
-        let done = drops.tick(ram, rng, actors, &factory, id)?;
-        ram.write(id + DROPS, bytes_of(&drops))?;
-        return Ok(done.into());
+        return Ok(defeated(ram, rng, actors, &factory, id)?.into());
     }
     let mut lost = ram.read::<Lost>(id + HEADER)?;
     if end != 0 {

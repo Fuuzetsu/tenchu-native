@@ -177,18 +177,6 @@ struct Callbacks {
 }
 
 impl Movement<'_, '_> {
-    pub(super) fn try_revival(&mut self) -> Result<u32> {
-        let a = self.actor;
-        if self.ram.read::<u8>(a + 915)? > 1
-            || self.ram.read::<u32>(a + 1228)? & 0x10000000 != 0
-            || !items::take_item(self.ram, a + 1840, 22)?
-        {
-            return Ok(0);
-        }
-        actions::set(self.ram, a, 78)?;
-        Ok(1)
-    }
-
     fn choose_center(&mut self) -> Result<()> {
         let a = self.actor;
         let p = self.ram.read::<[f32; 4]>(a + CENTER)?;

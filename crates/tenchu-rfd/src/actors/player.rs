@@ -144,7 +144,7 @@ struct Scene {
     enemies: u32,
     online: u32,
     reaction: hit::Reaction,
-    wire: [f32; 4],
+    point: [f32; 4],
 }
 
 struct Player<'a, 'm> {
@@ -234,6 +234,8 @@ pub(crate) fn step<S>(
             Ok(0)
         }
         op::LethalHit => player.lethal_hit(resume),
+        op::StealthDefeat => player.stealth_defeat(resume),
+        op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)

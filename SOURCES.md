@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness co-op mist (2026-12-19)
+
+Ported f01592ee `src/stage/joint_effect.cpp`, `joint_effect_draw.cpp`,
+`joint_mist.inl` and `joint_overlay.inl`. The scheduled effect advances
+100 particles, including on its final update. Each viewport clips the
+first 50 by the four rotated corners. The separate full-width playback
+effect advances only 50. The game still runs offline.
+
+Compared both halves of the local split-screen overlay across the 24
+joint attack fixtures. All 8,266 updates matched the previous draw,
+random state and scene traces, including early skips. Tested seam
+contact and the transparent tick before a particle restarts.
+
 ## Return from Darkness co-op stealth attacks (2026-12-19)
 
 Ported f01592ee `src/stage/joint_selection.cpp`, `joint_scene.cpp`

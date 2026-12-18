@@ -124,3 +124,22 @@ static_assert(__builtin_offsetof(Actor, shotId) == 772);
 static_assert(__builtin_offsetof(Actor, original) == 1268);
 static_assert(__builtin_offsetof(Actor, actorIndex) == 1220);
 static_assert(sizeof(MissionStats) == 28 && __builtin_offsetof(MissionStats, jointStealthKills) == 24);
+
+extern int effectViewIndex;
+
+static void mist(void *data, bool update) {
+    EffectFrame frame;
+    bool active = !(stageSignals & EndStage) && stageActors.jointSceneActive;
+    if (request(HostJointMist, (unsigned)data, (unsigned)&frame, update, active))
+        effectViewIndex = 1;
+}
+
+void updatePlayerJointEffect(void *data) { mist(data, true); }
+void drawPlayerJointEffect(void *data) { mist(data, false); }
+
+void resetJointPlaybackMist() { request(HostJointMist); }
+void updateJointPlaybackMist() {
+    EffectFrame frame;
+    effectViewIndex = 1;
+    request(HostJointMist, 0, (unsigned)&frame);
+}

@@ -119,6 +119,7 @@ pub struct Host<S> {
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
     skills: crate::effects::skill::Skills,
+    joint_effects: crate::effects::joint::Overlays,
     cascades: crate::cascade::Cascades,
     trails: crate::cascade::Trails,
     pub flames: crate::flames::Flames,
@@ -159,6 +160,7 @@ impl<S: ReadAt> Host<S> {
             terrain: Default::default(),
             rivers: Default::default(),
             skills: Default::default(),
+            joint_effects: Default::default(),
             cascades: Default::default(),
             trails: Default::default(),
             flames: Default::default(),
@@ -194,6 +196,7 @@ impl<S: ReadAt> Host<S> {
             op::InitTasks..=op::GameplaySuspended => {
                 if op == op::InitTasks {
                     self.skills = Default::default();
+                    self.joint_effects = Default::default();
                 } else if op == op::BeginTasks {
                     self.trails.begin(self.animals.beetle());
                 }
@@ -610,9 +613,11 @@ impl<S: ReadAt> Host<S> {
                     &mut self.pool,
                     &mut self.tasks,
                     &self.files.rig,
+                    &mut self.joint_effects,
                     args,
                 );
             }
+            op::JointMist => return self.joint_effects.run(ram, &mut self.rng, args),
             op::JointAction => {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }

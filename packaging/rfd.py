@@ -463,6 +463,8 @@ excluded = {
     "stage/joint_selection.cpp",
     "stage/joint_scene.cpp",
     "stage/joint_actions.cpp",
+    "stage/joint_effect.cpp",
+    "stage/joint_effect_draw.cpp",
     "stage/actor_floor.cpp",
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",

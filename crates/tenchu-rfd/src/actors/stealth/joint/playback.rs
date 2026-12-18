@@ -152,6 +152,7 @@ impl Actors {
         pool: &mut Pool,
         tasks: &mut Tasks,
         rig: &Rig,
+        overlays: &mut crate::effects::joint::Overlays,
         [task, context, resume, _]: [u32; 4],
     ) -> Result<u32> {
         let world: World = ram.read(context)?;
@@ -187,6 +188,7 @@ impl Actors {
                     },
                 )?;
                 ram.write(effect + 32, bytes_of(&task))?;
+                overlays.start(effect);
                 sequence.phase = 4;
             }
             4 => {
@@ -278,6 +280,7 @@ mod tests {
         let mut tasks = Tasks::default();
         let mut pool = Pool::default();
         let rig = Rig::default();
+        let mut overlays = Default::default();
         let task = 128;
         let context = 384;
         let world = World {
@@ -299,10 +302,10 @@ mod tests {
             }),
         )?;
         let args = [task, context, 0, 0];
-        actors.joint_scene(&mut ram, &mut pool, &mut tasks, &rig, args)?;
+        actors.joint_scene(&mut ram, &mut pool, &mut tasks, &rig, &mut overlays, args)?;
         assert_eq!(ram.read::<[u32; 4]>(64)?, [0, 0, 0x80, 5]);
         assert_eq!(ram.read::<u16>(task + 10)?, 0x8000);
-        actors.joint_scene(&mut ram, &mut pool, &mut tasks, &rig, args)?;
+        actors.joint_scene(&mut ram, &mut pool, &mut tasks, &rig, &mut overlays, args)?;
         assert_eq!(ram.read::<[u32; 4]>(64)?, [0, 0, 0x80, 4]);
         assert_eq!(ram.read::<u16>(task + 10)?, 0);
         Ok(())

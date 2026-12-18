@@ -1,6 +1,7 @@
 //! World-space cards for the shared, depth-sorted effect queue.
 mod bridge;
 pub(crate) mod flare;
+pub(crate) mod joint;
 pub(crate) mod screen;
 pub(crate) mod skill;
 pub(crate) mod tag {

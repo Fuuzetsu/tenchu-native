@@ -77,6 +77,12 @@ impl View {
         self.words[start] = (self.words.len() - start) as u32;
     }
 
+    pub(super) fn ortho_texture(&mut self, tag: u32, texture: u32, tiles: [Tile; 4]) {
+        let first = self.screen_header(tag, 0., Some(texture));
+        self.words.extend_from_slice(cast_slice(&tiles));
+        self.words[first] = (self.words.len() - first) as u32;
+    }
+
     pub fn screen_texture(&mut self, depth: f32, texture: u32, quad: [Tile; 4]) {
         let start = self.screen_header(tag::QUAD_ADD, depth, Some(texture));
         self.words.extend_from_slice(cast_slice(&quad));

@@ -62,9 +62,7 @@ impl Light {
                 color: (u32::from(self.alpha) << 24) | rgb,
                 uv: [v.u, v.v],
             });
-            let first = view.screen_header(tag, 0., Some(texture(self.symbol)));
-            view.words.extend_from_slice(bytemuck::cast_slice(&tiles));
-            view.words[first] = (view.words.len() - first) as u32;
+            view.ortho_texture(tag, texture(self.symbol), tiles);
         }
     }
 }

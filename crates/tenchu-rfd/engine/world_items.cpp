@@ -5,6 +5,7 @@
 #include "item_actions.h"
 #include "screen.h"
 #include "settings.h"
+#include "results.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -109,4 +110,22 @@ void updateWorldItem(void *data) {
     item->action(item);
     item->postAction(item);
     request(HostFinishWorldItem, (unsigned)item, enemyLayerMap(), fallMap());
+}
+
+static_assert(__builtin_offsetof(Actor, contactType) == 138 && __builtin_offsetof(Actor, source) == 144);
+static_assert(__builtin_offsetof(WorldItem, contents) == 714 && __builtin_offsetof(WorldItem, variant) == 716);
+static_assert(__builtin_offsetof(WorldItem, quantity) == 716);
+int classifyItemContact(Actor *, CollisionBody *body) {
+    return request(HostClassifyItem, body->category);
+}
+int canPickUpItem(Actor *actor, WorldItem *item) {
+    return request(HostCanPickup, (unsigned)actor, (unsigned)item, gameFlags & SplitScreen);
+}
+int checkItemContact(Actor *actor) {
+    TaskCallback actions[] = {waitToReplaceItem, waitToTossBait, tossBaitAside};
+    return request(HostItemContact, (unsigned)actor, (unsigned)playerActors, gameFlags & SplitScreen,
+                   (unsigned)actions);
+}
+void collectWorldItem(Actor *actor, WorldItem *item) {
+    request(HostCollectWorldItem, (unsigned)actor, (unsigned)item, (unsigned)extraItems, (unsigned)missionStats);
 }

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness world item pickups (2026-12-19)
+
+Ported f01592ee `src/stage/item_pickup.cpp`, `item_collect.cpp`, reservation
+and discard from `item_settle.cpp` and funds from `enemy_init.cpp`. Keep
+grapple exclusions, Tesshu's solo substitution, separate bait responses
+and the guard reaction to the held object even for bundles. Collection
+checks for -1 on a full bag, where the original add routine returns 0.
+The same two bytes encode signed funds or an unsigned bundle quantity.
+
 ## Return from Darkness awareness symbols and sparks (2026-12-19)
 
 Ported f01592ee `src/stage/alert_display.cpp`, `alert_symbol.cpp`

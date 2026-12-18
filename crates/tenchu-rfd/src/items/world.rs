@@ -4,6 +4,9 @@ use bytemuck::bytes_of;
 use tenchu_assets::Result;
 
 pub(crate) const POSITION: u32 = 32;
+pub(super) const CATEGORY: u32 = 132;
+pub(super) const ACTIVE: u32 = 4;
+pub(super) const RESERVED: u32 = 32;
 pub(crate) const FLAGS: u32 = 160;
 pub(crate) const PHASE: u32 = 164;
 pub(crate) const MODE: u32 = 166;

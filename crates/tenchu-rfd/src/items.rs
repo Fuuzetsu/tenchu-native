@@ -15,12 +15,14 @@ pub(crate) use icons::controls;
 pub(crate) mod lifetime;
 pub(crate) mod manager;
 pub(crate) mod motion;
+pub(crate) mod pickup;
 pub(crate) mod rewards;
 mod room;
 mod stock;
 mod tables;
 pub(crate) mod world;
 
+const BAG: u32 = 1840;
 const BASE: i32 = 10000;
 const CAPACITY: usize = 7;
 const MAX_STACK: u8 = 25;

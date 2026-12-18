@@ -160,10 +160,6 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-pickup = Path("src/stage/item_pickup.cpp").read_text()
-instrument("stage/item_pickup",
-           (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
-
 item_shadow = Path("src/stage/item_shadow.cpp").read_text()
 instrument("stage/item_shadow",
            (item_shadow[item_shadow.index("void initItemShadow("):item_shadow.index("int itemShadowSpace(")], ""))
@@ -580,6 +576,8 @@ excluded = {
     "stage/alert_display.cpp",
     "stage/alert_symbol.cpp",
     "stage/alert_sparks.cpp",
+    "stage/item_pickup.cpp",
+    "stage/item_collect.cpp",
     "stage/item_icons.cpp",
     "stage/pickup_notice.cpp",
     "stage/item_display.cpp",

@@ -33,7 +33,7 @@ pub(super) fn handler(ram: &Memory<'_>, actor: u32, table: u32, index: u32) -> R
     ram.read(list.wrapping_add(index.wrapping_mul(4)))
 }
 
-pub(super) fn set(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
+pub(crate) fn set(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     let action = handler(ram, actor, 20, index)?;
     let previous = ram.read::<u32>(actor + 808)?;
     ram.write(actor + 780, bytes_of(&action))?;

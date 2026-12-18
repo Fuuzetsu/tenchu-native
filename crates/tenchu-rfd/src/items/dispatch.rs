@@ -1,6 +1,6 @@
 //! Enemy and player inventory have different spending rules. Both use
 //! the same action transitions and share the six successful starts per tick.
-use super::{BASE, read_bag};
+use super::{BAG, BASE, read_bag};
 use crate::{
     actors::start_item,
     campaign::Hero,
@@ -9,7 +9,6 @@ use crate::{
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
 
-const BAG: u32 = 1840;
 const STATE: u32 = 800;
 const STATUS: u32 = 914;
 const ENEMY_CODE: u32 = 934;

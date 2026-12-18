@@ -13,7 +13,7 @@ pub(crate) use bridge::request;
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 pub(crate) struct Stats {
     time: u32,
-    funds: u32,
+    pub(crate) funds: u32,
     stealth_kills: u16,
     kills: u16,
     innocents: u16,

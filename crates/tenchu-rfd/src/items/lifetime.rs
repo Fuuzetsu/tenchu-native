@@ -10,7 +10,6 @@ use crate::{
 use bytemuck::bytes_of;
 use tenchu_assets::{ReadAt, Result};
 
-const CATEGORY: u32 = 132;
 const CONTACT: u32 = 136;
 const SERIAL: u32 = 152;
 const RIPPLE: u32 = 167;
@@ -22,7 +21,6 @@ const ALTERNATE_INDEX: u32 = 716;
 const PART: u32 = 724;
 
 const SHARED_MODEL: u32 = 2;
-const ACTIVE: u32 = 4;
 const FALLEN: u32 = 16;
 const REGISTERED: u32 = 64;
 const NOTICEABLE: u32 = 128;

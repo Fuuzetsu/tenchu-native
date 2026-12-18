@@ -1,7 +1,7 @@
 //! The 64 stage slots stay linked while older effects and projectiles
 //! still refer to them. Allocation pushes at the front, updates walk
 //! from the back, and a released slot retains its previous link.
-use super::world::{FLAGS, OWNER, PHASE, RETIRE};
+use super::world::{FLAGS, OWNER, PHASE, RESERVED, RETIRE};
 use crate::{
     actors::flags,
     host::{Memory, op},
@@ -21,7 +21,6 @@ const RING: u32 = SLOTS + STRIDE * 64 + 336 * 16;
 const DELAYS: u32 = RING + 4 * 16;
 const SIZE: u32 = DELAYS + 16;
 const KEEP: u32 = 1;
-const RESERVED: u32 = 32;
 const TRACKED: u32 = 0x2000;
 const ALERT: u16 = 0x8000;
 const COMPOUND: u32 = 716;

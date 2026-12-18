@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness water regions (2026-12-18)
+
+Rust replaces f01592ee `src/stage/water_region.cpp`. The two shallows
+rectangles for stage 4 are read from `stage4Shallows` in the disc
+executable. Stage 28 retains the conditional height writes even when
+suppressing ripples. Compared status and height, including calls with
+no output location, at 864,000 points around the stage edges and
+terrain thresholds.
+
 ## Return from Darkness model channels (2026-12-18)
 
 Rust replaces f01592ee `src/model/{channels,bindings,materials}.cpp`

@@ -26,6 +26,9 @@ signed char stageArea(const Vec4 *point, signed char map) {
 int pointPlaneSide(const Vec4 *point, const Vec4 *origin, const Vec4 *normal) {
     return request(HostPlaneSide, (unsigned)point, (unsigned)origin, (unsigned)normal);
 }
+int waterRegion(const Vec4 *point, float *height) {
+    return request(HostWaterRegion, (unsigned)point, (unsigned)height, currentStage);
+}
 float terrainHeight(const Vec4 *point) {
     return __builtin_bit_cast(float, request(HostTerrainHeight, (unsigned)point));
 }

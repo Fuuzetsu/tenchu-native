@@ -589,6 +589,7 @@ impl<S: ReadAt> Host<S> {
                     .terrain
                     .region_query(&self.files.regions, ram, op, args);
             }
+            op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = a,
             op::RandomState => return Ok(self.rng.0),

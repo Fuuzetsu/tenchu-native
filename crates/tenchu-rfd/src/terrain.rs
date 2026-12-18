@@ -8,6 +8,7 @@ pub(crate) use area::Activity;
 mod bridge;
 mod contact;
 mod grid;
+mod water;
 
 #[derive(Default)]
 pub(crate) struct Terrain {

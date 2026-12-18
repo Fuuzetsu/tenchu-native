@@ -580,6 +580,7 @@ excluded = {
     "stage/event_triggers.cpp",
     "stage/events.cpp",
     "stage/door_zone.cpp",
+    "stage/water_region.cpp",
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",

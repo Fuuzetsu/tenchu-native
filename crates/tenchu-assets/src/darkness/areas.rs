@@ -5,6 +5,7 @@ use crate::{Result, u32_le};
 pub struct Regions {
     pub garden: [u32; 19],
     pub passages: [[f32; 6]; 2],
+    pub shallows: [[f32; 4]; 2],
 }
 
 impl Regions {
@@ -21,7 +22,16 @@ impl Regions {
         for (index, value) in passages.iter_mut().flatten().enumerate() {
             *value = float(executable, boxes + index * 4)?;
         }
-        Ok(Self { garden, passages })
+        let mut shallows = [[0.; 4]; 2];
+        let boxes = data_offset(0x479b78)?;
+        for (i, v) in shallows.iter_mut().flatten().enumerate() {
+            *v = float(executable, boxes + i * 4)?;
+        }
+        Ok(Self {
+            garden,
+            passages,
+            shallows,
+        })
     }
 }
 

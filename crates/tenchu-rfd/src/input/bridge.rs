@@ -15,6 +15,18 @@ impl Input {
                 self.shared.read(combined(&self.pads));
                 ram.write(a, bytemuck::bytes_of(&self.shared.frame))?;
             }
+            op::HitVibration => {
+                let owners = ram.read::<[u32; 2]>(b)?;
+                for (i, enabled) in [c, d].into_iter().enumerate() {
+                    if enabled != 0 && owners[i] == a {
+                        self.players[i].vibration = Vibration {
+                            pulse: Pulse::Hit,
+                            start: Some(100),
+                            remaining: 18,
+                        };
+                    }
+                }
+            }
             op::InputCodes => return Ok(self.codes.check(a, b, ram.read(c)?)),
             _ => {
                 let player = self

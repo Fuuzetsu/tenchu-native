@@ -13,7 +13,7 @@ const TARGET: u32 = 1268;
 const DEATH_VOICE: u32 = 25;
 
 impl Player<'_, '_> {
-    fn restore_heading(&mut self) -> Result<()> {
+    pub(super) fn restore_heading(&mut self) -> Result<()> {
         if self.has(FLAGS, FLIPPED)? {
             target::rotate(self.ram, self.actor, PI)?;
             self.change(FLAGS, FLIPPED, 0)?;

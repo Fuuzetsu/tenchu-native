@@ -34,6 +34,7 @@
 #include "knockdown.h"
 #include "grab_action.h"
 #include "item_loss.h"
+#include "equipment.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6], hookEvents[4];
@@ -60,7 +61,14 @@ void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
 }
 
-static int run(Actor *actor, Service service, unsigned argument = 0, unsigned mask = 0, unsigned blend = 0) {
+struct Reaction {
+    CollisionBody *source;
+    int clip, voice, joint, blend;
+    unsigned next;
+};
+
+static int run(Actor *actor, Service service, unsigned argument = 0, unsigned mask = 0,
+               unsigned blend = 0, Reaction reaction = {}) {
     unsigned id = actor->playerIndex;
     struct {
         ModelResource *resources;
@@ -73,19 +81,20 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         ActorFrameEvent *events[32], *pending;
         ApiMatrix *basis;
         float approach;
-        unsigned aligned, args[4];
+        unsigned aligned, args[3];
         ModelAttachment *cloth;
         unsigned *effects;
         unsigned stage, mission;
-        int enemies;
+        int enemies, online;
+        Reaction reaction;
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
             id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
-            (unsigned)currentStage, missionFlags, enemyMode};
+            (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 228);
+    static_assert(sizeof(world) == 252);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -131,12 +140,17 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 31: shakeCamera(-1, 1, 0, &actor->lighting.position); return 0;
         case 32: actor->impact.landing(actor); return 0;
-        case 33: case 34:
-            playHitAnimation(actor, actor->impact.source, world.args[0], world.args[1], world.args[2], world.args[3]);
-            break;
         case 35: vibrateAttacker(actor->impact.source); break;
         case 37: tryLoseItems(actor); break;
         case 38: tryLoseItems(actor); return 0;
+        case 39: applyTimedEffect(actor, 20, 0, 2, actor->lastAttacker); break;
+        case 40: displayActorHealth(actor, actor->lastAttacker, 1, actorEffect(actor) ? 1 : 0); break;
+        case 41: recordNoise(&actor->stagePosition, 6250000); break;
+        case 42:
+            if (world.reaction.voice >= 0) playActorVoice(actor, world.reaction.voice);
+            playHitEffects(actor, world.reaction.source, world.reaction.joint);
+            break;
+        case 43: updateAttackerEffect(actor, world.reaction.source); break;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -146,6 +160,14 @@ static_assert(__builtin_offsetof(Actor, impact) == 1744);
 static_assert(__builtin_offsetof(Actor, impact.landing) == 1800);
 static_assert(__builtin_offsetof(Actor, impact.getUpAnimation) == 1824);
 static_assert(__builtin_offsetof(Actor, flameHits) == 1414 && __builtin_offsetof(Actor, knockdownTime) == 1344);
+void playHitAnimation(Actor *actor, CollisionBody *source, int clip, int voice, int joint, int blend) {
+    run(actor, HostHitAnimation, 0, 0, 0, {source, clip, voice, joint, blend, 0});
+}
+void beginStandingHit(Actor *actor) { run(actor, HostStandingHit); }
+void beginFallingHit(Actor *actor) { run(actor, HostFallingHit); }
+void playSimpleFlinch(Actor *actor) { run(actor, HostFlinchClip, 1); }
+void playFlinch(Actor *actor) { run(actor, HostFlinchClip); }
+void flinchAction(Actor *actor) { run(actor, HostFlinch); }
 int canUseUkemi(Actor *actor) { return run(actor, HostCanUkemi); }
 int canRollFromFall(Actor *actor) { return run(actor, HostCanUkemi, 1); }
 int tryUkemi(Actor *actor) { return run(actor, HostTryUkemi); }

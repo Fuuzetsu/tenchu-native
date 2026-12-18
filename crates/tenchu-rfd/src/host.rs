@@ -794,7 +794,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile
-            | op::HookedActor..=op::Ukemi => {
+            | op::HookedActor..=op::Flinch => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

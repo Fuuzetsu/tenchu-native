@@ -4,7 +4,6 @@ use super::*;
 
 const HEAVY: u32 = 33;
 const RISING: u32 = 34;
-const VIBRATE: u32 = 35;
 
 #[repr(C)]
 #[derive(Copy, Clone, Zeroable, Pod)]
@@ -59,11 +58,7 @@ impl Player<'_, '_> {
         } else {
             1
         };
-        self.ram.write(
-            self.world + std::mem::offset_of!(Scene, args) as u32,
-            bytes_of(&[clip, voice as u32, joint, blend]),
-        )?;
-        Ok(kind)
+        self.react(kind, clip, voice, joint, blend)
     }
 
     fn launch_heavy(&mut self, source: u32, reactions: Reactions) -> Result<u32> {

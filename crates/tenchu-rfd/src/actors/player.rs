@@ -129,12 +129,14 @@ struct Scene {
     projection: u32,
     approach: f32,
     aligned: u32,
-    args: [u32; 4],
+    args: [u32; 3],
     cloth: u32,
     effects: u32,
     stage: u32,
     mission: u32,
     enemies: u32,
+    online: u32,
+    reaction: hit::Reaction,
 }
 
 struct Player<'a, 'm> {
@@ -176,6 +178,15 @@ pub(crate) fn step<S>(
     if service == op::Crawl {
         return player.passage(resume, success);
     }
+    let resume = if hit::in_reaction(resume) {
+        let next = player.resume_hit(resume)?;
+        if next == 0 || hit::in_reaction(next) {
+            return Ok(next);
+        }
+        next
+    } else {
+        resume
+    };
     let success = success != 0;
     match service {
         op::HookedActor => player.hooked(resume),
@@ -185,6 +196,13 @@ pub(crate) fn step<S>(
         op::CanUkemi | op::TryUkemi => Ok(player
             .ukemi_input(scene.args[0] != 0, service == op::TryUkemi)?
             .into()),
+        op::HitAnimation => player.resume_hit(0),
+        op::StandingHit | op::FallingHit => {
+            player.begin_hit(service == op::FallingHit)?;
+            Ok(0)
+        }
+        op::FlinchClip => player.flinch_clip(scene.args[0] != 0, 0),
+        op::Flinch => player.flinch(resume),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
@@ -231,8 +249,7 @@ pub(crate) fn step<S>(
         op::DirectionCommand => player.directions(&files.commands),
         op::QueuedCommand => Ok(u32::from(player.combo(scene.args[0])?)),
         op::HeldStep => {
-            let [clip, button, blend, _] = scene.args;
-            player.held_direction([clip, button, blend])?;
+            player.held_direction(scene.args)?;
             Ok(0)
         }
         _ => unreachable!(),

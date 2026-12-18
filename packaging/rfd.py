@@ -123,7 +123,6 @@ path.write_text(text.replace(original, """enum class Pulse {
 void vibrate(Pulse source, int player,"""))
 
 for file, tags in {
-    "hit_animation.cpp": ["Hit"],
     "bs02_capture.cpp": ["Grab"],
     "bs02_grab.cpp": ["Slam", "Grab"],
     "bs03_throw.inl": ["Slam"],
@@ -171,10 +170,6 @@ instrument("stage/grab_action", (grab[grab.index("void setKnockdownTime("):], ""
 attention = Path("src/stage/enemy_attention.cpp").read_text()
 instrument("stage/enemy_attention",
            (attention[attention.index("void turnTowardTarget("):attention.index("void aimAtTarget(")], ""))
-hit = Path("src/stage/hit_animation.cpp").read_text()
-instrument("stage/hit_animation",
-           (hit[hit.index("void slowHitPair("):hit.index("void vibrateAttacker(")], ""),
-           (hit[hit.index("void countFlameHit("):hit.index("void playHitAnimation(")], ""))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
            (player_camera[player_camera.index("void lockPlayerView("):player_camera.index("unsigned short playerCameraFlags(")], ""))
@@ -606,6 +601,9 @@ excluded = {
     "stage/ukemi.cpp",
     "stage/caltrop_group.cpp",
     "stage/item_loss.cpp",
+    "stage/flinch.cpp",
+    "stage/hit_setup.cpp",
+    "stage/hit_animation.cpp",
     "stage/defeat_drops.cpp",
     "stage/get_up_events.cpp",
     "stage/enemy_knockdown.cpp",

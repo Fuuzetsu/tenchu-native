@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness standing and falling hit setup and flinches (2026-12-19)
+
+Ported f01592ee `src/stage/hit_setup.cpp`, `flinch.cpp` and the rest of
+`hit_animation.cpp`. Each clip applies timed effects before playback,
+then health and noise, voice, hit effects, expression channels and the
+attacker camera. Attacker feedback follows the active player slots and
+vibration settings. Actor class, strike height and flags determine the
+flinch and whether it can be interrupted.
+
 ## Return from Darkness lost items and defeat drops (2026-12-19)
 
 Ported f01592ee `src/stage/item_loss.cpp` and `defeat_drops.cpp`.

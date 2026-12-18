@@ -1,4 +1,7 @@
 //! Impact setup, airborne reactions, landing and recovery.
+mod flinch;
+mod reaction;
+pub(super) use reaction::{Reaction, in_reaction};
 mod knockback;
 mod knockdown;
 mod landing;
@@ -35,6 +38,7 @@ const ANCHORED: u32 = 0x10;
 const IN_EVENT: u32 = 0x2000;
 const LANDED: u32 = 0x20000;
 const DESCENDING: u32 = 0x40000;
+const VIBRATE: u32 = 35;
 const HIT_EFFECTS: u32 = 30;
 const SHAKE: u32 = 31;
 const LAND: u32 = 32;
@@ -75,6 +79,16 @@ fn idle(ram: &mut Memory<'_>, a: u32, callback: u32) -> Result<()> {
     ram.write(a + 784, bytes_of(&callback))
 }
 
+fn end_attack(ram: &mut Memory<'_>, a: u32) -> Result<()> {
+    if ram.read::<u32>(a + COMBAT)? & 0x8000 != 0 {
+        if ram.read::<u16>(a + MODEL + 216)? != 15 {
+            strikes::visibility(ram, a + MODEL, true, false)?;
+        }
+        strikes::end(ram, a)?;
+    }
+    Ok(())
+}
+
 fn begin(ram: &mut Memory<'_>, a: u32, callback: u32, mode: u32) -> Result<()> {
     actions::behavior(ram, a, 6)?;
     ram.write(a + CAMERA, &[0; 4])?;
@@ -83,12 +97,7 @@ fn begin(ram: &mut Memory<'_>, a: u32, callback: u32, mode: u32) -> Result<()> {
         actions::release(ram, a, false)?;
     }
     flags(ram, a + FLAGS, 0x21f1f40, 0x20b0)?;
-    if ram.read::<u32>(a + COMBAT)? & 0x8000 != 0 {
-        if ram.read::<u16>(a + MODEL + 216)? != 15 {
-            strikes::visibility(ram, a + MODEL, true, false)?;
-        }
-        strikes::end(ram, a)?;
-    }
+    end_attack(ram, a)?;
     flags(ram, a + MOTION, 0, 1)?;
     idle(ram, a, callback)?;
     recover(ram, a, mode)?;

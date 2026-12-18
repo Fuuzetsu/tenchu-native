@@ -18,6 +18,7 @@ mod water;
 pub(crate) struct Terrain {
     selector: Option<u8>,
     alternate: bool,
+    support_material: u8,
     areas: [Option<Area>; 16],
     maps: [Option<Ground>; 8],
 }
@@ -51,6 +52,25 @@ impl Terrain {
     fn cell(&self, point: Vec3) -> Option<Cell<'_>> {
         let map = self.map(point)?;
         Cell::new(map, point, indices(map, point))
+    }
+
+    // Follow, climb and landing reuse one material byte. An out-of-grid
+    // probe returns height 1 without overwriting the previous sample.
+    pub(crate) fn actor_contact(&mut self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>, u8) {
+        let (height, normal, material) = self.contact_at(point, spacing);
+        if let Some(value) = material {
+            self.support_material = value;
+        }
+        (height, normal, self.support_material)
+    }
+
+    fn contact_at(&self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>, Option<u8>) {
+        let Some(cell) = self.cell(point) else {
+            return (1., None, None);
+        };
+        let material = cell.map.materials[cell.third() + 1];
+        let (height, normal) = cell.contact(point, spacing);
+        (height, normal, Some(material))
     }
 
     pub(crate) fn normal_at(&self, p: Vec3) -> Vec3 {
@@ -214,6 +234,17 @@ mod tests {
         terrain.alternate = true;
         terrain.maps[3].as_mut().unwrap().heights[2] = 110.;
         assert_eq!(terrain.height(point, true), (110., None));
+    }
+
+    #[test]
+    fn missing_ground_preserves_the_last_actor_material() {
+        let mut terrain = terrain([10.; 4]);
+        assert_eq!(
+            terrain.actor_contact(Vec3::new(75., 0., -75.), 50.),
+            (10., None, 8)
+        );
+        assert_eq!(terrain.actor_contact(Vec3::ZERO, 50.), (1., None, 8));
+        assert_eq!(terrain.contact_at(Vec3::ZERO, 50.), (1., None, None));
     }
 
     #[test]

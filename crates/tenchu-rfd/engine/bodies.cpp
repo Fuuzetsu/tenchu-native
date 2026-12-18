@@ -153,6 +153,23 @@ int pushFromTerrain(Actor *actor, TerrainWallWork *) {
                    __builtin_bit_cast(unsigned, heightMapSpacing));
 }
 
+static_assert(__builtin_offsetof(Actor, groundContact) == 1424);
+static_assert(__builtin_offsetof(Actor, groundContact.face.flags) == 1648);
+static_assert(__builtin_offsetof(Actor, viewType) == 910);
+static_assert(__builtin_offsetof(Actor, surface) == 912);
+
+static unsigned groundCheck(Service operation, Actor *actor) {
+    struct {
+        int *index;
+        float spacing;
+        unsigned pal;
+    } check{&((CollisionWork *)spriteBuffer)->best[0].index, heightMapSpacing, gameFlags & Timing50Hz};
+    return request(operation, (unsigned)actor, (unsigned)&check, currentStage);
+}
+void followGround(Actor *actor) { groundCheck(HostFollowGround, actor); }
+void correctClimbHeight(Actor *actor) { groundCheck(HostClimbHeight, actor); }
+int checkActorLanding(Actor *actor) { return groundCheck(HostCheckLanding, actor); }
+
 void moveOnTerrain(Actor *actor) {
     struct {
         Vec4 start;

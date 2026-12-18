@@ -17,7 +17,32 @@ enum Barrier<'a> {
     Ceiling,
 }
 
+pub(crate) struct FloorHit {
+    pub point: Vec3,
+    pub distance: f32,
+    pub flags: u32,
+}
+
 impl Stage {
+    pub(crate) fn ground_contact(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        index: u32,
+        distance: f32,
+        record: u32,
+    ) -> Result<Option<FloorHit>> {
+        let origin = xyz(ram.read(actor + 32)?);
+        let mask = if record == 0 { 0x20000 } else { 0x20080 };
+        let hits = self.vertical_mask(origin, distance, ram.read(actor + 64)?, true, mask);
+        hits.store(ram, record, index, true)?;
+        Ok(hits.line.map(|hit| FloorHit {
+            point: xyz(hit.point),
+            distance: hit.distance,
+            flags: hit.triangle.flags(),
+        }))
+    }
+
     pub(crate) fn platform(
         &mut self,
         ram: &mut Memory<'_>,

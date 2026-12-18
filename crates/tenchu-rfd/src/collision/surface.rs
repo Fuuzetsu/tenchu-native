@@ -13,6 +13,10 @@ use crate::{
 use bytemuck::bytes_of;
 use tenchu_assets::{ReadAt, Result, darkness::collision::StageData};
 
+pub(crate) fn surface_view(material: u8) -> u16 {
+    if material >= 13 { 0 } else { 3 }
+}
+
 impl Stage {
     pub(crate) fn actor_sight(
         &mut self,
@@ -105,7 +109,7 @@ impl Stage {
         match op {
             op::StageMaterial => Ok(files.stage(a)?.material(b as u8).into()),
             op::SurfaceFlags => Ok(player_flags(a, b, c, d)),
-            op::SurfaceView => Ok(if a >= 13 { 0 } else { 3 }),
+            op::SurfaceView => Ok(surface_view(a as u8).into()),
             op::QuerySurface => {
                 let (height, hit) = self.surface(
                     terrain,

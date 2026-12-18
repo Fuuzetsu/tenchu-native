@@ -52,14 +52,12 @@ impl Terrain {
             op::TerrainContact => {
                 let point = xyz(ram, a)?;
                 let [steep, mat] = ram.read::<[u32; 2]>(c)?;
-                let Some(cell) = self.cell(point) else {
-                    ram.write(steep, bytes_of(&0u32))?;
-                    return Ok(1.0_f32.to_bits());
-                };
-                if mat != 0 {
-                    ram.write(mat, &[cell.map.materials[cell.third() + 1]])?;
+                let (height, normal, material) = self.contact_at(point, f32::from_bits(d));
+                if let Some(value) = material
+                    && mat != 0
+                {
+                    ram.write(mat, &[value])?;
                 }
-                let (height, normal) = cell.contact(point, f32::from_bits(d));
                 ram.write(steep, bytes_of(&u32::from(normal.is_some())))?;
                 if let Some(normal) = normal {
                     ram.write(b, bytes_of(&normal.extend(0.).to_array()))?;

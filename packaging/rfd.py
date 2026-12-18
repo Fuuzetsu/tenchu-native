@@ -481,6 +481,7 @@ excluded = {
     "stage/actor_position.cpp",
     "stage/actor_movement.cpp",
     "stage/actor_pair_motion.cpp",
+    "stage/actor_ground.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",
     "stage/fall_motion.cpp",

@@ -739,6 +739,16 @@ impl<S: ReadAt> Host<S> {
                 .step(op, args);
             }
             op::TerrainPush => return Ok(self.terrain.push(ram, a, b, f32::from_bits(c))?.0),
+            op::FollowGround..=op::CheckLanding => {
+                return crate::actors::movement::ground::step(
+                    ram,
+                    &mut self.collision,
+                    &mut self.terrain,
+                    self.files.stage(c)?,
+                    op,
+                    args,
+                );
+            }
             op::TerrainMove => {
                 return crate::actors::movement::step(
                     ram,

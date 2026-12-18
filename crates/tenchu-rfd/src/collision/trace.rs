@@ -243,10 +243,21 @@ impl super::Stage {
         radius: f32,
         strict: bool,
     ) -> Contacts<'_> {
+        self.vertical_mask(origin, dy, radius, strict, 0x20000)
+    }
+
+    pub(super) fn vertical_mask(
+        &mut self,
+        origin: Vec3,
+        dy: f32,
+        radius: f32,
+        strict: bool,
+        mask: u32,
+    ) -> Contacts<'_> {
         let query = Trace {
             origin,
             delta: Vec3::new(0., dy, 0.),
-            mask: 0x20000,
+            mask,
             exclude: 0,
             mode: Search::Both,
             strict,

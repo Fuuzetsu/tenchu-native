@@ -20,6 +20,7 @@ const PARTNER: u32 = 1180;
 const RETAIN: u32 = 0x10000000;
 const BLOCKED: u32 = 0x8000;
 
+pub(crate) mod ground;
 mod pair;
 const CEILING: u32 = 2;
 const CAREFUL: u32 = 3;

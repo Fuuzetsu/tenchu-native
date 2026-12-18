@@ -69,6 +69,40 @@ struct ListEntry {
     index: u32,
 }
 
+impl super::trace::Contacts<'_> {
+    pub(super) fn store(
+        &self,
+        ram: &mut Memory<'_>,
+        address: u32,
+        index: u32,
+        publish: bool,
+    ) -> Result<()> {
+        // The nearest-line variant leaves the index in the shared
+        // packet workspace unchanged, even when the triangle changes.
+        if publish && let Some(hit) = self.line {
+            ram.write(index, bytes_of(&(hit.index as u32)))?;
+        }
+        if address != 0 {
+            let mut result: ResultRecord = ram.read(address)?;
+            result.count = i16::from(self.line.is_some());
+            result.normal_count = i16::from(self.normal.is_some());
+            if let Some(hit) = self.line {
+                result.point = hit.point;
+                result.distance = hit.distance;
+                result.index = ram.read(index)?;
+                result.face.set(hit.triangle);
+            }
+            if let Some(hit) = self.normal {
+                result.normal_point = hit.point;
+                result.normal_distance = hit.distance;
+                result.normal_face.set(hit.triangle);
+            }
+            ram.write(address, bytes_of(&result))?;
+        }
+        Ok(())
+    }
+}
+
 impl Stage {
     fn group(&mut self, address: u32) -> Result<&mut Group> {
         let offset = address.wrapping_sub(self.base);
@@ -98,30 +132,7 @@ impl Stage {
             capacity: q.capacity.max(0) as usize,
         };
         let hits = self.scene.trace(&trace, &mut self.projection_w);
-        // The nearest-line variant leaves the index in the shared
-        // packet workspace unchanged, even when the triangle changes.
-        if trace.mode != Search::Nearest
-            && let Some(hit) = hits.line
-        {
-            ram.write(d, bytes_of(&(hit.index as u32)))?;
-        }
-        if b != 0 {
-            let mut result: ResultRecord = ram.read(b)?;
-            result.count = i16::from(hits.line.is_some());
-            result.normal_count = i16::from(hits.normal.is_some());
-            if let Some(hit) = hits.line {
-                result.point = hit.point;
-                result.distance = hit.distance;
-                result.index = ram.read(d)?;
-                result.face.set(hit.triangle);
-            }
-            if let Some(hit) = hits.normal {
-                result.normal_point = hit.point;
-                result.normal_distance = hit.distance;
-                result.normal_face.set(hit.triangle);
-            }
-            ram.write(b, bytes_of(&result))?;
-        }
+        hits.store(ram, b, d, trace.mode != Search::Nearest)?;
         if trace.mode == Search::Collect {
             for (i, hit) in hits.list.iter().enumerate() {
                 let entry = ListEntry {

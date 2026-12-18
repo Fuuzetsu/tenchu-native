@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness ground and landing (2026-12-19)
+
+Ported f01592ee `src/stage/actor_ground.cpp` using the Rust THIT contact
+and BOH strict sweeps. A platform can win a height comparison while the
+terrain point still replaces the landing coordinates. Airborne landings
+use the stored face for bit 0x400000 and the new hit for the surface.
+A sliding landing can stop vertical movement without setting ActorLanded.
+Tracing the reference showed follow, climb and landing read the same
+temporary byte when a terrain cell is missing. The Rust terrain keeps
+the last material from these actor checks until the maps are cleared.
+
 ## Return from Darkness paired movement and slope forces (2026-12-19)
 
 Ported f01592ee `src/stage/actor_pair_motion.cpp`,

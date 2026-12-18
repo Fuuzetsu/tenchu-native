@@ -102,6 +102,30 @@ impl Tasks {
         Ok(id)
     }
 
+    pub(crate) fn display<T: Pod>(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        label: [u8; 4],
+        priority: i16,
+        [callback, alternate]: [u32; 2],
+        state: &T,
+    ) -> Result<()> {
+        let task = self.schedule(
+            ram,
+            pool,
+            Spec {
+                callback,
+                alternate,
+                label,
+                priority,
+                group: 2,
+                size: (size_of::<Header>() + size_of::<T>()) as u32,
+            },
+        )?;
+        ram.write(task + size_of::<Header>() as u32, bytes_of(state))
+    }
+
     pub(crate) fn gameplay_suspended(&self) -> bool {
         self.gameplay != 0
     }

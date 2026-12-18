@@ -15,7 +15,7 @@ const LIMIT: usize = 5;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Display {
+pub(super) struct Display {
     phase: u16,
     index: u16,
     other: u16,
@@ -28,11 +28,30 @@ struct Display {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Funds {
-    phase: u16,
+pub(super) struct Funds {
+    pub(super) phase: u16,
     amount: u16,
-    owner: u32,
-    sprite: Sprite,
+    pub(super) owner: u32,
+    pub(super) sprite: Sprite,
+}
+
+impl Funds {
+    pub(super) fn new(owner: u32) -> Self {
+        Self {
+            owner,
+            ..Self::zeroed()
+        }
+    }
+}
+
+impl Display {
+    pub(super) fn new(owner: u32, player: u16) -> Self {
+        Self {
+            owner,
+            player: i32::from(player),
+            ..Self::zeroed()
+        }
+    }
 }
 
 impl Hud<'_> {

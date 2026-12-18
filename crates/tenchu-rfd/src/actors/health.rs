@@ -2,6 +2,7 @@
 //! both screens, including when the first viewer still has it on screen.
 pub(crate) mod bars;
 mod player;
+pub(crate) mod stage;
 use crate::host::{Memory, op};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;

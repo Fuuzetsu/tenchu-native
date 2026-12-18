@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness player HUD (2026-12-19)
+
+Ported f01592ee `src/stage/player_hud.cpp`. Preserve the priority-10
+owner, frame and child callback order, alternate draws, local split-screen
+offsets, Tesshu funds and the inventory exception for character 100.
+Nearest enemy samples are consumed once per player. Outside detection
+range the raw distance overwrites the preliminary cap while the last
+symbol scale survives.
+
 ## Return from Darkness player health (2026-12-19)
 
 Ported f01592ee `src/stage/player_gauge.cpp`, including the separate

@@ -11,7 +11,7 @@ use crate::{
     host::Memory,
     math::{self, IDENTITY},
     pool::Pool,
-    tasks::{Spec, Tasks},
+    tasks::Tasks,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use std::f32::consts::PI;
@@ -20,7 +20,6 @@ use tenchu_assets::Result;
 const CLOSING: u32 = 41;
 const MOVING: u32 = 42;
 const LOADOUT: u32 = 64;
-const BAG: u32 = 1840;
 const BLACK: u32 = Pad::BLACK as u32;
 
 #[repr(C)]
@@ -40,44 +39,21 @@ pub(crate) fn create(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
     tasks: &mut Tasks,
-    [player, owner, body, context]: [u32; 4],
+    player: u16,
+    owner: u32,
+    split: bool,
+    [update, redraw, cursor, alternate]: [u32; 4],
 ) -> Result<()> {
-    let [update, redraw, cursor, alternate, split] = ram.read::<[u32; 5]>(context)?;
-    ram.write(owner + LOADOUT, bytes_of(&(body + BAG)))?;
-    let x = if split != 0 && player == 0 { 288 } else { 592 };
-    let y = if split != 0 { 26 } else { 196 };
-    let display = tasks.schedule(
-        ram,
-        pool,
-        Spec {
-            callback: update,
-            priority: 33,
-            size: 32 + size_of::<Display>() as u32,
-            label: *b"SEL\0",
-            alternate: redraw,
-            group: 2,
-        },
-    )?;
+    let x = if split && player == 0 { 288 } else { 592 };
+    let y = if split { 26 } else { 196 };
     let icons = Display {
         owner,
         x,
         y,
-        player: player as i32,
+        player: i32::from(player),
         ..Display::zeroed()
     };
-    ram.write(display + 32, bytes_of(&icons))?;
-    let task = tasks.schedule(
-        ram,
-        pool,
-        Spec {
-            callback: cursor,
-            priority: 32,
-            size: 32 + size_of::<Cursor>() as u32,
-            label: *b"ITEM",
-            alternate,
-            group: 2,
-        },
-    )?;
+    tasks.display(ram, pool, *b"SEL\0", 33, [update, redraw], &icons)?;
     let mut highlight = Cursor {
         owner,
         origin: x,
@@ -87,7 +63,7 @@ pub(crate) fn create(
         ..Cursor::zeroed()
     };
     highlight.quad.flags = 0x158;
-    ram.write(task + 32, bytes_of(&highlight))
+    tasks.display(ram, pool, *b"ITEM", 32, [cursor, alternate], &highlight)
 }
 
 pub(crate) fn begin(

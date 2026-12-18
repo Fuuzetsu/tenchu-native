@@ -16,6 +16,7 @@
 #include "view.h"
 #include "screen.h"
 #include "settings.h"
+#include "enemy.h"
 
 namespace {
 unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0) {
@@ -148,11 +149,39 @@ void drawRecordedExtra(ItemDisplay *display) { extra(HostRecordedExtra, display)
 
 static_assert(__builtin_offsetof(StageHud, cursorMoving) == 42 && __builtin_offsetof(StageHud, bag) == 64);
 static_assert(sizeof(ItemCursor) == 216 && __builtin_offsetof(ItemCursor, quad) == 56);
-void startItemDisplay(int player, void *owner) {
-    unsigned context[] = {(unsigned)updateItemDisplay, (unsigned)redrawItemDisplay,
-        (unsigned)updateItemCursor, (unsigned)redrawItemCursor, gameFlags & SplitScreen};
-    request(HostCreateItemDisplay, player, (unsigned)owner, (unsigned)playerBodies[player], (unsigned)context);
+static_assert(sizeof(StageHud) == 68 && __builtin_offsetof(StageHud, player) == 50);
+static_assert(sizeof(AlertDisplay) == 68 && __builtin_offsetof(AlertDisplay, frames) == 62);
+static_assert(__builtin_offsetof(Actor, bag) == 1840);
+void startPlayerInfo(int i) {
+    unsigned signals[] = {(unsigned)&nearestEnemyDistance[i], (unsigned)&playerAlert[i],
+                          (unsigned)&playerStatus[i]};
+    request(HostStartInfo, i, (unsigned)updateStageHud, (unsigned)signals);
+    setupLoadout(i, 0);
 }
+void updateStageHud(void *data) {
+    auto *owner = (StageHud *)data;
+    int i = owner->player;
+    struct {
+        float *distance;
+        int *alert;
+        unsigned char *hidden;
+        unsigned end;
+        HealthList *pending, *targets;
+        void *body;
+        char *label;
+        float health;
+        unsigned character, first, split;
+        TaskCallback background, symbol[2], healthBar[2], trail[2], opponents[2], inventory[4], funds;
+    } scene{&nearestEnemyDistance[i], &playerAlert[i], &hideOverlay, stageSignals & EndStage,
+            &pendingHealth, &healthLists[i], playerBodies[i], debugText, healthAfterChange[i],
+            missionStats[i].character, missionStats[0].character, gameFlags & SplitScreen,
+            drawHudFrame, {updateAlertDisplay, drawAlertDisplay}, {updatePlayerGauge, redrawPlayerGauge},
+            {updateDamageTrail, redrawDamageTrail}, {updateHealthDisplay, redrawHealthDisplay},
+            {updateItemDisplay, redrawItemDisplay, updateItemCursor, redrawItemCursor}, updateFundsDisplay};
+    static_assert(sizeof(scene) == 104);
+    request(HostStageHud, (unsigned)data, (unsigned)&scene);
+}
+void drawHudFrame(void *task) { request(HostHudFrame, (unsigned)task, showStageOverlay()); }
 void redrawItemDisplay(void *task) {
     if (showStageOverlay()) drawCarriedItems((ItemDisplay *)task);
 }

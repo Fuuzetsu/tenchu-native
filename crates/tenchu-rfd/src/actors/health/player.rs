@@ -10,7 +10,7 @@ use tenchu_assets::Result;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Gauge {
+pub(super) struct Gauge {
     phase: u16,
     hidden: u16,
     flash: i16,
@@ -26,6 +26,17 @@ struct Gauge {
 }
 
 impl Gauge {
+    pub(super) fn new(owner: u32, player: u16, health: f32, x: i32, y: i32) -> Self {
+        Self {
+            owner,
+            player,
+            health,
+            x,
+            y,
+            ..Self::zeroed()
+        }
+    }
+
     fn update(&mut self, before: f32, after: f32, visible: bool) -> bool {
         if self.phase == 0 {
             self.sprite.flags = 0x158;

@@ -216,6 +216,9 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
+        self.environment
+            .blood
+            .advance(&self.game, &self.settings.graphics.blood);
         self.environment.sky.tick_at_rate(
             u64::from(self.game.state().unpaused),
             tenchu_rfd::TICKS_PER_SECOND,

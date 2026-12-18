@@ -6,6 +6,7 @@ mod animals;
 mod areas;
 mod audio;
 mod blood;
+pub use blood::BloodPatch;
 mod bodies;
 pub mod campaign;
 mod cascade;

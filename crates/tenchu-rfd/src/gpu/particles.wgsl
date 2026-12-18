@@ -1,0 +1,25 @@
+@group(0) @binding(0) var image: texture_2d<f32>;
+@group(0) @binding(1) var image_sampler: sampler;
+
+struct Particle {
+    @builtin(position) clip: vec4f,
+    @location(0) color: vec4f,
+    @location(1) uv: vec2f,
+    @location(2) @interpolate(flat) material: u32,
+}
+
+@vertex fn particle(@location(0) clip: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f, @location(3) material: u32) -> Particle {
+    return Particle(clip, color, uv, material);
+}
+
+@fragment fn opacity(p: Particle) -> @location(0) vec4f {
+    var coverage = 1.;
+    switch p.material {
+        case 0u: { coverage = 1. - smoothstep(.1, 1., dot(p.uv, p.uv)); }
+        case 1u: { coverage = textureSampleLevel(image, image_sampler, p.uv, 0.).a; }
+        case 2u: { coverage = closeup(p.uv, vec2f(1.), vec2f(textureDimensions(image)), 2u).a; }
+        case 3u: { coverage = blood_mask(p.uv); }
+        default: {}
+    }
+    return vec4f(p.color.rgb, saturate(p.color.a * coverage));
+}

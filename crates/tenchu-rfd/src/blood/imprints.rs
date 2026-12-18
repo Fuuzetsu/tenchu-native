@@ -1,0 +1,49 @@
+//! Read-only access to the marks in the original 32 slots and pool tasks.
+//! Each corner uses game coordinates, including the original surface lift.
+use super::{Effect, Vec3};
+use crate::Game;
+use tenchu_assets::ReadAt;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct BloodPatch {
+    pub id: u32,
+    pub age: u16,
+    pub corners: [Vec3; 4],
+    pub tile: u8,
+    pub pool: bool,
+}
+
+impl<S: ReadAt> Game<S> {
+    pub fn blood_patches(&self, patches: &mut Vec<BloodPatch>) {
+        patches.clear();
+        let blood = &self.host.blood;
+        if let Some(active) = &blood.marks {
+            for mark in &active.marks {
+                if !(1..2500).contains(&mark.life) {
+                    continue;
+                }
+                patches.extend(mark.stains.iter().enumerate().map(|(i, stain)| BloodPatch {
+                    id: mark.serial.wrapping_mul(8) + i as u32,
+                    age: 2500 - mark.life,
+                    corners: stain.corners,
+                    tile: stain.tile as u8,
+                    pool: false,
+                }));
+            }
+        }
+        for effect in blood.effects.values() {
+            if let Effect::Pool(pool) = effect {
+                pool.patches(patches);
+            }
+        }
+        patches.sort_unstable_by_key(|patch| patch.id);
+    }
+
+    pub fn blood_uv(&self, tile: u8) -> [[f32; 2]; 4] {
+        match tile {
+            0..=11 => self.host.files.blood.uv(usize::from(tile)),
+            12..=15 => super::pools::uv(i32::from(tile) - 12),
+            _ => [[0.; 2]; 4],
+        }
+    }
+}

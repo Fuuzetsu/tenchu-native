@@ -24,6 +24,7 @@ pub struct Lighting {
 }
 
 const SOURCE: &str = concat!(
+    include_str!("magnify.wgsl"),
     include_str!("draw.wgsl"),
     "\n",
     include_str!(concat!(env!("TENCHU_RFD_KIT"), "/shaders.wgsl"))

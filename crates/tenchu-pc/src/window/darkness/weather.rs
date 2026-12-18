@@ -19,22 +19,33 @@ use tenchu_rfd::gpu::Particle;
 #[derive(Default)]
 pub(super) struct Environment {
     pub sky: Clock,
+    pub blood: super::blood::Stains,
     pub weather: Atmosphere,
 }
 
 #[derive(Default)]
 pub(super) struct Atmosphere {
     stage: Option<i32>,
-    surfaces: Surfaces,
-    revision: u32,
-    centers: Vec<Vec3>,
+    ground: Contacts,
     clouds: [Weather; 2],
     prints: Footprints,
     tick: Option<u64>,
 }
 
-impl Atmosphere {
-    fn geometry(&mut self, game: &Game, players: usize) {
+#[derive(Default)]
+pub(super) struct Contacts {
+    pub surfaces: Surfaces,
+    revision: u32,
+    centers: Vec<Vec3>,
+}
+
+impl Contacts {
+    pub fn empty(&self) -> bool {
+        self.centers.is_empty()
+    }
+
+    pub fn update(&mut self, game: &Game, walls: bool) -> bool {
+        let players = players(game);
         let revision = game.surface_revision();
         if revision == self.revision
             && self.centers.len() == players
@@ -47,7 +58,7 @@ impl Atmosphere {
                     delta.y < 300. && delta.max_element() < 900.
                 })
         {
-            return;
+            return false;
         }
         self.centers.clear();
         self.centers.extend(
@@ -55,14 +66,10 @@ impl Atmosphere {
                 .iter()
                 .map(|p| Vec3::from_array(p.position)),
         );
-        if self.revision != revision {
-            for cloud in &mut self.clouds {
-                cloud.invalidate_surfaces();
-            }
-            self.revision = revision;
-        }
+        let changed = self.revision != revision;
+        self.revision = revision;
         let mut vertices = Vec::new();
-        game.weather_surfaces(&self.centers, |face, snow| {
+        game.contact_surfaces(&self.centers, walls, |face, snow| {
             let flags = render_mesh::FOG | if snow { render_mesh::SNOW } else { 0 };
             vertices.extend(face.map(|p| Vertex {
                 position: (p * UNITS).to_array(),
@@ -72,8 +79,29 @@ impl Atmosphere {
             }));
         });
         self.surfaces = Surfaces::new(&vertices);
+        changed
     }
+}
 
+pub(super) fn players(game: &Game) -> usize {
+    if game.state().flags & (1 << 26) != 0 {
+        2
+    } else {
+        1
+    }
+}
+
+pub(super) fn foot_contact(foot: &tenchu_rfd::Foot) -> (Part, Vec3, Vec3) {
+    let key = Part::Actor {
+        root: foot.actor,
+        model: foot.joint,
+        kind: foot.model as i16,
+        inspection: false,
+    };
+    (key, foot.position * UNITS, foot.forward)
+}
+
+impl Atmosphere {
     pub fn advance(&mut self, game: &Game, settings: &Options, seek: Option<u16>) -> bool {
         let state = game.state();
         if !matches!(state.mode, 3 | 5)
@@ -94,14 +122,18 @@ impl Atmosphere {
         let tick = u64::from(state.unpaused) / 2;
         let next = self.tick != Some(tick);
         self.tick = Some(tick);
-        let players = if state.flags & (1 << 26) != 0 { 2 } else { 1 };
-        self.geometry(game, players);
+        let players = players(game);
+        if self.ground.update(game, false) {
+            for cloud in &mut self.clouds {
+                cloud.invalidate_surfaces();
+            }
+        }
         for (cloud, player) in self.clouds.iter_mut().zip(&state.players[..players]) {
             let center = Vec3::from_array(player.position) * UNITS - Vec3::Y * 1000.;
             if let Some(seconds) = seek {
-                cloud.seek(seconds, tick, center, &self.surfaces, settings);
+                cloud.seek(seconds, tick, center, &self.ground.surfaces, settings);
             } else {
-                cloud.tick(tick, center, &self.surfaces, settings);
+                cloud.tick(tick, center, &self.ground.surfaces, settings);
             }
         }
         if seek.is_some() {
@@ -117,21 +149,14 @@ impl Atmosphere {
                         if snow <= 0.01 || settings.baked_snow && state.stage == 1 {
                             return true;
                         }
-                        self.surfaces
+                        self.ground
+                            .surfaces
                             .exposed(foot.position * UNITS - Vec3::Y * 80., settings.direction())
                     })
-                    .map(|foot| {
-                        let key = Part::Actor {
-                            root: foot.actor,
-                            model: foot.joint,
-                            kind: foot.model as i16,
-                            inspection: false,
-                        };
-                        (key, foot.position * UNITS, foot.forward)
-                    })
+                    .map(foot_contact)
                     .collect()
             },
-            &self.surfaces,
+            &self.ground.surfaces,
             settings,
             snow,
         );
@@ -147,7 +172,7 @@ impl Atmosphere {
     }
 
     pub fn ambience(&self, settings: &Options) -> tenchu_audio::Ambience {
-        self.clouds[0].ambience(&self.surfaces, settings)
+        self.clouds[0].ambience(&self.ground.surfaces, settings)
     }
 
     pub fn thunder(&self) -> Option<tenchu_audio::ThunderCue> {
@@ -170,6 +195,7 @@ impl Atmosphere {
                     snow
                 };
                 Particle {
+                    material: Particle::WEATHER,
                     clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
                     color: [0.035, 0.045, 0.065, v.opacity * strength * 0.55],
                     uv: [0.; 2],
@@ -178,6 +204,7 @@ impl Atmosphere {
         }
         let mesh = self.clouds[half].geometry(projection, 1., settings);
         particles.extend(mesh.vertices.into_iter().map(|v| Particle {
+            material: Particle::WEATHER,
             clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
             color: [v.color[0], v.color[1], v.color[2], v.opacity],
             uv: v.uv,

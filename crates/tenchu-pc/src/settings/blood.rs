@@ -174,6 +174,14 @@ impl Blood {
             .position(|b| *b == self)
     }
 
+    pub(crate) fn ground_changed(self, settings: &Self) -> bool {
+        self.water() != settings.water()
+            || self.conform_retained != settings.conform_retained
+            || self.ground != settings.ground
+            || self.fade_seconds != settings.fade_seconds
+            || self.retain_original != settings.retain_original
+    }
+
     pub fn retained_ground(self) -> bool {
         self.amount != 0
             && (self.ground == Style::Modern

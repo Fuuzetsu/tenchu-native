@@ -290,7 +290,7 @@ impl Environment {
             );
         } else {
             self.blood
-                .ground_stamp(&self.surfaces, corners, image, started);
+                .ground_stamp(&self.surfaces, corners, image, started, None);
         }
     }
 

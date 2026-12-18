@@ -54,6 +54,7 @@ impl Blood {
         corners: [Vec3; 4],
         image: Image,
         tick: u64,
+        radius: Option<f32>,
     ) {
         if !self.settings.retained_ground() {
             return;
@@ -74,7 +75,7 @@ impl Blood {
         };
         let original = self.settings.ground.uses_original();
         let amount = f32::from(self.settings.amount.min(200)) / 100.0;
-        let radius = 45.0 + amount * 65.0;
+        let radius = radius.map_or(45.0 + amount * 65.0, |r| r * amount.sqrt());
         let mark = if original && !self.settings.conform_retained {
             let mut vertices =
                 crate::render_effects::quad(corners.map(|p| p.to_array()), [[1.0; 3]; 4], None, 0);

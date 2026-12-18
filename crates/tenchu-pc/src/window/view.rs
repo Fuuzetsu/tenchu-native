@@ -1593,7 +1593,7 @@ mod tests {
             floor + glam::Vec3::new(100.0, 0.0, 100.0),
         ];
         view.blood
-            .ground_stamp(&surfaces, corners, game.mission.images[0], game.tick);
+            .ground_stamp(&surfaces, corners, game.mission.images[0], game.tick, None);
         view.blood.surface_pool(
             &surfaces,
             SurfacePool {

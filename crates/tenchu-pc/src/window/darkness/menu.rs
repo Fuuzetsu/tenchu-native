@@ -89,6 +89,10 @@ impl Session {
                 );
                 return;
             }
+            Edit::Change(Item::ClearBlood, _) => {
+                self.environment.blood.clear();
+                return;
+            }
             Edit::Change(Item::ClearFootprints, _) => {
                 self.environment.weather.clear_tracks();
                 return;

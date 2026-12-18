@@ -349,11 +349,7 @@ impl Blood {
         if !settings.water() || previous.water_seconds != settings.water_seconds {
             self.clouds.clear();
         }
-        let ground_changed = previous.water() != settings.water()
-            || previous.conform_retained != settings.conform_retained
-            || previous.ground != settings.ground
-            || previous.fade_seconds != settings.fade_seconds
-            || previous.retain_original != settings.retain_original;
+        let ground_changed = previous.ground_changed(settings);
         let death_changed = previous.death != settings.death
             || previous.fade_seconds != settings.fade_seconds
             || previous.death_size != settings.death_size

@@ -125,7 +125,7 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
-            blood: blood::options(&g.blood),
+            blood: environment.blood.options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
             collision,
@@ -177,12 +177,22 @@ impl Drawing {
         };
         let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
         let particles = std::array::from_fn(|half| {
-            [primary, frame.second][half]
-                .filter(|_| replace_weather || baked)
-                .map(|matrix| environment.weather.vertices(&g.weather, matrix, half))
-                .unwrap_or_default()
+            let mut vertices = Vec::new();
+            if let Some(matrix) = [primary, frame.second][half] {
+                environment
+                    .blood
+                    .append(game, &g.blood, matrix, &mut vertices);
+                if replace_weather || baked {
+                    vertices.extend(environment.weather.vertices(&g.weather, matrix, half));
+                }
+            }
+            vertices
         });
-        self.renderer.set_particles(&self.device, particles);
+        self.renderer.set_particles(
+            &self.device,
+            include_str!("../../renderer/blood_mask.wgsl"),
+            particles,
+        );
         if let Some(matrix) = primary
             && (daylight.is_some() || g.sky.scenery())
         {
@@ -508,42 +518,65 @@ mod tests {
         let mut gpu = drawing()?;
         let image = gpu.texture([640, 480]);
         let mut settings = Settings::default();
-        let environment = weather::Environment::default();
-        let mut draw = |game: &Game, name: &str, settings: &Settings| -> Result<Vec<u8>> {
-            gpu.draw(
-                game,
-                &image,
-                &environment,
-                settings,
-                &Debug::default(),
-                None,
-            )?;
+        let mut environment = weather::Environment::default();
+        let mut draw = |game: &Game,
+                        name: &str,
+                        settings: &Settings,
+                        environment: &weather::Environment|
+         -> Result<Vec<u8>> {
+            gpu.draw(game, &image, environment, settings, &Debug::default(), None)?;
             if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                 let file = PathBuf::from(dir).join(format!("rfd-blood-{name}.png"));
                 crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
             }
             crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
         };
-        let original = draw(&game, "original", &settings)?;
+        let original = draw(&game, "original", &settings, &environment)?;
         settings.graphics.blood.hit = BloodStyle::Off;
-        let marks = draw(&game, "marks", &settings)?;
+        let marks = draw(&game, "marks", &settings, &environment)?;
         settings.graphics.blood.ground = BloodStyle::Off;
-        let clear = draw(&game, "clear", &settings)?;
+        let clear = draw(&game, "clear", &settings, &environment)?;
         assert!(marks != original && clear != marks);
         settings.graphics.blood.hit = BloodStyle::OriginalHd;
         settings.graphics.blood.ground = BloodStyle::OriginalHd;
-        let hd = draw(&game, "hd", &settings)?;
+        let hd = draw(&game, "hd", &settings, &environment)?;
         assert!(hd != clear && hd != original);
         settings.graphics.blood = settings::Blood::modern();
-        let modern = draw(&game, "modern", &settings)?;
+        let modern = draw(&game, "modern", &settings, &environment)?;
         assert!(modern != hd && modern != clear);
         settings.graphics.blood.palette = 3;
         settings.graphics.blood.color = [20, 90, 245];
-        assert!(draw(&game, "blue", &settings)? != modern);
+        assert!(draw(&game, "blue", &settings, &environment)? != modern);
         settings.graphics.blood.amount = 0;
-        assert!(draw(&game, "zero", &settings)? == clear);
+        assert!(draw(&game, "zero", &settings, &environment)? == clear);
         settings.retro = true;
-        assert!(draw(&game, "retro", &settings)? == original);
+        assert!(draw(&game, "retro", &settings, &environment)? == original);
+        settings = Settings::default();
+        settings.graphics.blood.hit = BloodStyle::Off;
+        settings.graphics.blood.retain_original = true;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let retained = draw(&game, "retained", &settings, &environment)?;
+        assert!(retained != clear);
+        settings.graphics.blood.ground = BloodStyle::OriginalHd;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let retained_hd = draw(&game, "retained-hd", &settings, &environment)?;
+        assert!(retained_hd != clear && retained_hd != retained);
+        settings.graphics.blood.ground = BloodStyle::Modern;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let soft = draw(&game, "retained-soft", &settings, &environment)?;
+        assert!(soft != clear && soft != retained);
+        environment.blood.advance(&game, &settings.graphics.blood);
+        assert!(draw(&game, "same", &settings, &environment)? == soft);
+        settings.retro = true;
+        assert!(draw(&game, "retained-f8", &settings, &environment)? == original);
+        settings.retro = false;
+        settings.graphics.blood.marks = 1;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let limited = draw(&game, "limited", &settings, &environment)?;
+        assert!(limited != soft && limited != clear);
+        environment.blood.clear();
+        environment.blood.advance(&game, &settings.graphics.blood);
+        assert!(draw(&game, "removed", &settings, &environment)? == clear);
         assert_eq!(*game.state(), before);
 
         for _ in 0..20 {
@@ -564,13 +597,32 @@ mod tests {
         settings = Settings::default();
         settings.graphics.blood.hit = BloodStyle::Off;
         settings.graphics.blood.ground = BloodStyle::Off;
-        let pool = draw(&game, "pool", &settings)?;
+        let pool = draw(&game, "pool", &settings, &environment)?;
         settings.graphics.blood.death_size = 180;
-        let enlarged = draw(&game, "larger", &settings)?;
+        let enlarged = draw(&game, "larger", &settings, &environment)?;
         settings.graphics.blood.death = BloodStyle::Off;
-        let hidden = draw(&game, "hidden", &settings)?;
+        let hidden = draw(&game, "hidden", &settings, &environment)?;
         assert!(pool != enlarged && pool != hidden && enlarged != hidden);
+        settings.graphics.blood.death = BloodStyle::Modern;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let grown = draw(&game, "grown", &settings, &environment)?;
+        assert!(grown != enlarged && grown != hidden);
+        settings.graphics.blood.death_size = 100;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        assert!(draw(&game, "resized", &settings, &environment)? != grown);
+        settings.graphics.blood.death = BloodStyle::Original;
+        settings.graphics.blood.fade_seconds = 1;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        assert!(draw(&game, "timed", &settings, &environment)? != hidden);
         assert_eq!(*game.state(), before);
+        for _ in 0..62 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            environment.blood.advance(&game, &settings.graphics.blood);
+        }
+        assert!(has(&game, EffectLayer::BloodPool));
+        let faded = draw(&game, "faded", &settings, &environment)?;
+        settings.graphics.blood.death = BloodStyle::Off;
+        assert!(draw(&game, "faded-control", &settings, &environment)? == faded);
         Ok(())
     }
 

@@ -2,6 +2,7 @@ use super::*;
 
 #[derive(Default)]
 pub(super) struct Pool {
+    pub serial: u32,
     pub origin: Vec3,
     pub life: u16,
     drops: [Drop; 5],
@@ -89,18 +90,35 @@ impl Pool {
         self.life -= 1;
     }
 
+    pub fn patches(&self, out: &mut Vec<BloodPatch>) {
+        if !(1..2600).contains(&self.life) {
+            return;
+        }
+        out.extend(self.drops.iter().enumerate().map(|(i, drop)| BloodPatch {
+            id: self.serial.wrapping_mul(8) + i as u32,
+            age: 2600 - self.life,
+            corners: drop.corners.map(|p| p - Vec3::Y * 5.),
+            tile: drop.tile as u8 + 12,
+            pool: true,
+        }));
+    }
+
     pub fn draw(&self, view: &mut View) {
         for (i, drop) in self.drops.iter().enumerate() {
             let corners = drop.corners.map(|p| Vec3::new(p.x, -(p.y - 5.), p.z));
-            let uv = std::array::from_fn(|j| {
-                [
-                    (drop.tile + (j & 1) as i32) as f32 * 0.125,
-                    if j < 2 { 0.875 } else { 1. },
-                ]
-            });
+            let uv = uv(drop.tile);
             let color =
                 ((u32::from(self.alpha) * 2) << 24) | if i < 3 { 0x301414 } else { 0x142323 };
             draw(view, corners, uv, color, i < 3);
         }
     }
+}
+
+pub(super) fn uv(tile: i32) -> [[f32; 2]; 4] {
+    std::array::from_fn(|j| {
+        [
+            (tile + (j & 1) as i32) as f32 * 0.125,
+            if j < 2 { 0.875 } else { 1. },
+        ]
+    })
 }

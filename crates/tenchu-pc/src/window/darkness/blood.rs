@@ -1,5 +1,17 @@
-use crate::settings::{self, BloodStyle};
-use tenchu_rfd::gpu;
+use super::{Game, weather};
+use crate::{
+    render_mesh::{self, Vertex},
+    renderer::darkness::{Scene, UNITS},
+    settings::{self, BloodStyle},
+    visuals::blood::{Blood, SurfacePool},
+};
+use glam::{Mat4, Vec3};
+use std::collections::BTreeMap;
+use tenchu_assets::texture::Image;
+use tenchu_rfd::{
+    BloodPatch,
+    gpu::{self, Particle},
+};
 
 fn style(value: BloodStyle) -> gpu::BloodStyle {
     match value {
@@ -10,7 +22,7 @@ fn style(value: BloodStyle) -> gpu::BloodStyle {
     }
 }
 
-pub(super) fn options(blood: &settings::Blood) -> gpu::BloodOptions {
+fn options(blood: &settings::Blood) -> gpu::BloodOptions {
     let [r, g, b, mode] = settings::blood_palette::uniform(blood, [64. / 255., 0., 0.]);
     gpu::BloodOptions {
         hit: style(blood.hit),
@@ -23,5 +35,248 @@ pub(super) fn options(blood: &settings::Blood) -> gpu::BloodOptions {
         } else {
             [r, g, b]
         },
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Stains {
+    stage: Option<i32>,
+    time: u32,
+    contacts: weather::Contacts,
+    settings: settings::Blood,
+    blood: Blood,
+    patches: Vec<BloodPatch>,
+    seen: BTreeMap<u32, u16>,
+    cleared: u32,
+    players: [Option<u64>; 2],
+}
+
+// Use the shared decal path with a local UV square. The page identifies
+// the orientation in the Xbox atlas, including the four death pool tiles.
+fn tile(index: u8) -> Image {
+    Image {
+        page: index.into(),
+        palette: 0,
+        uv: [0; 2],
+        size: [256; 2],
+    }
+}
+
+impl Stains {
+    pub fn clear(&mut self) {
+        self.blood.clear();
+        if let Some(patch) = self.patches.last() {
+            self.cleared = self.cleared.max(patch.id);
+        }
+    }
+
+    pub fn advance(&mut self, game: &Game, s: &settings::Blood) {
+        let state = game.state();
+        let enabled = matches!(state.mode, 3 | 5)
+            && (s.retained_ground() || s.custom_death(false) || s.custom_death(true));
+        if self.stage.is_some()
+            && (!enabled || self.stage != Some(state.stage) || state.unpaused < self.time)
+        {
+            *self = Self::default();
+        }
+        if !enabled || (self.active(s) && self.time == state.unpaused) {
+            return;
+        }
+        self.stage = Some(state.stage);
+        self.time = state.unpaused;
+        let tick = u64::from(self.time) / 2;
+        game.blood_patches(&mut self.patches);
+        let count = weather::players(game);
+        if self.seen.is_empty()
+            && self.patches.is_empty()
+            && self.contacts.empty()
+            && state.players[..count].iter().all(|p| p.health > 0.)
+        {
+            self.settings = *s;
+            return;
+        }
+        self.contacts.update(game, true);
+        let ground = &self.contacts.surfaces;
+        let pools_changed = self
+            .blood
+            .ground_tick(tick, ground, &[tile(0), tile(4), tile(8)], s);
+        let marks_changed = self.settings.ground_changed(s);
+        self.settings = *s;
+        self.seen.retain(|id, _| {
+            let present = self.patches.binary_search_by_key(id, |p| p.id).is_ok();
+            if !present {
+                self.blood.forget_surface_pool(*id as usize);
+            }
+            present
+        });
+        for p in &self.patches {
+            if p.id <= self.cleared {
+                continue;
+            }
+            let age = if p.pool { p.age.min(31) } else { 1 };
+            let changed = if p.pool { pools_changed } else { marks_changed };
+            if self.seen.insert(p.id, age) == Some(age) && !changed {
+                continue;
+            }
+            let corners = p.corners.map(|p| p * UNITS);
+            if p.pool {
+                self.blood.surface_pool(
+                    ground,
+                    SurfacePool {
+                        id: p.id as usize,
+                        player: false,
+                        corners,
+                        image: tile(p.tile),
+                        finished: age == 31,
+                        tick: tick.saturating_sub(u64::from(p.age.saturating_sub(31)) / 2),
+                    },
+                );
+            } else {
+                self.blood.ground_stamp(
+                    ground,
+                    corners,
+                    tile(p.tile),
+                    tick.saturating_sub(u64::from(p.age - 1) / 2),
+                    Some(corners[0].distance(corners[1]) * 0.5),
+                );
+            }
+        }
+        self.players(game, tick, pools_changed);
+        if s.footprints || s.smears {
+            let feet = game
+                .feet()
+                .iter()
+                .filter(|_| s.footprints)
+                .map(weather::foot_contact)
+                .collect();
+            let bodies = game
+                .actors()
+                .iter()
+                .filter(|a| s.smears && a.alert == 16 && a.state & 0x8000 != 0 && a.health <= 0.)
+                .map(|a| (a.slot as usize, Vec3::from_array(a.position) * UNITS))
+                .collect();
+            self.blood
+                .trail_tick(tick, &self.contacts.surfaces, feet, bodies);
+        }
+    }
+
+    fn active(&self, s: &settings::Blood) -> bool {
+        self.stage.is_some() && self.settings == *s
+    }
+
+    pub fn options(&self, s: &settings::Blood) -> gpu::BloodOptions {
+        let mut options = options(s);
+        if self.active(s) {
+            if s.retained_ground() {
+                options.ground = gpu::BloodStyle::Off;
+            }
+            if s.custom_death(false) {
+                options.death = gpu::BloodStyle::Off;
+            }
+        }
+        options
+    }
+
+    // The regular defeat task waits until the drop is finished. For the
+    // optional player pool, follow the grounded half of the fall animation.
+    fn players(&mut self, game: &Game, tick: u64, changed: bool) {
+        for (index, player) in game
+            .state()
+            .players
+            .iter()
+            .take(weather::players(game))
+            .enumerate()
+        {
+            let start = &mut self.players[index];
+            let id = usize::MAX - index;
+            if !self.settings.custom_death(true)
+                || player.maximum <= 0.
+                || player.health > 0.
+                || player.action != 23
+                || player.phase != 4
+                || player.state & 0x80 == 0
+            {
+                if start.take().is_some() {
+                    self.blood.forget_surface_pool(id);
+                }
+                continue;
+            }
+            if start.is_none() && player.state & 1 == 0 {
+                continue;
+            }
+            let age = tick - *start.get_or_insert(tick);
+            if age > 39 && !changed {
+                continue;
+            }
+            let center = Vec3::from_array(player.position) * UNITS;
+            let radius = ((age.min(39) + 21) * 10) as f32;
+            let corners = [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)]
+                .map(|(x, z)| center + Vec3::new(x * radius, 0., z * radius));
+            self.blood.surface_pool(
+                &self.contacts.surfaces,
+                SurfacePool {
+                    id,
+                    player: true,
+                    corners,
+                    image: tile(12),
+                    finished: false,
+                    tick,
+                },
+            );
+        }
+    }
+
+    pub fn append(&self, game: &Game, s: &settings::Blood, view: Mat4, out: &mut Vec<Particle>) {
+        if !self.active(s) {
+            return;
+        }
+        let projection = Scene::projection(view);
+        let gpu = options(s);
+        let mut append = |vertices: &[Vertex]| {
+            for face in vertices.chunks_exact(3) {
+                let clips =
+                    [0, 1, 2].map(|i| projection * Vec3::from_array(face[i].position).extend(1.));
+                if clips.iter().all(|p| p.z < 0.)
+                    || clips.iter().all(|p| p.z > p.w)
+                    || clips.iter().all(|p| p.x < -p.w)
+                    || clips.iter().all(|p| p.x > p.w)
+                    || clips.iter().all(|p| p.y < -p.w)
+                    || clips.iter().all(|p| p.y > p.w)
+                {
+                    continue;
+                }
+                let textured = face[0].flags & render_mesh::TEXTURED != 0;
+                let atlas = textured.then(|| game.blood_uv(face[0].page as u8));
+                for (v, clip) in face.iter().zip(clips) {
+                    let (material, uv, [r, g, b]) = if let Some(a) = atlas {
+                        let [x, y] = v.uv.map(|c| c / 255.);
+                        let uv = std::array::from_fn(|i| {
+                            a[0][i] + x * (a[1][i] - a[0][i]) + y * (a[2][i] - a[0][i])
+                        });
+                        let texture = if v.flags & render_mesh::BLOOD_HD != 0 {
+                            Particle::BLOOD_HD
+                        } else {
+                            Particle::BLOOD
+                        };
+                        (texture, uv, [64. / 255., 0., 0.])
+                    } else if v.flags & render_mesh::SOFT != 0 {
+                        (Particle::STAIN, [v.color[0], v.color[1]], gpu.pigment)
+                    } else {
+                        (Particle::SOLID, [0.; 2], gpu.pigment)
+                    };
+                    out.push(Particle {
+                        clip: clip.to_array(),
+                        color: [r, g, b, v.opacity * gpu.amount],
+                        uv,
+                        material,
+                    });
+                }
+            }
+        };
+        for (page, _) in self.blood.projected_pages() {
+            append(page);
+        }
+        append(&self.blood.pool_geometry().vertices);
+        append(&self.blood.temporary_ground_geometry().vertices);
     }
 }

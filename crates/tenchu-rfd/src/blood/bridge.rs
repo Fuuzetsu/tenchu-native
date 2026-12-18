@@ -85,12 +85,10 @@ impl Blood {
             marks.id = id;
             self.marks = Some(marks);
         } else {
-            self.effects.insert(
-                id,
-                Effect::Pool(Box::new(pools::Pool::new(Vec3::from_array(
-                    ram.read(point)?,
-                )))),
-            );
+            self.serial = self.serial.wrapping_add(1);
+            let mut pool = pools::Pool::new(Vec3::from_array(ram.read(point)?));
+            pool.serial = self.serial;
+            self.effects.insert(id, Effect::Pool(Box::new(pool)));
         }
         Ok(id)
     }
@@ -101,12 +99,15 @@ impl Blood {
         [point, normal, ground, surface]: [u32; 4],
     ) -> Result<()> {
         if let Some(marks) = &mut self.marks {
-            marks.add(spray::Contact {
-                position: ram.read(point)?,
-                normal: Vec3::from_array(ram.read(normal)?),
-                ground: f32::from_bits(ground),
-                wall: surface == 2,
-            });
+            marks.add(
+                &mut self.serial,
+                spray::Contact {
+                    position: ram.read(point)?,
+                    normal: Vec3::from_array(ram.read(normal)?),
+                    ground: f32::from_bits(ground),
+                    wall: surface == 2,
+                },
+            );
         }
         Ok(())
     }
@@ -183,7 +184,7 @@ impl Blood {
                     && let Some(marks) = &mut self.marks
                     && let Some(contact) = contact
                 {
-                    marks.add(contact);
+                    marks.add(&mut self.serial, contact);
                 }
             }
             frame.draw_views(ram, |view| spray.draw(view, source))?;

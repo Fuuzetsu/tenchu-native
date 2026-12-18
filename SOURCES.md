@@ -10,6 +10,14 @@ draw order. Original HD uses the existing cubic magnification filter.
 Modern combines the submitted mask with a soft center and separate pigment.
 The original red comes from the regular spray color in `src/stage/cut_draw.cpp`.
 
+Persistent effects re-use the desktop surface projector, storage, runoff,
+trail and fade logic. Each mark from the Rust ring and each growing pool
+gets an identity independent of the addresses used by the Xbox tasks.
+The effect sprite sheet is the user's `256_candle07.dds` in T.CON.
+The optional player effect uses the grounded phase of the animation in
+`src/stage/lethal_hit.cpp`, ending when `src/stage/defeat.cpp` sets the
+settled flag. Projected marks and early player pools are presentation only.
+
 ## Return from Darkness joint poses and flight (2026-12-18)
 
 Model placement, blend completion, joint bounds, detached joint motion and

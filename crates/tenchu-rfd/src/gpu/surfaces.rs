@@ -16,6 +16,15 @@ pub struct Particle {
     pub clip: [f32; 4],
     pub color: [f32; 4],
     pub uv: [f32; 2],
+    pub material: u32,
+}
+
+impl Particle {
+    pub const WEATHER: u32 = 0;
+    pub const BLOOD: u32 = 1;
+    pub const BLOOD_HD: u32 = 2;
+    pub const STAIN: u32 = 3;
+    pub const SOLID: u32 = 4;
 }
 
 pub(super) struct Drawing<T = Vertex> {
@@ -32,14 +41,19 @@ impl<S: ReadAt> Game<S> {
         self.host.collision.revision
     }
 
-    pub fn weather_surfaces(&self, centers: &[Vec3], mut visit: impl FnMut([Vec3; 3], bool)) {
+    pub fn contact_surfaces(
+        &self,
+        centers: &[Vec3],
+        walls: bool,
+        mut visit: impl FnMut([Vec3; 3], bool),
+    ) {
         let data = self.host.files.stage(self.state().stage as u32).ok();
         let snow = |id| data.is_some_and(|d| d.material(id) == 11);
         self.host
             .terrain
             .surfaces(centers, |[a, b, c], _, mat| visit([a, c, b], snow(mat)));
         self.host.collision.surfaces(|face, _, flags| {
-            if flags & 0x20000 != 0 {
+            if flags & 0x20000 != 0 || walls && flags & 0x40000 != 0 {
                 visit(face, snow(((flags >> 8) & 7) as u8));
             }
         });
@@ -47,14 +61,34 @@ impl<S: ReadAt> Game<S> {
 }
 
 impl<T: bytemuck::Pod> Drawing<T> {
-    fn new(device: &wgpu::Device, mode: CollisionView, samples: u32) -> Self {
-        let particle = mode == CollisionView::Hidden;
-        let particles = wgpu::vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x2];
+    fn new(
+        device: &wgpu::Device,
+        mode: CollisionView,
+        samples: u32,
+        effects: Option<(&wgpu::BindGroupLayout, &str)>,
+    ) -> Self {
+        let particle = effects.is_some();
+        let particles = wgpu::vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x2,3=>Uint32];
         let vertices = wgpu::vertex_attr_array![0=>Float32x4,1=>Unorm8x4];
-        let shader = device.create_shader_module(wgpu::include_wgsl!("surfaces.wgsl"));
+        let layout = effects.map(|(textures, _)| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("RFD effects"),
+                bind_group_layouts: &[textures],
+                push_constant_ranges: &[],
+            })
+        });
+        let shader = device.create_shader_module(if let Some((_, mask)) = effects {
+            let source = concat!(include_str!("magnify.wgsl"), include_str!("particles.wgsl"));
+            wgpu::ShaderModuleDescriptor {
+                label: Some("RFD effects"),
+                source: wgpu::ShaderSource::Wgsl(format!("{source}\n{mask}").into()),
+            }
+        } else {
+            wgpu::include_wgsl!("surfaces.wgsl")
+        });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("RFD stage contacts"),
-            layout: None,
+            layout: layout.as_ref(),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some(if particle { "particle" } else { "surface" }),
@@ -175,11 +209,32 @@ impl Renderer {
                 None
             },
         ];
-        let target = &self.images[&0];
         if let Some(particles) = &mut self.particles
             && self.options.collision != CollisionView::Only
         {
-            particles.draw(device, queue, encoder, target, self.size, views);
+            let atlas = game
+                .textures()
+                .find_map(|(id, t)| {
+                    t.name
+                        .as_deref()
+                        .is_some_and(|n| n.eq_ignore_ascii_case("256_candle07.dds"))
+                        .then_some(id)
+                })
+                .unwrap_or(super::WHITE);
+            let atlas = self
+                .images
+                .get_mut(&atlas)
+                .unwrap()
+                .bind(device, &self.textures, 7)
+                .clone();
+            particles.draw(
+                device,
+                queue,
+                encoder,
+                &self.images[&0],
+                views,
+                Some(&atlas),
+            );
         }
         if self.options.collision == CollisionView::Hidden || !game.state().playing() {
             self.surfaces = None;
@@ -192,7 +247,7 @@ impl Renderer {
             .as_ref()
             .is_none_or(|d| d.mode != mode || d.samples != samples)
         {
-            self.surfaces = Some(Drawing::new(device, mode, samples));
+            self.surfaces = Some(Drawing::new(device, mode, samples, None));
         }
         let drawing = self.surfaces.as_mut().unwrap();
         drawing.mesh.clear();
@@ -205,10 +260,15 @@ impl Renderer {
         if let Some(right) = views[1] {
             drawing.append(game, right.matrix(), 1);
         }
-        drawing.draw(device, queue, encoder, target, self.size, views);
+        drawing.draw(device, queue, encoder, &self.images[&0], views, None);
     }
 
-    pub fn set_particles(&mut self, device: &wgpu::Device, [mut left, right]: [Vec<Particle>; 2]) {
+    pub fn set_particles(
+        &mut self,
+        device: &wgpu::Device,
+        mask: &str,
+        [mut left, right]: [Vec<Particle>; 2],
+    ) {
         if left.is_empty() && right.is_empty() {
             if self.particles.take().is_some() {
                 self.drawn = None;
@@ -216,7 +276,12 @@ impl Renderer {
             return;
         }
         let drawing = self.particles.get_or_insert_with(|| {
-            Drawing::new(device, CollisionView::Hidden, self.options.samples)
+            Drawing::new(
+                device,
+                CollisionView::Hidden,
+                self.options.samples,
+                Some((&self.textures, mask)),
+            )
         });
         let middle = left.len();
         left.extend(right);
@@ -235,8 +300,8 @@ impl<T: bytemuck::Pod> Drawing<T> {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: &super::Image,
-        size: [u32; 2],
         views: [Option<View>; 2],
+        atlas: Option<&wgpu::BindGroup>,
     ) {
         let bytes = bytemuck::cast_slice(&self.mesh);
         let len = bytes.len() as u64;
@@ -276,6 +341,10 @@ impl<T: bytemuck::Pod> Drawing<T> {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
+        if let Some(atlas) = atlas {
+            pass.set_bind_group(0, atlas, &[]);
+        }
+        let size = [target.texture.width(), target.texture.height()];
         pass.set_vertex_buffer(0, buffer.slice(..));
         let middle = self.middle as u32;
         for (view, range) in views

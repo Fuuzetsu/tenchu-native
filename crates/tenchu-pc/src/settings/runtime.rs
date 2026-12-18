@@ -26,6 +26,27 @@ impl Runtime {
                 Item::BloodDeathSize => {
                     "Scale each expanding patch of a death pool around its center. Existing pools update immediately."
                 }
+                Item::BloodRetain => {
+                    "Keep Original or Original HD marks and pools after the Xbox game reuses their slots. The oldest stains go first when either limit is reached."
+                }
+                Item::BloodPlayerDeath => {
+                    "Start a pool beneath a fallen player during the death animation, before the game switches scenes. Applies to both players in split screen."
+                }
+                Item::BloodConform => {
+                    "Fit retained Xbox marks to nearby floors and walls. Off keeps their original corners. Changing this clears older marks."
+                }
+                Item::BloodFadeSeconds => {
+                    "Set how long Original and Original HD marks fade after landing, or pools after growing. Zero keeps Xbox timing. Retain original blood overrides the fade. Modern stains persist."
+                }
+                Item::BloodyFootprints => {
+                    "Characters who step in retained blood leave prints that fade over eight steps. Prints share the stain and memory limits."
+                }
+                Item::CorpseSmears => {
+                    "Moving fallen bodies through retained blood leaves short smears on the floor. Smears share the stain limits."
+                }
+                Item::ClearBlood => {
+                    "Remove retained marks, pools and trails. Xbox effects keep their original timing."
+                }
                 Item::BloodAmount => {
                     "Adjust the opacity of cut sprays, surface marks and pools. Zero hides these effects. The game keeps updating them."
                 }
@@ -284,7 +305,9 @@ impl Runtime {
         if self == Self::Darkness {
             return match item {
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodDeathSize
-                | BloodAmount => None,
+                | BloodAmount | BloodPlayerDeath | BloodRetain | BloodConform
+                | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
+                | BloodyFootprints | CorpseSmears => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints
@@ -652,6 +675,7 @@ impl Runtime {
                     | Edit::Preset(_)
                     | Edit::GameplayPreset(_)
                     | Edit::Preference(super::edit::Preference::Blood(_))
+                    | Edit::Preference(super::edit::Preference::BloodLimit { .. })
                     | Edit::Preference(super::edit::Preference::Sky(_))
                     | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
             )

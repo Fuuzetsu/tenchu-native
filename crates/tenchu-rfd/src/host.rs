@@ -112,7 +112,7 @@ pub struct Host<S> {
     sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
-    blood: crate::blood::Blood,
+    pub(crate) blood: crate::blood::Blood,
     lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,

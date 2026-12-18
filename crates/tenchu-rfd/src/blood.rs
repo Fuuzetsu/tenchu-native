@@ -1,6 +1,8 @@
 //! The stage owns one ring of splash marks and independent expanding pools.
 mod bridge;
+mod imprints;
 pub(crate) use bridge::World;
+pub use imprints::BloodPatch;
 mod impacts;
 mod pools;
 mod spray;
@@ -16,6 +18,7 @@ use tenchu_assets::darkness::blood::Tiles;
 pub(crate) struct Blood {
     marks: Option<Box<Marks>>,
     cut_flags: Option<u16>,
+    serial: u32,
     effects: std::collections::HashMap<u32, Effect>,
 }
 
@@ -33,6 +36,7 @@ struct Marks {
 
 #[derive(Default)]
 struct Mark {
+    serial: u32,
     position: Vec3,
     normal: Vec3,
     ground: f32,
@@ -64,9 +68,11 @@ fn wall_axis([x, y, z, w, next]: [f32; 5]) -> Vec3 {
 }
 
 impl Marks {
-    fn add(&mut self, contact: spray::Contact) {
+    fn add(&mut self, serial: &mut u32, contact: spray::Contact) {
         self.latest = (self.latest + 1) & 31;
         let mark = &mut self.marks[self.latest];
+        *serial = serial.wrapping_add(1);
+        mark.serial = *serial;
         mark.position = Vec3::from_slice(&contact.position);
         mark.point_w = contact.position[3];
         mark.normal = contact.normal;

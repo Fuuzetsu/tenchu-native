@@ -46,8 +46,6 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
 struct Actor;
-struct Loadout;
-bool nativeKeepItem(Loadout *, int);
 bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
 bool nativeUndetected();
@@ -70,11 +68,6 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
-instrument("items/carried",
-           ("if (!(itemDefaults[item].flags & Reusable)) {",
-            "if (!(itemDefaults[item].flags & Reusable) && !nativeKeepItem(bag, item)) {"),
-           ("void restoreItem(int code, Loadout *bag)\n{",
-            "void restoreItem(int code, Loadout *bag)\n{\n    if (nativeKeepItem(bag, code - ItemCodeBase)) return;"))
 instrument("stage/damage_credit", (
     "actor->health -= (randomUnit() * 0.3f + 0.7f) * damage;",
     """float loss = (randomUnit() * 0.3f + 0.7f) * damage;
@@ -124,6 +117,9 @@ excluded = {
     "save/manual.cpp",
     "save/warnings.cpp",
     "stage/skills.cpp",
+    # All inventory, bag operations, and item tables are owned in Rust.
+    # The unused presets directory has no reader.
+    *("items/" + p.name for p in Path("src/items").glob("*.cpp")),
 }
 
 flags = [

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness inventory (2026-12-18)
+
+Ported `src/items/{carried,loadout,selection,storage,starting,save}.cpp`
+from f01592ee to `tenchu-rfd/src/items.rs` and `items/stock.rs`.
+The metadata in `items/tables.rs` is transcribed from `defaults.cpp`,
+`limits.cpp`, `menu.cpp` and `icons.cpp` in that directory. These are
+costs, restrictions, grid links and tile indices. All artwork still comes
+from the user's disc. The original presets have no reader. Preserve
+the eighth slot's overlap with the pickup fields, the single copied
+co-op starting item, the order of stance tests and the different cursor
+updates on use, consumption, removal and refund. A missing discard stops
+at the end of the bag. This has the same no-change result without the
+original out-of-bounds search. The stage callback runs only after the
+stance check. Fixed item counts and atomic edits are handled in Rust.
+
 ## Return from Darkness campaign and practice (2026-12-18)
 
 The mission order, reverse lookup and skill logic in

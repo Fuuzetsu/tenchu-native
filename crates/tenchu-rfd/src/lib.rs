@@ -14,6 +14,7 @@ pub mod gpu;
 mod graphics;
 mod host;
 mod input;
+mod items;
 mod movie;
 mod tools;
 pub use movie::Xmv;

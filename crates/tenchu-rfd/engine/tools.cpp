@@ -13,9 +13,9 @@ bool missionLoaded();
 
 struct Tweaks {
     int invulnerable, armor, undetected, activeEnemies;
-    unsigned sight, fixed[2];
+    unsigned sight;
 };
-static Tweaks tweaks = {0, -1, 0, 0, 100, {}};
+static Tweaks tweaks = {0, -1, 0, 0, 100};
 
 static Actor *pendingSpawns[128], *edited[128];
 static bool hasEdits;
@@ -52,11 +52,6 @@ void readTweaks() {
         memset(edited, 0, sizeof(edited));
     }
     request(HostTweaks, (unsigned)&tweaks, sizeof(tweaks));
-}
-
-bool nativeKeepItem(Loadout *bag, int item) {
-    return item >= 0 && item < 60 && (tweaks.fixed[item / 32] & (1u << (item % 32))) &&
-        missionLoaded() && mission->player && bag == &mission->player->bag;
 }
 
 bool nativeInvulnerable(Actor *actor) {
@@ -163,32 +158,7 @@ static const char *inventory(Actor *actor, const Edit &change) {
         return "Finish using the current item first.";
     if (bag.size > MaxCarriedTypes || !bag.stageAction)
         return "This player has no active loadout.";
-    Loadout result = bag;
-    int selected = -1;
-    if (bag.selected >= 0 && bag.selected < bag.size)
-        selected = bag.slots[bag.selected].item;
-    for (int i = bag.size - 1; i >= 0; --i) {
-        int item = bag.slots[i].item;
-        if (item >= 0 && item < 60 && !change.items[item])
-            discardItem(ItemCodeBase + item, &result);
-    }
-    for (int i = 0; i < 60; ++i) {
-        int count = change.items[i];
-        if (!count || count == 255) continue;
-        int slot = 0;
-        while (slot < result.size && result.slots[slot].item != i) ++slot;
-        if (slot == result.size && !addItem(ItemCodeBase + i, &result, count))
-            return "All seven slots are in use. Remove an item first.";
-        result.slots[slot].count = count;
-    }
-    if (!result.size) return "The item wheel needs at least one item.";
-    int current = 0;
-    for (int i = 0; i < result.size; ++i) {
-        if (result.slots[i].item == selected) current = i;
-    }
-    result.selected = result.cursor = result.lastCursor = current;
-    result.previous = 127;
-    bag = result;
+    request(HostEditBag, (unsigned)&bag, (unsigned)change.items);
     return nullptr;
 }
 

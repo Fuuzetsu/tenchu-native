@@ -72,6 +72,7 @@ static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx
 
 static GameApplication *app;
 void initializeDevice();
+void initializeItems();
 void mixTick();
 void readTweaks();
 bool missionLoaded();
@@ -106,6 +107,7 @@ void boot() {
                 (unsigned)warningDDS, sizeof(warningDDS)) != sizeof(warningDDS))
         fail("Missing Xbox warning texture");
     initializeDevice();
+    initializeItems();
     app = new GameApplication;
     app->initialize();
 }

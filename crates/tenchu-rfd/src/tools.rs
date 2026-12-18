@@ -111,13 +111,17 @@ pub(super) struct Edit {
 pub(super) struct Tools {
     tweaks: Tweaks,
     actors: Vec<Actor>,
-    fixed: [i32; 2],
+    fixed: u64,
     pub edit: Option<Edit>,
-    error: Option<String>,
+    pub error: Option<String>,
     hit: Option<[f32; 3]>,
 }
 
 impl Tools {
+    pub fn keep_item(&self, id: i16) -> bool {
+        (0..60).contains(&id) && self.fixed & (1 << id) != 0
+    }
+
     pub fn request(
         &mut self,
         ram: &mut Memory<'_>,
@@ -131,8 +135,6 @@ impl Tools {
             i32::from(t.stealth),
             i32::from(t.keep_active),
             i32::from(t.sight_percent.min(400)),
-            self.fixed[0],
-            self.fixed[1],
         ];
         match op {
             op::Tweaks if b as usize == size_of_val(&options) => {
@@ -164,11 +166,11 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn set_tweaks(&mut self, tweaks: Tweaks) {
-        let mut fixed = [0; 2];
+        let mut fixed = 0;
         if let Some(counts) = tweaks.fixed_items {
             for ((code, _), count) in EQUIPMENT.into_iter().zip(counts) {
                 if count.is_some_and(|n| n > 0) {
-                    fixed[code / 32] |= 1 << (code % 32);
+                    fixed |= 1 << code;
                 }
             }
         }

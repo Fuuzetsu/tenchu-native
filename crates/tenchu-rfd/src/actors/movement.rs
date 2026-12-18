@@ -1,11 +1,16 @@
-//! Horizontal movement accumulates new animation displacement before
-//! clipping. The correction can persist across several later ticks.
+//! Resolve animation displacement and wall clipping before testing
+//! vertical support. The correction can persist across several ticks.
 use super::{
     fall, flags,
     player::cover,
     stealth::{attempt::equipment, unpair},
 };
-use crate::{collision::Stage, host::Memory, terrain::Terrain};
+use crate::{
+    collision::Stage,
+    host::{Memory, op},
+    model::Rig,
+    terrain::Terrain,
+};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{Result, darkness::collision::StageData};
 
@@ -21,10 +26,10 @@ const RETAIN: u32 = 0x10000000;
 const BLOCKED: u32 = 0x8000;
 
 mod footing;
-pub(crate) mod ground;
+mod ground;
 mod ledge;
 mod pair;
-pub(crate) mod walls;
+mod walls;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -37,14 +42,15 @@ struct Check {
     alert: u32,
     bank: [u32; 2],
     bounds: u32,
+    work: u32,
 }
 
-struct Ground<'a, 'm> {
+struct Movement<'a, 'm> {
     ram: &'a mut Memory<'m>,
     stage: &'a mut Stage,
     terrain: &'a mut Terrain,
     data: &'a StageData,
-    rig: &'a crate::model::Rig,
+    rig: &'a Rig,
     number: u32,
     actor: u32,
     check: Check,
@@ -108,16 +114,15 @@ fn correction(requested: f32, movement: &mut f32, remaining: &mut f32, limit: f3
 }
 
 impl Step {
-    fn read(ram: &Memory<'_>, address: u32) -> Result<Self> {
-        let [pal, spacing, work, index] = ram.read::<[u32; 4]>(address)?;
-        Ok(Self {
+    fn new(check: &Check) -> Self {
+        Self {
             start: [0.; 4],
             requested: [0.; 3],
-            pal,
-            spacing: f32::from_bits(spacing),
-            work,
-            index,
-        })
+            pal: check.pal,
+            spacing: check.spacing,
+            work: check.work,
+            index: check.index,
+        }
     }
 
     fn limit(&self) -> f32 {
@@ -210,45 +215,78 @@ impl Step {
     }
 }
 
+impl Movement<'_, '_> {
+    fn horizontal(&mut self) -> Result<()> {
+        let (actor, number) = (self.actor, self.number);
+        let (ram, stage, terrain) = (&mut *self.ram, &mut *self.stage, &*self.terrain);
+        let mut data = Step::new(&self.check);
+        if paired(ram, actor)? {
+            pair::resolve(ram, actor, stage, terrain, &data)?;
+        } else if data.advance(ram, actor)? {
+            let state = ram.read::<u32>(actor + STATE)?;
+            let action = ram.read::<i32>(actor + 808)?;
+            let contacts = if state & 8 != 0 {
+                if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
+                    cover::follow(ram, stage, terrain, actor, data.spacing)?
+                } else {
+                    0
+                }
+            } else if state & 0x08000000 != 0 {
+                data.footing(ram, stage, terrain, actor, true)?
+            } else if action == 12 && ram.read::<u8>(actor + 915)? < 2 {
+                data.footing(ram, stage, terrain, actor, false)?
+            } else if action == 26 && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0 {
+                data.slide(ram, stage, actor, number)? | data.terrain_walls(ram, actor, terrain)?
+            } else {
+                let kind = ram.read::<u32>(actor + 816)?;
+                let air =
+                    state & 0x204 == 0x200 && !matches!(ram.read::<u16>(kind + 2)?, 3400 | 5100);
+                data.walls(ram, actor, stage, terrain, air)?
+            };
+            data.correct(ram, actor, contacts, contacts & 16 != 0)?;
+        }
+        Ok(())
+    }
+
+    fn advance(&mut self) -> Result<()> {
+        self.horizontal()?;
+        self.vertical()?;
+        for offset in [CENTER, MODEL] {
+            self.ram.write(self.actor + offset + 12, bytes_of(&1f32))?;
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn step(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
-    terrain: &Terrain,
-    [actor, address, number, _]: [u32; 4],
+    terrain: &mut Terrain,
+    data: &StageData,
+    rig: &Rig,
+    op: u32,
+    [actor, address, number, argument]: [u32; 4],
 ) -> Result<u32> {
-    let mut data = Step::read(ram, address)?;
-    if paired(ram, actor)? {
-        pair::resolve(ram, actor, stage, terrain, &data)?;
-    } else if data.advance(ram, actor)? {
-        let state = ram.read::<u32>(actor + STATE)?;
-        let action = ram.read::<i32>(actor + 808)?;
-        let contacts = if state & 8 != 0 {
-            if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
-                cover::follow(ram, stage, terrain, actor, data.spacing)?
-            } else {
-                0
-            }
-        } else if state & 0x08000000 != 0 {
-            data.footing(ram, stage, terrain, actor, true)?
-        } else if action == 12 && ram.read::<u8>(actor + 915)? < 2 {
-            data.footing(ram, stage, terrain, actor, false)?
-        } else if action == 26 && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0 {
-            data.slide(ram, stage, actor, number)? | data.terrain_walls(ram, actor, terrain)?
-        } else {
-            let kind = ram.read::<u32>(actor + 816)?;
-            let air = state & 0x204 == 0x200 && !matches!(ram.read::<u16>(kind + 2)?, 3400 | 5100);
-            data.walls(ram, actor, stage, terrain, air)?
-        };
-        data.correct(ram, actor, contacts, contacts & 16 != 0)?;
+    let check = ram.read(address)?;
+    let mut movement = Movement {
+        ram,
+        stage,
+        terrain,
+        data,
+        rig,
+        number,
+        actor,
+        check,
+    };
+    match op {
+        op::TerrainMove => movement.advance()?,
+        op::ClipActorStep => return movement.clip(argument),
+        op::GrappleReach => return Ok(movement.grapple(f32::from_bits(argument))?.into()),
+        op::HangLedge => return movement.hang(argument),
+        op::DropLedge => movement.drop_ledge(argument)?,
+        _ => unreachable!(),
     }
     Ok(0)
-}
-
-pub(crate) fn finish(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
-    for offset in [CENTER, MODEL] {
-        ram.write(actor + offset + 12, bytes_of(&1f32))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

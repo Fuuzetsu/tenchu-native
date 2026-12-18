@@ -4,10 +4,8 @@ use super::*;
 use crate::model::{motion, submit};
 
 const CEILING_Y: u32 = 1396;
-const GRAPPLE: u32 = 1;
-const TRY_GRAB: u32 = 2;
 
-impl Ground<'_, '_> {
+impl Movement<'_, '_> {
     fn hover(&mut self) -> Result<()> {
         let a = self.actor;
         let [x, y, z] = self.ram.read::<[f32; 3]>(a + CENTER)?;
@@ -87,10 +85,10 @@ impl Ground<'_, '_> {
         self.ram.write(address, bytes_of(&value))
     }
 
-    pub(super) fn drop_from_ceiling(&mut self) -> Result<()> {
+    fn drop_from_ceiling(&mut self) -> Result<()> {
         let a = self.actor;
         self.reset_action(28)?;
-        flags(self.ram, a + FLAGS, 0x100000, 0x80)?;
+        flags(self.ram, a + FLAGS, 0x100000, 0)?;
         flags(self.ram, a + 1228, 0, 8)?;
         self.ram.write(a + 288, &[0; 4])?;
         motion::play_action(self.ram, self.rig, self.check.bank, a, 63, 8)?;
@@ -115,11 +113,11 @@ impl Ground<'_, '_> {
         Ok(())
     }
 
-    pub(super) fn vertical(&mut self, reach: u32) -> Result<u32> {
+    pub(in crate::actors::movement) fn vertical(&mut self) -> Result<()> {
         let a = self.actor;
         let state = self.ram.read::<u32>(a + STATE)?;
         if state & 0x08000000 != 0 {
-            return Ok(0);
+            return Ok(());
         }
         if state & 0x200 == 0 {
             let kind = self.ram.read::<u32>(a + 816)?;
@@ -128,7 +126,7 @@ impl Ground<'_, '_> {
             } else {
                 self.follow()?;
             }
-            return Ok(0);
+            return Ok(());
         }
         let mask = self.ram.read::<u32>(a + FLAGS)?;
         if state & 4 != 0 {
@@ -137,27 +135,27 @@ impl Ground<'_, '_> {
             } else if mask & 0x80000 != 0 {
                 self.grip()?;
             }
-            return Ok(0);
+            return Ok(());
         }
         if mask & 0x40000 != 0 {
             if self.land()? {
-                return Ok(0);
+                return Ok(());
             }
         } else if mask & 0x100000 != 0 && self.ram.read::<u16>(a + 1408)? & 1 != 0 {
             flags(self.ram, a + FLAGS, 0, 0x80)?;
             if self.ram.read::<i32>(a + 808)? == 62 {
                 if self.cling()? {
-                    return Ok(0);
+                    return Ok(());
                 }
                 flags(self.ram, a + FLAGS, 0x80, 0)?;
-                return Ok(GRAPPLE);
+                if self.grapple(self.ram.read(a + CENTER + 4)?)? {
+                    return Ok(());
+                }
+                flags(self.ram, a + FLAGS, 0, 0x80)?;
             }
             self.drop_from_ceiling()?;
-            return Ok(0);
+            return Ok(());
         }
-        if self.grab(reach)? {
-            return Ok(TRY_GRAB);
-        }
-        Ok(0)
+        self.grab()
     }
 }

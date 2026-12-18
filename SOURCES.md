@@ -53,8 +53,8 @@ the clipped destination for its final height probe.
 Ported f01592ee `src/stage/{actor_vertical,ledge_grip}.cpp`, including
 hover height, ceiling skill and trigger checks, grapple recovery, the
 two stages of ceiling recoil, ledge clearance and the reach before a
-grab. Ledge selection still uses tryGrabLedge. Falling off the ceiling
-also updates the material shared by the actor ground checks.
+grab. Falling off the ceiling also updates the material shared by the
+actor ground checks.
 
 The reference can read an unwritten local face on a normal-only hover
 contact. Rust requires a direct hit to obtain a platform height. In a
@@ -93,8 +93,10 @@ The unpaired step scales movement, incorporates anchor travel and uses
 the same forward offset as contact resolution. Carry is consumed on a
 reversal. A smaller movement with the same sign can keep the prior
 carry. The wall-follow path now uses the Rust cover probes directly.
-Ceiling, careful-step, horizontal and vertical checks still use the
-shared task interface.
+One Rust update runs the horizontal step, resolves vertical support
+and restores the position vectors' fourth components, in that order.
+A failed grapple reach restores the saved collision origin before
+the ceiling drop.
 
 ## Return from Darkness actor bounds and contact response (2026-12-19)
 
@@ -186,8 +188,8 @@ still used the reference task during this comparison.
 
 Ported the terrain and face probes in f01592ee
 `src/stage/wall_probes.cpp`, wall entry in `wall_cling.cpp` and lateral
-motion in `wall_follow.cpp`. The warp action still calls
-`clipActorStep` and both actor wall resolvers. The initial head check
+motion in `wall_follow.cpp`. The warp action calls the Rust wall
+resolvers through `clipActorStep`. The initial head check
 can hit a projected face. Shoulder checks require direct hits or a
 steep terrain diagonal. The terrain search uses the contact plane but
 always projects from corner zero. The trailing side can extend a wall
@@ -312,7 +314,7 @@ from `src/collision`. Both upward and downward sweeps start at joint
 one. The line probe keeps the shared triangle index unchanged.
 The overhead sweep on a delayed fall considers the extra contacts
 before movement starts. The wall kick uses the same ceiling check
-as a grapple. Ledge capture still runs through the adapter.
+as a grapple.
 
 Compared 288 setups with changes in height, reach, timing and stick
 direction. Also matched the 4,620 fall updates, 4,200 wall kick

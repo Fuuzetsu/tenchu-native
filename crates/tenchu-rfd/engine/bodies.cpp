@@ -175,7 +175,7 @@ int aboveTerrain(CollisionBody *body, float *height) {
 }
 
 extern ApiMatrix boundsTransform;
-static unsigned vertical(Service operation, Actor *actor, unsigned argument = 0) {
+static unsigned motionRequest(Service operation, Actor *actor, unsigned argument = 0) {
     struct {
         int *index;
         float spacing;
@@ -186,8 +186,9 @@ static unsigned vertical(Service operation, Actor *actor, unsigned argument = 0)
         ModelResource *resources;
         const ModelFiles *files;
         ApiMatrix *bounds;
+        void *work;
     } check{&((CollisionWork *)spriteBuffer)->best[0].index, heightMapSpacing, gameFlags & Timing50Hz,
-            idleActor, activeSkills, stageActors.alertLevel, modelResources, modelFiles, &boundsTransform};
+            idleActor, activeSkills, stageActors.alertLevel, modelResources, modelFiles, &boundsTransform, spriteBuffer};
     return request(operation, (unsigned)actor, (unsigned)&check, currentStage, argument);
 }
 
@@ -204,7 +205,7 @@ void hangLedgeAction(Actor *actor) {
         ActorFrameEvent *grab, *climb;
     } hooks{0, &projection, levelGrapplePitch, advanceForwardOffset, ledgeGrabEvents, ledgeClimbEvents};
     for (;;) {
-        hooks.resume = vertical(HostHangLedge, actor, (unsigned)&hooks);
+        hooks.resume = motionRequest(HostHangLedge, actor, (unsigned)&hooks);
         switch (hooks.resume) {
         case 0: return;
         case 1:
@@ -217,39 +218,18 @@ void hangLedgeAction(Actor *actor) {
 }
 
 void dropLedgeAction(Actor *actor) {
-    vertical(HostDropLedge, actor, (unsigned)reverseForwardOffset);
+    motionRequest(HostDropLedge, actor, (unsigned)reverseForwardOffset);
     actor->type->actions[28](actor);
 }
 
-int tryGrabLedge(Actor *actor, Vec4 *offset) { return vertical(HostGrabLedge, actor, (unsigned)offset); }
-int canClimbLedge(Actor *actor) { return vertical(HostClimbClear, actor); }
-void checkVerticalMotion(Actor *actor) {
-    Vec4 reach;
-    switch (vertical(HostVerticalMotion, actor, (unsigned)&reach)) {
-    case 1:
-        if (!reachFromGrapple(actor, actor->stagePosition.y))
-            vertical(HostCeilingDrop, actor);
-        break;
-    case 2: tryGrabLedge(actor, &reach); break;
-    }
+int reachFromGrapple(Actor *actor, float height) {
+    return motionRequest(HostGrappleReach, actor, __builtin_bit_cast(unsigned, height));
 }
 
 static_assert(__builtin_offsetof(Actor, ledge) == 1744 && sizeof(LedgeGrab) == 68);
-struct TerrainMotion {
-    unsigned pal = gameFlags & Timing50Hz;
-    float spacing = heightMapSpacing;
-    void *work = spriteBuffer;
-    int *index = &((CollisionWork *)spriteBuffer)->best[0].index;
-};
-
 int clipActorStep(Actor *actor, const Vec4 *start, Vec4 *delta) {
-    TerrainMotion motion;
-    return request(HostClipActorStep, (unsigned)actor, (unsigned)&motion, (unsigned)start, (unsigned)delta);
+    struct { const Vec4 *start; Vec4 *delta; } step{start, delta};
+    return motionRequest(HostClipActorStep, actor, (unsigned)&step);
 }
 
-void moveOnTerrain(Actor *actor) {
-    TerrainMotion motion;
-    request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, currentStage);
-    checkVerticalMotion(actor);
-    request(HostFinishMove, (unsigned)actor);
-}
+void moveOnTerrain(Actor *actor) { motionRequest(HostTerrainMove, actor); }

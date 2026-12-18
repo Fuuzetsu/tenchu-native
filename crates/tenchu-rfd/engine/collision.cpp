@@ -174,13 +174,6 @@ int correctActorCeiling(Actor *actor, const Vec4 *at, short movementOnly) {
 int clearActorCeiling(Actor *actor) {
     return correctActorCeiling(actor, &actor->stagePosition, 0);
 }
-int reachFromGrapple(Actor *actor, float height) {
-    Vec4 saved = actor->position, offset;
-    request(HostGrappleReach, (unsigned)actor, __builtin_bit_cast(unsigned, height), (unsigned)&offset);
-    if (tryGrabLedge(actor, &offset)) return 1;
-    actor->position = saved;
-    return 0;
-}
 int clearFallCeiling(Actor *actor, float distance) {
     return request(HostFallCeiling, (unsigned)actor, __builtin_bit_cast(unsigned, distance), hitIndex());
 }

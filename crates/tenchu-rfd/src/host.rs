@@ -739,31 +739,14 @@ impl<S: ReadAt> Host<S> {
                 .step(op, args);
             }
             op::TerrainPush => return Ok(self.terrain.push(ram, a, b, f32::from_bits(c))?.0),
-            op::VerticalMotion..=op::DropLedge => {
-                return crate::actors::movement::ground::step(
+            op::TerrainMove..=op::DropLedge => {
+                return crate::actors::movement::step(
                     ram,
                     &mut self.collision,
                     &mut self.terrain,
                     self.files.stage(c)?,
                     &self.files.rig,
                     op,
-                    args,
-                );
-            }
-            op::ClipActorStep => {
-                return crate::actors::movement::walls::clip(
-                    ram,
-                    &mut self.collision,
-                    &self.terrain,
-                    args,
-                );
-            }
-            op::FinishMove => crate::actors::movement::finish(ram, a)?,
-            op::TerrainMove => {
-                return crate::actors::movement::step(
-                    ram,
-                    &mut self.collision,
-                    &self.terrain,
                     args,
                 );
             }

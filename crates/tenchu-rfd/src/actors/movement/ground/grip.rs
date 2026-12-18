@@ -5,7 +5,7 @@ use crate::{math, terrain::normalize};
 
 const HEADING: u32 = 292;
 
-impl Ground<'_, '_> {
+impl Movement<'_, '_> {
     pub(in crate::actors::movement) fn can_climb(&mut self) -> Result<bool> {
         let a = self.actor;
         if self.ram.read::<u8>(a + 915)? > 1 {
@@ -48,7 +48,28 @@ impl Ground<'_, '_> {
         Ok(true)
     }
 
-    pub(super) fn grab(&mut self, reach: u32) -> Result<bool> {
+    pub(in crate::actors::movement) fn grapple(&mut self, height: f32) -> Result<bool> {
+        let a = self.actor;
+        let saved = self.ram.read::<[f32; 4]>(a + POSITION)?;
+        let mut joint = model::joint_point(self.ram, a + 160, 4)?;
+        joint[1] = if joint[1] > height {
+            height - 60.
+        } else {
+            joint[1] - 60.
+        };
+        let angle = self.ram.read::<f32>(a + HEADING)?;
+        let (sin, cos) = (angle.sin(), angle.cos());
+        joint[0] += sin * 40.;
+        joint[2] += cos * 40.;
+        self.ram.write(a + POSITION, bytes_of(&joint))?;
+        if self.try_grab(Vec3::new(-sin * 120., 90., -cos * 120.))? {
+            return Ok(true);
+        }
+        self.ram.write(a + POSITION, bytes_of(&saved))?;
+        Ok(false)
+    }
+
+    pub(super) fn grab(&mut self) -> Result<()> {
         let a = self.actor;
         let category = self.ram.read::<i16>(a + 132)?;
         let flags = self.ram.read::<u32>(a + FLAGS)?;
@@ -59,7 +80,7 @@ impl Ground<'_, '_> {
             || self.ram.read::<u32>(a + STATE)? & 0x1024 != 0
             || flags & 0x20080 != 0
         {
-            return Ok(false);
+            return Ok(());
         }
         let mut heading = self.ram.read::<f32>(a + HEADING)?;
         if flags & 0x400000 != 0 {
@@ -75,9 +96,8 @@ impl Ground<'_, '_> {
             fall::offset_point(self.ram, a, &mut p)?;
         }
         self.ram.write(a + POSITION, bytes_of(&p))?;
-        self.ram
-            .write(reach, bytes_of(&[x * 100., 50., z * 100., 0.]))?;
-        Ok(true)
+        self.try_grab(Vec3::new(x * 100., 50., z * 100.))?;
+        Ok(())
     }
 
     fn supported(&mut self, model: &mut [f32; 4]) -> Result<bool> {

@@ -4,7 +4,6 @@ use super::{flags, strikes};
 use crate::{
     collision::Stage,
     host::{Memory, op},
-    model,
 };
 use bytemuck::bytes_of;
 use tenchu_assets::Result;
@@ -56,22 +55,6 @@ fn advance(ram: &mut Memory<'_>, actor: u32, reverse: bool, idle: u32) -> Result
     )
 }
 
-fn reach(ram: &mut Memory<'_>, actor: u32, height: f32, out: u32) -> Result<()> {
-    let mut joint = model::joint_point(ram, actor + 160, 4)?;
-    joint[1] = if joint[1] > height {
-        height - 60.
-    } else {
-        joint[1] - 60.
-    };
-    let angle = ram.read::<f32>(actor + HEADING)?;
-    let (sin, cos) = (angle.sin(), angle.cos());
-    joint[0] += sin * 40.;
-    joint[2] += cos * 40.;
-    let delta = [-sin * 120., 90., -cos * 120., 1.];
-    ram.write(actor + 32, bytes_of(&joint))?;
-    ram.write(out, bytes_of(&delta))
-}
-
 fn motion(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
     let mut speed = ram.read::<f32>(actor + 888)? + ram.read::<f32>(actor + 880)?;
     let limit = if pal { -35. } else { -45. };
@@ -100,7 +83,6 @@ pub(crate) fn movement(
         op::StartOffset => start(ram, actor, f32::from_bits(b), f32::from_bits(c)),
         op::ForwardOffset => offset(ram, actor, b),
         op::StepOffset => advance(ram, actor, b != 0, c),
-        op::GrappleReach => reach(ram, actor, f32::from_bits(b), c),
         op::FallMotion => {
             if b != 0 {
                 let remaining = ram.read::<i16>(actor + DELAY)?.wrapping_sub(1);

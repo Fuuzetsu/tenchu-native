@@ -79,7 +79,7 @@ impl Ledge {
     }
 }
 
-impl Ground<'_, '_> {
+impl Movement<'_, '_> {
     fn phase(&mut self, phase: i16) -> Result<()> {
         self.ram.write(self.actor + PHASE, bytes_of(&phase))
     }

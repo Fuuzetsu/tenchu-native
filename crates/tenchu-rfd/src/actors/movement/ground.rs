@@ -4,7 +4,6 @@ use super::*;
 use crate::{
     actors::{actions, shape},
     collision::{FloorHit, surface_view},
-    host::op,
     model,
 };
 use glam::Vec3;
@@ -17,7 +16,7 @@ const CONTACT: u32 = 1424;
 const FACE_FLAG: u32 = 0x20000000;
 const LANDED: u32 = 0x20000;
 
-impl Ground<'_, '_> {
+impl Movement<'_, '_> {
     fn remember_face(&mut self, face: u32) -> Result<()> {
         let bit = if face & 0x400000 != 0 { FACE_FLAG } else { 0 };
         flags(self.ram, self.actor + FLAGS, FACE_FLAG, bit)
@@ -218,39 +217,4 @@ impl Ground<'_, '_> {
         }
         Ok(landed)
     }
-}
-
-pub(crate) fn step(
-    ram: &mut Memory<'_>,
-    stage: &mut Stage,
-    terrain: &mut Terrain,
-    data: &StageData,
-    rig: &model::Rig,
-    op: u32,
-    [actor, address, number, argument]: [u32; 4],
-) -> Result<u32> {
-    let check = ram.read(address)?;
-    let mut ground = Ground {
-        ram,
-        stage,
-        terrain,
-        data,
-        rig,
-        number,
-        actor,
-        check,
-    };
-    match op {
-        op::HangLedge => return ground.hang(argument),
-        op::DropLedge => ground.drop_ledge(argument)?,
-        op::GrabLedge => {
-            let delta = Vec3::from_array(ground.ram.read(argument)?);
-            return Ok(ground.try_grab(delta)?.into());
-        }
-        op::VerticalMotion => return ground.vertical(argument),
-        op::CeilingDrop => ground.drop_from_ceiling()?,
-        op::ClimbClear => return Ok(ground.can_climb()?.into()),
-        _ => unreachable!(),
-    }
-    Ok(0)
 }

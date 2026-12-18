@@ -265,35 +265,35 @@ impl Step {
     }
 }
 
-pub(crate) fn clip(
-    ram: &mut Memory<'_>,
-    stage: &mut Stage,
-    terrain: &Terrain,
-    [actor, address, start, delta]: [u32; 4],
-) -> Result<u32> {
-    let mut step = Step::read(ram, address)?;
-    step.start = ram.read(start)?;
-    let saved = ram.read::<[f32; 4]>(actor + 32)?;
-    let movement = ram.read::<[f32; 4]>(actor + MOTION)?;
-    let mut requested = ram.read::<[f32; 4]>(delta)?;
-    ram.write(actor + MOTION, bytes_of(&requested))?;
-    let mask = step.walls(ram, actor, stage, terrain, false)?;
-    if mask & 1 != 0 {
-        requested[0] = ram.read(actor + MOTION)?;
+impl Movement<'_, '_> {
+    pub(super) fn clip(&mut self, argument: u32) -> Result<u32> {
+        let actor = self.actor;
+        let (ram, stage, terrain) = (&mut *self.ram, &mut *self.stage, &*self.terrain);
+        let [start, delta] = ram.read::<[u32; 2]>(argument)?;
+        let mut step = Step::new(&self.check);
+        step.start = ram.read(start)?;
+        let saved = ram.read::<[f32; 4]>(actor + 32)?;
+        let movement = ram.read::<[f32; 4]>(actor + MOTION)?;
+        let mut requested = ram.read::<[f32; 4]>(delta)?;
+        ram.write(actor + MOTION, bytes_of(&requested))?;
+        let mask = step.walls(ram, actor, stage, terrain, false)?;
+        if mask & 1 != 0 {
+            requested[0] = ram.read(actor + MOTION)?;
+        }
+        if mask & 2 != 0 {
+            requested[2] = ram.read(actor + MOTION + 8)?;
+        }
+        let [x, y, z, _] = step.start;
+        let origin = Vec3::new(x + requested[0], y - 60., z + requested[2]);
+        let floor = stage
+            .surface_line(origin, Vec3::new(0., 60., 0.), 0x20000, false)
+            .map_or_else(|| terrain.height(origin, false).0, |hit| hit.point.y);
+        if y > floor {
+            requested[1] = floor - y;
+        }
+        ram.write(delta, bytes_of(&requested))?;
+        ram.write(actor + MOTION, bytes_of(&movement))?;
+        ram.write(actor + 32, bytes_of(&saved))?;
+        Ok(mask)
     }
-    if mask & 2 != 0 {
-        requested[2] = ram.read(actor + MOTION + 8)?;
-    }
-    let [x, y, z, _] = step.start;
-    let origin = Vec3::new(x + requested[0], y - 60., z + requested[2]);
-    let floor = stage
-        .surface_line(origin, Vec3::new(0., 60., 0.), 0x20000, false)
-        .map_or_else(|| terrain.height(origin, false).0, |hit| hit.point.y);
-    if y > floor {
-        requested[1] = floor - y;
-    }
-    ram.write(delta, bytes_of(&requested))?;
-    ram.write(actor + MOTION, bytes_of(&movement))?;
-    ram.write(actor + 32, bytes_of(&saved))?;
-    Ok(mask)
 }

@@ -11,7 +11,7 @@ use crate::{
 use glam::Vec3;
 use std::f32::consts::FRAC_PI_2;
 
-impl Ground<'_, '_> {
+impl Movement<'_, '_> {
     fn blocked(&mut self, point: Vec3, angle: f32) -> Result<bool> {
         let a = self.actor;
         let joint = model::joint_point(self.ram, a + 160, 10)?;

@@ -5,6 +5,7 @@
 #include "movie.h"
 #include "results.h"
 #include "title.h"
+#include "tutorial.h"
 #include "save_task.h"
 #include "options.h"
 static_assert(sizeof(SaveData) == 0x434);
@@ -85,7 +86,7 @@ struct State {
     int titlePhase, titleCursor;
     Player players[2];
     int autoLoad, savePhase, optionPage, optionPhase, optionCursor, optionRow, difficulty;
-
+    int tutorialPhase, tutorialCategory, tutorialLesson, tutorialClip;
 };
 
 extern "C" {
@@ -139,7 +140,7 @@ const State *inspect() {
         taskCount, stageActors.count, {playerPort[0], playerPort[1]}, storyMovie, movieFrameIndex,
         missionStats[0].character, {heldButtons[0], heldButtons[1]}, sharedButtons, sharedPressed,
         -1, -1, {}, autoLoadResult, activeSaveTask ? ((SaveTask *)activeSaveTask)->phase : -1,
-        -1, -1, -1, -1, gameSave.data.difficulty
+        -1, -1, -1, -1, gameSave.data.difficulty, -1, -1, -1, 0
     };
     if (mission->update == runMission && mission->phase >= 3) {
         for (int i = 0; i < 2; ++i) {
@@ -156,6 +157,12 @@ const State *inspect() {
             auto *title = (TitleTask *)task;
             state.titlePhase = title->phase;
             state.titleCursor = title->cursor;
+        } else if (task->update == runTutorial || task->update == showTutorialClip) {
+            auto *tutorial = (TutorialMenu *)task;
+            state.tutorialPhase = tutorial->phase;
+            state.tutorialCategory = tutorial->category;
+            state.tutorialLesson = tutorial->lesson;
+            state.tutorialClip = task->update == showTutorialClip;
         } else if (task->update == runLocalizedOptions || task->update == runJapaneseOptions ||
                    task->update == runSaveOptions || task->update == runOptionTransfer) {
             auto *options = (OptionsTask *)task;

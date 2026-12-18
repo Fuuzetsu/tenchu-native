@@ -510,3 +510,106 @@ fn split_screen(coop: bool) -> Result<()> {
     }
     Err(format!("Could not start a local match: {:?}", game.state()))
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn tutorial_lessons_and_training() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::<Xmv>::default())?;
+    game.advance_to_title()?;
+    let mut seen = [0, 0, 0, 0];
+    let mut waiting = false;
+    let mut page_frames = 0;
+    #[cfg(feature = "gpu")]
+    let mut capture =
+        std::env::var_os("TENCHU_RFD_FRAMES").map(|path| Capture::new(path.into(), false));
+    for i in 0..3000 {
+        let s = *game.state();
+        let buttons = if s.mode == 3 && s.stage == 28 && s.mission_time > 100 {
+            #[cfg(feature = "gpu")]
+            if let Some(c) = capture.as_mut() {
+                c.render(&game)?;
+                c.capture("training");
+            }
+            assert_eq!(seen, [9, 8, 8, 0]);
+            assert!(page_frames > 60);
+            assert_eq!(s.players[0].health, 100.);
+            assert_eq!(s.player_ports, [0, -2]);
+            return Ok(());
+        } else if s.mode == 3 && s.stage == 28 && s.mission_flags & 0x100 != 0 {
+            // stage/stage_lesson.cpp holds the timer while the first page
+            // (slot 116) fades in and until the player accepts it.
+            assert_eq!(s.mission_time, 0);
+            if game
+                .frame()
+                .commands
+                .iter()
+                .any(|c| matches!(c,Command::Draw(d) if d.queue_slot == Some(116)))
+            {
+                page_frames += 1;
+            }
+            if page_frames == 75 {
+                #[cfg(feature = "gpu")]
+                if let Some(c) = capture.as_mut() {
+                    c.render(&game)?;
+                    c.capture("lesson");
+                }
+                Pad::A
+            } else {
+                0
+            }
+        } else if s.tutorial_clip != 0 {
+            if s.tutorial_phase == 2 && game.host.movie_frame >= 12 && !waiting {
+                assert_eq!(seen[s.tutorial_category as usize], s.tutorial_lesson);
+                #[cfg(feature = "gpu")]
+                if let Some(c) = capture.as_mut() {
+                    c.render(&game)?;
+                    if s.tutorial_category == 0 && s.tutorial_lesson == 0 {
+                        c.capture("tutorial");
+                    }
+                }
+                seen[s.tutorial_category as usize] += 1;
+                waiting = true;
+                Pad::B
+            } else {
+                0
+            }
+        } else if i % 10 != 0 {
+            0
+        } else if s.tutorial_phase >= 0 {
+            waiting = false;
+            let n = s.tutorial_category as usize;
+            let limit = [9, 8, 8, 1][n];
+            match s.tutorial_phase {
+                0 if seen[n] == limit => Pad::DOWN,
+                0 => Pad::A,
+                1 if seen[n] == limit => Pad::B,
+                1 if seen[n] > s.tutorial_lesson => Pad::DOWN,
+                1 => Pad::A,
+                _ => 0,
+            }
+        } else {
+            match (s.mode, s.title_phase) {
+                (1, 1) => Pad::START,
+                (1, 3) => Pad::A,
+                (1, 4) if s.title_cursor != 3 => Pad::DOWN,
+                (1, 4) => Pad::A,
+                (7 | 9, _) => Pad::A,
+                (2 | 5 | 8 | 10, _) => Pad::START,
+                _ => 0,
+            }
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+    }
+    Err(format!(
+        "Could not enter training after {seen:?} lessons: {:?}",
+        game.state()
+    ))
+}

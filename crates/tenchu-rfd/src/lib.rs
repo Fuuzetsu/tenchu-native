@@ -107,6 +107,10 @@ pub struct State {
     pub option_cursor: i32,
     pub option_row: i32,
     pub difficulty: i32,
+    pub tutorial_phase: i32,
+    pub tutorial_category: i32,
+    pub tutorial_lesson: i32,
+    pub tutorial_clip: i32,
 }
 
 /// The host supplies the movie decoder. Each result is a full RGBA picture

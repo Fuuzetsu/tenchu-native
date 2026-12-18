@@ -1,0 +1,467 @@
+//! The clip length counts half-frames. Banked clips keep the sampled
+//! positions before the rotation keys. External clips interleave 30 keys.
+use super::{
+    rotation::{self, Quaternion},
+    *,
+};
+type Key = [i16; 4];
+type Position = [f32; 3];
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Bone {
+    transform: Matrix,
+    rotation: Quaternion,
+    position: Key,
+    adjustment: Key,
+    translate: u8,
+    blend: u8,
+    evaluated: u8,
+    reserved: [u8; 13],
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Description {
+    names: [u8; 64],
+    inverse_bind: Matrix,
+    bind: Matrix,
+    external_position: Position,
+    parent: i8,
+    child: i8,
+    sibling: i8,
+    palette: i8,
+    joint: i8,
+    reserved: [u8; 15],
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Playback {
+    bones: i8,
+    ended: u8,
+    repeat: u8,
+    reserved: u8,
+    frame: i16,
+    clip: i16,
+    bank_id: i16,
+    unused: i16,
+    time: f32,
+    speed: f32,
+    base_speed: f32,
+    length: i16,
+    apply: u8,
+    new_motion: u8,
+    padding: u8,
+    blending: u8,
+    padding2: [u8; 2],
+    root: Position,
+    reserved2: f32,
+    blend_time: f32,
+    blend_frames: i8,
+    blend_enabled: u8,
+    previous_clip: i16,
+    previous_frame: i16,
+    reserved3: i16,
+    previous_bank: u32,
+    external: u8,
+    padding3: [u8; 3],
+    external_motion: u32,
+}
+
+fn interpolate(a: Position, b: Position, t: f32) -> Position {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+}
+fn unpack(k: Key) -> Quaternion {
+    k.map(|n| f32::from(n) * (1. / 30000.))
+}
+fn position([x, y, z, _]: Key) -> Position {
+    [x, y, z].map(|n| f32::from(n) * (1. / 32.))
+}
+fn external_rotation(k: Key) -> Quaternion {
+    let [x, y, z, w] = k.map(|n| f32::from(n) * (1. / 4096.));
+    [-x, y, -z, -w]
+}
+fn external_position(k: Key) -> Position {
+    let [x, y, z] = position(k);
+    [x, -y, z]
+}
+
+struct Clip {
+    bank: u32,
+    tracks: u32,
+    frames: i16,
+}
+
+impl Clip {
+    fn read(ram: &Memory<'_>, bank: u32, index: i32) -> Result<Self> {
+        let header = bank.wrapping_add(ram.read(bank.wrapping_add_signed((index + 2) * 4))?);
+        Ok(Self {
+            bank,
+            tracks: header + 16,
+            frames: ram.read(header + 6)?,
+        })
+    }
+
+    fn track(&self, ram: &Memory<'_>, joint: i8) -> Result<u32> {
+        Ok(self
+            .bank
+            .wrapping_add(ram.read(self.tracks.wrapping_add_signed(i32::from(joint) * 4))?))
+    }
+}
+
+impl Playback {
+    fn interpolate(&self) -> bool {
+        self.speed < 1. && (self.ended == 0 || self.repeat != 0)
+    }
+
+    fn next_inside(&self) -> bool {
+        i32::from(self.frame) * 2 + 2 < i32::from(self.length)
+    }
+
+    fn banked(
+        &self,
+        ram: &Memory<'_>,
+        clip: &Clip,
+        d: &Description,
+        bone: &mut Bone,
+    ) -> Result<(Position, Quaternion)> {
+        let track = clip.track(ram, d.joint)?;
+        let [translate, rotate] = ram.read::<[u8; 2]>(track)?;
+        let base = track + 2;
+        let rotations = (base + 8)
+            .wrapping_add_signed(i32::from(translate) * ((i32::from(clip.frames) + 1) / 2 - 1) * 8);
+        let sample = |address: u32, animated: u8| {
+            address.wrapping_add_signed(if animated != 0 {
+                i32::from(self.frame) * 8
+            } else {
+                0
+            })
+        };
+        let p = sample(base, translate);
+        let r = sample(rotations, rotate);
+        let mut q = unpack(ram.read(r)?);
+        let mut pos = if match d.joint {
+            1 => self.apply != 0,
+            4 | 6 => true,
+            _ => translate != 0,
+        } {
+            position(ram.read(p)?)
+        } else {
+            let [x, y, z, _] = d.bind[3];
+            [x, y, z]
+        };
+        if self.blending != 0 {
+            let t = self.blend_time / (f32::from(self.blend_frames) * 0.5);
+            if bone.blend != 0 {
+                q = rotation::slerp(bone.rotation, q, t);
+            }
+            if bone.translate != 0 {
+                pos = interpolate(position(bone.position), pos, t);
+            }
+        } else if self.interpolate() {
+            let t = self.time - f32::from(self.frame);
+            if rotate != 0 && bone.blend != 0 {
+                // The last rotation wraps. The position sample never does.
+                let next = if self.next_inside() {
+                    r + 8
+                } else if self.repeat != 0 {
+                    rotations
+                } else {
+                    r
+                };
+                q = rotation::slerp(q, unpack(ram.read(next)?), t);
+            }
+            if translate != 0 {
+                let next = if self.next_inside() { p + 8 } else { p };
+                pos = interpolate(pos, position(ram.read(next)?), t);
+            }
+        }
+        bone.rotation = rotation::multiply(q, unpack(bone.adjustment));
+        for (v, slot) in pos.into_iter().zip(&mut bone.position) {
+            *slot = (v * 32.) as i32 as i16;
+        }
+        Ok((pos, bone.rotation))
+    }
+
+    fn external_pose(&self, ram: &Memory<'_>, d: &Description) -> Result<(Position, Quaternion)> {
+        let keys = (self.external_motion + 16).wrapping_add_signed(i32::from(self.frame) * 30 * 8);
+        let mut pos = d.external_position;
+        let mut q = [0., 0., 0., 1.];
+        let angle = match d.joint {
+            0 => Some(0),
+            1 => Some(2),
+            5 => Some(4),
+            7 => Some(6),
+            8..=30 => Some(d.joint as u32 - 1),
+            _ => None,
+        };
+        let point = match d.joint {
+            1 => Some(1),
+            4 => Some(3),
+            6 => Some(5),
+            _ => None,
+        };
+        let t = self.time - f32::from(self.frame);
+        let step = if self.next_inside() { 30 * 8 } else { 0 };
+        if let Some(i) = angle {
+            let at = keys + 8 * i;
+            q = external_rotation(ram.read(at)?);
+            if self.interpolate() {
+                q = rotation::slerp(q, external_rotation(ram.read(at + step)?), t);
+            }
+        }
+        if let Some(i) = point {
+            let at = keys + 8 * i;
+            pos = external_position(ram.read(at)?);
+            if self.interpolate() {
+                pos = interpolate(pos, external_position(ram.read(at + step)?), t);
+            }
+        }
+        Ok((pos, q))
+    }
+
+    fn finish_blend(&mut self) -> bool {
+        if self.blending == 0 || self.blend_frames <= 0 {
+            return false;
+        }
+        self.blend_time += self.speed;
+        if self.blend_time as i32 >= i32::from(self.blend_frames) / 2 {
+            self.blend_time = 0.;
+            self.blending = 0;
+        }
+        true
+    }
+
+    fn advance_time(&mut self) {
+        let last = i32::from(self.length) - 1;
+        if self.ended != 0 {
+            if self.repeat != 0 {
+                self.ended = 0;
+                self.time = 0.;
+            } else {
+                self.time = last as f32 * 0.5;
+            }
+        }
+        if self.ended == 0 {
+            self.time += self.speed;
+        }
+        if (self.time * 2.) as i32 > last {
+            self.time = last as f32 * 0.5;
+            self.ended = 1;
+        }
+        self.frame = self.time as i32 as i16;
+    }
+}
+
+fn bounds(bones: &[Bone], world: Matrix) -> [Position; 2] {
+    let mut low = [1000000.; 3];
+    let mut high = [-1000000.; 3];
+    for bone in bones {
+        let v = bone.transform[3];
+        for i in 0..3 {
+            if v[i] < low[i] {
+                low[i] = v[i];
+            }
+            if v[i] > high[i] {
+                high[i] = v[i];
+            }
+        }
+    }
+    [low, high].map(|[x, y, z]| {
+        let [x, y, z, w] = math::transform(&world, [x, y, z, 1.]);
+        [x / w, y / w, z / w]
+    })
+}
+
+fn evaluate(
+    ram: &mut Memory<'_>,
+    mesh: u32,
+    state: &mut Playback,
+    bones: &mut [Bone],
+    clip: Option<&Clip>,
+) -> Result<()> {
+    let skeleton = ram.read::<u32>(mesh + 0x938)?;
+    for i in 0..bones.len() {
+        let d: Description = ram.read(skeleton + i as u32 * size_of::<Description>() as u32)?;
+        let bone = &mut bones[i];
+        bone.evaluated = 0;
+        let (point, q) = if let Some(clip) = clip {
+            state.previous_bank = clip.bank;
+            state.previous_clip = state.clip;
+            state.previous_frame = state.frame;
+            state.banked(ram, clip, &d, bone)?
+        } else {
+            state.external_pose(ram, &d)?
+        };
+        if d.joint == 1 {
+            state.root = point;
+        }
+        let mut local = rotation::matrix(q);
+        local[3][..3].copy_from_slice(&point);
+        if d.parent >= 0 {
+            let parent = bones
+                .get(d.parent as usize)
+                .ok_or("Invalid RFD bone parent")?;
+            local = math::multiply(local, parent.transform);
+        }
+        bones[i].transform = local;
+        if d.palette >= 0 {
+            if d.palette >= 24 {
+                return Err("Invalid RFD bone palette index".into());
+            }
+            let palette = math::multiply(d.inverse_bind, local);
+            ram.write(mesh + 0x330 + d.palette as u32 * 64, bytes_of(&palette))?;
+        }
+    }
+    ram.write(mesh + 0x940, bytemuck::cast_slice(bones))
+}
+
+pub(super) fn play(
+    ram: &mut Memory<'_>,
+    mesh: u32,
+    [device, scratch, split, active]: [u32; 4],
+) -> Result<()> {
+    let bank = ram.read::<u32>(mesh + 0x930)?;
+    let mut state: Playback = ram.read(mesh + 0x1890)?;
+    if state.external == 0 && bank == 0 {
+        return Ok(());
+    }
+    let mut storage: [Bone; 35] = ram.read(mesh + 0x940)?;
+    let bones = storage
+        .get_mut(..state.bones as usize)
+        .ok_or("Invalid RFD bone count")?;
+    if state.external != 0 {
+        state.external_motion = bank;
+        // External interpolation sees the previous length until after evaluation.
+        evaluate(ram, mesh, &mut state, bones, None)?;
+        if bank != 0 && !state.finish_blend() {
+            state.length = ram.read(bank + 6)?;
+            state.advance_time();
+        }
+    } else {
+        let clip = Clip::read(ram, bank, i32::from(state.clip))?;
+        state.length = clip.frames;
+        let world: Matrix = ram.read(mesh + 16)?;
+        let mut outside = false;
+        if split == 0 {
+            let camera = visibility::camera(ram, device)?;
+            let transform = math::multiply(world, camera[0]);
+            ram.write(scratch, bytes_of(&transform))?;
+            ram.write(mesh + 0x50, bytes_of(&transform[3][2]))?;
+            let [low, high] = ram.read::<[Position; 2]>(mesh + 0x6c)?;
+            outside = visibility::outside(camera, low.map(|x| x - 200.), high.map(|x| x + 200.));
+        }
+        if (!outside || active != 0) && state.new_motion == 0 {
+            evaluate(ram, mesh, &mut state, bones, Some(&clip))?;
+        }
+        state.new_motion = 0;
+        ram.write(mesh + 0x6c, bytes_of(&bounds(bones, world)))?;
+        if !state.finish_blend() {
+            state.advance_time();
+        }
+    }
+    ram.write(mesh + 0x1890, bytes_of(&state))
+}
+
+pub(crate) fn sample(ram: &mut Memory<'_>, [out, bank, index, frame]: [u32; 4]) -> Result<()> {
+    if bank != 0 {
+        let clip = Clip::read(ram, bank, (index as i32).wrapping_sub(2))?;
+        let frame = frame as i32;
+        if frame <= i32::from(clip.frames) {
+            let at = (clip.track(ram, 1)? + 2).wrapping_add_signed(frame / 2 * 8);
+            let [x, y, z] = position(ram.read(at)?);
+            ram.write(out, bytes_of(&[x, -y, z, 1.]))?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn rotate(ram: &mut Memory<'_>, [mesh, index, angles, scratch]: [u32; 4]) -> Result<()> {
+    let [x, y, z] = ram.read::<[f32; 3]>(angles)?;
+    let xy = math::multiply(math::rotation_x(x), math::rotation_y(y));
+    let roll = math::rotation_z(z);
+    ram.write(scratch, bytes_of(&roll))?;
+    let adjustment =
+        rotation::from_matrix(math::multiply(xy, roll)).map(|v| (v * 30000.) as i32 as i16);
+    let at = (mesh + 0x940 + 88).wrapping_add_signed((index as i32) * 112);
+    ram.write(at, bytes_of(&adjustment))
+}
+
+pub(crate) fn attach(ram: &mut Memory<'_>, [bones, description, index, _]: [u32; 4]) -> Result<()> {
+    let d: Description = ram.read(description)?;
+    if d.parent >= 0 {
+        let parent = ram.read(bones + d.parent as u32 * 112)?;
+        let [x, y, z, _] = d.bind[3];
+        let point = math::transform(&parent, [x, y, z, 1.]);
+        ram.write(bones + index * 112 + 48, bytemuck::cast_slice(&point[..3]))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn loop_boundary_wraps_rotation_only() -> Result<()> {
+        let mut bytes = vec![0; 256];
+        let mut ram = Memory(&mut bytes);
+        let clip = Clip {
+            bank: 0,
+            tracks: 16,
+            frames: 4,
+        };
+        ram.write(16, bytes_of(&64u32))?;
+        ram.write(64, &[1, 1])?;
+        ram.write(
+            66,
+            bytemuck::cast_slice(&[
+                [32_i16, 0, 0, 0],
+                [96, 0, 0, 0],
+                [0, 0, 0, 30000],
+                [0, 0, 30000, 0],
+            ]),
+        )?;
+        let playback = Playback {
+            frame: 1,
+            time: 1.5,
+            length: 4,
+            repeat: 1,
+            speed: 0.5,
+            ..Playback::zeroed()
+        };
+        let mut bone = Bone {
+            blend: 1,
+            adjustment: [0, 0, 0, 30000],
+            ..Bone::zeroed()
+        };
+        let (point, q) = playback.banked(&ram, &clip, &Description::zeroed(), &mut bone)?;
+        assert_eq!(point, [3., 0., 0.]);
+        assert_eq!(q[2], q[3]);
+        assert!((q[3] - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.000001);
+        Ok(())
+    }
+
+    #[test]
+    fn blending_uses_half_length_and_defers_motion() {
+        let mut state = Playback {
+            blending: 1,
+            blend_frames: 5,
+            speed: 0.5,
+            length: 7,
+            ..Playback::zeroed()
+        };
+        for _ in 0..4 {
+            assert!(state.finish_blend());
+        }
+        assert!(!state.finish_blend());
+        assert_eq!(state.time, 0.);
+        for _ in 0..7 {
+            state.advance_time();
+        }
+        assert_eq!((state.frame, state.ended), (3, 1));
+        state.repeat = 1;
+        state.advance_time();
+        assert_eq!((state.time, state.frame, state.ended), (0.5, 0, 0));
+    }
+}

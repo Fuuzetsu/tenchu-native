@@ -213,8 +213,17 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::JointBounds => crate::model::bounds(ram, a)?,
-            op::PreparePose => {
-                return crate::model::prepare(ram, &mut self.collision, &self.terrain, args);
+            op::BoundsOutsideView => return crate::model::visibility::test(ram, args),
+            op::RotateJoint => crate::model::motion::rotate(ram, args)?,
+            op::AttachBone => crate::model::motion::attach(ram, args)?,
+            op::SampleMotion => crate::model::motion::sample(ram, args)?,
+            op::Rotation => {
+                use crate::model::rotation;
+                if c == 0 {
+                    ram.write(a, bytemuck::bytes_of(&rotation::matrix(ram.read(b)?)))?;
+                } else {
+                    ram.write(a, bytemuck::bytes_of(&rotation::from_matrix(ram.read(b)?)))?;
+                }
             }
             op::Pose => return crate::model::update(ram, &mut self.collision, &self.terrain, args),
             op::ModelFloor => {

@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness skeletal animation and visibility (2026-12-18)
+
+Rust replaces f01592ee `src/model/{keys,evaluate,sample,playback,visibility}.cpp`
+using `include/{model,model_motion}.h`. The camera tests keep the source
+near interval, height exception and independent corner checks. Regular
+clips use sampled or static tracks with signed 16-bit keys. The last
+rotation may wrap while the translation stays on the final key. External
+motion uses fixed interleaved tracks and the previous length during pose
+evaluation. Blending advances separately from the clip clock.
+
+Quaternion products, interpolation and matrix conversions keep the
+scalar order from the existing `engine/math.cpp` D3DX adapter. Three
+combat fixtures matched all 1,170 hashes of character shader constants.
+Fourteen mission and scene fixtures matched the prior actor state,
+transforms, shader constants and command counts across 4,830 updates.
+
 ## Return from Darkness character geometry and wound attachment (2026-12-18)
 
 Rust now implements the palette upload from f01592ee

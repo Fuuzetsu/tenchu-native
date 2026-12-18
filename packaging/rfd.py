@@ -170,8 +170,6 @@ instrument("stage/damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nat
 instrument("stage/enemy_update", ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
                                   """        if (nativeSpawn(actor)) goto dynamic;
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
-instrument("model/playback", ("if (!outside && !newMotion) {",
-                              "if ((!outside || nativeActiveModel(this)) && !newMotion) {"))
 instrument("stage/enemy_run",
            ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
     rememberEnemyTarget(actor);"""),
@@ -433,6 +431,11 @@ excluded = {
     "stage/player_snow.cpp",
     "stage/pool_steam.cpp",
     "model/pose.cpp",
+    "model/visibility.cpp",
+    "model/playback.cpp",
+    "model/evaluate.cpp",
+    "model/keys.cpp",
+    "model/sample.cpp",
     "model/detached.cpp",
     "model/break_apart.cpp",
     "stage/frame_effects.cpp",

@@ -8,7 +8,10 @@ use glam::Vec3;
 use tenchu_assets::Result;
 
 pub(crate) mod detached;
+pub(crate) mod motion;
+pub(crate) mod rotation;
 pub(crate) mod skin;
+pub(crate) mod visibility;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -72,12 +75,13 @@ fn placement([x, y, z, _]: [f32; 4], [pitch, yaw]: [f32; 2], mesh: bool) -> Matr
     world
 }
 
-pub(crate) fn prepare(
+fn prepare(
     ram: &mut Memory<'_>,
     stage: &mut crate::collision::Stage,
     terrain: &crate::terrain::Terrain,
-    [model, mode, index, _]: [u32; 4],
-) -> Result<u32> {
+    [model, _, index, scene]: [u32; 4],
+) -> Result<(u32, u32)> {
+    let [mode, device, scratch, split, active] = ram.read::<[u32; 5]>(scene)?;
     let mesh = ram.read::<u32>(model + 384)?;
     let motion = ram.read::<u32>(model + 80)? & !BLEND_COMPLETE;
     ram.write(model + 80, bytes_of(&motion))?;
@@ -93,7 +97,7 @@ pub(crate) fn prepare(
     };
     ram.write(mesh + 0x84, bytes_of(&height))?;
     if motion & NO_MOTION != 0 {
-        return Ok(0);
+        return Ok((mesh, motion));
     }
     let length = if ram.read::<u32>(mesh + 0x930)? != 0 {
         ram.read::<i16>(mesh + 0x18a8)?
@@ -101,7 +105,8 @@ pub(crate) fn prepare(
         0
     };
     ram.write(model + 88, bytes_of(&(f32::from(length) - 1.)))?;
-    Ok(1)
+    motion::play(ram, mesh, [device, scratch, split, active])?;
+    Ok((mesh, motion))
 }
 
 fn joint_count(ram: &Memory<'_>, model: u32) -> Result<u32> {
@@ -171,8 +176,7 @@ pub(crate) fn update(
     args: [u32; 4],
 ) -> Result<u32> {
     let [model, map, _, _] = args;
-    let mesh = ram.read::<u32>(model + 384)?;
-    let mut motion = ram.read::<u32>(model + 80)?;
+    let (mesh, mut motion) = prepare(ram, stage, terrain, args)?;
     if motion & NO_MOTION == 0 {
         let world = placement(ram.read(model + 112)?, ram.read(model + 128)?, true);
         ram.write(mesh + 16, bytes_of(&world))?;

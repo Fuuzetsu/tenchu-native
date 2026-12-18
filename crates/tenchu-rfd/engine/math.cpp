@@ -25,10 +25,6 @@ ApiVector3 *apiCross3(ApiVector3 *out, const ApiVector3 *a, const ApiVector3 *b)
     *out = {a->y * b->z - a->z * b->y, a->z * b->x - a->x * b->z, a->x * b->y - a->y * b->x};
     return out;
 }
-ApiVector3 *apiInterpolate3(ApiVector3 *out, const ApiVector3 *a, const ApiVector3 *b, float t) {
-    *out = *a + (*b - *a) * t;
-    return out;
-}
 ApiVector3 *apiNormalize3(ApiVector3 *out, const ApiVector3 *v) {
     float length = apiLength3(v);
     *out = length ? *v * (1.0f / length) : ApiVector3(0, 0, 0);
@@ -160,70 +156,11 @@ extern "C" ApiMatrix *apiOrtho(ApiMatrix *out, float w, float h, float n, float 
 }
 
 ApiQuaternion::ApiQuaternion() = default;
-ApiQuaternion *apiIdentityRotation(ApiQuaternion *out) {
-    out->x = out->y = out->z = 0;
-    out->w = 1;
-    return out;
-}
-ApiQuaternion *apiMultiplyRotation(ApiQuaternion *out, const ApiQuaternion *a, const ApiQuaternion *b) {
-    ApiQuaternion q;
-    q.x = b->w*a->x + b->x*a->w + b->y*a->z - b->z*a->y;
-    q.y = b->w*a->y - b->x*a->z + b->y*a->w + b->z*a->x;
-    q.z = b->w*a->z + b->x*a->y - b->y*a->x + b->z*a->w;
-    q.w = b->w*a->w - b->x*a->x - b->y*a->y - b->z*a->z;
-    *out = q;
-    return out;
-}
 ApiMatrix *apiRotationMatrix(ApiMatrix *out, const ApiQuaternion *q) {
-    float x=q->x, y=q->y, z=q->z, w=q->w;
-    *out = ApiMatrix(1-2*(y*y+z*z), 2*(x*y+w*z), 2*(x*z-w*y), 0,
-                     2*(x*y-w*z), 1-2*(x*x+z*z), 2*(y*z+w*x), 0,
-                     2*(x*z+w*y), 2*(y*z-w*x), 1-2*(x*x+y*y), 0, 0,0,0,1);
+    request(HostRotation, (unsigned)out, (unsigned)q, 0);
     return out;
 }
 ApiQuaternion *apiRotationFromMatrix(ApiQuaternion *out, const ApiMatrix *matrix) {
-    auto &m = matrix->elements;
-    float trace = m[0][0] + m[1][1] + m[2][2];
-    if (trace > 0) {
-        float s = sqrtf(1 + trace);
-        out->w = s * 0.5f;
-        s = 0.5f / s;
-        out->x = (m[1][2] - m[2][1]) * s;
-        out->y = (m[2][0] - m[0][2]) * s;
-        out->z = (m[0][1] - m[1][0]) * s;
-    } else {
-        int i = m[1][1] > m[0][0] ? 1 : 0;
-        if (m[2][2] > m[i][i]) i = 2;
-        int j = (i+1)%3, k = (i+2)%3;
-        float s = sqrtf(m[i][i] - m[j][j] - m[k][k] + 1);
-        float v[3];
-        v[i] = 0.5f * s;
-        s = 0.5f / s;
-        out->w = (m[j][k] - m[k][j]) * s;
-        v[j] = (m[i][j] + m[j][i]) * s;
-        v[k] = (m[i][k] + m[k][i]) * s;
-        out->x = v[0];
-        out->y = v[1];
-        out->z = v[2];
-    }
-    return out;
-}
-extern "C" float acosf(float);
-ApiQuaternion *apiSlerp(ApiQuaternion *out, const ApiQuaternion *a, const ApiQuaternion *b, float t) {
-    float dot = a->x*b->x + a->y*b->y + a->z*b->z + a->w*b->w;
-    float sign = dot < 0 ? -1.0f : 1.0f;
-    dot *= sign;
-    float u = 1 - t, v = t;
-    if (1 - dot > 0.001f) {
-        float angle = acosf(dot);
-        float scale = 1.0f / sinf(angle);
-        u = sinf(u * angle) * scale;
-        v = sinf(v * angle) * scale;
-    }
-    v *= sign;
-    out->x = u * a->x + v * b->x;
-    out->y = u * a->y + v * b->y;
-    out->z = u * a->z + v * b->z;
-    out->w = u * a->w + v * b->w;
+    request(HostRotation, (unsigned)out, (unsigned)matrix, 1);
     return out;
 }

@@ -575,13 +575,25 @@ impl<S: ReadAt> Host<S> {
             op::ItemCursor => {
                 return crate::items::controls::cursor(ram, &mut self.graphics.queue, args);
             }
-            op::HudHealth..=op::RecordedExtra => {
+            op::TextReset..=op::WideLines => {
+                return self.graphics.text.request(
+                    &mut self.graphics.queue,
+                    &self.files.hud.font,
+                    ram,
+                    op,
+                    args,
+                );
+            }
+            op::HudHealth..=op::RecordedPickup => {
                 let mut hud = crate::graphics::hud::Hud {
                     queue: &mut self.graphics.queue,
                     atlas: &self.files.hud,
                 };
                 match op {
                     op::HudHealth..=op::HudNumber => hud.health(ram, op, args)?,
+                    op::PickupNotice | op::RecordedPickup => {
+                        hud.pickup(ram, &mut self.graphics.text, args, op == op::RecordedPickup)?
+                    }
                     _ => hud.icons(ram, op, args)?,
                 }
             }

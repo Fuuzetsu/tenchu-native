@@ -1,6 +1,7 @@
 //! Item icons are drawn in two passes. Playback receives slots in
 //! display order, while live icons wrap at the end of the bag.
 pub(crate) mod controls;
+mod pickups;
 use super::{Bag, CAPACITY, REUSABLE, flags, read_bag, stock::Extra};
 use crate::{
     graphics::{hud::Hud, packet::Sprite, queue::Blend},

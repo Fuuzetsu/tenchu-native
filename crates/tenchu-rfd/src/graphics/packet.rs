@@ -123,7 +123,7 @@ struct TexturedPoint {
     uv: [f32; 2],
 }
 
-fn argb(rgba: u32) -> u32 {
+pub(super) fn argb(rgba: u32) -> u32 {
     let [r, g, b, a] = rgba.to_le_bytes();
     u32::from_le_bytes([b, g, r, a])
 }
@@ -156,6 +156,21 @@ impl ScreenPoint {
 }
 
 impl Queue {
+    pub(crate) fn screen_sprite(
+        &mut self,
+        [x0, y0, x1, y1]: [f32; 4],
+        depth: f32,
+        color: u32,
+        [u0, v0, u1, v1]: [f32; 4],
+    ) {
+        let tiles = std::array::from_fn(|i| Tile {
+            position: [[x0, x1][i % 2], [y0, y1][i / 2], depth, 1.],
+            color,
+            uv: [[u0, u1][i % 2], [v0, v1][i / 2]],
+        });
+        self.push(Geometry::Textured(tiles), SMOOTH | BLEND);
+    }
+
     pub(crate) fn textured(&mut self, packet: &TexturedPacket, shaded: bool) {
         let tiles = std::array::from_fn(|i| {
             let [x, y, _, _] = packet.position[i];

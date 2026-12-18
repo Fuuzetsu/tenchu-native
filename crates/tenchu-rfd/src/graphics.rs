@@ -2,6 +2,7 @@ mod effects;
 pub(crate) mod hud;
 pub(crate) mod packet;
 pub(crate) mod queue;
+pub(crate) mod text;
 use crate::{
     host::{Memory, op},
     model::skin::Palette,
@@ -182,6 +183,7 @@ pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     pub(crate) queue: queue::Queue,
+    pub(crate) text: text::Text,
     retired: Vec<u32>,
     palette: Palette,
     capture: Option<(u32, [f32; 2])>,

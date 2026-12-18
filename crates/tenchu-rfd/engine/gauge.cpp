@@ -15,6 +15,7 @@
 #include "fade.h"
 #include "view.h"
 #include "screen.h"
+#include "settings.h"
 
 namespace {
 unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0) {
@@ -141,6 +142,12 @@ void startItemDisplay(int player, void *owner) {
 }
 void redrawItemDisplay(void *task) {
     if (showStageOverlay()) drawCarriedItems((ItemDisplay *)task);
+}
+void updatePickupNotice(ItemDisplay *icons) {
+    request(HostPickupNotice, (unsigned)icons, releaseLanguage, gameFlags & SplitScreen, gameLanguage == Japanese);
+}
+void drawRecordedPickup(ItemDisplay *icons) {
+    request(HostRecordedPickup, (unsigned)icons);
 }
 static bool beginIcons(ItemDisplay *icons, bool playback) {
     return request(HostBeginItemDisplay, (unsigned)icons, (unsigned)&repeatInterval[icons->player],

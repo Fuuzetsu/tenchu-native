@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness text and pickup notices (2026-12-19)
+
+Ported f01592ee `src/draw/debug_text.cpp`, `text.cpp` and
+`src/stage/pickup_notice.cpp`. Read font advances (0x478a50 and
+0x478b10), message rows (0x478bd0) and localized explosives labels
+(file offsets 0x3fb2a8 through 0x3fb300) from the user's executable.
+Pixel text rounds each advance separately. Fixed-point menus and
+Japanese wide text retain fractional spacing until each draw. The
+pickup timer shares the last inventory slot. The USA build initializes
+release language to English. For the unused Japanese label path,
+unwritten sprite fields are zeroed.
+
 ## Return from Darkness vibration settings (2026-12-19)
 
 Source f01592ee `src/system/input.cpp`, `poll_input.cpp`, `controller.cpp`

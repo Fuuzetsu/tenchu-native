@@ -60,3 +60,48 @@ static_assert(sizeof(TexturedPacket) == 160 && __builtin_offsetof(TexturedPacket
 static_assert(sizeof(SpritePacket) == 64 && sizeof(RectPacket) == 48);
 static_assert(sizeof(SolidPacket) == 76 && sizeof(FanPoint) == 32);
 static_assert(sizeof(ScreenPoint) == 16 && sizeof(TexturedPoint) == 24);
+
+#include "debug_text.h"
+#include "settings.h"
+
+unsigned short glyphWidth = 12, glyphHeight = 12;
+int initText() {
+    glyphWidth = glyphHeight = 12;
+    return request(HostTextReset);
+}
+int resetText() { return initText(); }
+int setTextColor(unsigned color) { return request(HostTextColor, color); }
+int setTextMode(unsigned short page) { return request(HostTextPage, page); }
+void setTextDepth(unsigned depth) { request(HostTextDepth, depth); }
+int drawDebugText(int x, int y, const char *text) {
+    return request(HostDebugText, (unsigned)text, x, y, glyphWidth | (glyphHeight << 16));
+}
+static int print(Service command, const void *text, int x, int y, int size, unsigned color = 0) {
+    struct { int x, y, size; unsigned color; } style{x, y, size, color};
+    return request(command, (unsigned)text, (unsigned)&style, gameLanguage == Japanese);
+}
+int drawText(int x, int y, const char *text, int size) {
+    return print(HostDrawText, text, x, y, size);
+}
+int drawColoredText(int x, int y, const char *text, int size, unsigned color) {
+    return print(HostColoredText, text, x, y, size, color);
+}
+int drawPixelText(int x, int y, const char *text, int size) {
+    return print(HostPixelText, text, x, y, size);
+}
+int drawColoredPixelText(int x, int y, const char *text, int size, unsigned color) {
+    return print(HostColoredPixels, text, x, y, size, color);
+}
+int drawTextAtDepth(int x, int y, unsigned depth, const char *text, int size, unsigned color) {
+    setTextDepth(depth);
+    return drawColoredPixelText(x, y, text, size, color);
+}
+int drawWideText(int x, int y, const unsigned short *text, int size) {
+    return print(HostWideText, text, x, y, size);
+}
+int drawMessageLines(const char *lines) {
+    return request(HostMessageLines, (unsigned)lines, 0, gameLanguage == Japanese);
+}
+int drawWideMessageLines(const unsigned short *lines) {
+    return request(HostWideLines, (unsigned)lines, 0, gameLanguage == Japanese);
+}

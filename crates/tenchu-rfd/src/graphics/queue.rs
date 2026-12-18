@@ -207,6 +207,48 @@ mod tests {
     use bytemuck::{Zeroable, bytes_of, pod_read_unaligned};
 
     #[test]
+    fn menu_text_carries_fractional_width_and_wraps_at_the_separator() -> Result<()> {
+        use crate::graphics::text::Text;
+        use tenchu_assets::darkness::hud::Font;
+        let mut font = Font {
+            widths: [[16; 192]; 2],
+            rows: [[0; 2]; 8],
+        };
+        font.widths[0][33] = 15;
+        font.widths[0][0] = 12;
+        let mut ram = Memory(&mut [0; 512]);
+        ram.write(32, b"AAAA|A\0")?;
+        ram.write(256, bytes_of(&[10i32, 14, 4, 0]))?;
+        for (draw, fourth) in [(op::DrawText, 38.), (op::PixelText, 37.)] {
+            let mut queue = Queue::default();
+            Text::default().request(&mut queue, &font, &ram, draw, [32, 256, 0, 0])?;
+            let positions: Vec<_> = queue
+                .items
+                .iter()
+                .map(|item| {
+                    let Geometry::Textured(glyph) = &item.geometry else {
+                        panic!("Expected glyph")
+                    };
+                    let [x, y, _, _] = glyph[0].position;
+                    [x, y]
+                })
+                .collect();
+            assert_eq!(
+                positions,
+                [
+                    [10., 44.],
+                    [19., 44.],
+                    [28., 44.],
+                    [fourth, 44.],
+                    [0., 64.],
+                    [7., 64.]
+                ]
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn sprite_uses_original_dimensions_even_if_the_texture_is_replaced_before_flush() -> Result<()>
     {
         let mut ram = Memory(&mut [0; 8192]);

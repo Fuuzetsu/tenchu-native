@@ -7,6 +7,7 @@ use super::{
 mod actor;
 mod bank;
 mod rig;
+pub use actor::AnimationClock;
 pub(crate) use rig::Rig;
 pub(crate) mod step;
 

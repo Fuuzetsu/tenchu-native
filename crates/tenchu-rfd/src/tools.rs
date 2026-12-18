@@ -1,7 +1,7 @@
 //! Mission inspection and optional edits. Edits run between ticks so opening
 //! the panel never consumes input or advances a paused animation.
 use crate::{
-    Game,
+    AnimationClock, Game,
     host::{Memory, op},
 };
 use bytemuck::{Pod, Zeroable};
@@ -29,6 +29,7 @@ pub struct Actor {
     pub action: i32,
     pub animation: i32,
     pub phase: i32,
+    /// Action phase timer. See [Game::actor_animation] for the clip frame.
     pub frame: i32,
     pub behavior: i32,
     pub alert: i32,
@@ -154,13 +155,18 @@ impl Foot {
     }
 }
 
+struct Sample {
+    model: usize,
+    clock: AnimationClock,
+}
+
 #[derive(Default)]
 pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     feet: Vec<Foot>,
     separations: Vec<crate::Separation>,
-    meshes: Vec<usize>,
+    samples: Vec<Option<Sample>>,
     weapons: Vec<Weapon>,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
@@ -209,22 +215,25 @@ impl Tools {
             op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
             op::Feet => {
-                let mut mesh = |actor: u32| -> Result<()> {
-                    self.meshes.push(if actor == 0 {
-                        0
+                let mut sample = |actor: u32| -> Result<()> {
+                    self.samples.push(if actor == 0 {
+                        None
                     } else {
-                        ram.read::<u32>(actor + 160 + 384)? as usize
+                        Some(Sample {
+                            model: ram.read::<u32>(actor + 160 + 384)? as usize,
+                            clock: AnimationClock::read(ram, actor)?,
+                        })
                     });
                     crate::Separation::collect(&mut self.separations, ram, actor, axes)
                 };
                 for actor in ram.read::<[u32; 2]>(address)? {
-                    mesh(actor)?;
+                    sample(actor)?;
                     Foot::collect(&mut self.feet, ram, actor, c)?;
                     Weapon::collect(&mut self.weapons, ram, actor)?;
                 }
                 for actor in &self.actors {
                     let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
-                    mesh(ptr)?;
+                    sample(ptr)?;
                     Weapon::collect(&mut self.weapons, ram, ptr)?;
                     if actor.health > 0. {
                         Foot::collect(&mut self.feet, ram, ptr, c)?;
@@ -237,7 +246,7 @@ impl Tools {
                 self.actors.clear();
                 self.feet.clear();
                 self.separations.clear();
-                self.meshes.clear();
+                self.samples.clear();
                 self.weapons.clear();
                 let mut present = 0u128;
                 for record in data.chunks_exact(c as usize) {
@@ -269,16 +278,32 @@ impl<S: ReadAt> Game<S> {
         let enemies = self.actors().iter().map(|a| (false, a.health));
         self.host
             .tools
-            .meshes
+            .samples
             .iter()
             .zip(players.chain(enemies))
-            .filter_map(|(&model, (player, health))| {
+            .filter_map(|(sample, (player, health))| {
+                let model = sample.as_ref()?.model;
                 (model != 0).then_some(Character {
                     model,
                     player,
                     health,
                 })
             })
+    }
+
+    pub fn player_animation(&self, player: usize) -> Option<AnimationClock> {
+        self.state().players.get(player)?;
+        Some(self.host.tools.samples.get(player)?.as_ref()?.clock)
+    }
+
+    pub fn actor_animation(&self, slot: i32) -> Option<AnimationClock> {
+        let index = self.actors().iter().position(|actor| actor.slot == slot)?;
+        let sample = self
+            .host
+            .tools
+            .samples
+            .get(self.state().players.len() + index)?;
+        Some(sample.as_ref()?.clock)
     }
 
     pub fn weapons(&self) -> &[Weapon] {

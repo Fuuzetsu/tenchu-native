@@ -849,6 +849,43 @@ fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn paired_animation_advances_while_the_action_timer_is_stationary() -> Result<()> {
+    let mut game = direct_mission(campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 1,
+        layout: 0,
+        difficulty: 1,
+    })?;
+    let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+    let [x, y, z] = guard.position;
+    game.move_player(0, [x, y, z - 100.])?;
+    assert_eq!(game.player_animation(1), None);
+    assert_eq!(game.player_animation(2), None);
+    assert_eq!(game.actor_animation(-1), None);
+    for tick in 0..=74 {
+        let pad = Pad {
+            buttons: if tick % 20 == 10 { Pad::X } else { 0 },
+            ..Default::default()
+        };
+        game.tick([Some(pad), None, None, None])?;
+        if tick >= 72 {
+            let player = game.player_animation(0).unwrap();
+            let victim = game.actor_animation(guard.slot).unwrap();
+            let body = game.actors().iter().find(|a| a.slot == guard.slot).unwrap();
+            let ayame = &game.state().players[0];
+            assert_eq!((ayame.animation, body.animation), (89, 90));
+            assert_eq!((ayame.frame, body.frame), (0, 0));
+            assert_eq!((player.frame, victim.frame), (tick - 10, tick - 9));
+            assert!(!player.shared && victim.shared);
+            let events = if tick == 74 { (1, 13) } else { (0, 8) };
+            assert_eq!((player.event_index, victim.event_index), events);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn paused_music_crosses_the_packet_queue_without_advancing_the_mission() -> Result<()> {
     let mission = campaign::Mission {
         hero: campaign::Hero::Ayame,

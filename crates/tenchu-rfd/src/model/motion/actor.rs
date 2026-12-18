@@ -7,6 +7,28 @@ const BLENDING: u32 = 4;
 const ENDED: u32 = 8;
 const SHARED: u32 = 0x08000000;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AnimationClock {
+    pub frame: i32,
+    pub event_index: i16,
+    pub blending: bool,
+    pub ended: bool,
+    pub shared: bool,
+}
+
+impl AnimationClock {
+    pub(crate) fn read(ram: &Memory<'_>, actor: u32) -> Result<Self> {
+        let flags = ram.read::<u32>(actor + 796)?;
+        Ok(Self {
+            frame: ram.read(actor + 160 + 96)?,
+            event_index: ram.read(actor + 1214)?,
+            blending: flags & BLENDING != 0,
+            ended: flags & ENDED != 0,
+            shared: flags & SHARED != 0,
+        })
+    }
+}
+
 pub(super) fn clip(ram: &Memory<'_>, actor: u32, shared: bool, index: u32) -> Result<[u16; 3]> {
     let bank = ram.read::<u32>(actor + if shared { 820 } else { 1172 })?;
     ram.read(bank.wrapping_add(index.wrapping_mul(6)))

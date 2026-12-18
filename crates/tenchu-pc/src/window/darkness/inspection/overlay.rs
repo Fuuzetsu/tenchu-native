@@ -138,6 +138,23 @@ impl Overlay {
     }
 }
 
+fn animation(id: i32, clock: Option<tenchu_rfd::AnimationClock>) -> String {
+    let Some(clock) = clock else {
+        return format!("Animation {id}");
+    };
+    let bank = if clock.shared { "  Shared" } else { "" };
+    let status = match (clock.blending, clock.ended) {
+        (true, true) => "  Blending  Ended",
+        (true, false) => "  Blending",
+        (false, true) => "  Ended",
+        _ => "",
+    };
+    format!(
+        "Animation {id}{bank}{status}\nFrame {}  Event index {}",
+        clock.frame, clock.event_index
+    )
+}
+
 fn report(sight: tenchu_rfd::Sighting) -> String {
     use tenchu_rfd::SightResult::*;
     let reason = match sight.result {
@@ -286,14 +303,14 @@ impl Session {
             if d.inspect_actor && d.selected_actor == a.id {
                 let text = if let Some(e) = npc {
                     format!(
-                        "AI {}  Alert {}  Behavior {}\nAction {}.{} +{}  Animation {}\nFlags {:08X}  State {:08X}\nCombat {:08X}{}",
+                        "AI {}  Alert {}  Behavior {}\nAction {}.{}  Timer {}\n{}\nFlags {:08X}  State {:08X}\nCombat {:08X}{}",
                         e.id,
                         e.alert,
                         e.behavior,
                         e.action,
                         e.phase,
                         e.frame,
-                        e.animation,
+                        animation(e.animation, self.game.actor_animation(e.slot)),
                         e.flags,
                         e.state,
                         e.combat,
@@ -302,12 +319,12 @@ impl Session {
                 } else {
                     let p = self.game.state().players[a.id];
                     format!(
-                        "Player {}  Action {}.{} +{}  Animation {}\nState {:08X}  Combat {:08X}",
+                        "Player {}  Action {}.{}  Timer {}\n{}\nState {:08X}  Combat {:08X}",
                         a.id + 1,
                         p.action,
                         p.phase,
                         p.frame,
-                        p.animation,
+                        animation(p.animation, self.game.player_animation(a.id)),
                         p.state,
                         p.combat
                     )

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD’s **F1 → Inspect actor** now shows each player’s or enemy’s
+  animation frame and event index separately from the action timer.
+  It also shows when a clip is blending, has ended or comes from a partner.
+
 - In **RFD → F1 → Persistent effects**, adjust decapitation chances for
   Rikimaru’s and Ayame’s front, left and right stealth kills. Gameplay
   presets restore the Xbox chances. Graphics presets and F8 leave them alone.

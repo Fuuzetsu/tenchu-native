@@ -165,7 +165,7 @@ impl Runtime {
                     "Move player one to the destination. Turn on floor snapping to search below the point starting 1,000 units above it."
                 }
                 Item::InspectActor => {
-                    "Display position, health, animation, alert level and task flags for the selected actor."
+                    "Show position, health, action timer, animation frame, event index, alert level and flags. Shared means the actor uses a partner’s animations."
                 }
                 Item::RememberExperiment => {
                     "Carry God mode, Never noticed, armour protection and click tools to the next mission. These preferences are shared across games."

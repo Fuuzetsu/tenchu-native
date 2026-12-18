@@ -48,6 +48,7 @@ mod terrain;
 mod tools;
 mod weather;
 mod wind;
+pub use model::motion::AnimationClock;
 pub use movie::Xmv;
 pub use tools::{Actor, Character, EQUIPMENT, Foot, Loadout, Tweaks, Weapon};
 #[cfg(not(target_arch = "wasm32"))]
@@ -107,6 +108,7 @@ pub struct Player {
     pub action: i32,
     pub animation: i32,
     pub phase: i32,
+    /// Action phase timer. See [Game::player_animation] for the clip frame.
     pub frame: i32,
     pub stick_speed: i32,
     pub buttons: u32,

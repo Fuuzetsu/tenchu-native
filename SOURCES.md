@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness actor inspection (2026-12-18)
+
+The live animation sample uses f01592ee `include/stage.h` and
+`include/lighting.h`. Read the model frame, event index and flags
+independently of the action phase timer. Verified on the user disc
+in Ayame's first mission. When the side attack severs the head, the model
+frames are 64 and 65 and both phase timers are zero.
+
 ## Return from Darkness stealth recovery (2026-12-18)
 
 Ported the ground, aerial and step phases, movement after release,

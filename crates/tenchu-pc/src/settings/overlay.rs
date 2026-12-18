@@ -355,7 +355,7 @@ fn show_on_screen(
                         });
                         ui.separator();
                     }
-                    let rows = menu::rows(menu.page, settings, debug, paused);
+                    let rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
                     if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
                         let light = &settings.graphics.lighting;
                         let shadowed = if light.enabled && light.shadows {
@@ -456,7 +456,7 @@ fn show_on_screen(
                     }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                let rows = menu::rows(menu.page, settings, debug, paused);
+                let rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
                 action_button(ui, if mobile { "Reset selected" } else { "Reset selected (R)" }, Edit::Reset(rows[menu.row.min(rows.len()-1)].item), runtime, &mut edits);
                 if !mobile { ui.weak("Arrows / D-pad: select & change · Double-click numbers to type"); }
             });

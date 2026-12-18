@@ -1,7 +1,7 @@
 use super::{Debug, Game, Result, Settings};
 use crate::{
     debug::InventorySlot,
-    settings::{menu::Item, runtime::Runtime},
+    settings::{gameplay, menu::Item, runtime::Runtime},
 };
 use tenchu_rfd::{EQUIPMENT, Tweaks};
 
@@ -95,6 +95,48 @@ impl Practice {
         result
     }
 
+    pub fn preset(
+        &mut self,
+        game: &mut Game,
+        settings: &mut Settings,
+        debug: &mut Debug,
+        index: usize,
+    ) -> Result<()> {
+        let preset = gameplay::PRESETS
+            .get(index)
+            .ok_or("Unknown gameplay preset.")?;
+        if !game.state().playing() || game.state().players[0].health <= 0. {
+            return Err("Choose a gameplay preset during a mission with a living player.".into());
+        }
+        self.armor = Some(false);
+        self.apply(game, settings, debug, preset);
+        Ok(())
+    }
+
+    fn apply(
+        &self,
+        game: &mut Game,
+        settings: &mut Settings,
+        debug: &mut Debug,
+        preset: &gameplay::Preset,
+    ) {
+        settings.keep_enemies_active = preset.active;
+        settings.cutscene_speed = preset.cutscenes;
+        settings.sight_percent = preset.sight;
+        debug.sight_percent = preset.sight;
+        debug.speed = 100;
+        debug.click_teleport = preset.practice;
+        debug.click_kill = false;
+        debug.teleport_armed = false;
+        debug.pick_actor_position = false;
+        debug.god_mode = preset.practice;
+        debug.stealth = preset.practice;
+        self.configure(game, settings, debug);
+        settings
+            .experiment
+            .capture(Runtime::Darkness, debug, Item::GameplayPreset, false);
+    }
+
     pub fn change(
         &mut self,
         game: &mut Game,
@@ -107,6 +149,23 @@ impl Practice {
         let reset = delta.is_none();
         let step = delta.unwrap_or(0);
         match item {
+            GameplayPreset => {
+                let count = gameplay::PRESETS.len() as i32;
+                let index = if reset {
+                    0
+                } else {
+                    let current = gameplay::current_for(Runtime::Darkness, settings, debug);
+                    current.map_or(if step < 0 { count - 1 } else { 0 }, |i| {
+                        (i as i32 + step).rem_euclid(count)
+                    })
+                };
+                self.preset(game, settings, debug, index as usize)?;
+                return Ok(true);
+            }
+            ResetTweaks => {
+                self.apply(game, settings, debug, &gameplay::PRESETS[0]);
+                return Ok(true);
+            }
             RememberExperiment | RememberItems | ReduceItemCounts => {
                 if reset {
                     item.reset_setting(settings);
@@ -179,6 +238,69 @@ impl Practice {
 mod tests {
     use super::*;
     use tenchu_rfd::{Pad, fixtures};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn gameplay_presets_do_not_edit_the_world_or_other_games() -> Result<()> {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        let mut settings = Settings {
+            quick_shuriken_dodge: true,
+            ..Default::default()
+        };
+        let mut debug = Debug::default();
+        let mut practice = Practice::default();
+        practice.reset(&mut game, &settings, &mut debug);
+        let initial = settings.clone();
+        assert!(
+            practice
+                .preset(&mut game, &mut settings, &mut debug, 4)
+                .is_err()
+        );
+        assert_eq!(settings, initial);
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        practice.sync(&mut game, &settings, &mut debug)?;
+        let state = *game.state();
+        for (i, preset) in gameplay::PRESETS.iter().enumerate() {
+            practice.preset(&mut game, &mut settings, &mut debug, i)?;
+            assert_eq!(
+                gameplay::current_for(Runtime::Darkness, &settings, &debug),
+                Some(i)
+            );
+            assert!(gameplay::current(&settings, &debug).is_none());
+            assert_eq!(debug.god_mode, preset.practice);
+            assert_eq!(settings.graphics, initial.graphics);
+            assert_eq!(*game.state(), state);
+        }
+        practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::GameplayPreset,
+            Some(1),
+        )?;
+        assert_eq!(
+            gameplay::current_for(Runtime::Darkness, &settings, &debug),
+            Some(0)
+        );
+        practice.change(&mut game, &mut settings, &mut debug, Item::Armor, Some(1))?;
+        debug.speed = 25;
+        practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ResetTweaks,
+            Some(1),
+        )?;
+        assert!(debug.armor && !debug.god_mode && !debug.click_teleport);
+        assert_eq!(debug.speed, 100);
+        assert_eq!(*game.state(), state);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

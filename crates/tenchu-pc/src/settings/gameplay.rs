@@ -1,4 +1,4 @@
-use super::Settings;
+use super::{Settings, runtime::Runtime};
 use crate::debug::Debug;
 
 pub struct Preset {
@@ -54,30 +54,13 @@ pub const PRESETS: [Preset; 5] = [
 ];
 
 pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
+    current_for(Runtime::Gaisen, settings, debug)
+}
+
+pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Option<usize> {
     PRESETS.iter().position(|p| {
         settings.keep_enemies_active == p.active
-            && !settings.independent_attacks
-            && !settings.quick_shuriken_dodge
-            && !settings.strict_corpse_sight
-            && !settings.guard_controls
-            && !settings.unarmed_guard
-            && settings.circle_action == Default::default()
-            && !settings.walking.enabled
-            && !settings.sheathing.enabled
-            && !settings.bleeding.enabled
-            && !settings.dismemberment.active()
-            && !settings.damage_escalation.enabled()
-            && !settings.attack_assist
-            && !settings.behavior_profiles.enabled
-            && !settings.multi_target_attacks
-            && !settings.full_enemy_melee_damage
-            && !settings.back_special
-            && !settings.corpse_dragging
-            && settings.enemy_executions.chance == 0
-            && !settings.native_stealth_terrain
-            && (!p.active
-                || (settings.reinforcement_limit == 0
-                    && settings.reinforcement_call == Default::default()))
+            && (runtime == Runtime::Darkness || original_ps1_rules(settings, p.active))
             && debug.sight_percent == p.sight
             && settings.cutscene_speed == p.cutscenes
             && debug.speed == 100
@@ -87,4 +70,29 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
             && !debug.click_kill
             && !debug.armor
     })
+}
+
+fn original_ps1_rules(settings: &Settings, active: bool) -> bool {
+    !settings.independent_attacks
+        && !settings.quick_shuriken_dodge
+        && !settings.strict_corpse_sight
+        && !settings.guard_controls
+        && !settings.unarmed_guard
+        && settings.circle_action == Default::default()
+        && !settings.walking.enabled
+        && !settings.sheathing.enabled
+        && !settings.bleeding.enabled
+        && !settings.dismemberment.active()
+        && !settings.damage_escalation.enabled()
+        && !settings.attack_assist
+        && !settings.behavior_profiles.enabled
+        && !settings.multi_target_attacks
+        && !settings.full_enemy_melee_damage
+        && !settings.back_special
+        && !settings.corpse_dragging
+        && settings.enemy_executions.chance == 0
+        && !settings.native_stealth_terrain
+        && (!active
+            || (settings.reinforcement_limit == 0
+                && settings.reinforcement_call == Default::default()))
 }

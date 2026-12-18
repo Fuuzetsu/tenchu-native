@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD supports all five F1 gameplay presets during missions. Switch
+  guard activity, sight, cutscene speed and practice tools together.
+  Reset simulation tweaks keeps the current armour setting. Both
+  controls leave graphics and inventory unchanged.
+
 - RFD's **F1 → Overlays → Event regions** shows the current scene,
   room, flags and pending delays. Gold outlines mark locations for the
   current scene and blue outlines mark other scenes on the loaded map.

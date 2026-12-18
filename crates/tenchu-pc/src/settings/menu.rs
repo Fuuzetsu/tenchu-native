@@ -443,8 +443,19 @@ fn on(value: bool) -> String {
 }
 
 pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
+    rows_for(super::runtime::Runtime::Gaisen, page, s, d, paused)
+}
+
+pub fn rows_for(
+    runtime: super::runtime::Runtime,
+    page: Page,
+    s: &Settings,
+    d: &Debug,
+    paused: bool,
+) -> Vec<Row> {
     let gameplay = || {
-        let preset = super::gameplay::current(s, d).map(|i| &super::gameplay::PRESETS[i]);
+        let preset =
+            super::gameplay::current_for(runtime, s, d).map(|i| &super::gameplay::PRESETS[i]);
         (Item::GameplayPreset, "Gameplay preset", preset.map_or("Custom", |p| p.name).into(),
             preset.map_or("Group enemy activation, sight, cutscene shortcut and practice tools. Graphics and inventory stay unchanged.", |p| p.help))
     };

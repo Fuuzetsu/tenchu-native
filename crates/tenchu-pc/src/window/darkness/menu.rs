@@ -29,7 +29,12 @@ impl Session {
                 item,
                 delta,
             ) {
-                Ok(true) => return self.save_settings(),
+                Ok(true) => {
+                    if matches!(item, Item::GameplayPreset | Item::ResetTweaks) {
+                        self.controls.clear();
+                    }
+                    return self.save_settings();
+                }
                 Err(e) => return self.notice(e),
                 Ok(false) => {}
             }
@@ -57,6 +62,15 @@ impl Session {
             }
         }
         match edit {
+            Edit::GameplayPreset(index) => {
+                if let Err(e) =
+                    self.practice
+                        .preset(&mut self.game, &mut self.settings, &mut self.debug, index)
+                {
+                    return self.notice(e);
+                }
+                self.controls.clear();
+            }
             Edit::Campaign(id) => {
                 if let Err(error) = self.select_campaign(id) {
                     self.notice(error);

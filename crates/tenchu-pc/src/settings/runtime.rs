@@ -11,6 +11,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::GameplayPreset => {
+                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets return simulation speed to normal and turn off armour protection. Equipment and graphics stay unchanged."
+                }
+                Item::ResetTweaks => {
+                    "Restore normal simulation speed, cutscene speed, guard activation and sight. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
+                }
                 Item::Sight => {
                     "Show horizontal sight cones using guard range, target stance, light and alert multipliers. Walls and vertical angles still affect actual detection."
                 }
@@ -223,7 +229,7 @@ impl Runtime {
                 | SaveCamera | RestoreCamera | FollowDistance | RecenterOrbit
                 | MouseSensitivity | StickSensitivity | StickDeadzone | InvertCameraY
                 | CameraPosition | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
-                | SightStance | Patrols | Events | Trail => None,
+                | SightStance | Patrols | Events | Trail | GameplayPreset | ResetTweaks => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }
@@ -437,6 +443,7 @@ impl Runtime {
                     | Edit::Campaign(_)
                     | Edit::PresetLibrary
                     | Edit::Preset(_)
+                    | Edit::GameplayPreset(_)
                     | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
             )
         {

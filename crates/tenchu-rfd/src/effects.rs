@@ -1,0 +1,182 @@
+//! World-space cards for the shared, depth-sorted effect queue.
+use crate::{
+    math::{Matrix, inverse, transform},
+    random::Random,
+};
+use glam::Vec3;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Material {
+    Add(u32),
+    Alpha(u32),
+    Capture,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Vertex {
+    pub x: f32,
+    pub y: f32,
+    pub u: f32,
+    pub v: f32,
+}
+
+pub(crate) struct View {
+    camera: Matrix,
+    projection: Matrix,
+    world: Matrix,
+    callbacks: [u32; 3],
+    pub offsets: Vec<u32>,
+    pub words: Vec<u32>,
+    pub length: u32,
+    pub count: u32,
+    pub split: bool,
+    pub half: usize,
+    pub capture: [f32; 2],
+    pub online: bool,
+}
+
+impl View {
+    pub fn new(camera: Matrix, projection: Matrix, callbacks: [u32; 3]) -> Self {
+        Self {
+            camera,
+            projection,
+            world: inverse(&camera).unwrap_or_default(),
+            callbacks,
+            offsets: Vec::new(),
+            words: Vec::new(),
+            length: 0,
+            count: 0,
+            split: false,
+            half: 0,
+            capture: [0.; 2],
+            online: false,
+        }
+    }
+
+    fn reject(&self, center: [f32; 4]) -> bool {
+        let [mut x, mut y, mut z, w] = transform(&self.projection, center);
+        if w != 0. {
+            let reciprocal = 1. / w;
+            x *= reciprocal;
+            y *= reciprocal;
+            z *= reciprocal;
+        }
+        if x <= -1.1 || x >= 1.1 || y <= -1.1 || y >= 1.1 || z <= 0. || z >= 1. {
+            return true;
+        }
+        let (max_count, max_length) = if self.split {
+            (0x333, 0xcccc)
+        } else {
+            (0x733, 0x1cccc)
+        };
+        self.count + self.offsets.len() as u32 >= max_count
+            || self.length + self.words.len() as u32 >= max_length
+    }
+
+    fn place(&mut self, p: Vec3) {
+        self.world[3] = [p.x, -p.y, p.z, 1.];
+    }
+
+    pub fn diamond(&mut self, p: Vec3, size: f32, color: u32, rng: &mut Random) {
+        self.place(p);
+        let [width, height] = self.capture;
+        let half = if self.online { 0. } else { self.half as f32 };
+        let divisor = if self.split && !self.online { 2. } else { 1. };
+        // Each sample consumes two draws even when the centre will be rejected.
+        let vertices = [[-size, 0.], [0., -size], [0., size], [size, 0.]].map(|[x, y]| {
+            let world = transform(&self.world, [x, y, 0., 1.]);
+            let view = transform(&self.camera, world);
+            let [mut u, mut v, _, w] = transform(&self.projection, view);
+            if w != 0. {
+                u /= w;
+                v /= w;
+            }
+            u = width / 4. * u + width / 4. + half * (width / 2.);
+            v = -(height / 2.) * v + height / 2.;
+            u = ((rng.unit() - 0.5) * 10. + u) * 2. / divisor;
+            let v = (rng.unit() - 0.5) * 10. + v;
+            Vertex {
+                x,
+                y,
+                u: u.clamp(0., width),
+                v: v.clamp(0., height),
+            }
+        });
+        self.submit(vertices, color, Material::Capture);
+    }
+
+    pub fn billboard(
+        &mut self,
+        p: Vec3,
+        vertices: [Vertex; 4],
+        color: u32,
+        material: Material,
+    ) -> bool {
+        self.place(p);
+        self.submit(vertices, color, material)
+    }
+
+    fn submit(&mut self, vertices: [Vertex; 4], color: u32, material: Material) -> bool {
+        let center = transform(&self.camera, transform(&self.world, [0., 0., 0., 1.]));
+        if self.reject(center) {
+            return false;
+        }
+        let (callback, texture) = match material {
+            Material::Add(t) => (self.callbacks[0], Some(t)),
+            Material::Alpha(t) => (self.callbacks[1], Some(t)),
+            Material::Capture => (self.callbacks[2], None),
+        };
+        let start = self.words.len();
+        self.offsets.push(self.length + start as u32);
+        self.words.extend([0, callback, center[2].to_bits()]);
+        self.words.extend(texture);
+        self.words.extend([0x142, 24]);
+        self.words
+            .extend(self.world.iter().flatten().map(|v| v.to_bits()));
+        for v in vertices {
+            self.words.extend([
+                v.x.to_bits(),
+                v.y.to_bits(),
+                0,
+                color,
+                v.u.to_bits(),
+                v.v.to_bits(),
+            ]);
+        }
+        self.words[start] = (self.words.len() - start) as u32;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejected_capture_samples_still_consume_their_eight_draws() {
+        let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let mut view = View::new(identity, identity, [2, 3, 4]);
+        view.capture = [640., 480.];
+        let mut rng = Random(1);
+        view.diamond(Vec3::Z, 1., 0xffffffff, &mut rng);
+        assert_eq!(rng.0, 0x72ae7869);
+        assert!(view.offsets.is_empty());
+    }
+
+    #[test]
+    fn split_limit_reserves_space_for_the_end_of_the_card() {
+        let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let mut view = View::new(identity, identity, [2, 3, 4]);
+        view.length = 0xcccb;
+        view.split = true;
+        let draw = |view: &mut View| {
+            view.billboard(Vec3::Z * 0.5, [Vertex::default(); 4], 0, Material::Add(6))
+        };
+        assert!(draw(&mut view));
+        assert!(!draw(&mut view));
+        assert_eq!(view.offsets, [0xcccb]);
+        view.split = false;
+        assert!(draw(&mut view));
+        assert_eq!(view.offsets[1], 0xcccb + 46);
+    }
+}

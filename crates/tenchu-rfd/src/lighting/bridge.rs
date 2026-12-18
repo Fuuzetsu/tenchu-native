@@ -42,7 +42,6 @@ impl<S: ReadAt> Host<S> {
                 let light = Preset::read(&ram.bytes(b, 32)?, 0)?;
                 return Ok(bank.set(slot, Light::from(light)).into());
             }
-            op::ReadLightColor => ram.write(b, bytes_of(&bank.get(slot).color))?,
             op::ReadAmbient => ram.write(
                 b,
                 bytes_of(bank.ambient.get(slot).ok_or("Invalid RFD ambient slot")?),

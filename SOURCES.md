@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness flame effects (2026-12-18)
+
+`tenchu-rfd/src/flames` and `flames.rs` implement f01592ee
+`src/stage/flame_tasks.cpp`, `flame_motion.cpp`, `flame_motion.inl`,
+`flame_glow.cpp`, `flame_views.cpp`, `flame_sprites.cpp`,
+`flame_halo.inl`, `flame_particles.cpp`, `flame_particles.inl` and
+`flame_heat.cpp`. The original task list still schedules each emitter
+and reserves its blocks. Rust owns the individual particles and builds
+the cards. `src/effects.rs` follows `src/draw/effect_view.cpp`,
+`effect_queue.cpp` and `src/stage/capture_{diamond,quad,samples}.inl`.
+Matrix operations use this port's scalar D3DX adapter order.
+
+Compared all motion fields and the random seed for 4,096 updates against
+the C++ routines, varying wind and lantern flags. Compared seeds, colors
+and 261,733 submitted effect draws across 15 mission entries and two
+local multiplayer modes for 135 ticks each, including pauses.
+
 ## Return from Darkness optional F1 lighting (2026-12-18)
 
 The GPU adapter reuses this project's Gaisen and T2 light grid, source

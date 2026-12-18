@@ -52,7 +52,6 @@ int nativeFixedLights(int stage, int start);
 void nativeBeginLights(int group);
 int nativeRoomLights(int stage, int set, const Vec4 *, int first);
 const Vec4 *nativeAmbient(int);
-const Vec4 *nativeLightColor(int);
 void snapshotSelectionLights(void *);
 void activateLightVolume(int);
 void resetActorLocks();
@@ -69,6 +68,10 @@ bool nativeSpawn(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
 void nativeForgetPlayer(Actor *);
+struct FlameTask;
+void nativeNewFlame(FlameTask *);
+void nativeDropFlame(FlameTask *);
+void nativeFlames(FlameTask *, bool);
 """)
 
 
@@ -87,8 +90,17 @@ for unit in ("model/lighting", "model/render_actor"):
 instrument("title/character_lights",
            ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
             "        snapshotSelectionLights(current->snapshot);"))
-instrument("stage/flame_views",
-           ("&lights[task->lightIds[index]].color", "nativeLightColor(task->lightIds[index])"))
+# Preserve resource pool allocation order until the shared task pool is retired.
+path = Path("src/stage/flame_tasks.cpp")
+text = path.read_text()
+assert text.count("destroyTask((Task *)task);") == 3
+path.chmod(0o644)
+path.write_text(text.replace("destroyTask((Task *)task);", "nativeDropFlame(effect);\n        destroyTask((Task *)task);"))
+changes = [("effect->flags = flags", "effect->flags = flags; nativeNewFlame(effect)")]
+for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "Lanterns")):
+    changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
+    changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
+instrument("stage/flame_tasks", *changes)
 instrument("stage/stage4_walls",
            ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
 instrument("stage/player_load", ("                eventBlockers = 0;\n                actorPauseCount = 0;",
@@ -289,6 +301,12 @@ excluded = {
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
     "lighting/presets.cpp",
+    "stage/flame_motion.cpp",
+    "stage/flame_glow.cpp",
+    "stage/flame_particles.cpp",
+    "stage/flame_sprites.cpp",
+    "stage/flame_heat.cpp",
+    "stage/flame_views.cpp",
     "stage/area_lights.cpp",
     "stage/light_tables.cpp",
     "lighting/query.cpp",

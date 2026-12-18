@@ -1,9 +1,10 @@
 //! Vision tests at the guard's scheduled observation tick.
 use super::target::VISIBLE;
+use crate::math::wrap;
 use crate::{Actor, State};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 const LIGHT_VOLUME: u32 = 0x200;
 const WALL: u32 = 0x200000;
@@ -125,18 +126,6 @@ pub(super) struct Observation {
     pub effect: u32,
     pub mission: u32,
     pub previous: u32,
-}
-
-pub(super) fn wrap(mut angle: f32) -> f32 {
-    if angle.is_finite() {
-        while angle > PI {
-            angle -= TAU;
-        }
-        while angle < -PI {
-            angle += TAU;
-        }
-    }
-    angle
 }
 
 impl Observation {

@@ -131,6 +131,13 @@ impl Bank {
         }
     }
 
+    pub(crate) fn torch(&mut self, index: usize, alpha: u8) {
+        if let Some(light) = self.lights.get(index) {
+            let amount = f32::from(alpha) * (1. / 256.) + 0.64;
+            self.color(index, light.color.map(|value| value * amount));
+        }
+    }
+
     pub(super) fn clear_dynamic(&mut self) {
         for light in &mut self.lights[DYNAMIC..] {
             light.enabled = 0;

@@ -1,0 +1,123 @@
+mod bridge;
+mod draw;
+mod motion;
+
+use crate::random::Random;
+use glam::Vec3;
+use motion::{CandleCore, Glow, Layer, Mote, Particle};
+use std::collections::BTreeMap;
+use tenchu_assets::Result;
+
+#[derive(Default)]
+pub(crate) struct Flames(BTreeMap<u32, Task>);
+
+struct Task {
+    flags: u16,
+    layers: Layers,
+}
+
+enum Layers {
+    Candle(Vec<Fire<CandleCore>>),
+    Torch(Vec<Fire<[Particle; 8]>>),
+    Lantern(Vec<Lantern>),
+}
+
+#[derive(Clone, Default)]
+struct Fire<T> {
+    fire: [Particle; 8],
+    core: T,
+    glow: Glow,
+    smoke: [Particle; 8],
+}
+
+#[derive(Clone, Default)]
+struct Lantern {
+    glow: Glow,
+    motes: [Mote; 16],
+}
+
+impl Task {
+    fn new(kind: u32, capacity: usize, flags: u16) -> Result<Self> {
+        let layers = match kind {
+            0 => Layers::Candle(vec![Fire::default(); capacity]),
+            1 => Layers::Torch(vec![Fire::default(); capacity]),
+            2 => Layers::Lantern(vec![Lantern::default(); capacity]),
+            _ => return Err("Unknown RFD flame kind".into()),
+        };
+        Ok(Self { flags, layers })
+    }
+
+    fn len(&self) -> usize {
+        match &self.layers {
+            Layers::Candle(sites) => sites.len(),
+            Layers::Torch(sites) => sites.len(),
+            Layers::Lantern(sites) => sites.len(),
+        }
+    }
+
+    fn tick(&mut self, positions: &[Vec3], wind: Option<Vec3>, rng: &mut Random) {
+        let flags = self.flags;
+        for (i, &p) in positions.iter().enumerate() {
+            match &mut self.layers {
+                Layers::Candle(sites) => {
+                    let site = &mut sites[i];
+                    if flags & 1 != 0 {
+                        for f in &mut site.fire {
+                            f.tick(Layer::CandleFire, p, wind, rng);
+                        }
+                    }
+                    if flags & 2 != 0 {
+                        site.core.tick(p, rng);
+                    }
+                    if flags & 12 != 0 {
+                        site.glow.tick(10, rng);
+                    }
+                    if flags & 16 != 0 {
+                        for s in &mut site.smoke {
+                            s.tick(Layer::CandleSmoke, p, wind, rng);
+                        }
+                    }
+                }
+                Layers::Torch(sites) => {
+                    let site = &mut sites[i];
+                    if flags & 1 != 0 {
+                        for f in &mut site.fire {
+                            f.tick(Layer::TorchFire, p, wind, rng);
+                        }
+                        for f in &mut site.core {
+                            f.tick(Layer::TorchCore, p, wind, rng);
+                        }
+                    }
+                    if flags & 4 != 0 {
+                        site.glow.tick(20, rng);
+                    }
+                    if flags & 16 != 0 {
+                        for s in &mut site.smoke {
+                            s.tick(Layer::TorchSmoke, p, wind, rng);
+                        }
+                    }
+                }
+                Layers::Lantern(sites) => {
+                    let site = &mut sites[i];
+                    if flags & 4 != 0 {
+                        site.glow.tick(
+                            if flags & 64 != 0 {
+                                15
+                            } else if flags & 32 != 0 {
+                                20
+                            } else {
+                                10
+                            },
+                            rng,
+                        );
+                    }
+                    if flags & 16 != 0 {
+                        for m in &mut site.motes {
+                            m.tick(p, rng);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -90,6 +90,7 @@ pub struct Host<S> {
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
+    flames: crate::flames::Flames,
     pub lamps: crate::lighting::area::Selection,
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
@@ -117,6 +118,7 @@ impl<S: ReadAt> Host<S> {
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
+            flames: Default::default(),
             lamps: Default::default(),
             lights: Default::default(),
             views: Default::default(),
@@ -140,6 +142,11 @@ impl<S: ReadAt> Host<S> {
                 return self
                     .views
                     .request(&self.files.patches, &self.terrain, ram, op, args);
+            }
+            op::StartFlames..=op::Flames => {
+                return self
+                    .flames
+                    .request(ram, &mut self.rng, &mut self.lights, op, args);
             }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
             op::EnemyLight..=op::StageLights | op::ResetLights..=op::RoomApply => {

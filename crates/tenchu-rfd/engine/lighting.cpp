@@ -79,11 +79,6 @@ void selectStageLights(ModelLighting *model, int stage, int alternate) {
 }
 
 void snapshotSelectionLights(void *out) { request(HostSnapshotLights, (unsigned)out); }
-const Vec4 *nativeLightColor(int id) {
-    static Vec4 color;
-    request(HostReadLightColor, id, (unsigned)&color);
-    return &color;
-}
 const Vec4 *nativeAmbient(int id) {
     static Vec4 color;
     request(HostReadAmbient, id, (unsigned)&color);

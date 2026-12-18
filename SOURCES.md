@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness explosives and pinwheel trigger (2026-12-19)
+
+Ported f01592ee `src/stage/item_devices.cpp` and `item_explosion.cpp`.
+Preserve the pressure and timed triggers, the pinwheel's exact reserved
+flag comparison, area-dependent input consumption and joint or surface
+attachment. Mines and boxes can start the second damage period on the
+last expansion tick. Grenades decrement below zero before transitioning.
+The effects adapter still submits the camera, wind, noise and audio calls.
+
 ## Return from Darkness device placement and blast range (2026-12-19)
 
 Ported f01592ee `src/stage/item_place.cpp`, `item_place.inl` and

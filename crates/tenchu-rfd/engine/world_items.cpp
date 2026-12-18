@@ -4,6 +4,9 @@
 #include "model_motion.h"
 #include "item_hook.h"
 #include "replay_effects.h"
+#include "camera_control.h"
+#include "explosion.h"
+#include "wind.h"
 #include "equipment.h"
 #include "model_pool.h"
 #include "model.h"
@@ -322,6 +325,17 @@ void updateSmokeBomb(void *data) {
 
 static_assert(__builtin_offsetof(WorldItem, heading) == 708);
 static_assert(__builtin_offsetof(WorldItem, bounceSpeed) == 696);
+static void blast(CollisionBody *source, Vec4 *position) {
+    createGust(position, 15.0f, 100.0f, 13.0f);
+    shakeCamera(-1, 2, 0, position);
+    playItemSound(source, 28, 0, 10);
+}
+void startItemExplosion(CollisionBody *source, Vec4 *position) {
+    blast(source, position);
+    startExplosion(position);
+    recordNoise(position, 6250000.0f);
+}
+
 static void flight(Service service, WorldItem *item) {
     auto *work = (CollisionWork *)spriteBuffer;
     unsigned frame[] = {(unsigned)itemManager, (unsigned)playerActors, gameFlags & SplitScreen,
@@ -337,7 +351,17 @@ static void flight(Service service, WorldItem *item) {
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
     }
     if (effects & 128) playActorSound(23, item);
+    if (effects & 1024) createFuse(&item->lighting, &item->position);
+    if (effects & 2048) playItemSound(item, 7, 2, 18);
+    if (effects & 4096) {
+        createFireBurst(&item->position);
+        blast(item, &item->position);
+    }
     if (effects & 1) registerActor(item);
+    if (effects & (256 | 512)) {
+        startItemExplosion(item, effects & 512 ? &item->position : &item->lighting.position);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
     if (effects & 2) registerNoticeableItem(item);
     if (effects & 4) createFuse(&item->lighting, &item->lighting.position);
     if (effects & 8) drawItemModel(item);
@@ -364,4 +388,13 @@ void landColoredRice(void *data) { flight(HostLandRice, (WorldItem *)data); }
 float itemBlastDamage(const Vec4 *position, float radius, const CollisionBody *source) {
     return __builtin_bit_cast(float, request(HostBlastDamage, (unsigned)position,
         __builtin_bit_cast(unsigned, radius), (unsigned)source));
+}
+
+void armMine(void *data) { flight(HostArmMine, (WorldItem *)data); }
+void armPowderBox(void *data) { flight(HostArmPowder, (WorldItem *)data); }
+void explodeGrenade(void *data) { flight(HostBlastGrenade, (WorldItem *)data); }
+void explodePinwheel(void *data) { flight(HostBlastPinwheel, (WorldItem *)data); }
+void checkPinwheelTrigger(void *data) {
+    AreaActivity query;
+    request(HostTriggerPinwheel, (unsigned)data, (unsigned)&query, (unsigned)explodePinwheel, (unsigned)emptyTask);
 }

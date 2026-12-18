@@ -2,6 +2,7 @@
 //! Subsequent sweeps move from the previous item position. Floor contact
 //! takes precedence over a simultaneous wall or ceiling hit.
 mod bait;
+pub(crate) mod device;
 mod dropped;
 pub(crate) mod place;
 
@@ -33,6 +34,11 @@ const LIGHT: u32 = 4;
 const DRAW: u32 = 8;
 const PROJECT: u32 = 16;
 const STAGGER: u32 = 32;
+const EXPLOSION: u32 = 256;
+const PINWHEEL_BLAST: u32 = 512;
+const LIGHT_BOX: u32 = 1024;
+const FUSE_SOUND: u32 = 2048;
+const FIRE_BURST: u32 = 4096;
 const BEFORE_PLACEMENT: u32 = 64;
 const AFTER_PLACEMENT: u32 = 128;
 
@@ -123,7 +129,40 @@ impl Flight<'_, '_> {
 
     fn activate(&mut self, register: bool) -> Result<()> {
         lifetime::activate(self.ram, self.item)?;
-        if register && lifetime::register(self.ram, self.actors, self.item, true)? {
+        if register {
+            self.register()?;
+        }
+        Ok(())
+    }
+
+    fn source(&self) -> Result<u32> {
+        fuse::source(
+            self.ram,
+            self.bodies,
+            self.item,
+            self.frame.players,
+            self.frame.split != 0,
+        )
+    }
+
+    fn stagger(&mut self, kind: i8, shape: i8) -> Result<()> {
+        bodies::stagger(
+            self.ram,
+            self.item,
+            self.frame.manager + manager::CONTACT_INDEX,
+            kind,
+            shape,
+        )?;
+        Ok(())
+    }
+
+    fn copy_head(&mut self) -> Result<()> {
+        self.write(HEAD + 12, 1f32)?;
+        self.write(POSITION, self.read::<[f32; 4]>(HEAD)?)
+    }
+
+    fn register(&mut self) -> Result<()> {
+        if lifetime::register(self.ram, self.actors, self.item, true)? {
             self.effects |= REGISTER;
         }
         Ok(())
@@ -226,6 +265,10 @@ impl Flight<'_, '_> {
                 return self.place(op, phase, played);
             }
             op::LandRice => return self.land_rice(phase),
+            op::ArmMine => return self.mine(phase, played),
+            op::ArmPowder => return self.powder(phase),
+            op::BlastGrenade => return self.explode_grenade(phase, played),
+            op::BlastPinwheel => return self.explode_pinwheel(phase, played),
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

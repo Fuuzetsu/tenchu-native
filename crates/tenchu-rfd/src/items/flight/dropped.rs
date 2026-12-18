@@ -79,13 +79,7 @@ impl Flight<'_, '_> {
             self.write(PHASE, 1i16)?;
         } else if matches!(phase, 2 | 3) {
             self.check_support(self.frame.throw_bait)?;
-            bodies::stagger(
-                self.ram,
-                self.item,
-                self.frame.manager + manager::CONTACT_INDEX,
-                2,
-                0,
-            )?;
+            self.stagger(2, 0)?;
             return Ok(());
         }
         if bait {

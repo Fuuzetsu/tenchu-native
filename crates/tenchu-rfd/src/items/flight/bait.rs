@@ -2,13 +2,7 @@ use super::*;
 
 impl Flight<'_, '_> {
     pub(super) fn deflect(&mut self) -> Result<()> {
-        let hit = fuse::source(
-            self.ram,
-            self.bodies,
-            self.item,
-            self.frame.players,
-            self.frame.split != 0,
-        )?;
+        let hit = self.source()?;
         fuse::deflect(self.ram, self.rng, self.item, hit)?;
         Ok(())
     }

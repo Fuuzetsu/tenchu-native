@@ -1049,7 +1049,13 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::BlastDamage => return crate::items::flight::place::blast(ram, args),
-            op::ThrowItem..=op::LandRice => {
+            op::TriggerPinwheel => crate::items::flight::device::trigger(
+                ram,
+                &self.terrain,
+                &self.files.regions,
+                args,
+            )?,
+            op::ThrowItem..=op::BlastPinwheel => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

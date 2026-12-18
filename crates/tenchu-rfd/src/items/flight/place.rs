@@ -151,8 +151,7 @@ impl Flight<'_, '_> {
 
     pub(super) fn land_rice(&mut self, phase: i16) -> Result<()> {
         if phase == 0 {
-            self.write(HEAD + 12, 1f32)?;
-            self.write(POSITION, self.read::<[f32; 4]>(HEAD)?)?;
+            self.copy_head()?;
             self.activate(true)?;
             self.write(PHASE, 1i16)?;
         }

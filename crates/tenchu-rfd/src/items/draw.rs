@@ -90,3 +90,19 @@ pub(crate) fn view(
     ram.write(item + FLAGS, bytes_of(&flags))?;
     Ok(shadow | u32::from(visible))
 }
+
+pub(crate) fn orient(ram: &mut Memory<'_>, item: u32, dart: bool) -> Result<()> {
+    use crate::math::{IDENTITY, multiply, rotation_x, rotation_y, rotation_z};
+    let [pitch, yaw, roll] = ram.read::<[f32; 3]>(item + ROTATION)?;
+    let mut transform = IDENTITY;
+    if !dart {
+        transform = multiply(transform, rotation_y(ram.read(item + 52)?));
+        transform = multiply(transform, rotation_x(pitch));
+        transform = multiply(transform, rotation_z(roll));
+    }
+    transform = multiply(transform, rotation_y(yaw));
+    let mut shift = IDENTITY;
+    shift[3][..3].copy_from_slice(&ram.read::<[f32; 3]>(item + HEAD)?);
+    ram.write(item + MODEL + 288, bytes_of(&multiply(transform, shift)))?;
+    crate::model::motion::step::reset(ram, item + MODEL)
+}

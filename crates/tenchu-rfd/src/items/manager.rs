@@ -20,7 +20,7 @@ pub(super) const FLOOR_CHECKED: u32 = HEADER + std::mem::offset_of!(Manager, flo
 const SLOTS: u32 = 64;
 const STRIDE: u32 = 744;
 const TRAILS: u32 = SLOTS + STRIDE * 64;
-const TRAIL_SIZE: u32 = 336;
+const TRAIL_SIZE: u32 = crate::effects::trail::SIZE;
 const RING: u32 = TRAILS + TRAIL_SIZE * 16;
 const DELAYS: u32 = RING + 4 * 16;
 const SIZE: u32 = DELAYS + 16;
@@ -236,12 +236,12 @@ pub(super) fn trail(ram: &mut Memory<'_>, task: u32, item: u32, slot: u32) -> Re
     ram.write(task + HEADER, bytes_of(&manager))?;
     ram.write(item + slot, bytes_of(&(index as i16)))?;
     let trail = task + TRAILS + index * TRAIL_SIZE;
-    ram.write(trail, bytes_of(&[-2f32, 0., 0., 1., 2., 0., 0., 1.]))?;
-    ram.write(
-        trail + 288,
-        bytes_of(&[32f32, 32., 32., 128., 32., 32., 32., 0.]),
-    )?;
-    ram.write(trail + 320, &[0; 4])
+    crate::effects::trail::start(
+        ram,
+        trail,
+        [[-2., 0., 0., 1.], [2., 0., 0., 1.]],
+        [[32., 32., 32., 128.], [32., 32., 32., 0.]],
+    )
 }
 
 pub(super) fn untrack(ram: &mut Memory<'_>, manager: u32, item: u32, index: i16) -> Result<()> {

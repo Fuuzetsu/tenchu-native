@@ -1003,6 +1003,9 @@ impl<S: ReadAt> Host<S> {
             op::InitWorldItem..=op::BeginWorldItem => {
                 return crate::items::lifetime::request(ram, &mut self.actors, op, args);
             }
+            op::OrientShot => crate::items::draw::orient(ram, a, b != 0)?,
+            op::InitMotionTrail => crate::effects::trail::initialize(ram, a, b)?,
+            op::DrawMotionTrail => crate::effects::trail::draw(ram, args)?,
             op::FlashKey | op::ItemVisible | op::DrawWorldItem | op::DrawWorldKey => {
                 return crate::items::draw::view(ram, &self.terrain, &self.files.regions, op, args);
             }
@@ -1065,7 +1068,10 @@ impl<S: ReadAt> Host<S> {
             op::FlashCandidate => return crate::enemy::notice::flash_candidate(ram, args),
             op::FlashVisible => return self.flash_visible(ram, args),
             op::FlashAlert => crate::enemy::notice::flash_alert(ram, a)?,
-            op::ThrowItem..=op::FireBambooGun => {
+            op::ActionItem => return Ok(crate::items::flight::spread::action(ram, a)?.into()),
+            op::CreateSpread => return crate::items::flight::spread::create(ram, args),
+            op::UpdateSpread => crate::items::flight::spread::group(ram, &mut self.rng, args)?,
+            op::ThrowItem..=op::HitSpread => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

@@ -20,6 +20,7 @@
 #include "model_draw.h"
 #include "view.h"
 #include "effects.h"
+#include "projection.h"
 #include "stage_collision.h"
 #include "stage_maps.h"
 #include "stage_items.h"
@@ -124,6 +125,18 @@ static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
         (unsigned)setupWorldItem, (unsigned)setupRevivalItem, (unsigned)setupPinwheelBlade,
         (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey};
     return request(op, (unsigned)factory, (unsigned)data, code, mode);
+}
+
+static_assert(__builtin_offsetof(SpreadGroup, shots) == 192 && __builtin_offsetof(SpreadGroup, count) == 228);
+unsigned short actionItem(Actor *actor) {
+    return request(HostActionItem, (unsigned)actor);
+}
+SpreadGroup *createSpreadGroup(Actor *owner, int code) {
+    return (SpreadGroup *)request(HostCreateSpread, (unsigned)itemManager, (unsigned)owner,
+        code, (unsigned)updateSpreadGroup);
+}
+void updateSpreadGroup(void *data) {
+    spawn(HostUpdateSpread, data, stageSignals & EndStage, gameFlags & Timing50Hz);
 }
 
 WorldItem *spawnItemByCode(Actor *owner, int code, int mode) {
@@ -464,7 +477,8 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats, (unsigned)throwGrenade,
         (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
         (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)redrawSpinningItem, (unsigned)redrawDart,
-        (unsigned)hitDart, (unsigned)playerCameras, (unsigned)useDefaultRegionLayout(), (unsigned)drawWorldItem,
+        (unsigned)hitDart, (unsigned)playerCameras, (unsigned)useDefaultRegionLayout(),
+        (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
         (unsigned)landMagazine, (unsigned)bounceMagazine};
     auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
@@ -502,6 +516,10 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
     if (effects & FlightEffect::LIGHT) createFuse(&item->lighting, &item->lighting.position);
     if (effects & FlightEffect::DRAW) drawItemModel(item);
     if (effects & FlightEffect::DRAW_SPIN) drawSpinningItem(item);
+    if (effects & FlightEffect::DRAW_SPREAD) {
+        drawSpreadShot(item);
+        staggerItemContact(item, 0, 2);
+    }
     if (effects & FlightEffect::DRAW_DART) drawDart(item);
     if (effects & FlightEffect::DRAW_NEEDLE) drawNeedle(item);
     if (effects & FlightEffect::PROJECT) projectItemShadow(item);
@@ -514,6 +532,36 @@ void throwNeedle(void *data) { flight(HostThrowNeedle, (WorldItem *)data); }
 void tossMagazine(void *data) { flight(HostTossMagazine, (WorldItem *)data); }
 void fireBlowpipe(void *data) { flight(HostFireBlowpipe, (WorldItem *)data); }
 void fireBambooGun(void *data) { flight(HostFireBambooGun, (WorldItem *)data); }
+void throwSpreadShot(void *data) { flight(HostThrowSpread, (WorldItem *)data); }
+void hitSpreadShot(void *data) { flight(HostHitSpread, (WorldItem *)data); }
+void initMotionTrail(MotionTrail *trail, const Vec4 *from, const Vec4 *to, const Vec4 *a, const Vec4 *b) {
+    const Vec4 *points[] = {from, to, a, b};
+    request(HostInitMotionTrail, (unsigned)trail, (unsigned)points);
+}
+void drawMotionTrail(MotionTrail *trail, const Matrix4 *transform) {
+    struct { EffectFrame frame; unsigned paused; } context{EffectFrame(), gameFlags & GamePaused};
+    request(HostDrawMotionTrail, (unsigned)trail, (unsigned)transform, (unsigned)&context, (unsigned)&projection);
+}
+enum class ShotModel { Blade, Dart, Needle, Spread };
+static void drawShot(void *data, ShotModel kind) {
+    auto *item = (WorldItem *)data;
+    bool dart = kind == ShotModel::Dart;
+    if (!dart && !worldItemVisible(item)) return;
+    if (dart || kind == ShotModel::Blade) request(HostOrientShot, (unsigned)item, dart);
+    else advanceModelAnimation(&item->lighting);
+    updateModelBounds(&item->lighting);
+    if (drawModel(&item->lighting, dart ? 0x1000 : 0x1002) != -1 && (item->flags & ItemInRing)) {
+        int slot = kind == ShotModel::Spread ? item->ringIndex : item->alternateRingIndex;
+        drawMotionTrail(&itemManager->trails[slot], &item->lighting.transform);
+    }
+}
+void drawSpinningItem(void *data) { drawShot(data, ShotModel::Blade); }
+void redrawSpinningItem(void *data) { drawSpinningItem(data); }
+void drawNeedle(void *data) { drawShot(data, ShotModel::Needle); }
+void drawSpreadShot(void *data) { drawShot(data, ShotModel::Spread); }
+void redrawSpreadShot(void *data) { drawSpreadShot(data); }
+void drawDart(void *data) { drawShot(data, ShotModel::Dart); }
+void redrawDart(void *data) { drawDart(data); }
 void flashProjectile(WorldItem *item) { flight(HostFlashProjectile, item); }
 int checkMagazineContact(WorldItem *item) {
     return (flight(HostMagazineContact, item) & FlightEffect::MAGAZINE_CONTACT) != 0;

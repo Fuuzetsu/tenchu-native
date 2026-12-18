@@ -45,7 +45,7 @@ impl Flight<'_, '_> {
         Ok(true)
     }
 
-    fn flash(&mut self) -> Result<bool> {
+    pub(super) fn flash(&mut self) -> Result<bool> {
         if self.read::<u32>(FLAGS)? & FLASHED != 0 {
             return Ok(false);
         }

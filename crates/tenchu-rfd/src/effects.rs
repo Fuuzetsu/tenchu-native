@@ -4,6 +4,7 @@ pub(crate) mod flare;
 pub(crate) mod joint;
 pub(crate) mod screen;
 pub(crate) mod skill;
+pub(crate) mod trail;
 pub(crate) mod tag {
     include!(concat!(env!("OUT_DIR"), "/effects.rs"));
 }
@@ -350,8 +351,8 @@ impl View {
         start
     }
 
-    pub fn points(&mut self, points: impl Iterator<Item = (Vec3, u32)>) {
-        let start = self.begin(tag::POINTS_ADD, 0.);
+    fn solid_header(&mut self, callback: u32, depth: f32) -> usize {
+        let start = self.begin(callback, depth);
         self.words.extend([0x42, 16]);
         self.words.extend(
             crate::math::IDENTITY
@@ -359,6 +360,11 @@ impl View {
                 .flatten()
                 .map(f32::to_bits),
         );
+        start
+    }
+
+    pub fn points(&mut self, points: impl Iterator<Item = (Vec3, u32)>) {
+        let start = self.solid_header(tag::POINTS_ADD, 0.);
         let mut count = 0;
         for (p, color) in points {
             if self.test_point([p.x, -p.y, p.z, 1.]).1 {

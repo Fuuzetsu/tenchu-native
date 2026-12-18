@@ -9,6 +9,7 @@ mod launch;
 pub(crate) mod place;
 mod potion;
 mod projectile;
+pub(crate) mod spread;
 
 use super::{
     aim, fuse, lifetime, manager,
@@ -72,6 +73,8 @@ struct Frame {
     hit_dart: u32,
     views: u32,
     default_layout: u32,
+    hit_spread: u32,
+    redraw_spread: u32,
     draw_item: u32,
     shots: [[u32; 2]; 3],
 }
@@ -305,6 +308,8 @@ impl Flight<'_, '_> {
             op::TossMagazine => return self.launch(projectile::Shot::Magazine, phase),
             op::FireBlowpipe => return self.launch(projectile::Shot::Dart, phase),
             op::FireBambooGun => return self.bamboo(phase, played),
+            op::ThrowSpread => return self.spread(phase),
+            op::HitSpread => return self.hit_spread(phase, played),
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

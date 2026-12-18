@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness spread attacks and motion trails (2026-12-19)
+
+Ported f01592ee `src/stage/item_spread.cpp`, projectile transforms
+from `item_projectile_draw.cpp` and `motion_trail.cpp`. The eight shots
+read power relative to each item’s address, target alternate two-step
+intervals and use an earlier ring field than single shots. Shared trap
+and projectile trails retain eight samples, skip the first recording
+and freeze the frame counter during pause. The adapter calls the existing
+model, visibility and effect services.
+
 ## Return from Darkness item creation and hand release (2026-12-19)
 
 Ported f01592ee `src/stage/item_spawn.cpp` using the existing

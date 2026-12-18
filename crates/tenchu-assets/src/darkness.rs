@@ -48,6 +48,27 @@ pub fn supports(disc: &Disc<impl ReadAt>) -> bool {
     disc.is_xbox() || disc.find("SLUS_203.97").is_ok()
 }
 
+pub(crate) fn xbox_address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
+    let base = u32_le(data, 0x104)? as usize;
+    let count = u32_le(data, 0x11c)? as usize;
+    let table = (u32_le(data, 0x120)? as usize)
+        .checked_sub(base)
+        .ok_or("Invalid XBE section table")?;
+    if count > 64 {
+        return Err("Excessive XBE sections".into());
+    }
+    for row in slice(data, table, count * 56)?.chunks_exact(56) {
+        let start = u32_le(row, 4)? as usize;
+        let length = u32_le(row, 16)? as usize;
+        if let Some(offset) = address.checked_sub(start)
+            && offset.checked_add(size).is_some_and(|end| end <= length)
+        {
+            return slice(data, u32_le(row, 12)? as usize + offset, size);
+        }
+    }
+    Err("Stage table outside XBE sections".into())
+}
+
 pub(crate) fn address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
     slice(
         data,

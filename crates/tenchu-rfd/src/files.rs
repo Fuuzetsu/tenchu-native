@@ -13,6 +13,7 @@ pub struct Files<S> {
     disc: Disc<S>,
     stages: Vec<darkness::collision::StageData>,
     pub regions: darkness::areas::Regions,
+    areas: Vec<Option<darkness::areas::Stage>>,
     entries: HashMap<String, Entry>,
     cache: HashMap<String, Vec<u8>>,
 }
@@ -65,10 +66,20 @@ impl<S: ReadAt> Files<S> {
             disc,
             stages,
             regions: darkness::areas::Regions::read(&exe)?,
+            areas: (0..31)
+                .map(|id| darkness::areas::Stage::read(&exe, id))
+                .collect::<Result<_>>()?,
             entries: HashMap::new(),
             cache: HashMap::new(),
         })
     }
+    pub fn areas(&self, id: u32) -> Result<&darkness::areas::Stage> {
+        self.areas
+            .get(id as usize)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| format!("Missing RFD stage areas {id}"))
+    }
+
     pub fn stage(&self, id: u32) -> Result<&darkness::collision::StageData> {
         self.stages
             .get(id as usize)

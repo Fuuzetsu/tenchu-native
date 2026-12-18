@@ -24,3 +24,165 @@ impl Regions {
         Ok(Self { garden, passages })
     }
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Geometry {
+    pub slot: usize,
+    pub offset: u32,
+    pub mesh: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Destination {
+    pub slot: usize,
+    pub mesh: u8,
+}
+
+pub struct Layout {
+    pub first: usize,
+    pub flags: Vec<u32>,
+}
+
+pub struct Stage {
+    pub directory: String,
+    pub files: Vec<String>,
+    pub geometry: Vec<Geometry>,
+    pub destinations: Vec<Destination>,
+    pub layouts: Vec<Layout>,
+    pub first: i8,
+    pub last: i8,
+    pub extra: u8,
+}
+
+// f01592ee area_tables.cpp and area_files.cpp. The directories are
+// pointer tables. Destination lists and the mesh runs have no terminators.
+const DESTINATIONS: [(u32, usize); 9] = [
+    (0x4b6490, 15),
+    (0x4b7860, 14),
+    (0x4b86b8, 15),
+    (0x4b9f70, 10),
+    (0x4bba58, 11),
+    (0x4bcd7c, 11),
+    (0x4bd878, 14),
+    (0x4bea70, 9),
+    (0x4bf018, 5),
+];
+
+fn counts(stage: usize) -> (usize, usize) {
+    match stage {
+        0 => (4, 15),
+        1 => (20, 15),
+        2 => (18, 14),
+        3 => (16, 15),
+        4 => (18, 10),
+        5 => (19, 11),
+        6 => (17, 11),
+        7 => (18, 14),
+        8 => (8, 9),
+        9 => (6, 12),
+        16 => (1, 0),
+        17 => (3, 6),
+        26 => (3, 3),
+        28 => (1, 5),
+        29 => (2, 2),
+        30 => (4, 5),
+        _ => (1, 1),
+    }
+}
+
+fn slot(index: u32) -> Result<usize> {
+    if index >= 8 {
+        return Err("Invalid RFD mesh slot".into());
+    }
+    Ok(index as usize)
+}
+
+fn name(executable: &[u8], pointer: u32) -> Result<String> {
+    if pointer == 0 {
+        return Ok(String::new());
+    }
+    let data = super::xbox_address(executable, pointer as usize, 64)?;
+    if !data.contains(&0) {
+        return Err("Unterminated stage mesh name".into());
+    }
+    crate::text(data)
+}
+
+impl Stage {
+    pub fn read(exe: &[u8], stage: u8) -> Result<Option<Self>> {
+        let i = usize::from(stage);
+        if i >= 31 {
+            return Err("Invalid RFD stage directory".into());
+        }
+        let column = |base| u32_le(exe, data_offset(base)? + i * 4);
+        let layouts = column(0x4c0b18)?;
+        if layouts == 0 {
+            return Ok(None);
+        }
+        let directory = name(exe, column(0x4b5610)?)?;
+        let (mesh_count, file_count) = counts(i);
+        let mut files = Vec::with_capacity(file_count);
+        if file_count != 0 {
+            let table = data_offset(column(0x4b5590)?)?;
+            for j in 0..file_count {
+                files.push(name(exe, u32_le(exe, table + 4 * j)?)?);
+            }
+        }
+        let table = data_offset(layouts)?;
+        let mut layouts = Vec::with_capacity(3);
+        let mut geometry = Vec::with_capacity(mesh_count);
+        let source = u32_le(exe, table + 8)?;
+        let records = data_offset(source)?;
+        for j in 0..mesh_count {
+            let at = records + 16 * j;
+            geometry.push(Geometry {
+                slot: slot(u32_le(exe, at)?)?,
+                offset: u32_le(exe, at + 4)?,
+                mesh: u32_le(exe, at + 12)?
+                    .try_into()
+                    .map_err(|_| "Invalid RFD mesh ID")?,
+            });
+        }
+        for j in 0..3 {
+            let at = table + 16 * j;
+            let count = u32_le(exe, at)? as usize;
+            let first = u32_le(exe, at + 4)? as usize;
+            if !(1..=8).contains(&count)
+                || first > mesh_count
+                || count > mesh_count - first
+                || u32_le(exe, at + 8)? != source
+            {
+                return Err(format!("Invalid RFD area layout {stage}/{j}"));
+            }
+            let slots = data_offset(u32_le(exe, at + 12)?)?;
+            let flags = (0..count)
+                .map(|k| u32_le(exe, slots + 12 * k + 8))
+                .collect::<Result<_>>()?;
+            layouts.push(Layout { first, flags });
+        }
+        let mut destinations = Vec::new();
+        if (1..=9).contains(&i) {
+            let (address, len) = DESTINATIONS[i - 1];
+            for pair in crate::slice(exe, data_offset(address)?, len * 2)?.chunks_exact(2) {
+                destinations.push(Destination {
+                    slot: slot(pair[0].into())?,
+                    mesh: pair[1],
+                });
+            }
+        }
+        let range = crate::slice(exe, data_offset(0x4c0c90)? + i * 2, 2)?;
+        let extra = u32_le(exe, data_offset(0x4c0b98)? + i * 8)?
+            .try_into()
+            .map_err(|_| "Invalid extra area count")?;
+        Ok(Some(Stage {
+            directory,
+            files,
+            layouts,
+            geometry,
+            destinations,
+            first: range[0] as i8,
+            last: range[1] as i8,
+            extra,
+        }))
+    }
+}

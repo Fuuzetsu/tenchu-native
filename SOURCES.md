@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness area streaming (2026-12-18)
+
+`tenchu-rfd/src/areas` follows f01592ee
+`src/stage/{area_change,area_transition,area_queue,area_load,area_reads,initial_areas}.cpp`
+and the initial and in-game polling sites in `control.cpp` and `relocate.cpp`.
+`tenchu-assets/src/darkness/areas.rs` reads file names, directories, layouts,
+extra blocks and request ranges at Xbox addresses 0x4b5590, 0x4b5610,
+0x4c0b18, 0x4c0b98 and 0x4c0c90. The lengths of the unterminated lists
+and the nine destination table addresses follow `area_tables.cpp`,
+`area_files.cpp` and the corresponding stage symbols. The bridge still
+operates the draw nodes and reads SMP bindings through the resource task.
+Compared 2,200 ticks of slot changes, draw modes, queue activity, flags
+and rendering counts across stages 0 through 9 using populated geometry.
+Invalid draw slots in unused records are rejected.
+
 ## Return from Darkness active areas (2026-12-18)
 
 `tenchu-rfd/src/terrain/area.rs` follows f01592ee

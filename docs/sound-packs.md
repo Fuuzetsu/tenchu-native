@@ -7,6 +7,18 @@ only the effective library's supplied files, labels and choices. It never export
 original disc audio, recent previews, game assets or absolute local paths. The
 older **Combat / music shortcuts** retain their separate local preferences.
 
+In Return from Darkness, **RFD combat / music** lists the blocked strike,
+weapon clash and sustained clash recordings along with the 66 music cues.
+These shortcuts use the same library and packs as recent sounds. Use **Play
+original** to hear music from the running Xbox disc. You can cancel while
+the track loads. A shorter replacement loops until the game stops the cue.
+Effects and voices keep their original timing and position. **Restore
+original sound** resumes the disc recording at the current point in play.
+
+RFD effects and voices use `stream:` IDs. Music uses `rfd:music:00` through
+`rfd:music:65` in game script order. Cues 01 and 63 share a recording and
+can have different replacements. The IDs contain no audio.
+
 The exported ZIP can be imported on desktop, Android and browser. On desktop it
 can also be unpacked and selected with **Link pack directory…**. Changes to linked
 files take effect with **Reload packs**. `TENCHU_SOUND_PACK=/path/to/pack` selects a

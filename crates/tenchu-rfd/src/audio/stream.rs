@@ -26,6 +26,7 @@ pub(super) struct Track {
     paused: bool,
     eof: bool,
     pub stopped: bool,
+    pub replacement: Option<super::custom::Playback>,
     mixer_level: i32,
     voice: Voice,
 }
@@ -43,6 +44,7 @@ impl Track {
             paused: false,
             eof: false,
             stopped: false,
+            replacement: None,
             mixer_level: 0,
             voice: Voice {
                 channels: 2,
@@ -148,13 +150,21 @@ impl Track {
             let available = END.saturating_sub(self.phase).div_ceil(u64::from(step));
             let n = (available as usize).min(800 - offset);
             if let Some(dest) = &mut out {
-                self.voice.mix(
-                    &self.data[start..start + BYTES],
-                    gains,
-                    self.phase,
-                    step,
-                    &mut dest[offset..offset + n],
-                )?;
+                let span = &mut dest[offset..offset + n];
+                let replaced = if let Some(replacement) = &mut self.replacement {
+                    replacement.mix(gains, true, span)?
+                } else {
+                    false
+                };
+                if !replaced {
+                    self.voice.mix(
+                        &self.data[start..start + BYTES],
+                        gains,
+                        self.phase,
+                        step,
+                        span,
+                    )?;
+                }
             }
             self.phase += n as u64 * u64::from(step);
             offset += n;

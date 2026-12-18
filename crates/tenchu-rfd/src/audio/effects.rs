@@ -11,6 +11,7 @@ const VOICES: usize = 62;
 #[derive(Default)]
 pub(super) struct Effects {
     pub voices: Vec<Effect>,
+    pub library: Option<tenchu_audio::library::Shared>,
     next: usize,
     pub level: i32,
     sequence: u64,
@@ -71,6 +72,9 @@ impl Effects {
             ..Voice::default()
         };
         let mut effect = Effect::new(slot, group, sample, voice, repeat, self.sequence());
+        if let Some(library) = &self.library {
+            effect.replacement = super::custom::Playback::effect(library, banks, id, group, sample);
+        }
         effect.mixer_level(self.level);
         self.voices.push(effect);
         self.voices.last_mut()

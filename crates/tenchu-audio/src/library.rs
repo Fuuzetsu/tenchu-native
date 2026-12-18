@@ -32,6 +32,7 @@ pub struct Rule {
 pub enum Original {
     Voice { bank: Arc<Bank>, id: i16, note: u8 },
     Stream(Arc<Clip>),
+    RfdMusic(String),
     Effect(Arc<Clip>),
     Weather(bool),
     Thunder(super::ThunderCue),
@@ -135,7 +136,7 @@ impl Library {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    fn record(&mut self, id: String, name: String, original: Original) {
+    pub fn record(&mut self, id: String, name: String, original: Original) {
         if self.private_playback {
             return;
         }
@@ -228,6 +229,13 @@ pub fn context_source(id: &str) -> Option<(Context, &str)> {
 }
 
 pub fn valid_id(id: &str) -> bool {
+    if let Some(track) = id.strip_prefix("rfd:music:") {
+        return track.len() == 2
+            && track.bytes().all(|b| b.is_ascii_digit())
+            && track
+                .parse::<u16>()
+                .is_ok_and(|n| n < tenchu_assets::darkness::music::TRACK_COUNT);
+    }
     if id.starts_with("action:") {
         return context_source(id).is_some();
     }

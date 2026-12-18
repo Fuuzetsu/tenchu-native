@@ -6,7 +6,12 @@ use crate::{
     host::{Memory, op},
     pool::Pool,
 };
-use std::sync::Arc;
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    sync::{Arc, Weak},
+};
+use tenchu_assets::audio::stream::Clip;
 use tenchu_assets::{ReadAt, Result, darkness::sounds::Sample};
 
 pub(super) const STAGE: usize = 3;
@@ -37,6 +42,7 @@ struct Bank {
     resident: u32,
     map: u32,
     mapping: Vec<u16>,
+    recordings: RefCell<HashMap<usize, (Weak<Clip>, String)>>,
 }
 
 #[derive(Default)]
@@ -95,6 +101,7 @@ impl Bank {
             resident: 0,
             map: 0,
             mapping: Vec::new(),
+            recordings: Default::default(),
         })
     }
 
@@ -186,6 +193,26 @@ impl Banks {
             index = usize::from(*bank.mapping.get(index)? % 1000).checked_sub(1)?;
         }
         Some((group, index, bank.data.rows.get(index)?))
+    }
+
+    pub fn recording(&self, group: usize, index: usize) -> Option<(Arc<Clip>, String)> {
+        let bank = self.slots.get(group)?.as_ref()?;
+        let mut cache = bank.recordings.borrow_mut();
+        if let Some((clip, key)) = cache.get(&index)
+            && let Some(clip) = clip.upgrade()
+        {
+            return Some((clip, key.clone()));
+        }
+        let data = &bank.data;
+        let clip = Arc::new(
+            data.rows
+                .get(index)?
+                .clip(&data.resident, &data.stream)
+                .ok()?,
+        );
+        let key = tenchu_audio::library::stream_id(&clip);
+        cache.insert(index, (Arc::downgrade(&clip), key.clone()));
+        Some((clip, key))
     }
 
     pub fn data(&self, group: usize) -> &Samples {

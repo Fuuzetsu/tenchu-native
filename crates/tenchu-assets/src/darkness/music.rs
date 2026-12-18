@@ -8,10 +8,12 @@ use crate::{
 use oxideav_core::{CodecId, CodecParameters, Decoder, Error, Frame, Packet, TimeBase};
 use oxideav_wma::registration::WmaDecoder;
 
+pub const TRACK_COUNT: u16 = 66;
+
 /// Music IDs index an executable table, independent of archive directory order.
 pub fn names(exe: &[u8]) -> Result<Vec<String>> {
     let start = super::data_offset(0x455ea8)?;
-    (0..66)
+    (0..usize::from(TRACK_COUNT))
         .map(|id| {
             let pointer = u32_le(exe, start + 4 * id)?;
             let bytes = super::xbox_address(exe, pointer as usize, 56)?;

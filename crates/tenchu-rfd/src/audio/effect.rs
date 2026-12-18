@@ -21,6 +21,7 @@ pub(super) struct Effect {
     pub thunder: bool,
     pub playing: bool,
     pub sequence: u64,
+    pub replacement: Option<super::custom::Playback>,
     sample: usize,
     voice: Voice,
     packets: VecDeque<Packet>,
@@ -49,6 +50,7 @@ impl Effect {
     ) -> Self {
         Self {
             slot: Some(slot),
+            replacement: None,
             thunder: matches!(slot.id, 3022 | 3023),
             group,
             sample,
@@ -198,13 +200,16 @@ impl Effect {
                 } else {
                     &data.resident
                 };
-                self.voice.mix(
-                    &bytes[packet.span.clone()],
-                    gains,
-                    self.phase,
-                    step,
-                    &mut output[written..written + count],
-                )?;
+                let span = &mut output[written..written + count];
+                let replaced = if let Some(replacement) = &mut self.replacement {
+                    replacement.mix(gains, self.repeat, span)?
+                } else {
+                    false
+                };
+                if !replaced {
+                    self.voice
+                        .mix(&bytes[packet.span.clone()], gains, self.phase, step, span)?;
+                }
             }
             self.phase += count as u64 * u64::from(step);
             written += count;

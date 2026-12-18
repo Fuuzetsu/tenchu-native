@@ -53,7 +53,7 @@ fn library_ui_searches_labels_and_filenames_and_exposes_preview_and_pack_control
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        editor.show(ui);
+                        editor.show(ui, false);
                     });
                 },
             ));
@@ -203,4 +203,51 @@ fn sound_library_dialog_captures() {
         )
         .unwrap();
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn rfd_music_preview_uses_the_playing_disc_and_can_be_cancelled() -> Result<()> {
+    use std::time::{Duration, Instant};
+    let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let disc = crate::source::open_disc(&path)?;
+    let track = tenchu_assets::darkness::music::tracks(&disc)?
+        .into_iter()
+        .min_by_key(|t| t.end)
+        .unwrap();
+    let game = tenchu_rfd::Game::open(disc, None, Box::new(tenchu_rfd::fixtures::EndMovies))?;
+    let mut editor = Editor::default();
+    editor.set_rfd(path, game.audio_shortcuts());
+    let sound=editor.shortcuts.iter().find(|r|matches!(&r.original,Original::RfdMusic(name) if track.path.eq_ignore_ascii_case(&format!("bgm/{name}")))).unwrap();
+    editor.original = Some(sound.original.clone());
+    editor.selected = Some(sound.id.clone());
+    let (output, commands) = Output::recording();
+    editor.action(Event::Original, Some(&output))?;
+    assert!(editor.loading.is_some());
+    editor.action(Event::Stop, Some(&output))?;
+    assert!(editor.loading.is_none());
+    editor.action(Event::Original, Some(&output))?;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let ctx = egui::Context::default();
+    let mut visible = String::new();
+    while editor.loading.is_some() {
+        assert!(Instant::now() < deadline);
+        let frame = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                for event in editor.show(ui, true) {
+                    editor.apply(event, Some(&output));
+                }
+            });
+        });
+        visible = labels(frame);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(visible.contains("RFD music") && !visible.contains("Actions only"));
+    let Some(Command::OriginalPreview(Original::Stream(clip))) = commands.try_iter().last() else {
+        panic!("Preview failed. {}", editor.notice)
+    };
+    assert_eq!(clip.rate, 48000);
+    assert_eq!(clip.frames.len(), track.end as usize * 48);
+    Ok(())
 }

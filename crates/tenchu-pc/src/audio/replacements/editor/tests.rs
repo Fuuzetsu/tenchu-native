@@ -9,7 +9,7 @@ fn combat_sound_imports_are_atomic_with_and_without_an_audio_device() {
     Replacements::default().save(&path).unwrap();
     let (output, receiver) = Output::recording();
     let mut editor = Editor::default();
-    editor.open();
+    editor.open(false);
     editor
         .import_bytes(Slot::Block, "Own block.wav".into(), wav(), Some(&output))
         .unwrap();

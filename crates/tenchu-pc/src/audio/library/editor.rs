@@ -39,6 +39,11 @@ pub struct Editor {
     configured_only: bool,
     action_only: bool,
     original: Option<Original>,
+    pub(crate) shortcuts: Vec<Recent>,
+    #[cfg(not(target_arch = "wasm32"))]
+    rfd_path: Option<std::path::PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    loading: Option<crate::audio::loader::Loader>,
     pending: Option<String>,
     notice: String,
     preview: bool,
@@ -67,10 +72,39 @@ impl Editor {
             .unwrap_or_default();
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui) -> Vec<Event> {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn set_rfd(&mut self, path: std::path::PathBuf, shortcuts: Vec<Recent>) {
+        self.rfd_path = Some(path);
+        self.shortcuts = shortcuts;
+        self.action_only = false;
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, shortcuts_only: bool) -> Vec<Event> {
         (self.preview, self.preview_paused) = runtime().lock().unwrap().preview;
         let mut events = Vec::new();
-        ui.label("Game paused. Play the original sound to identify it, then add your own audio. Most recently triggered sounds appear first.");
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(loader) = &self.loading {
+            if let Some(result) = loader.poll() {
+                self.loading = None;
+                match result {
+                    Ok((clip, _)) => events.push(Event::Darkness(darkness::Event::Music(clip))),
+                    Err(error) => self.notice = error,
+                }
+            } else {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Loading music from disc…");
+                    if ui.button("Cancel preview").clicked() {
+                        events.push(Event::Stop);
+                    }
+                });
+            }
+        }
+        if shortcuts_only {
+            ui.label("Choose a combat recording or music cue. Music repeats while the game plays the cue. Effects keep the original channel’s timing and position.");
+        } else {
+            ui.label("Game paused. Play the original sound to identify it, then add your own audio. Most recently triggered sounds appear first.");
+        }
         ui.horizontal_wrapped(|ui| {
             let mut enabled = self.preferences.enabled;
             if ui.checkbox(&mut enabled, "Enable sound library").changed() {
@@ -118,28 +152,36 @@ impl Editor {
                     .desired_width(300.0),
             );
             ui.checkbox(&mut self.configured_only, "Configured only");
-            ui.checkbox(&mut self.action_only, "Actions only");
+            if self.shortcuts.is_empty() {
+                ui.checkbox(&mut self.action_only, "Actions only");
+            }
         });
-        let recent: Vec<Recent> = runtime().lock().unwrap().recent.iter().cloned().collect();
+        let recent: Vec<Recent> = if shortcuts_only {
+            self.shortcuts.clone()
+        } else {
+            runtime().lock().unwrap().recent.iter().cloned().collect()
+        };
         let mut rows: Vec<_> = recent
             .iter()
             .map(|r| (r.id.clone(), r.name.clone(), Some(r)))
             .collect();
-        for id in self.effective.keys() {
-            if !rows.iter().any(|(key, _, _)| key == id) {
-                rows.push((
-                    id.clone(),
-                    tenchu_audio::library::context_source(id).map_or_else(
-                        || "Saved shared recording".into(),
-                        |(context, _)| context.label().into(),
-                    ),
-                    None,
-                ));
+        if !shortcuts_only {
+            for id in self.effective.keys() {
+                if !rows.iter().any(|(key, _, _)| key == id) {
+                    rows.push((
+                        id.clone(),
+                        tenchu_audio::library::context_source(id).map_or_else(
+                            || "Saved shared recording".into(),
+                            |(context, _)| context.label().into(),
+                        ),
+                        None,
+                    ));
+                }
             }
         }
         let query = self.query.to_lowercase();
         egui::ScrollArea::vertical()
-            .id_salt("recent-sounds")
+            .id_salt(("recent-sounds", shortcuts_only))
             .max_height((ui.ctx().screen_rect().height() * 0.24).clamp(60.0, 230.0))
             .show(ui, |ui| {
             if rows.is_empty() {
@@ -166,7 +208,7 @@ impl Editor {
                     else { " · replaced" }
                 });
                 let short = &id[..id.len().min(22)];
-                let count = recent.map_or(String::new(), |r| format!(" · ×{}", r.count));
+                let count = recent.filter(|r| r.count != 0).map_or(String::new(), |r| format!(" · ×{}", r.count));
                 if ui.selectable_label(
                     self.selected.as_ref() == Some(&id),
                     format!("{label}{badge}{count} · {short}")
@@ -182,7 +224,11 @@ impl Editor {
                 self.original = Some(recent.original.clone());
             }
             ui.separator();
-            if let Some((context, source)) = tenchu_audio::library::context_source(&id) {
+            if id.starts_with("rfd:music:") {
+                ui.small(
+                    "This cue has its own setting, even if another cue uses the same disc track.",
+                );
+            } else if let Some((context, source)) = tenchu_audio::library::context_source(&id) {
                 ui.label(format!(
                     "Scope: {}. This recording in this action only.",
                     context.label()
@@ -196,6 +242,8 @@ impl Editor {
                     self.refresh_selection();
                     return events;
                 }
+            } else if !self.shortcuts.is_empty() {
+                ui.small("This setting applies wherever the game uses the same recording.");
             } else {
                 ui.small("Scope: shared recording, including every action without its own entry. Select an action row above to change just that use.");
             }
@@ -306,6 +354,7 @@ impl Editor {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(event) = self.darkness.show(
             ui,
+            self.rfd_path.as_deref(),
             self.selected.is_some() && self.draft.variants.len() < 32,
         ) {
             events.push(Event::Darkness(event));
@@ -344,6 +393,16 @@ impl Editor {
     }
 
     fn action(&mut self, event: Event, output: Option<&Output>) -> Result<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(
+            event,
+            Event::Original
+                | Event::Variant(_)
+                | Event::Stop
+                | Event::Darkness(darkness::Event::Preview)
+        ) {
+            self.loading = None;
+        }
         let mut prefs = self.preferences.clone();
         match event {
             #[cfg(not(target_arch = "wasm32"))]
@@ -387,6 +446,11 @@ impl Editor {
                     .clone()
                     .ok_or("Trigger this sound again to preview it")?;
                 if let Some(output) = output {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Original::RfdMusic(name) = original {
+                        output.send(Command::Preview(None));
+                        return self.load_music(&name);
+                    }
                     output.send(Command::OriginalPreview(original));
                 }
                 self.preview = output.is_some();
@@ -399,7 +463,10 @@ impl Editor {
                     output.send(Command::ReplacementPreview(
                         asset.clip()?,
                         self.draft.gain,
-                        matches!(self.original, Some(Original::Stream(_))),
+                        matches!(
+                            self.original,
+                            Some(Original::Stream(_) | Original::RfdMusic(_))
+                        ),
                     ));
                 }
                 self.preview = output.is_some();

@@ -60,6 +60,7 @@ fn packs_roundtrip_labels_variants_and_settings_without_original_audio() {
         ),
         entries["generated:rain"].clone(),
     );
+    entries.insert("rfd:music:65".into(), entries["generated:rain"].clone());
     let bytes = pack::export(&entries, "Example pack").unwrap();
     let restored = pack::from_zip(&bytes).unwrap();
     assert_eq!(restored.name, "Example pack");

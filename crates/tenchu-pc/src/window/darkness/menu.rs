@@ -10,6 +10,21 @@ use crate::{
 };
 
 impl Session {
+    fn prepare_audio(&mut self) {
+        self.panel
+            .combat_sounds
+            .library
+            .set_rfd(self.path.clone(), self.game.audio_shortcuts());
+        self.step = false;
+        self.stop_preview();
+        self.reset_input();
+    }
+
+    pub(super) fn close_audio(&mut self) {
+        self.panel.combat_sounds.open = false;
+        self.edit(Edit::CombatSound(crate::audio::replacements::Event::Stop));
+    }
+
     fn edit(&mut self, edit: Edit) {
         if let Some(reason) = Runtime::Darkness.unavailable_edit(&edit) {
             self.panel.notice = reason.into();
@@ -82,6 +97,13 @@ impl Session {
             }
             Edit::Coordinate(axis, value) => {
                 self.debug.target[axis] = value;
+                return;
+            }
+            Edit::CombatSound(event) => {
+                self.panel
+                    .combat_sounds
+                    .apply(event, self.audio.as_ref().map(Pcm::output));
+                self.reset_input();
                 return;
             }
             Edit::WeatherPreview(seconds) => {
@@ -253,11 +275,15 @@ impl Session {
         if self.controls.capturing() {
             return;
         }
-        if self.panel.campaigns.open {
+        if self.panel.campaigns.open || self.panel.combat_sounds.open {
             if let Some(controls::Command::Menu(Action::Back)) =
                 controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
             {
-                self.panel.campaigns.open = false;
+                if self.panel.combat_sounds.open {
+                    self.close_audio();
+                } else {
+                    self.panel.campaigns.open = false;
+                }
             }
             return;
         }
@@ -321,7 +347,10 @@ impl Session {
             self.launcher(ctx);
         }
         if self.panel.open {
-            self.navigation(ctx);
+            let audio_open = self.panel.combat_sounds.open;
+            if !audio_open {
+                self.navigation(ctx);
+            }
             let edits = overlay::show(
                 ctx,
                 &mut self.panel,
@@ -341,6 +370,9 @@ impl Session {
                 Some(&self.presets.library),
                 None,
             );
+            if !audio_open && self.panel.combat_sounds.open {
+                self.prepare_audio();
+            }
             for edit in edits {
                 self.edit(edit);
             }
@@ -416,6 +448,43 @@ impl Session {
 mod tests {
     use super::*;
     use crate::campaign_saves::{Catalog, Game as SavedGame};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn custom_audio_captures_shortcuts_and_pauses_even_with_live_menus() -> Result<()> {
+        use crate::audio::output::{Command, Output};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings.pause_in_menu = false;
+        session.settings.music_while_paused = true;
+        let (output, commands) = Output::recording();
+        session.audio = Some(Pcm::connect(output));
+        session.toggle();
+        session.panel.combat_sounds.open(true);
+        session.prepare_audio();
+        let state = *session.game.state();
+        let choices = &session.panel.combat_sounds.library.shortcuts;
+        assert_eq!(
+            choices
+                .iter()
+                .filter(|s| s.id.starts_with("rfd:music:"))
+                .count(),
+            66
+        );
+        session.keyboard(KeyCode::F4, true, false);
+        session.keyboard(KeyCode::F7, true, false);
+        session.update(session.last + Duration::from_millis(100))?;
+        assert_eq!(session.game.state(), &state);
+        assert!(!session.randomizer.open());
+        session.keyboard(KeyCode::Escape, true, false);
+        assert!(session.panel.open && !session.panel.combat_sounds.open);
+        assert!(matches!(
+            commands.try_iter().last(),
+            Some(Command::Preview(None))
+        ));
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

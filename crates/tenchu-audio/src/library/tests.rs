@@ -446,3 +446,17 @@ fn editing_background_replacements_preserves_playhead_and_recent_order() {
         .collect();
     assert_eq!(before, after);
 }
+
+#[test]
+fn rfd_pack_keys_require_canonical_retail_cues() {
+    assert!(valid_id("rfd:music:00") && valid_id("rfd:music:65"));
+    for id in [
+        "rfd:music:66",
+        "rfd:music:6",
+        "rfd:music:+1",
+        "rfd:music:001",
+        "rfd:music:STM10.wma",
+    ] {
+        assert!(!valid_id(id));
+    }
+}

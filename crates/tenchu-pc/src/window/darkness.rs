@@ -110,6 +110,7 @@ impl Session {
         let save_path =
             crate::campaign_saves::Catalog::active_path(UserFile::DarknessProgress.path()?)?;
         let mut game = Game::open(disc, load(&save_path)?, Box::<tenchu_rfd::Xmv>::default())?;
+        game.set_sound_library(crate::audio::library::runtime());
         if quick || title {
             game.advance_to_title()?;
         }
@@ -181,6 +182,7 @@ impl Session {
     fn title_game(&self, save: Option<Vec<u8>>) -> Result<Game> {
         let disc = crate::source::open_disc(&self.path)?;
         let mut game = Game::open(disc, save, Box::<tenchu_rfd::Xmv>::default())?;
+        game.set_sound_library(crate::audio::library::runtime());
         game.advance_to_title()?;
         Ok(game)
     }
@@ -319,6 +321,15 @@ impl Session {
         if repeat {
             return;
         }
+        if self.panel.combat_sounds.open {
+            if matches!(key, KeyCode::Escape | KeyCode::F1) {
+                self.close_audio();
+                if key == KeyCode::F1 {
+                    self.toggle();
+                }
+            }
+            return;
+        }
         match key {
             KeyCode::F7 => self.toggle_randomizer(),
             KeyCode::Escape if self.randomizer.open() => self.toggle_randomizer(),
@@ -422,6 +433,7 @@ impl Session {
             || self.paused
             || self.launcher
             || self.panel.campaigns.open
+            || self.panel.combat_sounds.open
             || self.panel.open && self.settings.pause_in_menu
             || !self.focused && self.settings.pause_on_defocus;
         let cinema = self.game.state().mode == 5;
@@ -433,6 +445,7 @@ impl Session {
         let factor = f64::from(self.debug.speed) * f64::from(speed) / 100.;
         let music = paused
             && !self.launcher
+            && !self.panel.combat_sounds.open
             && self.settings.music_while_paused
             && self.game.has_mission_music();
         let mode = if music {

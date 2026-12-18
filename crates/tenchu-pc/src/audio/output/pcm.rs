@@ -45,6 +45,10 @@ impl Pcm {
         }
     }
 
+    pub(crate) fn output(&self) -> &Output {
+        &self.output
+    }
+
     pub fn configure(&mut self, mode: Mode, volume: u16) {
         if self.mode != mode {
             if mode != Mode::Paused {

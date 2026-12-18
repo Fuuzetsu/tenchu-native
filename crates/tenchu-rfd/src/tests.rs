@@ -1009,3 +1009,102 @@ fn ambient_recordings_follow_stage_mapping_without_advancing_play() -> Result<()
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn custom_sounds_resume_at_the_current_disc_sample() -> Result<()> {
+    use tenchu_audio::library::{Original, Rule, Selection, Shared, valid_id};
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 1,
+        layout: 0,
+        difficulty: 1,
+    };
+    let library = Shared::default();
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.set_sound_library(library.clone());
+    fixtures::enter_mission(&mut game, mission)?;
+    let mut original = direct_mission(mission)?;
+    let shortcuts = game.audio_shortcuts();
+    assert_eq!(shortcuts.len(), 69);
+    assert!(shortcuts.iter().all(|sound| valid_id(&sound.id)));
+    let cue = library
+        .lock()
+        .unwrap()
+        .recent
+        .iter()
+        .find(|r| matches!(r.original, Original::RfdMusic(_)))
+        .unwrap()
+        .id
+        .clone();
+    let effect = shortcuts[0].id.clone();
+    let pads = [Some(Pad::default()), None, None, None];
+    let mute = Rule {
+        clips: vec![],
+        selection: Selection::First,
+        gain: 1.,
+        muted: true,
+    };
+    let mut effect_changed = false;
+    for tick in 0..95 {
+        match tick {
+            10 => {
+                library
+                    .lock()
+                    .unwrap()
+                    .install(true, [(effect.clone(), mute.clone())].into());
+                for g in [&mut game, &mut original] {
+                    g.host.audio.stereo(27, Some(46), true, [16383, 8192]);
+                }
+                assert_eq!(library.lock().unwrap().recent.front().unwrap().id, effect);
+            }
+            23 => library
+                .lock()
+                .unwrap()
+                .install(true, [(cue.clone(), mute.clone())].into()),
+            40 => {
+                let clip = tenchu_assets::audio::stream::Clip {
+                    rate: 32000,
+                    frames: vec![[16000, -16000]; 11],
+                };
+                let song = Rule {
+                    clips: vec![std::sync::Arc::new(clip)],
+                    muted: false,
+                    ..mute.clone()
+                };
+                library
+                    .lock()
+                    .unwrap()
+                    .install(true, [(cue.clone(), song)].into());
+            }
+            68 => library.lock().unwrap().install(false, Default::default()),
+            _ => {}
+        }
+        if (30..60).contains(&tick) {
+            original.advance_paused_music()?;
+            game.advance_paused_music()?;
+        } else {
+            original.tick(pads)?;
+            game.tick(pads)?;
+        }
+        assert_eq!(game.state(), original.state());
+        match tick {
+            10..23 => {
+                assert_eq!(game.music_samples(), original.music_samples());
+                effect_changed |= game.samples() != original.samples();
+            }
+            23..40 => assert!(game.music_samples().iter().all(|&s| s == [0.; 2])),
+            40..68 => assert!(
+                game.music_samples()
+                    .iter()
+                    .all(|s| s[0] > 0. && s[0] == -s[1])
+            ),
+            _ => {
+                assert_eq!(game.music_samples(), original.music_samples());
+                assert_eq!(game.samples(), original.samples());
+            }
+        }
+    }
+    assert!(effect_changed);
+    Ok(())
+}

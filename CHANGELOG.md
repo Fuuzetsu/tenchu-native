@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → General → Custom audio** now supports sound packs, labels,
+  muting and replacement variants. Preview effects and voices from recent
+  play or choose a combat sound or any of the 66 music cues directly.
+  Restoring the original resumes the disc audio at its current position.
+
 - In **RFD → F1 → Randomizer** or **F7**, share seeded missions, retry
   a roll or tour eligible stages without repeats. Choose heroes, layouts,
   difficulty, HP, sight, supplies and pickups. Patrols can draw from the

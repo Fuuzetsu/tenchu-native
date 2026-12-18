@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness F1 custom audio (2026-12-19)
+
+The Xbox frontend uses the shared sound library, pack reader, audio
+loader and original preview mixer. The 66 music cue IDs follow
+f01592ee `src/audio/names.cpp` and the script commands in
+`src/stage/event_music.cpp`. The two entries for STM10 remain separately
+configurable. Combat shortcuts follow `guard.cpp`, `guard_action.cpp`,
+`clash_action.cpp` and `item_transform.cpp` in the same stage sources.
+Effect IDs hash the PCM decoded from each resident and streamed bank
+pair on the user’s disc. Substitutions use the existing Xbox channel
+timing, gain and fades while the original packet queues keep advancing.
+
 ## Return from Darkness retrieving hook and iron spike (2026-12-19)
 
 Ported f01592ee `src/stage/hook_launch.cpp`, `hook_launch.inl`,

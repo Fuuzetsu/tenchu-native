@@ -71,7 +71,7 @@ pub(super) struct Player {
     retired: Option<Vec<u8>>,
     storage: Option<Vec<u8>>,
     pub sequence: Option<u64>,
-    track: Option<u16>,
+    pub track: Option<u16>,
     cache: Cache,
     pending: Pending,
     state: State,
@@ -105,7 +105,11 @@ impl Player {
             Pending::Ready => {}
         }
         let close = self.track.is_some() && stream;
-        let track = if id >= 66 { 0 } else { id };
+        let track = if id >= tenchu_assets::darkness::music::TRACK_COUNT {
+            0
+        } else {
+            id
+        };
         self.track = Some(track);
         self.state = State::Loading;
         self.repeat = repeat;

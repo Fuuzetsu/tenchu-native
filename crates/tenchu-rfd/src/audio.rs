@@ -1,5 +1,6 @@
 pub(crate) mod ambient;
 mod banks;
+mod custom;
 mod effect;
 mod effects;
 mod listener;
@@ -144,6 +145,7 @@ pub struct Audio {
     banks: banks::Banks,
     listener: listener::Listener,
     samples: u64,
+    generation: u64,
 }
 
 impl Default for Audio {
@@ -157,11 +159,33 @@ impl Default for Audio {
             banks: Default::default(),
             listener: Default::default(),
             samples: 0,
+            generation: 0,
         }
     }
 }
 
 impl Audio {
+    pub fn refresh_sounds(&mut self) {
+        let Some(library) = &self.effects.library else {
+            return;
+        };
+        let mut library = library.lock().unwrap();
+        if self.generation == library.generation {
+            return;
+        }
+        self.generation = library.generation;
+        if let Some(track) = &mut self.player.stream
+            && let Some(replacement) = &mut track.replacement
+        {
+            replacement.refresh(&mut library);
+        }
+        for effect in &mut self.effects.voices {
+            if let Some(replacement) = &mut effect.replacement {
+                replacement.refresh(&mut library);
+            }
+        }
+    }
+
     pub fn effects_volume(&self) -> f32 {
         (6400 + self.effects.level.clamp(-6400, 0)) as f32 / 6400.
     }
@@ -171,6 +195,7 @@ impl Audio {
     }
 
     pub fn advance_music(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        self.refresh_sounds();
         self.music.fill([0.; 2]);
         if let Some(track) = &mut self.player.stream
             && track.looping()
@@ -257,7 +282,16 @@ impl Audio {
                 if op == op::FadeMusic && b == 10 {
                     self.effects.fade_scene(now, a, c != 0);
                 }
-                return self.player.request(files, pool, ram, op, args);
+                let result = self.player.request(files, pool, ram, op, args)?;
+                if op == op::PlaySong
+                    && let Some(library) = &self.effects.library
+                    && let Some(id) = self.player.track
+                    && let Some(track) = &mut self.player.stream
+                {
+                    track.replacement =
+                        Some(custom::Playback::song(library, id, files.music_path(id)));
+                }
+                return Ok(result);
             }
             op::ListenerMode => self.listener.mode = a,
             op::ListenerDistance => self.listener.distance_only = a != 0,

@@ -726,6 +726,7 @@ impl Runtime {
                     | Edit::Randomizer
                     | Edit::Controls
                     | Edit::WeatherPreview(_)
+                    | Edit::CombatSound(_)
                     | Edit::Campaign(_)
                     | Edit::PresetLibrary
                     | Edit::Preset(_)

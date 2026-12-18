@@ -5,6 +5,7 @@ use tenchu_assets::{audio::stream::Clip, darkness::sounds};
 pub enum Event {
     Load,
     Preview,
+    Music(Arc<Clip>),
     Stop,
     Import,
 }
@@ -19,8 +20,15 @@ pub struct Browser {
 }
 
 impl Browser {
-    pub fn show(&mut self, ui: &mut egui::Ui, target: bool) -> Option<Event> {
-        let source = crate::darkness::active()?;
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        rfd: Option<&std::path::Path>,
+        target: bool,
+    ) -> Option<Event> {
+        let source = rfd
+            .map(|path| (crate::darkness::Edition::Xbox, path.to_owned()))
+            .or_else(crate::darkness::active)?;
         let edition = source.0;
         let xbox = edition == crate::darkness::Edition::Xbox;
         if self.source.as_ref() != Some(&source) {
@@ -31,7 +39,7 @@ impl Browser {
         }
         let mut event = None;
         ui.collapsing(format!("{} · disc sounds",edition.name()), |ui| {
-            ui.label("Preview the connected disc's effects and character recordings, then use a recording for the selected game sound. These choices work in both engines.");
+            ui.label("Preview the connected disc's effects and character recordings, then use a recording for the selected game sound.");
             let previous = (self.bank, self.japanese);
             egui::ComboBox::from_id_salt("rfd-sound-bank")
                 .selected_text(sounds::label(self.bank,xbox))
@@ -88,13 +96,45 @@ impl Browser {
 }
 
 impl Editor {
+    pub(super) fn load_music(&mut self, name: &str) -> Result<()> {
+        let path = self
+            .rfd_path
+            .clone()
+            .or_else(|| {
+                crate::darkness::known_discs()
+                    .into_iter()
+                    .find(|(edition, _)| *edition == crate::darkness::Edition::Xbox)
+                    .map(|(_, path)| path)
+            })
+            .ok_or("Connect a Return from Darkness disc to preview this cue")?;
+        let disc = crate::source::open_disc(&path)?;
+        let member = format!("bgm/{name}");
+        let track = tenchu_assets::darkness::music::tracks(&disc)?
+            .into_iter()
+            .find(|t| t.path.eq_ignore_ascii_case(&member))
+            .ok_or("Track unavailable on this disc")?;
+        let mut loader = crate::audio::loader::Loader::new(&path)?;
+        loader.request(Some(track));
+        self.loading = Some(loader);
+        Ok(())
+    }
+
     pub(super) fn darkness_action(&mut self, event: Event, output: Option<&Output>) -> Result<()> {
         match event {
             Event::Stop => self.action(super::Event::Stop, output),
+            Event::Music(clip) => {
+                if let Some(output) = output {
+                    output.send(Command::OriginalPreview(Original::Stream(clip)));
+                }
+                Ok(())
+            }
             Event::Load => {
-                let path = crate::darkness::path()
+                let (_, path) = self
+                    .darkness
+                    .source
+                    .as_ref()
                     .ok_or("Connect Return from Darkness or Wrath of Heaven first")?;
-                let disc = crate::source::open_disc(&path)?;
+                let disc = crate::source::open_disc(path)?;
                 self.darkness.samples =
                     sounds::load(&disc, self.darkness.bank, self.darkness.japanese)?
                         .into_iter()
@@ -125,7 +165,11 @@ impl Editor {
                     .samples
                     .get(self.darkness.sample)
                     .ok_or("Choose a recording")?;
-                let (edition, _) = crate::darkness::active().ok_or("Resource disc disconnected")?;
+                let &(edition, _) = self
+                    .darkness
+                    .source
+                    .as_ref()
+                    .ok_or("Resource disc disconnected")?;
                 let name = format!(
                     "{} {} {} {:02}.wav",
                     edition.prefix().to_uppercase(),

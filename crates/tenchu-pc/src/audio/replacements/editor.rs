@@ -23,12 +23,15 @@ pub(crate) struct Editor {
 }
 
 impl Editor {
-    pub fn open(&mut self) {
+    pub fn open(&mut self, rfd: bool) {
+        self.open = true;
         self.library.open();
+        if rfd {
+            return;
+        }
         let (sounds, notice) = load();
         self.sounds = sounds;
         self.notice = notice.unwrap_or_default();
-        self.open = true;
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<Event> {
@@ -39,13 +42,14 @@ impl Editor {
                 .max_height((ctx.screen_rect().height() - 96.0).max(120.0))
                 .show(ui, |ui| {
                     ui.heading("Custom audio");
+                    let rfd=!self.library.shortcuts.is_empty();
                     ui.horizontal_wrapped(|ui| {
                         ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs");
-                        ui.selectable_value(&mut self.legacy, true, "Combat / music shortcuts");
+                        ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"});
                         if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
                     });
-                    if !self.legacy {
-                        edits.extend(self.library.show(ui).into_iter().map(Event::Library));
+                    if !self.legacy || rfd {
+                        edits.extend(self.library.show(ui,self.legacy).into_iter().map(Event::Library));
                         return;
                     }
                     ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
@@ -134,9 +138,8 @@ impl Editor {
                     }
                 }),
             Event::Stop => {
-                if let Some(output) = output {
-                    output.send(Command::Preview(None));
-                }
+                self.library
+                    .apply(crate::audio::library::editor::Event::Stop, output);
                 Ok(())
             }
         };

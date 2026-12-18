@@ -297,8 +297,7 @@ impl Tick<'_, '_> {
             rotation[1] = self.read(VIEW)?;
             if self.has(FLAGS, 64)? {
                 let offset = self.read::<f32>(852)?;
-                position[0] -= rotation[1].sin() * offset;
-                position[2] -= rotation[1].cos() * offset;
+                strikes::shift(&mut position, rotation[1], offset);
             }
         }
         self.write(32, position)?;

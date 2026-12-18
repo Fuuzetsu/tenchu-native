@@ -476,6 +476,7 @@ excluded = {
     "stage/get_up_target.cpp",
     "stage/actor_offset.cpp",
     "stage/actor_position.cpp",
+    "stage/actor_movement.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",
     "stage/fall_motion.cpp",

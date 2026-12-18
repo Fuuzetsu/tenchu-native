@@ -163,9 +163,13 @@ pub(super) fn displace(
     distance: f32,
 ) -> Result<()> {
     let mut movement = ram.read::<[f32; 4]>(point)?;
+    shift(&mut movement, heading, distance);
+    ram.write(point, bytes_of(&movement))
+}
+
+pub(super) fn shift(movement: &mut [f32; 4], heading: f32, distance: f32) {
     movement[0] -= heading.sin() * distance;
     movement[2] -= heading.cos() * distance;
-    ram.write(point, bytes_of(&movement))
 }
 
 impl Actors {

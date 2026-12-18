@@ -10,6 +10,7 @@ pub(crate) mod fall;
 pub(crate) mod frame;
 mod gauge;
 pub(crate) mod kick;
+pub(crate) mod movement;
 pub(crate) mod player;
 pub(crate) mod position;
 pub(crate) use gauge::hud;

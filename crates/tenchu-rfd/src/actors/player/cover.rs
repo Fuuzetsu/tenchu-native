@@ -103,6 +103,20 @@ struct World {
     spacing: f32,
 }
 
+pub(in crate::actors) fn follow(
+    ram: &mut Memory<'_>,
+    stage: &mut crate::collision::Stage,
+    terrain: &crate::terrain::Terrain,
+    actor: u32,
+    spacing: f32,
+) -> Result<u32> {
+    let world = World {
+        spacing,
+        ..World::zeroed()
+    };
+    contact::movement(ram, stage, terrain, actor, &world, false, false)
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     stage: &mut crate::collision::Stage,
@@ -113,7 +127,15 @@ pub(crate) fn request(
     let [actor, address, _, _] = args;
     match op {
         op::AlignCover => align(ram, actor, &ram.read(address)?),
-        op::EnterCover | op::FollowCover => contact::movement(ram, stage, terrain, op, args),
+        op::EnterCover => contact::movement(
+            ram,
+            stage,
+            terrain,
+            actor,
+            &ram.read(address)?,
+            true,
+            args[2] != 0,
+        ),
         _ => unreachable!(),
     }
 }

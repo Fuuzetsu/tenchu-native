@@ -256,13 +256,13 @@ pub(super) fn movement(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    op: u32,
-    [actor, address, check, _]: [u32; 4],
+    actor: u32,
+    world: &World,
+    enter: bool,
+    check: bool,
 ) -> Result<u32> {
-    let world: World = ram.read(address)?;
-    let enter = op == op::EnterCover;
     if enter
-        && (ram.read::<u8>(actor + 915)? > 1 || world.alert == 8 || align(ram, actor, &world)? == 2)
+        && (ram.read::<u8>(actor + 915)? > 1 || world.alert == 8 || align(ram, actor, world)? == 2)
     {
         return Ok(0);
     }
@@ -286,7 +286,7 @@ pub(super) fn movement(
         } else {
             wrap(yaw)
         };
-        let landing = probe.enter(angle, moving, check != 0);
+        let landing = probe.enter(angle, moving, check);
         if let Some(index) = probe.index {
             ram.write(world.index, bytes_of(&index))?;
         }

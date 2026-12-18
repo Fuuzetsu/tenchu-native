@@ -5,6 +5,9 @@
 #include "body_list.h"
 #include "actor_contact.h"
 #include "actor_terrain.h"
+#include "actor_movement.h"
+#include "actor_walls.h"
+#include "stage_maps.h"
 #include "enemy.h"
 #include "screen.h"
 #include "gero.h"
@@ -137,5 +140,32 @@ void updateGeroContact(void *data) {
     case 1: registerActor(body); break;
     case 2: unregisterActor(body); break;
     case 3: destroyTask(body); break;
+    }
+}
+
+static_assert(__builtin_offsetof(Actor, carryX) == 940);
+static_assert(__builtin_offsetof(Actor, changeFlags) == 1408);
+static_assert(__builtin_offsetof(Actor, contactNormal) == 744);
+
+void moveOnTerrain(Actor *actor) {
+    struct {
+        Vec4 start;
+        float requested[3];
+        unsigned pal;
+        float spacing;
+    } motion{{}, {}, gameFlags & Timing50Hz, heightMapSpacing};
+    static_assert(sizeof(motion) == 36);
+    unsigned phase = 0, contacts = 0;
+    for (;;) {
+        phase = request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, phase, contacts);
+        switch (phase) {
+        case 0: return;
+        case 1: resolvePairMotion(actor); break;
+        case 2: contacts = moveOnCeiling(actor); break;
+        case 3: contacts = resolveCarefulStep(actor); break;
+        case 4: contacts = checkHorizontalMotion(actor, &motion.start); break;
+        case 5: checkVerticalMotion(actor); break;
+        default: fail("Invalid terrain motion", phase);
+        }
     }
 }

@@ -1,6 +1,7 @@
 //! Stage actors push against the first qualifying cylinder. Players test
 //! the other controller first, enemies can also touch both players.
 use super::{Contacts, Id, bridge::read};
+use crate::actors::fall::offset_point as offset;
 use crate::{actors::flags, host::Memory, math::wrap};
 use bytemuck::bytes_of;
 use tenchu_assets::Result;
@@ -17,14 +18,6 @@ fn priority(ram: &Memory<'_>, actor: Id) -> Result<u8> {
         2 * u8::from(ram.read::<i16>(kind + 92)? == 2)
             + u8::from(ram.read::<u8>(actor + 915)? <= 1),
     )
-}
-
-fn offset(ram: &Memory<'_>, actor: Id, position: &mut [f32; 4]) -> Result<()> {
-    let yaw = ram.read::<f32>(actor + 292)?;
-    let distance = ram.read::<f32>(actor + 852)?;
-    position[0] -= yaw.sin() * distance;
-    position[2] -= yaw.cos() * distance;
-    Ok(())
 }
 
 fn push(ram: &mut Memory<'_>, a: Id, b: Id) -> Result<()> {

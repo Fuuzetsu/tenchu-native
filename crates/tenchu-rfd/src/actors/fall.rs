@@ -21,9 +21,16 @@ pub(super) fn start(ram: &mut Memory<'_>, actor: u32, distance: f32, step: f32) 
 }
 
 pub(super) fn offset(ram: &mut Memory<'_>, actor: u32, point: u32) -> Result<()> {
+    let mut position = ram.read(point)?;
+    offset_point(ram, actor, &mut position)?;
+    ram.write(point, bytes_of(&position))
+}
+
+pub(crate) fn offset_point(ram: &Memory<'_>, actor: u32, point: &mut [f32; 4]) -> Result<()> {
     let heading = ram.read::<f32>(actor + HEADING)?;
     let distance = ram.read::<f32>(actor + OFFSET + 4)?;
-    strikes::displace(ram, point, heading, distance)
+    strikes::shift(point, heading, distance);
+    Ok(())
 }
 
 fn advance(ram: &mut Memory<'_>, actor: u32, reverse: bool, idle: u32) -> Result<()> {

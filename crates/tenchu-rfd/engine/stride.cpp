@@ -200,12 +200,14 @@ static int cover(Actor *actor, Service service, int check = 0) {
     } world{{}, 0, currentStage, gameFlags & Timing50Hz, stageActors.alertLevel,
             &work->best[0].index, heightMapSpacing};
     static_assert(sizeof(world) == 40);
-    if (service != HostFollowCover) world.passage = queryStageBox(&world.center);
+    world.passage = queryStageBox(&world.center);
     return request(service, (unsigned)actor, (unsigned)&world, check);
 }
 int checkStageAlignment(Actor *actor) { return cover(actor, HostAlignCover); }
 int beginWallCling(Actor *actor, int check, float) { return cover(actor, HostEnterCover, check); }
-int followWall(Actor *actor) { return cover(actor, HostFollowCover); }
+int tryWallCling(Actor *actor, int check, float heading) {
+    return beginWallCling(actor, check, heading);
+}
 int findTerrainWall(Actor *actor, const Vec4 *direction, Vec4 *point, Vec4 *normal, float distance) {
     unsigned out[] = {(unsigned)point, (unsigned)normal, __builtin_bit_cast(unsigned, heightMapSpacing)};
     return request(HostTerrainWall, (unsigned)&actor->position, (unsigned)direction,

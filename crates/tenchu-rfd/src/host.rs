@@ -738,7 +738,10 @@ impl<S: ReadAt> Host<S> {
                 }
                 .step(op, args);
             }
-            op::AlignCover..=op::FollowCover => {
+            op::TerrainMove => {
+                return crate::actors::movement::step(ram, &mut self.collision, &self.terrain, args);
+            }
+            op::AlignCover..=op::EnterCover => {
                 return crate::actors::player::cover::request(
                     ram,
                     &mut self.collision,

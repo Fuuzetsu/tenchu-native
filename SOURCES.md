@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness actor movement (2026-12-19)
+
+Ported f01592ee `src/stage/actor_movement.cpp`. A pair separates if
+either action has changed or the models differ by more than 60 in Y.
+The unpaired step scales movement, incorporates anchor travel and uses
+the same forward offset as contact resolution. Carry is consumed on a
+reversal. A smaller movement with the same sign can keep the prior
+carry. The wall-follow path now uses the Rust cover probes directly.
+Ceiling, careful-step, horizontal and vertical checks still use the
+shared task interface.
+
 ## Return from Darkness actor bounds and contact response (2026-12-19)
 
 Ported f01592ee `src/stage/actor_position.cpp`, `actor_contact.cpp`

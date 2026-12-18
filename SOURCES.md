@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness attack windows (2026-12-18)
+
+Translated f01592ee `src/stage/actor_attack.cpp` with the heading and
+movement arithmetic in `src/math/{angles,vector}.cpp`. Checked the actor,
+type, body and model layouts in `include/{stage,collision,lighting}.h`
+and player code bits in `include/input.h`. Each swing can reuse the
+previous signed 16-bit impact time. A zero damage mask and the end of
+a swing clear different model flags.
+
+Compared movement, rotation, joint anchors, guard timing, attack state,
+damage, serial numbers and effect bits after repeated swings. Applied
+16 variations per update to each of 235 actor snapshots for Ayame,
+Rikimaru and Tesshu. All three digest sequences matched the original.
+
 ## Return from Darkness severed wound sprays (2026-12-18)
 
 The optional F1 emitters follow the body and detached part at joints

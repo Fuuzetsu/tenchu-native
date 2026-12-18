@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 mod attack;
 mod bridge;
 mod effects;
+mod strikes;
 mod tasks;
 
 #[derive(Default)]

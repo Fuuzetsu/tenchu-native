@@ -416,6 +416,7 @@ excluded = {
     "save/warnings.cpp",
     "stage/skills.cpp",
     "stage/actor_status.cpp",
+    "stage/actor_attack.cpp",
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",
     "draw/billboard.cpp",

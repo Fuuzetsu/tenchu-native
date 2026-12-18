@@ -42,6 +42,7 @@ impl Actors {
                 ram.write(a, bytes_of(&attack))?;
                 calls
             }
+            op::TurnHeading..=op::AttackDamage => return self.strike(ram, op, [a, b, c, d]),
             op::ActorSerial => self.serial().into(),
             op::ActorFacing => facing(f32::from_bits(a)).into(),
             op::ActorLevel => effects::level(a, b as u8),

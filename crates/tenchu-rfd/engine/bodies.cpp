@@ -1,0 +1,86 @@
+// Actor tasks still index two lists directly. Keep their pointer view and
+// resource-pool allocations until the remaining target scans move to Rust.
+#include "host.h"
+#include "block_pool.h"
+#include "body_list.h"
+#include "skill_demo.h"
+#include "stage.h"
+#include "stage_collision.h"
+
+static_assert(sizeof(CollisionBody) == 0xa0 && __builtin_offsetof(CompoundBody, parts) == 0xc0);
+CollisionBody *playerBodies[2], **actorBodies;
+short actorBodyCount;
+static CollisionBody stageBody, **secondary;
+static Task *bodyTask;
+static short secondaryCount;
+static int actorSize, secondarySize;
+
+static void reserve(CollisionBody ***list, int &size, int count) {
+    if (size > count + 1) return;
+    size += 16;
+    if (*list) resourcePool.resize((void **)list, size * sizeof(**list));
+    else resourcePool.allocate((void **)list, size * sizeof(**list));
+    memset(*list + size - 16, 0, 16 * sizeof(**list));
+}
+
+void startBodyContacts() {
+    bodyTask = createTask(updateBodyContacts, -32760, 4, "EHtTMan");
+    actorSize = secondarySize = actorBodyCount = secondaryCount = 0;
+    reserve(&actorBodies, actorSize, 0);
+    reserve(&secondary, secondarySize, 0);
+    playerBodies[0] = playerBodies[1] = nullptr;
+    Vec4 origin;
+    setOrigin(&origin);
+    initBody(&stageBody, &origin, &origin, 10, 100, 25000);
+    request(HostBodyLists, (unsigned)&stageBody);
+}
+void stopBodyContacts() {
+    destroyTask(bodyTask);
+    bodyTask = nullptr;
+    if (secondary) resourcePool.release((void **)&secondary);
+    if (actorBodies) resourcePool.release((void **)&actorBodies);
+    secondary = actorBodies = nullptr;
+    request(HostBodyLists);
+}
+void updateBodyContacts(void *) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    request(HostBodyPass, (unsigned)actorBodies, (unsigned)&work->best[0].index, demoFlags, controlLocks);
+}
+void setContactRanges(float players, float actors) {
+    request(HostBodyRanges, __builtin_bit_cast(unsigned,players), __builtin_bit_cast(unsigned,actors));
+}
+static void setPlayerBody(int player, CollisionBody *body) {
+    playerBodies[player] = body;
+    request(HostBodyPlayer, player, (unsigned)body);
+}
+void registerPlayer(Actor *actor, int player) { setPlayerBody(player, actor); }
+void unregisterPlayer(int player) { setPlayerBody(player, nullptr); }
+
+int registerActor(CollisionBody *actor) {
+    reserve(&actorBodies, actorSize, actorBodyCount);
+    actorBodyCount = request(HostBodyActor, (unsigned)actor, 1, (unsigned)actorBodies);
+    return 1;
+}
+void unregisterActor(CollisionBody *actor) {
+    if (actorBodies)
+        actorBodyCount = request(HostBodyActor, (unsigned)actor, 0, (unsigned)actorBodies);
+}
+int registerSecondaryBody(CollisionBody *body) {
+    reserve(&secondary, secondarySize, secondaryCount);
+    secondaryCount = request(HostBodySecondary, (unsigned)body, 1);
+    return 1;
+}
+void unregisterSecondaryBody(CollisionBody *body) {
+    secondaryCount = request(HostBodySecondary, (unsigned)body);
+}
+static CollisionBody *findBody(CollisionBody *body, short *category, int which, unsigned flags = 0) {
+    return (CollisionBody *)request(HostBodyFind, (unsigned)body, (unsigned)category, which, flags);
+}
+CollisionBody *findContact(CollisionBody *body, short *category) { return findBody(body, category, 0); }
+CollisionBody *findOtherContact(CollisionBody *body, short *category) { return findBody(body, category, 1); }
+CollisionBody *contactPlayerOne(CollisionBody *body, short *category) {
+    return findBody(body, category, 2, playerActors[0]->stateFlags);
+}
+CollisionBody *contactPlayerTwo(CollisionBody *body, short *category) {
+    return findBody(body, category, 3, playerActors[1]->stateFlags);
+}

@@ -1,7 +1,6 @@
 // The Xbox linker folded these hooks into three functions. Keep each
 // signature for typed indirect calls (see config/symbols.txt in the source).
 // 0x13c50
-void beginContactPass() {}
 void beginFrameEffects() {}
 void beginInputFrame() {}
 void beginResultTextures() {}

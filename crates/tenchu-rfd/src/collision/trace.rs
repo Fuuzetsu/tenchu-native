@@ -181,3 +181,27 @@ impl Ray<'_> {
         true
     }
 }
+
+impl super::Stage {
+    pub(crate) fn segment(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        mask: u32,
+    ) -> Option<(Vector, u32)> {
+        let trace = Trace {
+            origin,
+            delta,
+            mask,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            radius: delta.length(),
+            capacity: 0,
+        };
+        self.scene
+            .trace(&trace, &mut self.projection_w)
+            .line
+            .map(|h| (h.point, h.index as u32))
+    }
+}

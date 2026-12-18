@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness body contacts (2026-12-18)
+
+`tenchu-rfd/src/bodies` ports the active lists, ordering, geometric
+tests, queries, contact priority and update pass from f01592ee
+`src/collision/{body_list,contact_task,contact_query,contacts,overlap}.cpp`
+and `include/{body_list,collision}.h`. Keep the single sweep at three
+entries, heap children at twice the root index, squared radii sum,
+segment bounding box, compound parts and distinct player and actor
+scan termination. Compared 8,192 generated cases with the original
+routines using the same isolated stage-hit condition. The two story
+fixtures exercise the real stage geometry. Remaining actor tasks use
+the pointer list published by `engine/bodies.cpp` and the pose and
+contact fields exchanged via `src/bodies/bridge.rs`.
+
 ## Return from Darkness stage object collision (2026-12-18)
 
 The BOH reader in `tenchu-assets` now exposes the unfiltered group records.

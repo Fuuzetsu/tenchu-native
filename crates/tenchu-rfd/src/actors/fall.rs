@@ -15,6 +15,11 @@ const HEADING: u32 = PITCH + 4;
 const FLAGS: u32 = 796;
 const DELAY: u32 = 1212;
 
+pub(super) fn start(ram: &mut Memory<'_>, actor: u32, distance: f32, step: f32) -> Result<()> {
+    flags(ram, actor + FLAGS, 0, 0x40)?;
+    ram.write(actor + OFFSET, bytes_of(&[distance, 0., step]))
+}
+
 pub(super) fn offset(ram: &mut Memory<'_>, actor: u32, point: u32) -> Result<()> {
     let heading = ram.read::<f32>(actor + HEADING)?;
     let distance = ram.read::<f32>(actor + OFFSET + 4)?;
@@ -85,10 +90,7 @@ pub(crate) fn movement(
     [actor, b, c, d]: [u32; 4],
 ) -> Result<()> {
     match service {
-        op::StartOffset => {
-            flags(ram, actor + FLAGS, 0, 0x40)?;
-            ram.write(actor + OFFSET, bytes_of(&[b, 0, c]))
-        }
+        op::StartOffset => start(ram, actor, f32::from_bits(b), f32::from_bits(c)),
         op::ForwardOffset => offset(ram, actor, b),
         op::StepOffset => advance(ram, actor, b != 0, c),
         op::GrappleReach => reach(ram, actor, f32::from_bits(b), c),

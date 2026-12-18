@@ -14,10 +14,7 @@ use crate::{
     terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{
-    Result,
-    darkness::motions::{frame_events, jump_profiles},
-};
+use tenchu_assets::{Result, darkness::motions::jump_profiles};
 
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -60,28 +57,16 @@ const SCRIPTS: [(u32, usize); 17] = [
 ];
 
 pub(crate) struct Scripts {
-    data: Vec<Vec<u8>>,
+    pub tracks: super::frame::Tracks,
     jumps: [[[f32; 4]; 6]; 2],
 }
 
 impl Scripts {
     pub fn read(exe: &[u8]) -> Result<Self> {
-        let mut data = Vec::new();
-        for (address, count) in SCRIPTS {
-            data.push(frame_events(exe, address, count)?.to_vec());
-        }
         Ok(Self {
-            data,
+            tracks: super::frame::Tracks::read(exe, &SCRIPTS)?,
             jumps: jump_profiles(exe)?,
         })
-    }
-
-    pub fn bind(&self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
-        let targets = ram.read::<[u32; SCRIPTS.len()]>(address)?;
-        for (to, script) in targets.into_iter().zip(&self.data) {
-            ram.write(to, script)?;
-        }
-        Ok(())
     }
 }
 

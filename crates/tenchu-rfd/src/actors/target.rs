@@ -132,7 +132,7 @@ fn turn_aim(ram: &mut Memory<'_>, actor: u32, positive: bool, idle: u32) -> Resu
     ram.write(actor + 864, bytes_of(&[step * 0.8, turned]))
 }
 
-fn rotate(ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()> {
+pub(super) fn rotate(ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()> {
     let next = wrap(ram.read::<f32>(actor + HEADING)? + amount);
     ram.write(actor + HEADING, bytes_of(&next))
 }

@@ -1,0 +1,82 @@
+#include "host.h"
+#include "actor_contact.h"
+#include "actor_fall.h"
+#include "actor_movement.h"
+#include "camera_control.h"
+#include "character.h"
+#include "enemy.h"
+#include "item_use.h"
+#include "model.h"
+#include "player_camera.h"
+#include "player_motion.h"
+#include "revival.h"
+#include "screen.h"
+
+ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
+ActorFrameEvent idleShiftEvents[6];
+static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
+static ActorFrameEvent *scripts[] = {
+    stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
+    dashRun, dashStop, rikimaruRun, idleShiftEvents
+};
+void initializeStrideEvents() {
+    request(HostStrideEvents, (unsigned)scripts);
+}
+
+static int run(Actor *actor, Service service) {
+    unsigned id = actor->playerIndex;
+    struct {
+        ModelResource *resources;
+        const ModelFiles *files;
+        ActorAction idle, free, locked, advance, standby;
+        unsigned pal, display;
+        unsigned short *skills;
+        PlayerCamera *binding;
+        int camera;
+        ActorFrameEvent *events[8], *pending;
+    } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
+            advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
+            activeSkills, id < 2 ? playerCameras[id] : nullptr,
+            id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr};
+    memcpy(world.events, scripts, sizeof(scripts));
+    static_assert(sizeof(world) == 84);
+    unsigned resume = 0, success = 0;
+    for (;;) {
+        resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
+        switch (resume) {
+        case 0:
+        case 1: return resume;
+        case 2: playFrameEvents(actor, world.pending); break;
+        case 3: success = tryRunningGrab(actor, 0); break;
+        case 4: success = tryRunningGrab(actor, actor->queuedInput & 0x30000); break;
+        case 5: success = tryJumpAttack(actor); break;
+        case 6: success = tryWallCling(actor, 0, actor->lighting.rotation.y); break;
+        case 7: success = useActorItem(actor); break;
+        case 8: success = tryAirStealthAttack(actor) != nullptr; break;
+        default: fail("Invalid player motion", resume);
+        }
+    }
+}
+
+void resetActionState(Actor *actor) { run(actor, HostResetAction); }
+void playerIdle(Actor *actor) { run(actor, HostPlayerIdle); }
+void versusIdle(Actor *actor) { run(actor, HostVersusIdle); }
+void movePlayerAction(Actor *actor) { run(actor, HostPlayerMove); }
+void freeMovement(Actor *actor) { run(actor, HostPlayerFree); }
+void lockedMovement(Actor *actor) { run(actor, HostPlayerLocked); }
+void heldBlock(Actor *actor) { run(actor, HostPlayerBlock); }
+void evadeAction(Actor *actor) { run(actor, HostPlayerEvade); }
+void runIntoLeap(Actor *actor) { run(actor, HostPlayerDash); }
+int tryModel43Input(Actor *actor, int locked) {
+    return run(actor, locked ? HostFlightLock : HostFlightInput);
+}
+
+static_assert(__builtin_offsetof(Actor, stride) == 1744 && sizeof(PlayerStride) == 28);
+static_assert(__builtin_offsetof(Actor, stride.aligned) == 1768);
+static_assert(__builtin_offsetof(Actor, dodge.relative) == 1756);
+static_assert(__builtin_offsetof(Actor, attack.readInput) == 1760);
+static_assert(__builtin_offsetof(Actor, effectPhase) == 1375);
+static_assert(__builtin_offsetof(Actor, grabGrace) == 1410);
+static_assert(__builtin_offsetof(ActorType, walkSpeed) == 56);
+static_assert(__builtin_offsetof(ActorType, strafeSpeed) == 76);
+static_assert(__builtin_offsetof(PlayerCamera, flags) == 40);

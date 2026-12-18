@@ -123,9 +123,9 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-player = Path("src/stage/player_motion.cpp").read_text()
-instrument("stage/player_motion",
-           (player[player.index("int tryDualButtonSkill("):player.index("int tryFeignDeath(")], ""))
+revival = Path("src/stage/revival_action.cpp").read_text()
+instrument("stage/revival_action",
+           (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
 
 mesh = Path("src/model/mesh.cpp").read_text()
 instrument("model/mesh",
@@ -469,6 +469,7 @@ excluded = {
     "stage/wall_kick.cpp",
     "stage/actor_attack.cpp",
     "stage/actor_action.cpp",
+    "stage/player_motion.cpp",
     "stage/actor_drop.cpp",
     "stage/actor_events.cpp",
     "stage/stealth_victim.cpp",

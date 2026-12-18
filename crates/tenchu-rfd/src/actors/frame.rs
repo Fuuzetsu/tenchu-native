@@ -13,6 +13,28 @@ use tenchu_assets::{
     darkness::{blood::Impacts, expressions::Expressions},
 };
 
+pub(crate) struct Tracks(Vec<Vec<u8>>);
+
+impl Tracks {
+    pub fn read(exe: &[u8], tables: &[(u32, usize)]) -> Result<Self> {
+        let mut tracks = Vec::with_capacity(tables.len());
+        for &(address, count) in tables {
+            tracks.push(
+                tenchu_assets::darkness::motions::frame_events(exe, address, count)?.to_vec(),
+            );
+        }
+        Ok(Self(tracks))
+    }
+
+    pub fn bind(&self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
+        for (i, track) in self.0.iter().enumerate() {
+            let to = ram.read::<u32>(address + 4 * i as u32)?;
+            ram.write(to, track)?;
+        }
+        Ok(())
+    }
+}
+
 const INDEX: u32 = 1214;
 const FLAGS: u32 = 796;
 const STATE: u32 = 800;

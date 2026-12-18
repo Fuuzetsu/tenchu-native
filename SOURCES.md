@@ -1,5 +1,27 @@
 # Source provenance
 
+## Return from Darkness player movement (2026-12-19)
+
+Ported f01592ee `src/stage/player_motion.cpp`, `player_idle.inl` and
+`resetActionState` in `revival_action.cpp` with the action availability
+test from `item_use.cpp` and grab grace from `enemy_input.cpp`.
+Checked 54 events in eight tracks using the character and animation
+structures and `config/symbols.txt` against the Xbox executable. The
+walk to run transition is immediate. Returning to a walk can take
+seven ticks. The first displacement of an evasion is on the setup
+tick. Idle and moving characters give simultaneous inputs different
+priorities. Rust also handles blocking, dashes, model 43 input, the
+versus idle and reset for non-player actors. Grabs, item use, attacks,
+camera state and wall contact still involve the adapter.
+
+Matched 17,040 updates in 96 isolated movement cases at both timing
+rates with all three protagonists. The checks include forced actions,
+the long idle animation, changing speeds and directions, locking on,
+evading and dash interruption. Also matched all jump cases, guard and
+mission traces and 61,981 updates of the draw packet checks. The
+short idle was exercised on the protagonists. Versus characters with
+unique grab or weapon handling need separate coverage.
+
 ## Return from Darkness jumps and steering (2026-12-19)
 
 Ported f01592ee `src/stage/actor_jump.cpp`, `jump_action.cpp`,

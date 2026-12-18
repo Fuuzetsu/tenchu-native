@@ -658,7 +658,18 @@ impl<S: ReadAt> Host<S> {
             op::JointAction => {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }
-            op::AirEvents => self.files.air.bind(ram, a)?,
+            op::AirEvents => self.files.air.tracks.bind(ram, a)?,
+            op::StrideEvents => self.files.strides.bind(ram, a)?,
+            op::ResetAction..=op::FlightLock => {
+                return crate::actors::player::step(
+                    ram,
+                    &self.files.rig,
+                    &self.bodies,
+                    &self.files.expressions,
+                    op,
+                    args,
+                );
+            }
             op::FallAttachment => crate::actors::air::visibility(ram, a)?,
             op::JumpMotion => crate::actors::air::steer::advance(ram, args)?,
             op::DualButtonSkill => {

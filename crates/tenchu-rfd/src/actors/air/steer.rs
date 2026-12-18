@@ -99,31 +99,39 @@ pub(super) fn rebound(ram: &mut Memory<'_>, scene: &Scene, a: u32) -> Result<boo
     Ok(true)
 }
 
+// Both a landing and the end of an evasion allow a skill to override A.
+pub(in crate::actors) fn jump_input(ram: &mut Memory<'_>, a: u32, skills: u32) -> Result<bool> {
+    if dual(ram, a, skills)? {
+        return Ok(true);
+    }
+    if ram.read::<u32>(a + 828)? & 0x100 == 0 {
+        return Ok(false);
+    }
+    let moving = ram.read::<i16>(a + 844)? > 0;
+    let next = if ram.read::<u32>(a + 824)? & 0x8000 != 0 {
+        if moving { 19 } else { 36 }
+    } else if moving {
+        let yaw = ram.read::<f32>(a + 836)?;
+        ram.write(a + HEADING, bytes_of(&yaw))?;
+        31
+    } else {
+        30
+    };
+    actions::set(ram, a, next)?;
+    Ok(true)
+}
+
 impl Air<'_, '_> {
     pub(super) fn landing_input(&mut self, scene: &Scene, a: u32) -> Result<bool> {
         let buttons = self.ram.read::<u32>(a + 824)?;
-        let jump = self.ram.read::<u32>(a + 828)? & 0x100 != 0;
         let action = if self.ram.read::<u8>(a + 915)? < 2 {
             if buttons & 0x4000 != 0 {
                 self.play(scene, a, 135, 4)?;
                 16
-            } else if dual(self.ram, a, scene.skills)? {
-                return Ok(true);
-            } else if !jump {
-                return Ok(false);
             } else {
-                let moving = self.ram.read::<i16>(a + 844)? > 0;
-                if buttons & 0x8000 != 0 {
-                    if moving { 19 } else { 36 }
-                } else if moving {
-                    let yaw = self.ram.read::<f32>(a + 836)?;
-                    self.ram.write(a + HEADING, bytes_of(&yaw))?;
-                    31
-                } else {
-                    30
-                }
+                return jump_input(self.ram, a, scene.skills);
             }
-        } else if !jump {
+        } else if self.ram.read::<u32>(a + 828)? & 0x100 == 0 {
             return Ok(false);
         } else if buttons & 0x4000 != 0 {
             flags(self.ram, a + STATE, 2, 0)?;

@@ -1,0 +1,306 @@
+//! Ground movement, idle, block, dash and evasion. A stride can change
+//! between free and locked movement without restarting the actor action.
+mod evade;
+mod input;
+mod stride;
+
+use super::{actions, air, fall, flags, stealth::attempt::equipment, strikes, target};
+use crate::{
+    bodies::Contacts,
+    host::{Memory, op},
+    math::wrap,
+    model::{Rig, channels, motion},
+};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use tenchu_assets::{Result, darkness::expressions::Expressions};
+
+pub(crate) const SCRIPTS: [(u32, usize); 8] = [
+    (0x4cd610, 7),
+    (0x4cd668, 7),
+    (0x4cd6c0, 8),
+    (0x4cd720, 7),
+    (0x4cf2e4, 5),
+    (0x4cf320, 9),
+    (0x4cd4e4, 5),
+    (0x4cd460, 6),
+];
+const MODEL: u32 = 160;
+const MOTION: u32 = MODEL + 80;
+const HEADING: u32 = MODEL + 132;
+const PHASE: u32 = 762;
+const FRAMES: u32 = 764;
+const CAMERA: u32 = 768;
+const UPDATE: u32 = 780;
+const ANIMATION: u32 = 792;
+const FLAGS: u32 = 796;
+const STATE: u32 = 800;
+const HELD: u32 = 824;
+const RECENT: u32 = 828;
+const STICK: u32 = 836;
+const STICK_SPEED: u32 = 844;
+const LANDING: u32 = 913;
+const LOCK: u32 = 1156;
+const EVENTS: u32 = 1216;
+const WORK: u32 = 1744;
+
+const BLENDING: u32 = 4;
+const ENDED: u32 = 8;
+const A: u32 = 0x100;
+const B: u32 = 0x200;
+const X: u32 = 0x400;
+const Y: u32 = 0x800;
+const WHITE: u32 = 0x2000;
+const LEFT: u32 = 0x4000;
+const RIGHT: u32 = 0x8000;
+
+// A completed input check returns whether it started a new action.
+// The remaining results resume after the indicated callback.
+const PLAY: u32 = 2;
+const GRAB: u32 = 3;
+const COMMAND_GRAB: u32 = 4;
+const ATTACK: u32 = 5;
+const CLING: u32 = 6;
+const ITEM: u32 = 7;
+const STEALTH: u32 = 8;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Scene {
+    bank: [u32; 2],
+    idle: u32,
+    free: u32,
+    locked: u32,
+    advance: u32,
+    standby: u32,
+    pal: u32,
+    display: u32,
+    skills: u32,
+    binding: u32,
+    camera: i32,
+    scripts: [u32; 8],
+    pending: u32,
+}
+
+struct Player<'a, 'm> {
+    ram: &'a mut Memory<'m>,
+    rig: &'a Rig,
+    bodies: &'a Contacts,
+    expressions: &'a Expressions,
+    scene: Scene,
+    pending: u32,
+    actor: u32,
+}
+
+pub(crate) fn step(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    bodies: &Contacts,
+    expressions: &Expressions,
+    service: u32,
+    [actor, address, resume, success]: [u32; 4],
+) -> Result<u32> {
+    let scene = ram.read(address)?;
+    let mut player = Player {
+        ram,
+        rig,
+        bodies,
+        expressions,
+        scene,
+        actor,
+        pending: address + std::mem::offset_of!(Scene, pending) as u32,
+    };
+    let success = success != 0;
+    match service {
+        op::ResetAction => {
+            player.reset()?;
+            Ok(0)
+        }
+        op::PlayerIdle | op::VersusIdle => player.idle(service == op::VersusIdle, resume, success),
+        op::PlayerMove | op::PlayerFree | op::PlayerLocked => {
+            player.stride(service, resume, success)
+        }
+        op::PlayerBlock => player.block(resume, success),
+        op::PlayerEvade => player.evade(resume, success),
+        op::PlayerDash => player.dash(resume, success),
+        op::FlightInput | op::FlightLock => {
+            player.moving_input(service == op::FlightLock, true, resume, success)
+        }
+        _ => unreachable!(),
+    }
+}
+
+impl Player<'_, '_> {
+    fn read<T: Pod>(&self, offset: u32) -> Result<T> {
+        self.ram.read(self.actor + offset)
+    }
+
+    fn write<T: Pod>(&mut self, offset: u32, value: T) -> Result<()> {
+        self.ram.write(self.actor + offset, bytes_of(&value))
+    }
+
+    fn has(&self, offset: u32, mask: u32) -> Result<bool> {
+        Ok(self.read::<u32>(offset)? & mask != 0)
+    }
+
+    fn change(&mut self, offset: u32, clear: u32, set: u32) -> Result<()> {
+        flags(self.ram, self.actor + offset, clear, set)
+    }
+
+    fn kind<T: Pod>(&self, offset: u32) -> Result<T> {
+        self.ram.read(self.read::<u32>(816)? + offset)
+    }
+
+    fn available(&self, index: u32) -> Result<bool> {
+        Ok(actions::handler(self.ram, self.actor, 20, index)? != self.scene.standby)
+    }
+
+    fn action(&mut self, index: u32) -> Result<()> {
+        actions::set(self.ram, self.actor, index)
+    }
+
+    fn phase(&mut self, next: i16) -> Result<()> {
+        self.write(PHASE, next)
+    }
+
+    fn play(&mut self, clip: u32, frames: u32) -> Result<()> {
+        motion::play_action(
+            self.ram,
+            self.rig,
+            self.scene.bank,
+            self.actor,
+            clip,
+            frames,
+        )
+    }
+
+    fn events(&mut self, script: u32) -> Result<u32> {
+        self.ram.write(self.pending, bytes_of(&script))?;
+        Ok(PLAY)
+    }
+
+    fn finish(&mut self, blend: u8) -> Result<()> {
+        let [clip, frames, next] = actions::rest_blend(self.ram, self.actor, Some(blend))?;
+        self.play(clip, frames)?;
+        self.action(next)
+    }
+
+    fn rest(&mut self, frames: u32) -> Result<()> {
+        let [clip, frames, next] = actions::rest(self.ram, self.actor, frames, frames)?;
+        self.play(clip, frames)?;
+        self.action(next)
+    }
+
+    fn stop_motion(&mut self) -> Result<()> {
+        target::idle(self.ram, self.actor, self.scene.idle)
+    }
+
+    fn face(&mut self, rate: f32) -> Result<u32> {
+        target::request(
+            self.ram,
+            self.bodies,
+            op::TurnLock,
+            [self.actor, rate.to_bits(), self.scene.pal, 0],
+        )
+    }
+
+    fn turn(&mut self, amount: f32) -> Result<()> {
+        target::rotate(self.ram, self.actor, amount)
+    }
+
+    fn manual_turn(&mut self) -> Result<Option<u32>> {
+        let step = if self.scene.pal != 0 {
+            0.031_415_93_f32
+        } else {
+            0.02617994
+        };
+        match self.read::<i8>(840)? {
+            ..=0 => {
+                self.turn(-step)?;
+                Ok(Some(3))
+            }
+            7.. => {
+                self.turn(step)?;
+                Ok(Some(4))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn camera_flags(&self) -> Result<u16> {
+        if self.scene.binding == 0 {
+            Ok(0)
+        } else {
+            self.ram.read(self.scene.binding + 40)
+        }
+    }
+
+    fn reset(&mut self) -> Result<()> {
+        self.change(FLAGS, !0x7d97d20f, 0)?;
+        self.change(1228, 64, 0)?;
+        let camera = self.camera_flags()?;
+        if camera & 2 == 0 {
+            self.write(CAMERA, 0u32)?;
+        } else {
+            self.ram
+                .write(self.scene.binding + 40, bytes_of(&(camera | 4)))?;
+        }
+        self.stop_motion()?;
+        self.change(MOTION, 1, 0)?;
+        self.write(MODEL + 128, 0f32)?;
+        self.change(STATE, 0x300, 0)?;
+        self.write(136, 2u8)?;
+        strikes::end(self.ram, self.actor)?;
+        self.change(FLAGS, 0x10000, 0)
+    }
+
+    fn idle(&mut self, short: bool, resume: u32, success: bool) -> Result<u32> {
+        if resume <= PLAY {
+            let mut phase = self.read::<i16>(PHASE)?;
+            if phase == 0 {
+                actions::behavior(self.ram, self.actor, 0)?;
+                self.write(STATE, 0u32)?;
+                self.reset()?;
+                if !short {
+                    self.write(WORK + 8, [0u32; 2])?;
+                }
+                phase = 1;
+                self.phase(phase)?;
+                if short {
+                    air::visibility(self.ram, self.actor)?;
+                }
+            }
+            if !short {
+                if phase == 1 {
+                    if self.has(FLAGS, BLENDING)? {
+                        return Ok(0);
+                    }
+                    phase = 2;
+                    self.phase(phase)?;
+                }
+                if phase == 2 && self.kind::<u8>(0)? <= 2 {
+                    if self.scene.camera == 1 || self.camera_flags()? & 2 != 0 {
+                        self.write(FRAMES, 0i16)?;
+                    } else {
+                        let old = self.read::<i16>(FRAMES)?;
+                        self.write(FRAMES, old.wrapping_add(1))?;
+                        if old > 360 {
+                            self.play(1, 8)?;
+                            self.phase(3)?;
+                            self.write(WORK + 16, 0u32)?;
+                        }
+                    }
+                } else if phase == 3 {
+                    if resume == 0 {
+                        return self.events(self.scene.scripts[7]);
+                    }
+                    if self.has(FLAGS, ENDED)? || self.scene.camera == 1 {
+                        self.play(0, 8)?;
+                        self.phase(2)?;
+                        self.write(FRAMES, 0i16)?;
+                    }
+                }
+            }
+        }
+        self.idle_input(short, resume, success)
+    }
+}

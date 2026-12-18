@@ -10,6 +10,7 @@ pub(crate) mod fall;
 pub(crate) mod frame;
 mod gauge;
 pub(crate) mod kick;
+pub(crate) mod player;
 pub(crate) use gauge::hud;
 pub(crate) mod scene;
 pub(crate) mod stealth;

@@ -81,6 +81,55 @@ fn facing(origin: Vec3, target: Vec3, yaw: f32, limit: f32) -> bool {
     (wrap(delta.x.atan2(delta.z)) - wrap(yaw)).abs() < limit
 }
 
+pub(crate) fn flash_candidate(
+    ram: &Memory<'_>,
+    [stage, start, waiting, _]: [u32; 4],
+) -> Result<u32> {
+    let count = ram.read::<i16>(stage + 704)?.clamp(0, 128) as u32;
+    for index in start..count {
+        let actor = ram.read::<u32>(stage + 4 * index)?;
+        if actor != 0 && ram.read::<u32>(actor)? != waiting && ram.read::<f32>(actor + 72)? > 0. {
+            return Ok(index + 1);
+        }
+    }
+    Ok(0)
+}
+
+pub(crate) fn flash_alert(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    if ram.read::<u16>(actor + 1224)? & 8 == 0 {
+        ram.write(actor + 1224, bytes_of(&2u16))?;
+        ram.write(actor + 1280, &[0; 4])?;
+        ram.write(actor + 1276, &[0; 2])?;
+    }
+    Ok(())
+}
+
+impl<S: ReadAt> Host<S> {
+    pub(crate) fn flash_visible(
+        &mut self,
+        ram: &mut Memory<'_>,
+        [actor, item, trace, _]: [u32; 4],
+    ) -> Result<u32> {
+        if ram.read::<u32>(actor + 800)? & 0x80000 != 0 {
+            return Ok(0);
+        }
+        let kind = ram.read::<u32>(actor + TYPE)?;
+        let range = ram.read::<f32>(kind + 80)?;
+        let p = Vec3::from_array(ram.read(item + POSITION)?);
+        let diff = p - Vec3::from_array(ram.read(actor + POSITION)?);
+        let distance = diff.length_squared();
+        if range * range > distance && diff.y.abs() < 300. {
+            let eye = model::joint(ram, actor + MODEL, 11)?;
+            if self.visible(ram, eye, p, true, trace)?
+                && (facing_object(ram, actor, item, 1.3962635)? != 0 || distance < 90000.)
+            {
+                return Ok(1);
+            }
+        }
+        Ok(0)
+    }
+}
+
 impl<S: ReadAt> Host<S> {
     pub(super) fn visible(
         &mut self,

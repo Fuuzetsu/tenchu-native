@@ -6,6 +6,8 @@
 #include "replay_effects.h"
 #include "camera_control.h"
 #include "explosion.h"
+#include "fade.h"
+#include "enemy.h"
 #include "wind.h"
 #include "equipment.h"
 #include "model_pool.h"
@@ -336,6 +338,19 @@ void startItemExplosion(CollisionBody *source, Vec4 *position) {
     recordNoise(position, 6250000.0f);
 }
 
+static_assert(__builtin_offsetof(Actor, behaviorTimer) == 1280);
+static void flashEnemies(WorldItem *item, unsigned index) {
+    if (fadeComplete()) startFade(gameFlags & Timing50Hz ? 50 : 60, FromWhite);
+    unsigned cursor = 0;
+    while ((cursor = request(HostFlashCandidate, (unsigned)&stageActors, cursor, (unsigned)waitForMission))) {
+        auto *actor = stageActors.actors[cursor - 1];
+        if (!updateEnemyArea(actor) || !request(HostFlashVisible, (unsigned)actor, (unsigned)item, index)) continue;
+        applyHitReaction(actor, item, 0x8f0020);
+        request(HostFlashAlert, (unsigned)actor);
+        if (auto exit = enemyExitActions[actor->type->character]) exit(actor);
+    }
+}
+
 static void flight(Service service, WorldItem *item) {
     auto *work = (CollisionWork *)spriteBuffer;
     unsigned frame[] = {(unsigned)itemManager, (unsigned)playerActors, gameFlags & SplitScreen,
@@ -344,8 +359,15 @@ static void flight(Service service, WorldItem *item) {
         (unsigned)landBait, (unsigned)bounceBait, (unsigned)bounceDroppedItem, (unsigned)returnHook,
         (unsigned)settleWorldItem, (unsigned)bounceGrenade, (unsigned)checkPinwheelTrigger,
         (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer, (unsigned)updateDroppedItem,
-        (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats};
+        (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats, (unsigned)throwGrenade,
+        (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
+        (unsigned)landFlashBomb, (unsigned)landPotion};
     auto effects = request(service, (unsigned)item, (unsigned)frame);
+    if (effects & 8192) {
+        flashEnemies(item, (unsigned)&work->best[0].index);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
+    if (effects & 32768) unregisterActor(item);
     if (effects & 64) {
         playActorSound(23, item);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
@@ -366,6 +388,7 @@ static void flight(Service service, WorldItem *item) {
     if (effects & 4) createFuse(&item->lighting, &item->lighting.position);
     if (effects & 8) drawItemModel(item);
     if (effects & 16) projectItemShadow(item);
+    if (effects & 16384) reuseItemShadow(item);
     if (effects & 32) staggerItemContact(item, 2, 0);
 }
 void throwWorldItem(void *data) { flight(HostThrowItem, (WorldItem *)data); }
@@ -398,3 +421,12 @@ void checkPinwheelTrigger(void *data) {
     AreaActivity query;
     request(HostTriggerPinwheel, (unsigned)data, (unsigned)&query, (unsigned)explodePinwheel, (unsigned)emptyTask);
 }
+void throwSmokeBomb(void *data) { flight(HostThrowSmoke, (WorldItem *)data); }
+void bounceSmokeBomb(void *data) { flight(HostBounceSmoke, (WorldItem *)data); }
+void landSmokeBomb(void *data) { flight(HostLandSmoke, (WorldItem *)data); }
+void throwFlashBomb(void *data) { flight(HostThrowFlash, (WorldItem *)data); }
+void landFlashBomb(void *data) { flight(HostLandFlash, (WorldItem *)data); }
+void throwGrenade(void *data) { flight(HostThrowGrenade, (WorldItem *)data); }
+void landGrenade(void *data) { flight(HostLandGrenade, (WorldItem *)data); }
+void tossPotion(void *data) { flight(HostTossPotion, (WorldItem *)data); }
+void landPotion(void *data) { flight(HostLandPotion, (WorldItem *)data); }

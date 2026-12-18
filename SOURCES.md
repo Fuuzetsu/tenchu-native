@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness bomb flight, flash reactions and potions (2026-12-19)
+
+Ported f01592ee `src/stage/item_bombs.cpp`, `item_bomb_*.inl` and
+`item_potion.cpp`. Smoke and flash bombs have a special launch arc.
+Grenades use the ordinary gravity step and project their shadow on launch.
+A bouncing smoke bomb keeps separate collision and smoke radii. Flash
+checks traverse the live actor table, including its empty and waiting
+slots. The adapter retains fades, area updates and hit and exit callbacks.
+
 ## Return from Darkness explosives and pinwheel trigger (2026-12-19)
 
 Ported f01592ee `src/stage/item_devices.cpp` and `item_explosion.cpp`.

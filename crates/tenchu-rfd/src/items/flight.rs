@@ -2,9 +2,11 @@
 //! Subsequent sweeps move from the previous item position. Floor contact
 //! takes precedence over a simultaneous wall or ceiling hit.
 mod bait;
+mod bomb;
 pub(crate) mod device;
 mod dropped;
 pub(crate) mod place;
+mod potion;
 
 use super::{
     aim, fuse, lifetime, manager,
@@ -34,6 +36,9 @@ const LIGHT: u32 = 4;
 const DRAW: u32 = 8;
 const PROJECT: u32 = 16;
 const STAGGER: u32 = 32;
+const FLASH: u32 = 8192;
+const REUSE: u32 = 16384;
+const UNREGISTER: u32 = 32768;
 const EXPLOSION: u32 = 256;
 const PINWHEEL_BLAST: u32 = 512;
 const LIGHT_BOX: u32 = 1024;
@@ -68,6 +73,13 @@ struct Frame {
     throw_item: u32,
     extras: u32,
     stats: u32,
+    throw_grenade: u32,
+    land_grenade: u32,
+    bounce_item: u32,
+    bounce_smoke: u32,
+    land_smoke: u32,
+    land_flash: u32,
+    land_potion: u32,
 }
 
 struct Flight<'a, 'm> {
@@ -201,7 +213,7 @@ impl Flight<'_, '_> {
         self.write(STEP + 8, dz)
     }
 
-    fn advance(&mut self) -> Result<u32> {
+    fn sweep(&mut self) -> Result<u32> {
         let step = Vec3::from_array(self.read(STEP)?);
         let hit = self.motion.advance(
             self.ram,
@@ -212,10 +224,19 @@ impl Flight<'_, '_> {
             self.item + SURFACE_NORMAL,
         )?;
         self.write(POSITION, self.read::<[f32; 4]>(HEAD)?)?;
+        Ok(hit)
+    }
+
+    fn gravity(&mut self) -> Result<()> {
+        self.write(STEP + 4, self.read::<f32>(STEP + 4)? + 0.5)?;
+        let speed = self.read::<f32>(SPEED)? - if self.pal() { 0.072 } else { 0.06 };
+        self.write(SPEED, if speed <= 0. { 0. } else { speed })
+    }
+
+    fn advance(&mut self) -> Result<u32> {
+        let hit = self.sweep()?;
         if hit == 0 {
-            self.write(STEP + 4, self.read::<f32>(STEP + 4)? + 0.5)?;
-            let speed = self.read::<f32>(SPEED)? - if self.pal() { 0.072 } else { 0.06 };
-            self.write(SPEED, if speed <= 0. { 0. } else { speed })?;
+            self.gravity()?;
         }
         Ok(hit)
     }
@@ -269,6 +290,15 @@ impl Flight<'_, '_> {
             op::ArmPowder => return self.powder(phase),
             op::BlastGrenade => return self.explode_grenade(phase, played),
             op::BlastPinwheel => return self.explode_pinwheel(phase, played),
+            op::ThrowSmoke
+            | op::BounceSmoke
+            | op::LandSmoke
+            | op::ThrowFlash
+            | op::LandFlash
+            | op::ThrowGrenade
+            | op::LandGrenade => return self.bomb(op, phase, played),
+            op::TossPotion => return self.toss_potion(phase),
+            op::LandPotion => return self.land_potion(phase),
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

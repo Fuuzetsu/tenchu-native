@@ -95,16 +95,26 @@ impl Flight<'_, '_> {
         Ok(())
     }
 
+    pub(super) fn start_grenade(&mut self) -> Result<()> {
+        let pal = self.pal();
+        if fuse::start(self.ram, self.actors, self.item, pal, self.frame.countdown)? {
+            self.effects |= REGISTER;
+        }
+        Ok(())
+    }
+
+    pub(super) fn light_fuse(&mut self) -> Result<()> {
+        if self.read::<u32>(FLAGS)? & HAS_FUSE == 0 {
+            self.effects |= LIGHT;
+            self.flags(0, HAS_FUSE)?;
+        }
+        Ok(())
+    }
+
     fn grenade(&mut self, mode: i8) -> Result<()> {
         if self.rng.below(10) < 3 || !matches!(mode, 5 | 7) {
-            let pal = self.pal();
-            if fuse::start(self.ram, self.actors, self.item, pal, self.frame.countdown)? {
-                self.effects |= REGISTER;
-            }
-            if self.read::<u32>(FLAGS)? & HAS_FUSE == 0 {
-                self.effects |= LIGHT;
-                self.flags(0, HAS_FUSE)?;
-            }
+            self.start_grenade()?;
+            self.light_fuse()?;
             self.write(TIMER, 0i16)
         } else {
             self.flags(0, BOUNCE)?;

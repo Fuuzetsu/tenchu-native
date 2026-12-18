@@ -17,21 +17,28 @@ impl Flight<'_, '_> {
         Ok(())
     }
 
+    pub(super) fn side_throw(&mut self, yaw: f32, mode: i8) -> Result<f32> {
+        let side = wrap(yaw + FRAC_PI_2);
+        let offset = if mode == 1 { -20. } else { 20. };
+        let mut p = self.read::<[f32; 3]>(POSITION)?;
+        p[0] += side.sin() * offset;
+        p[2] += side.cos() * offset;
+        self.write(POSITION, p)?;
+        self.flags(0, IN_FLIGHT)?;
+        Ok(wrap(yaw + if mode == 1 { 2.792527 } else { -2.792527 }))
+    }
+
+    pub(super) fn release_y(mode: i8) -> f32 {
+        // Mode zero falls into the two drop modes, overwriting the aimed rebound.
+        if matches!(mode, 0 | 8 | 9) { 1. } else { -2. }
+    }
+
     fn throw_bait(&mut self) -> Result<()> {
         let owner = self.read::<u32>(OWNER)?;
         let yaw = self.ram.read::<f32>(owner + 160 + 132)?;
         let mode = self.read::<i8>(MODE)?;
         let (mut speed, heading) = match mode {
-            1 | 2 => {
-                let side = wrap(yaw + FRAC_PI_2);
-                let offset = if mode == 1 { -20. } else { 20. };
-                let mut p = self.read::<[f32; 3]>(POSITION)?;
-                p[0] += side.sin() * offset;
-                p[2] += side.cos() * offset;
-                self.write(POSITION, p)?;
-                self.flags(0, IN_FLIGHT)?;
-                (7., wrap(yaw + if mode == 1 { 2.792527 } else { -2.792527 }))
-            }
+            1 | 2 => (7., self.side_throw(yaw, mode)?),
             8 | 9 => (0., yaw),
             _ => (14., wrap(yaw + 0.05235988)),
         };
@@ -43,8 +50,7 @@ impl Flight<'_, '_> {
         self.write(ROTATION, [0., heading])?;
         let v = aim::thrown(self.ram, self.item, heading)?;
         self.write(SURFACE_NORMAL, normalize(v).extend(0.).to_array())?;
-        // Mode zero falls into the two drop modes, overwriting the aimed rebound.
-        let dy = if matches!(mode, 0 | 8 | 9) { 1. } else { -2. };
+        let dy = Self::release_y(mode);
         self.start(v, speed, dy)?;
         self.write(136, [2u8, 0])?;
         self.write(64, 10f32)?;

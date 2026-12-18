@@ -1055,7 +1055,10 @@ impl<S: ReadAt> Host<S> {
                 &self.files.regions,
                 args,
             )?,
-            op::ThrowItem..=op::BlastPinwheel => {
+            op::FlashCandidate => return crate::enemy::notice::flash_candidate(ram, args),
+            op::FlashVisible => return self.flash_visible(ram, args),
+            op::FlashAlert => crate::enemy::notice::flash_alert(ram, a)?,
+            op::ThrowItem..=op::LandPotion => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

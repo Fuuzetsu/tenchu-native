@@ -39,7 +39,7 @@ void nativeDisable(CollisionGroup *group, bool disabled) {
     request(HostDisableGroup, (unsigned)group, disabled);
 }
 
-void nativeSurface(void *group, unsigned mask, int clear) {
+void setDoorSurface(CollisionGroup *group, unsigned mask, int clear) {
     request(HostSetSurface, (unsigned)group, mask, clear);
 }
 

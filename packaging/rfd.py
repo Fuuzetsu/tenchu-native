@@ -46,7 +46,6 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
-void nativeSurface(void *, unsigned, int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
@@ -144,9 +143,6 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
 instrument("stage/garden_areas",
     ("extern unsigned stage5AreaMasks[18];", "unsigned nativeGardenMask(int);"),
     ("stage5AreaMasks[stage5Room]", "nativeGardenMask(stage5Room)"))
-instrument("stage/door_zone", ("    cursor = (StageTriangle *)(geometry + 1);", """
-    nativeSurface(geometry, mask, clear);
-    cursor = (StageTriangle *)(geometry + 1);"""))
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -247,6 +243,12 @@ excluded = {
     "stage/initial_areas.cpp",
     # Unreferenced retail scene directories refer to the old geometry tables.
     "stage/event_areas.cpp",
+    "stage/caption_tables.cpp",
+    "stage/event_tables.cpp",
+    "stage/event_load.cpp",
+    "stage/event_triggers.cpp",
+    "stage/events.cpp",
+    "stage/door_zone.cpp",
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",

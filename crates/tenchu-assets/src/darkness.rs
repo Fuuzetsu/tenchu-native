@@ -4,6 +4,7 @@ mod archive;
 pub mod areas;
 pub mod characters;
 pub mod collision;
+pub mod events;
 pub mod layout;
 pub mod motions;
 pub mod music;

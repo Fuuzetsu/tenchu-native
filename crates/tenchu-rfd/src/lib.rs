@@ -6,6 +6,7 @@ mod audio;
 mod bodies;
 pub mod campaign;
 mod collision;
+mod events;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;

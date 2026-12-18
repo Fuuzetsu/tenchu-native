@@ -1,5 +1,24 @@
 # Source provenance
 
+## Return from Darkness mission scene selection (2026-12-18)
+
+`tenchu-rfd/src/events` follows f01592ee
+`src/stage/{events,event_load,event_triggers,door_zone}.cpp`, including
+the stage 0 Tesshu fallthrough, delayed starts, wall and door tests,
+the separate route checks for files and captions, and draining cancelled
+loads. The player, resource and task callbacks are in `engine/events.cpp`.
+`tenchu-assets/src/darkness/events.rs` follows the pointers from
+`caption_tables.cpp` and `event_tables.cpp` at 0x4755f8, 0x475d50,
+0x4763c8 and 0x476768 in the user's executable, plus the eight stage 8
+and 9 branch lists. The two unused stage 16 aliases advertise five entries
+in a four-entry list. Trigger volumes come from 0x4b8978, 0x4bd1d4
+and `door_data.cpp` zones at 0x4b5c70 and 0x4bf488. Compared 151,552
+trigger cases against the recovered code, including delay, signals, gates,
+door locks, area transitions and clear callbacks. Compared 4,830 ticks of
+14 controlled scene sequences across all three heroes before and after
+the port, including mode, event state, requests, caption count and draw
+command count.
+
 ## Return from Darkness area streaming (2026-12-18)
 
 `tenchu-rfd/src/areas` follows f01592ee

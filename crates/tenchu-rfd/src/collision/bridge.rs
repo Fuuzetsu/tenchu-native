@@ -158,12 +158,14 @@ impl Stage {
             }
             op::DisableGroup => self.group(a)?.disabled = b != 0,
             op::SetSurface => {
-                for t in &mut self.group(a)?.triangles {
+                for (i, t) in self.group(a)?.triangles.iter_mut().enumerate() {
                     t.a[3] = f32::from_bits(if c == 0 {
                         t.flags() | b
                     } else {
                         t.flags() & !b
                     });
+                    // Door tasks also pass the original faces to prop scripts.
+                    ram.write(a + 80 * (1 + i as u32) + 12, bytes_of(&t.a[3]))?;
                 }
             }
             op::ReadFace => {

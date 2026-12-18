@@ -13,6 +13,7 @@ pub struct Files<S> {
     disc: Disc<S>,
     stages: Vec<darkness::collision::StageData>,
     pub regions: darkness::areas::Regions,
+    pub events: darkness::events::Events,
     areas: Vec<Option<darkness::areas::Stage>>,
     entries: HashMap<String, Entry>,
     cache: HashMap<String, Vec<u8>>,
@@ -66,6 +67,7 @@ impl<S: ReadAt> Files<S> {
             disc,
             stages,
             regions: darkness::areas::Regions::read(&exe)?,
+            events: darkness::events::Events::read(&exe)?,
             areas: (0..31)
                 .map(|id| darkness::areas::Stage::read(&exe, id))
                 .collect::<Result<_>>()?,

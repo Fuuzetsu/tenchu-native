@@ -83,6 +83,7 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     areas: crate::areas::Areas,
+    events: crate::events::Director,
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
     pub bodies: crate::bodies::Contacts,
@@ -104,6 +105,7 @@ impl<S: ReadAt> Host<S> {
         Ok(Self {
             input: Default::default(),
             areas: Default::default(),
+            events: Default::default(),
             files: Files::open(disc)?,
             collision: Default::default(),
             bodies: Default::default(),
@@ -124,6 +126,9 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::EventStart..=op::DoorInside => {
+                return self.events.request(&self.files.events, ram, op, args);
+            }
             op::AreaDirectory..=op::AreaEmpty => {
                 return self.areas.request(&self.files, ram, op, args);
             }

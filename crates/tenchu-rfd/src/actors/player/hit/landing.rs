@@ -2,7 +2,6 @@
 //! animated drop runs before the usual knockdown timer.
 use super::*;
 
-const ROLL: u32 = 36;
 const LOSE: u32 = 37;
 const LOSE_AND_RETURN: u32 = 38;
 
@@ -61,12 +60,14 @@ impl Player<'_, '_> {
                 self.snap_landing()?;
                 self.change(FLAGS, 0, IN_EVENT)?;
             }
-            return Ok(ROLL);
-        }
-        if service == op::LandHeavy {
-            if resume == ROLL {
+            if self.ukemi_input(true, true)? {
+                return Ok(0);
+            }
+            if service == op::LandHeavy {
                 return Ok(LOSE);
             }
+        }
+        if service == op::LandHeavy {
             actions::anchor(self.ram, self.actor, self.scene.projection)?;
             self.play(self.read(FALL)?, 0)?;
             self.change(MOTION, 0, 1)?;

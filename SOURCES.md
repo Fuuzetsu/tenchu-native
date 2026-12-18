@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness Ukemi recoveries (2026-12-19)
+
+Ported the skill and action checks, normal recovery, roll and reverse
+roll from f01592ee `src/stage/ukemi.cpp`. All nine character event
+tracks are read from the disc executable using the addresses in
+`config/symbols.txt`. A flinch needs the recent trigger input, while the
+roll on landing accepts the held input. Speed is signed and decays before
+the frame events.
+
 ## Return from Darkness heavy, rising and repeated hits (2026-12-19)
 
 Ported f01592ee `src/stage/knockback.cpp`, `knockback_motion.cpp` and

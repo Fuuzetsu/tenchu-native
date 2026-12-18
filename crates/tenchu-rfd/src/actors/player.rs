@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 23] = [
+pub(crate) const SCRIPTS: [(u32, usize); 32] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -56,6 +56,15 @@ pub(crate) const SCRIPTS: [(u32, usize); 23] = [
     (0x4a5820, 1),
     (0x4a582c, 2),
     (0x4a5844, 2),
+    (0x4cf3d4, 4),
+    (0x4cf404, 4),
+    (0x4cf434, 3),
+    (0x4d238c, 4),
+    (0x4d23bc, 4),
+    (0x4d23ec, 3),
+    (0x4d3ee8, 4),
+    (0x4d3f18, 3),
+    (0x4d3f3c, 3),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -173,6 +182,10 @@ pub(crate) fn step<S>(
         op::LandHooked => player.land_hook(resume),
         op::Knockback..=op::RisingHit => player.knockback(service, resume),
         op::LandHeavy..=op::LandRepeat => player.land_hit(service, resume),
+        op::CanUkemi | op::TryUkemi => Ok(player
+            .ukemi_input(scene.args[0] != 0, service == op::TryUkemi)?
+            .into()),
+        op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }

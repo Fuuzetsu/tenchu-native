@@ -39,6 +39,9 @@ ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], ste
 ActorFrameEvent idleShiftEvents[6], hookEvents[4];
 ProjectileAction projectileActions[7];
 ActorFrameEvent getUpDefault[1], getUpClip54[1], getUpClip37[2], getUpClip38[2];
+ActorFrameEvent rikimaruRoll[4], rikimaruReverseRoll[4], rikimaruUkemi[3];
+ActorFrameEvent ayameRoll[4], ayameReverseRoll[4], ayameUkemi[3];
+ActorFrameEvent tesshuRoll[4], tesshuReverseRoll[3], tesshuUkemi[3];
 static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
 ActorFrameEvent sneakTurnEvents[5];
 static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
@@ -48,7 +51,10 @@ static ActorFrameEvent *scripts[] = {
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
     sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack,
     wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal, hookEvents,
-    getUpDefault, getUpClip54, getUpClip37, getUpClip38
+    getUpDefault, getUpClip54, getUpClip37, getUpClip38,
+    rikimaruRoll, rikimaruReverseRoll, rikimaruUkemi,
+    ayameRoll, ayameReverseRoll, ayameUkemi,
+    tesshuRoll, tesshuReverseRoll, tesshuUkemi
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -64,7 +70,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[23], *pending;
+        ActorFrameEvent *events[32], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[4];
@@ -79,7 +85,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 192);
+    static_assert(sizeof(world) == 228);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -129,7 +135,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playHitAnimation(actor, actor->impact.source, world.args[0], world.args[1], world.args[2], world.args[3]);
             break;
         case 35: vibrateAttacker(actor->impact.source); break;
-        case 36: if (tryUkemiRoll(actor)) return 0; break;
         case 37: tryLoseItems(actor); break;
         case 38: tryLoseItems(actor); return 0;
         default: fail("Invalid player motion", resume);
@@ -141,6 +146,12 @@ static_assert(__builtin_offsetof(Actor, impact) == 1744);
 static_assert(__builtin_offsetof(Actor, impact.landing) == 1800);
 static_assert(__builtin_offsetof(Actor, impact.getUpAnimation) == 1824);
 static_assert(__builtin_offsetof(Actor, flameHits) == 1414 && __builtin_offsetof(Actor, knockdownTime) == 1344);
+int canUseUkemi(Actor *actor) { return run(actor, HostCanUkemi); }
+int canRollFromFall(Actor *actor) { return run(actor, HostCanUkemi, 1); }
+int tryUkemi(Actor *actor) { return run(actor, HostTryUkemi); }
+int tryUkemiRoll(Actor *actor) { return run(actor, HostTryUkemi, 1); }
+void ukemiAction(Actor *actor) { run(actor, HostUkemi); }
+void ukemiRollAction(Actor *actor) { run(actor, HostUkemi, 1); }
 static const ActorAction reactions[] = {
     heavyKnockback, risingHit, landHeavyKnockback, landFrontHit, landRearHit, landRepeatHit, moveRepeatHit
 };

@@ -516,12 +516,14 @@ impl Session {
             }
         }
         self.camera_tick(elapsed.as_secs_f32(), blocked);
-        let intensity = if paused || blocked || !self.settings.frontend.rumble {
-            0
+        let gains = if paused || blocked || !self.settings.frontend.rumble {
+            [0.; 4]
         } else {
-            self.settings.vibration.intensity
+            self.game
+                .pulses()
+                .map(|pulse| self.settings.vibration.xbox_gain(pulse))
         };
-        self.controls.xbox_feedback(*self.game.motors(), intensity);
+        self.controls.xbox_feedback(*self.game.motors(), gains);
         Ok(())
     }
 }

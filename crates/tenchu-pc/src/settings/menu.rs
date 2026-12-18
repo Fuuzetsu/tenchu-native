@@ -227,6 +227,8 @@ pub enum Item {
     Vibration,
     VibrationIntensity,
     VibrationAction(RumbleAction),
+    #[cfg(not(target_arch = "wasm32"))]
+    RfdVibration(tenchu_rfd::Pulse),
     Reset,
     Fog,
     FogDistance,
@@ -888,15 +890,28 @@ pub fn rows_for(
                     "0-200%, multiplied by each action's strength. 100% preserves the original strength; 0 mutes all vibration. Motor output is capped at hardware maximum.",
                 ),
             ];
-            rows.extend(RumbleAction::ALL.map(|action| {
-                let (label, help) = super::vibration::description(action);
-                (
-                    Item::VibrationAction(action),
-                    label,
-                    format!("{}%", s.vibration.intensity(action)),
-                    help,
-                )
-            }));
+            if runtime == super::runtime::Runtime::Darkness {
+                #[cfg(not(target_arch = "wasm32"))]
+                rows.extend(tenchu_rfd::Pulse::ALL.map(|pulse| {
+                    let (label, help) = super::vibration::xbox_description(pulse);
+                    (
+                        Item::RfdVibration(pulse),
+                        label,
+                        format!("{}%", s.vibration.xbox_intensity(pulse)),
+                        help,
+                    )
+                }));
+            } else {
+                rows.extend(RumbleAction::ALL.map(|action| {
+                    let (label, help) = super::vibration::description(action);
+                    (
+                        Item::VibrationAction(action),
+                        label,
+                        format!("{}%", s.vibration.intensity(action)),
+                        help,
+                    )
+                }));
+            }
             rows
         }
         Page::ContactEffects => vec![

@@ -31,7 +31,12 @@ int playFrameEvents(Actor *actor, ActorFrameEvent *events) {
         case FrameParamCallback: ((ActorParamAction)value)(target, &event->param); break;
         case FrameJointEffect: startJointDischarge(target, (float)value); break;
         case FrameBreakApart: breakModelApart(&target->lighting); break;
-        case FrameVibrate: vibrate(target->playerIndex, 1, value, param); break;
+        case FrameVibrate: {
+            Pulse pulse = event->type == FrameSubjectVibrate ? Pulse::Grab :
+                          event->type == FrameOriginalVibrate ? Pulse::BossStep : Pulse::Attack;
+            vibrate(pulse, target->playerIndex, 1, value, param);
+            break;
+        }
         case FrameCutEffect: createCutEffect(target, &target->lighting, value, &vector, param); break;
         case FrameHealTarget: healAttacker(target, (float)value); break;
         case FrameModelEffect: setModelEffect(&target->lighting, value, param); break;

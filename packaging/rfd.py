@@ -108,6 +108,37 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+# Attach the source before equal-strength motor commands merge. Require
+# explicit tags so a newly ported call cannot silently become a menu pulse.
+path = include / "input.h"
+original = "void vibrate(int player,"
+text = path.read_text()
+assert text.count(original) == 1
+path.write_text(text.replace(original, """enum class Pulse {
+    Options, Attack, Hit, Grab, Slam, BossStep, HardLanding, Ceiling, Trapdoor, Alert
+};
+void vibrate(Pulse source, int player,"""))
+
+for file, tags in {
+    "alert_display.cpp": ["Alert"],
+    "hit_animation.cpp": ["Hit"],
+    "bs02_capture.cpp": ["Grab"],
+    "bs02_grab.cpp": ["Slam", "Grab"],
+    "bs03_throw.inl": ["Slam"],
+    "bs11_grab.cpp": ["Grab", "Grab"],
+    "ceiling_cling.cpp": ["HardLanding", "Ceiling", "Ceiling"],
+    "enemy_grab.cpp": ["Slam"],
+    "rikimaru_grab.cpp": ["Slam"],
+}.items():
+    path = Path("src/stage") / file
+    parts = path.read_text().split("vibrate(")
+    assert len(parts) == len(tags) + 1, file
+    path.chmod(0o644)
+    path.write_text(parts[0] + "".join(
+        f"vibrate(Pulse::{tag}, {rest}" for tag, rest in zip(tags, parts[1:])
+    ))
+
+
 # Only the listener and bank commands are still invoked as methods by
 # untranslated game tasks. The Rust mixer owns all object storage.
 audio = include / "audio.h"

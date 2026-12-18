@@ -105,6 +105,8 @@ impl Item {
             Item::SheathedDamage => (100, 400, 25, 1),
             Item::StickDeadzone => (5, 40, 1, 1),
             Item::FollowDistance => (20, 100, 2, 1),
+            #[cfg(not(target_arch = "wasm32"))]
+            Item::RfdVibration(_) => (0, 200, 5, 1),
             Item::VibrationIntensity | Item::VibrationAction(_) => (0, 200, 5, 1),
             Item::MotionStrength => (0, 200, 5, 1),
             Item::MotionResponse | Item::MotionWind => (0, 100, 5, 1),
@@ -325,6 +327,8 @@ impl Item {
             Self::StickDeadzone => &mut settings.navigation.deadzone,
             Self::FollowDistance => &mut settings.navigation.distance,
             Self::VibrationIntensity => &mut settings.vibration.intensity,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::RfdVibration(pulse) => settings.vibration.rfd.entry(pulse).or_insert(100),
             Self::VibrationAction(action) => {
                 settings.vibration.actions.entry(action).or_insert(100)
             }
@@ -616,6 +620,11 @@ impl Item {
         };
         if let Some(selection) = selection {
             selection.clear();
+            return true;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Self::RfdVibration(pulse) = self {
+            settings.vibration.rfd.remove(&pulse);
             return true;
         }
         if let Self::VibrationAction(action) = self {

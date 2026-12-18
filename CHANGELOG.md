@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **RFD → F1 → Vibration**, adjust individual Xbox pulses from 0 to
+  200%, including attack moves, hits, throws, ceiling grip and enemy
+  alerts. RFD saves these levels separately and shares the master
+  intensity with the other games. The Xbox controls menu still enables
+  gameplay vibration for each player.
+
 - In **RFD → F1 → Simulation**, turn on **Strict corpse visibility** to
   require a clear view of the animated body as well as its stored position.
   The option is saved separately for RFD. Gameplay presets restore the

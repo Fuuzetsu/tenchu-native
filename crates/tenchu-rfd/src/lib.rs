@@ -29,6 +29,7 @@ pub mod gpu;
 mod graphics;
 mod host;
 mod input;
+pub use input::Pulse;
 mod items;
 mod lighting;
 pub use lighting::PointLight;
@@ -275,6 +276,11 @@ impl<S: ReadAt> Game<S> {
     }
     pub fn motors(&self) -> &[[u16; 2]; 4] {
         &self.host.motors
+    }
+    /// Source of the last motor command on each physical port. The Xbox
+    /// may replace a pulse without changing either motor's raw strength.
+    pub fn pulses(&self) -> [Pulse; 4] {
+        self.host.input.pulses
     }
     pub fn exited(&self) -> bool {
         self.host.exit

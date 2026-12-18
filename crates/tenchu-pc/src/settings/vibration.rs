@@ -1,12 +1,16 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tenchu_core::effects::RumbleAction;
+#[cfg(not(target_arch = "wasm32"))]
+use tenchu_rfd::Pulse;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Vibration {
     pub intensity: u16,
     pub actions: BTreeMap<RumbleAction, u16>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub rfd: BTreeMap<Pulse, u16>,
 }
 
 impl Default for Vibration {
@@ -14,6 +18,8 @@ impl Default for Vibration {
         Self {
             intensity: 100,
             actions: BTreeMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            rfd: BTreeMap::new(),
         }
     }
 }
@@ -21,9 +27,23 @@ impl Default for Vibration {
 impl Vibration {
     pub fn validate(&mut self) {
         self.intensity = self.intensity.min(200);
+        #[cfg(not(target_arch = "wasm32"))]
+        for value in self.rfd.values_mut() {
+            *value = (*value).min(200);
+        }
         for value in self.actions.values_mut() {
             *value = (*value).min(200);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn xbox_intensity(&self, pulse: Pulse) -> u16 {
+        self.rfd.get(&pulse).copied().unwrap_or(100)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn xbox_gain(&self, pulse: Pulse) -> f32 {
+        f32::from(self.intensity) * f32::from(self.xbox_intensity(pulse)) / 10_000.
     }
 
     pub fn intensity(&self, action: RumbleAction) -> u16 {
@@ -32,6 +52,46 @@ impl Vibration {
 
     pub fn gain(&self, action: RumbleAction) -> f32 {
         f32::from(self.intensity) * f32::from(self.intensity(action)) / 10_000.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn xbox_description(pulse: Pulse) -> (&'static str, &'static str) {
+    match pulse {
+        Pulse::Options => (
+            "Vibration test",
+            "Test pulses when enabling or confirming vibration in the Xbox controls menu.",
+        ),
+        Pulse::Attack => (
+            "Attack moves",
+            "Pulses built into specific attack animations, including Tesshu’s charged strikes.",
+        ),
+        Pulse::Hit => (
+            "Landing a hit",
+            "Your attack connects and the target reacts to the hit.",
+        ),
+        Pulse::Grab => (
+            "Caught in a grab",
+            "Impacts and strikes while an opponent holds you.",
+        ),
+        Pulse::Slam => ("Body slam", "You hit the ground during a throw or slam."),
+        Pulse::BossStep => (
+            "Heavy footsteps",
+            "Heavy footsteps during certain boss encounters.",
+        ),
+        Pulse::HardLanding => (
+            "Hard landing",
+            "Landing after a long fall, including a drop from the ceiling.",
+        ),
+        Pulse::Ceiling => (
+            "Ceiling grip",
+            "Increasing pulses as stamina runs down while hanging from the ceiling.",
+        ),
+        Pulse::Trapdoor => ("Trapdoors", "A castle trapdoor gives way."),
+        Pulse::Alert => (
+            "Enemy alert",
+            "The warning pulse that accompanies the alert sound on the HUD.",
+        ),
     }
 }
 
@@ -98,6 +158,46 @@ pub fn description(action: RumbleAction) -> (&'static str, &'static str) {
 mod tests {
     use super::*;
     use crate::settings::{Settings, menu::Item, presets};
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn xbox_pulses_share_the_master_but_keep_their_own_levels() {
+        use crate::{
+            debug::Debug,
+            settings::{
+                menu::{Page, rows_for},
+                runtime::Runtime,
+            },
+        };
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"vibration":{"intensity":150,"actions":{"hit":0}}}"#).unwrap();
+        let rows = rows_for(
+            Runtime::Darkness,
+            Page::Vibration,
+            &settings,
+            &Debug::default(),
+            false,
+        );
+        assert_eq!(rows.len(), Pulse::ALL.len() + 2);
+        for pulse in Pulse::ALL {
+            let item = Item::RfdVibration(pulse);
+            assert!(
+                rows.iter()
+                    .any(|row| row.item == item && row.value == "100%")
+            );
+            assert!(Runtime::Darkness.unavailable(item).is_none());
+            assert!(Runtime::Tenchu2.unavailable(item).is_some());
+        }
+        let item = Item::RfdVibration(Pulse::Hit);
+        assert!(item.change_setting(&mut settings, -10));
+        let saved = serde_json::to_string(&settings).unwrap();
+        let mut settings: Settings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(settings.vibration.xbox_gain(Pulse::Hit), 0.75);
+        assert_eq!(settings.vibration.xbox_gain(Pulse::Attack), 1.5);
+        assert!(item.reset_setting(&mut settings));
+        assert_eq!(settings.vibration.xbox_gain(Pulse::Hit), 1.5);
+        assert_eq!(settings.vibration.gain(RumbleAction::Hit), 0.);
+    }
 
     #[test]
     fn vibration_preferences_migrate_scale_and_reset_independently() {

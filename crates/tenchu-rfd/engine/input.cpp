@@ -70,13 +70,13 @@ unsigned checkInputCodes() {
 }
 
 void forceVibration(int player, short, short large, int frames) {
-    if ((unsigned)player < 2) request(HostVibrate, player, large, frames);
+    if ((unsigned)player < 2) request(HostVibrate, player, large, frames, (unsigned)Pulse::Options);
 }
 
-void vibrate(int player, short small, short large, int frames) {
+void vibrate(Pulse source, int player, short, short large, int frames) {
     if ((unsigned)player < 2 && (unsigned)playerPort[player] < 4 &&
         gameSave.data.vibration[playerPort[player]])
-        forceVibration(player, small, large, frames);
+        request(HostVibrate, player, large, frames, (unsigned)source);
 }
 
 void stopVibration(int player) {

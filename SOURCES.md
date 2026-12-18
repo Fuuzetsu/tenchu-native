@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness vibration settings (2026-12-19)
+
+Source f01592ee `src/system/input.cpp`, `poll_input.cpp`, `controller.cpp`
+and `frame_update.cpp` supply the request, poll and physical-port timing.
+Keep the event category through polling, before equal motor levels can
+merge. The controls menu uses `src/title/options_controls.cpp`. Stage
+events come from `actor_events.cpp`, `hit_animation.cpp`, the grab and
+throw routines, `ceiling_cling.cpp`, `fall_action.cpp`, `trapdoors.cpp`
+and `alert_display.cpp`. Only the desktop motor output is scaled.
+
 ## Return from Darkness inventory selection (2026-12-19)
 
 Ported f01592ee `src/stage/item_display.cpp`, `item_controls.cpp`,

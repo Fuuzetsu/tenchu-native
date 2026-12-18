@@ -11,6 +11,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Vibration => {
+                    "Enable motor output. Each player also needs vibration enabled in the Xbox controls menu for gameplay pulses."
+                }
+                Item::VibrationIntensity => {
+                    "Scale every pulse from 0 to 200%. The action levels below are saved separately for RFD. At 100% the game uses the original motor strength."
+                }
                 Item::SeveredStyle => {
                     "Choose the look of the extra sprays on both ends of a cut. Original uses the Xbox texture. Original HD smooths its edges. Modern uses soft droplets."
                 }
@@ -335,6 +341,11 @@ impl Runtime {
     pub fn unavailable(self, item: Item) -> Option<&'static str> {
         use Item::*;
         use tenchu_core::effects::RumbleAction;
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(item, RfdVibration(_)) {
+            return (self != Self::Darkness)
+                .then_some("Available during Return from Darkness play.");
+        }
         if self == Self::Darkness {
             return match item {
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight => None,

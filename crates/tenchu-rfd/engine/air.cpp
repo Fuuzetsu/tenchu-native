@@ -73,7 +73,7 @@ static void run(Actor *actor, Service service) {
         case 7: dustyJointEffect(actor, 3); break;
         case 8:
         case 9:
-            vibrate(actor->playerIndex, 1, 100, 30);
+            vibrate(Pulse::HardLanding, actor->playerIndex, 1, 100, 30);
             if (resume == 9) recordNoise(&actor->lighting.position, 4000000.f);
             break;
         case 10:

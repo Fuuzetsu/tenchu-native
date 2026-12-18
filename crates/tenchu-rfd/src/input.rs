@@ -7,8 +7,52 @@ use std::f32::consts::TAU;
 mod bridge;
 mod codes;
 
+/// Xbox vibration sources, in the order used by the input adapter.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Eq,
+    PartialEq,
+    Ord,
+    PartialOrd,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Pulse {
+    #[default]
+    Options,
+    Attack,
+    Hit,
+    Grab,
+    Slam,
+    BossStep,
+    HardLanding,
+    Ceiling,
+    Trapdoor,
+    Alert,
+}
+
+impl Pulse {
+    pub const ALL: [Self; 10] = [
+        Self::Options,
+        Self::Attack,
+        Self::Hit,
+        Self::Grab,
+        Self::Slam,
+        Self::BossStep,
+        Self::HardLanding,
+        Self::Ceiling,
+        Self::Trapdoor,
+        Self::Alert,
+    ];
+}
+
 #[derive(Default)]
 pub(crate) struct Input {
+    pub pulses: [Pulse; 4],
     pub pads: [Option<Pad>; 4],
     players: [Reader; 2],
     shared: Reader,
@@ -48,6 +92,7 @@ struct Reader {
 
 #[derive(Default)]
 struct Vibration {
+    pulse: Pulse,
     start: Option<u8>,
     remaining: i32,
 }
@@ -304,6 +349,7 @@ mod tests {
             ..Default::default()
         });
         reader.vibration = Vibration {
+            pulse: Pulse::Attack,
             start: Some(190),
             remaining: 2,
         };

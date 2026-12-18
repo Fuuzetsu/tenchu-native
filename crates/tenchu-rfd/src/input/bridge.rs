@@ -1,5 +1,5 @@
 //! Copies only the pad fields still read by the original game tasks.
-use super::{Input, Vibration, combined};
+use super::{Input, Pulse, Vibration, combined};
 use crate::host::{Memory, op};
 use tenchu_assets::Result;
 
@@ -27,12 +27,18 @@ impl Input {
                         // The pause menu clears this ring when returning to the title.
                         player.stick_history = ram.read(d)?;
                         let (ready, power) = player.poll(pad);
+                        if power.is_some() {
+                            self.pulses[b as usize] = player.vibration.pulse;
+                        }
                         ram.write(d, bytemuck::bytes_of(&player.stick_history))?;
                         ram.write(c, bytemuck::bytes_of(&player.frame))?;
                         return Ok(u32::from(ready) | power.map_or(0, |p| 2 | (u32::from(p) << 8)));
                     }
                     op::Vibrate => {
                         player.vibration = Vibration {
+                            pulse: *Pulse::ALL
+                                .get(d as usize)
+                                .ok_or("Invalid RFD vibration source")?,
                             start: Some(b as u8),
                             remaining: c as i32,
                         }
@@ -43,5 +49,36 @@ impl Input {
             }
         }
         Ok(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Pad;
+
+    #[test]
+    fn identical_strength_can_replace_another_action_on_the_same_port() -> Result<()> {
+        let mut input = Input::default();
+        input.pads[2] = Some(Pad::default());
+        let mut ram = Memory(&mut [0; 128]);
+        let poll = [1, 2, 8, 64];
+        input.request(&mut ram, op::Vibrate, [1, 100, 18, Pulse::Hit as u32])?;
+        for _ in 0..3 {
+            input.request(&mut ram, op::PollPad, poll)?;
+        }
+        assert_eq!(input.pulses, [Pulse::Options; 4]);
+        let first = input.request(&mut ram, op::PollPad, poll)?;
+        assert_eq!(first, 3 | (100 << 8));
+        input.request(&mut ram, op::Vibrate, [1, 100, 2, Pulse::Slam as u32])?;
+        assert_eq!(input.pulses[2], Pulse::Hit);
+        assert_eq!(input.request(&mut ram, op::PollPad, poll)?, first);
+        assert_eq!(
+            input.pulses,
+            [Pulse::Options, Pulse::Options, Pulse::Slam, Pulse::Options]
+        );
+        assert_eq!(input.request(&mut ram, op::PollPad, poll)?, 1);
+        assert_eq!(input.request(&mut ram, op::PollPad, poll)?, 3);
+        Ok(())
     }
 }

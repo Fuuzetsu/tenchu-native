@@ -135,7 +135,7 @@ static void trapdoor(void *data, bool alternate) {
             updateModelBounds(&lid->model);
             drawModel(&lid->model, 2);
             return;
-        case 2: vibrate(0, 1, 60, 5); break;
+        case 2: vibrate(Pulse::Trapdoor, 0, 1, 60, 5); break;
         case 3: playPositionSound(0xc9d, &lid->model.position); break;
         default: fail("Invalid trapdoor event", resume);
         }

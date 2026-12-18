@@ -3402,6 +3402,7 @@ dependencies = [
  "js-sys",
  "png 0.17.16",
  "pollster",
+ "serde",
  "sha2 0.10.9",
  "tenchu-assets",
  "wasm-bindgen",

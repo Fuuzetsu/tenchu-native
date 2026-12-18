@@ -38,10 +38,10 @@ pub(super) struct Ports {
 }
 
 impl Ports {
-    fn outputs(&self, motors: [[u16; 2]; 4], intensity: u16) -> [(Option<usize>, [u16; 2]); 4] {
+    fn outputs(&self, motors: [[u16; 2]; 4], gains: [f32; 4]) -> [(Option<usize>, [u16; 2]); 4] {
         std::array::from_fn(|i| {
             let [left, right] = motors[i];
-            let levels = [right, left].map(|v| (f32::from(v) * f32::from(intensity) / 100.) as u16);
+            let levels = [right, left].map(|v| (f32::from(v) * gains[i]) as u16);
             (self.pads[i].active, levels)
         })
     }
@@ -146,8 +146,8 @@ impl Controls {
         controls
     }
 
-    pub fn xbox_feedback(&mut self, motors: [[u16; 2]; 4], intensity: u16) {
-        let outputs = self.xbox.as_ref().unwrap().outputs(motors, intensity);
+    pub fn xbox_feedback(&mut self, motors: [[u16; 2]; 4], gains: [f32; 4]) {
+        let outputs = self.xbox.as_ref().unwrap().outputs(motors, gains);
         for (port, (id, levels)) in outputs.into_iter().enumerate() {
             self.drive_motors(port, id, levels);
         }
@@ -343,15 +343,19 @@ mod tests {
         let ports = c.xbox.as_mut().unwrap();
         let levels = [[2400, 1100], [65535, 5], [0; 2], [0; 2]];
         assert_eq!(
-            ports.outputs(levels, 200)[..2],
+            ports.outputs(levels, [2., 2., 0., 0.])[..2],
             [(Some(7), [2200, 4800]), (Some(2), [10, 65535])]
+        );
+        assert_eq!(
+            ports.outputs(levels, [0., 1.5, 1., 1.])[..2],
+            [(Some(7), [0, 0]), (Some(2), [7, 65535])]
         );
         send(&mut c, 2, None);
         assert_eq!(c.xbox_pads()[1], None);
         let ports = c.xbox.as_mut().unwrap();
         ports.reserve_keyboard(true);
         assert_eq!(
-            ports.outputs(levels, 50)[..2],
+            ports.outputs(levels, [0.5; 4])[..2],
             [(None, [550, 1200]), (Some(7), [2, 32767])]
         );
         c.key(KeyCode::KeyW, true);

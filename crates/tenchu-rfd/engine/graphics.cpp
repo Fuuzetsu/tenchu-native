@@ -52,7 +52,7 @@ Device device;
 
 int record(unsigned type, unsigned count, const unsigned short *indices, unsigned base,
            const Stream *streams) {
-    if (count && device.render[ColorWriteEnable]) {
+    if (count && (device.render[ColorWriteEnable] || device.render[StencilEnable])) {
         struct Draw {
             unsigned type, count;
             const unsigned short *indices;

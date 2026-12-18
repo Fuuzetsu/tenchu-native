@@ -3,6 +3,8 @@
 
 mod audio;
 mod files;
+#[cfg(feature = "gpu")]
+pub mod gpu;
 mod graphics;
 mod host;
 #[cfg(not(target_arch = "wasm32"))]
@@ -170,7 +172,7 @@ impl<S: ReadAt> Game<S> {
         if self.exited() {
             return Err("RFD has exited".into());
         }
-        self.host.graphics.frame.commands.clear();
+        self.host.graphics.begin_frame();
         self.host.audio.output.fill([0.0; 2]);
         let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
         self.state = self

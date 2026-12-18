@@ -1,5 +1,27 @@
 # Source provenance
 
+## Return from Darkness renderer (2026-12-18)
+
+The same f01592ee revision supplies the nine readable
+`src/model/shaders/*.vsh` programs, `src/model/shaders.cpp` declarations,
+`tools/vertex_shader.py` operand syntax and instruction validation, and
+`include/render.h` state values. The build translates the instructions
+to WGSL, retaining simultaneous reads, register masks, palette offsets
+and the r12 position alias. WebGPU performs viewport transformation and
+perspective division. Fixed-function paths use the packet vertex formats,
+texture operations, fog, depth and stencil state. Capture and history
+follow `src/draw/screen_capture.cpp`. The final display pass applies the
+game's channel ramps after blending.
+
+`src/stage/sky_tables.cpp` selects landscape -1 for Bamboo Forest and
+other stages. The original layout in `config/symbols.txt` places the four
+SkyRegion records at 0x479380 and LandscapePreset[0] at 0x4793c0.
+The preceding 28 bytes therefore supply a zero texture count and nonzero
+row count. The build makes that specific read explicit. Otherwise a
+different linker layout can fault at the division in `stage/landscape.cpp`.
+Private GPU captures cover the title, character menu, stage 26, Ayame's
+mission preview, equipment, loading, stage 1 and HUD.
+
 ## Return from Darkness application and devices (2026-12-18)
 
 The source input for `tenchu-rfd` is the supplied Xbox decompilation at

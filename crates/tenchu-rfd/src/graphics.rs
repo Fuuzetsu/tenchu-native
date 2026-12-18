@@ -87,11 +87,8 @@ impl Draw {
             _ => 1,
         };
         for (dst, [address, stride]) in streams.iter_mut().zip(s.streams).take(active) {
-            if stride == 0 || address == 0 {
-                continue;
-            }
-            if stride > 128 {
-                return Err("Excessive RFD vertex stride".into());
+            if stride == 0 || stride > 128 || !stride.is_multiple_of(4) || address == 0 {
+                return Err("Invalid RFD vertex stream".into());
             }
             let start = s
                 .base
@@ -137,9 +134,18 @@ pub struct Frame {
 pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
+    retired: Vec<u32>,
 }
 
 impl Graphics {
+    // A surface can be released after submission but before presentation.
+    pub fn begin_frame(&mut self) {
+        self.frame.commands.clear();
+        for id in self.retired.drain(..) {
+            self.textures.remove(&id);
+        }
+    }
+
     pub fn movie(&mut self, id: u32, pixels: Vec<u8>) -> Result<()> {
         let texture = self
             .textures
@@ -195,7 +201,7 @@ impl Graphics {
                 );
             }
             op::Release => {
-                self.textures.remove(&a);
+                self.retired.push(a);
             }
             op::Draw => self
                 .frame

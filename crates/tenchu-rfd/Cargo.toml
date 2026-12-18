@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 tenchu-assets.workspace = true
+wgpu = {workspace = true, optional = true}
 sha2.workspace = true
 glam.workspace = true
 bytemuck = { workspace = true, features = ["derive", "min_const_generics"] }
@@ -18,3 +19,10 @@ wasm-bindgen-futures = "=0.4.71"
 
 [build-dependencies]
 cc = { version = "1", features = ["parallel"] }
+
+[features]
+gpu = ["dep:wgpu"]
+
+[dev-dependencies]
+png.workspace = true
+pollster.workspace = true

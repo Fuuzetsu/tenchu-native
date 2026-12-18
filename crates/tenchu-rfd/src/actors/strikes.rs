@@ -156,6 +156,15 @@ pub(super) fn movement(
     displace(ram, actor + 632, heading, distance)
 }
 
+pub(super) fn offset(ram: &mut Memory<'_>, actor: u32, delta: [f32; 4]) -> Result<()> {
+    let mut movement = ram.read::<[f32; 4]>(actor + 632)?;
+    for i in 0..3 {
+        movement[i] += delta[i];
+    }
+    movement[3] = delta[3];
+    ram.write(actor + 632, bytes_of(&movement))
+}
+
 pub(super) fn displace(
     ram: &mut Memory<'_>,
     point: u32,
@@ -216,15 +225,7 @@ impl Actors {
                 }
                 movement(ram, actor, heading, distance)?;
             }
-            op::ActorOffset => {
-                let mut movement = ram.read::<[f32; 4]>(actor + 632)?;
-                let delta = ram.read::<[f32; 4]>(b)?;
-                for i in 0..3 {
-                    movement[i] += delta[i];
-                }
-                movement[3] = delta[3];
-                ram.write(actor + 632, bytes_of(&movement))?;
-            }
+            op::ActorOffset => offset(ram, actor, ram.read(b)?)?,
             op::JointAnchors => anchors(ram, actor)?,
             op::BeginAttack => self.begin(ram, actor, ram.read(b)?)?,
             op::EndAttack => end(ram, actor)?,

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness grapple travel (2026-12-19)
+
+Ported f01592ee `src/stage/grapple_pull.cpp`, using the animation
+offset in `src/model/sample.cpp` and the displacement rules from
+`src/stage/actor_movement.cpp`. The initial pitch uses the direction
+before the model is raised. Stage 4 skips the later forward offset.
+The camera catch-up phase already moves the actor. A blocked pull can
+increment its counter twice or expire it immediately on a large turn.
+Arrival probes the floor before trying the joint-4 ledge reach.
+
 ## Return from Darkness grapple action (2026-12-19)
 
 Ported f01592ee `src/stage/grapple_action.cpp` with `item_use.cpp`

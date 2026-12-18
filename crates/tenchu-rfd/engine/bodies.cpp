@@ -222,8 +222,24 @@ void dropLedgeAction(Actor *actor) {
     actor->type->actions[28](actor);
 }
 
-int reachFromGrapple(Actor *actor, float height) {
-    return motionRequest(HostGrappleReach, actor, __builtin_bit_cast(unsigned, height));
+static_assert(__builtin_offsetof(Actor, pullFrames) == 1212);
+static_assert(__builtin_offsetof(Actor, grappleHeight) == 924);
+static_assert(__builtin_offsetof(Actor, grapple.targetHeight) == 1800);
+
+void levelGrapplePitch(Actor *actor) {
+    motionRequest(HostLevelGrapple, actor);
+}
+void pullToGrapple(Actor *actor) {
+    struct {
+        unsigned resume;
+        ApiMatrix *projection;
+        ActorAction level, advance;
+    } hooks{0, &projection, levelGrapplePitch, advanceForwardOffset};
+    if (motionRequest(HostPullGrapple, actor, (unsigned)&hooks)) {
+        playActorSound(64, actor);
+        hooks.resume = 1;
+        motionRequest(HostPullGrapple, actor, (unsigned)&hooks);
+    }
 }
 
 static_assert(__builtin_offsetof(Actor, ledge) == 1744 && sizeof(LedgeGrab) == 68);

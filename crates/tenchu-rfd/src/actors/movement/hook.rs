@@ -1,5 +1,6 @@
 //! The camera can accept an upward shot as soon as the preparation
 //! timer expires. The throw animation performs a second trace at frame 18.
+mod pull;
 use super::*;
 use crate::{
     actors::{actions, target},

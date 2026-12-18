@@ -416,6 +416,17 @@ pub(crate) fn sample(ram: &mut Memory<'_>, [out, bank, index, frame]: [u32; 4]) 
     Ok(())
 }
 
+pub(crate) fn first_point(
+    ram: &Memory<'_>,
+    actor: u32,
+    animation: u32,
+    resources: u32,
+) -> Result<Option<[f32; 4]>> {
+    let [offset, bank, _] = actor::clip(ram, actor, false, animation)?;
+    let bank = slots::animation(ram, resources, bank.into())?;
+    motion_point(ram, bank, offset.into(), 0)
+}
+
 pub(crate) fn opposite(
     ram: &mut Memory<'_>,
     actor: u32,
@@ -423,10 +434,8 @@ pub(crate) fn opposite(
     resources: u32,
     projection: u32,
 ) -> Result<[f32; 2]> {
-    let [offset, bank, _] = actor::clip(ram, actor, false, animation)?;
-    let bank = slots::animation(ram, resources, bank.into())?;
     let mut point =
-        motion_point(ram, bank, offset.into(), 0)?.ok_or("Missing RFD motion offset")?;
+        first_point(ram, actor, animation, resources)?.ok_or("Missing RFD motion offset")?;
     for v in &mut point[..3] {
         *v += *v;
     }

@@ -303,7 +303,8 @@ pub(crate) fn step(
     match op {
         op::TerrainMove => movement.advance()?,
         op::ClipActorStep => return movement.clip(argument),
-        op::GrappleReach => return Ok(movement.grapple(f32::from_bits(argument))?.into()),
+        op::LevelGrapple => movement.level_pitch()?,
+        op::PullGrapple => return movement.pull(argument),
         op::UseGrapple => return movement.use_grapple(argument),
         op::HangLedge => return movement.hang(argument),
         op::DropLedge => movement.drop_ledge(argument)?,

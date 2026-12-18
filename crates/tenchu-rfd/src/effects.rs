@@ -5,7 +5,7 @@ pub(crate) mod screen;
 pub(crate) use bridge::{Frame, joint};
 
 use crate::{
-    math::{Matrix, inverse, transform},
+    math::{Matrix, inverse, rotation_x, rotation_z, transform},
     random::Random,
 };
 use bytemuck::{Pod, Zeroable};
@@ -23,6 +23,7 @@ pub(crate) struct Point {
 pub(crate) enum Material {
     Add(u32),
     Alpha(u32),
+    Subtract(u32),
     Overlay(bool),
     Capture,
 }
@@ -46,6 +47,22 @@ impl Vertex {
     }
 }
 
+pub(crate) fn rotate(p: Vec3, m: Matrix) -> Vec3 {
+    Vec3::from_slice(&transform(&m, p.extend(1.).to_array()))
+}
+
+pub(crate) fn align(p: Vec3, center: Vec3, n: Vec3) -> Vec3 {
+    let mut delta = p - center;
+    let [x, y, z] = (n * 10000.).as_ivec3().to_array();
+    if x == 0 || y != 0 || z != 0 {
+        delta = rotate(delta, rotation_x(n.z.atan2(n.y)));
+    }
+    if z == 0 || x != 0 || y != 0 {
+        delta = rotate(delta, rotation_z(-n.x.atan2(n.y)));
+    }
+    delta + center
+}
+
 pub(crate) struct View {
     camera: Matrix,
     projection: Matrix,
@@ -56,6 +73,7 @@ pub(crate) struct View {
     points: u32,
     lines: u32,
     ortho: [u32; 2],
+    subtract: u32,
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -78,6 +96,7 @@ impl View {
             points: 0,
             lines: 0,
             ortho: [0; 2],
+            subtract: 0,
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,
@@ -269,6 +288,7 @@ impl View {
             Material::Add(t) => (self.callbacks[0], Some(t)),
             Material::Alpha(t) => (self.callbacks[1], Some(t)),
             Material::Overlay(subtract) => (self.overlay[usize::from(subtract)], Some(2)),
+            Material::Subtract(t) => (self.subtract, Some(t)),
             Material::Capture => (self.callbacks[2], None),
         };
 

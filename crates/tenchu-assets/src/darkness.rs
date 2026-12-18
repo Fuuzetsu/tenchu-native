@@ -3,6 +3,7 @@ use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 pub mod animals;
 pub mod archive;
 pub mod areas;
+pub mod blood;
 pub mod characters;
 pub mod collision;
 pub mod events;

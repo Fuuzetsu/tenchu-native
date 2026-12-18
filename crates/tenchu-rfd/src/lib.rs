@@ -5,6 +5,7 @@ mod actors;
 mod animals;
 mod areas;
 mod audio;
+mod blood;
 mod bodies;
 pub mod campaign;
 mod cascade;

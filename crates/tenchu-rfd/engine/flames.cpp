@@ -104,7 +104,8 @@ EffectFrame::EffectFrame()
       points(EFFECT_ADDRESS((drawSolidList<PointList, BlendOne>))),
       lines(EFFECT_ADDRESS((drawSolidList<LineList, BlendOne>))),
       ortho{EFFECT_ADDRESS(drawOrthoColor<InverseSourceAlpha>),
-            EFFECT_ADDRESS(drawOrthoColor<BlendOne>)} {}
+            EFFECT_ADDRESS(drawOrthoColor<BlendOne>)},
+      subtract(EFFECT_ADDRESS(subtractTextureQuad)) {}
 
 void drawScreenQuad(int depth, unsigned color, int blend, int) {
     EffectFrame frame;

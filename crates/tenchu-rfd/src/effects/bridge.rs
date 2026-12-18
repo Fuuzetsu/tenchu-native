@@ -28,6 +28,7 @@ pub(crate) struct Frame {
     points: u32,
     lines: u32,
     ortho: [u32; 2],
+    subtract: u32,
 }
 
 impl Frame {
@@ -89,6 +90,7 @@ impl Frame {
         view.points = self.points;
         view.lines = self.lines;
         view.ortho = self.ortho;
+        view.subtract = self.subtract;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;

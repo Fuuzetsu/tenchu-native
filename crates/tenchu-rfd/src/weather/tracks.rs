@@ -1,5 +1,8 @@
 use super::*;
-use crate::math::{Matrix, rotation_x, rotation_y, rotation_z, transform};
+use crate::{
+    effects::{align, rotate},
+    math::{rotation_x, rotation_y, rotation_z},
+};
 
 #[derive(Default, Clone, Copy)]
 struct Print {
@@ -20,22 +23,6 @@ pub(super) struct Tracks {
 pub(super) struct Pose {
     pub p: Vec3,
     pub angles: Vec3,
-}
-
-fn rotate(p: Vec3, m: Matrix) -> Vec3 {
-    Vec3::from_slice(&transform(&m, p.extend(1.).to_array()))
-}
-
-fn align(p: Vec3, center: Vec3, n: Vec3) -> Vec3 {
-    let mut delta = p - center;
-    let [x, y, z] = (n * 10000.).as_ivec3().to_array();
-    if x == 0 || y != 0 || z != 0 {
-        delta = rotate(delta, rotation_x(n.z.atan2(n.y)));
-    }
-    if z == 0 || x != 0 || y != 0 {
-        delta = rotate(delta, rotation_z(-n.x.atan2(n.y)));
-    }
-    delta + center
 }
 
 impl Tracks {

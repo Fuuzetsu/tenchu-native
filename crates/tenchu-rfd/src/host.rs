@@ -112,6 +112,7 @@ pub struct Host<S> {
     sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    blood: crate::blood::Blood,
     lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
@@ -150,6 +151,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            blood: Default::default(),
             lightning: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
@@ -219,6 +221,28 @@ impl<S: ReadAt> Host<S> {
                     ram.write(c, bytemuck::bytes_of(&index))?;
                 }
                 return Ok(y.to_bits());
+            }
+            op::BloodTiles => {
+                for (p, values) in [a, b].into_iter().zip(&self.files.blood.axes) {
+                    ram.write(p, bytemuck::bytes_of(values))?;
+                }
+            }
+            op::BloodMode => return Ok(crate::blood::Blood::mode(a)),
+            op::StartBlood => return self.blood.start(ram, &mut self.pool, &mut self.tasks, args),
+            op::AddBlood => self.blood.add(ram, args)?,
+            op::BloodAxis => crate::blood::Blood::axis(ram, a, b)?,
+            op::DrawBlood => {
+                return self.blood.run(
+                    ram,
+                    crate::blood::World {
+                        terrain: &self.terrain,
+                        collision: &mut self.collision,
+                        regions: &self.files.regions,
+                        tiles: &self.files.blood,
+                        rng: &mut self.rng,
+                    },
+                    args,
+                );
             }
             op::StartLightning => {
                 return self.lightning.start(

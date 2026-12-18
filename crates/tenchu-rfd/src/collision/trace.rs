@@ -208,6 +208,35 @@ impl super::Stage {
 }
 
 impl super::Stage {
+    pub(crate) fn effect_ground(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        p: Vec3,
+    ) -> (f32, Vec3, Option<u32>) {
+        let query = Trace {
+            origin: p,
+            delta: Vec3::Y * 5.,
+            mask: 0x20000,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            radius: 1.,
+            capacity: 0,
+        };
+        let hits = self.scene.trace(&query, &mut self.projection_w);
+        if let Some(hit) = hits.line {
+            (
+                hit.point[1],
+                xyz(hit.triangle.normal),
+                Some(hit.index as u32),
+            )
+        } else if hits.count != 0 {
+            (0., Vec3::ZERO, None)
+        } else {
+            (terrain.height(p, false).0, terrain.normal_at(p), None)
+        }
+    }
+
     pub(crate) fn mist_height(
         &mut self,
         terrain: &crate::terrain::Terrain,

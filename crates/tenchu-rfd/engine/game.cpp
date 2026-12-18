@@ -73,6 +73,7 @@ static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx
 static GameApplication *app;
 void initializeDevice();
 void initializeItems();
+void initializeBloodTiles();
 void initializeLighting();
 void mixTick();
 void readTweaks();
@@ -109,6 +110,7 @@ void boot() {
         fail("Missing Xbox warning texture");
     initializeDevice();
     initializeItems();
+    initializeBloodTiles();
     initializeLighting();
     app = new GameApplication;
     app->initialize();

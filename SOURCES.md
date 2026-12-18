@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness blood marks and pools (2026-12-18)
+
+The Rust mark ring and expanding pools follow f01592ee
+`include/blood_effects.h` and `src/stage/{blood_marks,blood_draw,blood_surface,death,death_draw,effect_surface}.cpp`.
+Projection and texture order follow `src/stage/{blood_quad.h,mark_uv.inl}`
+and `src/math/{matrix,orientation,rotation}.cpp`. The U and V tables at
+0x45ac98 and 0x45acf8 in `config/symbols.txt` come from the user's executable.
+The remaining C++ draw code accesses the same disc tables.
+
+Private comparisons with 5ac2d4b3 covered 3,682 ticks in stages 0, 1, 2, 3
+and 5. The fixtures checked ordered draw data, RNG, actors and audio across
+ground and wall marks, replacement after 32 marks, pauses and deaths.
+
 ## Return from Darkness optional weather (2026-12-18)
 
 The desktop weather page reuses the shared Rust weather, footprints,

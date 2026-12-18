@@ -32,8 +32,29 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    pub fn cursor(&self, ram: &Memory<'_>) -> Result<u32> {
-        Ok(self.words + 4 * ram.read::<u32>(self.length)?)
+    pub fn cursors(&self, ram: &Memory<'_>) -> Result<[u32; 2]> {
+        let mut cursor = [self.words + 4 * ram.read::<u32>(self.length)?, 0];
+        if self.split != 0 {
+            cursor[1] = self.words + 4 * (65536 + ram.read::<u32>(self.length + 4)?);
+        }
+        Ok(cursor)
+    }
+
+    pub fn tag(
+        &self,
+        ram: &Memory<'_>,
+        effects: &mut crate::graphics::Effects,
+        starts: [u32; 2],
+        layer: crate::EffectLayer,
+    ) -> Result<()> {
+        if layer != crate::EffectLayer::None {
+            for (start, end) in starts.into_iter().zip(self.cursors(ram)?) {
+                if start < end {
+                    effects.push((start..end, layer));
+                }
+            }
+        }
+        Ok(())
     }
     pub fn wind(&self, ram: &Memory<'_>) -> Result<Option<Vec3>> {
         (self.wind != 0)

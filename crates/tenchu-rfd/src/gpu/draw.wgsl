@@ -11,6 +11,7 @@ struct Draw {
     options: vec4u,
     water: vec4f,
     waves: vec4f,
+    blood: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
@@ -69,6 +70,9 @@ fn screen(p: vec4f) -> vec4f {
 @vertex fn vs_world_texture(@builtin(vertex_index) index: u32, @location(0) p: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f) -> Fragment {
     let st = draw.transform * vec4f(uv, 1.0, 0.0);
     var out = vertex(draw.projection * p, color.bgra, vec4f(0.0), st.xy, uv);
+    if (out.flags & 64u) != 0u {
+        out.uv1 = vec2f(f32(index & 1u), f32((index >> 1u) & 1u)) * 2.0 - 1.0;
+    }
     if (out.flags & 8u) != 0u && draw.waves.w >= 0.0 && f32(index) >= draw.waves.w {
         out.flags = 16u;
     }
@@ -151,7 +155,13 @@ fn closeup(uv: vec2f, footprint: vec2f, size: vec2f) -> vec4f {
     let alpha = combine(draw.stage.y, t, f.diffuse).a;
     let one = vec4f(color.rgb, alpha);
     var rgb = combine(draw.stage.z, t1, one).rgb;
-    let a = combine(draw.stage.w, t1, one).a;
+    var a = combine(draw.stage.w, t1, one).a;
+    if (draw.options.z & 64u) != 0u {
+        let edge = 1.0 - smoothstep(0.35, 1.0, dot(f.uv1, f.uv1));
+        rgb = draw.blood.rgb * (0.78 + 0.22 * t.r + 0.15 * edge);
+        a = mix(a, edge * f.diffuse.a, 0.42);
+    }
+    if draw.blood.a > 0.0 { a = saturate(a * draw.blood.a); }
     rgb = shade_surface(f, rgb);
     if f.flags == 16u {
         let fade = 1.0 - smoothstep(0.0, 1.0, dot(f.uv1, f.uv1));

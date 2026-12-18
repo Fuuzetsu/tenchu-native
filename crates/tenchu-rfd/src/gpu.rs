@@ -1,4 +1,6 @@
 //! Direct3D 8 draw queue presentation. No gameplay callbacks or clock.
+mod blood;
+pub use blood::{BloodOptions, BloodStyle};
 mod data;
 mod display;
 mod lighting;
@@ -268,11 +270,18 @@ impl Renderer {
             }
             let state = &draw.device;
             let world = !matches!(state.shader, 0x44 | 0x144);
-            let options = if world {
+            let mut options = if world {
                 self.options
             } else {
                 Options::default()
             };
+            if matches!(
+                options.blood.style(draw.layer),
+                Some(BloodStyle::OriginalHd | BloodStyle::Modern)
+            ) {
+                options.filtering = options.filtering.max(1);
+                options.magnification = 2;
+            }
             let mut scale = [1.; 4];
             let mut bindings = [(WHITE, 0); 2];
             for (i, binding) in bindings.iter_mut().enumerate() {
@@ -312,7 +321,7 @@ impl Renderer {
                 draw,
                 key,
                 bindings,
-                Uniforms::new(state, scale, options, lights.filter(|_| key.lit), water),
+                Uniforms::new(draw, scale, options, lights.filter(|_| key.lit), water),
                 alignment,
                 water,
             );
@@ -414,8 +423,9 @@ impl Renderer {
                 if skip_shade
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
                     || (self.options.replace_weather
-                        && d.weather == crate::WeatherLayer::Precipitation)
-                    || (self.options.replace_tracks && d.weather == crate::WeatherLayer::Tracks)
+                        && d.layer == crate::EffectLayer::Precipitation)
+                    || (self.options.replace_tracks && d.layer == crate::EffectLayer::Tracks)
+                    || self.options.blood.style(d.layer) == Some(BloodStyle::Off)
                     || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
                     || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))

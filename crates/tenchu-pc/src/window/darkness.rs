@@ -24,6 +24,7 @@ use winit::{
     window::{Fullscreen, WindowId},
 };
 
+mod blood;
 mod inspection;
 mod launcher;
 mod lighting;

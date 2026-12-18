@@ -225,7 +225,7 @@ fn tracks_follow_bamboo_forest_materials_and_animated_joints() -> tenchu_assets:
             None,
             None,
         ])?;
-        tagged|=game.frame().commands.iter().any(|c|matches!(c,tenchu_rfd::Command::Draw(d) if d.weather==tenchu_rfd::WeatherLayer::Tracks));
+        tagged|=game.frame().commands.iter().any(|c|matches!(c,tenchu_rfd::Command::Draw(d) if d.layer==tenchu_rfd::EffectLayer::Tracks));
         weather.advance(&game, &settings, None);
     }
     let before = *game.state();

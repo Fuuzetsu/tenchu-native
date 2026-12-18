@@ -2892,6 +2892,11 @@ pub fn rows_for(
     };
     entries
         .into_iter()
+        .filter(|(item, _, _, _)| {
+            runtime != super::runtime::Runtime::Darkness
+                || page != Page::PersistentEffects
+                || runtime.unavailable(*item).is_none()
+        })
         .map(|(item, label, value, help)| Row {
             item,
             label,

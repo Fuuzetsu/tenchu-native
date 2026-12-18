@@ -29,12 +29,12 @@ impl Scene {
 }
 
 impl Weather {
-    pub fn layer(&self, id: u32) -> crate::WeatherLayer {
-        use crate::WeatherLayer;
+    pub fn layer(&self, id: u32) -> crate::EffectLayer {
+        use crate::EffectLayer;
         match self.tasks.get(&id) {
-            Some(Layer::Steam(_)) | None => WeatherLayer::None,
-            Some(Layer::Tracks(_)) => WeatherLayer::Tracks,
-            _ => WeatherLayer::Precipitation,
+            Some(Layer::Steam(_)) | None => EffectLayer::None,
+            Some(Layer::Tracks(_)) => EffectLayer::Tracks,
+            _ => EffectLayer::Precipitation,
         }
     }
 

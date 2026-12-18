@@ -276,7 +276,7 @@ fn show_on_screen(
                     if menu.page == Page::Time {
                         super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
                     }
-                    if runtime!=Runtime::Darkness && menu.page == Page::PersistentEffects {
+                    if menu.page == Page::PersistentEffects {
                         super::blood_palette::show(ui, &settings.graphics.blood, &mut edits);
                     }
                     if menu.page == Page::General {

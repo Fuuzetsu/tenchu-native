@@ -254,7 +254,10 @@ impl<S: ReadAt> Host<S> {
             op::AddBlood => self.blood.add(ram, args)?,
             op::BloodAxis => crate::blood::Blood::axis(ram, a, b)?,
             op::DrawBlood => {
-                return self.blood.run(
+                let frame: crate::effects::Frame = ram.read(b)?;
+                let layer = self.blood.layer(a);
+                let start = frame.cursors(ram)?;
+                let status = self.blood.run(
                     ram,
                     crate::blood::World {
                         terrain: &self.terrain,
@@ -265,7 +268,9 @@ impl<S: ReadAt> Host<S> {
                         rng: &mut self.rng,
                     },
                     args,
-                );
+                )?;
+                frame.tag(ram, &mut self.graphics.effects, start, layer)?;
+                return Ok(status);
             }
             op::StartLightning => {
                 return self.lightning.start(
@@ -281,15 +286,15 @@ impl<S: ReadAt> Host<S> {
             op::DrawWeather | op::DrawRain | op::Lightning => {
                 // The effect queue sorts packets before drawing them. Follow each vertex
                 // range so that an override does not also remove steam, petals or Izu.
-                use crate::WeatherLayer;
+                use crate::EffectLayer;
                 let scene: crate::weather::Scene = ram.read(b)?;
                 let layer = match op {
                     op::DrawWeather => self.weather.layer(a),
-                    op::Lightning if !self.lightning.storm(a) => WeatherLayer::None,
-                    op::DrawRain if scene.stage == 4 => WeatherLayer::None,
-                    _ => WeatherLayer::Precipitation,
+                    op::Lightning if !self.lightning.storm(a) => EffectLayer::None,
+                    op::DrawRain if scene.stage == 4 => EffectLayer::None,
+                    _ => EffectLayer::Precipitation,
                 };
-                let start = scene.frame.cursor(ram)?;
+                let start = scene.frame.cursors(ram)?;
                 let status = match op {
                     op::Lightning => self.lightning.run(
                         ram,
@@ -318,10 +323,9 @@ impl<S: ReadAt> Host<S> {
                     )?,
                     _ => unreachable!(),
                 };
-                let end = scene.frame.cursor(ram)?;
-                if start < end && layer != WeatherLayer::None {
-                    self.graphics.effects.push((start..end, layer));
-                }
+                scene
+                    .frame
+                    .tag(ram, &mut self.graphics.effects, start, layer)?;
                 return Ok(status);
             }
             op::ScreenQuad => {

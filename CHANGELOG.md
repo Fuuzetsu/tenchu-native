@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Persistent effects** adds separate styles for cut sprays,
+  marks on floors and walls, and expanding death pools. Adjust opacity,
+  pool size, and the color of Modern pools and marks. Modern High and
+  Ultra use the Modern styles. F8 restores the Xbox appearance.
+
 - **RFD → F1 → Weather** adds rain, snow, storms, blizzards and clear
   skies. Preview the buildup of snow or puddles while paused. Adjust
   runoff, footprints, mist, lightning, rain, wind and thunder. Both

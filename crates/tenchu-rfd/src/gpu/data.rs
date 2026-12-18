@@ -23,16 +23,18 @@ pub(super) struct Uniforms {
     options: [u32; 4],
     water: [f32; 4],
     waves: [f32; 4],
+    blood: [f32; 4],
 }
 
 impl Uniforms {
     pub fn new(
-        state: &crate::Device,
+        draw: &Draw,
         texel: [f32; 4],
         options: Options,
         lights: Option<&Lighting>,
         surface: Option<&water::Surface>,
     ) -> Self {
+        let state = &draw.device;
         let r = &state.render;
         let [s, t, _, _] = &state.stage;
         let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
@@ -117,7 +119,9 @@ impl Uniforms {
         } else {
             ([0.; 4], [0.; 4])
         };
+        let blood = options.blood.adjust(draw, &mut projection, &mut overrides);
         Self {
+            blood,
             water,
             waves,
             constants,

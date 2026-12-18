@@ -45,14 +45,17 @@ struct Submission {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WeatherLayer {
+pub enum EffectLayer {
     #[default]
     None,
     Precipitation,
     Tracks,
+    BloodSpray,
+    BloodMark,
+    BloodPool,
 }
 
-type Effects = Vec<(std::ops::Range<u32>, WeatherLayer)>;
+pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
 
 pub struct Draw {
     pub device: Device,
@@ -63,7 +66,7 @@ pub struct Draw {
     pub queue_slot: Option<i32>,
     pub letterbox: bool,
     pub background: bool,
-    pub weather: WeatherLayer,
+    pub layer: EffectLayer,
 }
 
 impl Draw {
@@ -127,11 +130,11 @@ impl Draw {
             queue_slot: (s.slot != -2).then_some(s.slot),
             letterbox: s.bar != 0,
             background: false,
-            weather: effects
+            layer: effects
                 .iter()
                 .rev()
                 .find(|(range, _)| range.contains(&s.streams[0][0]))
-                .map_or(WeatherLayer::None, |(_, layer)| *layer),
+                .map_or(EffectLayer::None, |(_, layer)| *layer),
         }))
     }
 }

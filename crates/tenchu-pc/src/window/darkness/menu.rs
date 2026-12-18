@@ -211,6 +211,16 @@ impl Session {
         self.save_settings();
     }
 
+    fn panel_rows(&self) -> Vec<settings::menu::Row> {
+        settings::menu::rows_for(
+            Runtime::Darkness,
+            self.panel.page,
+            &self.settings,
+            &self.debug,
+            self.paused,
+        )
+    }
+
     fn navigate(&mut self, action: Action) {
         if matches!(action, Action::Back) {
             self.keyboard(KeyCode::Escape, true, false);
@@ -219,7 +229,7 @@ impl Session {
         if self.controls.editor.open || self.presets.open || self.panel.campaigns.open {
             return;
         }
-        let rows = settings::menu::rows(self.panel.page, &self.settings, &self.debug, self.paused);
+        let rows = self.panel_rows();
         self.panel.row = self.panel.row.min(rows.len().saturating_sub(1));
         let Some(row) = rows.get(self.panel.row) else {
             return;
@@ -272,8 +282,7 @@ impl Session {
                 self.panel.page(1);
             }
             if keys.consume_key(M::NONE, K::R) {
-                let rows =
-                    settings::menu::rows(self.panel.page, &self.settings, &self.debug, self.paused);
+                let rows = self.panel_rows();
                 if let Some(item) = self
                     .panel
                     .hovered

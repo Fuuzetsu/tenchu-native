@@ -11,6 +11,24 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::BloodPreset => {
+                    "Choose the original Xbox appearance, a softer Modern style or Exaggerated blood. Changes shared blood settings across titles. Gameplay and dismemberment stay unchanged."
+                }
+                Item::BloodHit => {
+                    "Change blood sprayed by a cut, including streams that follow a moving joint. Original HD smooths the Xbox texture. Modern adds a softer center."
+                }
+                Item::BloodGround => {
+                    "Control the marks a cut leaves on walls and floors. Original HD smooths the Xbox texture. Modern uses the selected ground blood color."
+                }
+                Item::BloodDeath => {
+                    "Change the expanding pools that form as enemies die. Modern uses the selected ground blood color."
+                }
+                Item::BloodDeathSize => {
+                    "Scale each expanding patch of a death pool around its center. Existing pools update immediately."
+                }
+                Item::BloodAmount => {
+                    "Adjust the opacity of cut sprays, surface marks and pools. Zero hides these effects. The game keeps updating them."
+                }
                 Item::Weather => {
                     "Original keeps the Xbox weather. Other modes replace the weather you see and hear. Mission scripts, collision and random choices stay unchanged."
                 }
@@ -265,6 +283,8 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
+                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodDeathSize
+                | BloodAmount => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints
@@ -631,6 +651,7 @@ impl Runtime {
                     | Edit::PresetLibrary
                     | Edit::Preset(_)
                     | Edit::GameplayPreset(_)
+                    | Edit::Preference(super::edit::Preference::Blood(_))
                     | Edit::Preference(super::edit::Preference::Sky(_))
                     | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
             )

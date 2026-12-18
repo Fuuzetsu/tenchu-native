@@ -34,6 +34,18 @@ pub(crate) struct World<'a> {
 }
 
 impl Blood {
+    pub fn layer(&self, id: u32) -> crate::EffectLayer {
+        use crate::EffectLayer;
+        if self.marks.as_ref().is_some_and(|marks| marks.id == id) {
+            return EffectLayer::BloodMark;
+        }
+        match self.effects.get(&id) {
+            Some(Effect::Spray(_)) => EffectLayer::BloodSpray,
+            Some(Effect::Pool(_)) => EffectLayer::BloodPool,
+            None => EffectLayer::None,
+        }
+    }
+
     pub fn mode(setting: u32) -> u32 {
         match setting {
             3 => 2,

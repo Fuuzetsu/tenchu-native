@@ -57,7 +57,7 @@ mod runtime;
 
 pub use audio::ambient::{SoundKind, SoundTrigger};
 use bytemuck::{Pod, Zeroable};
-pub use graphics::{Command, Device, Draw, Frame, Texture, WeatherLayer};
+pub use graphics::{Command, Device, Draw, EffectLayer, Frame, Texture};
 use host::Host;
 use tenchu_assets::{ReadAt, Result, disc::Disc};
 

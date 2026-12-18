@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness blood presentation (2026-12-18)
+
+The optional desktop blood styles use the shared settings and palette.
+Each camera's packet ranges follow f01592ee `src/draw/effect_render.cpp`,
+`src/stage/blood_quad.h` and the Rust cut, mark and pool tasks. The renderer
+uses the user's effect atlas, including the original alpha and subtractive
+draw order. Original HD uses the existing cubic magnification filter.
+Modern combines the submitted mask with a soft center and separate pigment.
+The original red comes from the regular spray color in `src/stage/cut_draw.cpp`.
+
 ## Return from Darkness joint poses and flight (2026-12-18)
 
 Model placement, blend completion, joint bounds, detached joint motion and

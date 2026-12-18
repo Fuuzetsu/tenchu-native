@@ -125,6 +125,7 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
+            blood: blood::options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
             collision,
@@ -473,6 +474,104 @@ mod tests {
                 .ok_or("No graphics adapter")?;
             Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_layers_and_original_on_the_same_tick() -> Result<()> {
+        use settings::BloodStyle;
+        use tenchu_rfd::{Command, EffectLayer, Pad};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+        let [x, y, z] = guard.position;
+        game.move_player(0, [x - 220., y, z])?;
+        let has = |game: &Game, layer| {
+            game.frame()
+                .commands
+                .iter()
+                .any(|cmd| matches!(cmd,Command::Draw(d) if d.layer==layer))
+        };
+        for _ in 0..540 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            if has(&game, EffectLayer::BloodMark) {
+                break;
+            }
+        }
+        assert!(has(&game, EffectLayer::BloodMark) && has(&game, EffectLayer::BloodSpray));
+        let before = *game.state();
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut settings = Settings::default();
+        let environment = weather::Environment::default();
+        let mut draw = |game: &Game, name: &str, settings: &Settings| -> Result<Vec<u8>> {
+            gpu.draw(
+                game,
+                &image,
+                &environment,
+                settings,
+                &Debug::default(),
+                None,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-blood-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let original = draw(&game, "original", &settings)?;
+        settings.graphics.blood.hit = BloodStyle::Off;
+        let marks = draw(&game, "marks", &settings)?;
+        settings.graphics.blood.ground = BloodStyle::Off;
+        let clear = draw(&game, "clear", &settings)?;
+        assert!(marks != original && clear != marks);
+        settings.graphics.blood.hit = BloodStyle::OriginalHd;
+        settings.graphics.blood.ground = BloodStyle::OriginalHd;
+        let hd = draw(&game, "hd", &settings)?;
+        assert!(hd != clear && hd != original);
+        settings.graphics.blood = settings::Blood::modern();
+        let modern = draw(&game, "modern", &settings)?;
+        assert!(modern != hd && modern != clear);
+        settings.graphics.blood.palette = 3;
+        settings.graphics.blood.color = [20, 90, 245];
+        assert!(draw(&game, "blue", &settings)? != modern);
+        settings.graphics.blood.amount = 0;
+        assert!(draw(&game, "zero", &settings)? == clear);
+        settings.retro = true;
+        assert!(draw(&game, "retro", &settings)? == original);
+        assert_eq!(*game.state(), before);
+
+        for _ in 0..20 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        game.kill_actor(guard.slot)?;
+        for _ in 0..300 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            if has(&game, EffectLayer::BloodPool) {
+                break;
+            }
+        }
+        assert!(has(&game, EffectLayer::BloodPool));
+        for _ in 0..30 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        let before = *game.state();
+        settings = Settings::default();
+        settings.graphics.blood.hit = BloodStyle::Off;
+        settings.graphics.blood.ground = BloodStyle::Off;
+        let pool = draw(&game, "pool", &settings)?;
+        settings.graphics.blood.death_size = 180;
+        let enlarged = draw(&game, "larger", &settings)?;
+        settings.graphics.blood.death = BloodStyle::Off;
+        let hidden = draw(&game, "hidden", &settings)?;
+        assert!(pool != enlarged && pool != hidden && enlarged != hidden);
+        assert_eq!(*game.state(), before);
+        Ok(())
     }
 
     #[test]

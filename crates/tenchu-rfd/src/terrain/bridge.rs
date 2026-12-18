@@ -36,8 +36,8 @@ impl Terrain {
             }
             op::LookupArea => {
                 let point = ram.read::<[f32; 3]>(a)?;
-                let area = self.areas.get(b as usize).and_then(Option::as_ref);
-                return Ok(area.map_or(-1, |map| map.raw(point)) as u32);
+                let area = self.area(point, b as usize);
+                return Ok(if c != 0 && area == -1 { 0 } else { area as u32 });
             }
             op::PlaneSide => return Ok(plane_side(xyz(ram, a)?, xyz(ram, b)?, xyz(ram, c)?)),
             op::TerrainHeight | op::MaterialHeight => {

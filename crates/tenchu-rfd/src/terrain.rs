@@ -3,6 +3,7 @@
 use glam::Vec3;
 use tenchu_assets::darkness::collision::{Area, Ground, map_index};
 
+mod area;
 mod bridge;
 mod contact;
 mod grid;

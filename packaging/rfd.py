@@ -141,6 +141,9 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
 
 # Static geometry and the search tree are read in Rust before addresses
 # are relocated. The prop tasks still refer to their original group headers.
+instrument("stage/garden_areas",
+    ("extern unsigned stage5AreaMasks[18];", "unsigned nativeGardenMask(int);"),
+    ("stage5AreaMasks[stage5Room]", "nativeGardenMask(stage5Room)"))
 instrument("stage/door_zone", ("    cursor = (StageTriangle *)(geometry + 1);", """
     nativeSurface(geometry, mask, clear);
     cursor = (StageTriangle *)(geometry + 1);"""))
@@ -232,6 +235,8 @@ excluded = {
     "save/warnings.cpp",
     "stage/skills.cpp",
     "stage/area.cpp",
+    "stage/area_active.cpp",
+    "stage/area_layers.cpp",
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",

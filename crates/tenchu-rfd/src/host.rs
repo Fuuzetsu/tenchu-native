@@ -143,6 +143,11 @@ impl<S: ReadAt> Host<S> {
             op::ReleaseCollision..=op::ActorSight | op::DisableGroup..=op::BodyRadius => {
                 return self.collision.request(ram, op, args);
             }
+            op::GardenMask..=op::ActiveArea => {
+                return self
+                    .terrain
+                    .region_query(&self.files.regions, ram, op, args);
+            }
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = a,
             op::RandomState => return Ok(self.rng.0),

@@ -1,6 +1,7 @@
 // Stage resource callbacks supply complete, unrelocated grid data.
 #include "host.h"
 #include "stage.h"
+#include "game_state.h"
 #include "stage_maps.h"
 #include "native_tools.h"
 
@@ -19,8 +20,7 @@ signed char lookupArea(const Vec4 *point, signed char map) {
     return request(HostLookupArea, (unsigned)point, map);
 }
 signed char stageArea(const Vec4 *point, signed char map) {
-    signed char area = lookupArea(point, map);
-    return area == -1 ? 0 : area;
+    return request(HostLookupArea, (unsigned)point, map, 1);
 }
 int pointPlaneSide(const Vec4 *point, const Vec4 *origin, const Vec4 *normal) {
     return request(HostPlaneSide, (unsigned)point, (unsigned)origin, (unsigned)normal);
@@ -64,3 +64,24 @@ int terrainEdges(const Vec4 *point, Vec4 *crossing, Vec4 *normal, int axes) {
     return request(HostTerrainEdges, (unsigned)crossing, (unsigned)normal, axes,
                    __builtin_bit_cast(unsigned, heightMapSpacing));
 }
+
+unsigned char loadedAreas[8];
+unsigned activeAreaMask;
+
+unsigned nativeGardenMask(int area) { return request(HostGardenMask, area); }
+signed char stage6Area(const Vec4 *point) { return request(HostHighArea, (unsigned)point); }
+signed char stage7Floor(const Vec4 *point) { return request(HostStageFloor, (unsigned)point); }
+signed char stage7Area(const Vec4 *point, int *layer) {
+    return request(HostStairArea, (unsigned)point, (unsigned)layer);
+}
+
+signed char areaIsActive(const Vec4 *point, int *layer) {
+    struct {
+        Vec4 player;
+        int stage, active, flags, mask, loaded, present, suspended;
+    } query = {{}, currentStage, stageActive, (int)missionFlags, (int)activeAreaMask, loadedAreas[0],
+               mission && mission->player, gameplaySuspended()};
+    if (query.present) query.player = mission->player->position;
+    return request(HostActiveArea, (unsigned)point, (unsigned)layer, (unsigned)&query);
+}
+unsigned char positionIsActive(const Vec4 *point) { return areaIsActive(point, nullptr); }

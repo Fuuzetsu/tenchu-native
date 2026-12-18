@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness active areas (2026-12-18)
+
+`tenchu-rfd/src/terrain/area.rs` follows f01592ee
+`src/stage/{area,area_active,area_layers}.cpp`. Static and tracked
+positions can use different layers. Preserve stage 3's fallthrough,
+stage 7's delayed stair changes, wrapping bit shifts and the overlapping
+5690 and 5700 edges of stage 30. `tenchu-assets/src/darkness/areas.rs`
+reads the stage 5 masks and stage 7 passage bounds at 0x4bbc98 and
+0x4be288 from the user executable. The signed -1 garden index addresses
+the last draw mask at 0x4bbc94. Compared 65,536 generated combinations
+of positions, layers, masks and activity flags with the recovered code,
+using in-range garden indices.
+
 ## Return from Darkness sight, surfaces and camera (2026-12-18)
 
 `tenchu-assets/src/darkness/collision.rs` reads the BOH offsets and

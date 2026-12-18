@@ -12,6 +12,7 @@ const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 pub struct Files<S> {
     disc: Disc<S>,
     stages: Vec<darkness::collision::StageData>,
+    pub regions: darkness::areas::Regions,
     entries: HashMap<String, Entry>,
     cache: HashMap<String, Vec<u8>>,
 }
@@ -63,6 +64,7 @@ impl<S: ReadAt> Files<S> {
         Ok(Self {
             disc,
             stages,
+            regions: darkness::areas::Regions::read(&exe)?,
             entries: HashMap::new(),
             cache: HashMap::new(),
         })

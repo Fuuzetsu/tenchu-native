@@ -26,6 +26,12 @@ impl Runtime {
                 Item::BloodDeathSize => {
                     "Scale each expanding patch of a death pool around its center. Existing pools update immediately."
                 }
+                Item::BloodWeapons => {
+                    "Follow the game's blood effects on player and enemy weapons. Wet blades shed drops during swings. Clear blood removes the coatings."
+                }
+                Item::WeaponBloodMetalOnly => {
+                    "Use only the blade material on weapons with separate blade and handle textures. Other weapons use the entire striking mesh."
+                }
                 Item::BloodRetain => {
                     "Keep Original or Original HD marks and pools after the Xbox game reuses their slots. The oldest stains go first when either limit is reached."
                 }
@@ -307,7 +313,8 @@ impl Runtime {
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodDeathSize
                 | BloodAmount | BloodPlayerDeath | BloodRetain | BloodConform
                 | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
-                | BloodyFootprints | CorpseSmears => None,
+                | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponBloodMetalOnly
+                | WeaponBloodCoverage | WeaponBloodFlow => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints

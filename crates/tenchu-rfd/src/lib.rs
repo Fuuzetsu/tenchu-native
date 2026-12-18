@@ -48,7 +48,7 @@ mod tools;
 mod weather;
 mod wind;
 pub use movie::Xmv;
-pub use tools::{Actor, EQUIPMENT, Foot, Loadout, Tweaks};
+pub use tools::{Actor, EQUIPMENT, Foot, Loadout, Tweaks, Weapon};
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;

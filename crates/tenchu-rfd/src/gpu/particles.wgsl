@@ -19,6 +19,10 @@ struct Particle {
         case 1u: { coverage = textureSampleLevel(image, image_sampler, p.uv, 0.).a; }
         case 2u: { coverage = closeup(p.uv, vec2f(1.), vec2f(textureDimensions(image)), 2u).a; }
         case 3u: { coverage = blood_mask(p.uv); }
+        case 5u: {
+            let mask = weapon_blood(p.uv, p.color.r, p.color.b);
+            return vec4f(weapon_color(p.color.b) * p.color.g, saturate(mask * p.color.a));
+        }
         default: {}
     }
     return vec4f(p.color.rgb, saturate(p.color.a * coverage));

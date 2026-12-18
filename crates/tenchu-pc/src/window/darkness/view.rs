@@ -181,7 +181,7 @@ impl Drawing {
             if let Some(matrix) = [primary, frame.second][half] {
                 environment
                     .blood
-                    .append(game, &g.blood, matrix, &mut vertices);
+                    .append(game, &g.blood, matrix, half, &mut vertices);
                 if replace_weather || baked {
                     vertices.extend(environment.weather.vertices(&g.weather, matrix, half));
                 }
@@ -484,6 +484,89 @@ mod tests {
                 .ok_or("No graphics adapter")?;
             Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_on_paired_blades_waits_for_the_stealth_kill_cue() -> Result<()> {
+        use tenchu_rfd::{
+            Pad,
+            campaign::{Hero, Mission},
+        };
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Ayame,
+                stage: 1,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
+        game.move_player(0, [x - 100., y, z])?;
+        let mut full = Settings::default();
+        full.graphics.blood.weapons = true;
+        full.graphics.blood.weapon_coverage = 200;
+        let mut metal = full.clone();
+        metal.graphics.blood.weapon_metal_only = true;
+        let mut both = weather::Environment::default();
+        let mut edges = weather::Environment::default();
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        for tick in 0..=175 {
+            let pad = Pad {
+                buttons: if tick % 20 == 4 { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            both.blood.advance(&game, &full.graphics.blood);
+            edges.blood.advance(&game, &metal.graphics.blood);
+            if !matches!(tick, 98 | 104 | 126 | 175) {
+                continue;
+            }
+            let before = *game.state();
+            let mut draw =
+                |name: &str, s: &Settings, env: &weather::Environment| -> Result<Vec<u8>> {
+                    gpu.draw(&game, &image, env, s, &Debug::default(), None)?;
+                    if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                        let file = PathBuf::from(dir).join(format!("rfd-weapon-{tick}-{name}.png"));
+                        crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                    }
+                    crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                };
+            let original = draw("original", &Settings::default(), &both)?;
+            let all = draw("full", &full, &both)?;
+            let blades = draw("metal", &metal, &edges)?;
+            let mut retro = full.clone();
+            retro.retro = true;
+            assert!(draw("retro", &retro, &both)? == original);
+            if tick == 98 {
+                assert!(original == all && all == blades);
+            } else if tick == 104 {
+                assert_eq!(game.weapons().iter().filter(|w| w.bleeding).count(), 2);
+                assert!(original != all && original != blades && all != blades);
+                // A wrong history texture scale enlarges the captured scene
+                // but leaves the coating at the unscaled coordinates.
+                let changed: Vec<_> = original
+                    .chunks_exact(4)
+                    .zip(blades.chunks_exact(4))
+                    .filter_map(|(a, b)| (a != b).then_some(a))
+                    .collect();
+                let silver = changed
+                    .iter()
+                    .filter(|p| p[2] > p[0] && p[2] > p[1] && p[2] > 25)
+                    .count();
+                assert!(silver * 2 > changed.len());
+            }
+            assert_eq!(*game.state(), before);
+        }
+        Ok(())
     }
 
     #[test]

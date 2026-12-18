@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness weapon coatings and capture scaling (2026-12-18)
+
+Weapon poses use the live actor and attachment fields in f01592ee
+`include/{stage,attached_body,lighting}.h`. The cue comes from
+`src/stage/{actor_attack,hit_effects,frame_effects,attachment_blood}.cpp`.
+Each hand uses its own transform. The Y conversion and blade material
+follow `src/model/{lighting,legacy_draw}.cpp`. The optional coating uses
+the user's submitted triangles, the shared T1 and T2 coverage, flow and
+shedding rules and the RFD stage surfaces. The Xbox positions keep their
+floating-point precision when converted from centimetres to millimetres.
+
+Screen capture dimensions follow `src/draw/screen_capture.cpp`,
+`src/system/frame_update.cpp` and `src/stage/{mission_run,scene_load}.cpp`.
+The wgpu copy fills the entire capture texture. Its sampler uses the
+logical dimensions set by the game. The 640×480 history texture retains
+its own coordinates.
+
 ## Return from Darkness poison attack and contact timing (2026-12-18)
 
 Rust replaces f01592ee `src/stage/{gero_action,item_contact}.cpp`.

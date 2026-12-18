@@ -4,6 +4,7 @@
 #include "model_render.h"
 #include "render.h"
 #include "screen.h"
+#include "screen_capture.h"
 
 // In the portable renderer each vertex program has a stable pipeline key.
 // Fixed-function formats are Xbox FVF numbers (all below 0x1000).
@@ -259,7 +260,12 @@ int BeginVisibilityTest() { return 0; }
 int EndVisibilityTest(unsigned) { return 0; }
 int GetVisibilityTestResult(unsigned, unsigned *samples, void *) { *samples = 1; return 0; }
 int Present(void *, void *, void *, void *) { return 0; }
-int SetBufferScale(float, float) { return 0; }
+int SetBufferScale(float width, float height) {
+    if (captureTexture)
+        request(HostBufferScale, ((Resource *)captureTexture)->id,
+                __builtin_bit_cast(unsigned, width), __builtin_bit_cast(unsigned, height));
+    return 0;
+}
 void SetFlickerFilter(unsigned) {}
 void SetSoftDisplayFilter(int) {}
 void configureD3dx(unsigned) {}

@@ -315,7 +315,7 @@ impl Renderer {
                     | (level << 3);
                 image.bind(device, &self.textures, sampler);
                 *binding = (id, sampler);
-                scale[i * 2..i * 2 + 2].copy_from_slice(&image.scale);
+                scale[i * 2..i * 2 + 2].copy_from_slice(&game.host.graphics.texel(id, image.scale));
             }
             self.batch.add(
                 draw,

@@ -6,7 +6,9 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+mod weapons;
 use tenchu_assets::{ReadAt, Result};
+pub use weapons::Weapon;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
@@ -147,6 +149,7 @@ pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     feet: Vec<Foot>,
+    weapons: Vec<Weapon>,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
@@ -195,10 +198,12 @@ impl Tools {
             op::Feet => {
                 for actor in ram.read::<[u32; 2]>(address)? {
                     Foot::collect(&mut self.feet, ram, actor, c)?;
+                    Weapon::collect(&mut self.weapons, ram, actor)?;
                 }
                 for actor in &self.actors {
+                    let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
+                    Weapon::collect(&mut self.weapons, ram, ptr)?;
                     if actor.health > 0. {
-                        let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
                         Foot::collect(&mut self.feet, ram, ptr, c)?;
                     }
                 }
@@ -208,6 +213,7 @@ impl Tools {
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
                 self.feet.clear();
+                self.weapons.clear();
                 let mut present = 0u128;
                 for record in data.chunks_exact(c as usize) {
                     let mut actor: Actor = bytemuck::pod_read_unaligned(record);
@@ -230,6 +236,10 @@ impl Tools {
 impl<S: ReadAt> Game<S> {
     pub fn sound_triggers(&self) -> impl Iterator<Item = crate::SoundTrigger> + '_ {
         self.host.ambience.triggers()
+    }
+
+    pub fn weapons(&self) -> &[Weapon] {
+        &self.host.tools.weapons
     }
 
     pub fn feet(&self) -> &[Foot] {

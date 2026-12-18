@@ -220,7 +220,7 @@ fn prepare_material(input: Fragment, front_facing: bool, translucent_pass: bool,
     if semi != translucent_pass { discard; }
     if depth_only { return empty; }
     if weapon_coat {
-        color = mix(vec3(0.31, 0.006, 0.012), vec3(0.43, 0.009, 0.018), v.color.z)
+        color = weapon_color(v.color.z)
             * (0.65 + 0.35 * dot(color, vec3(0.2126, 0.7152, 0.0722)));
     } else if !original_stain && (v.flags & (STAIN | SCENERY)) == STAIN {
         color = vec3(0.34, 0.012, 0.018) * (0.4 + 0.6 * dot(color, vec3(0.2126, 0.7152, 0.0722)));
@@ -323,7 +323,7 @@ fn shade(input: Fragment, front_facing: bool, translucent_pass: bool, depth_only
 
 fn alpha_color(v: Fragment, front_facing: bool, precomputed_weather: bool, use_bounds: bool) -> vec4<f32> {
     var opacity = v.opacity;
-    if (v.flags & (WEAPON_COAT | STAIN | FOLIAGE)) == (WEAPON_COAT | STAIN) { opacity = weapon_blood(v); }
+    if (v.flags & (WEAPON_COAT | STAIN | FOLIAGE)) == (WEAPON_COAT | STAIN) { opacity = weapon_blood(v.color.xy, v.opacity, v.color.z); }
     if original_hd_blood(v.flags) && (v.flags & TEXTURED) == 0u {
         opacity *= 1.0 - smoothstep(0.72, 0.92, dot(v.uv, v.uv));
     }

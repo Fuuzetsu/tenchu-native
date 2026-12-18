@@ -195,7 +195,7 @@ impl Atmosphere {
                     snow
                 };
                 Particle {
-                    material: Particle::WEATHER,
+                    material: Particle::SOFT,
                     clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
                     color: [0.035, 0.045, 0.065, v.opacity * strength * 0.55],
                     uv: [0.; 2],
@@ -204,7 +204,7 @@ impl Atmosphere {
         }
         let mesh = self.clouds[half].geometry(projection, 1., settings);
         particles.extend(mesh.vertices.into_iter().map(|v| Particle {
-            material: Particle::WEATHER,
+            material: Particle::SOFT,
             clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
             color: [v.color[0], v.color[1], v.color[2], v.opacity],
             uv: v.uv,

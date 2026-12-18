@@ -11,8 +11,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   size and the color of Modern pools and marks. Retain stains,
   set a fade time, or cap their count and memory use. Enable bloody
   footprints, smears, runoff and an earlier pool beneath a fallen player.
+  Stain weapons when the game signals a cut. Adjust coverage and flow
+  or limit the coating to metal on weapons with separate blade materials.
   Modern High and Ultra use the Modern styles. F8 restores the Xbox
   appearance.
+
+- RFD now uses the full frame for motion blur in missions. This fixes
+  the zoom during stealth kills and keeps weapon coatings aligned with
+  the blades.
 
 - **RFD → F1 → Weather** adds rain, snow, storms, blizzards and clear
   skies. Preview the buildup of snow or puddles while paused. Adjust

@@ -20,11 +20,13 @@ pub struct Particle {
 }
 
 impl Particle {
-    pub const WEATHER: u32 = 0;
+    pub const SOFT: u32 = 0;
     pub const BLOOD: u32 = 1;
     pub const BLOOD_HD: u32 = 2;
     pub const STAIN: u32 = 3;
     pub const SOLID: u32 = 4;
+    /// Color stores coverage, surface brightness, wetness and opacity.
+    pub const WEAPON: u32 = 5;
 }
 
 pub(super) struct Drawing<T = Vertex> {

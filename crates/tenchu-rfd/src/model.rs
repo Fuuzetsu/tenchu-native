@@ -57,7 +57,7 @@ const WORLD_READY: u16 = 1;
 const BLEND_COMPLETE: u32 = 8;
 const NO_MOTION: u32 = 1 << 31;
 
-fn flip_y(mut matrix: Matrix) -> Matrix {
+pub(crate) fn flip_y(mut matrix: Matrix) -> Matrix {
     for (i, j) in [(1, 0), (1, 2), (0, 1), (2, 1), (3, 1)] {
         matrix[i][j] *= -1.;
     }

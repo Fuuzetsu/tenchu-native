@@ -38,7 +38,16 @@ impl Blood {
         image: Image,
         vertices: &mut Vec<Vertex>,
     ) {
-        let camera = rotation(camera).transpose();
+        self.append_facing_drops(rotation(camera).transpose(), alpha, image, vertices)
+    }
+
+    pub(crate) fn append_facing_drops(
+        &self,
+        camera: Mat3,
+        alpha: f32,
+        image: Image,
+        vertices: &mut Vec<Vertex>,
+    ) {
         for drop in &self.drops {
             let style = match drop.kind {
                 DropKind::Wound => self.settings.drips,

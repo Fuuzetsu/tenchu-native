@@ -98,6 +98,12 @@ bool missionLoaded() {
     return mission->update == runMission && mission->phase >= 3 && mission->phase <= 7;
 }
 
+static_assert(__builtin_offsetof(Actor, attachment) == 0x36c);
+static_assert(__builtin_offsetof(ActorAttachment, owner) == 0x240);
+static_assert(__builtin_offsetof(ActorAttachment, secondary) == 0x250);
+static_assert(__builtin_offsetof(ModelLighting, transform) == 288);
+static_assert(__builtin_offsetof(ModelLighting, legacy) == 384);
+
 void inspectActors() {
     struct {
         unsigned short layout, state, flags, requests;

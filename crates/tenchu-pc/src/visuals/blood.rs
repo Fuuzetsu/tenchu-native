@@ -39,6 +39,8 @@ mod storage;
 mod trails;
 pub(crate) mod water;
 mod weapons;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use weapons::WeaponPose;
 mod wounds;
 use gush::Gush;
 use runoff::Runoff;

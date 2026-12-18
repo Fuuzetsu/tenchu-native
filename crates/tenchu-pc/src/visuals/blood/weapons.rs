@@ -4,6 +4,21 @@ use tenchu_core::{actor::State, effects::RumbleAction};
 
 const COATING_LIMIT: usize = 128;
 
+#[derive(Clone, Copy)]
+pub(crate) struct WeaponPose {
+    pub rotation: Mat3,
+    pub translation: Vec3,
+}
+
+impl From<Matrix> for WeaponPose {
+    fn from(matrix: Matrix) -> Self {
+        Self {
+            rotation: rotation(matrix),
+            translation: translation(matrix),
+        }
+    }
+}
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Coating {
     vertices: Vec<Vertex>,
@@ -114,7 +129,7 @@ impl Weapons {
     fn contact(
         &mut self,
         key: Part,
-        matrix: Matrix,
+        matrix: impl Into<WeaponPose>,
         tick: u64,
         settings: &settings::Blood,
         geometry: impl FnOnce() -> Vec<Vertex>,
@@ -186,10 +201,11 @@ impl Weapons {
                     | render_mesh::ALPHA
                     | render_mesh::DOUBLE_SIDED;
             }
+            let pose = matrix.into();
             entry.insert(Coating {
                 vertices,
                 tip,
-                previous: rotation(matrix) * tip + translation(matrix),
+                previous: pose.rotation * tip + pose.translation,
                 flow: Vec3::ZERO,
                 previous_flow: Vec3::ZERO,
                 amount: 0.0,
@@ -207,7 +223,7 @@ impl Weapons {
         &mut self,
         tick: u64,
         live: &BTreeMap<Part, bool>,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
         drops: &mut Vec<Drop>,
         settings: &settings::Blood,
     ) {
@@ -218,8 +234,11 @@ impl Weapons {
             let Some(&matrix) = transforms.get(key) else {
                 return true;
             };
-            let r = rotation(matrix);
-            let position = r * c.tip + translation(matrix);
+            let WeaponPose {
+                rotation: r,
+                translation: offset,
+            } = matrix.into();
+            let position = r * c.tip + offset;
             let velocity = position - c.previous;
             c.previous = position;
             c.wet = (c.wet - 1.0 / 1800.0).max(0.0);
@@ -237,7 +256,7 @@ impl Weapons {
                 let position = if flow > 0.0 && !swing {
                     c.vertices
                         .iter()
-                        .map(|v| r * Vec3::from(v.position) + translation(matrix))
+                        .map(|v| r * Vec3::from(v.position) + offset)
                         .max_by(|a, b| a.y.total_cmp(&b.y))
                         .unwrap_or(position)
                 } else {
@@ -268,7 +287,7 @@ impl Weapons {
     pub fn append(
         &self,
         out: &mut Vec<Vertex>,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
         settings: &settings::Blood,
         alpha: f32,
     ) {
@@ -276,8 +295,10 @@ impl Weapons {
             let Some(&matrix) = transforms.get(key) else {
                 continue;
             };
-            let r = rotation(matrix);
-            let offset = translation(matrix);
+            let WeaponPose {
+                rotation: r,
+                translation: offset,
+            } = matrix.into();
             let flow = coating
                 .previous_flow
                 .lerp(coating.flow, alpha.clamp(0.0, 1.0));
@@ -319,7 +340,7 @@ impl Blood {
     pub(crate) fn coat_weapon(
         &mut self,
         key: Part,
-        matrix: Matrix,
+        matrix: impl Into<WeaponPose>,
         tick: u64,
         geometry: impl FnOnce() -> Vec<Vertex>,
     ) {
@@ -331,7 +352,7 @@ impl Blood {
         &mut self,
         tick: u64,
         live: &BTreeMap<Part, bool>,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
     ) {
         self.weapons
             .advance(tick, live, transforms, &mut self.drops, &self.settings);
@@ -340,7 +361,7 @@ impl Blood {
     pub(crate) fn append_weapon_blood(
         &self,
         vertices: &mut Vec<Vertex>,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
         alpha: f32,
     ) {
         self.weapons

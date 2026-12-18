@@ -1,3 +1,4 @@
+mod weapons;
 use super::{Game, weather};
 use crate::{
     render_mesh::{self, Vertex},
@@ -45,6 +46,7 @@ pub(super) struct Stains {
     contacts: weather::Contacts,
     settings: settings::Blood,
     blood: Blood,
+    weapons: weapons::Weapons,
     patches: Vec<BloodPatch>,
     seen: BTreeMap<u32, u16>,
     cleared: u32,
@@ -72,8 +74,9 @@ impl Stains {
 
     pub fn advance(&mut self, game: &Game, s: &settings::Blood) {
         let state = game.state();
+        let weapons = s.weapons && s.amount != 0;
         let enabled = matches!(state.mode, 3 | 5)
-            && (s.retained_ground() || s.custom_death(false) || s.custom_death(true));
+            && (weapons || s.retained_ground() || s.custom_death(false) || s.custom_death(true));
         if self.stage.is_some()
             && (!enabled || self.stage != Some(state.stage) || state.unpaused < self.time)
         {
@@ -90,6 +93,9 @@ impl Stains {
         if self.seen.is_empty()
             && self.patches.is_empty()
             && self.contacts.empty()
+            && self.blood.weapon_parts().next().is_none()
+            && !self.blood.has_drops()
+            && !(weapons && game.weapons().iter().any(|w| w.bleeding))
             && state.players[..count].iter().all(|p| p.health > 0.)
         {
             self.settings = *s;
@@ -140,6 +146,12 @@ impl Stains {
                     Some(corners[0].distance(corners[1]) * 0.5),
                 );
             }
+        }
+        if weapons {
+            self.weapons
+                .advance(game, &mut self.blood, tick, &self.contacts.surfaces);
+        } else {
+            self.weapons = weapons::Weapons::default();
         }
         self.players(game, tick, pools_changed);
         if s.footprints || s.smears {
@@ -226,7 +238,14 @@ impl Stains {
         }
     }
 
-    pub fn append(&self, game: &Game, s: &settings::Blood, view: Mat4, out: &mut Vec<Particle>) {
+    pub fn append(
+        &self,
+        game: &Game,
+        s: &settings::Blood,
+        view: Mat4,
+        half: usize,
+        out: &mut Vec<Particle>,
+    ) {
         if !self.active(s) {
             return;
         }
@@ -245,6 +264,18 @@ impl Stains {
                 {
                     continue;
                 }
+                let flags = face[0].flags;
+                if flags & render_mesh::WEAPON_COAT != 0 {
+                    for (v, clip) in face.iter().zip(clips) {
+                        out.push(Particle {
+                            clip: clip.to_array(),
+                            color: [v.opacity, 1., v.color[2], gpu.amount],
+                            uv: [v.color[0], v.color[1]],
+                            material: Particle::WEAPON,
+                        });
+                    }
+                    continue;
+                }
                 let textured = face[0].flags & render_mesh::TEXTURED != 0;
                 let atlas = textured.then(|| game.blood_uv(face[0].page as u8));
                 for (v, clip) in face.iter().zip(clips) {
@@ -259,6 +290,13 @@ impl Stains {
                             Particle::BLOOD
                         };
                         (texture, uv, [64. / 255., 0., 0.])
+                    } else if flags & render_mesh::STAIN == 0 {
+                        let style = if flags & render_mesh::SOFT != 0 {
+                            Particle::SOFT
+                        } else {
+                            Particle::SOLID
+                        };
+                        (style, v.uv, v.color)
                     } else if v.flags & render_mesh::SOFT != 0 {
                         (Particle::STAIN, [v.color[0], v.color[1]], gpu.pigment)
                     } else {
@@ -278,5 +316,11 @@ impl Stains {
         }
         append(&self.blood.pool_geometry().vertices);
         append(&self.blood.temporary_ground_geometry().vertices);
+        if s.weapons {
+            let mut weapons = Vec::new();
+            self.weapons
+                .append(&self.blood, projection, half, &mut weapons);
+            append(&weapons);
+        }
     }
 }

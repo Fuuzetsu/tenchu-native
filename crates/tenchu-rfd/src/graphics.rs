@@ -165,6 +165,7 @@ pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     retired: Vec<u32>,
+    capture: Option<(u32, [f32; 2])>,
     pub(crate) effects: Effects,
 }
 
@@ -176,6 +177,17 @@ impl Graphics {
         self.frame.sky_start = None;
         for id in self.retired.drain(..) {
             self.textures.remove(&id);
+        }
+    }
+
+    // The Xbox downsizes the back buffer within its 1280x480 capture
+    // texture. Our copy covers the entire target at the selected resolution.
+    // Only that texture needs the reduced coordinate range.
+    #[cfg(feature = "gpu")]
+    pub(crate) fn texel(&self, id: u32, scale: [f32; 2]) -> [f32; 2] {
+        match self.capture {
+            Some((texture, [x, y])) if texture == id => [scale[0] / x, scale[1] / y],
+            _ => scale,
         }
     }
 
@@ -249,6 +261,9 @@ impl Graphics {
                 color: c,
                 depth: f32::from_bits(d),
             }),
+            op::BufferScale => {
+                self.capture = Some((a, [f32::from_bits(b), f32::from_bits(c)]));
+            }
             op::CopyTarget => self.frame.commands.push(Command::Copy {
                 source: a,
                 target: b,

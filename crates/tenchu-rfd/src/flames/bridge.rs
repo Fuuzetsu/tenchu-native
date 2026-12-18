@@ -101,7 +101,7 @@ impl Flames {
                     }
                 }
                 if c != 0 {
-                    let wind = (frame.wind != 0).then(|| point(frame.wind)).transpose()?;
+                    let wind = frame.wind(ram)?;
                     task.tick(positions, wind, rng);
                 }
                 let mut views = vec![frame.view(ram, 0)?];

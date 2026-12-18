@@ -14,6 +14,7 @@ pub mod music;
 pub mod rain;
 pub mod scene;
 pub mod sky;
+pub mod snow;
 pub mod sounds;
 pub mod stages;
 pub mod terrain;

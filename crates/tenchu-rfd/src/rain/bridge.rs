@@ -121,11 +121,7 @@ impl Storms {
                     return Ok(0);
                 }
                 let frames = if advance {
-                    let wind = if frame.wind != 0 {
-                        Some(Vec3::from_array(ram.read(frame.wind)?))
-                    } else {
-                        None
-                    };
+                    let wind = frame.wind(ram)?;
                     storm.tick(wind, |p| terrain.height(p, false).0, rng)
                 } else {
                     [0; 2]

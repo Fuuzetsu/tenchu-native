@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness snow, mist and haze (2026-12-18)
+
+`tenchu-assets/src/darkness/snow.rs` reads snow shelters and track corners
+from the verified user executable at the addresses in f01592ee
+`config/symbols.txt`. In `tenchu-rfd/src/weather` the snow and cloud layers
+follow `src/stage/{player_snow,snowfall,snowfall_draw,stage_mist,stage_mist_draw,haze,pool_steam}.cpp`.
+The point list accounts for the packet header before clipping each point.
+The stage 7 mist uses the collision hit height where the cemetery uses 10.
+The bridge retains the last line hit index for subsequent collision calls.
+
+Footprints and powder follow `snow_tracks.cpp`, `effect_surface.cpp`,
+`snow.cpp`, `snow_motion.inl`, `snow_draw.inl` and
+`src/math/{orientation,rotation,matrix}.cpp`. Track spacing is six updates,
+with old slope normals surviving until the next print in the same slot.
+The narrow and wide spray, fine particles and dust matched 512 isolated
+sequences of 46 updates. The private disc fixtures matched 3,600 ticks of
+Bamboo Forest and Tenrai Fortress, and 3,420 ticks of Cemetery and Amagai
+Castle. The compared data includes actor state, PCM, random seed and
+world effects including point lists on the snow runs.
+
 ## Return from Darkness rain (2026-12-18)
 
 `tenchu-rfd/src/rain.rs` and `rain/{bridge,draw,model}.rs` follow f01592ee

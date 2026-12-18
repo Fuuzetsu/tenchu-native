@@ -2,6 +2,7 @@
 mod bridge;
 mod draw;
 mod model;
+use crate::weather::scatter;
 use crate::{math::wrap, random::Random, terrain::normalize};
 pub(crate) use bridge::Storms;
 use glam::Vec3;
@@ -95,13 +96,6 @@ struct Storm {
     started: bool,
     rings: [Splash; 16],
     spray: [Splash; 24],
-}
-
-fn scatter(center: Vec3, width: f32, rng: &mut Random) -> Vec3 {
-    let mut p = center;
-    p.x += (rng.unit() - 0.5) * width;
-    p.z += (rng.unit() - 0.5) * width;
-    p
 }
 
 impl Storm {

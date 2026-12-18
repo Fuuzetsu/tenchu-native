@@ -52,6 +52,7 @@ pub(crate) struct View {
     callbacks: [u32; 3],
     overlay: [u32; 2],
     fan: u32,
+    points: u32,
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -71,6 +72,7 @@ impl View {
             callbacks,
             overlay: [0; 2],
             fan: 0,
+            points: 0,
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,
@@ -270,10 +272,37 @@ impl View {
         self.words[start] = (self.words.len() - start) as u32;
     }
 
-    fn header(&mut self, depth: f32, callback: u32, texture: Option<u32>, world: Matrix) -> usize {
+    fn begin(&mut self, callback: u32, depth: f32) -> usize {
         let start = self.words.len();
         self.offsets.push(self.length + start as u32);
         self.words.extend([0, callback, depth.to_bits()]);
+        start
+    }
+
+    pub fn points(&mut self, points: impl Iterator<Item = (Vec3, u32)>) {
+        let start = self.begin(self.points, 0.);
+        self.words.extend([0x42, 16]);
+        self.words.extend(
+            crate::math::IDENTITY
+                .into_iter()
+                .flatten()
+                .map(f32::to_bits),
+        );
+        let mut count = 0;
+        for (p, color) in points {
+            if self.test_point([p.x, -p.y, p.z, 1.]).1 {
+                continue;
+            }
+            self.words
+                .extend([p.x.to_bits(), (-p.y).to_bits(), p.z.to_bits(), color]);
+            count += 1;
+        }
+        self.words.push(count);
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
+    fn header(&mut self, depth: f32, callback: u32, texture: Option<u32>, world: Matrix) -> usize {
+        let start = self.begin(callback, depth);
         self.words.extend(texture);
         self.words.extend([0x142, 24]);
         self.words

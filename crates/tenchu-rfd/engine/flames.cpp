@@ -100,7 +100,8 @@ EffectFrame::EffectFrame()
       capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)),
       overlay{EFFECT_ADDRESS(drawOverlayQuad), EFFECT_ADDRESS(subtractOverlayQuad)},
       cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera},
-      fan(EFFECT_ADDRESS((drawTextureMesh<TriangleFan, BlendOne>))) {}
+      fan(EFFECT_ADDRESS((drawTextureMesh<TriangleFan, BlendOne>))),
+      points(EFFECT_ADDRESS((drawSolidList<PointList, BlendOne>))) {}
 
 static void submit(Task *task, bool update, Vec4 **eyes = nullptr) {
     EffectFrame frame;

@@ -41,6 +41,7 @@ mod sky;
 mod tasks;
 mod terrain;
 mod tools;
+mod weather;
 mod wind;
 pub use movie::Xmv;
 pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};

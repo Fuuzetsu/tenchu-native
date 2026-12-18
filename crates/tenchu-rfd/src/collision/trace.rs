@@ -208,6 +208,33 @@ impl super::Stage {
 }
 
 impl super::Stage {
+    pub(crate) fn mist_height(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        p: Vec3,
+        castle: bool,
+    ) -> (f32, Option<u32>) {
+        let query = Trace {
+            origin: p,
+            delta: Vec3::new(0., if castle { 0. - p.y } else { -p.y }, 0.),
+            mask: 0x20000,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            radius: 1.,
+            capacity: 0,
+        };
+        let hits = self.scene.trace(&query, &mut self.projection_w);
+        let y = if hits.count == 0 {
+            terrain.height(p, false).0
+        } else if !castle {
+            10.
+        } else {
+            hits.line.map_or(0., |h| h.point[1])
+        };
+        (y, hits.line.map(|h| h.index as u32))
+    }
+
     pub(crate) fn model_floor(
         &mut self,
         terrain: &crate::terrain::Terrain,

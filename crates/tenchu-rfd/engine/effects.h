@@ -11,5 +11,5 @@ struct EffectFrame {
     unsigned *offsets, *length, *countByView;
     unsigned additive, alpha, capture, transformed;
     unsigned overlay[2], cameras[2];
-    unsigned fan;
+    unsigned fan, points;
 };

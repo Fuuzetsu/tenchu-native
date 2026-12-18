@@ -48,6 +48,14 @@ impl Terrain {
         Cell::new(map, point, indices(map, point))
     }
 
+    pub(crate) fn normal_at(&self, p: Vec3) -> Vec3 {
+        let Some(cell) = self.cell(p) else {
+            return Vec3::ZERO;
+        };
+        let [a, b, c, _] = cell.corners();
+        normalize((b - a).cross(c - a))
+    }
+
     pub(crate) fn height(&self, point: Vec3, material: bool) -> (f32, Option<u8>) {
         let Some(map) = self.map(point) else {
             return (if material { 100.0 } else { 1.0 }, None);

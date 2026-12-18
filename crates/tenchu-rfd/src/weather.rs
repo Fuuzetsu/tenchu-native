@@ -1,0 +1,50 @@
+//! Local weather layers and the Bamboo Forest's snow on the ground.
+mod bridge;
+mod cloud;
+mod kick;
+mod snow;
+mod tracks;
+
+use crate::{
+    collision::Stage,
+    effects::{Material, Vertex, View},
+    random::Random,
+    terrain::{Terrain, normalize},
+};
+use glam::Vec3;
+use std::collections::HashMap;
+use tenchu_assets::{Result, darkness::snow::Snow};
+
+pub(crate) struct World<'a> {
+    pub terrain: &'a Terrain,
+    pub collision: &'a mut Stage,
+    pub tables: &'a Snow,
+    pub rng: &'a mut Random,
+}
+
+#[derive(Default)]
+pub(crate) struct Weather {
+    tasks: HashMap<u32, Layer>,
+    previous: tracks::Pose,
+}
+
+enum Layer {
+    Mist(Vec3, Box<[cloud::Vapor; 48]>),
+    Haze(Vec3, Box<[cloud::Vapor; 32]>),
+    Snow(Vec3, Box<snow::Snowfall>),
+    Tracks(Box<tracks::Tracks>),
+    Steam(Box<[cloud::Vapor; 200]>),
+    Spray(kick::Spray),
+    Dust(kick::Dust),
+}
+
+pub(crate) fn scatter(center: Vec3, width: f32, rng: &mut Random) -> Vec3 {
+    let mut p = center;
+    p.x += (rng.unit() - 0.5) * width;
+    p.z += (rng.unit() - 0.5) * width;
+    p
+}
+
+pub(crate) fn snow_region(tables: &Snow, p: Vec3) -> u32 {
+    snow::region(tables, p)
+}

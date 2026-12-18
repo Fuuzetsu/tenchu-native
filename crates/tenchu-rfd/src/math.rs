@@ -65,10 +65,19 @@ pub(crate) fn multiply(a: Matrix, b: Matrix) -> Matrix {
     a.map(|row| transform(&b, row))
 }
 
+pub(crate) fn rotation_x(angle: f32) -> Matrix {
+    let (s, c) = (angle.sin(), angle.cos());
+    [IDENTITY[0], [0., c, s, 0.], [0., -s, c, 0.], IDENTITY[3]]
+}
+
+pub(crate) fn rotation_z(angle: f32) -> Matrix {
+    let (s, c) = (angle.sin(), angle.cos());
+    [[c, s, 0., 0.], [-s, c, 0., 0.], IDENTITY[2], IDENTITY[3]]
+}
+
 pub(crate) fn rotation(angles: glam::Vec3) -> Matrix {
-    let (s, c) = (angles.x.sin(), angles.x.cos());
-    let pitch = [IDENTITY[0], [0., c, s, 0.], [0., -s, c, 0.], IDENTITY[3]];
-    let (s, c) = (angles.z.sin(), angles.z.cos());
-    let roll = [[c, s, 0., 0.], [-s, c, 0., 0.], IDENTITY[2], IDENTITY[3]];
-    multiply(multiply(roll, pitch), rotation_y(angles.y))
+    multiply(
+        multiply(rotation_z(angles.z), rotation_x(angles.x)),
+        rotation_y(angles.y),
+    )
 }

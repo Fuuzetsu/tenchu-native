@@ -10,7 +10,7 @@ use tenchu_assets::{Result, darkness::lighting::flares::Flares};
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Frame {
-    pub wind: u32,
+    wind: u32,
     pub split: u32,
     online: u32,
     capture: [f32; 2],
@@ -25,9 +25,16 @@ pub(crate) struct Frame {
     overlay: [u32; 2],
     cameras: [u32; 2],
     fan: u32,
+    points: u32,
 }
 
 impl Frame {
+    pub fn wind(&self, ram: &Memory<'_>) -> Result<Option<Vec3>> {
+        (self.wind != 0)
+            .then(|| ram.read(self.wind).map(Vec3::from_array))
+            .transpose()
+    }
+
     pub fn camera(&self, ram: &Memory<'_>, half: usize) -> Result<Camera> {
         let addr = self.cameras[half];
         Ok(Camera {
@@ -74,6 +81,7 @@ impl Frame {
         view.split = self.split != 0;
         view.overlay = self.overlay;
         view.fan = self.fan;
+        view.points = self.points;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;

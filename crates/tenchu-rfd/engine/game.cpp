@@ -145,6 +145,7 @@ void tick() {
 
 const State *inspect() {
     static State state;
+    const int taskCount = (int)request(HostTaskCount);
     state = {
         frameTimers[TotalFrames], frameTimers[MissionFrames], frameTimers[UnpausedFrames],
         gameMode, previousGameMode, currentStage, gameFlags, ::missionFlags,

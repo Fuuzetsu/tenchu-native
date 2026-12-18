@@ -83,6 +83,8 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     areas: crate::areas::Areas,
+    pool: crate::pool::Pool,
+    tasks: crate::tasks::Tasks,
     events: crate::events::Director,
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
@@ -112,6 +114,8 @@ impl<S: ReadAt> Host<S> {
         Ok(Self {
             input: Default::default(),
             areas: Default::default(),
+            pool: Default::default(),
+            tasks: Default::default(),
             events: Default::default(),
             files: Files::open(disc)?,
             collision: Default::default(),
@@ -140,6 +144,10 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::InitTasks..=op::GameplaySuspended => {
+                return self.tasks.request(ram, &mut self.pool, op, args);
+            }
+            op::InitPool..=op::PoolResize => return self.pool.request(ram, op, args),
             op::RaisedAreas..=op::AlternateLight => {
                 return self
                     .views

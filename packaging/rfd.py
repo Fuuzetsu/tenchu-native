@@ -90,6 +90,8 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
+           ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
 for unit in ("model/lighting", "model/render_actor"):
     instrument(unit, ("&ambientColors[model->ambientIndex]", "nativeAmbient(model->ambientIndex)"))
 instrument("title/character_lights",
@@ -332,6 +334,9 @@ excluded = {
     "system/font_startup.cpp",
     "system/main.cpp",
     # Ported to tenchu-rfd/src/input, including the shared title pad.
+    "system/block_pool.cpp",
+    "system/task.cpp",
+    "system/empty_task.cpp",
     "system/input.cpp",
     "system/poll_input.cpp",
     "system/shared_input.cpp",

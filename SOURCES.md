@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness task order and resource blocks (2026-12-18)
+
+`tenchu-rfd/src/pool.rs`, `tasks.rs` and `tasks/bridge.rs` follow
+f01592ee `src/system/block_pool.cpp`, `task.cpp`, `empty_task.cpp` and
+`initialize.cpp`. Rust maintains the ordered list, cursor, suspension
+rules, bitmap and allocation slots. The temporary callback adapter
+shares the original data buffer and task headers with remaining code.
+The list links remain visible to the title and tutorial inspectors.
+
+Compared 65,536 allocation operations including resize failures, and
+32,768 scheduler passes including callbacks that insert work and
+change suspension. The original and port produced the same task
+and block histories over 14,938 ticks in seven disc-backed fixtures.
+
 ## Return from Darkness flame placements and contacts (2026-12-18)
 
 `tenchu-assets/src/darkness/lighting/rooms.rs` reads the 51 placement

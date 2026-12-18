@@ -127,6 +127,10 @@ revival = Path("src/stage/revival_action.cpp").read_text()
 instrument("stage/revival_action",
            (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
 
+# Keep startDefeatShot with the camera task for now.
+position = Path("src/stage/position.cpp").read_text()
+instrument("stage/position", (position[position.index("void moveActor("):], ""))
+
 # The warp action still clips its step through both actor wall resolvers.
 probes = Path("src/stage/wall_probes.cpp").read_text()
 instrument("stage/wall_probes",
@@ -481,6 +485,7 @@ excluded = {
     "stage/backward.cpp",
     "stage/bounds.cpp",
     "stage/box_queries.cpp",
+    "stage/revolving_walls.cpp",
     "stage/wall_alignment.cpp",
     "stage/wall_follow.cpp",
     "stage/wall_cling.cpp",

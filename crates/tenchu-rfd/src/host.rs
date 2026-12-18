@@ -547,6 +547,30 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::PlaceActor => {
+                let position = ram.read(b)?;
+                crate::actors::position::place(ram, a, position)?;
+            }
+            op::PositionPair => {
+                let point = self
+                    .files
+                    .regions
+                    .pairs
+                    .get(b as usize)
+                    .and_then(|pair| pair.get(c as usize))
+                    .ok_or("Invalid RFD paired start")?;
+                crate::actors::position::pair(ram, a, *point)?;
+            }
+            op::RevolvingZone..=op::ReleaseRevolving => {
+                return crate::revolving::request(
+                    ram,
+                    &self.files.regions,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    op,
+                    args,
+                );
+            }
             op::StartCascade => {
                 return self.cascades.start(
                     ram,

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness revolving walls and paired starts (2026-12-19)
+
+Ported the wall task in f01592ee `src/stage/revolving_walls.cpp` and
+the relocation and spawn routines in `src/stage/position.cpp`. Used
+`include/stage_scenery.h`, `src/math/rotation.cpp` and `transform.cpp`
+for the task layout and pivot calculation. A zero-angle turn still
+translates the player and both animation anchors. The wall waits for
+the blend signal, holds for 30 ticks and rotates for 60 before waiting
+for the camera. Confirmed ten sets of zone, camera and model records
+and five pairs of starts against the disc using `config/symbols.txt`.
+The model, camera and sound callbacks still use the reference engine.
+
 ## Return from Darkness cover controls (2026-12-19)
 
 Ported f01592ee `src/stage/wall_action.cpp` and `wall_views.cpp`.

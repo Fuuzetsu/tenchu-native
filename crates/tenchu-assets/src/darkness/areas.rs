@@ -2,7 +2,18 @@
 use super::{data_offset, events::Bounds, float};
 use crate::{Result, u32_le};
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RevolvingWall {
+    pub zone: Bounds,
+    pub camera: u32,
+    pub file: u32,
+    pub offset: u32,
+    pub position: [f32; 4],
+}
+
 pub struct Regions {
+    pub revolving: [RevolvingWall; 10],
+    pub pairs: [[[f32; 4]; 2]; 5],
     pub alignment: [Vec<Bounds>; 30],
     pub garden: [u32; 19],
     pub passages: [[f32; 6]; 2],
@@ -44,7 +55,26 @@ impl Regions {
                 alignment[stage].push(Bounds::read(executable, start + 24 * i)?);
             }
         }
+        let mut revolving = [RevolvingWall::default(); 10];
+        for (i, wall) in revolving.iter_mut().enumerate() {
+            let zone = 0x4bdad8 + 28 * i as u32;
+            wall.zone = Bounds::read(executable, zone)?;
+            wall.camera = u32_le(executable, data_offset(zone + 24)?)?;
+            wall.file = u32_le(executable, data_offset(0x4bdbf0)? + i * 4)?;
+            let record = data_offset(0x4bdc18)? + 20 * i;
+            wall.offset = u32_le(executable, record)?;
+            for (axis, word) in wall.position.iter_mut().enumerate() {
+                *word = float(executable, record + 4 + axis * 4)?;
+            }
+        }
+        let mut pairs = [[[0.; 4]; 2]; 5];
+        let starts = data_offset(0x4d97b0)?;
+        for (i, value) in pairs.iter_mut().flatten().flatten().enumerate() {
+            *value = float(executable, starts + 4 * i)?;
+        }
         Ok(Self {
+            revolving,
+            pairs,
             alignment,
             garden,
             passages,

@@ -3,7 +3,7 @@ use super::{
     step::Step,
 };
 use crate::{
-    effects::Frame,
+    effects::{Frame, joint},
     host::{Memory, op},
     pool::Pool,
     random::Random,
@@ -24,11 +24,6 @@ enum Trail {
     Emitter(Emitter),
     Spray(Spray),
     Step(Step),
-}
-
-fn joint(ram: &Memory<'_>, model: u32, index: u32) -> Result<Vec3> {
-    let poses = ram.read::<u32>(model + 40)?;
-    Ok(Vec3::from_array(ram.read(poses + 208 * index + 192)?))
 }
 
 impl Trails {

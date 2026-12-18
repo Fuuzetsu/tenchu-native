@@ -99,7 +99,8 @@ EffectFrame::EffectFrame()
       alpha(EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>)),
       capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)),
       overlay{EFFECT_ADDRESS(drawOverlayQuad), EFFECT_ADDRESS(subtractOverlayQuad)},
-      cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera} {}
+      cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera},
+      fan(EFFECT_ADDRESS((drawTextureMesh<TriangleFan, BlendOne>))) {}
 
 static void submit(Task *task, bool update, Vec4 **eyes = nullptr) {
     EffectFrame frame;

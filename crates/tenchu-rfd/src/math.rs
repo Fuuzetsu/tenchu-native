@@ -48,3 +48,27 @@ pub(crate) fn inverse(m: &Matrix) -> Option<Matrix> {
     }
     Some(adj)
 }
+
+pub(crate) const IDENTITY: Matrix = [
+    [1., 0., 0., 0.],
+    [0., 1., 0., 0.],
+    [0., 0., 1., 0.],
+    [0., 0., 0., 1.],
+];
+
+pub(crate) fn rotation_y(angle: f32) -> Matrix {
+    let (s, c) = (angle.sin(), angle.cos());
+    [[c, 0., -s, 0.], IDENTITY[1], [s, 0., c, 0.], IDENTITY[3]]
+}
+
+pub(crate) fn multiply(a: Matrix, b: Matrix) -> Matrix {
+    a.map(|row| transform(&b, row))
+}
+
+pub(crate) fn rotation(angles: glam::Vec3) -> Matrix {
+    let (s, c) = (angles.x.sin(), angles.x.cos());
+    let pitch = [IDENTITY[0], [0., c, s, 0.], [0., -s, c, 0.], IDENTITY[3]];
+    let (s, c) = (angles.z.sin(), angles.z.cos());
+    let roll = [[c, s, 0., 0.], [-s, c, 0., 0.], IDENTITY[2], IDENTITY[3]];
+    multiply(multiply(roll, pitch), rotation_y(angles.y))
+}

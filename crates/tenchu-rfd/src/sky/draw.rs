@@ -2,7 +2,7 @@ use super::{Sky, mesh::argb};
 use crate::{
     Command, Device, Draw, Frame,
     effects::Point,
-    math::{Matrix, inverse, transform, wrap},
+    math::{IDENTITY, Matrix, inverse, rotation_y, transform, wrap},
 };
 use bytemuck::{Pod, Zeroable};
 use std::f32::consts::{PI, TAU};
@@ -39,11 +39,6 @@ struct Tile {
     position: [f32; 4],
     color: u32,
     uv: [f32; 2],
-}
-
-fn rotation_y(angle: f32) -> Matrix {
-    let (s, c) = (angle.sin(), angle.cos());
-    [[c, 0., -s, 0.], IDENTITY[1], [s, 0., c, 0.], IDENTITY[3]]
 }
 
 impl View {
@@ -100,13 +95,6 @@ const CCW: u32 = 0x901;
 const GOURAUD: u32 = 0x1d01;
 const STRIP: u32 = 6;
 const QUADS: u32 = 8;
-const IDENTITY: Matrix = [
-    [1., 0., 0., 0.],
-    [0., 1., 0., 0.],
-    [0., 0., 1., 0.],
-    [0., 0., 0., 1.],
-];
-
 struct Pass<'a> {
     view: View,
     device: &'a mut Device,

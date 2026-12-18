@@ -1,7 +1,7 @@
 //! World-space cards for the shared, depth-sorted effect queue.
 mod bridge;
 pub(crate) mod flare;
-pub(crate) use bridge::Frame;
+pub(crate) use bridge::{Frame, joint};
 
 use crate::{
     math::{Matrix, inverse, transform},
@@ -51,6 +51,7 @@ pub(crate) struct View {
     world: Matrix,
     callbacks: [u32; 3],
     overlay: [u32; 2],
+    fan: u32,
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -69,6 +70,7 @@ impl View {
             world: inverse(&camera).unwrap_or_default(),
             callbacks,
             overlay: [0; 2],
+            fan: 0,
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,
@@ -234,7 +236,28 @@ impl View {
         );
     }
 
-    fn enqueue(&mut self, depth: f32, material: Material, world: Matrix, points: [Point; 4]) {
+    pub fn facing(&self, p: Vec3) -> Matrix {
+        let mut world = self.world;
+        world[3][..3].copy_from_slice(&[p.x, -p.y, p.z]);
+        world
+    }
+
+    pub fn fan(
+        &mut self,
+        depth: f32,
+        texture: u32,
+        world: Matrix,
+        center: Point,
+        [a, b, c, d]: [Point; 4],
+    ) {
+        let start = self.header(depth, self.fan, Some(texture), world);
+        self.words
+            .extend_from_slice(bytemuck::cast_slice(&[center, a, b, d, c, a]));
+        self.words.push(6);
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
+    pub fn enqueue(&mut self, depth: f32, material: Material, world: Matrix, points: [Point; 4]) {
         let (callback, texture) = match material {
             Material::Add(t) => (self.callbacks[0], Some(t)),
             Material::Alpha(t) => (self.callbacks[1], Some(t)),
@@ -242,6 +265,12 @@ impl View {
             Material::Capture => (self.callbacks[2], None),
         };
 
+        let start = self.header(depth, callback, texture, world);
+        self.words.extend_from_slice(bytemuck::cast_slice(&points));
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
+    fn header(&mut self, depth: f32, callback: u32, texture: Option<u32>, world: Matrix) -> usize {
         let start = self.words.len();
         self.offsets.push(self.length + start as u32);
         self.words.extend([0, callback, depth.to_bits()]);
@@ -249,8 +278,7 @@ impl View {
         self.words.extend([0x142, 24]);
         self.words
             .extend(world.iter().flatten().map(|v| v.to_bits()));
-        self.words.extend_from_slice(bytemuck::cast_slice(&points));
-        self.words[start] = (self.words.len() - start) as u32;
+        start
     }
 }
 

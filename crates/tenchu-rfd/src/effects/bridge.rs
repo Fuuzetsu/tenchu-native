@@ -24,6 +24,7 @@ pub(crate) struct Frame {
     pub transformed: u32,
     overlay: [u32; 2],
     cameras: [u32; 2],
+    fan: u32,
 }
 
 impl Frame {
@@ -72,6 +73,7 @@ impl Frame {
         );
         view.split = self.split != 0;
         view.overlay = self.overlay;
+        view.fan = self.fan;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;
@@ -102,4 +104,9 @@ impl Frame {
             bytes_of(&(view.count + view.offsets.len() as u32)),
         )
     }
+}
+
+pub(crate) fn joint(ram: &Memory<'_>, model: u32, index: u32) -> Result<Vec3> {
+    let poses = ram.read::<u32>(model + 40)?;
+    Ok(Vec3::from_array(ram.read(poses + 208 * index + 192)?))
 }

@@ -33,6 +33,7 @@ mod math;
 mod menu;
 mod movie;
 mod pool;
+mod rain;
 mod random;
 mod results;
 mod river;

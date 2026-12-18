@@ -110,6 +110,7 @@ pub struct Host<S> {
     actors: crate::actors::Actors,
     animals: crate::animals::Animals,
     sky: crate::sky::Sky,
+    rain: crate::rain::Storms,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
@@ -145,6 +146,7 @@ impl<S: ReadAt> Host<S> {
             actors: Default::default(),
             animals: Default::default(),
             sky: Default::default(),
+            rain: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
@@ -203,6 +205,25 @@ impl<S: ReadAt> Host<S> {
                     ram.write(c, bytemuck::bytes_of(&index))?;
                 }
                 return Ok(y.to_bits());
+            }
+            op::WeatherRegion => {
+                return Ok(crate::rain::region(
+                    a as i32,
+                    b as i32,
+                    glam::Vec3::from_array(ram.read(c)?),
+                ) as u32);
+            }
+            op::StartRain => return self.rain.start(ram, &mut self.pool, &mut self.tasks, args),
+            op::EndRain => self.rain.stop(),
+            op::DrawRain => {
+                return self.rain.run(
+                    ram,
+                    &mut self.pool,
+                    &self.terrain,
+                    &self.files.rain,
+                    &mut self.rng,
+                    args,
+                );
             }
             op::StartSky..=op::UpdateMoon => {
                 return self.sky.request(

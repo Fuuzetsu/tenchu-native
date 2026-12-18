@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness rain (2026-12-18)
+
+`tenchu-rfd/src/rain.rs` and `rain/{bridge,draw,model}.rs` follow f01592ee
+`src/stage/{weather_region,rain,rain_particles,rain_draw,rain_splash,model_rain,model_rain_draw}.cpp`.
+`tenchu-assets/src/darkness/rain.rs` uses `config/symbols.txt`, `stage_rain.h`
+and `model_rain.h` to read leaf geometry, tile coordinates and bone pairs from
+the verified disc. The shared effect queue now includes additive triangle fans.
+The temporary callbacks in `engine/rain.cpp` pass stage and camera state.
+The model pose reader also serves prologue spray.
+
+The isolated Rust comparison matched 8,192 storm updates, including particle
+positions, angles, life flags, alpha, texture frames and the VC7.1 seed.
+The region and density comparisons matched 65,536 positions in each of
+stages 0 and 5. Five mission fixtures matched the preceding build over
+3,840 ticks of world effect draws, simulation snapshots, actor data, RNG
+and PCM including pause and resume. These fixtures use direct placement.
+
 ## Return from Darkness skies (2026-12-18)
 
 `tenchu-assets/src/darkness/sky.rs` follows f01592ee `config/symbols.txt`,

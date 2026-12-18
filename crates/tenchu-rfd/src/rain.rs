@@ -52,7 +52,7 @@ impl Area {
     }
 }
 
-fn covered(p: Vec3) -> bool {
+pub(crate) fn covered(p: Vec3) -> bool {
     p.x > 8400. && p.x < 9600. && p.z < -2600.
 }
 

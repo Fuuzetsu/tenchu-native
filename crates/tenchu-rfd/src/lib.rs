@@ -29,6 +29,7 @@ mod input;
 mod items;
 mod lighting;
 pub use lighting::PointLight;
+mod lightning;
 mod math;
 mod menu;
 mod movie;

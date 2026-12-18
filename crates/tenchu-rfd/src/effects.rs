@@ -1,6 +1,7 @@
 //! World-space cards for the shared, depth-sorted effect queue.
 mod bridge;
 pub(crate) mod flare;
+pub(crate) mod screen;
 pub(crate) use bridge::{Frame, joint};
 
 use crate::{
@@ -53,6 +54,8 @@ pub(crate) struct View {
     overlay: [u32; 2],
     fan: u32,
     points: u32,
+    lines: u32,
+    ortho: [u32; 2],
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -73,6 +76,8 @@ impl View {
             overlay: [0; 2],
             fan: 0,
             points: 0,
+            lines: 0,
+            ortho: [0; 2],
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,

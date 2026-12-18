@@ -1,12 +1,12 @@
 use super::*;
 use crate::{
-    effects::{Frame, joint},
+    effects::joint,
     host::Memory,
     pool::Pool,
     tasks::{Spec, Tasks},
     terrain::Terrain,
+    weather::Scene,
 };
-use bytemuck::{Pod, Zeroable};
 use std::collections::HashMap;
 use tenchu_assets::{Result, darkness::rain::Rain};
 
@@ -23,18 +23,6 @@ enum Task {
         buffer: u32,
         drops: Vec<model::Drop>,
     },
-}
-
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Scene {
-    frame: Frame,
-    stage: i32,
-    layout: i32,
-    mode: i32,
-    event: i32,
-    rendering: u32,
-    mission: u32,
 }
 
 impl Storms {
@@ -96,15 +84,15 @@ impl Storms {
         };
         let advance = flags & 1 != 0;
         let end = flags & 2 != 0;
+        let scene: Scene = ram.read(state)?;
         let Scene {
             frame,
             stage,
             layout,
             mode,
-            event,
             rendering,
-            mission,
-        } = ram.read(state)?;
+            ..
+        } = scene;
         let area = Area { stage, layout };
         let mut view = frame.view(ram, 0)?;
         match task {
@@ -117,7 +105,7 @@ impl Storms {
                     let camera = frame.camera(ram, 0)?;
                     storm.follow(camera.eye, camera.target);
                 }
-                if layout == 2 && mission & 1 != 0 && event == 4 {
+                if scene.hide_storm() {
                     return Ok(0);
                 }
                 let frames = if advance {

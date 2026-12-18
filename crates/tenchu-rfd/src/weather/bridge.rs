@@ -9,14 +9,22 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Scene {
-    frame: Frame,
-    stage: i32,
-    layout: i32,
+pub(crate) struct Scene {
+    pub frame: Frame,
+    pub stage: i32,
+    pub layout: i32,
+    pub mode: i32,
     event: i32,
+    pub rendering: u32,
     mission: u32,
     player: u32,
     index: u32,
+}
+
+impl Scene {
+    pub fn hide_storm(&self) -> bool {
+        self.layout == 2 && self.mission & 1 != 0 && self.event == 4
+    }
 }
 
 impl Weather {
@@ -125,6 +133,7 @@ impl Weather {
             mission,
             player,
             index,
+            ..
         } = ram.read(addr)?;
         let mut view = frame.view(ram, 0)?;
         let wind = frame.wind(ram)?;

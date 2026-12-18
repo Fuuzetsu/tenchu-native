@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness lightning and screen effects (2026-12-18)
+
+`tenchu-rfd/src/lightning.rs`, `lightning/{bridge,draw,izu}.rs` and
+`effects/screen.rs` follow f01592ee `include/thunder.h`,
+`src/stage/{thunder,lightning,izu_thunder}.cpp` and
+`src/draw/{screen_quad,effect_queue,effect_render}.cpp`. The scene bridge
+is shared with rain and snow. The offline audio path uses the two original
+stereo thunder cues. The folded backdrop symbol has no draw operation.
+
+Five private disc comparisons against ccbe92f4 matched across 6,240 ticks,
+including pauses, the two stage 0 heroes, stage 2, isolated Izu strikes and
+screen quads. Checks cover flash state, random seeds, actor state, PCM and
+the line, glow and quad draw packets.
+
 ## Return from Darkness snow, mist and haze (2026-12-18)
 
 `tenchu-assets/src/darkness/snow.rs` reads snow shelters and track corners
@@ -27,7 +41,7 @@ world effects including point lists on the snow runs.
 `tenchu-assets/src/darkness/rain.rs` uses `config/symbols.txt`, `stage_rain.h`
 and `model_rain.h` to read leaf geometry, tile coordinates and bone pairs from
 the verified disc. The shared effect queue now includes additive triangle fans.
-The temporary callbacks in `engine/rain.cpp` pass stage and camera state.
+The temporary callbacks in `engine/weather.cpp` pass stage and camera state.
 The model pose reader also serves prologue spray.
 
 The isolated Rust comparison matched 8,192 storm updates, including particle

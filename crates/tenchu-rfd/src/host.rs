@@ -112,6 +112,7 @@ pub struct Host<S> {
     sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
@@ -149,6 +150,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            lightning: Default::default(),
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
@@ -207,6 +209,31 @@ impl<S: ReadAt> Host<S> {
                     ram.write(c, bytemuck::bytes_of(&index))?;
                 }
                 return Ok(y.to_bits());
+            }
+            op::StartLightning => {
+                return self.lightning.start(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    args,
+                );
+            }
+            op::Flashing => return Ok(u32::from(self.lightning.flashing())),
+            op::Lightning => {
+                return self.lightning.run(
+                    ram,
+                    &self.terrain,
+                    &mut self.audio,
+                    &mut self.rng,
+                    args,
+                );
+            }
+            op::ScreenQuad => {
+                let frame: crate::effects::Frame = ram.read(a)?;
+                let mut view = frame.view(ram, 0)?;
+                view.screen_quad(b as i32, c, d != 0);
+                frame.append(ram, &view)?;
             }
             op::SnowRegion => {
                 return Ok(crate::weather::snow_region(

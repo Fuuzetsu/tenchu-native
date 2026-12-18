@@ -1,5 +1,6 @@
 //! Local weather layers and the Bamboo Forest's snow on the ground.
 mod bridge;
+pub(crate) use bridge::Scene;
 mod cloud;
 mod kick;
 mod snow;

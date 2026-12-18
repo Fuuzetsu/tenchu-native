@@ -6,7 +6,6 @@ void beginInputFrame() {}
 void beginResultTextures() {}
 void closeBackgroundEntry(void *) {}
 void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
-void drawThunderBackdrop(struct Thunder *) {}
 void finishPackets(struct PacketCursor *) {}
 void flushModelPass() {}
 void idleActor(struct Actor *) {}

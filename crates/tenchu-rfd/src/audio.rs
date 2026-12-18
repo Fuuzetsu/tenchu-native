@@ -175,6 +175,17 @@ impl Audio {
         Ok(())
     }
 
+    pub fn stereo(&mut self, id: u16, channel: Option<u16>, repeat: bool, levels: [u16; 2]) {
+        self.effects.stereo(
+            &self.banks,
+            id,
+            channel,
+            repeat,
+            levels,
+            self.milliseconds(),
+        );
+    }
+
     fn milliseconds(&self) -> u32 {
         (self.samples / 48) as u32
     }
@@ -243,14 +254,7 @@ impl Audio {
             op::EffectVolume => self.effects.volume(a),
             op::StereoEffect => {
                 let channel = (b != u32::MAX).then_some(b as u16);
-                self.effects.stereo(
-                    &self.banks,
-                    a as u16,
-                    channel,
-                    d != 0,
-                    [c as u16, (c >> 16) as u16],
-                    now,
-                );
+                self.stereo(a as u16, channel, d != 0, [c as u16, (c >> 16) as u16]);
             }
             op::PositionEffect => {
                 let [x, y, z]: [f32; 3] = ram.read(b)?;

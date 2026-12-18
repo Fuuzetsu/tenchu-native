@@ -26,6 +26,8 @@ pub(crate) struct Frame {
     cameras: [u32; 2],
     fan: u32,
     points: u32,
+    lines: u32,
+    ortho: [u32; 2],
 }
 
 impl Frame {
@@ -82,6 +84,8 @@ impl Frame {
         view.overlay = self.overlay;
         view.fan = self.fan;
         view.points = self.points;
+        view.lines = self.lines;
+        view.ortho = self.ortho;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;

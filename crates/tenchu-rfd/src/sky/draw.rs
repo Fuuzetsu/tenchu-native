@@ -1,7 +1,7 @@
 use super::{Sky, mesh::argb};
 use crate::{
     Command, Device, Draw, Frame,
-    effects::Point,
+    effects::{Point, screen::Tile},
     math::{IDENTITY, Matrix, inverse, rotation_y, transform, wrap},
 };
 use bytemuck::{Pod, Zeroable};
@@ -31,14 +31,6 @@ pub(crate) struct View {
     alternate_sky: u32,
     second_sky: u32,
     alternate_landscape: u32,
-}
-
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Tile {
-    position: [f32; 4],
-    color: u32,
-    uv: [f32; 2],
 }
 
 impl View {

@@ -101,7 +101,15 @@ EffectFrame::EffectFrame()
       overlay{EFFECT_ADDRESS(drawOverlayQuad), EFFECT_ADDRESS(subtractOverlayQuad)},
       cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera},
       fan(EFFECT_ADDRESS((drawTextureMesh<TriangleFan, BlendOne>))),
-      points(EFFECT_ADDRESS((drawSolidList<PointList, BlendOne>))) {}
+      points(EFFECT_ADDRESS((drawSolidList<PointList, BlendOne>))),
+      lines(EFFECT_ADDRESS((drawSolidList<LineList, BlendOne>))),
+      ortho{EFFECT_ADDRESS(drawOrthoColor<InverseSourceAlpha>),
+            EFFECT_ADDRESS(drawOrthoColor<BlendOne>)} {}
+
+void drawScreenQuad(int depth, unsigned color, int blend, int) {
+    EffectFrame frame;
+    request(HostScreenQuad, (unsigned)&frame, depth, color, blend);
+}
 
 static void submit(Task *task, bool update, Vec4 **eyes = nullptr) {
     EffectFrame frame;

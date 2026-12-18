@@ -30,14 +30,13 @@ impl Movies for EndMovies {
     fn close(&mut self) {}
 }
 
-fn open() -> Result<Game<Source>> {
+fn disc() -> Result<Disc<Source>> {
     let path = std::env::var_os("TENCHU_RFD_DISC").ok_or("Set TENCHU_RFD_DISC")?;
-    let disc = Disc::open(
+    Disc::open(
         Source(RefCell::new(File::open(path).map_err(|e| e.to_string())?)),
         SectorFormat::Iso,
         0,
-    )?;
-    Game::open(disc, None, Box::new(EndMovies))
+    )
 }
 
 #[test]
@@ -63,7 +62,7 @@ fn story(ayame: bool) -> Result<()> {
     #[cfg(feature = "gpu")]
     let mut capture =
         std::env::var_os("TENCHU_RFD_FRAMES").map(|path| Capture::new(path.into(), ayame));
-    let mut game = open()?;
+    let mut game = Game::open(disc()?, None, Box::new(EndMovies))?;
     let mut prompt = false;
     let mut menu = false;
     let mut cutscene = false;
@@ -260,4 +259,76 @@ impl Capture {
         }
         Ok(())
     }
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn disc_movies() -> Result<()> {
+    let disc = disc()?;
+    let root = disc.find("MEDIA/MOVIE")?;
+    let mut count = 0;
+    let mut audible = 0;
+    for dir in disc.entries(&root)?.into_iter().filter(|e| e.directory) {
+        for entry in disc.entries(&dir)? {
+            if !entry.name.to_ascii_lowercase().ends_with(".xmv") {
+                continue;
+            }
+            let data = disc.file(&entry).read(0, entry.size as usize)?;
+            let mut video = Xmv::default();
+            let repeats = dir.name.eq_ignore_ascii_case("map");
+            video.open(&entry.name, data, repeats)?;
+            video.levels([0; 2]);
+            let mut sound = false;
+            let mut frames = 0;
+            let first = video.frame(0)?.ok_or("Empty movie")?;
+            for i in 1..6300 {
+                let Some(picture) = video.frame(i).map_err(|e| format!("{}: {e}", entry.name))?
+                else {
+                    break;
+                };
+                let mut audio = [[0.; 2]; 1600];
+                video.mix(&mut audio);
+                sound |= audio.iter().any(|p| *p != [0.; 2]);
+                frames = i + 1;
+                if repeats && i >= 180 && picture == first {
+                    break;
+                }
+            }
+            assert!((50..6300).contains(&frames), "{}: {frames}", entry.name);
+            if repeats {
+                assert!((181..=191).contains(&frames), "{}: {frames}", entry.name);
+            }
+            video.close();
+            audible += u32::from(sound);
+
+            count += 1;
+        }
+    }
+    assert_eq!((count, audible), (42, 3));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn title_after_intro_movies() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::<Xmv>::default())?;
+    let mut order = Vec::new();
+    let mut sound = false;
+    for _ in 0..16000 {
+        let state = game.state();
+        if state.movie > 0 && state.movie_frame >= 0 {
+            if order.last() != Some(&state.movie) {
+                order.push(state.movie);
+            }
+            sound |= game.samples().iter().flatten().any(|&s| s != 0.);
+        }
+        if state.title_phase == 1 {
+            assert_eq!(order, [1, 4, 6, 2]);
+            assert!(sound);
+            assert!((13900..14000).contains(&state.total));
+            return Ok(());
+        }
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    Err(format!("Movie startup stalled at {:?}", game.state()))
 }

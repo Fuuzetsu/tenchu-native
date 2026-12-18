@@ -20,7 +20,7 @@ let
         }
       )
       (
-        builtins.filter (crate: lib.hasPrefix "symphonia" crate.name)
+        builtins.filter (crate: lib.hasPrefix "symphonia" crate.name || crate.name == "wmv-decoder")
           (builtins.fromTOML (builtins.readFile ../Cargo.lock)).package
       );
   # These packages supply copyleft library binaries in the portable Linux bundle.

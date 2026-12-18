@@ -27,7 +27,10 @@ void XPhysicalFree(void *data) { delete[] (unsigned char *)data; }
 }
 MovieRect::operator float *() { return &left; }
 void MovieDecoder::describe(MovieInfo *info) { *info = details; }
-int MovieDecoder::enableAudio(unsigned, unsigned, MixBins *, void *) { return 0; }
+int MovieDecoder::enableAudio(unsigned, unsigned, MixBins *mix, void *) {
+    if (mix && mix->count == 2) return request(HostMovieLevels, mix->levels[0].volume, mix->levels[1].volume);
+    return -1;
+}
 void MovieDecoder::stop() { stopped = true; }
 void MovieDecoder::close() { request(HostMovieClose); }
 int MovieDecoder::nextFrame(Surface *surface, unsigned *result, unsigned *) {

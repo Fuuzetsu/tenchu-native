@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness movies (2026-12-18)
+
+The f01592ee application's movie controller supplies clip paths, playback
+ticks, looping, mix-bin levels and render surfaces. The portable XMV v4
+reader in `tenchu-rfd/src/movie.rs` uses the disc's packet lengths, picture
+timestamps, WMV2 flags and interleaved PCM. FFmpeg's `libavformat/xmv.c`
+from the pinned nixpkgs source served as a format reference. The decoder
+is `wmv-decoder` 0.2.0 (MPL-2.0). Tutorial video has 176 coded rows
+and 168 visible rows. The tenth WMV2 picture of the first OP_NTSC packet
+ends one word beyond its declared video span. The decoder needs that
+word to finish the picture, so PCM starts immediately after it.
+
+Private checks decoded all 42 disc movies through completion or a loop.
+ATVI and ED PCM matched FFmpeg byte for byte. OP also retained the audio
+at the packet boundary where FFmpeg omitted a block. Sampled luma from
+ATVI, MANOME and OP was compared against FFmpeg during development. This
+does not establish exact video matching or console playback timing.
+
 ## Return from Darkness renderer (2026-12-18)
 
 The same f01592ee revision supplies the nine readable

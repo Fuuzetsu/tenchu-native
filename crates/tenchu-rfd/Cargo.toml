@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 tenchu-assets.workspace = true
 wgpu = {workspace = true, optional = true}
+wmv-decoder = { version = "=0.2.0", default-features = false }
 sha2.workspace = true
 glam.workspace = true
 bytemuck = { workspace = true, features = ["derive", "min_const_generics"] }

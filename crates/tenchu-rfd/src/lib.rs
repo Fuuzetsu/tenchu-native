@@ -7,6 +7,8 @@ mod files;
 pub mod gpu;
 mod graphics;
 mod host;
+mod movie;
+pub use movie::Xmv;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;
@@ -102,6 +104,8 @@ pub struct State {
 pub trait Movies {
     fn open(&mut self, name: &str, data: Vec<u8>, repeat: bool) -> Result<()>;
     fn frame(&mut self, index: u32) -> Result<Option<Vec<u8>>>;
+    fn levels(&mut self, _db: [i32; 2]) {}
+    fn mix(&mut self, _output: &mut [[f32; 2]]) {}
     fn close(&mut self);
 }
 
@@ -179,6 +183,7 @@ impl<S: ReadAt> Game<S> {
             .runtime
             .run(&mut self.host, Some(&input))
             .inspect_err(|_| self.failed = true)?;
+        self.host.movies.mix(&mut self.host.audio.output);
         Ok(())
     }
 }

@@ -10,8 +10,8 @@ Third-party components retain their respective licenses. Binary downloads carry
 their notices in `licenses/`; the Nix package installs them under
 `share/doc/tenchu-native/`. The separate dependency-sources download
 contains matching source, patches and build recipes for the copyleft shared
-libraries in the portable Linux download, plus the unmodified MPL-2.0 Symphonia
-audio decoder crates used on all platforms. Keep it available beside game bundles.
+libraries in the portable Linux download, plus the unmodified MPL-2.0 Symphonia and wmv-decoder
+media decoder crates used on all platforms. Keep it available beside game bundles.
 `bundled-libraries.json` identifies the shipped libraries and their source entries.
 Permissively licensed components retain their notices without a duplicate source
 download; the archive excludes the Rust compiler and permissive Cargo dependencies.

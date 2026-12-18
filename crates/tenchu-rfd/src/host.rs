@@ -142,6 +142,7 @@ impl<S: ReadAt> Host<S> {
                 }
                 return Ok(2);
             }
+            op::MovieLevels => self.movies.levels([a as i32, b as i32]),
             op::MovieClose => self.movies.close(),
             op::MusicOpen..=op::Mix => return self.audio.request(&self.files, ram, op, args),
             _ => return Err(format!("Invalid RFD host operation {op}")),

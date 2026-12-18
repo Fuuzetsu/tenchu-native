@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Water** adds ripples, reflections, waterfall curves,
+  foam and spray. Modern High and Ultra enable the effect. Reflective
+  water is a separate option for sky sheen and local light highlights.
+  Original keeps the Xbox water. Collision and swimming stay unchanged.
+
 - RFD's **F1 → Sound triggers** shows rivers, hives, waterfalls and
   scripted sound locations. Click or tap a marker to hear its recording
   from the disc, including while paused or using the free camera.

@@ -219,6 +219,15 @@ impl Batch {
 }
 
 impl<S: ReadAt> Files<S> {
+    pub(crate) fn texture_name(&self, slot: u32) -> Result<&str> {
+        self.textures
+            .slots
+            .get(slot as usize)
+            .and_then(Option::as_ref)
+            .map(|entry| entry.name.as_str())
+            .ok_or_else(|| format!("Unknown RFD texture slot {slot}"))
+    }
+
     pub(super) fn release_textures(
         &mut self,
         ram: &mut Memory<'_>,

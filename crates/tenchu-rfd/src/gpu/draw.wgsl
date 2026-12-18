@@ -9,6 +9,8 @@ struct Draw {
     fog_color: vec4f,
     stage: vec4u,
     options: vec4u,
+    water: vec4f,
+    waves: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
@@ -24,6 +26,7 @@ struct Fragment {
     @location(3) uv1: vec2f,
     @location(4) fog: f32,
     @location(5) world: vec3f,
+    @location(6) @interpolate(flat) flags: u32,
 }
 
 fn lit(v: vec4f) -> vec4f {
@@ -33,6 +36,7 @@ fn lit(v: vec4f) -> vec4f {
 
 fn vertex(p: vec4f, diffuse: vec4f, specular: vec4f, uv: vec2f, uv1: vec2f) -> Fragment {
     var out: Fragment;
+    out.flags = draw.options.z;
     out.world = (draw.world_from_clip * vec4f(p.xy, p.w, 1.0)).xyz;
     out.position = project(p, out.world);
     out.diffuse = saturate(diffuse);
@@ -62,9 +66,13 @@ fn screen(p: vec4f) -> vec4f {
     return vertex(draw.projection * p, color.bgra, vec4f(0.0), vec2f(0.0), vec2f(0.0));
 }
 
-@vertex fn vs_world_texture(@location(0) p: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f) -> Fragment {
+@vertex fn vs_world_texture(@builtin(vertex_index) index: u32, @location(0) p: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f) -> Fragment {
     let st = draw.transform * vec4f(uv, 1.0, 0.0);
-    return vertex(draw.projection * p, color.bgra, vec4f(0.0), st.xy, uv);
+    var out = vertex(draw.projection * p, color.bgra, vec4f(0.0), st.xy, uv);
+    if (out.flags & 8u) != 0u && draw.waves.w >= 0.0 && f32(index) >= draw.waves.w {
+        out.flags = 16u;
+    }
+    return out;
 }
 
 @vertex fn vs_world_normal(@location(0) p: vec4f, @location(1) normal: vec4f, @location(2) uv: vec2f) -> Fragment {
@@ -143,7 +151,11 @@ fn closeup(uv: vec2f, footprint: vec2f, size: vec2f) -> vec4f {
     let one = vec4f(color.rgb, alpha);
     var rgb = combine(draw.stage.z, t1, one).rgb;
     let a = combine(draw.stage.w, t1, one).a;
-    rgb *= light_surface(f.world);
+    rgb = shade_surface(f, rgb);
+    if f.flags == 16u {
+        let fade = 1.0 - smoothstep(0.0, 1.0, dot(f.uv1, f.uv1));
+        return vec4f(f.diffuse.rgb * draw.fog.w, f.diffuse.a * fade * (1.0 - f.fog));
+    }
     if round(a * 255.0) < f32(draw.options.x) { discard; }
     if draw.options.y != 0u && !unlit { rgb += f.specular.rgb; }
     return vec4f(mix(saturate(rgb * draw.fog.w), draw.fog_color.rgb, f.fog), a);

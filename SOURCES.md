@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness water presentation (2026-12-18)
+
+The optional water pass in `tenchu-pc/src/visuals/water/darkness.rs`
+uses material basenames read from the disc's T.CON and the formats in
+f01592ee `src/model/stage_mesh.cpp`, `stage_pass.inl` and
+`src/stage/{river_draw,cascade_face,fall_stream_draw,fall_ring_draw}.cpp`.
+The independent sheets, flat strips, pool rings and billboards sometimes
+share a texture or a scroll transform. The application checks the format,
+mesh, transform and atlas region before adding an effect. The prologue
+uses two layers with alternating winding. The stage 4 cascades extend
+below the pool so the optional mist uses the water surface above impact.
+
+Curves, spray and reflection shading use the existing Tenchu Native
+water, lighting and PN triangle paths. World coordinates are converted
+from centimetres with positive Y up to millimetres with positive Y down.
+The substitutions are per draw and never enter collision or simulation.
+Verified GPU controls against a pool in stage 4 and the prologue river,
+plus the stage 7 lava exclusion. Checked 1,745 texture operations against
+the earlier portable build. No texture bytes are embedded.
+
 ## Return from Darkness prologue water (2026-12-18)
 
 `tenchu-rfd/src/river.rs` and `river/bridge.rs` follow f01592ee

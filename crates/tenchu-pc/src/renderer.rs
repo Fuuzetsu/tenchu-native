@@ -845,12 +845,7 @@ impl Renderer {
         camera.extend(eye.to_array());
         camera.push(self.visual_time);
         let water = &self.graphics.water;
-        camera.extend([
-            f32::from(water.ripples) / 100.0,
-            f32::from(water.reflections) / 100.0,
-            f32::from(water.flow) / 100.0,
-            f32::from(water.foam) / 100.0,
-        ]);
+        camera.extend(water.parameters());
         let cache_rain = !self.gl && self.graphics.weather.haze_strength() > 0.0;
         let rays = (self.wet_lighting.is_some() || cache_rain)
             .then(|| wet_lighting::camera_rays(matrix))

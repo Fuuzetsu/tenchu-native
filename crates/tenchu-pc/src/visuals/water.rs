@@ -1,3 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod darkness;
+
 use super::{models::Material, pack::Pack, smooth};
 use crate::{
     render_effects::{Batch, Geometry},

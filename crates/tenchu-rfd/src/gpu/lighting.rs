@@ -14,6 +14,8 @@ pub struct ShadowFace {
 
 pub struct Lighting {
     pub units: f32,
+    pub enabled: bool,
+    pub water: water::Water,
     pub bindings: wgpu::BindGroup,
     pub faces: Vec<ShadowFace>,
 }
@@ -33,7 +35,7 @@ pub(super) fn shader(device: &wgpu::Device, extra: &str) -> wgpu::ShaderModule {
 
 pub(super) const ORIGINAL: &str = "
 fn project(p: vec4f, world: vec3f) -> vec4f { return p; }
-fn light_surface(world: vec3f) -> vec3f { return vec3f(1.0); }
+fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f { return rgb; }
 ";
 
 struct Layer {
@@ -117,7 +119,7 @@ impl Renderer {
         };
         let mut draws = Vec::new();
         for record in &self.batch.records {
-            if !record.pipeline.lit || record.indices.is_empty() {
+            if !record.caster || record.indices.is_empty() {
                 continue;
             }
             let id = record.pipeline.shader;

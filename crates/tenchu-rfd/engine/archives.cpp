@@ -3,6 +3,8 @@
 #include "legacy_files.h"
 #include "texture_cache.h"
 
+extern "C" Texture *uploadTexture(const void *, unsigned, unsigned);
+
 ArchiveIndex stageArchive;
 ArchiveIndex::ArchiveIndex() {}
 ArchiveIndex::~ArchiveIndex() {}
@@ -80,8 +82,7 @@ int TextureCache::loadGroup(const char *path, int mode) {
             auto &entry = loaded[i];
             auto &texture = slots[entry.slot].texture;
             if (entry.data)
-                D3DXCreateTextureFromFileInMemoryEx(device, entry.data, entry.size, -1, -1, 1,
-                    0, -1, 1, -1, -1, 0, 0, 0, &texture);
+                texture = uploadTexture(entry.data, entry.size, entry.slot + 1);
             drawQueue.setTexture(entry.id, texture, entry.width, entry.height);
         }
     } while (mode == -1);

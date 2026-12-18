@@ -843,45 +843,8 @@ fn mission_actor_placement() -> Result<()> {
 
 fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
     let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
-    game.advance_to_title()?;
-    game.start_mission(selection)?;
-    for i in 0..2300 {
-        let s = *game.state();
-        if s.playing() && s.mission_time >= 45 {
-            assert_eq!(
-                (s.stage, s.hero, s.difficulty),
-                (
-                    selection.stage.into(),
-                    selection.hero as i32,
-                    selection.difficulty.into()
-                )
-            );
-            assert!(s.players[0].health > 0.);
-            assert!(s.players[0].position.into_iter().all(f32::is_finite));
-            assert_eq!(s.player_ports, [0, -2]);
-            assert!(!game.take_save_change());
-            return Ok(game);
-        }
-        let buttons = match (s.mode, i % 10) {
-            (5, 0) if s.mission_flags & 0x20 != 0 => Pad::A,
-            (5, 0) => Pad::START,
-            (3, 0) if s.stage == 28 && s.mission_flags & 0x100 != 0 => Pad::A,
-            _ => 0,
-        };
-        game.tick([
-            Some(Pad {
-                buttons,
-                ..Default::default()
-            }),
-            None,
-            None,
-            None,
-        ])?;
-    }
-    Err(format!(
-        "Mission did not start: {selection:?} {:?}",
-        game.state()
-    ))
+    fixtures::enter_mission(&mut game, selection)?;
+    Ok(game)
 }
 
 #[test]

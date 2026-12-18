@@ -59,6 +59,12 @@ impl Drawing {
         })
     }
 
+    fn reset(&mut self) {
+        self.lights = None;
+        self.renderer =
+            tenchu_rfd::gpu::Renderer::new(&self.device, &self.queue, self.format, [640, 480]);
+    }
+
     fn texture(&self, [width, height]: [u32; 2]) -> wgpu::Texture {
         self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Return from Darkness screenshot"),
@@ -159,7 +165,7 @@ impl Drawing {
             tick: game.state().total,
         };
         if let Some(view) = view
-            && g.lighting.enabled
+            && (g.lighting.enabled || g.water.enabled)
         {
             let stage = self
                 .lights
@@ -168,6 +174,7 @@ impl Drawing {
                 &self.device,
                 &self.queue,
                 &mut self.renderer,
+                game,
                 camera.unwrap_or_else(|| view.matrix()),
                 &frame,
             );
@@ -290,13 +297,7 @@ impl View {
     pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
         let start = Instant::now();
         if std::mem::take(&mut session.reset_drawing) {
-            self.gpu.lights = None;
-            self.gpu.renderer = tenchu_rfd::gpu::Renderer::new(
-                &self.gpu.device,
-                &self.gpu.queue,
-                self.gpu.format,
-                [640, 480],
-            );
+            self.gpu.reset();
         }
         let win = &self.window;
         let fullscreen = session.settings.fullscreen;
@@ -570,6 +571,93 @@ mod tests {
                     a[side.clone()] != b[side]
                 });
             assert!(changed, "player {i} light missing");
+        }
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn water_in_the_river_cascades_and_lava() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut gpu = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .ok_or("No graphics adapter")?;
+            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })?;
+        let size = [640, 480];
+        let image = gpu.texture(size);
+        for stage in [4, 26, 7] {
+            gpu.reset();
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero: Hero::Rikimaru,
+                    stage,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+            let camera = if stage == 4 {
+                let c = crate::debug::camera::Camera {
+                    position: glam::vec3(3000., -5940., -18450.),
+                    yaw: -0.28,
+                    pitch: -0.18,
+                    fov: 64.,
+                };
+                inspection::projection(&game, c)
+            } else {
+                None
+            };
+            let before = *game.state();
+            let mut settings = Settings::default();
+            let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                gpu.draw(&game, &image, size, settings, &Debug::default(), camera)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-water-{stage}-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let original = draw("original", &settings)?;
+            settings.graphics.water.enabled = true;
+            let modern = draw("modern", &settings)?;
+            assert_eq!(modern != original, stage != 7, "materials on stage {stage}");
+            settings.graphics.water.reflective = true;
+            let reflective = draw("reflective", &settings)?;
+            assert_eq!(
+                modern != reflective,
+                stage != 7,
+                "reflective on stage {stage}"
+            );
+            settings.graphics.water.reflective = false;
+            settings.graphics.water.spray = 0;
+            let dry = draw("no-spray", &settings)?;
+            assert_eq!(modern != dry, stage == 4, "mist on stage {stage}");
+            settings.graphics.water.detail = 0;
+            let flat = draw("no-curve", &settings)?;
+            assert_eq!(flat != dry, stage == 4, "curve on stage {stage}");
+            settings.graphics.water.foam = 0;
+            let clear = draw("no-foam", &settings)?;
+            assert_eq!(flat != clear, stage == 4, "foam on stage {stage}");
+            settings.graphics.water.flow = 0;
+            let still = draw("still", &settings)?;
+            assert_eq!(clear != still, stage != 7, "flow on stage {stage}");
+            settings.graphics.water.ripples = 0;
+            let calm = draw("calm", &settings)?;
+            assert_eq!(calm != still, stage != 7, "ripples on stage {stage}");
+            settings.graphics.water.reflections = 0;
+            let dark = draw("dark", &settings)?;
+            assert_eq!(calm != dark, stage != 7, "reflections on stage {stage}");
+            settings.graphics.water.enabled = false;
+            assert!(original == draw("restored", &settings)?);
+            assert_eq!(before, *game.state());
         }
         Ok(())
     }

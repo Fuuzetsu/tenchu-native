@@ -253,7 +253,14 @@ impl<S: ReadAt> Host<S> {
             op::OpenArchive..=op::FindTexture => {
                 return self.files.archive_command(ram, &mut self.pool, op, args);
             }
-            op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),
+            op::Texture..=op::Gamma => {
+                let name = if op == op::Texture && d != 0 {
+                    Some(self.files.texture_name(d - 1)?)
+                } else {
+                    None
+                };
+                return self.graphics.request(ram, op, args, name);
+            }
             op::Rumble => {
                 *self
                     .motors

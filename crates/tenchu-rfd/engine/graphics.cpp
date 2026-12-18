@@ -205,13 +205,16 @@ int CreateTexture(unsigned w, unsigned h, unsigned, unsigned, unsigned format, u
     *out = (Texture *)r;
     return 0;
 }
+Texture *uploadTexture(const void *src, unsigned bytes, unsigned cacheIndex) {
+    auto *r = allocate(0);
+    r->id = ++serial;
+    request(HostTexture, (unsigned)r, (unsigned)src, bytes, cacheIndex);
+    return (Texture *)r;
+}
 int D3DXCreateTextureFromFileInMemoryEx(void *, const void *src, unsigned bytes, unsigned,
                                        unsigned, unsigned, unsigned, int, int, unsigned,
                                        unsigned, unsigned, void *, void *, Texture **out) {
-    auto *r = allocate(0);
-    r->id = ++serial;
-    request(HostTexture, (unsigned)r, (unsigned)src, bytes);
-    *out = (Texture *)r;
+    *out = uploadTexture(src, bytes, 0);
     return 0;
 }
 unsigned releaseGraphicsResource(void *resource) {

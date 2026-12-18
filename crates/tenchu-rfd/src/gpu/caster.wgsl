@@ -9,8 +9,8 @@ fn project(p: vec4f, world: vec3f) -> vec4f {
     return shadow.projection * vec4f(world, 1.0);
 }
 
-fn light_surface(world: vec3f) -> vec3f {
-    return vec3f(1.0);
+fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
+    return rgb;
 }
 
 fn check_cutout(f: Fragment) {

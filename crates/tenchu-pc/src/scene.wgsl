@@ -434,3 +434,17 @@ fn sky_color(direction: vec3<f32>) -> vec4<f32> {
     if camera.viewport.z == 0.0 { color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)); }
     return vec4(color, 1.0);
 }
+
+
+fn water_view() -> WaterView {
+    return WaterView(camera.eye, camera.water, camera.fog_color, camera.detail.w, camera.motion.w);
+}
+
+fn water_sky(input: vec3f) -> vec3f {
+    var sky = input;
+    if WEATHER_ENABLED {
+        sky = mix(sky, rain_color(), lighting.rain.y * 0.6);
+        sky += vec3(0.18, 0.22, 0.3) * lighting.source.z;
+    }
+    return sky;
+}

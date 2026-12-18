@@ -348,6 +348,14 @@ impl Runtime {
                 | Trail
                 | GameplayPreset
                 | ResetTweaks
+                | Water
+                | WaterReflective
+                | WaterRipples
+                | WaterReflections
+                | WaterFlow
+                | WaterFoam
+                | WaterSpray
+                | WaterDetail
                 | Lighting
                 | Shadows
                 | FireLights

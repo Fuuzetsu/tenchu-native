@@ -14,6 +14,7 @@ struct Snapshot {
     tick: u32,
     camera: Mat4,
     settings: crate::settings::Lighting,
+    water: crate::settings::Water,
     lights: Vec<Light>,
 }
 
@@ -46,6 +47,7 @@ impl Stage {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         renderer: &mut Renderer,
+        game: &tenchu_rfd::Game<impl tenchu_assets::ReadAt>,
         camera: Mat4,
         scene: &Scene<'_>,
     ) {
@@ -54,6 +56,7 @@ impl Stage {
             s.tick == scene.tick
                 && s.camera == camera
                 && s.settings == *settings
+                && s.water == scene.graphics.water
                 && s.lights == scene.lights
         }) {
             return;
@@ -69,11 +72,13 @@ impl Stage {
             tick: scene.tick,
             camera,
             settings: settings.clone(),
+            water: scene.graphics.water.clone(),
             lights: Vec::new(),
         });
         snapshot.tick = scene.tick;
         snapshot.camera = camera;
         snapshot.settings.clone_from(settings);
+        snapshot.water.clone_from(&scene.graphics.water);
         snapshot.lights.clear();
         snapshot.lights.extend_from_slice(scene.lights);
         let maps = &mut self.maps;
@@ -111,6 +116,15 @@ impl Stage {
             .collect();
         let lighting = Lighting {
             units: UNITS,
+            enabled: settings.enabled,
+            water: crate::visuals::water::darkness::prepare(
+                game,
+                &scene.graphics.water,
+                [
+                    Some(Scene::projection(camera)),
+                    scene.second.map(Scene::projection),
+                ],
+            ),
             bindings: maps.bindings.clone(),
             faces,
         };
@@ -125,6 +139,8 @@ fn shader(gl: bool) -> String {
         include_str!("../depth.wgsl")
     };
     let shared = include_str!("../lighting.wgsl");
+    let water = include_str!("../water.wgsl");
+    let receiver = include_str!("darkness.wgsl");
     let bounds = include_str!("bounds_query.wgsl");
     format!(
         r#"
@@ -144,14 +160,8 @@ const FLAME_MOTION = true;
 {shared}
 {depth}
 {bounds}
-fn project(p: vec4f, world: vec3f) -> vec4f {{ return p; }}
-fn light_surface(world: vec3f) -> vec3f {{
-    let n = cross(dpdy(world), dpdx(world));
-    let normal = n * inverseSqrt(max(dot(n, n), 0.0000001));
-    // RFD combines textures and baked vertex colors in display space.
-    let light = illumination(world, normal, normal, false);
-    return pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.2));
-}}
+{water}
+{receiver}
 "#
     )
     .replace("@group(1)", "@group(3)")

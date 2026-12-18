@@ -29,6 +29,10 @@ impl Default for Water {
 }
 
 impl Water {
+    pub(crate) fn parameters(&self) -> [f32; 4] {
+        [self.ripples, self.reflections, self.flow, self.foam].map(|v| f32::from(v) / 100.)
+    }
+
     pub fn validate(&mut self) {
         self.ripples = self.ripples.min(100);
         self.reflections = self.reflections.min(100);

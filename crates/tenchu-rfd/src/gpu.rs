@@ -8,6 +8,7 @@ mod options;
 mod pipeline;
 mod resources;
 mod surfaces;
+pub mod water;
 
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
@@ -241,7 +242,10 @@ impl Renderer {
             } else {
                 1
             };
-            let key = Key::from_draw(draw, samples, self.lighting.is_some())?;
+            let lights = self.lighting.as_ref();
+            let water = lights.and_then(|l| l.water.surfaces.get(&index));
+            let mut key = Key::from_draw(draw, samples, lights.is_some_and(|l| l.enabled))?;
+            key.lit |= water.is_some();
             if let Entry::Vacant(slot) = self.pipelines.entry(key) {
                 let (layout, shader) = if key.lit {
                     let programs = self.programs.as_ref().unwrap();
@@ -297,13 +301,9 @@ impl Renderer {
                 draw,
                 key,
                 bindings,
-                &Uniforms::new(
-                    state,
-                    scale,
-                    options,
-                    self.lighting.as_ref().filter(|_| key.lit).map(|l| l.units),
-                ),
+                Uniforms::new(state, scale, options, lights.filter(|_| key.lit), water),
                 alignment,
+                water,
             );
         }
         Buffers::upload(

@@ -212,6 +212,9 @@ fn curve_skinned(
             vertex.color = std::array::from_fn(|axis| {
                 (0..3).map(|i| triangle[i].color[axis] * weights[i]).sum()
             });
+            if triangle[1].opacity != vertex.opacity || triangle[2].opacity != vertex.opacity {
+                vertex.opacity = (0..3).map(|i| triangle[i].opacity * weights[i]).sum();
+            }
             vertex.uv =
                 std::array::from_fn(|axis| (0..3).map(|i| triangle[i].uv[axis] * weights[i]).sum());
             vertex

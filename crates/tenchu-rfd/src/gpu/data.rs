@@ -21,6 +21,8 @@ pub(super) struct Uniforms {
     fog_color: [f32; 4],
     stage: [u32; 4],
     options: [u32; 4],
+    water: [f32; 4],
+    waves: [f32; 4],
 }
 
 impl Uniforms {
@@ -28,7 +30,8 @@ impl Uniforms {
         state: &crate::Device,
         texel: [f32; 4],
         options: Options,
-        units: Option<f32>,
+        lights: Option<&Lighting>,
+        surface: Option<&water::Surface>,
     ) -> Self {
         let r = &state.render;
         let [s, t, _, _] = &state.stage;
@@ -46,7 +49,7 @@ impl Uniforms {
                 *dst = tint.powf(1. / 2.2);
             }
         }
-        let overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
+        let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
         let closeup = if options.filtering > 0 && texel[..2] == [1.; 2] {
             u32::from(options.magnification)
         } else {
@@ -84,7 +87,8 @@ impl Uniforms {
         }
         // In a centered perspective W is view Z. Reconstruct positions from
         // XYW before perspective division so the depth range loses no precision.
-        let world_from_clip = units.map_or(Mat4::ZERO, |units| {
+        let world_from_clip = lights.map_or(Mat4::ZERO, |l| {
+            let units = l.units;
             let view = if state.viewport[0] == 0 {
                 options.camera
             } else {
@@ -96,7 +100,22 @@ impl Uniforms {
                 Mat4::from_cols(rows.x_axis, rows.y_axis, rows.w_axis, glam::Vec4::W).transpose();
             Mat4::from_scale(glam::Vec3::new(units, -units, units)) * clip.inverse()
         });
+        let (water, waves) = if let (Some(l), Some(surface)) = (lights, surface) {
+            overrides |= match surface {
+                water::Surface::Flat => 4,
+                water::Surface::Fall { .. } => 4 | 8,
+            };
+            let w = &l.water;
+            (
+                w.parameters,
+                [w.time, u8::from(w.reflective) as f32, 0., -1.],
+            )
+        } else {
+            ([0.; 4], [0.; 4])
+        };
         Self {
+            water,
+            waves,
             constants,
             world_from_clip: world_from_clip.to_cols_array_2d(),
             projection: projection.to_cols_array_2d(),
@@ -117,6 +136,7 @@ impl Uniforms {
 
 pub(super) struct Record {
     pub pipeline: Key,
+    pub caster: bool,
     pub bindings: [(u32, u8); 2],
     pub streams: [Range<u64>; 3],
     pub indices: Range<u32>,
@@ -167,13 +187,23 @@ impl Batch {
         draw: &Draw,
         pipeline: Key,
         bindings: [(u32, u8); 2],
-        uniforms: &Uniforms,
+        mut uniforms: Uniforms,
         alignment: usize,
+        surface: Option<&water::Surface>,
     ) {
         let start = self.indices.len() as u32;
         let indices = &mut self.indices;
+        let (triangles, spray) = match surface {
+            Some(water::Surface::Fall { triangles, spray })
+                if triangles.len() + spray.len() + 4 <= 65536 =>
+            {
+                (triangles.as_slice(), spray.as_slice())
+            }
+            _ => (&[][..], &[][..]),
+        };
         let src = &draw.indices;
         match draw.primitive {
+            _ if !triangles.is_empty() => indices.extend(0..triangles.len() as u16),
             4 => {
                 for edge in src.windows(2) {
                     indices.extend_from_slice(edge);
@@ -201,15 +231,27 @@ impl Batch {
         }
         let streams = std::array::from_fn(|i| {
             let start = self.vertices.len() as u64;
-            self.vertices.extend_from_slice(&draw.streams[i]);
+            if i == 0 && !triangles.is_empty() {
+                self.vertices
+                    .extend_from_slice(bytemuck::cast_slice(triangles));
+            } else {
+                self.vertices.extend_from_slice(&draw.streams[i]);
+            }
+            if i == 0 && !spray.is_empty() {
+                let first = (self.vertices.len() - start as usize) / size_of::<water::Vertex>();
+                uniforms.waves[3] = first as f32;
+                self.vertices.extend_from_slice(bytemuck::cast_slice(spray));
+                indices.extend((first..first + spray.len()).map(|i| i as u16));
+            }
             start..self.vertices.len() as u64
         });
         let next = self.uniforms.len().next_multiple_of(alignment);
         self.uniforms.resize(next, 0);
         self.uniforms
-            .extend_from_slice(bytemuck::bytes_of(uniforms));
+            .extend_from_slice(bytemuck::bytes_of(&uniforms));
         self.records.push(Record {
             pipeline,
+            caster: pipeline.lit && surface.is_none(),
             bindings,
             streams,
             indices: start..indices.len() as u32,

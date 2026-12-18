@@ -5,6 +5,8 @@ use tenchu_assets::{Result, darkness::texture};
 
 #[derive(Clone)]
 pub struct Texture {
+    /// Basename in T.CON for shared texture groups. Standalone images and render targets have none.
+    pub name: Option<String>,
     pub width: u32,
     pub height: u32,
     pub format: u32,
@@ -170,6 +172,7 @@ impl Graphics {
         ram: &mut Memory<'_>,
         op: u32,
         [a, b, c, d]: [u32; 4],
+        texture_name: Option<&str>,
     ) -> Result<u32> {
         match op {
             op::Texture => {
@@ -198,6 +201,7 @@ impl Graphics {
                 self.textures.insert(
                     id,
                     Texture {
+                        name: texture_name.map(str::to_owned),
                         width,
                         height,
                         format,

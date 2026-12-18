@@ -97,6 +97,32 @@ instrument("stage/enemy_run",
 instrument("stage/enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
     actor->alertState = level;"""))
 
+# Keep the title renderers while the Rust menus take the original input
+# and stock updates. The references below use the original callbacks.
+def replace_block(name, start, end, body):
+    text = Path(f"src/title/{name}.cpp").read_text()
+    first = text.index(start)
+    last = text.index(end, first)
+    instrument("title/" + name, (text[first:last], body))
+
+
+replace_block("mission_select", "    case 2:", "    case 3:", """    case 2:
+        void nativeSelectMission(MissionSelection *);
+        nativeSelectMission(current);
+        break;
+""")
+replace_block("item_load", "        resetInventory(0);", "        display->angle = 0;", """
+        void nativeOpenItems(ItemSelection *);
+        nativeOpenItems(display);
+        setupLoadout(0, 1);
+""")
+replace_block("item_menu", "    if (inputCodes & EnableItems)", "    if ((inputCodes & ItemMenuOption)", "")
+replace_block("item_menu", "#define MOVE_CURSOR", "    }\n\n    {\n        float targetX", """        void nativeSelectItems(ItemSelection *);
+        nativeSelectItems(current);
+        itemCode = grid[current->cursor].id;
+        break;
+""")
+
 # The two result callbacks share the same code before choosing artwork.
 # The original reward draw occurs later, after the score labels are ready.
 prepare = Path("src/results/prepare.inl")

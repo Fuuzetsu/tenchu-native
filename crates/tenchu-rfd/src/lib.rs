@@ -15,6 +15,7 @@ mod graphics;
 mod host;
 mod input;
 mod items;
+mod menu;
 mod movie;
 mod random;
 mod results;

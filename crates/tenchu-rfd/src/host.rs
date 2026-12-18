@@ -124,7 +124,8 @@ impl<S: ReadAt> Host<S> {
             op::Score | op::Grade | op::Award => {
                 return crate::results::request(&mut self.rng, ram, op, args);
             }
-            op::ItemTables..=op::EditBag => {
+            op::SelectMission => return crate::menu::select(ram, args),
+            op::ItemTables..=op::SelectItems => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }
             op::MissionStage..=op::SaveSkills => return crate::campaign::request(ram, op, args),

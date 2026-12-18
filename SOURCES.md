@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness mission and equipment menus (2026-12-18)
+
+Ported the mission and layout selector in `src/title/mission_select.cpp`
+and item selection and stock setup in `item_menu.cpp` and `item_load.cpp`
+at f01592ee. The remaining title callbacks still run the presentation,
+including the map preview movie, item models, message timer and fade.
+`tenchu-rfd/src/menu.rs` preserves the horizontal search, vertical fallback
+and early exit at a map boundary. `items/room.rs` uses the signed shop
+limits, ordered cursor links, simultaneous purchases and refunds, and the
+original index-based icon radii. Compared the state and effect sequence of
+each menu with 16,384 cases from the original callbacks.
+
 ## Return from Darkness scores, rewards and RNG (2026-12-18)
 
 Ported the calculations in `include/results.h`, `src/results/score.cpp`,

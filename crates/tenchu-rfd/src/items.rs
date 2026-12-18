@@ -5,6 +5,7 @@ use tables::DEFAULTS;
 
 pub(crate) mod bridge;
 pub(crate) mod rewards;
+mod room;
 mod stock;
 mod tables;
 

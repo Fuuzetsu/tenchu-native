@@ -2,6 +2,7 @@
 //! their model origin above the lip even after alignment.
 use super::*;
 
+mod action;
 mod face;
 mod grab;
 mod slide;

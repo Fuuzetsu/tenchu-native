@@ -132,8 +132,6 @@ instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
 item_use = Path("src/stage/item_use.cpp").read_text()
 instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
-ledge = Path("src/stage/ledge.cpp").read_text()
-instrument("stage/ledge", (ledge[ledge.index("int tryGrabLedge("):], ""))
 equipment = Path("src/stage/equipment_action.cpp").read_text()
 instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
@@ -483,6 +481,9 @@ excluded = {
     "stage/wall_probes.cpp",
     "stage/ledge_grip.cpp",
     "stage/ledge_move.cpp",
+    "stage/ledge_action.cpp",
+    "stage/ledge_align.cpp",
+    "stage/ledge.cpp",
     "stage/ledge_axis.cpp",
     "stage/ledge_terrain.cpp",
     "stage/ledge_faces.cpp",

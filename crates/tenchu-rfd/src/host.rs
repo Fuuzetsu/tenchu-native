@@ -739,7 +739,7 @@ impl<S: ReadAt> Host<S> {
                 .step(op, args);
             }
             op::TerrainPush => return Ok(self.terrain.push(ram, a, b, f32::from_bits(c))?.0),
-            op::VerticalMotion..=op::GrabLedge => {
+            op::VerticalMotion..=op::DropLedge => {
                 return crate::actors::movement::ground::step(
                     ram,
                     &mut self.collision,

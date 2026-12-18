@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness hanging and climbing (2026-12-19)
+
+Ported f01592ee `src/stage/ledge_action.cpp`, `ledge_align.cpp` and
+`ledge.cpp::turnAlongLedge`. The grab and climb event arrays come from
+the user's executable at 0x4cf248 and 0x4cd9fc, three records each
+per `config/symbols.txt`. The action keeps the release delay, heading
+adjustments, diagonal transitions and late trigger cancel in phase order.
+Dropping still runs the character's action 28 after the ledge update.
+
 ## Return from Darkness ledge selection (2026-12-19)
 
 Ported f01592ee `src/stage/ledge.cpp` (tryGrabLedge), `ledge_faces.cpp`,

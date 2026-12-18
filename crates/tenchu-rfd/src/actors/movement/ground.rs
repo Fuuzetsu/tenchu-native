@@ -227,7 +227,7 @@ pub(crate) fn step(
     data: &StageData,
     rig: &model::Rig,
     op: u32,
-    [actor, address, number, reach]: [u32; 4],
+    [actor, address, number, argument]: [u32; 4],
 ) -> Result<u32> {
     let check = ram.read(address)?;
     let mut ground = Ground {
@@ -241,11 +241,13 @@ pub(crate) fn step(
         check,
     };
     match op {
+        op::HangLedge => return ground.hang(argument),
+        op::DropLedge => ground.drop_ledge(argument)?,
         op::GrabLedge => {
-            let delta = Vec3::from_array(ground.ram.read(reach)?);
+            let delta = Vec3::from_array(ground.ram.read(argument)?);
             return Ok(ground.try_grab(delta)?.into());
         }
-        op::VerticalMotion => return ground.vertical(reach),
+        op::VerticalMotion => return ground.vertical(argument),
         op::CeilingDrop => ground.drop_from_ceiling()?,
         op::ClimbClear => return Ok(ground.can_climb()?.into()),
         _ => unreachable!(),

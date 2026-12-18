@@ -19,12 +19,12 @@
 extern ApiMatrix boundsTransform;
 
 ActorFrameEvent wallKickEvents[4], landingEvents[3], longFallEvents[3];
-ActorFrameEvent wallJumpEvents[7];
+ActorFrameEvent wallJumpEvents[7], ledgeGrabEvents[3], ledgeClimbEvents[3];
 static ActorFrameEvent strikes[4][13], jumps[6][3], walls[3][8];
 static ActorFrameEvent *scripts[] = {
     wallKickEvents, landingEvents, longFallEvents, strikes[0], strikes[1], strikes[2], strikes[3],
     jumps[0], jumps[1], jumps[2], jumps[3], jumps[4], jumps[5],
-    wallJumpEvents, walls[0], walls[1], walls[2]
+    wallJumpEvents, walls[0], walls[1], walls[2], ledgeGrabEvents, ledgeClimbEvents
 };
 void initializeJumpEvents() {
     request(HostAirEvents, (unsigned)scripts);
@@ -57,7 +57,7 @@ static void run(Actor *actor, Service service) {
             levelGrapplePitch, advanceFall, delayFall, gameSave.data.difficulty,
             advanceJump, advanceWallRebound, activeSkills, (unsigned)currentStage,
             &((CollisionWork *)spriteBuffer)->best[0].index, {}};
-    memcpy(world.events, scripts, sizeof(scripts));
+    memcpy(world.events, scripts, sizeof(world.events));
     static_assert(sizeof(world) == 140);
     unsigned resume = 0, success = 0;
     for (;;) {

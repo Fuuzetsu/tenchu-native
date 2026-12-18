@@ -36,7 +36,8 @@ const AIR_ATTACK: u32 = 10;
 const SHAKE: u32 = 11;
 const AURA: u32 = 12;
 
-const SCRIPTS: [(u32, usize); 17] = [
+const AIR_TRACKS: usize = 17;
+const SCRIPTS: [(u32, usize); AIR_TRACKS + 2] = [
     (0x4cd9b4, 4),
     (0x4cd96c, 3),
     (0x4cd990, 3),
@@ -54,6 +55,8 @@ const SCRIPTS: [(u32, usize); 17] = [
     (0x4cda78, 8),
     (0x4cdad8, 8),
     (0x4cdb38, 7),
+    (0x4cf248, 3),
+    (0x4cd9fc, 3),
 ];
 
 pub(crate) struct Scripts {
@@ -90,7 +93,7 @@ pub(super) struct Scene {
     skills: u32,
     stage: u32,
     index: u32,
-    scripts: [u32; SCRIPTS.len()],
+    scripts: [u32; AIR_TRACKS],
 }
 
 impl Scene {

@@ -4,6 +4,8 @@
 #include "block_pool.h"
 #include "body_list.h"
 #include "actor_contact.h"
+#include "actor_events.h"
+#include "projection.h"
 #include "actor_terrain.h"
 #include "actor_movement.h"
 #include "actor_walls.h"
@@ -173,7 +175,7 @@ int aboveTerrain(CollisionBody *body, float *height) {
 }
 
 extern ApiMatrix boundsTransform;
-static unsigned vertical(Service operation, Actor *actor, Vec4 *reach = nullptr) {
+static unsigned vertical(Service operation, Actor *actor, unsigned argument = 0) {
     struct {
         int *index;
         float spacing;
@@ -186,15 +188,44 @@ static unsigned vertical(Service operation, Actor *actor, Vec4 *reach = nullptr)
         ApiMatrix *bounds;
     } check{&((CollisionWork *)spriteBuffer)->best[0].index, heightMapSpacing, gameFlags & Timing50Hz,
             idleActor, activeSkills, stageActors.alertLevel, modelResources, modelFiles, &boundsTransform};
-    return request(operation, (unsigned)actor, (unsigned)&check, currentStage, (unsigned)reach);
+    return request(operation, (unsigned)actor, (unsigned)&check, currentStage, argument);
 }
 
-void copyXYZ(Vec4 *out, const Vec4 *in) { memcpy(out, in, 3 * sizeof(float)); }
-int tryGrabLedge(Actor *actor, Vec4 *offset) { return vertical(HostGrabLedge, actor, offset); }
+static_assert(__builtin_offsetof(Actor, fallState) == 1748);
+static_assert(__builtin_offsetof(ActorType, ledgeInset) == 48);
+static_assert(__builtin_offsetof(Actor, viewHeight) == 872);
+extern ActorFrameEvent ledgeGrabEvents[3], ledgeClimbEvents[3];
+
+void hangLedgeAction(Actor *actor) {
+    struct {
+        unsigned resume;
+        ApiMatrix *basis;
+        ActorAction level, advance;
+        ActorFrameEvent *grab, *climb;
+    } hooks{0, &projection, levelGrapplePitch, advanceForwardOffset, ledgeGrabEvents, ledgeClimbEvents};
+    for (;;) {
+        hooks.resume = vertical(HostHangLedge, actor, (unsigned)&hooks);
+        switch (hooks.resume) {
+        case 0: return;
+        case 1:
+        case 2: playActorSound(14, actor); break;
+        case 3: playFrameEvents(actor, actor->events); break;
+        case 4: playFrameEvents(actor, ledgeClimbEvents); break;
+        default: fail("Invalid ledge event", hooks.resume);
+        }
+    }
+}
+
+void dropLedgeAction(Actor *actor) {
+    vertical(HostDropLedge, actor, (unsigned)reverseForwardOffset);
+    actor->type->actions[28](actor);
+}
+
+int tryGrabLedge(Actor *actor, Vec4 *offset) { return vertical(HostGrabLedge, actor, (unsigned)offset); }
 int canClimbLedge(Actor *actor) { return vertical(HostClimbClear, actor); }
 void checkVerticalMotion(Actor *actor) {
     Vec4 reach;
-    switch (vertical(HostVerticalMotion, actor, &reach)) {
+    switch (vertical(HostVerticalMotion, actor, (unsigned)&reach)) {
     case 1:
         if (!reachFromGrapple(actor, actor->stagePosition.y))
             vertical(HostCeilingDrop, actor);

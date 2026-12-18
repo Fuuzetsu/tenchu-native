@@ -6,7 +6,7 @@ use crate::{math, terrain::normalize};
 const HEADING: u32 = 292;
 
 impl Ground<'_, '_> {
-    pub(super) fn can_climb(&mut self) -> Result<bool> {
+    pub(in crate::actors::movement) fn can_climb(&mut self) -> Result<bool> {
         let a = self.actor;
         if self.ram.read::<u8>(a + 915)? > 1 {
             return Ok(true);

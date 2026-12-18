@@ -99,3 +99,61 @@ pub fn story<S: ReadAt>(
     }
     Err(format!("Story failed to start: {:?}", game.state()))
 }
+
+pub fn split_screen<S: ReadAt>(game: &mut Game<S>, coop: bool) -> Result<()> {
+    game.advance_to_title()?;
+    // title/multiplayer_art.cpp and stage/player_starts.cpp
+    let (stage, starts) = if coop {
+        (23, [[3500., -1100.], [3500., -600.]])
+    } else {
+        (13, [[767., -1054.], [2882., -3312.]])
+    };
+    let mut started = false;
+    for i in 0..2900 {
+        let s = *game.state();
+        let mut pads = [Pad::default(); 2];
+        if s.mode == 3 {
+            let positions = s.players.map(|p| [p.position[0], p.position[2]]);
+            if !started {
+                assert_eq!(s.stage, stage);
+                assert_ne!(s.flags & (1 << 26), 0);
+                assert_eq!(s.player_ports, [0, 1]);
+                assert_eq!(positions, starts);
+                assert_eq!(s.players.map(|p| p.health), [100.; 2]);
+                started = true;
+            }
+            // Wait for the versus countdown to finish before moving either player.
+            if s.mission_time > 300 {
+                pads[0].left = [0, 30000];
+                pads[1].left = [30000, 0];
+            }
+            if s.mission_time == 336 {
+                assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
+                assert_eq!(s.players.map(|p| p.buttons), [1, 8]);
+                for (actual, start) in positions.into_iter().zip(starts) {
+                    assert_ne!(actual, start);
+                }
+                for x in [0, 320] {
+                    assert!(game.frame().commands.iter().any(|c| matches!(c,Command::Draw(d) if d.device.viewport == [x,0,320,480] && d.device.render[143]!=0)));
+                }
+                return Ok(());
+            }
+        } else if i % 20 == 0 {
+            pads[0].buttons = match (s.mode, s.title_phase) {
+                (1, 1) => Pad::START,
+                (1, 3) => Pad::A,
+                (1, 4) if s.title_cursor == 0 => Pad::DOWN,
+                (1, 4) => Pad::A,
+                (1, 11) if coop && s.title_cursor == 0 => Pad::DOWN,
+                (1, 11) | (7 | 9, _) => Pad::A,
+                (2 | 5 | 8 | 10, _) => Pad::START,
+                _ => 0,
+            };
+            if s.mode == 7 {
+                pads[1].buttons = if i % 40 == 0 { Pad::A } else { Pad::START };
+            }
+        }
+        game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+    }
+    Err(format!("Could not start a local match: {:?}", game.state()))
+}

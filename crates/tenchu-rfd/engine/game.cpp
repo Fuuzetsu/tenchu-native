@@ -82,6 +82,7 @@ struct Player {
     unsigned buttons;
     float radius, height;
     int armor, selected, model;
+    unsigned state, combat;
     unsigned char items[60];
 };
 struct State {
@@ -92,7 +93,7 @@ struct State {
     int titlePhase, titleCursor;
     Player players[2];
     int autoLoad, savePhase, optionPage, optionPhase, optionCursor, optionRow, difficulty;
-    int tutorialPhase, tutorialCategory, tutorialLesson, tutorialClip;
+    int tutorialPhase, tutorialCategory, tutorialLesson, tutorialClip, alert;
 };
 
 extern "C" {
@@ -147,7 +148,7 @@ const State *inspect() {
         taskCount, stageActors.count, {playerPort[0], playerPort[1]}, storyMovie, movieFrameIndex,
         missionStats[0].character, {heldButtons[0], heldButtons[1]}, sharedButtons, sharedPressed,
         -1, -1, {}, autoLoadResult, activeSaveTask ? ((SaveTask *)activeSaveTask)->phase : -1,
-        -1, -1, -1, -1, gameSave.data.difficulty, -1, -1, -1, 0
+        -1, -1, -1, -1, gameSave.data.difficulty, -1, -1, -1, 0, stageActors.alertLevel
     };
     inspectActors();
     if (missionLoaded()) {
@@ -158,7 +159,7 @@ const State *inspect() {
             state.players[i] = {v.x, v.y, v.z, actor->lighting.rotation.y, actor->health,
                 actor->maxHealth, actor->action, actor->animation, actor->phase, actor->phaseFrame,
                 actor->stickSpeed, actor->buttons, actor->radius, actor->height,
-                actor->statusFlags & 1, -1, actor->lighting.modelId, {}};
+                actor->statusFlags & 1, -1, actor->lighting.modelId, actor->stateFlags, actor->combatFlags, {}};
             auto &bag = actor->bag;
             for (int j = 0; j < bag.size && j < MaxCarriedTypes; ++j) {
                 int item = bag.slots[j].item;

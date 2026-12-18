@@ -78,6 +78,8 @@ pub struct Player {
     pub armor: i32,
     pub selected: i32,
     pub model: i32,
+    pub state: u32,
+    pub combat: u32,
     pub items: [u8; 60],
 }
 
@@ -125,6 +127,7 @@ pub struct State {
     pub tutorial_category: i32,
     pub tutorial_lesson: i32,
     pub tutorial_clip: i32,
+    pub alert: i32,
 }
 
 impl State {

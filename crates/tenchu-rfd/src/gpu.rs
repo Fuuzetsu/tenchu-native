@@ -28,18 +28,48 @@ pub struct Scene<'a> {
     pub target: &'a wgpu::TextureView,
 }
 
-fn camera(commands: &[Command]) -> Option<glam::Mat4> {
-    commands.iter().find_map(|cmd| {
-        let Command::Draw(d) = cmd else { return None };
-        let state = &d.device;
-        if state.target != 0 || state.render[143] == 0 || matches!(state.shader, 0x44 | 0x144) {
-            return None;
-        }
-        let [view, projection, ..] = &state.transforms;
-        let camera =
-            glam::Mat4::from_cols_array_2d(projection) * glam::Mat4::from_cols_array_2d(view);
-        (camera.is_finite() && camera.determinant() != 0.).then_some(camera)
-    })
+/// Matrices submitted by the game, in the model renderer's Y-up coordinates.
+/// Position data in Game::actors and State uses the stage's downward Y.
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub view: glam::Mat4,
+    pub projection: glam::Mat4,
+    pub viewport: [u32; 4],
+}
+
+impl View {
+    pub fn matrix(self) -> glam::Mat4 {
+        self.projection * self.view
+    }
+}
+
+impl crate::Frame {
+    pub fn primary_view(&self) -> Option<View> {
+        self.commands.iter().find_map(|cmd| {
+            let Command::Draw(d) = cmd else { return None };
+            let state = &d.device;
+            if state.target != 0
+                || state.viewport[0] != 0
+                || state.render[143] == 0
+                || matches!(state.shader, 0x44 | 0x144)
+            {
+                return None;
+            }
+            let [view, projection, ..] = &state.transforms;
+            let view = glam::Mat4::from_cols_array_2d(view);
+            let projection = glam::Mat4::from_cols_array_2d(projection);
+            (view.is_finite()
+                && projection.is_finite()
+                && view.determinant() != 0.
+                && projection.z_axis.w == 1.
+                && projection.determinant() != 0.)
+                .then_some(View {
+                    view,
+                    projection,
+                    viewport: state.viewport,
+                })
+        })
+    }
 }
 
 // system/frame_render.cpp submits capture, camouflage and motion history
@@ -404,7 +434,13 @@ impl Renderer {
         process: bool,
     ) -> Result<Option<Scene<'_>>> {
         let commands = &game.frame().commands;
-        let camera = process.then(|| camera(commands)).flatten();
+        let camera = process
+            .then(|| {
+                self.options
+                    .camera
+                    .or_else(|| game.frame().primary_view().map(View::matrix))
+            })
+            .flatten();
         let end = if camera.is_some() {
             world_end(commands)
         } else {

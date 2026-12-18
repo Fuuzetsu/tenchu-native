@@ -11,6 +11,29 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Sight => {
+                    "Show horizontal sight cones using guard range, target stance, light and alert multipliers. Walls and vertical angles still affect actual detection."
+                }
+                Item::Patrols => "Show guards' current route destinations and home points.",
+                Item::Hitboxes => {
+                    "Show the collision cylinders of players and active mission actors, including those behind walls."
+                }
+                Item::Trail => "Trace player one's path across the last 600 recorded positions.",
+                Item::FreeCamera => {
+                    "F2 releases the first camera. Move with WASD, Q and E, hold Shift for speed, and drag with the right mouse button to look. The game still culls geometry from its own camera."
+                }
+                Item::Actor => {
+                    "Select either player or a loaded mission actor. Use left and right to cycle or click an actor with the free camera."
+                }
+                Item::KillActor => {
+                    "Force the selected NPC into its defeat action. This may advance objectives. Actors in paired actions and events cannot be edited."
+                }
+                Item::Teleport => {
+                    "Move player one to the destination. Turn on floor snapping to search below the point starting 1,000 units above it."
+                }
+                Item::InspectActor => {
+                    "Display position, health, animation, alert level and task flags for the selected actor."
+                }
                 Item::RememberExperiment => {
                     "Carry God mode, Never noticed, armour protection and click tools to the next mission. These preferences are shared across games."
                 }
@@ -180,7 +203,16 @@ impl Runtime {
                 | BloomThreshold | Occlusion | OcclusionRadius | Contrast | Saturation
                 | Temperature | Gamma | Vignette | Sharpen | GodMode | Stealth | Armor
                 | SightDistance | KeepEnemiesActive | RememberExperiment | RememberItems
-                | ReduceItemCounts | GiveItems | ClearItems | Inventory(_) => None,
+                | ReduceItemCounts | GiveItems | ClearItems | Inventory(_) | Actor
+                | InspectActor | KillActor | ActorPosition | MoveActor | SpawnActor
+                | RemoveActor | PickActorPosition | ClickKill | ClickTeleport | PickTeleport
+                | Teleport | PlayerPosition | SnapFloor | Target(0..=2) | FreeCamera
+                | FlightSpeed | Fov | FocusActor | FocusPlayer | FollowActor | Overhead
+                | SaveCamera | RestoreCamera | FollowDistance | RecenterOrbit
+                | MouseSensitivity | StickSensitivity | StickDeadzone | InvertCameraY
+                | CameraPosition | Hitboxes | Labels | Sight | SightStance | Patrols | Trail => {
+                    None
+                }
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }
@@ -388,6 +420,7 @@ impl Runtime {
             && !matches!(
                 edit,
                 Edit::Change(..)
+                    | Edit::Coordinate(..)
                     | Edit::Reset(_)
                     | Edit::Controls
                     | Edit::PresetLibrary

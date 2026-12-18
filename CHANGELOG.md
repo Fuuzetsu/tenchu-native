@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F2 and the Camera, Actor and inspection tools in F1 now work in RFD.
+  Fly, follow an actor, bookmark a view, inspect health and AI, and show
+  hitboxes, labels, sight cones, patrol targets or the player trail.
+  Pick a destination on the stage, teleport, move, place, remove or defeat
+  a mission actor. Split-screen camera controls affect the first viewport.
+  The game still culls geometry from its original camera.
+
 - The RFD Experiment page lets you edit player one's consumables, pack
   six supplies, keep counts across missions, and toggle combat protection,
   armour and guard detection. Enemy activation and sight distance also

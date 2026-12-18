@@ -114,6 +114,18 @@ impl Practice {
                     item.change_setting(settings, step);
                 }
             }
+            ClickTeleport => {
+                debug.click_teleport = !reset && !debug.click_teleport;
+                if debug.click_teleport {
+                    debug.click_kill = false;
+                }
+            }
+            ClickKill => {
+                debug.click_kill = !reset && !debug.click_kill;
+                if debug.click_kill {
+                    debug.click_teleport = false;
+                }
+            }
             GodMode => debug.god_mode = !reset && !debug.god_mode,
             Stealth => debug.stealth = !reset && !debug.stealth,
             Armor => self.armor = (!reset).then_some(!debug.armor),

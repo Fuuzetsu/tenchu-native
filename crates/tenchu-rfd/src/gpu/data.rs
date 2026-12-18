@@ -51,9 +51,34 @@ impl Uniforms {
         } else {
             0
         };
+        let mut constants = state.constants;
+        let mut projection = matrix(1) * matrix(0) * matrix(6);
+        if let Some(camera) = options.camera
+            && state.target == 0
+            && state.viewport[0] == 0
+            && matrix(1).z_axis.w == 1.
+        {
+            projection = camera * matrix(6);
+            if state.shader >= 0x1000 {
+                // model/passes.cpp and legacy_draw.cpp upload transposed WVP
+                // rows at c0..3. For the centered Xbox perspective, clip W
+                // is view Z. Reconstruct the affine view-space rows directly
+                // to avoid losing depth when inverting its long frustum.
+                let old = matrix(1);
+                let local = Mat4::from_cols(
+                    glam::Vec4::from_array(constants[0]) / old.x_axis.x,
+                    glam::Vec4::from_array(constants[1]) / old.y_axis.y,
+                    glam::Vec4::from_array(constants[3]),
+                    glam::Vec4::W,
+                )
+                .transpose();
+                let moved = camera * matrix(0).inverse() * local;
+                constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
+            }
+        }
         Self {
-            constants: state.constants,
-            projection: (matrix(1) * matrix(0) * matrix(6)).to_cols_array_2d(),
+            constants,
+            projection: projection.to_cols_array_2d(),
             transform: if s[21] != 0 {
                 state.transforms[2]
             } else {

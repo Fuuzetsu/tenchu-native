@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness inspection camera (2026-12-18)
+
+The device's view and projection matrices follow `system/frame_update.cpp`
+and the viewport split in `model/frame.cpp` from the pinned Xbox source.
+The inspection camera changes only the first world pass. Its fixed function
+transform and uploaded shader rows use the same conventions as
+`model/passes.cpp` and `model/legacy_draw.cpp`. The original matrices,
+culling and motion checks remain active in the game. The player trail
+uses logic positions. Sight overlays use the horizontal range and angle
+multipliers from `stage/enemy_sight.cpp` before terrain occlusion.
+
 ## Return from Darkness mission tools (2026-12-18)
 
 The optional tools use the same pinned Xbox source as the application.

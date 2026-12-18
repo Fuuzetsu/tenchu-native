@@ -8,7 +8,7 @@ pub(super) fn show(
     runtime: Runtime,
     edits: &mut Vec<Edit>,
 ) {
-    if runtime != Runtime::Tenchu2 {
+    if runtime == Runtime::Gaisen {
         if ui.button("Mission enemy replacements…").clicked() {
             menu.enemy_replacements.open = true;
         }
@@ -18,13 +18,15 @@ pub(super) fn show(
         ui.separator();
     }
     ui.collapsing("Place / edit mission actors", |ui| {
-        ui.weak(if runtime == Runtime::Tenchu2 {
+        ui.weak(if runtime == Runtime::Darkness {
+            "Place a copy of a mission enemy with its native AI. Actor edits can change objectives. Changes last until the next mission load."
+        } else if runtime == Runtime::Tenchu2 {
             "Changes last until retry or the next area. Story actors and mission targets are protected."
         } else {
             "Changes last until retry. Ends input recording; no TRIAL records. Story actors are protected."
         });
         available_ui(ui, runtime, Item::SpawnActor, |ui| {
-            let choices: Vec<_> = if runtime == Runtime::Tenchu2 {
+            let choices: Vec<_> = if runtime != Runtime::Gaisen {
                 menu.actor_models.iter().map(|(id, name)| (id.as_str(), name.as_str()))
                     .chain(models.and_then(|models| models.library).into_iter()
                         .flat_map(|library| &library.bodies).map(|body| (body.id.as_str(), body.name.as_str())))
@@ -35,7 +37,7 @@ pub(super) fn show(
                     .map(|body| (body.id.as_str(), body.name.as_str())).collect()
             };
             if choices.is_empty() {
-                ui.label(if runtime == Runtime::Tenchu2 { "Start a mission to load its native actor catalog." } else { "Loading the disc's model library…" });
+                ui.label(if runtime != Runtime::Gaisen { "Start a mission to load its native actor catalog." } else { "Loading the disc's model library…" });
                 return;
             }
             ui.horizontal(|ui| {
@@ -77,7 +79,11 @@ pub(super) fn show(
                 });
             }
         });
-        ui.weak("Uses the X/Y/Z and floor-snap controls below. Moving a patrol resets its route to guarding the new position.");
+        if runtime == Runtime::Darkness {
+            ui.weak("Use the coordinates and floor snap below. A moved guard retains its original patrol.");
+        } else {
+            ui.weak("Uses the X/Y/Z and floor-snap controls below. Moving a patrol resets its route to guarding the new position.");
+        }
     });
     ui.separator();
 }

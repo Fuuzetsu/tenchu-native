@@ -23,7 +23,7 @@ pub(super) struct Drawing {
     format: wgpu::TextureFormat,
 }
 
-fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
+pub(super) fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
     let (w, h) = (w as f32, h as f32);
     let width = w.min(h * 4. / 3.);
     let height = h.min(w * 3. / 4.);
@@ -81,6 +81,7 @@ impl Drawing {
         size: [u32; 2],
         settings: &Settings,
         photo_mode: bool,
+        camera: Option<glam::Mat4>,
     ) -> Result<()> {
         let rect = viewport(size);
         let resolution = if settings.retro {
@@ -95,6 +96,7 @@ impl Drawing {
         let g = &effective.graphics;
         let post = g.post.enabled && matches!(game.state().mode, 3 | 5);
         let options = tenchu_rfd::gpu::Options {
+            camera,
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),
             magnification: g.magnification,
@@ -164,7 +166,7 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     let original = Settings::default();
     for _ in 0..60 {
         game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
-        gpu.draw(&game, &image, size, &original, false)?;
+        gpu.draw(&game, &image, size, &original, false, None)?;
     }
     crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
 }
@@ -278,6 +280,7 @@ impl View {
             size,
             &session.settings,
             session.debug.photo_mode,
+            session.camera_matrix(),
         )?;
         time.draw.submit += ms(start);
         let start = Instant::now();
@@ -327,6 +330,7 @@ impl View {
                 size,
                 &session.settings,
                 session.debug.photo_mode,
+                session.camera_matrix(),
             )?;
             paint(&mut encoder, image);
         }
@@ -388,7 +392,7 @@ mod tests {
                 return Ok(());
             }
             let mut draw = |name: &str, settings: &Settings, photo| -> Result<Vec<u8>> {
-                gpu.draw(game, &image, size, settings, photo)?;
+                gpu.draw(game, &image, size, settings, photo, None)?;
                 if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                     let file = PathBuf::from(dir).join(format!("rfd-ayame-{name}.png"));
                     crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;

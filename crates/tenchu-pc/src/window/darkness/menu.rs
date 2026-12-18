@@ -33,8 +33,40 @@ impl Session {
                 Err(e) => return self.notice(e),
                 Ok(false) => {}
             }
+            match inspection::change(&mut self.game, &mut self.debug, &self.panel, item, delta) {
+                Err(e) => return self.notice(e),
+                Ok(true) => {
+                    if matches!(
+                        item,
+                        Item::FreeCamera
+                            | Item::Overhead
+                            | Item::FocusActor
+                            | Item::FocusPlayer
+                            | Item::FollowActor
+                            | Item::RestoreCamera
+                            | Item::PickActorPosition
+                            | Item::PickTeleport
+                            | Item::Teleport
+                    ) && delta.is_some()
+                    {
+                        self.toggle();
+                    }
+                    return;
+                }
+                Ok(false) => {}
+            }
         }
         match edit {
+            Edit::Coordinate(axis, value) => {
+                self.debug.target[axis] = value;
+                return;
+            }
+            Edit::Change(Item::RecenterOrbit, _) => {
+                if let Some(actor) = self.debug.followed_inspection(&self.game) {
+                    self.inspection.orbit.recenter(actor);
+                }
+                return;
+            }
             Edit::Controls => {
                 self.controls.clear();
                 self.controls.editor.open = true;
@@ -231,6 +263,9 @@ impl Session {
     }
 
     pub(super) fn show(&mut self, ctx: &egui::Context) {
+        if !self.debug.photo_mode && !self.launcher {
+            self.inspection_overlay(ctx);
+        }
         if self.launcher {
             self.launcher(ctx);
         }

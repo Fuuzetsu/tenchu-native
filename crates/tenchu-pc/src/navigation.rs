@@ -180,6 +180,20 @@ impl Orbit {
         settings: &Navigation,
         surfaces: &Surfaces,
     ) -> Camera {
+        self.camera_with(target, elapsed, settings, |start, end| {
+            surfaces
+                .cast_excluding(start, end, crate::render_mesh::WATER)
+                .map(|hit| hit.fraction)
+        })
+    }
+
+    pub(crate) fn camera_with(
+        &mut self,
+        target: Vec3,
+        elapsed: f32,
+        settings: &Navigation,
+        mut cast: impl FnMut(Vec3, Vec3) -> Option<f32>,
+    ) -> Camera {
         let mut camera = Camera {
             position: target,
             yaw: self.yaw,
@@ -199,10 +213,8 @@ impl Orbit {
             up * 100.0,
             up * -100.0,
         ] {
-            if let Some(hit) =
-                surfaces.cast_excluding(target + offset, end + offset, crate::render_mesh::WATER)
-            {
-                distance = distance.min((hit.fraction * desired - 140.0).max(50.0));
+            if let Some(fraction) = cast(target + offset, end + offset) {
+                distance = distance.min((fraction * desired - 140.0).max(50.0));
             }
         }
         if self.distance == 0.0 || distance < self.distance {

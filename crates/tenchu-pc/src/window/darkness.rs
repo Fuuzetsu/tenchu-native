@@ -24,6 +24,7 @@ use winit::{
     window::{Fullscreen, WindowId},
 };
 
+mod inspection;
 mod menu;
 mod practice;
 mod view;
@@ -88,6 +89,7 @@ struct Session {
     performance: Performance,
     debug: Debug,
     practice: practice::Practice,
+    inspection: inspection::Inspection,
     panel: Menu,
     presets: Manager,
     message: Option<(String, Instant)>,
@@ -139,6 +141,7 @@ impl Session {
             presets,
             debug,
             practice,
+            inspection: Default::default(),
             panel: Menu::default(),
             performance: Default::default(),
             message: None,
@@ -156,6 +159,8 @@ impl Session {
         game.advance_to_title()?;
         self.practice
             .reset(&mut game, &self.settings, &mut self.debug);
+        self.debug.return_camera();
+        self.inspection = Default::default();
         self.game = game;
         self.reset_drawing = true;
         self.paused = false;
@@ -179,6 +184,7 @@ impl Session {
     }
 
     fn reset_input(&mut self) {
+        self.debug.looking = false;
         self.controls.clear();
         self.last = Instant::now();
         self.clock.discard_host_backlog();
@@ -189,6 +195,9 @@ impl Session {
 
     fn toggle(&mut self) {
         self.panel.open = !self.panel.open;
+        if self.panel.open {
+            inspection::catalog(&self.game, &mut self.panel);
+        }
         self.launcher = false;
         self.presets.open = false;
         self.controls.close_editor();
@@ -231,6 +240,15 @@ impl Session {
             }
             KeyCode::Escape if self.launcher => {
                 self.launcher = false;
+                self.reset_input();
+            }
+            KeyCode::Escape => {
+                self.cancel_tool();
+            }
+            KeyCode::F2 => {
+                if let Err(error) = self.debug.toggle_inspection_camera(&self.game) {
+                    self.notice(error);
+                }
                 self.reset_input();
             }
             KeyCode::F3 => {
@@ -318,12 +336,27 @@ impl Session {
                         .is_some())
         } {
             let mut pads = self.controls.xbox_pads();
-            if blocked {
+            if blocked || self.debug.camera.is_some() {
                 for pad in pads.iter_mut().flatten() {
                     *pad = Default::default();
                 }
             }
             self.game.tick(pads)?;
+            if self.debug.show_trail && self.game.state().playing() {
+                let path = &mut self.inspection.trail;
+                let position = glam::Vec3::from(self.game.state().players[0].position);
+                if path
+                    .back()
+                    .is_none_or(|last| last.distance_squared(position) > 25.)
+                {
+                    path.push_back(position);
+                    if path.len() > 600 {
+                        path.pop_front();
+                    }
+                }
+            } else if !self.debug.show_trail {
+                self.inspection.trail.clear();
+            }
             if let Err(error) = self
                 .practice
                 .sync(&mut self.game, &self.settings, &mut self.debug)
@@ -349,6 +382,7 @@ impl Session {
                 break;
             }
         }
+        self.camera_tick(elapsed.as_secs_f32(), blocked);
         let intensity = if paused || blocked || !self.settings.frontend.rumble {
             0
         } else {
@@ -392,7 +426,10 @@ impl ApplicationHandler for Application {
             return;
         }
         let session = &mut self.session;
-        let _ = view.state.on_window_event(&view.window, &event);
+        let response = view.state.on_window_event(&view.window, &event);
+        if !response.consumed {
+            session.camera_event(&event, view.window.inner_size().into());
+        }
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Focused(focused) => {
@@ -428,6 +465,16 @@ impl ApplicationHandler for Application {
                 }
             }
             _ => (),
+        }
+    }
+    fn device_event(
+        &mut self,
+        _: &ActiveEventLoop,
+        _: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        if let winit::event::DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
+            self.session.look(dx, dy);
         }
     }
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {

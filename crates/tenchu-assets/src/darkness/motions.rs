@@ -56,6 +56,38 @@ impl BackwardTurn {
     }
 }
 
+/// Three camera orientations, each with its own order for the two sides.
+#[derive(Clone, Copy, Default)]
+pub struct WallView {
+    pub slide: [u32; 2],
+    pub angles: [f32; 2],
+    pub push: f32,
+    pub center: u32,
+    pub cameras: [u32; 2],
+    pub items: [u32; 2],
+    pub sides: [u16; 2],
+}
+
+impl WallView {
+    pub fn read(exe: &[u8]) -> Result<[Self; 3]> {
+        let mut views = [Self::default(); 3];
+        for (i, view) in views.iter_mut().enumerate() {
+            let at = data_offset(0x4d98d0)? + 60 * i;
+            view.push = float(exe, at + 28)?;
+            view.center = u32_le(exe, at + 32)?;
+            for j in 0..2 {
+                let base = at + 4 * j;
+                view.slide[j] = u32_le(exe, base + 12)?;
+                view.angles[j] = float(exe, base + 20)?;
+                view.cameras[j] = u32_le(exe, base + 36)?;
+                view.items[j] = u32_le(exe, base + 44)?;
+                view.sides[j] = u32_le(exe, base + 52)? as u16;
+            }
+        }
+        Ok(views)
+    }
+}
+
 /// Rest translations used to fit clips from another character.
 #[derive(Default)]
 pub struct Proportions {

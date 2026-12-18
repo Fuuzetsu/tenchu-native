@@ -660,14 +660,22 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
             op::StrideEvents => self.files.strides.bind(ram, a)?,
-            op::ResetAction..=op::HeldStep => {
+            op::ResetAction..=op::CoverAction => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)
                 } else {
                     None
                 };
-                return crate::actors::player::step(ram, &self.files, &self.bodies, gait, op, args);
+                return crate::actors::player::step(
+                    ram,
+                    &self.files,
+                    &self.bodies,
+                    &mut self.rng,
+                    gait,
+                    op,
+                    args,
+                );
             }
             op::FallAttachment => crate::actors::air::visibility(ram, a)?,
             op::JumpMotion => crate::actors::air::steer::advance(ram, args)?,
@@ -687,7 +695,7 @@ impl<S: ReadAt> Host<S> {
                 .step(op, args);
             }
             op::AlignCover..=op::FollowCover => {
-                return crate::actors::cover::request(
+                return crate::actors::player::cover::request(
                     ram,
                     &mut self.collision,
                     &self.terrain,

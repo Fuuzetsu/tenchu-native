@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness cover controls (2026-12-19)
+
+Ported f01592ee `src/stage/wall_action.cpp` and `wall_views.cpp`.
+Verified the three view records and 22 events from six tracks against
+the Xbox disc via `config/symbols.txt`. The action uses the Rust cloth
+simulation and shared RNG. Turning the camera can change which side
+receives a movement or item animation. Releasing the trigger during
+the animal call can skip the alert. Lowering the cloth while staying
+on the wall and leaving cover have separate animation paths.
+
+The 104 cover setups matched across 17,040 ticks, including the direct
+state fixtures for both peek directions, camouflage on both characters
+and interrupted calls. Stage 7 exercise covered all ten entry zones at
+both rates. Five zones reached the turn from the fixture positions.
+The others interrupted entry with a fall and were also checked starting
+from the signal that the entry blend had finished. The revolving props
+still used the reference task during this comparison.
+
 ## Return from Darkness wall contact (2026-12-19)
 
 Ported the terrain and face probes in f01592ee

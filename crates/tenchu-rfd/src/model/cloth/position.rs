@@ -89,7 +89,7 @@ pub(super) fn attachments(
     Ok(())
 }
 
-pub(super) fn enable(
+pub(crate) fn enable(
     ram: &mut Memory<'_>,
     rng: &mut Random,
     active: u32,

@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+pub(crate) mod cover;
 mod crouch;
 mod direction;
 mod evade;
@@ -16,10 +17,13 @@ use crate::{
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{
     Result,
-    darkness::{expressions::Expressions, motions::BackwardTurn},
+    darkness::{
+        expressions::Expressions,
+        motions::{BackwardTurn, WallView},
+    },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 12] = [
+pub(crate) const SCRIPTS: [(u32, usize); 18] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -32,6 +36,12 @@ pub(crate) const SCRIPTS: [(u32, usize); 12] = [
     (0x4cd864, 5),
     (0x4cd7ec, 5),
     (0x4ceff8, 7),
+    (0x4cdc50, 5),
+    (0x4cdc8c, 5),
+    (0x4cf38c, 4),
+    (0x4d2344, 4),
+    (0x4cf3bc, 2),
+    (0x4d2374, 2),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -98,11 +108,15 @@ struct Scene {
     approach: f32,
     aligned: u32,
     held: [u32; 3],
+    cloth: u32,
+    effects: u32,
 }
 
 struct Player<'a, 'm> {
     ram: &'a mut Memory<'m>,
     rig: &'a Rig,
+    views: &'a [WallView; 3],
+    rng: &'a mut crate::random::Random,
     backward: &'a [BackwardTurn; 2],
     bodies: &'a Contacts,
     expressions: &'a Expressions,
@@ -116,6 +130,7 @@ pub(crate) fn step<S>(
     ram: &mut Memory<'_>,
     files: &crate::files::Files<S>,
     bodies: &Contacts,
+    rng: &mut crate::random::Random,
     custom_gait: Option<i16>,
     service: u32,
     [actor, address, resume, success]: [u32; 4],
@@ -124,6 +139,8 @@ pub(crate) fn step<S>(
     let mut player = Player {
         ram,
         rig: &files.rig,
+        views: &files.views,
+        rng,
         bodies,
         expressions: &files.expressions,
         backward: &files.backward,
@@ -156,6 +173,8 @@ pub(crate) fn step<S>(
         op::DirectionalRun => player.run(resume, success),
         op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
         op::WalkBack => player.retreat(resume, success),
+        op::AnimalCall => Ok(u32::from(player.animal_call()?)),
+        op::CoverAction => player.wall_action(resume, success),
         op::HeldStep => {
             player.held_direction(scene.held)?;
             Ok(0)
@@ -183,6 +202,15 @@ impl Player<'_, '_> {
 
     fn kind<T: Pod>(&self, offset: u32) -> Result<T> {
         self.ram.read(self.read::<u32>(816)? + offset)
+    }
+
+    fn skill(&self, flag: u16) -> Result<bool> {
+        let id = u32::from(self.read::<u8>(915)?);
+        Ok(id < 2 && self.ram.read::<u16>(self.scene.skills + 2 * id)? & flag != 0)
+    }
+
+    fn animal_call(&self) -> Result<bool> {
+        Ok(self.skill(0x400)? && self.has(HELD, LEFT)? && self.has(RECENT, B)?)
     }
 
     fn available(&self, index: u32) -> Result<bool> {

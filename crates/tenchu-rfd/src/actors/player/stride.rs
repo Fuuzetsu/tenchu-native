@@ -290,6 +290,8 @@ mod tests {
             world: 3000,
             custom_gait: None,
             rig: &Rig::default(),
+            views: &Default::default(),
+            rng: &mut crate::random::Random(0),
             backward: &Default::default(),
             bodies: &Contacts::default(),
             expressions: &Expressions::default(),

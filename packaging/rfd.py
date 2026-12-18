@@ -484,6 +484,8 @@ excluded = {
     "stage/wall_alignment.cpp",
     "stage/wall_follow.cpp",
     "stage/wall_cling.cpp",
+    "stage/wall_action.cpp",
+    "stage/wall_views.cpp",
     "stage/crouch.cpp",
     "stage/actor_drop.cpp",
     "stage/actor_events.cpp",

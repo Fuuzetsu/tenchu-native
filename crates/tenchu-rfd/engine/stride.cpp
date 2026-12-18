@@ -13,6 +13,9 @@
 #include "screen.h"
 #include "wall_cling.h"
 #include "stage_control.h"
+#include "model_pool.h"
+#include "item_manager.h"
+#include "continue.h"
 #include "stage_maps.h"
 #include "stage_collision.h"
 #include "projection.h"
@@ -23,10 +26,12 @@ ActorFrameEvent idleShiftEvents[6];
 static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
 ActorFrameEvent sneakTurnEvents[5];
 static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
+ActorFrameEvent wallStepA[5], wallStepB[5], rikimaruHide[4], ayameHide[4], rikimaruReveal[2], ayameReveal[2];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
-    sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack
+    sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack,
+    wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts);
@@ -42,17 +47,19 @@ static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask =
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[12], *pending;
+        ActorFrameEvent *events[18], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, held[3];
+        ModelAttachment *cloth;
+        unsigned *effects;
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
             id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
-            &projection, 0, 0, {clip, mask, blend}};
+            &projection, 0, 0, {clip, mask, blend}, activeCloth, &stageEffectFlags};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 124);
+    static_assert(sizeof(world) == 156);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -72,6 +79,10 @@ static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask =
         case 12: success = tryGrabActor(actor); break;
         case 13: success = useEnemyItem(actor); break;
         case 14: success = tryStandInput(actor); break;
+        case 15: success = checkStageZone(); break;
+        case 16: changeCameraMode(0, 0, 0, &actor->lighting.position, world.approach, 0, 1); break;
+        case 17: refreshPlayerCamera(id); break;
+        case 18: playItemAlert(actor, id); break;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -111,7 +122,17 @@ void stepHeldDirection(Actor *actor, int clip, unsigned button, int blend) {
     run(actor, HostHeldStep, clip, button, blend);
 }
 
-void chooseWallAnimation(Actor *actor) { request(HostCoverClip, (unsigned)actor); }
+int wantsAnimalCall(Actor *actor) { return run(actor, HostAnimalCall); }
+void wallClingAction(Actor *actor) { run(actor, HostCoverAction); }
+
+static_assert(__builtin_offsetof(Actor, turnStep) == 864);
+static_assert(__builtin_offsetof(Actor, viewHeading) == 1188);
+static_assert(__builtin_offsetof(Actor, fadeTimer) == 908);
+static_assert(__builtin_offsetof(Actor, usingCamouflage) == 1246);
+static_assert(__builtin_offsetof(Actor, itemMotion.resumeState) == 1836);
+static_assert(__builtin_offsetof(Actor, itemMotion.animation) == 1824);
+static_assert(__builtin_offsetof(Actor, itemMotion.side) == 1814);
+
 static int cover(Actor *actor, Service service, int check = 0) {
     auto *work = (CollisionWork *)spriteBuffer;
     struct {

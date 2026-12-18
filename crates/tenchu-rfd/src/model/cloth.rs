@@ -3,6 +3,7 @@ mod build;
 mod light;
 mod position;
 use super::*;
+pub(crate) use position::enable;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]

@@ -1,4 +1,5 @@
 //! Wall entry and the automatic turn into narrow passages.
+mod action;
 mod contact;
 use crate::{
     host::{Memory, op},
@@ -111,12 +112,6 @@ pub(crate) fn request(
 ) -> Result<u32> {
     let [actor, address, _, _] = args;
     match op {
-        op::CoverClip => {
-            let mut wall: Wall = ram.read(actor + WALL)?;
-            wall.choose(ram.read(actor + YAW)?);
-            ram.write(actor + WALL, bytes_of(&wall))?;
-            Ok(0)
-        }
         op::AlignCover => align(ram, actor, &ram.read(address)?),
         op::EnterCover | op::FollowCover => contact::movement(ram, stage, terrain, op, args),
         _ => unreachable!(),

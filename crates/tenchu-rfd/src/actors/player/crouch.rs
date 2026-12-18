@@ -22,7 +22,7 @@ fn jump(delta: f32) -> u32 {
 }
 
 impl Player<'_, '_> {
-    fn approach(&mut self, axis: f32) -> Result<()> {
+    pub(super) fn approach(&mut self, axis: f32) -> Result<()> {
         self.ram.write(
             self.world + std::mem::offset_of!(Scene, approach) as u32,
             bytes_of(&axis),
@@ -198,12 +198,7 @@ impl Player<'_, '_> {
                 return Ok(0);
             }
         }
-        let id = u32::from(self.read::<u8>(915)?);
-        if id < 2
-            && self.ram.read::<u16>(self.scene.skills + 2 * id)? & 0x400 != 0
-            && self.has(HELD, LEFT)?
-            && self.has(RECENT, B)?
-        {
+        if self.animal_call()? {
             self.action(55)?;
         } else if walk {
             if self.scene.aligned == 0 && self.read::<u32>(ANIMATION)? != 137 {

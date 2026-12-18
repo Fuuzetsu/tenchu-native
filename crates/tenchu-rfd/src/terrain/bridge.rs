@@ -66,6 +66,20 @@ impl Terrain {
                 }
                 return Ok(height.to_bits());
             }
+            op::TerrainWall => {
+                let start: [f32; 4] = ram.read(a)?;
+                let [point, normal, spacing] = ram.read::<[u32; 3]>(c)?;
+                if let Some((p, n)) = self.find_wall(
+                    Vec3::from_slice(&start),
+                    xyz(ram, b)?,
+                    f32::from_bits(d),
+                    f32::from_bits(spacing),
+                ) {
+                    ram.write(point, bytes_of(&p.extend(start[3]).to_array()))?;
+                    ram.write(normal, bytes_of(&n.extend(0.).to_array()))?;
+                    return Ok(1);
+                }
+            }
             op::TerrainEdges => {
                 let point = xyz(ram, a)?;
                 if let Some((flags, crossing, normal)) = self

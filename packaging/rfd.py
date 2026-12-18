@@ -127,6 +127,12 @@ revival = Path("src/stage/revival_action.cpp").read_text()
 instrument("stage/revival_action",
            (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
 
+# The warp action still clips its step through both actor wall resolvers.
+probes = Path("src/stage/wall_probes.cpp").read_text()
+instrument("stage/wall_probes",
+           (probes[probes.index("int reachesTerrain("):probes.index("int clipActorStep(")], ""),
+           (probes[probes.index("int probeWallDistance("):], ""))
+
 mesh = Path("src/model/mesh.cpp").read_text()
 instrument("model/mesh",
            ("        FileBone fileBones[35];", ""),
@@ -476,6 +482,8 @@ excluded = {
     "stage/bounds.cpp",
     "stage/box_queries.cpp",
     "stage/wall_alignment.cpp",
+    "stage/wall_follow.cpp",
+    "stage/wall_cling.cpp",
     "stage/crouch.cpp",
     "stage/actor_drop.cpp",
     "stage/actor_events.cpp",

@@ -9,6 +9,7 @@ pub(crate) use area::Activity;
 mod bridge;
 mod contact;
 mod grid;
+mod wall;
 mod water;
 
 #[derive(Default)]
@@ -227,6 +228,26 @@ mod tests {
         assert_eq!(direction.x, -direction.z);
         assert!(direction.x < 0.);
         assert!(cell.edges(Vec3::new(75., -101., -75.), 50., 3).is_none());
+    }
+
+    #[test]
+    fn shoulders_and_feet_disagree_at_exact_ground_height() {
+        let terrain = terrain([10.; 4]);
+        let p = Vec3::new(75., 10., -75.);
+        assert!(terrain.reaches(p, Vec3::X, 25., 50.));
+        assert_eq!(terrain.wall_distance(p, Vec3::X, 25., 50.), None);
+        assert_eq!(
+            terrain.wall_distance(p + Vec3::Y, Vec3::X, 25., 50.),
+            Some(-50.)
+        );
+    }
+
+    #[test]
+    fn crossing_requires_more_than_the_maximum_walkable_rise() {
+        let p = Vec3::new(75., -40., -75.);
+        let steep = |rise: f32| terrain([0., 0., 0., -rise]).crosses_wall(p, Vec3::X, 25., 50.);
+        assert!(!steep(86f32));
+        assert!(steep(86f32.next_up()));
     }
 
     #[test]

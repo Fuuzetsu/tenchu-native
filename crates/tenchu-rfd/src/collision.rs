@@ -12,6 +12,7 @@ pub(crate) mod path;
 mod radius;
 mod surface;
 mod trace;
+mod wall;
 
 type Vector = [f32; 4];
 

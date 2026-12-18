@@ -13,6 +13,8 @@
 #include "screen.h"
 #include "wall_cling.h"
 #include "stage_control.h"
+#include "stage_maps.h"
+#include "stage_collision.h"
 #include "projection.h"
 #include "enemy_behavior.h"
 
@@ -110,12 +112,32 @@ void stepHeldDirection(Actor *actor, int clip, unsigned button, int blend) {
 }
 
 void chooseWallAnimation(Actor *actor) { request(HostCoverClip, (unsigned)actor); }
-int checkStageAlignment(Actor *actor) {
-    Vec4 center{};
-    int box = queryStageBox(&center);
-    return request(HostAlignCover, (unsigned)actor, (unsigned)&center, box,
-                   (unsigned short)currentStage | (gameFlags & Timing50Hz ? 65536u : 0u));
+static int cover(Actor *actor, Service service, int check = 0) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    struct {
+        Vec4 center;
+        int passage, stage;
+        unsigned pal;
+        int alert;
+        int *index;
+        float spacing;
+    } world{{}, 0, currentStage, gameFlags & Timing50Hz, stageActors.alertLevel,
+            &work->best[0].index, heightMapSpacing};
+    static_assert(sizeof(world) == 40);
+    if (service != HostFollowCover) world.passage = queryStageBox(&world.center);
+    return request(service, (unsigned)actor, (unsigned)&world, check);
 }
+int checkStageAlignment(Actor *actor) { return cover(actor, HostAlignCover); }
+int beginWallCling(Actor *actor, int check, float) { return cover(actor, HostEnterCover, check); }
+int followWall(Actor *actor) { return cover(actor, HostFollowCover); }
+int findTerrainWall(Actor *actor, const Vec4 *direction, Vec4 *point, Vec4 *normal, float distance) {
+    unsigned out[] = {(unsigned)point, (unsigned)normal, __builtin_bit_cast(unsigned, heightMapSpacing)};
+    return request(HostTerrainWall, (unsigned)&actor->position, (unsigned)direction,
+                   (unsigned)out, __builtin_bit_cast(unsigned, distance));
+}
+
+static_assert(__builtin_offsetof(ActorType, radius) == 36);
+static_assert(__builtin_offsetof(Actor, previousPosition) == 616);
 
 static_assert(__builtin_offsetof(Actor, routeTarget) == 696);
 static_assert(__builtin_offsetof(Actor, wall) == 1744 && sizeof(WallCling) == 60);

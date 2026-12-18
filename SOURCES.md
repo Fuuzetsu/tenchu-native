@@ -1,5 +1,24 @@
 # Source provenance
 
+## Return from Darkness wall contact (2026-12-19)
+
+Ported the terrain and face probes in f01592ee
+`src/stage/wall_probes.cpp`, wall entry in `wall_cling.cpp` and lateral
+motion in `wall_follow.cpp`. The warp action still calls
+`clipActorStep` and both actor wall resolvers. The initial head check
+can hit a projected face. Shoulder checks require direct hits or a
+steep terrain diagonal. The terrain search uses the contact plane but
+always projects from corner zero. The trailing side can extend a wall
+across a gap when the leading side is still supported.
+
+Compared 9,216 setups on two stages, including 380 successful entries.
+The probe results, successful contact coordinates, normals, flags,
+distances and motion fields matched. Followed with 68 grab attempts
+and 36 direct wall action setups at both rates. Seven longer runs
+differed after damage reused the wall fields for an attacker pointer
+and landing callback. Recording the actor slot and callback identity
+gave matching samples and frame hashes across all 17,040 updates.
+
 ## Return from Darkness passage alignment (2026-12-19)
 
 Ported f01592ee `src/stage/bounds.cpp`, `box_queries.cpp` and

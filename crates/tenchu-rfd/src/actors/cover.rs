@@ -1,4 +1,5 @@
 //! Wall entry and the automatic turn into narrow passages.
+mod contact;
 use crate::{
     host::{Memory, op},
     math::wrap,
@@ -89,23 +90,47 @@ impl Wall {
     }
 }
 
-pub(crate) fn alignment(
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct World {
+    center: [f32; 4],
+    passage: i32,
+    stage: i32,
+    pal: u32,
+    alert: i32,
+    index: u32,
+    spacing: f32,
+}
+
+pub(crate) fn request(
     ram: &mut Memory<'_>,
+    stage: &mut crate::collision::Stage,
+    terrain: &crate::terrain::Terrain,
     op: u32,
-    [actor, center, passage, mode]: [u32; 4],
+    args: [u32; 4],
 ) -> Result<u32> {
+    let [actor, address, _, _] = args;
+    match op {
+        op::CoverClip => {
+            let mut wall: Wall = ram.read(actor + WALL)?;
+            wall.choose(ram.read(actor + YAW)?);
+            ram.write(actor + WALL, bytes_of(&wall))?;
+            Ok(0)
+        }
+        op::AlignCover => align(ram, actor, &ram.read(address)?),
+        op::EnterCover | op::FollowCover => contact::movement(ram, stage, terrain, op, args),
+        _ => unreachable!(),
+    }
+}
+
+fn align(ram: &mut Memory<'_>, actor: u32, world: &World) -> Result<u32> {
     let mut wall: Wall = ram.read(actor + WALL)?;
     let yaw = ram.read(actor + YAW)?;
-    if op == op::CoverClip {
-        wall.choose(yaw);
-        ram.write(actor + WALL, bytes_of(&wall))?;
-        return Ok(0);
-    }
-    if !matches!(mode as u16, 0..=4 | 6 | 16 | 17 | 28 | 29) {
+    if !matches!(world.stage, 0..=4 | 6 | 16 | 17 | 28 | 29) {
         return Ok(0);
     }
     let old = wall.phase;
-    let result = wall.align(yaw, passage as i16, mode & 65536 != 0);
+    let result = wall.align(yaw, world.passage as i16, world.pal != 0);
     if old == 2 && result == 2 {
         let axis = if wall.heading.abs() == FRAC_PI_2 {
             2
@@ -114,7 +139,7 @@ pub(crate) fn alignment(
         };
         let mut offset = [0f32; 4];
         let delta = 4 * axis as u32;
-        offset[axis] = ram.read::<f32>(center + delta)? - ram.read::<f32>(actor + STAGE + delta)?;
+        offset[axis] = world.center[axis] - ram.read::<f32>(actor + STAGE + delta)?;
         ram.write(actor + YAW, bytes_of(&wall.heading))?;
         ram.write(actor + ROUTE, bytes_of(&offset))?;
     }

@@ -23,16 +23,28 @@ pub(super) struct Uniforms {
 }
 
 impl Uniforms {
-    pub fn new(state: &crate::Device, texel: [f32; 4]) -> Self {
+    pub fn new(state: &crate::Device, texel: [f32; 4], options: Options) -> Self {
         let r = &state.render;
         let [s, t, _, _] = &state.stage;
         let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
-        let start = f32::from_bits(r[94]);
-        let end = f32::from_bits(r[95]);
-        let slope = if r[92] != 0 && end > start {
+        let start = f32::from_bits(r[94]) * options.fog_distance;
+        let end = f32::from_bits(r[95]) * options.fog_distance;
+        let slope = if options.fog && r[92] != 0 && end > start {
             1. / (end - start)
         } else {
             0.
+        };
+        let mut fog_color = color(r[138]);
+        for (dst, tint) in fog_color.iter_mut().zip(options.fog_tint) {
+            if tint > 0. {
+                *dst = tint.powf(1. / 2.2);
+            }
+        }
+        let overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
+        let closeup = if options.filtering > 0 && texel[..2] == [1.; 2] {
+            u32::from(options.magnification)
+        } else {
+            0
         };
         let test = if r[60] != 0 && state.shader != 0x1002 {
             r[61] & 255
@@ -49,10 +61,10 @@ impl Uniforms {
             },
             viewport: state.viewport.map(|v| v as f32),
             texel,
-            fog: [start, slope, 0., 0.],
-            fog_color: color(r[138]),
+            fog: [start, slope, options.haze, options.exposure],
+            fog_color,
             stage: [s[12], s[16], t[12], t[16]],
-            options: [test, r[103], 0, 0],
+            options: [test, r[103], overrides, closeup],
         }
     }
 }

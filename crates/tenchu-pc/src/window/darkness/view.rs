@@ -7,13 +7,14 @@ pub(super) struct View {
     pub window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
-    gpu: Drawing,
+    pub(super) gpu: Drawing,
     context: egui::Context,
     pub state: egui_winit::State,
     overlay: egui_wgpu::Renderer,
 }
 
-struct Drawing {
+pub(super) struct Drawing {
+    pub(super) samples: Vec<u32>,
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: tenchu_rfd::gpu::Renderer,
@@ -29,12 +30,22 @@ fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
 
 impl Drawing {
     async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
+        let required_features =
+            adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
+        let samples = tenchu_rfd::gpu::sample_counts(adapter, required_features);
         let (device, queue) = adapter
-            .request_device(&Default::default(), None)
+            .request_device(
+                &wgpu::DeviceDescriptor {
+                    required_features,
+                    ..Default::default()
+                },
+                None,
+            )
             .await
             .map_err(|e| e.to_string())?;
         let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480]);
         Ok(Self {
+            samples,
             device,
             queue,
             renderer,
@@ -64,10 +75,10 @@ impl Drawing {
         game: &Game,
         screen: &wgpu::Texture,
         size: [u32; 2],
-        original: bool,
+        settings: &Settings,
     ) -> Result<()> {
         let rect = viewport(size);
-        let resolution = if original {
+        let resolution = if settings.retro {
             [640, 480]
         } else {
             [
@@ -75,7 +86,25 @@ impl Drawing {
                 rect[3].round().max(1.) as u32,
             ]
         };
-        self.renderer.resize(&self.device, resolution);
+        let effective = settings.rendering();
+        let g = &effective.graphics;
+        let options = tenchu_rfd::gpu::Options {
+            samples: supported_samples(&self.samples, g.samples),
+            filtering: g.filtering(),
+            magnification: g.magnification,
+            fog: g.fog,
+            fog_distance: f32::from(g.fog_distance) / 100.,
+            fog_tint: g.post.fog_color(),
+            haze: if g.post.enabled {
+                f32::from(g.post.haze) / 100.
+            } else {
+                0.
+            },
+            textures: g.textures,
+            shading: g.shading,
+            exposure: f32::from(g.exposure) / 100.,
+        };
+        self.renderer.configure(&self.device, resolution, options);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         self.renderer.draw(
             &self.device,
@@ -102,9 +131,10 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     })?;
     let size = [1280, 960];
     let image = gpu.texture(size);
+    let original = Settings::default();
     for _ in 0..60 {
         game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
-        gpu.draw(&game, &image, size, false)?;
+        gpu.draw(&game, &image, size, &original)?;
     }
     crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
 }
@@ -213,7 +243,7 @@ impl View {
         let size = [size.width, size.height];
         let start = Instant::now();
         self.gpu
-            .draw(&session.game, &frame.texture, size, session.settings.retro)?;
+            .draw(&session.game, &frame.texture, size, &session.settings)?;
         time.draw.submit += ms(start);
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
@@ -256,7 +286,7 @@ impl View {
         paint(&mut encoder, &frame.texture);
         let screenshot = std::mem::take(&mut session.screenshot).then(|| gpu.texture(size));
         if let Some(image) = &screenshot {
-            gpu.draw(&session.game, image, size, session.settings.retro)?;
+            gpu.draw(&session.game, image, size, &session.settings)?;
             paint(&mut encoder, image);
         }
         gpu.queue

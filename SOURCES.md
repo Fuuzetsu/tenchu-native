@@ -37,6 +37,14 @@ does not establish exact video matching or console playback timing.
 
 ## Return from Darkness renderer (2026-12-18)
 
+The optional filters use the existing desktop renderer's
+`renderer/materials.wgsl` close-up curves with Xbox sampler coordinates
+and texture alpha. `src/model/frame.cpp` case 13 in the supplied source
+composites the preceding stencil before clearing it for current actors.
+Keep that input separate from the current depth and stencil, as well as
+the previous capture and motion history, when repainting a paused tick.
+
+
 The same f01592ee revision supplies the nine readable
 `src/model/shaders/*.vsh` programs, `src/model/shaders.cpp` declarations,
 `tools/vertex_shader.py` operand syntax and instruction validation, and

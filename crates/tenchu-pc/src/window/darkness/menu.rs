@@ -43,6 +43,12 @@ impl Session {
                 });
                 return self.edit(Edit::Preset(list[index].0));
             }
+            Edit::Change(Item::Antialiasing, delta) => {
+                let active = supported_samples(&self.samples, self.settings.graphics.samples);
+                self.settings.graphics.samples =
+                    settings::edit::cycle(active, &self.samples, delta);
+            }
+            Edit::Reset(Item::Antialiasing) => self.settings.graphics.samples = 1,
             Edit::Change(Item::Pause, _) => {
                 self.paused = !self.paused;
                 self.toggle();
@@ -221,7 +227,7 @@ impl Session {
                     debug: &self.debug,
                     paused: self.paused,
                     lights: 0,
-                    samples: &[1],
+                    samples: &self.samples,
                 },
                 Some(&self.presets.library),
                 None,

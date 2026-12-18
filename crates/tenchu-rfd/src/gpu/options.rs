@@ -1,0 +1,61 @@
+use super::{COLOR, DEPTH};
+
+/// Presentation only. Level zero keeps the sampler state submitted by the game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Options {
+    pub samples: u32,
+    pub filtering: u16,
+    pub magnification: u16,
+    pub fog: bool,
+    pub fog_distance: f32,
+    pub fog_tint: [f32; 3],
+    pub haze: f32,
+    pub textures: bool,
+    pub shading: bool,
+    pub exposure: f32,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            samples: 1,
+            filtering: 0,
+            magnification: 0,
+            fog: true,
+            fog_distance: 1.,
+            fog_tint: [0.; 3],
+            haze: 0.,
+            textures: true,
+            shading: true,
+            exposure: 1.,
+        }
+    }
+}
+
+impl Options {
+    pub(super) fn mipmaps(self) -> bool {
+        self.filtering >= 2
+    }
+}
+
+pub fn sample_counts(adapter: &wgpu::Adapter, features: wgpu::Features) -> Vec<u32> {
+    let flags = |f: wgpu::TextureFormat| {
+        if features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
+            adapter.get_texture_format_features(f).flags
+        } else {
+            f.guaranteed_format_features(features).flags
+        }
+    };
+    let color = flags(COLOR);
+    let depth = flags(DEPTH);
+    [1, 2, 4, 8, 16]
+        .into_iter()
+        .filter(|&n| {
+            n == 1
+                || adapter.get_info().backend != wgpu::Backend::Gl
+                    && color.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE)
+                    && color.sample_count_supported(n)
+                    && depth.sample_count_supported(n)
+        })
+        .collect()
+}

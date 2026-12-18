@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's F1 graphics controls now include anti-aliasing, texture filtering
+  up to 16× anisotropic, close-up filters, fog distance, exposure, textures
+  and vertex shading. These apply to the world and preserve the original
+  menu and HUD sampling.
+
 - Switch between Shinobi Gaisen, Tenchu 2 and Return from Darkness with
   left and right on the desktop title screens. F6 also opens the Xbox title.
   Each game uses its own disc and progress.

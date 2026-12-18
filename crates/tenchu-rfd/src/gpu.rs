@@ -1,14 +1,17 @@
 //! Direct3D 8 draw queue presentation. No gameplay callbacks or clock.
 mod data;
 mod display;
+mod mips;
+mod options;
 mod pipeline;
 mod resources;
 
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
 use display::Display;
+pub use options::{Options, sample_counts};
 use pipeline::Key;
-use resources::{Buffers, Image};
+use resources::{Buffers, Depth, Image};
 use std::collections::{HashMap, hash_map::Entry};
 use tenchu_assets::{ReadAt, Result};
 
@@ -28,6 +31,20 @@ pub struct Renderer {
     buffers: Option<Buffers>,
     display: Display,
     drawn: Option<u32>,
+    options: Options,
+    shadows: Shadows,
+}
+
+// model/frame.cpp draws the previous stencil before clearing it for
+// this frame's actor volumes. Keep both attachments when repainting.
+#[derive(Default)]
+struct Shadows {
+    previous: Option<Depth>,
+    tick: Option<u32>,
+}
+
+fn stencil_shade(draw: &Draw) -> bool {
+    draw.device.shader == 0x44 && draw.device.render[144] != 0
 }
 
 impl Renderer {
@@ -58,7 +75,7 @@ impl Renderer {
         let display = Display::new(device, format, &textures);
         let white = Image::create(device, [1, 1], false, [1.; 2]);
         white.upload(queue, &[255; 4]);
-        let back = Image::create(device, size, true, [1.; 2]);
+        let back = Image::target(device, size, [1.; 2], 1);
         Self {
             size,
             uniforms,
@@ -67,6 +84,8 @@ impl Renderer {
             shader,
             display,
             drawn: None,
+            options: Options::default(),
+            shadows: Shadows::default(),
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
@@ -75,13 +94,28 @@ impl Renderer {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
+        self.configure(device, size, self.options);
+    }
+
+    pub fn configure(&mut self, device: &wgpu::Device, size: [u32; 2], options: Options) {
+        if self.options != options {
+            self.drawn = None;
+            if self.options.mipmaps() != options.mipmaps() {
+                self.images
+                    .retain(|&id, t| id == WHITE || t.depth.is_some());
+            }
+        }
         if self.size != size {
+            self.shadows = Shadows::default();
+            self.images.retain(|_, t| t.depth.is_none());
+        }
+        if self.size != size || self.options.samples != options.samples {
             self.size = size;
             self.drawn = None;
-            self.images.retain(|_, t| t.depth.is_none());
             self.images
-                .insert(0, Image::create(device, size, true, [1.; 2]));
+                .insert(0, Image::target(device, size, [1.; 2], options.samples));
         }
+        self.options = options;
     }
 
     fn prepare(
@@ -106,7 +140,16 @@ impl Renderer {
                 } else {
                     [1.; 2]
                 };
-                Image::create(device, size, target, scale)
+                if target {
+                    Image::target(device, size, scale, 1)
+                } else {
+                    Image::create(
+                        device,
+                        size,
+                        t.format != 0x24 && self.options.mipmaps(),
+                        scale,
+                    )
+                }
             });
             if image.revision != t.revision {
                 if let Some(pixels) = &t.pixels {
@@ -119,11 +162,22 @@ impl Renderer {
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for cmd in &game.frame().commands {
             let Command::Draw(draw) = cmd else { continue };
-            let key = Key::from_draw(draw)?;
+            let samples = if draw.device.target == 0 {
+                self.options.samples
+            } else {
+                1
+            };
+            let key = Key::from_draw(draw, samples)?;
             if let Entry::Vacant(slot) = self.pipelines.entry(key) {
                 slot.insert(key.create(device, &self.layout, &self.shader)?);
             }
             let state = &draw.device;
+            let world = !matches!(state.shader, 0x44 | 0x144);
+            let options = if world {
+                self.options
+            } else {
+                Options::default()
+            };
             let mut scale = [1.; 4];
             let mut bindings = [(WHITE, 0); 2];
             for (i, binding) in bindings.iter_mut().enumerate() {
@@ -146,15 +200,26 @@ impl Renderer {
                         &s[12..22]
                     )
                 })?;
+                let level = if id == WHITE || image.scale != [1.; 2] {
+                    0
+                } else {
+                    options.filtering.min(6) as u8
+                };
                 let sampler = u8::from(s[0] == 3)
                     | (u8::from(s[1] == 3) << 1)
-                    | (u8::from(s[3] == 2 || s[4] == 2) << 2);
+                    | (u8::from(level != 0 || s[3] == 2 || s[4] == 2) << 2)
+                    | (level << 3);
                 image.bind(device, &self.textures, sampler);
                 *binding = (id, sampler);
                 scale[i * 2..i * 2 + 2].copy_from_slice(&image.scale);
             }
-            self.batch
-                .add(draw, key, bindings, &Uniforms::new(state, scale), alignment);
+            self.batch.add(
+                draw,
+                key,
+                bindings,
+                &Uniforms::new(state, scale, options),
+                alignment,
+            );
         }
         Buffers::upload(
             &mut self.buffers,
@@ -194,24 +259,35 @@ impl Renderer {
                 Command::Draw(ref d) => (d.device.target, 0, 0, 1.),
             };
             let target = self.images.get(&id).ok_or("RFD missing render target")?;
-            let depth = target.depth.as_ref().ok_or("RFD missing depth surface")?;
+            let shade = matches!(remaining.first(), Some(Command::Draw(d)) if stencil_shade(d));
+            let depth = if shade {
+                self.shadows
+                    .previous
+                    .as_ref()
+                    .filter(|d| d.samples == self.options.samples)
+            } else {
+                None
+            };
+            let depth = depth
+                .or(target.depth.as_ref())
+                .ok_or("RFD missing depth surface")?;
             let [r, g, b, a] = data::color(color).map(f64::from);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("RFD scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.view,
-                    resolve_target: None,
+                    view: target.multisampled.as_ref().unwrap_or(&target.view),
+                    resolve_target: target.multisampled.as_ref().map(|_| &target.view),
                     ops: operations(flags & 0xf0 != 0, wgpu::Color { r, g, b, a }),
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth,
+                    view: &depth.attachment,
                     depth_ops: Some(operations(flags & 1 != 0, z)),
                     stencil_ops: Some(operations(flags & 2 != 0, 0)),
                 }),
                 ..Default::default()
             });
             while let Some(Command::Draw(d)) = remaining.first() {
-                if d.device.target != id {
+                if d.device.target != id || stencil_shade(d) != shade {
                     break;
                 }
                 let record = records.next().unwrap();
@@ -259,6 +335,28 @@ impl Renderer {
     ) -> Result<()> {
         if self.drawn != Some(game.state().total) {
             self.prepare(device, queue, game)?;
+            if self.shadows.tick != Some(game.state().total)
+                && game
+                    .frame()
+                    .commands
+                    .iter()
+                    .any(|c| matches!(c, Command::Draw(d) if stencil_shade(d)))
+            {
+                let depth = &mut self.images.get_mut(&0).unwrap().depth;
+                let spare = self
+                    .shadows
+                    .previous
+                    .take()
+                    .filter(|d| d.samples == self.options.samples)
+                    .unwrap_or_else(|| Depth::new(device, self.size, self.options.samples));
+                self.shadows.previous = depth.replace(spare);
+                self.shadows.tick = Some(game.state().total);
+            }
+            for (&id, image) in &mut self.images {
+                if id != 0 && image.depth.is_some() {
+                    image.begin_tick(device, encoder, game.state().total);
+                }
+            }
             self.scene(encoder, &game.frame().commands)?;
             self.drawn = Some(game.state().total);
         }

@@ -48,6 +48,7 @@ fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub(super) struct Key {
     shader: u32,
+    samples: u32,
     topology: wgpu::PrimitiveTopology,
     cull: Option<wgpu::Face>,
     depth: Compare,
@@ -78,7 +79,7 @@ fn factor(value: u32) -> Result<wgpu::BlendFactor> {
 }
 
 impl Key {
-    pub(super) fn from_draw(draw: &Draw) -> Result<Self> {
+    pub(super) fn from_draw(draw: &Draw, samples: u32) -> Result<Self> {
         let state = &draw.device.render;
         let blend = if state[59] != 0 {
             Some(wgpu::BlendComponent {
@@ -109,6 +110,7 @@ impl Key {
         };
         Ok(Self {
             shader: draw.device.shader,
+            samples,
             topology,
             cull: match state[147] {
                 0x900 => Some(wgpu::Face::Front),
@@ -162,7 +164,10 @@ impl Key {
                     stencil,
                     bias: Default::default(),
                 }),
-                multisample: Default::default(),
+                multisample: wgpu::MultisampleState {
+                    count: self.samples,
+                    ..Default::default()
+                },
                 fragment: Some(wgpu::FragmentState {
                     module: shader,
                     entry_point: Some("pixel"),

@@ -9,7 +9,9 @@ pub enum Runtime {
 
 impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
-        if self == Self::Tenchu2
+        if self == Self::Darkness && item == Item::Filtering {
+            "Xbox keeps the game's per-material filters. Higher levels override filtering on 3D geometry. Menus and HUD keep their original sampling."
+        } else if self == Self::Tenchu2
             && item == Item::VibrationAction(tenchu_core::effects::RumbleAction::HeavyLanding)
         {
             "Native T2's landing pulse after an aerial attack. Ordinary jumps and flips do not request vibration."
@@ -132,7 +134,9 @@ impl Runtime {
             return match item {
                 Volume | Vsync | Fullscreen | Fps | Performance | Focus | MenuPause
                 | MenuButtons | Retro | Preset | Vibration | VibrationIntensity | Speed
-                | CutsceneSpeed | PhotoMode | Pause | Step | Screenshot => None,
+                | CutsceneSpeed | PhotoMode | Pause | Step | Screenshot | Fog | FogDistance
+                | Exposure | Textures | Shading | Filtering | Magnification | Antialiasing
+                | FogTint | Haze => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

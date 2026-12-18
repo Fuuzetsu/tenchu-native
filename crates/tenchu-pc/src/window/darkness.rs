@@ -30,6 +30,15 @@ pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
 type Game = tenchu_rfd::Game<DiscSource>;
 
+fn supported_samples(counts: &[u32], wanted: u32) -> u32 {
+    counts
+        .iter()
+        .copied()
+        .rev()
+        .find(|&n| n <= wanted)
+        .unwrap_or(1)
+}
+
 fn ms(start: Instant) -> f32 {
     start.elapsed().as_secs_f32() * 1000.
 }
@@ -73,6 +82,7 @@ struct Session {
     controls: Controls,
     audio: Option<Pcm>,
     settings: Settings,
+    samples: Vec<u32>,
     store: Store,
     performance: Performance,
     debug: Debug,
@@ -117,6 +127,7 @@ impl Session {
             launcher: quick,
             destination: None,
             settings,
+            samples: vec![1],
             store,
             controls,
             audio,
@@ -350,6 +361,7 @@ impl ApplicationHandler for Application {
         }
         match pollster::block_on(view::View::new(events, &self.session.settings)) {
             Ok(view) => {
+                self.session.samples.clone_from(&view.gpu.samples);
                 self.view = Some(view);
                 self.session.reset_input();
             }

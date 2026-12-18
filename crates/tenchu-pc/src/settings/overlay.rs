@@ -394,7 +394,7 @@ fn show_on_screen(
                                             let response = if row.item == Item::Preset && let Some(library) = library {
                                                 preset_widget(ui, library, settings, &mut edits)
                                             } else {
-                                                widget(ui, row, menu, samples, &mut edits)
+                                                widget(ui, row, menu, samples, runtime, &mut edits)
                                             };
                                             let rect = label.rect.union(response.rect);
                                             if label.contains_pointer() || response.contains_pointer() {
@@ -527,6 +527,7 @@ fn widget(
     row: &Row,
     menu: &mut Menu,
     samples: &[u32],
+    runtime: Runtime,
     edits: &mut Vec<Edit>,
 ) -> egui::Response {
     let item = row.item;
@@ -870,14 +871,21 @@ fn widget(
         _ => Vec::new(),
     };
     if !choices.is_empty() {
+        let label = |value: &String| {
+            if runtime == Runtime::Darkness && item == Item::Filtering && value == "Nearest" {
+                "Xbox".to_owned()
+            } else {
+                value.clone()
+            }
+        };
         return egui::ComboBox::from_id_salt("choice")
             .width(143.0)
-            .selected_text(&row.value)
+            .selected_text(label(&row.value))
             .show_ui(ui, |ui| {
                 let current = choices.iter().position(|c| *c == row.value);
                 for (index, choice) in choices.iter().enumerate() {
                     if ui
-                        .selectable_label(current == Some(index), choice)
+                        .selectable_label(current == Some(index), label(choice))
                         .clicked()
                     {
                         edits.push(if item == Item::Preset {
@@ -1406,7 +1414,7 @@ mod tests {
                 let mut edits = Vec::new();
                 let _ = ctx.run(Default::default(), |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        widget(ui, &row, &mut menu, &[1, 4], &mut edits);
+                        widget(ui, &row, &mut menu, &[1, 4], Runtime::Gaisen, &mut edits);
                     });
                 });
                 assert!(edits.is_empty(), "Displaying {value} changed the setting");
@@ -1437,7 +1445,7 @@ mod tests {
             };
             let _ = ctx.run(input(Vec::new()), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    rect = widget(ui, &row, &mut menu, &[1, 4], &mut edits).rect;
+                    rect = widget(ui, &row, &mut menu, &[1, 4], Runtime::Gaisen, &mut edits).rect;
                 });
             });
             let point = rect.center();
@@ -1459,7 +1467,7 @@ mod tests {
                 ]),
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        widget(ui, &row, &mut menu, &[1, 4], &mut edits);
+                        widget(ui, &row, &mut menu, &[1, 4], Runtime::Gaisen, &mut edits);
                     });
                 },
             );

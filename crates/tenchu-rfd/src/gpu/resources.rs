@@ -3,10 +3,35 @@ use super::*;
 pub(super) struct Image {
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
-    pub depth: Option<wgpu::TextureView>,
+    pub multisampled: Option<wgpu::TextureView>,
+    pub depth: Option<Depth>,
     pub scale: [f32; 2],
     pub revision: u32,
     pub bindings: HashMap<u8, wgpu::BindGroup>,
+    history: Option<(u32, wgpu::Texture)>,
+}
+
+pub(super) struct Depth {
+    pub attachment: wgpu::TextureView,
+    pub samples: u32,
+}
+
+impl Depth {
+    pub fn new(device: &wgpu::Device, size: [u32; 2], samples: u32) -> Self {
+        use wgpu::TextureUsages as U;
+        let depth = allocate(
+            device,
+            size,
+            DEPTH,
+            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            samples,
+            1,
+        );
+        Self {
+            attachment: depth.create_view(&Default::default()),
+            samples,
+        }
+    }
 }
 
 fn allocate(
@@ -14,6 +39,8 @@ fn allocate(
     [width, height]: [u32; 2],
     format: wgpu::TextureFormat,
     usage: wgpu::TextureUsages,
+    sample_count: u32,
+    mip_level_count: u32,
 ) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("RFD surface"),
@@ -22,8 +49,8 @@ fn allocate(
             height,
             depth_or_array_layers: 1,
         },
-        mip_level_count: 1,
-        sample_count: 1,
+        mip_level_count,
+        sample_count,
         dimension: wgpu::TextureDimension::D2,
         format,
         usage,
@@ -31,36 +58,103 @@ fn allocate(
     })
 }
 impl Image {
-    pub fn create(device: &wgpu::Device, size: [u32; 2], target: bool, scale: [f32; 2]) -> Self {
+    pub fn target(device: &wgpu::Device, size: [u32; 2], scale: [f32; 2], samples: u32) -> Self {
         use wgpu::TextureUsages as U;
-        let mut usage = U::TEXTURE_BINDING | U::COPY_DST;
-        let depth = target.then(|| {
-            usage |= U::RENDER_ATTACHMENT | U::COPY_SRC;
-            allocate(device, size, DEPTH, U::RENDER_ATTACHMENT).create_view(&Default::default())
+        let mut target = Self::new(device, size, scale, U::RENDER_ATTACHMENT | U::COPY_SRC, 1);
+        target.multisampled = (samples > 1).then(|| {
+            allocate(device, size, COLOR, U::RENDER_ATTACHMENT, samples, 1)
+                .create_view(&Default::default())
         });
-        let texture = allocate(device, size, COLOR, usage);
+        target.depth = Some(Depth::new(device, size, samples));
+        target
+    }
+
+    pub fn create(device: &wgpu::Device, size: [u32; 2], mipmaps: bool, scale: [f32; 2]) -> Self {
+        let levels = if mipmaps {
+            size[0].max(size[1]).ilog2() + 1
+        } else {
+            1
+        };
+        Self::new(device, size, scale, wgpu::TextureUsages::empty(), levels)
+    }
+
+    fn new(
+        device: &wgpu::Device,
+        size: [u32; 2],
+        scale: [f32; 2],
+        usage: wgpu::TextureUsages,
+        levels: u32,
+    ) -> Self {
+        use wgpu::TextureUsages as U;
+        let texture = allocate(
+            device,
+            size,
+            COLOR,
+            usage | U::TEXTURE_BINDING | U::COPY_DST,
+            1,
+            levels,
+        );
         let view = texture.create_view(&Default::default());
         Self {
             texture,
             view,
-            depth,
+            depth: None,
+            multisampled: None,
             scale,
             revision: u32::MAX,
             bindings: HashMap::new(),
+            history: None,
         }
     }
 
+    // captureScreen and drawHistory sample the previous frame. Repainting
+    // a paused tick with different settings must use that same input.
+    pub fn begin_tick(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        tick: u32,
+    ) {
+        use wgpu::TextureUsages as U;
+        let (saved, texture) = self.history.get_or_insert_with(|| {
+            let size = [self.texture.width(), self.texture.height()];
+            (
+                tick.wrapping_sub(1),
+                allocate(device, size, COLOR, U::COPY_SRC | U::COPY_DST, 1, 1),
+            )
+        });
+        let (src, dst) = if *saved == tick {
+            (&*texture, &self.texture)
+        } else {
+            *saved = tick;
+            (&self.texture, &*texture)
+        };
+        encoder.copy_texture_to_texture(src.as_image_copy(), dst.as_image_copy(), src.size());
+    }
+
     pub fn upload(&self, queue: &wgpu::Queue, pixels: &[u8]) {
-        queue.write_texture(
-            self.texture.as_image_copy(),
-            pixels,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(self.texture.width() * 4),
-                rows_per_image: None,
-            },
-            self.texture.size(),
-        );
+        let mut size = self.texture.size();
+        let mut data = std::borrow::Cow::Borrowed(pixels);
+        for mip_level in 0..self.texture.mip_level_count() {
+            if mip_level > 0 {
+                data = std::borrow::Cow::Owned(mips::reduce(&data, size.width, size.height));
+                size.width = (size.width / 2).max(1);
+                size.height = (size.height / 2).max(1);
+            }
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    mip_level,
+                    ..self.texture.as_image_copy()
+                },
+                &data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(size.width * 4),
+                    rows_per_image: None,
+                },
+                size,
+            );
+        }
     }
 
     pub fn bind(
@@ -82,11 +176,15 @@ impl Image {
             } else {
                 wgpu::FilterMode::Linear
             };
+            let level = sampler >> 3;
             let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
                 address_mode_u: address(1),
                 address_mode_v: address(2),
                 min_filter: filter,
                 mag_filter: filter,
+                mipmap_filter: filter,
+                lod_max_clamp: if level >= 2 { 32. } else { 0. },
+                anisotropy_clamp: 1 << level.saturating_sub(2),
                 ..Default::default()
             });
             device.create_bind_group(&wgpu::BindGroupDescriptor {

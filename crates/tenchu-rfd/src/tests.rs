@@ -190,20 +190,11 @@ impl Capture {
         }
     }
     fn draw(&mut self, game: &Game<Source>) -> Result<()> {
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        let view = self.target.create_view(&Default::default());
         let tick = game.state().total;
-        self.renderer
-            .draw(
-                &self.device,
-                &self.queue,
-                game,
-                &mut encoder,
-                &view,
-                [0., 0., 640., 480.],
-            )
-            .map_err(|e| format!("tick {tick}: {e}"))?;
-        self.queue.submit([encoder.finish()]);
+        self.render(game)?;
+        if self.ayame && tick == 2880 {
+            self.compare_settings(game)?;
+        }
         if matches!(
             tick,
             250 | 510
@@ -220,44 +211,133 @@ impl Capture {
                 | 2880
                 | 2910
         ) {
-            let dest = self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: None,
-                size: 640 * 480 * 4,
-                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            });
-            let mut encoder = self.device.create_command_encoder(&Default::default());
-            encoder.copy_texture_to_buffer(
-                self.target.as_image_copy(),
-                wgpu::TexelCopyBufferInfo {
-                    buffer: &dest,
-                    layout: wgpu::TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(640 * 4),
-                        rows_per_image: None,
-                    },
-                },
-                self.target.size(),
-            );
-            self.queue.submit([encoder.finish()]);
-            dest.slice(..)
-                .map_async(wgpu::MapMode::Read, |result| result.unwrap());
-            self.device.poll(wgpu::Maintain::Wait);
-            let data = dest.slice(..).get_mapped_range();
-            let file = File::create(self.path.join(format!(
-                "rfd-{}-{tick}.png",
-                if self.ayame { "ayame" } else { "rikimaru" }
-            )))
-            .unwrap();
-            let mut encoder = png::Encoder::new(file, 640, 480);
-            encoder.set_color(png::ColorType::Rgba);
-            encoder
-                .write_header()
-                .unwrap()
-                .write_image_data(&data)
-                .unwrap();
+            self.capture(&tick.to_string());
         }
         Ok(())
+    }
+
+    fn render(&mut self, game: &Game<Source>) -> Result<()> {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let view = self.target.create_view(&Default::default());
+        let tick = game.state().total;
+        self.renderer
+            .draw(
+                &self.device,
+                &self.queue,
+                game,
+                &mut encoder,
+                &view,
+                [0., 0., 640., 480.],
+            )
+            .map_err(|e| format!("tick {tick}: {e}"))?;
+        self.queue.submit([encoder.finish()]);
+        Ok(())
+    }
+
+    fn compare_settings(&mut self, game: &Game<Source>) -> Result<()> {
+        use crate::gpu::Options;
+        let original = self.capture("original");
+        let modern = Options {
+            samples: 4,
+            filtering: 6,
+            magnification: 1,
+            fog: false,
+            ..Options::default()
+        };
+        for (name, options) in [
+            ("filtered", modern),
+            (
+                "cubic",
+                Options {
+                    magnification: 2,
+                    ..modern
+                },
+            ),
+            (
+                "pixel",
+                Options {
+                    magnification: 3,
+                    ..modern
+                },
+            ),
+            (
+                "no-texture",
+                Options {
+                    textures: false,
+                    ..modern
+                },
+            ),
+            (
+                "unlit",
+                Options {
+                    shading: false,
+                    ..modern
+                },
+            ),
+            (
+                "exposure",
+                Options {
+                    exposure: 1.5,
+                    ..modern
+                },
+            ),
+            (
+                "fog",
+                Options {
+                    fog_distance: 0.25,
+                    fog_tint: [0.1, 0.15, 0.2],
+                    haze: 0.5,
+                    ..Options::default()
+                },
+            ),
+            ("restored", Options::default()),
+        ] {
+            self.renderer.configure(&self.device, [640, 480], options);
+            self.render(game)?;
+            let data = self.capture(name);
+            assert_eq!(data == original, name == "restored", "{name}");
+        }
+        Ok(())
+    }
+
+    fn capture(&self, name: &str) -> Vec<u8> {
+        let dest = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 640 * 480 * 4,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            self.target.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &dest,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(640 * 4),
+                    rows_per_image: None,
+                },
+            },
+            self.target.size(),
+        );
+        self.queue.submit([encoder.finish()]);
+        dest.slice(..)
+            .map_async(wgpu::MapMode::Read, |result| result.unwrap());
+        self.device.poll(wgpu::Maintain::Wait);
+        let data = dest.slice(..).get_mapped_range();
+        let file = File::create(self.path.join(format!(
+            "rfd-{}-{name}.png",
+            if self.ayame { "ayame" } else { "rikimaru" }
+        )))
+        .unwrap();
+        let mut encoder = png::Encoder::new(file, 640, 480);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(&data)
+            .unwrap();
+        data.to_vec()
     }
 }
 

@@ -8,8 +8,10 @@ mod direction;
 mod evade;
 mod input;
 mod passage;
+mod projectile;
 mod standing;
 mod stride;
+pub(crate) mod view;
 use standing::Stance;
 pub(crate) mod update;
 
@@ -29,7 +31,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 18] = [
+pub(crate) const SCRIPTS: [(u32, usize); 19] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -48,6 +50,7 @@ pub(crate) const SCRIPTS: [(u32, usize); 18] = [
     (0x4d2344, 4),
     (0x4cf3bc, 2),
     (0x4d2374, 2),
+    (0x4cf07c, 4),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -132,21 +135,20 @@ struct Player<'a, 'm> {
 }
 
 pub(crate) fn step<S>(
+    host: &mut crate::host::Host<S>,
     ram: &mut Memory<'_>,
-    files: &crate::files::Files<S>,
-    bodies: &Contacts,
-    rng: &mut crate::random::Random,
     custom_gait: Option<i16>,
     service: u32,
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene = ram.read(address)?;
+    let files = &host.files;
     let mut player = Player {
         ram,
         rig: &files.rig,
         views: &files.views,
-        rng,
-        bodies,
+        rng: &mut host.rng,
+        bodies: &host.bodies,
         expressions: &files.expressions,
         backward: &files.backward,
         scene,
@@ -159,6 +161,7 @@ pub(crate) fn step<S>(
     }
     let success = success != 0;
     match service {
+        op::UseProjectile => player.projectile(resume, &host.tools),
         op::ResetAction => {
             player.reset()?;
             Ok(0)
@@ -238,7 +241,7 @@ impl Player<'_, '_> {
     }
 
     fn available(&self, index: u32) -> Result<bool> {
-        Ok(actions::handler(self.ram, self.actor, 20, index)? != self.scene.standby)
+        actions::available(self.ram, self.actor, index, self.scene.standby)
     }
 
     fn action(&mut self, index: u32) -> Result<()> {

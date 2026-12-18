@@ -147,16 +147,20 @@ fn strip(mode: i8) -> u32 {
     }
 }
 
+pub(crate) fn status(ram: &Memory<'_>, item: u32) -> Result<u32> {
+    let mask = ram.read::<u32>(item + FLAGS)?;
+    Ok(if mask & (RETIRE | BOUNCE) != 0 {
+        1
+    } else if mask & TRIGGERED != 0 {
+        2
+    } else {
+        0
+    })
+}
+
 pub(crate) fn update(ram: &mut Memory<'_>, op: u32, [item, tasks, _, _]: [u32; 4]) -> Result<u32> {
     if op == op::GrappleStatus {
-        let mask = ram.read::<u32>(item + FLAGS)?;
-        return Ok(if mask & (RETIRE | BOUNCE) != 0 {
-            1
-        } else if mask & TRIGGERED != 0 {
-            2
-        } else {
-            0
-        });
+        return status(ram, item);
     }
     let tasks = ram.read(tasks)?;
     let owner = ram.read::<u32>(item + OWNER)?;

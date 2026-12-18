@@ -1,7 +1,7 @@
 //! Actor status, event eligibility and mission-local scheduling.
 use bytemuck::{Pod, Zeroable};
 
-mod actions;
+pub(crate) mod actions;
 pub(crate) use actions::{set as set_action, start_item};
 pub(crate) mod air;
 mod attack;

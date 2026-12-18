@@ -22,7 +22,7 @@ const RICE: [[f32; 4]; 5] = [
 
 #[derive(Clone, Copy, Zeroable, Pod)]
 #[repr(C)]
-pub(super) struct Factory {
+pub(crate) struct Factory {
     pub manager: u32,
     pub definitions: u32,
     empty: u32,
@@ -50,7 +50,7 @@ impl Factory {
         Ok(item)
     }
 
-    pub(super) fn spawn(
+    pub(crate) fn spawn(
         &self,
         ram: &mut Memory<'_>,
         owner: u32,
@@ -146,7 +146,7 @@ impl Factory {
     }
 }
 
-pub(super) fn release(ram: &mut Memory<'_>, item: u32, definitions: u32) -> Result<()> {
+pub(crate) fn release(ram: &mut Memory<'_>, item: u32, definitions: u32) -> Result<()> {
     attachment::detach(ram, item, ram.read::<i16>(item + JOINT)? as u32)?;
     schedule(ram, item, action_slot(ram, item, definitions, 1)?)?;
     flags(ram, item + FLAGS, ATTACHED, 0)

@@ -1,6 +1,21 @@
 // The shot and follow tasks can pass their input coordinates as outputs.
 #include "host.h"
 #include "camera_control.h"
+#include "player_camera.h"
+
+static_assert(__builtin_offsetof(CameraController, mode) == 524);
+static_assert(__builtin_offsetof(CameraController, state) == 540);
+static_assert(__builtin_offsetof(CameraController, stateOverride) == 547);
+static_assert(__builtin_offsetof(PlayerCamera, owner) == 32);
+int cameraState(int player) {
+    return request(HostCameraState, (unsigned)cameraControllers[player]);
+}
+static void lockView(unsigned player, bool lock) {
+    if (player < 2)
+        request(HostPlayerViewLock, (unsigned)playerCameras[player], (unsigned)cameraControllers[player], lock);
+}
+void unlockPlayerView(short player) { lockView(player, false); }
+void lockPlayerView(short player) { lockView(player, true); }
 #include "stage.h"
 #include "stage_collision.h"
 

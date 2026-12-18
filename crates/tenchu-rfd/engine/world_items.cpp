@@ -120,11 +120,14 @@ WorldItem *scatterLoadout(int player) {
 static_assert(__builtin_offsetof(WorldItem, grapple.points) == 740);
 static_assert(__builtin_offsetof(WorldItem, lighting.lightScale) == 352);
 
-static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
-    unsigned factory[] = {(unsigned)itemManager, (unsigned)itemDefinitions, (unsigned)emptyTask,
+NativeItemFactory::NativeItemFactory()
+    : values{(unsigned)itemManager, (unsigned)itemDefinitions, (unsigned)emptyTask,
         (unsigned)setupWorldItem, (unsigned)setupRevivalItem, (unsigned)setupPinwheelBlade,
-        (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey};
-    return request(op, (unsigned)factory, (unsigned)data, code, mode);
+        (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey} {}
+
+static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
+    NativeItemFactory factory;
+    return request(op, (unsigned)&factory, (unsigned)data, code, mode);
 }
 
 static_assert(__builtin_offsetof(SpreadGroup, shots) == 192 && __builtin_offsetof(SpreadGroup, count) == 228);

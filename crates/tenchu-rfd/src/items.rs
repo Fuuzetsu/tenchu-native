@@ -33,7 +33,7 @@ mod tables;
 pub(crate) mod world;
 
 const BAG: u32 = 1840;
-const BASE: i32 = 10000;
+pub(crate) const BASE: i32 = 10000;
 const CAPACITY: usize = 7;
 const MAX_STACK: u8 = 25;
 const BOW: i16 = 33;
@@ -101,6 +101,12 @@ fn read_bag(ram: &Memory<'_>, address: u32) -> Result<Bag> {
         return Err("Invalid RFD bag length".into());
     }
     Ok(bag)
+}
+
+pub(crate) fn refund(ram: &mut Memory<'_>, actor: u32, id: i16) -> Result<()> {
+    let mut bag = read_bag(ram, actor + BAG)?;
+    bag.restore(id);
+    ram.write(actor + BAG, bytes_of(&bag))
 }
 
 pub(crate) fn take_item(ram: &mut Memory<'_>, address: u32, id: i16) -> Result<bool> {

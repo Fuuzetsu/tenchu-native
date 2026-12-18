@@ -11,7 +11,7 @@ const THUMB: u32 = 0x40;
 const RIPPLE_24: u32 = 14;
 const RIPPLE_29: u32 = 26;
 const VOICE: u32 = 27;
-const SOUND: u32 = 28;
+pub(super) const SOUND: u32 = 28;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum Stance {
@@ -193,7 +193,7 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    fn call_out(&mut self, event: u32, id: u32) -> Result<u32> {
+    pub(super) fn call_out(&mut self, event: u32, id: u32) -> Result<u32> {
         self.ram.write(
             self.world + std::mem::offset_of!(Scene, args) as u32,
             bytes_of(&id),

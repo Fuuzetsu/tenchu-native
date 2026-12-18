@@ -31,6 +31,13 @@ pub fn jump_profiles(exe: &[u8]) -> Result<[[[f32; 4]; 6]; 2]> {
     Ok(tables)
 }
 
+/// Seven projectile rows, each with two animation IDs, an item ID and two sound IDs.
+pub fn projectile_actions(exe: &[u8]) -> Result<[u8; 7 * 16]> {
+    Ok(slice(exe, data_offset(0x474920)?, 7 * 16)?
+        .try_into()
+        .unwrap())
+}
+
 /// Standing and crouched backward turns. The two addresses are also
 /// part of actor state, overlaid by the wall alignment fields.
 #[derive(Default)]

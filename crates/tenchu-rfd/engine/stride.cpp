@@ -27,9 +27,11 @@
 #include "guard_stance.h"
 #include "civilian.h"
 #include "stage_ripple.h"
+#include "mission.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
-ActorFrameEvent idleShiftEvents[6];
+ActorFrameEvent idleShiftEvents[6], hookEvents[4];
+ProjectileAction projectileActions[7];
 static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
 ActorFrameEvent sneakTurnEvents[5];
 static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
@@ -38,10 +40,10 @@ static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
     sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack,
-    wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal
+    wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal, hookEvents
 };
 void initializeStrideEvents() {
-    request(HostStrideEvents, (unsigned)scripts);
+    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
 }
 
 static int run(Actor *actor, Service service, unsigned argument = 0, unsigned mask = 0, unsigned blend = 0) {
@@ -54,7 +56,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[18], *pending;
+        ActorFrameEvent *events[19], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -66,7 +68,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 156);
+    static_assert(sizeof(world) == 160);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -105,9 +107,46 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 23: playActorVoice(actor, 11); break;
         case 24: detachActor(actor); break;
         case 25: playActorVoice(actor, 12); break;
+        case 29: drawAimMarker(1, 1, id); return 0;
         default: fail("Invalid player motion", resume);
         }
     }
+}
+
+static_assert(__builtin_offsetof(Actor, itemMotion.aimTime) == 1796);
+static_assert(__builtin_offsetof(Actor, itemMotion.releaseFrame) == 1832);
+static_assert(sizeof(ActorAnimation) == 6 && sizeof(ProjectileAction) == 16);
+
+bool missionLoaded();
+static void throwItem(Actor *actor, int item) {
+    unsigned id = actor->playerIndex;
+    struct {
+        NativeItemFactory factory;
+        ActorAction negative, positive;
+        ProjectileAction *shots;
+        Actor *primary;
+        CameraController *controller;
+    } actions{{}, turnAimNegative, turnAimPositive, projectileActions,
+              missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr};
+    run(actor, HostUseProjectile, 0, item, (unsigned)&actions);
+}
+
+void useIronSpike(Actor *actor) { throwItem(actor, 1); }
+void useRetrievingHook(Actor *actor) { throwItem(actor, 2); }
+void useShuriken(Actor *actor) { throwItem(actor, 5); }
+void useNeedle(Actor *actor) { throwItem(actor, 6); }
+void useMagazine(Actor *actor) { throwItem(actor, 25); }
+void usePinwheel(Actor *actor) { throwItem(actor, 30); }
+void retireHeldItem(Actor *actor) { request(HostRetireHeld, (unsigned)actor); }
+void refundHeldItem(Actor *actor, int code) { restoreItem(code, &actor->bag); }
+int hasActorAction(Actor *actor, int action) {
+    return request(HostHasAction, (unsigned)actor, action, (unsigned)standByAction);
+}
+void resumeLowStance(Actor *actor) { request(HostResumeLow, (unsigned)actor); }
+void resetAimView(Actor *actor) {
+    unsigned id = actor->playerIndex;
+    request(HostResetAim, (unsigned)actor, id < 2 ? (unsigned)playerCameras[id] : 0,
+            id < 2 ? (unsigned)cameraControllers[id] : 0);
 }
 
 // The loading and equipment tasks choose a table by identity. Only the

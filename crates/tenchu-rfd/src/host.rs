@@ -758,7 +758,10 @@ impl<S: ReadAt> Host<S> {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
-            op::StrideEvents => self.files.strides.bind(ram, a)?,
+            op::StrideEvents => {
+                self.files.strides.bind(ram, a)?;
+                ram.write(b, &self.files.projectiles)?;
+            }
             op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
             op::ActorShape => crate::actors::shape::update(ram, a)?,
             op::ResolveContacts => self.bodies.resolve(ram, a, b != 0, c != 0)?,
@@ -779,22 +782,20 @@ impl<S: ReadAt> Host<S> {
                 return Ok(crate::actors::player::commands::camera(ram, a)?.to_bits());
             }
             op::RemapButtons => return crate::input::remap(a, ram.read(b)?),
-            op::ResetAction..=op::QueuedCommand => {
+            op::HasAction => return Ok(crate::actors::actions::available(ram, a, b, c)?.into()),
+            op::RetireHeld => crate::items::world::retire_held(ram, a)?,
+            op::ResumeLow => crate::actors::actions::resume_low(ram, a)?,
+            op::ResetAim => crate::actors::player::view::reset(ram, a, b, c)?,
+            op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
+            op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
+            op::ResetAction..=op::QueuedCommand | op::UseProjectile => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)
                 } else {
                     None
                 };
-                return crate::actors::player::step(
-                    ram,
-                    &self.files,
-                    &self.bodies,
-                    &mut self.rng,
-                    gait,
-                    op,
-                    args,
-                );
+                return crate::actors::player::step(self, ram, gait, op, args);
             }
             op::FallAttachment => crate::actors::air::visibility(ram, a)?,
             op::JumpMotion => crate::actors::air::steer::advance(ram, args)?,

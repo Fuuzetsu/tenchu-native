@@ -38,7 +38,7 @@ fn delta(ram: &Memory<'_>, from: u32, to: u32) -> Result<[f32; 2]> {
     Ok([tx - x, tz - z])
 }
 
-fn bearing(ram: &Memory<'_>, from: u32, to: u32) -> Result<f32> {
+pub(super) fn bearing(ram: &Memory<'_>, from: u32, to: u32) -> Result<f32> {
     let [x, z] = delta(ram, from, to)?;
     Ok(heading(x, z))
 }

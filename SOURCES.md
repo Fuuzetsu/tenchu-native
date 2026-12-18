@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness aimed throw and hook actions (2026-12-19)
+
+Ported f01592ee `src/stage/hook_action.cpp`, `hook_action.inl`,
+`aimed_throw.cpp`, the ordinary projectile branch in `low_shot.inl`,
+`projectile_actions.cpp` and remaining `item_use.cpp` helpers. Read the
+seven animation and sound records at Xbox address 0x474920 and the
+hook event script at 0x4cf07c from the supplied executable. View locks
+and camera state priority follow `src/stage/player_camera.cpp` and
+`src/camera/controller.cpp`. Preserve post-increment timers, animation
+release frames, cancellation refunds, the immediate status poll and
+queued melee inputs during hook recovery.
+
 ## Return from Darkness F1 custom audio (2026-12-19)
 
 The Xbox frontend uses the shared sound library, pack reader, audio

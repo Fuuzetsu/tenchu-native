@@ -1,5 +1,10 @@
 #pragma once
 
+struct NativeItemFactory {
+    unsigned values[10];
+    NativeItemFactory();
+};
+
 enum Service {
 #define SERVICE(name) Host##name,
 #include "services.def"

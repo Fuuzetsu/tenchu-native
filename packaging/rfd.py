@@ -166,10 +166,12 @@ instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, 
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
-item_use = Path("src/stage/item_use.cpp").read_text()
-instrument("stage/item_use",
-           (item_use[item_use.index("DATA_SECTION ActorFrameEvent grappleEvents"):item_use.index("void retireHeldItem(")], ""),
-           (item_use[item_use.index("int tryQueuedAttack58("):], ""))
+player_camera = Path("src/stage/player_camera.cpp").read_text()
+instrument("stage/player_camera",
+           (player_camera[player_camera.index("void lockPlayerView("):player_camera.index("unsigned short playerCameraFlags(")], ""))
+controller = Path("src/camera/controller.cpp").read_text()
+instrument("camera/controller",
+           (controller[controller.index("int cameraState("):controller.index("void overrideCameraState(")], ""))
 equipment = Path("src/stage/equipment_action.cpp").read_text()
 instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
@@ -586,6 +588,10 @@ excluded = {
     "stage/item_collect.cpp",
     "stage/item_draw.cpp",
     "stage/pickup_action.cpp",
+    "stage/item_use.cpp",
+    "stage/hook_action.cpp",
+    "stage/aimed_throw.cpp",
+    "stage/projectile_actions.cpp",
     "stage/hook_pickup.cpp",
     "stage/hook_launch.cpp",
     "stage/hook_return.cpp",

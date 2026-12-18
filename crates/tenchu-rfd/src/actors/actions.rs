@@ -33,6 +33,17 @@ pub(super) fn handler(ram: &Memory<'_>, actor: u32, table: u32, index: u32) -> R
     ram.read(list.wrapping_add(index.wrapping_mul(4)))
 }
 
+pub(crate) fn available(ram: &Memory<'_>, actor: u32, index: u32, standby: u32) -> Result<bool> {
+    Ok(handler(ram, actor, 20, index)? != standby)
+}
+
+pub(crate) fn resume_low(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    set(ram, actor, 8)?;
+    ram.write(actor + 768, bytes_of(&9i32))?;
+    ram.write(actor + STATE, bytes_of(&0x20000000u32))?;
+    ram.write(actor + PHASE, bytes_of(&13i16))
+}
+
 pub(crate) fn set(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     let action = handler(ram, actor, 20, index)?;
     let previous = ram.read::<u32>(actor + 808)?;

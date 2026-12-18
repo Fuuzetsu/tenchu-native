@@ -13,7 +13,7 @@ use tenchu_assets::Result;
 mod cable;
 mod flight;
 pub(crate) use cable::draw;
-pub(crate) use flight::{Shot, fire, update};
+pub(crate) use flight::{Shot, fire, status, update};
 
 use super::world::*;
 

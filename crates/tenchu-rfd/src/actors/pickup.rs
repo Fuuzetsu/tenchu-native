@@ -127,10 +127,7 @@ impl Action<'_, '_> {
                     if phase == 1 {
                         return Ok(SOUND);
                     }
-                    actions::set(self.ram, a, 8)?;
-                    self.ram.write(a + 768, bytes_of(&9i32))?;
-                    self.ram.write(a + STATE, bytes_of(&LOW))?;
-                    self.phase(13)?;
+                    actions::resume_low(self.ram, a)?;
                 }
             }
             _ => {}

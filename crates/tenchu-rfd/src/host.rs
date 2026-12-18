@@ -758,6 +758,7 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::FinishMove => crate::actors::movement::finish(ram, a)?,
             op::TerrainMove => {
                 return crate::actors::movement::step(
                     ram,

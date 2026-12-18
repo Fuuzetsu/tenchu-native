@@ -480,6 +480,7 @@ excluded = {
     "stage/terrain_walls.cpp",
     "stage/wall_probes.cpp",
     "stage/ledge_grip.cpp",
+    "stage/ledge_move.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",
     "stage/fall_motion.cpp",

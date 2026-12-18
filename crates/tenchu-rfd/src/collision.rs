@@ -86,6 +86,7 @@ pub(crate) struct Stage {
     loading: archive::Loading,
     base: u32,
     projection_w: f32,
+    pub(crate) slide_angle: f32,
 }
 
 #[derive(Clone, Copy)]

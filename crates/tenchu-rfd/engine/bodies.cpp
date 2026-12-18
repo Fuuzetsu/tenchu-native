@@ -201,36 +201,22 @@ void checkVerticalMotion(Actor *actor) {
     }
 }
 
+static_assert(__builtin_offsetof(Actor, ledge) == 1744 && sizeof(LedgeGrab) == 68);
 struct TerrainMotion {
-    Vec4 start;
-    float requested[3];
-    unsigned pal;
-    float spacing;
-    void *work;
-    int *index;
+    unsigned pal = gameFlags & Timing50Hz;
+    float spacing = heightMapSpacing;
+    void *work = spriteBuffer;
+    int *index = &((CollisionWork *)spriteBuffer)->best[0].index;
 };
-static_assert(sizeof(TerrainMotion) == 44);
-static TerrainMotion terrainMotion() {
-    return {{}, {}, gameFlags & Timing50Hz, heightMapSpacing, spriteBuffer,
-            &((CollisionWork *)spriteBuffer)->best[0].index};
-}
 
 int clipActorStep(Actor *actor, const Vec4 *start, Vec4 *delta) {
-    auto motion = terrainMotion();
-    motion.start = *start;
-    return request(HostClipActorStep, (unsigned)actor, (unsigned)&motion, (unsigned)delta);
+    TerrainMotion motion;
+    return request(HostClipActorStep, (unsigned)actor, (unsigned)&motion, (unsigned)start, (unsigned)delta);
 }
 
 void moveOnTerrain(Actor *actor) {
-    auto motion = terrainMotion();
-    unsigned phase = 0, contacts = 0;
-    for (;;) {
-        phase = request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, phase, contacts);
-        switch (phase) {
-        case 0: return;
-        case 4: contacts = moveAlongLedge(actor, &motion.start); break;
-        case 5: checkVerticalMotion(actor); break;
-        default: fail("Invalid terrain motion", phase);
-        }
-    }
+    TerrainMotion motion;
+    request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, currentStage);
+    checkVerticalMotion(actor);
+    request(HostFinishMove, (unsigned)actor);
 }

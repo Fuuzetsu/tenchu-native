@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness ledge traversal (2026-12-19)
+
+Ported f01592ee `src/stage/ledge_move.cpp` and the height offset in
+`src/stage/ledge.cpp`. The slide uses headingXZ from `src/math/angles.cpp`.
+Nearby upward normals reuse the last angular difference, even when the
+current sweep did not set it. Preserving this value across sweeps matched
+the unmodified reference. A forbidden face stops movement and writes
+the side direction. Two lateral wall traces set the next corner heading.
+
 ## Return from Darkness wall response and fast steps (2026-12-19)
 
 Ported f01592ee `src/stage/{actor_walls,actor_steps,terrain_walls}.cpp`,

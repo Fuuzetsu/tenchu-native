@@ -269,9 +269,10 @@ pub(crate) fn clip(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    [actor, address, delta, _]: [u32; 4],
+    [actor, address, start, delta]: [u32; 4],
 ) -> Result<u32> {
-    let step = ram.read::<Step>(address)?;
+    let mut step = Step::read(ram, address)?;
+    step.start = ram.read(start)?;
     let saved = ram.read::<[f32; 4]>(actor + 32)?;
     let movement = ram.read::<[f32; 4]>(actor + MOTION)?;
     let mut requested = ram.read::<[f32; 4]>(delta)?;

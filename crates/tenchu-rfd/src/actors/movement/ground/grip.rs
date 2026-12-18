@@ -82,11 +82,7 @@ impl Ground<'_, '_> {
 
     fn supported(&mut self, model: &mut [f32; 4]) -> Result<bool> {
         let a = self.actor;
-        let kind = self.ram.read::<u32>(a + 816)?;
-        let offset = match self.ram.read::<u8>(kind)? {
-            95 | 103 => -60.,
-            _ => 0.,
-        };
+        let offset = ledge::height_offset(self.ram, a)?;
         let angle = self.ram.read::<f32>(a + HEADING)?;
         let (sin, cos) = (angle.sin(), angle.cos());
         let mut height = 0.;

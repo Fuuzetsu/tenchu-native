@@ -22,13 +22,10 @@ const BLOCKED: u32 = 0x8000;
 
 mod footing;
 pub(crate) mod ground;
+mod ledge;
 mod pair;
 pub(crate) mod walls;
-const LEDGE: u32 = 4;
-const VERTICAL: u32 = 5;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
 struct Step {
     start: [f32; 4],
     requested: [f32; 3],
@@ -87,6 +84,18 @@ fn correction(requested: f32, movement: &mut f32, remaining: &mut f32, limit: f3
 }
 
 impl Step {
+    fn read(ram: &Memory<'_>, address: u32) -> Result<Self> {
+        let [pal, spacing, work, index] = ram.read::<[u32; 4]>(address)?;
+        Ok(Self {
+            start: [0.; 4],
+            requested: [0.; 3],
+            pal,
+            spacing: f32::from_bits(spacing),
+            work,
+            index,
+        })
+    }
+
     fn limit(&self) -> f32 {
         if self.pal != 0 { 6. } else { 5. }
     }
@@ -181,55 +190,41 @@ pub(crate) fn step(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    [actor, address, resume, contacts]: [u32; 4],
+    [actor, address, number, _]: [u32; 4],
 ) -> Result<u32> {
-    let mut data = ram.read::<Step>(address)?;
-    match resume {
-        0 => {
-            if paired(ram, actor)? {
-                pair::resolve(ram, actor, stage, terrain, &data)?;
-                return Ok(VERTICAL);
-            }
-            if !data.advance(ram, actor)? {
-                return Ok(VERTICAL);
-            }
-            let state = ram.read::<u32>(actor + STATE)?;
-            let contacts = if state & 8 != 0 {
-                if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
-                    cover::follow(ram, stage, terrain, actor, data.spacing)?
-                } else {
-                    0
-                }
-            } else if state & 0x08000000 != 0 {
-                data.footing(ram, stage, terrain, actor, true)?
-            } else if ram.read::<i32>(actor + 808)? == 12 && ram.read::<u8>(actor + 915)? < 2 {
-                data.footing(ram, stage, terrain, actor, false)?
-            } else if ram.read::<i32>(actor + 808)? == 26
-                && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0
-            {
-                ram.write(address, bytes_of(&data))?;
-                return Ok(LEDGE);
+    let mut data = Step::read(ram, address)?;
+    if paired(ram, actor)? {
+        pair::resolve(ram, actor, stage, terrain, &data)?;
+    } else if data.advance(ram, actor)? {
+        let state = ram.read::<u32>(actor + STATE)?;
+        let action = ram.read::<i32>(actor + 808)?;
+        let contacts = if state & 8 != 0 {
+            if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
+                cover::follow(ram, stage, terrain, actor, data.spacing)?
             } else {
-                let kind = ram.read::<u32>(actor + 816)?;
-                let air =
-                    state & 0x204 == 0x200 && !matches!(ram.read::<u16>(kind + 2)?, 3400 | 5100);
-                data.walls(ram, actor, stage, terrain, air)?
-            };
-            data.correct(ram, actor, contacts, contacts & 16 != 0)?;
-        }
-        LEDGE => {
-            let mask = contacts | data.terrain_walls(ram, actor, terrain)?;
-            data.correct(ram, actor, mask, false)?;
-        }
-        VERTICAL => {
-            for offset in [CENTER, MODEL] {
-                ram.write(actor + offset + 12, bytes_of(&1f32))?;
+                0
             }
-            return Ok(0);
-        }
-        _ => return Err("Invalid RFD movement phase".into()),
+        } else if state & 0x08000000 != 0 {
+            data.footing(ram, stage, terrain, actor, true)?
+        } else if action == 12 && ram.read::<u8>(actor + 915)? < 2 {
+            data.footing(ram, stage, terrain, actor, false)?
+        } else if action == 26 && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0 {
+            data.slide(ram, stage, actor, number)? | data.terrain_walls(ram, actor, terrain)?
+        } else {
+            let kind = ram.read::<u32>(actor + 816)?;
+            let air = state & 0x204 == 0x200 && !matches!(ram.read::<u16>(kind + 2)?, 3400 | 5100);
+            data.walls(ram, actor, stage, terrain, air)?
+        };
+        data.correct(ram, actor, contacts, contacts & 16 != 0)?;
     }
-    Ok(VERTICAL)
+    Ok(0)
+}
+
+pub(crate) fn finish(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    for offset in [CENTER, MODEL] {
+        ram.write(actor + offset + 12, bytes_of(&1f32))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

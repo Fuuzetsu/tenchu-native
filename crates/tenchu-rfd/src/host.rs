@@ -738,9 +738,6 @@ impl<S: ReadAt> Host<S> {
                 }
                 .step(op, args);
             }
-            op::AimGrapple => {
-                return crate::items::grapple::aim(ram, &mut self.collision, &self.terrain, args);
-            }
             op::GrappleStatus..=op::WaitGrapple => {
                 return crate::items::grapple::update(ram, op, args);
             }

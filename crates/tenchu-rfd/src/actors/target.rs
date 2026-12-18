@@ -119,6 +119,20 @@ impl<'a> Targets<'a> {
     }
 }
 
+pub(super) fn start_aim(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    heading: f32,
+    [left, right]: [u32; 2],
+) -> Result<bool> {
+    let goal = wrap(heading - ram.read::<f32>(actor + HEADING)?);
+    let negative = goal < 0.;
+    let step = if negative { -0.34906587 } else { 0.34906587 };
+    ram.write(actor + 860, bytes_of(&[goal, step, 0.]))?;
+    ram.write(actor + POST, bytes_of(&if negative { left } else { right }))?;
+    Ok(!negative)
+}
+
 fn turn_aim(ram: &mut Memory<'_>, actor: u32, positive: bool, idle: u32) -> Result<()> {
     let [goal, step, turned] = ram.read::<[f32; 3]>(actor + 860)?;
     let turned = turned + step;
@@ -160,12 +174,8 @@ pub(crate) fn request(
     match service {
         op::OffsetHeading => return Ok(heading(f32::from_bits(actor), f32::from_bits(b)).to_bits()),
         op::StartAim => {
-            let goal = wrap(ram.read::<f32>(actor + 860)? - ram.read::<f32>(actor + HEADING)?);
-            let negative = goal < 0.;
-            let step = if negative { -0.34906587 } else { 0.34906587 };
-            ram.write(actor + 860, bytes_of(&[goal, step, 0.]))?;
-            ram.write(actor + POST, bytes_of(&if negative { b } else { c }))?;
-            return Ok(u32::from(!negative));
+            let goal = ram.read(actor + 860)?;
+            return Ok(start_aim(ram, actor, goal, [b, c])?.into());
         }
         op::StepAim => turn_aim(ram, actor, b != 0, c)?,
         op::AimEnemy => approach(ram, actor, b, f32::from_bits(c), d != 0)?,

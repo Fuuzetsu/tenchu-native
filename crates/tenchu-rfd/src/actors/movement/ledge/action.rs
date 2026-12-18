@@ -4,11 +4,9 @@ use super::*;
 use crate::{
     actors::{actions, strikes},
     math::wrap,
-    model::motion,
 };
 use std::f32::consts::{FRAC_PI_2, PI};
 
-const PHASE: u32 = 762;
 const YAW: u32 = 292;
 const EVENTS: u32 = 1216;
 const ENDED: u32 = 8;
@@ -80,20 +78,6 @@ impl Ledge {
 }
 
 impl Movement<'_, '_> {
-    fn phase(&mut self, phase: i16) -> Result<()> {
-        self.ram.write(self.actor + PHASE, bytes_of(&phase))
-    }
-    fn play(&mut self, clip: u32, frames: u32) -> Result<()> {
-        motion::play_action(
-            self.ram,
-            self.rig,
-            self.check.bank,
-            self.actor,
-            clip,
-            frames,
-        )
-    }
-
     fn begin_hang(&mut self, ledge: &mut Ledge, hooks: &Hooks) -> Result<()> {
         let a = self.actor;
         let mask = self.ram.read::<u32>(a + FLAGS)?;
@@ -283,9 +267,7 @@ impl Movement<'_, '_> {
             }
             (CLIMB_EVENTS, _) if ended => {
                 self.release_ledge()?;
-                let [clip, frames, action] = actions::rest_blend(self.ram, a, Some(9))?;
-                self.play(clip, frames)?;
-                actions::set(self.ram, a, action)?;
+                self.finish_action(9)?;
             }
             (0, 13 | 14) => {
                 if phase == 13 && ended {

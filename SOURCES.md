@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness grapple action (2026-12-19)
+
+Ported f01592ee `src/stage/grapple_action.cpp` with `item_use.cpp`
+and `aim_turn.cpp`. The four grapple events come from the user's
+disc at 0x4cf16c per `config/symbols.txt`. The throw checks the integer
+animation frame after dispatching events. The upward test uses the
+normalized view direction and the reticle initially displays an invalid
+target on the transition into aim.
+
+The reference assigns only XYZ of the launch point. Recompiling after
+moving the traces changed the unwritten W in the hook's collision
+position, displacement and launch position. Rust uses zero. The 7,120
+tick comparison differed only on those three components and matched
+in full with the reference launch W initialized to zero.
+
 ## Return from Darkness grapple flight and cable (2026-12-19)
 
 Ported f01592ee `src/stage/{grapple,grapple_draw,grapple_curve}.cpp`,

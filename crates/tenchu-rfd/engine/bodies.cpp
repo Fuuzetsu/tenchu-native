@@ -175,7 +175,7 @@ int aboveTerrain(CollisionBody *body, float *height) {
 }
 
 extern ApiMatrix boundsTransform;
-static unsigned motionRequest(Service operation, Actor *actor, unsigned argument = 0) {
+unsigned motionRequest(Service operation, Actor *actor, unsigned argument = 0) {
     struct {
         int *index;
         float spacing;

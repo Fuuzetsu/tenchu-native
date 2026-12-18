@@ -13,22 +13,22 @@ use tenchu_assets::Result;
 mod cable;
 mod flight;
 pub(crate) use cable::draw;
-pub(crate) use flight::update;
+pub(crate) use flight::{Shot, fire, update};
 
 const POSITION: u32 = 32;
-const FLAGS: u32 = 160;
+pub(crate) const FLAGS: u32 = 160;
 const MODE: u32 = 166;
 const OWNER: u32 = 168;
 const MODEL: u32 = 192;
 const HEAD: u32 = MODEL + 112;
-const ROTATION: u32 = MODEL + 128;
+pub(crate) const ROTATION: u32 = MODEL + 128;
 const STEP: u32 = 600;
 const TARGET: u32 = 616;
 const LAUNCH: u32 = 680;
 const CABLE: u32 = 696;
 const RETIRE: u32 = 8;
-const BOUNCE: u32 = 0x400;
-const TRIGGERED: u32 = 0x4000;
+pub(crate) const BOUNCE: u32 = 0x400;
+pub(crate) const TRIGGERED: u32 = 0x4000;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
@@ -51,6 +51,17 @@ struct Cable {
 fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
     ram.write(item + 136, &[0; 2])
+}
+
+pub(crate) const OWNER_ACTION: u32 = 180;
+
+pub(crate) fn retire_held(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    let item = ram.read::<u32>(actor + 804)?;
+    if item != 0 {
+        retire(ram, item)?;
+        ram.write(actor + 804, &[0; 4])?;
+    }
+    Ok(())
 }
 
 const RANGE: u32 = 40;
@@ -87,16 +98,20 @@ pub(crate) fn aim(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    [item, target, start, parameters]: [u32; 4],
-) -> Result<u32> {
-    let index = ram.read(parameters)?;
-    let spacing: f32 = ram.read(parameters + 4)?;
+    item: u32,
+    target: u32,
+    start: Option<[f32; 4]>,
+    (index, spacing): (u32, f32),
+) -> Result<bool> {
     if spacing <= 0. {
         return Err("Invalid RFD grapple grid spacing".into());
     }
     let owner = ram.read::<u32>(item + OWNER)?;
     let range = ram.read::<f32>(target + RANGE)?;
-    let (base, delta) = if start == 0 {
+    let (base, delta) = if let Some(base) = start {
+        let end = Vec3::from_array(ram.read(target)?);
+        (base, end - Vec3::from_slice(&base))
+    } else {
         let slot = ram.read::<u32>(owner + 936)?;
         let camera = ram.read::<u32>(slot)?;
         let eye = Vec3::from_array(ram.read(camera)?);
@@ -105,10 +120,6 @@ pub(crate) fn aim(
         let delta = normalize(origin - eye) * range;
         ram.write(target, bytes_of(&(origin + delta).extend(0.).to_array()))?;
         (base, delta)
-    } else {
-        let base: [f32; 4] = ram.read(start)?;
-        let end = Vec3::from_array(ram.read(target)?);
-        (base, end - Vec3::from_slice(&base))
     };
     ram.write(item + POSITION, bytes_of(&base))?;
     ram.write(item + 64, bytes_of(&[1f32; 2]))?;
@@ -130,7 +141,7 @@ pub(crate) fn aim(
         ram.write(target + SURFACE, bytes_of(&flags))?;
         found = flags & 8 == 0;
     }
-    Ok(found.into())
+    Ok(found)
 }
 
 #[cfg(test)]

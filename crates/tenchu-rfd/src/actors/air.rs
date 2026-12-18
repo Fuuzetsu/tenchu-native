@@ -37,7 +37,7 @@ const SHAKE: u32 = 11;
 const AURA: u32 = 12;
 
 const AIR_TRACKS: usize = 17;
-const SCRIPTS: [(u32, usize); AIR_TRACKS + 2] = [
+const SCRIPTS: [(u32, usize); AIR_TRACKS + 3] = [
     (0x4cd9b4, 4),
     (0x4cd96c, 3),
     (0x4cd990, 3),
@@ -57,6 +57,7 @@ const SCRIPTS: [(u32, usize); AIR_TRACKS + 2] = [
     (0x4cdb38, 7),
     (0x4cf248, 3),
     (0x4cd9fc, 3),
+    (0x4cf16c, 4),
 ];
 
 pub(crate) struct Scripts {

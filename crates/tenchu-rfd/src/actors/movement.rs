@@ -18,6 +18,7 @@ const MODEL: u32 = 272;
 const CENTER: u32 = 600;
 const PREVIOUS: u32 = 616;
 const MOTION: u32 = 632;
+const PHASE: u32 = 762;
 const FLAGS: u32 = 796;
 const STATE: u32 = 800;
 const CARRY: u32 = 940;
@@ -27,6 +28,7 @@ const BLOCKED: u32 = 0x8000;
 
 mod footing;
 mod ground;
+mod hook;
 mod ledge;
 mod pair;
 mod walls;
@@ -216,6 +218,26 @@ impl Step {
 }
 
 impl Movement<'_, '_> {
+    fn phase(&mut self, phase: i16) -> Result<()> {
+        self.ram.write(self.actor + PHASE, bytes_of(&phase))
+    }
+    fn play(&mut self, clip: u32, frames: u32) -> Result<()> {
+        crate::model::motion::play_action(
+            self.ram,
+            self.rig,
+            self.check.bank,
+            self.actor,
+            clip,
+            frames,
+        )
+    }
+
+    fn finish_action(&mut self, blend: u8) -> Result<()> {
+        let [clip, frames, action] = super::actions::rest_blend(self.ram, self.actor, Some(blend))?;
+        self.play(clip, frames)?;
+        super::actions::set(self.ram, self.actor, action)
+    }
+
     fn horizontal(&mut self) -> Result<()> {
         let (actor, number) = (self.actor, self.number);
         let (ram, stage, terrain) = (&mut *self.ram, &mut *self.stage, &*self.terrain);
@@ -282,6 +304,7 @@ pub(crate) fn step(
         op::TerrainMove => movement.advance()?,
         op::ClipActorStep => return movement.clip(argument),
         op::GrappleReach => return Ok(movement.grapple(f32::from_bits(argument))?.into()),
+        op::UseGrapple => return movement.use_grapple(argument),
         op::HangLedge => return movement.hang(argument),
         op::DropLedge => movement.drop_ledge(argument)?,
         _ => unreachable!(),

@@ -131,7 +131,9 @@ enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
 item_use = Path("src/stage/item_use.cpp").read_text()
-instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
+instrument("stage/item_use",
+           (item_use[item_use.index("DATA_SECTION ActorFrameEvent grappleEvents"):item_use.index("void retireHeldItem(")], ""),
+           (item_use[item_use.index("int tryQueuedAttack58("):], ""))
 equipment = Path("src/stage/equipment_action.cpp").read_text()
 instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
@@ -494,6 +496,7 @@ excluded = {
     "stage/grapple.cpp",
     "stage/grapple_draw.cpp",
     "stage/grapple_curve.cpp",
+    "stage/grapple_action.cpp",
     "stage/fall_motion.cpp",
     "stage/fall_action.cpp",
     "stage/actor_jump.cpp",

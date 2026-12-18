@@ -4,7 +4,6 @@ use super::*;
 use crate::{actors::flags, host::op, model::submit};
 
 const ACTION: u32 = 172;
-const OWNER_ACTION: u32 = 180;
 const LOOSE: u32 = 1;
 const CURVED: u32 = 2;
 const TIGHT: u32 = 3;
@@ -30,12 +29,22 @@ fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
     ram.write(item + 164, &[0; 2])
 }
 
-fn fire(ram: &mut Memory<'_>, item: u32, tasks: &Tasks, shot: u32) -> Result<u32> {
-    let [start, target, speed, skip] = ram.read::<[u32; 4]>(shot)?;
-    let speed = f32::from_bits(speed);
+pub(crate) struct Shot {
+    pub start: [f32; 4],
+    pub target: [f32; 4],
+    pub speed: f32,
+    pub skip: bool,
+}
+
+pub(crate) fn fire(ram: &mut Memory<'_>, item: u32, tasks: u32, shot: Shot) -> Result<()> {
+    let tasks: Tasks = ram.read(tasks)?;
+    let Shot {
+        start,
+        target,
+        speed,
+        skip,
+    } = shot;
     submit::attach(ram, item + MODEL, 0, 0, 0)?;
-    let start: [f32; 4] = ram.read(start)?;
-    let target: [f32; 4] = ram.read(target)?;
     ram.write(item + LAUNCH, bytes_of(&start))?;
     ram.write(item + POSITION, bytes_of(&start))?;
     ram.write(item + TARGET, bytes_of(&target))?;
@@ -62,7 +71,7 @@ fn fire(ram: &mut Memory<'_>, item: u32, tasks: &Tasks, shot: u32) -> Result<u32
     cable.vertical_decay = 0.2;
     cable.vertical_step = cable.duration / 2. * cable.vertical_decay;
     ram.write(item + MODE, &[2])?;
-    let alternate = if skip == 0 {
+    let alternate = if !skip {
         schedule(ram, item, tasks.fly)?;
         cable.draw = tasks.curved;
         tasks.redraw
@@ -73,7 +82,7 @@ fn fire(ram: &mut Memory<'_>, item: u32, tasks: &Tasks, shot: u32) -> Result<u32
     };
     ram.write(item + 4, bytes_of(&alternate))?;
     ram.write(item + CABLE, bytes_of(&cable))?;
-    Ok(u32::from(skip == 0))
+    Ok(())
 }
 
 impl Cable {
@@ -144,11 +153,7 @@ fn strip(mode: i8) -> u32 {
     }
 }
 
-pub(crate) fn update(
-    ram: &mut Memory<'_>,
-    op: u32,
-    [item, tasks, shot, _]: [u32; 4],
-) -> Result<u32> {
+pub(crate) fn update(ram: &mut Memory<'_>, op: u32, [item, tasks, _, _]: [u32; 4]) -> Result<u32> {
     if op == op::GrappleStatus {
         let mask = ram.read::<u32>(item + FLAGS)?;
         return Ok(if mask & (RETIRE | BOUNCE) != 0 {
@@ -160,9 +165,6 @@ pub(crate) fn update(
         });
     }
     let tasks = ram.read(tasks)?;
-    if op == op::FireGrapple {
-        return fire(ram, item, &tasks, shot);
-    }
     let owner = ram.read::<u32>(item + OWNER)?;
     if u32::from(ram.read::<u16>(item + OWNER_ACTION)?) != ram.read::<u32>(owner + 808)? {
         retire(ram, item)?;

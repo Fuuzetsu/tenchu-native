@@ -580,6 +580,7 @@ excluded = {
     "stage/hook_pickup.cpp",
     "stage/item_attachment.cpp",
     "stage/item_hold.cpp",
+    "stage/item_fuse.cpp",
     "stage/item_settle.cpp",
     "stage/item_shadow.cpp",
     "stage/item_shadow_draw.cpp",

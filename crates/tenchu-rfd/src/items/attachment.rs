@@ -13,7 +13,6 @@ use tenchu_assets::Result;
 
 const PARENT: u32 = MODEL + 68;
 const MODEL_ID: u32 = 216;
-const TIMER: u32 = 704;
 const HEADING: u32 = 708;
 const LOADOUT: u32 = 0x100000;
 

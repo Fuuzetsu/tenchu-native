@@ -287,3 +287,35 @@ void holdWorldItem(void *data) {
     if (effect & 2) createFuse(&item->lighting, &item->position);
     if (effect & 1) drawItemModel(item);
 }
+
+static_assert(__builtin_offsetof(WorldItem, hitBody) == 712);
+static unsigned fuse(Service service, WorldItem *item) {
+    unsigned frame[] = {(unsigned)playerActors, gameFlags & SplitScreen, gameFlags & Timing50Hz,
+        (unsigned)&itemManager->contactIndex, (unsigned)emptyTask, (unsigned)updateGrenadeTimer,
+        (unsigned)explodeGrenade};
+    return request(service, (unsigned)item, (unsigned)frame);
+}
+float itemRebound(float speed) {
+    return __builtin_bit_cast(float, request(HostItemRebound, __builtin_bit_cast(unsigned, speed)));
+}
+CollisionBody *itemContactSource(WorldItem *item) {
+    return (CollisionBody *)fuse(HostItemSource, item);
+}
+int deflectItem(WorldItem *item) { return fuse(HostDeflectItem, item); }
+void startGrenadeTimer(WorldItem *item) {
+    if (fuse(HostStartGrenade, item)) registerActor(item);
+}
+void updateGrenadeTimer(void *data) {
+    auto *item = (WorldItem *)data;
+    if (fuse(HostGrenadeTimer, item)) playItemSound(item, 7, 2, 18);
+}
+void updateSmokeBomb(void *data) {
+    auto *item = (WorldItem *)data;
+    auto effects = fuse(HostSmokeBomb, item);
+    if (effects & 1) registerActor(item);
+    if (effects & 2) {
+        playActorSound(9, item);
+        createSmokeBall(&item->lighting, &item->lighting.position);
+    }
+    if (effects & 4) playItemSound(item, 10, 1, 11);
+}

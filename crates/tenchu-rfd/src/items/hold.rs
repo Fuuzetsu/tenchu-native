@@ -9,7 +9,6 @@ use bytemuck::bytes_of;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use tenchu_assets::Result;
 
-const FUSE: u32 = 0x80000;
 const DRAW: u32 = 1;
 const LIGHT_FUSE: u32 = 2;
 const FUSE_SOUND: u32 = 4;
@@ -56,7 +55,7 @@ fn initial(ram: &mut Memory<'_>, item: u32) -> Result<u32> {
         10009 | 10003 | 10004 | 10014 | 10046 | 10048 | 10058 => {
             let lit = ram.read::<i8>(item + MODE)? == 11;
             if code == 10009 && lit {
-                state |= FUSE;
+                state |= HAS_FUSE;
                 phase = 7;
             }
             rotation[0] = FRAC_PI_2;
@@ -95,7 +94,7 @@ fn initial(ram: &mut Memory<'_>, item: u32) -> Result<u32> {
     ram.write(item + ROTATION, bytes_of(&rotation))?;
     ram.write(item + PHASE, bytes_of(&phase))?;
     flags(ram, item + FLAGS, 0, state)?;
-    Ok(if state & FUSE != 0 { LIGHT_FUSE } else { 0 })
+    Ok(if state & HAS_FUSE != 0 { LIGHT_FUSE } else { 0 })
 }
 
 pub(crate) fn hold(

@@ -1038,6 +1038,16 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::HoldItem => return crate::items::hold::hold(ram, &mut self.rng, args),
+            op::ItemRebound..=op::StartGrenade => {
+                return crate::items::fuse::request(
+                    ram,
+                    &mut self.actors,
+                    &self.bodies,
+                    &mut self.rng,
+                    op,
+                    args,
+                );
+            }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

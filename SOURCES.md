@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness deflections and fuse timers (2026-12-19)
+
+Ported f01592ee `src/stage/item_fuse.cpp`. Resolve item contact in
+player order before consulting other bodies. A repeated source cannot
+deflect the same throw twice in a row. Preserve the two independent
+deflection draws, the grenade failure roll even on forced detonations,
+and the gap between the 50 Hz smoke burst and its first stagger tick.
+
 ## Return from Darkness held items and model attachment (2026-12-19)
 
 Ported the remaining f01592ee `src/stage/item_hold.cpp`,

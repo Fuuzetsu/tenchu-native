@@ -88,6 +88,27 @@ impl Contacts {
         )
     }
 
+    pub(crate) fn item_contact(
+        &self,
+        ram: &Memory<'_>,
+        item: Id,
+        players: u32,
+        split: bool,
+    ) -> Result<Id> {
+        for index in 0..=usize::from(split) {
+            let player = ram.read::<u32>(players + index as u32 * 4)?;
+            if player != 0
+                && ram.read::<u32>(player + 800)? & 0x200000 == 0
+                && let Some((other, _)) = self.player_contact(ram, item, index)?
+            {
+                return Ok(other);
+            }
+        }
+        Ok(self
+            .find(item, true, |id| read(ram, id))?
+            .map_or(0, |(id, _)| id))
+    }
+
     fn touch_player(&self, ram: &mut Memory<'_>, a: Id, index: usize) -> Result<bool> {
         let player = self.players[index];
         if player != 0

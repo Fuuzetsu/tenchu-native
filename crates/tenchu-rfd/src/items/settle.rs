@@ -17,13 +17,13 @@ use tenchu_assets::Result;
 const FLOOR_TIMER: u32 = 184;
 
 #[derive(PartialEq, Eq)]
-enum Support {
+pub(super) enum Support {
     Waiting,
     Found,
     Lost,
 }
 
-fn support(
+pub(super) fn support(
     ram: &mut Memory<'_>,
     motion: &mut Motion<'_>,
     item: u32,

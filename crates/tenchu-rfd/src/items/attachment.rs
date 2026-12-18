@@ -13,7 +13,6 @@ use tenchu_assets::Result;
 
 const PARENT: u32 = MODEL + 68;
 const MODEL_ID: u32 = 216;
-const HEADING: u32 = 708;
 const LOADOUT: u32 = 0x100000;
 
 fn from_hand(ram: &mut Memory<'_>, item: u32, joint: u32) -> Result<[f32; 4]> {

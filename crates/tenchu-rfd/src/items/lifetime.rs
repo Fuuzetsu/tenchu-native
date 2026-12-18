@@ -55,6 +55,10 @@ fn registration(ram: &mut Memory<'_>, item: u32, bit: u32, enable: bool) -> Resu
     Ok(true)
 }
 
+pub(super) fn notice(ram: &mut Memory<'_>, item: u32, enabled: bool) -> Result<bool> {
+    registration(ram, item, NOTICEABLE, enabled)
+}
+
 pub(super) fn activate(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     ram.write(item + CONTACT, &[2, 0])?;
     flags(ram, item + FLAGS, 0, ACTIVE)
@@ -103,8 +107,7 @@ fn shutdown(ram: &mut Memory<'_>, item: u32, manager: u32) -> Result<u32> {
                 if registration(ram, item, REGISTERED, false)? {
                     steps |= REMOVE;
                 }
-                if matches!(category, 10012 | 10025) && registration(ram, item, NOTICEABLE, false)?
-                {
+                if matches!(category, 10012 | 10025) && notice(ram, item, false)? {
                     steps |= STOP;
                 }
             }
@@ -128,7 +131,7 @@ pub(crate) fn request(
         op::ActivateWorldItem => activate(ram, item)?,
         op::WorldAction => schedule(ram, item, b)?,
         op::WorldRegistration => return Ok(u32::from(register(ram, actors, item, b != 0)?)),
-        op::WorldNotice => return Ok(u32::from(registration(ram, item, NOTICEABLE, b != 0)?)),
+        op::WorldNotice => return Ok(u32::from(notice(ram, item, b != 0)?)),
         op::RetireWorldItem => retire(ram, item)?,
         op::ShutdownWorldItem => return shutdown(ram, item, b),
         op::BeginWorldItem => {

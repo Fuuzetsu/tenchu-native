@@ -11,6 +11,7 @@ pub(crate) mod bridge;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
 pub(crate) mod draw;
+pub(crate) mod flight;
 pub(crate) mod fuse;
 pub(crate) mod grapple;
 pub(crate) mod hold;

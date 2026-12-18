@@ -1,0 +1,238 @@
+//! The initial sweep includes the gap from the owner's model to the hand.
+//! Subsequent sweeps move from the previous item position. Floor contact
+//! takes precedence over a simultaneous wall or ceiling hit.
+mod bait;
+mod dropped;
+
+use super::{
+    aim, fuse, lifetime, manager,
+    motion::{self, Motion},
+    settle,
+    world::*,
+};
+use crate::{
+    actors::{Actors, flags},
+    bodies::{self, Contacts},
+    collision::Stage,
+    host::{Memory, op},
+    math::wrap,
+    random::Random,
+    terrain::{Terrain, normalize},
+};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use glam::Vec3;
+use std::f32::consts::FRAC_PI_2;
+use tenchu_assets::Result;
+
+const IN_FLIGHT: u32 = 0x100;
+const REBOUND: u32 = 696;
+const REGISTER: u32 = 1;
+const NOTICE: u32 = 2;
+const LIGHT: u32 = 4;
+const DRAW: u32 = 8;
+const PROJECT: u32 = 16;
+const STAGGER: u32 = 32;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Frame {
+    manager: u32,
+    players: u32,
+    split: u32,
+    pal: u32,
+    index: u32,
+    spacing: f32,
+    definitions: u32,
+    empty: u32,
+    spin: u32,
+    throw_bait: u32,
+    land_bait: u32,
+    bounce_bait: u32,
+    bounce_drop: u32,
+    return_hook: u32,
+    settle: u32,
+    grenade: u32,
+    pinwheel: u32,
+    smoke: u32,
+    countdown: u32,
+}
+
+struct Flight<'a, 'm> {
+    ram: &'a mut Memory<'m>,
+    actors: &'a mut Actors,
+    bodies: &'a Contacts,
+    rng: &'a mut Random,
+    motion: Motion<'a>,
+    frame: Frame,
+    item: u32,
+    effects: u32,
+}
+
+pub(crate) fn update(
+    ram: &mut Memory<'_>,
+    actors: &mut Actors,
+    bodies: &Contacts,
+    rng: &mut Random,
+    (stage, terrain): (&mut Stage, &Terrain),
+    op: u32,
+    [item, context, _, _]: [u32; 4],
+) -> Result<u32> {
+    let frame: Frame = ram.read(context)?;
+    let mut flight = Flight {
+        ram,
+        actors,
+        bodies,
+        rng,
+        motion: Motion {
+            stage,
+            terrain,
+            spacing: frame.spacing,
+            index: frame.index,
+        },
+        frame,
+        item,
+        effects: 0,
+    };
+    flight.update(op)?;
+    Ok(flight.effects)
+}
+
+impl Flight<'_, '_> {
+    fn read<T: Pod>(&self, offset: u32) -> Result<T> {
+        self.ram.read(self.item + offset)
+    }
+    fn write<T: Pod>(&mut self, offset: u32, v: T) -> Result<()> {
+        self.ram.write(self.item + offset, bytes_of(&v))
+    }
+    fn flags(&mut self, clear: u32, set: u32) -> Result<()> {
+        flags(self.ram, self.item + FLAGS, clear, set)
+    }
+    fn schedule(&mut self, callback: u32) -> Result<()> {
+        schedule(self.ram, self.item, callback)
+    }
+    fn pal(&self) -> bool {
+        self.frame.pal != 0
+    }
+
+    fn activate(&mut self, register: bool) -> Result<()> {
+        lifetime::activate(self.ram, self.item)?;
+        if register && lifetime::register(self.ram, self.actors, self.item, true)? {
+            self.effects |= REGISTER;
+        }
+        Ok(())
+    }
+
+    fn notice(&mut self) -> Result<()> {
+        if lifetime::notice(self.ram, self.item, true)? {
+            self.effects |= NOTICE;
+        }
+        Ok(())
+    }
+
+    fn start(&mut self, direction: Vec3, speed: f32, dy: f32) -> Result<()> {
+        self.write(VELOCITY, direction.extend(0.).to_array())?;
+        self.write(SPEED, speed)?;
+        self.write(STEP + 4, dy)?;
+        self.write(STEP + 12, 0f32)?;
+        self.write(PHASE, 1i16)
+    }
+
+    fn horizontal(&mut self, release: bool) -> Result<()> {
+        let speed = self.read::<f32>(SPEED)?;
+        let [x, _, z] = self.read::<[f32; 3]>(VELOCITY)?;
+        let (mut dx, mut dz) = (x * speed, z * speed);
+        if release && self.read::<u32>(FLAGS)? & IN_FLIGHT == 0 {
+            let owner = self.read::<u32>(OWNER)?;
+            let [ox, _, oz] = self.ram.read::<[f32; 3]>(owner + 160 + 112)?;
+            let [px, _, pz] = self.read::<[f32; 3]>(POSITION)?;
+            dx = dx + px - ox;
+            dz = dz + pz - oz;
+            self.write(POSITION, ox)?;
+            self.write(POSITION + 8, oz)?;
+            self.flags(0, IN_FLIGHT)?;
+        }
+        self.write(STEP, dx)?;
+        self.write(STEP + 8, dz)
+    }
+
+    fn advance(&mut self) -> Result<u32> {
+        let step = Vec3::from_array(self.read(STEP)?);
+        let hit = self.motion.advance(
+            self.ram,
+            self.item,
+            step,
+            10.,
+            self.item + HEAD,
+            self.item + SURFACE_NORMAL,
+        )?;
+        self.write(POSITION, self.read::<[f32; 4]>(HEAD)?)?;
+        if hit == 0 {
+            self.write(STEP + 4, self.read::<f32>(STEP + 4)? + 0.5)?;
+            let speed = self.read::<f32>(SPEED)? - if self.pal() { 0.072 } else { 0.06 };
+            self.write(SPEED, if speed <= 0. { 0. } else { speed })?;
+        }
+        Ok(hit)
+    }
+
+    fn contact(&mut self, ground: bool) -> Result<()> {
+        let slot = if ground { 3 } else { 2 };
+        let callback = action_slot(self.ram, self.item, self.frame.definitions, slot)?;
+        self.schedule(callback)
+    }
+
+    fn throw(&mut self) -> Result<()> {
+        let owner = self.read::<u32>(OWNER)?;
+        let yaw = self.ram.read::<f32>(owner + 52)?;
+        let angle = wrap(yaw + 0.08726647);
+        self.write(
+            ROTATION + 4,
+            if self.read::<i16>(CATEGORY)? == 10051 {
+                wrap(yaw + FRAC_PI_2)
+            } else {
+                yaw
+            },
+        )?;
+        let (speed, dy) = if self.read::<i8>(MODE)? == 9 {
+            (0., 1.)
+        } else {
+            (if self.pal() { 14.4 } else { 12. }, -2.)
+        };
+        self.start(aim::heading(angle), speed, dy)?;
+        self.write(REBOUND, -4f32)
+    }
+
+    fn update(&mut self, op: u32) -> Result<()> {
+        let phase = self.read::<i16>(PHASE)?;
+        match op {
+            op::MoveBait => return self.move_bait(),
+            op::ResolveItem => return self.resolve(),
+            op::DropFlight => return self.dropped(phase),
+            op::DropBounce => return self.bounce(phase, false),
+            op::LandBait => return self.bounce(phase, true),
+            op::ThrowBait | op::TossBait | op::BounceBait => return self.bait(op, phase),
+            op::ThrowItem if phase == 0 => self.throw()?,
+            op::BounceItem | op::BounceGrenade if phase == 0 => {
+                self.flags(IGNORE_OWNER, 0)?;
+                aim::turn(self.ram, self.item, self.item + VELOCITY)?;
+                self.write(PHASE, 1i16)?;
+            }
+            _ => {}
+        }
+        self.horizontal(op == op::ThrowItem)?;
+        if op == op::BounceGrenade {
+            self.resolve()?;
+        } else {
+            let hit = self.advance()?;
+            if hit & motion::FLOOR != 0 {
+                self.contact(true)?;
+            } else if hit != 0 {
+                if hit & motion::CEILING != 0 {
+                    self.write(STEP + 4, 0f32)?;
+                }
+                self.contact(false)?;
+            }
+        }
+        self.effects |= DRAW | PROJECT;
+        Ok(())
+    }
+}

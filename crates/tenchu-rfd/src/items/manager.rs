@@ -15,6 +15,7 @@ use tenchu_assets::Result;
 pub(super) const PREV: u32 = 12;
 pub(super) const NEXT: u32 = 16;
 const HEADER: u32 = 32;
+pub(super) const CONTACT_INDEX: u32 = HEADER + std::mem::offset_of!(Manager, contact) as u32;
 pub(super) const FLOOR_CHECKED: u32 = HEADER + std::mem::offset_of!(Manager, floor) as u32;
 const SLOTS: u32 = 64;
 const STRIDE: u32 = 744;

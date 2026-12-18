@@ -319,3 +319,33 @@ void updateSmokeBomb(void *data) {
     }
     if (effects & 4) playItemSound(item, 10, 1, 11);
 }
+
+static_assert(__builtin_offsetof(WorldItem, heading) == 708);
+static_assert(__builtin_offsetof(WorldItem, bounceSpeed) == 696);
+static void flight(Service service, WorldItem *item) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    unsigned frame[] = {(unsigned)itemManager, (unsigned)playerActors, gameFlags & SplitScreen,
+        gameFlags & Timing50Hz, (unsigned)&work->best[0].index, __builtin_bit_cast(unsigned, heightMapSpacing),
+        (unsigned)itemDefinitions, (unsigned)emptyTask, (unsigned)spinDroppedItem, (unsigned)throwBait,
+        (unsigned)landBait, (unsigned)bounceBait, (unsigned)bounceDroppedItem, (unsigned)returnHook,
+        (unsigned)settleWorldItem, (unsigned)bounceGrenade, (unsigned)checkPinwheelTrigger,
+        (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer};
+    auto effects = request(service, (unsigned)item, (unsigned)frame);
+    if (effects & 1) registerActor(item);
+    if (effects & 2) registerNoticeableItem(item);
+    if (effects & 4) createFuse(&item->lighting, &item->lighting.position);
+    if (effects & 8) drawItemModel(item);
+    if (effects & 16) projectItemShadow(item);
+    if (effects & 32) staggerItemContact(item, 2, 0);
+}
+void throwWorldItem(void *data) { flight(HostThrowItem, (WorldItem *)data); }
+void bounceWorldItem(void *data) { flight(HostBounceItem, (WorldItem *)data); }
+void bounceGrenade(void *data) { flight(HostBounceGrenade, (WorldItem *)data); }
+void tossBaitAside(void *data) { flight(HostTossBait, (WorldItem *)data); }
+void bounceDroppedItem(void *data) { flight(HostDropBounce, (WorldItem *)data); }
+void updateDroppedItem(void *data) { flight(HostDropFlight, (WorldItem *)data); }
+void resolveItemMovement(WorldItem *item) { flight(HostResolveItem, item); }
+void throwBait(void *data) { flight(HostThrowBait, (WorldItem *)data); }
+void bounceBait(void *data) { flight(HostBounceBait, (WorldItem *)data); }
+void landBait(void *data) { flight(HostLandBait, (WorldItem *)data); }
+void moveBait(WorldItem *item) { flight(HostMoveBait, item); }

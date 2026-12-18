@@ -10,7 +10,7 @@ use bytemuck::bytes_of;
 use glam::Vec3;
 use tenchu_assets::Result;
 
-fn heading(yaw: f32) -> Vec3 {
+pub(super) fn heading(yaw: f32) -> Vec3 {
     normalize(Vec3::new(-yaw.sin() * 2., 0., -yaw.cos() * 2.))
 }
 
@@ -20,7 +20,7 @@ fn camera(ram: &Memory<'_>, owner: u32) -> Result<([f32; 4], [f32; 4])> {
     Ok((ram.read(camera)?, ram.read(camera + 64)?))
 }
 
-fn thrown(ram: &Memory<'_>, item: u32, yaw: f32) -> Result<Vec3> {
+pub(super) fn thrown(ram: &Memory<'_>, item: u32, yaw: f32) -> Result<Vec3> {
     let owner = ram.read::<u32>(item + OWNER)?;
     if owner == 0
         || ram.read::<u8>(owner + 915)? > 1

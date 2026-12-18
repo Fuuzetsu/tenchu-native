@@ -1048,6 +1048,17 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::ThrowItem..=op::MoveBait => {
+                return crate::items::flight::update(
+                    ram,
+                    &mut self.actors,
+                    &self.bodies,
+                    &mut self.rng,
+                    (&mut self.collision, &self.terrain),
+                    op,
+                    args,
+                );
+            }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

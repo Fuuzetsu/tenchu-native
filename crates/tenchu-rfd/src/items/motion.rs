@@ -14,7 +14,7 @@ pub(crate) const WALL: u32 = 1;
 pub(crate) const FLOOR: u32 = 2;
 pub(crate) const CEILING: u32 = 4;
 pub(super) const SPECIAL_FLOOR: u32 = 0x20000;
-const SPECIAL_WALL: u32 = 0x40000;
+pub(super) const SPECIAL_WALL: u32 = 0x40000;
 
 pub(crate) struct Motion<'a> {
     pub stage: &'a mut Stage,

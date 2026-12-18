@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness flight and bounce actions (2026-12-19)
+
+Ported f01592ee `src/stage/item_flight.cpp`, `item_flight.h`,
+`item_flight.inl`, `item_release_y.inl`, `item_drop.cpp` and `item_bait.cpp`.
+Retain the first sweep from the owner's model, floor precedence, the
+overwritten aimed release speed, and the distinct bounce counters and
+50 Hz adjustments. Dropped explosives branch on their own RNG draws
+and use the original item definition callbacks on contact.
+
 ## Return from Darkness deflections and fuse timers (2026-12-19)
 
 Ported f01592ee `src/stage/item_fuse.cpp`. Resolve item contact in

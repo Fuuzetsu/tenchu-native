@@ -30,6 +30,7 @@ pub(crate) const VELOCITY: u32 = 680;
 pub(super) const IGNORE_OWNER: u32 = 0x200;
 pub(super) const HAS_FUSE: u32 = 0x80000;
 pub(super) const HIT_BODY: u32 = 712;
+pub(super) const HEADING: u32 = 708;
 pub(super) const TIMER: u32 = 704;
 pub(crate) const TIME: u32 = 706;
 pub(crate) const RETIRE: u32 = 8;
@@ -47,14 +48,18 @@ pub(super) fn moved_on(ram: &Memory<'_>, item: u32) -> Result<bool> {
     Ok(u32::from(ram.read::<u16>(item + OWNER_ACTION)?) != ram.read::<u32>(owner + 808)?)
 }
 
+pub(super) fn action_slot(ram: &Memory<'_>, item: u32, definitions: u32, slot: u32) -> Result<u32> {
+    let index = i32::from(ram.read::<i16>(item + CATEGORY)?) - super::BASE;
+    let actions = ram.read::<u32>(definitions.wrapping_add_signed(index * 8) + 4)?;
+    ram.read(actions + 4 * slot)
+}
+
 pub(crate) fn give(ram: &mut Memory<'_>, item: u32, owner: u32, definitions: u32) -> Result<()> {
     if item != 0 {
         ram.write(item + OWNER, bytes_of(&owner))?;
         let action = ram.read::<u32>(owner + 808)? as i16;
         ram.write(item + OWNER_ACTION, bytes_of(&action))?;
-        let index = i32::from(ram.read::<i16>(item + CATEGORY)?) - super::BASE;
-        let actions = ram.read::<u32>(definitions.wrapping_add_signed(index * 8) + 4)?;
-        schedule(ram, item, ram.read(actions)?)?;
+        schedule(ram, item, action_slot(ram, item, definitions, 0)?)?;
         crate::actors::flags(ram, item + FLAGS, 0, ATTACHED)?;
     }
     Ok(())

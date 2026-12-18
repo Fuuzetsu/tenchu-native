@@ -1,0 +1,253 @@
+//! Damage is queued once per actor. A second viewer promotes an entry to
+//! both screens, including when the first viewer still has it on screen.
+use crate::host::{Memory, op};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use tenchu_assets::Result;
+
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[repr(C)]
+struct Entry {
+    current: u16,
+    previous: u16,
+    maximum: u16,
+    actor: u16,
+    player: i32,
+    flags: u16,
+    pulse: u16,
+    duration: u16,
+    intensity: u8,
+    delay: u8,
+}
+
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct List {
+    count: u32,
+    entries: [Entry; 10],
+}
+
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[repr(C)]
+struct Frame {
+    count: i8,
+    actors: [u8; 4],
+    flags: [u8; 4],
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Queue {
+    pending: u32,
+    lists: u32,
+    record: u32,
+    playback: u32,
+    players: u32,
+    actors: u32,
+    host: u32,
+}
+
+#[derive(Clone, Copy)]
+struct Damage {
+    actor: u32,
+    player: i32,
+    extended: bool,
+    flags: u32,
+}
+
+fn effect(ram: &Memory<'_>, actor: u32, flags: u32) -> Result<u32> {
+    Ok(if ram.read::<u8>(actor + 1366)? & 3 != 0 {
+        flags | 0x21
+    } else {
+        flags
+    })
+}
+
+impl List {
+    fn len(&self) -> Result<usize> {
+        let n = self.count as usize;
+        if n > self.entries.len() {
+            return Err("Invalid RFD health display list".into());
+        }
+        Ok(n)
+    }
+
+    fn push(&mut self, ram: &Memory<'_>, damage: Damage) -> Result<()> {
+        let n = self.len()?;
+        // A full list refuses even a replacement for an existing actor.
+        if n == self.entries.len() {
+            return Ok(());
+        }
+        let actor = damage.actor;
+        let id = ram.read::<u16>(actor + 1220)?;
+        let mut player = damage.player;
+        let index = if let Some(i) = self.entries[..n].iter().position(|e| e.actor == id) {
+            if self.entries[i].player != player {
+                player = 2;
+            }
+            i
+        } else {
+            self.count += 1;
+            n
+        };
+        let [current, _, maximum, previous] = ram.read::<[f32; 4]>(actor + 72)?;
+        let truncate = |v: f32| v as i32 as u16;
+        let entry = &mut self.entries[index];
+        entry.previous = truncate(previous);
+        entry.current = if damage.extended {
+            truncate(current)
+        } else {
+            0
+        };
+        entry.maximum = truncate(maximum);
+        entry.duration = if damage.extended { 360 } else { 180 };
+        entry.actor = id;
+        entry.delay = 30;
+        entry.intensity = 255;
+        entry.player = player;
+        if damage.flags & 1 != 0 {
+            entry.flags = damage.flags as u16 & 0x21;
+            entry.pulse = 0;
+        } else {
+            entry.flags = 0;
+        }
+        Ok(())
+    }
+
+    fn share(&mut self, visible: &[List; 2]) -> Result<()> {
+        let n = self.len()?;
+        for entry in &mut self.entries[..n] {
+            let other = match entry.player {
+                0 => &visible[1],
+                1 => &visible[0],
+                _ => continue,
+            };
+            if other.entries[..other.len()?]
+                .iter()
+                .any(|old| old.actor == entry.actor)
+            {
+                entry.player = 2;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Queue {
+    fn record(&self, ram: &mut Memory<'_>, damage: Damage) -> Result<()> {
+        let mut frame: Frame = ram.read(self.record)?;
+        let n = frame.count as usize;
+        if n >= frame.actors.len() {
+            return Ok(());
+        }
+        frame.actors[n] = match ram.read::<u8>(damage.actor + 915)? {
+            0 => 0x80,
+            1 => 0x40,
+            _ => ram.read::<u16>(damage.actor + 1220)? as u8,
+        };
+        frame.flags[n] = damage.player as u8
+            | (u8::from(damage.extended) << 6)
+            | (u8::from(damage.flags != 0) << 7);
+        frame.count += 1;
+        ram.write(self.record, bytes_of(&frame))
+    }
+
+    fn enqueue(&self, ram: &mut Memory<'_>, list: &mut List, damage: Damage) -> Result<()> {
+        if self.host != 0 && damage.player == 1 {
+            self.record(ram, damage)
+        } else {
+            list.push(ram, damage)
+        }
+    }
+
+    fn replay(&self, ram: &mut Memory<'_>, list: &mut List) -> Result<()> {
+        let frame: Frame = ram.read(self.playback)?;
+        if frame.count > 4 {
+            return Err("Invalid RFD health display frame".into());
+        }
+        for i in 0..frame.count.max(0) as usize {
+            let id = frame.actors[i];
+            let address = if id & 0x80 != 0 {
+                self.players
+            } else if id & 0x40 != 0 {
+                self.players + 4
+            } else {
+                self.actors + 4 * u32::from(id & 15)
+            };
+            let actor = ram.read::<u32>(address)?;
+            if actor != 0 {
+                let code = frame.flags[i];
+                self.enqueue(
+                    ram,
+                    list,
+                    Damage {
+                        actor,
+                        player: i32::from(code & 15),
+                        extended: code & 0x40 != 0,
+                        flags: u32::from(code >> 7),
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn fallen(ram: &mut Memory<'_>, pending: u32, actor: u32) -> Result<()> {
+    let mut list: List = ram.read(pending)?;
+    list.push(
+        ram,
+        Damage {
+            actor,
+            player: 2,
+            extended: true,
+            flags: effect(ram, actor, 0)?,
+        },
+    )?;
+    ram.write(pending, bytes_of(&list))
+}
+
+pub(crate) fn request(
+    ram: &mut Memory<'_>,
+    op: u32,
+    [address, actor, source, event]: [u32; 4],
+) -> Result<()> {
+    let queue: Queue = ram.read(address)?;
+    let mut list: List = ram.read(queue.pending)?;
+    match op {
+        op::PlayHealth => queue.replay(ram, &mut list)?,
+        op::ShareHealth => list.share(&ram.read(queue.lists)?)?,
+        op::RecordHealth | op::QueueHealth | op::DisplayHealth => {
+            let [extended, mut flags] = ram.read::<[u32; 2]>(event)?;
+            let player = if op == op::DisplayHealth {
+                if actor == 0 || source == actor {
+                    return Ok(());
+                }
+                flags = effect(ram, actor, flags)?;
+                let players = ram.read::<[u32; 2]>(queue.players)?;
+                if source == 0 {
+                    2
+                } else if source == players[0] {
+                    0
+                } else if source == players[1] {
+                    1
+                } else {
+                    2
+                }
+            } else {
+                source as i32
+            };
+            let damage = Damage {
+                actor,
+                player,
+                extended: extended != 0,
+                flags,
+            };
+            if op == op::RecordHealth {
+                return queue.record(ram, damage);
+            }
+            queue.enqueue(ram, &mut list, damage)?;
+        }
+        _ => unreachable!(),
+    }
+    ram.write(queue.pending, bytes_of(&list))
+}

@@ -530,6 +530,8 @@ excluded = {
     "stage/box_queries.cpp",
     "stage/revolving_walls.cpp",
     "stage/fall_zones.cpp",
+    "stage/actor_fall.cpp",
+    "stage/health_queue.cpp",
     "stage/trapdoors.cpp",
     "stage/wall_alignment.cpp",
     "stage/wall_follow.cpp",

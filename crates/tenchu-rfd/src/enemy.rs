@@ -3,6 +3,7 @@ use crate::{Pad, random::Random};
 use bytemuck::{Pod, Zeroable};
 
 mod area;
+pub(crate) use area::layer;
 mod bridge;
 mod decision;
 pub(crate) mod sight;

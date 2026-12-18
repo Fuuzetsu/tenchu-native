@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness falls and health displays (2026-12-19)
+
+Ported f01592ee `src/stage/actor_fall.cpp` and `health_queue.cpp`.
+Stage 7 supplies the only actor response callback. Pit defeat requires
+a drop strictly greater than 800 units from detachment. Player gauges
+retain the last displayed value and enemies enter the ten-slot damage
+queue. The queue checks capacity before looking for duplicates and
+playback uses only the low four flag bits.
+
 ## Return from Darkness fall zones and trapdoors (2026-12-19)
 
 Ported f01592ee `src/stage/fall_zones.cpp` and `trapdoors.cpp`.

@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 
-pub(super) fn layer(
+pub(crate) fn layer(
     stage: u32,
     [x, y, z]: [f32; 3],
     previous: i32,

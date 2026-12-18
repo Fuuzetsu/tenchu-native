@@ -12,8 +12,8 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
 use tenchu_assets::{ReadAt, Result, darkness::areas::Regions};
 
-const LOCK: u32 = 4;
-const FORCE_ACTION: u32 = 2;
+pub(crate) const LOCK: u32 = 4;
+pub(crate) const FORCE_ACTION: u32 = 2;
 const DRAW: u32 = 1;
 const VIBRATE: u32 = 2;
 const DROP: u32 = 3;

@@ -5,6 +5,13 @@
 #include "stage.h"
 #include "projection.h"
 #include "screen.h"
+#include "vanish.h"
+#include "health_display.h"
+#include "stage_callbacks.h"
+#include "stage_scenery.h"
+#include "continue.h"
+#include "controller.h"
+#include "actor_events.h"
 
 void setActorAction(Actor *actor, int action) {
     request(HostSetAction, (unsigned)actor, action);
@@ -95,3 +102,89 @@ void reverseForwardOffset(Actor *actor) {
 
 static_assert(__builtin_offsetof(Actor, offsetGoal) == 848);
 static_assert(__builtin_offsetof(Actor, stickSpeed) == 844);
+
+HealthList pendingHealth, healthLists[2];
+HealthFrame healthFrames[PlaybackFrames];
+static_assert(sizeof(HealthFrame) == 9 && sizeof(HealthList) == 204);
+
+static void health(Service op, Actor *actor = nullptr, unsigned source = 0, int extended = 0, unsigned flags = 0) {
+    struct {
+        HealthList *pending, *lists;
+        HealthFrame *record, *playback;
+        Actor **players, **actors;
+        unsigned host;
+    } queue{&pendingHealth, healthLists, healthFrames + recordingFrame, healthFrames + viewPlaybackFrame,
+            playerActors, stageActors.actors, onlineSessionActive() && isSessionHost()};
+    unsigned event[] = {(unsigned)extended, flags};
+    request(op, (unsigned)&queue, (unsigned)actor, source, (unsigned)event);
+}
+void recordHealthDisplay(int player, Actor *actor, int extended, unsigned flags) {
+    health(HostRecordHealth, actor, player, extended, flags);
+}
+void playHealthDisplays() { health(HostPlayHealth); }
+void shareHealthDisplays() { health(HostShareHealth); }
+void queueHealthDisplay(int player, Actor *actor, int extended, unsigned flags) {
+    health(HostQueueHealth, actor, player, extended, flags);
+}
+void displayActorHealth(Actor *actor, Actor *source, int extended, unsigned flags) {
+    health(HostDisplayHealth, actor, (unsigned)source, extended, flags);
+}
+void clearAttachmentHighlight(ActorAttachment *attachment) {
+    request(HostClearHighlight, (unsigned)attachment);
+}
+
+int (*stageFallZone)(const Vec4 *, int);
+unsigned (*stageActorResponse)(Actor *, Vec4 *, float *);
+
+static unsigned fallMap() {
+    if (!stageFallZone) return 0;
+    if (stageFallZone == stage1FallZone) return 1;
+    if (stageFallZone == stage2FallZone) return 2;
+    if (stageFallZone == stage4FallZone) return 4;
+    if (stageFallZone == stage6FallZone) return 6;
+    if (stageFallZone == stage7FallZone) return 7;
+    if (stageFallZone == stage8FallZone) return 8;
+    if (stageFallZone == stage9FallZone) return 9;
+    if (stageFallZone == stage30FallZone) return 30;
+    fail("Unknown fall zone", (unsigned)stageFallZone);
+}
+int inFallZone(const Vec4 *point, int layer) {
+    return stageFallZone ? stageFallZone(point, layer) : 0;
+}
+static_assert(__builtin_offsetof(Actor, stageResponse) == 933);
+static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);
+static_assert(__builtin_offsetof(Actor, removeRequested) == 1347);
+static_assert(__builtin_offsetof(Actor, lastAttacker) == 1168);
+static_assert(__builtin_offsetof(Actor, lighting.modelId) == 376);
+int checkStageResponse(Actor *actor) {
+    struct {
+        unsigned layer, fall, castle;
+        int room;
+        int *zones;
+        unsigned *effects;
+    } area{selectEnemyLayer == stage2EnemyLayer ? 2u : selectEnemyLayer == stage9EnemyLayer ? 9u : 0u,
+           fallMap(), stageActorResponse == stage7ActorResponse, currentArea, stage7ZoneState, &stageEffectFlags};
+    unsigned result = request(HostCheckResponse, (unsigned)actor, (unsigned)&area);
+    if (result & 4) setPlayerControlLock(1);
+    if (result & 8) detachActor(actor);
+    return result & 1;
+}
+int updateFallingActor(Actor *actor) {
+    struct {
+        float *before, *after;
+        short *counts;
+        HealthList *pending;
+        unsigned split;
+    } scene{healthBeforeChange, healthAfterChange, &stageActors.activeEnemies, &pendingHealth, gameFlags & SplitScreen};
+    unsigned resume = 0;
+    for (;;) {
+        resume = request(HostFallingActor, (unsigned)actor, (unsigned)&scene, resume);
+        switch (resume) {
+        case 0:
+        case 1: return resume;
+        case 2: playActorVoice(actor, 12); break;
+        case 3: createDeathAura(&actor->lighting); break;
+        default: fail("Invalid fall event", resume);
+        }
+    }
+}

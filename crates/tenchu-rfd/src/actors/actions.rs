@@ -191,6 +191,7 @@ pub(super) fn request(
     match service {
         op::SetAction => set(ram, actor, b)?,
         op::SetBehavior => behavior(ram, actor, b)?,
+        op::ClearHighlight => highlight(ram, actor, false)?,
         op::ActorAttached => return attach(ram, actor, b != 0),
         op::RestAction => {
             let next = rest(ram, actor, b, c)?;

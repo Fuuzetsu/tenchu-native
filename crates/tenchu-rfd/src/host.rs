@@ -561,6 +561,9 @@ impl<S: ReadAt> Host<S> {
                     .ok_or("Invalid RFD paired start")?;
                 crate::actors::position::pair(ram, a, *point)?;
             }
+            op::CheckResponse => return self.check_response(ram, a, b),
+            op::FallingActor => return crate::actors::pit::update(ram, args),
+            op::QueueHealth..=op::ShareHealth => crate::actors::health::request(ram, op, args)?,
             op::FallZone => {
                 return Ok(self
                     .terrain

@@ -7,6 +7,7 @@
 #include "actor_terrain.h"
 #include "actor_movement.h"
 #include "actor_walls.h"
+#include "wall_cling.h"
 #include "stage_maps.h"
 #include "character.h"
 #include "ledge.h"
@@ -200,23 +201,34 @@ void checkVerticalMotion(Actor *actor) {
     }
 }
 
+struct TerrainMotion {
+    Vec4 start;
+    float requested[3];
+    unsigned pal;
+    float spacing;
+    void *work;
+    int *index;
+};
+static_assert(sizeof(TerrainMotion) == 44);
+static TerrainMotion terrainMotion() {
+    return {{}, {}, gameFlags & Timing50Hz, heightMapSpacing, spriteBuffer,
+            &((CollisionWork *)spriteBuffer)->best[0].index};
+}
+
+int clipActorStep(Actor *actor, const Vec4 *start, Vec4 *delta) {
+    auto motion = terrainMotion();
+    motion.start = *start;
+    return request(HostClipActorStep, (unsigned)actor, (unsigned)&motion, (unsigned)delta);
+}
+
 void moveOnTerrain(Actor *actor) {
-    struct {
-        Vec4 start;
-        float requested[3];
-        unsigned pal;
-        float spacing;
-        void *work;
-        int *index;
-    } motion{{}, {}, gameFlags & Timing50Hz, heightMapSpacing, spriteBuffer,
-             &((CollisionWork *)spriteBuffer)->best[0].index};
-    static_assert(sizeof(motion) == 44);
+    auto motion = terrainMotion();
     unsigned phase = 0, contacts = 0;
     for (;;) {
         phase = request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, phase, contacts);
         switch (phase) {
         case 0: return;
-        case 4: contacts = checkHorizontalMotion(actor, &motion.start); break;
+        case 4: contacts = moveAlongLedge(actor, &motion.start); break;
         case 5: checkVerticalMotion(actor); break;
         default: fail("Invalid terrain motion", phase);
         }

@@ -132,20 +132,11 @@ instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
 item_use = Path("src/stage/item_use.cpp").read_text()
 instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
-terrain_walls = Path("src/stage/terrain_walls.cpp").read_text()
-instrument("stage/terrain_walls",
-           (terrain_walls[terrain_walls.index("int pushFromTerrain("):terrain_walls.index("int resolveTerrainWalls(")], ""))
 equipment = Path("src/stage/equipment_action.cpp").read_text()
 instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
-
-# The warp action still clips its step through both actor wall resolvers.
-probes = Path("src/stage/wall_probes.cpp").read_text()
-instrument("stage/wall_probes",
-           (probes[probes.index("int reachesTerrain("):probes.index("int clipActorStep(")], ""),
-           (probes[probes.index("int probeWallDistance("):], ""))
 
 mesh = Path("src/model/mesh.cpp").read_text()
 instrument("model/mesh",
@@ -484,6 +475,10 @@ excluded = {
     "stage/actor_ground.cpp",
     "stage/actor_vertical.cpp",
     "stage/actor_footing.cpp",
+    "stage/actor_walls.cpp",
+    "stage/actor_steps.cpp",
+    "stage/terrain_walls.cpp",
+    "stage/wall_probes.cpp",
     "stage/ledge_grip.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",

@@ -23,7 +23,8 @@ const BLOCKED: u32 = 0x8000;
 mod footing;
 pub(crate) mod ground;
 mod pair;
-const HORIZONTAL: u32 = 4;
+pub(crate) mod walls;
+const LEDGE: u32 = 4;
 const VERTICAL: u32 = 5;
 
 #[repr(C)]
@@ -203,13 +204,23 @@ pub(crate) fn step(
                 data.footing(ram, stage, terrain, actor, true)?
             } else if ram.read::<i32>(actor + 808)? == 12 && ram.read::<u8>(actor + 915)? < 2 {
                 data.footing(ram, stage, terrain, actor, false)?
-            } else {
+            } else if ram.read::<i32>(actor + 808)? == 26
+                && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0
+            {
                 ram.write(address, bytes_of(&data))?;
-                return Ok(HORIZONTAL);
+                return Ok(LEDGE);
+            } else {
+                let kind = ram.read::<u32>(actor + 816)?;
+                let air =
+                    state & 0x204 == 0x200 && !matches!(ram.read::<u16>(kind + 2)?, 3400 | 5100);
+                data.walls(ram, actor, stage, terrain, air)?
             };
-            data.correct(ram, actor, contacts, false)?;
+            data.correct(ram, actor, contacts, contacts & 16 != 0)?;
         }
-        HORIZONTAL => data.correct(ram, actor, contacts, contacts & 16 != 0)?,
+        LEDGE => {
+            let mask = contacts | data.terrain_walls(ram, actor, terrain)?;
+            data.correct(ram, actor, mask, false)?;
+        }
         VERTICAL => {
             for offset in [CENTER, MODEL] {
                 ram.write(actor + offset + 12, bytes_of(&1f32))?;

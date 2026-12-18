@@ -10,6 +10,7 @@ mod bridge;
 mod contact;
 mod grid;
 mod push;
+mod steps;
 pub(crate) use push::{OPPOSING, Push};
 mod wall;
 mod water;

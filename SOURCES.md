@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness wall response and fast steps (2026-12-19)
+
+Ported f01592ee `src/stage/{actor_walls,actor_steps,terrain_walls}.cpp`,
+`actor_steps.inl`, `actor_wall_push.h` and the remaining clipActorStep
+routine in `wall_probes.cpp`. Ground sweeps test the corrected endpoint
+only for travel of at least four units. The upper air sweep can qualify
+by endpoint distance and then correct by line distance. The lower sweep
+counts projected normals twice. Fast terrain motion visits the larger
+component first, starting with Z on ties. The warp probe restores the
+actor's position and motion after computing the displacement.
+
 ## Return from Darkness careful steps and ceiling traversal (2026-12-19)
 
 Ported f01592ee `src/stage/actor_footing.cpp` and the extrema rules in

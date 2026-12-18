@@ -750,6 +750,14 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::ClipActorStep => {
+                return crate::actors::movement::walls::clip(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    args,
+                );
+            }
             op::TerrainMove => {
                 return crate::actors::movement::step(
                     ram,

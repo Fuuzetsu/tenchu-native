@@ -221,7 +221,11 @@ impl Playback {
     fn frame(&mut self) -> [f32; 2] {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(frame) = self.pcm.frame() {
-            return frame;
+            if !self.mixer.has_preview() {
+                return frame;
+            }
+            let cue = self.mixer.frame();
+            return std::array::from_fn(|i| (frame[i] + cue[i]).clamp(-1., 1.));
         }
         self.mixer.frame()
     }

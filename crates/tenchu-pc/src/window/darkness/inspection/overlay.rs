@@ -1,4 +1,5 @@
 mod events;
+pub(super) mod sounds;
 use super::*;
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, vec2};
 
@@ -157,7 +158,8 @@ fn report(sight: tenchu_rfd::Sighting) -> String {
 }
 
 impl Session {
-    pub(in crate::window::darkness) fn inspection_overlay(&self, ctx: &egui::Context) {
+    pub(in crate::window::darkness) fn inspection_overlay(&mut self, ctx: &egui::Context) {
+        self.inspection.markers.clear();
         let d = &self.debug;
         let settings = self.settings.rendering();
         let light = &settings.graphics.lighting;
@@ -167,6 +169,7 @@ impl Session {
             || d.hitboxes
             || d.sight
             || d.patrols
+            || d.sound_triggers
             || d.events
             || d.show_trail)
         {
@@ -228,6 +231,13 @@ impl Session {
         }
         if d.events {
             overlay.events(&self.game);
+        }
+        if d.sound_triggers {
+            overlay.sounds(
+                &self.game,
+                &mut self.inspection.markers,
+                ctx.pixels_per_point(),
+            );
         }
         let mut last = None;
         for &p in &self.inspection.trail {

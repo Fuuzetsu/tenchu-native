@@ -1,3 +1,4 @@
+pub(crate) mod ambient;
 mod banks;
 mod effect;
 mod effects;
@@ -237,11 +238,6 @@ impl Audio {
             }
             op::ListenerMode => self.listener.mode = a,
             op::ListenerDistance => self.listener.distance_only = a != 0,
-            op::ListenerPosition => self.listener.position = ram.read(a)?,
-            op::ListenerOrientation => {
-                self.listener.front = ram.read(a)?;
-                self.listener.up = ram.read(b)?;
-            }
             op::EffectVolume => self.effects.volume(a),
             op::StereoEffect => {
                 let channel = (b != u32::MAX).then_some(b as u16);
@@ -259,11 +255,6 @@ impl Audio {
                 let point = self.listener.place(ram.read(c)?, [-x, y, z]);
                 self.effects
                     .at(&self.banks, a as u16, Some(point), d != 0, now);
-            }
-            op::LocatedEffect => {
-                return Ok(self
-                    .located(ram.read(d)?, a as u16, ram.read(b)?, ram.read(c)?)
-                    .to_bits());
             }
             op::ActorEffect => self.actor(ram.read(d)?, a as u16, ram.read(b)?, c != 0),
             op::StopEffect => return Ok(self.effects.stop(now, |s| s.id == a as u16).into()),

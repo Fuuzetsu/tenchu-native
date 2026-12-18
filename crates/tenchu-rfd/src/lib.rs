@@ -46,6 +46,7 @@ mod runtime;
 #[path = "web.rs"]
 mod runtime;
 
+pub use audio::ambient::{SoundKind, SoundTrigger};
 use bytemuck::{Pod, Zeroable};
 pub use graphics::{Command, Device, Draw, Frame, Texture};
 use host::Host;

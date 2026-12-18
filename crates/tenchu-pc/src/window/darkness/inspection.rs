@@ -84,6 +84,8 @@ pub(super) struct Inspection {
     pub orbit: Orbit,
     cursor: Option<[f32; 2]>,
     active: bool,
+    markers: Vec<overlay::sounds::Marker>,
+    preview: Option<u16>,
     pub trail: std::collections::VecDeque<Vec3>,
 }
 
@@ -142,7 +144,7 @@ pub(super) fn change(
     match item {
         DebugLight | LightAxis(_) | FollowLight | Actor | Target(_) | SnapFloor | InspectActor
         | FreeCamera | FlightSpeed | Fov | FollowActor | Hitboxes | Collision | CollisionOnly
-        | Xray | Labels | Sight | SightStance | Patrols | Events | Trail => {
+        | Xray | Labels | Sight | SightStance | Patrols | Events | SoundTriggers | Trail => {
             return match delta {
                 Some(step) => debug.change_tool(game, item, step),
                 None => debug.reset_tool(game, item),
@@ -243,8 +245,25 @@ impl Session {
         true
     }
 
+    pub(super) fn stop_preview(&mut self) {
+        if self.inspection.preview.take().is_some()
+            && let Some(audio) = &self.audio
+        {
+            audio.preview(None);
+        }
+        self.inspection.markers.clear();
+    }
+
     pub(super) fn camera_tick(&mut self, elapsed: f32, blocked: bool) {
         let active = matches!(self.game.state().mode, 3 | 5);
+        if !active
+            || !self.debug.sound_triggers
+            || self.debug.photo_mode
+            || self.launcher
+            || !self.focused
+        {
+            self.stop_preview();
+        }
         if self.inspection.active && !active {
             self.debug.return_camera();
             self.debug.bookmark = None;
@@ -297,6 +316,12 @@ impl Session {
                 self.inspection.cursor = Some([position.x as f32, position.y as f32])
             }
             WindowEvent::CursorLeft { .. } => self.inspection.cursor = None,
+            WindowEvent::Touch(touch) if touch.phase == winit::event::TouchPhase::Started => {
+                if let Err(e) = self.pick_sound([touch.location.x as f32, touch.location.y as f32])
+                {
+                    self.notice(e);
+                }
+            }
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Right,
@@ -331,6 +356,9 @@ impl Session {
     }
 
     fn pick(&mut self, size: [u32; 2], cursor: [f32; 2]) -> Result<()> {
+        if self.pick_sound(cursor)? {
+            return Ok(());
+        }
         let Some((origin, dir)) = ray(&self.game, &self.debug, size, cursor) else {
             return Ok(());
         };
@@ -415,6 +443,17 @@ mod tests {
             assert!(d.events);
             assert!(change(&mut game, &mut d, &menu, Item::Events, None)?);
             assert!(!d.events);
+            assert_eq!(Runtime::Darkness.unavailable(Item::SoundTriggers), None);
+            assert!(change(
+                &mut game,
+                &mut d,
+                &menu,
+                Item::SoundTriggers,
+                Some(1)
+            )?);
+            assert!(d.sound_triggers);
+            assert!(change(&mut game, &mut d, &menu, Item::SoundTriggers, None)?);
+            assert!(!d.sound_triggers);
             assert_eq!(game.state().total, initial.total);
             let width = if split { 320 } else { 640 };
             assert_eq!(view.viewport, [0, 0, width, 480]);

@@ -12,7 +12,7 @@ pub(super) struct Players {
 }
 
 impl Players {
-    fn position(&self, slot: usize) -> Option<Point> {
+    pub(super) fn position(&self, slot: usize) -> Option<Point> {
         let [x, y, z, _] = self.bodies[slot];
         (self.present & (1 << slot) != 0).then_some([x, y, z])
     }
@@ -54,7 +54,7 @@ pub(super) struct Listener {
     reverb: u32,
 }
 
-fn squared([x, y, z]: Point, [a, b, c]: Point) -> f32 {
+pub(super) fn squared([x, y, z]: Point, [a, b, c]: Point) -> f32 {
     (x - a) * (x - a) + (y - b) * (y - b) + (z - c) * (z - c)
 }
 
@@ -65,6 +65,18 @@ fn reflect([x, y, z]: Point) -> Point {
 impl Listener {
     pub fn orientation(&self) -> [Point; 3] {
         [self.position, self.front, self.up]
+    }
+
+    pub fn camera(&mut self, eye: Point, target: Point) {
+        self.position = reflect(eye);
+        let delta = std::array::from_fn(|i| target[i] - eye[i]);
+        let length = squared(delta, [0.; 3]).sqrt();
+        self.front = if length != 0. {
+            reflect(delta.map(|v| v * (1. / length)))
+        } else {
+            [-0., 0., 0.]
+        };
+        self.up = [0., -1., 0.];
     }
 
     pub fn follow(&mut self, players: Players) {

@@ -55,6 +55,9 @@ impl Runtime {
                     "Player uses the last observed target stance. Stand and Sneak preview the same guard’s range with a different stance and hide the recorded sight line."
                 }
                 Item::Patrols => "Show guards' current route destinations and home points.",
+                Item::SoundTriggers => {
+                    "Show river, hive, waterfall and scripted sound locations. Close F1 and click or tap a cyan marker to preview its sound, even when paused. Click again to hear an alternate voice where available. Turn off the overlay to stop."
+                }
                 Item::Events => {
                     "Show scene regions on the current map, with the current scene in gold and other scenes in blue. Signals, height, stance and facing can also affect activation. Room zero and scenes without a location have no outline."
                 }
@@ -341,6 +344,7 @@ impl Runtime {
                 | SightStance
                 | Patrols
                 | Events
+                | SoundTriggers
                 | Trail
                 | GameplayPreset
                 | ResetTweaks

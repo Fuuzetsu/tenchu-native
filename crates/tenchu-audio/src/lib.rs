@@ -706,6 +706,10 @@ impl Mixer {
         }
     }
 
+    pub fn has_preview(&self) -> bool {
+        self.preview.is_some()
+    }
+
     pub fn preview(&mut self, clip: Option<Arc<Clip>>) {
         self.preview_paused = false;
         self.preview = clip

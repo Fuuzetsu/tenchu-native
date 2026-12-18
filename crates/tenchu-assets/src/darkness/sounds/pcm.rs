@@ -55,6 +55,24 @@ impl Sample {
             .collect()
     }
 
+    pub fn clip(&self, prefix: &[u8], stream: &[u8]) -> Result<crate::audio::stream::Clip> {
+        let first = prefix
+            .get(self.resident.clone())
+            .ok_or("Short RFD recording preload")?;
+        let rest = stream
+            .get(self.stream.clone())
+            .ok_or("Short RFD recording stream")?;
+        let frames = first
+            .chunks_exact(2)
+            .chain(rest.chunks_exact(2))
+            .map(|v| [i16::from_le_bytes([v[0], v[1]]); 2])
+            .collect();
+        Ok(crate::audio::stream::Clip {
+            rate: self.rate,
+            frames,
+        })
+    }
+
     pub fn bytes(&self) -> usize {
         self.resident.len() + self.stream.len()
     }

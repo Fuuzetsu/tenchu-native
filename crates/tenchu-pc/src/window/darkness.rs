@@ -196,6 +196,7 @@ impl Session {
     }
 
     fn replace_game(&mut self, mut game: Game, practice: bool) {
+        self.stop_preview();
         self.quick.practicing = practice;
         self.practice
             .reset(&mut game, &self.settings, &mut self.debug);

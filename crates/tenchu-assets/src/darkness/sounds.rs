@@ -4,6 +4,7 @@ use crate::{ReadAt, Result, audio::stream::Clip, disc::Disc};
 mod catalog;
 pub use catalog::Catalog;
 mod pcm;
+pub mod places;
 mod ps2;
 pub use pcm::Sample;
 
@@ -68,15 +69,7 @@ fn decode(prefix: &[u8], stream: &[u8]) -> Result<Vec<Clip>> {
             if sample.bytes() > 1_000_000 {
                 return Err("Invalid RFD recording length".into());
             }
-            let frames = prefix[sample.resident]
-                .chunks_exact(2)
-                .chain(stream[sample.stream].chunks_exact(2))
-                .map(|v| [i16::from_le_bytes([v[0], v[1]]); 2])
-                .collect();
-            Ok(Clip {
-                rate: sample.rate,
-                frames,
-            })
+            sample.clip(prefix, stream)
         })
         .collect()
 }

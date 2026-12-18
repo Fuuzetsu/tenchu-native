@@ -97,8 +97,6 @@ text = audio.read_text()
 audio.write_text(text[:text.index("struct GameAudio {")] + """struct GameAudio {
     void setListener(int value);
     void setDistanceOnly(bool value);
-    void moveListener(const ApiVector3 &position);
-    void turnListener(const ApiVector3 &front, const ApiVector3 &up);
     void closeStageBank();
     void closeSceneBank();
     void closePlayerBanks();
@@ -351,6 +349,13 @@ prepare.write_text(text)
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
     "audio/actor_sound.cpp",
+    "audio/ambient.cpp",
+    "audio/ambient_cues.cpp",
+    "audio/ambient_levels.cpp",
+    "audio/hive.cpp",
+    "audio/river.cpp",
+    "audio/stage3_cue.cpp",
+
     "audio/bank_loader.cpp",
     "audio/bank_paths.cpp",
     "audio/banks.cpp",

@@ -2,6 +2,15 @@
 //! Traversal follows the live order, including new work to the right.
 mod bridge;
 
+pub(crate) struct Spec {
+    pub callback: u32,
+    pub priority: i16,
+    pub size: u32,
+    pub label: [u8; 4],
+    pub alternate: u32,
+    pub group: u8,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Entry {
     id: u32,

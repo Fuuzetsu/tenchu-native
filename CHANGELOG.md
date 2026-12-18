@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Sound triggers** shows rivers, hives, waterfalls and
+  scripted sound locations. Click or tap a marker to hear its recording
+  from the disc, including while paused or using the free camera.
+  Turn off the overlay to stop the preview.
 - RFD now supports **Music while paused** in F1. Looping mission music
   can continue during desktop pauses and frame stepping. The Xbox pause
   menu still pauses the soundtrack.

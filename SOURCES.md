@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness ambient sounds (2026-12-18)
+
+`tenchu-assets/src/darkness/sounds/places.rs` reads river segments, hives,
+waterfall points, the two stage 17 voice IDs and attenuation factors from
+the verified executable. Addresses follow f01592ee `config/symbols.txt`.
+`tenchu-rfd/src/audio/ambient.rs` and its submodules follow
+`src/audio/ambient.cpp`, `ambient_levels.cpp`, `river.cpp`, `hive.cpp`,
+`ambient_cues.cpp` and `stage3_cue.cpp`. Task sizes, priorities, groups
+and alternate handlers follow `include/ambient_sound.h` and those units.
+The camera, fade and area callbacks still communicate with stage tasks.
+The channel reset and level hooks have no effect in this version of RFD.
+
+Compared 6,825 ticks across eight disc fixtures in stages 0, 1, 3, 4,
+6 and 17, including the stage 3 camera handoff. Per-cue timing and
+level state, the game snapshot and the stereo mixes matched the previous
+portable build. F1 markers use those same sources. Preview playback
+reads the loaded bank separately and uses the desktop audio preview.
+
 ## Return from Darkness mixer, listener and effects (2026-12-18)
 
 The Rust mixer follows the supplied f01592ee reference under `src/audio/`.

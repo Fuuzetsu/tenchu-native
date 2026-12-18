@@ -180,6 +180,10 @@ impl Tools {
 }
 
 impl<S: ReadAt> Game<S> {
+    pub fn sound_triggers(&self) -> impl Iterator<Item = crate::SoundTrigger> + '_ {
+        self.host.ambience.triggers()
+    }
+
     pub fn actors(&self) -> &[Actor] {
         &self.host.tools.actors
     }

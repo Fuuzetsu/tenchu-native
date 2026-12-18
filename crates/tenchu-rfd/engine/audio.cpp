@@ -1,6 +1,9 @@
 #include "host.h"
 #include "actor_events.h"
 #include "actor_sound.h"
+#include "camera_control.h"
+#include "fade.h"
+#include "mission_event.h"
 #include "game_state.h"
 
 namespace {
@@ -29,17 +32,6 @@ void updateAudio() {
 }
 void GameAudio::setListener(int mode) { request(HostListenerMode, mode); }
 void GameAudio::setDistanceOnly(bool enabled) { request(HostListenerDistance, enabled); }
-void GameAudio::moveListener(const ApiVector3 &point) { request(HostListenerPosition, (unsigned)&point); }
-void GameAudio::turnListener(const ApiVector3 &front, const ApiVector3 &up) {
-    request(HostListenerOrientation, (unsigned)&front, (unsigned)&up);
-}
-
-float playLocatedSound(int sound, SoundLocations *locations, int *, int *) {
-    Players players;
-    unsigned bits = request(HostLocatedEffect, sound, (unsigned)&locations->listener,
-                            (unsigned)&locations->source, (unsigned)&players);
-    return __builtin_bit_cast(float, bits);
-}
 void playActorSound(unsigned short id, CollisionBody *body) {
     recordEffect(id, (unsigned)body);
     Players players;
@@ -85,4 +77,64 @@ int checkEffectVolumes(unsigned short left, unsigned short right, unsigned short
 // Still used by the movie playback path.
 int clampLevel(const int &low, const int &value, const int &high) {
     return value < low ? low : (value > high ? high : value);
+}
+
+namespace {
+struct AmbientTask : Task {
+    Vec4 point;
+    unsigned kind;
+    unsigned char done;
+};
+static_assert(__builtin_offsetof(AmbientTask, point) == 32);
+struct AmbientFrame {
+    Players players;
+    int mode = getGameMode(), now = getTimer(SessionFrames);
+    unsigned alert = stageActors.alertLevel, hit = stageActors.hitFlags;
+    unsigned inArea = 0, done = 0, black = 0;
+    float eye[3] = {}, target[3] = {}, point[3] = {};
+};
+
+void updateAmbient(void *data) {
+    auto *task = static_cast<AmbientTask *>(data);
+    AmbientFrame frame;
+    if (task->kind == 1 && frame.mode == InMission) frame.inArea = areaIsActive(&task->point, nullptr);
+    if (task->kind == 2) {
+        frame.done = task->done;
+        frame.black = fadeComplete();
+        memcpy(frame.point, &task->point, sizeof(frame.point));
+        if (cameraControllers[0] && cameraControllers[0]->camera) {
+            auto *camera = cameraControllers[0]->camera;
+            memcpy(frame.eye, &camera->eye, sizeof(frame.eye));
+            memcpy(frame.target, &camera->target, sizeof(frame.target));
+        }
+    }
+    switch (request(HostUpdateAmbient, (unsigned)task, (unsigned)&frame)) {
+    case 1: destroyTask(task); break;
+    case 2:
+        startCameraEvent(0, 1, &task->done, &task->point, 1);
+        setGameplaySuspension(1);
+        break;
+    case 3:
+        startFade(60, ToBlack);
+        stageActors.groupActive[1] = 0;
+        break;
+    case 4:
+        setGameplaySuspension(0);
+        endCameraEvent(0);
+        startFade(60, FromBlack);
+        task->kind = 0;
+        break;
+    }
+}
+}
+
+void startAmbientSounds() {
+    ambienceDepth = 0;
+    request(HostStartAmbient, currentStage, playerActors[0]->category, getTimer(SessionFrames),
+            (unsigned)updateAmbient);
+}
+
+void stopAmbientSounds() {
+    request(HostStopAmbient);
+    stopStageAmbience();
 }

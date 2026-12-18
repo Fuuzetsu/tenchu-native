@@ -968,3 +968,34 @@ fn regions_on_other_floors() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn ambient_recordings_follow_stage_mapping_without_advancing_play() -> Result<()> {
+    use campaign::{Hero, Mission};
+    for (stage, count) in [(0, 12), (1, 1), (3, 6), (4, 6), (6, 1), (17, 1)] {
+        let game = direct_mission(Mission {
+            hero: Hero::Rikimaru,
+            stage,
+            layout: 0,
+            difficulty: 1,
+        })?;
+        let time = game.state().total;
+        let rng = game.host.rng.0;
+        let markers = game.sound_triggers().collect::<Vec<_>>();
+        assert_eq!(markers.len(), count);
+        for marker in &markers {
+            for id in std::iter::once(marker.sound).chain(marker.alternate) {
+                let clip = game.sound_clip(id)?;
+                assert!(
+                    clip.frames.iter().any(|&f| f != [0; 2]),
+                    "stage {stage}, sound {id}"
+                );
+            }
+        }
+        assert!(game.sound_clip(3000).is_err());
+        assert_eq!(game.host.rng.0, rng);
+        assert_eq!(game.state().total, time);
+    }
+    Ok(())
+}

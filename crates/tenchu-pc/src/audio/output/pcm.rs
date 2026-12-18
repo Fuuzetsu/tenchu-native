@@ -27,15 +27,18 @@ pub struct Pcm {
 
 impl Pcm {
     pub fn new() -> Result<Self> {
-        let output = Output::open()?;
+        Ok(Self::connect(Output::open()?))
+    }
+
+    pub(crate) fn connect(output: Output) -> Self {
         let (sender, receiver) = mpsc::sync_channel(6);
         output.send(Command::Stream(receiver));
-        Ok(Self {
+        Self {
             output,
             sender,
             mode: Mode::Game,
             volume: 100,
-        })
+        }
     }
 
     pub fn configure(&mut self, mode: Mode, volume: u16) {
@@ -56,6 +59,13 @@ impl Pcm {
             self.output.send(Command::Volume(volume));
             self.volume = volume;
         }
+    }
+
+    pub fn preview(&self, clip: Option<tenchu_assets::audio::stream::Clip>) {
+        self.output.send(match clip {
+            Some(clip) => Command::Clip(clip.into(), 127, 64, true),
+            None => Command::Preview(None),
+        });
     }
 
     pub fn write(&self, audio: &[[f32; 2]]) {
@@ -179,4 +189,39 @@ mod tests {
             assert_eq!(out.frame(), Some([0.; 2]));
         }
     }
+}
+
+#[test]
+fn sound_preview_mixes_with_pcm_and_can_stop_during_pause() {
+    use super::Playback;
+    use tenchu_assets::audio::stream::Clip;
+    let (commands, rx) = mpsc::channel();
+    let mut playback = Playback::new(48000, rx);
+    let (tx, input) = mpsc::sync_channel(2);
+    commands.send(Command::Stream(input)).unwrap();
+    tx.send(vec![[0.2, -0.1]; 2000].into_boxed_slice()).unwrap();
+    playback.update();
+    assert_eq!(playback.frame(), [0.2, -0.1]);
+    let clip = Clip {
+        rate: 22050,
+        frames: vec![[8192, 8192]; 8192],
+    };
+    commands
+        .send(Command::Clip(clip.into(), 127, 64, true))
+        .unwrap();
+    playback.update();
+    let mixed = playback.frame();
+    assert!(mixed[0] > 0.2 && mixed[1] > -0.1);
+    commands
+        .send(Command::Pause {
+            paused: true,
+            music_while_paused: false,
+        })
+        .unwrap();
+    playback.update();
+    let paused = playback.frame();
+    assert!(paused[0] > 0. && paused[1] > 0.);
+    commands.send(Command::Preview(None)).unwrap();
+    playback.update();
+    assert_eq!(playback.frame(), [0., 0.]);
 }

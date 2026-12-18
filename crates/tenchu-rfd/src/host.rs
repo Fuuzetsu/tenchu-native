@@ -101,6 +101,7 @@ pub struct Host<S> {
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub audio: Audio,
+    pub ambience: crate::audio::ambient::Ambience,
     pub movies: Box<dyn Movies>,
     pub movie_frame: u32,
     pub skip_movies: bool,
@@ -132,6 +133,7 @@ impl<S: ReadAt> Host<S> {
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             audio: Audio::default(),
+            ambience: Default::default(),
             movies,
             movie_frame: 0,
             skip_movies: false,
@@ -142,7 +144,7 @@ impl<S: ReadAt> Host<S> {
     }
 
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
-        let [a, b, c, _] = args;
+        let [a, b, c, d] = args;
         match op {
             op::InitTasks..=op::GameplaySuspended => {
                 return self.tasks.request(ram, &mut self.pool, op, args);
@@ -262,6 +264,27 @@ impl<S: ReadAt> Host<S> {
             }
             op::MovieLevels => self.movies.levels([a as i32, b as i32]),
             op::MovieClose => self.movies.close(),
+            op::StartAmbient => {
+                self.ambience = crate::audio::ambient::Ambience::start(
+                    &self.files.places,
+                    a as usize,
+                    b as i32,
+                    c as i32,
+                );
+                self.ambience
+                    .register(ram, &mut self.tasks, &mut self.pool, d)?;
+            }
+            op::UpdateAmbient => {
+                return self.ambience.step(
+                    ram,
+                    &self.files.places,
+                    &mut self.audio,
+                    &mut self.rng,
+                    a,
+                    b,
+                );
+            }
+            op::StopAmbient => self.ambience = Default::default(),
             op::CommonBank..=op::ClearBanks => {
                 return self
                     .audio

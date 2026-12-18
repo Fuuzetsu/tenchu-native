@@ -1,6 +1,6 @@
 //! Remaining task callbacks edit their own update function and group. Read
 //! those fields immediately before dispatch. Links serve the menu inspector.
-use super::{Entry, Tasks};
+use super::{Entry, Spec, Tasks};
 use crate::{
     host::{Memory, op},
     pool::Pool,
@@ -66,9 +66,33 @@ impl Tasks {
         pool: &mut Pool,
         [update, priority, size, name]: [u32; 4],
     ) -> Result<u32> {
-        let priority = priority as i16;
+        self.schedule(
+            ram,
+            pool,
+            Spec {
+                callback: update,
+                priority: priority as i16,
+                size,
+                label: ram.read(name)?,
+                alternate: 0,
+                group: 2,
+            },
+        )
+    }
+
+    pub fn schedule(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, spec: Spec) -> Result<u32> {
+        let Spec {
+            callback,
+            priority,
+            size,
+            label,
+            alternate,
+            group,
+        } = spec;
         let id = pool.task(ram, size)?;
-        let mut header = Header::new(update, priority, size, ram.read(name)?);
+        let mut header = Header::new(callback, priority, size, label);
+        header.alternate = alternate;
+        header.group = group;
         let i = self.insert(Entry { id, priority });
         header.previous = self.order[i - 1].id;
         header.next = self.order[i + 1].id;

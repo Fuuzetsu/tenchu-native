@@ -277,3 +277,15 @@ impl Audio {
         Ok(0)
     }
 }
+
+impl<S: ReadAt> crate::Game<S> {
+    /// Decode a marker independently of mixer slots and the mission clock.
+    pub fn sound_clip(&self, id: u16) -> Result<tenchu_assets::audio::stream::Clip> {
+        let banks = &self.host.audio.banks;
+        let (group, _, sample) = banks
+            .sample(id)
+            .ok_or_else(|| format!("Sound {id} is unavailable in this scene."))?;
+        let data = banks.data(group);
+        sample.clip(&data.resident, &data.stream)
+    }
+}

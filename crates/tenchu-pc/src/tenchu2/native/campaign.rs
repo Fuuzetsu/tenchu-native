@@ -48,6 +48,7 @@ pub enum Action {
     MissionSelection(super::selection::Edit),
     SelectMission,
     Title(tenchu_core::tenchu2::title::Choice),
+    DarknessTitle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -839,6 +840,7 @@ impl<S: ReadAt> Playback<S> {
                                 None
                             }
                             Action::Equipment(_)
+                            | Action::DarknessTitle
                             | Action::Title(_)
                             | Action::MissionSelection(_)
                             | Action::SelectMission => None,

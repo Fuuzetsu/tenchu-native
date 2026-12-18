@@ -1,0 +1,263 @@
+//! Both game families share one native event loop. Rebuild the destination
+//! from its own verified media and saves when changing games at a title.
+use super::*;
+use crate::storage::UserFile;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Destination {
+    Gaisen,
+    Tenchu2,
+    Darkness,
+}
+
+impl Destination {
+    fn disc(self) -> Result<Option<PathBuf>> {
+        let xbox = self == Self::Darkness;
+        let config = if xbox {
+            UserFile::Darkness
+        } else {
+            UserFile::LastDisc
+        }
+        .path()?;
+        let override_name = if xbox {
+            "TENCHU_RFD_DISC"
+        } else {
+            "TENCHU_DISC"
+        };
+        if let Some(path) = std::env::var_os(override_name)
+            .map(PathBuf::from)
+            .or_else(|| crate::startup::remembered_path(&config))
+            .filter(|p| p.exists())
+        {
+            return Ok(Some(path));
+        }
+        #[cfg(not(target_os = "android"))]
+        return Ok(rfd::FileDialog::new()
+            .set_title(if xbox {
+                "Select Return from Darkness · Xbox game partition"
+            } else {
+                "Select Shinobi Gaisen · SLPS-019.01"
+            })
+            .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
+            .pick_file());
+        #[cfg(target_os = "android")]
+        Err("Import this game's disc in the Android launcher first.".into())
+    }
+}
+
+pub(super) enum Current {
+    Gaisen(Box<Application>),
+    Darkness(Box<darkness::Application>),
+}
+
+impl Current {
+    fn handler(&mut self) -> &mut dyn ApplicationHandler {
+        match self {
+            Self::Gaisen(app) => app.as_mut(),
+            Self::Darkness(app) => app.as_mut(),
+        }
+    }
+    fn switch(
+        &mut self,
+        events: &ActiveEventLoop,
+        proxy: &winit::event_loop::EventLoopProxy<()>,
+        target: Destination,
+    ) -> Result<()> {
+        let Some(path) = target.disc()? else {
+            return Ok(());
+        };
+        let xbox = target == Destination::Darkness;
+        let next = if xbox {
+            let disc = crate::source::open_disc(&path)?;
+            Self::Darkness(Box::new(darkness::Application::new(
+                path.clone(),
+                disc,
+                false,
+                true,
+            )?))
+        } else {
+            let assets = crate::startup::open(&path)?;
+            let mut app = prepare(
+                assets,
+                Options::default(),
+                &path,
+                None,
+                None,
+                &mut Startup::default(),
+                true,
+            )?;
+            app.multiplayer.wake = Some(proxy.clone());
+            if target == Destination::Tenchu2 {
+                app.tenchu2_action(crate::tenchu2::menu::Event::Title);
+            }
+            Self::Gaisen(Box::new(app))
+        };
+        if let Err(e) = crate::startup::remember(&path, xbox) {
+            eprintln!("Could not remember the selected game. {e}");
+        }
+        self.handler().exiting(events);
+        *self = next;
+        self.handler().resumed(events);
+        Ok(())
+    }
+    pub(super) fn run(self, event_loop: EventLoop<()>) -> Result<()> {
+        let mut desktop = Desktop {
+            current: self,
+            proxy: event_loop.create_proxy(),
+        };
+        event_loop
+            .run_app(&mut desktop)
+            .map_err(|e| e.to_string())?;
+        let error = match desktop.current {
+            Self::Gaisen(mut app) => {
+                app.finish_recording();
+                let error = app.error.take();
+                if let Some(entry) = app.tenchu2.remove_on_exit.take() {
+                    drop(app);
+                    entry.remove()?;
+                }
+                error
+            }
+            Self::Darkness(app) => app.error,
+        };
+        error.map_or(Ok(()), Err)
+    }
+}
+
+struct Desktop {
+    current: Current,
+    proxy: winit::event_loop::EventLoopProxy<()>,
+}
+
+impl ApplicationHandler for Desktop {
+    fn user_event(&mut self, e: &ActiveEventLoop, event: ()) {
+        self.current.handler().user_event(e, event);
+    }
+    fn device_event(&mut self, e: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
+        self.current.handler().device_event(e, id, event);
+    }
+    fn resumed(&mut self, e: &ActiveEventLoop) {
+        self.current.handler().resumed(e);
+    }
+    fn suspended(&mut self, e: &ActiveEventLoop) {
+        self.current.handler().suspended(e);
+    }
+    fn exiting(&mut self, e: &ActiveEventLoop) {
+        self.current.handler().exiting(e);
+    }
+    fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        self.current.handler().about_to_wait(e);
+    }
+    fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if let Current::Gaisen(app) = &self.current
+            && app.view.as_ref().is_some_and(|v| v.window.id() != id)
+        {
+            return;
+        }
+        self.current.handler().window_event(events, id, event);
+        let destination = match &mut self.current {
+            Current::Gaisen(app) => {
+                std::mem::take(&mut app.launch_darkness).then_some(Destination::Darkness)
+            }
+            Current::Darkness(app) => app.destination(),
+        };
+        if let Some(target) = destination
+            && let Err(error) = self.current.switch(events, &self.proxy, target)
+        {
+            crate::startup::show_error(&error);
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use winit::platform::x11::EventLoopBuilderExtX11;
+
+    struct Titles {
+        current: Current,
+        proxy: winit::event_loop::EventLoopProxy<()>,
+        done: bool,
+    }
+    impl ApplicationHandler for Titles {
+        fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+        fn resumed(&mut self, events: &ActiveEventLoop) {
+            self.current.handler().resumed(events);
+            for target in [
+                Destination::Gaisen,
+                Destination::Darkness,
+                Destination::Tenchu2,
+                Destination::Darkness,
+            ] {
+                self.current.switch(events, &self.proxy, target).unwrap();
+                match &mut self.current {
+                    Current::Gaisen(app) => {
+                        assert!(app.view.is_some(), "{:?}", app.error);
+                        if target == Destination::Tenchu2 {
+                            assert!(app.native_tenchu2.is_some(), "{}", app.tenchu2.notice);
+                        } else {
+                            assert!(
+                                app.frontend
+                                    .as_ref()
+                                    .is_some_and(|f| f.page == crate::frontend::Page::Title)
+                            );
+                            app.frontend_action(Action::Left);
+                            assert!(app.launch_darkness);
+                        }
+                    }
+                    Current::Darkness(app) => app.check_title(),
+                }
+            }
+            self.current.handler().exiting(events);
+            self.done = true;
+            events.exit();
+        }
+    }
+    #[test]
+    #[ignore = "requires an X display, three discs and isolated data and configuration directories"]
+    fn switch_and_draw_title_menus() -> Result<()> {
+        for key in [
+            "TENCHU_LAST_DISC",
+            "TENCHU_LAUNCH_TITLE",
+            "TENCHU_RFD_CONFIG",
+            "TENCHU_T2_CONFIG",
+            "TENCHU_SETTINGS",
+            "TENCHU_RFD_SAVE",
+            "TENCHU_T2_SAVE",
+            "TENCHU_SAVE",
+            "TENCHU_DISC",
+        ] {
+            std::env::var_os(key)
+                .unwrap_or_else(|| panic!("Set {key} in the private test environment"));
+        }
+        let saves = [
+            UserFile::Progress,
+            UserFile::Tenchu2Progress,
+            UserFile::DarknessProgress,
+        ]
+        .map(|file| file.path().unwrap());
+        let before = saves.each_ref().map(|p| std::fs::read(p).ok());
+        crate::tenchu2::menu::connect(std::env::var_os("TENCHU2_JP_DISC").unwrap().as_ref())?;
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let app = darkness::Application::new(
+            path.clone(),
+            crate::source::open_disc(&path)?,
+            false,
+            true,
+        )?;
+        let events = EventLoop::builder()
+            .with_x11()
+            .with_any_thread(true)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut titles = Titles {
+            current: Current::Darkness(Box::new(app)),
+            proxy: events.create_proxy(),
+            done: false,
+        };
+        events.run_app(&mut titles).map_err(|e| e.to_string())?;
+        assert!(titles.done);
+        assert_eq!(before, saves.each_ref().map(|p| std::fs::read(p).ok()));
+        Ok(())
+    }
+}

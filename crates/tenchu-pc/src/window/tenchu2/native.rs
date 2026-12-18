@@ -417,6 +417,10 @@ impl Application {
                 Content::Title(_)
             )
         {
+            if buttons & 0x20 != 0 {
+                self.launch_darkness = true;
+                return Ok(());
+            }
             return self.back_from_native_tenchu2();
         }
         let native = self.native_tenchu2.as_mut().unwrap();
@@ -702,6 +706,10 @@ impl Application {
                     .playback
                     .controls(ctx, self.settings.menu_buttons(), true)
                     .or(native.playback.action);
+                if matches!(native.playback.action, Some(NativeAction::DarknessTitle)) {
+                    native.playback.action = None;
+                    self.launch_darkness = true;
+                }
                 native.playback.content.inspect(
                     ctx,
                     &native.playback.run,
@@ -1226,6 +1234,10 @@ impl Application {
                                     Content::Title(_)
                                 ) =>
                         {
+                            if code == KeyCode::ArrowRight {
+                                self.launch_darkness = !event.repeat;
+                                return Ok(());
+                            }
                             return self.back_from_native_tenchu2();
                         }
                         KeyCode::ArrowUp | KeyCode::ArrowDown

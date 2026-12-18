@@ -34,17 +34,17 @@ impl Menu {
         }
         let sandbox = matches!(self.selected, Game::Tenchu2(_)) && !self.native();
         let rows: &[usize] = if self.native() {
-            &[7, 4, 5, 3, 11, 1, 12, 8]
+            &[20, 7, 4, 5, 3, 11, 1, 12, 8]
         } else if self.imported() {
-            &[7, 13, 4, 5, 2, 3, 14, 1, 8]
+            &[20, 7, 13, 4, 5, 2, 3, 14, 1, 8]
         } else if self.selected == Game::Tenchu2(Edition::Japan) {
-            &[7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
+            &[20, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
         } else if matches!(self.selected, Game::Tenchu2(_)) {
-            &[7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
+            &[20, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
         } else if cfg!(target_arch = "wasm32") {
             &[4, 5, 2, 3, 6, 1, 0]
         } else {
-            &[7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
+            &[20, 7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
         };
         #[cfg(not(target_arch = "wasm32"))]
         let rows: &[usize] = if matches!(self.selected, Game::Stages(_)) {
@@ -70,6 +70,14 @@ impl Menu {
                     1
                 };
                 match campaign.cursor {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    20 => {
+                        return (
+                            true,
+                            matches!(action, Action::Confirm | Action::Start)
+                                .then_some(Event::DarknessTitle),
+                        );
+                    }
                     7 => {
                         let choices: Vec<_> = self.games().collect();
                         let selected = cycle(&choices, &self.selected, delta);
@@ -274,6 +282,10 @@ impl Menu {
                     };
                     if !cfg!(target_arch = "wasm32") {
                         ui.horizontal_wrapped(|ui| {
+                            #[cfg(not(target_arch = "wasm32"))]
+                            if ui.button(selected(20, "Play Return from Darkness…")).clicked() {
+                                event = Some(Event::DarknessTitle);
+                            }
                             ui.label(selected(7, "Game"));
                             let mut game = self.selected;
                             egui::ComboBox::from_id_salt("quick-game").selected_text(game.name()).show_ui(ui, |ui| {

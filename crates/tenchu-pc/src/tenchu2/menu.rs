@@ -99,6 +99,8 @@ impl Default for Menu {
 pub enum Event {
     #[cfg(not(target_arch = "wasm32"))]
     Darkness(crate::darkness::menu::Event),
+    #[cfg(not(target_arch = "wasm32"))]
+    DarknessTitle,
     Open,
     Close,
     Browse,
@@ -224,7 +226,11 @@ impl Menu {
                     ui.label(&self.notice);
                 }
                 ui.separator();
-                if ui.button("◀ Shinobi Gaisen · Left / Right ▶").clicked() {
+                #[cfg(not(target_arch = "wasm32"))]
+                if ui.button("Return from Darkness ▶").clicked() {
+                    event = Some(Event::DarknessTitle);
+                }
+                if ui.button("◀ Shinobi Gaisen").clicked() {
                     event = Some(Event::Close);
                 }
             });

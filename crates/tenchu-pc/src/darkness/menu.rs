@@ -82,7 +82,7 @@ impl Menu {
 
     pub fn rows(&self) -> Vec<usize> {
         let stage = self.choice.stage;
-        let mut rows = vec![7, 4];
+        let mut rows = vec![20, 7, 4];
         if layout::entry_count(stage) > 1 {
             rows.push(5);
         }

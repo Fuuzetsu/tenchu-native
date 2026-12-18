@@ -203,7 +203,11 @@ impl Frontend {
                     ui.spacing_mut().interact_size.y = 36.0;
                     ui.horizontal_wrapped(|ui| {
                         #[cfg(not(target_arch = "wasm32"))]
-                        if ui.button("◀ Tenchu 2 · Left / Right ▶").clicked() {
+                        if ui.button("◀ Return from Darkness").clicked() {
+                            self.events.push(Event::DarknessTitle);
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if ui.button("Tenchu 2 ▶").clicked() {
                             self.events.push(Event::Tenchu2Title);
                         }
                         if ui.button("Campaign saves…").clicked() {

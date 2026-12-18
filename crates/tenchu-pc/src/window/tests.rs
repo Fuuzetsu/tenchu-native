@@ -27,6 +27,8 @@ pub(super) fn application(options: Options) -> Application {
         tenchu2: Default::default(),
         #[cfg(not(target_arch = "wasm32"))]
         native_tenchu2: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        launch_darkness: false,
         frontend: None,
         trial: crate::trial::Editor::new(
             std::env::temp_dir().join(format!("tenchu-trial-test-{}.json", std::process::id())),

@@ -109,9 +109,11 @@ pub(super) fn controls(
             ui.spacing_mut().interact_size.y = 36.0;
             egui::Frame::dark_canvas(ui.style()).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if switch_games && ui.button("◀ Shinobi Gaisen · Left / Right ▶").clicked()
-                    {
+                    if switch_games && ui.button("◀ Shinobi Gaisen").clicked() {
                         action = Some(Action::Quit);
+                    }
+                    if switch_games && ui.button("Return from Darkness ▶").clicked() {
+                        action = Some(Action::DarknessTitle);
                     }
                     let label = if title.state.active {
                         match title.state.choice {

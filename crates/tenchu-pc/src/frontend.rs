@@ -96,6 +96,8 @@ pub enum Event {
     QuickLauncher,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Title,
+    #[cfg(not(target_arch = "wasm32"))]
+    DarknessTitle,
     TrialEditor,
     Save,
     Load,

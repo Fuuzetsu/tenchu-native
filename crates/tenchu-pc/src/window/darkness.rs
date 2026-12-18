@@ -1,5 +1,6 @@
 //! Desktop boundary for the original Xbox game. The source application
 //! advances at 60 Hz regardless of surface acquisition or redraw cadence.
+use super::desktop::{Current, Destination};
 use crate::{
     audio::output::Pcm,
     controls::Controls,
@@ -68,6 +69,7 @@ struct Session {
     screenshot: bool,
     reset_drawing: bool,
     launcher: bool,
+    destination: Option<Destination>,
     controls: Controls,
     audio: Option<Pcm>,
     settings: Settings,
@@ -81,10 +83,10 @@ struct Session {
 }
 
 impl Session {
-    fn new(path: PathBuf, disc: Disc, quick: bool) -> Result<Self> {
+    fn new(path: PathBuf, disc: Disc, quick: bool, title: bool) -> Result<Self> {
         let save_path = UserFile::DarknessProgress.path()?;
         let mut game = Game::open(disc, load(&save_path)?, Box::<tenchu_rfd::Xmv>::default())?;
-        if quick {
+        if quick || title {
             game.advance_to_title()?;
         }
         let store = Store::new()?;
@@ -113,6 +115,7 @@ impl Session {
             screenshot: false,
             reset_drawing: false,
             launcher: quick,
+            destination: None,
             settings,
             store,
             controls,
@@ -173,6 +176,13 @@ impl Session {
         self.reset_input();
     }
 
+    fn title(&self) -> bool {
+        !self.launcher
+            && !self.panel.open
+            && self.game.state().mode == 1
+            && self.game.state().title_phase == 1
+    }
+
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
         if !pressed {
             self.controls.key(key, false);
@@ -188,6 +198,8 @@ impl Session {
             return;
         }
         match key {
+            KeyCode::ArrowLeft if self.title() => self.destination = Some(Destination::Tenchu2),
+            KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Gaisen),
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
                 if self.controls.editor.open {
@@ -245,6 +257,13 @@ impl Session {
         let buttons = self.controls.poll(self.focused);
         if self.panel.open {
             self.controller(buttons.menu_pressed);
+        } else if self.title() {
+            use tenchu_core::input::{LEFT, RIGHT};
+            if buttons.menu_pressed & LEFT != 0 {
+                self.destination = Some(Destination::Tenchu2);
+            } else if buttons.menu_pressed & RIGHT != 0 {
+                self.destination = Some(Destination::Gaisen);
+            }
         }
         let blocked = self.launcher || self.panel.open || !self.focused;
         let paused = self.paused
@@ -318,10 +337,10 @@ impl Session {
     }
 }
 
-struct Application {
+pub(super) struct Application {
     session: Session,
     view: Option<view::View>,
-    error: Option<String>,
+    pub(super) error: Option<String>,
 }
 
 impl ApplicationHandler for Application {
@@ -398,13 +417,38 @@ impl ApplicationHandler for Application {
     }
 }
 
+impl Application {
+    pub(super) fn new(path: PathBuf, disc: Disc, quick: bool, title: bool) -> Result<Self> {
+        Ok(Self {
+            session: Session::new(path, disc, quick, title)?,
+            view: None,
+            error: None,
+        })
+    }
+    #[cfg(all(test, target_os = "linux"))]
+    pub(super) fn check_title(&mut self) {
+        assert!(self.session.title());
+        let view = self.view.as_mut().unwrap();
+        let session = &mut self.session;
+        let time = &mut CpuFrame::default();
+        view.draw(session, time).unwrap();
+        let tick = session.game.state().total;
+        session.toggle();
+        for page in settings::menu::Page::ALL {
+            session.panel.select_page(page);
+            view.draw(session, time).unwrap();
+        }
+        assert_eq!(session.game.state().total, tick);
+        session.toggle();
+    }
+
+    pub(super) fn destination(&mut self) -> Option<Destination> {
+        self.session.destination.take()
+    }
+}
+
 pub fn run(path: PathBuf, disc: Disc, quick: bool) -> Result<()> {
-    let mut app = Application {
-        session: Session::new(path, disc, quick)?,
-        view: None,
-        error: None,
-    };
+    let app = Application::new(path, disc, quick, false)?;
     let events = EventLoop::new().map_err(|e| e.to_string())?;
-    events.run_app(&mut app).map_err(|e| e.to_string())?;
-    app.error.map_or(Ok(()), Err)
+    Current::Darkness(Box::new(app)).run(events)
 }

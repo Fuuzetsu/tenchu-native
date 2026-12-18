@@ -6,6 +6,8 @@ pub mod benchmark;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod darkness;
 mod demo;
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop;
 mod diagnostics;
 mod enemy_replacements;
 mod frontend;
@@ -100,6 +102,8 @@ struct Application {
     tenchu2: crate::tenchu2::menu::Menu,
     #[cfg(not(target_arch = "wasm32"))]
     native_tenchu2: Option<tenchu2::Native>,
+    #[cfg(not(target_arch = "wasm32"))]
+    launch_darkness: bool,
     trial_previous: Option<(Box<Game>, Options)>,
     fps_elapsed: f32,
     fps_frames: u32,
@@ -702,6 +706,11 @@ impl Application {
             return;
         }
         if self.tenchu2.open {
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.tenchu2.title && matches!(command, Command::Menu(Action::Right)) {
+                self.launch_darkness = true;
+                return;
+            }
             if matches!(command, Command::Menu(Action::Back))
                 || self.tenchu2.title
                     && matches!(command, Command::Menu(Action::Left | Action::Right))
@@ -1287,6 +1296,11 @@ impl ApplicationHandler for Application {
                                 && matches!(code, KeyCode::ArrowLeft | KeyCode::ArrowRight)
                                 && !self.view.as_ref().is_some_and(|v| v.overlay.editing()))
                     {
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if code == KeyCode::ArrowRight && !event.repeat {
+                            self.launch_darkness = true;
+                            return;
+                        }
                         self.tenchu2_action(crate::tenchu2::menu::Event::Close);
                     }
                     return;
@@ -1820,14 +1834,15 @@ pub struct Startup {
     pub native_tenchu2: Option<(PathBuf, usize)>,
 }
 
-pub fn run(
+fn prepare(
     assets: GameAssets<DiscSource>,
     mut options: Options,
     disc: &std::path::Path,
     recording_directory: Option<PathBuf>,
     demo: Option<crate::demo::Player>,
-    startup: Startup,
-) -> Result<()> {
+    startup: &mut Startup,
+    title: bool,
+) -> Result<Application> {
     let storage = Storage::new()?;
     let settings_store = settings::Store::new()?;
     let presets = settings::library::Manager::new(crate::storage::UserFile::Presets.path()?);
@@ -1870,7 +1885,7 @@ pub fn run(
         options.difficulty = difficulty;
     }
     let mut campaign = Campaign::new(&assets, options, saved)?;
-    if let Some(import) = startup.sandbox {
+    if let Some(import) = startup.sandbox.take() {
         campaign.start_sandbox(import, &assets)?;
         notice = format!(
             "{}: Tenchu 1 gameplay; F5 restarts, Esc leaves",
@@ -1937,6 +1952,8 @@ pub fn run(
             campaign.quick_launcher = true;
             campaign.screen = Screen::Launcher;
             frontend.quick_launcher();
+        } else if title {
+            frontend.enter_title(&assets)?;
         } else {
             frontend.play_movie(tenchu_assets::frontend::Movie::Opening, &assets)?;
         }
@@ -1979,7 +1996,7 @@ pub fn run(
     if startup.benchmark.is_none() && demo.is_none() {
         crate::online::updates::UPDATES.start(settings.check_for_updates);
     }
-    let mut application = Application {
+    let application = Application {
         disc: disc.to_owned(),
         assets,
         campaign,
@@ -2013,13 +2030,15 @@ pub fn run(
         report_save: Default::default(),
         rewind: Default::default(),
         reverse: Default::default(),
-        benchmarks: benchmark::Benchmarks::new(startup.benchmark),
+        benchmarks: benchmark::Benchmarks::new(startup.benchmark.take()),
         presets,
         randomizer: crate::randomizer::Editor::new(crate::storage::UserFile::Randomizer.path()?),
         trial: crate::trial::Editor::new(crate::storage::UserFile::Trials.path()?),
         tenchu2: Default::default(),
         #[cfg(not(target_arch = "wasm32"))]
         native_tenchu2: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        launch_darkness: false,
         trial_previous: None,
         studio: crate::level_editor::Editor::new(crate::storage::UserFile::Studio.path()?),
         studio_previous: None,
@@ -2035,7 +2054,9 @@ pub fn run(
         frontend,
     };
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some((path, sequence)) = startup.native_tenchu2 {
+    let mut application = application;
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some((path, sequence)) = startup.native_tenchu2.take() {
         application.tenchu2.path = path.to_string_lossy().into_owned();
         application.apply_tenchu2(crate::tenchu2::menu::Event::Connect)?;
         application.tenchu2.sequence = Some(sequence);
@@ -2060,6 +2081,26 @@ pub fn run(
             "Default keyboard: WASD/arrows move, Space jump, Shift crouch, J attack, E item, Q look, Z/C item selection, M/Tab map. P pause, F5 retry, Esc inventory.\nDefault controller: D-pad/left stick move, south jump, west attack, east/R1 crouch, north item, L1 look, L2/R2 items, Select map, Start pause. Menus: south confirm, east back, west retry.\nRemap keyboard/controller inputs in F1 > General > Controls. Saved bindings override these defaults.\nGameplay is still in development; an unsupported action pauses with a diagnostic."
         );
     }
+    Ok(application)
+}
+
+pub fn run(
+    assets: GameAssets<DiscSource>,
+    options: Options,
+    disc: &std::path::Path,
+    recording_directory: Option<PathBuf>,
+    demo: Option<crate::demo::Player>,
+    mut startup: Startup,
+) -> Result<()> {
+    let mut application = prepare(
+        assets,
+        options,
+        disc,
+        recording_directory,
+        demo,
+        &mut startup,
+        false,
+    )?;
     #[cfg(not(target_os = "android"))]
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     #[cfg(target_os = "android")]
@@ -2110,17 +2151,6 @@ pub fn run(
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let result = event_loop
-            .run_app(&mut application)
-            .map_err(|e| e.to_string());
-        application.finish_recording();
-        result?;
-        let error = application.error.take();
-        if let Some(entry) = application.tenchu2.remove_on_exit.take() {
-            // Release the active disc and its audio streams before deleting the cache.
-            drop(application);
-            entry.remove()?;
-        }
-        error.map_or(Ok(()), Err)
+        desktop::Current::Gaisen(Box::new(application)).run(event_loop)
     }
 }

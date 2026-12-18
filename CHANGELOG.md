@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Switch between Shinobi Gaisen, Tenchu 2 and Return from Darkness with
+  left and right on the desktop title screens. F6 also opens the Xbox title.
+  Each game uses its own disc and progress.
+
 - Start **Return from Darkness** directly from a verified Xbox game
   partition ISO (41560026). The desktop picker and `play` remember the
   selected game separately from the Gaisen disc used by imports. No game

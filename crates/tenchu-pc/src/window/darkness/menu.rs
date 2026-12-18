@@ -265,15 +265,17 @@ impl Session {
                     ui.label(message);
                 });
         }
-        if !self.launcher
-            && !self.panel.open
-            && self.game.state().mode == 1
-            && self.game.state().title_phase == 1
-        {
+        if self.title() {
             egui::Area::new("rfd-title".into())
                 .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
                 .show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
+                        if ui.button("◀ Tenchu 2").clicked() {
+                            self.destination = Some(Destination::Tenchu2);
+                        }
+                        if ui.button("Shinobi Gaisen ▶").clicked() {
+                            self.destination = Some(Destination::Gaisen);
+                        }
                         if ui.button("Settings · F1").clicked() {
                             self.toggle();
                         }

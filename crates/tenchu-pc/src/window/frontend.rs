@@ -139,7 +139,11 @@ impl Application {
                 .as_ref()
                 .is_some_and(|f| f.page == Page::Title)
         {
-            self.tenchu2_action(crate::tenchu2::menu::Event::Title);
+            if matches!(action, Action::Left) {
+                self.launch_darkness = true;
+            } else {
+                self.tenchu2_action(crate::tenchu2::menu::Event::Title);
+            }
             return;
         }
         #[cfg(target_arch = "wasm32")]
@@ -223,6 +227,8 @@ impl Application {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 Event::Tenchu2Title => self.tenchu2_action(crate::tenchu2::menu::Event::Title),
+                #[cfg(not(target_arch = "wasm32"))]
+                Event::DarknessTitle => self.launch_darkness = true,
                 Event::Quit => events.exit(),
                 Event::TrialEditor => self.open_trial(),
                 Event::QuickLauncher => {

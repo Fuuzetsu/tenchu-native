@@ -11,6 +11,9 @@
 #include "skill_demo.h"
 #include "draw_queue.h"
 
+void loadScenePlayer(void *);
+void releaseScenePlayer(void *);
+
 unsigned demoFlags;
 SkillDisplay *skillDisplay;
 
@@ -43,7 +46,8 @@ struct Context {
     TaskCallback main = updateSkillDisplay, update = step, redraw = draw;
     Actor *player = playerActors[0];
     PlayerCamera *camera = playerCameras[0];
-    Vec4 origin;
+    unsigned actorSize = sizeof(Actor);
+    TaskCallback load = loadScenePlayer, release = releaseScenePlayer;
 };
 }
 
@@ -61,17 +65,14 @@ void updateSkillDemo(void *data) {
         auto *actor = sequence->actor;
         switch (action) {
         case 0: return;
-        case 1:
-            sequence->actor = createScenePlayer(sequence->player, &context.origin);
-            if (sequence->actor) setEnvironment(201);
-            break;
+        case 1: unlockPlayerView(context.player->playerIndex); break;
         case 2:
             startCameraShot(0, 9, 0, &actor->lighting.position, &actor->lighting.position,
                             &actor->lighting.rotation.y, &actor->lighting.rotation.y,
                             &actor->lighting.position);
             break;
         case 3: disableShotCollision(0); break;
-        case 4: removeScenePlayer(actor); break;
+        case 4: setEnvironment(201); break;
         case 5: setEnvironment(currentStage); break;
         case 6:
             enableClearEvent();
@@ -88,7 +89,7 @@ void updateSkillDemo(void *data) {
 static_assert(sizeof(TexturedPacket) == 160 && __builtin_offsetof(TexturedPacket, uv) == 128);
 static_assert(sizeof(SkillDemo) == 44 && __builtin_offsetof(SkillDemo, remaining) == 38);
 static_assert(sizeof(SkillDisplay) == 112 && __builtin_offsetof(SkillDisplay, frame) == 56);
-static_assert(__builtin_offsetof(Context, origin) == 60);
+static_assert(__builtin_offsetof(Context, actorSize) == 60);
 static_assert(__builtin_offsetof(Actor, requests) == 760);
 static_assert(__builtin_offsetof(Actor, lighting.position) == 272);
 static_assert(__builtin_offsetof(Actor, lighting.lightScale) == 320);

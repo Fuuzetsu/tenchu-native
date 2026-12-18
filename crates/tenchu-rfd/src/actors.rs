@@ -7,6 +7,7 @@ mod bridge;
 mod effects;
 pub(crate) mod frame;
 mod gauge;
+pub(crate) mod scene;
 pub(crate) mod stealth;
 mod strikes;
 pub(crate) use strikes::flags;

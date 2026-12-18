@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness scene performers (2026-12-19)
+
+Ported the model task phases and skill demonstration animation
+from f01592ee `src/stage/scene_actor.cpp`, with character setup from
+`player.cpp` and the camera reset from `player_camera.cpp`. Checked
+`include/stage.h` and `scene_actor.h` for the shared actor fields.
+The skill performer repeats clip 174 four times. Joint attacks keep
+their assigned actions and release the attachment one tick before
+the model. The adapter loads and draws models, frees attachments
+and updates the player camera.
+
+Compared 4,760 skill effect updates, 4,280 skill control updates and
+8,266 joint attack updates against the preceding implementation. The
+joint cases cover all six ordered pairs on both sides, with normal
+completion and early dismissal. These are isolated scene comparisons.
+
 ## Return from Darkness skill sequence (2026-12-19)
 
 Ported f01592ee `src/stage/skill_demo.cpp` with the gauge trigger,

@@ -430,6 +430,10 @@ impl<S: ReadAt> Host<S> {
                     .tag(ram, &mut self.graphics.effects, start, layer)?;
                 return Ok(status);
             }
+            op::LoadSceneActor => return crate::actors::scene::load(ram, args),
+            op::SceneAnimation => crate::actors::scene::perform(ram, &self.files.rig, args)?,
+            op::RemoveSceneActor => crate::actors::scene::remove(ram, a, b)?,
+            op::ReleaseSceneActor => return crate::actors::scene::release(ram, args),
             op::SkillDemo => {
                 return crate::effects::skill::sequence::Playback {
                     skills: &mut self.skills,

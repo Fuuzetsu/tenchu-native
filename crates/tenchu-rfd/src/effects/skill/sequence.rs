@@ -12,7 +12,7 @@ use bytemuck::bytes_of;
 const CREATE: u32 = 1;
 const SHOT: u32 = 2;
 const DISABLE_COLLISION: u32 = 3;
-const REMOVE: u32 = 4;
+const HIDE_STAGE: u32 = 4;
 const ENVIRONMENT: u32 = 5;
 const FINISH: u32 = 6;
 const CAMERA: u32 = 7;
@@ -35,7 +35,9 @@ struct Context {
     redraw: u32,
     player: u32,
     camera: u32,
-    origin: [f32; 4],
+    actor_size: u32,
+    load: u32,
+    release: u32,
 }
 
 #[repr(C)]
@@ -266,7 +268,6 @@ impl Playback<'_> {
         }
 
         match resume {
-            REMOVE => return ctx.restore_environment(ram),
             ENVIRONMENT => {
                 Tasks::destroy(ram, task)?;
                 flags(ram, ctx.timer, 1, 0)?;
@@ -280,20 +281,33 @@ impl Playback<'_> {
         }
         let action = match sequence.phase {
             0 if resume == CREATE => {
-                if actor == 0 {
-                    sequence.phase = 100;
-                } else {
-                    self.tasks.suspend_gameplay(1);
-                    ram.write(actor + 26, &[128])?;
-                    sequence.phase = 1;
+                let mode = ram.read::<i32>(ctx.player + 768)?;
+                if (37..=40).contains(&mode) {
+                    ram.write(ctx.player + 768, bytes_of(&0i32))?;
                 }
+                HIDE_STAGE
+            }
+            0 if resume == HIDE_STAGE => {
+                self.tasks.suspend_gameplay(1);
+                ram.write(actor + 26, &[128])?;
+                sequence.phase = 1;
                 0
             }
             0 => {
-                let mut origin = ram.read::<[f32; 4]>(ctx.player + 600)?;
-                origin[1] -= 100000.;
-                ram.write(context + 60, bytes_of(&origin))?;
-                CREATE
+                sequence.actor = crate::actors::scene::performer(
+                    ram,
+                    self.tasks,
+                    self.pool,
+                    ctx.player,
+                    ctx.actor_size,
+                    ctx.load,
+                )?;
+                if sequence.actor == 0 {
+                    sequence.phase = 100;
+                    0
+                } else {
+                    CREATE
+                }
             }
             1 if resume != SHOT => {
                 if ram.read::<u32>(actor + 796)? & 1 != 0 {
@@ -335,7 +349,8 @@ impl Playback<'_> {
                     ram.write(ctx.camera + 44, bytes_of(&-1i32))?;
                     self.tasks.suspend_gameplay(0);
                     self.actors.allow_events();
-                    REMOVE
+                    crate::actors::scene::remove(ram, actor, ctx.release)?;
+                    ctx.restore_environment(ram)?
                 } else {
                     CAMERA
                 }

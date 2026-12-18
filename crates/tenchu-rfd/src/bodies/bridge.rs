@@ -107,6 +107,19 @@ fn stagger(ram: &mut Memory<'_>, id: Id, counter: u32, solid: i8, shape: i8) -> 
 }
 
 impl Contacts {
+    pub(crate) fn init_body(
+        ram: &mut Memory<'_>,
+        address: u32,
+        radius: f32,
+        height: f32,
+        category: i16,
+    ) -> Result<()> {
+        let mut body = ram.read::<Record>(address + 32)?;
+        body.init(radius, height, category);
+        ram.write(address + 32, bytes_of(&body))?;
+        ram.write(address + 26, &[16])
+    }
+
     pub(crate) fn start_poison(
         &mut self,
         ram: &mut Memory<'_>,
@@ -251,10 +264,7 @@ impl Contacts {
         let [a, b, c, d] = args;
         match op {
             op::InitBody => {
-                let mut body = ram.read::<Record>(a + 0x20)?;
-                body.init(f32::from_bits(b), f32::from_bits(c), d as i16);
-                ram.write(a + 0x20, bytes_of(&body))?;
-                ram.write(a + 0x1a, &[16])?;
+                Self::init_body(ram, a, f32::from_bits(b), f32::from_bits(c), d as i16)?;
             }
             op::BodyStartFlame => {
                 let mut body: Record = ram.read(a + 0x20)?;

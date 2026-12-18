@@ -10,7 +10,7 @@ const FLIPPED: u32 = 0x400000;
 const HOVERING: u32 = 0x800;
 const VISIBLE: u32 = 0x80000000;
 const TARGET: u32 = 1268;
-const DEATH_VOICE: u32 = 25;
+pub(super) const DEATH_VOICE: u32 = 25;
 
 impl Player<'_, '_> {
     pub(super) fn restore_heading(&mut self) -> Result<()> {

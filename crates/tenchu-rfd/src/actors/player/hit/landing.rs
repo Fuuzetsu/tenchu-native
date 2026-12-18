@@ -6,11 +6,14 @@ const LOSE: u32 = 37;
 pub(super) const LOSE_AND_RETURN: u32 = 38;
 
 impl Player<'_, '_> {
-    pub(super) fn snap_landing(&mut self) -> Result<()> {
+    pub(super) fn snap_contact(&mut self) -> Result<()> {
         let [x, y, z] = self.read::<[f32; 3]>(680)?;
         self.write(STAGE, x)?;
         self.write(POSITION + 4, y)?;
-        self.write(STAGE + 8, z)?;
+        self.write(STAGE + 8, z)
+    }
+    pub(super) fn snap_landing(&mut self) -> Result<()> {
+        self.snap_contact()?;
         idle(self.ram, self.actor, self.scene.idle)
     }
 

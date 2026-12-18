@@ -9,6 +9,7 @@ mod knockdown;
 mod landing;
 mod launch;
 mod ukemi;
+mod wall;
 use super::*;
 use crate::items::world;
 use std::f32::consts::PI;

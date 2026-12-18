@@ -422,9 +422,19 @@ pub(crate) fn first_point(
     animation: u32,
     resources: u32,
 ) -> Result<Option<[f32; 4]>> {
+    actor_point(ram, actor, animation, resources, 0)
+}
+
+pub(crate) fn actor_point(
+    ram: &Memory<'_>,
+    actor: u32,
+    animation: u32,
+    resources: u32,
+    frame: i32,
+) -> Result<Option<[f32; 4]>> {
     let [offset, bank, _] = actor::clip(ram, actor, false, animation)?;
     let bank = slots::animation(ram, resources, bank.into())?;
-    motion_point(ram, bank, offset.into(), 0)
+    motion_point(ram, bank, offset.into(), frame)
 }
 
 pub(crate) fn opposite(

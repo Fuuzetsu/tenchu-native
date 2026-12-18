@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness wall impacts and tumbling (2026-12-19)
+
+Ported f01592ee `src/stage/wall_impact.cpp`. Tumble and impact commands
+come from the player executable at 0x4cf1a0 and 0x4cf218. Wall contact
+uses the offset heading, an angle strictly below 45 degrees and the
+sign of the current pose's root Z before setting the joint anchors.
+Floor contact still checks the roll input first.
+
 ## Return from Darkness prone, barrier and fire arrow reactions (2026-12-19)
 
 Ported f01592ee `src/stage/prone_hit.cpp`, `arrow_fire_hit.cpp` and

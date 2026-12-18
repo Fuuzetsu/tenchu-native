@@ -74,6 +74,7 @@ static GameApplication *app;
 void initializeDevice();
 void initializeItems();
 void initializeBloodTiles();
+void initializeModelSounds();
 void initializeLighting();
 void mixTick();
 void readTweaks();
@@ -111,6 +112,7 @@ void boot() {
     initializeDevice();
     initializeItems();
     initializeBloodTiles();
+    initializeModelSounds();
     initializeLighting();
     app = new GameApplication;
     app->initialize();

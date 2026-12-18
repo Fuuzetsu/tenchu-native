@@ -2,7 +2,7 @@
 mod bridge;
 pub(crate) mod flare;
 pub(crate) mod screen;
-pub(crate) use bridge::{Frame, joint};
+pub(crate) use bridge::Frame;
 
 use crate::{
     math::{Matrix, inverse, rotation_x, rotation_z, transform},

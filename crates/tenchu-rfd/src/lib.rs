@@ -33,6 +33,7 @@ pub use lighting::PointLight;
 mod lightning;
 mod math;
 mod menu;
+mod model;
 mod movie;
 mod pool;
 mod rain;

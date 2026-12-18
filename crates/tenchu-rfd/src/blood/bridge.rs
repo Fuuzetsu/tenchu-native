@@ -28,6 +28,7 @@ pub(crate) struct World<'a> {
     pub terrain: &'a Terrain,
     pub collision: &'a mut Stage,
     pub regions: &'a Regions,
+    pub basis: Matrix,
     pub tiles: &'a Tiles,
     pub rng: &'a mut Random,
 }
@@ -152,7 +153,9 @@ impl Blood {
                 self.effects.remove(&id);
                 return Ok(1);
             }
-            let (source, attachment) = spray.pose(ram, display)?;
+            let source = crate::model::joint(ram, spray.model, spray.joint)?;
+            let attachment =
+                crate::model::attachment(ram, spray.model, spray.joint, display, world.basis)?;
             if advance {
                 let (contact, hit) = spray.tick(
                     world.collision,
@@ -208,7 +211,7 @@ impl Blood {
     ) -> Result<u32> {
         let [model, joint, direction, flags, setting] = ram.read::<[u32; 5]>(addr)?;
         if Self::mode(setting) == 0
-            || only_streams == 0 && matches!(ram.read::<u16>(model + 216)?, 43 | 44 | 54)
+            || only_streams == 0 && !impacts::allows_cut(ram.read(model + 216)?)
         {
             return Ok(0);
         }
@@ -239,33 +242,5 @@ impl Blood {
             launch(false)?;
         }
         launch(true)
-    }
-}
-
-impl spray::Spray {
-    fn pose(&self, ram: &Memory<'_>, display: u32) -> Result<(Vec3, Matrix)> {
-        let mut joint = self.joint;
-        let source = crate::effects::joint(ram, self.model, if joint > 33 { 0 } else { joint })?;
-        if u32::from(ram.read::<u16>(self.model + 362)?) < joint {
-            if display & 0x10000 == 0 {
-                return Ok((source, crate::math::IDENTITY));
-            }
-            joint = 0;
-        }
-        let poses = ram.read::<u32>(self.model + 40)?;
-        let world: Matrix = ram.read(poses + 208 * joint + 144)?;
-        let attachment = match joint {
-            0 | 1 | 4..=7 | 21 | 26 => world,
-            _ => crate::math::multiply(
-                [
-                    [0., 0., -1., 0.],
-                    [0., -1., 0., 0.],
-                    [-1., 0., 0., 0.],
-                    [0., 0., 0., 1.],
-                ],
-                world,
-            ),
-        };
-        Ok((source, attachment))
     }
 }

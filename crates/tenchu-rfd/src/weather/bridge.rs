@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
-    effects::{Frame, joint},
+    effects::Frame,
     host::Memory,
+    model::joint,
     pool::Pool,
     tasks::{Spec, Tasks},
 };

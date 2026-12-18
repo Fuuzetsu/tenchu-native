@@ -1,6 +1,7 @@
 //! The stage owns one ring of splash marks and independent expanding pools.
 mod bridge;
 pub(crate) use bridge::World;
+mod impacts;
 mod pools;
 mod spray;
 use crate::{
@@ -14,6 +15,7 @@ use tenchu_assets::darkness::blood::Tiles;
 #[derive(Default)]
 pub(crate) struct Blood {
     marks: Option<Box<Marks>>,
+    cut_flags: Option<u16>,
     effects: std::collections::HashMap<u32, Effect>,
 }
 

@@ -134,7 +134,7 @@ impl Foot {
                 actor: actor as usize,
                 model: id,
                 joint: joint as usize,
-                position: crate::effects::joint(ram, model, joint)?,
+                position: crate::model::joint(ram, model, joint)?,
                 forward: Vec3::new(x, 0., z),
             });
         }

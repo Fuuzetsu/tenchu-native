@@ -222,6 +222,18 @@ impl<S: ReadAt> Host<S> {
                 }
                 return Ok(y.to_bits());
             }
+            op::ModelSounds
+            | op::CutSound
+            | op::SelectSound
+            | op::ChooseSound
+            | op::FrameImpact
+            | op::HitImpact
+            | op::ImpactAttacker
+            | op::BreakApart => {
+                return self
+                    .blood
+                    .impact(ram, &self.files.impacts, &mut self.rng, op, args);
+            }
             op::BloodTiles => {
                 for (p, values) in [a, b].into_iter().zip(&self.files.blood.axes) {
                     ram.write(p, bytemuck::bytes_of(values))?;
@@ -244,6 +256,7 @@ impl<S: ReadAt> Host<S> {
                         collision: &mut self.collision,
                         regions: &self.files.regions,
                         tiles: &self.files.blood,
+                        basis: self.files.impacts.basis,
                         rng: &mut self.rng,
                     },
                     args,

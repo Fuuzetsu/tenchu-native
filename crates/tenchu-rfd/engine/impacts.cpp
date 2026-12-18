@@ -1,0 +1,94 @@
+#include "host.h"
+#include "audio.h"
+#include "blood_effects.h"
+#include "frame_effects.h"
+#include "game_state.h"
+#include "hit_action.h"
+#include "model_motion.h"
+#include "replay_effects.h"
+#include "settings.h"
+
+short modelSounds[7][4];
+short *soundGroups[7];
+void initializeModelSounds() {
+    request(HostModelSounds, (unsigned)modelSounds);
+    for (int i = 0; i < 7; ++i) soundGroups[i] = modelSounds[i];
+}
+
+int modelHasCutSound(int model) { return request(HostCutSound, model); }
+int selectModelSound(Actor *actor, int index) {
+    return request(HostSelectSound, actor->lighting.modelId, index);
+}
+int chooseModelSound(Actor *actor, int common, int alternate) {
+    return request(HostChooseSound, actor->lighting.modelId, common, alternate);
+}
+
+namespace {
+enum Cue { Cut = 1, Blow = 2, Burn = 4, Gun = 8, Global = 16, Health = 32 };
+
+struct Impact {
+    unsigned cues, joint, flags;
+    int sound;
+    Vec4 direction;
+    void apply(Actor *actor, CollisionBody *source = nullptr) {
+        Vec4 point;
+        if (cues & Cut)
+            createCutEffect(actor, &actor->lighting, joint, &direction, flags);
+        if (cues & Blow) {
+            jointPosition(&point, &actor->lighting, joint);
+            createBlowEffect(&point, &((Actor *)source)->lighting);
+        }
+        if (cues & Burn) startBurning(&actor->lighting);
+        if (cues & Gun) {
+            jointPosition(&point, &actor->lighting, joint);
+            createGunHit(&point);
+        }
+        if (sound != -1) {
+            if (cues & Global) playEffect(sound, 0);
+            else playActorSound(sound, actor);
+        }
+        if (cues & Health)
+            queueHealthDisplay(actor->shotTarget->playerIndex != 0, actor, 0, actorEffect(actor) != 0);
+    }
+};
+}
+
+void applyFrameEffect(Actor *actor, unsigned short effect, unsigned short value) {
+    Impact impact;
+    switch (effect) {
+    case 1: stepJointEffect(actor, value); break;
+    case 2: dustyJointEffect(actor, value); break;
+    case 3: rippleJointEffect(actor, value); break;
+    case 4: splashActorEffect(actor, value); break;
+    case 7: requestModelEffect(&actor->lighting, value); break;
+    default:
+        request(HostFrameImpact, (unsigned)&actor->lighting, (unsigned)actor->shotTarget,
+                effect | ((unsigned)value << 16), (unsigned)&impact);
+        impact.apply(actor);
+        break;
+    }
+}
+
+void playHitEffects(Actor *actor, CollisionBody *source, int joint) {
+    Impact impact;
+    unsigned context[] = {(unsigned)actor->action, actor->changeFlags, (unsigned)joint};
+    request(HostHitImpact, (unsigned)&actor->lighting, (unsigned)source, (unsigned)context, (unsigned)&impact);
+    impact.apply(actor, source);
+}
+
+void updateAttackerEffect(Actor *actor, CollisionBody *source) {
+    int enable = request(HostImpactAttacker, actor->lighting.modelId, (unsigned)source);
+    if (enable != -1) requestModelEffect(&((Actor *)source)->lighting, enable);
+}
+
+void breakModelApart(ModelLighting *model) {
+    unsigned cut = request(HostBreakApart, (unsigned)model, regionalEffectMode, getGameMode() == InMission);
+    if (cut) createForwardCut(nullptr, model, 10, cut - 1);
+}
+
+static_assert(__builtin_offsetof(Actor, stateFlags) == 0x320);
+static_assert(__builtin_offsetof(CollisionBody, damageFlags) == 148);
+static_assert(__builtin_offsetof(CollisionBody, category) == 132);
+static_assert(__builtin_offsetof(CollisionBody, segmentEnd) == 112);
+static_assert(__builtin_offsetof(ModelLighting, flags) == 76);
+static_assert(__builtin_offsetof(ModelLighting, viewDetail) == 380);

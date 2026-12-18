@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness hit and animation effects (2026-12-18)
+
+The Rust cut and damage decisions follow f01592ee
+`src/stage/{frame_effects,hit_effects,model_sounds}.cpp`.
+Joint release follows `src/model/break_apart.cpp`. Joint access and the
+model and actor layouts follow `src/model/step.cpp` and
+`include/{model_motion,lighting,stage,collision}.h`. The frame joints,
+sound groups, default cut flags and attachment axes are read from the user's
+executable at 0x4a39a8, 0x4a3a08, 0x4a61e8 and 0x4c1cb8 respectively,
+following `config/symbols.txt`. Remaining animation callbacks use those
+sound groups through the temporary engine bridge.
+
+Private fixtures matched 54995350 across 2,800 ticks and five stages.
+They compared poses at joint release, draw data, sound, RNG, actors and
+game state across frame effects, damage types and regional settings.
+
 ## Return from Darkness cut sprays and streams (2026-12-18)
 
 The Rust joint emitters follow f01592ee `src/stage/{cut_spray,cut_motion,cut_draw}.cpp`,

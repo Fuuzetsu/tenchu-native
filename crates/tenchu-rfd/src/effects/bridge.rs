@@ -131,8 +131,3 @@ impl Frame {
         )
     }
 }
-
-pub(crate) fn joint(ram: &Memory<'_>, model: u32, index: u32) -> Result<Vec3> {
-    let poses = ram.read::<u32>(model + 40)?;
-    Ok(Vec3::from_array(ram.read(poses + 208 * index + 192)?))
-}

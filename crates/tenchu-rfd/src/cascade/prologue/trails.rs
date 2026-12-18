@@ -3,8 +3,9 @@ use super::{
     step::Step,
 };
 use crate::{
-    effects::{Frame, joint},
+    effects::Frame,
     host::{Memory, op},
+    model::joint,
     pool::Pool,
     random::Random,
     tasks::{Spec, Tasks},

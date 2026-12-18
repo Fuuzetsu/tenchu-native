@@ -57,6 +57,9 @@ impl Effect {
     }
 }
 
+const HEAD_POSITION: u32 = 52;
+const SPRAY_LIFE: u32 = 872;
+
 impl Blood {
     pub fn layer(&self, id: u32) -> crate::EffectLayer {
         use crate::EffectLayer;
@@ -139,6 +142,20 @@ impl Blood {
         Ok(())
     }
 
+    pub(crate) fn projectile(&self, id: u32) -> Option<(i16, [f32; 4])> {
+        let Effect::Venom(Emission::Spray(p)) = self.effects.get(&id)? else {
+            return None;
+        };
+        Some((p.life.into(), p.contact()?))
+    }
+
+    pub(crate) fn projectile_slot(&self, ram: &Memory<'_>, id: u32) -> Result<(i16, [f32; 4])> {
+        if let Some(pair) = self.projectile(id) {
+            return Ok(pair);
+        }
+        Ok((ram.read(id + SPRAY_LIFE)?, ram.read(id + HEAD_POSITION)?))
+    }
+
     fn schedule_poison(
         &mut self,
         ram: &mut Memory<'_>,
@@ -165,10 +182,6 @@ impl Blood {
                 group,
             },
         )?;
-        if matches!(&effect,Emission::Spray(p) if p.contact().is_some()) {
-            // GeroContact observes the leading drop and remaining life.
-            ram.write(id + 872, bytes_of(&66i16))?;
-        }
         self.effects.insert(id, Effect::Venom(effect));
         Ok(id)
     }
@@ -258,6 +271,15 @@ impl Blood {
             return Ok(1);
         };
         if end || advance && effect.expired(ram, cut as i16, scene)? {
+            // Removing the attacker can end the spray early. Its contact
+            // keeps observing this slot even after the pool reuses it.
+            if !end
+                && let Effect::Venom(Emission::Spray(p)) = effect
+                && let Some(head) = p.contact()
+            {
+                ram.write(id + HEAD_POSITION, bytes_of(&head))?;
+                ram.write(id + SPRAY_LIFE, bytes_of(&i16::from(p.life)))?;
+            }
             self.effects.remove(&id);
             return Ok(1);
         }
@@ -330,10 +352,6 @@ impl Blood {
                             let (effects, hit) = p.tick(origin, joint, &mut world);
                             if let Some(hit) = hit {
                                 ram.write(index, bytes_of(&hit))?;
-                            }
-                            if let Some(head) = p.contact() {
-                                ram.write(id + 52, bytes_of(&head.extend(1.).to_array()))?;
-                                ram.write(id + 872, bytes_of(&i16::from(p.life)))?;
                             }
                             spawn = effects;
                         }

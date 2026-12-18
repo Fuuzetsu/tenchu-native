@@ -439,6 +439,8 @@ excluded = {
     "stage/cut_draw.cpp",
     "stage/cut_motion.cpp",
     "stage/attachment_blood.cpp",
+    "stage/gero_action.cpp",
+    "stage/item_contact.cpp",
     "stage/gero.cpp",
     "stage/gero_draw.cpp",
     "stage/gero_marks.cpp",

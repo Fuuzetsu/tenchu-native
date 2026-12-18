@@ -3,6 +3,7 @@
 #include "body_list.h"
 #include "doors.h"
 #include "enemy_behavior.h"
+#include "gero.h"
 #include "screen.h"
 
 int (*selectEnemyLayer)(const Vec4 *, int);
@@ -149,4 +150,33 @@ void chooseEnemyClashInput(Actor *actor) {
     actor->behaviorPhase = clash.behavior;
     actor->clash.presses = clash.presses;
     actor->buttons = clash.buttons;
+}
+
+// Character animation, target turning and anchor callbacks still use Actor.
+void geroAction(Actor *a) {
+    struct {
+        short phase, elapsed;
+        int frame;
+        unsigned flags, state, combat, render;
+    } pose = {a->phase, a->phaseFrame, a->lighting.frame, a->flags, a->stateFlags,
+              a->combatFlags, a->lighting.renderFlags};
+    unsigned calls = request(HostActorPoison, (unsigned)&pose);
+    a->phase = pose.phase;
+    a->phaseFrame = pose.elapsed;
+    a->flags = pose.flags;
+    a->stateFlags = pose.state;
+    a->combatFlags = pose.combat;
+    a->lighting.renderFlags = pose.render;
+    if (calls & 1) {
+        setActorAnchors(a, 0);
+        playActorAnimation(a, 117, 10);
+    }
+    if (calls & 2) playActorAnimation(a, 118, 6);
+    if (calls & 4) turnTowardTarget(a);
+    if (calls & 8) createGeroContact(a, 8, 0);
+    if (calls & 16) playActorAnimation(a, 119, 6);
+    if (calls & 32) {
+        releaseHorizontalAnchors(a);
+        finishActorAction(a, 23);
+    }
 }

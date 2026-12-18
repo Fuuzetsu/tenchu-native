@@ -3,6 +3,8 @@
 #include "host.h"
 #include "block_pool.h"
 #include "body_list.h"
+#include "gero.h"
+#include "item_manager.h"
 #include "skill_demo.h"
 #include "stage.h"
 #include "stage_collision.h"
@@ -101,4 +103,26 @@ void initBody(CollisionBody *body, const Vec4 *position, const Vec4 *rotation,
               float radius, float height, short category) {
     setBodyTransform(body, position, rotation);
     request(HostInitBody, (unsigned)body, __builtin_bit_cast(unsigned,radius), __builtin_bit_cast(unsigned,height), category);
+}
+
+ItemManager *itemManager;
+int staggerItemContact(CollisionBody *body, signed char type, signed char shape) {
+    return request(HostBodyStagger, (unsigned)body, (unsigned)&itemManager->contactIndex, type, shape);
+}
+
+GeroContact *createGeroContact(Actor *actor, float damage, unsigned flags) {
+    GeroSpray *spray = createGeroSpray(&actor->lighting);
+    unsigned fields[] = {(unsigned)&actor->lighting.rotation, __builtin_bit_cast(unsigned, damage), flags};
+    return (GeroContact *)request(HostStartPoisonBody, (unsigned)updateGeroContact,
+                                   (unsigned)actor, (unsigned)spray, (unsigned)fields);
+}
+
+void updateGeroContact(void *data) {
+    auto *body = (GeroContact *)data;
+    switch (request(HostStepPoisonBody, (unsigned)body, (unsigned)&itemManager->contactIndex,
+                    stageSignals & EndStage)) {
+    case 1: registerActor(body); break;
+    case 2: unregisterActor(body); break;
+    case 3: destroyTask(body); break;
+    }
 }

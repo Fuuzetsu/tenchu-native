@@ -475,6 +475,16 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::StartPoisonBody => {
+                return self
+                    .bodies
+                    .start_poison(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::StepPoisonBody => {
+                return self
+                    .bodies
+                    .step_poison(ram, &mut self.actors, &self.blood, args);
+            }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
             op::EnemyLight..=op::StageLights | op::ResetLights..=op::EventLights => {
                 return self.illumination(ram, op, args);

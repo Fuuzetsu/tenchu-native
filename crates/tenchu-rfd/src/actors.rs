@@ -1,6 +1,7 @@
 //! Actor status, event eligibility and mission-local scheduling.
 use bytemuck::{Pod, Zeroable};
 
+mod attack;
 mod bridge;
 mod effects;
 mod tasks;
@@ -77,7 +78,7 @@ enum Source {
 }
 
 impl Actors {
-    fn serial(&mut self) -> u16 {
+    pub(crate) fn serial(&mut self) -> u16 {
         self.serial += 1;
         if self.serial >= 50000 {
             self.serial = 0;

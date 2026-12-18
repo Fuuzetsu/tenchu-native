@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness poison attack and contact timing (2026-12-18)
+
+Rust replaces f01592ee `src/stage/{gero_action,item_contact}.cpp`.
+The actor turns during animation 118 and waits for its end before
+counting 120 ticks. The collision body runs before both spray tasks at
+the same priority. It takes its turn in the item manager's four-call
+rotation and leaves the actor list two ticks before deletion. The
+damage source and stop flag follow `include/gero.h` and
+`src/stage/{special_contact,actor_hit,damage_credit}.cpp`. Animation,
+anchor changes and target turning still use the shared actor callbacks.
+
 ## Return from Darkness cutscene and poison effects (2026-12-18)
 
 Rust replaces f01592ee `src/stage/{hya_effects,hya_draw,gero,gero_draw,
@@ -8,8 +19,9 @@ spray and floor marks have separate lifetimes. The poison emitter rolls
 the marks and mist delays on contact before updating the remaining drops.
 Both split-screen iterations use the first camera. Texture coordinates
 come from the user's XBE at 0x482914, 0x482918, 0x48291c and 0x48297c,
-identified in `config/symbols.txt`. The attack body in `gero_action.cpp`
-still reads the first drop and life through the `include/gero.h` layout.
+identified in `config/symbols.txt`. If the attacker vanishes early, the
+contact still observes the last drop and life in the released task slot
+until reuse. Its offsets follow `include/gero.h`.
 
 ## Return from Darkness boss and weapon effects (2026-12-18)
 

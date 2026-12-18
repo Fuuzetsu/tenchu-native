@@ -36,6 +36,12 @@ impl Actors {
         let player = (a & 1) as usize;
         let split = a & 2 != 0;
         Ok(match op {
+            op::ActorPoison => {
+                let mut attack: super::attack::Attack = ram.read(a)?;
+                let calls = attack.tick();
+                ram.write(a, bytes_of(&attack))?;
+                calls
+            }
             op::ActorSerial => self.serial().into(),
             op::ActorFacing => facing(f32::from_bits(a)).into(),
             op::ActorLevel => effects::level(a, b as u8),

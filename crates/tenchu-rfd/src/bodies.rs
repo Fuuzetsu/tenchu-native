@@ -7,6 +7,7 @@ use tenchu_assets::Result;
 mod bridge;
 mod flame;
 mod pass;
+mod poison;
 
 type Id = u32;
 type Bodies = BTreeMap<Id, Body>;
@@ -95,6 +96,7 @@ pub(crate) struct Contacts {
     players: [Id; 2],
     actors: Vec<Id>,
     secondary: Vec<Id>,
+    poison: BTreeMap<Id, poison::Contact>,
     flames: BTreeMap<Id, flame::Flame>,
     stage: Id,
     player_range: f32,

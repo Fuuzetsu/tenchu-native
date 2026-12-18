@@ -20,7 +20,11 @@ struct Record {
     height: f32,
     health: f32,
     damage: f32,
-    history: [u32; 4],
+    max_health: f32,
+    previous_health: f32,
+    impact_duration: i16,
+    impact_time: i16,
+    distance_squared: f32,
     start: [f32; 4],
     end: [f32; 4],
     segment_radius: f32,
@@ -87,6 +91,90 @@ fn read(ram: &Memory<'_>, id: Id) -> Result<Body> {
 fn publish(ram: &mut Memory<'_>, addr: u32, list: &[Id]) -> Result<()> {
     ram.write(addr, cast_slice(list))?;
     ram.write(addr + size_of_val(list) as u32, &[0; 4])
+}
+
+fn stagger(ram: &mut Memory<'_>, id: Id, counter: u32, solid: i8, shape: i8) -> Result<u32> {
+    let next = ram.read::<u8>(counter)?.wrapping_add(1);
+    let phase = next & 3;
+    ram.write(counter, &[next])?;
+    let pair = if phase == 0 {
+        [solid as u8, shape as u8]
+    } else {
+        [0, 0]
+    };
+    ram.write(id + 0x88, &pair)?;
+    Ok(phase.into())
+}
+
+impl Contacts {
+    pub(crate) fn start_poison(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut crate::pool::Pool,
+        tasks: &mut crate::tasks::Tasks,
+        [callback, owner, emitter, fields]: [u32; 4],
+    ) -> Result<u32> {
+        let [rotation, damage, flags] = ram.read::<[u32; 3]>(fields)?;
+        let id = tasks.schedule(
+            ram,
+            pool,
+            crate::tasks::Spec {
+                callback,
+                priority: 23000,
+                size: 176,
+                label: *b"ge_h",
+                alternate: 0,
+                group: 16,
+            },
+        )?;
+        let mut body = Record::zeroed();
+        body.init(40., 20., 13001);
+        body.rotation = ram.read(rotation)?;
+        body.damage = f32::from_bits(damage);
+        body.damage_flags = flags;
+        body.impact_time = 160;
+        body.modes[0] = 1;
+        ram.write(id + 0x20, bytes_of(&body))?;
+        // Damage credit and special contacts still read owner and set stop.
+        ram.write(id + 0xa0, bytes_of(&owner))?;
+        self.poison.insert(id, super::poison::Contact::new(emitter));
+        Ok(id)
+    }
+
+    pub(crate) fn step_poison(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actors: &mut crate::actors::Actors,
+        blood: &crate::blood::Blood,
+        [id, counter, end, _]: [u32; 4],
+    ) -> Result<u32> {
+        use super::poison::Step;
+        let body = self.poison.get_mut(&id).ok_or("Missing RFD poison body")?;
+        let stop = end != 0 || ram.read::<u8>(id + 0xa8)? != 0;
+        let (life, position) = blood.projectile_slot(ram, body.emitter)?;
+        let step = body.tick(stop, life);
+        Ok(match step {
+            Step::Register | Step::Track => {
+                let fresh = step == Step::Register;
+                if fresh {
+                    ram.write(id + 0x98, bytes_of(&actors.serial()))?;
+                    ram.write(id + 0xa9, &[1, 1, 0])?;
+                }
+                ram.write(id + 0x20, bytes_of(&position))?;
+                stagger(ram, id, counter, 0, super::CYLINDER)?;
+                u32::from(fresh)
+            }
+            Step::Remove => {
+                ram.write(id + 0xa9, &[0; 3])?;
+                2
+            }
+            Step::Destroy => {
+                self.poison.remove(&id);
+                3
+            }
+            Step::Wait => 0,
+        })
+    }
 }
 
 impl Contacts {
@@ -190,6 +278,7 @@ impl Contacts {
                     }
                 }
             }
+            op::BodyStagger => return stagger(ram, a, b, c as i8, d as i8),
             op::BodyLists => {
                 *self = Self {
                     stage: a,

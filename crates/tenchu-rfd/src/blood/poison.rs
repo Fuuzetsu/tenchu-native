@@ -53,8 +53,14 @@ impl Spray {
         }
     }
 
-    pub fn contact(&self) -> Option<Vec3> {
-        self.tails.is_none().then(|| self.drops[0].position)
+    pub fn contact(&self) -> Option<[f32; 4]> {
+        // The original position is entirely zero until the first launch.
+        self.tails.is_none().then(|| {
+            self.drops[0]
+                .position
+                .extend(if self.life == 66 { 0. } else { 1. })
+                .to_array()
+        })
     }
 
     pub fn tick(

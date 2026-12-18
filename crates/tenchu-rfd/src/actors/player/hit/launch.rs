@@ -5,7 +5,7 @@ use crate::{math, terrain::normalize};
 use glam::Vec3;
 use std::f32::consts::FRAC_PI_4;
 
-const LAUNCH_HEADING: u32 = 924;
+pub(super) const LAUNCH_HEADING: u32 = 924;
 const AFTER_HIT: u32 = 46;
 
 pub(super) fn move_launched(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {

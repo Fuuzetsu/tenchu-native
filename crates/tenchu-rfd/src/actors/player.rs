@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 32] = [
+pub(crate) const SCRIPTS: [(u32, usize); 33] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -65,6 +65,7 @@ pub(crate) const SCRIPTS: [(u32, usize); 32] = [
     (0x4d3ee8, 4),
     (0x4d3f18, 3),
     (0x4d3f3c, 3),
+    (0x4a3fd0, 2),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -210,6 +211,11 @@ pub(crate) fn step<S>(
         op::AlignLanding => {
             player.align_landing(scene.args[0])?;
             Ok(0)
+        }
+        op::HitProne => player.hit_prone(resume),
+        op::HitFireArrow => player.hit_fire_arrow(resume),
+        op::HitTimedBarrier | op::HitBarrier => {
+            player.hit_barrier(service == op::HitTimedBarrier, resume)
         }
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

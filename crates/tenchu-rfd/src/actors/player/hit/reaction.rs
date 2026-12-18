@@ -32,8 +32,20 @@ impl Player<'_, '_> {
         joint: u32,
         blend: u32,
     ) -> Result<u32> {
+        self.react_from(self.read(SOURCE)?, next, clip, voice, joint, blend)
+    }
+
+    pub(super) fn react_from(
+        &mut self,
+        source: u32,
+        next: u32,
+        clip: u32,
+        voice: i32,
+        joint: u32,
+        blend: u32,
+    ) -> Result<u32> {
         self.scene.reaction = Reaction {
-            source: self.read(SOURCE)?,
+            source,
             clip,
             voice,
             joint,

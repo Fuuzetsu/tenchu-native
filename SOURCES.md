@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness prone, barrier and fire arrow reactions (2026-12-19)
+
+Ported f01592ee `src/stage/prone_hit.cpp`, `arrow_fire_hit.cpp` and
+`barrier_hit.cpp`. The prone sound track is read from disc at 0x4a3fd0.
+Barrier knockback replaces the source with the victim for the launch
+while retaining the original source for the first animation. Only the
+ordinary barrier repeats the drop after continued contact.
+
 ## Return from Darkness launched, spinning and dropped hits (2026-12-19)
 
 Ported f01592ee `src/stage/hit_launch.cpp` and `hit_landing.cpp`,

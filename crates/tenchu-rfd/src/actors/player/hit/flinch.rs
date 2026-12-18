@@ -44,6 +44,29 @@ impl Player<'_, '_> {
         strikes::guard(self.ram, self.actor, false)
     }
 
+    pub(super) fn wait_reaction(&mut self) -> Result<()> {
+        let remaining = self.read::<i16>(REACTION_DELAY)?.wrapping_sub(1);
+        self.write(REACTION_DELAY, remaining)?;
+        if remaining <= 0 {
+            self.phase(2)?;
+            if self.has(COMBAT, 0x8000)? {
+                self.change(COMBAT, 0, 0x80000000)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn hit_location(&self, source: u32) -> Result<(u8, u32)> {
+        let high = self.read::<f32>(STAGE + 4)? - 30. > self.ram.read::<f32>(source + 116)?;
+        Ok(if !self.has(COMBAT, FRONT)? {
+            (2, 9)
+        } else if high {
+            (0, 9)
+        } else {
+            (1, 20)
+        })
+    }
+
     pub(in crate::actors::player) fn flinch_clip(
         &mut self,
         simple: bool,
@@ -65,17 +88,10 @@ impl Player<'_, '_> {
                 }
             }
             _ => {
-                let high =
-                    self.read::<f32>(STAGE + 4)? - 30. > self.ram.read::<f32>(source + 116)?;
-                let front = self.has(COMBAT, FRONT)?;
-                let offset = if !front { 2 } else { u8::from(!high) };
+                let (offset, joint) = self.hit_location(source)?;
                 let (clip, blend) = if simple || soft { (23, 60) } else { (32, 63) };
-                self.write(SLIDE, if front { -9f32 } else { 9. })?;
-                (
-                    clip + u32::from(offset),
-                    if offset == 1 { 20 } else { 9 },
-                    blend + offset,
-                )
+                self.write(SLIDE, if offset == 2 { 9f32 } else { -9. })?;
+                (clip + u32::from(offset), joint, blend + offset)
             }
         };
         self.write(LANDING, blend)?;
@@ -106,14 +122,7 @@ impl Player<'_, '_> {
                 return self.flinch_clip(simple, FIRST);
             }
             (1, _) if self.read::<u8>(915)? > 1 => {
-                let remaining = self.read::<i16>(REACTION_DELAY)?.wrapping_sub(1);
-                self.write(REACTION_DELAY, remaining)?;
-                if remaining <= 0 {
-                    self.phase(2)?;
-                    if self.has(COMBAT, 0x8000)? {
-                        self.change(COMBAT, 0, 0x80000000)?;
-                    }
-                }
+                self.wait_reaction()?;
             }
             (phase @ (1 | 2), _) => {
                 if phase == 1 {

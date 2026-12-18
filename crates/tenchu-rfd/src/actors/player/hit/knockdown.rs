@@ -2,7 +2,7 @@
 //! Only players can interrupt the recovery with an attack.
 use super::*;
 
-const GET_UP: u32 = DOWN + 4;
+pub(super) const GET_UP: u32 = DOWN + 4;
 const DURATION: u32 = 1344;
 const HOVER_OFFSET: u32 = 1352;
 const CHANGE: u32 = 1408;

@@ -41,7 +41,6 @@ pub(super) struct Transfer {
     data: u32,
     size: u32,
     allocated: bool,
-    create: bool,
     write: bool,
 }
 
@@ -60,7 +59,6 @@ impl Transfer {
             data,
             size,
             allocated: false,
-            create: false,
             write: false,
         }
     }
@@ -86,9 +84,6 @@ impl Transfer {
                 self.offset,
                 &ram.bytes(self.data, self.size as usize)?,
             );
-        }
-        if self.create && self.name.starts_with("z:/") && !files.cache.contains_key(&self.name) {
-            files.write(&self.name, 0, &[])?;
         }
         // ReadAt fills the entire available range or reports a disc error.
         // A partial final sector leaves the rest of the destination alone.
@@ -142,49 +137,18 @@ impl Queue {
 }
 
 impl<S: ReadAt> Files<S> {
-    fn prepare(
-        &mut self,
-        ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        args: u32,
-        resource: bool,
-        queued: bool,
-    ) -> Result<Transfer> {
-        let [operation, filename, handle, mut size, offset] = ram.read::<[u32; 5]>(args)?;
-        let name = ram.string(filename)?;
-        let name = if resource {
-            resource_name(&name)?
-        } else {
-            path(&name)?
-        };
-        let (allocate, create, write) = match operation {
-            1 => (false, false, false),
-            2 => (true, false, false),
-            3 => (false, true, false),
-            4 => (true, true, false),
-            5 => (false, true, true),
-            _ => return Err(format!("Invalid RFD file operation {operation}")),
-        };
+    fn prepare(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, args: u32) -> Result<Transfer> {
+        let [allocate, filename, handle, mut size, offset] = ram.read::<[u32; 5]>(args)?;
+        let name = resource_name(&ram.string(filename)?)?;
         if size == 0 {
-            if !queued && create && name.starts_with("z:/") {
-                self.cache.entry(name.clone()).or_default();
-            }
             size = self.length(&name)?;
         }
-        if allocate {
+        if allocate != 0 {
             pool.allocate(ram, handle, size)?;
+            Ok(Transfer::allocated(name, offset, ram.read(handle)?, size))
+        } else {
+            Ok(Transfer::read(name, offset, ram.read(handle)?, size))
         }
-        // Some callers pass a local handle that ceases to exist before
-        // the transfer is serviced. Only the buffer itself remains live.
-        Ok(Transfer {
-            name,
-            offset,
-            data: ram.read(handle)?,
-            size,
-            allocated: allocate,
-            create,
-            write,
-        })
     }
 
     pub(super) fn enqueue(&mut self, ram: &mut Memory<'_>, job: Transfer) -> Result<u32> {
@@ -289,24 +253,14 @@ impl<S: ReadAt> Files<S> {
         [a, b, c, d]: [u32; 4],
     ) -> Result<u32> {
         match op {
-            op::FileSize => return self.length(&path(&ram.string(a)?)?),
             op::Read => return self.read_into(ram, &path(&ram.string(a)?)?, b, c, d),
             op::InitFiles => self.queue = Queue::default(),
             op::ShutdownFiles => self.queue.shutdown(pool),
-            op::TransferFile | op::EnqueueFile | op::ReadResource => {
-                let job =
-                    self.prepare(ram, pool, a, op == op::ReadResource, op != op::TransferFile)?;
-                if op == op::TransferFile {
-                    job.execute(self, ram)?;
-                    return Ok(job.size);
-                }
-                if op == op::EnqueueFile {
-                    return self.enqueue(ram, job);
-                }
+            op::ReadResource => {
+                let job = self.prepare(ram, pool, a)?;
                 self.resource(ram, job, Signal::Flag(b))?;
                 return Ok(1);
             }
-            op::PollFile => return self.poll(ram, a),
             op::InitResourceReads => self.queue.resources.fill(None),
             op::PollResourceReads => self.poll_resources(ram)?,
             op::StartFileRead => return self.queue.start_read(ram, pool, tasks, a, b),

@@ -88,7 +88,7 @@ pub(super) fn attenuation(value: u32, range: u32) -> i32 {
     (value.min(MAX) * range / MAX) as i32 - 6400
 }
 
-fn setting(percent: i8) -> u16 {
+pub(crate) fn setting(percent: i8) -> u16 {
     (percent as u16).wrapping_mul(164).min(MAX as u16)
 }
 

@@ -26,7 +26,6 @@ MATH(sinf)
 MATH(cosf)
 MATH(atanf)
 MATH(acosf)
-MATH(log10f)
 float w2c_env_atan2f(struct w2c_env *env, float y, float x) { return atan2f(y, x); }
 
 struct w2c_env *rfd_new(request_fn request) {

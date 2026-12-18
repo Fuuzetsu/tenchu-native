@@ -8,6 +8,7 @@ pub mod events;
 pub mod layout;
 pub mod lighting;
 pub mod motions;
+pub mod movies;
 pub mod music;
 pub mod scene;
 pub mod sounds;

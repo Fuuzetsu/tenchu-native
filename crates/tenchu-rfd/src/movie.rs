@@ -1,5 +1,8 @@
 //! The retail XMV files carry word-swapped WMV2 frames and, for three
 //! fullscreen movies, interleaved 44.1 kHz stereo PCM.
+mod controller;
+pub(crate) use controller::Controller;
+
 use super::Movies;
 use std::ops::Range;
 use tenchu_assets::Result;
@@ -29,22 +32,25 @@ struct Movie {
     duration: u32,
 }
 
+fn format(data: &[u8]) -> Result<(u32, u32, u32)> {
+    let width = word(data, 20)?;
+    let height = word(data, 24)?;
+    let audio = word(data, 32)? & 65535;
+    if word(data, 12)? != u32::from_le_bytes(*b"xobX")
+        || word(data, 16)? != 4
+        || !matches!((width, height), (640, 480) | (144, 96) | (224, 168))
+        || audio > 1
+        || (audio == 1
+            && (word(data, 36)? != 0x20001 || word(data, 40)? != 44100 || word(data, 44)? != 16))
+    {
+        return Err("Unsupported RFD XMV format".into());
+    }
+    Ok((width, height, audio))
+}
+
 impl Movie {
     fn parse(mut data: Vec<u8>) -> Result<Self> {
-        let width = word(&data, 20)?;
-        let height = word(&data, 24)?;
-        let audio = word(&data, 32)? & 65535;
-        if word(&data, 12)? != u32::from_le_bytes(*b"xobX")
-            || word(&data, 16)? != 4
-            || !matches!((width, height), (640, 480) | (144, 96) | (224, 168))
-            || audio > 1
-            || (audio == 1
-                && (word(&data, 36)? != 0x20001
-                    || word(&data, 40)? != 44100
-                    || word(&data, 44)? != 16))
-        {
-            return Err("Unsupported RFD XMV format".into());
-        }
+        let (width, height, audio) = format(&data)?;
         // Motion compensation addresses complete macroblocks, even below the visible tutorial rectangle.
         let params = Wmv2Params::new(width, height.next_multiple_of(16));
         let mut extra = None;

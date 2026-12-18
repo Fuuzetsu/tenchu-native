@@ -1,5 +1,24 @@
 # Source provenance
 
+## Return from Darkness movie playback (2026-12-18)
+
+`tenchu-rfd/src/movie/controller.rs` follows f01592ee
+`src/draw/movie.cpp` and `movie_open.cpp`, including the three calls
+for streamed startup, the 4 KiB pool reservation, audio attenuation,
+the early return for direct files with audio, 50/60 Hz timing, skipped
+frame retry and alternating targets. The Rust XMV decoder already owns
+the packet data, so the unused second read into Xbox packet buffers
+and the file handle adapter have been removed. The remaining C++ draw
+code still uses two texture handles. `tenchu-assets/src/darkness/movies.rs`
+reads movie paths at 0x45a490, 0x4f5ff8 and 0x4fa8f0 from the user's XBE
+using `src/draw/movie_paths.cpp` and `config/symbols.txt` for the layout.
+
+The full opening, Start and A skips, mission preview and 25 tutorial
+clips matched 19,581 ticks from the previous portable build. Compared
+state, PCM, decoded picture digests, texture selection and movie vertices.
+The tutorial advances once more after closing. It must leave the visible
+frame at -1 even if the decoder had produced frames before the close.
+
 ## Return from Darkness archives and texture groups (2026-12-18)
 
 The packed stream decoder in `tenchu-assets/src/darkness/archive/packed.rs`

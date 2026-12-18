@@ -210,7 +210,7 @@ impl<S: ReadAt> Game<S> {
     /// For an explicit title launch, let the source movie controller
     /// observe end of stream and finish the normal startup sequence.
     pub fn advance_to_title(&mut self) -> Result<()> {
-        self.host.skip_movies = true;
+        self.host.playback.skip = true;
         let result = (|| {
             for _ in 0..1800 {
                 if self.state.mode == 1 && self.state.title_phase == 1 {
@@ -220,7 +220,7 @@ impl<S: ReadAt> Game<S> {
             }
             Err("RFD did not enter the title screen".into())
         })();
-        self.host.skip_movies = false;
+        self.host.playback.skip = false;
         result
     }
 
@@ -285,7 +285,7 @@ impl<S: ReadAt> Game<S> {
             .runtime
             .run(&mut self.host, Some(&input))
             .inspect_err(|_| self.failed = true)?;
-        self.host.movies.mix(&mut self.host.audio.output);
+        self.host.playback.mix(&mut self.host.audio.output);
         Ok(())
     }
 }

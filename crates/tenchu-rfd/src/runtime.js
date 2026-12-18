@@ -3,7 +3,7 @@ export async function instantiate(bytes) {
     const env = {
         request: (...args) => ctx.callback(...args),
         sinf: Math.sin, cosf: Math.cos, atanf: Math.atan, acosf: Math.acos,
-        atan2f: Math.atan2, log10f: Math.log10,
+        atan2f: Math.atan2,
     };
     const { instance } = await WebAssembly.instantiate(bytes, { env });
     ctx.game = instance.exports;

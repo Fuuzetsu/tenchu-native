@@ -4,6 +4,7 @@ mod effect;
 mod effects;
 mod listener;
 mod playlist;
+pub(crate) use playlist::setting as volume_setting;
 mod stream;
 use crate::{
     files::Files,

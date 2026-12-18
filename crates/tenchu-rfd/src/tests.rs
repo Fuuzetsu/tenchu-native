@@ -534,6 +534,12 @@ fn tutorial_lessons_and_training() -> Result<()> {
         std::env::var_os("TENCHU_RFD_FRAMES").map(|path| Capture::new(path.into(), false));
     for i in 0..3000 {
         let s = *game.state();
+        if waiting && s.tutorial_clip == 0 {
+            assert_eq!(
+                s.movie_frame, -1,
+                "the closed clip must leave the draw queue"
+            );
+        }
         let buttons = if s.mode == 3 && s.stage == 28 && s.mission_time > 100 {
             #[cfg(feature = "gpu")]
             if let Some(c) = capture.as_mut() {
@@ -568,7 +574,7 @@ fn tutorial_lessons_and_training() -> Result<()> {
                 0
             }
         } else if s.tutorial_clip != 0 {
-            if s.tutorial_phase == 2 && game.host.movie_frame >= 12 && !waiting {
+            if s.tutorial_phase == 2 && game.host.playback.frames >= 12 && !waiting {
                 assert_eq!(seen[s.tutorial_category as usize], s.tutorial_lesson);
                 #[cfg(feature = "gpu")]
                 if let Some(c) = capture.as_mut() {

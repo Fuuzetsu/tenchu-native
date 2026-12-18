@@ -26,6 +26,7 @@ pub struct Files<S> {
     pub rooms: Vec<darkness::lighting::rooms::Room>,
     pub lights: Vec<darkness::lighting::Stage>,
     music: Vec<String>,
+    pub movie_names: Vec<[u8; 64]>,
     pub sounds: darkness::sounds::Catalog,
     pub places: darkness::sounds::places::Locations,
     pub patches: darkness::lighting::Patches,
@@ -90,6 +91,7 @@ impl<S: ReadAt> Files<S> {
             lights: darkness::lighting::Stage::all(&exe)?,
             sounds: darkness::sounds::Catalog::read(&exe)?,
             places: darkness::sounds::places::Locations::read(&exe)?,
+            movie_names: darkness::movies::paths(&exe)?,
             music: darkness::music::names(&exe)?
                 .into_iter()
                 .map(|name| format!("z:\\BGM\\{name}"))
@@ -175,7 +177,7 @@ impl<S: ReadAt> Files<S> {
         }
     }
 
-    fn read_into(
+    pub(crate) fn read_into(
         &mut self,
         ram: &mut Memory<'_>,
         name: &str,

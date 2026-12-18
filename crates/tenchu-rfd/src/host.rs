@@ -1,9 +1,4 @@
-use crate::{
-    Movies,
-    audio::Audio,
-    files::{self, Files},
-    graphics::Graphics,
-};
+use crate::{Movies, audio::Audio, files::Files, graphics::Graphics};
 use std::borrow::Cow;
 use tenchu_assets::{ReadAt, Result, disc::Disc};
 
@@ -126,9 +121,7 @@ pub struct Host<S> {
     pub graphics: Graphics,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
-    pub movies: Box<dyn Movies>,
-    pub movie_frame: u32,
-    pub skip_movies: bool,
+    pub playback: crate::movie::Controller,
     pub motors: [[u16; 2]; 4],
     pub tools: crate::tools::Tools,
     pub exit: bool,
@@ -158,9 +151,7 @@ impl<S: ReadAt> Host<S> {
             graphics: Graphics::default(),
             audio: Audio::default(),
             ambience: Default::default(),
-            movies,
-            movie_frame: 0,
-            skip_movies: false,
+            playback: crate::movie::Controller::new(movies),
             motors: Default::default(),
             tools: Default::default(),
             exit: false,
@@ -247,7 +238,7 @@ impl<S: ReadAt> Host<S> {
             op::Tweaks..=op::Intersection => return self.tools.request(ram, op, args),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::NewGame..=op::UpdateTransfer => return self.save.request(ram, op, args),
-            op::FileSize..=op::UpdateFileRead => {
+            op::Read..=op::UpdateFileRead => {
                 return self
                     .files
                     .request(ram, &mut self.pool, &mut self.tasks, op, args);
@@ -263,38 +254,16 @@ impl<S: ReadAt> Host<S> {
                     .ok_or("Invalid RFD motor index")? = [b as u16, c as u16]
             }
             op::Exit => self.exit = true,
-            op::MovieOpen => {
-                let name = files::path(&ram.string(a)?)?;
-                let data = self.files.movie(&name)?;
-                let header: [u32; 9] =
-                    bytemuck::try_pod_read_unaligned(data.get(..36).ok_or("Short XMV header")?)
-                        .map_err(|e| e.to_string())?;
-                if header[3] != u32::from_le_bytes(*b"xobX")
-                    || header[4] != 4
-                    || !(1..=1024).contains(&header[5])
-                    || !(1..=512).contains(&header[6])
-                {
-                    return Err(format!("Invalid XMV header in {name}"));
-                }
-                if !self.skip_movies {
-                    self.movies.open(&name, data, b & 2 != 0)?;
-                }
-                self.movie_frame = 0;
-                let info = [header[5], header[6], 30, header[8] & 0xffff];
-                ram.write(c, bytemuck::bytes_of(&info))?;
+            op::MoviePaths..=op::MovieClose => {
+                return self.playback.request(
+                    &mut self.files,
+                    &mut self.pool,
+                    &mut self.graphics,
+                    ram,
+                    op,
+                    args,
+                );
             }
-            op::MovieFrame => {
-                if !self.skip_movies
-                    && let Some(frame) = self.movies.frame(self.movie_frame)?
-                {
-                    self.graphics.movie(a, frame)?;
-                    self.movie_frame += 1;
-                    return Ok(1);
-                }
-                return Ok(2);
-            }
-            op::MovieLevels => self.movies.levels([a as i32, b as i32]),
-            op::MovieClose => self.movies.close(),
             op::StartAmbient => {
                 self.ambience = crate::audio::ambient::Ambience::start(
                     &self.files.places,

@@ -8,8 +8,6 @@ int randomBelow(int limit) { return (int)request(HostRandomBelow, limit); }
 
 unsigned floatBits(float value) { return __builtin_bit_cast(unsigned, value); }
 float fabs(float value) { return __builtin_fabsf(value); }
-extern "C" float log10f(float);
-float log10(float value) { return log10f(value); }
 
 extern "C" {
 float sqrtf(float value) { return __builtin_sqrtf(value); }

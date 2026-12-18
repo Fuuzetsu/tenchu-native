@@ -3,5 +3,4 @@ cosf
 atan2f
 atanf
 acosf
-log10f
 request

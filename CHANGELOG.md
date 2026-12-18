@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's F1 collision tools show nearby ground, steep edges and object
+  surfaces. Overlay the scene, see through walls with X-ray or isolate
+  collision geometry. Photo mode hides these guides.
+
 - RFD supports named campaigns in F1. Create, duplicate, rename or
   switch saves and see cleared missions and Grand Master ranks for each
   hero. Your existing save stays in Campaign 1.

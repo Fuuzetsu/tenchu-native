@@ -80,7 +80,7 @@ impl Drawing {
         screen: &wgpu::Texture,
         size: [u32; 2],
         settings: &Settings,
-        photo_mode: bool,
+        debug: &Debug,
         camera: Option<glam::Mat4>,
     ) -> Result<()> {
         let rect = viewport(size);
@@ -95,7 +95,20 @@ impl Drawing {
         let effective = settings.rendering();
         let g = &effective.graphics;
         let post = g.post.enabled && matches!(game.state().mode, 3 | 5);
+        use tenchu_rfd::gpu::CollisionView;
+        let collision = if debug.photo_mode {
+            CollisionView::Hidden
+        } else if debug.collision_only {
+            CollisionView::Only
+        } else if !debug.collision {
+            CollisionView::Hidden
+        } else if debug.xray {
+            CollisionView::Xray
+        } else {
+            CollisionView::Overlay
+        };
         let options = tenchu_rfd::gpu::Options {
+            collision,
             camera,
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),
@@ -110,7 +123,7 @@ impl Drawing {
             },
             textures: g.textures,
             shading: g.shading,
-            hide_hud: (photo_mode || !settings.show_hud)
+            hide_hud: (debug.photo_mode || debug.collision_only || !settings.show_hud)
                 && game.state().mode == 3
                 && game.state().flags & (1 << 31) == 0,
             hide_cinematic_bars: g.hide_cinematic_bars,
@@ -166,7 +179,7 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     let original = Settings::default();
     for _ in 0..60 {
         game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
-        gpu.draw(&game, &image, size, &original, false, None)?;
+        gpu.draw(&game, &image, size, &original, &Debug::default(), None)?;
     }
     crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
 }
@@ -279,7 +292,7 @@ impl View {
             &frame.texture,
             size,
             &session.settings,
-            session.debug.photo_mode,
+            &session.debug,
             session.camera_matrix(),
         )?;
         time.draw.submit += ms(start);
@@ -329,7 +342,7 @@ impl View {
                 image,
                 size,
                 &session.settings,
-                session.debug.photo_mode,
+                &session.debug,
                 session.camera_matrix(),
             )?;
             paint(&mut encoder, image);
@@ -391,8 +404,8 @@ mod tests {
             if game.state().total != 2880 {
                 return Ok(());
             }
-            let mut draw = |name: &str, settings: &Settings, photo| -> Result<Vec<u8>> {
-                gpu.draw(game, &image, size, settings, photo, None)?;
+            let mut draw = |name: &str, settings: &Settings, debug: &Debug| -> Result<Vec<u8>> {
+                gpu.draw(game, &image, size, settings, debug, None)?;
                 if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                     let file = PathBuf::from(dir).join(format!("rfd-ayame-{name}.png"));
                     crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
@@ -400,26 +413,43 @@ mod tests {
                 crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
             };
             let mut settings = Settings::default();
-            let baseline = draw("pc-original", &settings, false)?;
-            let photo = draw("pc-photo", &settings, true)?;
+            let mut debug = Debug::default();
+            let baseline = draw("pc-original", &settings, &debug)?;
+            debug.photo_mode = true;
+            let photo = draw("pc-photo", &settings, &debug)?;
+            debug.photo_mode = false;
             assert!(baseline != photo);
             settings.show_hud = false;
-            assert!(draw("pc-nohud", &settings, false)? == photo);
+            assert!(draw("pc-nohud", &settings, &debug)? == photo);
             settings.show_hud = true;
             settings.set_visual_preset(MODERN_HIGH);
-            let high = draw("pc-high", &settings, false)?;
+            let high = draw("pc-high", &settings, &debug)?;
             assert!(baseline != high);
             settings.set_visual_preset(MODERN_ULTRA);
-            let ultra = draw("pc-ultra", &settings, false)?;
+            let ultra = draw("pc-ultra", &settings, &debug)?;
             assert!(ultra != baseline);
+            debug.collision = true;
+            let overlay = draw("pc-collision", &settings, &debug)?;
+            debug.xray = true;
+            let xray = draw("pc-xray", &settings, &debug)?;
+            debug.collision_only = true;
+            let only = draw("pc-only", &settings, &debug)?;
+            assert!(ultra != overlay && overlay != xray && xray != only);
+            debug.photo_mode = true;
+            let clean = draw("pc-clean", &settings, &debug)?;
+            debug.collision_only = false;
+            debug.collision = false;
+            assert!(draw("pc-clean2", &settings, &debug)? == clean);
+            debug.photo_mode = false;
+            assert!(draw("pc-restored", &settings, &debug)? == ultra);
             settings.graphics.post.saturation = 0;
-            let mono = draw("pc-mono", &settings, false)?;
+            let mono = draw("pc-mono", &settings, &debug)?;
             assert!(mono != ultra);
             settings.graphics.post.occlusion = 0;
             settings.graphics.samples = 1;
-            draw("pc-single", &settings, false)?;
+            draw("pc-single", &settings, &debug)?;
             settings.retro = true;
-            assert!(draw("pc-f8", &settings, false)? == baseline);
+            assert!(draw("pc-f8", &settings, &debug)? == baseline);
             captured = true;
             Ok(())
         })?;

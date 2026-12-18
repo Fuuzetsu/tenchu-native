@@ -138,7 +138,8 @@ pub(super) fn change(
     use Item::*;
     match item {
         Actor | Target(_) | SnapFloor | InspectActor | FreeCamera | FlightSpeed | Fov
-        | FollowActor | Hitboxes | Labels | Sight | SightStance | Patrols | Trail => {
+        | FollowActor | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
+        | SightStance | Patrols | Trail => {
             return match delta {
                 Some(step) => debug.change_tool(game, item, step),
                 None => debug.reset_tool(game, item),

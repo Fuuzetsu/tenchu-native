@@ -24,6 +24,10 @@ pub(super) fn limits([a, b, c, d]: [Vec3; 4]) -> (f32, f32) {
     )
 }
 
+fn split_bc([a, b, c, d]: [Vec3; 4]) -> bool {
+    (b.y > a.y && c.y > a.y) || (b.y > d.y && c.y > d.y)
+}
+
 impl Segment {
     fn faces(&self, corners: [Vec3; 4], output: &mut Line) -> bool {
         let [a, b, c, d] = corners;
@@ -31,7 +35,7 @@ impl Segment {
         let right = b.x + STEP;
         let front = c.z - STEP;
         let back = a.z + STEP;
-        let bc = !self.diagonal || (b.y > a.y && c.y > a.y) || (b.y > d.y && c.y > d.y);
+        let bc = !self.diagonal || split_bc(corners);
         let ([a, b, c, d], side) = if bc {
             (corners, Vec3::new(-1.0, 0.0, 1.0))
         } else {
@@ -69,6 +73,48 @@ impl Segment {
 }
 
 impl Terrain {
+    #[cfg(feature = "gpu")]
+    pub(crate) fn surfaces(&self, focus: Vec3, mut draw: impl FnMut([Vec3; 3], bool)) {
+        // Use the active floor at this altitude, including map seams. Only
+        // expand the part of each height grid near the inspection camera.
+        for map in self.maps.iter().flatten() {
+            let [cx, cz] = indices(map, focus);
+            let [width, depth] = map.dimensions;
+            let step = map.cell_size;
+            let reach = (3000. / step).ceil() as i32;
+            for z in
+                cz.saturating_sub(reach).max(0)..=cz.saturating_add(reach).min(depth as i32 - 1)
+            {
+                for x in
+                    cx.saturating_sub(reach).max(0)..=cx.saturating_add(reach).min(width as i32 - 1)
+                {
+                    let center = Vec3::new(
+                        map.origin[0] + (x as f32 + 0.5) * step,
+                        focus.y,
+                        map.origin[1] - (z as f32 + 0.5) * step,
+                    );
+                    if !self.map(center).is_some_and(|m| std::ptr::eq(m, map)) {
+                        continue;
+                    }
+                    let corners = Cell::new(map, center, [x, z]).unwrap().corners();
+                    let (low, high) = limits(corners);
+                    if low == 1.0 && high == 1.0 {
+                        continue;
+                    }
+                    let steep = high - low > (super::contact::SLOPE * step).max(60.);
+                    let [a, b, c, d] = corners;
+                    if split_bc(corners) {
+                        draw([a, b, c], steep);
+                        draw([c, b, d], steep);
+                    } else {
+                        draw([b, d, a], steep);
+                        draw([a, d, c], steep);
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn line(&self, start: Vec3, end: Vec3, diagonal: bool) -> Line {
         let direction = normalize(end - start);
         let segment = Segment {

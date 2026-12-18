@@ -15,6 +15,15 @@ impl Runtime {
                     "Show horizontal sight cones using guard range, target stance, light and alert multipliers. Walls and vertical angles still affect actual detection."
                 }
                 Item::Patrols => "Show guards' current route destinations and home points.",
+                Item::Collision => {
+                    "Show nearby ground in teal and steep edges in orange. Object floors are blue, walls are gold and ceilings are purple. Each player sees their current floor."
+                }
+                Item::CollisionOnly => {
+                    "Hide the scene to inspect solid ground and object faces. Photo mode restores the scene."
+                }
+                Item::Xray => {
+                    "Draw the stage collision overlay through walls. Actor guides already show through scenery."
+                }
                 Item::Hitboxes => {
                     "Show the collision cylinders of players and active mission actors, including those behind walls."
                 }
@@ -210,9 +219,8 @@ impl Runtime {
                 | FlightSpeed | Fov | FocusActor | FocusPlayer | FollowActor | Overhead
                 | SaveCamera | RestoreCamera | FollowDistance | RecenterOrbit
                 | MouseSensitivity | StickSensitivity | StickDeadzone | InvertCameraY
-                | CameraPosition | Hitboxes | Labels | Sight | SightStance | Patrols | Trail => {
-                    None
-                }
+                | CameraPosition | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
+                | SightStance | Patrols | Trail => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

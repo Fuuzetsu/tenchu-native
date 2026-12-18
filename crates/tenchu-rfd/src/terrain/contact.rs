@@ -1,6 +1,6 @@
 use super::{Cell, Vec3, grid::limits, normalize, project_height};
 
-const SLOPE: f32 = 1.72;
+pub(super) const SLOPE: f32 = 1.72;
 
 impl Cell<'_> {
     pub(super) fn contact(&self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>) {

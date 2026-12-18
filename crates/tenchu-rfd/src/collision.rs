@@ -88,6 +88,19 @@ struct Hit<'a> {
     offset: u32,
 }
 
+#[cfg(feature = "gpu")]
+impl Stage {
+    pub(crate) fn surfaces(&self, mut draw: impl FnMut([Vec3; 3], Vec3)) {
+        for group in self.scene.groups.iter().filter(|g| !g.disabled) {
+            for t in &group.triangles {
+                if t.flags() != 0 {
+                    draw([xyz(t.a), xyz(t.b), xyz(t.c)], t.face_normal());
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

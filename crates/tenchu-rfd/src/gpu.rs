@@ -5,11 +5,12 @@ mod mips;
 mod options;
 mod pipeline;
 mod resources;
+mod surfaces;
 
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
 use display::Display;
-pub use options::{Options, sample_counts};
+pub use options::{CollisionView, Options, sample_counts};
 use pipeline::Key;
 use resources::{Buffers, Depth, Image};
 use std::collections::{HashMap, hash_map::Entry};
@@ -45,11 +46,15 @@ impl View {
 
 impl crate::Frame {
     pub fn primary_view(&self) -> Option<View> {
+        self.world_view(0)
+    }
+
+    fn world_view(&self, left: u32) -> Option<View> {
         self.commands.iter().find_map(|cmd| {
             let Command::Draw(d) = cmd else { return None };
             let state = &d.device;
             if state.target != 0
-                || state.viewport[0] != 0
+                || state.viewport[0] != left
                 || state.render[143] == 0
                 || matches!(state.shader, 0x44 | 0x144)
             {
@@ -101,6 +106,7 @@ pub struct Renderer {
     filtered: Option<Image>,
     options: Options,
     shadows: Shadows,
+    surfaces: Option<surfaces::Drawing>,
 }
 
 // model/frame.cpp draws the previous stencil before clearing it for
@@ -155,6 +161,7 @@ impl Renderer {
             filtered: None,
             options: Options::default(),
             shadows: Shadows::default(),
+            surfaces: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
@@ -351,6 +358,10 @@ impl Renderer {
             } else {
                 None
             };
+            // Switching MSAA on a paused tick can leave the previous
+            // stencil incompatible. The fresh target has no shadow.
+            // Repainting it must not read this tick's own volumes.
+            let skip_shade = shade && depth.is_none();
             let depth = depth
                 .or(target.depth.as_ref())
                 .ok_or("RFD missing depth surface")?;
@@ -375,7 +386,8 @@ impl Renderer {
                 }
                 let record = records.next().unwrap();
                 remaining = &remaining[1..];
-                if record.indices.is_empty()
+                if skip_shade
+                    || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
                     || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
                 {
@@ -471,7 +483,20 @@ impl Renderer {
                     image.begin_tick(device, encoder, game.state().total);
                 }
             }
-            self.scene(encoder, &commands[..end], None)?;
+            if self.options.collision != CollisionView::Hidden
+                && game.state().playing()
+                && let Some(view) = game.frame().primary_view()
+            {
+                let split = world_end(commands);
+                self.scene(encoder, &commands[..split], None)?;
+                self.draw_surfaces(device, queue, encoder, game, view);
+                if split < end {
+                    self.scene(encoder, &commands[split..end], Some(&self.images[&0]))?;
+                }
+            } else {
+                self.scene(encoder, &commands[..end], None)?;
+                self.surfaces = None;
+            }
             self.drawn = Some(index);
         }
         let Some(camera) = camera else {

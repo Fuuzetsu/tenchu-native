@@ -205,6 +205,27 @@ impl Capture {
             ..Options::default()
         };
         for (name, options) in [
+            (
+                "collision",
+                Options {
+                    collision: crate::gpu::CollisionView::Overlay,
+                    ..Options::default()
+                },
+            ),
+            (
+                "xray",
+                Options {
+                    collision: crate::gpu::CollisionView::Xray,
+                    ..Options::default()
+                },
+            ),
+            (
+                "terrain",
+                Options {
+                    collision: crate::gpu::CollisionView::Only,
+                    ..modern
+                },
+            ),
             ("filtered", modern),
             (
                 "cubic",
@@ -467,7 +488,27 @@ fn split_screen(coop: bool) -> Result<()> {
     if let Some(path) = std::env::var_os("TENCHU_RFD_FRAMES") {
         let mut c = Capture::new(path.into(), false);
         c.render(&game)?;
-        c.capture(if coop { "coop" } else { "versus" });
+        let name = if coop { "coop" } else { "versus" };
+        let original = c.capture(name);
+        c.renderer.configure(
+            &c.device,
+            [640, 480],
+            crate::gpu::Options {
+                collision: crate::gpu::CollisionView::Overlay,
+                ..Default::default()
+            },
+        );
+        c.render(&game)?;
+        let overlay = c.capture(&format!("{name}-overlay"));
+        for start in [0, 320 * 4] {
+            assert!(
+                original
+                    .chunks_exact(640 * 4)
+                    .zip(overlay.chunks_exact(640 * 4))
+                    .any(|(a, b)| a[start..start + 320 * 4] != b[start..start + 320 * 4]),
+                "{name}, column {start}"
+            );
+        }
     }
     Ok(())
 }

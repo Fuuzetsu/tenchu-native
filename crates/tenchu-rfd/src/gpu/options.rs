@@ -1,10 +1,20 @@
 use super::{COLOR, DEPTH};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CollisionView {
+    #[default]
+    Hidden,
+    Overlay,
+    Xray,
+    Only,
+}
+
 /// Presentation only. Level zero keeps the sampler state submitted by the game.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Options {
     /// Override the primary world view and projection.
     pub camera: Option<glam::Mat4>,
+    pub collision: CollisionView,
     pub samples: u32,
     pub filtering: u16,
     pub magnification: u16,
@@ -23,6 +33,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             camera: None,
+            collision: CollisionView::Hidden,
             samples: 1,
             filtering: 0,
             magnification: 0,

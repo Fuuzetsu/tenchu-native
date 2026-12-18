@@ -70,17 +70,6 @@ impl Terrain {
                 }
                 return Ok(height.to_bits());
             }
-            op::TerrainEdges => {
-                let point = xyz(ram, a)?;
-                if let Some((flags, crossing, normal)) = self
-                    .cell(point)
-                    .and_then(|cell| cell.edges(point, f32::from_bits(d), c))
-                {
-                    ram.write(a, bytes_of(&crossing.to_array()))?;
-                    ram.write(b, bytes_of(&normal.to_array()))?;
-                    return Ok(flags);
-                }
-            }
             op::TerrainTriangle | op::TerrainQuad => {
                 let point = xyz(ram, a)?;
                 let Some(cell) = self.cell(point) else {

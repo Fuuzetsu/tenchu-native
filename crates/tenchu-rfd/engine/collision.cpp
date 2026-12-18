@@ -6,6 +6,8 @@
 #include "actor_terrain.h"
 #include "actor_fall.h"
 #include "item_use.h"
+#include "item_actions.h"
+#include "stage_maps.h"
 #include "ledge.h"
 #include "math_api.h"
 #include "screen.h"
@@ -73,6 +75,13 @@ static int trace(CollisionBody *body, const Vec4 *delta, CollisionResult *hit, u
                          (unsigned)&work->best[0].index);
     if (count) *count = query.count;
     return result;
+}
+
+int moveWorldItem(WorldItem *item, const Vec4 *delta, Vec4 *out, Vec4 *normal, float offset, short *) {
+    struct { const Vec4 *delta; Vec4 *out, *normal; float offset; } sweep{delta, out, normal, offset};
+    auto *work = (CollisionWork *)spriteBuffer;
+    return request(HostMoveItem, (unsigned)item, (unsigned)&sweep, (unsigned)&work->best[0].index,
+                   __builtin_bit_cast(unsigned, heightMapSpacing));
 }
 
 int traceStageLine(CollisionBody *body, const Vec4 *delta, CollisionResult *hit, unsigned mask, unsigned flags) {

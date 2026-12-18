@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness world item movement (2026-12-19)
+
+Ported f01592ee `src/stage/item_move.cpp`, `item_edge.inl` and the
+floor check from `item_aim.cpp`. Direct stage hits and the ordered list
+of nearby faces have different ceiling responses. The X and Z sweeps
+disagree on how to classify a corner. The 16-bit flag operation leaves
+the two high special-surface bits alone. A floor contact clears the
+special wall bit at the end of the step.
+
 ## Return from Darkness player revival (2026-12-19)
 
 Ported the remaining action phases from f01592ee

@@ -7,6 +7,7 @@ use tenchu_assets::Result;
 
 pub(crate) mod bridge;
 pub(crate) mod grapple;
+pub(crate) mod motion;
 pub(crate) mod rewards;
 mod room;
 mod stock;

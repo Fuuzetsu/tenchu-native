@@ -1,4 +1,4 @@
-use super::{Cell, Vec3, grid::limits, normalize, project_height};
+use super::{Cell, Terrain, Vec3, grid::limits, normalize, project_height};
 
 pub(super) const SLOPE: f32 = 1.72;
 
@@ -81,5 +81,21 @@ impl Cell<'_> {
             }
         }
         (result != 0).then(|| (result, crossing, normalize(direction)))
+    }
+}
+
+impl Terrain {
+    pub(crate) fn item_edges(&self, point: Vec3, spacing: f32) -> Option<(u32, Vec3, Vec3)> {
+        self.cell(point)?.edges(point, spacing, 3)
+    }
+
+    pub(crate) fn item_floor(&self, point: Vec3, spacing: f32) -> Option<f32> {
+        let cell = self.cell(point)?;
+        let (lo, hi) = limits(cell.corners());
+        if lo > point.y || (lo - hi) / spacing < -SLOPE {
+            return None;
+        }
+        let y = cell.height(false).0;
+        (point.y >= y).then_some(y)
     }
 }

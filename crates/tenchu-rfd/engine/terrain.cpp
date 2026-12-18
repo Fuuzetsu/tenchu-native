@@ -83,12 +83,6 @@ float terrainContactHeight(const Vec4 *point, Vec4 *normal, int *steep, unsigned
     return __builtin_bit_cast(float, request(HostTerrainContact, (unsigned)point, (unsigned)normal,
                                              (unsigned)data, __builtin_bit_cast(unsigned, heightMapSpacing)));
 }
-int terrainEdges(const Vec4 *point, Vec4 *crossing, Vec4 *normal, int axes) {
-    *crossing = *point;
-    return request(HostTerrainEdges, (unsigned)crossing, (unsigned)normal, axes,
-                   __builtin_bit_cast(unsigned, heightMapSpacing));
-}
-
 unsigned char loadedAreas[8];
 unsigned activeAreaMask;
 

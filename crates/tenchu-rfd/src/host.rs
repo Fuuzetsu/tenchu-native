@@ -744,6 +744,9 @@ impl<S: ReadAt> Host<S> {
             op::LooseGrapple..=op::TightGrapple => {
                 crate::items::grapple::draw(ram, op, args)?;
             }
+            op::MoveItem => {
+                return crate::items::motion::request(ram, &mut self.collision, &self.terrain, args);
+            }
             op::ActorDamageCategory => {
                 return Ok(crate::actors::actor_damage_category(a as i16).into());
             }

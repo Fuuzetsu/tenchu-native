@@ -278,6 +278,16 @@ mod tests {
     }
 
     #[test]
+    fn item_support_checks_the_fourth_corner_before_projecting_three() {
+        let point = Vec3::new(75., 0., -75.);
+        let at_limit = terrain([0., 0., 0., -86.]);
+        let above_limit = terrain([0., 0., 0., -86.01]);
+        assert_eq!(at_limit.item_floor(point, 50.), Some(0.));
+        assert_eq!(at_limit.item_floor(point - Vec3::Y, 50.), None);
+        assert_eq!(above_limit.item_floor(point, 50.), None);
+    }
+
+    #[test]
     fn shoulders_and_feet_disagree_at_exact_ground_height() {
         let terrain = terrain([10.; 4]);
         let p = Vec3::new(75., 10., -75.);

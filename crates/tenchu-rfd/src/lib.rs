@@ -126,6 +126,12 @@ pub struct State {
     pub tutorial_clip: i32,
 }
 
+impl State {
+    pub fn playing(&self) -> bool {
+        self.mode == 3 && self.phase == 5 && self.players[0].maximum > 0.
+    }
+}
+
 /// The host supplies the movie decoder. Each result is a full RGBA picture
 /// at the indicated time, or None at the end of the stream.
 pub trait Movies {

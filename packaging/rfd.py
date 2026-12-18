@@ -46,6 +46,8 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
 struct Actor;
+struct Loadout;
+bool nativeKeepItem(Loadout *, int);
 bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
 bool nativeUndetected();
@@ -56,7 +58,7 @@ void nativeForgetPlayer(Actor *);
 
 
 def instrument(name, *changes):
-    source = Path(f"src/stage/{name}.cpp")
+    source = Path(f"src/{name}.cpp")
     text = source.read_text()
     for before, after in changes:
         assert text.count(before) == 1, (name, before)
@@ -65,26 +67,31 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
-instrument("damage_credit", (
+instrument("items/carried",
+           ("if (!(itemDefaults[item].flags & Reusable)) {",
+            "if (!(itemDefaults[item].flags & Reusable) && !nativeKeepItem(bag, item)) {"),
+           ("void restoreItem(int code, Loadout *bag)\n{",
+            "void restoreItem(int code, Loadout *bag)\n{\n    if (nativeKeepItem(bag, code - ItemCodeBase)) return;"))
+instrument("stage/damage_credit", (
     "actor->health -= (randomUnit() * 0.3f + 0.7f) * damage;",
     """float loss = (randomUnit() * 0.3f + 0.7f) * damage;
         if (!nativeInvulnerable(actor))
             actor->health -= loss;"""))
-instrument("damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nativeArmor(actor))"))
-instrument("enemy_area",
+instrument("stage/damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nativeArmor(actor))"))
+instrument("stage/enemy_area",
            ("if (actor->enemyMode)", "if (actor->enemyMode || (includeAlert && nativeActiveEnemies()))"),
            ("if (!active) {", "if (nativeActiveEnemies()) active = 1;\n    if (!active) {"))
-instrument("enemy_sight",
+instrument("stage/enemy_sight",
            ("if (screenFadeAlpha == 128)", "if (screenFadeAlpha == 128 || nativeUndetected())"),
            ("s.range = actor->type->sightRange;", "s.range = nativeSight(actor->type->sightRange);"))
-instrument("enemy_target", ("actor->targetDistance <= actor->type->sightRange",
+instrument("stage/enemy_target", ("actor->targetDistance <= actor->type->sightRange",
                             "actor->targetDistance <= nativeSight(actor->type->sightRange)"))
-instrument("enemy_run",
+instrument("stage/enemy_run",
            ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
     rememberEnemyTarget(actor);"""),
            ("if (!change && !inEffectAction(actor) && !(change & 8))",
             "if (!change && !inEffectAction(actor) && !(change & 8) && !nativeUndetected())"))
-instrument("enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
+instrument("stage/enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
     actor->alertState = level;"""))
 
 # The WABT build uses one instance per game. No Xbox threads, graphics

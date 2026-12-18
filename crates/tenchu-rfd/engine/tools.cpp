@@ -3,14 +3,21 @@
 #include "enemy.h"
 #include "native_tools.h"
 
+bool missionLoaded();
+
 struct Tweaks {
     int invulnerable, armor, undetected, activeEnemies;
-    unsigned sight;
+    unsigned sight, fixed[2];
 };
-static Tweaks tweaks = {0, -1, 0, 0, 100};
+static Tweaks tweaks = {0, -1, 0, 0, 100, {}};
 
 void readTweaks() {
     request(HostTweaks, (unsigned)&tweaks, sizeof(tweaks));
+}
+
+bool nativeKeepItem(Loadout *bag, int item) {
+    return item >= 0 && item < 60 && (tweaks.fixed[item / 32] & (1u << (item % 32))) &&
+        missionLoaded() && mission->player && bag == &mission->player->bag;
 }
 
 bool nativeInvulnerable(Actor *actor) {

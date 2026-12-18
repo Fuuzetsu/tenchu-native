@@ -25,6 +25,7 @@ use winit::{
 };
 
 mod menu;
+mod practice;
 mod view;
 pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
@@ -86,6 +87,7 @@ struct Session {
     store: Store,
     performance: Performance,
     debug: Debug,
+    practice: practice::Practice,
     panel: Menu,
     presets: Manager,
     message: Option<(String, Instant)>,
@@ -104,6 +106,9 @@ impl Session {
             eprintln!("Settings unavailable, using defaults. {e}");
             Settings::default()
         });
+        let mut practice = practice::Practice::default();
+        let mut debug = Debug::default();
+        practice.reset(&mut game, &settings, &mut debug);
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
@@ -132,7 +137,8 @@ impl Session {
             controls,
             audio,
             presets,
-            debug: Debug::default(),
+            debug,
+            practice,
             panel: Menu::default(),
             performance: Default::default(),
             message: None,
@@ -148,6 +154,8 @@ impl Session {
             Box::<tenchu_rfd::Xmv>::default(),
         )?;
         game.advance_to_title()?;
+        self.practice
+            .reset(&mut game, &self.settings, &mut self.debug);
         self.game = game;
         self.reset_drawing = true;
         self.paused = false;
@@ -316,6 +324,12 @@ impl Session {
                 }
             }
             self.game.tick(pads)?;
+            if let Err(error) = self
+                .practice
+                .sync(&mut self.game, &self.settings, &mut self.debug)
+            {
+                self.notice(error);
+            }
             if self.game.take_save_change() {
                 store(&self.save_path, self.game.save())?;
             }

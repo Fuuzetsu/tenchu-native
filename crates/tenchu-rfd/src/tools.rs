@@ -43,6 +43,7 @@ pub struct Tweaks {
     pub stealth: bool,
     pub keep_active: bool,
     pub sight_percent: u16,
+    pub fixed_items: Option<Loadout>,
 }
 
 impl Default for Tweaks {
@@ -53,6 +54,7 @@ impl Default for Tweaks {
             stealth: false,
             keep_active: false,
             sight_percent: 100,
+            fixed_items: None,
         }
     }
 }
@@ -106,6 +108,7 @@ pub(super) struct Edit {
 pub(super) struct Tools {
     tweaks: Tweaks,
     actors: Vec<Actor>,
+    fixed: [i32; 2],
     pub edit: Option<Edit>,
     error: Option<String>,
 }
@@ -124,6 +127,8 @@ impl Tools {
             i32::from(t.stealth),
             i32::from(t.keep_active),
             i32::from(t.sight_percent.min(400)),
+            self.fixed[0],
+            self.fixed[1],
         ];
         match op {
             op::Tweaks if b as usize == size_of_val(&options) => {
@@ -154,6 +159,15 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn set_tweaks(&mut self, tweaks: Tweaks) {
+        let mut fixed = [0; 2];
+        if let Some(counts) = tweaks.fixed_items {
+            for ((code, _), count) in EQUIPMENT.into_iter().zip(counts) {
+                if count.is_some_and(|n| n > 0) {
+                    fixed[code / 32] |= 1 << (code % 32);
+                }
+            }
+        }
+        self.host.tools.fixed = fixed;
         self.host.tools.tweaks = tweaks;
     }
 

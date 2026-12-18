@@ -950,7 +950,7 @@ pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
                     Item::RememberItems,
                     "Remember item counts",
                     on(s.experiment.remember_items),
-                    "Start each stage and retry with the counts you edit here. T1 and T2 keep separate lists. Turn off to forget both lists and keep your current inventory. Disables input recording and TRIAL records.",
+                    "Start each stage and retry with the counts you edit here. Each game keeps a separate list. Turn off to forget all lists and keep your current inventory. Disables input recording and TRIAL records.",
                 ),
             ];
             if s.experiment.remember_items {

@@ -16,6 +16,24 @@ impl Session {
             return;
         }
         self.panel.notice.clear();
+        if let Edit::Change(item, _) | Edit::Reset(item) = edit {
+            let delta = if let Edit::Change(_, step) = edit {
+                Some(step)
+            } else {
+                None
+            };
+            match self.practice.change(
+                &mut self.game,
+                &mut self.settings,
+                &mut self.debug,
+                item,
+                delta,
+            ) {
+                Ok(true) => return self.save_settings(),
+                Err(e) => return self.notice(e),
+                Ok(false) => {}
+            }
+        }
         match edit {
             Edit::Controls => {
                 self.controls.clear();

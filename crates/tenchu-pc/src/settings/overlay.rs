@@ -380,7 +380,9 @@ fn show_on_screen(
                                             ui.set_min_height(25.0);
                                             let selected = menu.row == index;
                                             let text =
-                                                RichText::new(row.label).color(if selected {
+                                                RichText::new(if runtime == Runtime::Darkness && row.item == Item::GiveItems {
+                                                    "Pack six supplies"
+                                                } else { row.label }).color(if selected {
                                                     Color32::from_rgb(234, 198, 133)
                                                 } else {
                                                     ui.visuals().text_color()
@@ -675,7 +677,10 @@ fn widget(
         }
         return response;
     }
-    if let Some(slider) = item.slider() {
+    if let Some(mut slider) = item.slider() {
+        if runtime == Runtime::Darkness && matches!(item, Item::Inventory(_)) {
+            slider.max = 25;
+        }
         let (min, max, step, scale) = (
             f64::from(slider.min),
             f64::from(slider.max),

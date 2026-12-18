@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The RFD Experiment page lets you edit player one's consumables, pack
+  six supplies, keep counts across missions, and toggle combat protection,
+  armour and guard detection. Enemy activation and sight distance also
+  work in RFD. Each game keeps its own saved item counts.
+
 - RFD's Controls editor shows Xbox button names and connected ports.
   Reserve port 1 for the keyboard to use one gamepad for player two.
   Stick remapping preserves analog input and controller vibration goes to

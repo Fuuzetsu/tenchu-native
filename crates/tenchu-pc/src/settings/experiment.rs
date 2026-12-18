@@ -16,6 +16,7 @@ pub struct Experiment {
     // None leaves the stage's loadout alone. Zero explicitly removes the item.
     gaisen_items: [Option<u8>; 19],
     tenchu2_items: [Option<u8>; 21],
+    darkness_items: [Option<u8>; 30],
 }
 
 #[derive(Default, Deserialize)]
@@ -31,6 +32,7 @@ struct SavedExperiment {
     click_kill: bool,
     gaisen_items: [Option<u8>; 19],
     tenchu2_items: [Option<u8>; 21],
+    darkness_items: [Option<u8>; 30],
 }
 
 impl Default for Experiment {
@@ -61,6 +63,7 @@ impl From<SavedExperiment> for Experiment {
             click_kill: saved.click_kill,
             gaisen_items: saved.gaisen_items,
             tenchu2_items: saved.tenchu2_items,
+            darkness_items: saved.darkness_items.map(|count| count.map(|n| n.min(25))),
         };
         if !remember_items {
             experiment.forget_items();
@@ -74,6 +77,7 @@ impl Experiment {
         self.reduce_item_counts = true;
         self.gaisen_items.fill(None);
         self.tenchu2_items.fill(None);
+        self.darkness_items.fill(None);
     }
 
     pub fn persistent(&self) -> bool {
@@ -89,11 +93,16 @@ impl Experiment {
         (self.remember_items && !self.reduce_item_counts).then_some(self.tenchu2_items)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn darkness_items(&self) -> Option<tenchu_rfd::Loadout> {
+        self.remember_items.then_some(self.darkness_items)
+    }
+
     pub fn capture(&mut self, runtime: Runtime, debug: &mut Debug, item: Item, reset: bool) {
         let saved: &mut [Option<u8>] = match runtime {
             Runtime::Gaisen => &mut self.gaisen_items,
             Runtime::Tenchu2 => &mut self.tenchu2_items,
-            Runtime::Darkness => return,
+            Runtime::Darkness => &mut self.darkness_items,
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {
@@ -189,7 +198,7 @@ impl Experiment {
 }
 
 #[test]
-fn legacy_experiment_settings_keep_armor_and_separate_the_two_item_lists() {
+fn legacy_experiment_settings_keep_armor_and_separate_game_inventories() {
     use crate::debug::InventorySlot;
 
     let mut saved: Experiment = serde_json::from_str(r#"{"remember":true,"armor":true}"#).unwrap();
@@ -202,6 +211,7 @@ fn legacy_experiment_settings_keep_armor_and_separate_the_two_item_lists() {
     for (runtime, name, count) in [
         (Runtime::Gaisen, "Shuriken", 255),
         (Runtime::Tenchu2, "Healing potion", 0),
+        (Runtime::Darkness, "Retrieving hook", 25),
     ] {
         let mut debug = Debug::default();
         debug.inventory.push(InventorySlot { id: 1, name, count });
@@ -212,6 +222,7 @@ fn legacy_experiment_settings_keep_armor_and_separate_the_two_item_lists() {
     assert!(restored.armor);
     assert_eq!(restored.gaisen_items[1], Some(255));
     assert_eq!(restored.tenchu2_items[1], Some(0));
+    assert_eq!(restored.darkness_items[1], Some(25));
 }
 
 #[test]

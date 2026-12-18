@@ -9,13 +9,49 @@ pub enum Runtime {
 
 impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
-        if self == Self::Darkness && item == Item::HideCinematicBars {
-            "Hide the two Xbox letterbox rectangles during in-engine cinematics. Movies, fades, subtitles and camera framing are unchanged."
-        } else if self == Self::Darkness && item == Item::Vsync {
-            "Display pacing only. The Xbox game updates at 60 Hz."
-        } else if self == Self::Darkness && item == Item::Filtering {
-            "Xbox keeps the game's per-material filters. Higher levels override filtering on 3D geometry. Menus and HUD keep their original sampling."
-        } else if self == Self::Tenchu2
+        if self == Self::Darkness {
+            return match item {
+                Item::RememberExperiment => {
+                    "Carry God mode, Never noticed, armour protection and click tools to the next mission. These preferences are shared across games."
+                }
+                Item::RememberItems => {
+                    "Restore edited counts each mission. Each game keeps its own list. Turning this off forgets all three lists and keeps your current bag."
+                }
+                Item::GodMode => {
+                    "Prevent combat damage to both local players. Reactions, item costs and scripted deaths still run."
+                }
+                Item::Armor => {
+                    "Apply Xbox armour protection to incoming attacks. Reset to use the armour equipped at mission start. Leaves your stock and outfit alone."
+                }
+                Item::Stealth => {
+                    "Suppress guard sight and noise alerts. Scripted scenes and direct hits still run."
+                }
+                Item::GiveItems => {
+                    "Pack healing potions, shuriken, caltrops, smoke bombs, poisoned rice and fire arrows for player one. Keep the hook and special mission items."
+                }
+                Item::ClearItems => {
+                    "Remove editable consumables from the first player. Keep the grappling hook, weapons and special mission items."
+                }
+                Item::Inventory(_) => {
+                    "Edit player one's bag. Use zero to remove a stack. The bag fits seven types including the hook and holds up to 25 per stack. Reset forgets this override."
+                }
+                Item::SightDistance => {
+                    "Scale the Xbox enemy sight test. Guard facing, player stance, light and obstructions still apply."
+                }
+                Item::KeepEnemiesActive => {
+                    "Run distant guards' movement and behavior outside the usual area and range limits. Scripted deactivation still applies."
+                }
+                Item::HideCinematicBars => {
+                    "Hide the two Xbox letterbox rectangles during in-engine cinematics. Movies, fades, subtitles and camera framing are unchanged."
+                }
+                Item::Vsync => "Display pacing only. The Xbox game updates at 60 Hz.",
+                Item::Filtering => {
+                    "Xbox keeps the game's per-material filters. Higher levels override filtering on 3D geometry. Menus and HUD keep their original sampling."
+                }
+                _ => fallback,
+            };
+        }
+        if self == Self::Tenchu2
             && item == Item::VibrationAction(tenchu_core::effects::RumbleAction::HeavyLanding)
         {
             "Native T2's landing pulse after an aerial attack. Ordinary jumps and flips do not request vibration."
@@ -142,7 +178,9 @@ impl Runtime {
                 | Exposure | Textures | Shading | Filtering | Magnification | Antialiasing
                 | Hud | HideCinematicBars | FogTint | Haze | Post | Filmic | Bloom
                 | BloomThreshold | Occlusion | OcclusionRadius | Contrast | Saturation
-                | Temperature | Gamma | Vignette | Sharpen => None,
+                | Temperature | Gamma | Vignette | Sharpen | GodMode | Stealth | Armor
+                | SightDistance | KeepEnemiesActive | RememberExperiment | RememberItems
+                | ReduceItemCounts | GiveItems | ClearItems | Inventory(_) => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

@@ -1,69 +1,13 @@
 use super::{Flames, Source, Task, fixed};
 use crate::{
-    effects::View,
+    effects::Frame,
     host::{Memory, op},
     lighting::bank::Bank,
     random::Random,
 };
-use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
+use bytemuck::{bytes_of, cast_slice};
 use glam::Vec3;
 use tenchu_assets::{Result, darkness::lighting::rooms::Room};
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Frame {
-    wind: u32,
-    split: u32,
-    online: u32,
-    capture: [f32; 2],
-    camera: [u32; 2],
-    projection: [u32; 2],
-    words: u32,
-    offsets: u32,
-    length: u32,
-    effects: u32,
-    callbacks: [u32; 3],
-}
-
-impl Frame {
-    fn view(&self, ram: &Memory<'_>, half: usize) -> Result<View> {
-        let mut view = View::new(
-            ram.read(self.camera[half])?,
-            ram.read(self.projection[half])?,
-            self.callbacks,
-        );
-        view.split = self.split != 0;
-        view.online = self.online != 0;
-        view.half = half;
-        view.capture = self.capture;
-        view.count = ram.read(self.effects + 4 * half as u32)?;
-        view.length = ram.read(self.length + 4 * half as u32)?;
-        Ok(view)
-    }
-
-    fn append(&self, ram: &mut Memory<'_>, view: &View) -> Result<()> {
-        if view.offsets.is_empty() {
-            return Ok(());
-        }
-        let half = view.half as u32;
-        ram.write(
-            self.words + 4 * (half * 65536 + view.length),
-            cast_slice(&view.words),
-        )?;
-        ram.write(
-            self.offsets + 4 * (half * 1024 + view.count),
-            cast_slice(&view.offsets),
-        )?;
-        ram.write(
-            self.length + 4 * half,
-            bytes_of(&(view.length + view.words.len() as u32)),
-        )?;
-        ram.write(
-            self.effects + 4 * half,
-            bytes_of(&(view.count + view.offsets.len() as u32)),
-        )
-    }
-}
 
 impl Flames {
     pub(crate) fn request(

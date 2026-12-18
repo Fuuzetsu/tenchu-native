@@ -33,6 +33,7 @@ mod movie;
 mod pool;
 mod random;
 mod results;
+mod river;
 mod tasks;
 mod terrain;
 mod tools;

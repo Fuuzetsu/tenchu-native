@@ -111,6 +111,7 @@ pub struct Host<S> {
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
+    rivers: crate::river::Rivers,
     pub flames: crate::flames::Flames,
     air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
@@ -141,6 +142,7 @@ impl<S: ReadAt> Host<S> {
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
+            rivers: Default::default(),
             flames: Default::default(),
             air: Default::default(),
             lamps: Default::default(),
@@ -171,6 +173,11 @@ impl<S: ReadAt> Host<S> {
                     .request(&self.files.patches, &self.terrain, ram, op, args);
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
+            op::StartRiver | op::River => {
+                return self
+                    .rivers
+                    .request(ram, &mut self.pool, &mut self.tasks, op, args);
+            }
             op::StartFlames..=op::Flames => {
                 return self.flames.request(
                     ram,

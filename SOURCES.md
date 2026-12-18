@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness prologue water (2026-12-18)
+
+`tenchu-rfd/src/river.rs` and `river/bridge.rs` follow f01592ee
+`src/stage/river_grid.cpp`, `river_draw.cpp`, `river_layer.inl`,
+`river_scroll.inl`, `stage26_river.cpp`, `river_task.h` and
+`include/stage26_river.h`. The first layer's uninitialized depth is
+zero in the portable build. The second uses the last corner transformed,
+even if clipped. The river keeps advancing when a scene suppresses its
+submissions. Both split-screen passes use the first camera and queue.
+The adapter in `engine/river.cpp` still starts the smoke, splash and
+lens flare tasks.
+
+All four meshes and 65,536 scroll and intensity steps matched the supplied
+code. Compared the original portable build at db21a960 with the Rust port
+over 4,376 prologue ticks, including the opening scene, pause and movement.
+All 2,930 river packets matched, including 76,920 quads, transforms, draw
+order and depth keys.
+
 ## Return from Darkness movie playback (2026-12-18)
 
 `tenchu-rfd/src/movie/controller.rs` follows f01592ee

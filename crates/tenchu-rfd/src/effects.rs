@@ -1,4 +1,7 @@
 //! World-space cards for the shared, depth-sorted effect queue.
+mod bridge;
+pub(crate) use bridge::Frame;
+
 use crate::{
     math::{Matrix, inverse, transform},
     random::Random,
@@ -51,6 +54,11 @@ impl View {
             capture: [0.; 2],
             online: false,
         }
+    }
+
+    pub(crate) fn test_point(&self, point: [f32; 4]) -> (f32, bool) {
+        let position = transform(&self.camera, point);
+        (position[2], self.reject(position))
     }
 
     fn reject(&self, center: [f32; 4]) -> bool {

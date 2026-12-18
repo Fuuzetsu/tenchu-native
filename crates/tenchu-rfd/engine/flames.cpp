@@ -2,7 +2,7 @@
 #include "host.h"
 #include "body_list.h"
 #include "controller.h"
-#include "effect_render.h"
+#include "effects.h"
 #include "fixed_flames.h"
 #include "flame_effects.h"
 #include "game_state.h"
@@ -89,25 +89,18 @@ STAGE(30)
 
 void nativeDropFlame(FlameTask *task) { request(HostDropFlames, (unsigned)task); }
 
+EffectFrame::EffectFrame()
+    : wind(stageWind ? &stageWind->velocity : nullptr),
+      split((gameFlags & SplitScreen) != 0), online(onlineSessionActive()),
+      width(captureWidth), height(captureHeight),
+      view{&firstViewMatrix, &secondViewMatrix}, projection{&firstProjection, &secondProjection},
+      words(effectWords), offsets(effectOffsets), length(effectWordCount), countByView(effectCount),
+      additive(EFFECT_ADDRESS(drawTextureQuad<BlendOne>)),
+      alpha(EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>)),
+      capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)) {}
+
 static void submit(Task *task, bool update, Vec4 **eyes = nullptr) {
-    struct Frame {
-        Vec4 *wind;
-        unsigned split, online;
-        float width, height;
-        Matrix4 *view[2], *projection[2];
-        EffectWord *words;
-        unsigned *offsets, *length, *countByView;
-        unsigned additive, alpha, capture;
-    } frame = {
-        stageWind ? &stageWind->velocity : 0,
-        (gameFlags & SplitScreen) != 0, (unsigned)onlineSessionActive(),
-        captureWidth, captureHeight,
-        {&firstViewMatrix, &secondViewMatrix}, {&firstProjection, &secondProjection},
-        effectWords, effectOffsets, effectWordCount, effectCount,
-        EFFECT_ADDRESS(drawTextureQuad<BlendOne>),
-        EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>),
-        EFFECT_ADDRESS(drawCaptureQuad)
-    };
+    EffectFrame frame;
     request(HostFlames, (unsigned)task, (unsigned)&frame, update, (unsigned)eyes);
 }
 

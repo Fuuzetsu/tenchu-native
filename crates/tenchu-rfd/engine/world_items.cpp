@@ -123,11 +123,28 @@ static_assert(__builtin_offsetof(WorldItem, lighting.lightScale) == 352);
 NativeItemFactory::NativeItemFactory()
     : values{(unsigned)itemManager, (unsigned)itemDefinitions, (unsigned)emptyTask,
         (unsigned)setupWorldItem, (unsigned)setupRevivalItem, (unsigned)setupPinwheelBlade,
-        (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey} {}
+        (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey,
+        (unsigned)updateCaltropGroup} {}
 
 static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
     NativeItemFactory factory;
     return request(op, (unsigned)&factory, (unsigned)data, code, mode);
+}
+
+static_assert(sizeof(CaltropGroup) == 240 && __builtin_offsetof(CaltropGroup, owner) == 208);
+static_assert(__builtin_offsetof(WorldItem, part) == 724 && __builtin_offsetof(WorldItem, scatterAngle) == 712);
+CaltropGroup *createCaltropGroup(Actor *owner, ModelLighting *model, int mode) {
+    return (CaltropGroup *)spawn(HostCreateCaltrops, owner, (unsigned)model, mode);
+}
+void updateCaltropGroup(void *data) {
+    auto *group = (CaltropGroup *)data;
+    switch (spawn(HostUpdateCaltrops, group, stageSignals & EndStage)) {
+    case 1: registerActor(group); break;
+    case 2:
+        unregisterActor(group);
+        releaseWorldItem((Task *)group);
+        break;
+    }
 }
 
 static_assert(__builtin_offsetof(SpreadGroup, shots) == 192 && __builtin_offsetof(SpreadGroup, count) == 228);

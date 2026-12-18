@@ -33,6 +33,7 @@ pub(crate) struct Factory {
     update: u32,
     draw: u32,
     key: u32,
+    pub(super) caltrops: u32,
 }
 
 impl Factory {

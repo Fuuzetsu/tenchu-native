@@ -604,6 +604,7 @@ excluded = {
     "stage/knockback_motion.cpp",
     "stage/knockback_landing.cpp",
     "stage/ukemi.cpp",
+    "stage/caltrop_group.cpp",
     "stage/get_up_events.cpp",
     "stage/enemy_knockdown.cpp",
     "stage/player_knockdown.cpp",

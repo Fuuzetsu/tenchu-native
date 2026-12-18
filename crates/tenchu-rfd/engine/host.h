@@ -1,7 +1,7 @@
 #pragma once
 
 struct NativeItemFactory {
-    unsigned values[10];
+    unsigned values[11];
     NativeItemFactory();
 };
 

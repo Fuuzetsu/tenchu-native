@@ -8,6 +8,7 @@ use tenchu_assets::Result;
 pub(crate) mod aim;
 pub(crate) mod attachment;
 pub(crate) mod bridge;
+pub(crate) mod caltrops;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
 pub(crate) mod draw;

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness caltrop groups (2026-12-19)
+
+Ported offline creation, staggered release and contact state from
+f01592ee `src/stage/caltrop_group.cpp`. The expected settled count
+includes failed allocations. Once the parts settle they share a cylinder
+with negative height. Removing parts resizes the cylinder without adding
+another entry to the contact roster.
+
 ## Return from Darkness Ukemi recoveries (2026-12-19)
 
 Ported the skill and action checks, normal recovery, roll and reverse

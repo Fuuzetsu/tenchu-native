@@ -1078,6 +1078,15 @@ impl<S: ReadAt> Host<S> {
             op::FlashVisible => return self.flash_visible(ram, args),
             op::FlashAlert => crate::enemy::notice::flash_alert(ram, a)?,
             op::ActionItem => return Ok(crate::items::flight::spread::action(ram, a)?.into()),
+            op::CreateCaltrops | op::UpdateCaltrops => {
+                return crate::items::caltrops::request(
+                    ram,
+                    &mut self.actors,
+                    &mut self.rng,
+                    op,
+                    args,
+                );
+            }
             op::CreateSpread => return crate::items::flight::spread::create(ram, args),
             op::UpdateSpread => crate::items::flight::spread::group(ram, &mut self.rng, args)?,
             op::HookOut | op::HookIn | op::HookWave => {

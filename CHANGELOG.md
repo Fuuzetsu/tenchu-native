@@ -18,7 +18,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   how far it drifts with the current.
   Stain wounded characters and adjust the style, duration and strength
   of extra bleeding. Wounds follow the animated surface. Optional death
-  bursts start with the first cut after a fatal hit.
+  bursts start with the first cut after a fatal hit. After a decapitation,
+  adjust the style, amount and duration of extra bleeding from both ends.
   Stain weapons when the game signals a cut. Adjust coverage and flow
   or limit the coating to metal on weapons with separate blade materials.
   Modern High and Ultra use the Modern styles. F8 restores the Xbox

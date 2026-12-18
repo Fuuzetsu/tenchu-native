@@ -607,7 +607,11 @@ impl<S: ReadAt> Host<S> {
             }
             op::MissionStage..=op::SaveSkills => return crate::campaign::request(ram, op, args),
             op::PollPad..=op::InputCodes => return self.input.request(ram, op, args),
-            op::Tweaks..=op::Intersection => return self.tools.request(ram, op, args),
+            op::Tweaks..=op::Intersection => {
+                return self
+                    .tools
+                    .request(ram, op, args, self.files.rig.tables.axes);
+            }
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::NewGame..=op::UpdateTransfer => return self.save.request(ram, op, args),
             op::Read..=op::UpdateFileRead => {

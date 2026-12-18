@@ -156,6 +156,7 @@ pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     feet: Vec<Foot>,
+    separations: Vec<crate::Separation>,
     meshes: Vec<usize>,
     weapons: Vec<Weapon>,
     pub sightings: Vec<Option<crate::Sighting>>,
@@ -185,6 +186,7 @@ impl Tools {
         ram: &mut Memory<'_>,
         op: u32,
         [address, b, c, d]: [u32; 4],
+        axes: crate::math::Matrix,
     ) -> Result<u32> {
         let t = self.tweaks;
         let options = [
@@ -210,7 +212,7 @@ impl Tools {
                     } else {
                         ram.read::<u32>(actor + 160 + 384)? as usize
                     });
-                    Ok(())
+                    crate::Separation::collect(&mut self.separations, ram, actor, axes)
                 };
                 for actor in ram.read::<[u32; 2]>(address)? {
                     mesh(actor)?;
@@ -231,6 +233,7 @@ impl Tools {
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
                 self.feet.clear();
+                self.separations.clear();
                 self.meshes.clear();
                 self.weapons.clear();
                 let mut present = 0u128;
@@ -277,6 +280,10 @@ impl<S: ReadAt> Game<S> {
 
     pub fn weapons(&self) -> &[Weapon] {
         &self.host.tools.weapons
+    }
+
+    pub fn separations(&self) -> &[crate::Separation] {
+        &self.host.tools.separations
     }
 
     pub fn feet(&self) -> &[Foot] {

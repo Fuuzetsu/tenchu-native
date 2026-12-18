@@ -1,4 +1,5 @@
 mod bodies;
+mod severed;
 mod weapons;
 use super::{Game, weather};
 use crate::{
@@ -49,6 +50,7 @@ pub(super) struct Stains {
     blood: Blood,
     weapons: weapons::Weapons,
     bodies: bodies::Bodies,
+    bursts: severed::Bursts,
     patches: Vec<BloodPatch>,
     seen: BTreeMap<u32, u16>,
     cleared: u32,
@@ -69,6 +71,7 @@ fn tile(index: u8) -> Image {
 impl Stains {
     pub fn clear(&mut self) {
         self.blood.clear();
+        self.bursts.clear();
         self.bodies = bodies::Bodies::default();
         if let Some(patch) = self.patches.last() {
             self.cleared = self.cleared.max(patch.id);
@@ -78,14 +81,7 @@ impl Stains {
     pub fn advance(&mut self, game: &Game, s: &settings::Blood) {
         let state = game.state();
         let weapons = s.weapons && s.amount != 0;
-        let enabled = matches!(state.mode, 3 | 5)
-            && (weapons
-                || s.water()
-                || s.wounds()
-                || s.gush(false)
-                || s.retained_ground()
-                || s.custom_death(false)
-                || s.custom_death(true));
+        let enabled = matches!(state.mode, 3 | 5) && s.active();
         if self.stage.is_some()
             && (!enabled || self.stage != Some(state.stage) || state.unpaused < self.time)
         {
@@ -110,6 +106,7 @@ impl Stains {
             && self.blood.wound_parts().next().is_none()
             && self.blood.gush_parts().next().is_none()
             && (game.wounds().is_empty() || !(s.wounds() || s.gush(false)))
+            && (!s.severed_bleeding() || game.separations().is_empty())
             && !self.blood.has_drops()
             && !(weapons && game.weapons().iter().any(|w| w.bleeding))
             && state.players[..count].iter().all(|p| p.health > 0.)
@@ -123,6 +120,11 @@ impl Stains {
         let pools_changed = self
             .blood
             .ground_tick(tick, ground, &[tile(0), tile(4), tile(8)], s);
+        if fresh {
+            self.bursts.advance(game, s, &mut self.blood, ground);
+        } else if !s.severed_bleeding() {
+            self.bursts.clear();
+        }
         let marks_changed = self.settings.ground_changed(s);
         self.settings = *s;
         self.seen.retain(|id, _| {
@@ -424,16 +426,17 @@ impl Stains {
         if s.weapons {
             self.weapons.append(&self.blood, half, &mut vertices);
         }
+        let axes = projection.transpose();
+        let basis = Mat3::from_cols(
+            axes.x_axis.truncate().normalize_or_zero(),
+            -axes.y_axis.truncate().normalize_or_zero(),
+            axes.w_axis.truncate().normalize_or_zero(),
+        );
         if self.blood.has_drops() {
-            let axes = projection.transpose();
-            let basis = Mat3::from_cols(
-                axes.x_axis.truncate().normalize_or_zero(),
-                -axes.y_axis.truncate().normalize_or_zero(),
-                axes.w_axis.truncate().normalize_or_zero(),
-            );
             self.blood
                 .append_facing_drops(basis, 1., tile(0), &mut vertices);
         }
         append(&vertices);
+        self.bursts.append(s, projection, basis, out);
     }
 }

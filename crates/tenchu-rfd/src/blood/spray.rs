@@ -1,3 +1,4 @@
+mod severed;
 use super::*;
 use crate::{
     collision::Stage,
@@ -5,6 +6,7 @@ use crate::{
     math::{Matrix, multiply, rotation_x, rotation_y, transform},
     terrain::Terrain,
 };
+pub use severed::{CutDroplet, Separation, SeveredSpray};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 pub(super) fn launch(angle: f32, direction: Vec3, scale: f32, attachment: &Matrix) -> Vec3 {
@@ -82,6 +84,17 @@ pub(super) fn impact(
     )
 }
 
+fn uv(tile: u8, lower: bool) -> [[f32; 2]; 4] {
+    let u = (f32::from(tile) * 32. + 0.5) / 256.;
+    let v = if lower { 32.5 / 256. } else { 0.5 / 256. };
+    std::array::from_fn(|j| {
+        [
+            if j < 2 { u } else { u + 31. / 256. },
+            if j & 1 == 0 { v } else { v + 31. / 256. },
+        ]
+    })
+}
+
 impl Spray {
     pub fn new(model: u32, joint: u32, flags: u16, direction: Vec3, streams: bool) -> Self {
         let mut direction = normalize(direction);
@@ -141,6 +154,12 @@ impl Spray {
     ) -> (Option<Contact>, Option<u32>) {
         let contact = self.contact(collision, terrain);
         let restart = if self.flags & 3 != 0 { 40 } else { 580 };
+        self.advance(rng, source, attachment, self.life > restart);
+        self.life -= 1;
+        contact
+    }
+
+    fn advance(&mut self, rng: &mut Random, source: Vec3, attachment: Matrix, relaunch: bool) {
         for (i, drop) in self.drops.iter_mut().enumerate() {
             if !drop.launched {
                 drop.position = source;
@@ -173,7 +192,7 @@ impl Spray {
             drop.position += drop.velocity * 3.;
             if drop.timer != 0 {
                 drop.timer -= 1;
-            } else if self.life > restart {
+            } else if relaunch {
                 drop.launched = false;
             }
             if self.streams {
@@ -189,8 +208,6 @@ impl Spray {
                 drop.tile += 1;
             }
         }
-        self.life -= 1;
-        contact
     }
 
     pub fn draw(&self, view: &mut View, source: Vec3) {
@@ -200,18 +217,7 @@ impl Spray {
             }
             let size = drop.size;
             let alpha = u32::from(drop.alpha);
-            let u = (f32::from(drop.tile) * 32. + 0.5) / 256.;
-            let v = if self.streams || i < 10 {
-                32.5 / 256.
-            } else {
-                0.5 / 256.
-            };
-            let uv = std::array::from_fn(|j| {
-                [
-                    if j < 2 { u } else { u + 31. / 256. },
-                    if j & 1 == 0 { v } else { v + 31. / 256. },
-                ]
-            });
+            let uv = uv(drop.tile, self.streams || i < 10);
             if self.streams {
                 let p = drop.position;
                 let mut corners = [

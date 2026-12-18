@@ -6,7 +6,7 @@ mod animals;
 mod areas;
 mod audio;
 mod blood;
-pub use blood::{BloodPatch, Wound};
+pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
 pub use model::skin::Skin;
 mod bodies;
 pub mod campaign;

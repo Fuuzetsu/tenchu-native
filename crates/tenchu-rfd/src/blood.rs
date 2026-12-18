@@ -18,6 +18,7 @@ use crate::{
     terrain::normalize,
 };
 use glam::Vec3;
+pub use spray::{CutDroplet, Separation, SeveredSpray};
 use tenchu_assets::darkness::blood::Tiles;
 
 #[derive(Default)]

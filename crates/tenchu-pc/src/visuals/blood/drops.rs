@@ -2,9 +2,34 @@ use super::*;
 use tenchu_assets::texture::Image;
 
 impl Blood {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn spray_contact(
+        &mut self,
+        surfaces: &Surfaces,
+        start: Vec3,
+        end: Vec3,
+        images: &[Image],
+    ) -> bool {
+        self.stain(
+            images,
+            &Receivers {
+                world: surfaces,
+                hinges: Vec::new(),
+            },
+            start,
+            end,
+            self.drop_radius(),
+            self.settings.mark_limit(),
+        )
+    }
+
+    fn drop_radius(&self) -> f32 {
+        40. + f32::from(self.settings.amount.min(200)) / 100. * 25.
+    }
+
     pub(super) fn advance_drops(&mut self, tick: u64, images: &[Image], receivers: &Receivers<'_>) {
         let limit = self.settings.mark_limit();
-        let amount = f32::from(self.settings.amount.min(200)) / 100.0;
+        let radius = self.drop_radius();
         let mut drops = std::mem::take(&mut self.drops);
         drops.retain_mut(|drop| {
             drop.previous = drop.position;
@@ -19,7 +44,7 @@ impl Blood {
                 receivers,
                 drop.previous,
                 drop.position,
-                40.0 + amount * 25.0,
+                radius,
                 limit,
             );
             if hit && self.sounds.is_empty() && tick.is_multiple_of(4) {
@@ -58,31 +83,13 @@ impl Blood {
                 continue;
             }
             let center = drop.previous.lerp(drop.position, alpha.clamp(0.0, 1.0));
-            let projected = drop.velocity - camera.z_axis * drop.velocity.dot(camera.z_axis);
             let modern = style == BloodStyle::Modern;
             let scale = if drop.kind == DropKind::Gush {
                 2.5
             } else {
                 1.0
             };
-            let along = if modern {
-                projected.try_normalize().unwrap_or(camera.y_axis)
-            } else {
-                camera.y_axis
-            };
-            let right = along.cross(camera.z_axis) * if modern { 7.0 } else { 11.0 } * scale;
-            let up = along
-                * if modern {
-                    (9.0 + projected.length().min(150.0) * 0.12) * scale
-                } else {
-                    11.0 * scale
-                };
-            let points = [
-                center - right - up,
-                center + right - up,
-                center - right + up,
-                center + right + up,
-            ];
+            let points = Self::drop_points(camera, center, drop.velocity, modern, scale);
             if style.uses_original() && drop.kind == DropKind::Gush {
                 let mut sprite = crate::render_effects::quad(
                     points.map(|p| p.to_array()),
@@ -130,6 +137,34 @@ impl Blood {
                 ..Vertex::zeroed()
             }));
         }
+    }
+
+    pub(crate) fn drop_points(
+        camera: Mat3,
+        center: Vec3,
+        velocity: Vec3,
+        modern: bool,
+        scale: f32,
+    ) -> [Vec3; 4] {
+        let projected = velocity - camera.z_axis * velocity.dot(camera.z_axis);
+        let along = if modern {
+            projected.try_normalize().unwrap_or(camera.y_axis)
+        } else {
+            camera.y_axis
+        };
+        let right = along.cross(camera.z_axis) * if modern { 7.0 } else { 11.0 } * scale;
+        let up = along
+            * if modern {
+                (9.0 + projected.length().min(150.0) * 0.12) * scale
+            } else {
+                11.0 * scale
+            };
+        [
+            center - right - up,
+            center + right - up,
+            center - right + up,
+            center + right + up,
+        ]
     }
 
     pub(crate) fn has_drops(&self) -> bool {

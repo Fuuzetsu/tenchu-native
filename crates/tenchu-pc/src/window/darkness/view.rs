@@ -1350,4 +1350,120 @@ mod tests {
         assert_eq!(particles(&game, &timed), 0);
         Ok(())
     }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_severed_tracks_both_joints_and_expires() -> Result<()> {
+        use settings::BloodStyle;
+        use tenchu_rfd::{
+            Pad,
+            campaign::{Hero, Mission},
+        };
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Ayame,
+                stage: 1,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
+        game.move_player(0, [x, y, z - 100.])?;
+        let mut settings = Settings::default();
+        settings.graphics.blood.severed = 100;
+        settings.graphics.blood.severed_seconds = 1;
+        let mut full = weather::Environment::default();
+        let mut sparse = weather::Environment::default();
+        let mut less = settings.clone();
+        less.graphics.blood.severed = 25;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        for tick in 0..=145 {
+            let pad = Pad {
+                buttons: if tick % 20 == 10 { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            let before = *game.state();
+            full.blood.advance(&game, &settings.graphics.blood);
+            sparse.blood.advance(&game, &less.graphics.blood);
+            let camera = game.frame().primary_view().unwrap().matrix();
+            let particles = |env: &weather::Environment, s: &Settings| {
+                let mut out = Vec::new();
+                env.blood
+                    .append(&game, &s.graphics.blood, camera, 0, &mut out);
+                out
+            };
+            let drops = particles(&full, &settings);
+            if !(74..134).contains(&tick) {
+                assert!(drops.is_empty(), "tick {tick}");
+            }
+            if tick == 74 {
+                assert_eq!(game.separations().len(), 1);
+                let [a, b] = game.separations()[0].positions();
+                let centers = [a, b].map(|v| camera * (v * glam::vec3(1., -1., 1.)).extend(1.));
+                for center in centers {
+                    assert!(drops.chunks_exact(6).any(|p| {
+                        let midpoint =
+                            (glam::Vec4::from(p[0].clip) + glam::Vec4::from(p[5].clip)) * 0.5;
+                        (midpoint - center).abs().max_element() < 0.03
+                    }));
+                }
+                assert!(drops.len() > particles(&sparse, &less).len());
+            }
+            if tick == 104 {
+                let [a, b] = game.separations()[0].positions();
+                assert!(a.distance(b) > 50.);
+                let side = inspection::projection(
+                    &game,
+                    crate::debug::camera::Camera {
+                        position: (a + b) * 0.5 + glam::vec3(0., -75., 265.),
+                        yaw: std::f32::consts::PI,
+                        pitch: -0.275,
+                        fov: 52.,
+                    },
+                );
+                let mut draw =
+                    |name: &str, s: &Settings, env: &weather::Environment| -> Result<Vec<u8>> {
+                        gpu.draw(&game, &image, env, s, &Debug::default(), side)?;
+                        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                            let file = PathBuf::from(dir).join(format!("rfd-separated-{name}.png"));
+                            crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                        }
+                        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                    };
+                let original = draw("original", &Settings::default(), &full)?;
+                let modern = draw("modern", &settings, &full)?;
+                assert!(modern != original && modern != draw("low", &less, &sparse)?);
+                full.blood.advance(&game, &settings.graphics.blood);
+                assert!(particles(&full, &settings) == drops);
+                for (style, name) in [
+                    (BloodStyle::Original, "atlas"),
+                    (BloodStyle::OriginalHd, "hd"),
+                ] {
+                    settings.graphics.blood.severed_style = style;
+                    full.blood.advance(&game, &settings.graphics.blood);
+                    let textured = draw(name, &settings, &full)?;
+                    assert!(textured != modern && textured != original);
+                }
+                settings.retro = true;
+                assert!(draw("retro", &settings, &full)? == original);
+                settings.retro = false;
+                sparse.blood.clear();
+                assert!(draw("clear", &less, &sparse)? == original);
+            }
+            if tick > 104 {
+                assert!(particles(&sparse, &less).is_empty());
+            }
+            assert_eq!(before, *game.state());
+        }
+        Ok(())
+    }
 }

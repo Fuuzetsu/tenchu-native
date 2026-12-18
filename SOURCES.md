@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness severed wound sprays (2026-12-18)
+
+The optional F1 emitters follow the body and detached part at joints
+10 and 11, using f01592ee `src/model/break_apart.cpp` and the joint
+transforms used by `src/stage/cut_spray.cpp`. The model 54 scatter
+uses a separate animation. Both extra emitters reuse the Rust spray
+step and atlas selection with a private random sequence. Modern uses
+the T1/T2 projected drop shape. Optional contacts use presentation
+surfaces, including water. No extra game task is scheduled.
+
+The Bamboo Forest fixture uses Ayame's side attack on guard 23. The
+separation occurs on tick 74. Compared 370 updates of state, roster,
+random seed, sound output, vertex streams and transforms with and
+without collecting the attachment poses. Checked spray origin, density,
+texture styles, the one-second cutoff and original appearance on GPU.
+
 ## Return from Darkness cloth attachments (2026-12-18)
 
 Rust uses f01592ee `src/model/{cloth,cloth_transform}.cpp`, the

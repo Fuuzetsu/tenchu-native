@@ -11,6 +11,15 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::SeveredStyle => {
+                    "Choose the look of the extra sprays on both ends of a cut. Original uses the Xbox texture. Original HD smooths its edges. Modern uses soft droplets."
+                }
+                Item::SeveredBlood => {
+                    "Adjust how much blood sprays from the body and detached part. This leaves the game's chance of dismemberment unchanged."
+                }
+                Item::SeveredSeconds => {
+                    "Set how long both wounds bleed after a separation. Zero disables the extra sprays."
+                }
                 Item::BloodPreset => {
                     "Choose the original Xbox appearance, a softer Modern style or Exaggerated blood. Changes shared blood settings across titles. Gameplay and dismemberment stay unchanged."
                 }
@@ -319,13 +328,13 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
-                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodDeathSize
-                | BloodAmount | BloodPlayerDeath | BloodRetain | BloodConform
-                | BloodFadeSeconds | BloodWaterSeconds | BloodWaterFlow | BloodMarks
-                | BloodMemory | ClearBlood | BloodRunoff | BloodyFootprints | CorpseSmears
-                | BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow
-                | DeathGush | GushStyle | GushSeconds | BloodModels | BloodDrips | BloodSeconds
-                | BloodSpurts => None,
+                SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
+                | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
+                | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds
+                | BloodWaterFlow | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
+                | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponBloodMetalOnly
+                | WeaponBloodCoverage | WeaponBloodFlow | DeathGush | GushStyle | GushSeconds
+                | BloodModels | BloodDrips | BloodSeconds | BloodSpurts => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints

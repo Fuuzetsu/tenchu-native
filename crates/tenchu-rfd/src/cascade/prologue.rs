@@ -117,7 +117,7 @@ mod tests {
         let mut crest = Spray::default();
         let mut pillar = Pillar::default();
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-        let mut view = View::new(identity, identity, [1, 2, 3]);
+        let mut view = View::new(identity, identity);
         for _ in 0..80 {
             stream.tick(&mut rng);
             basin.run(&mut view, 12, true, &mut rng);

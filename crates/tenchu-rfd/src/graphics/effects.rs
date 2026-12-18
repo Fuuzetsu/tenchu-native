@@ -3,10 +3,7 @@
 use super::*;
 use bytemuck::bytes_of;
 
-mod tag {
-    include!(concat!(env!("OUT_DIR"), "/effects.rs"));
-}
-use tag::*;
+use crate::effects::tag::*;
 
 const ADD: u32 = 1;
 const INVERSE_ALPHA: u32 = 0x303;

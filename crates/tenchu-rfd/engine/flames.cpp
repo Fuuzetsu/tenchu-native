@@ -95,17 +95,7 @@ EffectFrame::EffectFrame()
       width(captureWidth), height(captureHeight),
       view{&firstViewMatrix, &secondViewMatrix}, projection{&firstProjection, &secondProjection},
       words(effectWords), offsets(effectOffsets), length(effectWordCount), countByView(effectCount),
-      additive(EFFECT_ADDRESS(drawTextureQuad<BlendOne>)),
-      alpha(EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>)),
-      capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)),
-      overlay{EFFECT_ADDRESS(drawOverlayQuad), EFFECT_ADDRESS(subtractOverlayQuad)},
-      cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera},
-      fan(EFFECT_ADDRESS((drawTextureMesh<TriangleFan, BlendOne>))),
-      points(EFFECT_ADDRESS((drawSolidList<PointList, BlendOne>))),
-      lines(EFFECT_ADDRESS((drawSolidList<LineList, BlendOne>))),
-      ortho{EFFECT_ADDRESS(drawOrthoColor<InverseSourceAlpha>),
-            EFFECT_ADDRESS(drawOrthoColor<BlendOne>)},
-      subtract(EFFECT_ADDRESS(subtractTextureQuad)) {}
+      cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera} {}
 
 void drawScreenQuad(int depth, unsigned color, int blend, int) {
     EffectFrame frame;

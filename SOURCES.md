@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness skill particles (2026-12-19)
+
+Ported f01592ee `src/draw/skill_fragments.cpp`, `skill_smoke.cpp`
+and `skill_panels.cpp`. Reused the view, projection and effect queue
+from the other Rust producers and the original identifiers from
+`config/symbols.txt`. The fragments use their update routine even
+during an alternate pass. All 600 pieces consume random numbers,
+including the 300 in the middle that never draw. Smoke draws every
+third puff. Panels grow during the opening frames and only even
+indices below 44 are submitted.
+
+Compared 4,760 updates for the two heroes at both rates, with early
+and late Start presses. A private comparison converted the owned
+particles back into the reference layout to check the individual
+positions, phases, angles, colors and timers. The skill task data,
+draws, sound, actor state and random stream agreed.
+
 ## Return from Darkness stealth gauge (2026-12-19)
 
 Ported f01592ee `src/stage/stealth_gauge.cpp` and fragment creation

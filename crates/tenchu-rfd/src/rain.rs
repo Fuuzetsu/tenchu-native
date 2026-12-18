@@ -228,11 +228,11 @@ mod tests {
         let pose = |i| Ok(Vec3::new(if i == 0 { 4. } else { 0. }, 0., 0.5));
         let mut projection = IDENTITY;
         projection[1][1] = 0.01;
-        let mut view = View::new(IDENTITY, projection, [0; 3]);
+        let mut view = View::new(IDENTITY, projection);
         model::draw(&mut drops, &mut view, &tables, true, true, &mut rng, pose).unwrap();
         assert_eq!(view.offsets.len(), 1);
         let seed = rng.0;
-        let mut redraw = View::new(IDENTITY, projection, [0; 3]);
+        let mut redraw = View::new(IDENTITY, projection);
         model::draw(
             &mut drops,
             &mut redraw,

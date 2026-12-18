@@ -118,6 +118,7 @@ pub struct Host<S> {
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
+    skills: crate::effects::skill::Skills,
     cascades: crate::cascade::Cascades,
     trails: crate::cascade::Trails,
     pub flames: crate::flames::Flames,
@@ -157,6 +158,7 @@ impl<S: ReadAt> Host<S> {
             bodies: Default::default(),
             terrain: Default::default(),
             rivers: Default::default(),
+            skills: Default::default(),
             cascades: Default::default(),
             trails: Default::default(),
             flames: Default::default(),
@@ -190,7 +192,9 @@ impl<S: ReadAt> Host<S> {
         }
         match op {
             op::InitTasks..=op::GameplaySuspended => {
-                if op == op::BeginTasks {
+                if op == op::InitTasks {
+                    self.skills = Default::default();
+                } else if op == op::BeginTasks {
                     self.trails.begin(self.animals.beetle());
                 }
                 return self.tasks.request(ram, &mut self.pool, op, args);
@@ -426,6 +430,12 @@ impl<S: ReadAt> Host<S> {
                     .tag(ram, &mut self.graphics.effects, start, layer)?;
                 return Ok(status);
             }
+            op::StartSkillEffect => {
+                return self
+                    .skills
+                    .start(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::SkillEffect => self.skills.run(ram, &mut self.rng, args)?,
             op::ScreenQuad => {
                 let frame: crate::effects::Frame = ram.read(a)?;
                 let mut view = frame.view(ram, 0)?;

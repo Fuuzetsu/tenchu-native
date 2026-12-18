@@ -20,15 +20,7 @@ pub(crate) struct Frame {
     offsets: u32,
     length: u32,
     effects: u32,
-    callbacks: [u32; 3],
-    pub transformed: u32,
-    overlay: [u32; 2],
     cameras: [u32; 2],
-    fan: u32,
-    points: u32,
-    lines: u32,
-    ortho: [u32; 2],
-    subtract: u32,
 }
 
 impl Frame {
@@ -103,15 +95,8 @@ impl Frame {
         let mut view = View::new(
             ram.read(self.camera[half])?,
             ram.read(self.projection[half])?,
-            self.callbacks,
         );
         view.split = self.split != 0;
-        view.overlay = self.overlay;
-        view.fan = self.fan;
-        view.points = self.points;
-        view.lines = self.lines;
-        view.ortho = self.ortho;
-        view.subtract = self.subtract;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;

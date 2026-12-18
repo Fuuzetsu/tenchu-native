@@ -78,7 +78,7 @@ mod tests {
             life: 10,
         };
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-        let mut view = View::new(identity, identity, [1, 2, 3]);
+        let mut view = View::new(identity, identity);
         let mut point = [0., 0., 0., 1.];
         step.draw(&mut view, &mut point);
         assert_eq!(view.offsets, [0]);

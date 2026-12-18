@@ -93,7 +93,7 @@ mod tests {
 
     #[test]
     fn flash_tracks_the_camera_and_fades_at_the_horizon() {
-        let mut view = View::new(crate::math::IDENTITY, crate::math::IDENTITY, [2, 3, 4]);
+        let mut view = View::new(crate::math::IDENTITY, crate::math::IDENTITY);
         let mut storm = Storm::new(0);
         storm.intensity = 1;
         storm.points.fill(Vec3::splat(5000.));

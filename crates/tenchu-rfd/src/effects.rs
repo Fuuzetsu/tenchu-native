@@ -2,6 +2,10 @@
 mod bridge;
 pub(crate) mod flare;
 pub(crate) mod screen;
+pub(crate) mod skill;
+pub(crate) mod tag {
+    include!(concat!(env!("OUT_DIR"), "/effects.rs"));
+}
 pub(crate) use bridge::Frame;
 
 use crate::{
@@ -77,13 +81,6 @@ pub(crate) struct View {
     camera: Matrix,
     projection: Matrix,
     world: Matrix,
-    callbacks: [u32; 3],
-    overlay: [u32; 2],
-    fan: u32,
-    points: u32,
-    lines: u32,
-    ortho: [u32; 2],
-    subtract: u32,
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -95,18 +92,11 @@ pub(crate) struct View {
 }
 
 impl View {
-    pub fn new(camera: Matrix, projection: Matrix, callbacks: [u32; 3]) -> Self {
+    pub fn new(camera: Matrix, projection: Matrix) -> Self {
         Self {
             camera,
             projection,
             world: inverse(&camera).unwrap_or_default(),
-            callbacks,
-            overlay: [0; 2],
-            fan: 0,
-            points: 0,
-            lines: 0,
-            ortho: [0; 2],
-            subtract: 0,
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,
@@ -308,7 +298,7 @@ impl View {
         center: Point,
         [a, b, c, d]: [Point; 4],
     ) {
-        let start = self.header(depth, self.fan, Some(texture), world);
+        let start = self.header(depth, tag::FAN_ADD, Some(texture), world);
         self.words
             .extend_from_slice(bytemuck::cast_slice(&[center, a, b, d, c, a]));
         self.words.push(6);
@@ -317,11 +307,18 @@ impl View {
 
     pub fn enqueue(&mut self, depth: f32, material: Material, world: Matrix, points: [Point; 4]) {
         let (callback, texture) = match material {
-            Material::Add(t) => (self.callbacks[0], Some(t)),
-            Material::Alpha(t) => (self.callbacks[1], Some(t)),
-            Material::Overlay(subtract) => (self.overlay[usize::from(subtract)], Some(2)),
-            Material::Subtract(t) => (self.subtract, Some(t)),
-            Material::Capture => (self.callbacks[2], None),
+            Material::Add(t) => (tag::QUAD_ADD, Some(t)),
+            Material::Alpha(t) => (tag::QUAD, Some(t)),
+            Material::Overlay(subtract) => (
+                if subtract {
+                    tag::OVERLAY_SUB
+                } else {
+                    tag::OVERLAY_ADD
+                },
+                Some(2),
+            ),
+            Material::Subtract(t) => (tag::QUAD_SUB, Some(t)),
+            Material::Capture => (tag::CAPTURE_QUAD, None),
         };
 
         let start = self.header(depth, callback, texture, world);
@@ -337,7 +334,7 @@ impl View {
     }
 
     pub fn points(&mut self, points: impl Iterator<Item = (Vec3, u32)>) {
-        let start = self.begin(self.points, 0.);
+        let start = self.begin(tag::POINTS_ADD, 0.);
         self.words.extend([0x42, 16]);
         self.words.extend(
             crate::math::IDENTITY
@@ -375,7 +372,7 @@ mod tests {
     #[test]
     fn rejected_capture_samples_still_consume_their_eight_draws() {
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-        let mut view = View::new(identity, identity, [2, 3, 4]);
+        let mut view = View::new(identity, identity);
         view.capture = [640., 480.];
         let mut rng = Random(1);
         view.diamond(Vec3::Z, 1., 0xffffffff, &mut rng);
@@ -386,7 +383,7 @@ mod tests {
     #[test]
     fn split_limit_reserves_space_for_the_end_of_the_card() {
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-        let mut view = View::new(identity, identity, [2, 3, 4]);
+        let mut view = View::new(identity, identity);
         view.length = 0xcccb;
         view.split = true;
         let draw = |view: &mut View| {

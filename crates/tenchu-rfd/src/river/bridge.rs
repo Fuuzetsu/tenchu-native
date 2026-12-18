@@ -114,7 +114,7 @@ impl Rivers {
         let mut view = frame.view(ram, 0)?;
         for half in 0..=usize::from(view.split) {
             match effect {
-                Effect::Mesh(r) => r.draw(&mut view, frame.transformed),
+                Effect::Mesh(r) => r.draw(&mut view),
                 Effect::Smoke(s) => s.draw(&mut view),
                 Effect::Splash(s) => s.draw(&mut view),
                 Effect::Sun => frame.camera(ram, half)?.sun(&mut view, stage, &flares.sun),

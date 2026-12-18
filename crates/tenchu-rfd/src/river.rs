@@ -4,7 +4,7 @@ mod bridge;
 mod particles;
 use particles::{Smoke, Splash};
 
-use crate::effects::{Point, View, flare::Flash};
+use crate::effects::{Point, View, flare::Flash, tag};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -158,20 +158,20 @@ impl River {
         }
     }
 
-    fn draw(&self, view: &mut View, callback: u32) {
-        let depth = view.river_layer(&self.cells, callback, self.scroll, 0.);
+    fn draw(&self, view: &mut View) {
+        let depth = view.river_layer(&self.cells, self.scroll, 0.);
         if self.kind != Kind::Lip {
-            view.river_layer(&self.cells, callback, self.fast, depth);
+            view.river_layer(&self.cells, self.fast, depth);
         }
     }
 }
 
 impl View {
-    fn river_layer(&mut self, cells: &[[Point; 4]], callback: u32, scroll: f32, depth: f32) -> f32 {
+    fn river_layer(&mut self, cells: &[[Point; 4]], scroll: f32, depth: f32) -> f32 {
         let start = self.words.len();
         self.offsets.push(self.length + start as u32);
         self.words
-            .extend([0, callback, depth.to_bits(), 236, 0x142, 24]);
+            .extend([0, tag::TRANSFORMED_QUADS, depth.to_bits(), 236, 0x142, 24]);
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
         let mut texture = identity;
         texture[2][1] = -scroll;
@@ -208,9 +208,9 @@ mod tests {
     #[test]
     fn rejected_cells_still_supply_the_second_layer_depth() {
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-        let mut view = View::new(identity, identity, [0; 3]);
+        let mut view = View::new(identity, identity);
         let edge = River::new(Kind::Edge, 0);
-        edge.draw(&mut view, 7);
+        edge.draw(&mut view);
         let second = view.offsets[1] as usize;
         assert_eq!(view.words[second - 1], 0);
         assert_eq!(view.words[2], 0);

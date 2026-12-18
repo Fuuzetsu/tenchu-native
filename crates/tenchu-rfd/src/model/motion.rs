@@ -5,6 +5,8 @@ use super::{
     *,
 };
 mod bank;
+mod rig;
+pub(crate) use rig::Rig;
 pub(crate) mod step;
 
 const HOLD: u32 = 1;
@@ -25,7 +27,6 @@ pub(super) struct Scene {
     pub(super) flags: u32,
     pub(super) active: u32,
     display: u32,
-    pub(super) map: u32,
     pub(super) index: u32,
     resources: u32,
     files: u32,
@@ -415,17 +416,6 @@ pub(crate) fn rotate(ram: &mut Memory<'_>, [mesh, index, angles, scratch]: [u32;
         rotation::from_matrix(math::multiply(xy, roll)).map(|v| (v * 30000.) as i32 as i16);
     let at = (mesh + 0x940 + 88).wrapping_add_signed((index as i32) * 112);
     ram.write(at, bytes_of(&adjustment))
-}
-
-pub(crate) fn attach(ram: &mut Memory<'_>, [bones, description, index, _]: [u32; 4]) -> Result<()> {
-    let d: Description = ram.read(description)?;
-    if d.parent >= 0 {
-        let parent = ram.read(bones + d.parent as u32 * 112)?;
-        let [x, y, z, _] = d.bind[3];
-        let point = math::transform(&parent, [x, y, z, 1.]);
-        ram.write(bones + index * 112 + 48, bytemuck::cast_slice(&point[..3]))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

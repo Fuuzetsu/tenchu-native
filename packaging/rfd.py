@@ -50,6 +50,7 @@ bool nativeUndetected();
 bool nativeSpawn(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
+void nativeLoadSkeleton(Model *, const unsigned char *);
 void nativeForgetPlayer(Actor *);
 struct FlameTask;
 void nativeEquipmentFlames();
@@ -95,6 +96,16 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
+mesh = Path("src/model/mesh.cpp").read_text()
+instrument("model/mesh",
+           ("        FileBone fileBones[35];", ""),
+           (mesh[mesh.index("            memcpy(fileBones,"):mesh.index("            attachmentCount =")],
+            "            nativeLoadSkeleton(this, data + meshOffset);\n"
+            "            meshOffset += boneCount * sizeof(FileBone);\n"),
+           ("            mapModelJoints(skeleton);", ""))
+data = Path("src/model/mesh_data.cpp").read_text()
+instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
+                                    data.index("void Model::setTextureFolder")], ""))
 passes = Path("src/model/passes.cpp").read_text()
 instrument("model/passes", (passes[passes.index("void Model::uploadPalette()"):
                                    passes.index("void uploadLegacyLights(")], ""))
@@ -432,6 +443,8 @@ excluded = {
     "stage/pool_steam.cpp",
     "model/pose.cpp",
     "model/banks.cpp",
+    "model/bones.cpp",
+    "model/fit_pose.cpp",
     "model/step.cpp",
     "model/motion.cpp",
     "model/offset_motion.cpp",

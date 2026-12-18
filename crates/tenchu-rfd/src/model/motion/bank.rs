@@ -77,17 +77,23 @@ impl Playback {
 fn joint_flag(
     ram: &mut Memory<'_>,
     mesh: u32,
-    map: u32,
+    rig: &Rig,
     joint: u32,
     field: u32,
     value: u8,
 ) -> Result<()> {
-    let index = i32::from(ram.read::<i8>(map + joint)?);
-    let at = (mesh + 0x940 + field).wrapping_add_signed(index * 112);
+    let index = rig.bone(joint);
+    let at = mesh + 0x940 + field + 112 * index;
     ram.write(at, &[value])
 }
 
-fn prepare_blend(ram: &mut Memory<'_>, scene: &Scene, model: u32, mesh: u32) -> Result<()> {
+fn prepare_blend(
+    ram: &mut Memory<'_>,
+    scene: &Scene,
+    model: u32,
+    mesh: u32,
+    rig: &Rig,
+) -> Result<()> {
     let flags = ram.read::<u32>(model + 80)? & !BLEND_COMPLETE;
     ram.write(model + 80, bytes_of(&flags))?;
     ram.write(model + 96, &[0; 4])?;
@@ -103,7 +109,7 @@ fn prepare_blend(ram: &mut Memory<'_>, scene: &Scene, model: u32, mesh: u32) -> 
         ram.write(at + 8, bytes_of(&weights))?;
         if i <= 1 {
             // In this call the loop index is the flag; the skip bit chooses the joint.
-            joint_flag(ram, mesh, scene.map, u32::from(!skip), 97, i as u8)?;
+            joint_flag(ram, mesh, rig, u32::from(!skip), 97, i as u8)?;
         }
     }
     Ok(())
@@ -143,6 +149,7 @@ impl Scene {
         model: u32,
         id: u32,
         index: u32,
+        rig: &Rig,
     ) -> Result<bool> {
         let flags = ram.read::<u32>(model + 80)?;
         let mesh = ram.read::<u32>(model + 384)?;
@@ -199,7 +206,7 @@ impl Scene {
                 }
                 bind_motion(ram, model, target.wrapping_add(index), true, blend)?;
                 if blend {
-                    prepare_blend(ram, self, model, mesh)?;
+                    prepare_blend(ram, self, model, mesh, rig)?;
                 }
                 return Ok(!blend);
             }
@@ -212,14 +219,7 @@ impl Scene {
             state.select(ram, bank, index)?;
             let value = ram.read::<u32>(target + index * 4)?;
             if blend {
-                joint_flag(
-                    ram,
-                    mesh,
-                    self.map,
-                    1,
-                    96,
-                    u8::from(flags & NO_TRANSLATION == 0),
-                )?;
+                joint_flag(ram, mesh, rig, 1, 96, u8::from(flags & NO_TRANSLATION == 0))?;
                 ram.write(model + 80, bytes_of(&(flags & !FINISHED)))?;
                 state.repeat = u8::from(flags & HOLD == 0);
                 command = value;
@@ -232,7 +232,7 @@ impl Scene {
         ram.write(mesh + 0x930, bytes_of(&bank))?;
         bind_motion(ram, model, command, offset, blend)?;
         if blend {
-            prepare_blend(ram, self, model, mesh)?;
+            prepare_blend(ram, self, model, mesh, rig)?;
         }
         Ok(!blend)
     }
@@ -250,6 +250,7 @@ mod tests {
             files: 1024,
             ..Scene::zeroed()
         };
+        let rig = Rig::default();
         let model = 4096;
         let mesh = 8192;
         let bank = 16384;
@@ -259,12 +260,12 @@ mod tests {
         ram.write(model + 364, bytes_of(&NEW))?;
         ram.write(model + 384, bytes_of(&mesh))?;
         ram.write(mesh + 0x1894, bytes_of(&[13i16, 1]))?;
-        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 4)?);
+        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 4, &rig)?);
         assert_eq!(ram.read::<u32>(model + 44)?, bank + 96);
         assert_eq!(ram.read::<[i16; 2]>(mesh + 0x1894)?, [13, 1]);
-        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 5)?);
+        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 5, &rig)?);
         assert_ne!(ram.read::<u32>(model + 80)? & NO_MOTION, 0);
-        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 2)?);
+        assert!(scene.start(&mut ram, op::InitMotion, model, 0, 2, &rig)?);
         assert_eq!(ram.read::<[i16; 2]>(mesh + 0x1894)?, [0, 0]);
         assert_eq!(ram.read::<u32>(model + 80)? & NO_MOTION, 0);
         Ok(())

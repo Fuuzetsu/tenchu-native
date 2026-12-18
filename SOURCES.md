@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness skeleton loading and pose fitting (2026-12-18)
+
+The Rust skeleton reader follows f01592ee `src/model/{mesh,mesh_data,bones}.cpp`
+and `include/{model,model_mesh}.h`. Palette slots match prefixes, while
+the joint map uses complete names and is built once from the first rig.
+The two sets of 31 rest translations and the attachment basis come from
+the user's executable at the addresses for `pl00Offsets`, `em00Offsets`
+and `jointAxes` in `config/symbols.txt`.
+
+Height fitting follows `src/model/fit_pose.cpp`. The lower reference foot
+and lower live foot can be on opposite sides. Their difference shifts
+the mesh, palette and local poses before rebuilding bounds. Compared
+the original and Rust fitted poses, flags, bounds, bones and palettes
+on 235 ticks per hero with five reference choices.
+
 ## Return from Darkness clip selection and frame advance (2026-12-18)
 
 Rust replaces f01592ee `src/model/{banks,motion,offset_motion,step}.cpp`.

@@ -64,7 +64,7 @@ impl Scene {
         stage: &mut Stage,
         terrain: &Terrain,
         model: u32,
-        basis: Matrix,
+        rig: &Rig,
     ) -> Result<u32> {
         let mut flags = ram.read::<u32>(model + 80)?;
         let parent = ram.read::<u32>(model + 68)?;
@@ -83,7 +83,7 @@ impl Scene {
                     parent,
                     joint,
                     [self.display, self.resources, mode],
-                    basis,
+                    rig.tables.axes,
                 )?;
                 transform = math::multiply(transform, target);
             }
@@ -114,7 +114,7 @@ impl Scene {
         }
         ram.write(mesh + 0x18aa, &[u8::from(flags & DISABLE == 0)])?;
         ram.write(mesh + 0x1892, &[u8::from(flags & HOLD == 0)])?;
-        let dust = update(ram, stage, terrain, model, self)? & !1;
+        let dust = update(ram, stage, terrain, model, self, rig)? & !1;
         flags = ram.read(model + 80)?;
         let ended = ram.read::<u8>(mesh + 0x1891)? != 0;
         if !ended {
@@ -150,18 +150,18 @@ pub(crate) fn request(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    basis: Matrix,
+    rig: &Rig,
     service: u32,
     [model, scene, bank, index]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(scene)?;
     if service == op::Pose {
-        return update(ram, stage, terrain, model, &scene);
+        return update(ram, stage, terrain, model, &scene, rig);
     }
-    if service != op::AdvanceModel && !scene.start(ram, service, model, bank, index)? {
+    if service != op::AdvanceModel && !scene.start(ram, service, model, bank, index, rig)? {
         return Ok(0);
     }
-    let result = scene.advance(ram, stage, terrain, model, basis)?;
+    let result = scene.advance(ram, stage, terrain, model, rig)?;
     if service == op::OffsetMotion && index != u32::MAX || service == op::BaseMotion && index == 0 {
         let transform: Matrix = ram.read(model + 288)?;
         ram.write(scene.bounds, bytes_of(&transform))?;

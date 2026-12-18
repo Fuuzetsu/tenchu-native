@@ -16,7 +16,7 @@ extern ApiMatrix boundsTransform;
 namespace {
 struct Scene {
     unsigned gameMode, device, scratch, flags, active, display;
-    unsigned map, index, resources, files, bounds;
+    unsigned index, resources, files, bounds;
     int frames;
 };
 
@@ -25,7 +25,7 @@ unsigned run(Service service, ModelLighting *model, unsigned bank = 0, unsigned 
     auto *work = (CollisionWork *)spriteBuffer;
     Scene scene = {(unsigned)gameMode, deviceAddress(), (unsigned)&modelViewTransform,
                    gameFlags, nativeActiveModel(model->instance), displayFlags,
-                   (unsigned)jointToBone, (unsigned)&work->best[0].index,
+                   (unsigned)&work->best[0].index,
                    (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&boundsTransform, frames};
     unsigned result = request(service, (unsigned)model, (unsigned)&scene, bank, clip);
     for (unsigned dust = result & ~1u; dust; dust &= dust - 1)
@@ -80,12 +80,17 @@ int boundsOutsideView(const ApiVector3 &minimum, const ApiVector3 &maximum) {
 
 void Model::rotateJoint(float x, float y, float z, int joint) {
     float angles[] = {x, y, z};
-    request(HostRotateJoint, (unsigned)this, jointToBone[joint], (unsigned)angles,
+    request(HostRotateJoint, (unsigned)this, joint, (unsigned)angles,
             (unsigned)&modelViewTransform);
 }
 
-void attachBonePosition(ModelBone *bones, const BoneDescription *skeleton, int index) {
-    request(HostAttachBone, (unsigned)bones, (unsigned)&skeleton[index], index);
+void nativeLoadSkeleton(Model *model, const unsigned char *data) {
+    request(HostLoadSkeleton, (unsigned)model, (unsigned)data);
+}
+
+float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {
+    request(HostFitPose, (unsigned)saved, (unsigned)model, id, (unsigned)getModel(id));
+    return 0;
 }
 
 int actorMotionPosition(Vec4 *out, int bank, ModelLighting *, int clip, int frame) {
@@ -112,3 +117,5 @@ static_assert(__builtin_offsetof(Model, skeleton) == 0x938);
 static_assert(__builtin_offsetof(Model, bones) == 0x940);
 static_assert(sizeof(ModelBone) == 112 && sizeof(BoneDescription) == 224);
 static_assert(__builtin_offsetof(BoneDescription, paletteIndex) == 207);
+static_assert(__builtin_offsetof(Model, groups) == 0x88);
+static_assert(__builtin_offsetof(ModelLighting, modelId) == 216);

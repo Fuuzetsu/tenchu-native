@@ -4,6 +4,42 @@ use std::collections::BTreeMap;
 
 pub(super) mod ps2;
 
+/// Rest translations used to fit clips from another character.
+#[derive(Default)]
+pub struct Proportions {
+    player: [[f32; 3]; 31],
+    enemy: [[f32; 3]; 31],
+    pub axes: [[f32; 4]; 4],
+}
+
+impl Proportions {
+    pub fn read(exe: &[u8]) -> Result<Self> {
+        let mut tables = Self::default();
+        for (address, table) in [
+            (0x4c1d20, &mut tables.player),
+            (0x4c1ea0, &mut tables.enemy),
+        ] {
+            let offset = data_offset(address)?;
+            for (i, value) in table.iter_mut().flatten().enumerate() {
+                *value = float(exe, offset + 4 * i)?;
+            }
+        }
+        let axes = data_offset(0x4c1cb8)?;
+        for (i, value) in tables.axes.iter_mut().flatten().enumerate() {
+            *value = float(exe, axes + 4 * i)?;
+        }
+        Ok(tables)
+    }
+
+    pub fn reference(&self, id: u16) -> Option<&[[f32; 3]; 31]> {
+        match id {
+            2 => Some(&self.player),
+            32 => Some(&self.enemy),
+            _ => None,
+        }
+    }
+}
+
 pub struct Rig {
     pub parents: [Option<usize>; 31],
     pub translations: [[f32; 3]; 31],

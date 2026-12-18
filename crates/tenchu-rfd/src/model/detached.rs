@@ -110,27 +110,27 @@ impl Pose {
     }
 }
 
-struct Skeleton {
+struct Skeleton<'a> {
     mesh: u32,
     bones: u32,
-    map: u32,
+    rig: &'a super::Rig,
     inverse: Matrix,
 }
 
-impl Skeleton {
-    fn read(ram: &Memory<'_>, model: u32, map: u32) -> Result<Self> {
+impl<'a> Skeleton<'a> {
+    fn read(ram: &Memory<'_>, model: u32, rig: &'a super::Rig) -> Result<Self> {
         let mesh = ram.read::<u32>(model + 384)?;
         let world = ram.read::<Matrix>(mesh + 16)?;
         Ok(Self {
             mesh,
             bones: ram.read(mesh + 0x938)?,
-            map,
+            rig,
             inverse: inverse(&world).unwrap_or_default(),
         })
     }
 
     fn place(&self, ram: &mut Memory<'_>, part: &mut Pose, index: u32) -> Result<()> {
-        let bone = i32::from(ram.read::<i8>(self.map + index)?);
+        let bone = self.rig.bone(index) as i32;
         let meta = self.bones.wrapping_add_signed(224 * bone);
         let mut local = ram.read::<Matrix>((self.mesh + 0x940).wrapping_add_signed(112 * bone))?;
         let [x, y, z, _] = part.position;
@@ -149,14 +149,16 @@ pub(super) fn adjust(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
-    [model, map, workspace, _]: [u32; 4],
+    model: u32,
+    rig: &super::Rig,
+    workspace: u32,
     scatter: bool,
 ) -> Result<u32> {
     if scatter && (ram.read::<u16>(model + 362)? <= 1 || ram.read::<u32>(model + 212)? & 0x800 == 0)
     {
         return Ok(0);
     }
-    let mesh = Skeleton::read(ram, model, map)?;
+    let mesh = Skeleton::read(ram, model, rig)?;
     let mut dust = 0;
     let mut last = None;
     for index in if scatter { 8..=30 } else { 11..=11 } {

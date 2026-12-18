@@ -5,6 +5,7 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
+pub(crate) use motion::Rig;
 use motion::Scene;
 use tenchu_assets::Result;
 
@@ -174,7 +175,7 @@ pub(crate) fn bounds(ram: &mut Memory<'_>, model: u32) -> Result<()> {
     ram.write(model + 224, bytes_of(&[min, max]))
 }
 
-fn local_pose(ram: &mut Memory<'_>, model: u32, mesh: u32, map: u32) -> Result<()> {
+fn local_pose(ram: &mut Memory<'_>, model: u32, mesh: u32, rig: &Rig) -> Result<()> {
     let blending = ram.read::<u8>(mesh + 0x18ad)? != 0;
     let start = pose(ram, model, 0)?;
     for index in 0..joint_count(ram, model)? {
@@ -185,8 +186,8 @@ fn local_pose(ram: &mut Memory<'_>, model: u32, mesh: u32, map: u32) -> Result<(
             32 => 11,
             i => i,
         };
-        let bone = i32::from(ram.read::<i8>(map + joint)?);
-        let matrix = ram.read((mesh + 0x940).wrapping_add_signed(112 * bone))?;
+        let bone = rig.bone(joint);
+        let matrix = ram.read(mesh + 0x940 + 112 * bone)?;
         part.current = flip_y(matrix);
         if !blending {
             part.weight = 1.;
@@ -203,18 +204,18 @@ fn update(
     terrain: &crate::terrain::Terrain,
     model: u32,
     scene: &Scene,
+    rig: &Rig,
 ) -> Result<u32> {
-    let map = scene.map;
     let (mesh, mut motion) = prepare(ram, stage, terrain, model, scene)?;
     if motion & NO_MOTION == 0 {
         let world = placement(ram.read(model + 112)?, ram.read(model + 128)?, true);
         ram.write(mesh + 16, bytes_of(&world))?;
     }
-    local_pose(ram, model, mesh, map)?;
+    local_pose(ram, model, mesh, rig)?;
     let mut dust = 0;
     if ram.read::<u32>(model + 212)? & 0x800 != 0 {
         let scatter = ram.read::<u16>(model + 216)? == 54;
-        dust = detached::adjust(ram, stage, terrain, [model, map, scene.index, 0], scatter)?;
+        dust = detached::adjust(ram, stage, terrain, model, rig, scene.index, scatter)?;
         if !scatter {
             ram.write(mesh + 0x5e, &[1])?;
         }

@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness cloth attachments (2026-12-18)
+
+Rust uses f01592ee `src/model/{cloth,cloth_transform}.cpp`, the
+attachment reader in `mesh_data.cpp` and the normal and lighting
+routines in `cloth_draw.cpp`. Layouts follow `include/model_pool.h`
+and `model.h`. The disc stores links for loaded cloth. The camouflage
+grid takes the first nine distinct neighbors in index order, retaining
+the six shortest links with ties in discovery order. Disabling cloth
+on an empty slot still consumes two random values. Lighting evaluates
+only the first two light arguments and scales each contribution before
+adding ambient light.
+
+Compared four different grids, pin movement, large jumps, flipped
+normals, two lighting directions and resident stage attachments for
+235 updates each in three missions against the recovered C++ routines.
+
 ## Return from Darkness blood in water (2026-12-18)
 
 For the optional F1 effect, reuse the T1/T2 diffusion, projection and

@@ -1,4 +1,7 @@
 //! Attachment motion. Each spring is visited at most once, in mesh order.
+mod build;
+mod light;
+mod position;
 use super::*;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -233,10 +236,59 @@ impl Cloth {
     }
 }
 
-pub(crate) fn step(ram: &mut Memory<'_>, address: u32, preceding: u32) -> Result<()> {
-    let mut cloth = ram.read::<Cloth>(address)?;
-    cloth.step(Vec3::from_array(ram.read(preceding)?))?;
-    ram.write(address, bytes_of(&cloth))
+pub(crate) fn request(
+    ram: &mut Memory<'_>,
+    rng: &mut crate::random::Random,
+    service: u32,
+    [address, b, c, d]: [u32; 4],
+) -> Result<u32> {
+    use crate::host::op;
+    match service {
+        op::ClothAttachments => {
+            position::attachments(ram, rng, address, b)?;
+            return Ok(0);
+        }
+        op::ClothEnable => {
+            position::enable(ram, rng, address, b, c)?;
+            return Ok(0);
+        }
+        op::ClothReset => {
+            for slot in [address, address + size_of::<Cloth>() as u32] {
+                ram.write(
+                    slot + std::mem::offset_of!(Cloth, owner) as u32,
+                    bytes_of(&0u32),
+                )?;
+            }
+            return Ok(0);
+        }
+        _ => {}
+    }
+    let mut part = ram.read::<Cloth>(address)?;
+    let mut size = 0;
+    match service {
+        op::ClothStep => part.step(Vec3::from_array(ram.read(b)?))?,
+        op::ClothGrid => part.grid(b as usize, c as usize, ram.read(d)?)?,
+        op::ClothInit => part.init(b)?,
+        op::ClothLoad => size = part.load(ram, b)?,
+        op::ClothFloor => part.floor = f32::from_bits(b),
+        op::ClothPins => part.move_pins(&ram.read(b)?)?,
+        op::ClothWorld => part.move_world(&ram.read(b)?),
+        op::ClothCorners => part.corners(ram.read(b)?, ram.read(c)?)?,
+        op::ClothLight => {
+            let [color0, pos0, color1, pos1]: [u32; 4] = ram.read(c)?;
+            part.shade(
+                Vec3::from_array(ram.read(b)?),
+                [
+                    (ram.read(color0)?, ram.read(pos0)?),
+                    (ram.read(color1)?, ram.read(pos1)?),
+                ],
+            )?;
+        }
+        op::ClothFlip => part.flip()?,
+        _ => unreachable!(),
+    }
+    ram.write(address, bytes_of(&part))?;
+    Ok(size)
 }
 
 #[cfg(test)]
@@ -277,6 +329,42 @@ mod tests {
         cloth.step(Vec3::ZERO)?;
         assert_eq!(cloth.mesh[1].position, [4., 1., 0.]);
         assert_eq!(cloth.points[1].velocity, [0., -9., 0.]);
+        Ok(())
+    }
+
+    #[test]
+    fn grid_preserves_link_ties_and_accumulates_the_initial_pin_count() -> Result<()> {
+        let mut part = Cloth::zeroed();
+        part.grid(3, 3, [4., 4.])?;
+        part.init(1)?;
+        // Left, up, right and down occur in this order in the four cells.
+        assert_eq!(part.points[4].adjacent, [3, 1, 5, 7, 2, 6]);
+        assert_eq!(part.pins, 2);
+        part.init(1)?;
+        assert_eq!(part.pins, 4);
+        Ok(())
+    }
+
+    #[test]
+    fn pin_shift_and_world_velocity_use_separate_cutoffs() -> Result<()> {
+        let mut part = Cloth::zeroed();
+        part.grid(2, 2, [3., 4.])?;
+        part.init(1)?;
+        let mut pose = math::IDENTITY;
+        pose[3][0] = 100.;
+        part.move_pins(&pose)?;
+        assert_eq!(part.mesh[2].position, [0., -4., 0.]);
+        assert_eq!(part.movement, [100., 0., 0.]);
+        part.move_world(&pose);
+        assert_eq!(part.movement, [0.; 3]);
+        pose[3][0] = 130.;
+        part.move_world(&pose);
+        assert_eq!(part.movement, [30., 0., 0.]);
+        pose[3][0] = 201.;
+        part.move_pins(&pose)?;
+        assert_eq!(part.mesh[2].position, [-101., -4., 0.]);
+        part.move_world(&pose);
+        assert_eq!(part.movement, [0.; 3]);
         Ok(())
     }
 }

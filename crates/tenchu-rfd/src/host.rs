@@ -245,7 +245,9 @@ impl<S: ReadAt> Host<S> {
                 )?;
                 ram.write(a, bytemuck::bytes_of(&matrix))?;
             }
-            op::ClothStep => crate::model::cloth::step(ram, a, b)?,
+            op::ClothStep..=op::ClothAttachments => {
+                return crate::model::cloth::request(ram, &mut self.rng, op, args);
+            }
             op::HasChannel | op::MaterialOption => {
                 return crate::model::material::request(ram, op, args);
             }

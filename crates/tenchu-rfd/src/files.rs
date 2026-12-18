@@ -1,4 +1,6 @@
-use crate::host::{Memory, op};
+mod queue;
+
+use crate::host::Memory;
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, sync::Arc};
 use tenchu_assets::{
@@ -11,6 +13,7 @@ const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 
 pub struct Files<S> {
     disc: Disc<S>,
+    queue: queue::Queue,
     stages: Vec<darkness::collision::StageData>,
     pub regions: darkness::areas::Regions,
     pub events: darkness::events::Events,
@@ -71,6 +74,7 @@ impl<S: ReadAt> Files<S> {
             .collect::<Result<_>>()?;
         Ok(Self {
             disc,
+            queue: Default::default(),
             stages,
             regions: darkness::areas::Regions::read(&exe)?,
             events: darkness::events::Events::read(&exe)?,
@@ -155,71 +159,52 @@ impl<S: ReadAt> Files<S> {
         self.disc.file(&entry).read(0, entry.size as usize)
     }
 
-    pub fn request(
+    fn length(&mut self, name: &str) -> Result<u32> {
+        if name.starts_with("d:/") {
+            Ok(self.entry(name)?.size)
+        } else {
+            Ok(self.cached(name)?.len() as u32)
+        }
+    }
+
+    fn read_into(
         &mut self,
         ram: &mut Memory<'_>,
-        op: u32,
-        [a, b, c, d]: [u32; 4],
+        name: &str,
+        offset: u32,
+        data: u32,
+        size: u32,
     ) -> Result<u32> {
-        let name = path(&ram.string(a)?)?;
-        let disc = name.starts_with("d:/");
-        if op == op::FileSize {
-            return if disc {
-                Ok(self.entry(&name)?.size)
+        let len = self.length(name)?.saturating_sub(offset).min(size);
+        if len > 0 {
+            if name.starts_with("d:/") {
+                let entry = self.entry(name)?;
+                ram.fill(data, len as usize, |out| {
+                    self.disc.file(&entry).read_exact_at(offset.into(), out)
+                })?;
             } else {
-                Ok(self.cache.get(&name).map_or(u32::MAX, |v| v.len() as u32))
-            };
-        }
-        if op == op::Read {
-            let start = b as usize;
-            if disc {
-                let entry = self.entry(&name)?;
-                let len = entry.size.saturating_sub(b).min(d);
-                if len > 0 {
-                    ram.fill(c, len as usize, |out| {
-                        self.disc.file(&entry).read_exact_at(b.into(), out)
-                    })?;
-                }
-                return Ok(len);
+                let first = offset as usize;
+                ram.write(data, &self.cached(name)?[first..first + len as usize])?;
             }
-            let file = self.cached(&name)?;
-            let source = file.get(start..).unwrap_or_default();
-            let len = source.len().min(d as usize);
-            ram.write(c, &source[..len])?;
-            return Ok(len as u32);
         }
+        Ok(len)
+    }
+
+    fn write(&mut self, name: &str, offset: u32, bytes: &[u8]) -> Result<()> {
         if !name.starts_with("z:/") {
             return Err(format!("RFD write denied for {name}"));
         }
-        match op {
-            op::ClearCache => {
-                let prefix = name.strip_suffix("*.*").ok_or("Invalid RFD cache search")?;
-                self.cache.retain(|k, _| !k.starts_with(prefix));
-            }
-            op::Delete => {
-                self.cache.remove(&name);
-            }
-            op::Resize | op::Write => {
-                let size = if op == op::Resize {
-                    b
-                } else {
-                    b.checked_add(d).ok_or("RFD file overflow")?
-                } as usize;
-                if size > 128 * 1024 * 1024
-                    || self.cache.values().map(|v| v.len()).sum::<usize>() + size > CACHE_LIMIT
-                {
-                    return Err(format!("Excessive RFD file size {name}"));
-                }
-                let file = Arc::make_mut(self.cache.entry(name).or_default());
-                if op == op::Resize || size > file.len() {
-                    file.resize(size, 0);
-                }
-                if op == op::Write {
-                    file[b as usize..size].copy_from_slice(&ram.bytes(c, d as usize)?);
-                }
-            }
-            _ => return Err(format!("Unknown RFD file service {op}")),
+        let first = offset as usize;
+        let end = first.checked_add(bytes.len()).ok_or("RFD file overflow")?;
+        let used = self.cache.values().map(|v| v.len()).sum::<usize>();
+        let current = self.cache.get(name).map_or(0, |v| v.len());
+        if end > 128 * 1024 * 1024 || used - current + end > CACHE_LIMIT {
+            return Err(format!("Excessive RFD file size {name}"));
         }
-        Ok(1)
+        // Both transfer paths truncate at the end of the written range.
+        let file = Arc::make_mut(self.cache.entry(name.to_owned()).or_default());
+        file.resize(end, 0);
+        file[first..].copy_from_slice(bytes);
+        Ok(())
     }
 }

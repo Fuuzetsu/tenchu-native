@@ -23,6 +23,10 @@ pub(crate) fn event_tables() -> Result<tenchu_assets::darkness::events::Events> 
     tenchu_assets::darkness::events::Events::read(&tenchu_assets::darkness::executable(&disc()?)?)
 }
 
+pub(crate) fn files_from_disc() -> Result<files::Files<impl ReadAt>> {
+    files::Files::open(disc()?)
+}
+
 fn disc() -> Result<Disc<Source>> {
     let path = std::env::var_os("TENCHU_RFD_DISC").ok_or("Set TENCHU_RFD_DISC")?;
     Disc::open(

@@ -106,7 +106,7 @@ impl Pool {
         Ok(self.address(span))
     }
 
-    fn allocate(&mut self, ram: &mut Memory<'_>, handle: u32, size: u32) -> Result<()> {
+    pub fn allocate(&mut self, ram: &mut Memory<'_>, handle: u32, size: u32) -> Result<()> {
         let Some(span) = self.reserve(size) else {
             // The game clears only the first byte on allocation failure.
             return ram.write(handle, &[0]);

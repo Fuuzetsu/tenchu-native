@@ -223,7 +223,11 @@ impl<S: ReadAt> Host<S> {
             op::Tweaks..=op::Intersection => return self.tools.request(ram, op, args),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::NewGame..=op::UpdateTransfer => return self.save.request(ram, op, args),
-            op::FileSize..=op::ClearCache => return self.files.request(ram, op, args),
+            op::FileSize..=op::UpdateFileRead => {
+                return self
+                    .files
+                    .request(ram, &mut self.pool, &mut self.tasks, op, args);
+            }
             op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self

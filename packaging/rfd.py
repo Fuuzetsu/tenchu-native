@@ -386,10 +386,13 @@ excluded = {
     "system/disc_error.cpp",
     "system/font_startup.cpp",
     "system/main.cpp",
-    # Ported to tenchu-rfd/src/input, including the shared title pad.
+    "system/file_queue.cpp",
+    "system/resource.cpp",
+    "system/read_task.cpp",
     "system/block_pool.cpp",
     "system/task.cpp",
     "system/empty_task.cpp",
+    # Ported to tenchu-rfd/src/input, including the shared title pad.
     "system/input.cpp",
     "system/poll_input.cpp",
     "system/shared_input.cpp",

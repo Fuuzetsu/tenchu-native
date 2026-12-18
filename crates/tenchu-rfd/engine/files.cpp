@@ -1,133 +1,95 @@
 #include "host.h"
-#include "audio_sample.h"
+#include "file_api.h"
 #include "file_queue.h"
 #include "media_archive.h"
-#include "file_api.h"
+#include "resource.h"
+#include "task.h"
 
 const char *MediaDirectory::path() { return filename; }
 TextureIndex::~TextureIndex() {}
 
-void showDiscError(int error) { fail("RFD disc read failed", error); }
+FileQueue fileQueue;
+FileQueue::FileQueue() {}
+FileQueue::~FileQueue() {}
+void FileQueue::init(BlockPool *) { request(HostInitFiles); }
+void FileQueue::shutdown() { request(HostShutdownFiles); }
+unsigned FileQueue::poll(int index) { return request(HostPollFile, index); }
+unsigned FileQueue::fileSize(const char *path) { return request(HostFileSize, (unsigned)path); }
 
 namespace {
-struct File {
-    char path[512];
-    unsigned position;
+struct Transfer {
+    FileOperation operation;
+    const char *path;
+    void **buffer;
+    unsigned size;
+    unsigned offset;
 };
-File files[64];
-unsigned lastError;
 
-File &handle(int id) {
-    if (id <= 0 || id > 64 || !files[id - 1].path[0]) fail("Invalid file handle", id);
-    return files[id - 1];
+int resource(Transfer transfer, signed char *ready) {
+    return request(HostReadResource, (unsigned)&transfer, (unsigned)ready);
+}
+
+void update(void *task) {
+    if (request(HostUpdateFileRead, (unsigned)task)) destroyTask((Task *)task);
 }
 }
 
+int FileQueue::enqueue(FileOperation op, const char *path, void **buffer, unsigned size, unsigned offset) {
+    Transfer transfer = {op, path, buffer, size, offset};
+    return request(HostEnqueueFile, (unsigned)&transfer);
+}
+
+unsigned FileQueue::transfer(FileOperation op, const char *path, void **buffer, unsigned size, unsigned offset) {
+    Transfer transfer = {op, path, buffer, size, offset};
+    return request(HostTransferFile, (unsigned)&transfer);
+}
+
+char mediaRoot[512] = "D:\\Media\\";
+void initResourceReads(int, int, int) { request(HostInitResourceReads); }
+void pollResourceReads() { request(HostPollResourceReads); }
+int readResource(const char *path, void *buffer, int offset, int size, signed char *ready) {
+    return resource({ReadExisting, path, &buffer, (unsigned)size, (unsigned)offset}, ready);
+}
+int allocateResource(const char *path, void **buffer, int offset, int size, signed char *ready, int) {
+    return resource({AllocateReadExisting, path, buffer, (unsigned)size, (unsigned)offset}, ready);
+}
+int readResourceFile(const char *path, void *buffer, int size, signed char *ready) {
+    return readResource(path, buffer, 0, size, ready);
+}
+
+FileReadTask *startFileRead(const char *path, void *buffer, int size, unsigned char *done) {
+    unsigned args[] = {(unsigned)path, (unsigned)buffer, (unsigned)size, (unsigned)done};
+    return (FileReadTask *)request(HostStartFileRead, (unsigned)args, (unsigned)update);
+}
+
+void *allocateFileBuffer(int, unsigned size) {
+    void *buffer = nullptr;
+    resourcePool.allocate(&buffer, size);
+    return buffer;
+}
+void freeFileBuffer(void *buffer) { resourcePool.release(&buffer); }
+
+// Only the movie packet reader still uses a file handle.
+static char moviePath[512];
+const char *filePath(int) { return moviePath; }
 extern "C" {
-int CreateFileA(const char *path, unsigned, unsigned, void *, unsigned disposition, unsigned, int) {
-    if (strlen(path) >= sizeof(File::path)) fail("RFD path too long");
-    if (request(HostFileSize, (unsigned)path) == ~0u) {
-        if (disposition != OpenAlways || !request(HostResize, (unsigned)path, 0)) {
-            lastError = 2;
-            return InvalidHandle;
-        }
-    }
-    for (int i = 0; i < 64; ++i) {
-        if (!files[i].path[0]) {
-            strcpy(files[i].path, path);
-            files[i].position = 0;
-            return i + 1;
-        }
-    }
-    fail("Too many open RFD files");
-}
-
-int CloseHandle(int id) {
-    if (id >= 1 && id <= 64) handle(id).path[0] = 0;
+int CreateFileA(const char *path, unsigned, unsigned, void *, unsigned, unsigned, int) {
+    if (strlen(path) >= sizeof(moviePath)) fail("RFD movie path too long");
+    if (request(HostFileSize, (unsigned)path) == ~0u) return InvalidHandle;
+    strcpy(moviePath, path);
     return 1;
 }
-
-unsigned GetFileSize(int id, unsigned *high) {
-    if (high) *high = 0;
-    return request(HostFileSize, (unsigned)handle(id).path);
-}
-
-unsigned SetFilePointer(int id, int delta, int *high, unsigned origin) {
-    if (origin != FromStart || (high && *high) || delta < 0) return ~0u;
-    return handle(id).position = delta;
-}
-
-int SetEndOfFile(int id) {
-    auto &file = handle(id);
-    return request(HostResize, (unsigned)file.path, file.position);
-}
-
-int ReadFile(int id, void *out, unsigned size, unsigned *count, void *overlapped) {
-    auto &file = handle(id);
+int CloseHandle(int) { moviePath[0] = 0; return 1; }
+int ReadFile(int, void *out, unsigned size, unsigned *count, void *overlapped) {
     auto io = (unsigned *)overlapped;
-    unsigned offset = io ? io[2] : file.position;
-    unsigned n = request(HostRead, (unsigned)file.path, offset, (unsigned)out, size);
-    if (n == ~0u) return 0;
+    unsigned n = request(HostRead, (unsigned)moviePath, io[2], (unsigned)out, size);
     if (count) *count = n;
-    if (io) io[1] = n;
-    else file.position += n;
+    io[1] = n;
     return 1;
 }
-
-int ReadFileEx(int id, void *out, unsigned size, AudioRead *io, AudioReadCallback complete) {
-    unsigned n;
-    if (!ReadFile(id, out, size, &n, io)) return 0;
-    complete(0, n, io);
-    return 1;
-}
-
 int GetOverlappedResult(int, unsigned *io, unsigned *bytes, int) {
     *bytes = io[1];
     return 1;
 }
-
-int WriteFile(int id, const void *src, unsigned size, unsigned *count, void *) {
-    auto &file = handle(id);
-    if (!request(HostWrite, (unsigned)file.path, file.position, (unsigned)src, size)) return 0;
-    *count = size;
-    file.position += size;
-    return 1;
+unsigned GetLastError() { return 2; }
 }
-
-unsigned GetLastError() { return lastError; }
-unsigned GetDiskSectorSizeA(const char *) { return 512; }
-int CreateDirectoryA(const char *, void *) { return 1; }
-int DeleteFileA(const char *path) { return request(HostDelete, (unsigned)path); }
-
-// The only directory search is GameAudio::clearBankDirectory, which
-// deletes every matching file in a per-language, instance-local cache.
-int FindFirstFileA(const char *pattern, FindData *) {
-    request(HostClearCache, (unsigned)pattern);
-    return InvalidHandle;
-}
-int FindNextFileA(int, FindData *) { return 0; }
-
-int CreateEventA(void *, int, int, const char *) { return 65; }
-int ResetEvent(int) { return 1; }
-unsigned WaitForSingleObject(int, unsigned) { return 0; }
-int CreateThread(void *, unsigned, unsigned (*)(void *), void *, unsigned, unsigned *) { return 66; }
-void ExitThread(unsigned) { fail("Unexpected worker exit"); }
-}
-
-// Drain only the head: enqueue and poll still use the game's FIFO and
-// caller-owned completion flags. No worker or racing host memory access.
-int openQueuedFile(FileQueue *, FileRequest *, int);
-int transferQueuedFile(FileQueue *, FileRequest *, int);
-extern "C" int SetEvent(int) {
-    auto *job = fileQueue.head;
-    if (!fileQueue.stopping && job && job->operation != FileDone) {
-        bool writing = job->operation == WriteData;
-        bool writable = writing || job->operation == ReadOrCreate || job->operation == AllocateReadOrCreate;
-        if (!openQueuedFile(&fileQueue, job, writable) || !transferQueuedFile(&fileQueue, job, writing))
-            fail(job->path, job->offset);
-        job->operation = FileDone;
-    }
-    return 1;
-}
-
-const char *filePath(int id) { return handle(id).path; }

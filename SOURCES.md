@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness file transfers (2026-12-18)
+
+`tenchu-rfd/src/files/queue.rs` follows the supplied f01592ee
+`src/system/file_queue.cpp`, `resource.cpp`, `read_task.cpp` and
+`include/file_queue.h`. Rust keeps the 32 request IDs, eight completion
+slots and original read task ordering. Transfers run on reaching the
+head, as in the portable reference. Successful ReadAt operations fill
+the available bytes. Short reads at EOF still report the requested size
+to queue clients. The virtual Z drive belongs to a single game and
+all writes are confined to that memory cache.
+
+The two story openings, co-op, versus and stages 5, 6 and 30 matched
+the previous portable loader across 1,322 transfers including byte
+digests and 14,938 ticks of resource allocations and task order.
+
 ## Return from Darkness ambient sounds (2026-12-18)
 
 `tenchu-assets/src/darkness/sounds/places.rs` reads river segments, hives,

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness stage and model lighting (2026-12-18)
+
+`tenchu-assets/src/darkness/lighting.rs` reads the 35 stage banks from
+the user’s DEFAULT.XBE at 0x4b4f10. `tenchu-rfd/src/lighting/{bank,model}.rs`
+follows f01592ee `src/lighting/{stage,lights,nearest}.cpp` and
+`src/model/local_lights.cpp`. The geometry adapter passes the same
+inverse matrices as the earlier build. The source’s seventeenth dynamic
+light overlaps the update flag and the first two volumes at 0x8e3490
+in `config/symbols.txt`. A bounded byte copy models the overlap.
+
+Compared 32,768 states, including changes to the light and ambient banks,
+nearest pairs, model colors and shadow direction. The initial standalone
+C++ comparison disagreed on stage 5. Its ten-light scan reads two entries
+past the eight in `stage5Lights`. The standalone compiler reordered the
+globals. Repeating the comparison with the original sequence of
+`stage5Lights`, `stage5Ambient3` and `stage5Group1` from 0x4ad450,
+0x4ad550 and 0x4ad560 matched the disc-based Rust reader.
+
 ## Return from Darkness lighting regions and visibility (2026-12-18)
 
 `tenchu-assets/src/darkness/lighting.rs` reads the 104 patches and the

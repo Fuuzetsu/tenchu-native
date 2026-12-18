@@ -127,25 +127,13 @@ void setEnemyAlert(Actor *a, int level) {
 
 unsigned activeEnemyVolumes;
 int checkEnemyLight(Actor *a) {
-    auto &bank = stageLighting[currentStage];
-    if (!bank.volumes) return 0;
-    int active = request(HostEnemyLight, (unsigned)&a->position, (unsigned)bank.volumes,
-                         bank.volumeCount, activeEnemyVolumes);
-    if (active) {
+    unsigned result = request(HostEnemyLight, (unsigned)&a->position, currentStage, activeEnemyVolumes);
+    if (!result) return 0;
+    if (result & 1) {
         a->combatFlags |= 4;
         a->behaviorPhase = 0;
     }
-    if (inLightVolume(&a->position)) a->combatFlags |= InLightVolume;
+    if (result & 2) a->combatFlags |= InLightVolume;
     else a->combatFlags &= ~InLightVolume;
-    return active;
-}
-int inLightVolume(const Vec4 *position) {
-    return request(HostInsideLight, (unsigned)position, (unsigned)lightVolumes);
-}
-void selectStageLights(ModelLighting *model, int stage, int alternate) {
-    unsigned update = request(HostStageLights, stage, alternate, model->ambientIndex);
-    if (update) {
-        model->ambientIndex = update & 0xffff;
-        model->lightIndex = update >> 16;
-    }
+    return result & 1;
 }

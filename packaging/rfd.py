@@ -46,6 +46,11 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
+struct Vec4;
+const Vec4 *nativeAmbient(int);
+const Vec4 *nativeLightColor(int);
+void snapshotSelectionLights(void *);
+void activateLightVolume(int);
 void resetActorLocks();
 void setTerrainMap(int);
 void setAlternateGround(bool);
@@ -73,6 +78,15 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+for unit in ("model/lighting", "model/render_actor"):
+    instrument(unit, ("&ambientColors[model->ambientIndex]", "nativeAmbient(model->ambientIndex)"))
+instrument("title/character_lights",
+           ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
+            "        snapshotSelectionLights(current->snapshot);"))
+instrument("stage/flame_views",
+           ("&lights[task->lightIds[index]].color", "nativeLightColor(task->lightIds[index])"))
+instrument("stage/stage4_walls",
+           ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
 instrument("stage/player_load", ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
 instrument("stage/damage_credit", (
@@ -232,6 +246,10 @@ excluded = {
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
     "lighting/query.cpp",
+    "lighting/lights.cpp",
+    "lighting/nearest.cpp",
+    "lighting/stage.cpp",
+    "model/local_lights.cpp",
     "lighting/areas.cpp",
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",

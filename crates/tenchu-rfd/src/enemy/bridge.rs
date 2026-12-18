@@ -6,8 +6,8 @@ use super::{
     sight::{Observation, SightResult},
     target::{self, Alert, Selection, Target},
 };
+use crate::collision::path::Query;
 use crate::host::{Host, Memory, op};
-use crate::{collision::path::Query, lighting};
 use bytemuck::{bytes_of, cast_slice};
 use glam::Vec3;
 use tenchu_assets::{ReadAt, Result};
@@ -171,26 +171,6 @@ impl<S: ReadAt> Host<S> {
                 ram.write(a, bytes_of(&alert))?;
                 Ok(u32::from(change))
             }
-            op::EnemyLight => {
-                let mut presets = [lighting::Preset::default(); 32];
-                let active = &mut presets[..c.min(32) as usize];
-                let bytes = ram.bytes(b, size_of_val(active))?;
-                for (src, dst) in bytes
-                    .chunks_exact(size_of::<lighting::Preset>())
-                    .zip(active.iter_mut())
-                {
-                    *dst = bytemuck::pod_read_unaligned(src);
-                }
-                Ok(u32::from(lighting::active(ram.read(a)?, active, d)))
-            }
-            op::InsideLight => Ok(u32::from(lighting::inside(
-                ram.read(a)?,
-                &ram.read::<[lighting::Volume; 32]>(b)?,
-            ))),
-            op::StageLights => Ok(lighting::select(a as i32, b != 0, c)
-                .map_or(0, |(ambient, light)| {
-                    u32::from(ambient) | u32::from(light) << 16
-                })),
             op::ClearFallen => {
                 self.tools.sightings.clear();
                 self.fallen.count = 0;

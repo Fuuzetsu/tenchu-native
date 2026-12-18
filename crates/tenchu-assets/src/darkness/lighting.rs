@@ -13,12 +13,7 @@ impl Patch {
     fn read(exe: &[u8], at: usize) -> Result<Self> {
         let mut corners = [[0.; 3]; 4];
         for (i, p) in corners.iter_mut().enumerate() {
-            let offset = at + 8 + 16 * i;
-            *p = [
-                float(exe, offset)?,
-                float(exe, offset + 4)?,
-                float(exe, offset + 8)?,
-            ];
+            *p = xyz(exe, at + 8 + 16 * i)?;
         }
         Ok(Self {
             min_y: u32_le(exe, at)? as i32,
@@ -62,5 +57,96 @@ impl Patches {
     }
     pub fn stage(&self, stage: usize) -> &[Patch] {
         self.stages.get(stage).map_or(&[], Vec::as_slice)
+    }
+}
+
+fn xyz(data: &[u8], at: usize) -> Result<[f32; 3]> {
+    Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Light {
+    pub position: [f32; 3],
+    pub radius: f32,
+    pub color: [f32; 3],
+    pub enabled: u8,
+    pub mode: u8,
+    pub flags: u16,
+}
+
+impl Light {
+    pub fn read(data: &[u8], at: usize) -> Result<Self> {
+        let flags = u32_le(data, at + 28)?;
+        Ok(Self {
+            position: xyz(data, at)?,
+            radius: float(data, at + 12)?,
+            color: xyz(data, at + 16)?,
+            enabled: flags as u8,
+            mode: (flags >> 8) as u8,
+            flags: (flags >> 16) as u16,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Volume {
+    pub position: [f32; 3],
+    pub radius: f32,
+    pub min_y: f32,
+    pub mask: u32,
+}
+
+impl Volume {
+    fn read(data: &[u8], at: usize) -> Result<Self> {
+        Ok(Self {
+            position: xyz(data, at)?,
+            radius: float(data, at + 12)?,
+            min_y: float(data, at + 16)?,
+            mask: u32_le(data, at + 20)?,
+        })
+    }
+}
+
+pub struct Stage {
+    pub ambient: [f32; 3],
+    pub lights: Vec<Light>,
+    // A non-null empty volume list still enables the actor light query.
+    pub volumes: Option<Vec<Volume>>,
+}
+
+impl Stage {
+    fn read(data: &[u8], at: usize) -> Result<Self> {
+        let base = data_offset(u32_le(data, at + 16)?)?;
+        let volume = u32_le(data, at + 20)?;
+        let counts = u32_le(data, at + 24)?;
+        let (n, m) = ((counts & 0xffff) as usize, (counts >> 16) as usize);
+        if n > 64 || m > 32 || volume == 0 && m != 0 {
+            return Err("Invalid RFD stage light counts".into());
+        }
+        // Stage 5 declares ten entries. Entries eight and nine span the
+        // ambient vector and the beginning of the next group in the XBE.
+        let lights = (0..n)
+            .map(|i| Light::read(data, base + 32 * i))
+            .collect::<Result<_>>()?;
+        let volumes = if volume == 0 {
+            None
+        } else {
+            let base = data_offset(volume)?;
+            Some(
+                (0..m)
+                    .map(|i| Volume::read(data, base + 24 * i))
+                    .collect::<Result<_>>()?,
+            )
+        };
+        Ok(Self {
+            ambient: xyz(data, at)?,
+            lights,
+            volumes,
+        })
+    }
+
+    pub fn all(exe: &[u8]) -> Result<Vec<Self>> {
+        let table = data_offset(0x4b4f10)?;
+        (0..35).map(|i| Self::read(exe, table + 28 * i)).collect()
     }
 }

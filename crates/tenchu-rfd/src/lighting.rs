@@ -2,6 +2,10 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+pub(crate) mod bank;
+mod bridge;
+use tenchu_assets::darkness::lighting::Volume as Preset;
+mod model;
 mod patch;
 pub(crate) mod visibility;
 
@@ -13,15 +17,6 @@ pub(crate) struct Volume {
     pub min_y: f32,
     pub mask: u32,
     pub radius_squared: i32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
-pub(crate) struct Preset {
-    pub position: [f32; 3],
-    pub radius: f32,
-    pub min_y: f32,
-    pub mask: u32,
 }
 
 pub(crate) fn active(point: [f32; 3], presets: &[Preset], mask: u32) -> bool {

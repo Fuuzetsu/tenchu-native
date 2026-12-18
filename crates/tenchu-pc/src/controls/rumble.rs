@@ -3,8 +3,16 @@ use crate::settings::Vibration;
 use gilrs::ff::{BaseEffect, BaseEffectType, EffectBuilder, Envelope, Repeat, Replay, Ticks};
 use tenchu_core::{effects::Rumble, game::Game};
 
+#[derive(Default)]
+pub(super) struct Output {
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+    sdl: Option<SdlRumble>,
+    gilrs: Option<gilrs::ff::Effect>,
+    constant: Option<(usize, [u16; 2])>,
+}
+
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-pub(super) struct SdlRumble {
+struct SdlRumble {
     id: usize,
     started: web_time::Instant,
     last_sent: Option<u64>,
@@ -65,12 +73,18 @@ impl SdlRumble {
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
 impl Controls {
     pub(super) fn update_sdl_rumble(&mut self) {
-        let Some(effect) = &mut self.sdl_rumble else {
+        for port in 0..self.vibration.len() {
+            self.update_output(port);
+        }
+    }
+
+    fn update_output(&mut self, port: usize) {
+        let Some(effect) = &mut self.vibration[port].sdl else {
             return;
         };
         let elapsed = effect.started.elapsed().as_millis() as u64;
         let Some(motors) = effect.sample(elapsed) else {
-            self.stop_rumble();
+            self.stop_output(port);
             return;
         };
         if effect
@@ -86,8 +100,8 @@ impl Controls {
                 Ok(()) => self.vibration_error = None,
                 Err(error) => {
                     self.vibration_error = Some(error);
-                    self.sdl_rumble = None;
-                    self.native_rumble = None;
+                    self.vibration[port].sdl = None;
+                    self.vibration[port].constant = None;
                 }
             }
         }
@@ -96,15 +110,21 @@ impl Controls {
 
 impl Controls {
     pub fn stop_rumble(&mut self) {
-        self.native_rumble = None;
+        for port in 0..self.vibration.len() {
+            self.stop_output(port);
+        }
+    }
+
+    fn stop_output(&mut self, port: usize) {
+        self.vibration[port].constant = None;
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-        if let Some(effect) = self.sdl_rumble.take()
+        if let Some(effect) = self.vibration[port].sdl.take()
             && let Some(sdl) = &mut self.sdl
             && let Err(error) = sdl.rumble(effect.id, 0, 0, 0)
         {
             self.vibration_error = Some(error);
         }
-        if let Some(effect) = self.rumble.take() {
+        if let Some(effect) = self.vibration[port].gilrs.take() {
             let _ = effect.stop();
         }
     }
@@ -131,12 +151,14 @@ impl Controls {
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if self.sdl.is_some() {
             if let Some(id) = self.pad.active {
-                self.sdl_rumble = Some(SdlRumble::envelope(id, request, gain));
+                self.vibration[0].sdl = Some(SdlRumble::envelope(id, request, gain));
                 self.update_sdl_rumble();
             }
             return;
         }
-        self.play_feedback(effect(request, gain));
+        if let Some(id) = self.pad.active {
+            self.play_feedback(0, id, effect(request, gain));
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -151,35 +173,27 @@ impl Controls {
         } else {
             [0; 2]
         };
-        self.drive_motors(motors);
+        self.drive_motors(0, self.pad.active, motors);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn drive_motors(&mut self, motors: [u16; 2]) {
-        if motors == [0; 2] {
-            self.stop_rumble();
+    pub(super) fn drive_motors(&mut self, port: usize, id: Option<usize>, motors: [u16; 2]) {
+        let Some(id) = id.filter(|_| motors != [0; 2]) else {
+            self.stop_output(port);
+            return;
+        };
+        let selection = (id, motors);
+        if self.vibration[port].constant == Some(selection) {
             return;
         }
-        let selection = (self.pad.active, motors);
-        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+        self.stop_output(port);
+        #[cfg(not(target_os = "android"))]
         if self.sdl.is_some() {
-            if self.native_rumble == Some(selection) && self.sdl_rumble.is_some() {
-                return;
-            }
-            self.stop_rumble();
-            if let Some(id) = self.pad.active {
-                self.sdl_rumble = Some(SdlRumble::constant(id, motors));
-                self.update_sdl_rumble();
-                if self.sdl_rumble.is_some() {
-                    self.native_rumble = Some(selection);
-                }
-            }
+            self.vibration[port].sdl = Some(SdlRumble::constant(id, motors));
+            self.vibration[port].constant = Some(selection);
+            self.update_output(port);
             return;
         }
-        if self.native_rumble == Some(selection) && self.rumble.is_some() {
-            return;
-        }
-        self.stop_rumble();
         let mut effect = EffectBuilder::new();
         for kind in [
             BaseEffectType::Weak {
@@ -200,19 +214,19 @@ impl Controls {
         }
         // The source input poll expires this constant signal in logic ticks.
         effect.repeat(Repeat::Infinitely);
-        self.play_feedback(effect);
-        if self.rumble.is_some() {
-            self.native_rumble = Some(selection);
+        self.play_feedback(port, id, effect);
+        if self.vibration[port].gilrs.is_some() {
+            self.vibration[port].constant = Some(selection);
         }
     }
 
-    fn play_feedback(&mut self, mut builder: EffectBuilder) {
+    fn play_feedback(&mut self, port: usize, device: usize, mut builder: EffectBuilder) {
         let Some(gilrs) = &mut self.gilrs else {
             return;
         };
         let Some((id, _)) = gilrs
             .gamepads()
-            .find(|(id, pad)| Some(usize::from(*id)) == self.pad.active && pad.is_ff_supported())
+            .find(|(id, pad)| usize::from(*id) == device && pad.is_ff_supported())
         else {
             return;
         };
@@ -221,7 +235,7 @@ impl Controls {
             Ok(effect)
         }) {
             Ok(effect) => {
-                self.rumble = Some(effect);
+                self.vibration[port].gilrs = Some(effect);
                 self.vibration_error = None;
             }
             Err(error) => {
@@ -362,8 +376,18 @@ mod tests {
 
         let mut controls = Controls::default();
         controls.native_feedback(Some(&feedback), true, &Vibration::default());
-        assert!(controls.rumble.is_none() && controls.native_rumble.is_none());
+        assert!(
+            controls
+                .vibration
+                .iter()
+                .all(|output| output.gilrs.is_none() && output.constant.is_none())
+        );
         controls.native_feedback(None, false, &vibration);
-        assert!(controls.rumble.is_none() && controls.native_rumble.is_none());
+        assert!(
+            controls
+                .vibration
+                .iter()
+                .all(|output| output.gilrs.is_none() && output.constant.is_none())
+        );
     }
 }

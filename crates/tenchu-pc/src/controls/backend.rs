@@ -194,6 +194,10 @@ impl Controls {
             self.sdl = None;
         }
         self.pad = Pad::default();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ports) = &mut self.xbox {
+            ports.reset();
+        }
         self.selected_device = None;
         self.cancel_capture();
         self.backend = kind;
@@ -249,6 +253,10 @@ impl Controls {
 
     pub(super) fn select_device(&mut self, id: Option<usize>) {
         self.stop_rumble();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ports) = &mut self.xbox {
+            ports.reset();
+        }
         self.selected_device = id;
         self.pad = Pad {
             active: id,

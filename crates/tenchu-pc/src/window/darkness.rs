@@ -107,7 +107,7 @@ impl Session {
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
-        let controls = Controls::xbox();
+        let controls = Controls::xbox(settings.rfd_keyboard_first);
         let presets = Manager::new(UserFile::Presets.path()?);
         crate::online::updates::UPDATES.start(settings.check_for_updates);
         Ok(Self {
@@ -335,15 +335,12 @@ impl Session {
                 break;
             }
         }
-        let motors = if paused || blocked || !self.settings.frontend.rumble {
-            [0; 2]
+        let intensity = if paused || blocked || !self.settings.frontend.rumble {
+            0
         } else {
-            let [low, high] = self.game.motors()[0];
-            [high, low].map(|v| {
-                (f32::from(v) * f32::from(self.settings.vibration.intensity) / 100.) as u16
-            })
+            self.settings.vibration.intensity
         };
-        self.controls.drive_motors(motors);
+        self.controls.xbox_feedback(*self.game.motors(), intensity);
         Ok(())
     }
 }

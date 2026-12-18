@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's Controls editor shows Xbox button names and connected ports.
+  Reserve port 1 for the keyboard to use one gamepad for player two.
+  Stick remapping preserves analog input and controller vibration goes to
+  the assigned port for each player.
+
 - RFD supports F1 bloom, ambient occlusion, tone and color adjustments,
   sharpening and vignette. The game draws its HUD after these effects.
   Hide the HUD with F10 or F1, or turn off the black bars in in-engine

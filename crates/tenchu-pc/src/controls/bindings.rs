@@ -311,7 +311,10 @@ impl Bindings {
 
     pub fn movement_stick(&self, sticks: [glam::Vec2; 2], deadzone: u16) -> glam::Vec2 {
         let axes = sticks.map(|s| crate::navigation::stick(s, deadzone));
-        let axes = [axes[0].x, axes[0].y, axes[1].x, axes[1].y];
+        self.bound_movement([axes[0].x, axes[0].y, axes[1].x, axes[1].y])
+    }
+
+    pub(super) fn bound_movement(&self, axes: [f32; 4]) -> glam::Vec2 {
         let value = |target| {
             self.0
                 .get(&target)

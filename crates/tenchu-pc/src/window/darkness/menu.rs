@@ -239,6 +239,10 @@ impl Session {
                 self.edit(Edit::Preset(choice));
             }
             self.controls.show_bindings(ctx);
+            if self.settings.rfd_keyboard_first != self.controls.keyboard_first() {
+                self.settings.rfd_keyboard_first = self.controls.keyboard_first();
+                self.save_settings();
+            }
             if !self.panel.open {
                 self.reset_input();
             }

@@ -1,4 +1,4 @@
-use super::{backend::Event, *};
+use super::{backend::Event, bindings::Target, *};
 use tenchu_rfd::Pad as Xbox;
 
 fn buttons(bits: u32) -> u16 {
@@ -32,11 +32,40 @@ fn buttons(bits: u32) -> u16 {
 }
 
 #[derive(Default)]
-pub(super) struct Ports([Pad; 4]);
+pub(super) struct Ports {
+    pads: [Pad; 4],
+    keyboard_first: bool,
+}
 
 impl Ports {
+    fn outputs(&self, motors: [[u16; 2]; 4], intensity: u16) -> [(Option<usize>, [u16; 2]); 4] {
+        std::array::from_fn(|i| {
+            let [left, right] = motors[i];
+            let levels = [right, left].map(|v| (f32::from(v) * f32::from(intensity) / 100.) as u16);
+            (self.pads[i].active, levels)
+        })
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.pads = Default::default();
+    }
+
+    fn reserve_keyboard(&mut self, reserve: bool) {
+        if self.keyboard_first == reserve {
+            return;
+        }
+        self.keyboard_first = reserve;
+        if reserve {
+            self.pads.rotate_right(1);
+            self.pads[0] = Pad::default();
+        } else {
+            self.pads.rotate_left(1);
+        }
+        self.suppress();
+    }
+
     pub(super) fn suppress(&mut self) {
-        for pad in &mut self.0 {
+        for pad in &mut self.pads {
             pad.suppress();
         }
     }
@@ -49,10 +78,10 @@ impl Ports {
         focused: bool,
     ) {
         let id = event.id;
-        let slot = self.0.iter().position(|p| p.active == Some(id));
+        let slot = self.pads.iter().position(|p| p.active == Some(id));
         if matches!(event.change, Change::Disconnected) {
             if let Some(i) = slot {
-                self.0[i].disconnect(id);
+                self.pads[i].disconnect(id);
             }
             return;
         }
@@ -63,9 +92,10 @@ impl Ports {
                 && (matches!(event.change,Change::Button(b,true) if b!=Button::Unknown)
                     || reading.axes.iter().any(|v| v.abs() >= 0.55)) =>
             {
-                let start = usize::from(selected.is_some_and(|primary| primary != id));
+                let start = usize::from(self.keyboard_first)
+                    + usize::from(selected.is_some_and(|primary| primary != id));
                 let Some(i) = self
-                    .0
+                    .pads
                     .iter()
                     .enumerate()
                     .skip(start)
@@ -78,14 +108,24 @@ impl Ports {
             }
             None => return,
         };
-        let pad = &mut self.0[index];
+        let pad = &mut self.pads[index];
         pad.active = Some(id);
         pad.axes = reading.axes;
         for (blocked, axes) in pad.axes_blocked.iter_mut().zip(pad.axes.chunks_exact(2)) {
             *blocked &= axes.iter().any(|v| v.abs() > 0.05);
         }
-        let mut bits = buttons(bindings.controller(|b| reading.pressed(b), [0; 4]));
-        if reading.pressed(Button::RightThumb) {
+        pad.stick = std::array::from_fn(|i| direction(pad.axes[i], pad.stick[i]));
+        let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
+        let held = bindings.controller(|b| reading.pressed(b), pad.stick) & !directions
+            | bindings.controller(|b| reading.pressed(b), [0; 4]) & directions;
+        let mut bits = buttons(held);
+        if reading.pressed(Button::RightThumb)
+            && bindings.0[&Target::Sheathe].controller == [None; 2]
+            && !bindings.0.values().any(|row| {
+                row.controller
+                    .contains(&Some(PadInput::Button(Button::RightThumb)))
+            })
+        {
             bits |= Xbox::RIGHT_THUMB;
         }
         pad.sample(id, u32::from(bits), focused);
@@ -97,10 +137,48 @@ fn axes(x: f32, y: f32) -> [i16; 2] {
 }
 
 impl Controls {
-    pub fn xbox() -> Self {
+    pub fn xbox(keyboard_first: bool) -> Self {
         let mut controls = Self::new();
-        controls.xbox = Some(Ports::default());
+        controls.xbox = Some(Ports {
+            keyboard_first,
+            ..Ports::default()
+        });
         controls
+    }
+
+    pub fn xbox_feedback(&mut self, motors: [[u16; 2]; 4], intensity: u16) {
+        let outputs = self.xbox.as_ref().unwrap().outputs(motors, intensity);
+        for (port, (id, levels)) in outputs.into_iter().enumerate() {
+            self.drive_motors(port, id, levels);
+        }
+    }
+
+    pub fn keyboard_first(&self) -> bool {
+        self.xbox.as_ref().unwrap().keyboard_first
+    }
+
+    pub(super) fn xbox_editor(&mut self, ui: &mut egui::Ui) {
+        let mut reserve = self.keyboard_first();
+        if ui
+            .checkbox(&mut reserve, "Reserve port 1 for the keyboard")
+            .changed()
+        {
+            self.stop_rumble();
+            self.xbox.as_mut().unwrap().reserve_keyboard(reserve);
+        }
+        ui.weak("Press a button on each gamepad to connect it. Reserve port 1 to play local multiplayer with a keyboard and one gamepad.");
+        let ports = self.xbox.as_ref().unwrap();
+        ui.horizontal_wrapped(|ui| {
+            for (i, pad) in ports.pads.iter().enumerate() {
+                let player = i + 1;
+                if let Some(id) = pad.active {
+                    ui.label(format!("{player} · Gamepad #{id}"));
+                } else if i == 0 {
+                    ui.label("1 · Keyboard");
+                }
+            }
+        });
+        ui.weak("Bindings are shared with Gaisen and Tenchu 2. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
     }
 
     pub fn xbox_pads(&mut self) -> [Option<Xbox>; 4] {
@@ -125,7 +203,7 @@ impl Controls {
         );
         let ports = self.xbox.as_mut().unwrap();
         std::array::from_fn(|i| {
-            let port = &mut ports.0[i];
+            let port = &mut ports.pads[i];
             if i != 0 && port.active.is_none() {
                 return None;
             }
@@ -133,12 +211,16 @@ impl Controls {
                 buttons: (port.buttons() | mem::take(&mut port.pending)) as u16,
                 ..Xbox::default()
             };
-            if !port.axes_blocked[0] {
-                pad.left = axes(port.axes[0], port.axes[1]);
-            }
-            if !port.axes_blocked[1] {
-                pad.right = axes(port.axes[2], port.axes[3]);
-            }
+            let raw = std::array::from_fn(|axis| {
+                if port.axes_blocked[axis / 2] {
+                    0.
+                } else {
+                    port.axes[axis]
+                }
+            });
+            let left = self.bindings.bound_movement(raw);
+            pad.left = axes(left.x, left.y);
+            pad.right = axes(raw[2], raw[3]);
             if i == 0 {
                 pad.buttons |= keyboard;
                 if movement != [0; 2] {
@@ -150,10 +232,69 @@ impl Controls {
     }
 }
 
+pub(super) fn label(target: Target) -> Option<&'static str> {
+    use Target::*;
+    Some(match target {
+        Up => "Up",
+        Down => "Down",
+        Left => "Left",
+        Right => "Right",
+        Cross => "A",
+        Circle => "B",
+        Square => "X",
+        Triangle => "Y",
+        L1 => "White",
+        R1 => "Black",
+        L2 => "Left trigger",
+        R2 => "Right trigger",
+        Start => "Start",
+        Select => "Back",
+        Walk => "Left thumb",
+        Sheathe => "Right thumb",
+        Bandage | NextStyle => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::backend::Reading;
     use super::*;
+    #[test]
+    fn stick_remapping_keeps_analogue_precision_and_right_click_is_exclusive() {
+        let mut c = Controls {
+            xbox: Some(Ports::default()),
+            ..Default::default()
+        };
+        c.bindings.bind_controller(
+            Target::Right,
+            1,
+            PadInput::Stick {
+                axis: StickAxis::LeftY,
+                positive: true,
+            },
+        );
+        c.bindings
+            .bind_controller(Target::Square, 1, PadInput::Button(Button::RightThumb));
+        let mut reading = Reading::default();
+        reading.set_button(Button::RightThumb, true);
+        reading.axes[1] = 0.234375;
+        c.xbox.as_mut().unwrap().event(
+            &Event {
+                id: 2,
+                reading,
+                raw_reading: None,
+                description: String::new(),
+                change: Change::Button(Button::RightThumb, true),
+            },
+            &c.bindings,
+            None,
+            true,
+        );
+        let pad = c.xbox_pads()[0].unwrap();
+        assert_eq!(pad.left, [7680, 0]);
+        assert_eq!(pad.buttons, Xbox::X);
+    }
+
     #[test]
     fn independent_ports_edges_focus_and_disconnect() {
         let mut c = Controls {
@@ -199,7 +340,27 @@ mod tests {
             c.xbox_pads(),
             [Some(Xbox::default()), Some(Xbox::default()), None, None]
         );
+        let ports = c.xbox.as_mut().unwrap();
+        let levels = [[2400, 1100], [65535, 5], [0; 2], [0; 2]];
+        assert_eq!(
+            ports.outputs(levels, 200)[..2],
+            [(Some(7), [2200, 4800]), (Some(2), [10, 65535])]
+        );
         send(&mut c, 2, None);
+        assert_eq!(c.xbox_pads()[1], None);
+        let ports = c.xbox.as_mut().unwrap();
+        ports.reserve_keyboard(true);
+        assert_eq!(
+            ports.outputs(levels, 50)[..2],
+            [(None, [550, 1200]), (Some(7), [2, 32767])]
+        );
+        c.key(KeyCode::KeyW, true);
+        send(&mut c, 7, Some(false));
+        send(&mut c, 7, Some(true));
+        let pads = c.xbox_pads();
+        assert_eq!(pads[0].unwrap().left, [0, 32767]);
+        assert_eq!(pads[1].unwrap().buttons, Xbox::A);
+        c.xbox.as_mut().unwrap().reserve_keyboard(false);
         assert_eq!(c.xbox_pads()[1], None);
     }
 }

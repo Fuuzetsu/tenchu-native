@@ -117,7 +117,14 @@ impl Controls {
             self.controller_ui(ui);
             ui.separator();
             ui.label("Click a binding, then press a key, button or stick direction. Changes save automatically. × clears a binding; Escape cancels capture.");
-            if tenchu2 {
+            #[cfg(not(target_arch = "wasm32"))]
+            let xbox = self.xbox.is_some();
+            #[cfg(target_arch = "wasm32")]
+            let xbox = false;
+            if xbox {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.xbox_editor(ui);
+            } else if tenchu2 {
                 ui.weak("Bindings are shared with Gaisen. Original T2 controls use Circle to guard/dash and R1 to crouch. F1 > Movement > Shift / Circle action can change this. Assigning an input moves it from its previous action.");
                 ui.weak("F1 → General → Menu buttons selects the confirm/back convention. Gameplay stance settings do not swap menu buttons.");
             } else {
@@ -138,7 +145,14 @@ impl Controls {
                 egui::Grid::new("binding-rows").striped(true).spacing([8.0, 5.0]).show(ui, |ui| {
                     ui.strong("Action"); ui.strong("Primary"); ui.strong("Alternate"); ui.end_row();
                     for target in Target::ALL {
-                        ui.label(target.description().0);
+                        #[cfg(not(target_arch = "wasm32"))]
+                        let name = if xbox {
+                            let Some(label) = super::xbox::label(target) else { continue };
+                            label
+                        } else { target.description().0 };
+                        #[cfg(target_arch = "wasm32")]
+                        let name = target.description().0;
+                        ui.label(name);
                         for slot in 0..2 {
                             let capture = Capture { target, slot, device: self.editor.device };
                             let row = self.bindings.0.get_mut(&target).unwrap();

@@ -229,13 +229,10 @@ pub struct Controls {
     report_requested: bool,
     test_keys: HashSet<KeyCode>,
     test_keyboard_active: bool,
-    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-    sdl_rumble: Option<rumble::SdlRumble>,
+    vibration: [rumble::Output; 4],
     pad: Pad,
     #[cfg(not(target_arch = "wasm32"))]
     xbox: Option<xbox::Ports>,
-    rumble: Option<gilrs::ff::Effect>,
-    native_rumble: Option<(Option<usize>, [u16; 2])>,
     pub(super) vibration_error: Option<String>,
 }
 
@@ -519,12 +516,10 @@ impl Controls {
             }
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(ports) = &mut self.xbox {
-                ports.event(
-                    &event,
-                    &self.bindings,
-                    self.selected_device,
-                    focused && !self.editor.open,
-                );
+                ports.event(&event, &self.bindings, self.selected_device, focused);
+                if self.editor.open {
+                    ports.suppress();
+                }
             }
             if matches!(event.change, Change::Disconnected) {
                 if self.pad.disconnect(id) {

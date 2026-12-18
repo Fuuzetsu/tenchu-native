@@ -205,6 +205,11 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.graphics.begin_frame();
         self.host.audio.output.fill([0.0; 2]);
+        for (motor, pad) in self.host.motors.iter_mut().zip(pads) {
+            if pad.is_none() {
+                *motor = [0; 2];
+            }
+        }
         let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
         self.state = self
             .runtime

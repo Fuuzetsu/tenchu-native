@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness joint poses and flight (2026-12-18)
+
+Model placement, blend completion, joint bounds, detached joint motion and
+palette writes follow f01592ee `src/model/{pose,detached,bones}.cpp` and
+`include/{model,model_motion,lighting}.h`. Collision probes use
+`src/collision/body.cpp` and the same stage geometry as actor movement.
+The temporary engine bridge advances the animation and dispatches
+`src/stage/ground_dust.cpp` after landings.
+
+Private comparisons with 00e41b96 matched 1,530 isolated pose ticks in
+five stages. Inputs exercised both single and scattered parts. The checks
+included flags, joint positions, velocities, matrices, bounds, palettes,
+collision indices, ordered draws, actors, RNG and audio.
+
 ## Return from Darkness hit and animation effects (2026-12-18)
 
 The Rust cut and damage decisions follow f01592ee

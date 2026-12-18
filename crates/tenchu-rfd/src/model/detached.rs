@@ -1,8 +1,16 @@
+//! Released joints retain their own motion while the live skeleton advances.
 use super::{Memory, Pose, Result, pose};
-use crate::random::Random;
+use crate::{
+    collision::Stage,
+    math::{Matrix, inverse, multiply, transform},
+    random::Random,
+    terrain::{Terrain, normalize},
+};
 use bytemuck::bytes_of;
+use glam::Vec3;
 
 const BOUNCED: u16 = 2;
+const STOPPED: u16 = 4;
 
 impl Pose {
     fn release(&mut self, yaw: f32, scatter: bool, rng: &mut Random) {
@@ -51,6 +59,123 @@ pub(crate) fn start(
     Ok(!scatter)
 }
 
+impl Pose {
+    fn fly(
+        &mut self,
+        stage: &mut Stage,
+        terrain: &Terrain,
+        index: u32,
+        scatter: bool,
+    ) -> (Option<u32>, bool) {
+        if self.flags & STOPPED != 0 {
+            return (None, false);
+        }
+        let mut p = Vec3::from_slice(&self.position);
+        let mut v = Vec3::from_slice(&self.velocity);
+        let wall = stage.joint_wall(p, normalize(v) * 10.);
+        if let Some((normal, _)) = wall {
+            let fall = v.y;
+            v.y = 0.;
+            v = normal * (v.length() * 0.9);
+            v.y += fall;
+            self.velocity[3] = 0.;
+        }
+        let probe = Vec3::new(p.x, p.y - v.y - 20., p.z);
+        let (height, floor) = stage.model_floor(terrain, probe, 10.);
+        if scatter && matches!(index, 9 | 11) {
+            self.flags |= STOPPED;
+        } else {
+            p += v;
+            self.position[3] += self.velocity[3];
+        }
+        v.y += 0.43;
+        let limit = if scatter { height - 10. } else { height };
+        let landed = p.y >= limit;
+        if landed {
+            p.y = limit;
+            if self.flags & BOUNCED != 0 {
+                self.flags |= STOPPED;
+            } else {
+                v *= 0.65;
+                v.y = 0. - v.y;
+                self.flags |= BOUNCED;
+            }
+        }
+        self.position[..3].copy_from_slice(&p.to_array());
+        self.velocity[..3].copy_from_slice(&v.to_array());
+        (
+            floor.or_else(|| wall.map(|(_, id)| id)),
+            landed && (!scatter || index & 3 == 0),
+        )
+    }
+}
+
+struct Skeleton {
+    mesh: u32,
+    bones: u32,
+    map: u32,
+    inverse: Matrix,
+}
+
+impl Skeleton {
+    fn read(ram: &Memory<'_>, model: u32, map: u32) -> Result<Self> {
+        let mesh = ram.read::<u32>(model + 384)?;
+        let world = ram.read::<Matrix>(mesh + 16)?;
+        Ok(Self {
+            mesh,
+            bones: ram.read(mesh + 0x938)?,
+            map,
+            inverse: inverse(&world).unwrap_or_default(),
+        })
+    }
+
+    fn place(&self, ram: &mut Memory<'_>, part: &mut Pose, index: u32) -> Result<()> {
+        let bone = i32::from(ram.read::<i8>(self.map + index)?);
+        let meta = self.bones.wrapping_add_signed(224 * bone);
+        let mut local = ram.read::<Matrix>((self.mesh + 0x940).wrapping_add_signed(112 * bone))?;
+        let [x, y, z, _] = part.position;
+        let [x, y, z, w] = transform(&self.inverse, [x, 0. - y, z, 1.]);
+        local[3][..3].copy_from_slice(&[x / w, y / w, z / w]);
+        let slot = i32::from(ram.read::<i8>(meta + 207)?);
+        let palette = (self.mesh + 0x330).wrapping_add_signed(64 * slot);
+        let bind = ram.read::<Matrix>(meta + 64)?;
+        ram.write(palette, bytes_of(&multiply(bind, local)))?;
+        part.current = super::flip_y(local);
+        Ok(())
+    }
+}
+
+pub(super) fn adjust(
+    ram: &mut Memory<'_>,
+    stage: &mut Stage,
+    terrain: &Terrain,
+    [model, map, workspace, _]: [u32; 4],
+    scatter: bool,
+) -> Result<u32> {
+    if scatter && (ram.read::<u16>(model + 362)? <= 1 || ram.read::<u32>(model + 212)? & 0x800 == 0)
+    {
+        return Ok(0);
+    }
+    let mesh = Skeleton::read(ram, model, map)?;
+    let mut dust = 0;
+    let mut last = None;
+    for index in if scatter { 8..=30 } else { 11..=11 } {
+        let address = pose(ram, model, index)?;
+        let mut part: Pose = ram.read(address)?;
+        let (hit, landed) = part.fly(stage, terrain, index, scatter);
+        if landed {
+            dust |= 1 << index;
+        }
+        last = hit.or(last);
+        mesh.place(ram, &mut part, index)?;
+        ram.write(address, bytes_of(&part))?;
+    }
+    if let Some(hit) = last {
+        ram.write(workspace, bytes_of(&hit))?;
+    }
+    Ok(dust)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +200,23 @@ mod tests {
             expected.next();
         }
         assert_eq!(rng.0, expected.0);
+    }
+
+    #[test]
+    fn first_landing_bounces_and_second_landing_stops() {
+        let mut stage = Stage::default();
+        let terrain = Terrain::default();
+        let mut part = Pose::zeroed();
+        part.position = [0., 9., 0., 1.];
+        part.velocity = [1., 2., 0., 0.];
+        assert!(part.fly(&mut stage, &terrain, 11, false).1);
+        assert_eq!(part.position, [1., 10., 0., 1.]);
+        assert_eq!(part.flags, BOUNCED);
+        assert!(part.velocity[1] < 0.);
+        assert!((0..20).any(|_| part.fly(&mut stage, &terrain, 11, false).1));
+        assert_eq!(part.flags, BOUNCED | STOPPED);
+        let final_position = part.position;
+        assert!(!part.fly(&mut stage, &terrain, 11, false).1);
+        assert_eq!(part.position, final_position);
     }
 }

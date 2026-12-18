@@ -190,6 +190,22 @@ impl super::Stage {
         mask: u32,
         radius: f32,
     ) -> Option<(Vector, u32)> {
+        self.segment_hit(origin, delta, mask, radius)
+            .map(|hit| (hit.point, hit.index as u32))
+    }
+
+    pub(crate) fn joint_wall(&mut self, p: Vec3, delta: Vec3) -> Option<(Vec3, u32)> {
+        self.segment_hit(p, delta, 0x40000, 30.)
+            .map(|hit| (hit.triangle.face_normal(), hit.index as u32))
+    }
+
+    fn segment_hit(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        mask: u32,
+        radius: f32,
+    ) -> Option<Hit<'_>> {
         let trace = Trace {
             origin,
             delta,
@@ -200,14 +216,9 @@ impl super::Stage {
             radius,
             capacity: 0,
         };
-        self.scene
-            .trace(&trace, &mut self.projection_w)
-            .line
-            .map(|h| (h.point, h.index as u32))
+        self.scene.trace(&trace, &mut self.projection_w).line
     }
-}
 
-impl super::Stage {
     pub(crate) fn spray_wall(&mut self, p: Vec3, delta: Vec3) -> Option<(Vector, Vec3)> {
         let query = Trace {
             origin: p,

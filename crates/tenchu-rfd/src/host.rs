@@ -212,6 +212,11 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::JointBounds => crate::model::bounds(ram, a)?,
+            op::PreparePose => {
+                return crate::model::prepare(ram, &mut self.collision, &self.terrain, args);
+            }
+            op::Pose => return crate::model::update(ram, &mut self.collision, &self.terrain, args),
             op::ModelFloor => {
                 let p = glam::Vec3::from_array(ram.read(a)?);
                 let (y, index) = self

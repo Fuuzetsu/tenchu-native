@@ -429,6 +429,8 @@ excluded = {
     "stage/snow_tracks.cpp",
     "stage/player_snow.cpp",
     "stage/pool_steam.cpp",
+    "model/pose.cpp",
+    "model/detached.cpp",
     "model/break_apart.cpp",
     "stage/frame_effects.cpp",
     "stage/hit_effects.cpp",

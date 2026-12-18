@@ -1,5 +1,7 @@
 #include "host.h"
 #include "body_list.h"
+#include "enemy.h"
+#include "item_use.h"
 #include "stage.h"
 #include "projection.h"
 #include "screen.h"
@@ -76,3 +78,20 @@ static_assert(__builtin_offsetof(Actor, dropSpeed) == 888);
 static_assert(__builtin_offsetof(ActorType, actions) == 20);
 static_assert(__builtin_offsetof(ActorType, behaviors) == 24);
 static_assert(__builtin_offsetof(CollisionBody, bodyType) == 136);
+
+void startForwardOffset(Actor *actor, float distance, float step) {
+    request(HostStartOffset, (unsigned)actor, __builtin_bit_cast(unsigned, distance),
+            __builtin_bit_cast(unsigned, step));
+}
+void applyForwardOffset(Actor *actor, Vec4 *point) {
+    request(HostForwardOffset, (unsigned)actor, (unsigned)point);
+}
+void advanceForwardOffset(Actor *actor) {
+    request(HostStepOffset, (unsigned)actor, 0, (unsigned)idleActor);
+}
+void reverseForwardOffset(Actor *actor) {
+    request(HostStepOffset, (unsigned)actor, 1, (unsigned)idleActor);
+}
+
+static_assert(__builtin_offsetof(Actor, offsetGoal) == 848);
+static_assert(__builtin_offsetof(Actor, stickSpeed) == 844);

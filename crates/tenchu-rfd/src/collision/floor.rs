@@ -12,6 +12,11 @@ use crate::{
 use bytemuck::bytes_of;
 use tenchu_assets::Result;
 
+enum Barrier<'a> {
+    Ground(&'a Terrain),
+    Ceiling,
+}
+
 impl Stage {
     pub(crate) fn platform(
         &mut self,
@@ -31,7 +36,7 @@ impl Stage {
     fn clearance(
         &mut self,
         ram: &mut Memory<'_>,
-        terrain: &Terrain,
+        barrier: Barrier<'_>,
         actor: u32,
         distance: f32,
         index: u32,
@@ -40,12 +45,13 @@ impl Stage {
         ram.write(actor + 32, bytes_of(&joint))?;
         let distance = distance.abs();
         let origin = xyz(joint);
-        let delta = Vec3::new(0., distance, 0.);
+        let ceiling = matches!(barrier, Barrier::Ceiling);
+        let delta = Vec3::new(0., if ceiling { -distance } else { distance }, 0.);
         let trace = Trace {
             origin,
             delta,
             radius: ram.read(actor + 64)?,
-            mask: 0x860000,
+            mask: if ceiling { 0x840000 } else { 0x860000 },
             exclude: 0,
             mode: Search::Collect,
             strict: true,
@@ -56,24 +62,107 @@ impl Stage {
         if let Some(hit) = hits.line {
             ram.write(index, bytes_of(&(hit.index as u32)))?;
             if distance > hit.distance {
-                correction = hit.distance - distance;
+                correction = if ceiling {
+                    distance - hit.distance
+                } else {
+                    hit.distance - distance
+                };
             }
         }
         for hit in hits.list {
             if distance > hit.distance {
                 let amount = (distance - hit.distance) * hit.triangle.face_normal().y;
-                if correction > amount {
+                if (ceiling && amount > correction) || (!ceiling && correction > amount) {
                     correction = amount;
                 }
             }
         }
-        let end = delta + origin;
-        let ground = terrain.height(end, false).0;
-        if end.y > ground && correction > ground - end.y {
-            correction = ground - end.y;
+        if let Barrier::Ground(terrain) = barrier {
+            let end = delta + origin;
+            let ground = terrain.height(end, false).0;
+            if end.y > ground && correction > ground - end.y {
+                correction = ground - end.y;
+            }
         }
         let movement = ram.read::<f32>(actor + 636)? + correction;
         ram.write(actor + 636, bytes_of(&movement))
+    }
+
+    pub(crate) fn fall_ceiling(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        distance: f32,
+        index: u32,
+    ) -> Result<()> {
+        self.clearance(ram, Barrier::Ceiling, actor, distance, index)
+    }
+
+    // These line probes do not change the shared triangle index.
+    fn line(&mut self, origin: Vec3, dy: f32, mask: u32, strict: bool) -> Option<f32> {
+        let query = Trace {
+            origin,
+            delta: Vec3::new(0., dy, 0.),
+            radius: 0.,
+            mask,
+            exclude: 0,
+            mode: Search::Nearest,
+            strict,
+            capacity: 0,
+        };
+        self.scene
+            .trace(&query, &mut self.projection_w)
+            .line
+            .map(|hit| hit.point[1])
+    }
+
+    pub(crate) fn probe(
+        &mut self,
+        ram: &mut Memory<'_>,
+        terrain: &Terrain,
+        actor: u32,
+        distance: f32,
+    ) -> Result<Option<f32>> {
+        let position = ram.read(actor + 600)?;
+        ram.write(actor + 32, bytes_of(&position))?;
+        let origin = xyz(position);
+        let height = match self.line(origin, distance, 0x20000, false) {
+            Some(y) => Some(y),
+            None => {
+                let y = terrain.height(origin, false).0;
+                (origin.y + distance > y).then_some(y)
+            }
+        };
+        Ok(height.map(|y| origin.y - y))
+    }
+
+    pub(crate) fn correct_ceiling(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        at: [f32; 4],
+        only_movement: bool,
+        scratch: u32,
+    ) -> Result<bool> {
+        let mut origin = xyz(at);
+        origin.y -= 30.;
+        model::submit::update_bounds(ram, actor + 160, scratch)?;
+        let top = ram.read::<f32>(actor + 160 + 256 + 4)?;
+        let Some(y) = self.line(origin, top - origin.y, 0x840000, true) else {
+            return Ok(false);
+        };
+        let adjustment = y - top;
+        let offsets: &[u32] = if only_movement {
+            &[636]
+        } else {
+            &[276, 604, 620]
+        };
+        for &offset in offsets {
+            let address = actor + offset;
+            let moved = ram.read::<f32>(address)? + adjustment;
+            ram.write(address, bytes_of(&moved))?;
+        }
+        Ok(true)
     }
 
     pub(crate) fn stealth_floor(
@@ -107,11 +196,36 @@ impl Stage {
         ram: &mut Memory<'_>,
         terrain: &Terrain,
         service: u32,
-        [actor, value, index, _]: [u32; 4],
+        [actor, value, index, scratch]: [u32; 4],
     ) -> Result<u32> {
         match service {
+            op::ProbeGround => {
+                if let Some(delta) = self.probe(ram, terrain, actor, ram.read(value)?)? {
+                    ram.write(value, bytes_of(&delta))?;
+                    Ok(1)
+                } else {
+                    Ok(0)
+                }
+            }
+            op::CorrectCeiling => Ok(u32::from(self.correct_ceiling(
+                ram,
+                actor,
+                ram.read(value)?,
+                index != 0,
+                scratch,
+            )?)),
+            op::FallCeiling => {
+                self.fall_ceiling(ram, actor, f32::from_bits(value), index)?;
+                Ok(1)
+            }
             op::ClearFloor => {
-                self.clearance(ram, terrain, actor, f32::from_bits(value), index)?;
+                self.clearance(
+                    ram,
+                    Barrier::Ground(terrain),
+                    actor,
+                    f32::from_bits(value),
+                    index,
+                )?;
                 Ok(1)
             }
             op::EventFloor => {

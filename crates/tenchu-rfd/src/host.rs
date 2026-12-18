@@ -606,6 +606,9 @@ impl<S: ReadAt> Host<S> {
                 let offset = crate::model::motion::opposite(ram, a, b, resources, projection)?;
                 ram.write(c + 8, bytemuck::bytes_of(&offset))?;
             }
+            op::StartOffset..=op::FallMotion => {
+                crate::actors::fall::movement(ram, &mut self.collision, op, args)?
+            }
             op::ClearFloor..=op::EventFloor => {
                 return self.collision.actor_floor(ram, &self.terrain, op, args);
             }
@@ -658,7 +661,13 @@ impl<S: ReadAt> Host<S> {
             op::WallKickEvents => ram.write(a, &self.files.wall_kick)?,
             op::StartKick => return crate::actors::kick::prepare(ram, &self.bodies, args),
             op::StepKick => {
-                return crate::actors::kick::step(ram, &mut self.actors, &self.files.rig, args);
+                return crate::actors::kick::step(
+                    ram,
+                    &mut self.actors,
+                    &mut self.collision,
+                    &self.files.rig,
+                    args,
+                );
             }
             op::OffsetHeading..=op::StickTurn => {
                 return crate::actors::target::request(ram, &self.bodies, op, args);

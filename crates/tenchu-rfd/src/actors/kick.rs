@@ -6,6 +6,7 @@ use crate::{
     host::Memory,
     math::{self, wrap},
     model::{self, Rig, motion},
+    terrain::normalize,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -28,15 +29,6 @@ const SLIDE: u32 = 892;
 const TIME: u32 = 1212;
 const LANDED: u32 = 0x20000;
 const ENDED: u32 = 8;
-
-fn normalize(v: Vec3) -> Vec3 {
-    let length = v.length();
-    if length == 0. {
-        Vec3::ZERO
-    } else {
-        v * length.recip()
-    }
-}
 
 fn aim(normal: f32, mut direction: [f32; 4], target: Option<[f32; 4]>) -> ([f32; 4], f32, f32) {
     let mut heading = normal;
@@ -118,7 +110,6 @@ fn dive(direction: [f32; 4], speed: f32, pal: bool, landed: bool) -> ([f32; 4], 
     (movement, next)
 }
 
-const CEILING: u32 = 1;
 const EVENTS: u32 = 2;
 const SOUND: u32 = 3;
 const VOICE: u32 = 4;
@@ -136,7 +127,7 @@ struct Scene {
     final_phase: u32,
     codes: u32,
     gauge: [u16; 2],
-    old: [f32; 4],
+    bounds: u32,
 }
 
 fn turn(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
@@ -147,6 +138,7 @@ fn turn(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
 pub(crate) fn step(
     ram: &mut Memory<'_>,
     actors: &mut Actors,
+    stage: &mut crate::collision::Stage,
     rig: &Rig,
     [actor, address, resume, _]: [u32; 4],
 ) -> Result<u32> {
@@ -157,7 +149,7 @@ pub(crate) fn step(
     let phase = ram.read::<i16>(actor + PHASE)?;
     let state = ram.read::<u32>(actor + FLAGS)?;
     match phase {
-        0 if resume == 0 => {
+        0 => {
             ram.write(actor + STATE, bytes_of(&0x300u32))?;
             if state & 0x400000 != 0 {
                 turn(ram, actor)?;
@@ -169,11 +161,10 @@ pub(crate) fn step(
             ram.write(actor + SPEED, bytes_of(&8f32))?;
             let joint = model::joint(ram, actor + MODEL, 1)?.extend(1.).to_array();
             let old = ram.read::<[f32; 4]>(actor + POSITION)?;
-            ram.write(address + 32, bytes_of(&old))?;
             ram.write(actor + POSITION, bytes_of(&joint))?;
-            return Ok(CEILING);
+            stage.correct_ceiling(ram, actor, old, true, scene.bounds)?;
+            ram.write(actor + PHASE + 2, &[0; 2])?;
         }
-        0 => ram.write(actor + PHASE + 2, &[0; 2])?,
         1 if resume == 0 => return Ok(EVENTS),
         1 if resume == SOUND => flags(ram, actor + FLAGS, 0, 0x40000)?,
         1 if state & ENDED != 0 => {

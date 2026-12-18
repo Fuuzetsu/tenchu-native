@@ -4,8 +4,15 @@
 #include "native_tools.h"
 #include "stage.h"
 #include "actor_terrain.h"
+#include "actor_fall.h"
+#include "item_use.h"
+#include "ledge.h"
+#include "math_api.h"
+#include "screen.h"
 #include "block_pool.h"
 #include "resource.h"
+
+extern ApiMatrix boundsTransform;
 
 static_assert(sizeof(StageTriangle) == 80 && sizeof(CollisionResult) == 240 && sizeof(StageHit) == 32);
 
@@ -152,4 +159,34 @@ float modelFloorHeight(const Vec4 *point, float offset) {
     auto *work = (CollisionWork *)spriteBuffer;
     return __builtin_bit_cast(float, request(HostModelFloor, (unsigned)point,
         __builtin_bit_cast(unsigned, offset), (unsigned)&work->best[0].index));
+}
+
+int traceActorSurface(Actor *actor, const Vec4 *delta, CollisionResult *hit, unsigned mask, unsigned flags) {
+    return traceBodyStrict(actor, delta, hit, mask, flags) && hit->count;
+}
+int probeActorGround(Actor *actor, float *height) {
+    return request(HostProbeGround, (unsigned)actor, (unsigned)height);
+}
+int correctActorCeiling(Actor *actor, const Vec4 *at, short movementOnly) {
+    return request(HostCorrectCeiling, (unsigned)actor, (unsigned)at, movementOnly,
+                   (unsigned)&boundsTransform);
+}
+int clearActorCeiling(Actor *actor) {
+    return correctActorCeiling(actor, &actor->stagePosition, 0);
+}
+int reachFromGrapple(Actor *actor, float height) {
+    Vec4 saved = actor->position, offset;
+    request(HostGrappleReach, (unsigned)actor, __builtin_bit_cast(unsigned, height), (unsigned)&offset);
+    if (tryGrabLedge(actor, &offset)) return 1;
+    actor->position = saved;
+    return 0;
+}
+int clearFallCeiling(Actor *actor, float distance) {
+    return request(HostFallCeiling, (unsigned)actor, __builtin_bit_cast(unsigned, distance), hitIndex());
+}
+void advanceFall(Actor *actor) {
+    request(HostFallMotion, (unsigned)actor, 0, gameFlags & Timing50Hz, hitIndex());
+}
+void delayFall(Actor *actor) {
+    request(HostFallMotion, (unsigned)actor, 1, gameFlags & Timing50Hz, hitIndex());
 }

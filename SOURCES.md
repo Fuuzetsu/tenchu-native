@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness drops and clearance (2026-12-19)
+
+Ported f01592ee `src/stage/fall_motion.cpp`, `fall_step.inl`,
+`actor_offset.cpp` and the ground probes, grapple reach and ceiling
+correction in `grapple_ground.cpp`. Used the original contact modes
+from `src/collision`. Both upward and downward sweeps start at joint
+one. The line probe keeps the shared triangle index unchanged.
+The overhead sweep on a delayed fall considers the extra contacts
+before movement starts. The wall kick uses the same ceiling check
+as a grapple. Ledge capture still runs through the adapter.
+
+Compared 288 setups with changes in height, reach, timing and stick
+direction. Also matched the 4,620 fall updates, 4,200 wall kick
+updates and the guard encounter and mission scene traces.
+
 ## Return from Darkness wall kick (2026-12-19)
 
 Ported f01592ee `src/stage/wall_kick.cpp` using `actor_fall.h`,

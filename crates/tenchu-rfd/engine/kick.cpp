@@ -11,6 +11,8 @@
 #include "results.h"
 #include "screen.h"
 
+extern ApiMatrix boundsTransform;
+
 ActorFrameEvent wallKickEvents[4];
 void initializeJumpEvents() {
     request(HostWallKickEvents, (unsigned)wallKickEvents);
@@ -29,17 +31,16 @@ void wallKickAction(Actor *actor) {
         ActorAction idle;
         unsigned pal, finalPhase, codes;
         unsigned short gauge[2];
-        Vec4 old;
+        ApiMatrix *bounds;
     } world{modelResources, modelFiles, &projection, idleActor, gameFlags & Timing50Hz,
             (unsigned)inStage9FinalPhase(actor), inputCodes,
-            {missionStats[0].stealthGauge, missionStats[1].stealthGauge}, {}};
-    static_assert(sizeof(world) == 48);
+            {missionStats[0].stealthGauge, missionStats[1].stealthGauge}, &boundsTransform};
+    static_assert(sizeof(world) == 36);
     unsigned resume = 0;
     for (;;) {
         resume = request(HostStepKick, (unsigned)actor, (unsigned)&world, resume);
         switch (resume) {
         case 0: return;
-        case 1: correctActorCeiling(actor, &world.old, 1); break;
         case 2: playFrameEvents(actor, wallKickEvents); break;
         case 3: playActorSound(24, actor); break;
         case 4: playActorVoice(actor, 17); break;

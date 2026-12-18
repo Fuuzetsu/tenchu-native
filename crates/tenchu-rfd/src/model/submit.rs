@@ -59,7 +59,7 @@ pub(super) fn transformed_bounds(ram: &mut Memory<'_>, model: u32, scratch: u32)
     )
 }
 
-pub(super) fn update_bounds(ram: &mut Memory<'_>, model: u32, scratch: u32) -> Result<()> {
+pub(crate) fn update_bounds(ram: &mut Memory<'_>, model: u32, scratch: u32) -> Result<()> {
     if ram.read::<u32>(model + 80)? & NO_MOTION != 0 {
         return transformed_bounds(ram, model, scratch);
     }

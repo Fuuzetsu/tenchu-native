@@ -1,4 +1,5 @@
 use super::*;
+use crate::math::Matrix;
 use crate::{
     collision::Stage,
     effects::Frame,
@@ -19,6 +20,8 @@ struct Scene {
     event: i32,
     mission: u32,
     index: u32,
+    setting: u32,
+    display: u32,
 }
 
 pub(crate) struct World<'a> {
@@ -69,8 +72,12 @@ impl Blood {
             marks.id = id;
             self.marks = Some(marks);
         } else {
-            self.pools
-                .insert(id, pools::Pool::new(Vec3::from_array(ram.read(point)?)));
+            self.effects.insert(
+                id,
+                Effect::Pool(Box::new(pools::Pool::new(Vec3::from_array(
+                    ram.read(point)?,
+                )))),
+            );
         }
         Ok(id)
     }
@@ -81,14 +88,12 @@ impl Blood {
         [point, normal, ground, surface]: [u32; 4],
     ) -> Result<()> {
         if let Some(marks) = &mut self.marks {
-            marks.latest = (marks.latest + 1) & 31;
-            let mark = &mut marks.marks[marks.latest];
-            mark.position = Vec3::from_array(ram.read(point)?);
-            mark.point_w = ram.read(point + 12)?;
-            mark.normal = Vec3::from_array(ram.read(normal)?);
-            mark.wall = surface == 2;
-            mark.ground = f32::from_bits(ground);
-            mark.life = 2500;
+            marks.add(spray::Contact {
+                position: ram.read(point)?,
+                normal: Vec3::from_array(ram.read(normal)?),
+                ground: f32::from_bits(ground),
+                wall: surface == 2,
+            });
         }
         Ok(())
     }
@@ -113,6 +118,8 @@ impl Blood {
             event,
             mission,
             index,
+            setting,
+            display,
         } = ram.read(addr)?;
         let stage = activity.stage;
         let scene = mission & 1 != 0;
@@ -131,25 +138,50 @@ impl Blood {
                     mark.tick(stage, world.rng);
                 }
             }
-            for half in 0..=frame.split as usize {
-                let mut view = frame.view(ram, half)?;
+            frame.draw_views(ram, |view| {
                 for mark in &marks.marks {
                     if mark.life != 0 && visible(mark.position) {
                         submitted = true;
-                        mark.draw(&mut view, world.tiles);
+                        mark.draw(view, world.tiles);
                     }
                 }
-                frame.append(ram, &view)?;
+            })?;
+        } else if let Some(Effect::Spray(spray)) = self.effects.get_mut(&id) {
+            if end || advance && (spray.done() || ram.read::<u32>(spray.model + 212)? & 0x400 != 0)
+            {
+                self.effects.remove(&id);
+                return Ok(1);
             }
-        } else if let Some(pool) = self.pools.get_mut(&id) {
+            let (source, attachment) = spray.pose(ram, display)?;
+            if advance {
+                let (contact, hit) = spray.tick(
+                    world.collision,
+                    world.terrain,
+                    world.rng,
+                    source,
+                    attachment,
+                );
+                if let Some(hit) = hit {
+                    ram.write(index, bytes_of(&hit))?;
+                }
+                if Self::mode(setting) == 1
+                    && let Some(marks) = &mut self.marks
+                    && let Some(contact) = contact
+                {
+                    marks.add(contact);
+                }
+            }
+            frame.draw_views(ram, |view| spray.draw(view, source))?;
+            submitted = true;
+        } else if let Some(Effect::Pool(pool)) = self.effects.get_mut(&id) {
             if end || advance && pool.life == 0 {
-                self.pools.remove(&id);
+                self.effects.remove(&id);
                 return Ok(1);
             }
             if advance {
                 let mut last = None;
                 pool.tick(stage, layout == 2 && scene && stage == 0, world.rng, |p| {
-                    let (height, normal, hit) = world.collision.effect_ground(world.terrain, p);
+                    let (height, normal, hit, _) = world.collision.effect_ground(world.terrain, p);
                     last = hit.or(last);
                     (height, normal)
                 });
@@ -158,16 +190,82 @@ impl Blood {
                 }
             }
             if visible(pool.origin) && !(scene && layout == 1 && stage == 9 && event == 3) {
-                for half in 0..=frame.split as usize {
-                    let mut view = frame.view(ram, half)?;
-                    pool.draw(&mut view);
-                    frame.append(ram, &view)?;
-                }
+                frame.draw_views(ram, |view| pool.draw(view))?;
                 submitted = true;
             }
         } else {
             return Ok(1);
         }
         Ok(u32::from(submitted) << 1)
+    }
+
+    pub fn start_cut(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate, addr, only_streams]: [u32; 4],
+    ) -> Result<u32> {
+        let [model, joint, direction, flags, setting] = ram.read::<[u32; 5]>(addr)?;
+        if Self::mode(setting) == 0
+            || only_streams == 0 && matches!(ram.read::<u16>(model + 216)?, 43 | 44 | 54)
+        {
+            return Ok(0);
+        }
+        let direction = if direction == 0 {
+            Vec3::Z
+        } else {
+            Vec3::from_array(ram.read(direction)?)
+        };
+        let mut launch = |streams| -> Result<u32> {
+            let size = if streams { 276 } else { 1784 };
+            let id = tasks.schedule(
+                ram,
+                pool,
+                Spec {
+                    callback,
+                    alternate,
+                    priority: 23000,
+                    size,
+                    label: *b"kiri",
+                    group: if flags & 8 != 0 { 3 } else { 17 },
+                },
+            )?;
+            let spray = spray::Spray::new(model, joint, flags as u16, direction, streams);
+            self.effects.insert(id, Effect::Spray(spray));
+            Ok(id)
+        };
+        if only_streams == 0 {
+            launch(false)?;
+        }
+        launch(true)
+    }
+}
+
+impl spray::Spray {
+    fn pose(&self, ram: &Memory<'_>, display: u32) -> Result<(Vec3, Matrix)> {
+        let mut joint = self.joint;
+        let source = crate::effects::joint(ram, self.model, if joint > 33 { 0 } else { joint })?;
+        if u32::from(ram.read::<u16>(self.model + 362)?) < joint {
+            if display & 0x10000 == 0 {
+                return Ok((source, crate::math::IDENTITY));
+            }
+            joint = 0;
+        }
+        let poses = ram.read::<u32>(self.model + 40)?;
+        let world: Matrix = ram.read(poses + 208 * joint + 144)?;
+        let attachment = match joint {
+            0 | 1 | 4..=7 | 21 | 26 => world,
+            _ => crate::math::multiply(
+                [
+                    [0., 0., -1., 0.],
+                    [0., -1., 0., 0.],
+                    [-1., 0., 0., 0.],
+                    [0., 0., 0., 1.],
+                ],
+                world,
+            ),
+        };
+        Ok((source, attachment))
     }
 }

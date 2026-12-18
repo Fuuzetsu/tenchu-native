@@ -208,32 +208,70 @@ impl super::Stage {
 }
 
 impl super::Stage {
-    pub(crate) fn effect_ground(
-        &mut self,
-        terrain: &crate::terrain::Terrain,
-        p: Vec3,
-    ) -> (f32, Vec3, Option<u32>) {
+    pub(crate) fn spray_wall(&mut self, p: Vec3, delta: Vec3) -> Option<(Vector, Vec3)> {
         let query = Trace {
             origin: p,
-            delta: Vec3::Y * 5.,
+            delta,
+            mask: 0x40000,
+            exclude: 0x200050,
+            mode: Search::Nearest,
+            strict: false,
+            radius: 40.,
+            capacity: 0,
+        };
+        self.scene
+            .trace(&query, &mut self.projection_w)
+            .line
+            .map(|hit| (hit.point, hit.triangle.face_normal()))
+    }
+
+    fn effect_trace(&mut self, origin: Vec3, dy: f32, radius: f32) -> Contacts<'_> {
+        let query = Trace {
+            origin,
+            delta: Vec3::new(0., dy, 0.),
             mask: 0x20000,
             exclude: 0,
             mode: Search::Both,
             strict: false,
-            radius: 1.,
+            radius,
             capacity: 0,
         };
-        let hits = self.scene.trace(&query, &mut self.projection_w);
+        self.scene.trace(&query, &mut self.projection_w)
+    }
+
+    pub(crate) fn effect_clearance(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        p: Vec3,
+        radius: f32,
+    ) -> (f32, Option<u32>) {
+        let hits = self.effect_trace(p, -p.y, radius);
+        let y = if hits.count != 0 {
+            10.
+        } else {
+            terrain.height(p, false).0
+        };
+        (y, hits.line.map(|h| h.index as u32))
+    }
+
+    pub(crate) fn effect_ground(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        p: Vec3,
+    ) -> (f32, Vec3, Option<u32>, bool) {
+        let hits = self.effect_trace(p, 5., 1.);
         if let Some(hit) = hits.line {
             (
                 hit.point[1],
                 xyz(hit.triangle.normal),
                 Some(hit.index as u32),
+                true,
             )
         } else if hits.count != 0 {
-            (0., Vec3::ZERO, None)
+            (0., Vec3::ZERO, None, true)
         } else {
-            (terrain.height(p, false).0, terrain.normal_at(p), None)
+            let height = terrain.height(p, false).0;
+            (height, terrain.normal_at(p), None, height <= p.y + 5.)
         }
     }
 
@@ -243,21 +281,12 @@ impl super::Stage {
         p: Vec3,
         castle: bool,
     ) -> (f32, Option<u32>) {
-        let query = Trace {
-            origin: p,
-            delta: Vec3::new(0., if castle { 0. - p.y } else { -p.y }, 0.),
-            mask: 0x20000,
-            exclude: 0,
-            mode: Search::Both,
-            strict: false,
-            radius: 1.,
-            capacity: 0,
-        };
-        let hits = self.scene.trace(&query, &mut self.projection_w);
+        if !castle {
+            return self.effect_clearance(terrain, p, 1.);
+        }
+        let hits = self.effect_trace(p, 0. - p.y, 1.);
         let y = if hits.count == 0 {
             terrain.height(p, false).0
-        } else if !castle {
-            10.
         } else {
             hits.line.map_or(0., |h| h.point[1])
         };

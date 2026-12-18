@@ -2,6 +2,7 @@
 mod bridge;
 pub(crate) use bridge::World;
 mod pools;
+mod spray;
 use crate::{
     effects::{Material, View, align},
     random::Random,
@@ -13,7 +14,12 @@ use tenchu_assets::darkness::blood::Tiles;
 #[derive(Default)]
 pub(crate) struct Blood {
     marks: Option<Box<Marks>>,
-    pools: std::collections::HashMap<u32, pools::Pool>,
+    effects: std::collections::HashMap<u32, Effect>,
+}
+
+enum Effect {
+    Pool(Box<pools::Pool>),
+    Spray(spray::Spray),
 }
 
 #[derive(Default)]
@@ -53,6 +59,19 @@ fn raised(stage: i32) -> bool {
 fn wall_axis([x, y, z, w, next]: [f32; 5]) -> Vec3 {
     let origin = Vec3::new(x, y, z);
     normalize((Vec3::new(y, z, w) - origin).cross(Vec3::new(z, w, next) - origin))
+}
+
+impl Marks {
+    fn add(&mut self, contact: spray::Contact) {
+        self.latest = (self.latest + 1) & 31;
+        let mark = &mut self.marks[self.latest];
+        mark.position = Vec3::from_slice(&contact.position);
+        mark.point_w = contact.position[3];
+        mark.normal = contact.normal;
+        mark.wall = contact.wall;
+        mark.ground = contact.ground;
+        mark.life = 2500;
+    }
 }
 
 impl Mark {

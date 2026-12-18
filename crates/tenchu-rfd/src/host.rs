@@ -228,6 +228,11 @@ impl<S: ReadAt> Host<S> {
                 }
             }
             op::BloodMode => return Ok(crate::blood::Blood::mode(a)),
+            op::StartCut => {
+                return self
+                    .blood
+                    .start_cut(ram, &mut self.pool, &mut self.tasks, args);
+            }
             op::StartBlood => return self.blood.start(ram, &mut self.pool, &mut self.tasks, args),
             op::AddBlood => self.blood.add(ram, args)?,
             op::BloodAxis => crate::blood::Blood::axis(ram, a, b)?,

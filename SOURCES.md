@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness cut sprays and streams (2026-12-18)
+
+The Rust joint emitters follow f01592ee `src/stage/{cut_spray,cut_motion,cut_draw}.cpp`,
+`src/stage/{cut_motion.inl,blood_quad.h,effect_corner.h}` and the task layouts
+in `include/blood_effects.h`. Joint selection and local axes follow
+`src/model/step.cpp`. Wall and ground contacts use the queries in
+`src/stage/effect_surface.cpp` and the same BOH and THIT data as the stage.
+
+Private comparisons with d573421b matched 2,482 ticks in five stages.
+The fixtures exercised flags 0, 1, 2, 4 and 8, isolated streams, pauses,
+joint movement and new marks. They compared ordered draw data, RNG, audio,
+actor and game state. These were isolated effect tests.
+
 ## Return from Darkness blood marks and pools (2026-12-18)
 
 The Rust mark ring and expanding pools follow f01592ee

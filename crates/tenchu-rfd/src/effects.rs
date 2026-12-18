@@ -231,10 +231,14 @@ impl View {
     }
 
     pub(crate) fn quad_depth(&self, points: [Vec3; 4]) -> Option<f32> {
+        self.quad_depth4(points.map(|p| p.extend(1.).to_array()))
+    }
+
+    pub(crate) fn quad_depth4(&self, points: [[f32; 4]; 4]) -> Option<f32> {
         let mut clipped = true;
         let mut depth = 0.;
         for p in points {
-            let (z, outside) = self.test_point(p.extend(1.).to_array());
+            let (z, outside) = self.test_point(p);
             clipped &= outside;
             depth = z;
         }

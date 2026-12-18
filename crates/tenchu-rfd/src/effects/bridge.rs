@@ -99,6 +99,15 @@ impl Frame {
         Ok(view)
     }
 
+    pub fn draw_views(&self, ram: &mut Memory<'_>, mut draw: impl FnMut(&mut View)) -> Result<()> {
+        for half in 0..=self.split as usize {
+            let mut view = self.view(ram, half)?;
+            draw(&mut view);
+            self.append(ram, &view)?;
+        }
+        Ok(())
+    }
+
     pub fn append(&self, ram: &mut Memory<'_>, view: &View) -> Result<()> {
         if view.offsets.is_empty() {
             return Ok(());

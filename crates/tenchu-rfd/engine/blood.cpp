@@ -22,8 +22,10 @@ void submit(void *task, bool advance) {
         EffectFrame frame;
         AreaActivity activity;
         int layout, event;
-        unsigned mission, index;
+        unsigned mission, index, setting, display;
     } state;
+    state.setting = regionalEffectMode;
+    state.display = displayFlags;
     state.layout = stageLayout;
     state.event = stageEventIndex;
     state.mission = missionFlags;
@@ -54,4 +56,20 @@ void addBloodMark(const Vec4 *point, const Vec4 *normal, float ground, short sur
 }
 void bloodWallAxis(Vec4 *out, const float *points) {
     request(HostBloodAxis, (unsigned)points, (unsigned)out);
+}
+
+namespace {
+Task *cut(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags, bool streams) {
+    unsigned input[] = {(unsigned)model, joint, (unsigned)direction, (unsigned)(unsigned short)flags, regionalEffectMode};
+    return (Task *)request(HostStartCut, (unsigned)update, (unsigned)draw, (unsigned)input, streams);
+}
+}
+void createCutEffect(Actor *, ModelLighting *model, unsigned short joint, Vec4 *direction, short flags) {
+    cut(model, joint, direction, flags, false);
+}
+void createForwardCut(Actor *, ModelLighting *model, unsigned short joint, short flags) {
+    cut(model, joint, nullptr, flags, false);
+}
+Task *createCutStreams(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags) {
+    return cut(model, joint, direction, flags, true);
 }

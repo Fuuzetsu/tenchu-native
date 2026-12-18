@@ -68,6 +68,30 @@ impl Vibration {
     }
 }
 
+pub(crate) fn remap(buttons: u32, layout: [u8; 8]) -> tenchu_assets::Result<u32> {
+    let keys = [
+        Pad::X,
+        Pad::B,
+        Pad::Y,
+        Pad::A,
+        Pad::LEFT_TRIGGER,
+        Pad::RIGHT_TRIGGER,
+        Pad::WHITE,
+        Pad::BLACK,
+    ];
+    let mut result = buttons & !0xff00;
+    for (key, target) in keys.into_iter().zip(layout) {
+        if buttons & u32::from(key) != 0 {
+            result |= u32::from(
+                *keys
+                    .get(usize::from(target))
+                    .ok_or("Invalid RFD button assignment")?,
+            );
+        }
+    }
+    Ok(result)
+}
+
 fn combined(pads: &[Option<Pad>; 4]) -> Pad {
     let mut result = Pad::default();
     for pad in pads.iter().flatten() {

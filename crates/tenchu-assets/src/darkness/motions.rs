@@ -2,6 +2,7 @@ use super::{archive::Archive, characters, data_offset, float};
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, u16_le, u32_le};
 use std::collections::BTreeMap;
 
+pub mod commands;
 pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;

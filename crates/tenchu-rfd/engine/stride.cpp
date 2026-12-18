@@ -1,5 +1,6 @@
 #include "host.h"
 #include "actor_contact.h"
+#include "actor_commands.h"
 #include "actor_fall.h"
 #include "actor_movement.h"
 #include "camera_control.h"
@@ -97,6 +98,32 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         }
     }
 }
+
+// The loading and equipment tasks choose a table by identity. Only the
+// Rust matcher reads the sequences, directly from the user's executable.
+float *alternateDirections[32], *standardDirections[32];
+unsigned char *enemyPatterns[32];
+void initDirections(DirectionHistory *history, float **patterns) {
+    request(HostInitCommands, (unsigned)history, patterns == standardDirections ? 2 : 1);
+}
+void initActorInput(ActorInputHistory *history, unsigned char **) {
+    request(HostInitCommands, (unsigned)history, 0);
+}
+float actorCameraHeading(Actor *actor) {
+    return __builtin_bit_cast(float, request(HostCommandCamera, (unsigned)actor));
+}
+int readActorInput(Actor *actor, int) {
+    return run(actor, HostDigitalCommand, heldButtons[0], recentButtons[0]);
+}
+int readDirectionInput(Actor *actor, int player) {
+    return run(actor, HostDirectionCommand, __builtin_bit_cast(unsigned, stickHeading[player]), controlLocks);
+}
+int tryQueuedAttack58(Actor *actor) { return run(actor, HostQueuedCommand, 58); }
+int tryQueuedAttack59(Actor *actor) { return run(actor, HostQueuedCommand, 59); }
+
+static_assert(__builtin_offsetof(Actor, directions) == 1192);
+static_assert(__builtin_offsetof(Actor, inputHistory) == 1664);
+static_assert(sizeof(ActorInputHistory) == 80 && sizeof(DirectionHistory) == 256);
 
 void resetActionState(Actor *actor) { run(actor, HostResetAction); }
 void playerIdle(Actor *actor) { run(actor, HostPlayerIdle); }

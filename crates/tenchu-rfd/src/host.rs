@@ -684,7 +684,12 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
             op::StrideEvents => self.files.strides.bind(ram, a)?,
-            op::ResetAction..=op::Crawl => {
+            op::InitCommands => crate::actors::player::commands::reset(ram, a, b)?,
+            op::CommandCamera => {
+                return Ok(crate::actors::player::commands::camera(ram, a)?.to_bits());
+            }
+            op::RemapButtons => return crate::input::remap(a, ram.read(b)?),
+            op::ResetAction..=op::QueuedCommand => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

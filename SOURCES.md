@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness input sequences (2026-12-19)
+
+Ported f01592ee `src/stage/actor_commands.cpp`, `command_actions.cpp`,
+`player_input.cpp`, the input history initialization in `enemy_init.cpp`
+and queued attacks 58 and 59 in `item_use.cpp`. Compared the three command
+tables and their button and stick sequences in `command_patterns.cpp`
+with the Xbox disc using `config/symbols.txt`. The Rust reader stops each
+group at the first null entry. Digital commands include the newest tick
+and read controller zero. Stick commands begin one tick earlier and can
+use either a prior heading or the camera and body as their reference.
+The camera uses `src/math/angles.cpp` headingXZ, with direct yaw for
+vertical views. The load and equipment tasks retain table identities.
+
 ## Return from Darkness crawlspaces (2026-12-19)
 
 Ported the passage action and its guard search, sound and exit routines

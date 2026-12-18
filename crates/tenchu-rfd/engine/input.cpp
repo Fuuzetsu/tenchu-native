@@ -47,6 +47,10 @@ int pollInput(int player) {
     return present;
 }
 
+unsigned remapButtons(unsigned buttons, int player) {
+    return request(HostRemapButtons, buttons, (unsigned)gameSave.data.controls[playerPort[player]]);
+}
+
 unsigned repeatKeys(int player) { return menuButtons[player]; }
 
 void updateSharedInput() {

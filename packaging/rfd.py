@@ -127,9 +127,14 @@ revival = Path("src/stage/revival_action.cpp").read_text()
 instrument("stage/revival_action",
            (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
 
-# Keep startDefeatShot with the camera task for now.
+enemy_init = Path("src/stage/enemy_init.cpp").read_text()
+instrument("stage/enemy_init",
+           (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
+item_use = Path("src/stage/item_use.cpp").read_text()
+instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
 passage = Path("src/stage/passage.cpp").read_text()
 instrument("stage/passage", (passage[passage.index("int choosePassageExit("):passage.index("void updatePassagePlayer(")], ""))
+# Keep startDefeatShot with the camera task for now.
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 
@@ -481,6 +486,10 @@ excluded = {
     "stage/wall_kick.cpp",
     "stage/actor_attack.cpp",
     "stage/actor_action.cpp",
+    "stage/player_input.cpp",
+    "stage/command_actions.cpp",
+    "stage/command_patterns.cpp",
+    "stage/actor_commands.cpp",
     "stage/player_motion.cpp",
     "stage/directional_dodge.cpp",
     "stage/directional_input.cpp",

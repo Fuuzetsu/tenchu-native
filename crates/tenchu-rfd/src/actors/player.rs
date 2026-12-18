@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+pub(crate) mod commands;
 pub(crate) mod cover;
 mod crouch;
 mod direction;
@@ -179,6 +180,9 @@ pub(crate) fn step<S>(
         op::WalkBack => player.retreat(resume, success),
         op::AnimalCall => Ok(u32::from(player.animal_call()?)),
         op::CoverAction => player.wall_action(resume, success),
+        op::DigitalCommand => player.digital(&files.commands),
+        op::DirectionCommand => player.directions(&files.commands),
+        op::QueuedCommand => Ok(u32::from(player.combo(scene.args[0])?)),
         op::HeldStep => {
             player.held_direction(scene.args)?;
             Ok(0)

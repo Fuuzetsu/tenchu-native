@@ -78,7 +78,13 @@ fn update(
     Ok(())
 }
 
-fn face(ram: &mut Memory<'_>, actor: u32, target: u32, mut step: f32, pal: bool) -> Result<u32> {
+pub(super) fn face(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    target: u32,
+    mut step: f32,
+    pal: bool,
+) -> Result<u32> {
     if target == 0 {
         return Ok(0);
     }

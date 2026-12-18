@@ -171,8 +171,9 @@ instrument("stage/knockback",
            (knockback[knockback.index("void beginKnockback("):knockback.index("void knockbackAction(")], ""))
 grab = Path("src/stage/grab_action.cpp").read_text()
 instrument("stage/grab_action", (grab[grab.index("void setKnockdownTime("):], ""))
-get_up = Path("src/stage/get_up_events.cpp").read_text()
-instrument("stage/get_up_events", (get_up[get_up.index("void recoverEnemyAlert("):], ""))
+attention = Path("src/stage/enemy_attention.cpp").read_text()
+instrument("stage/enemy_attention",
+           (attention[attention.index("void turnTowardTarget("):attention.index("void aimAtTarget(")], ""))
 hit = Path("src/stage/hit_animation.cpp").read_text()
 instrument("stage/hit_animation",
            (hit[hit.index("void slowHitPair("):hit.index("void vibrateAttacker(")], ""),
@@ -602,6 +603,9 @@ excluded = {
     "stage/item_use.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
+    "stage/get_up_events.cpp",
+    "stage/enemy_knockdown.cpp",
+    "stage/player_knockdown.cpp",
     "stage/aimed_throw.cpp",
     "stage/projectile_actions.cpp",
     "stage/hook_pickup.cpp",

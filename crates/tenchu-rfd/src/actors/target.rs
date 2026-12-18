@@ -151,7 +151,44 @@ pub(super) fn rotate(ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()
     ram.write(actor + HEADING, bytes_of(&next))
 }
 
-fn approach(ram: &mut Memory<'_>, actor: u32, target: u32, limit: f32, pal: bool) -> Result<()> {
+pub(crate) fn turn_toward(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
+    let target = ram.read::<u32>(actor + 1268)?;
+    if target == 0 {
+        return Ok(());
+    }
+    let [x, z] = delta(ram, target + 32, actor + 32)?;
+    let yaw = ram.read::<f32>(actor + HEADING)?;
+    let mut difference = wrap(x.atan2(z)) - yaw;
+    if difference > PI {
+        difference -= 2. * PI;
+    } else if difference < -PI {
+        difference += 2. * PI;
+    }
+    let rate = if pal { 0.1 * 1.2 } else { 0.1 };
+    ram.write(actor + HEADING, bytes_of(&(difference * rate + yaw)))
+}
+
+pub(super) fn face_recovery(
+    ram: &mut Memory<'_>,
+    bodies: &Contacts,
+    actor: u32,
+    stage: u32,
+    pal: bool,
+) -> Result<()> {
+    let target = Targets::new(ram, bodies, actor, stage)?.recovery(ram, actor)?;
+    if target != 0 {
+        lock::face(ram, actor, target, 0.10471976, pal)?;
+    }
+    Ok(())
+}
+
+pub(super) fn approach(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    target: u32,
+    limit: f32,
+    pal: bool,
+) -> Result<()> {
     if target == 0 {
         return Ok(());
     }
@@ -207,6 +244,21 @@ mod tests {
         ram.write(id + 72, bytes_of(&1f32))?;
         ram.write(id + 132, bytes_of(&1000i16))?;
         ram.write(id + 800, bytes_of(&0x400u32))
+    }
+
+    #[test]
+    fn unrestricted_enemy_turn_crosses_pi_without_wrapping() -> Result<()> {
+        let mut ram = Memory(&mut [0; 2048]);
+        let actor = 64;
+        let target = 1600u32;
+        ram.write(actor + 1268, bytes_of(&target))?;
+        ram.write(target + 32, bytes_of(&[1f32, 0., 1.]))?;
+        ram.write(actor + HEADING, bytes_of(&3.12f32))?;
+        approach(&mut ram, actor, target, 3.0543263, false)?;
+        assert_eq!(ram.read::<f32>(actor + HEADING)?, 3.12);
+        turn_toward(&mut ram, actor, false)?;
+        assert!(ram.read::<f32>(actor + HEADING)? > PI);
+        Ok(())
     }
 
     #[test]

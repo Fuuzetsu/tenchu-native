@@ -1,5 +1,6 @@
 //! The hook pulls the victim through a post-action, then runs the
 //! landing script and the ordinary knockdown on the same actor.
+mod knockdown;
 use super::*;
 use crate::items::world;
 use std::f32::consts::PI;
@@ -28,8 +29,6 @@ const DESCENDING: u32 = 0x40000;
 const HIT_EFFECTS: u32 = 30;
 const SHAKE: u32 = 31;
 const LAND: u32 = 32;
-const PLAYER_DOWN: u32 = 33;
-const ENEMY_DOWN: u32 = 34;
 
 fn recover(ram: &mut Memory<'_>, a: u32, mode: u32) -> Result<()> {
     if ram.read::<u8>(a + 915)? > 1
@@ -169,7 +168,8 @@ pub(crate) fn request(ram: &mut Memory<'_>, op: u32, [a, b, c, _]: [u32; 4]) -> 
 
 impl Player<'_, '_> {
     fn launch_hooked(&mut self) -> Result<()> {
-        let [landing, mode, _] = self.scene.args;
+        let landing = self.scene.args[0];
+        let mode = self.scene.enemies;
         self.write(CAMERA, 0i32)?;
         if self.has(FLAGS, ANCHORED)? {
             actions::release(self.ram, self.actor, false)?;
@@ -289,7 +289,7 @@ impl Player<'_, '_> {
             self.write(FRAMES, 0i16)?;
             self.write(LANDING_PHASE, 5i32)?;
         }
-        Ok(if player { PLAYER_DOWN } else { ENEMY_DOWN })
+        self.knockdown(player, if phase == 5 { resume } else { 0 })
     }
 }
 

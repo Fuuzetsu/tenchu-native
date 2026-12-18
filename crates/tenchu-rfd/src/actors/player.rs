@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 19] = [
+pub(crate) const SCRIPTS: [(u32, usize); 23] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -52,6 +52,10 @@ pub(crate) const SCRIPTS: [(u32, usize); 19] = [
     (0x4cf3bc, 2),
     (0x4d2374, 2),
     (0x4cf07c, 4),
+    (0x4a5814, 1),
+    (0x4a5820, 1),
+    (0x4a582c, 2),
+    (0x4a5844, 2),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -119,6 +123,9 @@ struct Scene {
     args: [u32; 3],
     cloth: u32,
     effects: u32,
+    stage: u32,
+    mission: u32,
+    enemies: u32,
 }
 
 struct Player<'a, 'm> {
@@ -164,6 +171,9 @@ pub(crate) fn step<S>(
     match service {
         op::HookedActor => player.hooked(resume),
         op::LandHooked => player.land_hook(resume),
+        op::PlayerKnockdown | op::EnemyKnockdown => {
+            player.knockdown(service == op::PlayerKnockdown, resume)
+        }
         op::UseProjectile => player.projectile(resume, &host.tools),
         op::ResetAction => {
             player.reset()?;

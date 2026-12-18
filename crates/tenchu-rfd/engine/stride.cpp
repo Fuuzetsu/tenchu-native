@@ -37,6 +37,7 @@
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6], hookEvents[4];
 ProjectileAction projectileActions[7];
+ActorFrameEvent getUpDefault[1], getUpClip54[1], getUpClip37[2], getUpClip38[2];
 static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
 ActorFrameEvent sneakTurnEvents[5];
 static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
@@ -45,7 +46,8 @@ static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
     sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack,
-    wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal, hookEvents
+    wallStepA, wallStepB, rikimaruHide, ayameHide, rikimaruReveal, ayameReveal, hookEvents,
+    getUpDefault, getUpClip54, getUpClip37, getUpClip38
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -61,19 +63,22 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[19], *pending;
+        ActorFrameEvent *events[23], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
         ModelAttachment *cloth;
         unsigned *effects;
+        unsigned stage, mission;
+        int enemies;
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
             id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
-            &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags};
+            &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
+            (unsigned)currentStage, missionFlags, enemyMode};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 160);
+    static_assert(sizeof(world) == 188);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -119,8 +124,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 31: shakeCamera(-1, 1, 0, &actor->lighting.position); return 0;
         case 32: actor->impact.landing(actor); return 0;
-        case 33: playerKnockdown(actor); return 0;
-        case 34: enemyKnockdown(actor); return 0;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -130,8 +133,13 @@ static_assert(__builtin_offsetof(Actor, impact) == 1744);
 static_assert(__builtin_offsetof(Actor, impact.landing) == 1800);
 static_assert(__builtin_offsetof(Actor, impact.getUpAnimation) == 1824);
 static_assert(__builtin_offsetof(Actor, flameHits) == 1414 && __builtin_offsetof(Actor, knockdownTime) == 1344);
+void playerKnockdown(Actor *actor) { run(actor, HostPlayerKnockdown); }
+void enemyKnockdown(Actor *actor) { run(actor, HostEnemyKnockdown); }
+void turnTowardTarget(Actor *actor) {
+    request(HostTurnToward, (unsigned)actor, gameFlags & Timing50Hz);
+}
 void hookedActorAction(Actor *actor) {
-    run(actor, HostHookedActor, (unsigned)landHookedActor, enemyMode);
+    run(actor, HostHookedActor, (unsigned)landHookedActor);
 }
 void landHookedActor(Actor *actor) {
     run(actor, HostLandHooked, (unsigned)moveHookedActor, (unsigned)thrownLandingEvents);

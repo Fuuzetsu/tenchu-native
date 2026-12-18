@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness knockdown and returning to combat (2026-12-19)
+
+Ported f01592ee `src/stage/player_knockdown.cpp`, `enemy_knockdown.cpp`,
+`get_up_events.cpp` and the unrestricted turn in `enemy_attention.cpp`.
+The four recovery tracks come from the player disc's executable at
+0x4a5814–0x4a585b. The mission-specific turn leaves final yaw unwrapped,
+and enemies clear flame hits before testing whether they grant protection.
+
 ## Return from Darkness hooked actors and hit reactions (2026-12-19)
 
 Ported f01592ee `src/stage/hook_hit.cpp`, knockback setup from

@@ -5,6 +5,7 @@ mod actions;
 pub(crate) mod air;
 mod attack;
 mod bridge;
+pub(crate) mod cover;
 mod effects;
 pub(crate) mod fall;
 pub(crate) mod frame;

@@ -4,9 +4,29 @@
 #include "stage.h"
 #include "game_state.h"
 #include "stage_maps.h"
+#include "stage_callbacks.h"
+#include "stage_resources.h"
 #include "native_tools.h"
 
 AreaMap *areaMaps[16];
+Mission *mission;
+
+int testPlayerBox(const StageBox *box, int inside) {
+    return request(HostPlayerBox, (unsigned)&mission->player->position, (unsigned)box, inside);
+}
+static int stageBox(unsigned stage, Vec4 *point) {
+    int context[] = {currentArea, stageLayout, (int)missionFlags};
+    return request(HostStageBox, (unsigned)&mission->player->position, (unsigned)point,
+                   stage, (unsigned)context);
+}
+int queryStage0Box(Vec4 *point) { return stageBox(0, point); }
+int queryStage1Box(Vec4 *point) { return stageBox(1, point); }
+int queryStage2Box(Vec4 *point) { return stageBox(2, point); }
+int queryStage3Box(Vec4 *point) { return stageBox(3, point); }
+int queryStage4Box(Vec4 *point) { return stageBox(4, point); }
+int queryStage6Box(Vec4 *point) { return stageBox(6, point); }
+int queryStage17Box(Vec4 *point) { return stageBox(17, point); }
+int queryStage29Box(Vec4 *point) { return stageBox(29, point); }
 
 void setTerrainMap(int selector) { request(HostSetTerrain, selector); }
 void setAlternateGround(bool enabled) { request(HostSetAlternate, enabled); }

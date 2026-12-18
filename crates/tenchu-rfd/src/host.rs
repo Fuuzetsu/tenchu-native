@@ -686,6 +686,9 @@ impl<S: ReadAt> Host<S> {
                 }
                 .step(op, args);
             }
+            op::AlignCover | op::CoverClip => {
+                return crate::actors::cover::alignment(ram, op, args);
+            }
             op::StartKick => return crate::actors::kick::prepare(ram, &self.bodies, args),
             op::StepKick => {
                 return crate::actors::kick::step(
@@ -786,6 +789,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::ReleaseCollision..=op::ActorSight | op::DisableGroup..=op::BodyRadius => {
                 return self.collision.request(ram, op, args);
+            }
+            op::PlayerBox | op::StageBox => {
+                return self.terrain.passage(&self.files.regions, ram, op, args);
             }
             op::GardenMask..=op::ActiveArea => {
                 return self

@@ -64,20 +64,20 @@ pub struct Bounds {
 }
 
 impl Bounds {
-    fn read(data: &[u8], address: u32) -> Result<Self> {
+    pub(super) fn read(data: &[u8], address: u32) -> Result<Self> {
         let at = data_offset(address)?;
-        Ok(Self {
-            low: [
-                float(data, at)?,
-                float(data, at + 12)?,
-                float(data, at + 20)?,
-            ],
-            high: [
-                float(data, at + 4)?,
-                float(data, at + 8)?,
-                float(data, at + 16)?,
-            ],
-        })
+        let mut record = [0.; 6];
+        for (i, v) in record.iter_mut().enumerate() {
+            *v = float(data, at + 4 * i)?;
+        }
+        Ok(Self::from_record(record))
+    }
+
+    pub fn from_record([x0, x1, y1, y0, z1, z0]: [f32; 6]) -> Self {
+        Self {
+            low: [x0, y0, z0],
+            high: [x1, y1, z1],
+        }
     }
 
     pub fn contains(&self, p: [f32; 3]) -> bool {

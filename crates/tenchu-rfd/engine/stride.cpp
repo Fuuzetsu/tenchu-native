@@ -12,6 +12,7 @@
 #include "revival.h"
 #include "screen.h"
 #include "wall_cling.h"
+#include "stage_control.h"
 #include "projection.h"
 #include "enemy_behavior.h"
 
@@ -108,6 +109,16 @@ void stepHeldDirection(Actor *actor, int clip, unsigned button, int blend) {
     run(actor, HostHeldStep, clip, button, blend);
 }
 
+void chooseWallAnimation(Actor *actor) { request(HostCoverClip, (unsigned)actor); }
+int checkStageAlignment(Actor *actor) {
+    Vec4 center{};
+    int box = queryStageBox(&center);
+    return request(HostAlignCover, (unsigned)actor, (unsigned)&center, box,
+                   (unsigned short)currentStage | (gameFlags & Timing50Hz ? 65536u : 0u));
+}
+
+static_assert(__builtin_offsetof(Actor, routeTarget) == 696);
+static_assert(__builtin_offsetof(Actor, wall) == 1744 && sizeof(WallCling) == 60);
 static_assert(__builtin_offsetof(Actor, wall.flipFrame) == 1748);
 static_assert(__builtin_offsetof(Actor, wall.reverseViewFrame) == 1774);
 static_assert(__builtin_offsetof(Actor, backward.turn) == 1752);

@@ -4,6 +4,7 @@ use glam::Vec3;
 use tenchu_assets::darkness::collision::{Area, Ground, map_index};
 
 mod area;
+mod passage;
 pub(crate) use area::Activity;
 mod bridge;
 mod contact;

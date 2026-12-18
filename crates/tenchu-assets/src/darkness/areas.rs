@@ -1,8 +1,9 @@
 //! Per-stage tables in the Xbox executable's data section.
-use super::{data_offset, float};
+use super::{data_offset, events::Bounds, float};
 use crate::{Result, u32_le};
 
 pub struct Regions {
+    pub alignment: [Vec<Bounds>; 30],
     pub garden: [u32; 19],
     pub passages: [[f32; 6]; 2],
     pub shallows: [[f32; 4]; 2],
@@ -27,7 +28,24 @@ impl Regions {
         for (i, v) in shallows.iter_mut().flatten().enumerate() {
             *v = float(executable, boxes + i * 4)?;
         }
+        let mut alignment: [Vec<Bounds>; 30] = std::array::from_fn(|_| Vec::new());
+        // Stage 0 shares the last part of its wind table with these boxes.
+        for (stage, start, count) in [
+            (0, 0x4b6028, 4),
+            (1, 0x4b6690, 8),
+            (2, 0x4b7f30, 2),
+            (3, 0x4b87f8, 16),
+            (4, 0x4ba138, 6),
+            (6, 0x4bceb0, 6),
+            (17, 0x4bf3f8, 6),
+            (29, 0x4bfea8, 4),
+        ] {
+            for i in 0..count {
+                alignment[stage].push(Bounds::read(executable, start + 24 * i)?);
+            }
+        }
         Ok(Self {
+            alignment,
             garden,
             passages,
             shallows,

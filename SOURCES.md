@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness passage alignment (2026-12-19)
+
+Ported f01592ee `src/stage/bounds.cpp`, `box_queries.cpp` and
+`wall_alignment.cpp`. Read the 52 passage boxes via the same disc
+bounds decoder as the event triggers. Checked all six coordinates per
+box using `config/symbols.txt` and `include/stage0_regions.h` for the
+overlapping region and wind tables. The stage 3 callback uses the
+player's map position. The other stages use the current area.
+Turning away during alignment leaves the timer intact.
+
+Compared the center, return code, heading, route correction and wall
+fields in 10,368 setups with both tick rates on two resident stages.
+These include boundary coordinates, layouts, mission flags, leaving
+the box, and facing outside the allowed angle. 2,723 reached alignment.
+All fields matched, as did the separate wall and movement fixtures.
+
 ## Return from Darkness crouching and directional actions (2026-12-19)
 
 Ported f01592ee `src/stage/crouch.cpp`, `directional_dodge.cpp`,

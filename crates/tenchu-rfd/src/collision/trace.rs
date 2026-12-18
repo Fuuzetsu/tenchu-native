@@ -282,18 +282,27 @@ impl super::Stage {
         (y, hits.line.map(|h| h.index as u32))
     }
 
-    pub(crate) fn item_ground(&mut self, origin: Vec3, radius: f32) -> Option<(Vec3, [Vec3; 3])> {
+    fn item_floor(&mut self, origin: Vec3, radius: f32, drop: f32, mask: u32) -> Option<Hit<'_>> {
         let query = Trace {
             origin,
-            delta: Vec3::new(0., 300., 0.),
-            mask: 0x20000,
+            delta: Vec3::new(0., drop, 0.),
+            mask,
             exclude: 0,
             mode: Search::Nearest,
             strict: false,
             radius,
             capacity: 0,
         };
-        let hit = self.scene.trace(&query, &mut self.projection_w).line?;
+        self.scene.trace(&query, &mut self.projection_w).line
+    }
+
+    pub(crate) fn placement_floor(&mut self, origin: Vec3, radius: f32) -> Option<(f32, u32)> {
+        let hit = self.item_floor(origin, radius, 1000., 0x60000)?;
+        Some((hit.point[1], hit.triangle.flags()))
+    }
+
+    pub(crate) fn item_ground(&mut self, origin: Vec3, radius: f32) -> Option<(Vec3, [Vec3; 3])> {
+        let hit = self.item_floor(origin, radius, 300., 0x20000)?;
         let t = hit.triangle;
         Some((xyz(hit.point), [t.a, t.b, t.c].map(xyz)))
     }

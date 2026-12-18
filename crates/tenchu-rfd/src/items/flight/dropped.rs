@@ -78,13 +78,7 @@ impl Flight<'_, '_> {
             self.write(STEP + 12, 0f32)?;
             self.write(PHASE, 1i16)?;
         } else if matches!(phase, 2 | 3) {
-            if settle::support(self.ram, &mut self.motion, self.item, self.frame.manager)?
-                == settle::Support::Lost
-            {
-                self.schedule(self.frame.throw_bait)?;
-                self.write(MODE, 9i8)?;
-                self.flags(ACTIVE, 0)?;
-            }
+            self.check_support(self.frame.throw_bait)?;
             bodies::stagger(
                 self.ram,
                 self.item,

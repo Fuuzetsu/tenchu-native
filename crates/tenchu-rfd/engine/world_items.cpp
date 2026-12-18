@@ -329,8 +329,14 @@ static void flight(Service service, WorldItem *item) {
         (unsigned)itemDefinitions, (unsigned)emptyTask, (unsigned)spinDroppedItem, (unsigned)throwBait,
         (unsigned)landBait, (unsigned)bounceBait, (unsigned)bounceDroppedItem, (unsigned)returnHook,
         (unsigned)settleWorldItem, (unsigned)bounceGrenade, (unsigned)checkPinwheelTrigger,
-        (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer};
+        (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer, (unsigned)updateDroppedItem,
+        (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats};
     auto effects = request(service, (unsigned)item, (unsigned)frame);
+    if (effects & 64) {
+        playActorSound(23, item);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
+    if (effects & 128) playActorSound(23, item);
     if (effects & 1) registerActor(item);
     if (effects & 2) registerNoticeableItem(item);
     if (effects & 4) createFuse(&item->lighting, &item->lighting.position);
@@ -349,3 +355,13 @@ void throwBait(void *data) { flight(HostThrowBait, (WorldItem *)data); }
 void bounceBait(void *data) { flight(HostBounceBait, (WorldItem *)data); }
 void landBait(void *data) { flight(HostLandBait, (WorldItem *)data); }
 void moveBait(WorldItem *item) { flight(HostMoveBait, item); }
+
+void placeExplosive(void *data) { flight(HostPlaceExplosive, (WorldItem *)data); }
+void placePowderBox(void *data) { flight(HostPlacePowder, (WorldItem *)data); }
+void placeTrap(void *data) { flight(HostPlaceTrap, (WorldItem *)data); }
+void placeColoredRice(void *data) { flight(HostPlaceRice, (WorldItem *)data); }
+void landColoredRice(void *data) { flight(HostLandRice, (WorldItem *)data); }
+float itemBlastDamage(const Vec4 *position, float radius, const CollisionBody *source) {
+    return __builtin_bit_cast(float, request(HostBlastDamage, (unsigned)position,
+        __builtin_bit_cast(unsigned, radius), (unsigned)source));
+}

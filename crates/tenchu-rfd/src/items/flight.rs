@@ -3,6 +3,7 @@
 //! takes precedence over a simultaneous wall or ceiling hit.
 mod bait;
 mod dropped;
+pub(crate) mod place;
 
 use super::{
     aim, fuse, lifetime, manager,
@@ -32,6 +33,8 @@ const LIGHT: u32 = 4;
 const DRAW: u32 = 8;
 const PROJECT: u32 = 16;
 const STAGGER: u32 = 32;
+const BEFORE_PLACEMENT: u32 = 64;
+const AFTER_PLACEMENT: u32 = 128;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -55,6 +58,10 @@ struct Frame {
     pinwheel: u32,
     smoke: u32,
     countdown: u32,
+    drop_item: u32,
+    throw_item: u32,
+    extras: u32,
+    stats: u32,
 }
 
 struct Flight<'a, 'm> {
@@ -75,7 +82,7 @@ pub(crate) fn update(
     rng: &mut Random,
     (stage, terrain): (&mut Stage, &Terrain),
     op: u32,
-    [item, context, _, _]: [u32; 4],
+    [item, context, played, _]: [u32; 4],
 ) -> Result<u32> {
     let frame: Frame = ram.read(context)?;
     let mut flight = Flight {
@@ -93,7 +100,7 @@ pub(crate) fn update(
         item,
         effects: 0,
     };
-    flight.update(op)?;
+    flight.update(op, played != 0)?;
     Ok(flight.effects)
 }
 
@@ -201,9 +208,24 @@ impl Flight<'_, '_> {
         self.write(REBOUND, -4f32)
     }
 
-    fn update(&mut self, op: u32) -> Result<()> {
+    fn check_support(&mut self, throw: u32) -> Result<()> {
+        if settle::support(self.ram, &mut self.motion, self.item, self.frame.manager)?
+            == settle::Support::Lost
+        {
+            self.schedule(throw)?;
+            self.write(MODE, 9i8)?;
+            self.flags(ACTIVE, 0)?;
+        }
+        Ok(())
+    }
+
+    fn update(&mut self, op: u32, played: bool) -> Result<()> {
         let phase = self.read::<i16>(PHASE)?;
         match op {
+            op::PlaceExplosive | op::PlacePowder | op::PlaceTrap | op::PlaceRice => {
+                return self.place(op, phase, played);
+            }
+            op::LandRice => return self.land_rice(phase),
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

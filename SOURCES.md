@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness device placement and blast range (2026-12-19)
+
+Ported f01592ee `src/stage/item_place.cpp`, `item_place.inl` and
+`item_placement.cpp`. Preserve the clearance probe beyond the intended
+floor point, the comparison with the terrain and the fractional 50 Hz
+trap threshold that integer refund ticks never reach. The blast bands
+subtract the square of the inflated body radius before testing range.
+
 ## Return from Darkness flight and bounce actions (2026-12-19)
 
 Ported f01592ee `src/stage/item_flight.cpp`, `item_flight.h`,

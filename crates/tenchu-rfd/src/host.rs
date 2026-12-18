@@ -1048,7 +1048,8 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::ThrowItem..=op::MoveBait => {
+            op::BlastDamage => return crate::items::flight::place::blast(ram, args),
+            op::ThrowItem..=op::LandRice => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness paired attacks (2026-12-18)
+
+Translated the link and unlink operations, paired actor references,
+camera setup, body headings and animation selection from f01592ee
+`src/stage/actor_pairing.cpp`, `stealth_attacks.cpp` and
+`side_stealth.inl`. Unpairing keeps the shot references. Checked
+`src/math/angles.cpp` for the two wraps in the side entries. The
+attacker tables in DEFAULT.XBE use the addresses in `config/symbols.txt`.
+Compared the 66 commands in the ground, shared aerial and step scripts,
+including the terminators, to the corresponding source lists.
+
+Direct actor fixtures exercised all six directions and three heroes
+in stages 1 and 3 with and without an early B input. Compared 8,076
+updates including the two animation frames and event indices, pair
+link, action state, actor roster, random seed, audio, vibration, draw
+counts and model transforms. The phase timer can stand still for the
+entire attack. Tesshu's left attack finishes on update 472 in this setup.
+
 ## Return from Darkness stealth victims and decapitation (2026-12-18)
 
 Compared all 301 entries including terminators in the 18 victim motion

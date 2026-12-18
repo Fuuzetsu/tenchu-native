@@ -1,5 +1,6 @@
 //! The victim borrows the attacker's clip bank. Its event list depends
 //! on the attacker's body category, including in split-screen play.
+mod entries;
 use super::{
     actions,
     strikes::{anchors, flags},
@@ -7,6 +8,42 @@ use super::{
 use crate::host::{Memory, op};
 use bytemuck::bytes_of;
 use tenchu_assets::{Result, darkness::motions::frame_events};
+
+const PARTNER: u32 = 1180;
+const OTHER: u32 = 1760;
+const PHASE: u32 = 762;
+const FLAGS: u32 = 796;
+const VIEW: u32 = 1188;
+const HEADING: u32 = 160 + 132;
+
+pub(super) fn unpair(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    let partner = ram.read::<u32>(actor + PARTNER)?;
+    if partner != 0 {
+        ram.write(partner + PARTNER, &[0; 4])?;
+        ram.write(actor + PARTNER, &[0; 4])?;
+    }
+    Ok(())
+}
+
+fn pair(ram: &mut Memory<'_>, actor: u32, victim: u32) -> Result<()> {
+    unpair(ram, actor)?;
+    for (who, partner) in [(actor, victim), (victim, actor)] {
+        let action = ram.read::<u32>(who + 808)?;
+        ram.write(who + PARTNER, bytes_of(&[partner, action]))?;
+        ram.write(who + 1160, bytes_of(&[victim, actor]))?;
+        let change = ram.read::<u16>(who + 1408)? | 16;
+        ram.write(who + 1408, bytes_of(&change))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn link(ram: &mut Memory<'_>, actor: u32, victim: u32) -> Result<()> {
+    if victim != 0 {
+        pair(ram, actor, victim)
+    } else {
+        unpair(ram, actor)
+    }
+}
 
 const VICTIMS: [[u32; 6]; 3] = [
     [0x4a3be8, 0x4a3ca0, 0x4a3d60, 0x4a3e20, 0x4a3f10, 0x4a54f8],
@@ -16,19 +53,23 @@ const VICTIMS: [[u32; 6]; 3] = [
 const CLIPS: [u32; 6] = [86, 88, 90, 92, 95, 97];
 const STRIDE: usize = 20 * 12;
 
-pub(crate) struct Victims {
+pub(crate) struct Scripts {
     scripts: Vec<u8>,
     base: Option<u32>,
 }
 
-impl Victims {
+impl Scripts {
     pub fn read(exe: &[u8]) -> Result<Self> {
-        let mut scripts = vec![0; VICTIMS.len() * CLIPS.len() * STRIDE];
+        let mut scripts = vec![0; (VICTIMS.len() + entries::ATTACKS.len()) * CLIPS.len() * STRIDE];
         for (address, row) in VICTIMS
             .into_iter()
+            .chain(entries::ATTACKS)
             .flatten()
             .zip(scripts.chunks_exact_mut(STRIDE))
         {
+            if address == 0 {
+                continue;
+            }
             let script = frame_events(exe, address, STRIDE / 12)?;
             row[..script.len()].copy_from_slice(script);
         }
@@ -36,6 +77,14 @@ impl Victims {
             scripts,
             base: None,
         })
+    }
+
+    fn bind(&mut self, ram: &mut Memory<'_>, base: u32) -> Result<()> {
+        if self.base != Some(base) {
+            ram.write(base, &self.scripts)?;
+            self.base = Some(base);
+        }
+        Ok(())
     }
 
     pub fn threshold(&self, events: u32, chances: Option<[u16; 6]>) -> Option<u32> {
@@ -61,19 +110,16 @@ impl Victims {
         ram: &mut Memory<'_>,
         [actor, direction, base, size]: [u32; 4],
     ) -> Result<u32> {
-        if ram.read::<i16>(actor + 762)? != 0 {
+        if ram.read::<i16>(actor + PHASE)? != 0 {
             return Ok(0);
         }
         let direction = direction as usize;
         let &clip = CLIPS.get(direction).ok_or("Invalid RFD attack direction")?;
-        if self.base != Some(base) {
-            if size as usize != self.scripts.len() {
-                return Err("Invalid RFD victim table size".into());
-            }
-            ram.write(base, &self.scripts)?;
-            self.base = Some(base);
+        if size as usize != self.scripts.len() {
+            return Err("Invalid RFD stealth table size".into());
         }
-        let other = ram.read::<u32>(actor + 1760)?;
+        self.bind(ram, base)?;
+        let other = ram.read::<u32>(actor + OTHER)?;
         let character = match ram.read::<i16>(other + 132)? {
             3 => 1,
             4 => 2,
@@ -87,7 +133,7 @@ impl Victims {
 }
 
 pub(crate) fn step(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
-    let phase = ram.read::<i16>(actor + 762)?;
+    let phase = ram.read::<i16>(actor + PHASE)?;
     let model = actor + 160;
     match phase {
         0 => {
@@ -97,11 +143,11 @@ pub(crate) fn step(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
             ram.write(actor + 1264, bytes_of(&10000000f32))?;
             ram.write(model + 96, &[0; 4])?;
             flags(ram, model + 80, 0, 1)?;
-            flags(ram, actor + 796, 0, 0x10)?;
+            flags(ram, actor + FLAGS, 0, 0x10)?;
             actions::release(ram, actor, false)?;
             anchors(ram, actor)?;
             actions::start(ram, actor)?;
-            ram.write(actor + 762, bytes_of(&1i16))?;
+            ram.write(actor + PHASE, bytes_of(&1i16))?;
             return Ok(0);
         }
         1 => {
@@ -122,24 +168,41 @@ pub(crate) fn step(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    #[test]
+    fn changing_partners_keeps_the_previous_camera_subject_until_the_next_pair() -> Result<()> {
+        let mut ram = Memory(&mut [0; 7000]);
+        let (hero, first, second) = (80, 2200, 4400);
+        ram.write(hero + 808, bytes_of(&42u32))?;
+        ram.write(first + 808, bytes_of(&43u32))?;
+        pair(&mut ram, hero, first)?;
+        assert_eq!(ram.read::<[u32; 2]>(first + PARTNER)?, [hero, 43]);
+        pair(&mut ram, hero, second)?;
+        assert_eq!(ram.read::<u32>(first + PARTNER)?, 0);
+        assert_eq!(ram.read::<[u32; 2]>(first + 1160)?, [first, hero]);
+        assert_eq!(ram.read::<[u32; 2]>(hero + PARTNER)?, [second, 42]);
+        unpair(&mut ram, second)?;
+        assert_eq!(ram.read::<u32>(hero + PARTNER)?, 0);
+        assert_eq!(ram.read::<[u32; 2]>(hero + 1160)?, [second, hero]);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]
     fn each_partner_uses_the_matching_bank_and_only_six_scripts_allow_overrides() -> Result<()> {
-        let mut scripts = crate::tests::files_from_disc()?.victims;
-        let mut data = vec![0; 10000];
+        let mut scripts = crate::tests::files_from_disc()?.stealth;
+        let mut data = vec![0; 16000];
         let mut ram = Memory(&mut data);
         let actor = 32;
         let other = 2100;
         let base = 4352;
-        ram.write(actor + 1760, bytes_of(&other))?;
+        ram.write(actor + OTHER, bytes_of(&other))?;
         let chances = Some([0, 1, 2, 3, 4, 100]);
         let mut outcomes = Vec::new();
         for category in [2i16, 3, 4] {
             ram.write(other + 132, bytes_of(&category))?;
             for (i, clip) in [86, 88, 90, 92, 95, 97].into_iter().enumerate() {
                 assert_eq!(
-                    scripts.select(&mut ram, [actor, i as u32, base, 4320])?,
+                    scripts.select(&mut ram, [actor, i as u32, base, 8640])?,
                     clip
                 );
                 let table = ram.read::<u32>(actor + 1216)?;

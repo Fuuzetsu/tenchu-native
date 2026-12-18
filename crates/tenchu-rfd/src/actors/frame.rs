@@ -190,7 +190,8 @@ pub(crate) fn play(
                 callback = call.sound(ram, sounds, rng, kind)?
             }
             FOOTSTEP | GLOBAL_SOUND | VOICE | EFFECT | BEGIN_ATTACK | SHAKE | CALLBACK
-            | PARAM_CALLBACK | JOINT_EFFECT | UNPAIR | NEGATIVE | HEART | XRAY => callback = kind,
+            | PARAM_CALLBACK | JOINT_EFFECT | NEGATIVE | HEART | XRAY => callback = kind,
+            UNPAIR => super::stealth::unpair(ram, actor)?,
             PLAY_EYES..=PLAY_MOUTH => {
                 model::channels::request(
                     ram,

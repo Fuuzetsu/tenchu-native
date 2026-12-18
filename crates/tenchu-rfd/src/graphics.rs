@@ -1,4 +1,5 @@
 mod effects;
+pub(crate) mod packet;
 use crate::{
     host::{Memory, op},
     model::skin::Palette,

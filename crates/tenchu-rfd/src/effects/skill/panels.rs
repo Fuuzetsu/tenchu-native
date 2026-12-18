@@ -47,8 +47,7 @@ impl Panel {
         if !self.active {
             return;
         }
-        let mut world = IDENTITY;
-        world[3] = [origin.x, -origin.y, origin.z, 1.];
+        let world = world(origin);
         let (base, factor, upper, lower) = if index < INNER {
             (radius * 0.4, 3., 0x24190e, 0x968a58)
         } else {

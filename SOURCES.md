@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness skill demonstration effects (2026-12-19)
+
+Ported f01592ee `src/draw/skill_rings.cpp`, `skill_symbols.cpp`,
+`skill_light.cpp` and `skill_overlay.cpp`. Checked glyph texture
+coordinates against `src/draw/gauge_uv.cpp`, the period and voice
+delays against `src/stage/skill_demo.cpp` and the fixed-point
+backdrop against `include/draw_packets.h`. The disc and two rings
+run independently. The wheel draws all nine trails before updating
+their saved corners. The flash starts on the reveal tick, one update
+before the backdrop. The backdrop still uses the HUD packet queue.
+
+Compared all eight skill traces at 50 and 60 Hz. Task fields were
+converted to their original layouts for comparison, including the
+two rings' wave heights, previous glyph positions and fading colors.
+The 4,760 updates matched through dismissal and skill acquisition.
+
 ## Return from Darkness skill particles (2026-12-19)
 
 Ported f01592ee `src/draw/skill_fragments.cpp`, `skill_smoke.cpp`

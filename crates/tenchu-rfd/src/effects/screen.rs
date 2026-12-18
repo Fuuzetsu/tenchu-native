@@ -34,7 +34,12 @@ impl View {
         Vec3::new(x * 320. + 320., y * -240. + 240., z)
     }
 
-    fn screen_header(&mut self, callback: u32, depth: f32, texture: Option<u32>) -> usize {
+    pub(super) fn screen_header(
+        &mut self,
+        callback: u32,
+        depth: f32,
+        texture: Option<u32>,
+    ) -> usize {
         let start = self.begin(callback, depth);
         if let Some(texture) = texture {
             self.words.extend([texture, 0x144, 28]);

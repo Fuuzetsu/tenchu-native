@@ -435,7 +435,7 @@ impl<S: ReadAt> Host<S> {
                     .skills
                     .start(ram, &mut self.pool, &mut self.tasks, args);
             }
-            op::SkillEffect => self.skills.run(ram, &mut self.rng, args)?,
+            op::SkillEffect => return self.skills.run(ram, &mut self.rng, args),
             op::ScreenQuad => {
                 let frame: crate::effects::Frame = ram.read(a)?;
                 let mut view = frame.view(ram, 0)?;

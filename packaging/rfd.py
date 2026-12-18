@@ -90,6 +90,8 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+names = Path("src/audio/names.cpp").read_text()
+instrument("audio/names", (names[names.index("DATA_SECTION const char *trackNames"):], ""))
 spatial = Path("src/audio/spatial.cpp").read_text()
 instrument("audio/spatial", (spatial[spatial.index("bool MusicStream::stopped()"):spatial.index("#define SOURCE_RADIUS")], ""))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
@@ -332,6 +334,9 @@ prepare.write_text(text)
 excluded = {
     "audio/thread.cpp",
     "audio/stream.cpp",
+    "audio/music.cpp",
+    "audio/track_cache.cpp",
+    "audio/volume.cpp",
     "model/shaders.cpp",
     "system/disc_error.cpp",
     "system/font_startup.cpp",

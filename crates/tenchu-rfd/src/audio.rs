@@ -1,3 +1,4 @@
+pub(crate) mod playlist;
 mod stream;
 use crate::{
     files::{self, Files},
@@ -132,6 +133,7 @@ impl Voice {
 }
 
 pub struct Audio {
+    pub player: playlist::Player,
     pub output: [[f32; 2]; 800],
     pub music: Box<[[f32; 2]; 800]>,
     streams: HashMap<u32, Track>,
@@ -141,6 +143,7 @@ pub struct Audio {
 impl Default for Audio {
     fn default() -> Self {
         Self {
+            player: Default::default(),
             output: [[0.; 2]; 800],
             music: Box::new([[0.; 2]; 800]),
             streams: HashMap::new(),

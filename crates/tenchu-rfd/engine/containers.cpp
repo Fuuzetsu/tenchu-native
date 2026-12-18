@@ -59,24 +59,8 @@ AudioPath operator+(const AudioPath &prefix, const char *suffix) {
 }
 AudioPath operator+(const AudioPath &prefix, const AudioPath &suffix) { return prefix + text(suffix); }
 
-TrackIterator::TrackIterator(TrackEntry *entry) : item(entry) {}
-TrackEntry &TrackIterator::operator*() const { return *item; }
-bool TrackIterator::operator!=(const TrackIterator &r) const { return item != r.item; }
 TrackCache::TrackCache() : storage{} {}
-TrackCache::~TrackCache() { list<TrackEntry>(this).clear(); }
-TrackIterator TrackCache::begin() { return list<TrackEntry>(this).items; }
-TrackIterator TrackCache::end() { return begin().item + size(); }
-TrackEntry &TrackCache::operator[](unsigned i) { return begin().item[i]; }
-unsigned TrackCache::size() const { return list<TrackEntry>(this).size; }
-TrackIterator TrackCache::erase(TrackIterator p) {
-    list<TrackEntry>(this).remove(p.item - begin().item);
-    return p;
-}
-void TrackCache::push_back(const TrackEntry &e) { list<TrackEntry>(this).push(e); }
-TrackIterator findTrack(TrackIterator first, TrackIterator end, const TrackEntry &e) {
-    while (first != end && !(*first == e)) ++first.item;
-    return first;
-}
+TrackCache::~TrackCache() = default;
 
 SampleIterator::SampleIterator(AudioSample **entry) : item(entry) {}
 SampleIterator &SampleIterator::operator++() { ++item; return *this; }

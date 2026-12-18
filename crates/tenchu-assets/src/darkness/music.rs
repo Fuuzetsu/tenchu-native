@@ -8,6 +8,22 @@ use crate::{
 use oxideav_core::{CodecId, CodecParameters, Decoder, Error, Frame, Packet, TimeBase};
 use oxideav_wma::registration::WmaDecoder;
 
+/// Music IDs index an executable table, independent of archive directory order.
+pub fn names(exe: &[u8]) -> Result<Vec<String>> {
+    let start = super::data_offset(0x455ea8)?;
+    (0..66)
+        .map(|id| {
+            let pointer = u32_le(exe, start + 4 * id)?;
+            let bytes = super::xbox_address(exe, pointer as usize, 56)?;
+            let name = crate::text(bytes)?;
+            if !bytes.contains(&0) || !name.ends_with(".wma") || name.contains(['/', '\\', ':']) {
+                return Err(format!("Invalid RFD track name {id}"));
+            }
+            Ok(name)
+        })
+        .collect()
+}
+
 const ARCHIVE: &str = "MEDIA/S.CON";
 const HEADER: usize = 2415;
 const PACKET: usize = 8223;

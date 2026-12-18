@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness music selection (2026-12-18)
+
+`tenchu-rfd/src/audio/playlist.rs` follows f01592ee `src/audio/music.cpp`,
+`track_cache.cpp`, `volume.cpp` and initial values in `init.cpp`. The 66
+track names come from the user's executable via `tenchu-assets`. The lookup
+uses `config/symbols.txt` and the table order in `src/audio/names.cpp`.
+The archive adapter reports an unreadable stream as a media error.
+
+Compared all 149 polls and stereo mixes in a sequence of 34 requests,
+including cache eviction, the sixth request for a cached track and
+invalid track fallback. The 4,540 mission ticks below also matched.
+
 ## Return from Darkness music streaming (2026-12-18)
 
 `tenchu-rfd/src/audio/stream.rs` implements the queue, control flags,

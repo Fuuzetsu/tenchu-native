@@ -16,6 +16,7 @@ pub struct Files<S> {
     pub events: darkness::events::Events,
     pub rooms: Vec<darkness::lighting::rooms::Room>,
     pub lights: Vec<darkness::lighting::Stage>,
+    music: Vec<String>,
     pub patches: darkness::lighting::Patches,
     areas: Vec<Option<darkness::areas::Stage>>,
     entries: HashMap<String, Entry>,
@@ -73,6 +74,10 @@ impl<S: ReadAt> Files<S> {
             events: darkness::events::Events::read(&exe)?,
             rooms: darkness::lighting::rooms::Room::all(&exe)?,
             lights: darkness::lighting::Stage::all(&exe)?,
+            music: darkness::music::names(&exe)?
+                .into_iter()
+                .map(|name| format!("z:\\BGM\\{name}"))
+                .collect(),
             patches: darkness::lighting::Patches::read(&exe)?,
             areas: (0..31)
                 .map(|id| darkness::areas::Stage::read(&exe, id))
@@ -92,6 +97,16 @@ impl<S: ReadAt> Files<S> {
         self.stages
             .get(id as usize)
             .ok_or_else(|| format!("Invalid RFD stage {id}"))
+    }
+
+    pub fn music_path(&self, id: u16) -> &str {
+        &self.music[usize::from(id)]
+    }
+
+    pub fn evict_music(&mut self, id: u16) -> Result<()> {
+        let name = path(self.music_path(id))?;
+        self.cache.remove(&name);
+        Ok(())
     }
 
     pub fn cached(&self, name: &str) -> Result<&[u8]> {

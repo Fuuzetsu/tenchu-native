@@ -109,11 +109,12 @@ fn lower(a: f32, b: f32) -> f32 {
 }
 
 impl Rig {
-    pub fn fit(&self, ram: &mut Memory<'_>, [saved, model, id, donor]: [u32; 4]) -> Result<()> {
+    pub fn fit(&self, ram: &mut Memory<'_>, [saved, model, id, resources]: [u32; 4]) -> Result<()> {
         if u32::from(ram.read::<u16>(model + 216)?) == id {
             return Ok(());
         }
         let mesh = ram.read::<u32>(model + 384)?;
+        let donor = slots::mesh(ram, resources, id)?;
         let source = if donor != 0 && ram.read::<u32>(donor + 0x88)? != 0 {
             donor
         } else {

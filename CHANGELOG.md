@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a dark corner on a hanging curtain in RFD's Bamboo Forest.
+  Cloth lighting now follows the Xbox layout across builds.
+
 - **RFD → F1 → Persistent effects** adds separate styles for sprays,
   surface marks and expanding death pools. Spray styles also apply to
   joints, weapons, boss attacks and cutscenes. Adjust opacity, pool

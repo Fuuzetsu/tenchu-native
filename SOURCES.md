@@ -1,5 +1,40 @@
 # Source provenance
 
+## Return from Darkness cloth motion (2026-12-18)
+
+Rust implements the spring order, pinning, floor contact, grid correction
+and normal calculation from f01592ee `src/model/cloth_motion.cpp` using
+`include/{model_pool,model_render}.h`. In a grid the signed remainder
+can include vertex −1 for the top left corner. The Xbox addresses in
+`config/symbols.txt` put `stageCloth` (0x7c7c60) just after
+`legacyEquipment` and `activeCloth` (0x5b94a0) four bytes after
+`actorLights`. The preceding positions come from the last equipment
+model's material count, mode and stride, or the radius scale and first
+two light indices, respectively. Other attachments have preceding
+storage in their own arrays.
+
+An isolated comparison build used those same fields for the corner
+input. This removes an accidental dependence on link order in the
+temporary build. Verified all four pin and link configurations, including
+positions, velocities, normals and the stage fabrics, over 235 ticks for
+each of the three heroes.
+
+## Return from Darkness actor animation and model slots (2026-12-18)
+
+Replaced f01592ee `src/stage/actor_animation.cpp` and
+`src/model/resources.cpp` with Rust. Actor layout and playback records
+follow `include/{stage,scene_actor,actor_animation,model}.h`. Borrowed
+clips use the target's bank. Blend requests reset the event clock, and
+the first tick of the selected clip follows the final blend tick and
+its ground effects. The recorded source switches to the scene leader
+for stand-ins. The temporary adapter still dispatches ground effects
+and calls the model's release methods.
+
+Model slots retain their animation bank and two high flag bits on a
+swap. The retail 17-byte copy moves only the low byte of the first
+part. Availability affects lookup separately from the ready bit used
+to decide whether a swap runs.
+
 ## Return from Darkness skeleton loading and pose fitting (2026-12-18)
 
 The Rust skeleton reader follows f01592ee `src/model/{mesh,mesh_data,bones}.cpp`

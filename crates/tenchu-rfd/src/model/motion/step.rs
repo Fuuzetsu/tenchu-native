@@ -35,7 +35,7 @@ pub(crate) fn socket(
         1 => Ok(world),
         2 => {
             let id = u32::from(ram.read::<u16>(parent + 216)?);
-            let parts = ram.read::<[i32; 3]>(resources + id * 0x110 + 16)?;
+            let parts = ram.read::<[i32; 3]>(resources + id * slots::SIZE + 16)?;
             let address = parts
                 .into_iter()
                 .find(|&p| p >= 0)
@@ -45,6 +45,20 @@ pub(crate) fn socket(
         }
         _ => Ok(math::IDENTITY),
     }
+}
+
+pub(super) fn placement(ram: &Memory<'_>, model: u32, with_roll: bool) -> Result<Matrix> {
+    let [pitch, yaw, roll] = ram.read::<[f32; 3]>(model + 128)?;
+    let mut transform = math::multiply(
+        math::multiply(math::IDENTITY, math::rotation_x(pitch)),
+        math::rotation_y(yaw),
+    );
+    // rotateXYZ omits the last multiplication only for positive zero.
+    if with_roll && roll.to_bits() != 0 {
+        transform = math::multiply(transform, math::rotation_z(roll));
+    }
+    transform[3] = ram.read(model + 112)?;
+    Ok(transform)
 }
 
 fn publish(ram: &mut Memory<'_>, model: u32, parent: u32, flags: u32) -> Result<()> {
@@ -58,7 +72,7 @@ fn publish(ram: &mut Memory<'_>, model: u32, parent: u32, flags: u32) -> Result<
 }
 
 impl Scene {
-    fn advance(
+    pub(super) fn advance(
         &self,
         ram: &mut Memory<'_>,
         stage: &mut Stage,
@@ -69,13 +83,7 @@ impl Scene {
         let mut flags = ram.read::<u32>(model + 80)?;
         let parent = ram.read::<u32>(model + 68)?;
         if flags & FIXED == 0 {
-            let pos = ram.read::<[f32; 4]>(model + 112)?;
-            let [pitch, yaw] = ram.read::<[f32; 2]>(model + 128)?;
-            let mut transform = math::multiply(
-                math::multiply(math::IDENTITY, math::rotation_x(pitch)),
-                math::rotation_y(yaw),
-            );
-            transform[3] = pos;
+            let mut transform = placement(ram, model, false)?;
             if parent != 0 {
                 let [mode, joint] = ram.read::<[u16; 2]>(model + 218)?.map(u32::from);
                 let target = socket(
@@ -155,6 +163,22 @@ pub(crate) fn request(
     [model, scene, bank, index]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(scene)?;
+    match service {
+        op::PlayActor | op::PlayShared => {
+            actor::play(
+                ram,
+                scene,
+                rig,
+                service == op::PlayShared,
+                model,
+                bank,
+                index,
+            )?;
+            return Ok(0);
+        }
+        op::ActorPlayback => return actor::tick(ram, stage, terrain, &scene, rig, model, bank),
+        _ => {}
+    }
     if service == op::Pose {
         return update(ram, stage, terrain, model, &scene, rig);
     }

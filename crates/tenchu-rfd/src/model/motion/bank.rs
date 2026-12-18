@@ -138,7 +138,7 @@ fn bind_motion(
 
 impl Scene {
     fn animation(&self, ram: &Memory<'_>, id: u32) -> Result<u32> {
-        ram.read(self.resources + id * 0x110 + 8)
+        slots::animation(ram, self.resources, id)
     }
 
     // Returns whether the source immediately takes an animation step.

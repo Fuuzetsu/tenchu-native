@@ -1,4 +1,7 @@
 #include "host.h"
+#include "actor_animation.h"
+#include "scene_actor.h"
+#include "controller.h"
 #include "game_state.h"
 #include "ground_effects.h"
 #include "model_motion.h"
@@ -89,7 +92,7 @@ void nativeLoadSkeleton(Model *model, const unsigned char *data) {
 }
 
 float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {
-    request(HostFitPose, (unsigned)saved, (unsigned)model, id, (unsigned)getModel(id));
+    request(HostFitPose, (unsigned)saved, (unsigned)model, id, (unsigned)modelResources);
     return 0;
 }
 
@@ -119,3 +122,68 @@ static_assert(sizeof(ModelBone) == 112 && sizeof(BoneDescription) == 224);
 static_assert(__builtin_offsetof(BoneDescription, paletteIndex) == 207);
 static_assert(__builtin_offsetof(Model, groups) == 0x88);
 static_assert(__builtin_offsetof(ModelLighting, modelId) == 216);
+
+AnimationChange playerAnimationChanges[2];
+int jointLeader;
+
+static void play(Actor *actor, int animation, int frames, Service service) {
+    unsigned report[] = {(unsigned)playerActors, (unsigned)&stageActors,
+                         (unsigned)playerAnimationChanges, (unsigned)actorAnimationChanges,
+                         (unsigned)jointPlayback, (unsigned)jointLeader};
+    run(service, &actor->lighting, animation,
+        onlineSessionActive() && isSessionHost() ? (unsigned)report : 0, frames);
+}
+void playActorAnimation(Actor *actor, int animation, int frames) {
+    play(actor, animation, frames, HostPlayActor);
+}
+void playSharedAnimation(Actor *actor, int animation, int frames) {
+    play(actor, animation, frames, HostPlayShared);
+}
+
+void updateActorAnimation(Actor *actor) {
+    unsigned next[3] = {0, 0, ~0u};
+    ModelLighting *model = &actor->lighting;
+    if (run(HostActorPlayback, model, (unsigned)next))
+        initModelAnimation(model, next[0], next[1]);
+    if (next[2] != ~0u)
+        fitAnimationPose((JointPose *)spriteBuffer, model, next[2]);
+}
+
+static_assert(sizeof(ActorAnimation) == 6 && sizeof(AnimationChange) == 6);
+static_assert(__builtin_offsetof(Actor, lighting) == 160);
+static_assert(__builtin_offsetof(Actor, animation) == 792);
+static_assert(__builtin_offsetof(Actor, flags) == 796);
+static_assert(__builtin_offsetof(Actor, sharedAnimations) == 820);
+static_assert(__builtin_offsetof(Actor, playerIndex) == 915);
+static_assert(__builtin_offsetof(Actor, animationEndFrame) == 916);
+static_assert(__builtin_offsetof(Actor, shotTarget) == 1164);
+static_assert(__builtin_offsetof(Actor, animations) == 1172);
+static_assert(__builtin_offsetof(Actor, eventIndex) == 1214);
+static_assert(__builtin_offsetof(Actor, actorIndex) == 1220);
+static_assert(__builtin_offsetof(Actor, combatFlags) == 1228);
+static_assert(__builtin_offsetof(Actor, changeFlags) == 1408);
+static_assert(__builtin_offsetof(StageActors, count) == 704);
+
+ModelResource modelResources[ModelResourceCount];
+int modelView;
+
+void resetModelResources() { request(HostModelSlots, (unsigned)modelResources); }
+unsigned char *animationBank(int id) {
+    return (unsigned char *)request(HostAnimationBank, (unsigned)modelResources, id);
+}
+Model *getModel(unsigned id) {
+    return (Model *)request(HostModelMesh, (unsigned)modelResources, id);
+}
+int modelReady(int id) { return request(HostModelReady, (unsigned)modelResources, id); }
+void swapModelResources(int first, int second) {
+    request(HostSwapModels, (unsigned)modelResources, first, second);
+}
+int releaseModelResource(int id) {
+    if (Model *resource = modelResources[id].model) {
+        resource->close();
+        resource->closeMotion();
+        releaseModel(resource);
+    }
+    request(HostDropModel, (unsigned)modelResources, id);
+    return 1;
+}

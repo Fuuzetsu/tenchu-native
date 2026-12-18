@@ -4,6 +4,7 @@ use super::{
     rotation::{self, Quaternion},
     *,
 };
+mod actor;
 mod bank;
 mod rig;
 pub(crate) use rig::Rig;

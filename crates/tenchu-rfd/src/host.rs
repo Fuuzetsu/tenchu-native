@@ -245,7 +245,17 @@ impl<S: ReadAt> Host<S> {
                 )?;
                 ram.write(a, bytemuck::bytes_of(&matrix))?;
             }
-            op::Pose
+            op::ClothStep => crate::model::cloth::step(ram, a, b)?,
+            op::ModelSlots
+            | op::AnimationBank
+            | op::ModelMesh
+            | op::ModelReady
+            | op::SwapModels
+            | op::DropModel => return crate::model::slots::request(ram, op, args),
+            op::PlayActor
+            | op::PlayShared
+            | op::ActorPlayback
+            | op::Pose
             | op::AdvanceModel
             | op::InitMotion
             | op::ExternalMotion

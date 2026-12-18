@@ -39,7 +39,6 @@ pub(super) struct WetLighting {
     surface: wgpu::RenderPipeline,
     forward: wgpu::RenderPipeline,
     lighting: wgpu::RenderPipeline,
-    sky: wgpu::RenderPipeline,
 }
 
 impl WetLighting {
@@ -157,14 +156,6 @@ impl WetLighting {
                 )
             }),
             sample_layout,
-            sky: pipeline(
-                "vertex",
-                "deferred_sky",
-                &renderer.layout,
-                &FORMATS,
-                true,
-                true,
-            ),
             surface: pipeline(
                 "vertex",
                 "deferred_material",
@@ -245,7 +236,6 @@ impl WetLighting {
         renderer: &Renderer,
         encoder: &mut wgpu::CommandEncoder,
         meshes: &[&Mesh],
-        sky: Option<&Mesh>,
     ) {
         let targets = self.targets.as_ref().unwrap();
         let attachments = targets.views.each_ref().map(|view| {
@@ -275,11 +265,6 @@ impl WetLighting {
         pass.set_bind_group(0, &renderer.bindings, &[]);
         pass.set_bind_group(1, &renderer.shadows.bindings, &[]);
         pass.set_bind_group(2, &renderer.materials.bindings, &[]);
-        if let Some(sky) = sky {
-            pass.set_pipeline(&self.sky);
-            sky.bind(&mut pass);
-            sky.draw(&mut pass, 0..sky.count);
-        }
         for mesh in meshes.iter().filter(|mesh| mesh.count > 0 && mesh.scenery) {
             mesh.bind(&mut pass);
             // Keep authoring order so coplanar backing faces only fill texture cutouts.

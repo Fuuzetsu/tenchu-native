@@ -398,6 +398,40 @@ fn wet_lighting_preserves_surfaces_and_actors() {
             }
         }
     }
+    graphics.samples = 4;
+    renderer.configure(&graphics);
+    if renderer.samples != 1 {
+        assert!(renderer.wet_lighting.is_none());
+    }
+    graphics.samples = 1;
+    graphics.weather.mode = crate::settings::WeatherMode::Original;
+    renderer.configure(&graphics);
+    assert!(renderer.wet_lighting.is_none());
+}
+
+#[test]
+#[ignore = "requires a GPU and wet surface lighting"]
+fn wet_lighting_sky_keeps_distant_scenery_visible() {
+    let (mut renderer, target) = fixture(&Vram::default());
+    if renderer.gl {
+        return;
+    }
+    let view = target.create_view(&Default::default());
+    let mut graphics = crate::settings::Graphics {
+        fog: false,
+        ..Default::default()
+    };
+    graphics.post.enabled = true;
+    graphics.lighting.enabled = true;
+    graphics.lighting.shadows = true;
+    graphics.lighting.resolution = 256;
+    graphics.lighting.source_size = 100;
+    graphics.weather.mode = crate::settings::WeatherMode::Snow;
+    graphics.weather.reflections = 0;
+    graphics.rendering.shared_forward_lighting = true;
+    renderer.weather.wet = 1.;
+    renderer.weather.puddles = 1.;
+    renderer.weather.snow = 1.;
     graphics.samples = 1;
     graphics.sky.enabled = true;
     graphics.weather.haze = 0;
@@ -413,6 +447,11 @@ fn wet_lighting_preserves_surfaces_and_actors() {
             v.position[2] = depth;
         }
         let ground = renderer.upload(&vertices);
+        assert!(crate::renderer::wet_lighting::useful(
+            &renderer,
+            camera,
+            &[&ground]
+        ));
         let mut captures = Vec::new();
         for skip in [true, false] {
             renderer.skip_wet_lighting = skip;
@@ -439,13 +478,4 @@ fn wet_lighting_preserves_surfaces_and_actors() {
             "Sky ordering at depth {depth}: max difference {maximum}"
         );
     }
-    graphics.samples = 4;
-    renderer.configure(&graphics);
-    if renderer.samples != 1 {
-        assert!(renderer.wet_lighting.is_none());
-    }
-    graphics.samples = 1;
-    graphics.weather.mode = crate::settings::WeatherMode::Original;
-    renderer.configure(&graphics);
-    assert!(renderer.wet_lighting.is_none());
 }

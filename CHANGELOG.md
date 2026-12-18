@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed distant scenery disappearing behind the sky with weather and
+  shared lighting enabled in Gaisen and Tenchu 2.
+
 - RFD's **F1 → Water** adds ripples, reflections, waterfall curves,
   foam and spray. Modern High and Ultra enable the effect. Reflective
   water is a separate option for sky sheen and local light highlights.

@@ -995,12 +995,10 @@ impl Renderer {
                 .as_mut()
                 .unwrap()
                 .prepare(&self.device, self.size);
-            self.wet_lighting.as_ref().unwrap().surfaces(
-                self,
-                &mut encoder,
-                meshes.terrain,
-                sky.as_ref(),
-            );
+            self.wet_lighting
+                .as_ref()
+                .unwrap()
+                .surfaces(self, &mut encoder, meshes.terrain);
             self.wet_lighting
                 .as_ref()
                 .unwrap()
@@ -1052,7 +1050,7 @@ impl Renderer {
             pass.set_bind_group(0, &self.bindings, &[]);
             pass.set_bind_group(1, &self.shadows.bindings, &[]);
             pass.set_bind_group(2, &self.materials.bindings, &[]);
-            if !wet && let Some(sky) = &sky {
+            if let Some(sky) = &sky {
                 pass.set_pipeline(&self.pipelines.backgrounds[0]);
                 sky.bind(&mut pass);
                 pass.draw(0..sky.count, 0..1);

@@ -74,10 +74,3 @@ fn oct_unpack(bits: u32) -> vec3<f32> {
     result.emission = vec4(material.emission, material.specular);
     return result;
 }
-
-@fragment fn deferred_sky(input: Fragment) -> PreparedSurface {
-    var result: PreparedSurface;
-    result.diffuse = vec4(sky_color(input.normal).rgb, 0.0);
-    result.geometry.w = FORWARD_SURFACE;
-    return result;
-}

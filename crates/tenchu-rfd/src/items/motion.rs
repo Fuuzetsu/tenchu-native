@@ -1,5 +1,6 @@
 //! A thrown item first slides against the stage mesh. The height map then
 //! clips X and Z independently, using the corrected X for the Z pass.
+use super::world::{FLAGS, POSITION};
 use crate::{
     collision::Stage,
     host::Memory,
@@ -185,10 +186,10 @@ impl Motion<'_> {
         if self.spacing <= 0. {
             return Err("Invalid RFD item grid spacing".into());
         }
-        let output = Vec3::from_array(ram.read(item + 32)?);
+        let output = Vec3::from_array(ram.read(item + POSITION)?);
         let mut origin = output;
         origin.y -= 10.;
-        ram.write(item + 36, bytes_of(&origin.y))?;
+        ram.write(item + POSITION + 4, bytes_of(&origin.y))?;
         step.y += offset;
         // The original short store leaves both special-surface bits intact.
         let mut sweep = Sweep {
@@ -197,7 +198,7 @@ impl Motion<'_> {
             output,
             offset,
             radius: ram.read(item + 64)?,
-            flags: ram.read(item + 160)?,
+            flags: ram.read(item + FLAGS)?,
             hit: 0,
             sum: Vec3::ZERO,
             has_normal: false,
@@ -206,7 +207,7 @@ impl Motion<'_> {
             ram.write(self.index, bytes_of(&index))?;
         }
         sweep.ground(self.terrain, self.spacing);
-        ram.write(item + 160, bytes_of(&sweep.flags))?;
+        ram.write(item + FLAGS, bytes_of(&sweep.flags))?;
         ram.write(out, bytes_of(&sweep.output.extend(1.).to_array()))?;
         if sweep.has_normal {
             ram.write(normal, bytes_of(&normalize(sweep.sum).to_array()))?;

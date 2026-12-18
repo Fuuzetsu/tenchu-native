@@ -142,7 +142,7 @@ impl Movement<'_, '_> {
         let pitch = self.ram.read::<f32>(a + PITCH)?;
         self.ram.write(a + GOAL, bytes_of(&[pitch, 0.69813174]))?;
         self.ram.write(a + PRE, bytes_of(&level))?;
-        grapple::retire_held(self.ram, a)
+        world::retire_held(self.ram, a)
     }
 
     fn travel(&mut self, level: u32) -> Result<()> {
@@ -155,7 +155,7 @@ impl Movement<'_, '_> {
         let (dir, w) = self.pull_direction()?;
         let step = (dir * 20.).extend(w).to_array();
         let item = self.ram.read::<u32>(a + ITEM)?;
-        self.ram.write(item + grapple::STEP, bytes_of(&step))?;
+        self.ram.write(item + world::STEP, bytes_of(&step))?;
         if self.ram.read::<u32>(a + FLAGS)? & BLOCKED != 0 {
             let yaw = self.face_hook()?;
             let pitch = wrap((-dir.dot(Vec3::Y)).acos());
@@ -174,7 +174,7 @@ impl Movement<'_, '_> {
             flags(self.ram, a + STATE, 0, 0x200)?;
             flags(self.ram, a + FLAGS, 0, 0x40000)?;
             flags(self.ram, a + COMBAT, 0, 8)?;
-            return grapple::retire_held(self.ram, a);
+            return world::retire_held(self.ram, a);
         }
         strikes::offset(self.ram, a, step)?;
         self.ram.write(a + MODEL + 12, bytes_of(&1f32))?;

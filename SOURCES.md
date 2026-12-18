@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness item aim and revival charm (2026-12-19)
+
+Ported f01592ee `src/stage/item_aim.cpp` trajectory, heading, turn,
+power and pulse calculations, `item_revival.cpp`, `item_flight.h`
+and `item_arc_step.inl`. Camera throws start from the eye while a
+locked pinwheel probes from the target. A clear step takes the
+displacement's fourth component from `src/math/vector.cpp` addPosition.
+The revival charm keeps its own contact timer and can still bounce
+after the player starts waiting. The shared phase reset and retirement
+rules come from `src/stage/item_lifetime.cpp`.
+
 ## Return from Darkness world item movement (2026-12-19)
 
 Ported f01592ee `src/stage/item_move.cpp`, `item_edge.inl` and the

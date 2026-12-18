@@ -2,11 +2,7 @@
 //! last full step even if it is already beyond the hook.
 use super::*;
 use crate::{effects::Frame, host::op, math::wrap};
-use std::f32::consts::{FRAC_PI_2, PI};
-
-fn pulse(frame: i32) -> f32 {
-    ((frame % 30) * 12) as f32 / 180. * PI
-}
+use std::f32::consts::FRAC_PI_2;
 
 pub(super) fn bend(p: &mut Vec3, yaw: f32, side: f32, sag: f32) {
     let angle = wrap(yaw + FRAC_PI_2);

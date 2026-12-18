@@ -4,7 +4,10 @@ mod pull;
 use super::*;
 use crate::{
     actors::{actions, target},
-    items::grapple::{self, Shot},
+    items::{
+        grapple::{self, Shot},
+        world,
+    },
     math::wrap,
     model,
     terrain::normalize,
@@ -113,7 +116,7 @@ impl Movement<'_, '_> {
         }
         if self.ram.read::<u32>(a + 828)? & 0x4400 != 0 {
             flags(self.ram, a + MOTION_FLAGS, 1, 0)?;
-            grapple::retire_held(self.ram, a)?;
+            world::retire_held(self.ram, a)?;
             self.phase(6)?;
             return Ok(if buttons & 0x2000 != 0 { LOCK_EXIT } else { 0 });
         }
@@ -175,24 +178,23 @@ impl Movement<'_, '_> {
                 let item = self.ram.read::<u32>(a + ITEM)?;
                 let heading = wrap(self.ram.read::<f32>(a + HEADING)? + 0.);
                 self.ram
-                    .write(item + grapple::ROTATION + 4, bytes_of(&heading))?;
+                    .write(item + world::ROTATION + 4, bytes_of(&heading))?;
                 self.phase(5)?;
             }
             (0, 5) => {
                 let item = self.ram.read::<u32>(a + ITEM)?;
-                let mask = self.ram.read::<u32>(item + grapple::FLAGS)?;
-                if mask & grapple::TRIGGERED != 0 && self.ram.read::<u32>(a + FLAGS)? & 8 != 0 {
+                let mask = self.ram.read::<u32>(item + world::FLAGS)?;
+                if mask & world::TRIGGERED != 0 && self.ram.read::<u32>(a + FLAGS)? & 8 != 0 {
                     flags(self.ram, a + MOTION_FLAGS, 1, 0)?;
                     self.ram.write(a + STATE, bytes_of(&32u32))?;
                     actions::set(self.ram, a, 62)?;
                     self.ram
-                        .write(item + grapple::OWNER_ACTION, bytes_of(&62i16))?;
+                        .write(item + world::OWNER_ACTION, bytes_of(&62i16))?;
                     flags(self.ram, a + FLAGS, 0x100, 0)?;
-                } else if mask & grapple::BOUNCE != 0
-                    || self.ram.read::<u32>(item)? == hooks.shutdown
+                } else if mask & world::BOUNCE != 0 || self.ram.read::<u32>(item)? == hooks.shutdown
                 {
                     flags(self.ram, a + MOTION_FLAGS, 1, 0)?;
-                    grapple::retire_held(self.ram, a)?;
+                    world::retire_held(self.ram, a)?;
                     self.phase(7)?;
                 }
             }
@@ -202,7 +204,7 @@ impl Movement<'_, '_> {
                 return Ok(CANCEL);
             }
             (CANCEL, _) => {
-                grapple::retire_held(self.ram, a)?;
+                world::retire_held(self.ram, a)?;
                 flags(self.ram, a + MOTION_FLAGS, 1, 0)?;
                 self.finish_action(30)?;
             }

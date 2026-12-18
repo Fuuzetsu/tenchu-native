@@ -93,7 +93,13 @@ fn publish(ram: &mut Memory<'_>, addr: u32, list: &[Id]) -> Result<()> {
     ram.write(addr + size_of_val(list) as u32, &[0; 4])
 }
 
-fn stagger(ram: &mut Memory<'_>, id: Id, counter: u32, solid: i8, shape: i8) -> Result<u32> {
+pub(crate) fn stagger(
+    ram: &mut Memory<'_>,
+    id: Id,
+    counter: u32,
+    solid: i8,
+    shape: i8,
+) -> Result<u32> {
     let next = ram.read::<u8>(counter)?.wrapping_add(1);
     let phase = next & 3;
     ram.write(counter, &[next])?;

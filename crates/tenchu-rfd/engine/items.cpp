@@ -4,6 +4,13 @@
 #include "mission.h"
 #include "results.h"
 #include "save.h"
+#include "item_actions.h"
+#include "actor_events.h"
+#include "player_camera.h"
+#include "replay_effects.h"
+#include "stage_collision.h"
+#include "stage_maps.h"
+#include "screen.h"
 
 Loadout loadouts[2];
 ItemList extraItems[2];
@@ -100,3 +107,78 @@ void saveInventory(int player) {
 void grantAllItems() {
     request(HostGrantItems, (unsigned)&progress);
 }
+
+void itemHeading(Vec4 *out, float yaw) {
+    request(HostItemHeading, 0, (unsigned)out, __builtin_bit_cast(unsigned, yaw));
+}
+void aimThrownItem(WorldItem *item, Vec4 *out, float yaw) {
+    request(HostThrownHeading, (unsigned)item, (unsigned)out, __builtin_bit_cast(unsigned, yaw));
+}
+int traceItemAim(WorldItem *item, Vec4 *out, float range) {
+    return request(HostTraceItemAim, (unsigned)item, (unsigned)out,
+                   __builtin_bit_cast(unsigned, range), __builtin_bit_cast(unsigned, heightMapSpacing));
+}
+void aimPinwheel(WorldItem *item, Vec4 *out, float yaw) {
+    struct { PlayerCamera **views; float spacing; } context{playerCameras, heightMapSpacing};
+    request(HostPinwheelHeading, (unsigned)item, (unsigned)out,
+            __builtin_bit_cast(unsigned, yaw), (unsigned)&context);
+}
+float turnItemFromSurface(WorldItem *item, Vec4 *direction) {
+    return __builtin_bit_cast(float, request(HostTurnItem, (unsigned)item, (unsigned)direction));
+}
+int traceItemStep(WorldItem *item, const Vec4 *delta, Vec4 *out) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    return request(HostTraceItemStep, (unsigned)item, (unsigned)out,
+                   (unsigned)delta, (unsigned)&work->best[0].index);
+}
+float itemPower(Actor *actor) {
+    return __builtin_bit_cast(float, request(HostItemPower, (unsigned)actor));
+}
+float itemPulse(int frame) {
+    return __builtin_bit_cast(float, request(HostItemPulse, frame));
+}
+int itemShuttingDown(WorldItem *item) { return item->update == shutdownWorldItem; }
+void playItemFlash(CollisionBody *body, Vec4 *position) {
+    playItemSound(body, 18, 3, 10);
+    createItemLight(position);
+}
+
+static_assert(__builtin_offsetof(WorldItem, speed) == 632);
+static_assert(__builtin_offsetof(WorldItem, actionTime) == 706);
+static_assert(__builtin_offsetof(WorldItem, lighting.lightScale.w) == 364);
+
+static void charm(Service op, void *data) {
+    auto *item = (WorldItem *)data;
+    auto *work = (CollisionWork *)spriteBuffer;
+    struct {
+        TaskCallback empty, contact, bounce, land;
+        unsigned char *counter;
+        int *index;
+        float spacing;
+        unsigned pal;
+    } hooks{emptyTask, updateRevivalContact, bounceRevivalItem, landRevivalItem,
+            &itemManager->contactIndex, &work->best[0].index, heightMapSpacing, gameFlags & Timing50Hz};
+    for (;;) {
+        switch (request(op, (unsigned)item, (unsigned)&hooks)) {
+        case 0: return;
+        case 1: drawItemModel(item); return;
+        case 2:
+            registerWorldItem(item);
+            playActorSound(9, item);
+            op = HostCharmEffect;
+            break;
+        case 3:
+            spawnChangeEffect(&item->lighting.position, item->actionTime);
+            op = HostCharmStarted;
+            break;
+        case 4: unregisterWorldItem(item); return;
+        case 5: unregisterWorldItem(item); op = HostCharmRetire; break;
+        default: fail("Invalid revival charm event", op);
+        }
+    }
+}
+
+void updateRevivalContact(void *data) { charm(HostCharmContact, data); }
+void useRevivalItem(void *data) { charm(HostUseCharm, data); }
+void bounceRevivalItem(void *data) { charm(HostBounceCharm, data); }
+void landRevivalItem(void *data) { charm(HostLandCharm, data); }

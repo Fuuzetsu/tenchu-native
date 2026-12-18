@@ -5,13 +5,16 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use tables::DEFAULTS;
 use tenchu_assets::Result;
 
+pub(crate) mod aim;
 pub(crate) mod bridge;
+pub(crate) mod charm;
 pub(crate) mod grapple;
 pub(crate) mod motion;
 pub(crate) mod rewards;
 mod room;
 mod stock;
 mod tables;
+pub(crate) mod world;
 
 const BASE: i32 = 10000;
 const CAPACITY: usize = 7;

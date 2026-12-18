@@ -15,20 +15,11 @@ mod flight;
 pub(crate) use cable::draw;
 pub(crate) use flight::{Shot, fire, update};
 
-const POSITION: u32 = 32;
-pub(crate) const FLAGS: u32 = 160;
-const MODE: u32 = 166;
-const OWNER: u32 = 168;
-const MODEL: u32 = 192;
-const HEAD: u32 = MODEL + 112;
-pub(crate) const ROTATION: u32 = MODEL + 128;
-pub(crate) const STEP: u32 = 600;
-const TARGET: u32 = 616;
-const LAUNCH: u32 = 680;
+use super::world::*;
+
+const TARGET: u32 = SURFACE_NORMAL;
+const LAUNCH: u32 = VELOCITY;
 const CABLE: u32 = 696;
-const RETIRE: u32 = 8;
-pub(crate) const BOUNCE: u32 = 0x400;
-pub(crate) const TRIGGERED: u32 = 0x4000;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
@@ -46,22 +37,6 @@ struct Cable {
     draw: u32,
     points: i16,
     wave_frame: i16,
-}
-
-fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
-    crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
-    ram.write(item + 136, &[0; 2])
-}
-
-pub(crate) const OWNER_ACTION: u32 = 180;
-
-pub(crate) fn retire_held(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
-    let item = ram.read::<u32>(actor + 804)?;
-    if item != 0 {
-        retire(ram, item)?;
-        ram.write(actor + 804, &[0; 4])?;
-    }
-    Ok(())
 }
 
 const RANGE: u32 = 40;

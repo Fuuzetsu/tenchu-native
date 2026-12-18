@@ -1,0 +1,48 @@
+//! Fields shared by active stage items. Each action starts at phase zero.
+use crate::host::Memory;
+use bytemuck::bytes_of;
+use tenchu_assets::Result;
+
+pub(crate) const POSITION: u32 = 32;
+pub(crate) const FLAGS: u32 = 160;
+pub(crate) const PHASE: u32 = 164;
+pub(crate) const MODE: u32 = 166;
+pub(crate) const OWNER: u32 = 168;
+pub(crate) const ACTION: u32 = 172;
+pub(crate) const POST: u32 = 176;
+pub(crate) const OWNER_ACTION: u32 = 180;
+pub(crate) const MODEL: u32 = 192;
+pub(crate) const HEAD: u32 = MODEL + 112;
+pub(crate) const ROTATION: u32 = MODEL + 128;
+pub(crate) const STEP: u32 = 600;
+pub(crate) const SURFACE_NORMAL: u32 = 616;
+pub(crate) const SPEED: u32 = 632;
+pub(crate) const VELOCITY: u32 = 680;
+pub(crate) const TIME: u32 = 706;
+pub(crate) const RETIRE: u32 = 8;
+pub(crate) const BOUNCE: u32 = 0x400;
+pub(crate) const TRIGGERED: u32 = 0x4000;
+pub(crate) const CONSUMED: u32 = 0x10000;
+
+pub(super) fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
+    ram.write(item + ACTION, bytes_of(&action))?;
+    ram.write(item + PHASE, &[0; 2])
+}
+
+pub(super) fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
+    crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
+    ram.write(item + 136, &[0; 2])
+}
+
+pub(crate) fn retire_held(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    let item = ram.read::<u32>(actor + 804)?;
+    if item != 0 {
+        retire(ram, item)?;
+        ram.write(actor + 804, &[0; 4])?;
+    }
+    Ok(())
+}
+
+pub(super) fn pulse(frame: i32) -> f32 {
+    ((frame % 30) * 12) as f32 / 180. * std::f32::consts::PI
+}

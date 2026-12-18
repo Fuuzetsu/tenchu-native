@@ -745,7 +745,31 @@ impl<S: ReadAt> Host<S> {
                 crate::items::grapple::draw(ram, op, args)?;
             }
             op::MoveItem => {
-                return crate::items::motion::request(ram, &mut self.collision, &self.terrain, args);
+                return crate::items::motion::request(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    args,
+                );
+            }
+            op::ItemHeading..=op::ItemPulse => {
+                return crate::items::aim::request(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    op,
+                    args,
+                );
+            }
+            op::CharmContact..=op::CharmRetire => {
+                return crate::items::charm::request(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    op,
+                    a,
+                    b,
+                );
             }
             op::ActorDamageCategory => {
                 return Ok(crate::actors::actor_damage_category(a as i16).into());

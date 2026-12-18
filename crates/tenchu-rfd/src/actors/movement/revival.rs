@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     actors::{actions, actor_damage_category, target},
-    items,
+    items::{self, world},
     math::wrap,
     random::Random,
     terrain::{OPPOSING, normalize},
@@ -215,7 +215,7 @@ impl Movement<'_, '_> {
     fn conceal(&mut self) -> Result<()> {
         let a = self.actor;
         let item = self.ram.read::<u32>(a + HELD_ITEM)?;
-        if self.ram.read::<u32>(item + 160)? & 0x10000 != 0 {
+        if self.ram.read::<u32>(item + world::FLAGS)? & world::CONSUMED != 0 {
             self.ram.write(a + STATE, bytes_of(&CONCEALED))?;
             flags(self.ram, a + 372, 0, 0x80000200)?;
             self.ram.write(a + PHASE, bytes_of(&[2i16, 0]))?;
@@ -298,7 +298,7 @@ impl Movement<'_, '_> {
                 );
                 self.ram.write(a + 292, bytes_of(&heading))?;
                 let item = self.ram.read::<u32>(a + HELD_ITEM)?;
-                flags(self.ram, item + 160, 0, 0x4000)?;
+                flags(self.ram, item + world::FLAGS, 0, world::TRIGGERED)?;
                 self.ram.write(a + HELD_ITEM, &[0; 4])?;
                 self.ram.write(a + 1224, &[0; 2])?;
                 self.ram.write(a + 768, bytes_of(&10u32))?;

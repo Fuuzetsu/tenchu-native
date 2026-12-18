@@ -3,7 +3,6 @@
 use super::*;
 use crate::{actors::flags, host::op, model::submit};
 
-const ACTION: u32 = 172;
 const LOOSE: u32 = 1;
 const CURVED: u32 = 2;
 const TIGHT: u32 = 3;
@@ -22,11 +21,6 @@ struct Tasks {
     loose: u32,
     curved: u32,
     tight: u32,
-}
-
-fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
-    ram.write(item + ACTION, bytes_of(&action))?;
-    ram.write(item + 164, &[0; 2])
 }
 
 pub(crate) struct Shot {

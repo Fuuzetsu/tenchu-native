@@ -123,9 +123,6 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-aim = Path("src/stage/item_aim.cpp").read_text()
-instrument("stage/item_aim",
-           (aim[aim.index("int checkItemFloor("):aim.index("int traceItemStep(")], ""))
 pickup = Path("src/stage/item_pickup.cpp").read_text()
 instrument("stage/item_pickup",
            (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
@@ -634,6 +631,8 @@ excluded = {
     "stage/gero_action.cpp",
     "stage/item_contact.cpp",
     "stage/item_move.cpp",
+    "stage/item_aim.cpp",
+    "stage/item_revival.cpp",
     "stage/gero.cpp",
     "stage/gero_draw.cpp",
     "stage/gero_marks.cpp",

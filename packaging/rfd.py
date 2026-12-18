@@ -127,6 +127,9 @@ pickup = Path("src/stage/item_pickup.cpp").read_text()
 instrument("stage/item_pickup",
            (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
 
+notice = Path("src/stage/enemy_notice.cpp").read_text()
+instrument("stage/enemy_notice",
+           (notice[notice.index("int findNearbyFallen("):notice.index("int useEnemyItem(")], ""))
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))

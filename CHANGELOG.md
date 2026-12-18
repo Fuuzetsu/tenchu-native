@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **RFD → F1 → Simulation**, turn on **Strict corpse visibility** to
+  require a clear view of the animated body as well as its stored position.
+  The option is saved separately for RFD. Gameplay presets restore the
+  original Xbox check.
+
 - In **RFD → F1 → Movement**, adjust how far to tilt the stick to run
   or hold Left thumb (Left Alt by default) to walk. The optional
   setting keeps RFD’s original walk and run animations and is saved

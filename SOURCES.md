@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness corpse discovery (2026-12-19)
+
+Ported the fallen search in f01592ee `src/stage/enemy_notice.cpp`
+and the angular test in `src/stage/item_notice.cpp`. The guard stores
+one bit per actor index modulo 32 and remembers incompatible bodies
+before the height and facing checks. The optional F1 rule follows
+Tenchu 2's strict corpse visibility setting, with an additional RFD
+terrain and object trace from head joint 9 to body joint 1. It has
+its own projection scratch and leaves the original trace index alone.
+
 ## Return from Darkness falls and health displays (2026-12-19)
 
 Ported f01592ee `src/stage/actor_fall.cpp` and `health_queue.cpp`.

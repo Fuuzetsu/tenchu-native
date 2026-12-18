@@ -13,6 +13,12 @@ static unsigned traceIndex() {
     return (unsigned)&work->best[0].index;
 }
 
+static_assert(__builtin_offsetof(Actor, noticedFallen) == 1296);
+static_assert(__builtin_offsetof(ActorType, sightRange) == 80);
+int findNearbyFallen(Vec4 *out, Actor *actor) {
+    return request(HostNoticeFallen, (unsigned)actor, (unsigned)out, traceIndex());
+}
+
 struct Point {
     float x, y, z;
 };

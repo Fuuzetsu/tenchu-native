@@ -63,6 +63,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
             && match runtime {
                 Runtime::Darkness => {
                     !settings.rfd_walking.enabled
+                        && !settings.rfd_strict_corpse_sight
                         && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
                 }
                 _ => original_ps1_rules(settings, p.active),

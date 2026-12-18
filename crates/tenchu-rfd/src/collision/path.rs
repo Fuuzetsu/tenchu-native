@@ -1,6 +1,6 @@
 //! Sight, patrol and obstruction traces for actor decisions.
 use super::{
-    Stage, Vector,
+    Scene, Stage, Vector,
     trace::{Search, Trace},
 };
 use crate::terrain::Terrain;
@@ -43,6 +43,28 @@ impl Stage {
         delta: Vec3,
         query: Query,
     ) -> Option<Obstacle> {
+        self.scene
+            .obstruction(terrain, origin, delta, query, &mut self.projection_w)
+    }
+
+    /// The extra visibility check must leave the game's projection scratch intact.
+    pub(crate) fn clear_to_body(&self, terrain: &Terrain, eye: Vec3, root: Vec3) -> bool {
+        let mut scratch = self.projection_w;
+        self.scene
+            .obstruction(terrain, eye, root - eye, Query::Object, &mut scratch)
+            .is_none()
+    }
+}
+
+impl Scene {
+    fn obstruction(
+        &self,
+        terrain: &Terrain,
+        origin: Vec3,
+        delta: Vec3,
+        query: Query,
+        projection_w: &mut f32,
+    ) -> Option<Obstacle> {
         // THIT ignores the mask and flags. BOH uses both.
         let line = terrain.line(origin, origin + delta, false);
         if let Some(hit) = line.point {
@@ -69,7 +91,7 @@ impl Stage {
             radius: 0.,
             capacity: 0,
         };
-        let hit = self.scene.trace(&trace, &mut self.projection_w).line?;
+        let hit = self.trace(&trace, projection_w).line?;
         Some(Obstacle {
             point: hit.point,
             index: Some(hit.index as u32),

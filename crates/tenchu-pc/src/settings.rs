@@ -66,6 +66,7 @@ pub struct Settings {
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
     pub strict_corpse_sight: bool,
+    pub rfd_strict_corpse_sight: bool,
     pub guard_controls: bool,
     pub guard_draw: bool,
     pub unarmed_guard: bool,
@@ -146,6 +147,7 @@ impl Default for Settings {
             independent_attacks: false,
             quick_shuriken_dodge: false,
             strict_corpse_sight: false,
+            rfd_strict_corpse_sight: false,
             guard_controls: false,
             guard_draw: false,
             unarmed_guard: false,
@@ -606,6 +608,7 @@ mod tests {
             corpse_dragging: true,
             native_stealth_heads: [17, 34, 51, 68],
             native_blade_heads: [10, 20, 30, 40, 50],
+            rfd_strict_corpse_sight: true,
             rfd_stealth_heads: [0, 10, 20, 30, 40, 100],
             rfd_walking: Walking {
                 enabled: true,
@@ -663,6 +666,7 @@ mod tests {
         assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(original.native_blade_heads, selected.native_blade_heads);
         assert_eq!(original.rfd_stealth_heads, selected.rfd_stealth_heads);
+        assert!(original.rfd_strict_corpse_sight);
         assert_eq!(original.rfd_walking, selected.rfd_walking);
         assert_eq!(
             original.native_stealth_terrain,
@@ -683,6 +687,7 @@ mod tests {
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(settings.rfd_stealth_heads, selected.rfd_stealth_heads);
+        assert!(settings.rfd_strict_corpse_sight);
         assert_eq!(settings.rfd_walking, selected.rfd_walking);
         assert_eq!(
             settings.native_stealth_terrain,

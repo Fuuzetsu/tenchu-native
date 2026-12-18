@@ -1,6 +1,6 @@
 //! Connect the remaining task, model and action callbacks to guard logic.
 use super::{
-    Clash, Fallen,
+    Clash,
     area::{self, Activity},
     decision::Decision,
     sight::{Observation, SightResult},
@@ -8,38 +8,9 @@ use super::{
 };
 use crate::collision::path::Query;
 use crate::host::{Host, Memory, op};
-use bytemuck::{bytes_of, cast_slice};
+use bytemuck::bytes_of;
 use glam::Vec3;
 use tenchu_assets::{ReadAt, Result};
-
-impl Fallen {
-    fn nearby(
-        &self,
-        ram: &mut Memory<'_>,
-        [out, distances, center, radius]: [u32; 4],
-    ) -> Result<u32> {
-        if self.count == 0 {
-            return Ok(u32::MAX);
-        }
-        let [x, y, z] = ram.read::<[f32; 3]>(center)?;
-        let mut ids = [0u32; 64];
-        let mut squared = [0.; 64];
-        let mut count = 0;
-        for &actor in &self.actors[..self.count.max(0) as usize] {
-            let [a, b, c] = ram.read::<[f32; 3]>(actor + 0x20)?;
-            let (dx, dy, dz) = (a - x, b - y, c - z);
-            let d = dx * dx + dy * dy + dz * dz;
-            if d <= f32::from_bits(radius) {
-                ids[count] = actor;
-                squared[count] = d;
-                count += 1;
-            }
-        }
-        ram.write(out, cast_slice(&ids[..count]))?;
-        ram.write(distances, cast_slice(&squared[..count]))?;
-        Ok(count as u32)
-    }
-}
 
 impl<S: ReadAt> Host<S> {
     pub(crate) fn enemy(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
@@ -108,21 +79,10 @@ impl<S: ReadAt> Host<S> {
             }
             op::EnemyObject => {
                 let eye = Vec3::from(ram.read::<[f32; 3]>(a)?);
-                let mut point = Vec3::from(ram.read::<[f32; 3]>(b)?);
-                for offset in [10., 150.].into_iter().take(if c != 0 { 2 } else { 1 }) {
-                    point.y -= offset;
-                    let Some(hit) =
-                        self.collision
-                            .obstruction(&self.terrain, eye, point - eye, Query::Object)
-                    else {
-                        return Ok(1);
-                    };
-                    if let Some(index) = hit.index {
-                        ram.write(d, bytes_of(&index))?;
-                    }
-                }
-                Ok(0)
+                let point = Vec3::from(ram.read::<[f32; 3]>(b)?);
+                Ok(u32::from(self.visible(ram, eye, point, c != 0, d)?))
             }
+            op::NoticeFallen => self.notice_fallen(ram, a, b, c),
             op::EnemyForward => {
                 let [x, y, z, w, height, yaw] = ram.read::<[f32; 6]>(a)?;
                 let distance = f32::from_bits(b);

@@ -2637,7 +2637,11 @@ pub fn rows_for(
             (
                 Item::StrictCorpseSight,
                 "Strict corpse visibility",
-                on(s.strict_corpse_sight),
+                on(if runtime == super::runtime::Runtime::Darkness {
+                    s.rfd_strict_corpse_sight
+                } else {
+                    s.strict_corpse_sight
+                }),
                 "Require clear terrain sight from a guard's eyes to the body's animated position before discovering it. Prevents the original feet-to-air ray from seeing bodies behind cover. Visible bodies still raise shared alerts. Gameplay option; off by default.",
             ),
             (

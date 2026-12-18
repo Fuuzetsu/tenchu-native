@@ -46,6 +46,7 @@ pub struct Tweaks {
     pub armor: Option<bool>,
     pub stealth: bool,
     pub keep_active: bool,
+    pub strict_corpse_sight: bool,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
     pub walk_threshold: Option<u16>,
@@ -61,6 +62,7 @@ impl Default for Tweaks {
             armor: None,
             stealth: false,
             keep_active: false,
+            strict_corpse_sight: false,
             sight_percent: 100,
             walk_threshold: None,
             stealth_heads: None,

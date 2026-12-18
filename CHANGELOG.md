@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD now supports **Music while paused** in F1. Looping mission music
+  can continue during desktop pauses and frame stepping. The Xbox pause
+  menu still pauses the soundtrack.
 - RFD's **F1 → Lighting** now supports movable lights, lamp and flame
   lighting, model and weapon shadows, source markers, flame motion and
   heat shimmer. **Preview model shadows** puts a light over player one.

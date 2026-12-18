@@ -22,7 +22,7 @@ mod tests;
 #[cfg(not(target_arch = "wasm32"))]
 mod pcm;
 #[cfg(not(target_arch = "wasm32"))]
-pub use pcm::Pcm;
+pub use pcm::{Mode as PcmMode, Pcm};
 
 pub enum Command {
     #[cfg(not(target_arch = "wasm32"))]

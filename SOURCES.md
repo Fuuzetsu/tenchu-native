@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness music streaming (2026-12-18)
+
+`tenchu-rfd/src/audio/stream.rs` implements the queue, control flags,
+decoder service, volume, repeat and end callback in f01592ee
+`src/audio/stream.cpp` and the status queries in `audio/spatial.cpp`.
+It uses this port's WMA reader, sample conversion and mixer timing.
+The adapter still inserts music into the device's output order and
+preserves the previous contents of reused packet storage.
+
+Compared music state and the mixed stereo samples for 4,540 ticks over
+12 stages, including pauses, fades, stops, restarts, level changes and
+pitch. Desktop music during pause is optional. A disc-backed test compares
+59 chunks and the subsequent resumed chunk with uninterrupted playback.
+
 ## Return from Darkness task order and resource blocks (2026-12-18)
 
 `tenchu-rfd/src/pool.rs`, `tasks.rs` and `tasks/bridge.rs` follow

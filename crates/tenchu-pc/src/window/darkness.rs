@@ -2,7 +2,7 @@
 //! advances at 60 Hz regardless of surface acquisition or redraw cadence.
 use super::desktop::{Current, Destination};
 use crate::{
-    audio::output::Pcm,
+    audio::output::{Pcm, PcmMode},
     controls::Controls,
     debug::Debug,
     performance::{CpuFrame, Performance},
@@ -72,6 +72,7 @@ struct Session {
     path: PathBuf,
     save_path: PathBuf,
     clock: GameClock,
+    music_clock: GameClock,
     last: Instant,
     fps: f32,
     frames: u32,
@@ -126,6 +127,7 @@ impl Session {
             game,
             save_path,
             clock: GameClock::default(),
+            music_clock: GameClock::default(),
             last: Instant::now(),
             fps: 0.,
             frames: 0,
@@ -226,8 +228,9 @@ impl Session {
         self.controls.clear();
         self.last = Instant::now();
         self.clock.discard_host_backlog();
+        self.music_clock.discard_host_backlog();
         if let Some(audio) = &mut self.audio {
-            audio.configure(true, self.settings.volume);
+            audio.configure(PcmMode::Paused, self.settings.volume);
         }
     }
 
@@ -361,10 +364,37 @@ impl Session {
             1
         };
         let factor = f64::from(self.debug.speed) * f64::from(speed) / 100.;
+        let music = paused
+            && !self.launcher
+            && self.settings.music_while_paused
+            && self.game.has_mission_music();
+        let mode = if music {
+            PcmMode::Music
+        } else if paused || factor != 1. {
+            PcmMode::Paused
+        } else {
+            PcmMode::Game
+        };
         if let Some(audio) = &mut self.audio {
-            audio.configure(paused || factor != 1., self.settings.volume);
+            audio.configure(mode, self.settings.volume);
         }
         let step = std::mem::take(&mut self.step);
+        if music && !step {
+            self.music_clock
+                .elapse(elapsed.min(Duration::from_millis(250)));
+            while self
+                .music_clock
+                .step_at_rate(tenchu_rfd::TICKS_PER_SECOND)
+                .is_some()
+            {
+                self.game.advance_paused_music()?;
+                if let Some(audio) = &self.audio {
+                    audio.write(self.game.music_samples());
+                }
+            }
+        } else {
+            self.music_clock.discard_host_backlog();
+        }
         if paused {
             self.clock.discard_host_backlog();
         } else if factor != 0. {
@@ -424,7 +454,11 @@ impl Session {
                 break;
             }
             if let Some(audio) = &self.audio {
-                audio.write(self.game.samples());
+                audio.write(if music {
+                    self.game.music_samples()
+                } else {
+                    self.game.samples()
+                });
             }
             if self.game.exited() {
                 self.quit = true;

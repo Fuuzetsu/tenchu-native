@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::MusicWhilePaused => {
+                    "Keep looping mission music playing during F3, F4, F1 and focus pauses. Sound effects, cutscenes, the launcher and the Xbox pause menu stay paused."
+                }
                 Item::LightAxis(0) => "Arrows move the light 50 stage units at a time.",
                 Item::LightRadius => {
                     "Each step is 100 Xbox stage units for the movable light. Lamps scale with the setting. Flame and effect ranges come from the game."
@@ -245,6 +248,7 @@ impl Runtime {
         if self == Self::Darkness {
             return match item {
                 Volume
+                | MusicWhilePaused
                 | Vsync
                 | Fullscreen
                 | Fps

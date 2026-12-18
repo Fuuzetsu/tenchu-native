@@ -11,10 +11,17 @@ type Chunk = Box<[[f32; 2]]>;
 const RATE: u32 = 48_000;
 const CAPACITY: usize = 4800;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Game,
+    Music,
+    Paused,
+}
+
 pub struct Pcm {
     output: Output,
     sender: SyncSender<Chunk>,
-    paused: bool,
+    mode: Mode,
     volume: u16,
 }
 
@@ -26,18 +33,24 @@ impl Pcm {
         Ok(Self {
             output,
             sender,
-            paused: false,
+            mode: Mode::Game,
             volume: 100,
         })
     }
 
-    pub fn configure(&mut self, paused: bool, volume: u16) {
-        if self.paused != paused {
+    pub fn configure(&mut self, mode: Mode, volume: u16) {
+        if self.mode != mode {
+            if mode != Mode::Paused {
+                // No queued effects may leak into music-only playback.
+                let (sender, receiver) = mpsc::sync_channel(6);
+                self.output.send(Command::Stream(receiver));
+                self.sender = sender;
+            }
             self.output.send(Command::Pause {
-                paused,
+                paused: mode == Mode::Paused,
                 music_while_paused: false,
             });
-            self.paused = paused;
+            self.mode = mode;
         }
         if self.volume != volume {
             self.output.send(Command::Volume(volume));
@@ -46,7 +59,7 @@ impl Pcm {
     }
 
     pub fn write(&self, audio: &[[f32; 2]]) {
-        if !self.paused && self.volume != 0 {
+        if self.mode != Mode::Paused && self.volume != 0 {
             let _ = self.sender.try_send(audio.into());
         }
     }
@@ -71,6 +84,9 @@ impl Buffer {
     }
     pub fn connect(&mut self, receiver: Receiver<Chunk>) {
         self.receiver = Some(receiver);
+        self.queue.clear();
+        self.primed = false;
+        self.phase = 0;
         self.queue.reserve(CAPACITY);
     }
     pub fn update(&mut self, paused: bool) {
@@ -120,6 +136,22 @@ impl Buffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn music_switch_replaces_both_queued_and_buffered_game_audio() {
+        let mut out = Buffer::new(RATE);
+        let (game_tx, game_rx) = mpsc::channel();
+        out.connect(game_rx);
+        game_tx.send(vec![[0.75; 2]; 1600].into()).unwrap();
+        out.update(false);
+        assert_eq!(out.frame(), Some([0.75; 2]));
+        game_tx.send(vec![[0.5; 2]; 800].into()).unwrap();
+        let (tx, rx) = mpsc::channel();
+        out.connect(rx);
+        tx.send(vec![[-0.5; 2]; 1600].into()).unwrap();
+        out.update(false);
+        assert_eq!(out.frame(), Some([-0.5; 2]));
+    }
+
     #[test]
     fn resample_across_ticks_and_discard_before_resuming() {
         for rate in [44_100, 48_000, 96_000] {

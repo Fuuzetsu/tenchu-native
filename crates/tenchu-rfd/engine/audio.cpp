@@ -1,6 +1,5 @@
 #include "host.h"
 #include "audio_api.h"
-#include "music_decoder.h"
 #include "game_state.h"
 
 extern "C" float exp2f(float);
@@ -15,33 +14,6 @@ static unsigned long long samples;
 unsigned sessionMilliseconds() { return samples / 48; }
 
 namespace {
-struct Decoder final : MusicDecoder {
-    // MusicStream::update creates the output on the first ready status.
-    // play() may poll earlier, before the mixer has serviced this decoder.
-    bool ready = false;
-    unsigned references = 1;
-    unsigned retain() override { return ++references; }
-    unsigned release() override {
-        if (--references) return references;
-        request(HostMusicClose, (unsigned)this);
-        delete this;
-        return 0;
-    }
-    int getInfo(void *) override { return -1; }
-    int getStatus(unsigned *status) override { *status = ready ? 2 : 0; return 0; }
-    int process(StreamPacket *, StreamPacket *dst) override {
-        *dst->completed = request(HostMusicRead, (unsigned)this, (unsigned)dst->data, dst->size);
-        *dst->status = 0;
-        return 0;
-    }
-    int discontinuity() override { return 0; }
-    int rewind() override { return request(HostMusicRewind, (unsigned)this); }
-    void reserved1c() override {}
-    void reserved20() override {}
-    void service() override { ready = true; }
-    int details(MusicDetails *out) override { *out = {0,48000,2,{}}; return 0; }
-};
-
 struct Listener {
     ApiVector3 position, front, up;
 };
@@ -68,13 +40,16 @@ struct Output final : SoundStream {
     void (*callback)(void *, unsigned, unsigned);
     void *context;
 
-    Output(StreamDescription *d, bool music) : callback(d->callback), context(d->context) {
+    explicit Output(MusicStream *stream) : callback(nullptr), context(nullptr) {
+        voice.music = (unsigned)stream;
+        outputs = this;
+    }
+    explicit Output(StreamDescription *d) : callback(d->callback), context(d->context) {
         auto &format = *d->format;
         voice.channels = format.channels;
         voice.rate = format.sampleRate;
         voice.bits = format.bitsPerSample;
         voice.spatial = d->flags & 16;
-        voice.music = music;
         outputs = this;
     }
     unsigned retain() override { return ++references; }
@@ -108,6 +83,10 @@ struct Output final : SoundStream {
         cursor = 0;
     }
     void advance(bool audible) {
+        if (voice.music) {
+            request(HostMusicAdvance, voice.music, audible);
+            return;
+        }
         if (paused || !count) return;
         unsigned stride = voice.channels * (voice.bits / 8);
         if (!stride || !voice.rate) fail("Invalid PCM packet format");
@@ -148,6 +127,36 @@ void advanceDevice(bool audible) {
 }
 }
 
+// The stream keeps its original packet storage until the remaining audio
+// objects leave the shared heap. A reused slot can contain the tail of a song.
+MusicStream::MusicStream(AudioMixer *owner) : mixer(owner), decoder(nullptr), output(nullptr), endFlag(false) {}
+MusicStream::~MusicStream() {
+    request(HostMusicClose, (unsigned)this, (unsigned)packets);
+    if (output) output->release();
+}
+int MusicStream::open(const char *path) {
+    int result = request(HostMusicOpen, (unsigned)this, (unsigned)path, (unsigned)packets);
+    endFlag = result < 0;
+    return result;
+}
+int MusicStream::update() {
+    if (!output) output = new Output(this);
+    return request(HostMusicUpdate, (unsigned)this);
+}
+void MusicStream::release() {
+    request(HostMusicRelease, (unsigned)this);
+    mixer->retireStream(this);
+}
+bool MusicStream::canRelease() { return endFlag || request(HostMusicReleasable, (unsigned)this); }
+bool MusicStream::finished() { return endFlag; }
+bool MusicStream::stopped() { return request(HostMusicStopped, (unsigned)this); }
+int MusicStream::play(bool loop) { return request(HostMusicPlay, (unsigned)this, loop); }
+int MusicStream::stop() { return request(HostMusicStop, (unsigned)this); }
+int MusicStream::pause() { return request(HostMusicPause, (unsigned)this); }
+int MusicStream::resume() { return request(HostMusicResume, (unsigned)this); }
+int MusicStream::setPitch(int value) { return request(HostMusicPitch, (unsigned)this, value); }
+int MusicStream::setMixerLevel(int value) { return request(HostMusicLevel, (unsigned)this, value); }
+
 void mixTick() {
     if (frameTimers[TotalFrames] & 1) {
         servicing = true;
@@ -187,20 +196,12 @@ int setDeviceOrientation(void *, float x, float y, float z, float ux, float uy, 
     return 0;
 }
 int setDeviceEnvironment(void *, const AudioEnvironment *, unsigned) { return 0; }
-int createMusicDecoder(const MusicSource *source, MusicDecoder **out) {
-    *out = new Decoder;
-    return request(HostMusicOpen, (unsigned)*out, (unsigned)source->path);
-}
 void makePcmFormat(unsigned short channels, unsigned rate, unsigned short bits, SampleFormat *f) {
     unsigned short stride = channels * (bits / 8);
     *f = {1,channels,rate,rate * stride,stride,bits,0,0};
 }
-int createMusicOutput(StreamDescription *desc, SoundStream **out) {
-    *out = new Output(desc, true);
-    return 0;
-}
 int createSoundStream(void *, StreamDescription *desc, SoundStream **out, void *) {
-    *out = new Output(desc, false);
+    *out = new Output(desc);
     return 0;
 }
 int pauseSoundStream(SoundStream *stream, unsigned mode) {

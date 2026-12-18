@@ -235,6 +235,21 @@ impl<S: ReadAt> Game<S> {
     pub fn samples(&self) -> &[[f32; 2]] {
         &self.host.audio.output
     }
+    pub fn music_samples(&self) -> &[[f32; 2]] {
+        &self.host.audio.music[..]
+    }
+    pub fn has_mission_music(&self) -> bool {
+        self.state.playing() && self.host.audio.looping() && !self.failed && !self.exited()
+    }
+
+    /// Produce one chunk of a looping mission track without polling input,
+    /// servicing effects, advancing any task or changing the current frame.
+    pub fn advance_paused_music(&mut self) -> Result<()> {
+        if self.has_mission_music() {
+            self.host.audio.advance_music(&self.host.files)?;
+        }
+        Ok(())
+    }
     pub fn motors(&self) -> &[[u16; 2]; 4] {
         &self.host.motors
     }
@@ -257,6 +272,7 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.graphics.begin_frame();
         self.host.audio.output.fill([0.0; 2]);
+        self.host.audio.music.fill([0.; 2]);
         for (motor, pad) in self.host.motors.iter_mut().zip(pads) {
             if pad.is_none() {
                 *motor = [0; 2];

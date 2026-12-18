@@ -1,3 +1,4 @@
+mod stream;
 use crate::{
     files::{self, Files},
     host::{Memory, op},
@@ -5,6 +6,7 @@ use crate::{
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use std::collections::HashMap;
+use stream::Track;
 use tenchu_assets::{ReadAt, Result, darkness::music::Music};
 
 struct Decoder {
@@ -45,7 +47,7 @@ impl Decoder {
     }
 }
 
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
 #[repr(C)]
 struct Voice {
     channels: u32,
@@ -91,23 +93,80 @@ impl Voice {
         }
         levels
     }
+
+    fn mix(
+        &self,
+        pcm: &[u8],
+        gains: [f32; 2],
+        mut phase: u64,
+        step: u32,
+        dest: &mut [[f32; 2]],
+    ) -> Result<()> {
+        let channels = self.channels as usize;
+        if !matches!(channels, 1 | 2) || self.bits != 16 {
+            return Err(format!(
+                "Unsupported RFD sound format {channels}ch {}bit",
+                self.bits
+            ));
+        }
+        let stride = channels * 2;
+        for pair in dest {
+            let start = (phase / 48000) as usize * stride;
+            let sample = pcm
+                .get(start..start + stride)
+                .ok_or("Invalid RFD audio position")?;
+            let next = pcm
+                .get(start + stride..start + 2 * stride)
+                .unwrap_or(sample);
+            let fraction = (phase % 48000) as f32 / 48000.;
+            for i in 0..2 {
+                let j = (i % channels) * 2;
+                let read = |data: &[u8]| i16::from_le_bytes([data[j], data[j + 1]]) as f32;
+                let s = read(sample);
+                pair[i] += (s + (read(next) - s) * fraction) * gains[i] / 32768.;
+            }
+            phase += u64::from(step);
+        }
+        Ok(())
+    }
 }
 
 pub struct Audio {
     pub output: [[f32; 2]; 800],
-    streams: HashMap<u32, Decoder>,
+    pub music: Box<[[f32; 2]; 800]>,
+    streams: HashMap<u32, Track>,
+    current: Option<u32>,
 }
 
 impl Default for Audio {
     fn default() -> Self {
         Self {
             output: [[0.; 2]; 800],
+            music: Box::new([[0.; 2]; 800]),
             streams: HashMap::new(),
+            current: None,
         }
     }
 }
 
 impl Audio {
+    pub fn looping(&self) -> bool {
+        self.current
+            .and_then(|id| self.streams.get(&id))
+            .is_some_and(Track::looping)
+    }
+
+    pub fn advance_music(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        self.music.fill([0.; 2]);
+        if let Some(track) = self.current.and_then(|id| self.streams.get_mut(&id))
+            && track.looping()
+        {
+            track.update(files)?;
+            track.advance(files, Some(&mut self.music))?;
+        }
+        Ok(())
+    }
+
     pub fn request(
         &mut self,
         files: &Files<impl ReadAt>,
@@ -118,22 +177,35 @@ impl Audio {
         match op {
             op::MusicOpen => {
                 let name = files::path(&ram.string(b)?)?;
-                self.streams.insert(a, Decoder::open(name, files)?);
+                let decoder = Decoder::open(name, files)?;
+                let packets = ram.bytes(c, stream::STORAGE)?.into_owned();
+                self.streams.insert(a, Track::open(decoder, packets));
             }
             op::MusicClose => {
-                self.streams.remove(&a);
+                if let Some(track) = self.streams.remove(&a) {
+                    track.restore_packets(ram, b)?;
+                }
+                if self.current == Some(a) {
+                    self.current = None;
+                }
             }
-            op::MusicRewind | op::MusicRead => {
-                let decoder = self.streams.get_mut(&a).ok_or("Invalid music stream")?;
-                if op == op::MusicRewind {
-                    *decoder = Decoder::open(decoder.path.clone(), files)?;
+            op::MusicUpdate..=op::MusicStopped => {
+                let track = self.streams.get_mut(&a).ok_or("Invalid music stream")?;
+                if op == op::MusicAdvance {
+                    if b != 0 && self.current == Some(a) {
+                        track.advance(files, Some(&mut self.music))?;
+                        for (mix, song) in self.output.iter_mut().zip(self.music.iter()) {
+                            mix[0] += song[0];
+                            mix[1] += song[1];
+                        }
+                    } else {
+                        track.advance(files, (b != 0).then_some(&mut self.output))?;
+                    }
                 } else {
-                    let mut count = 0;
-                    ram.fill(b, c as usize, |dest| {
-                        count = decoder.read(dest)?;
-                        Ok(())
-                    })?;
-                    return Ok(count);
+                    if op == op::MusicPlay {
+                        self.current = Some(a);
+                    }
+                    return track.control(files, op, b);
                 }
             }
             op::Mix => {
@@ -146,32 +218,7 @@ impl Audio {
                     .and_then(|s| s.get_mut(..frames as usize))
                     .ok_or("Invalid audio output span")?;
                 let pcm = ram.bytes(data, size as usize)?;
-                let channels = voice.channels as usize;
-                if !matches!(channels, 1 | 2) || voice.bits != 16 {
-                    return Err(format!(
-                        "Unsupported RFD sound format {channels}ch {}bit",
-                        voice.bits
-                    ));
-                }
-                let stride = channels * 2;
-                let mut phase = u64::from(cursor);
-                for pair in dest {
-                    let start = (phase / 48000) as usize * stride;
-                    let sample = pcm
-                        .get(start..start + stride)
-                        .ok_or("Invalid RFD audio position")?;
-                    let next = pcm
-                        .get(start + stride..start + 2 * stride)
-                        .unwrap_or(sample);
-                    let fraction = (phase % 48000) as f32 / 48000.;
-                    for i in 0..2 {
-                        let j = (i % channels) * 2;
-                        let read = |data: &[u8]| i16::from_le_bytes([data[j], data[j + 1]]) as f32;
-                        let s = read(sample);
-                        pair[i] += (s + (read(next) - s) * fraction) * gains[i] / 32768.;
-                    }
-                    phase += u64::from(step);
-                }
+                voice.mix(&pcm, gains, u64::from(cursor), step, dest)?;
             }
             _ => return Err(format!("Invalid audio service {op}")),
         }

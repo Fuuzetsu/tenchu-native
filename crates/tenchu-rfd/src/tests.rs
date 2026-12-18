@@ -876,6 +876,49 @@ fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn paused_music_crosses_the_packet_queue_without_advancing_the_mission() -> Result<()> {
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 1,
+        layout: 0,
+        difficulty: 1,
+    };
+    let pads = [Some(Pad::default()), None, None, None];
+    let mut game = direct_mission(mission)?;
+    let mut expected = Vec::new();
+    for _ in 0..60 {
+        game.tick(pads)?;
+        expected.push(game.music_samples().to_vec());
+    }
+    assert!(expected.iter().flatten().flatten().any(|&s| s != 0.));
+    drop(game);
+
+    let mut paused = direct_mission(mission)?;
+    let state = *paused.state();
+    let mix = paused.samples().to_vec();
+    let actors = paused.actors().to_vec();
+    let motors = *paused.motors();
+    for chunk in &expected[..59] {
+        assert!(paused.has_mission_music());
+        paused.advance_paused_music()?;
+        assert_eq!(paused.music_samples(), chunk);
+    }
+    assert_eq!(*paused.state(), state);
+    assert_eq!(paused.actors(), actors);
+    assert_eq!(*paused.motors(), motors);
+    assert_eq!(paused.samples(), mix);
+    paused.tick(pads)?;
+    assert_eq!(paused.music_samples(), expected[59]);
+
+    let mut menu = pads;
+    menu[0].as_mut().unwrap().buttons = Pad::START;
+    paused.tick(menu)?;
+    assert!(!paused.has_mission_music());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn quick_mission() -> Result<()> {
     use campaign::{Hero, Mission};
     for (hero, stage, layout, difficulty) in [

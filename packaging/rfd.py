@@ -90,6 +90,8 @@ def instrument(name, *changes):
     source.write_text('#include "native_tools.h"\n' + text)
 
 
+spatial = Path("src/audio/spatial.cpp").read_text()
+instrument("audio/spatial", (spatial[spatial.index("bool MusicStream::stopped()"):spatial.index("#define SOURCE_RADIUS")], ""))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
 for unit in ("model/lighting", "model/render_actor"):
@@ -329,6 +331,7 @@ prepare.write_text(text)
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
     "audio/thread.cpp",
+    "audio/stream.cpp",
     "model/shaders.cpp",
     "system/disc_error.cpp",
     "system/font_startup.cpp",

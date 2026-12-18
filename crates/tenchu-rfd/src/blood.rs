@@ -3,11 +3,14 @@ pub(crate) mod blade;
 mod bleed;
 mod boss;
 mod bridge;
+mod hya;
 mod imprints;
 pub(crate) use bridge::World;
 pub use imprints::BloodPatch;
 mod impacts;
+mod poison;
 mod pools;
+use poison::Emission;
 mod spray;
 use crate::{
     effects::{Material, View, align},
@@ -25,11 +28,18 @@ pub(crate) struct Blood {
     effects: std::collections::HashMap<u32, Effect>,
 }
 
+fn patch_id(serial: u32, corner: usize) -> u32 {
+    serial.wrapping_mul(16) + corner as u32
+}
+
 enum Effect {
+    Venom(Emission),
     Pool(Box<pools::Pool>),
     Spray(spray::Spray),
     Bleed(Box<bleed::Bleed>),
     Burst(Box<boss::Burst>),
+    SceneSpray(Box<hya::Spray>),
+    SceneMarks(Box<hya::Marks>),
     Spots(Box<boss::Marks>),
     Steam(Box<boss::Steam>),
 }
@@ -62,6 +72,15 @@ struct Stain {
     delay: u8,
     tile: usize,
     drift: f32,
+}
+
+fn aligned_spot(origin: Vec3, center: Vec3, normal: Vec3, r: f32) -> [Vec3; 4] {
+    let mut corners = [origin; 4];
+    corners[0].x -= r;
+    corners[1].z -= r;
+    corners[2].z += r;
+    corners[3].x += r;
+    corners.map(|p| align(p, center, normal))
 }
 
 fn raised(stage: i32) -> bool {
@@ -130,12 +149,12 @@ impl Mark {
                 if raised(stage) {
                     self.position.y -= 2.;
                 }
-                let mut corners = [self.position + Vec3::new(horizontal, 0., vertical); 4];
-                corners[0].x -= radius;
-                corners[1].z -= radius;
-                corners[2].z += radius;
-                corners[3].x += radius;
-                stain.corners = corners.map(|p| align(p, self.position, self.normal));
+                stain.corners = aligned_spot(
+                    self.position + Vec3::new(horizontal, 0., vertical),
+                    self.position,
+                    self.normal,
+                    radius,
+                );
             }
             stain.tile = rng.below(12) as usize;
             stain.delay = rng.below(20) as u8;

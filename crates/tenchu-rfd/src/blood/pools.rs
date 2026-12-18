@@ -95,7 +95,7 @@ impl Pool {
             return;
         }
         out.extend(self.drops.iter().enumerate().map(|(i, drop)| BloodPatch {
-            id: self.serial.wrapping_mul(8) + i as u32,
+            id: super::patch_id(self.serial, i),
             age: 2600 - self.life,
             corners: drop.corners.map(|p| p - Vec3::Y * 5.),
             tile: drop.tile as u8 + 12,

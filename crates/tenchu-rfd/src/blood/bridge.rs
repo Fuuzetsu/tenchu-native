@@ -38,11 +38,16 @@ pub(crate) struct World<'a> {
 }
 
 impl Effect {
-    fn expired(&self, ram: &Memory<'_>, cut: i16) -> Result<bool> {
+    fn expired(&self, ram: &Memory<'_>, cut: i16, scene: bool) -> Result<bool> {
         let hidden =
             |model: u32| -> Result<bool> { Ok(ram.read::<u32>(model + 212)? & 0x400 != 0) };
         Ok(match self {
             Self::Pool(p) => p.life == 0,
+            Self::Venom(Emission::Spray(p)) => p.life == 0 || hidden(p.model)?,
+            Self::Venom(Emission::Ground(p)) => p.life == 0,
+            Self::Venom(Emission::Mist(p)) => p.life == 0,
+            Self::SceneSpray(p) => p.life == 0 || !scene,
+            Self::SceneMarks(p) => p.cut != cut,
             Self::Spray(p) => p.done() || hidden(p.model)?,
             Self::Bleed(p) => p.done(cut) || hidden(p.model)?,
             Self::Burst(p) => p.life == 0 || hidden(p.model)?,
@@ -59,10 +64,12 @@ impl Blood {
             return EffectLayer::BloodMark;
         }
         match self.effects.get(&id) {
-            Some(Effect::Spray(_) | Effect::Bleed(_) | Effect::Burst(_)) => EffectLayer::BloodSpray,
+            Some(
+                Effect::Spray(_) | Effect::Bleed(_) | Effect::Burst(_) | Effect::SceneSpray(_),
+            ) => EffectLayer::BloodSpray,
             Some(Effect::Pool(_)) => EffectLayer::BloodPool,
-            Some(Effect::Spots(_)) => EffectLayer::BloodMark,
-            Some(Effect::Steam(_)) | None => EffectLayer::None,
+            Some(Effect::Spots(_) | Effect::SceneMarks(_)) => EffectLayer::BloodMark,
+            Some(Effect::Steam(_) | Effect::Venom(_)) | None => EffectLayer::None,
         }
     }
 
@@ -132,9 +139,71 @@ impl Blood {
         Ok(())
     }
 
-    pub fn axis(ram: &mut Memory<'_>, points: u32, out: u32) -> Result<()> {
-        let axis = wall_axis(ram.read(points)?);
-        ram.write(out, bytes_of(&axis.extend(0.).to_array()))
+    fn schedule_poison(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate]: [u32; 2],
+        effect: Emission,
+    ) -> Result<u32> {
+        let (size, label, group) = match &effect {
+            Emission::Spray(p) if p.contact().is_some() => (916, *b"Gero", 2),
+            Emission::Spray(_) => (1804, *b"Gero", 2),
+            Emission::Ground(_) => (468, *b"Gero", 17),
+            Emission::Mist(_) => (480, *b"oniB", 17),
+        };
+        let id = tasks.schedule(
+            ram,
+            pool,
+            Spec {
+                callback,
+                alternate,
+                priority: 23000,
+                size,
+                label,
+                group,
+            },
+        )?;
+        if matches!(&effect,Emission::Spray(p) if p.contact().is_some()) {
+            // GeroContact observes the leading drop and remaining life.
+            ram.write(id + 872, bytes_of(&66i16))?;
+        }
+        self.effects.insert(id, Effect::Venom(effect));
+        Ok(id)
+    }
+
+    pub fn start_poison(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        rng: &mut Random,
+        [callback, alternate, address, mist]: [u32; 4],
+    ) -> Result<u32> {
+        let pair = [callback, alternate];
+        if mist != 0 {
+            let center = Vec3::from_array(ram.read(address)?);
+            return self.schedule_poison(
+                ram,
+                pool,
+                tasks,
+                pair,
+                Emission::Mist(Box::new(poison::Mist::new(center, rng))),
+            );
+        }
+        let mut add = |tails| {
+            self.schedule_poison(
+                ram,
+                pool,
+                tasks,
+                pair,
+                Emission::Spray(poison::Spray::new(address, tails)),
+            )
+        };
+        let id = add(false)?;
+        add(true)?;
+        Ok(id)
     }
 
     pub fn run(
@@ -188,7 +257,7 @@ impl Blood {
         let Some(effect) = self.effects.get_mut(&id) else {
             return Ok(1);
         };
-        if end || advance && effect.expired(ram, cut as i16)? {
+        if end || advance && effect.expired(ram, cut as i16, scene)? {
             self.effects.remove(&id);
             return Ok(1);
         }
@@ -233,6 +302,57 @@ impl Blood {
                         emitter.draw(&mut view, camera.target - camera.eye);
                         frame.append(ram, &view)?;
                     }
+                }
+            }
+            Effect::SceneSpray(spray) => {
+                if advance {
+                    spray.tick(world.rng);
+                }
+                frame.primary(ram, |view| spray.draw(view))?;
+            }
+            Effect::SceneMarks(marks) => {
+                if advance {
+                    marks.tick(world.rng);
+                }
+                frame.primary(ram, |view| marks.draw(view))?;
+            }
+            Effect::Venom(emission) => {
+                let mut spawn = Vec::new();
+                if advance {
+                    match emission {
+                        Emission::Spray(p) => {
+                            if p.life == 66 {
+                                ram.write(id + 26, &[17])?;
+                            }
+                            let origin = crate::model::joint(ram, p.model, 11)?;
+                            let joint =
+                                crate::model::attachment(ram, p.model, 10, display, world.basis)?;
+                            let (effects, hit) = p.tick(origin, joint, &mut world);
+                            if let Some(hit) = hit {
+                                ram.write(index, bytes_of(&hit))?;
+                            }
+                            if let Some(head) = p.contact() {
+                                ram.write(id + 52, bytes_of(&head.extend(1.).to_array()))?;
+                                ram.write(id + 872, bytes_of(&i16::from(p.life)))?;
+                            }
+                            spawn = effects;
+                        }
+                        Emission::Ground(p) => p.tick(world.rng),
+                        Emission::Mist(p) => p.tick(frame.wind(ram)?, world.rng),
+                    }
+                }
+                // Both iterations use camera zero and the same queue.
+                frame.primary(ram, |view| {
+                    for _ in 0..=frame.split {
+                        match emission {
+                            Emission::Spray(p) => p.draw(view, world.tiles),
+                            Emission::Ground(p) => p.draw(view, world.tiles),
+                            Emission::Mist(p) => p.draw(view),
+                        }
+                    }
+                })?;
+                for effect in spawn {
+                    self.schedule_poison(ram, world.pool, world.tasks, ram.read(id)?, effect)?;
                 }
             }
             Effect::Burst(burst) => {
@@ -284,6 +404,40 @@ impl Blood {
             }
         }
         Ok(u32::from(submitted) << 1)
+    }
+
+    pub fn start_scene(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate, args, drops]: [u32; 4],
+    ) -> Result<u32> {
+        let [position, setting, cut] = ram.read::<[u32; 3]>(args)?;
+        if Self::mode(setting) == 0 {
+            return Ok(0);
+        }
+        let origin = Vec3::from_array(ram.read(position)?);
+        let id = tasks.schedule(
+            ram,
+            pool,
+            Spec {
+                callback,
+                alternate,
+                priority: 23000,
+                size: if drops == 0 { 1236 } else { 256 },
+                label: *b"HyaB",
+                group: 17,
+            },
+        )?;
+        let effect = if drops == 0 {
+            Effect::SceneSpray(Box::new(hya::Spray::new(origin)))
+        } else {
+            self.serial = self.serial.wrapping_add(1);
+            Effect::SceneMarks(Box::new(hya::Marks::new(origin, cut as i16, self.serial)))
+        };
+        self.effects.insert(id, effect);
+        Ok(id)
     }
 
     pub fn start_boss(

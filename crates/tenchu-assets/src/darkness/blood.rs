@@ -4,19 +4,38 @@ use crate::{Result, u16_le};
 
 #[derive(Default)]
 pub struct Tiles {
+    pub drop: [u16; 2],
+    pub trail: [u16; 2],
+    poison: [[[u16; 12]; 4]; 2],
     pub axes: [[[u16; 12]; 4]; 2],
 }
 
 impl Tiles {
     pub fn read(exe: &[u8]) -> Result<Self> {
         let mut tiles = Self::default();
-        for (table, base) in tiles.axes.iter_mut().zip([0x45ac98, 0x45acf8]) {
+        for (values, base) in [(&mut tiles.drop, 0x482914), (&mut tiles.trail, 0x482918)] {
+            for (i, value) in values.iter_mut().enumerate() {
+                *value = u16_le(exe, data_offset(base)? + i * 2)?;
+            }
+        }
+        for (table, base) in tiles
+            .axes
+            .iter_mut()
+            .zip([0x45ac98, 0x45acf8])
+            .chain(tiles.poison.iter_mut().zip([0x48291c, 0x48297c]))
+        {
             for (i, value) in table.iter_mut().flatten().enumerate() {
                 *value = u16_le(exe, data_offset(base)? + i * 2)?;
             }
         }
         Ok(tiles)
     }
+    pub fn poison_uv(&self, tile: usize) -> [[f32; 2]; 4] {
+        std::array::from_fn(|i| {
+            std::array::from_fn(|axis| f32::from(self.poison[axis][i][tile]) / 4096.)
+        })
+    }
+
     pub fn uv(&self, tile: usize) -> [[f32; 2]; 4] {
         std::array::from_fn(|i| {
             std::array::from_fn(|axis| (f32::from(self.axes[axis][i][tile] >> 4) + 0.5) / 256.)

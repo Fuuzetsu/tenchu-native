@@ -7,6 +7,13 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
+pub(super) fn launch(angle: f32, direction: Vec3, scale: f32, attachment: &Matrix) -> Vec3 {
+    let matrix = multiply(rotation_y(angle), rotation_x(-FRAC_PI_2));
+    let local = transform(&matrix, direction.extend(0.).to_array());
+    let launch = (Vec3::from_slice(&local) * scale).extend(local[3]);
+    Vec3::from_slice(&transform(attachment, launch.to_array()))
+}
+
 #[derive(Clone, Copy, Default)]
 struct Drop {
     position: Vec3,
@@ -134,11 +141,8 @@ impl Spray {
                     } else {
                         FRAC_PI_4
                     };
-                let matrix = multiply(rotation_y(angle), rotation_x(-FRAC_PI_2));
-                let local = transform(&matrix, self.direction.extend(0.).to_array());
                 let scale = if self.streams { 3. } else { 2. };
-                let launch = (Vec3::from_slice(&local) * scale).extend(local[3]);
-                drop.velocity = Vec3::from_slice(&transform(&attachment, launch.to_array()));
+                drop.velocity = launch(angle, self.direction, scale, &attachment);
                 drop.velocity.y -= rng.unit() * 2.;
                 self.direction *= if self.streams { 0.98 } else { 0.998 };
                 drop.timer = rng.below(40) as u8;

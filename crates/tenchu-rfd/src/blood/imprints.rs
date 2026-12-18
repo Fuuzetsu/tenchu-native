@@ -23,7 +23,7 @@ impl<S: ReadAt> Game<S> {
                     continue;
                 }
                 patches.extend(mark.stains.iter().enumerate().map(|(i, stain)| BloodPatch {
-                    id: mark.serial.wrapping_mul(8) + i as u32,
+                    id: super::patch_id(mark.serial, i),
                     age: 2500 - mark.life,
                     corners: stain.corners,
                     tile: stain.tile as u8,
@@ -35,6 +35,7 @@ impl<S: ReadAt> Game<S> {
             match effect {
                 Effect::Pool(pool) => pool.patches(patches),
                 Effect::Spots(spots) => spots.append(patches),
+                Effect::SceneMarks(marks) => marks.append(patches),
                 _ => {}
             }
         }
@@ -46,6 +47,7 @@ impl<S: ReadAt> Game<S> {
             0..=11 => self.host.files.blood.uv(usize::from(tile)),
             12..=15 => super::pools::uv(i32::from(tile) - 12),
             16..=27 => super::boss::uv(&self.host.files.blood, tile - 16),
+            28..=29 => super::hya::uv(tile - 28),
             _ => [[0.; 2]; 4],
         }
     }

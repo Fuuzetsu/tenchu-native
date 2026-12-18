@@ -1,6 +1,6 @@
 //! The boss emits a fan from joint 10. Only the first drop checks walls
 //! and floors. Marks and steam run as separate tasks after a contact.
-use super::{BloodPatch, Material, Random, Tiles, Vec3, View, align, spray};
+use super::{BloodPatch, Material, Random, Tiles, Vec3, View, spray};
 use crate::{collision::Stage, effects::Vertex, terrain::Terrain};
 
 pub(super) struct Burst {
@@ -61,13 +61,7 @@ impl Particle {
         }
         let u = (f32::from(self.tile) * 32. + 0.5) / 256.;
         let v = if lower { 32.5 / 256. } else { 0.5 / 256. };
-        let vertices = [(-r, 0.), (0., -r), (0., r), (r, 0.)];
-        let points = std::array::from_fn(|i| Vertex {
-            x: vertices[i].0,
-            y: vertices[i].1,
-            u: if i < 2 { u } else { u + 31. / 256. },
-            v: if i & 1 == 0 { v } else { v + 31. / 256. },
-        });
+        let points = Vertex::diamond(r, [u, v, u + 31. / 256., v + 31. / 256.]);
         view.billboard(self.position, points, color, Material::Alpha(2));
     }
 }
@@ -172,22 +166,13 @@ impl Burst {
                     if i < 2 { 192.5 / 256. } else { 223.5 / 256. },
                 ]
             });
-            draw(view, corners, uv, p.alpha);
+            view.centered_quad(corners, uv, color(p.alpha), Material::Alpha(2));
         }
     }
 }
 
 fn color(alpha: u8) -> u32 {
     (u32::from(alpha) << 24) | 0x400000
-}
-
-// These submissions use a center test, unlike the four corner tests on cuts.
-fn draw(view: &mut View, corners: [Vec3; 4], uv: [[f32; 2]; 4], alpha: u8) {
-    let center = corners.iter().copied().sum::<Vec3>() * 0.25;
-    let (depth, outside) = view.test_point(center.extend(1.).to_array());
-    if !outside {
-        view.world_quad(depth, Material::Alpha(2), corners, uv, [color(alpha); 4]);
-    }
 }
 
 #[derive(Default)]
@@ -225,12 +210,7 @@ impl Marks {
                 let origin = self.center
                     + Vec3::new((rng.unit() - 0.5) * 200., 0., (rng.unit() - 0.5) * 200.);
                 let r = rng.unit() * 30. + 30.;
-                let mut corners = [origin; 4];
-                corners[0].x -= r;
-                corners[1].z -= r;
-                corners[2].z += r;
-                corners[3].x += r;
-                spot.corners = corners.map(|p| align(p, self.center, self.normal));
+                spot.corners = super::aligned_spot(origin, self.center, self.normal, r);
                 p.tile = rng.below(12) as u8;
                 p.timer = 90;
                 p.phase = 3;
@@ -247,7 +227,7 @@ impl Marks {
             let p = &spot.state;
             if p.phase == 3 && p.timer != 0 {
                 patches.push(BloodPatch {
-                    id: self.serial.wrapping_mul(8) + i as u32,
+                    id: super::patch_id(self.serial, i),
                     age: 91 - u16::from(p.timer),
                     pool: false,
                     tile: 16 + p.tile,
@@ -265,7 +245,12 @@ impl Marks {
                 continue;
             }
             let corners = spot.corners.map(|v| Vec3::new(v.x, -v.y + 3., v.z));
-            draw(view, corners, uv(tiles, p.tile), p.alpha);
+            view.centered_quad(
+                corners,
+                uv(tiles, p.tile),
+                color(p.alpha),
+                Material::Alpha(2),
+            );
         }
     }
 }

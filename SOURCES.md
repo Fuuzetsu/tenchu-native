@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness cutscene and poison effects (2026-12-18)
+
+Rust replaces f01592ee `src/stage/{hya_effects,hya_draw,gero,gero_draw,
+gero_marks,gero_ground,oni_mist}.cpp` and `gero_motion.inl`. Cutscene
+spray and floor marks have separate lifetimes. The poison emitter rolls
+the marks and mist delays on contact before updating the remaining drops.
+Both split-screen iterations use the first camera. Texture coordinates
+come from the user's XBE at 0x482914, 0x482918, 0x48291c and 0x48297c,
+identified in `config/symbols.txt`. The attack body in `gero_action.cpp`
+still reads the first drop and life through the `include/gero.h` layout.
+
 ## Return from Darkness boss and weapon effects (2026-12-18)
 
 Rust replaces f01592ee `src/stage/{bo_blood,bo_ground,bo_draw,attachment_blood}.cpp`.

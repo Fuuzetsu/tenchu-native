@@ -37,6 +37,16 @@ pub(crate) struct Vertex {
 }
 
 impl Vertex {
+    pub(crate) fn diamond(r: f32, [u, v, right, bottom]: [f32; 4]) -> [Self; 4] {
+        let vertices = [(-r, 0.), (0., -r), (0., r), (r, 0.)];
+        std::array::from_fn(|i| Self {
+            x: vertices[i].0,
+            y: vertices[i].1,
+            u: [u, right][i / 2],
+            v: [v, bottom][i % 2],
+        })
+    }
+
     pub(crate) fn square(size: f32, [u, v, right, bottom]: [f32; 4]) -> [Self; 4] {
         std::array::from_fn(|i| Self {
             x: [-size, size][i % 2],
@@ -106,6 +116,10 @@ impl View {
             capture: [0.; 2],
             online: false,
         }
+    }
+
+    pub(crate) fn inverse_camera(&self) -> Matrix {
+        self.world
     }
 
     pub(crate) fn test_point(&self, point: [f32; 4]) -> (f32, bool) {
@@ -243,6 +257,20 @@ impl View {
             depth = z;
         }
         (!clipped).then_some(depth)
+    }
+
+    pub(crate) fn centered_quad(
+        &mut self,
+        corners: [Vec3; 4],
+        uv: [[f32; 2]; 4],
+        color: u32,
+        material: Material,
+    ) {
+        let center = corners.iter().copied().sum::<Vec3>() * 0.25;
+        let (depth, outside) = self.test_point(center.extend(1.).to_array());
+        if !outside {
+            self.world_quad(depth, material, corners, uv, [color; 4]);
+        }
     }
 
     pub(crate) fn world_quad(

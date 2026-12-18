@@ -239,6 +239,11 @@ impl<S: ReadAt> Host<S> {
                     .blood
                     .impact(ram, &self.files.impacts, &mut self.rng, op, args);
             }
+            op::StartCutsceneSpray => {
+                return self
+                    .blood
+                    .start_scene(ram, &mut self.pool, &mut self.tasks, args);
+            }
             op::StartBurst => {
                 return self
                     .blood
@@ -257,7 +262,15 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartBlood => return self.blood.start(ram, &mut self.pool, &mut self.tasks, args),
             op::AddBlood => self.blood.add(ram, args)?,
-            op::BloodAxis => crate::blood::Blood::axis(ram, a, b)?,
+            op::StartPoison => {
+                return self.blood.start_poison(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    args,
+                );
+            }
             op::AttachmentBlood => {
                 let frame: crate::effects::Frame = ram.read(a)?;
                 let start = frame.cursors(ram)?;

@@ -2,6 +2,8 @@
 #include "activity.h"
 #include "attachment.h"
 #include "bleed.h"
+#include "hya_effects.h"
+#include "gero.h"
 #include "bo_blood.h"
 #include "model_draw.h"
 #include "effects.h"
@@ -56,10 +58,6 @@ void addBloodMark(const Vec4 *point, const Vec4 *normal, float ground, short sur
     if (bloodEffectMode() == 1)
         request(HostAddBlood, (unsigned)point, (unsigned)normal, __builtin_bit_cast(unsigned, ground), surface);
 }
-void bloodWallAxis(Vec4 *out, const float *points) {
-    request(HostBloodAxis, (unsigned)points, (unsigned)out);
-}
-
 namespace {
 Task *cut(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags, bool streams) {
     unsigned input[] = {(unsigned)model, joint, (unsigned)direction, (unsigned)(unsigned short)flags, regionalEffectMode};
@@ -98,3 +96,19 @@ void blade(EquipmentAttachment *item, bool advance) {
 }
 void updateAttachmentBlood(EquipmentAttachment *item) { blade(item, true); }
 void drawAttachmentBlood(EquipmentAttachment *item) { blade(item, false); }
+
+namespace {
+Task *sceneSpray(const Vec4 *position, bool drops) {
+    unsigned args[] = {(unsigned)position, regionalEffectMode, (unsigned)eventCut};
+    return (Task *)request(HostStartCutsceneSpray, (unsigned)update, (unsigned)draw, (unsigned)args, drops);
+}
+}
+Task *createHyaBlood(const Vec4 *position) { return sceneSpray(position, false); }
+Task *createHyaDrops(const Vec4 *position) { return sceneSpray(position, true); }
+
+GeroSpray *createGeroSpray(ModelLighting *model) {
+    return (GeroSpray *)request(HostStartPoison, (unsigned)update, (unsigned)draw, (unsigned)model, 0);
+}
+void createOniMist(const Vec4 *position) {
+    request(HostStartPoison, (unsigned)update, (unsigned)draw, (unsigned)position, 1);
+}

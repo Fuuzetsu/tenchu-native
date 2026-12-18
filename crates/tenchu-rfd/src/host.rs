@@ -552,6 +552,15 @@ impl<S: ReadAt> Host<S> {
                     .bodies
                     .step_poison(ram, &mut self.actors, &self.blood, args);
             }
+            op::ActorFrame => {
+                return crate::actors::frame::play(
+                    ram,
+                    &mut self.rng,
+                    &self.files.impacts,
+                    &self.files.expressions,
+                    args,
+                );
+            }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
             op::EnemyLight..=op::StageLights | op::ResetLights..=op::EventLights => {
                 return self.illumination(ram, op, args);

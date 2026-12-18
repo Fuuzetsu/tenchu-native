@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 mod attack;
 mod bridge;
 mod effects;
+pub(crate) mod frame;
 mod strikes;
 mod tasks;
 

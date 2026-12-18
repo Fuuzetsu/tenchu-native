@@ -32,11 +32,11 @@ pub(super) fn allows_cut(model: u16) -> bool {
     !matches!(model, 43 | 44 | 54)
 }
 
-fn special(model: u16) -> bool {
+pub(crate) fn special(model: u16) -> bool {
     matches!(model, 43 | 54)
 }
 
-fn select(data: &Impacts, model: u16, index: u32) -> Result<i32> {
+pub(crate) fn select(data: &Impacts, model: u16, index: u32) -> Result<i32> {
     let group = if special(model) { 6 } else { 0 };
     data.sounds[group]
         .get(index as usize)

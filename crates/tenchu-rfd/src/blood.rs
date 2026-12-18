@@ -7,7 +7,7 @@ mod hya;
 mod imprints;
 pub(crate) use bridge::World;
 pub use imprints::{BloodPatch, Wound};
-mod impacts;
+pub(crate) mod impacts;
 mod poison;
 mod pools;
 use poison::Emission;

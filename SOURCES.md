@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness animation events (2026-12-18)
+
+The Rust actor event reader follows f01592ee `src/stage/actor_events.cpp`,
+`include/actor_events.h`, `stage.h` and `lighting.h`. It checks the sentinel
+on entry, runs both matching frames in table order, and keeps the event
+pointer independent of changes to the actor index. The remaining stage
+callbacks receive the original parameter address. A category in the
+9000–9200 range uses global playback even for random group zero.
+
+Compared 16 variations at each of 705 character updates with the
+recovered reader, including callbacks changing the index, frame and
+blending flag, guard transitions, model channels and the frame zero
+sentinel. Also checked the 370-update Bamboo Forest separation, poses
+and guard encounters against the preceding game implementation.
+
 ## Return from Darkness attack windows (2026-12-18)
 
 Translated f01592ee `src/stage/actor_attack.cpp` with the heading and

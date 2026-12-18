@@ -8,7 +8,9 @@ mod direction;
 mod evade;
 mod input;
 mod passage;
+mod standing;
 mod stride;
+use standing::Stance;
 pub(crate) mod update;
 
 use super::{actions, air, fall, flags, stealth::attempt::equipment, strikes, target};
@@ -90,7 +92,6 @@ const ALIGN: u32 = 10;
 const RECLING: u32 = 11;
 const TAKE: u32 = 12;
 const ENEMY_ITEM: u32 = 13;
-const STAND: u32 = 14;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -162,6 +163,19 @@ pub(crate) fn step<S>(
             player.reset()?;
             Ok(0)
         }
+        op::Standby => player.standby(resume, success),
+        op::DirectionalJump => Ok(player.directional_jump()?.into()),
+        op::PatrolInput => player.standing_input(Stance::Patrol, resume, success),
+        op::AlertInput => player.standing_input(Stance::Alert, resume, success),
+        op::EnemyWalk => player.standing_input(Stance::Walk, resume, success),
+        op::NpcEscape => player.standing_input(Stance::Flee, resume, success),
+        op::CivilianPatrol => player.standing_input(Stance::Civilian, resume, success),
+        op::CivilianEscape => player.standing_input(Stance::Escape, resume, success),
+        op::StopCivilian | op::BackCivilian => {
+            player.write(HELD, if service == op::StopCivilian { 0u32 } else { 2 })?;
+            Ok(0)
+        }
+        op::PatrolGesture..=op::CivilianRecovery => player.gesture(service, resume),
         op::PlayerIdle | op::VersusIdle => player.idle(service == op::VersusIdle, resume, success),
         op::PlayerMove | op::PlayerFree | op::PlayerLocked => {
             player.stride(service, resume, success)
@@ -329,6 +343,17 @@ impl Player<'_, '_> {
         self.change(FLAGS, 0x10000, 0)
     }
 
+    fn idle_shift(&mut self, next: i16) -> Result<()> {
+        let old = self.read::<i16>(FRAMES)?;
+        self.write(FRAMES, old.wrapping_add(1))?;
+        if old > 360 {
+            self.play(1, 8)?;
+            self.phase(next)?;
+            self.write(WORK + 16, 0u32)?;
+        }
+        Ok(())
+    }
+
     fn idle(&mut self, short: bool, resume: u32, success: bool) -> Result<u32> {
         if resume <= PLAY {
             let mut phase = self.read::<i16>(PHASE)?;
@@ -357,13 +382,7 @@ impl Player<'_, '_> {
                     if self.scene.camera == 1 || self.camera_flags()? & 2 != 0 {
                         self.write(FRAMES, 0i16)?;
                     } else {
-                        let old = self.read::<i16>(FRAMES)?;
-                        self.write(FRAMES, old.wrapping_add(1))?;
-                        if old > 360 {
-                            self.play(1, 8)?;
-                            self.phase(3)?;
-                            self.write(WORK + 16, 0u32)?;
-                        }
+                        self.idle_shift(3)?;
                     }
                 } else if phase == 3 {
                     if resume == 0 {

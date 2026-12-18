@@ -261,17 +261,24 @@ impl Player<'_, '_> {
                 return self.events(self.read(EVENTS)?);
             }
             1 => {
-                if resume == PLAY {
+                let input = if resume == PLAY {
                     let frame = self.read::<i32>(MODEL + 96)?;
                     if frame >= 10 {
                         self.change(FLAGS, 0x2000, 0)?;
                     }
                     if frame >= 23 {
                         self.change(FLAGS, 32, 0)?;
-                        return Ok(STAND);
+                        self.standing_input(Stance::Standing, 0, false)?
+                    } else {
+                        0
                     }
+                } else {
+                    self.standing_input(Stance::Standing, resume, success)?
+                };
+                if input > 1 {
+                    return Ok(input);
                 }
-                if !(resume == STAND && success) && self.has(FLAGS, ENDED)? {
+                if input == 0 && self.has(FLAGS, ENDED)? {
                     self.finish(self.read(LANDING)?)?;
                 }
             }

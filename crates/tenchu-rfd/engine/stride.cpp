@@ -24,6 +24,9 @@
 #include "stage_collision.h"
 #include "projection.h"
 #include "enemy_behavior.h"
+#include "guard_stance.h"
+#include "civilian.h"
+#include "stage_ripple.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6];
@@ -82,7 +85,15 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 11: success = tryWallCling(actor, 1, world.approach); break;
         case 12: success = tryGrabActor(actor); break;
         case 13: success = useEnemyItem(actor); break;
-        case 14: success = tryStandInput(actor); break;
+        case 14:
+        case 26: {
+            Vec4 foot;
+            jointPosition(&foot, &actor->lighting, resume == 14 ? 24 : 29);
+            createStageRipple(&foot);
+            break;
+        }
+        case 27: playActorVoice(actor, world.args[0]); break;
+        case 28: playActorSound(world.args[0], actor); break;
         case 15: success = checkStageZone(); break;
         case 16: changeCameraMode(0, 0, 0, &actor->lighting.position, world.approach, 0, 1); break;
         case 17: refreshPlayerCamera(id); break;
@@ -126,6 +137,25 @@ static_assert(__builtin_offsetof(Actor, inputHistory) == 1664);
 static_assert(sizeof(ActorInputHistory) == 80 && sizeof(DirectionHistory) == 256);
 
 void resetActionState(Actor *actor) { run(actor, HostResetAction); }
+static_assert(__builtin_offsetof(Actor, ripples) == 1744 && sizeof(IdleRipples) == 16);
+static_assert(__builtin_offsetof(ActorType, voices) == 12);
+void standByAction(Actor *actor) { run(actor, HostStandby); }
+int tryDirectionalJump(Actor *actor) { return run(actor, HostDirectionalJump); }
+int tryPatrolInput(Actor *actor) { return run(actor, HostPatrolInput); }
+int tryAlertInput(Actor *actor) { return run(actor, HostAlertInput); }
+int tryEnemyWalk(Actor *actor) { return run(actor, HostEnemyWalk); }
+int tryNpc00Patrol(Actor *actor) { return tryEnemyWalk(actor); }
+int tryNpc00Movement(Actor *actor) { return run(actor, HostNpcEscape); }
+int tryNpc00Escape(Actor *actor) { return tryNpc00Movement(actor); }
+int tryCivilianPatrol(Actor *actor) { return run(actor, HostCivilianPatrol); }
+int tryCivilianEscape(Actor *actor) { return run(actor, HostCivilianEscape); }
+int tryPatrolGesture(Actor *actor) { return run(actor, HostPatrolGesture); }
+int tryAlertGesture(Actor *actor) { return run(actor, HostAlertGesture); }
+int tryNpc00Alarm(Actor *actor) { return run(actor, HostCivilianAlarm); }
+int tryCivilianRecovery(Actor *actor) { return run(actor, HostCivilianRecovery); }
+void stopCivilian(Actor *actor) { run(actor, HostStopCivilian); }
+void backAwayCivilian(Actor *actor) { run(actor, HostBackCivilian); }
+
 void playerIdle(Actor *actor) { run(actor, HostPlayerIdle); }
 void versusIdle(Actor *actor) { run(actor, HostVersusIdle); }
 void movePlayerAction(Actor *actor) { run(actor, HostPlayerMove); }

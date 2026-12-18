@@ -6,12 +6,12 @@ const TIME: u32 = 1212;
 const RELATIVE: u32 = WORK + 12;
 
 impl Player<'_, '_> {
-    fn expression(&mut self, index: u32) -> Result<()> {
+    pub(super) fn channel(&mut self, slot: u32, index: u32, option: u32) -> Result<()> {
         channels::request(
             self.ram,
             self.expressions,
             op::PlayChannel,
-            [self.actor + MODEL, 1, index, 1],
+            [self.actor + MODEL, slot, index, option],
         )?;
         Ok(())
     }
@@ -26,7 +26,7 @@ impl Player<'_, '_> {
         let mut phase = self.read::<i16>(PHASE)?;
         if phase == 0 {
             actions::behavior(self.ram, self.actor, 6)?;
-            self.expression(3)?;
+            self.channel(1, 3, 1)?;
             self.write(CAMERA, 0u32)?;
             self.change(FLAGS, 0, 32)?;
             self.write(STATE, 0u32)?;
@@ -48,7 +48,7 @@ impl Player<'_, '_> {
         }
         if phase <= 2 && !self.has(HELD, B)? {
             self.rest(6)?;
-            self.expression(2)?;
+            self.channel(1, 2, 1)?;
             return Ok(0);
         }
         Ok(if self.has(HELD, LEFT)? { CLING } else { 0 })

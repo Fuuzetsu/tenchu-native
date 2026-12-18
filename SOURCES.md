@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness standing and patrol input (2026-12-19)
+
+Ported f01592ee `src/stage/standby.cpp`, `guard_input.cpp` and
+`civilian_input.cpp`. A standing turn can preempt the blend check,
+and the two feet roll separate ripple timers. Patrol and alert stances
+reverse the Black button's walk/run selection. The directional dodge
+now enters the same standing input path starting at frame 23.
+
 ## Return from Darkness item aim and revival charm (2026-12-19)
 
 Ported f01592ee `src/stage/item_aim.cpp` trajectory, heading, turn,

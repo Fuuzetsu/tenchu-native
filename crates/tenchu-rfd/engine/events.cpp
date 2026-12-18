@@ -159,3 +159,10 @@ int approachDoor(const Vec4 *point, const DoorZone *zone) {
 int insideDoorZone(const Vec4 *point, const DoorZone *zone) {
     return door(HostDoorInside, point, zone);
 }
+
+signed char stage29AreaAt(const Vec4 *point, signed char) {
+    return request(HostBonusRoom, 29, stageLayout, stageEventIndex, (unsigned)point);
+}
+signed char stage30AreaAt(const Vec4 *point, signed char) {
+    return request(HostBonusRoom, 30, stageLayout, stageEventIndex, (unsigned)point);
+}

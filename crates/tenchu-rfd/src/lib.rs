@@ -7,6 +7,7 @@ mod bodies;
 pub mod campaign;
 mod collision;
 mod events;
+pub use events::{EventRegion, EventState};
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;

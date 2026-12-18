@@ -111,6 +111,7 @@ pub(super) struct Edit {
 pub(super) struct Tools {
     tweaks: Tweaks,
     actors: Vec<Actor>,
+    pub event: crate::EventState,
     fixed: u64,
     pub edit: Option<Edit>,
     pub error: Option<String>,
@@ -126,7 +127,7 @@ impl Tools {
         &mut self,
         ram: &mut Memory<'_>,
         op: u32,
-        [address, b, c, _]: [u32; 4],
+        [address, b, c, d]: [u32; 4],
     ) -> Result<u32> {
         let t = self.tweaks;
         let options = [
@@ -147,6 +148,7 @@ impl Tools {
             op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
             op::Actors if b <= 128 && c as usize == size_of::<Actor>() => {
+                self.event = ram.read(d)?;
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
                 self.actors.extend(

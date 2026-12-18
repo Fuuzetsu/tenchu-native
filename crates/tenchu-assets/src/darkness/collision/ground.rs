@@ -121,10 +121,85 @@ impl Area {
         })
     }
 
+    fn layer(&self, y: f32) -> usize {
+        ((-y.min(0.0) / self.layer_height) as usize).min(self.layers - 1)
+    }
+
+    /// Enumerate the rectangular runs of selected rooms across the floors.
+    /// The first and last layers also cover heights outside the grid.
+    pub fn regions(&self, select: impl Fn(i8) -> bool) -> Vec<darkness::events::Bounds> {
+        (0..self.layers)
+            .flat_map(|layer| self.layer_regions(layer, &select))
+            .collect()
+    }
+
+    fn layer_regions(
+        &self,
+        layer: usize,
+        select: &impl Fn(i8) -> bool,
+    ) -> Vec<darkness::events::Bounds> {
+        use darkness::events::Bounds;
+        let top = if layer == 0 {
+            f32::INFINITY
+        } else {
+            -(layer as f32) * self.layer_height
+        };
+        let bottom = if layer + 1 == self.layers {
+            f32::NEG_INFINITY
+        } else {
+            -((layer + 1) as f32) * self.layer_height
+        };
+        let offset = self.offsets[layer];
+        let columns = (self.width / self.size) as usize;
+        let rows = (-self.min_z / self.size) as usize;
+        let mut result: Vec<Bounds> = Vec::new();
+        let mut previous = Vec::<(usize, usize, usize)>::new();
+        let mut current = Vec::new();
+        for (z, row) in self.data[offset..offset + columns * rows]
+            .chunks_exact(columns)
+            .enumerate()
+        {
+            let near = -self.origin[1] - z as f32 * self.size;
+            let far = near - self.size;
+            let mut x = 0;
+            let mut prior = previous.iter().peekable();
+            while x < columns {
+                let first = x;
+                if !select(row[x] as i8) {
+                    x += 1;
+                    continue;
+                }
+                x += 1;
+                while x < columns && select(row[x] as i8) {
+                    x += 1;
+                }
+                while prior.peek().is_some_and(|p| p.0 < first) {
+                    prior.next();
+                }
+                let index = if let Some(&&(_, _, index)) =
+                    prior.peek().filter(|p| p.0 == first && p.1 == x)
+                {
+                    result[index].low[2] = far;
+                    index
+                } else {
+                    result.push(Bounds {
+                        low: [self.origin[0] + first as f32 * self.size, bottom, far],
+                        high: [self.origin[0] + x as f32 * self.size, top, near],
+                    });
+                    result.len() - 1
+                };
+                current.push((first, x, index));
+            }
+            std::mem::swap(&mut previous, &mut current);
+            current.clear();
+        }
+        result
+    }
+
     /// The raw area query uses -1 for a missing cell. Gameplay also
     /// has a second query which maps this sentinel to area zero.
     pub fn raw(&self, [x, y, z]: [f32; 3]) -> i8 {
-        let layer = ((-y.min(0.0) / self.layer_height) as usize).min(self.layers - 1);
+        let layer = self.layer(y);
         let x = x - self.origin[0];
         let z = z + self.origin[1];
         if x < 0.0 || x > self.width || z > 0.0 || z < self.min_z {
@@ -199,6 +274,10 @@ mod tests {
         assert_eq!(area.lookup([9.0, 0.0, -120.0]), 0);
         // Source bounds are inclusive: the last column advances to the next row.
         assert_eq!(area.lookup([310.0, 0.0, -20.0]), 3);
+        let runs = area.regions(|v| matches!(v, 6 | 9));
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].low, [10., f32::NEG_INFINITY, -220.]);
+        assert_eq!(runs[0].high, [110., -100., -20.]);
         data[36..40].copy_from_slice(&55_u32.to_le_bytes());
         assert!(Area::parse(data).is_err());
     }

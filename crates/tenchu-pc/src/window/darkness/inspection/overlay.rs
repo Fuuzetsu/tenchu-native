@@ -1,3 +1,4 @@
+mod events;
 use super::*;
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, vec2};
 
@@ -115,7 +116,14 @@ fn sight(a: &tenchu_rfd::Actor, state: &tenchu_rfd::State, stance: u8) -> (f32, 
 impl Session {
     pub(in crate::window::darkness) fn inspection_overlay(&self, ctx: &egui::Context) {
         let d = &self.debug;
-        if !(d.inspect_actor || d.labels || d.hitboxes || d.sight || d.patrols || d.show_trail) {
+        if !(d.inspect_actor
+            || d.labels
+            || d.hitboxes
+            || d.sight
+            || d.patrols
+            || d.events
+            || d.show_trail)
+        {
             return;
         }
         let Some(view) = self.game.frame().primary_view() else {
@@ -136,6 +144,9 @@ impl Session {
             rect,
             matrix: self.camera_matrix().unwrap_or_else(|| view.matrix()),
         };
+        if d.events {
+            overlay.events(&self.game);
+        }
         let mut last = None;
         for &p in &self.inspection.trail {
             if let Some(from) = last

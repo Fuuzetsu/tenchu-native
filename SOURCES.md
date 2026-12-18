@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness scene regions (2026-12-18)
+
+`tenchu-rfd/src/events/bonus.rs` follows `stage29AreaAt` and
+`stage30AreaAt` in f01592ee `src/stage/bonus_areas.cpp`. Compared
+65,536 positions on each map with the recovered selector, including
+overlapping openings, exact boundaries, layout and scene gates.
+The F1 inspector uses these regions and the scene selector's own
+conditions, intersecting room runs from the live area files with door
+and height limits. Map selection follows `early_areas.cpp`,
+`stage3_areas.cpp`, `garden_areas.cpp` and `stage7_areas.cpp`.
+The overlay shows spatial conditions. A scene may also depend on a
+signal, a facing direction, or a player action.
+
 ## Return from Darkness mission scene selection (2026-12-18)
 
 `tenchu-rfd/src/events` follows f01592ee

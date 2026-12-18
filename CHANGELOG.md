@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Overlays → Event regions** shows the current scene,
+  room, flags and pending delays. Gold outlines mark locations for the
+  current scene and blue outlines mark other scenes on the loaded map.
+  Photo mode hides the guides.
+
 - RFD's F1 collision tools show nearby ground, steep edges and object
   surfaces. Overlay the scene, see through walls with X-ray or isolate
   collision geometry. Photo mode hides these guides.

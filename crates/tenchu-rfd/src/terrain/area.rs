@@ -177,6 +177,13 @@ impl Activity {
 }
 
 impl Terrain {
+    pub(crate) fn room_map(
+        &self,
+        slot: usize,
+    ) -> Option<&tenchu_assets::darkness::collision::Area> {
+        self.areas.get(slot).and_then(Option::as_ref)
+    }
+
     pub(super) fn area(&self, point: [f32; 3], slot: usize) -> i8 {
         self.areas
             .get(slot)

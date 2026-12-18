@@ -8,6 +8,9 @@
 #include "enemy_data.h"
 #include "stage_resources.h"
 #include "save.h"
+#include "mission_event.h"
+#include "stage_transition.h"
+#include "stage_callbacks.h"
 
 bool missionLoaded();
 
@@ -100,9 +103,19 @@ bool missionLoaded() {
 }
 
 void inspectActors() {
+    struct {
+        unsigned short layout, state, flags, requests;
+        short delay, frame;
+        signed char index, count, area, layer;
+    } event = {};
     ActorInfo records[128];
     int n = 0;
     if (missionLoaded()) {
+        event = {stageLayout, eventState, stageEventFlags, eventRequests,
+                 eventDelay, eventFrame, stageEventIndex, stageEventCount, currentArea, 0};
+        if (currentStage == 5) event.layer = stage5AreaLayer;
+        if (playerActors[0] && (currentStage == 2 || currentStage == 7))
+            event.layer = playerActors[0]->areaLayer;
         for (int i = 0; i < stageActors.count && i < 128; ++i) {
             auto *a = enemy(i);
             if (!a) continue;
@@ -117,7 +130,7 @@ void inspectActors() {
                 home.x, home.y, home.z, route.x, route.y, route.z};
         }
     }
-    request(HostActors, (unsigned)records, n, sizeof(ActorInfo));
+    request(HostActors, (unsigned)records, n, sizeof(ActorInfo), (unsigned)&event);
 }
 
 struct Edit {

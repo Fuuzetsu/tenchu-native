@@ -5,9 +5,12 @@ use tenchu_assets::{
     darkness::events::{Events, Triggers},
 };
 
+mod bonus;
 mod bridge;
 mod door;
+mod inspection;
 mod loader;
+pub use inspection::{EventRegion, EventState};
 mod triggers;
 
 pub(crate) use loader::Director;

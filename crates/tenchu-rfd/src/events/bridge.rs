@@ -94,6 +94,9 @@ impl Director {
                 ram.write(c, bytes_of(&requests))?;
                 Ok(action as u32)
             }
+            op::BonusRoom => {
+                Ok(super::bonus::area(a as u16, b as u16, c as i8, ram.read(d)?) as u32)
+            }
             op::EventGate => Ok(u32::from(triggers::gate(a as u16, b as i32))),
             op::DoorApproach | op::DoorInside => {
                 let [axis, max_x, min_z, min_x, max_z, margin] = ram.read::<[u32; 6]>(a)?;

@@ -140,6 +140,13 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
 
 # Static geometry and the search tree are read in Rust before addresses
 # are relocated. The prop tasks still refer to their original group headers.
+bonus = Path("src/stage/bonus_areas.cpp").read_text()
+instrument("stage/bonus_areas", (
+    bonus[bonus.index("// Stage 29 checks"):bonus.index("void selectStage29View")],
+    """signed char stage29AreaAt(const Vec4 *, signed char);
+signed char stage30AreaAt(const Vec4 *, signed char);
+
+"""))
 instrument("stage/garden_areas",
     ("extern unsigned stage5AreaMasks[18];", "unsigned nativeGardenMask(int);"),
     ("stage5AreaMasks[stage5Room]", "nativeGardenMask(stage5Room)"))

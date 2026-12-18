@@ -139,7 +139,7 @@ pub(super) fn change(
     match item {
         Actor | Target(_) | SnapFloor | InspectActor | FreeCamera | FlightSpeed | Fov
         | FollowActor | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
-        | SightStance | Patrols | Trail => {
+        | SightStance | Patrols | Events | Trail => {
             return match delta {
                 Some(step) => debug.change_tool(game, item, step),
                 None => debug.reset_tool(game, item),
@@ -405,6 +405,12 @@ mod tests {
             let mut menu = Menu::default();
             catalog(&game, &mut menu);
             let view = game.frame().primary_view().ok_or("No gameplay view")?;
+            assert_eq!(Runtime::Darkness.unavailable(Item::Events), None);
+            assert!(change(&mut game, &mut d, &menu, Item::Events, Some(1))?);
+            assert!(d.events);
+            assert!(change(&mut game, &mut d, &menu, Item::Events, None)?);
+            assert!(!d.events);
+            assert_eq!(game.state().total, initial.total);
             let width = if split { 320 } else { 640 };
             assert_eq!(view.viewport, [0, 0, width, 480]);
             for item in [

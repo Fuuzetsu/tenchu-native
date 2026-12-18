@@ -885,6 +885,38 @@ fn quick_mission() -> Result<()> {
             difficulty,
         })?;
         assert!(!game.actors().is_empty());
+        let event = game.event_state().ok_or("No active event manager")?;
+        assert!(game.event_regions().iter().any(|r| r.index == event.index));
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn regions_on_other_floors() -> Result<()> {
+    use campaign::{Hero, Mission};
+    let game = direct_mission(Mission {
+        hero: Hero::Rikimaru,
+        stage: 6,
+        ..Default::default()
+    })?;
+    let regions = game.event_regions();
+    let at_door = |height| {
+        regions
+            .iter()
+            .any(|r| r.index == 0 && r.bounds.contains([2200., height, -1000.]))
+    };
+    assert!(at_door(-4598.));
+    assert!(!at_door(-4597.99));
+    let game = direct_mission(Mission {
+        hero: Hero::Tesshu,
+        stage: 3,
+        ..Default::default()
+    })?;
+    assert!(
+        game.event_regions()
+            .iter()
+            .any(|r| r.index == 0 && r.bounds.contains([15700., -500., -5075.]))
+    );
     Ok(())
 }

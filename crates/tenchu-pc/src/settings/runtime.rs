@@ -15,6 +15,9 @@ impl Runtime {
                     "Show horizontal sight cones using guard range, target stance, light and alert multipliers. Walls and vertical angles still affect actual detection."
                 }
                 Item::Patrols => "Show guards' current route destinations and home points.",
+                Item::Events => {
+                    "Show scene regions on the current map, with the current scene in gold and other scenes in blue. Signals, height, stance and facing can also affect activation. Room zero and scenes without a location have no outline."
+                }
                 Item::Collision => {
                     "Show nearby ground in teal and steep edges in orange. Object floors are blue, walls are gold and ceilings are purple. Each player sees their current floor."
                 }
@@ -220,7 +223,7 @@ impl Runtime {
                 | SaveCamera | RestoreCamera | FollowDistance | RecenterOrbit
                 | MouseSensitivity | StickSensitivity | StickDeadzone | InvertCameraY
                 | CameraPosition | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
-                | SightStance | Patrols | Trail => None,
+                | SightStance | Patrols | Events | Trail => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

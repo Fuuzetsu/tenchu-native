@@ -232,9 +232,10 @@ mod tests {
         let mut player = Player {
             ram: &mut ram,
             actor,
-            pending: 3000,
+            world: 3000,
             custom_gait: None,
             rig: &Rig::default(),
+            backward: &Default::default(),
             bodies: &Contacts::default(),
             expressions: &Expressions::default(),
             scene: Scene::zeroed(),

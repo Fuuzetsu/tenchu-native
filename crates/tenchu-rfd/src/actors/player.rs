@@ -1,5 +1,7 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+mod crouch;
+mod direction;
 mod evade;
 mod input;
 mod stride;
@@ -12,9 +14,12 @@ use crate::{
     model::{Rig, channels, motion},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{Result, darkness::expressions::Expressions};
+use tenchu_assets::{
+    Result,
+    darkness::{expressions::Expressions, motions::BackwardTurn},
+};
 
-pub(crate) const SCRIPTS: [(u32, usize); 8] = [
+pub(crate) const SCRIPTS: [(u32, usize); 12] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -23,6 +28,10 @@ pub(crate) const SCRIPTS: [(u32, usize); 8] = [
     (0x4cf320, 9),
     (0x4cd4e4, 5),
     (0x4cd460, 6),
+    (0x4cd828, 5),
+    (0x4cd864, 5),
+    (0x4cd7ec, 5),
+    (0x4ceff8, 7),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -62,6 +71,12 @@ const ATTACK: u32 = 5;
 const CLING: u32 = 6;
 const ITEM: u32 = 7;
 const STEALTH: u32 = 8;
+const DRAG: u32 = 9;
+const ALIGN: u32 = 10;
+const RECLING: u32 = 11;
+const TAKE: u32 = 12;
+const ENEMY_ITEM: u32 = 13;
+const STAND: u32 = 14;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -77,26 +92,30 @@ struct Scene {
     skills: u32,
     binding: u32,
     camera: i32,
-    scripts: [u32; 8],
+    scripts: [u32; SCRIPTS.len()],
     pending: u32,
+    projection: u32,
+    approach: f32,
+    aligned: u32,
+    held: [u32; 3],
 }
 
 struct Player<'a, 'm> {
     ram: &'a mut Memory<'m>,
     rig: &'a Rig,
+    backward: &'a [BackwardTurn; 2],
     bodies: &'a Contacts,
     expressions: &'a Expressions,
     scene: Scene,
-    pending: u32,
+    world: u32,
     actor: u32,
     custom_gait: Option<i16>,
 }
 
-pub(crate) fn step(
+pub(crate) fn step<S>(
     ram: &mut Memory<'_>,
-    rig: &Rig,
+    files: &crate::files::Files<S>,
     bodies: &Contacts,
-    expressions: &Expressions,
     custom_gait: Option<i16>,
     service: u32,
     [actor, address, resume, success]: [u32; 4],
@@ -104,13 +123,14 @@ pub(crate) fn step(
     let scene = ram.read(address)?;
     let mut player = Player {
         ram,
-        rig,
+        rig: &files.rig,
         bodies,
-        expressions,
+        expressions: &files.expressions,
+        backward: &files.backward,
         scene,
         actor,
         custom_gait,
-        pending: address + std::mem::offset_of!(Scene, pending) as u32,
+        world: address,
     };
     let success = success != 0;
     match service {
@@ -127,6 +147,18 @@ pub(crate) fn step(
         op::PlayerDash => player.dash(resume, success),
         op::FlightInput | op::FlightLock => {
             player.moving_input(service == op::FlightLock, true, resume, success)
+        }
+        op::CrouchWalk | op::CrouchIdle | op::CrouchGuard => player.sneak(service, resume, success),
+        op::CrouchForward..=op::CrouchRight => player.low_direction(service, resume, success),
+        op::CrouchFlip => player.flip(resume),
+        op::StepForward..=op::StepLeft => player.step_direction(service, resume, success),
+        op::DirectionalInput => player.directional_input(false, resume, success),
+        op::DirectionalRun => player.run(resume, success),
+        op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
+        op::WalkBack => player.retreat(resume, success),
+        op::HeldStep => {
+            player.held_direction(scene.held)?;
+            Ok(0)
         }
         _ => unreachable!(),
     }
@@ -177,7 +209,10 @@ impl Player<'_, '_> {
     }
 
     fn events(&mut self, script: u32) -> Result<u32> {
-        self.ram.write(self.pending, bytes_of(&script))?;
+        self.ram.write(
+            self.world + std::mem::offset_of!(Scene, pending) as u32,
+            bytes_of(&script),
+        )?;
         Ok(PLAY)
     }
 

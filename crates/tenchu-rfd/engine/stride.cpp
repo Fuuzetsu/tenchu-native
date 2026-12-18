@@ -11,19 +11,25 @@
 #include "player_motion.h"
 #include "revival.h"
 #include "screen.h"
+#include "wall_cling.h"
+#include "projection.h"
+#include "enemy_behavior.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6];
 static ActorFrameEvent dashRun[5], dashStop[9], rikimaruRun[5];
+ActorFrameEvent sneakTurnEvents[5];
+static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
-    dashRun, dashStop, rikimaruRun, idleShiftEvents
+    dashRun, dashStop, rikimaruRun, idleShiftEvents,
+    sneakForward, sneakBack, sneakTurnEvents, crouchFlipTrack
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts);
 }
 
-static int run(Actor *actor, Service service) {
+static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask = 0, unsigned blend = 0) {
     unsigned id = actor->playerIndex;
     struct {
         ModelResource *resources;
@@ -33,13 +39,17 @@ static int run(Actor *actor, Service service) {
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[8], *pending;
+        ActorFrameEvent *events[12], *pending;
+        ApiMatrix *basis;
+        float approach;
+        unsigned aligned, held[3];
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
-            id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr};
+            id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
+            &projection, 0, 0, {clip, mask, blend}};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 84);
+    static_assert(sizeof(world) == 124);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -53,6 +63,12 @@ static int run(Actor *actor, Service service) {
         case 6: success = tryWallCling(actor, 0, actor->lighting.rotation.y); break;
         case 7: success = useActorItem(actor); break;
         case 8: success = tryAirStealthAttack(actor) != nullptr; break;
+        case 9: success = tryDragBody(actor, 0); break;
+        case 10: world.aligned = checkStageAlignment(actor); break;
+        case 11: success = tryWallCling(actor, 1, world.approach); break;
+        case 12: success = tryGrabActor(actor); break;
+        case 13: success = useEnemyItem(actor); break;
+        case 14: success = tryStandInput(actor); break;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -71,6 +87,30 @@ int tryModel43Input(Actor *actor, int locked) {
     return run(actor, locked ? HostFlightLock : HostFlightInput);
 }
 
+void crouchWalk(Actor *actor) { run(actor, HostCrouchWalk); }
+void crouchIdle(Actor *actor) { run(actor, HostCrouchIdle); }
+void enemyCrouchIdle(Actor *actor) { run(actor, HostCrouchGuard); }
+void crouchForward(Actor *actor) { run(actor, HostCrouchForward); }
+void crouchBack(Actor *actor) { run(actor, HostCrouchBack); }
+void crouchLeft(Actor *actor) { run(actor, HostCrouchLeft); }
+void crouchRight(Actor *actor) { run(actor, HostCrouchRight); }
+void crouchFlip(Actor *actor) { run(actor, HostCrouchFlip); }
+void directionalStepForward(Actor *actor) { run(actor, HostStepForward); }
+void directionalStepBack(Actor *actor) { run(actor, HostStepBack); }
+void directionalStepRight(Actor *actor) { run(actor, HostStepRight); }
+void directionalStepLeft(Actor *actor) { run(actor, HostStepLeft); }
+void directionalRun(Actor *actor) { run(actor, HostDirectionalRun); }
+void turnBackward(Actor *actor) { run(actor, HostTurnBack); }
+void turnCrouchingBack(Actor *actor) { run(actor, HostTurnLow); }
+void walkBackward(Actor *actor) { run(actor, HostWalkBack); }
+int tryStrideInput(Actor *actor) { return run(actor, HostDirectionalInput); }
+void stepHeldDirection(Actor *actor, int clip, unsigned button, int blend) {
+    run(actor, HostHeldStep, clip, button, blend);
+}
+
+static_assert(__builtin_offsetof(Actor, wall.flipFrame) == 1748);
+static_assert(__builtin_offsetof(Actor, wall.reverseViewFrame) == 1774);
+static_assert(__builtin_offsetof(Actor, backward.turn) == 1752);
 static_assert(__builtin_offsetof(Actor, stride) == 1744 && sizeof(PlayerStride) == 28);
 static_assert(__builtin_offsetof(Actor, stride.aligned) == 1768);
 static_assert(__builtin_offsetof(Actor, dodge.relative) == 1756);

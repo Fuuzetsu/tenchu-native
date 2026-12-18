@@ -30,6 +30,32 @@ pub fn jump_profiles(exe: &[u8]) -> Result<[[[f32; 4]; 6]; 2]> {
     Ok(tables)
 }
 
+/// Standing and crouched backward turns. The two addresses are also
+/// part of actor state, overlaid by the wall alignment fields.
+#[derive(Default)]
+pub struct BackwardTurn {
+    pub animations: u32,
+    pub actions: u32,
+    pub clips: [u32; 4],
+    pub exits: [u32; 4],
+}
+
+impl BackwardTurn {
+    pub fn read(exe: &[u8]) -> Result<[Self; 2]> {
+        let mut turns = [Self::default(), Self::default()];
+        for (turn, base) in turns.iter_mut().zip([0x4748e0, 0x474900]) {
+            turn.actions = base;
+            turn.animations = base + 16;
+            let at = data_offset(base)?;
+            for i in 0..4 {
+                turn.exits[i] = u32_le(exe, at + 4 * i)?;
+                turn.clips[i] = u32_le(exe, at + 16 + 4 * i)?;
+            }
+        }
+        Ok(turns)
+    }
+}
+
 /// Rest translations used to fit clips from another character.
 #[derive(Default)]
 pub struct Proportions {

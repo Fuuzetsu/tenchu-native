@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness crouching and directional actions (2026-12-19)
+
+Ported f01592ee `src/stage/crouch.cpp`, `directional_dodge.cpp`,
+`directional_input.cpp`, `backward.cpp` and the crouch use of
+`wantsAnimalCall` in `wall_views.cpp`. The flip and turn reuse the
+Rust forward offset code from `motion_offset.cpp`. Verified the four
+crouch tracks (22 events) and both pairs of turn tables (16 entries)
+using `config/symbols.txt` and the user's executable. Actor scratch
+space overlays the turn table addresses with wall alignment fields.
+Rust stores the Xbox addresses there and selects the data by stance.
+
+Compared 112 setups across both tick rates. Four guard runs differed
+in the low half of a relocated address. Recording the Xbox addresses
+for those tables in the reference gave matching fields and frame
+hashes across all 14,336 ticks. Guards can resume AI immediately.
+The 96 movement cases, five encounters, 14 stage traces and 61,981
+frame packet comparisons also matched.
+
 ## Return from Darkness optional walking (2026-12-19)
 
 Used the existing F1 walking controls with the Xbox input quantization

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness lethal hits and death event playback (2026-12-19)
+
+Ported f01592ee `src/stage/lethal_hit.cpp` and read the four command
+tracks from the disc using `config/symbols.txt`. The frame reader accepts
+the exact transition from footstep 253 to effect 235 in defeat48Events
+at 0x4a3a7c. The effect stays pending in normal forward playback, as in
+`src/stage/actor_events.cpp`. Enemy counters share the signed wraparound
+of the fall path.
+
 ## Return from Darkness wall impacts and tumbling (2026-12-19)
 
 Ported f01592ee `src/stage/wall_impact.cpp`. Tumble and impact commands

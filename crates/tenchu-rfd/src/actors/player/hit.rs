@@ -1,6 +1,7 @@
 //! Impact setup, airborne reactions, landing and recovery.
 mod barrier;
 mod flinch;
+mod lethal;
 mod prone;
 mod reaction;
 pub(super) use reaction::{Reaction, in_reaction};

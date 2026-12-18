@@ -358,6 +358,24 @@ mod tests {
     }
 
     #[test]
+    fn defeat_effect_behind_the_footstep_stays_pending_in_forward_play() -> Result<()> {
+        let mut ram = Memory(&mut [0; 3000]);
+        let mut rng = Random(1);
+        script(&mut ram, &[(253, FOOTSTEP, 7, 0), (235, EFFECT, 4, 1)])?;
+        ram.write(FRAME, bytes_of(&235i32))?;
+        assert_eq!(next(&mut ram, &mut rng)?, 1);
+        ram.write(FRAME, bytes_of(&254i32))?;
+        assert_eq!(next(&mut ram, &mut rng)?, u32::from(FOOTSTEP) + 1);
+        assert_eq!(next(&mut ram, &mut rng)?, 1);
+        assert_eq!(ram.read::<i16>(ACTOR + INDEX)?, 1);
+        ram.write(OUT, bytes_of(&Call::zeroed()))?;
+        ram.write(FRAME, bytes_of(&256i32))?;
+        assert_eq!(next(&mut ram, &mut rng)?, 1);
+        assert_eq!(ram.read::<i16>(ACTOR + INDEX)?, 1);
+        Ok(())
+    }
+
+    #[test]
     fn callback_can_replace_the_index_and_move_to_the_next_frame() -> Result<()> {
         let mut ram = Memory(&mut [0; 3000]);
         script(

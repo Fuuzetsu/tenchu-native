@@ -609,6 +609,7 @@ excluded = {
     "stage/barrier_hit.cpp",
     "stage/arrow_fire_hit.cpp",
     "stage/wall_impact.cpp",
+    "stage/lethal_hit.cpp",
     "stage/hit_animation.cpp",
     "stage/defeat_drops.cpp",
     "stage/get_up_events.cpp",

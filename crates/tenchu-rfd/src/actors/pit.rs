@@ -105,6 +105,14 @@ fn begin(ram: &mut Memory<'_>, a: u32) -> Result<Option<u32>> {
     Ok(Some(1))
 }
 
+pub(super) fn count_defeat(ram: &mut Memory<'_>, counts: u32) -> Result<()> {
+    let [active, defeated] = ram.read::<[i16; 2]>(counts)?;
+    ram.write(
+        counts,
+        bytes_of(&[active.wrapping_sub(1), defeated.wrapping_add(1)]),
+    )
+}
+
 impl Scene {
     fn defeat(&self, ram: &mut Memory<'_>, a: u32) -> Result<bool> {
         let health = ram.read::<f32>(a + 72)?;
@@ -127,11 +135,7 @@ impl Scene {
         ram.write(a + 800, bytes_of(&0x8200u32))?;
         if player > 1 {
             if ram.read::<u16>(a + 1408)? & 4 == 0 {
-                let [active, defeated] = ram.read::<[i16; 2]>(self.counts)?;
-                ram.write(
-                    self.counts,
-                    bytes_of(&[active.wrapping_sub(1), defeated.wrapping_add(1)]),
-                )?;
+                count_defeat(ram, self.counts)?;
             }
             if ram.read::<u16>(a + 376)? == 44 {
                 ram.write(a + 84, &[0; 4])?;

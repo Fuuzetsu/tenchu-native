@@ -37,6 +37,8 @@
 #include "equipment.h"
 #include "arrow_fire.h"
 #include "timed_flash.h"
+#include "vanish.h"
+#include "defeat.h"
 #include "replay_effects.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
@@ -51,6 +53,7 @@ ActorFrameEvent sneakTurnEvents[5];
 static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
 ActorFrameEvent wallStepA[5], wallStepB[5], rikimaruHide[4], ayameHide[4], rikimaruReveal[2], ayameReveal[2];
 ActorFrameEvent proneHitEvents[2], tumbleEvents[10], wallImpactEvents[4];
+ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatType67Events[5];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -59,7 +62,8 @@ static ActorFrameEvent *scripts[] = {
     getUpDefault, getUpClip54, getUpClip37, getUpClip38,
     rikimaruRoll, rikimaruReverseRoll, rikimaruUkemi,
     ayameRoll, ayameReverseRoll, ayameUkemi,
-    tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents
+    tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
+    defeat47Events, defeat48Events, defeat49Events, defeatType67Events
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -82,7 +86,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[35], *pending;
+        ActorFrameEvent *events[39], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -99,7 +103,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 280);
+    static_assert(sizeof(world) == 296);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -160,6 +164,18 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 51: startTimedFlash(1, 1); return 0;
         case 52: shakeCamera(-1, 1, 0, &actor->lighting.position); break;
         case 53: createWireEffect(&world.wire, &actor->contactNormal, &actor->lighting); return 0;
+        case 55: playHitEffects(actor, actor->impact.source, 1); break;
+        case 56:
+            updateAttackerEffect(actor, actor->impact.source);
+            vibrateAttacker(actor->impact.source);
+            break;
+        case 57: displayActorHealth(actor, actor->lastAttacker, 0, actorEffect(actor) ? 1 : 0); break;
+        case 58:
+            displayActorHealth(actor, nullptr, 0, actorEffect(actor) ? 1 : 0);
+            dropAttachedBait(&actor->lighting);
+            createDeathAura(&actor->lighting);
+            break;
+        case 59: stepDefeat(actor); return 0;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -178,6 +194,9 @@ void playSimpleFlinch(Actor *actor) { run(actor, HostFlinchClip, 1); }
 void playFlinch(Actor *actor) { run(actor, HostFlinchClip); }
 void flinchAction(Actor *actor) { run(actor, HostFlinch); }
 static_assert(__builtin_offsetof(WorldItem, areaEffect.remaining) == 196);
+void lethalHitAction(Actor *actor) {
+    run(actor, HostLethalHit, (unsigned)playerStatus, (unsigned)&stageActors.activeEnemies, gameFlags & SplitScreen);
+}
 void wallImpactAction(Actor *actor) { run(actor, HostWallImpact); }
 void beginWallImpact(Actor *actor) { run(actor, HostBeginWallImpact); }
 void moveToWallImpact(Actor *actor) { run(actor, HostMoveWallImpact); }

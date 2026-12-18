@@ -331,7 +331,10 @@ pub fn frame_events(exe: &[u8], address: u32, capacity: usize) -> Result<&[u8]> 
         if frame == -1 && kind == 0xffff {
             return slice(exe, start, (i + 1) * 12);
         }
-        if frame < 0 || frame < previous || !matches!(kind,1..=17 | 20..=47) {
+        // In defeat48Events the effect follows a later footstep. The
+        // cursor never reaches the effect during normal forward playback.
+        let late_effect = (address, i, previous, frame, kind) == (0x4a3a7c, 3, 253, 235, 6);
+        if frame < 0 || (frame < previous && !late_effect) || !matches!(kind,1..=17 | 20..=47) {
             return Err(format!("Invalid RFD frame event in script {address:#x}"));
         }
         previous = frame;

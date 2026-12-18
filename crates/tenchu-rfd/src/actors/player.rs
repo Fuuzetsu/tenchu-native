@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 35] = [
+pub(crate) const SCRIPTS: [(u32, usize); 39] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -68,6 +68,10 @@ pub(crate) const SCRIPTS: [(u32, usize); 35] = [
     (0x4a3fd0, 2),
     (0x4cf1a0, 10),
     (0x4cf218, 4),
+    (0x4a3a40, 5),
+    (0x4a3a7c, 5),
+    (0x4a3ab8, 5),
+    (0x49105c, 5),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -229,6 +233,7 @@ pub(crate) fn step<S>(
             player.move_wall_impact()?;
             Ok(0)
         }
+        op::LethalHit => player.lethal_hit(resume),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)

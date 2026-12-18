@@ -21,7 +21,7 @@ impl Player<'_, '_> {
         Ok(())
     }
 
-    fn mark_death_voice(&mut self) -> Result<()> {
+    pub(super) fn mark_death_voice(&mut self) -> Result<()> {
         self.write(CHANGE, self.read::<u16>(CHANGE)? | 64)
     }
 
@@ -54,6 +54,10 @@ impl Player<'_, '_> {
         if player {
             return Ok(DEATH_VOICE);
         }
+        self.death_voice()
+    }
+
+    pub(super) fn death_voice(&mut self) -> Result<u32> {
         if self.read::<u16>(CHANGE)? & 64 == 0 {
             let target = self.read::<u32>(TARGET)?;
             if !(9000..=9200).contains(&self.read::<i16>(132)?)

@@ -8,7 +8,6 @@ use crate::{
     model,
 };
 use glam::Vec3;
-use tenchu_assets::darkness::collision::StageData;
 
 mod grip;
 mod vertical;
@@ -17,30 +16,6 @@ const LANDING: u32 = 680;
 const CONTACT: u32 = 1424;
 const FACE_FLAG: u32 = 0x20000000;
 const LANDED: u32 = 0x20000;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Check {
-    index: u32,
-    spacing: f32,
-    pal: u32,
-    idle: u32,
-    skills: u32,
-    alert: u32,
-    bank: [u32; 2],
-    bounds: u32,
-}
-
-struct Ground<'a, 'm> {
-    ram: &'a mut Memory<'m>,
-    stage: &'a mut Stage,
-    terrain: &'a mut Terrain,
-    data: &'a StageData,
-    rig: &'a model::Rig,
-    number: u32,
-    actor: u32,
-    check: Check,
-}
 
 impl Ground<'_, '_> {
     fn remember_face(&mut self, face: u32) -> Result<()> {
@@ -80,7 +55,7 @@ impl Ground<'_, '_> {
             .actor_contact(Vec3::from_slice(&p), self.check.spacing))
     }
 
-    fn surface(&mut self, material: u8) -> Result<()> {
+    pub(super) fn surface(&mut self, material: u8) -> Result<()> {
         let surface = material & 7;
         let view = surface_view(self.data.material(surface));
         self.ram.write(self.actor + 912, &[surface])?;
@@ -266,6 +241,10 @@ pub(crate) fn step(
         check,
     };
     match op {
+        op::GrabLedge => {
+            let delta = Vec3::from_array(ground.ram.read(reach)?);
+            return Ok(ground.try_grab(delta)?.into());
+        }
         op::VerticalMotion => return ground.vertical(reach),
         op::CeilingDrop => ground.drop_from_ceiling()?,
         op::ClimbClear => return Ok(ground.can_climb()?.into()),

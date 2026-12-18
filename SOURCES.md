@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness ledge selection (2026-12-19)
+
+Ported f01592ee `src/stage/ledge.cpp` (tryGrabLedge), `ledge_faces.cpp`,
+`ledge_clearance.cpp`, `ledge_terrain.cpp`, `ledge_axis.cpp` and
+`ledge_axis.inl`. The face list can supply an alternate after a blocked
+direct hit. Triangle approach uses ordered bounds tests and interpolated
+heights. Terrain uses signed component order and retains the first
+scan's final position. Both paths check clearance from joint 10. The
+successful wall path clears its own wall flag before entering action 26.
+
 ## Return from Darkness ledge traversal (2026-12-19)
 
 Ported f01592ee `src/stage/ledge_move.cpp` and the height offset in

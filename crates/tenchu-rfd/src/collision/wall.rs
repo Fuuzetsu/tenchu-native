@@ -27,7 +27,7 @@ impl WallHit {
 }
 
 impl Stage {
-    fn sweep(
+    pub(super) fn sweep(
         &mut self,
         origin: Vec3,
         delta: Vec3,

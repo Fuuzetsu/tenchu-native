@@ -8,6 +8,8 @@ mod archive;
 mod bridge;
 mod camera;
 mod floor;
+mod ledge;
+pub(crate) use ledge::{LedgeContact, LedgeFace};
 pub(crate) mod path;
 mod radius;
 mod surface;

@@ -189,6 +189,8 @@ static unsigned vertical(Service operation, Actor *actor, Vec4 *reach = nullptr)
     return request(operation, (unsigned)actor, (unsigned)&check, currentStage, (unsigned)reach);
 }
 
+void copyXYZ(Vec4 *out, const Vec4 *in) { memcpy(out, in, 3 * sizeof(float)); }
+int tryGrabLedge(Actor *actor, Vec4 *offset) { return vertical(HostGrabLedge, actor, offset); }
 int canClimbLedge(Actor *actor) { return vertical(HostClimbClear, actor); }
 void checkVerticalMotion(Actor *actor) {
     Vec4 reach;

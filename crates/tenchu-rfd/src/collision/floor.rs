@@ -142,6 +142,17 @@ impl Stage {
         mask: u32,
         strict: bool,
     ) -> Option<FloorHit> {
+        self.surface_hit(origin, delta, mask, strict)
+            .map(FloorHit::from)
+    }
+
+    pub(super) fn surface_hit(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        mask: u32,
+        strict: bool,
+    ) -> Option<super::Hit<'_>> {
         let query = Trace {
             origin,
             delta,
@@ -152,10 +163,7 @@ impl Stage {
             strict,
             capacity: 0,
         };
-        self.scene
-            .trace(&query, &mut self.projection_w)
-            .line
-            .map(FloorHit::from)
+        self.scene.trace(&query, &mut self.projection_w).line
     }
 
     pub(crate) fn probe(

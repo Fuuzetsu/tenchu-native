@@ -44,7 +44,7 @@ impl Ground<'_, '_> {
         self.ram.write(a + 1312, bytes_of(&floor))
     }
 
-    fn reset_action(&mut self, action: u32) -> Result<()> {
+    pub(in crate::actors::movement) fn reset_action(&mut self, action: u32) -> Result<()> {
         actions::set(self.ram, self.actor, action)?;
         for callback in [776, 784] {
             self.ram

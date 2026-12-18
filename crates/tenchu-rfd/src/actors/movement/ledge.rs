@@ -2,6 +2,8 @@
 //! their model origin above the lip even after alignment.
 use super::*;
 
+mod face;
+mod grab;
 mod slide;
 const LEDGE: u32 = 1744;
 

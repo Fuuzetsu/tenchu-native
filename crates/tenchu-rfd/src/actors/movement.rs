@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{collision::Stage, host::Memory, terrain::Terrain};
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::Result;
+use tenchu_assets::{Result, darkness::collision::StageData};
 
 const MODEL: u32 = 272;
 const CENTER: u32 = 600;
@@ -25,6 +25,30 @@ pub(crate) mod ground;
 mod ledge;
 mod pair;
 pub(crate) mod walls;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Check {
+    index: u32,
+    spacing: f32,
+    pal: u32,
+    idle: u32,
+    skills: u32,
+    alert: u32,
+    bank: [u32; 2],
+    bounds: u32,
+}
+
+struct Ground<'a, 'm> {
+    ram: &'a mut Memory<'m>,
+    stage: &'a mut Stage,
+    terrain: &'a mut Terrain,
+    data: &'a StageData,
+    rig: &'a crate::model::Rig,
+    number: u32,
+    actor: u32,
+    check: Check,
+}
 
 struct Step {
     start: [f32; 4],

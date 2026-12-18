@@ -134,7 +134,7 @@ impl View {
                 v: v.clamp(0., height),
             }
         });
-        self.submit(vertices, color, Material::Capture, [0., 0., 0., 1.]);
+        self.billboard(p, vertices, color, Material::Capture);
     }
 
     pub fn billboard(
@@ -144,8 +144,7 @@ impl View {
         color: u32,
         material: Material,
     ) -> bool {
-        self.place(p);
-        self.submit(vertices, color, material, [0., 0., 0., 1.])
+        self.project_card(p, vertices, color, material, false, &mut [0., 0., 0., 1.])
     }
 
     pub(crate) fn offset_billboard(
@@ -155,11 +154,10 @@ impl View {
         color: u32,
         material: Material,
     ) {
-        self.place(p);
         let [a, b, c, d] = vertices;
         let x = (a.x + b.x + c.x + d.x) * 0.25;
         let y = (a.y + b.y + c.y + d.y) * 0.25;
-        self.submit(vertices, color, material, [x, y, 0., 1.]);
+        self.project_card(p, vertices, color, material, false, &mut [x, y, 0., 1.]);
     }
 
     pub(crate) fn horizontal(
@@ -169,37 +167,38 @@ impl View {
         color: u32,
         material: Material,
     ) {
-        let mut world = glam::Mat4::IDENTITY.to_cols_array_2d();
-        world[3] = [p.x, -p.y, p.z, 1.];
-        let (depth, rejected) = self.test_point(world[3]);
-        if rejected {
-            return;
-        }
-        let points = vertices.map(|v| Point {
-            position: [v.x, 0., v.y],
-            color,
-            uv: [v.u, v.v],
-        });
-        self.enqueue(depth, material, world, points);
+        self.project_card(p, vertices, color, material, true, &mut [0., 0., 0., 1.]);
     }
 
-    fn submit(
+    pub(crate) fn project_card(
         &mut self,
+        p: Vec3,
         vertices: [Vertex; 4],
         color: u32,
         material: Material,
-        local: [f32; 4],
+        horizontal: bool,
+        point: &mut [f32; 4],
     ) -> bool {
-        let center = transform(&self.camera, transform(&self.world, local));
-        if self.reject(center) {
+        let mut world = if horizontal {
+            glam::Mat4::IDENTITY.to_cols_array_2d()
+        } else {
+            self.world
+        };
+        world[3] = [p.x, -p.y, p.z, 1.];
+        *point = transform(&self.camera, transform(&world, *point));
+        if self.reject(*point) {
             return false;
         }
         let points = vertices.map(|v| Point {
-            position: [v.x, v.y, 0.],
+            position: if horizontal {
+                [v.x, 0., v.y]
+            } else {
+                [v.x, v.y, 0.]
+            },
             color,
             uv: [v.u, v.v],
         });
-        self.enqueue(center[2], material, self.world, points);
+        self.enqueue(point[2], material, world, points);
         true
     }
 

@@ -2,6 +2,7 @@
 mod bridge;
 mod particles;
 mod prologue;
+pub(crate) use prologue::Trails;
 mod rings;
 mod sheet;
 

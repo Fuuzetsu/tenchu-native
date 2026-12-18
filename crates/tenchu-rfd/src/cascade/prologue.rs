@@ -1,5 +1,9 @@
 mod basin;
 mod pillar;
+mod spray;
+mod step;
+mod trails;
+pub(crate) use trails::Trails;
 mod stream;
 
 use crate::{

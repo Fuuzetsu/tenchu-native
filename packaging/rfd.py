@@ -442,6 +442,8 @@ excluded = {
     "stage/fall_stream_draw.cpp",
     "stage/water_pillar.cpp",
     "stage/water_pillar_draw.cpp",
+    "stage/stage26_spray.cpp",
+    "stage/stage26_foot_splash.cpp",
     "stage/stage26_river.cpp",
     "stage/river_particles.cpp",
     "stage/river_particle_draw.cpp",

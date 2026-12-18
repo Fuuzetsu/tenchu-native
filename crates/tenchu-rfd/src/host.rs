@@ -113,6 +113,7 @@ pub struct Host<S> {
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
     cascades: crate::cascade::Cascades,
+    trails: crate::cascade::Trails,
     pub flames: crate::flames::Flames,
     air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
@@ -145,6 +146,7 @@ impl<S: ReadAt> Host<S> {
             terrain: Default::default(),
             rivers: Default::default(),
             cascades: Default::default(),
+            trails: Default::default(),
             flames: Default::default(),
             air: Default::default(),
             lamps: Default::default(),
@@ -166,6 +168,9 @@ impl<S: ReadAt> Host<S> {
         let [a, b, c, d] = args;
         match op {
             op::InitTasks..=op::GameplaySuspended => {
+                if op == op::BeginTasks {
+                    self.trails.begin(ram, &self.tasks)?;
+                }
                 return self.tasks.request(ram, &mut self.pool, op, args);
             }
             op::InitPool..=op::PoolResize => return self.pool.request(ram, op, args),
@@ -175,6 +180,16 @@ impl<S: ReadAt> Host<S> {
                     .request(&self.files.patches, &self.terrain, ram, op, args);
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
+            op::StartWaterTrail | op::WaterTrail => {
+                return self.trails.request(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    op,
+                    args,
+                );
+            }
             op::StartCascade => {
                 return self.cascades.start(
                     ram,

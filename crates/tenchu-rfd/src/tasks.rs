@@ -28,6 +28,14 @@ pub(crate) struct Tasks {
 }
 
 impl Tasks {
+    pub(crate) fn at_priority(&self, priority: i16) -> Option<u32> {
+        let n = self.order.partition_point(|e| e.priority < priority);
+        self.order
+            .get(n)
+            .filter(|e| e.priority == priority)
+            .map(|e| e.id)
+    }
+
     fn start(&mut self, head: u32, tail: u32) {
         *self = Self {
             order: vec![

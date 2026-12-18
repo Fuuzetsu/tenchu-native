@@ -1,5 +1,24 @@
 # Source provenance
 
+## Return from Darkness prologue spray and footsteps (2026-12-18)
+
+`tenchu-rfd/src/cascade/prologue/{spray,step,trails}.rs` follows f01592ee
+`src/stage/stage26_spray.cpp`, `stage26_foot_splash.cpp`,
+`src/model/step.cpp` and the layouts in `include/water_pillar.h`,
+`lighting.h` and `model_motion.h`. The emitter samples joints 23 and 28
+independently. The spray task's initial life never counts down. The
+falling version updates 32 slots and submits at most 20.
+
+The recovered foot splash transforms an uninitialized point. The portable
+reference reuses the previous stage beetle translation with Y inverted
+at the first splash of an advancing tick, and the origin during alternate
+draws. Each billboard and horizontal ripple passes its transformed point
+to the next, even when clipped. Rust carries this explicitly. Tracing
+4,314 splash pairs over 574 ticks showed 564 advancing and 10 paused
+initial points. This is a portable reference observation. Retail Xbox
+stack reuse is unverified. The two spray pools, foot delays and RNG also
+matched an isolated 4,096-tick run with changing joint positions.
+
 ## Return from Darkness river and lens effects (2026-12-18)
 
 The RFD stage 26 foam, mist, splash, sun and flash in `src/river` and

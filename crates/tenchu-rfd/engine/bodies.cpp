@@ -147,20 +147,28 @@ static_assert(__builtin_offsetof(Actor, carryX) == 940);
 static_assert(__builtin_offsetof(Actor, changeFlags) == 1408);
 static_assert(__builtin_offsetof(Actor, contactNormal) == 744);
 
+static_assert(sizeof(TerrainWallWork) == 128);
+int pushFromTerrain(Actor *actor, TerrainWallWork *) {
+    return request(HostTerrainPush, (unsigned)actor, (unsigned)spriteBuffer,
+                   __builtin_bit_cast(unsigned, heightMapSpacing));
+}
+
 void moveOnTerrain(Actor *actor) {
     struct {
         Vec4 start;
         float requested[3];
         unsigned pal;
         float spacing;
-    } motion{{}, {}, gameFlags & Timing50Hz, heightMapSpacing};
-    static_assert(sizeof(motion) == 36);
+        void *work;
+        int *index;
+    } motion{{}, {}, gameFlags & Timing50Hz, heightMapSpacing, spriteBuffer,
+             &((CollisionWork *)spriteBuffer)->best[0].index};
+    static_assert(sizeof(motion) == 44);
     unsigned phase = 0, contacts = 0;
     for (;;) {
         phase = request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, phase, contacts);
         switch (phase) {
         case 0: return;
-        case 1: resolvePairMotion(actor); break;
         case 2: contacts = moveOnCeiling(actor); break;
         case 3: contacts = resolveCarefulStep(actor); break;
         case 4: contacts = checkHorizontalMotion(actor, &motion.start); break;

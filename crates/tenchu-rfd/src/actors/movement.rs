@@ -20,7 +20,7 @@ const PARTNER: u32 = 1180;
 const RETAIN: u32 = 0x10000000;
 const BLOCKED: u32 = 0x8000;
 
-const PAIR: u32 = 1;
+mod pair;
 const CEILING: u32 = 2;
 const CAREFUL: u32 = 3;
 const HORIZONTAL: u32 = 4;
@@ -33,6 +33,8 @@ struct Step {
     requested: [f32; 3],
     pal: u32,
     spacing: f32,
+    work: u32,
+    index: u32,
 }
 
 fn paired(ram: &mut Memory<'_>, actor: u32) -> Result<bool> {
@@ -184,7 +186,8 @@ pub(crate) fn step(
     match resume {
         0 => {
             if paired(ram, actor)? {
-                return Ok(PAIR);
+                pair::resolve(ram, actor, stage, terrain, &data)?;
+                return Ok(VERTICAL);
             }
             if !data.advance(ram, actor)? {
                 return Ok(VERTICAL);
@@ -208,7 +211,6 @@ pub(crate) fn step(
                 return Ok(HORIZONTAL);
             }
         }
-        PAIR => {}
         CEILING | CAREFUL | HORIZONTAL => data.correct(
             ram,
             actor,

@@ -9,6 +9,8 @@ pub(crate) use area::Activity;
 mod bridge;
 mod contact;
 mod grid;
+mod push;
+pub(crate) use push::Push;
 mod wall;
 mod water;
 

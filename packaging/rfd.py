@@ -132,6 +132,9 @@ instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
 item_use = Path("src/stage/item_use.cpp").read_text()
 instrument("stage/item_use", (item_use[item_use.index("int tryQueuedAttack58("):], ""))
+terrain_walls = Path("src/stage/terrain_walls.cpp").read_text()
+instrument("stage/terrain_walls",
+           (terrain_walls[terrain_walls.index("int pushFromTerrain("):terrain_walls.index("int resolveTerrainWalls(")], ""))
 equipment = Path("src/stage/equipment_action.cpp").read_text()
 instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
@@ -477,6 +480,7 @@ excluded = {
     "stage/actor_offset.cpp",
     "stage/actor_position.cpp",
     "stage/actor_movement.cpp",
+    "stage/actor_pair_motion.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",
     "stage/fall_motion.cpp",

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness paired movement and slope forces (2026-12-19)
+
+Ported f01592ee `src/stage/actor_pair_motion.cpp`,
+`src/stage/terrain_walls.cpp` (pushFromTerrain), `include/actor_walls.h`
+and the corresponding operations in `src/math/{products,vector,distance}.cpp`.
+The first sweep applies the moving model's wall and slope corrections to
+both actors. The second sweep tests their combined cylinder at the
+midpoint. A pinch restores the partner's position, clears the camera
+modes and breaks the pair. The reference only assigns the temporary
+point's fourth component when both X and Z change. Rust initializes
+that component to zero on the other paths.
+
 ## Return from Darkness actor movement (2026-12-19)
 
 Ported f01592ee `src/stage/actor_movement.cpp`. A pair separates if

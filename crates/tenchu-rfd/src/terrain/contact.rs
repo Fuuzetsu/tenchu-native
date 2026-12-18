@@ -2,23 +2,31 @@ use super::{Cell, Vec3, grid::limits, normalize, project_height};
 
 pub(super) const SLOPE: f32 = 1.72;
 
+pub(super) fn plane([a, b, c, d]: [Vec3; 4], rise: f32) -> [usize; 3] {
+    let isolated = |x: f32, y: f32, z: f32| (x - y).abs() > rise && (z - y).abs() > rise;
+    if isolated(a.y, b.y, d.y) {
+        [1, 0, 3]
+    } else if isolated(a.y, c.y, d.y) {
+        [2, 0, 3]
+    } else if isolated(b.y, d.y, c.y) {
+        [3, 1, 2]
+    } else {
+        [0, 1, 2]
+    }
+}
+
 impl Cell<'_> {
     pub(super) fn contact(&self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>) {
         let corners = self.corners();
         let (lo, hi) = limits(corners);
         let rise = -spacing * -SLOPE;
         let steep = point.y >= lo && -rise.max(60.0) > lo - hi;
-        let [a, b, c, d] = corners;
-        let isolated = |x: f32, y: f32, z: f32| (x - y).abs() > rise && (z - y).abs() > rise;
-        let [a, b, c] = if steep && isolated(a.y, b.y, d.y) {
-            [b, a, d]
-        } else if steep && isolated(a.y, c.y, d.y) {
-            [c, a, d]
-        } else if steep && isolated(b.y, d.y, c.y) {
-            [d, b, c]
+        let [i, j, k] = if steep {
+            plane(corners, rise)
         } else {
-            [a, b, c]
+            [0, 1, 2]
         };
+        let (a, b, c) = (corners[i], corners[j], corners[k]);
         let normal = steep.then(|| {
             let n = (a - b).cross(c - b);
             normalize(if n.y > 0.0 { -n } else { n })

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness item shadows (2026-12-19)
+
+Ported f01592ee `src/stage/item_shadow.cpp` and `item_shadow_draw.cpp`.
+The stage trace searches for the nearest line hit. The terrain path
+uses the first three cell vertices. Preserve the third-vertex less-than
+comparison on both axes, the steepness cutoff, the combined rise applied
+to each column and the shared list of 24 references. Off the grid, use
+zero rise when the terrain query leaves all three vertices unwritten.
+
 ## Return from Darkness world item drawing (2026-12-19)
 
 Ported f01592ee `src/stage/item_draw.cpp`. Attached items use their

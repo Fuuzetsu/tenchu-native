@@ -9,6 +9,7 @@
 #include "activity.h"
 #include "model_draw.h"
 #include "view.h"
+#include "effects.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -156,3 +157,22 @@ static void drawItem(Service service, WorldItem *item) {
 void drawItemModel(WorldItem *item) { drawItem(HostItemVisible, item); }
 void drawWorldItem(void *task) { drawItem(HostDrawWorldItem, (WorldItem *)task); }
 void drawWorldKey(void *task) { drawItem(HostDrawWorldKey, (WorldItem *)task); }
+
+static_assert(__builtin_offsetof(ModelLighting, cameraDistanceSquared) == 100);
+static_assert(sizeof(ItemShadowQueue) == 132 && sizeof(ItemShadow) == 32);
+ItemShadowQueue *itemShadows;
+ItemShadowQueue *startItemShadows() {
+    itemShadows = (ItemShadowQueue *)request(HostStartItemShadows, (unsigned)drawItemShadows);
+    return itemShadows;
+}
+int projectItemShadow(WorldItem *item) {
+    return request(HostProjectShadow, (unsigned)item, (unsigned)itemShadows);
+}
+int reuseItemShadow(WorldItem *item) {
+    return request(HostReuseShadow, (unsigned)item, (unsigned)itemShadows);
+}
+void drawItemShadows(void *data) {
+    EffectFrame frame;
+    if (request(HostDrawItemShadows, (unsigned)data, (unsigned)&frame, stageSignals & EndStage))
+        itemShadows = nullptr;
+}

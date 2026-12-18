@@ -999,6 +999,20 @@ impl<S: ReadAt> Host<S> {
             op::FlashKey | op::ItemVisible | op::DrawWorldItem | op::DrawWorldKey => {
                 return crate::items::draw::view(ram, &self.terrain, &self.files.regions, op, args);
             }
+            op::StartItemShadows => {
+                return crate::items::shadow::create(ram, &mut self.pool, &mut self.tasks, args[0]);
+            }
+            op::ProjectShadow | op::ReuseShadow => {
+                return crate::items::shadow::enqueue(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    args[0],
+                    args[1],
+                    op == op::ProjectShadow,
+                );
+            }
+            op::DrawItemShadows => return crate::items::shadow::draw(ram, args),
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

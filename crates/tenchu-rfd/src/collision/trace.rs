@@ -282,6 +282,22 @@ impl super::Stage {
         (y, hits.line.map(|h| h.index as u32))
     }
 
+    pub(crate) fn item_ground(&mut self, origin: Vec3, radius: f32) -> Option<(Vec3, [Vec3; 3])> {
+        let query = Trace {
+            origin,
+            delta: Vec3::new(0., 300., 0.),
+            mask: 0x20000,
+            exclude: 0,
+            mode: Search::Nearest,
+            strict: false,
+            radius,
+            capacity: 0,
+        };
+        let hit = self.scene.trace(&query, &mut self.projection_w).line?;
+        let t = hit.triangle;
+        Some((xyz(hit.point), [t.a, t.b, t.c].map(xyz)))
+    }
+
     pub(crate) fn effect_ground(
         &mut self,
         terrain: &crate::terrain::Terrain,

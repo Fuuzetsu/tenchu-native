@@ -76,11 +76,15 @@ impl Terrain {
         (height, normal, Some(material))
     }
 
+    pub(crate) fn triangle_at(&self, p: Vec3) -> Option<[Vec3; 3]> {
+        let [a, b, c, _] = self.cell(p)?.corners();
+        Some([a, b, c])
+    }
+
     pub(crate) fn normal_at(&self, p: Vec3) -> Vec3 {
-        let Some(cell) = self.cell(p) else {
+        let Some([a, b, c]) = self.triangle_at(p) else {
             return Vec3::ZERO;
         };
-        let [a, b, c, _] = cell.corners();
         normalize((b - a).cross(c - a))
     }
 

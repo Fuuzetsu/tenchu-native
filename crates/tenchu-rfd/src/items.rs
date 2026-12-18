@@ -19,6 +19,7 @@ pub(crate) mod motion;
 pub(crate) mod pickup;
 pub(crate) mod rewards;
 mod room;
+pub(crate) mod shadow;
 mod stock;
 mod tables;
 pub(crate) mod world;

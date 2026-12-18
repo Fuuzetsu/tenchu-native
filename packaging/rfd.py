@@ -160,9 +160,6 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-item_shadow = Path("src/stage/item_shadow.cpp").read_text()
-instrument("stage/item_shadow",
-           (item_shadow[item_shadow.index("void initItemShadow("):item_shadow.index("int itemShadowSpace(")], ""))
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
@@ -579,6 +576,8 @@ excluded = {
     "stage/item_pickup.cpp",
     "stage/item_collect.cpp",
     "stage/item_draw.cpp",
+    "stage/item_shadow.cpp",
+    "stage/item_shadow_draw.cpp",
     "stage/item_icons.cpp",
     "stage/pickup_notice.cpp",
     "stage/item_display.cpp",

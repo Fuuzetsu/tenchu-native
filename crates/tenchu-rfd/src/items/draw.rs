@@ -8,8 +8,6 @@ use crate::{
 use bytemuck::bytes_of;
 use tenchu_assets::{Result, darkness::areas::Regions};
 
-const CULLED: u32 = 0x8000;
-
 fn flash(ram: &mut Memory<'_>, item: u32, pal: bool) -> Result<()> {
     let mut elapsed = ram.read::<i16>(item + TIME)?.wrapping_add(1);
     let brightness = if elapsed % if pal { 150 } else { 180 } == 0 {

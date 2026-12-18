@@ -1,5 +1,6 @@
 // The legacy task pool still owns the task and its block reservations.
 #include "host.h"
+#include "arrow_fire.h"
 #include "body_list.h"
 #include "controller.h"
 #include "effects.h"
@@ -96,6 +97,28 @@ EffectFrame::EffectFrame()
       view{&firstViewMatrix, &secondViewMatrix}, projection{&firstProjection, &secondProjection},
       words(effectWords), offsets(effectOffsets), length(effectWordCount), countByView(effectCount),
       cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera} {}
+
+static_assert(sizeof(ArrowFire) == 68 && sizeof(ArrowFireCloud) == 468);
+
+ArrowFire *startArrowFire(ModelLighting *model, float seconds, short side) {
+    const unsigned flags = (unsigned short)side | (gameFlags & Timing50Hz ? 0x10000 : 0);
+    return (ArrowFire *)request(HostStartArrowFire, (unsigned)model, __builtin_bit_cast(unsigned, seconds),
+                                flags, (unsigned)updateArrowFire);
+}
+void updateArrowFire(void *data) {
+    const unsigned callbacks[] = {(unsigned)updateArrowSmoke, (unsigned)drawArrowSmoke,
+                                  (unsigned)updateArrowFlames, (unsigned)drawArrowFlames};
+    request(HostArrowFire, (unsigned)data, (unsigned)callbacks, stageSignals & EndStage);
+}
+static void arrowCloud(void *data, bool flames, bool update) {
+    EffectFrame frame;
+    const unsigned flags = flames | (update ? 2 : 0) | (stageSignals & EndStage ? 4 : 0);
+    request(HostArrowCloud, (unsigned)data, (unsigned)&frame, flags);
+}
+void updateArrowSmoke(void *data) { arrowCloud(data, false, true); }
+void drawArrowSmoke(void *data) { arrowCloud(data, false, false); }
+void updateArrowFlames(void *data) { arrowCloud(data, true, true); }
+void drawArrowFlames(void *data) { arrowCloud(data, true, false); }
 
 void drawScreenQuad(int depth, unsigned color, int blend, int) {
     EffectFrame frame;

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness burning arrows (2026-12-19)
+
+Ported f01592ee `src/stage/arrow_fire.cpp`, `arrow_fire_particles.cpp`,
+`arrow_fire_particles.inl` and the card ordering in `cloud_quad.h`.
+Smoke and flame share a joint-relative origin. Each layer has ten
+independent slots with its own velocity, tile, fade and size changes.
+The pause callbacks draw the current batches without consuming RNG.
+
 ## Return from Darkness dropped equipment (2026-12-19)
 
 Ported f01592ee `src/stage/equipment_pickup.cpp` into the item

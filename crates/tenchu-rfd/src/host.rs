@@ -666,6 +666,13 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::Flare => return crate::effects::Frame::flare(ram, &self.files.flares, args),
+            op::StartArrowFire => {
+                return crate::effects::arrow::start(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::ArrowFire => {
+                crate::effects::arrow::update(ram, &mut self.pool, &mut self.tasks, args)?
+            }
+            op::ArrowCloud => crate::effects::arrow::layer(ram, &mut self.rng, args)?,
             op::StartRiver => {
                 return self
                     .rivers

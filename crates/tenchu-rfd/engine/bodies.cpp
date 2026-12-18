@@ -8,6 +8,8 @@
 #include "projection.h"
 #include "actor_terrain.h"
 #include "revival.h"
+#include "timed_flash.h"
+#include "item_actions.h"
 #include "actor_movement.h"
 #include "actor_walls.h"
 #include "wall_cling.h"
@@ -247,5 +249,31 @@ int clipActorStep(Actor *actor, const Vec4 *start, Vec4 *delta) {
 void moveOnTerrain(Actor *actor) { motionRequest(HostTerrainMove, actor); }
 
 static_assert(__builtin_offsetof(Actor, revival) == 1744 && sizeof(ActorRevival) == 56);
-int searchRevivalRing(Actor *actor) { return motionRequest(HostSearchRevival, actor, 1); }
-int searchNearAttacker(Actor *actor) { return motionRequest(HostSearchRevival, actor, 0); }
+static_assert(__builtin_offsetof(Actor, bag) == 1840);
+static_assert(__builtin_offsetof(Actor, damageSource) == 1416);
+static_assert(__builtin_offsetof(Actor, damageCategory) == 1420);
+static_assert(__builtin_offsetof(ActorAttachment, lighting.highlighted) == 224);
+static_assert(__builtin_offsetof(ActorAttachment, secondary) == 0x250);
+
+int actorDamageCategory(short category) { return request(HostActorDamageCategory, category); }
+int pickupRestriction(int character) { return request(HostPickupRestriction, character); }
+int tryRevival(Actor *actor) { return motionRequest(HostTryRevival, actor); }
+void useRevival(Actor *actor) {
+    struct {
+        unsigned resume;
+        TaskCallback reviving[2], normal[2];
+        float *before, *after;
+    } hooks{0, {updateRevivingPlayer, redrawRevivingPlayer}, {updateStagePlayer, redrawStagePlayer},
+            healthBeforeChange, healthAfterChange};
+    for (;;) {
+        hooks.resume = motionRequest(HostUseRevival, actor, (unsigned)&hooks);
+        switch (hooks.resume) {
+        case 0: return;
+        case 1: actor->interactionItem = spawnItem(actor, 22, 0); break;
+        case 2: startTimedFlash(0, 10); break;
+        case 3: reattachActor(actor); break;
+        case 4: resetActionState(actor); break;
+        default: fail("Invalid revival event", hooks.resume);
+        }
+    }
+}

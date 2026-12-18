@@ -22,6 +22,10 @@ pub(crate) use strikes::flags;
 pub(crate) mod target;
 mod tasks;
 
+pub(crate) fn actor_damage_category(category: i16) -> bool {
+    matches!(category, 1..=4 | 100..=9999)
+}
+
 #[derive(Default)]
 pub(crate) struct Actors {
     serial: u16,

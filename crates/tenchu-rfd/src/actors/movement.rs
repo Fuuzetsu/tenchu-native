@@ -303,7 +303,8 @@ pub(crate) fn step<S: tenchu_assets::ReadAt>(
     };
     match op {
         op::TerrainMove => movement.advance()?,
-        op::SearchRevival => return movement.search(argument != 0, rng),
+        op::TryRevival => return movement.try_revival(),
+        op::UseRevival => return movement.use_revival(argument, rng),
         op::ClipActorStep => return movement.clip(argument),
         op::LevelGrapple => movement.level_pitch()?,
         op::PullGrapple => return movement.pull(argument),

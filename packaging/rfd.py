@@ -123,9 +123,9 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-revival = Path("src/stage/revival_action.cpp").read_text()
-instrument("stage/revival_action",
-           (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
+pickup = Path("src/stage/item_pickup.cpp").read_text()
+instrument("stage/item_pickup",
+           (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
 
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
@@ -498,6 +498,7 @@ excluded = {
     "stage/grapple_curve.cpp",
     "stage/grapple_action.cpp",
     "stage/grapple_pull.cpp",
+    "stage/revival_action.cpp",
     "stage/revival_search.cpp",
     "stage/revival_point.cpp",
     "stage/fall_motion.cpp",

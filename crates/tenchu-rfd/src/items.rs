@@ -1,7 +1,9 @@
 //! Carried equipment, stock and pickups. Inventory slots use item indices,
 //! while stage objects and actions refer to the same items with a 10000 bias.
-use bytemuck::{Pod, Zeroable};
+use crate::host::Memory;
+use bytemuck::{Pod, Zeroable, bytes_of};
 use tables::DEFAULTS;
+use tenchu_assets::Result;
 
 pub(crate) mod bridge;
 pub(crate) mod grapple;
@@ -62,6 +64,31 @@ struct Bag {
     // The extra slot overlaps the pickup timer/status. Only the item
     // room's removal operation copies the spare slot over the last one.
     slots: [Slot; CAPACITY + 1],
+}
+
+pub(crate) fn pickup_restriction(character: i32) -> u32 {
+    match character {
+        10 | 37 | 76..=78 => 1,
+        57..=59 | 61 | 63 | 72 => 2,
+        _ => 0,
+    }
+}
+
+fn read_bag(ram: &Memory<'_>, address: u32) -> Result<Bag> {
+    let bag: Bag = ram.read(address)?;
+    if bag.size as usize > bag.slots.len() {
+        return Err("Invalid RFD bag length".into());
+    }
+    Ok(bag)
+}
+
+pub(crate) fn take_item(ram: &mut Memory<'_>, address: u32, id: i16) -> Result<bool> {
+    let mut bag = read_bag(ram, address)?;
+    let used = bag.take(id);
+    if used {
+        ram.write(address, bytes_of(&bag))?;
+    }
+    Ok(used)
 }
 
 fn flags(item: i16) -> u16 {
@@ -237,7 +264,7 @@ impl Bag {
         code
     }
 
-    fn edit(&mut self, counts: &[u8; 60]) -> Result<(), String> {
+    fn edit(&mut self, counts: &[u8; 60]) -> Result<()> {
         let selected = self.held().get(self.selected as usize).map(|s| s.item);
         let mut bag = *self;
         for i in (0..bag.held().len()).rev() {

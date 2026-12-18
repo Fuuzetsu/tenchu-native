@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness player revival (2026-12-19)
+
+Ported the remaining action phases from f01592ee
+`src/stage/revival_action.cpp` and the character restrictions in
+`src/stage/item_pickup.cpp`. The player spends a charm before starting
+the action. Its consumed flag starts a separate three-second wait, with
+the original post-decrement test, before the destination search.
+The hit category and attacker type determine which search to use.
+
 ## Return from Darkness revival destinations (2026-12-19)
 
 Ported f01592ee `src/stage/revival_search.cpp` and

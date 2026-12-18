@@ -167,7 +167,7 @@ impl Impact {
 fn attacker(ram: &Memory<'_>, model: u16, source: u32) -> Result<u32> {
     let category = ram.read::<i16>(source + 132)?;
     if ram.read::<u32>(source + 148)? & 0xf0000 != 0
-        || !matches!(category,1..=4|100..=9999)
+        || !crate::actors::actor_damage_category(category)
         || ram.read::<u32>(source + 0x320)? & 0x100 == 0
     {
         return Ok(u32::MAX);

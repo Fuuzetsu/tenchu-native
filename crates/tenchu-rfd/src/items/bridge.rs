@@ -1,7 +1,7 @@
 //! Exchange item records with title, player and HUD tasks while those are
 //! still compiled from the reference. No foreign pointers are dereferenced.
 use super::{
-    BASE, Bag,
+    BASE, read_bag,
     stock::{Extra, Inventory},
     tables::*,
 };
@@ -51,10 +51,7 @@ pub(crate) fn request(
             ram.write(a, bytes_of(&progress))?;
         }
         _ => {
-            let mut bag: Bag = ram.read(a)?;
-            if bag.size as usize > bag.slots.len() {
-                return Err("Invalid RFD bag length".into());
-            }
+            let mut bag = read_bag(ram, a)?;
             let result = match op {
                 op::ResetLoadout | op::SetupLoadout => {
                     let mut extra: Extra = ram.read(b)?;

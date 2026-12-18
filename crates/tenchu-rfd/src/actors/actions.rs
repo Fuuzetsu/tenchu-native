@@ -17,6 +17,16 @@ const LANDED: u32 = 0x20000;
 const IN_AIR: u32 = 0x200;
 const ENDED: u32 = 8;
 
+pub(super) fn highlight(ram: &mut Memory<'_>, attachment: u32, active: bool) -> Result<()> {
+    let value = u32::from(active);
+    ram.write(attachment + 224, bytes_of(&value))?;
+    let second = ram.read::<u32>(attachment + 0x250)?;
+    if second != 0 {
+        ram.write(second + 224, bytes_of(&value))?;
+    }
+    Ok(())
+}
+
 pub(super) fn handler(ram: &Memory<'_>, actor: u32, table: u32, index: u32) -> Result<u32> {
     let kind = ram.read::<u32>(actor + 816)?;
     let list = ram.read::<u32>(kind + table)?;

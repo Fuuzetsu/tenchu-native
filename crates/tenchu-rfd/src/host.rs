@@ -937,6 +937,10 @@ impl<S: ReadAt> Host<S> {
                 return crate::results::request(&mut self.rng, ram, op, args);
             }
             op::SelectMission => return crate::menu::select(ram, args),
+            op::InitWorldItem..=op::BeginWorldItem => {
+                return crate::items::lifetime::request(ram, &mut self.actors, op, args);
+            }
+            op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);
             }

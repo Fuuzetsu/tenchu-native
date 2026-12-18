@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness item lifetime (2026-12-19)
+
+Ported f01592ee `src/stage/item_lifetime.cpp` and shadow initialization
+from `item_shadow.cpp`. A world item runs its current action and the
+resulting post-action before checking the fall map. Cleanup handles
+ordinary and noticeable registration separately, including the unusual
+mask that preserves just the notice bit. Compound items clear the
+indexed part. A later update releases the model and recycles the slot.
+
 ## Return from Darkness world item management (2026-12-19)
 
 Ported the local manager in f01592ee `src/stage/item_manager.cpp`,

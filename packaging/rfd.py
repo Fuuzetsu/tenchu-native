@@ -134,6 +134,9 @@ pickup = Path("src/stage/item_pickup.cpp").read_text()
 instrument("stage/item_pickup",
            (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
 
+item_shadow = Path("src/stage/item_shadow.cpp").read_text()
+instrument("stage/item_shadow",
+           (item_shadow[item_shadow.index("void initItemShadow("):item_shadow.index("int itemShadowSpace(")], ""))
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
@@ -740,6 +743,7 @@ excluded = {
     "stage/fallen.cpp",
     "stage/item_notice.cpp",
     "stage/item_manager.cpp",
+    "stage/item_lifetime.cpp",
     "stage/item_pool.cpp",
     "stage/item_sound.cpp",
     "stage/enemy_notice.cpp",

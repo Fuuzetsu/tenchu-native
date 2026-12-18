@@ -1,6 +1,7 @@
 // Callbacks still referenced by mission, weapon and effect tasks.
 #include "host.h"
 #include "actor_events.h"
+#include "model_motion.h"
 #include "item_actions.h"
 #include "screen.h"
 #include "settings.h"
@@ -58,4 +59,54 @@ int playItemAlert(CollisionBody *source, short alternate) {
     auto cue = request(HostItemAlert, (unsigned)itemManager, alternate);
     if (!cue) return 0;
     return emit(source, cue, alternate ? 0x8005 : 0x8004, cue >> 16);
+}
+
+static_assert(__builtin_offsetof(WorldItem, shadow) == 648);
+static_assert(__builtin_offsetof(WorldItem, part) == 724);
+static_assert(__builtin_offsetof(WorldItem, ringIndex) == 714);
+static_assert(__builtin_offsetof(WorldItem, joint) == 182);
+static_assert(__builtin_offsetof(WorldItem, areaLayer) == 188);
+
+void initWorldItem(WorldItem *item, const Vec4 *position, int category, unsigned flags) {
+    request(HostInitWorldItem, (unsigned)item, (unsigned)position, category, flags);
+    item->postAction = emptyTask;
+}
+void activateWorldItem(WorldItem *item) { request(HostActivateWorldItem, (unsigned)item); }
+void setItemAction(WorldItem *item, TaskCallback action) {
+    request(HostWorldAction, (unsigned)item, (unsigned)action);
+}
+void registerWorldItem(WorldItem *item) {
+    if (request(HostWorldRegistration, (unsigned)item, 1)) registerActor(item);
+}
+void unregisterWorldItem(WorldItem *item) {
+    if (request(HostWorldRegistration, (unsigned)item, 0)) unregisterActor(item);
+}
+void makeItemNoticeable(WorldItem *item) {
+    if (request(HostWorldNotice, (unsigned)item, 1)) registerNoticeableItem(item);
+}
+void stopItemNotice(WorldItem *item) {
+    if (request(HostWorldNotice, (unsigned)item, 0)) unregisterNoticeableItem(item);
+}
+void retireWorldItem(WorldItem *item) { request(HostRetireWorldItem, (unsigned)item); }
+
+void shutdownWorldItem(void *data) {
+    auto *item = (WorldItem *)data;
+    auto steps = request(HostShutdownWorldItem, (unsigned)item, (unsigned)itemManager);
+    if (steps & 1) unregisterActor(item);
+    if (steps & 2) unregisterNoticeableItem(item);
+    if (steps & 4) releaseLegacyModel(&item->lighting);
+    if (steps & 8) request(HostReleaseItem, (unsigned)itemManager, (unsigned)item, 1);
+}
+
+unsigned enemyLayerMap();
+unsigned fallMap();
+void updateWorldItem(void *data) {
+    auto *item = (WorldItem *)data;
+    if (request(HostBeginWorldItem, (unsigned)item, stageSignals & EndStage, (unsigned)shutdownWorldItem)) {
+        shutdownWorldItem(data);
+        return;
+    }
+    item->action(item);
+    item->postAction(item);
+    request(HostFinishWorldItem, (unsigned)item, enemyLayerMap(), fallMap());
 }

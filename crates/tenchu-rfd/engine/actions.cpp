@@ -136,7 +136,7 @@ void clearAttachmentHighlight(ActorAttachment *attachment) {
 int (*stageFallZone)(const Vec4 *, int);
 unsigned (*stageActorResponse)(Actor *, Vec4 *, float *);
 
-static unsigned fallMap() {
+unsigned fallMap() {
     if (!stageFallZone) return 0;
     if (stageFallZone == stage1FallZone) return 1;
     if (stageFallZone == stage2FallZone) return 2;
@@ -156,13 +156,16 @@ static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);
 static_assert(__builtin_offsetof(Actor, removeRequested) == 1347);
 static_assert(__builtin_offsetof(Actor, lastAttacker) == 1168);
 static_assert(__builtin_offsetof(Actor, lighting.modelId) == 376);
+unsigned enemyLayerMap() {
+    return selectEnemyLayer == stage2EnemyLayer ? 2u : selectEnemyLayer == stage9EnemyLayer ? 9u : 0u;
+}
 int checkStageResponse(Actor *actor) {
     struct {
         unsigned layer, fall, castle;
         int room;
         int *zones;
         unsigned *effects;
-    } area{selectEnemyLayer == stage2EnemyLayer ? 2u : selectEnemyLayer == stage9EnemyLayer ? 9u : 0u,
+    } area{enemyLayerMap(),
            fallMap(), stageActorResponse == stage7ActorResponse, currentArea, stage7ZoneState, &stageEffectFlags};
     unsigned result = request(HostCheckResponse, (unsigned)actor, (unsigned)&area);
     if (result & 4) setPlayerControlLock(1);

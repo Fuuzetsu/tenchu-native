@@ -235,7 +235,12 @@ pub(crate) fn request(
             }
         }
         op::AllocateItem => result = manager.allocate(ram, b, c, d)?,
-        op::ReleaseItem => manager.release(ram, b)?,
+        op::ReleaseItem => {
+            if c != 0 {
+                ram.write(b + PHASE, bytes_of(&3i16))?;
+            }
+            manager.release(ram, b)?;
+        }
         op::TrackItem => result = manager.track(ram, task, b)?,
         op::UntrackItem => untrack(ram, task, b, c as i16)?,
         op::SetItemEffect => {

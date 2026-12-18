@@ -19,6 +19,23 @@ pub(crate) struct Obstacle {
 }
 
 impl Stage {
+    pub(crate) fn obscured(&mut self, origin: Vec3, delta: Vec3) -> bool {
+        let query = Trace {
+            origin,
+            delta,
+            mask: 0xffffff,
+            exclude: 16,
+            mode: Search::Nearest,
+            strict: false,
+            radius: 0.,
+            capacity: 0,
+        };
+        self.scene
+            .trace(&query, &mut self.projection_w)
+            .line
+            .is_some()
+    }
+
     pub(crate) fn obstruction(
         &mut self,
         terrain: &Terrain,

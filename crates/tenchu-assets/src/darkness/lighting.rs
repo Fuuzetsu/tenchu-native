@@ -1,4 +1,5 @@
 //! Stage lighting data in the verified Return from Darkness executable.
+pub mod flares;
 pub mod rooms;
 use super::{data_offset, float};
 use crate::{Result, u32_le};

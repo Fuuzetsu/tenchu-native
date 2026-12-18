@@ -1,5 +1,6 @@
 //! World-space cards for the shared, depth-sorted effect queue.
 mod bridge;
+pub(crate) mod flare;
 pub(crate) use bridge::Frame;
 
 use crate::{
@@ -21,6 +22,7 @@ pub(crate) struct Point {
 pub(crate) enum Material {
     Add(u32),
     Alpha(u32),
+    Overlay(bool),
     Capture,
 }
 
@@ -32,11 +34,23 @@ pub(crate) struct Vertex {
     pub v: f32,
 }
 
+impl Vertex {
+    pub(crate) fn square(size: f32, [u, v, right, bottom]: [f32; 4]) -> [Self; 4] {
+        std::array::from_fn(|i| Self {
+            x: [-size, size][i % 2],
+            y: [-size, size][i / 2],
+            u: [u, right][i % 2],
+            v: [v, bottom][i / 2],
+        })
+    }
+}
+
 pub(crate) struct View {
     camera: Matrix,
     projection: Matrix,
     world: Matrix,
     callbacks: [u32; 3],
+    overlay: [u32; 2],
     pub offsets: Vec<u32>,
     pub words: Vec<u32>,
     pub length: u32,
@@ -54,6 +68,7 @@ impl View {
             projection,
             world: inverse(&camera).unwrap_or_default(),
             callbacks,
+            overlay: [0; 2],
             offsets: Vec::new(),
             words: Vec::new(),
             length: 0,
@@ -147,6 +162,27 @@ impl View {
         self.submit(vertices, color, material, [x, y, 0., 1.]);
     }
 
+    pub(crate) fn horizontal(
+        &mut self,
+        p: Vec3,
+        vertices: [Vertex; 4],
+        color: u32,
+        material: Material,
+    ) {
+        let mut world = glam::Mat4::IDENTITY.to_cols_array_2d();
+        world[3] = [p.x, -p.y, p.z, 1.];
+        let (depth, rejected) = self.test_point(world[3]);
+        if rejected {
+            return;
+        }
+        let points = vertices.map(|v| Point {
+            position: [v.x, 0., v.y],
+            color,
+            uv: [v.u, v.v],
+        });
+        self.enqueue(depth, material, world, points);
+    }
+
     fn submit(
         &mut self,
         vertices: [Vertex; 4],
@@ -203,6 +239,7 @@ impl View {
         let (callback, texture) = match material {
             Material::Add(t) => (self.callbacks[0], Some(t)),
             Material::Alpha(t) => (self.callbacks[1], Some(t)),
+            Material::Overlay(subtract) => (self.overlay[usize::from(subtract)], Some(2)),
             Material::Capture => (self.callbacks[2], None),
         };
 

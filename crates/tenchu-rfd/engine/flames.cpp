@@ -97,7 +97,9 @@ EffectFrame::EffectFrame()
       words(effectWords), offsets(effectOffsets), length(effectWordCount), countByView(effectCount),
       additive(EFFECT_ADDRESS(drawTextureQuad<BlendOne>)),
       alpha(EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>)),
-      capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)) {}
+      capture(EFFECT_ADDRESS(drawCaptureQuad)), transformed(EFFECT_ADDRESS(drawTransformedQuads)),
+      overlay{EFFECT_ADDRESS(drawOverlayQuad), EFFECT_ADDRESS(subtractOverlayQuad)},
+      cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera} {}
 
 static void submit(Task *task, bool update, Vec4 **eyes = nullptr) {
     EffectFrame frame;

@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness river and lens effects (2026-12-18)
+
+The RFD stage 26 foam, mist, splash, sun and flash in `src/river` and
+`src/effects/flare.rs` follow f01592ee `src/stage/river_particles.cpp`,
+`river_particle_draw.cpp`, `river_task.h`, `river_flash.cpp` and
+`stage26_flare.cpp`. The same projection path handles the general
+`lens_flare.cpp` patterns. Directional lights use separate view queues.
+The prologue sun uses separate camera positions with a shared queue.
+The sunlight test uses the original nearest BOH trace with mask 0xffffff
+and exclusion 16. The flash advances on submissions, including redraws.
+The river keeps simulating while the scene hides it.
+
+`tenchu-assets/src/darkness/lighting/flares.rs` reads all eleven patterns,
+four UV tiles and the separate sun and river tables from DEFAULT.XBE.
+See `config/symbols.txt`, `include/lens_flare.h` and `flare_presets.cpp`
+in the reference. An isolated draw comparison exercised 10,720 camera
+positions, 10,720 directional requests and 4,690 flash cases. All 185,229
+submitted quads matched the previous build, after normalizing function
+addresses. The unchanged prologue transition also matched for 4,376 ticks.
+
 ## Return from Darkness prologue waterfall (2026-12-18)
 
 `tenchu-rfd/src/cascade/prologue` follows f01592ee

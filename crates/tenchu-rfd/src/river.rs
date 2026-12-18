@@ -1,8 +1,10 @@
 //! The prologue's animated water. Positions accumulate a rounded step in
 //! each row. The ripple, edge and lip meshes have different stagger rules.
 mod bridge;
+mod particles;
+use particles::{Smoke, Splash};
 
-use crate::effects::{Point, View};
+use crate::effects::{Point, View, flare::Flash};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -15,7 +17,15 @@ enum Kind {
 
 #[derive(Default)]
 pub(crate) struct Rivers {
-    tasks: HashMap<u32, River>,
+    tasks: HashMap<u32, Effect>,
+}
+
+enum Effect {
+    Mesh(River),
+    Smoke(Box<Smoke>),
+    Splash(Box<Splash>),
+    Sun,
+    Flash(Flash),
 }
 
 struct River {

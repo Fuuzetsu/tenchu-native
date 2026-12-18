@@ -30,14 +30,8 @@ impl Droplet {
         self.active && self.timer != 0
     }
 
-    fn square(&self, [u, v, right, bottom]: [f32; 4]) -> [Vertex; 4] {
-        let s = self.size;
-        std::array::from_fn(|i| Vertex {
-            x: [-s, s][i % 2],
-            y: [-s, s][i / 2],
-            u: [u, right][i % 2] / 256.,
-            v: [v, bottom][i / 2] / 256.,
-        })
+    fn square(&self, uv: [f32; 4]) -> [Vertex; 4] {
+        Vertex::square(self.size, uv.map(|v| v / 256.))
     }
 
     fn tile(&self) -> [Vertex; 4] {

@@ -194,10 +194,20 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::StartRiver | op::River => {
+            op::Flare => return crate::effects::Frame::flare(ram, &self.files.flares, args),
+            op::StartRiver => {
                 return self
                     .rivers
-                    .request(ram, &mut self.pool, &mut self.tasks, op, args);
+                    .start(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::River => {
+                return self.rivers.run(
+                    ram,
+                    &mut self.collision,
+                    &self.files.flares,
+                    &mut self.rng,
+                    args,
+                );
             }
             op::StartFlames..=op::Flames => {
                 return self.flames.request(

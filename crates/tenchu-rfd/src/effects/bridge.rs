@@ -1,7 +1,11 @@
-use super::View;
+use super::{
+    View,
+    flare::{Camera, angles},
+};
 use crate::host::Memory;
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
-use tenchu_assets::Result;
+use glam::Vec3;
+use tenchu_assets::{Result, darkness::lighting::flares::Flares};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -18,9 +22,48 @@ pub(crate) struct Frame {
     effects: u32,
     callbacks: [u32; 3],
     pub transformed: u32,
+    overlay: [u32; 2],
+    cameras: [u32; 2],
 }
 
 impl Frame {
+    pub fn camera(&self, ram: &Memory<'_>, half: usize) -> Result<Camera> {
+        let addr = self.cameras[half];
+        Ok(Camera {
+            eye: Vec3::from_array(ram.read(addr)?),
+            target: Vec3::from_array(ram.read(addr + 64)?),
+        })
+    }
+
+    pub fn flare(
+        ram: &mut Memory<'_>,
+        flares: &Flares,
+        [addr, id, strength, p]: [u32; 4],
+    ) -> Result<u32> {
+        let frame: Frame = ram.read(addr)?;
+        let layers = flares
+            .patterns
+            .get((id & 0x7fffffff) as usize)
+            .ok_or("Unknown RFD lens flare")?;
+        let p = Vec3::from_array(ram.read(p)?);
+        let rotation = if id & 0x80000000 == 0 {
+            p.truncate()
+        } else {
+            angles(p - frame.camera(ram, 0)?.eye)
+        };
+        for half in 0..=usize::from(frame.split != 0) {
+            let mut view = frame.view(ram, half)?;
+            frame.camera(ram, half)?.directional(
+                &mut view,
+                layers,
+                f32::from_bits(strength),
+                rotation,
+            );
+            frame.append(ram, &view)?;
+        }
+        Ok(0)
+    }
+
     pub fn view(&self, ram: &Memory<'_>, half: usize) -> Result<View> {
         let mut view = View::new(
             ram.read(self.camera[half])?,
@@ -28,6 +71,7 @@ impl Frame {
             self.callbacks,
         );
         view.split = self.split != 0;
+        view.overlay = self.overlay;
         view.online = self.online != 0;
         view.half = half;
         view.capture = self.capture;

@@ -3,7 +3,7 @@
 use super::*;
 use crate::host::op;
 
-const COUNT: u32 = 107;
+const COUNT: u32 = tenchu_assets::darkness::motions::MODEL_SLOTS as u32;
 pub(super) const SIZE: u32 = 0x110;
 const READY: u32 = 0x20000;
 const UNAVAILABLE: u32 = 0x10000;

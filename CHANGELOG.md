@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD now uses the Xbox model draw order at the start of Ayame’s
+  Samurai Mansion mission.
+
 - RFD’s **F1 → Inspect actor** now shows each player’s or enemy’s
   animation frame and event index separately from the action timer.
   It also shows when a clip is blending, has ended or comes from a partner.

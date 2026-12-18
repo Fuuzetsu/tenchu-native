@@ -12,11 +12,13 @@ use tenchu_assets::Result;
 pub(crate) mod channels;
 pub(crate) mod cloth;
 pub(crate) mod detached;
+mod draw_list;
 pub(crate) mod material;
 pub(crate) mod motion;
 pub(crate) mod rotation;
 pub(crate) mod skin;
 pub(crate) mod slots;
+pub(crate) mod submit;
 pub(crate) mod visibility;
 
 #[repr(C)]

@@ -71,6 +71,37 @@ fn publish(ram: &mut Memory<'_>, model: u32, parent: u32, flags: u32) -> Result<
     ram.write(model + 80, bytes_of(&(flags & !0x80)))
 }
 
+pub(in crate::model) fn place(
+    ram: &mut Memory<'_>,
+    model: u32,
+    rig: &Rig,
+    display: u32,
+    resources: u32,
+) -> Result<(u32, u32)> {
+    let flags = ram.read::<u32>(model + 80)?;
+    let parent = ram.read::<u32>(model + 68)?;
+    if flags & FIXED == 0 {
+        let mut transform = placement(ram, model, false)?;
+        if parent != 0 {
+            let [mode, joint] = ram.read::<[u16; 2]>(model + 218)?.map(u32::from);
+            let target = socket(
+                ram,
+                parent,
+                joint,
+                [display, resources, mode],
+                rig.tables.axes,
+            )?;
+            transform = math::multiply(transform, target);
+        }
+        ram.write(model + 288, bytes_of(&transform))?;
+    }
+    if flags & NO_MOTION != 0 {
+        reset(ram, model)?;
+        publish(ram, model, parent, flags)?;
+    }
+    Ok((flags, parent))
+}
+
 impl Scene {
     pub(super) fn advance(
         &self,
@@ -80,26 +111,8 @@ impl Scene {
         model: u32,
         rig: &Rig,
     ) -> Result<u32> {
-        let mut flags = ram.read::<u32>(model + 80)?;
-        let parent = ram.read::<u32>(model + 68)?;
-        if flags & FIXED == 0 {
-            let mut transform = placement(ram, model, false)?;
-            if parent != 0 {
-                let [mode, joint] = ram.read::<[u16; 2]>(model + 218)?.map(u32::from);
-                let target = socket(
-                    ram,
-                    parent,
-                    joint,
-                    [self.display, self.resources, mode],
-                    rig.tables.axes,
-                )?;
-                transform = math::multiply(transform, target);
-            }
-            ram.write(model + 288, bytes_of(&transform))?;
-        }
+        let (mut flags, parent) = place(ram, model, rig, self.display, self.resources)?;
         if flags & NO_MOTION != 0 {
-            reset(ram, model)?;
-            publish(ram, model, parent, flags)?;
             return Ok(0);
         }
         let mesh = ram.read::<u32>(model + 384)?;
@@ -187,13 +200,7 @@ pub(crate) fn request(
     }
     let result = scene.advance(ram, stage, terrain, model, rig)?;
     if service == op::OffsetMotion && index != u32::MAX || service == op::BaseMotion && index == 0 {
-        let transform: Matrix = ram.read(model + 288)?;
-        ram.write(scene.bounds, bytes_of(&transform))?;
-        let bounds = ram.read::<[[f32; 4]; 2]>(model + 224)?;
-        ram.write(
-            model + 256,
-            bytes_of(&bounds.map(|v| math::transform(&transform, v))),
-        )?;
+        crate::model::submit::transformed_bounds(ram, model, scene.bounds)?;
     }
     Ok(result)
 }

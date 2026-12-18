@@ -131,6 +131,7 @@ pub struct Host<S> {
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
+    submission: crate::model::submit::Submission,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
     pub playback: crate::movie::Controller,
@@ -173,6 +174,7 @@ impl<S: ReadAt> Host<S> {
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
+            submission: Default::default(),
             audio: Audio::default(),
             ambience: Default::default(),
             playback: crate::movie::Controller::new(movies),
@@ -221,6 +223,24 @@ impl<S: ReadAt> Host<S> {
                     op,
                     args,
                 );
+            }
+            op::StartNeedle => {
+                return crate::model::submit::needle::create(
+                    ram,
+                    &mut self.tasks,
+                    &mut self.pool,
+                    args,
+                );
+            }
+            op::StepNeedle => {
+                return self
+                    .submission
+                    .needle(ram, &self.files.priorities, &self.files.rig, args);
+            }
+            op::InitModelList..=op::DrawModel => {
+                return self
+                    .submission
+                    .request(ram, &self.files.priorities, op, args);
             }
             op::JointBounds => crate::model::bounds(ram, a)?,
             op::BoundsOutsideView => return crate::model::visibility::test(ram, args),

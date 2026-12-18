@@ -1,5 +1,27 @@
 # Source provenance
 
+## Return from Darkness model draws and stealth needle (2026-12-19)
+
+Ported f01592ee `src/model/draw_list.cpp`, `submit.cpp`,
+`offset_motion.cpp` and `src/stage/stealth_needle.cpp`. Used
+`include/lighting.h`, `model_draw.h`, `model_motion.h` and `stealth.h`
+for the shared records. Rust maintains the ordered layer links, projection
+snapshot, draw flags and bounds. Actors and older props have distinct
+sort keys. Tesshu's needle follows its owner's joint in either task pass
+and releases the model after the action changes. Mesh loading and the
+final traversal still go through the adapter.
+
+The draw table at 0x4c1be8 holds 104 entries. The last three actor
+slots read the first six bytes of the following joint matrix at
+0x4c1cb8. Confirmed both addresses against `config/symbols.txt` and
+the user's executable. The previous host layout changed draw order on
+eight opening ticks of Ayame's Samurai Mansion. Giving the reference
+the Xbox values matched all 4,830 updates across fourteen mission cases.
+Compared 8,076 attack updates, including 678 with a needle task, and
+all 24 co-op stealth scenes. The same correction to the reference
+matched all 5,332 quick mission draws and the other thirteen scenes
+matched without changes.
+
 ## Return from Darkness stealth HUD (2026-12-19)
 
 Ported f01592ee `src/draw/stealth_gauge.cpp`, `gauge_award.cpp`

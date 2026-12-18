@@ -4,6 +4,20 @@ use std::collections::BTreeMap;
 
 pub(super) mod ps2;
 
+pub const MODEL_SLOTS: usize = 107;
+
+/// Layer order for the character models in the Xbox executable.
+pub fn draw_priorities(exe: &[u8]) -> Result<[u16; MODEL_SLOTS]> {
+    // The Xbox indexes past the 104 listed entries for the final three
+    // models. Their keys come from the first six bytes of jointAxes.
+    let mut priorities = [0; MODEL_SLOTS];
+    let start = data_offset(0x4c1be8)?;
+    for (i, value) in priorities.iter_mut().enumerate() {
+        *value = u16_le(exe, start + 2 * i)?;
+    }
+    Ok(priorities)
+}
+
 /// Rest translations used to fit clips from another character.
 #[derive(Default)]
 pub struct Proportions {

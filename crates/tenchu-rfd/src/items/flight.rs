@@ -5,6 +5,7 @@ mod bait;
 mod bomb;
 pub(crate) mod device;
 mod dropped;
+pub(crate) mod hook;
 mod launch;
 pub(crate) mod place;
 mod potion;
@@ -75,6 +76,9 @@ struct Frame {
     default_layout: u32,
     hit_spread: u32,
     redraw_spread: u32,
+    outgoing: u32,
+    returning: u32,
+    follow: u32,
     draw_item: u32,
     shots: [[u32; 2]; 3],
 }
@@ -310,6 +314,9 @@ impl Flight<'_, '_> {
             op::FireBambooGun => return self.bamboo(phase, played),
             op::ThrowSpread => return self.spread(phase),
             op::HitSpread => return self.hit_spread(phase, played),
+            op::LaunchHook | op::ThrowSpike | op::ReturnHook | op::StopHook => {
+                return self.reel(op, phase, played);
+            }
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

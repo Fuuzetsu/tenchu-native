@@ -460,6 +460,20 @@ static_assert(__builtin_offsetof(Actor, enemyTarget) == 1268);
 static_assert(__builtin_offsetof(WorldItem, alternateRingIndex) == 716);
 static_assert(sizeof(MotionTrail) == 336 && __builtin_offsetof(MotionTrail, frame) == 320);
 
+static_assert(__builtin_offsetof(WorldItem, reel.lateral) == 728);
+static void hookTrail(Service service, void *item) {
+    EffectFrame frame;
+    request(service, (unsigned)item, (unsigned)&frame, gameFlags & Timing50Hz);
+}
+void redrawReturningHook(void *item) {
+    drawItemModel((WorldItem *)item);
+    hookTrail(HostHookWave, item);
+}
+void redrawOutgoingHook(void *item) {
+    drawItemModel((WorldItem *)item);
+    hookTrail(HostHookOut, item);
+}
+
 enum FlightEffect : unsigned {
 #define FLIGHT(name, flag) name = flag,
 #include "flight.def"
@@ -478,7 +492,8 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
         (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)redrawSpinningItem, (unsigned)redrawDart,
         (unsigned)hitDart, (unsigned)playerCameras, (unsigned)useDefaultRegionLayout(),
-        (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)drawWorldItem,
+        (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)redrawOutgoingHook,
+        (unsigned)redrawReturningHook, (unsigned)followRetrievingHook, (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
         (unsigned)landMagazine, (unsigned)bounceMagazine};
     auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
@@ -515,6 +530,11 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
     if (effects & FlightEffect::NOTICE) registerNoticeableItem(item);
     if (effects & FlightEffect::LIGHT) createFuse(&item->lighting, &item->lighting.position);
     if (effects & FlightEffect::DRAW) drawItemModel(item);
+    if (effects & FlightEffect::STEP_REEL) {
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+        if (effects & FlightEffect::REEL_OUT) hookTrail(HostHookOut, item);
+        if (effects & FlightEffect::REEL_IN) hookTrail(HostHookIn, item);
+    }
     if (effects & FlightEffect::DRAW_SPIN) drawSpinningItem(item);
     if (effects & FlightEffect::DRAW_SPREAD) {
         drawSpreadShot(item);
@@ -532,6 +552,10 @@ void throwNeedle(void *data) { flight(HostThrowNeedle, (WorldItem *)data); }
 void tossMagazine(void *data) { flight(HostTossMagazine, (WorldItem *)data); }
 void fireBlowpipe(void *data) { flight(HostFireBlowpipe, (WorldItem *)data); }
 void fireBambooGun(void *data) { flight(HostFireBambooGun, (WorldItem *)data); }
+void launchHook(void *data) { flight(HostLaunchHook, (WorldItem *)data); }
+void throwIronSpike(void *data) { flight(HostThrowSpike, (WorldItem *)data); }
+void returnHook(void *data) { flight(HostReturnHook, (WorldItem *)data); }
+void stopHook(void *data) { flight(HostStopHook, (WorldItem *)data); }
 void throwSpreadShot(void *data) { flight(HostThrowSpread, (WorldItem *)data); }
 void hitSpreadShot(void *data) { flight(HostHitSpread, (WorldItem *)data); }
 void initMotionTrail(MotionTrail *trail, const Vec4 *from, const Vec4 *to, const Vec4 *a, const Vec4 *b) {

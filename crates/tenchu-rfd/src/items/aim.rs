@@ -94,9 +94,10 @@ pub(super) fn sight(
     stage: &mut Stage,
     terrain: &Terrain,
     item: u32,
+    range: f32,
     spacing: f32,
 ) -> Result<[f32; 4]> {
-    let (point, _) = trace(ram, stage, terrain, item, 1000., spacing)?;
+    let (point, _) = trace(ram, stage, terrain, item, range, spacing)?;
     point.ok_or_else(|| "Missing RFD item aim point".into())
 }
 
@@ -121,7 +122,7 @@ fn pinwheel(
     let player = ram.read::<u8>(owner + 915)?;
     let [bindings, spacing] = ram.read::<[u32; 2]>(context)?;
     if locked(ram, player, bindings)? {
-        let point = sight(ram, stage, terrain, item, f32::from_bits(spacing))?;
+        let point = sight(ram, stage, terrain, item, 1000., f32::from_bits(spacing))?;
         ram.write(out, bytes_of(&point))?;
         return Ok(normalize(
             Vec3::from_slice(&point) - Vec3::from_array(ram.read(item + POSITION)?),

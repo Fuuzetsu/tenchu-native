@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness retrieving hook and iron spike (2026-12-19)
+
+Ported f01592ee `src/stage/hook_launch.cpp`, `hook_launch.inl`,
+`hook_return.cpp`, `hook_draw.cpp` and `hook_strip.h`. Preserve the
+compounded 50 Hz launch speed, the signed component comparison for the
+return duration and the distinction between the moving line and alternate
+draw. Only the latter restarts the two horizontal waves in view zero.
+The existing hook pickup search runs after drawing the outbound item.
+
 ## Return from Darkness spread attacks and motion trails (2026-12-19)
 
 Ported f01592ee `src/stage/item_spread.cpp`, projectile transforms

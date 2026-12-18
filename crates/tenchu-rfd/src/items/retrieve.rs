@@ -13,7 +13,10 @@ const PARENT: u32 = VELOCITY;
 
 pub(crate) fn catch(
     ram: &mut Memory<'_>,
-    [hook, manager, split, callbacks]: [u32; 4],
+    hook: u32,
+    manager: u32,
+    split: bool,
+    [reel, follow]: [u32; 2],
 ) -> Result<u32> {
     let owner = ram.read::<u32>(hook + OWNER)?;
     if ram.read::<u32>(hook + FLAGS)? & (TRIGGERED | SHARED_MODEL) != 0 || owner == 0 {
@@ -25,10 +28,9 @@ pub(crate) fn catch(
         if ram.read::<u32>(item + FLAGS)? & (ACTIVE | RESERVED) == ACTIVE {
             let other = Vec3::from_array(ram.read(item + POSITION)?);
             if (p - other).length_squared() < 1728. {
-                if !pickup::hook(ram, owner, item, split != 0)? {
+                if !pickup::hook(ram, owner, item, split)? {
                     break;
                 }
-                let [reel, follow] = ram.read::<[u32; 2]>(callbacks)?;
                 flags(ram, hook + FLAGS, 0, TRIGGERED)?;
                 schedule(ram, hook, reel)?;
                 schedule(ram, item, follow)?;

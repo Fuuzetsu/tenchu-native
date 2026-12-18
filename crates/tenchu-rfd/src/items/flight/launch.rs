@@ -33,6 +33,7 @@ impl Flight<'_, '_> {
                 self.motion.stage,
                 self.motion.terrain,
                 self.item,
+                1000.,
                 self.frame.spacing,
             )?;
             let dir = normalize(Vec3::from_slice(&target) - origin);

@@ -1033,7 +1033,9 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::SpinItem..=op::WaitTossBait => crate::items::settle::wait(ram, op, args)?,
-            op::HookPickup => return crate::items::retrieve::catch(ram, args),
+            op::HookPickup => {
+                return crate::items::retrieve::catch(ram, a, b, c != 0, ram.read(d)?);
+            }
             op::FollowHook => return crate::items::retrieve::follow(ram, &mut self.actors, args),
             op::SelectPickup..=op::EatBait => {
                 return crate::actors::pickup::step(ram, &self.files.rig, &mut self.rng, op, args);
@@ -1071,7 +1073,10 @@ impl<S: ReadAt> Host<S> {
             op::ActionItem => return Ok(crate::items::flight::spread::action(ram, a)?.into()),
             op::CreateSpread => return crate::items::flight::spread::create(ram, args),
             op::UpdateSpread => crate::items::flight::spread::group(ram, &mut self.rng, args)?,
-            op::ThrowItem..=op::HitSpread => {
+            op::HookOut | op::HookIn | op::HookWave => {
+                crate::items::flight::hook::strip(ram, op, args)?
+            }
+            op::ThrowItem..=op::StopHook => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

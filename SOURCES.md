@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness airborne strikes and landings (2026-12-19)
+
+Ported f01592ee `src/stage/fall_action.cpp` and `air_attack.cpp`
+using the shared action, animation, collision and hit code. Verified
+the 34 entries in the six landing and strike scripts against the
+user's disc and `config/symbols.txt`. The model height determines
+the landing sound and effect. The contact height and left trigger
+determine the hard landing. The attack checks the weapon, appearance
+and active damage window on impact so short jumps can still hit.
+Vibration, noise, camera shake, aura changes and some frame callbacks
+still use the adapter.
+
+Matched all 4,620 updates in 28 cases with hard landings, rolls,
+delays and attack transitions, all 4,200 wall kick updates and the
+guard and scene traces. The disc tests cover the three protagonists
+and guard falls. Special enemy attack lists remain to be exercised.
+
 ## Return from Darkness drops and clearance (2026-12-19)
 
 Ported f01592ee `src/stage/fall_motion.cpp`, `fall_step.inl`,

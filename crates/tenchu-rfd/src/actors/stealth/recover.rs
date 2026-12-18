@@ -113,14 +113,7 @@ impl Attack<'_, '_> {
 impl Attack<'_, '_> {
     fn rest(&mut self, blend: Option<u8>) -> Result<()> {
         let a = self.actor;
-        let [normal, alternate] = if let Some(index) = blend {
-            let table = self.ram.read::<u32>(a + 1176)?;
-            self.ram.read::<[u16; 2]>(table + 4 * u32::from(index))?
-        } else {
-            [0; 2]
-        };
-        let [animation, frames, next] =
-            actions::rest(self.ram, a, normal.into(), alternate.into())?;
+        let [animation, frames, next] = actions::rest_blend(self.ram, a, blend)?;
         self.play(a, animation, frames)?;
         actions::set(self.ram, a, next)
     }

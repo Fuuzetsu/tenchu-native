@@ -1,5 +1,6 @@
 //! Wall kick launch, airborne strike and recovery. The launch compares
 //! a pitch angle with two sine values, then uses the result as an angle.
+use super::air::Scene;
 use super::{Actors, actions, flags, strikes, target};
 use crate::{
     bodies::Contacts,
@@ -8,7 +9,7 @@ use crate::{
     model::{self, Rig, motion},
     terrain::normalize,
 };
-use bytemuck::{Pod, Zeroable, bytes_of};
+use bytemuck::bytes_of;
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_6, PI};
 use tenchu_assets::Result;
@@ -117,19 +118,6 @@ const SHAKE: u32 = 5;
 const STEP: u32 = 6;
 const DUST: u32 = 7;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Scene {
-    bank: [u32; 2],
-    projection: u32,
-    idle: u32,
-    pal: u32,
-    final_phase: u32,
-    codes: u32,
-    gauge: [u16; 2],
-    bounds: u32,
-}
-
 fn turn(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     let yaw = wrap(ram.read::<f32>(actor + HEADING)? + PI);
     ram.write(actor + HEADING, bytes_of(&yaw))
@@ -188,21 +176,7 @@ pub(crate) fn step(
                 )?;
                 (0xc0000, 0xa11041)
             };
-            actors.begin(
-                ram,
-                actor,
-                strikes::Strike {
-                    hit: strikes::Damage {
-                        mask,
-                        power: 10.,
-                        flags: bits,
-                    },
-                    impact: 10,
-                    final_phase: scene.final_phase as i16,
-                    codes: scene.codes,
-                    gauge: scene.gauge,
-                },
-            )?;
+            actors.begin(ram, actor, scene.hit(mask, bits, 10))?;
             flags(ram, actor + COMBAT, 0, 64)?;
             return Ok(VOICE);
         }

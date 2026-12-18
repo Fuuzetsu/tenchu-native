@@ -155,6 +155,16 @@ pub(super) fn step(
     Ok(u32::from(ended))
 }
 
+pub(super) fn rest_blend(ram: &Memory<'_>, actor: u32, blend: Option<u8>) -> Result<[u32; 3]> {
+    let [normal, alternate] = if let Some(index) = blend {
+        let table = ram.read::<u32>(actor + 1176)?;
+        ram.read::<[u16; 2]>(table + 4 * u32::from(index))?
+    } else {
+        [0; 2]
+    };
+    rest(ram, actor, normal.into(), alternate.into())
+}
+
 pub(super) fn rest(ram: &Memory<'_>, actor: u32, rate: u32, alt: u32) -> Result<[u32; 3]> {
     Ok(if ram.read::<u32>(actor + 1228)? & 0x8000 != 0 {
         [0, alt, 0]

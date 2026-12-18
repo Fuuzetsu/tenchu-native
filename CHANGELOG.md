@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **RFD → F1 → Randomizer** or **F7**, share seeded missions, retry
+  a roll or tour eligible stages without repeats. Choose heroes, layouts,
+  difficulty, HP, sight, supplies and pickups. Patrols can draw from the
+  guard models and AI available in that layout. Story actors and keys
+  stay in place. Ending a run resumes the previous session. Seeded play
+  uses a separate game and leaves campaign saves alone.
+
 - In **RFD → F1 → Vibration**, adjust individual Xbox pulses from 0 to
   200%, including attack moves, hits, throws, ceiling grip and enemy
   alerts. RFD saves these levels separately and shares the master

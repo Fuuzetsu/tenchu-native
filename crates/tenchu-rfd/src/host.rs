@@ -984,7 +984,13 @@ impl<S: ReadAt> Host<S> {
             }
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
-            op::Seed => self.rng.0 = a,
+            op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
+            op::PlanPatrols | op::PlayerMaximum | op::GuardMaximum => {
+                if let Some(active) = &mut self.tools.challenge {
+                    return active.request(ram, op, args);
+                }
+                return Ok(if op == op::PlayerMaximum { 100 } else { 0 });
+            }
             op::RandomState => return Ok(self.rng.0),
             op::RandomInt => return Ok(self.rng.next() as u32),
             op::RandomUnit => return Ok(self.rng.unit().to_bits()),
@@ -1075,6 +1081,7 @@ impl<S: ReadAt> Host<S> {
                     ram,
                     &mut self.actors,
                     &mut self.rng,
+                    self.tools.challenge.as_deref(),
                     op,
                     args,
                 );

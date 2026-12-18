@@ -71,7 +71,7 @@ impl Run {
         let mut stages: Vec<_> = catalog
             .stages
             .iter()
-            .filter(|s| !rules.blocked_stages.contains(&s.0))
+            .filter(|s| rules.allows_stage(source, s.0))
             .map(|s| s.0)
             .collect();
         let mission = match rules.stages {
@@ -84,9 +84,7 @@ impl Run {
                 stages[self.round as usize % stages.len()]
             }
         };
-        let protagonists: Vec<_> = (0..source.heroes().len() as i16)
-            .filter(|&hero| !rules.player_pool.blocked.contains(&source.hero_model(hero)))
-            .collect();
+        let protagonists: Vec<_> = rules.heroes(source, mission).collect();
         let character = if rules.player == Player::Chosen || protagonists.is_empty() {
             rules.character
         } else {
@@ -128,7 +126,14 @@ impl Run {
                 };
             }
         } else {
-            if source == Source::Tenchu2 {
+            if source.darkness() {
+                // Direct practice starts with a hook. The bonus stage adds a fixed set.
+                if mission == 17 {
+                    for (id, n) in [(3, 1), (5, 3), (12, 1), (8, 3)] {
+                        inventory[id] = n;
+                    }
+                }
+            } else if source == Source::Tenchu2 {
                 inventory[1] = 2;
                 inventory[4] = 10;
                 inventory[5] = 5;
@@ -146,7 +151,9 @@ impl Run {
             mission,
             character,
             player_model,
-            layout: if source == Source::Tenchu2 && mission < 100 {
+            layout: if source.darkness() && matches!(mission, 17 | 26 | 28) {
+                1
+            } else if source == Source::Tenchu2 && mission < 100 {
                 0
             } else if rules.layout == 0 {
                 random("layout").index(3) + 1

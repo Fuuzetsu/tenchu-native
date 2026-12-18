@@ -60,6 +60,17 @@ pub(crate) fn request(
                     } else {
                         bag.stage = if (2..=4).contains(&d) { d } else { 1 };
                         bag.setup(&mut extra, c == 1);
+                        if c == 1
+                            && let Some(active) = &tools.challenge
+                        {
+                            for ((id, _), count) in
+                                crate::EQUIPMENT.into_iter().zip(active.rules.items)
+                            {
+                                if count != 0 {
+                                    bag.add(id as i16, count.min(25));
+                                }
+                            }
+                        }
                     }
                     ram.write(b, bytes_of(&extra))?;
                     0
@@ -75,7 +86,9 @@ pub(crate) fn request(
                     0
                 }
                 op::StartingItems => {
-                    bag.give_starting(b as i32);
+                    if tools.challenge.is_none() {
+                        bag.give_starting(b as i32);
+                    }
                     0
                 }
                 op::ClearItems => {

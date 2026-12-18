@@ -259,6 +259,7 @@ impl Session {
         if !active
             || !self.debug.sound_triggers
             || self.debug.photo_mode
+            || self.randomizer.open()
             || self.launcher
             || !self.focused
         {
@@ -308,7 +309,7 @@ impl Session {
     }
 
     pub(super) fn camera_event(&mut self, event: &WindowEvent, size: [u32; 2]) {
-        if self.panel.open || self.launcher || !self.focused {
+        if self.panel.open || self.randomizer.open() || self.launcher || !self.focused {
             return;
         }
         match event {
@@ -343,7 +344,12 @@ impl Session {
     }
 
     pub(super) fn look(&mut self, dx: f64, dy: f64) {
-        if !self.debug.looking || self.panel.open || self.launcher || !self.focused {
+        if !self.debug.looking
+            || self.panel.open
+            || self.randomizer.open()
+            || self.launcher
+            || !self.focused
+        {
             return;
         }
         let nav = &self.settings.navigation;

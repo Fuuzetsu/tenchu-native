@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Randomizer => {
+                    "Start a separate seeded RFD mission. F7 opens the same editor. Ending the run resumes the previous session."
+                }
                 Item::Vibration => {
                     "Enable motor output. Each player also needs vibration enabled in the Xbox controls menu for gameplay pulses."
                 }
@@ -348,7 +351,8 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight => None,
+                RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
+                | Randomizer => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds
@@ -719,6 +723,7 @@ impl Runtime {
                 Edit::Change(..)
                     | Edit::Coordinate(..)
                     | Edit::Reset(_)
+                    | Edit::Randomizer
                     | Edit::Controls
                     | Edit::WeatherPreview(_)
                     | Edit::Campaign(_)

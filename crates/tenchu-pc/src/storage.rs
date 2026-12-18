@@ -62,6 +62,8 @@ pub enum UserFile {
     Randomizer,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Randomizer,
+    #[cfg(not(target_arch = "wasm32"))]
+    DarknessRandomizer,
     Trials,
     Studio,
     SandboxMusic,
@@ -154,6 +156,12 @@ impl UserFile {
             Self::Randomizer => (
                 "randomizer.json",
                 "TENCHU_RANDOMIZER",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::DarknessRandomizer => (
+                "rfd-randomizer.json",
+                "TENCHU_RFD_RANDOMIZER",
                 "XDG_CONFIG_HOME",
                 ".config",
             ),

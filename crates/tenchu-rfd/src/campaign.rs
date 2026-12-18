@@ -41,6 +41,10 @@ impl Hero {
         self.story().iter().chain(extra).copied()
     }
 
+    pub fn supports(self, stage: u8) -> bool {
+        self.story().contains(&stage) || self == Self::Rikimaru && matches!(stage, 17 | 26 | 28)
+    }
+
     pub fn mission_slot(self, stage: u8) -> Option<usize> {
         self.stages().position(|id| id == stage)
     }
@@ -97,7 +101,7 @@ impl<S: ReadAt> Game<S> {
             difficulty,
         } = mission;
         let special = hero == Hero::Rikimaru && matches!(stage, 17 | 26 | 28);
-        if !hero.story().contains(&stage) && !special {
+        if !hero.supports(stage) {
             return Err("This stage is not available for that character.".into());
         }
         if layout > 2 || (special && layout != 0) || difficulty > 2 {

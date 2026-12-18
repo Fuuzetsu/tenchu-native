@@ -11,6 +11,7 @@ pub use model::skin::Skin;
 mod bodies;
 pub mod campaign;
 mod cascade;
+pub mod challenge;
 mod collision;
 mod effects;
 mod enemy;

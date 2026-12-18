@@ -62,6 +62,9 @@ impl Session {
             }
         }
         match edit {
+            Edit::Randomizer | Edit::Change(Item::Randomizer, _) => {
+                return self.toggle_randomizer();
+            }
             Edit::GameplayPreset(index) => {
                 if let Err(e) =
                     self.practice
@@ -353,6 +356,10 @@ impl Session {
                 self.reset_input();
             }
         }
+        if self.randomizer.open() {
+            self.show_randomizer(ctx);
+            return;
+        }
         if self.debug.photo_mode {
             return;
         }
@@ -416,6 +423,11 @@ mod tests {
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let mut session =
             Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.toggle();
+        session.edit(Edit::Randomizer);
+        assert!(session.randomizer.open() && !session.panel.open);
+        session.keyboard(KeyCode::Escape, true, false);
+        assert!(session.title());
         let root = std::env::temp_dir().join(format!("rfd-campaigns-{}", std::process::id()));
         let base = root.join("progress.sav");
         let mut data = tenchu_rfd::save::SaveData::default();

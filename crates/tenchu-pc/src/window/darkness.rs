@@ -30,6 +30,7 @@ mod launcher;
 mod lighting;
 mod menu;
 mod practice;
+mod randomizer;
 mod view;
 mod weather;
 pub(crate) use view::render;
@@ -87,6 +88,7 @@ struct Session {
     reset_drawing: bool,
     launcher: bool,
     quick: launcher::Launcher,
+    randomizer: randomizer::Randomizer,
     destination: Option<Destination>,
     controls: Controls,
     audio: Option<Pcm>,
@@ -143,6 +145,7 @@ impl Session {
             reset_drawing: false,
             launcher: quick,
             quick: Default::default(),
+            randomizer: randomizer::Randomizer::new()?,
             destination: None,
             settings,
             samples: vec![1],
@@ -199,14 +202,19 @@ impl Session {
         Ok(())
     }
 
-    fn replace_game(&mut self, mut game: Game, practice: bool) {
+    fn replace_game(&mut self, game: Game, practice: bool) {
+        self.end_randomizer();
         self.stop_preview();
+        self.game = game;
+        self.reset_game(practice);
+    }
+
+    fn reset_game(&mut self, practice: bool) {
         self.quick.practicing = practice;
         self.practice
-            .reset(&mut game, &self.settings, &mut self.debug);
+            .reset(&mut self.game, &self.settings, &mut self.debug);
         self.debug.return_camera();
         self.inspection = Default::default();
-        self.game = game;
         self.environment = Default::default();
         self.reset_drawing = true;
         self.paused = false;
@@ -258,7 +266,10 @@ impl Session {
     }
 
     fn save_settings(&mut self) {
-        if let Err(e) = self.store.write(&self.settings) {
+        if let Err(e) = self
+            .store
+            .write(&self.randomizer.persistent(&self.settings))
+        {
             self.notice(e);
         }
     }
@@ -288,6 +299,7 @@ impl Session {
 
     fn title(&self) -> bool {
         !self.launcher
+            && !self.randomizer.open()
             && !self.panel.open
             && self.game.state().mode == 1
             && self.game.state().title_phase == 1
@@ -308,6 +320,9 @@ impl Session {
             return;
         }
         match key {
+            KeyCode::F7 => self.toggle_randomizer(),
+            KeyCode::Escape if self.randomizer.open() => self.toggle_randomizer(),
+            _ if self.randomizer.open() => {}
             KeyCode::ArrowLeft if self.title() => self.destination = Some(Destination::Tenchu2),
             KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Gaisen),
             KeyCode::F1 => self.toggle(),
@@ -379,7 +394,18 @@ impl Session {
             self.elapsed = 0.;
         }
         let buttons = self.controls.poll(self.focused);
-        if self.panel.open {
+        if self.randomizer.open() {
+            if let Some(crate::controls::Command::Menu(crate::campaign::Action::Back)) =
+                crate::controls::gamepad_command(
+                    buttons.menu_pressed,
+                    false,
+                    false,
+                    self.settings.menu_buttons(),
+                )
+            {
+                self.toggle_randomizer();
+            }
+        } else if self.panel.open {
             self.controller(buttons.menu_pressed);
         } else if self.launcher {
             self.quick_pad(buttons.menu_pressed);
@@ -391,8 +417,9 @@ impl Session {
                 self.destination = Some(Destination::Gaisen);
             }
         }
-        let blocked = self.launcher || self.panel.open || !self.focused;
-        let paused = self.paused
+        let blocked = self.randomizer.open() || self.launcher || self.panel.open || !self.focused;
+        let paused = self.randomizer.open()
+            || self.paused
             || self.launcher
             || self.panel.campaigns.open
             || self.panel.open && self.settings.pause_in_menu
@@ -487,6 +514,9 @@ impl Session {
             }
             if self.game.take_save_change() && !self.quick.practicing {
                 store(&self.save_path, self.game.save())?;
+            }
+            if self.offer_next_roll() {
+                break;
             }
             if self.quick.practicing
                 && self.game.state().mode == 1
@@ -645,6 +675,14 @@ impl Application {
         }
         assert_eq!(session.game.state().total, tick);
         session.toggle();
+        session.toggle_randomizer();
+        let setup = session.randomizer.editor.setup.clone();
+        for tab in 0..=6 {
+            session.randomizer.editor.stage_showcase(&setup, Some(tab));
+            view.draw(session, time).unwrap();
+        }
+        session.toggle_randomizer();
+        assert_eq!(session.game.state().total, tick);
         session.launcher = true;
         view.draw(session, time).unwrap();
         assert_eq!(session.game.state().total, tick);

@@ -161,6 +161,10 @@ pub fn split_screen<S: ReadAt>(game: &mut Game<S>, coop: bool) -> Result<()> {
 pub fn enter_mission<S: ReadAt>(game: &mut Game<S>, selection: campaign::Mission) -> Result<()> {
     game.advance_to_title()?;
     game.start_mission(selection)?;
+    wait_for_mission(game, selection)
+}
+
+pub fn wait_for_mission<S: ReadAt>(game: &mut Game<S>, selection: campaign::Mission) -> Result<()> {
     for i in 0..2300 {
         let s = *game.state();
         if s.playing() && s.mission_time >= 45 {

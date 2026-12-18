@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness seeded missions and patrols (2026-12-19)
+
+The F1/F7 editor and seed domains extend the existing native randomizer.
+Use the user disc’s EN_SDATA.BIN and f01592ee `include/enemy_data.h`
+for placement fields and patrol profile pairs. Verified against 99
+entries, `src/stage/actor_types.cpp` and the bonus mission placements
+in `enemy_placements.cpp`. Apply the optional rules at roster creation
+and initial health setup in `enemy_roster.cpp`, `enemy_update.cpp`
+and `player_load.cpp`. The RFD inventory and placement rules retain
+authored keys, bundles, traps and the Tesshu caverns equipment scatter.
+A suspended normal game keeps its own live state and campaign file.
+
 ## Return from Darkness stage pickups, bundles and scattered supplies (2026-12-19)
 
 Ported f01592ee `src/stage/stage_items.cpp`, `stage_pickup.cpp`,

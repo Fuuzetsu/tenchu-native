@@ -124,7 +124,13 @@ impl Stage {
             || carried(ram, self.bag, index as i16)? != 0)
     }
 
-    fn load(&self, ram: &mut Memory<'_>, rng: &mut Random, item: u32) -> Result<()> {
+    fn load(
+        &self,
+        ram: &mut Memory<'_>,
+        rng: &mut Random,
+        item: u32,
+        challenge: Option<&crate::challenge::Active>,
+    ) -> Result<()> {
         let mut phase = ram.read::<i16>(item + PHASE)?;
         if self.end != 0 || phase == 6 {
             return manager::release(ram, self.manager, item);
@@ -152,6 +158,7 @@ impl Stage {
                         let [x, y, z] = ram.read::<[f32; 3]>(entry + 4)?;
                         let position = [x, y, z, 1.];
                         if phase == 1 {
+                            let code = challenge.map_or(code, |a| a.rules.pickup(p.index, code));
                             self.spawn(ram, position, code)?;
                         } else if !self.owned(ram, code)? {
                             self.bundle(ram, rng, position, code, ram.read(entry + 2)?)?;
@@ -245,7 +252,7 @@ struct Actions {
     draw_key: u32,
 }
 
-pub(super) fn placed_action(code: u16) -> bool {
+pub(crate) fn placed_action(code: u16) -> bool {
     matches!(code,10000|10002..=10007|10009|10011..=10014|10017..=10027|10029|10030|10043..=10046|10048|10050|10051|10053|10056..=10059)
 }
 
@@ -316,6 +323,7 @@ pub(crate) fn request(
     ram: &mut Memory<'_>,
     actors: &mut Actors,
     rng: &mut Random,
+    challenge: Option<&crate::challenge::Active>,
     op: u32,
     [a, b, c, _]: [u32; 4],
 ) -> Result<u32> {
@@ -338,7 +346,7 @@ pub(crate) fn request(
         _ => {
             let stage: Stage = ram.read(a)?;
             match op {
-                op::LoadStageItems => stage.load(ram, rng, b)?,
+                op::LoadStageItems => stage.load(ram, rng, b, challenge)?,
                 op::SpawnPickup => return stage.spawn(ram, ram.read(b)?, c as u16),
                 op::ScatterLoadout => return stage.scatter(ram, b, c),
                 op::DropLoadout => stage.drop_next(ram, rng, b)?,

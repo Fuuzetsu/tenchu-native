@@ -82,6 +82,9 @@ bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
 bool nativeUndetected();
 bool nativeSpawn(Actor *);
+void nativePatrols(unsigned);
+float nativePlayerMaximum();
+float nativeGuardMaximum(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
 void nativeLoadSkeleton(Model *, const unsigned char *);
@@ -249,7 +252,9 @@ instrument("stage/weapon_effects",
            (weapon[pulse:weapon.index("\n}", pulse)], "    nativeDecayGusts();"))
 instrument("stage/stage4_walls",
            ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
-instrument("stage/player_load", ("                eventBlockers = 0;\n                actorPauseCount = 0;",
+instrument("stage/player_load",
+           ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
+           ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
 instrument("stage/damage_credit", (
     "actor->health -= (randomUnit() * 0.3f + 0.7f) * damage;",
@@ -259,7 +264,11 @@ instrument("stage/damage_credit", (
 instrument("stage/damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nativeArmor(actor))"))
 # Built-in maps unconditionally read placement data during activation.
 # A manually added actor has no associated placement, even on those maps.
-instrument("stage/enemy_update", ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
+instrument("stage/enemy_roster", ("    for (i = 0; i < limit; ++i) {",
+                                  "    nativePatrols(limit);\n    for (i = 0; i < limit; ++i) {"))
+instrument("stage/enemy_update",
+           ("actor->previousHealth = actor->type->health;", "actor->previousHealth = nativeGuardMaximum(actor);"),
+           ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
                                   """        if (nativeSpawn(actor)) goto dynamic;
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
 instrument("stage/enemy_run",

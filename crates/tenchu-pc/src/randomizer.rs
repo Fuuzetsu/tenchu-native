@@ -1,4 +1,6 @@
 mod config;
+#[cfg(not(target_arch = "wasm32"))]
+mod darkness;
 mod generate;
 mod menu;
 mod random;
@@ -22,19 +24,46 @@ use crate::visuals::appearance::library::Library;
 pub enum Source {
     Gaisen,
     Tenchu2,
+    #[cfg(not(target_arch = "wasm32"))]
+    Darkness,
 }
 
 impl Source {
+    pub fn darkness(self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self == Self::Darkness;
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
+    fn available(self, stage: usize, hero: i16) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.darkness() {
+            return tenchu_rfd::campaign::Hero::ALL[hero as usize].supports(stage as u8);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (stage, hero);
+        true
+    }
+
+    fn limits(self) -> (u16, u16) {
+        if self.darkness() { (6, 25) } else { (20, 99) }
+    }
+
     pub fn format(self) -> &'static str {
         match self {
             Self::Gaisen => "tenchu-randomizer",
             Self::Tenchu2 => "tenchu2-jp-randomizer",
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => "tenchu-rfd-randomizer",
         }
     }
 
     pub fn heroes(self) -> &'static [&'static str] {
         match self {
             Self::Gaisen => &["Rikimaru", "Ayame"],
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => &["Rikimaru", "Ayame", "Tesshu"],
             Self::Tenchu2 => &["Rikimaru", "Ayame", "Tatsumaru"],
         }
     }
@@ -42,6 +71,8 @@ impl Source {
     pub fn hero_model(self, hero: i16) -> String {
         match self {
             Self::Gaisen => format!("disc:{hero}"),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => format!("rfd:hero:{hero}"),
             Self::Tenchu2 => format!(
                 "tenchu2-jp:{}",
                 ["rikimaru", "ayame", "tatumaru"][hero as usize]
@@ -52,6 +83,8 @@ impl Source {
     pub fn item_names(self) -> &'static [&'static str] {
         match self {
             Self::Gaisen => &crate::ui::ITEMS,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => &darkness::ITEMS,
             Self::Tenchu2 => &[
                 "Grappling hook",
                 "Healing potion",
@@ -83,10 +116,16 @@ impl Source {
             .iter()
             .copied()
             .enumerate()
-            .filter(move |&(id, _)| self != Self::Tenchu2 || id != 3)
+            .filter(move |&(id, name)| {
+                (!self.darkness() || !name.is_empty()) && (self != Self::Tenchu2 || id != 3)
+            })
     }
 
     pub fn consumable(self, item: usize) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.darkness() {
+            return tenchu_rfd::challenge::ground_item(item);
+        }
         item != 0 && item != 19 && self.items().any(|(id, _)| id == item)
     }
 }

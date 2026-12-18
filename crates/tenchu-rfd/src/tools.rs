@@ -167,6 +167,7 @@ struct Sample {
 
 #[derive(Default)]
 pub(super) struct Tools {
+    pub(crate) challenge: Option<Box<crate::challenge::Active>>,
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     feet: Vec<Foot>,
@@ -192,7 +193,12 @@ impl Tweaks {
 
 impl Tools {
     pub fn keep_item(&self, id: i16) -> bool {
-        (0..60).contains(&id) && self.fixed & (1 << id) != 0
+        (0..60).contains(&id)
+            && (self.fixed & (1 << id) != 0
+                || self
+                    .challenge
+                    .as_ref()
+                    .is_some_and(|challenge| challenge.rules.unlimited(id)))
     }
 
     pub fn request(

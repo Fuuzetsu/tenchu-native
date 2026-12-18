@@ -132,6 +132,9 @@ impl Editor {
                 ui.label(
                     "A separate seeded run. Normal campaign saves and visual preferences are kept.",
                 );
+                if catalog.is_some_and(|c|c.source.darkness()) {
+                    ui.weak("Each RFD mission starts from a fresh copy of the game. Open F7 to retry, advance or resume your previous session.");
+                }
                 if catalog.is_some_and(|c| c.source == Source::Tenchu2) {
                     ui.weak("Native JP missions keep their story hero and authored area order. Seeds choose the player body independently. Start a native seed before loading its savestate; End returns to your normal session.");
                 }
@@ -281,22 +284,35 @@ impl Editor {
             ui.label("Roll index (0 = first)");
             ui.add(egui::DragValue::new(&mut self.setup.round).range(0..=u32::MAX - 1));
         });
-        ui.weak("The same seed, rules and roll reproduce the same start on desktop and browser. Changing one category does not reroll the others.");
+        ui.weak("The same seed, rules and roll reproduce the same start. Each category uses its own rolls.");
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             ui.label("Quick setups:");
-            for name in ["Balanced", "Wild", "Boss patrols", "Scavenger"] {
+            let patrol = if catalog.source.darkness() {
+                "Uniform patrols"
+            } else {
+                "Boss patrols"
+            };
+            for name in ["Balanced", "Wild", patrol, "Scavenger"] {
                 if ui.button(name).clicked() {
                     let mut rules = Document::for_source(catalog.source).rules;
                     match name {
                         "Wild" => {
-                            rules.player = Player::Models;
-                            rules.enemy_pool = Pool::all();
-                            rules.replace_civilians = true;
+                            if !catalog.source.darkness() {
+                                rules.player = Player::Models;
+                                rules.enemy_pool = Pool::all();
+                                rules.replace_civilians = true;
+                            }
                             rules.stages = Stages::Tour;
                             rules.health = Some(Range::new(25, 250));
                             rules.random_facing = true;
-                            rules.item_types = Range::new(1, 12);
+                            rules.item_types = Range::new(1, catalog.source.limits().0.min(12));
+                        }
+                        "Uniform patrols" => {
+                            rules.stages = Stages::Random;
+                            rules.enemies = Enemies::Uniform;
+                            rules.enemy_health = Range::new(125, 175);
+                            rules.item_types = Range::new(6, 6);
                         }
                         "Boss patrols" => {
                             rules.player = Player::Models;
@@ -320,21 +336,23 @@ impl Editor {
         });
         let r = &mut self.setup.document.rules;
         ui.separator();
-        choice(
-            ui,
-            if catalog.source == Source::Tenchu2 {
-                "Imported T1 dialogue"
-            } else {
-                "Language"
-            },
-            &mut r.language,
-            &[
-                (Language::English, "English"),
-                (Language::French, "French"),
-                (Language::Italian, "Italian"),
-                (Language::Japanese, "Japanese"),
-            ],
-        );
+        if !catalog.source.darkness() {
+            choice(
+                ui,
+                if catalog.source == Source::Tenchu2 {
+                    "Imported T1 dialogue"
+                } else {
+                    "Language"
+                },
+                &mut r.language,
+                &[
+                    (Language::English, "English"),
+                    (Language::French, "French"),
+                    (Language::Italian, "Italian"),
+                    (Language::Japanese, "Japanese"),
+                ],
+            );
+        }
         if catalog.source == Source::Tenchu2 {
             ui.weak("Native T2 missions use their original Japanese dialogue and authored areas.");
         }
@@ -369,23 +387,36 @@ impl Editor {
 
     fn player(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let r = &mut self.setup.document.rules;
-        choice(
-            ui,
-            "Player selection",
-            &mut r.player,
-            &[
-                (Player::Chosen, "Chosen protagonist"),
-                (
-                    Player::Protagonists,
-                    if catalog.source == Source::Tenchu2 {
-                        "Random Rikimaru / Ayame / Tatsumaru"
-                    } else {
-                        "Random Rikimaru / Ayame"
-                    },
-                ),
-                (Player::Models, "Any allowed model"),
-            ],
-        );
+        if catalog.source.darkness() {
+            choice(
+                ui,
+                "Player selection",
+                &mut r.player,
+                &[
+                    (Player::Chosen, "Chosen protagonist"),
+                    (Player::Protagonists, "Random eligible protagonist"),
+                ],
+            );
+            ui.weak("Rikimaru, Ayame and Tesshu use their own missions and moves. A tour skips stages unavailable to the selected heroes.");
+        } else {
+            choice(
+                ui,
+                "Player selection",
+                &mut r.player,
+                &[
+                    (Player::Chosen, "Chosen protagonist"),
+                    (
+                        Player::Protagonists,
+                        if catalog.source == Source::Tenchu2 {
+                            "Random Rikimaru / Ayame / Tatsumaru"
+                        } else {
+                            "Random Rikimaru / Ayame"
+                        },
+                    ),
+                    (Player::Models, "Any allowed model"),
+                ],
+            );
+        }
         let heroes: Vec<_> = catalog
             .source
             .heroes()
@@ -395,7 +426,9 @@ impl Editor {
             .collect();
         choice(
             ui,
-            if catalog.source == Source::Tenchu2 {
+            if catalog.source.darkness() {
+                "Chosen protagonist"
+            } else if catalog.source == Source::Tenchu2 {
                 "Chosen / fallback protagonist"
             } else {
                 "Story / fallback protagonist"
@@ -415,6 +448,19 @@ impl Editor {
         }
         if let Some(health) = &mut r.health {
             range(ui, "Player HP", health, 1, 999);
+        }
+        if catalog.source.darkness() {
+            ui.separator();
+            ui.label("Allowed protagonists");
+            for actor in catalog.actors.iter().filter(|a| a.player) {
+                allowed(
+                    ui,
+                    &mut r.player_pool.blocked,
+                    actor.id.clone(),
+                    &actor.name,
+                );
+            }
+            return;
         }
         ui.checkbox(&mut r.model_moveset, "Use the selected model's moveset");
         ui.checkbox(
@@ -444,6 +490,12 @@ impl Editor {
         );
         range(ui, "Enemy HP (%)", &mut r.enemy_health, 1, 400);
         ui.checkbox(&mut r.random_facing, "Randomize starting facing");
+        if catalog.source.darkness() {
+            ui.weak("Only ordinary patrols change. Each replacement uses a guard profile present in this layout and difficulty. Bosses, events, civilians, animals, routes and loot keep their original roles. If no allowed profile is present, guards keep their original bodies.");
+            ui.separator();
+            pool(ui, &mut self.search, &mut r.enemy_pool, catalog, true);
+            return;
+        }
         ui.checkbox(&mut r.replace_civilians, "Also replace ordinary civilians");
         ui.checkbox(
             &mut r.protect_story,
@@ -476,7 +528,11 @@ impl Editor {
                     ui.selectable_value(&mut r.mission, *id, stage_name(catalog, *id));
                 }
             });
-        ui.weak("A tour visits every allowed mission once before shuffling again. Completing a mission offers the next roll, including campaign finales.");
+        if catalog.source.darkness() {
+            ui.weak("A tour visits each eligible stage once before reshuffling. Training, the prologue and the bonus mission use Rikimaru and layout 1. Use F7 for the next roll.");
+        } else {
+            ui.weak("A tour visits every allowed mission once before shuffling again. Completing a mission offers the next roll, including campaign finales.");
+        }
         ui.separator();
         ui.label("Allowed stages (uncheck to blacklist)");
         ui.horizontal(|ui| {
@@ -491,7 +547,9 @@ impl Editor {
                     .stages
                     .iter()
                     .filter_map(|(id, _)| {
-                        let training = if catalog.source == Source::Gaisen {
+                        let training = if catalog.source.darkness() {
+                            matches!(*id, 26 | 28)
+                        } else if catalog.source == Source::Gaisen {
                             *id == 0
                         } else if *id < 100 {
                             id % 11 == 0
@@ -511,19 +569,26 @@ impl Editor {
     fn items(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let r = &mut self.setup.document.rules;
         ui.checkbox(&mut r.equipment, "Randomize starting loadout");
-        range(ui, "Different item types", &mut r.item_types, 0, 20);
+        let (types, quantity) = catalog.source.limits();
+        range(ui, "Different item types", &mut r.item_types, 0, types);
         ui.weak("The guaranteed grapple is extra; it does not count toward this range.");
-        range(ui, "Quantity per item", &mut r.item_count, 1, 99);
+        range(ui, "Quantity per item", &mut r.item_count, 1, quantity);
         ui.checkbox(
             &mut r.infinite_items,
             "Unlimited quantities for selected consumables",
         );
-        ui.checkbox(&mut r.keep_grapple, "Guaranteed grapple (unlimited)");
+        if !catalog.source.darkness() {
+            ui.checkbox(&mut r.keep_grapple, "Guaranteed grapple (unlimited)");
+        }
         ui.checkbox(&mut r.pickups, "Randomize ordinary ground pickups");
         if catalog.source == Source::Tenchu2 {
             ui.weak("Randomizes starting loose pickups on imported stages. Native item drops and corpse loot retain their source rules.");
         }
-        ui.weak("Armour is equipment, not a ground pickup. Special mission objects stay intact. Without a grapple some routes may be unreachable.");
+        if catalog.source.darkness() {
+            ui.weak("The hook always occupies the first slot. Keys, bundles, funds and traps stay in place. Tesshu starts the Limestone Caverns with his supplies scattered around the stage.");
+        } else {
+            ui.weak("Armour is equipment, not a ground pickup. Special mission objects stay intact. Without a grapple some routes may be unreachable.");
+        }
         ui.separator();
         ui.label("Allowed items (uncheck to blacklist)");
         ui.horizontal(|ui| {
@@ -544,7 +609,12 @@ impl Editor {
         egui::Grid::new("randomizer-items")
             .num_columns(2)
             .show(ui, |ui| {
-                for (column, (id, name)) in catalog.source.items().enumerate() {
+                for (column, (id, name)) in catalog
+                    .source
+                    .items()
+                    .filter(|(i, _)| *i != 0 || !catalog.source.darkness())
+                    .enumerate()
+                {
                     allowed(ui, &mut r.blocked_items, id, name);
                     if column % 2 == 1 {
                         ui.end_row();
@@ -704,6 +774,9 @@ fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, en
     ));
     ui.horizontal_wrapped(|ui| {
         for group in Group::ALL {
+            if catalog.source.darkness() && group != Group::Guards {
+                continue;
+            }
             let mut enabled = pool.groups.contains(&group);
             if ui.checkbox(&mut enabled, group.name()).changed() {
                 if enabled {
@@ -752,7 +825,7 @@ fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, en
 }
 
 fn stage_name(catalog: &Catalog, id: usize) -> String {
-    if catalog.source == Source::Tenchu2 {
+    if catalog.source != Source::Gaisen {
         return catalog
             .stages
             .iter()
@@ -807,7 +880,11 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
                 plan.sight
             ));
             ui.separator();
-            ui.label("Starting equipment");
+            if catalog.source.darkness() && plan.mission == 4 && plan.character == 2 {
+                ui.label("Scattered supplies (the grapple stays equipped)");
+            } else {
+                ui.label("Starting equipment");
+            }
             for (i, &count) in plan.inventory.iter().enumerate().filter(|(_, n)| **n != 0) {
                 ui.label(format!(
                     "{} × {}",

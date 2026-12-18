@@ -15,6 +15,20 @@
 
 bool missionLoaded();
 
+static_assert(sizeof(EnemyPlacement) == 64);
+static_assert(__builtin_offsetof(EnemyPlacement, heading) == 6);
+static_assert(__builtin_offsetof(EnemyPlacement, waitForMission) == 46);
+
+void nativePatrols(unsigned count) {
+    request(HostPlanPatrols, (unsigned)stageEnemyPlacements(), count, currentStage);
+}
+float nativePlayerMaximum() { return request(HostPlayerMaximum); }
+float nativeGuardMaximum(Actor *actor) {
+    float health = actor->type->health;
+    request(HostGuardMaximum, actor->actorIndex, (unsigned)&health);
+    return health;
+}
+
 struct Tweaks {
     int invulnerable, armor, undetected, activeEnemies;
 };

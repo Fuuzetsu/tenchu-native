@@ -9,6 +9,7 @@ mod evade;
 mod input;
 mod passage;
 mod stride;
+pub(crate) mod update;
 
 use super::{actions, air, fall, flags, stealth::attempt::equipment, strikes, target};
 use crate::{

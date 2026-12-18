@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness player task (2026-12-19)
+
+Ported f01592ee `src/stage/player_frame.cpp`, the update and redraw
+routines in `passage.cpp`, and `revival_player.cpp`. The player keeps the
+current update path for the entire tick even if an action replaces its
+callback. Normal movement copies three components into the previous
+position, and ungrounded motion takes W from the displacement as in
+`src/math/matrix.cpp` and `vector.cpp`. The stage is updated by player
+one after body placement. Damage, animation, contact, terrain, stage
+and checkpoint callbacks still use the shared engine interface.
+
 ## Return from Darkness player controls and recovery (2026-12-19)
 
 Ported the pad reads from f01592ee `src/stage/player_frame.cpp`,
@@ -32,7 +43,7 @@ from f01592ee `src/stage/passage.cpp` using the layout in `include/stage.h`.
 A guard spotting the entry diverts the player into a four-blast sequence.
 The search keeps the last eligible guard within range. The damage roll
 comes after spawning the explosion and setting the delay. The passage
-player update and redraw still run in the reference engine.
+player update and redraw are covered by the player task port.
 
 ## Return from Darkness revolving walls and paired starts (2026-12-19)
 

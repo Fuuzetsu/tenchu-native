@@ -88,6 +88,10 @@ impl Default for Bank {
 }
 
 impl Bank {
+    pub(crate) fn inside(&self, position: [f32; 3]) -> bool {
+        super::inside(position, &self.volumes.entries)
+    }
+
     pub(super) fn reset(&mut self) {
         let origin = [0., 0., 0., 1.];
         for light in &mut self.lights {

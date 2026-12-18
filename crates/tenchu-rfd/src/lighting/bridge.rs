@@ -1,5 +1,5 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
-use super::{active, bank::Light, inside, model::Model, select};
+use super::{active, bank::Light, model::Model, select};
 use crate::host::{Host, Memory, op};
 use bytemuck::{bytes_of, cast_slice};
 use glam::Vec3;
@@ -66,9 +66,9 @@ impl<S: ReadAt> Host<S> {
                 let point = ram.read(a)?;
                 return Ok(4
                     | u32::from(active(point, volumes, c))
-                    | u32::from(inside(point, &bank.volumes.entries)) << 1);
+                    | u32::from(bank.inside(point)) << 1);
             }
-            op::InsideLight => return Ok(inside(ram.read(a)?, &bank.volumes.entries).into()),
+            op::InsideLight => return Ok(bank.inside(ram.read(a)?).into()),
             op::StageLights => {
                 return Ok(select(a as i32, b != 0, c).map_or(0, |(ambient, light)| {
                     u32::from(ambient) | u32::from(light) << 16

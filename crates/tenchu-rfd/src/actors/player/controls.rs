@@ -126,7 +126,7 @@ impl PadState {
     }
 }
 
-fn recharge(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+pub(super) fn recharge(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     let kind = ram.read::<u32>(a + 816)?;
     let state = ram.read::<u32>(a + 800)?;
     let recover_impact = ram.read::<i32>(a + 808)? != 29;
@@ -166,7 +166,7 @@ fn button_b([mut window, mut delay]: [i8; 2], pressed: bool, pal: bool) -> [i8; 
     [window, delay]
 }
 
-fn effect(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+pub(super) fn effect(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     let phase = ram.read::<u8>(a + 1375)?;
     let active = ram.read::<u32>(a + 800)? & 0x100 != 0;
     if phase == 1 {
@@ -203,7 +203,12 @@ fn enemy(ram: &mut Memory<'_>, a: u32) -> Result<u32> {
     Ok(0)
 }
 
-fn drain(ram: &mut Memory<'_>, a: u32, pal: bool, meters: u32) -> Result<()> {
+pub(super) fn drain(
+    ram: &mut Memory<'_>,
+    a: u32,
+    pal: bool,
+    [status, before, after]: [u32; 3],
+) -> Result<()> {
     if !matches!(equipment(ram, a)?, 4 | 6)
         || ram.read::<u32>(a + 808)? == 90 && ram.read::<u16>(a + 1360)? == 10003
     {
@@ -211,7 +216,6 @@ fn drain(ram: &mut Memory<'_>, a: u32, pal: bool, meters: u32) -> Result<()> {
     }
     let previous = ram.read::<f32>(a + 72)?;
     if previous >= 2. {
-        let [status, before, after] = ram.read::<[u32; 3]>(meters)?;
         let id = u32::from(ram.read::<u8>(a + 915)?);
         let health = previous - 1. / if pal { 50. } else { 60. };
         ram.write(a + 84, bytes_of(&previous))?;
@@ -229,18 +233,20 @@ fn drain(ram: &mut Memory<'_>, a: u32, pal: bool, meters: u32) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn advance_b(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+    let pressed = ram.read::<u32>(a + 832)? & 0x200 != 0;
+    let next = button_b(ram.read(a + 846)?, pressed, pal);
+    ram.write(a + 846, bytes_of(&next))
+}
+
 pub(crate) fn step(ram: &mut Memory<'_>, service: u32, [a, b, c, _]: [u32; 4]) -> Result<u32> {
     match service {
         op::StagePad => return Ok(u32::from(ram.read::<PadState>(b)?.apply(ram, a, c != 0)?)),
         op::ActorRecharge => recharge(ram, a, b != 0)?,
-        op::ButtonWindow => {
-            let pressed = ram.read::<u32>(a + 832)? & 0x200 != 0;
-            let next = button_b(ram.read(a + 846)?, pressed, b != 0);
-            ram.write(a + 846, bytes_of(&next))?;
-        }
+        op::ButtonWindow => advance_b(ram, a, b != 0)?,
         op::ActorEffectAction => effect(ram, a, b != 0)?,
         op::EnemyCommand => return enemy(ram, a),
-        op::EquipmentDrain => drain(ram, a, b != 0, c)?,
+        op::EquipmentDrain => drain(ram, a, b != 0, ram.read(c)?)?,
         _ => unreachable!(),
     }
     Ok(0)

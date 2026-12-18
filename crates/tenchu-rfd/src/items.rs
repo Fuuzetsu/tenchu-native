@@ -9,6 +9,7 @@ pub(crate) mod aim;
 pub(crate) mod bridge;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
+pub(crate) mod draw;
 pub(crate) mod grapple;
 mod icons;
 pub(crate) use icons::controls;

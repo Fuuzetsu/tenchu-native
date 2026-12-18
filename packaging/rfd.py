@@ -578,6 +578,7 @@ excluded = {
     "stage/alert_sparks.cpp",
     "stage/item_pickup.cpp",
     "stage/item_collect.cpp",
+    "stage/item_draw.cpp",
     "stage/item_icons.cpp",
     "stage/pickup_notice.cpp",
     "stage/item_display.cpp",

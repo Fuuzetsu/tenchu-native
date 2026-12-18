@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness world item drawing (2026-12-19)
+
+Ported f01592ee `src/stage/item_draw.cpp`. Attached items use their
+owner's position. The first camera controls the height cutoff, while
+horizontal range uses the nearer eye in split screen. Only range and
+area change the cull flag. Keys continue to flash every 150 or 180
+ticks, including when out of sight.
+
 ## Return from Darkness world item pickups (2026-12-19)
 
 Ported f01592ee `src/stage/item_pickup.cpp`, `item_collect.cpp`, reservation

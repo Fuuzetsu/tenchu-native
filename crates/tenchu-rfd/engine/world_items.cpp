@@ -6,6 +6,9 @@
 #include "screen.h"
 #include "settings.h"
 #include "results.h"
+#include "activity.h"
+#include "model_draw.h"
+#include "view.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -129,3 +132,27 @@ int checkItemContact(Actor *actor) {
 void collectWorldItem(Actor *actor, WorldItem *item) {
     request(HostCollectWorldItem, (unsigned)actor, (unsigned)item, (unsigned)extraItems, (unsigned)missionStats);
 }
+
+void flashItemKey(WorldItem *item) {
+    request(HostFlashKey, (unsigned)item, 0, 0, gameFlags & Timing50Hz ? 4 : 0);
+}
+static unsigned itemView(Service service, WorldItem *item) {
+    AreaActivity query;
+    Vec4 *eyes[] = {&primaryCamera->eye, secondaryCamera ? &secondaryCamera->eye : nullptr};
+    unsigned mode = (gameFlags & SplitScreen ? 1 : 0) | ((missionFlags & 1) << 1)
+                  | (gameFlags & Timing50Hz ? 4 : 0);
+    return request(service, (unsigned)item, (unsigned)eyes, (unsigned)&query, mode);
+}
+int worldItemVisible(WorldItem *item) { return itemView(HostItemVisible, item); }
+static void drawItem(Service service, WorldItem *item) {
+    unsigned passes = itemView(service, item);
+    if (passes & 1) {
+        advanceModelAnimation(&item->lighting);
+        updateModelBounds(&item->lighting);
+        drawModel(&item->lighting, 0x1002);
+    }
+    if (passes & 2) reuseItemShadow(item);
+}
+void drawItemModel(WorldItem *item) { drawItem(HostItemVisible, item); }
+void drawWorldItem(void *task) { drawItem(HostDrawWorldItem, (WorldItem *)task); }
+void drawWorldKey(void *task) { drawItem(HostDrawWorldKey, (WorldItem *)task); }

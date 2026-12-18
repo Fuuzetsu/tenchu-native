@@ -14,7 +14,6 @@ const CONTACT: u32 = 136;
 const SERIAL: u32 = 152;
 const RIPPLE: u32 = 167;
 const JOINT: u32 = 182;
-const LAYER: u32 = 188;
 const SHADOW: u32 = 648;
 const RING_INDEX: u32 = 714;
 const ALTERNATE_INDEX: u32 = 716;
@@ -24,7 +23,6 @@ const SHARED_MODEL: u32 = 2;
 const FALLEN: u32 = 16;
 const REGISTERED: u32 = 64;
 const NOTICEABLE: u32 = 128;
-const ATTACHED: u32 = 0x1000;
 
 fn init(ram: &mut Memory<'_>, item: u32, position: u32, category: i16, state: u32) -> Result<()> {
     ram.write(item + ROTATION, &[0; 16])?;

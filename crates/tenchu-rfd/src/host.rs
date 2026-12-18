@@ -996,6 +996,9 @@ impl<S: ReadAt> Host<S> {
             op::InitWorldItem..=op::BeginWorldItem => {
                 return crate::items::lifetime::request(ram, &mut self.actors, op, args);
             }
+            op::FlashKey | op::ItemVisible | op::DrawWorldItem | op::DrawWorldKey => {
+                return crate::items::draw::view(ram, &self.terrain, &self.files.regions, op, args);
+            }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

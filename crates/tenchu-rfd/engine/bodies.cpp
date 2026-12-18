@@ -7,6 +7,7 @@
 #include "actor_events.h"
 #include "projection.h"
 #include "actor_terrain.h"
+#include "revival.h"
 #include "actor_movement.h"
 #include "actor_walls.h"
 #include "wall_cling.h"
@@ -155,11 +156,6 @@ static_assert(__builtin_offsetof(Actor, changeFlags) == 1408);
 static_assert(__builtin_offsetof(Actor, contactNormal) == 744);
 
 static_assert(sizeof(TerrainWallWork) == 128);
-int pushFromTerrain(Actor *actor, TerrainWallWork *) {
-    return request(HostTerrainPush, (unsigned)actor, (unsigned)spriteBuffer,
-                   __builtin_bit_cast(unsigned, heightMapSpacing));
-}
-
 static_assert(__builtin_offsetof(Actor, groundContact) == 1424);
 static_assert(__builtin_offsetof(Actor, groundContact.face.flags) == 1648);
 static_assert(__builtin_offsetof(Actor, viewType) == 910);
@@ -249,3 +245,7 @@ int clipActorStep(Actor *actor, const Vec4 *start, Vec4 *delta) {
 }
 
 void moveOnTerrain(Actor *actor) { motionRequest(HostTerrainMove, actor); }
+
+static_assert(__builtin_offsetof(Actor, revival) == 1744 && sizeof(ActorRevival) == 56);
+int searchRevivalRing(Actor *actor) { return motionRequest(HostSearchRevival, actor, 1); }
+int searchNearAttacker(Actor *actor) { return motionRequest(HostSearchRevival, actor, 0); }

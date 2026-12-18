@@ -744,14 +744,13 @@ impl<S: ReadAt> Host<S> {
             op::LooseGrapple..=op::TightGrapple => {
                 crate::items::grapple::draw(ram, op, args)?;
             }
-            op::TerrainPush => return Ok(self.terrain.push(ram, a, b, f32::from_bits(c))?.0),
             op::TerrainMove..=op::DropLedge => {
                 return crate::actors::movement::step(
                     ram,
                     &mut self.collision,
                     &mut self.terrain,
-                    self.files.stage(c)?,
-                    &self.files.rig,
+                    &self.files,
+                    &mut self.rng,
                     op,
                     args,
                 );

@@ -66,7 +66,7 @@ impl Terrain {
         (height, normal, self.support_material)
     }
 
-    fn contact_at(&self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>, Option<u8>) {
+    pub(crate) fn contact_at(&self, point: Vec3, spacing: f32) -> (f32, Option<Vec3>, Option<u8>) {
         let Some(cell) = self.cell(point) else {
             return (1., None, None);
         };

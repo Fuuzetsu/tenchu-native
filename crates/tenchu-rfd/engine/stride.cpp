@@ -208,12 +208,6 @@ int beginWallCling(Actor *actor, int check, float) { return cover(actor, HostEnt
 int tryWallCling(Actor *actor, int check, float heading) {
     return beginWallCling(actor, check, heading);
 }
-int findTerrainWall(Actor *actor, const Vec4 *direction, Vec4 *point, Vec4 *normal, float distance) {
-    unsigned out[] = {(unsigned)point, (unsigned)normal, __builtin_bit_cast(unsigned, heightMapSpacing)};
-    return request(HostTerrainWall, (unsigned)&actor->position, (unsigned)direction,
-                   (unsigned)out, __builtin_bit_cast(unsigned, distance));
-}
-
 static_assert(__builtin_offsetof(ActorType, radius) == 36);
 static_assert(__builtin_offsetof(Actor, previousPosition) == 616);
 

@@ -46,6 +46,9 @@ impl Push {
             }
         })
     }
+    pub(crate) fn opposing(&self) -> bool {
+        self.mask() & OPPOSING != 0
+    }
     pub(crate) fn opposing_z(&self) -> bool {
         self.z[0] < 0. && self.z[1] > 0.
     }

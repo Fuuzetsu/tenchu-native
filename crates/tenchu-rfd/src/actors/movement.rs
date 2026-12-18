@@ -31,6 +31,7 @@ mod ground;
 mod hook;
 mod ledge;
 mod pair;
+mod revival;
 mod walls;
 
 #[repr(C)]
@@ -280,12 +281,12 @@ impl Movement<'_, '_> {
     }
 }
 
-pub(crate) fn step(
+pub(crate) fn step<S: tenchu_assets::ReadAt>(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &mut Terrain,
-    data: &StageData,
-    rig: &Rig,
+    files: &crate::files::Files<S>,
+    rng: &mut crate::random::Random,
     op: u32,
     [actor, address, number, argument]: [u32; 4],
 ) -> Result<u32> {
@@ -294,14 +295,15 @@ pub(crate) fn step(
         ram,
         stage,
         terrain,
-        data,
-        rig,
+        data: files.stage(number)?,
+        rig: &files.rig,
         number,
         actor,
         check,
     };
     match op {
         op::TerrainMove => movement.advance()?,
+        op::SearchRevival => return movement.search(argument != 0, rng),
         op::ClipActorStep => return movement.clip(argument),
         op::LevelGrapple => movement.level_pitch()?,
         op::PullGrapple => return movement.pull(argument),

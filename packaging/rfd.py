@@ -498,6 +498,8 @@ excluded = {
     "stage/grapple_curve.cpp",
     "stage/grapple_action.cpp",
     "stage/grapple_pull.cpp",
+    "stage/revival_search.cpp",
+    "stage/revival_point.cpp",
     "stage/fall_motion.cpp",
     "stage/fall_action.cpp",
     "stage/actor_jump.cpp",

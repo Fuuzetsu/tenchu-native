@@ -6,7 +6,16 @@ use crate::{
     math::{Matrix, inverse, transform},
     random::Random,
 };
+use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(crate) struct Point {
+    pub position: [f32; 3],
+    pub color: u32,
+    pub uv: [f32; 2],
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Material {
@@ -129,30 +138,63 @@ impl View {
         if self.reject(center) {
             return false;
         }
+        let points = vertices.map(|v| Point {
+            position: [v.x, v.y, 0.],
+            color,
+            uv: [v.u, v.v],
+        });
+        self.enqueue(center[2], material, self.world, points);
+        true
+    }
+
+    pub(crate) fn quad_depth(&self, points: [Vec3; 4]) -> Option<f32> {
+        let mut clipped = true;
+        let mut depth = 0.;
+        for p in points {
+            let (z, outside) = self.test_point(p.extend(1.).to_array());
+            clipped &= outside;
+            depth = z;
+        }
+        (!clipped).then_some(depth)
+    }
+
+    pub(crate) fn world_quad(
+        &mut self,
+        depth: f32,
+        material: Material,
+        positions: [Vec3; 4],
+        uv: [[f32; 2]; 4],
+        color: [u32; 4],
+    ) {
+        let points = std::array::from_fn(|i| Point {
+            position: positions[i].to_array(),
+            color: color[i],
+            uv: uv[i],
+        });
+        self.enqueue(
+            depth,
+            material,
+            glam::Mat4::IDENTITY.to_cols_array_2d(),
+            points,
+        );
+    }
+
+    fn enqueue(&mut self, depth: f32, material: Material, world: Matrix, points: [Point; 4]) {
         let (callback, texture) = match material {
             Material::Add(t) => (self.callbacks[0], Some(t)),
             Material::Alpha(t) => (self.callbacks[1], Some(t)),
             Material::Capture => (self.callbacks[2], None),
         };
+
         let start = self.words.len();
         self.offsets.push(self.length + start as u32);
-        self.words.extend([0, callback, center[2].to_bits()]);
+        self.words.extend([0, callback, depth.to_bits()]);
         self.words.extend(texture);
         self.words.extend([0x142, 24]);
         self.words
-            .extend(self.world.iter().flatten().map(|v| v.to_bits()));
-        for v in vertices {
-            self.words.extend([
-                v.x.to_bits(),
-                v.y.to_bits(),
-                0,
-                color,
-                v.u.to_bits(),
-                v.v.to_bits(),
-            ]);
-        }
+            .extend(world.iter().flatten().map(|v| v.to_bits()));
+        self.words.extend_from_slice(bytemuck::cast_slice(&points));
         self.words[start] = (self.words.len() - start) as u32;
-        true
     }
 }
 

@@ -6,6 +6,7 @@ mod areas;
 mod audio;
 mod bodies;
 pub mod campaign;
+mod cascade;
 mod collision;
 mod effects;
 mod enemy;

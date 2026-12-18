@@ -112,6 +112,7 @@ pub struct Host<S> {
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
+    cascades: crate::cascade::Cascades,
     pub flames: crate::flames::Flames,
     air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
@@ -143,6 +144,7 @@ impl<S: ReadAt> Host<S> {
             bodies: Default::default(),
             terrain: Default::default(),
             rivers: Default::default(),
+            cascades: Default::default(),
             flames: Default::default(),
             air: Default::default(),
             lamps: Default::default(),
@@ -173,6 +175,21 @@ impl<S: ReadAt> Host<S> {
                     .request(&self.files.patches, &self.terrain, ram, op, args);
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
+            op::StartCascade => {
+                return self
+                    .cascades
+                    .start(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::Cascade => {
+                return self.cascades.run(
+                    ram,
+                    &mut self.pool,
+                    &self.terrain,
+                    &self.files.regions,
+                    &mut self.rng,
+                    args,
+                );
+            }
             op::StartRiver | op::River => {
                 return self
                     .rivers

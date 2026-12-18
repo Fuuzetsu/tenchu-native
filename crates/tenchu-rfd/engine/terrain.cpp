@@ -1,5 +1,6 @@
 // Stage resource callbacks supply complete, unrelocated grid data.
 #include "host.h"
+#include "activity.h"
 #include "stage.h"
 #include "game_state.h"
 #include "stage_maps.h"
@@ -75,13 +76,14 @@ signed char stage7Area(const Vec4 *point, int *layer) {
     return request(HostStairArea, (unsigned)point, (unsigned)layer);
 }
 
+AreaActivity::AreaActivity()
+    : player{}, stage(currentStage), active(stageActive), flags(missionFlags), mask(activeAreaMask),
+      loaded(loadedAreas[0]), present(mission && mission->player), suspended(gameplaySuspended()) {
+    if (present) player = mission->player->position;
+}
+
 signed char areaIsActive(const Vec4 *point, int *layer) {
-    struct {
-        Vec4 player;
-        int stage, active, flags, mask, loaded, present, suspended;
-    } query = {{}, currentStage, stageActive, (int)missionFlags, (int)activeAreaMask, loadedAreas[0],
-               mission && mission->player, gameplaySuspended()};
-    if (query.present) query.player = mission->player->position;
+    AreaActivity query;
     return request(HostActiveArea, (unsigned)point, (unsigned)layer, (unsigned)&query);
 }
 unsigned char positionIsActive(const Vec4 *point) { return areaIsActive(point, nullptr); }

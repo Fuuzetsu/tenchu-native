@@ -6,12 +6,12 @@ use tenchu_assets::{Result, darkness::areas::Regions};
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
-struct Activity {
+pub(crate) struct Activity {
     player: [f32; 4],
-    stage: i32,
+    pub stage: i32,
     active: i32,
     flags: u32,
-    mask: u32,
+    pub mask: u32,
     loaded: u32,
     present: i32,
     suspended: i32,
@@ -103,6 +103,10 @@ fn temple(player: Vec3, point: Vec3) -> bool {
 }
 
 impl Activity {
+    pub(crate) fn visible(&self, p: Vec3, terrain: &Terrain, regions: &Regions) -> bool {
+        self.allows(p, None, regions, |slot| terrain.area(p.to_array(), slot))
+    }
+
     fn allows(
         &self,
         p: Vec3,

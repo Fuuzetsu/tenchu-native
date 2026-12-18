@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness cascades and pools (2026-12-18)
+
+`tenchu-rfd/src/cascade` follows f01592ee `src/stage/cascade.cpp`,
+`cascade_stream.cpp`, `cascade_face.cpp`, `pool_particles.cpp`,
+`pool_particle_draw.cpp` and its inline body. The ring tasks follow
+`fall_rings.cpp`, `fall_ring_draw.cpp`, `fall_rings.inl`,
+`fall_ripple_step.inl`, `fall_ripple_draw.inl`, `pool_quadrant.inl` and
+the pillar ring path in `water_pillar_draw.cpp`. See `include/waterfall.h`
+and `water_pillar.h` for the original task reservation sizes.
+`pool_area.h` and `effect_mask.cpp` select stage 4 by horizontal position
+and mask. Other pools use the regular activity query. As in the source,
+the sheet overwrites its last sample, wraps scroll at 128, and retains
+the unsplit depth key when a face crosses a texture repeat.
+
+A scalar comparison with 4,096 updates covered the sheet, particle
+motion, rings, tile clocks and seed. Stage 4 (Rikimaru and Ayame) and
+stage 6 (Rikimaru) matched 2,145 ticks of state, PCM, seeds and submitted
+effects from the previous portable build. The prologue test also matched
+4,376 ticks. These are direct state and transition checks.
+
 ## Return from Darkness water presentation (2026-12-18)
 
 The optional water pass in `tenchu-pc/src/visuals/water/darkness.rs`

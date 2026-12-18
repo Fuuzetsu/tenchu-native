@@ -2,8 +2,7 @@
 //! each row. The ripple, edge and lip meshes have different stagger rules.
 mod bridge;
 
-use crate::effects::View;
-use bytemuck::{Pod, Zeroable};
+use crate::effects::{Point, View};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -12,14 +11,6 @@ enum Kind {
     River,
     Edge,
     Lip,
-}
-
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Point {
-    position: [f32; 3],
-    color: u32,
-    uv: [f32; 2],
 }
 
 #[derive(Default)]

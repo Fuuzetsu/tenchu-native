@@ -27,12 +27,29 @@ struct Scene {
 }
 
 pub(crate) struct World<'a> {
+    pub tasks: &'a mut Tasks,
+    pub pool: &'a mut Pool,
     pub terrain: &'a Terrain,
     pub collision: &'a mut Stage,
     pub regions: &'a Regions,
     pub basis: Matrix,
     pub tiles: &'a Tiles,
     pub rng: &'a mut Random,
+}
+
+impl Effect {
+    fn expired(&self, ram: &Memory<'_>, cut: i16) -> Result<bool> {
+        let hidden =
+            |model: u32| -> Result<bool> { Ok(ram.read::<u32>(model + 212)? & 0x400 != 0) };
+        Ok(match self {
+            Self::Pool(p) => p.life == 0,
+            Self::Spray(p) => p.done() || hidden(p.model)?,
+            Self::Bleed(p) => p.done(cut) || hidden(p.model)?,
+            Self::Burst(p) => p.life == 0 || hidden(p.model)?,
+            Self::Spots(p) => p.life == 0,
+            Self::Steam(p) => p.life == 0,
+        })
+    }
 }
 
 impl Blood {
@@ -42,9 +59,10 @@ impl Blood {
             return EffectLayer::BloodMark;
         }
         match self.effects.get(&id) {
-            Some(Effect::Spray(_) | Effect::Bleed(_)) => EffectLayer::BloodSpray,
+            Some(Effect::Spray(_) | Effect::Bleed(_) | Effect::Burst(_)) => EffectLayer::BloodSpray,
             Some(Effect::Pool(_)) => EffectLayer::BloodPool,
-            None => EffectLayer::None,
+            Some(Effect::Spots(_)) => EffectLayer::BloodMark,
+            Some(Effect::Steam(_)) | None => EffectLayer::None,
         }
     }
 
@@ -122,7 +140,7 @@ impl Blood {
     pub fn run(
         &mut self,
         ram: &mut Memory<'_>,
-        world: World<'_>,
+        mut world: World<'_>,
         [id, addr, flags, _]: [u32; 4],
     ) -> Result<u32> {
         let advance = flags & 1 != 0;
@@ -164,81 +182,171 @@ impl Blood {
                     }
                 }
             })?;
-        } else if let Some(Effect::Spray(spray)) = self.effects.get_mut(&id) {
-            if end || advance && (spray.done() || ram.read::<u32>(spray.model + 212)? & 0x400 != 0)
-            {
-                self.effects.remove(&id);
-                return Ok(1);
-            }
-            let source = crate::model::joint(ram, spray.model, spray.joint)?;
-            let attachment =
-                crate::model::attachment(ram, spray.model, spray.joint, display, world.basis)?;
-            if advance {
-                let (contact, hit) = spray.tick(
-                    world.collision,
-                    world.terrain,
-                    world.rng,
-                    source,
-                    attachment,
-                );
-                if let Some(hit) = hit {
-                    ram.write(index, bytes_of(&hit))?;
-                }
-                if Self::mode(setting) == 1
-                    && let Some(marks) = &mut self.marks
-                    && let Some(contact) = contact
-                {
-                    marks.add(&mut self.serial, contact);
-                }
-            }
-            frame.draw_views(ram, |view| spray.draw(view, source))?;
-            submitted = true;
-        } else if let Some(Effect::Bleed(emitter)) = self.effects.get_mut(&id) {
-            let model = emitter.model;
-            if end
-                || advance
-                    && (emitter.done(cut as i16) || ram.read::<u32>(model + 212)? & 0x400 != 0)
-            {
-                self.effects.remove(&id);
-                return Ok(1);
-            }
-            if advance {
-                let joint =
-                    crate::model::attachment(ram, model, emitter.joint, display, world.basis)?;
-                emitter.tick(joint, world.rng);
-            }
-            if ram.read::<u32>(model + 376)? == rendered {
-                for half in 0..=frame.split as usize {
-                    let camera = frame.camera(ram, half)?;
-                    let mut view = frame.view(ram, half)?;
-                    emitter.draw(&mut view, camera.target - camera.eye);
-                    frame.append(ram, &view)?;
-                }
-            }
-        } else if let Some(Effect::Pool(pool)) = self.effects.get_mut(&id) {
-            if end || advance && pool.life == 0 {
-                self.effects.remove(&id);
-                return Ok(1);
-            }
-            if advance {
-                let mut last = None;
-                pool.tick(stage, layout == 2 && scene && stage == 0, world.rng, |p| {
-                    let (height, normal, hit, _) = world.collision.effect_ground(world.terrain, p);
-                    last = hit.or(last);
-                    (height, normal)
-                });
-                if let Some(hit) = last {
-                    ram.write(index, bytes_of(&hit))?;
-                }
-            }
-            if visible(pool.origin) && !(scene && layout == 1 && stage == 9 && event == 3) {
-                frame.draw_views(ram, |view| pool.draw(view))?;
-                submitted = true;
-            }
-        } else {
+
+            return Ok(u32::from(submitted) << 1);
+        }
+        let Some(effect) = self.effects.get_mut(&id) else {
+            return Ok(1);
+        };
+        if end || advance && effect.expired(ram, cut as i16)? {
+            self.effects.remove(&id);
             return Ok(1);
         }
+        match effect {
+            Effect::Spray(spray) => {
+                let source = crate::model::joint(ram, spray.model, spray.joint)?;
+                let attachment =
+                    crate::model::attachment(ram, spray.model, spray.joint, display, world.basis)?;
+                if advance {
+                    let (contact, hit) = spray.tick(
+                        world.collision,
+                        world.terrain,
+                        world.rng,
+                        source,
+                        attachment,
+                    );
+                    if let Some(hit) = hit {
+                        ram.write(index, bytes_of(&hit))?;
+                    }
+                    if Self::mode(setting) == 1
+                        && let Some(marks) = &mut self.marks
+                        && let Some(contact) = contact
+                    {
+                        marks.add(&mut self.serial, contact);
+                    }
+                }
+                frame.draw_views(ram, |view| spray.draw(view, source))?;
+                submitted = true;
+            }
+            Effect::Bleed(emitter) => {
+                let model = emitter.model;
+
+                if advance {
+                    let joint =
+                        crate::model::attachment(ram, model, emitter.joint, display, world.basis)?;
+                    emitter.tick(joint, world.rng);
+                }
+                if ram.read::<u32>(model + 376)? == rendered {
+                    for half in 0..=frame.split as usize {
+                        let camera = frame.camera(ram, half)?;
+                        let mut view = frame.view(ram, half)?;
+                        emitter.draw(&mut view, camera.target - camera.eye);
+                        frame.append(ram, &view)?;
+                    }
+                }
+            }
+            Effect::Burst(burst) => {
+                let mut spawn = None;
+                if advance {
+                    let origin = crate::model::joint(ram, burst.model, 10)?;
+                    let base = crate::model::joint(ram, burst.model, 20)?;
+                    let (contact, hit) =
+                        burst.tick(origin, base, world.collision, world.terrain, world.rng);
+                    if let Some(hit) = hit {
+                        ram.write(index, bytes_of(&hit))?;
+                    }
+                    spawn = contact;
+                }
+                frame.primary(ram, |view| burst.draw(view))?;
+                if let Some(contact) = spawn {
+                    self.boss_contact(ram, &mut world, id, contact)?;
+                }
+            }
+            Effect::Spots(spots) => {
+                if advance {
+                    spots.tick(world.rng);
+                }
+                frame.primary(ram, |view| spots.draw(view, world.tiles))?;
+            }
+            Effect::Steam(steam) => {
+                if advance {
+                    steam.tick(world.rng, frame.wind(ram)?);
+                }
+                frame.primary(ram, |view| steam.draw(view))?;
+            }
+            Effect::Pool(pool) => {
+                if advance {
+                    let mut last = None;
+                    pool.tick(stage, layout == 2 && scene && stage == 0, world.rng, |p| {
+                        let (height, normal, hit, _) =
+                            world.collision.effect_ground(world.terrain, p);
+                        last = hit.or(last);
+                        (height, normal)
+                    });
+                    if let Some(hit) = last {
+                        ram.write(index, bytes_of(&hit))?;
+                    }
+                }
+                if visible(pool.origin) && !(scene && layout == 1 && stage == 9 && event == 3) {
+                    frame.draw_views(ram, |view| pool.draw(view))?;
+                    submitted = true;
+                }
+            }
+        }
         Ok(u32::from(submitted) << 1)
+    }
+
+    pub fn start_boss(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate, model, _]: [u32; 4],
+    ) -> Result<u32> {
+        let id = tasks.schedule(
+            ram,
+            pool,
+            Spec {
+                callback,
+                alternate,
+                priority: 23000,
+                size: 3168,
+                label: *b"BObl",
+                group: 17,
+            },
+        )?;
+        self.effects
+            .insert(id, Effect::Burst(Box::new(boss::Burst::new(model))));
+        Ok(id)
+    }
+
+    fn boss_contact(
+        &mut self,
+        ram: &mut Memory<'_>,
+        world: &mut World<'_>,
+        id: u32,
+        contact: spray::Contact,
+    ) -> Result<()> {
+        let [callback, alternate] = ram.read::<[u32; 2]>(id)?;
+        let mut schedule = |size, label| {
+            world.tasks.schedule(
+                ram,
+                world.pool,
+                Spec {
+                    callback,
+                    alternate,
+                    priority: 23000,
+                    size,
+                    label,
+                    group: 17,
+                },
+            )
+        };
+        let center = Vec3::from_slice(&contact.position);
+        let mark = schedule(592, *b"BOgb")?;
+        self.serial = self.serial.wrapping_add(1);
+        self.effects.insert(
+            mark,
+            Effect::Spots(Box::new(boss::Marks::new(
+                self.serial,
+                center,
+                contact.normal,
+            ))),
+        );
+        let steam = schedule(480, *b"BOst")?;
+        self.effects
+            .insert(steam, Effect::Steam(Box::new(boss::Steam::new(center))));
+        Ok(())
     }
 
     pub fn start_bleed(

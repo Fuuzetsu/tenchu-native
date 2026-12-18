@@ -36,6 +36,45 @@ pub(super) struct Contact {
     pub ground: f32,
 }
 
+pub(super) fn impact(
+    collision: &mut Stage,
+    terrain: &Terrain,
+    position: &mut Vec3,
+    velocity: Vec3,
+    landed: &mut bool,
+) -> (Option<Contact>, Option<u32>) {
+    let p = *position;
+    if let Some((point, normal)) = collision.spray_wall(p, velocity) {
+        let (ground, index) = collision.effect_clearance(terrain, p, 40.);
+        return (
+            Some(Contact {
+                position: point,
+                wall: true,
+                normal,
+                ground,
+            }),
+            index,
+        );
+    }
+    let mut probe = p;
+    probe.y += 50.;
+    let (height, normal, index, hit) = collision.effect_ground(terrain, probe);
+    if !hit || p.y > height {
+        return (None, index);
+    }
+    position.y = height - 3.;
+    *landed = true;
+    (
+        Some(Contact {
+            position: position.extend(1.).to_array(),
+            wall: false,
+            normal,
+            ground: height,
+        }),
+        index,
+    )
+}
+
 impl Spray {
     pub fn new(model: u32, joint: u32, flags: u16, direction: Vec3, streams: bool) -> Self {
         let mut direction = normalize(direction);
@@ -67,35 +106,12 @@ impl Spray {
         if self.streams || !drop.launched || drop.timer == 0 || self.flags == 4 || self.landed {
             return (None, None);
         }
-        let p = drop.position;
-        if let Some((point, normal)) = collision.spray_wall(p, drop.velocity) {
-            let (ground, index) = collision.effect_clearance(terrain, p, 40.);
-            return (
-                Some(Contact {
-                    position: point,
-                    wall: true,
-                    normal,
-                    ground,
-                }),
-                index,
-            );
-        }
-        let mut probe = p;
-        probe.y += 50.;
-        let (height, normal, index, hit) = collision.effect_ground(terrain, probe);
-        if !hit || p.y > height {
-            return (None, index);
-        }
-        drop.position.y = height - 3.;
-        self.landed = true;
-        (
-            Some(Contact {
-                position: drop.position.extend(1.).to_array(),
-                wall: false,
-                normal,
-                ground: height,
-            }),
-            index,
+        impact(
+            collision,
+            terrain,
+            &mut drop.position,
+            drop.velocity,
+            &mut self.landed,
         )
     }
 

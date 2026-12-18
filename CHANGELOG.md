@@ -5,9 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-- **RFD → F1 → Persistent effects** adds separate styles for cut sprays and joint bleeding,
-  marks on floors and walls, and expanding death pools. Adjust opacity,
-  pool size, and the color of Modern pools and marks. Retain stains,
+- **RFD → F1 → Persistent effects** adds separate styles for sprays,
+  surface marks and expanding death pools. Spray styles also apply to
+  bleeding from joints, weapons and boss attacks. Adjust opacity, pool
+  size and the color of Modern pools and marks. Retain stains,
   set a fade time, or cap their count and memory use. Enable bloody
   footprints, smears, runoff and an earlier pool beneath a fallen player.
   Modern High and Ultra use the Modern styles. F8 restores the Xbox

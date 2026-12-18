@@ -239,10 +239,10 @@ impl<S: ReadAt> Host<S> {
                     .blood
                     .impact(ram, &self.files.impacts, &mut self.rng, op, args);
             }
-            op::BloodTiles => {
-                for (p, values) in [a, b].into_iter().zip(&self.files.blood.axes) {
-                    ram.write(p, bytemuck::bytes_of(values))?;
-                }
+            op::StartBurst => {
+                return self
+                    .blood
+                    .start_boss(ram, &mut self.pool, &mut self.tasks, args);
             }
             op::BloodMode => return Ok(crate::blood::Blood::mode(a)),
             op::StartBleed => {
@@ -258,6 +258,17 @@ impl<S: ReadAt> Host<S> {
             op::StartBlood => return self.blood.start(ram, &mut self.pool, &mut self.tasks, args),
             op::AddBlood => self.blood.add(ram, args)?,
             op::BloodAxis => crate::blood::Blood::axis(ram, a, b)?,
+            op::AttachmentBlood => {
+                let frame: crate::effects::Frame = ram.read(a)?;
+                let start = frame.cursors(ram)?;
+                crate::blood::blade::run(ram, frame, args, &mut self.rng)?;
+                frame.tag(
+                    ram,
+                    &mut self.graphics.effects,
+                    start,
+                    crate::EffectLayer::BloodSpray,
+                )?;
+            }
             op::DrawBlood => {
                 let frame: crate::effects::Frame = ram.read(b)?;
                 let layer = self.blood.layer(a);
@@ -265,6 +276,8 @@ impl<S: ReadAt> Host<S> {
                 let status = self.blood.run(
                     ram,
                     crate::blood::World {
+                        tasks: &mut self.tasks,
+                        pool: &mut self.pool,
                         terrain: &self.terrain,
                         collision: &mut self.collision,
                         regions: &self.files.regions,

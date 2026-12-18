@@ -120,6 +120,12 @@ impl Frame {
         Ok(view)
     }
 
+    pub fn primary(&self, ram: &mut Memory<'_>, draw: impl FnOnce(&mut View)) -> Result<()> {
+        let mut view = self.view(ram, 0)?;
+        draw(&mut view);
+        self.append(ram, &view)
+    }
+
     pub fn draw_views(&self, ram: &mut Memory<'_>, mut draw: impl FnMut(&mut View)) -> Result<()> {
         for half in 0..=self.split as usize {
             let mut view = self.view(ram, half)?;

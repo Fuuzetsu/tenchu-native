@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness boss and weapon effects (2026-12-18)
+
+Rust replaces f01592ee `src/stage/{bo_blood,bo_ground,bo_draw,attachment_blood}.cpp`.
+The boss uses the first drop's contacts, delays the start of each patch
+and steam particle, and checks the center of each quad against the first
+camera as in `src/stage/cut_quad.h`. The boss reads the original fixed-point
+coordinates from the user's executable. These differ from the half-texel
+adjusted coordinates used by regular cuts. The attachment state layout
+matches `include/attachment.h` while other model updates still share the
+same object. Its full group of drops ends on the first timer's expiry.
+
 ## Return from Darkness joint bleeding (2026-12-18)
 
 Rust now runs f01592ee `src/stage/{bleed,bleed_motion,bleed_draw}.cpp`

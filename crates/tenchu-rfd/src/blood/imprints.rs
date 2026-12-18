@@ -32,8 +32,10 @@ impl<S: ReadAt> Game<S> {
             }
         }
         for effect in blood.effects.values() {
-            if let Effect::Pool(pool) = effect {
-                pool.patches(patches);
+            match effect {
+                Effect::Pool(pool) => pool.patches(patches),
+                Effect::Spots(spots) => spots.append(patches),
+                _ => {}
             }
         }
         patches.sort_unstable_by_key(|patch| patch.id);
@@ -43,6 +45,7 @@ impl<S: ReadAt> Game<S> {
         match tile {
             0..=11 => self.host.files.blood.uv(usize::from(tile)),
             12..=15 => super::pools::uv(i32::from(tile) - 12),
+            16..=27 => super::boss::uv(&self.host.files.blood, tile - 16),
             _ => [[0.; 2]; 4],
         }
     }

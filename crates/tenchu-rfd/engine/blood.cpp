@@ -1,6 +1,8 @@
 #include "host.h"
 #include "activity.h"
+#include "attachment.h"
 #include "bleed.h"
+#include "bo_blood.h"
 #include "model_draw.h"
 #include "effects.h"
 #include "game_state.h"
@@ -12,10 +14,6 @@
 #include "stage_props.h"
 #include "stage_resources.h"
 extern int effectViewIndex;
-
-// The remaining bo_draw pass shares these tile coordinates.
-unsigned short bloodU[4][12], bloodV[4][12];
-void initializeBloodTiles() { request(HostBloodTiles, (unsigned)bloodU, (unsigned)bloodV); }
 
 namespace {
 void submit(void *task, bool advance) {
@@ -86,3 +84,17 @@ Task *createBleed(ModelLighting *model, short joint, const Vec4 *offset, const V
 void createJoint11Bleed(ModelLighting *model, short flags) {
     createBleed(model, 11, nullptr, nullptr, flags);
 }
+
+BoBlood *createBoBlood(ModelLighting *model) {
+    return (BoBlood *)request(HostStartBurst, (unsigned)update, (unsigned)draw, (unsigned)model);
+}
+
+namespace {
+void blade(EquipmentAttachment *item, bool advance) {
+    EffectFrame frame;
+    unsigned args[] = {advance, stageSignals & 1, (unsigned)item->trail[item->trailIndex & 7]};
+    request(HostAttachmentBlood, (unsigned)&frame, (unsigned)&item->blood, (unsigned)item->parentModel, (unsigned)args);
+}
+}
+void updateAttachmentBlood(EquipmentAttachment *item) { blade(item, true); }
+void drawAttachmentBlood(EquipmentAttachment *item) { blade(item, false); }

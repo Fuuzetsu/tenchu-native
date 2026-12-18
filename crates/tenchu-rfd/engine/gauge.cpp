@@ -1,6 +1,8 @@
 #include "host.h"
 #include "stealth_gauge.h"
 #include "stage_hud.h"
+#include "hud_frames.h"
+#include "controller.h"
 #include "audio.h"
 #include "camera_control.h"
 #include "character.h"
@@ -110,3 +112,19 @@ void drawHealthNumber(SpritePacket *sprite, int x, int y, int value, int style) 
     int glyph[] = {value, style};
     request(HostHudNumber, (unsigned)sprite, x, y, (unsigned)glyph);
 }
+
+static_assert(sizeof(ItemDisplay) == 136 && __builtin_offsetof(ItemDisplay, sprite) == 68);
+static void carried(Service service, ItemDisplay *display) {
+    auto *player = playerActors[display->player];
+    request(service, (unsigned)display, player && player->type ? player->type->character : 0);
+}
+void drawCarriedItems(ItemDisplay *display) { carried(HostCarriedIcons, display); }
+void drawRecordedItems(ItemDisplay *display) { carried(HostRecordedIcons, display); }
+
+static void extra(Service service, ItemDisplay *display) {
+    request(service, (unsigned)display, (unsigned)&extraItems[display->player], gameFlags & SplitScreen,
+            isSessionHost());
+}
+void drawExtraItems(ItemDisplay *display) { extra(HostExtraIcons, display); }
+void advanceExtraItems(ItemDisplay *display) { extra(HostAdvanceExtra, display); }
+void drawRecordedExtra(ItemDisplay *display) { extra(HostRecordedExtra, display); }

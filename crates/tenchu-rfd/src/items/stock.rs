@@ -17,7 +17,7 @@ pub(super) struct Inventory {
 pub(super) struct Extra {
     pub size: u8,
     padding: u8,
-    slots: [Slot; CAPACITY],
+    pub(super) slots: [Slot; CAPACITY],
 }
 
 impl Extra {

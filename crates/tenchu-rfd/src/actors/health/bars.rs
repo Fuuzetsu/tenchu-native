@@ -2,15 +2,12 @@
 //! Paused redraws still share targets and correct a healed previous value.
 use super::{Entry, List};
 use crate::{
-    graphics::{
-        packet::Sprite,
-        queue::{Blend, Queue},
-    },
+    graphics::{hud::Hud, packet::Sprite, queue::Blend},
     host::{Memory, op},
     tasks::Tasks,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{Result, darkness::hud::Atlas};
+use tenchu_assets::Result;
 
 const CLOSING: u32 = 41;
 const FUNDS: u32 = 1400;
@@ -38,45 +35,7 @@ struct Funds {
     sprite: Sprite,
 }
 
-pub(crate) struct Draw<'a> {
-    pub queue: &'a mut Queue,
-    pub atlas: &'a Atlas,
-}
-
-impl Draw<'_> {
-    pub(crate) fn number(
-        &mut self,
-        sprite: &mut Sprite,
-        x: i32,
-        y: i32,
-        mut value: i32,
-        style: i32,
-        funds: bool,
-    ) {
-        let (base, width, height) = match style {
-            0 => (0, 11, 6),
-            1 => (10, 11, 10),
-            _ => (10, 14, 10),
-        };
-        let mut started = false;
-        let mut divisor = if funds { 1000 } else { 100 };
-        let last = if funds { 3 } else { 2 };
-        for column in 0..=last {
-            let digit = value / divisor;
-            value %= divisor;
-            divisor /= 10;
-            if digit == 0 && !started && column != last {
-                continue;
-            }
-            started = true;
-            if let Some(region) = self.atlas.digits.get((base + digit) as usize) {
-                sprite.region(*region);
-            }
-            sprite.bounds(x + column * width + 0x6c0, y + 0x790, width, height);
-            self.queue.sprite(sprite);
-        }
-    }
-
+impl Hud<'_> {
     fn funds(
         &mut self,
         ram: &mut Memory<'_>,
@@ -200,7 +159,7 @@ impl Display {
 
     fn bar(
         &mut self,
-        draw: &mut Draw<'_>,
+        draw: &mut Hud<'_>,
         entry: &mut Entry,
         split: bool,
         update: bool,
@@ -252,8 +211,8 @@ impl Display {
     }
 }
 
-impl Draw<'_> {
-    pub(crate) fn request(
+impl Hud<'_> {
+    pub(crate) fn health(
         &mut self,
         ram: &mut Memory<'_>,
         op: u32,

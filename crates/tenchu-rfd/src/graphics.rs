@@ -1,4 +1,5 @@
 mod effects;
+pub(crate) mod hud;
 pub(crate) mod packet;
 pub(crate) mod queue;
 use crate::{

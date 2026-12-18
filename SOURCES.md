@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness inventory icons (2026-12-19)
+
+Ported f01592ee `src/stage/item_icons.cpp` and `item_tiles.cpp`. The
+live inventory wraps the seven visible icons around the bag and shrinks
+the selected item before consumption. Recorded icons arrive in display
+order. Extra pickup flashes retain the accumulated sprite offsets when
+several pickups blink at once. The item atlas and versus substitutions
+come from the user's disc.
+
 ## Return from Darkness health bars, funds and digits (2026-12-19)
 
 Ported f01592ee `src/stage/health_bars.cpp`, `health_digits.cpp` and

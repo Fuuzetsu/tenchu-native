@@ -10,6 +10,7 @@ pub(crate) mod bridge;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
 pub(crate) mod grapple;
+mod icons;
 pub(crate) mod lifetime;
 pub(crate) mod manager;
 pub(crate) mod motion;

@@ -565,11 +565,16 @@ impl<S: ReadAt> Host<S> {
             }
             op::CheckResponse => return self.check_response(ram, a, b),
             op::FallingActor => return crate::actors::pit::update(ram, args),
-            op::HudHealth..=op::HudNumber => crate::actors::health::bars::Draw {
-                queue: &mut self.graphics.queue,
-                atlas: &self.files.hud,
+            op::HudHealth..=op::RecordedExtra => {
+                let mut hud = crate::graphics::hud::Hud {
+                    queue: &mut self.graphics.queue,
+                    atlas: &self.files.hud,
+                };
+                match op {
+                    op::HudHealth..=op::HudNumber => hud.health(ram, op, args)?,
+                    _ => hud.icons(ram, op, args)?,
+                }
             }
-            .request(ram, op, args)?,
             op::QueueHealth..=op::ShareHealth => crate::actors::health::request(ram, op, args)?,
             op::FallZone => {
                 return Ok(self

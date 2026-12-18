@@ -380,6 +380,15 @@ impl Runtime {
                 | FocusLight
                 | LightMarkers
                 | SkyTint
+                | TimeClock
+                | TimeOfDay
+                | TimeSpeed
+                | SunStrength
+                | MoonStrength
+                | DayAmbient
+                | NightAmbient
+                | SunPath
+                | DayRelighting
                 | DirectionalIntensity
                 | DirectionalColor
                 | DirectionalAzimuth
@@ -600,6 +609,7 @@ impl Runtime {
                     | Edit::PresetLibrary
                     | Edit::Preset(_)
                     | Edit::GameplayPreset(_)
+                    | Edit::Preference(super::edit::Preference::Sky(_))
                     | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
             )
         {

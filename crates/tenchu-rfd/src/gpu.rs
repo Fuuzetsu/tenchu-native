@@ -7,7 +7,9 @@ mod mips;
 mod options;
 mod pipeline;
 mod resources;
+mod sky;
 mod surfaces;
+pub use sky::{Panorama, Sky};
 pub mod water;
 
 use crate::{Command, Draw, Game};
@@ -112,6 +114,7 @@ pub struct Renderer {
     programs: Option<lighting::Programs>,
     lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
+    sky: Option<sky::Drawing>,
 }
 
 // model/frame.cpp draws the previous stencil before clearing it for
@@ -159,6 +162,7 @@ impl Renderer {
             programs: None,
             lighting: None,
             surfaces: None,
+            sky: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
@@ -184,6 +188,9 @@ impl Renderer {
             self.images.retain(|_, t| t.depth.is_none());
         }
         if self.size != size || self.options.samples != options.samples {
+            if self.options.samples != options.samples {
+                self.sky = None;
+            }
             self.size = size;
             self.drawn = None;
             self.images
@@ -321,6 +328,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         commands: &[Command],
         overlay: Option<&Image>,
+        sky_start: Option<usize>,
     ) -> Result<()> {
         let mut records = if overlay.is_some() {
             // The final 2D queue contains only draws.
@@ -387,6 +395,12 @@ impl Renderer {
                 }),
                 ..Default::default()
             });
+            if id == 0
+                && sky_start == Some(commands.len() - remaining.len())
+                && let Some(sky) = &self.sky
+            {
+                sky.draw(&mut pass);
+            }
             while let Some(Command::Draw(d)) = remaining.first() {
                 if d.device.target != id || stencil_shade(d) != shade {
                     break;
@@ -394,6 +408,7 @@ impl Renderer {
                 let record = records.next().unwrap();
                 remaining = &remaining[1..];
                 if skip_shade
+                    || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
                     || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
                     || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
@@ -489,13 +504,13 @@ impl Renderer {
                 && let Some(view) = game.frame().primary_view()
             {
                 let split = world_end(commands);
-                self.scene(encoder, &commands[..split], None)?;
+                self.scene(encoder, &commands[..split], None, game.frame().sky_start)?;
                 self.draw_surfaces(device, queue, encoder, game, view);
                 if split < end {
-                    self.scene(encoder, &commands[split..end], Some(&self.images[&0]))?;
+                    self.scene(encoder, &commands[split..end], Some(&self.images[&0]), None)?;
                 }
             } else {
-                self.scene(encoder, &commands[..end], None)?;
+                self.scene(encoder, &commands[..end], None, game.frame().sky_start)?;
                 self.surfaces = None;
             }
             self.drawn = Some(index);
@@ -532,7 +547,7 @@ impl Renderer {
             return Err("Stale RFD scene".into());
         }
         if let Some(overlay) = &self.filtered {
-            self.scene(encoder, &game.frame().commands[end..], Some(overlay))?;
+            self.scene(encoder, &game.frame().commands[end..], Some(overlay), None)?;
         }
         let back = self
             .filtered

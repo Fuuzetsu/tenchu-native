@@ -273,7 +273,7 @@ fn show_on_screen(
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                     ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
-                    if runtime!=Runtime::Darkness && menu.page == Page::Time {
+                    if menu.page == Page::Time {
                         super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
                     }
                     if runtime!=Runtime::Darkness && menu.page == Page::PersistentEffects {

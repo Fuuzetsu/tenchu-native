@@ -86,12 +86,12 @@ impl Drawing {
         &mut self,
         game: &Game,
         screen: &wgpu::Texture,
-        size: [u32; 2],
+        clock: &crate::visuals::sky::Clock,
         settings: &Settings,
         debug: &Debug,
         camera: Option<glam::Mat4>,
     ) -> Result<()> {
-        let rect = viewport(size);
+        let rect = viewport([screen.width(), screen.height()]);
         let resolution = if settings.retro {
             [640, 480]
         } else {
@@ -115,6 +115,10 @@ impl Drawing {
         } else {
             CollisionView::Overlay
         };
+        let view = matches!(game.state().mode, 3 | 5)
+            .then(|| game.frame().primary_view())
+            .flatten();
+        let daylight = view.and_then(|_| clock.sample(&g.sky, 1.));
         let options = tenchu_rfd::gpu::Options {
             collision,
             stencil_shadows: g.blob_shadows,
@@ -124,7 +128,7 @@ impl Drawing {
             magnification: g.magnification,
             fog: g.fog,
             fog_distance: f32::from(g.fog_distance) / 100.,
-            fog_tint: g.post.fog_color(),
+            fog_tint: daylight.map_or_else(|| g.post.fog_color(), |light| light.horizon.to_array()),
             haze: if g.post.enabled {
                 f32::from(g.post.haze) / 100.
             } else {
@@ -144,9 +148,6 @@ impl Drawing {
         };
         self.renderer.configure(&self.device, resolution, options);
         use crate::renderer::darkness::{Scene, Stage};
-        let view = matches!(game.state().mode, 3 | 5)
-            .then(|| game.frame().primary_view())
-            .flatten();
         let lights: Vec<_> = if g.lighting.enabled && view.is_some() {
             lighting::active(game, debug, &g.lighting)
                 .into_iter()
@@ -157,6 +158,7 @@ impl Drawing {
         };
         let frame = Scene {
             graphics: g,
+            daylight,
             lights: &lights,
             second: view
                 .filter(|v| v.viewport[2] == 320)
@@ -164,8 +166,22 @@ impl Drawing {
                 .map(|v| v.matrix()),
             tick: game.state().total,
         };
-        if let Some(view) = view
-            && (g.lighting.enabled || g.water.enabled)
+        let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
+        if let Some(matrix) = primary
+            && (daylight.is_some() || g.sky.scenery())
+        {
+            frame.sky(
+                &self.device,
+                &self.queue,
+                &mut self.renderer,
+                matrix,
+                options.exposure,
+            );
+        } else {
+            self.renderer.clear_sky();
+        }
+        if let Some(matrix) = primary
+            && (g.lighting.enabled || g.water.enabled || daylight.is_some())
         {
             let stage = self
                 .lights
@@ -175,7 +191,7 @@ impl Drawing {
                 &self.queue,
                 &mut self.renderer,
                 game,
-                camera.unwrap_or_else(|| view.matrix()),
+                matrix,
                 &frame,
             );
         } else {
@@ -227,7 +243,14 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     let original = Settings::default();
     for _ in 0..60 {
         game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
-        gpu.draw(&game, &image, size, &original, &Debug::default(), None)?;
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &original,
+            &Debug::default(),
+            None,
+        )?;
     }
     crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
 }
@@ -333,7 +356,7 @@ impl View {
         self.gpu.draw(
             &session.game,
             &frame.texture,
-            size,
+            &session.sky,
             &session.settings,
             &session.debug,
             session.camera_matrix(),
@@ -383,7 +406,7 @@ impl View {
             gpu.draw(
                 &session.game,
                 image,
-                size,
+                &session.sky,
                 &session.settings,
                 &session.debug,
                 session.camera_matrix(),
@@ -427,19 +450,129 @@ mod tests {
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;
 
+    fn drawing() -> Result<Drawing> {
+        pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .ok_or("No graphics adapter")?;
+            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn daylight_and_backgrounds_on_a_paused_stage() -> Result<()> {
+        use crate::level_editor::custom::{Asset, Kind};
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 3,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let before = *game.state();
+        let camera = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: glam::vec3(1290., -2230., -12100.),
+                yaw: 0.89,
+                pitch: -0.1,
+                fov: 70.,
+            },
+        );
+        let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+            gpu.draw(
+                &game,
+                &image,
+                &Default::default(),
+                settings,
+                &Debug::default(),
+                camera,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-sky-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let mut settings = Settings::default();
+        let original = draw("original", &settings)?;
+        settings.graphics.sky.enabled = true;
+        let noon = draw("noon", &settings)?;
+        assert!(noon != original);
+        settings.graphics.sky.heading = 130;
+        assert!(noon != draw("rotated", &settings)?);
+        settings.graphics.sky.heading = 0;
+        settings.graphics.sky.relighting = 0;
+        assert!(noon != draw("baked", &settings)?);
+        settings.graphics.sky.relighting = 90;
+        settings.graphics.sky.time = 430;
+        let sunrise = draw("sunrise", &settings)?;
+        assert!(sunrise != noon);
+        settings.graphics.sky.time = 0;
+        let midnight = draw("midnight", &settings)?;
+        assert!(midnight != noon);
+        settings.graphics.sky.stars = 100;
+        settings.graphics.sky.star_density = 100;
+        let stars = draw("stars", &settings)?;
+        assert!(stars != midnight);
+        settings.graphics.sky.backdrop = 2;
+        assert!(stars != draw("hills", &settings)?);
+        settings.graphics.sky.enabled = false;
+        let mut png = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut png, 4, 2);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&[20, 180, 230, 255].repeat(8))
+                .unwrap();
+        }
+        settings.graphics.sky.image = Some(Arc::new(Asset::import(
+            "Test panorama".into(),
+            Kind::Texture,
+            png,
+        )?));
+        settings.graphics.sky.backdrop = 4;
+        let panorama = draw("panorama", &settings)?;
+        assert!(
+            panorama
+                .chunks_exact(4)
+                .filter(|p| p[0] < 25 && p[1] > 170 && p[2] > 220)
+                .count()
+                > 500
+        );
+        settings.retro = true;
+        assert!(draw("retro", &settings)? == original);
+        settings.retro = false;
+        assert!(draw("again", &settings)? == panorama);
+        settings.graphics.sky = Default::default();
+        assert!(draw("restored", &settings)? == original);
+        assert_eq!(before, *game.state());
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires a user-supplied Xbox disc and a GPU"]
     fn presentation_on_a_single_game_tick() -> Result<()> {
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let disc = crate::source::open_disc(&path)?;
         let mut game = Game::open(disc, None, Box::new(fixtures::EndMovies))?;
-        let mut gpu = pollster::block_on(async {
-            let adapter = wgpu::Instance::default()
-                .request_adapter(&Default::default())
-                .await
-                .ok_or("No graphics adapter")?;
-            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
-        })?;
+        let mut gpu = drawing()?;
         let size = [640, 480];
         let image = gpu.texture(size);
         let mut captured = false;
@@ -449,7 +582,7 @@ mod tests {
             }
             let mut draw = |name: &str, settings: &Settings, debug: &Debug| -> Result<Vec<u8>> {
                 let camera = debug.camera.and_then(|c| inspection::projection(game, c));
-                gpu.draw(game, &image, size, settings, debug, camera)?;
+                gpu.draw(game, &image, &Default::default(), settings, debug, camera)?;
                 if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                     let file = PathBuf::from(dir).join(format!("rfd-ayame-{name}.png"));
                     crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
@@ -539,30 +672,24 @@ mod tests {
             Box::new(fixtures::EndMovies),
         )?;
         fixtures::split_screen(&mut game, true)?;
-        let mut gpu = pollster::block_on(async {
-            let adapter = wgpu::Instance::default()
-                .request_adapter(&Default::default())
-                .await
-                .ok_or("No graphics adapter")?;
-            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
-        })?;
+        let mut gpu = drawing()?;
         let size = [640, 480];
         let image = gpu.texture(size);
         let mut settings = Settings::default();
         settings.shadow_preview();
         let mut debug = Debug::default();
-        let mut draw = |name: &str, debug: &Debug| -> Result<Vec<u8>> {
-            gpu.draw(&game, &image, size, &settings, debug, None)?;
+        let mut draw = |name: &str, debug: &Debug, settings: &Settings| -> Result<Vec<u8>> {
+            gpu.draw(&game, &image, &Default::default(), settings, debug, None)?;
             if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                 let file = PathBuf::from(dir).join(format!("rfd-coop-{name}.png"));
                 crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
             }
             crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
         };
-        let original = draw("ambient", &debug)?;
+        let original = draw("ambient", &debug, &settings)?;
         for (i, p) in game.state().players.iter().enumerate() {
             debug.light = Some(glam::Vec3::from(p.position) + glam::Vec3::new(200., -400., 200.));
-            let lit = draw(&format!("player-{i}"), &debug)?;
+            let lit = draw(&format!("player-{i}"), &debug, &settings)?;
             let changed = original
                 .chunks_exact(640 * 4)
                 .zip(lit.chunks_exact(640 * 4))
@@ -572,6 +699,22 @@ mod tests {
                 });
             assert!(changed, "player {i} light missing");
         }
+
+        debug.light = None;
+        settings.graphics.sky.enabled = true;
+        settings.graphics.sky.time = 720;
+        let daytime = draw("noon", &debug, &settings)?;
+        settings.graphics.sky.time = 0;
+        let night = draw("midnight", &debug, &settings)?;
+        for i in 0..2 {
+            let side = i * 320 * 4..(i + 1) * 320 * 4;
+            let changed = daytime
+                .chunks_exact(640 * 4)
+                .zip(night.chunks_exact(640 * 4))
+                .filter(|(a, b)| a[side.clone()] != b[side.clone()])
+                .count();
+            assert!(changed > 100, "player {i} missing day cycle");
+        }
         Ok(())
     }
     #[test]
@@ -579,13 +722,7 @@ mod tests {
     fn water_in_the_river_cascades_and_lava() -> Result<()> {
         use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
-        let mut gpu = pollster::block_on(async {
-            let adapter = wgpu::Instance::default()
-                .request_adapter(&Default::default())
-                .await
-                .ok_or("No graphics adapter")?;
-            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
-        })?;
+        let mut gpu = drawing()?;
         let size = [640, 480];
         let image = gpu.texture(size);
         for stage in [4, 26, 7] {
@@ -618,7 +755,14 @@ mod tests {
             let before = *game.state();
             let mut settings = Settings::default();
             let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
-                gpu.draw(&game, &image, size, settings, &Debug::default(), camera)?;
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
                 if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                     let file = PathBuf::from(dir).join(format!("rfd-water-{stage}-{name}.png"));
                     crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;

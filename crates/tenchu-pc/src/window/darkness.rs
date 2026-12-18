@@ -73,6 +73,7 @@ struct Session {
     save_path: PathBuf,
     clock: GameClock,
     music_clock: GameClock,
+    sky: crate::visuals::sky::Clock,
     last: Instant,
     fps: f32,
     frames: u32,
@@ -128,6 +129,7 @@ impl Session {
             save_path,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
+            sky: Default::default(),
             last: Instant::now(),
             fps: 0.,
             frames: 0,
@@ -203,11 +205,20 @@ impl Session {
         self.debug.return_camera();
         self.inspection = Default::default();
         self.game = game;
+        self.sky = Default::default();
         self.reset_drawing = true;
         self.paused = false;
         self.step = false;
         self.launcher = false;
         self.reset_input();
+    }
+
+    fn tick_sky(&mut self) {
+        self.sky.tick_at_rate(
+            u64::from(self.game.state().unpaused),
+            tenchu_rfd::TICKS_PER_SECOND,
+            &self.settings.graphics.sky,
+        );
     }
 
     fn notice(&mut self, message: String) {
@@ -402,6 +413,7 @@ impl Session {
             self.clock
                 .elapse(elapsed.min(Duration::from_millis(250)).mul_f64(factor));
         }
+        self.tick_sky();
         let mut count = 0;
         while if step {
             count == 0
@@ -423,6 +435,7 @@ impl Session {
                 }
             }
             self.game.tick(pads)?;
+            self.tick_sky();
             if self.debug.show_trail && self.game.state().playing() {
                 let path = &mut self.inspection.trail;
                 let position = glam::Vec3::from(self.game.state().players[0].position);

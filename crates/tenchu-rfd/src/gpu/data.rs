@@ -49,6 +49,7 @@ impl Uniforms {
                 *dst = tint.powf(1. / 2.2);
             }
         }
+        fog_color[3] = lights.map_or(0., |l| l.relighting);
         let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
         let closeup = if options.filtering > 0 && texel[..2] == [1.; 2] {
             u32::from(options.magnification)
@@ -108,7 +109,7 @@ impl Uniforms {
             let w = &l.water;
             (
                 w.parameters,
-                [w.time, u8::from(w.reflective) as f32, 0., -1.],
+                [w.time, u8::from(w.reflective) as f32, l.day, -1.],
             )
         } else {
             ([0.; 4], [0.; 4])

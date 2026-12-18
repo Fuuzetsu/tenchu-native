@@ -15,6 +15,8 @@ pub struct ShadowFace {
 pub struct Lighting {
     pub units: f32,
     pub enabled: bool,
+    pub relighting: f32,
+    pub day: f32,
     pub water: water::Water,
     pub bindings: wgpu::BindGroup,
     pub faces: Vec<ShadowFace>,

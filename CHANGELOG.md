@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Time of day** now controls the sun and moon, daylight
+  relighting, ambient light and time lapse. Add stars, distant scenery
+  or a panoramic PNG. The clock pauses with the game and both players
+  see the same time in split-screen. Modern High and Ultra start at
+  22:00. Original keeps the sky from the disc.
+
 - Fixed distant scenery disappearing behind the sky with weather and
   shared lighting enabled in Gaisen and Tenchu 2.
 

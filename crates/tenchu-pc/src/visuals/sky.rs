@@ -1,7 +1,7 @@
 use crate::settings::Sky;
 use glam::{Mat3, Vec3};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Daylight {
     pub direction: Vec3,
     pub color: Vec3,
@@ -70,6 +70,10 @@ pub struct Clock {
 
 impl Clock {
     pub fn tick(&mut self, tick: u64, settings: &Sky) {
+        self.tick_at_rate(tick, 30, settings);
+    }
+
+    pub(crate) fn tick_at_rate(&mut self, tick: u64, rate: u32, settings: &Sky) {
         if !settings.enabled {
             *self = Self::default();
             return;
@@ -78,7 +82,7 @@ impl Clock {
             self.minutes = f64::from(settings.time % 1440);
             self.previous = self.minutes;
         } else if let Some(old) = self.tick.filter(|&old| old < tick) {
-            let step = f64::from(settings.speed.min(120)) / 30.0;
+            let step = f64::from(settings.speed.min(120)) / f64::from(rate);
             self.minutes = (self.minutes + (tick - old) as f64 * step).rem_euclid(1440.0);
             self.previous = self.minutes - step;
         }
@@ -126,6 +130,28 @@ mod tests {
                     < 0.02
             );
         }
+    }
+
+    #[test]
+    fn unpaused_xbox_ticks_keep_the_same_day_length() {
+        let settings = Sky {
+            enabled: true,
+            speed: 15,
+            time: 1439,
+            ..Default::default()
+        };
+        let mut xbox = Clock::default();
+        let mut ps = Clock::default();
+        xbox.tick_at_rate(80, 60, &settings);
+        ps.tick(40, &settings);
+        for _ in 0..60 {
+            xbox.tick_at_rate(80, 60, &settings);
+        }
+        assert_eq!(xbox.minutes(&settings, 1.), 1439.);
+        xbox.tick_at_rate(140, 60, &settings);
+        ps.tick(70, &settings);
+        assert_eq!(xbox.minutes(&settings, 1.), ps.minutes(&settings, 1.));
+        assert_eq!(xbox.minutes(&settings, 1.), 14.);
     }
 
     #[test]

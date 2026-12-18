@@ -145,7 +145,8 @@ fn closeup(uv: vec2f, footprint: vec2f, size: vec2f) -> vec4f {
         t1 = vec4f(1.0, 1.0, 1.0, t1.a);
     }
     let unlit = (draw.options.z & 2u) != 0u;
-    let diffuse = select(f.diffuse, vec4f(1.0, 1.0, 1.0, f.diffuse.a), unlit);
+    let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a);
+    let diffuse = vec4f(select(baked, vec3f(1.0), unlit), f.diffuse.a);
     let color = combine(draw.stage.x, t, diffuse);
     let alpha = combine(draw.stage.y, t, f.diffuse).a;
     let one = vec4f(color.rgb, alpha);

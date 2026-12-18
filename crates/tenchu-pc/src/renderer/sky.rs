@@ -18,3 +18,68 @@ pub fn geometry(camera: Mat4) -> [Vertex; 6] {
         }
     })
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+impl super::darkness::Scene<'_> {
+    pub(crate) fn sky(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        renderer: &mut tenchu_rfd::gpu::Renderer,
+        camera: Mat4,
+        exposure: f32,
+    ) {
+        use tenchu_rfd::gpu::{Panorama, Sky};
+        // Clip W equals view Z. A direction has homogeneous W=0 so
+        // translations cannot move the horizon, even for distant cameras.
+        let rays = |matrix: Mat4| {
+            let rows = Self::projection(matrix).transpose();
+            Mat4::from_cols(rows.x_axis, rows.y_axis, rows.w_axis, glam::Vec4::W)
+                .transpose()
+                .inverse()
+                .to_cols_array_2d()
+        };
+        let settings = &self.graphics.sky;
+        let image = settings
+            .image
+            .as_ref()
+            .filter(|_| settings.backdrop == 4)
+            .and_then(|asset| Some((asset.id(), asset.image().ok()?)));
+        let panorama = image.as_ref().map(|(id, image)| Panorama {
+            id,
+            size: image.size,
+            pixels: &image.rgba,
+        });
+        let horizon = self.daylight.map_or_else(
+            || Vec3::from_array(self.graphics.post.fog_color()),
+            |sun| sun.horizon,
+        );
+        let sky = Sky {
+            rays: [rays(camera), rays(self.second.unwrap_or(camera))],
+            horizon: horizon
+                .extend(self.daylight.map_or(0., |sun| sun.day))
+                .to_array(),
+            options: [
+                f32::from(settings.stars) / 100.,
+                f32::from(settings.star_density) / 100.,
+                f32::from(settings.backdrop),
+                f32::from(self.daylight.is_some()),
+            ],
+            backdrop: [
+                f32::from(settings.backdrop_heading).to_radians(),
+                f32::from(settings.horizon) / 100.,
+                f32::from(panorama.is_some()),
+                f32::from(self.second.is_some()),
+            ],
+            sun: self
+                .daylight
+                .map_or([0.; 4], |sun| sun.direction.extend(sun.strength).to_array()),
+            color: self
+                .daylight
+                .map_or(Vec3::ZERO, |sun| sun.color)
+                .extend(exposure)
+                .to_array(),
+        };
+        renderer.set_sky(device, queue, sky, panorama, include_str!("sky.wgsl"));
+    }
+}

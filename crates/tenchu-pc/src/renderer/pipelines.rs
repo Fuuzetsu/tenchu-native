@@ -268,6 +268,8 @@ impl Options {
             concat!(
                 include_str!("blood_mask.wgsl"),
                 "\n",
+                include_str!("sky.wgsl"),
+                "\n",
                 include_str!("../scene.wgsl")
             ),
             include_str!("palette.wgsl"),

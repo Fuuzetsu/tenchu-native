@@ -1,5 +1,6 @@
 //! RFD supplies skinned draw records and two possible receiver views.
 use super::*;
+use crate::visuals::sky::Daylight;
 use tenchu_rfd::gpu::{Lighting, Renderer, ShadowFace};
 
 /// Convert the Xbox stage's centimetres to the shared light grid's millimetres.
@@ -15,6 +16,7 @@ struct Snapshot {
     camera: Mat4,
     settings: crate::settings::Lighting,
     water: crate::settings::Water,
+    daylight: Option<Daylight>,
     lights: Vec<Light>,
 }
 
@@ -22,6 +24,7 @@ pub(crate) struct Scene<'a> {
     pub graphics: &'a crate::settings::Graphics,
     pub lights: &'a [Light],
     pub second: Option<Mat4>,
+    pub daylight: Option<Daylight>,
     pub tick: u32,
 }
 
@@ -55,13 +58,14 @@ impl Stage {
         if self.last.as_ref().is_some_and(|s| {
             s.tick == scene.tick
                 && s.camera == camera
+                && s.daylight == scene.daylight
                 && s.settings == *settings
                 && s.water == scene.graphics.water
                 && s.lights == scene.lights
         }) {
             return;
         }
-        let mut frame = crate::renderer::sun::Frame::new(settings, None);
+        let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight);
         frame.visual_time = scene.time();
         frame.elapsed = self
             .last
@@ -73,10 +77,12 @@ impl Stage {
             camera,
             settings: settings.clone(),
             water: scene.graphics.water.clone(),
+            daylight: scene.daylight,
             lights: Vec::new(),
         });
         snapshot.tick = scene.tick;
         snapshot.camera = camera;
+        snapshot.daylight = scene.daylight;
         snapshot.settings.clone_from(settings);
         snapshot.water.clone_from(&scene.graphics.water);
         snapshot.lights.clear();
@@ -116,7 +122,9 @@ impl Stage {
             .collect();
         let lighting = Lighting {
             units: UNITS,
-            enabled: settings.enabled,
+            enabled: frame.settings.enabled,
+            relighting: scene.daylight.map_or(0., |sky| sky.relighting),
+            day: frame.day,
             water: crate::visuals::water::darkness::prepare(
                 game,
                 &scene.graphics.water,

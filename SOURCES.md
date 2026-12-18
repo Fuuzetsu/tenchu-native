@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness health bars, funds and digits (2026-12-19)
+
+Ported f01592ee `src/stage/health_bars.cpp`, `health_digits.cpp` and
+`health_hud.cpp`. The newest five eligible bars take priority, with
+older live entries retained in order. Redraws may share an entry across
+players and raise its previous value after healing, but leave the loss
+delay, pulse intensity and duration alone. The user's XBE supplies item
+tiles at 0x4f2c68, adjacent digit tables at 0x4f3088 and 0x4f3128 and
+versus substitutions at 0x4f3280.
+
 ## Return from Darkness item lifetime (2026-12-19)
 
 Ported f01592ee `src/stage/item_lifetime.cpp` and shadow initialization

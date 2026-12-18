@@ -1,5 +1,6 @@
 //! Damage is queued once per actor. A second viewer promotes an entry to
 //! both screens, including when the first viewer still has it on screen.
+pub(crate) mod bars;
 use crate::host::{Memory, op};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;

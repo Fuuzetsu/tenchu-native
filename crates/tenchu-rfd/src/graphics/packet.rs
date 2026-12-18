@@ -77,6 +77,19 @@ pub(crate) struct Sprite {
     pub delay: i32,
 }
 
+impl Sprite {
+    pub(crate) fn region(&mut self, [u, v, right, bottom]: [i16; 4]) {
+        self.uv = [[u, v], [right, bottom]];
+    }
+
+    pub(crate) fn bounds(&mut self, x: i32, y: i32, width: i32, height: i32) {
+        self.corners[0][0] = x << 4;
+        self.corners[0][1] = y << 4;
+        self.corners[1][0] = (x + width) << 4;
+        self.corners[1][1] = (y + height) << 4;
+    }
+}
+
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 struct Rectangle {

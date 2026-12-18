@@ -1,5 +1,6 @@
 #include "host.h"
 #include "stealth_gauge.h"
+#include "stage_hud.h"
 #include "audio.h"
 #include "camera_control.h"
 #include "character.h"
@@ -90,3 +91,22 @@ static_assert(sizeof(GaugeAward) == 108 && __builtin_offsetof(GaugeAward, burst)
 static_assert(sizeof(GaugeChange) == 44 && __builtin_offsetof(GaugeChange, phase) == 40);
 static_assert(sizeof(GaugeFragments) == 1092 && __builtin_offsetof(GaugeFragments, angle) == 520);
 static_assert(__builtin_offsetof(GaugeFragments, remaining) == 1030);
+
+static_assert(__builtin_offsetof(StageHud, closing) == 41);
+static_assert(__builtin_offsetof(Actor, collectedFunds) == 1400);
+static_assert(__builtin_offsetof(HealthDisplay, sprite) == 52 && sizeof(HealthDisplay) == 116);
+static_assert(__builtin_offsetof(FundsDisplay, sprite) == 40 && sizeof(FundsDisplay) == 104);
+
+static void bars(void *task, bool update) {
+    unsigned bits = (update ? 1 : 0) | (gameFlags & SplitScreen ? 2 : 0) | (showStageOverlay() ? 4 : 0);
+    request(HostHudHealth, (unsigned)task, (unsigned)&pendingHealth, (unsigned)healthLists, bits);
+}
+void updateHealthDisplay(void *task) { bars(task, true); }
+void redrawHealthDisplay(void *task) { bars(task, false); }
+void updateFundsDisplay(void *task) {
+    request(HostHudFunds, (unsigned)task, (unsigned)playerActors[0], gameFlags & GamePaused, showStageOverlay());
+}
+void drawHealthNumber(SpritePacket *sprite, int x, int y, int value, int style) {
+    int glyph[] = {value, style};
+    request(HostHudNumber, (unsigned)sprite, x, y, (unsigned)glyph);
+}

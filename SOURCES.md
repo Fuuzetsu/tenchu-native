@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness item creation and hand release (2026-12-19)
+
+Ported f01592ee `src/stage/item_spawn.cpp` using the existing
+Rust slot manager, item setup, attachments and joint sampling. Keep
+the old slot’s model position through initialization, distinguish the
+revival mesh, preserve the rice color sequence, and link the pinwheel
+blade to its parent. Both floor and held spawns initialize the shared
+model through the same adapter.
+
 ## Return from Darkness throwing, aiming and gunfire (2026-12-19)
 
 Ported f01592ee `src/stage/item_projectile.cpp`, `item_projectile.inl`,

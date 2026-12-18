@@ -49,6 +49,14 @@ struct Manager {
     flags: u16,
 }
 
+pub(super) fn next_rice_color(ram: &mut Memory<'_>, manager: u32) -> Result<usize> {
+    let at = manager + HEADER + std::mem::offset_of!(Manager, rice) as u32;
+    let next = ram.read::<i16>(at)?.wrapping_add(1);
+    let next = if next > 99 { 0 } else { next };
+    ram.write(at, bytes_of(&next))?;
+    Ok(next.rem_euclid(5) as usize)
+}
+
 pub(super) fn last(ram: &Memory<'_>, manager: u32) -> Result<u32> {
     Ok(ram.read::<Manager>(manager + HEADER)?.last)
 }

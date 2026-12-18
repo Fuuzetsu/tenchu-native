@@ -600,6 +600,7 @@ excluded = {
     "stage/item_bombs.cpp",
     "stage/item_projectile_hit.cpp",
     "stage/item_projectile.cpp",
+    "stage/item_spawn.cpp",
     "stage/item_projectile_aim.cpp",
     "stage/item_placement.cpp",
     "stage/item_settle.cpp",

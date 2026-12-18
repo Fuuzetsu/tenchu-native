@@ -116,18 +116,53 @@ WorldItem *scatterLoadout(int player) {
     return (WorldItem *)placement(HostScatterLoadout, (const void *)dropLoadout, (unsigned)&loadouts[player]);
 }
 
+static_assert(__builtin_offsetof(WorldItem, grapple.points) == 740);
+static_assert(__builtin_offsetof(WorldItem, lighting.lightScale) == 352);
+
+static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
+    unsigned factory[] = {(unsigned)itemManager, (unsigned)itemDefinitions, (unsigned)emptyTask,
+        (unsigned)setupWorldItem, (unsigned)setupRevivalItem, (unsigned)setupPinwheelBlade,
+        (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey};
+    return request(op, (unsigned)factory, (unsigned)data, code, mode);
+}
+
+WorldItem *spawnItemByCode(Actor *owner, int code, int mode) {
+    return (WorldItem *)spawn(HostSpawnWorld, owner, code, mode);
+}
+WorldItem *spawnItem(Actor *owner, int id, int mode) {
+    return spawnItemByCode(owner, id + ItemCodeBase, mode);
+}
+WorldItem *spawnItemVariant(Actor *owner, int id, int mode, short variant) {
+    auto *item = spawnItem(owner, id, mode);
+    if (item) item->variant = variant;
+    return item;
+}
+WorldItem *createPinwheelBlade(WorldItem *item) {
+    return (WorldItem *)spawn(HostSpawnBlade, item);
+}
+
+static void setupItemModel(WorldItem *item, int mesh, int phase) {
+    if (item->phase == phase) {
+        initSharedModel(&item->lighting, 0, 0, &legacyItems[mesh], 0);
+        ++item->phase;
+        item->lighting.unknown166 = 30;
+    }
+    if (item->phase == phase + 1) initBaseMotion(&item->lighting, 0);
+}
+
+static void setupHandItem(WorldItem *item, bool revival) {
+    setupItemModel(item, revival ? 66 : item->category - ItemCodeBase, 0);
+    if (item->phase == 1) spawn(HostFinishWorld, item, revival);
+}
+void setupWorldItem(void *data) { setupHandItem((WorldItem *)data, false); }
+void setupRevivalItem(void *data) { setupHandItem((WorldItem *)data, true); }
+void releaseHeldItem(void *data) { spawn(HostReleaseHeld, data); }
+
 void setupStagePickup(void *data) {
     auto *item = (WorldItem *)data;
     TaskCallback actions[] = {updatePlacedItem, armMine, placeTrap, landKey,
         emptyTask, updateWorldItem, drawWorldItem, drawWorldKey};
-    if (item->phase == 1) {
-        initSharedModel(&item->lighting, 0, 0, &legacyItems[item->category - ItemCodeBase], 0);
-        ++item->phase;
-        item->lighting.unknown166 = 30;
-    }
-    if (item->phase == 2) {
-        initBaseMotion(&item->lighting, 0);
-    }
+    setupItemModel(item, item->category - ItemCodeBase, 1);
     switch (request(HostSetupPickup, (unsigned)item, (unsigned)itemManager, (unsigned)actions)) {
     case 1: registerActor(item); break;
     case 2: createPinwheelBlade(item); break;

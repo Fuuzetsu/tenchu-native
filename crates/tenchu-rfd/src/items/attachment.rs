@@ -28,7 +28,7 @@ pub(super) fn hand(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     Ok(())
 }
 
-fn detach(ram: &mut Memory<'_>, item: u32, joint: u32) -> Result<()> {
+pub(super) fn detach(ram: &mut Memory<'_>, item: u32, joint: u32) -> Result<()> {
     let p = from_hand(ram, item, joint)?;
     attach(ram, item + MODEL, 0, 0, 0)?;
     ram.write(item + ROTATION, &[0; 16])?;

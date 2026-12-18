@@ -19,7 +19,9 @@ pub(super) const CONTACT_INDEX: u32 = HEADER + std::mem::offset_of!(Manager, con
 pub(super) const FLOOR_CHECKED: u32 = HEADER + std::mem::offset_of!(Manager, floor) as u32;
 const SLOTS: u32 = 64;
 const STRIDE: u32 = 744;
-const RING: u32 = SLOTS + STRIDE * 64 + 336 * 16;
+const TRAILS: u32 = SLOTS + STRIDE * 64;
+const TRAIL_SIZE: u32 = 336;
+const RING: u32 = TRAILS + TRAIL_SIZE * 16;
 const DELAYS: u32 = RING + 4 * 16;
 const SIZE: u32 = DELAYS + 16;
 const KEEP: u32 = 1;
@@ -218,6 +220,20 @@ impl Manager {
         self.floor = 0;
         Ok(())
     }
+}
+
+pub(super) fn trail(ram: &mut Memory<'_>, task: u32, item: u32, slot: u32) -> Result<()> {
+    let mut manager: Manager = ram.read(task + HEADER)?;
+    let index = manager.track(ram, task, item)?;
+    ram.write(task + HEADER, bytes_of(&manager))?;
+    ram.write(item + slot, bytes_of(&(index as i16)))?;
+    let trail = task + TRAILS + index * TRAIL_SIZE;
+    ram.write(trail, bytes_of(&[-2f32, 0., 0., 1., 2., 0., 0., 1.]))?;
+    ram.write(
+        trail + 288,
+        bytes_of(&[32f32, 32., 32., 128., 32., 32., 32., 0.]),
+    )?;
+    ram.write(trail + 320, &[0; 4])
 }
 
 pub(super) fn untrack(ram: &mut Memory<'_>, manager: u32, item: u32, index: i16) -> Result<()> {

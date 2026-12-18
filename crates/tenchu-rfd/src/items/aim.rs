@@ -38,14 +38,13 @@ pub(super) fn thrown(ram: &Memory<'_>, item: u32, yaw: f32) -> Result<Vec3> {
 }
 
 fn trace(
-    ram: &mut Memory<'_>,
+    ram: &Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
     item: u32,
-    out: u32,
     mut range: f32,
     spacing: f32,
-) -> Result<bool> {
+) -> Result<(Option<[f32; 4]>, bool)> {
     if spacing <= 0. {
         return Err("Invalid RFD aiming grid spacing".into());
     }
@@ -54,6 +53,7 @@ fn trace(
     let step = normalize(origin - Vec3::from_slice(&eye)) * spacing;
     let mut delta = Vec3::ZERO;
     let mut found = false;
+    let mut target_point = None;
     if range > 0. {
         let end = loop {
             delta += step;
@@ -68,13 +68,44 @@ fn trace(
             }
         };
         let w = target[3] + (target[3] - eye[3]);
-        ram.write(out, bytes_of(&end.extend(w).to_array()))?;
+        target_point = Some(end.extend(w).to_array());
     }
     if let Some(hit) = stage.surface_line(origin, delta, 0x60000, false) {
-        ram.write(out, bytes_of(&hit.point.to_array()))?;
+        target_point = Some(
+            hit.point
+                .extend(target_point.map_or(0., |point| point[3]))
+                .to_array(),
+        );
         found = true;
     }
-    Ok(found)
+    Ok((target_point, found))
+}
+
+pub(super) fn locked(ram: &Memory<'_>, player: u8, bindings: u32) -> Result<bool> {
+    if player > 1 {
+        return Ok(false);
+    }
+    let view = ram.read::<u32>(bindings + u32::from(player) * 4)?;
+    Ok(view != 0 && ram.read::<u16>(view + 40)? & 2 != 0)
+}
+
+pub(super) fn sight(
+    ram: &Memory<'_>,
+    stage: &mut Stage,
+    terrain: &Terrain,
+    item: u32,
+    spacing: f32,
+) -> Result<[f32; 4]> {
+    let (point, _) = trace(ram, stage, terrain, item, 1000., spacing)?;
+    point.ok_or_else(|| "Missing RFD item aim point".into())
+}
+
+pub(super) fn power(ram: &Memory<'_>, owner: u32) -> Result<f32> {
+    Ok(if owner != 0 && ram.read::<u8>(owner + 914)? & 0x40 != 0 {
+        1.5
+    } else {
+        1.
+    })
 }
 
 fn pinwheel(
@@ -88,23 +119,13 @@ fn pinwheel(
 ) -> Result<Vec3> {
     let owner = ram.read::<u32>(item + OWNER)?;
     let player = ram.read::<u8>(owner + 915)?;
-    if player <= 1 {
-        let [bindings, spacing] = ram.read::<[u32; 2]>(context)?;
-        let view = ram.read::<u32>(bindings + u32::from(player) * 4)?;
-        if view != 0 && ram.read::<u16>(view + 40)? & 2 != 0 {
-            trace(
-                ram,
-                stage,
-                terrain,
-                item,
-                out,
-                1000.,
-                f32::from_bits(spacing),
-            )?;
-            return Ok(normalize(
-                Vec3::from_array(ram.read(out)?) - Vec3::from_array(ram.read(item + POSITION)?),
-            ));
-        }
+    let [bindings, spacing] = ram.read::<[u32; 2]>(context)?;
+    if locked(ram, player, bindings)? {
+        let point = sight(ram, stage, terrain, item, f32::from_bits(spacing))?;
+        ram.write(out, bytes_of(&point))?;
+        return Ok(normalize(
+            Vec3::from_slice(&point) - Vec3::from_array(ram.read(item + POSITION)?),
+        ));
     }
     Ok(heading(yaw))
 }
@@ -121,18 +142,18 @@ pub(super) fn turn(ram: &mut Memory<'_>, item: u32, direction: u32) -> Result<f3
     Ok(alpha)
 }
 
-fn trace_step(
+pub(super) fn trace_step(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
     item: u32,
     out: u32,
-    delta: u32,
+    delta: [f32; 4],
     index: u32,
 ) -> Result<u32> {
     let position = ram.read::<[f32; 4]>(item + POSITION)?;
     let origin = Vec3::from_slice(&position);
-    let step = Vec3::from_array(ram.read(delta)?);
+    let step = Vec3::from_slice(&delta);
     let radius = ram.read::<f32>(item + 64)?;
     for hit in stage.wall_contacts(origin, step, radius, 0x60000, false) {
         if let Some(id) = hit.index {
@@ -150,7 +171,7 @@ fn trace_step(
         origin.extend(1.)
     } else {
         // addPosition copies the displacement's fourth component.
-        next.extend(ram.read(delta + 12)?)
+        next.extend(delta[3])
     };
     ram.write(out, bytes_of(&p.to_array()))?;
     Ok(hit.into())
@@ -168,19 +189,19 @@ pub(crate) fn request(
         op::ItemHeading => heading(angle),
         op::ThrownHeading => thrown(ram, item, angle)?,
         op::TraceItemAim => {
-            return Ok(trace(ram, stage, terrain, item, out, angle, f32::from_bits(extra))?.into());
+            let (point, found) = trace(ram, stage, terrain, item, angle, f32::from_bits(extra))?;
+            if let Some(point) = point {
+                let len = if angle > 0. { 16 } else { 12 };
+                ram.write(out, &bytes_of(&point)[..len])?;
+            }
+            return Ok(found.into());
         }
         op::PinwheelHeading => pinwheel(ram, stage, terrain, item, out, angle, extra)?,
         op::TurnItem => return Ok(turn(ram, item, out)?.to_bits()),
-        op::TraceItemStep => return trace_step(ram, stage, terrain, item, out, value, extra),
-        op::ItemPower => {
-            return Ok(if item != 0 && ram.read::<u8>(item + 914)? & 0x40 != 0 {
-                1.5f32
-            } else {
-                1.
-            }
-            .to_bits());
+        op::TraceItemStep => {
+            return trace_step(ram, stage, terrain, item, out, ram.read(value)?, extra);
         }
+        op::ItemPower => return Ok(power(ram, item)?.to_bits()),
         op::ItemPulse => return Ok(pulse(item as i32).sin().to_bits()),
         _ => unreachable!(),
     };

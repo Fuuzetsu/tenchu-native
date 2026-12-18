@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness throwing, aiming and gunfire (2026-12-19)
+
+Ported f01592ee `src/stage/item_projectile.cpp`, `item_projectile.inl`,
+`item_projectile_aim.cpp` and the trail setup in `item_trail.h`. Retain
+the first sweep from the owner’s position, joint 20 targeting, the
+blowpipe’s unnormalized range calculation, the two scale operations
+and the different fall-through rules for blades and needles. The gun
+keeps its direction on contact. A free dart copies the release step’s
+unwritten fourth component to its position. The reference varied
+between zero and one. Rust initializes this direction component to
+zero. An isolated reference with that one initialization matched.
+
 ## Return from Darkness projectile impacts and landings (2026-12-19)
 
 Ported f01592ee `src/stage/item_projectile_hit.cpp`. A floor contact

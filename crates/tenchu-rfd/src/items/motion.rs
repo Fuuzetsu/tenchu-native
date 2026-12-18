@@ -178,11 +178,26 @@ impl Motion<'_> {
         &mut self,
         ram: &mut Memory<'_>,
         item: u32,
-        mut step: Vec3,
+        step: Vec3,
         offset: f32,
         out: u32,
         normal: u32,
     ) -> Result<u32> {
+        let (hit, contact) = self.sweep(ram, item, step, offset, out)?;
+        if let Some(direction) = contact {
+            ram.write(normal, bytes_of(&direction.to_array()))?;
+        }
+        Ok(hit)
+    }
+
+    pub(super) fn sweep(
+        &mut self,
+        ram: &mut Memory<'_>,
+        item: u32,
+        mut step: Vec3,
+        offset: f32,
+        out: u32,
+    ) -> Result<(u32, Option<Vec3>)> {
         if self.spacing <= 0. {
             return Err("Invalid RFD item grid spacing".into());
         }
@@ -209,10 +224,7 @@ impl Motion<'_> {
         sweep.ground(self.terrain, self.spacing);
         ram.write(item + FLAGS, bytes_of(&sweep.flags))?;
         ram.write(out, bytes_of(&sweep.output.extend(1.).to_array()))?;
-        if sweep.has_normal {
-            ram.write(normal, bytes_of(&normalize(sweep.sum).to_array()))?;
-        }
-        Ok(sweep.hit)
+        Ok((sweep.hit, sweep.has_normal.then(|| normalize(sweep.sum))))
     }
 }
 

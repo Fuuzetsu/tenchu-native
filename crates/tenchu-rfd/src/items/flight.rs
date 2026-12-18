@@ -5,6 +5,7 @@ mod bait;
 mod bomb;
 pub(crate) mod device;
 mod dropped;
+mod launch;
 pub(crate) mod place;
 mod potion;
 mod projectile;
@@ -66,6 +67,11 @@ struct Frame {
     land_smoke: u32,
     land_flash: u32,
     land_potion: u32,
+    redraw_spin: u32,
+    redraw_dart: u32,
+    hit_dart: u32,
+    views: u32,
+    default_layout: u32,
     draw_item: u32,
     shots: [[u32; 2]; 3],
 }
@@ -294,6 +300,11 @@ impl Flight<'_, '_> {
             | op::LandGrenade => return self.bomb(op, phase, played),
             op::TossPotion => return self.toss_potion(phase),
             op::LandPotion => return self.land_potion(phase),
+            op::ThrowShuriken => return self.launch(projectile::Shot::Shuriken, phase),
+            op::ThrowNeedle => return self.launch(projectile::Shot::Needle, phase),
+            op::TossMagazine => return self.launch(projectile::Shot::Magazine, phase),
+            op::FireBlowpipe => return self.launch(projectile::Shot::Dart, phase),
+            op::FireBambooGun => return self.bamboo(phase, played),
             op::MoveBait => return self.move_bait(),
             op::ResolveItem => return self.resolve(),
             op::DropFlight => return self.dropped(phase),

@@ -42,7 +42,7 @@ impl Flight<'_, '_> {
         if self.pal() { 8 } else { 10 }
     }
 
-    fn damage_body(&mut self, mask: u32) -> Result<()> {
+    pub(super) fn damage_body(&mut self, mask: u32) -> Result<()> {
         self.write(136, [0u8, 2])?;
         self.write(134, self.read::<u16>(134)? | 5)?;
         self.write(148, mask)

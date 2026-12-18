@@ -5,6 +5,7 @@
 #include "item_hook.h"
 #include "replay_effects.h"
 #include "camera_control.h"
+#include "player_camera.h"
 #include "explosion.h"
 #include "fade.h"
 #include "enemy.h"
@@ -407,6 +408,10 @@ static void flashEnemies(WorldItem *item, unsigned index) {
     }
 }
 
+static_assert(__builtin_offsetof(Actor, enemyTarget) == 1268);
+static_assert(__builtin_offsetof(WorldItem, alternateRingIndex) == 716);
+static_assert(sizeof(MotionTrail) == 336 && __builtin_offsetof(MotionTrail, frame) == 320);
+
 enum FlightEffect : unsigned {
 #define FLIGHT(name, flag) name = flag,
 #include "flight.def"
@@ -423,7 +428,8 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer, (unsigned)updateDroppedItem,
         (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats, (unsigned)throwGrenade,
         (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
-        (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)drawWorldItem,
+        (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)redrawSpinningItem, (unsigned)redrawDart,
+        (unsigned)hitDart, (unsigned)playerCameras, (unsigned)useDefaultRegionLayout(), (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
         (unsigned)landMagazine, (unsigned)bounceMagazine};
     auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
@@ -449,6 +455,10 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         blast(item, &item->position);
     }
     if (effects & FlightEffect::REGISTER) registerActor(item);
+    if (effects & FlightEffect::GUN_FIRE) {
+        createGunFire(&item->owner->lighting, &item->surfaceNormal);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
     if (effects & (FlightEffect::EXPLOSION | FlightEffect::PINWHEEL_BLAST)) {
         startItemExplosion(item, effects & FlightEffect::PINWHEEL_BLAST ? &item->position : &item->lighting.position);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
@@ -457,12 +467,18 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
     if (effects & FlightEffect::LIGHT) createFuse(&item->lighting, &item->lighting.position);
     if (effects & FlightEffect::DRAW) drawItemModel(item);
     if (effects & FlightEffect::DRAW_SPIN) drawSpinningItem(item);
+    if (effects & FlightEffect::DRAW_DART) drawDart(item);
     if (effects & FlightEffect::DRAW_NEEDLE) drawNeedle(item);
     if (effects & FlightEffect::PROJECT) projectItemShadow(item);
     if (effects & FlightEffect::REUSE) reuseItemShadow(item);
     if (effects & FlightEffect::STAGGER) staggerItemContact(item, 2, 0);
     return effects;
 }
+void throwShuriken(void *data) { flight(HostThrowShuriken, (WorldItem *)data); }
+void throwNeedle(void *data) { flight(HostThrowNeedle, (WorldItem *)data); }
+void tossMagazine(void *data) { flight(HostTossMagazine, (WorldItem *)data); }
+void fireBlowpipe(void *data) { flight(HostFireBlowpipe, (WorldItem *)data); }
+void fireBambooGun(void *data) { flight(HostFireBambooGun, (WorldItem *)data); }
 void flashProjectile(WorldItem *item) { flight(HostFlashProjectile, item); }
 int checkMagazineContact(WorldItem *item) {
     return (flight(HostMagazineContact, item) & FlightEffect::MAGAZINE_CONTACT) != 0;

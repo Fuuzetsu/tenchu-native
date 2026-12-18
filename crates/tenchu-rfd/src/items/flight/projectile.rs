@@ -4,17 +4,18 @@ use super::*;
 use crate::effects::flare::angles;
 
 const FLASHED: u32 = 0x80000;
-const TRAIL_INDEX: u32 = 716;
+pub(super) const TRAIL_INDEX: u32 = 716;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shot {
     Shuriken,
     Needle,
     Magazine,
+    Dart,
 }
 
 impl Flight<'_, '_> {
-    fn shot_rotation(&mut self) -> Result<()> {
+    pub(super) fn shot_rotation(&mut self) -> Result<()> {
         let a = angles(Vec3::from_array(self.read(STEP)?));
         self.write(ROTATION, [a.x, a.y, 0., 0.])
     }

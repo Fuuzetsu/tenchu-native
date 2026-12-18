@@ -185,6 +185,22 @@ void drawHudFrame(void *task) { request(HostHudFrame, (unsigned)task, showStageO
 void redrawItemDisplay(void *task) {
     if (showStageOverlay()) drawCarriedItems((ItemDisplay *)task);
 }
+static_assert(sizeof(AlertSparks) == 1524 && __builtin_offsetof(AlertSparks, remaining) == 1440);
+unsigned floatBits(float value);
+static void alert(Service service, void *task, bool update) {
+    unsigned mode = update | (showStageOverlay() ? 2 : 0) | (gameLanguage == Japanese ? 4 : 0)
+                    | ((stageSignals & EndStage) ? 8 : 0);
+    TaskCallback callbacks[] = {updateAlertSparks, drawAlertSparks};
+    if (request(service, (unsigned)task, mode, floatBits(viewports[0].scaleY), (unsigned)callbacks)) {
+        playEffect(13, 0);
+        vibrate(Pulse::Alert, ((AlertDisplay *)task)->player, 120, 120, 5);
+    }
+}
+void updateAlertDisplay(void *task) { alert(HostAlertSymbol, task, true); }
+void drawAlertDisplay(void *task) { alert(HostAlertSymbol, task, false); }
+void updateAlertSparks(void *task) { alert(HostAlertSparks, task, true); }
+void drawAlertSparks(void *task) { alert(HostAlertSparks, task, false); }
+
 void updatePickupNotice(ItemDisplay *icons) {
     request(HostPickupNotice, (unsigned)icons, releaseLanguage, gameFlags & SplitScreen, gameLanguage == Japanese);
 }

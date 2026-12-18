@@ -1,5 +1,6 @@
 //! The priority-10 owner consumes each player's nearest-enemy sample once.
 //! It schedules the live and redraw callbacks in the original creation order.
+pub(crate) mod alert;
 use super::{
     bars::{Display, Funds},
     player::Gauge,

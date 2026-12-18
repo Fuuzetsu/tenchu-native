@@ -120,7 +120,6 @@ path.write_text(text.replace(original, """enum class Pulse {
 void vibrate(Pulse source, int player,"""))
 
 for file, tags in {
-    "alert_display.cpp": ["Alert"],
     "hit_animation.cpp": ["Hit"],
     "bs02_capture.cpp": ["Grab"],
     "bs02_grab.cpp": ["Slam", "Grab"],
@@ -578,6 +577,9 @@ excluded = {
     "stage/health_hud.cpp",
     "stage/player_gauge.cpp",
     "stage/player_hud.cpp",
+    "stage/alert_display.cpp",
+    "stage/alert_symbol.cpp",
+    "stage/alert_sparks.cpp",
     "stage/item_icons.cpp",
     "stage/pickup_notice.cpp",
     "stage/item_display.cpp",

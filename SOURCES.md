@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness awareness symbols and sparks (2026-12-19)
+
+Ported f01592ee `src/stage/alert_display.cpp`, `alert_symbol.cpp`
+and `alert_sparks.cpp`. Preserve the language-dependent ignition and
+respawn masks, first-spawn velocity multiplier, lifetime draws from the
+game RNG and independent 30-tick shutdown. Sprite positions follow the
+first viewport's vertical scale. The original passes switch between
+translucent and additive blending.
+
 ## Return from Darkness player HUD (2026-12-19)
 
 Ported f01592ee `src/stage/player_hud.cpp`. Preserve the priority-10

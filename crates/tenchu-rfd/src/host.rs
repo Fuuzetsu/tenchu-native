@@ -573,6 +573,21 @@ impl<S: ReadAt> Host<S> {
                 op,
                 args,
             )?,
+            op::AlertSymbol => {
+                return crate::actors::health::stage::alert::display(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.graphics.queue,
+                    args,
+                );
+            }
+            op::AlertSparks => crate::actors::health::stage::alert::sparks(
+                ram,
+                &mut self.rng,
+                &mut self.graphics.queue,
+                args,
+            )?,
             op::BeginItemDisplay => {
                 return crate::items::controls::begin(ram, self.tasks.gameplay_suspended(), args);
             }

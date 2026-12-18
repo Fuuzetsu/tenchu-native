@@ -752,3 +752,70 @@ fn guard_encounter() -> Result<()> {
     assert_ne!(hidden.players[0].action, 73);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn mission_actor_placement() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let initial = *game.state();
+    let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+    let [x, y, z] = guard.position;
+    let floor = game
+        .floor([x, y - 400., z])?
+        .ok_or("No floor under guard")?;
+    let point = game
+        .trace([x - 20., y - 200., z], [x + 20., y + 200., z])?
+        .ok_or("No hit through guard's floor")?;
+    assert_eq!(floor, guard.position);
+    assert_eq!(point, guard.position);
+    assert_eq!(*game.state(), initial);
+    let pos = game
+        .floor([x - 250., y, z])?
+        .ok_or("No floor for new guard")?;
+    let slot = game.spawn_actor(guard.slot, pos, 0.45)?;
+    let pads = [Some(Pad::default()), None, None, None];
+    game.set_tweaks(Tweaks {
+        keep_active: true,
+        stealth: true,
+        ..Default::default()
+    });
+    for _ in 0..60 {
+        game.tick(pads)?;
+    }
+    let added = *game
+        .actors()
+        .iter()
+        .find(|a| a.slot == slot)
+        .ok_or("Missing spawned guard")?;
+    assert_eq!(added.position, pos);
+    assert_eq!(added.heading, 0.45);
+    assert!(added.height < -100.);
+    assert_eq!(
+        (added.id, added.model, added.maximum),
+        (guard.id, guard.model, guard.maximum)
+    );
+    game.kill_actor(slot)?;
+    assert_eq!(
+        game.actors()
+            .iter()
+            .find(|a| a.slot == slot)
+            .unwrap()
+            .health,
+        0.
+    );
+    for _ in 0..240 {
+        game.tick(pads)?;
+    }
+    let fallen = game.actors().iter().find(|a| a.slot == slot).unwrap();
+    assert_eq!(
+        (fallen.action, fallen.alert, fallen.state),
+        (23, 16, 0x8000)
+    );
+    // Missing off-screen bone evaluation used to put the fallen actor
+    // more than 15,000 units from the spawn point.
+    for (actual, start) in fallen.position.iter().zip(pos) {
+        assert!((actual - start).abs() < 150.);
+    }
+    Ok(())
+}

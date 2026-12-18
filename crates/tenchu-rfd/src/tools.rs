@@ -101,6 +101,8 @@ pub(super) struct Edit {
     kind: u32,
     slot: i32,
     position: [f32; 3],
+    heading: f32,
+    end: [f32; 3],
     items: [u8; 60],
 }
 
@@ -111,6 +113,7 @@ pub(super) struct Tools {
     fixed: [i32; 2],
     pub edit: Option<Edit>,
     error: Option<String>,
+    hit: Option<[f32; 3]>,
 }
 
 impl Tools {
@@ -138,6 +141,7 @@ impl Tools {
                 address,
                 bytemuck::bytes_of(self.edit.as_ref().ok_or("No RFD edit pending")?),
             )?,
+            op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
             op::Actors if b <= 128 && c as usize == size_of::<Actor>() => {
                 let data = ram.bytes(address, (b * c) as usize)?;
@@ -175,6 +179,16 @@ impl<S: ReadAt> Game<S> {
         if self.failed || self.exited() {
             return Err("The RFD game is no longer running.".into());
         }
+        if !edit
+            .position
+            .into_iter()
+            .chain(edit.end)
+            .all(|x| x.abs() <= 320000.)
+            || !edit.heading.is_finite()
+        {
+            return Err("Position outside the mission editor range.".into());
+        }
+        self.host.tools.hit = None;
         self.host.tools.edit = Some(edit);
         let result = self.runtime.run(&mut self.host, None);
         self.host.tools.edit = None;
@@ -210,15 +224,56 @@ impl<S: ReadAt> Game<S> {
     }
 
     fn move_to(&mut self, slot: i32, position: [f32; 3]) -> Result<()> {
-        if !position.iter().all(|x| x.abs() <= 320000.) {
-            return Err("Position outside the mission editor range.".into());
-        }
         self.edit(Edit {
             kind: 2,
             slot,
             position,
             ..Edit::zeroed()
         })
+    }
+
+    pub fn kill_actor(&mut self, slot: i32) -> Result<()> {
+        self.edit(Edit {
+            kind: 4,
+            slot: enemy_slot(slot)?,
+            ..Edit::zeroed()
+        })
+    }
+
+    /// Use an existing mission actor as the source for the profile and AI.
+    /// Like a scripted spawn, it enters the task list on the next tick.
+    pub fn spawn_actor(&mut self, from: i32, position: [f32; 3], heading: f32) -> Result<i32> {
+        let slot = self.state.actors;
+        self.edit(Edit {
+            kind: 5,
+            slot: enemy_slot(from)?,
+            position,
+            heading,
+            ..Edit::zeroed()
+        })?;
+        Ok(slot)
+    }
+
+    pub fn floor(&mut self, position: [f32; 3]) -> Result<Option<[f32; 3]>> {
+        self.edit(Edit {
+            kind: 6,
+            position,
+            ..Edit::zeroed()
+        })?;
+        Ok(self.host.tools.hit)
+    }
+
+    pub fn trace(&mut self, position: [f32; 3], end: [f32; 3]) -> Result<Option<[f32; 3]>> {
+        if position == end {
+            return Ok(None);
+        }
+        self.edit(Edit {
+            kind: 7,
+            position,
+            end,
+            ..Edit::zeroed()
+        })?;
+        Ok(self.host.tools.hit)
     }
 
     pub fn remove_actor(&mut self, slot: i32) -> Result<()> {

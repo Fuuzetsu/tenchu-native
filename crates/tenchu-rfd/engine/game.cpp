@@ -81,7 +81,7 @@ struct Player {
     int action, animation, phase, frame, stickSpeed;
     unsigned buttons;
     float radius, height;
-    int armor, selected;
+    int armor, selected, model;
     unsigned char items[60];
 };
 struct State {
@@ -158,7 +158,7 @@ const State *inspect() {
             state.players[i] = {v.x, v.y, v.z, actor->lighting.rotation.y, actor->health,
                 actor->maxHealth, actor->action, actor->animation, actor->phase, actor->phaseFrame,
                 actor->stickSpeed, actor->buttons, actor->radius, actor->height,
-                actor->statusFlags & 1, -1, {}};
+                actor->statusFlags & 1, -1, actor->lighting.modelId, {}};
             auto &bag = actor->bag;
             for (int j = 0; j < bag.size && j < MaxCarriedTypes; ++j) {
                 int item = bag.slots[j].item;

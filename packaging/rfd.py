@@ -52,6 +52,9 @@ bool nativeInvulnerable(Actor *);
 bool nativeArmor(Actor *);
 bool nativeUndetected();
 bool nativeActiveEnemies();
+bool nativeSpawn(Actor *);
+struct Model;
+bool nativeActiveModel(Model *);
 float nativeSight(float);
 void nativeForgetPlayer(Actor *);
 """)
@@ -78,6 +81,13 @@ instrument("stage/damage_credit", (
         if (!nativeInvulnerable(actor))
             actor->health -= loss;"""))
 instrument("stage/damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nativeArmor(actor))"))
+# Built-in maps unconditionally read placement data during activation.
+# A manually added actor has no associated placement, even on those maps.
+instrument("stage/enemy_update", ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
+                                  """        if (nativeSpawn(actor)) goto dynamic;
+        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
+instrument("model/playback", ("if (!outside && !newMotion) {",
+                              "if ((!outside || nativeActiveModel(this)) && !newMotion) {"))
 instrument("stage/enemy_area",
            ("if (actor->enemyMode)", "if (actor->enemyMode || (includeAlert && nativeActiveEnemies()))"),
            ("if (!active) {", "if (nativeActiveEnemies()) active = 1;\n    if (!active) {"))

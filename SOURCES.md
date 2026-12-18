@@ -5,6 +5,15 @@
 The optional tools use the same pinned Xbox source as the application.
 Actor slots follow `stage/enemy_roster.cpp`. Position copies follow
 `stage/stage_lesson.cpp`, and removals use `runEnemy`'s pending request.
+Floor snapping and picking combine `stage/enemy_floor.cpp` and
+`collision/grid_line.inl` with the original triangle query. Placement uses
+`stage/enemy_spawn.cpp` with an existing actor's type and response ID.
+For editor spawns, `stage/enemy_update.cpp` takes the dynamic branch even
+on built-in stages with no spare placement entry. Offscreen actors edited
+or explicitly kept active use `model/playback.cpp`'s bone evaluation to
+keep their collision bounds and animation anchors in world coordinates.
+Defeat uses the case for action 23 in `stage/damage_dispatch.cpp`.
+
 The editor uses `items/carried.cpp` and the callbacks at
 `stage/item_callbacks.cpp`. The seven-slot limit includes the hook.
 It preserves equipped weapons, special items and deferred HUD operations.

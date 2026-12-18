@@ -77,6 +77,7 @@ pub struct Player {
     pub height: f32,
     pub armor: i32,
     pub selected: i32,
+    pub model: i32,
     pub items: [u8; 60],
 }
 

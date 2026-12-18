@@ -9,6 +9,33 @@ import sys
 out = Path(sys.argv[1])
 include = out / "include"
 
+# The two skill particle batches can read through the end of a command.
+# Store the Xbox identifiers in the queue even for effects still emitted
+# by the transitional runtime. The Rust pass dispatches by identifier.
+path = include / "effect_queue.h"
+text = path.read_text()
+original = "#define EFFECT_ADDRESS(callback) ((unsigned)(unsigned long)(EffectCallback)(callback))"
+assert original in text
+path.write_text(text.replace(original, "#define EFFECT_ADDRESS(callback) (callback)"))
+
+path = include / "effect_render.h"
+text = path.read_text()
+declarations = []
+templates = set()
+for line in (include / "effects.def").read_text().splitlines():
+    _, value, name = line.split(maxsplit=2)
+    if "<" in name:
+        family = name.split("<")[0]
+        if family not in templates:
+            declarations.append(f"template<int...> constexpr unsigned {family} = 0;")
+            templates.add(family)
+        declarations.append("template<>")
+    declarations.append(f"inline constexpr unsigned {name} = {value};")
+start = text.index("template <int Primitive")
+end = text.index("struct TexturedPoint;")
+cylinder = next(line for line in text.splitlines() if line.startswith("void drawCylinder("))
+path.write_text(text[:start] + "\n".join(declarations + [cylinder, ""]) + text[end:])
+
 # Linker aliases in the XBE point into the two result records. Use the
 # fields directly so writes by either name remain visible to both users.
 for header, declaration in [
@@ -434,6 +461,8 @@ excluded = {
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",
     "draw/billboard.cpp",
+    "draw/effect_render.cpp",
+    "draw/effect_pass.cpp",
     "stage/landscape.cpp",
     "stage/moon.cpp",
     "stage/sky.cpp",

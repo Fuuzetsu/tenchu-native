@@ -26,6 +26,15 @@ fn main() {
     }
     fs::write(out.join("services.rs"), services).unwrap();
 
+    let mut tags = String::new();
+    for line in include_str!("engine/effects.def").lines() {
+        let mut fields = line.split_whitespace();
+        let name = fields.next().unwrap();
+        let address = fields.next().unwrap();
+        tags.push_str(&format!("pub const {name}: u32 = {address};\n"));
+    }
+    fs::write(out.join("effects.rs"), tags).unwrap();
+
     let mut files: Vec<_> = fs::read_dir("engine")
         .unwrap()
         .map(|f| f.unwrap().path())

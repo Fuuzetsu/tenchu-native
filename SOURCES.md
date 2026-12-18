@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness effect pass (2026-12-19)
+
+Ported f01592ee `src/draw/effect_pass.cpp` and `effect_render.cpp`
+using `include/effect_queue.h`, `effect_render.h` and `render.h`.
+The effect identifiers come from `config/symbols.txt`. The order of
+functions in a particular build can affect vertex data because
+`src/draw/skill_fragments.cpp` requests 150 quads even in a short
+batch. The next header can appear in the vertex stream. Keep those
+original identifiers and the original draw counts.
+
+Compared all 31 callbacks in both views, including zero counts,
+color and stencil write masks, texture switches, stream data and
+device state at the end of each pass. Compared the fixed-function
+draws through 2,662 updates of gauge and skill scenarios using the
+same identifiers in a separate reference build.
+
 ## Return from Darkness target selection and kill effects (2026-12-19)
 
 Ported f01592ee `src/stage/stealth.cpp`, including the target list

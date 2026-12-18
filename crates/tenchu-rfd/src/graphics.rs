@@ -1,3 +1,4 @@
+mod effects;
 use crate::{
     host::{Memory, op},
     model::skin::Palette,
@@ -76,12 +77,11 @@ pub struct Draw {
 impl Draw {
     fn read(
         ram: &Memory<'_>,
-        state: u32,
-        data: u32,
+        device: Device,
+        s: Submission,
         effects: &Effects,
         palette: Palette,
     ) -> Result<Box<Self>> {
-        let s: Submission = ram.read(data)?;
         if s.count > 65535 {
             return Err(format!("Excessive RFD primitive count {}", s.count));
         }
@@ -111,7 +111,6 @@ impl Draw {
             *i -= first;
         }
         let mut streams: [Vec<u8>; 3] = Default::default();
-        let device: Device = ram.read(state)?;
         let active = match device.shader {
             0x1003 => 3,
             0x1000..=0x1005 => 2,
@@ -269,10 +268,11 @@ impl Graphics {
                 self.retired.push(a);
             }
             op::Palette => self.palette = Palette::upload(ram, a, b, c)?,
+            op::DrawEffects => self.draw_effects(ram, a)?,
             op::Draw => self.frame.commands.push(Command::Draw(Draw::read(
                 ram,
-                a,
-                b,
+                ram.read(a)?,
+                ram.read(b)?,
                 &self.effects,
                 self.palette,
             )?)),

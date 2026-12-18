@@ -1,0 +1,31 @@
+POINTS_ADD 0x14520 drawSolidList<PointList, BlendOne>
+LINES_ADD 0x14600 drawSolidList<LineList, BlendOne>
+TRIANGLE_ADD 0x146e0 drawSolidFace<TriangleList, BlendOne>
+CAPTURE_FAN_ADD 0x14790 drawCaptureMesh<TriangleFan, BlendOne>
+CAPTURE_STRIP_ADD 0x14890 drawCaptureMesh<TriangleStrip, BlendOne>
+FAN_ADD 0x14990 drawTextureMesh<TriangleFan, BlendOne>
+STRIP_ADD 0x14a60 drawTextureMesh<TriangleStrip, BlendOne>
+FACE_ADD 0x14b30 drawSolidFace<TriangleStrip, BlendOne>
+QUAD_ADD 0x14be0 drawTextureQuad<BlendOne>
+OVERLAY_ADD 0x14c70 drawOverlayQuad
+ORTHO_TEXTURE_ADD 0x14d20 drawOrthoTexture<BlendOne>
+ORTHO_COLOR_ADD 0x14e10 drawOrthoColor<BlendOne>
+QUADS_ADD 0x14f20 drawTextureQuads<BlendOne>
+QUAD_SUB 0x14ff0 subtractTextureQuad
+OVERLAY_SUB 0x150a0 subtractOverlayQuad
+QUADS_SUB 0x15160 subtractTextureQuads
+POINTS 0x15240 drawSolidList<PointList, InverseSourceAlpha>
+TRIANGLE 0x15320 drawSolidFace<TriangleList, InverseSourceAlpha>
+FAN 0x153d0 drawTextureMesh<TriangleFan, InverseSourceAlpha>
+CAPTURE_FAN 0x154a0 drawCaptureMesh<TriangleFan, InverseSourceAlpha>
+STRIP 0x155a0 drawTextureMesh<TriangleStrip, InverseSourceAlpha>
+CAPTURE_STRIP 0x15670 drawCaptureMesh<TriangleStrip, InverseSourceAlpha>
+QUAD 0x15770 drawTextureQuad<InverseSourceAlpha>
+ORTHO_TEXTURE 0x15810 drawOrthoTexture<InverseSourceAlpha>
+ORTHO_COLOR 0x15900 drawOrthoColor<InverseSourceAlpha>
+CAPTURE_QUAD 0x15a10 drawCaptureQuad
+QUADS 0x15ae0 drawTextureQuads<InverseSourceAlpha>
+TRAIL 0x15bb0 drawTrailStrip
+SOLID_STRIP 0x15c80 drawSolidStrip
+TRANSFORMED_QUADS 0x15d60 drawTransformedQuads
+DEBUG_TRIANGLE 0x56d00 submitDebugTriangle

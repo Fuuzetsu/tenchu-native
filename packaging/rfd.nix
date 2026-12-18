@@ -20,6 +20,7 @@ pkgs.runCommand "tenchu-rfd-source-${builtins.substring 0 8 rev}"
     ln -s ${pkgs.wabt} "$out/wabt"
     cp -R ${src}/include/. "$out/include"
     cp -R ${src}/src .
+    cp ${../crates/tenchu-rfd/engine/effects.def} "$out/include/effects.def"
     chmod u+w src/stage
     chmod -R u+w "$out/include"
     python3 ${./rfd.py} "$out"

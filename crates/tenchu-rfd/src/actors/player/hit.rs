@@ -5,6 +5,7 @@ pub(super) use reaction::{Reaction, in_reaction};
 mod knockback;
 mod knockdown;
 mod landing;
+mod launch;
 mod ukemi;
 use super::*;
 use crate::items::world;
@@ -179,6 +180,7 @@ pub(crate) fn request(ram: &mut Memory<'_>, op: u32, [a, b, c, _]: [u32; 4]) -> 
         op::HitFlame => flame(ram, a, b),
         op::HitDelay => delay(ram, a, b),
         op::HitShot => hit_shot(ram, a, b),
+        op::MoveLaunched => launch::move_launched(ram, a, b != 0),
         op::RecoverAlert => recover(ram, a, b),
         op::MoveHeavy | op::MoveRising | op::MoveFirst | op::MoveRepeat => {
             knockback::motion(ram, a, op, b != 0)

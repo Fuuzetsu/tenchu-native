@@ -17,21 +17,32 @@ struct Reactions {
     move_repeat: u32,
 }
 
+pub(super) fn vertical(
+    ram: &mut Memory<'_>,
+    a: u32,
+    mut speed: f32,
+    gravity: f32,
+    pal: bool,
+) -> Result<f32> {
+    let dy = ram.read::<f32>(a + 636)? - speed;
+    ram.write(a + 636, bytes_of(&dy))?;
+    let limit = if pal { -35. } else { -45. };
+    if speed < limit {
+        speed = limit;
+    }
+    speed -= if pal { gravity * 6. / 5. } else { gravity };
+    ram.write(a + DROP_SPEED, bytes_of(&speed))?;
+    Ok(dy)
+}
+
 pub(super) fn motion(ram: &mut Memory<'_>, a: u32, op: u32, pal: bool) -> Result<()> {
-    let [gravity, decay, mut speed, slide] = ram.read::<[f32; 4]>(a + DROP_ACCELERATION)?;
+    let [gravity, decay, speed, slide] = ram.read::<[f32; 4]>(a + DROP_ACCELERATION)?;
     let yaw = ram.read::<f32>(a + HEADING)?;
     let dy;
     if op == op::MoveHeavy {
         strikes::movement(ram, a, yaw, decay)?;
         ram.write(a + DECAY, bytes_of(&(decay * slide)))?;
-        dy = ram.read::<f32>(a + 636)? - speed;
-        ram.write(a + 636, bytes_of(&dy))?;
-        let limit = if pal { -35. } else { -45. };
-        if speed < limit {
-            speed = limit;
-        }
-        speed -= if pal { gravity * 6. / 5. } else { gravity };
-        ram.write(a + DROP_SPEED, bytes_of(&speed))?;
+        dy = vertical(ram, a, speed, gravity, pal)?;
     } else {
         let frame = ram.read::<i16>(a + DELAY)?;
         let mut time = f32::from(frame);

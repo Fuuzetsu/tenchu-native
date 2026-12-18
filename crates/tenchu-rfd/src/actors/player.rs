@@ -203,6 +203,14 @@ pub(crate) fn step<S>(
         }
         op::FlinchClip => player.flinch_clip(scene.args[0] != 0, 0),
         op::Flinch => player.flinch(resume),
+        op::LaunchHit..=op::DroppedHit => player.launch_hit(service, resume),
+        op::LandFromHit | op::LandFromSpin => {
+            player.land_launch(service == op::LandFromSpin, resume)
+        }
+        op::AlignLanding => {
+            player.align_landing(scene.args[0])?;
+            Ok(0)
+        }
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)

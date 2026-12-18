@@ -789,12 +789,12 @@ impl<S: ReadAt> Host<S> {
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
             op::TurnToward => crate::actors::target::turn_toward(ram, a, b != 0)?,
-            op::HookVelocity..=op::MoveRepeat => {
+            op::HookVelocity..=op::MoveLaunched => {
                 crate::actors::player::hit::request(ram, op, args)?
             }
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile
-            | op::HookedActor..=op::Flinch => {
+            | op::HookedActor..=op::AlignLanding => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

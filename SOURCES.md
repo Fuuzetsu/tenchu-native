@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness launched, spinning and dropped hits (2026-12-19)
+
+Ported f01592ee `src/stage/hit_launch.cpp` and `hit_landing.cpp`,
+including the spin's rotated root offset, four-unit inset, delay before
+floor contact and the early drop branch that resets the recovery frame
+on the following tick. Normal launches apply the drift on contact and
+spins defer it until the second drop ends.
+
 ## Return from Darkness standing and falling hit setup and flinches (2026-12-19)
 
 Ported f01592ee `src/stage/hit_setup.cpp`, `flinch.cpp` and the rest of

@@ -168,6 +168,19 @@ void beginFallingHit(Actor *actor) { run(actor, HostFallingHit); }
 void playSimpleFlinch(Actor *actor) { run(actor, HostFlinchClip, 1); }
 void playFlinch(Actor *actor) { run(actor, HostFlinchClip); }
 void flinchAction(Actor *actor) { run(actor, HostFlinch); }
+void launchHitAction(Actor *actor) {
+    run(actor, HostLaunchHit, (unsigned)landFromHit, (unsigned)moveLaunchedActor);
+}
+void spinningHitAction(Actor *actor) {
+    run(actor, HostSpinningHit, (unsigned)landFromSpin, (unsigned)moveLaunchedActor);
+}
+void droppedHitAction(Actor *actor) {
+    run(actor, HostDroppedHit, (unsigned)landFromHit, (unsigned)moveLaunchedActor);
+}
+void alignLandingMotion(Actor *actor, int clip) { run(actor, HostAlignLanding, clip); }
+void moveLaunchedActor(Actor *actor) { request(HostMoveLaunched, (unsigned)actor, gameFlags & Timing50Hz); }
+void landFromHit(Actor *actor) { run(actor, HostLandFromHit, (unsigned)thrownLandingEvents); }
+void landFromSpin(Actor *actor) { run(actor, HostLandFromSpin, (unsigned)thrownLandingEvents); }
 int canUseUkemi(Actor *actor) { return run(actor, HostCanUkemi); }
 int canRollFromFall(Actor *actor) { return run(actor, HostCanUkemi, 1); }
 int tryUkemi(Actor *actor) { return run(actor, HostTryUkemi); }

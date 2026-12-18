@@ -3,7 +3,7 @@
 use super::*;
 
 const LOSE: u32 = 37;
-const LOSE_AND_RETURN: u32 = 38;
+pub(super) const LOSE_AND_RETURN: u32 = 38;
 
 impl Player<'_, '_> {
     pub(super) fn snap_landing(&mut self) -> Result<()> {

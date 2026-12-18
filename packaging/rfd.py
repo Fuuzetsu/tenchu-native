@@ -603,6 +603,8 @@ excluded = {
     "stage/item_loss.cpp",
     "stage/flinch.cpp",
     "stage/hit_setup.cpp",
+    "stage/hit_launch.cpp",
+    "stage/hit_landing.cpp",
     "stage/hit_animation.cpp",
     "stage/defeat_drops.cpp",
     "stage/get_up_events.cpp",

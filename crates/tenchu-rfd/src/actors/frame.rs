@@ -148,6 +148,7 @@ pub(crate) fn play(
     rng: &mut Random,
     sounds: &Impacts,
     expressions: &Expressions,
+    threshold: Option<u32>,
     [actor, events, out, poem]: [u32; 4],
 ) -> Result<u32> {
     let model = actor + 160;
@@ -218,7 +219,9 @@ pub(crate) fn play(
             }
             END_ATTACK => strikes::end(ram, actor)?,
             BREAK_APART => {
-                if ram.read::<u16>(model + 216)? != 54 && rng.below(100) as u32 >= value {
+                if ram.read::<u16>(model + 216)? != 54
+                    && rng.below(100) as u32 >= threshold.unwrap_or(value)
+                {
                     callback = kind;
                 }
             }
@@ -326,6 +329,7 @@ mod tests {
             rng,
             &Impacts::default(),
             &Expressions::default(),
+            None,
             [ACTOR, TABLE, OUT, 0],
         )
     }

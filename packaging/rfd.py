@@ -420,6 +420,7 @@ excluded = {
     "stage/actor_action.cpp",
     "stage/actor_drop.cpp",
     "stage/actor_events.cpp",
+    "stage/stealth_victim.cpp",
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",
     "draw/billboard.cpp",

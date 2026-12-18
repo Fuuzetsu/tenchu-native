@@ -121,10 +121,10 @@ impl Runtime {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
                 Item::GameplayPreset => {
-                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets return simulation speed to normal and turn off armour protection. Equipment and graphics stay unchanged."
+                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed and Xbox decapitation chances and turn off armour protection. Equipment and graphics stay unchanged."
                 }
                 Item::ResetTweaks => {
-                    "Restore normal simulation speed, cutscene speed, guard activation and sight. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
+                    "Restore normal simulation speed, cutscene speed, guard activation, sight and Xbox decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
                 Item::Sight => {
                     "Show each guard’s horizontal sight bounds. Select a guard to see its last check in green for visible, red for blocked or grey for a rejected target. Inspect actor shows the reason."
@@ -328,6 +328,7 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
+                RfdStealthHead(0..6) => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds
@@ -491,6 +492,9 @@ impl Runtime {
         }
         if cfg!(target_arch = "wasm32") && item == RikimaruSheath {
             return Some("Importing Tenchu 2 discs is available on desktop and Android.");
+        }
+        if matches!(item, RfdStealthHead(_)) {
+            return Some("Available during Return from Darkness play.");
         }
         if self == Self::Gaisen && item == SoundTriggers {
             return Some(

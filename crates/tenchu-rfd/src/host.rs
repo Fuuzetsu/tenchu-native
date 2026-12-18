@@ -552,12 +552,17 @@ impl<S: ReadAt> Host<S> {
                     .bodies
                     .step_poison(ram, &mut self.actors, &self.blood, args);
             }
+            op::VictimClip => return self.files.victims.select(ram, args),
+            op::StepVictim => return crate::actors::stealth::step(ram, a, b != 0),
             op::ActorFrame => {
                 return crate::actors::frame::play(
                     ram,
                     &mut self.rng,
                     &self.files.impacts,
                     &self.files.expressions,
+                    self.files
+                        .victims
+                        .threshold(b, self.tools.tweaks.stealth_heads),
                     args,
                 );
             }

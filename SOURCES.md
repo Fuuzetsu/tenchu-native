@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness stealth victims and decapitation (2026-12-18)
+
+Compared all 301 entries including terminators in the 18 victim motion
+scripts in the user's DEFAULT.XBE to f01592ee `src/stage/stealth_victim.cpp`
+and `config/symbols.txt`. The disc reader bounds each script and excludes
+callback addresses. The Rust victim action selects the attacker's shared
+animations by body category. It steps the fall, releases the anchors
+and changes action before continuing the current event list.
+
+Only six scripts allow the F1 chance overrides. Rikimaru's front,
+left and right attacks test at frames 98, 121 and 163. Ayame's test at
+114, 64 and 115. The default path uses the original unsigned threshold
+and the original random draw. Regional and model restrictions still
+apply. The separate event in `src/stage/joint_selection.cpp` keeps its
+own rule. Checked the six disc values, live zero and full probability
+at Ayame's left attack with F8 active, and the normal 370-tick trace.
+
 ## Return from Darkness action transitions and falls (2026-12-18)
 
 Ported f01592ee `src/stage/actor_action.cpp` and `actor_drop.cpp` with

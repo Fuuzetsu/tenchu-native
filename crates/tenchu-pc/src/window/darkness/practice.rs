@@ -1,7 +1,7 @@
 use super::{Debug, Game, Result, Settings};
 use crate::{
     debug::InventorySlot,
-    settings::{gameplay, menu::Item, runtime::Runtime},
+    settings::{RFD_STEALTH_HEADS, gameplay, menu::Item, runtime::Runtime},
 };
 use tenchu_rfd::{EQUIPMENT, Tweaks};
 
@@ -41,6 +41,8 @@ impl Practice {
             stealth: debug.stealth,
             keep_active: settings.keep_enemies_active,
             sight_percent: debug.sight_percent,
+            stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
+                .then_some(settings.rfd_stealth_heads),
         });
     }
 
@@ -121,6 +123,7 @@ impl Practice {
         preset: &gameplay::Preset,
     ) {
         settings.keep_enemies_active = preset.active;
+        settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
         settings.cutscene_speed = preset.cutscenes;
         settings.sight_percent = preset.sight;
         debug.sight_percent = preset.sight;
@@ -166,7 +169,7 @@ impl Practice {
                 self.apply(game, settings, debug, &gameplay::PRESETS[0]);
                 return Ok(true);
             }
-            RememberExperiment | RememberItems | ReduceItemCounts => {
+            RfdStealthHead(_) | RememberExperiment | RememberItems | ReduceItemCounts => {
                 if reset {
                     item.reset_setting(settings);
                 } else {
@@ -238,6 +241,119 @@ impl Practice {
 mod tests {
     use super::*;
     use tenchu_rfd::{Pad, fixtures};
+    #[test]
+    fn side_chances_appear_only_in_rfd_and_use_the_gameplay_defaults() {
+        use crate::settings::menu::{Page, rows_for};
+        let mut settings = Settings::default();
+        let debug = Debug::default();
+        for runtime in [Runtime::Gaisen, Runtime::Tenchu2, Runtime::Darkness] {
+            let rows = rows_for(runtime, Page::PersistentEffects, &settings, &debug, true);
+            let chances = rows
+                .iter()
+                .filter_map(|row| match row.item {
+                    Item::RfdStealthHead(i) => Some((i, row.value.as_str())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            if runtime == Runtime::Darkness {
+                assert_eq!(
+                    chances,
+                    [
+                        (0, "15%"),
+                        (1, "15%"),
+                        (2, "15%"),
+                        (3, "20%"),
+                        (4, "30%"),
+                        (5, "30%")
+                    ]
+                );
+            } else {
+                assert!(chances.is_empty());
+            }
+            assert_eq!(
+                runtime.unavailable(Item::RfdStealthHead(5)).is_none(),
+                runtime == Runtime::Darkness
+            );
+        }
+        assert!(Item::RfdStealthHead(0).change_setting(&mut settings, 100));
+        assert_eq!(settings.rfd_stealth_heads[0], 100);
+        assert_eq!(
+            gameplay::current_for(Runtime::Darkness, &settings, &debug),
+            None
+        );
+        assert_eq!(gameplay::current(&settings, &debug), Some(0));
+        assert!(Item::RfdStealthHead(0).reset_setting(&mut settings));
+        assert_eq!(settings.rfd_stealth_heads, RFD_STEALTH_HEADS);
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn side_attack_chance_applies_live_with_retro_enabled() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        for (chance, expected) in [(0, None), (100, Some(74))] {
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero: Hero::Ayame,
+                    stage: 1,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+            let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
+            game.move_player(0, [x, y, z - 100.])?;
+            let mut settings = Settings {
+                retro: true,
+                ..Default::default()
+            };
+            let mut debug = Debug::default();
+            let mut practice = Practice::default();
+            practice.reset(&mut game, &settings, &mut debug);
+            let mut first = None;
+            for tick in 0..110 {
+                if tick == 73 {
+                    let before = *game.state();
+                    assert!(practice.change(
+                        &mut game,
+                        &mut settings,
+                        &mut debug,
+                        Item::RfdStealthHead(4),
+                        Some(chance - 30)
+                    )?);
+                    assert_eq!(*game.state(), before);
+                    assert_eq!(settings.rfd_stealth_heads[4], chance as u16);
+                    assert_eq!(
+                        gameplay::current_for(Runtime::Darkness, &settings, &debug),
+                        None
+                    );
+                }
+                let pad = Pad {
+                    buttons: if tick % 20 == 10 { Pad::X } else { 0 },
+                    ..Default::default()
+                };
+                game.tick([Some(pad), None, None, None])?;
+                if !game.separations().is_empty() {
+                    first.get_or_insert(tick);
+                }
+            }
+            assert_eq!(first, expected);
+            practice.change(
+                &mut game,
+                &mut settings,
+                &mut debug,
+                Item::RfdStealthHead(4),
+                None,
+            )?;
+            assert_eq!(settings.rfd_stealth_heads, RFD_STEALTH_HEADS);
+        }
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]
@@ -266,7 +382,9 @@ mod tests {
         practice.sync(&mut game, &settings, &mut debug)?;
         let state = *game.state();
         for (i, preset) in gameplay::PRESETS.iter().enumerate() {
+            settings.rfd_stealth_heads = [100; 6];
             practice.preset(&mut game, &mut settings, &mut debug, i)?;
+            assert_eq!(settings.rfd_stealth_heads, RFD_STEALTH_HEADS);
             assert_eq!(
                 gameplay::current_for(Runtime::Darkness, &settings, &debug),
                 Some(i)

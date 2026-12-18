@@ -60,7 +60,10 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
 pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Option<usize> {
     PRESETS.iter().position(|p| {
         settings.keep_enemies_active == p.active
-            && (runtime == Runtime::Darkness || original_ps1_rules(settings, p.active))
+            && match runtime {
+                Runtime::Darkness => settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS,
+                _ => original_ps1_rules(settings, p.active),
+            }
             && debug.sight_percent == p.sight
             && settings.cutscene_speed == p.cutscenes
             && debug.speed == 100

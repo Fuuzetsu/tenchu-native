@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **RFD → F1 → Persistent effects**, adjust decapitation chances for
+  Rikimaru’s and Ayame’s front, left and right stealth kills. Gameplay
+  presets restore the Xbox chances. Graphics presets and F8 leave them alone.
+
 - Fixed a dark corner on a hanging curtain in RFD's Bamboo Forest.
   Cloth lighting now follows the Xbox layout across builds.
 

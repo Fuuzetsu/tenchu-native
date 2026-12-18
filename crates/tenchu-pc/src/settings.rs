@@ -43,6 +43,8 @@ use serde::{Deserialize, Serialize};
 mod store;
 pub use store::Store;
 
+pub const RFD_STEALTH_HEADS: [u16; 6] = [15, 15, 15, 20, 30, 30];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -75,6 +77,7 @@ pub struct Settings {
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub native_stealth_heads: [u16; 4],
     pub native_blade_heads: [u16; 5],
+    pub rfd_stealth_heads: [u16; 6],
     pub native_stealth_terrain: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub multi_target_attacks: bool,
@@ -153,6 +156,7 @@ impl Default for Settings {
             dismemberment: Default::default(),
             native_stealth_heads: [0; 4],
             native_blade_heads: [0; 5],
+            rfd_stealth_heads: RFD_STEALTH_HEADS,
             native_stealth_terrain: false,
             damage_escalation: Default::default(),
             multi_target_attacks: false,
@@ -282,6 +286,7 @@ impl Settings {
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
+        self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
@@ -598,6 +603,7 @@ mod tests {
             corpse_dragging: true,
             native_stealth_heads: [17, 34, 51, 68],
             native_blade_heads: [10, 20, 30, 40, 50],
+            rfd_stealth_heads: [0, 10, 20, 30, 40, 100],
             native_stealth_terrain: true,
             sight_percent: 125,
             cutscene_speed: 4,
@@ -649,6 +655,7 @@ mod tests {
         assert!(original.corpse_dragging);
         assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(original.native_blade_heads, selected.native_blade_heads);
+        assert_eq!(original.rfd_stealth_heads, selected.rfd_stealth_heads);
         assert_eq!(
             original.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -667,6 +674,7 @@ mod tests {
         assert!(settings.corpse_dragging);
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
+        assert_eq!(settings.rfd_stealth_heads, selected.rfd_stealth_heads);
         assert_eq!(
             settings.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -727,10 +735,11 @@ mod tests {
         assert_eq!(loaded.reinforcement_call, Default::default());
         assert_eq!(loaded.native_stealth_heads, [0; 4]);
         assert_eq!(loaded.native_blade_heads, [0; 5]);
+        assert_eq!(loaded.rfd_stealth_heads, RFD_STEALTH_HEADS);
         assert!(!loaded.native_stealth_terrain);
         fs::write(
             &store.path,
-            br#"{"reinforcement_call":{"count":65535,"random":true},"native_stealth_heads":[0,1,100,65535]}"#,
+            br#"{"reinforcement_call":{"count":65535,"random":true},"native_stealth_heads":[0,1,100,65535],"rfd_stealth_heads":[5,7,10,100,101,65535]}"#,
         )
         .unwrap();
         let loaded = store.load().unwrap();
@@ -740,6 +749,7 @@ mod tests {
         );
         assert!(loaded.reinforcement_call.random);
         assert_eq!(loaded.native_stealth_heads, [0, 1, 100, 100]);
+        assert_eq!(loaded.rfd_stealth_heads, [5, 7, 10, 100, 100, 100]);
         fs::write(&store.path, br#"{"cutscene_speed":7,"graphics":{"lighting":{"enabled":true,"count":99,"radius":0,"intensity":65535,"ambient":200,"resolution":99999}}}"#).unwrap();
         let loaded = store.load().unwrap();
         assert_eq!(loaded.cutscene_speed, 1);

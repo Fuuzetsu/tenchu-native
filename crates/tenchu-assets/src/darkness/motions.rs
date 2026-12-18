@@ -227,6 +227,26 @@ fn decode(bank: &[u8], start: usize, rig: &Rig) -> Result<Vec<Frame>> {
     Ok(frames)
 }
 
+/// Animation commands with no callback addresses. Scripts containing
+/// callbacks require an explicit mapping to native handlers.
+pub fn frame_events(exe: &[u8], address: u32, capacity: usize) -> Result<&[u8]> {
+    let start = data_offset(address)?;
+    let mut previous = -1;
+    for i in 0..capacity {
+        let command = slice(exe, start + i * 12, 12)?;
+        let frame = i16_le(command, 0)?;
+        let kind = u16_le(command, 2)?;
+        if frame == -1 && kind == 0xffff {
+            return slice(exe, start, (i + 1) * 12);
+        }
+        if frame < 0 || frame < previous || !matches!(kind,1..=17 | 20..=47) {
+            return Err(format!("Invalid RFD frame event in script {address:#x}"));
+        }
+        previous = frame;
+    }
+    Err(format!("Unterminated RFD frame script {address:#x}"))
+}
+
 fn hit(executable: &[u8], start: usize, combo: Option<[i16; 2]>) -> Result<Hit> {
     let mut power = 0;
     let mut hit = None;

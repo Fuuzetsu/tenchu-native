@@ -17,6 +17,7 @@ pub enum Item {
     SaExecutionScene,
     SeverStealth,
     NativeStealthHead(usize),
+    RfdStealthHead(usize),
     SeverDive,
     SeverArms,
     SeverSide,
@@ -459,7 +460,7 @@ pub fn rows_for(
         (Item::GameplayPreset, "Gameplay preset", preset.map_or("Custom", |p| p.name).into(),
             preset.map_or("Group enemy activation, sight, cutscene shortcut and practice tools. Graphics and inventory stay unchanged.", |p| p.help))
     };
-    let entries = match page {
+    let mut entries = match page {
         Page::Tenchu2 => vec![
             (
                 Item::Tenchu2Cinematics,
@@ -2890,6 +2891,25 @@ pub fn rows_for(
             ]
         }
     };
+    if runtime == super::runtime::Runtime::Darkness && page == Page::PersistentEffects {
+        let labels = [
+            "Rikimaru front decapitation",
+            "Rikimaru left decapitation",
+            "Rikimaru right decapitation",
+            "Ayame front decapitation",
+            "Ayame left decapitation",
+            "Ayame right decapitation",
+        ];
+        let chances = labels.into_iter().enumerate().map(|(i, label)| {
+            (
+                Item::RfdStealthHead(i),
+                label,
+                format!("{}%", s.rfd_stealth_heads[i]),
+                "Gameplay edit. Set the chance of decapitation during this stealth kill. The game still checks the victim model and regional settings. Changing the outcome can affect later random events.",
+            )
+        });
+        entries.splice(..0, chances);
+    }
     entries
         .into_iter()
         .filter(|(item, _, _, _)| {

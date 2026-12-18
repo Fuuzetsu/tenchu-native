@@ -84,6 +84,7 @@ impl Item {
             Self::ExecutionDecapitation
             | Self::SeverStealth
             | Self::NativeStealthHead(_)
+            | Self::RfdStealthHead(_)
             | Self::SeverDive
             | Self::SeverArms
             | Self::SeverSide
@@ -300,6 +301,7 @@ impl Item {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
             Self::SeverStealth => &mut settings.dismemberment.stealth_head,
+            Self::RfdStealthHead(index) => settings.rfd_stealth_heads.get_mut(index)?,
             Self::NativeStealthHead(index) if index < 4 => {
                 settings.native_stealth_heads.get_mut(index)?
             }

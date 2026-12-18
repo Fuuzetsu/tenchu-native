@@ -1,10 +1,18 @@
-//! The hook pulls the victim through a post-action, then runs the
-//! landing script and the ordinary knockdown on the same actor.
+//! Impact setup, airborne reactions, landing and recovery.
+mod knockback;
 mod knockdown;
+mod landing;
 use super::*;
 use crate::items::world;
 use std::f32::consts::PI;
 
+const DROP_ACCELERATION: u32 = 880;
+const DECAY: u32 = 884;
+const DROP_SPEED: u32 = 888;
+const SLIDE: u32 = 892;
+const REACTION_DELAY: u32 = WORK + 22;
+const POST: u32 = 784;
+const FRONT: u32 = 0x40000000;
 const DAMAGE: u32 = WORK;
 const SOURCE: u32 = DAMAGE + 16;
 const ANGLE: u32 = DAMAGE + 24;
@@ -162,11 +170,20 @@ pub(crate) fn request(ram: &mut Memory<'_>, op: u32, [a, b, c, _]: [u32; 4]) -> 
         op::HitDelay => delay(ram, a, b),
         op::HitShot => hit_shot(ram, a, b),
         op::RecoverAlert => recover(ram, a, b),
+        op::MoveHeavy | op::MoveRising | op::MoveFirst | op::MoveRepeat => {
+            knockback::motion(ram, a, op, b != 0)
+        }
         _ => unreachable!(),
     }
 }
 
 impl Player<'_, '_> {
+    fn impact_angle(&self, source: u32) -> Result<f32> {
+        let [x, _, z] = self.read::<[f32; 3]>(STAGE)?;
+        let [mx, _, mz] = self.ram.read::<[f32; 3]>(source + 32)?;
+        Ok(wrap((x - mx).atan2(z - mz)))
+    }
+
     fn launch_hooked(&mut self) -> Result<()> {
         let landing = self.scene.args[0];
         let mode = self.scene.enemies;
@@ -196,9 +213,7 @@ impl Player<'_, '_> {
         self.phase(if air { 2 } else { 1 })?;
         self.write(STATE, 0x10801200u32)?;
         let master = owner(self.ram, self.actor)?;
-        let [x, _, z] = self.read::<[f32; 3]>(STAGE)?;
-        let [mx, _, mz] = self.ram.read::<[f32; 3]>(master + 32)?;
-        let angle = wrap((x - mx).atan2(z - mz));
+        let angle = self.impact_angle(master)?;
         self.write(ANGLE, angle)?;
         let yaw = wrap(if front { angle } else { angle + PI });
         self.write(HEADING, yaw)?;
@@ -251,11 +266,7 @@ impl Player<'_, '_> {
                 }
                 if self.has(FLAGS, LANDED)? {
                     self.change(FLAGS, LANDED | DESCENDING, 0)?;
-                    let [x, y, z] = self.read::<[f32; 3]>(680)?;
-                    self.write(STAGE, x)?;
-                    self.write(POSITION + 4, y)?;
-                    self.write(STAGE + 8, z)?;
-                    idle(self.ram, self.actor, self.scene.idle)?;
+                    self.snap_landing()?;
                     self.start_hook_drop()?;
                 }
                 return Ok(0);
@@ -271,15 +282,9 @@ impl Player<'_, '_> {
                     return self.events(self.scene.args[1]);
                 }
                 let pal = self.scene.pal != 0;
-                if actions::step(self.ram, self.actor, op::ActorDrop, 5., 0.2, pal)? == 0 {
+                if !self.step_drop(op::LandHooked)? {
                     return Ok(0);
                 }
-                actions::finish(self.ram, self.actor)?;
-                self.change(FLAGS, IN_EVENT | 0x90, 0)?;
-                self.write(STATE, 0x1400u32)?;
-                self.change(MOTION, 1, 0)?;
-                actions::release(self.ram, self.actor, true)?;
-                self.play(self.read(DOWN)?, 0)?;
                 knockdown_time(self.ram, self.actor, if player { 0 } else { 20 }, pal)?;
             }
             4 | 5 => {}

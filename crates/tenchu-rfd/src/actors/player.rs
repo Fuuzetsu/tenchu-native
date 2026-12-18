@@ -120,7 +120,7 @@ struct Scene {
     projection: u32,
     approach: f32,
     aligned: u32,
-    args: [u32; 3],
+    args: [u32; 4],
     cloth: u32,
     effects: u32,
     stage: u32,
@@ -171,6 +171,8 @@ pub(crate) fn step<S>(
     match service {
         op::HookedActor => player.hooked(resume),
         op::LandHooked => player.land_hook(resume),
+        op::Knockback..=op::RisingHit => player.knockback(service, resume),
+        op::LandHeavy..=op::LandRepeat => player.land_hit(service, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }
@@ -216,7 +218,8 @@ pub(crate) fn step<S>(
         op::DirectionCommand => player.directions(&files.commands),
         op::QueuedCommand => Ok(u32::from(player.combo(scene.args[0])?)),
         op::HeldStep => {
-            player.held_direction(scene.args)?;
+            let [clip, button, blend, _] = scene.args;
+            player.held_direction([clip, button, blend])?;
             Ok(0)
         }
         _ => unreachable!(),

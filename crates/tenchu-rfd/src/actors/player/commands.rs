@@ -120,7 +120,7 @@ fn button_action(mut matches: u32, buttons: u32) -> Option<u32> {
 
 impl Player<'_, '_> {
     pub(super) fn digital(&mut self, commands: &Commands) -> Result<u32> {
-        let [held, recent, _] = self.scene.args;
+        let [held, recent, ..] = self.scene.args;
         let cursor = self.read::<u32>(BUTTON_HISTORY + 8)? as usize;
         let mut ring = self.read::<[u8; 64]>(BUTTON_HISTORY + 16)?;
         *ring.get_mut(cursor).ok_or("Invalid RFD button history")? = held as u8;
@@ -202,7 +202,7 @@ impl Player<'_, '_> {
     }
 
     pub(super) fn directions(&mut self, commands: &Commands) -> Result<u32> {
-        let [heading, locks, _] = self.scene.args;
+        let [heading, locks, ..] = self.scene.args;
         if locks & 1u32.wrapping_shl(u32::from(self.read::<u8>(915)?)) != 0 {
             self.write(QUEUED, 0u32)?;
             return Ok(0);

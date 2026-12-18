@@ -33,6 +33,7 @@
 #include "knockback.h"
 #include "knockdown.h"
 #include "grab_action.h"
+#include "item_loss.h"
 
 ActorFrameEvent stepForwardEvents[7], stepRightEvents[7], stepLeftEvents[8], stepBackEvents[7];
 ActorFrameEvent idleShiftEvents[6], hookEvents[4];
@@ -66,7 +67,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         ActorFrameEvent *events[23], *pending;
         ApiMatrix *basis;
         float approach;
-        unsigned aligned, args[3];
+        unsigned aligned, args[4];
         ModelAttachment *cloth;
         unsigned *effects;
         unsigned stage, mission;
@@ -78,7 +79,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 188);
+    static_assert(sizeof(world) == 192);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -124,6 +125,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 31: shakeCamera(-1, 1, 0, &actor->lighting.position); return 0;
         case 32: actor->impact.landing(actor); return 0;
+        case 33: case 34:
+            playHitAnimation(actor, actor->impact.source, world.args[0], world.args[1], world.args[2], world.args[3]);
+            break;
+        case 35: vibrateAttacker(actor->impact.source); break;
+        case 36: if (tryUkemiRoll(actor)) return 0; break;
+        case 37: tryLoseItems(actor); break;
+        case 38: tryLoseItems(actor); return 0;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -133,6 +141,24 @@ static_assert(__builtin_offsetof(Actor, impact) == 1744);
 static_assert(__builtin_offsetof(Actor, impact.landing) == 1800);
 static_assert(__builtin_offsetof(Actor, impact.getUpAnimation) == 1824);
 static_assert(__builtin_offsetof(Actor, flameHits) == 1414 && __builtin_offsetof(Actor, knockdownTime) == 1344);
+static const ActorAction reactions[] = {
+    heavyKnockback, risingHit, landHeavyKnockback, landFrontHit, landRearHit, landRepeatHit, moveRepeatHit
+};
+void knockbackAction(Actor *actor) { run(actor, HostKnockback, (unsigned)reactions); }
+void heavyKnockback(Actor *actor) { run(actor, HostHeavyHit, (unsigned)reactions); }
+void risingHit(Actor *actor) { run(actor, HostRisingHit, (unsigned)reactions); }
+void moveHeavyKnockback(Actor *actor) { request(HostMoveHeavy, (unsigned)actor, gameFlags & Timing50Hz); }
+void moveRisingHit(Actor *actor) { request(HostMoveRising, (unsigned)actor, gameFlags & Timing50Hz); }
+void moveFirstHit(Actor *actor) { request(HostMoveFirst, (unsigned)actor, gameFlags & Timing50Hz); }
+void moveRepeatHit(Actor *actor) { request(HostMoveRepeat, (unsigned)actor, gameFlags & Timing50Hz); }
+void landHeavyKnockback(Actor *actor) {
+    run(actor, HostLandHeavy, (unsigned)moveHeavyKnockback, (unsigned)thrownLandingEvents);
+}
+void landFrontHit(Actor *actor) {
+    run(actor, HostLandFront, (unsigned)moveFirstHit, (unsigned)thrownLandingEvents);
+}
+void landRearHit(Actor *actor) { run(actor, HostLandRear, (unsigned)moveFirstHit); }
+void landRepeatHit(Actor *actor) { run(actor, HostLandRepeat); }
 void playerKnockdown(Actor *actor) { run(actor, HostPlayerKnockdown); }
 void enemyKnockdown(Actor *actor) { run(actor, HostEnemyKnockdown); }
 void turnTowardTarget(Actor *actor) {

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness heavy, rising and repeated hits (2026-12-19)
+
+Ported f01592ee `src/stage/knockback.cpp`, `knockback_motion.cpp` and
+`knockback_landing.cpp`. The rising hit converts the incoming angle to an
+integer in radians. Repeated hits keep event control at the apex. Floor
+contact, item loss and the animated drop have different orders for heavy,
+front, rear and repeated hits.
+
 ## Return from Darkness knockdown and returning to combat (2026-12-19)
 
 Ported f01592ee `src/stage/player_knockdown.cpp`, `enemy_knockdown.cpp`,

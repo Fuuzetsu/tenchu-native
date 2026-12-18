@@ -80,7 +80,7 @@ impl Player<'_, '_> {
     }
 
     pub(super) fn projectile(&mut self, resume: u32, tools: &Tools) -> Result<u32> {
-        let [_, id, context] = self.scene.args;
+        let [_, id, context, _] = self.scene.args;
         let action: Throw = self.ram.read(context)?;
         if id == 1 || id == 2 {
             return self.throw_hook(&action, tools, id, resume);

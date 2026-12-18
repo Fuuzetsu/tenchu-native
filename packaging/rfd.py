@@ -166,9 +166,6 @@ instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, 
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
-knockback = Path("src/stage/knockback.cpp").read_text()
-instrument("stage/knockback",
-           (knockback[knockback.index("void beginKnockback("):knockback.index("void knockbackAction(")], ""))
 grab = Path("src/stage/grab_action.cpp").read_text()
 instrument("stage/grab_action", (grab[grab.index("void setKnockdownTime("):], ""))
 attention = Path("src/stage/enemy_attention.cpp").read_text()
@@ -603,6 +600,9 @@ excluded = {
     "stage/item_use.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
+    "stage/knockback.cpp",
+    "stage/knockback_motion.cpp",
+    "stage/knockback_landing.cpp",
     "stage/get_up_events.cpp",
     "stage/enemy_knockdown.cpp",
     "stage/player_knockdown.cpp",

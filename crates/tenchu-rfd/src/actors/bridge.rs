@@ -42,6 +42,9 @@ impl Actors {
                 ram.write(a, bytes_of(&attack))?;
                 calls
             }
+            op::SetAction..=op::AirAnimation => {
+                return super::actions::request(ram, op, [a, b, c, d]);
+            }
             op::TurnHeading..=op::AttackDamage => return self.strike(ram, op, [a, b, c, d]),
             op::ActorSerial => self.serial().into(),
             op::ActorFacing => facing(f32::from_bits(a)).into(),

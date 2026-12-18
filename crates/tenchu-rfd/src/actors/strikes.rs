@@ -131,7 +131,7 @@ fn effect(ram: &mut Memory<'_>, model: u32, enable: bool, alternate: bool) -> Re
     flags(ram, model + 212, 0, 1 << bit)
 }
 
-fn anchors(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+pub(super) fn anchors(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     let model = actor + 160;
     let [a, b] = if ram.read::<i16>(actor + 132)? == 5100 {
         [model::joint_point(ram, model, 1)?, ram.read(model + 112)?]

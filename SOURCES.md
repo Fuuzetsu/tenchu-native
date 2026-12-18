@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness action transitions and falls (2026-12-18)
+
+Ported f01592ee `src/stage/actor_action.cpp` and `actor_drop.cpp` with
+projection and transform arithmetic from `src/math/{rotation,matrix,
+projection,transform,vector}.cpp`. Behavior changes compare handler
+addresses. Action changes restart both phase counters. Animated drops,
+jump landings and advancing to another clip while airborne have distinct
+completion results. The 50 Hz mode multiplies gravity by six before
+dividing by five.
+
+Checked all three routines with ended and looping clips, both field
+rates, initial and repeated drops, landing offsets, anchor release
+and behavior aliases. Sixteen cases across 705 actor updates matched
+the recovered implementation including the projection matrix. Also
+compared the skin and pose sequences and the guard 23 separation.
+
 ## Return from Darkness animation events (2026-12-18)
 
 The Rust actor event reader follows f01592ee `src/stage/actor_events.cpp`,

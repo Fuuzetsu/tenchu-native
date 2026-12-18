@@ -3,6 +3,8 @@
 #include "audio.h"
 #include "camera_control.h"
 #include "character.h"
+#include "clear_event.h"
+#include "game_state.h"
 #include "draw_queue.h"
 #include "screen.h"
 
@@ -14,11 +16,11 @@ unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0)
         unsigned *timer;
         int stage;
         unsigned flags, end;
-        TaskCallback award[2], increase[2], decrease[2], fragments[2];
+        TaskCallback award[2], increase[2], decrease[2], fragments[2], demo;
     } world{missionStats, {activeSkills[0], activeSkills[1]}, &timerFlags, currentStage,
             gameFlags, stageSignals & EndStage,
             {updateGaugeAward, drawGaugeAward}, {updateGaugeIncrease, drawGaugeIncrease},
-            {updateGaugeDecrease, emptyTask}, {updateGaugeFragments, drawGaugeFragments}};
+            {updateGaugeDecrease, emptyTask}, {updateGaugeFragments, drawGaugeFragments}, updateSkillDemo};
     return request(service, (unsigned)&world, a, b, resume);
 }
 }
@@ -42,7 +44,7 @@ void updateGaugeAward(void *task) {
             shakeCamera(-1, 4, 0, &playerActors[award->player]->stagePosition);
             break;
         case 2: drawGaugeAward(task); break;
-        case 3: startSkillDemo(0); break;
+        case 3: disableClearEvent(); changeGameMode(InCutscene); break;
         default: fail("Invalid gauge award", resume);
         }
     }

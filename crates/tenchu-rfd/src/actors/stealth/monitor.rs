@@ -177,7 +177,7 @@ impl Actors {
         let next = match effect.phase {
             2 if resume != ENVIRONMENT => ENVIRONMENT,
             2 => {
-                self.blockers = self.blockers.wrapping_sub(1);
+                self.allow_events();
                 GAUGE
             }
             3 if effect.delay > 0 => FLASH,

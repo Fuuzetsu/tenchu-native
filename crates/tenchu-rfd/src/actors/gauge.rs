@@ -217,6 +217,7 @@ struct World {
     increase: [u32; 2],
     decrease: [u32; 2],
     fragments: [u32; 2],
+    demo: u32,
 }
 
 impl World {
@@ -396,10 +397,9 @@ impl Actors {
         &mut self,
         ram: &mut Memory<'_>,
         tasks: &mut Tasks,
+        pool: &mut Pool,
         world: &World,
-        task: u32,
-        released: u32,
-        resume: u32,
+        [task, released, resume]: [u32; 3],
     ) -> Result<u32> {
         let mut award: Award = ram.read(task + 32)?;
         let done = world.end != 0 || award.remaining == 0 || released & 0x200 != 0;
@@ -413,14 +413,30 @@ impl Actors {
                 let skill = Hero::ALL
                     .get(stats.character as usize)
                     .map_or(0, |&hero| campaign::reward(hero, world.stage as u8));
-                if world.skills[award.player as usize] & skill == 0 {
-                    return Ok(SKILL);
+                if world.skills[award.player as usize] & skill == 0 && world.stage != 28 {
+                    let demo = tasks.schedule(
+                        ram,
+                        pool,
+                        Spec {
+                            callback: world.demo,
+                            alternate: 0,
+                            priority: 0,
+                            size: 44,
+                            label: *b"SSDe",
+                            group: 3,
+                        },
+                    )?;
+                    if demo != 0 {
+                        self.blockers = self.blockers.wrapping_add(1);
+                        flags(ram, world.timer, 0, 1)?;
+                        return Ok(SKILL);
+                    }
                 }
             }
         }
         // The skill task blocks events before the award releases its own block.
         if done || resume == SKILL {
-            self.blockers = self.blockers.wrapping_sub(1);
+            self.allow_events();
             Tasks::destroy(ram, task)?;
             return Ok(0);
         }
@@ -453,7 +469,7 @@ impl Actors {
         match service {
             op::AwardGauge => self.award(ram, tasks, pool, &world, a as i16, b as i16)?,
             op::LowerGauge => return world.change(ram, tasks, pool, b as i16, a as i16, false),
-            op::StepAward => return self.step_award(ram, tasks, &world, a, b, resume),
+            op::StepAward => return self.step_award(ram, tasks, pool, &world, [a, b, resume]),
             op::StepIncrease | op::StepDecrease => {
                 return world.step_change(ram, tasks, pool, a, service == op::StepIncrease);
             }

@@ -192,6 +192,10 @@ impl Audio {
         );
     }
 
+    pub(crate) fn stop_effect(&mut self, id: u16) -> bool {
+        self.effects.stop(self.milliseconds(), |s| s.id == id)
+    }
+
     fn milliseconds(&self) -> u32 {
         (self.samples / 48) as u32
     }
@@ -269,7 +273,7 @@ impl Audio {
                     .at(&self.banks, a as u16, Some(point), d != 0, now);
             }
             op::ActorEffect => self.actor(ram.read(d)?, a as u16, ram.read(b)?, c != 0),
-            op::StopEffect => return Ok(self.effects.stop(now, |s| s.id == a as u16).into()),
+            op::StopEffect => return Ok(self.stop_effect(a as u16).into()),
             op::StopChannel => {
                 return Ok(self
                     .effects

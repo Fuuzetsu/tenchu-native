@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness skill sequence (2026-12-19)
+
+Ported f01592ee `src/stage/skill_demo.cpp` with the gauge trigger,
+actor activation from `src/stage/player.cpp` and timings from
+`include/skill_demo.h`. Schedule the ten effects in creation order,
+including both rings. Use separate timers for the camera sequence
+and the skill card. The transition waits for Start. A second press
+restores the player camera and the skill bit arrives after the fade.
+The scene performer, camera, environment and game mode still cross
+the adapter.
+
+Compared the 4,760 effect updates again as well as 4,280 additional
+updates with Start near the actor's ready tick, voice delay and reveal
+threshold. Checked performer flags and animation, suspension, clear
+events, controller checks, camera mode, both countdowns, the learned
+skill, audio and draws in both timing modes.
+
 ## Return from Darkness skill demonstration effects (2026-12-19)
 
 Ported f01592ee `src/draw/skill_rings.cpp`, `skill_symbols.cpp`,

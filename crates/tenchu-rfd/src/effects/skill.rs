@@ -5,6 +5,7 @@ mod light;
 mod overlay;
 mod panels;
 mod rings;
+pub(crate) mod sequence;
 mod smoke;
 mod symbols;
 
@@ -114,68 +115,6 @@ pub(crate) struct Skills {
 }
 
 impl Skills {
-    pub fn start(
-        &mut self,
-        ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        tasks: &mut Tasks,
-        [display, kind, callback, redraw]: [u32; 4],
-    ) -> Result<u32> {
-        // Preserve the original reservations in the shared task pool.
-        let (effect, size, label) = match kind {
-            0 => (
-                Effect::Fragments(vec![fragments::Piece::default(); 600].into()),
-                30652,
-                *b"SSDf",
-            ),
-            1 => (
-                Effect::Smoke(vec![smoke::Puff::default(); 50].into()),
-                1688,
-                *b"SSDs",
-            ),
-            2 => (
-                Effect::Panels {
-                    strips: vec![panels::Panel::default(); 64].into(),
-                    radius: 40.,
-                },
-                1512,
-                *b"SSDp",
-            ),
-            3 => (Effect::Disc(Default::default()), 48, *b"SSDe"),
-            4 | 5 => {
-                let spin = if kind == 4 { 0.01 } else { -0.01 };
-                (Effect::Ring(rings::Ring::new(spin)), 184, *b"SSDf")
-            }
-            6 => (Effect::Symbols(Default::default()), 812, *b"SSDm"),
-            7 => (Effect::Light(Default::default()), 48, *b"SSDl"),
-            8 => (Effect::Flash(Default::default()), 44, *b"SSDf"),
-            9 => (Effect::Backdrop(Default::default()), 44, *b"SSDf"),
-            _ => return Err("Unknown RFD skill effect".into()),
-        };
-        let id = tasks.schedule(
-            ram,
-            pool,
-            Spec {
-                callback,
-                alternate: if matches!(effect, Effect::Fragments(_)) {
-                    callback
-                } else {
-                    redraw
-                },
-                priority: if matches!(effect, Effect::Backdrop(_)) {
-                    23001
-                } else {
-                    23000
-                },
-                size,
-                group: 3,
-                label,
-            },
-        )?;
-        self.effects.insert(id, (display, effect));
-        Ok(id)
-    }
-
     pub fn run(
         &mut self,
         ram: &mut Memory<'_>,

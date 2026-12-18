@@ -1,7 +1,18 @@
 #include "host.h"
+#include "camera_control.h"
+#include "character.h"
+#include "clear_event.h"
+#include "controller.h"
 #include "effects.h"
-#include "draw_queue.h"
+#include "environment.h"
+#include "game_state.h"
+#include "player_camera.h"
+#include "scene_actor.h"
 #include "skill_demo.h"
+#include "draw_queue.h"
+
+unsigned demoFlags;
+SkillDisplay *skillDisplay;
 
 namespace {
 void submit(void *data, bool update) {
@@ -17,19 +28,68 @@ void submit(void *data, bool update) {
 }
 void step(void *data) { submit(data, true); }
 void draw(void *data) { submit(data, false); }
-Task *start(SkillDisplay *display, unsigned kind) {
-    return (Task *)request(HostStartSkillEffect, (unsigned)display, kind, (unsigned)step, (unsigned)draw);
-}
+
+struct Context {
+    unsigned flags = gameFlags;
+    unsigned end = stageSignals & EndStage;
+    unsigned pressed = pressedButtons[0];
+    int stage = currentStage;
+    unsigned hero = missionStats[0].character;
+    unsigned short *skills = activeSkills;
+    unsigned *timer = &timerFlags;
+    unsigned *demo = &demoFlags;
+    int *check = &forceControllerCheck;
+    SkillDisplay **display = &skillDisplay;
+    TaskCallback main = updateSkillDisplay, update = step, redraw = draw;
+    Actor *player = playerActors[0];
+    PlayerCamera *camera = playerCameras[0];
+    Vec4 origin;
+};
 }
 
-Task *createSkillFragments(SkillDisplay *display) { return start(display, 0); }
-Task *createSkillSmoke(SkillDisplay *display) { return start(display, 1); }
-Task *createSkillPanels(SkillDisplay *display) { return start(display, 2); }
-Task *createSkillDisc(SkillDisplay *display) { return start(display, 3); }
-Task *createSkillRing(SkillDisplay *display, float spin) { return start(display, spin > 0 ? 4 : 5); }
-Task *createSkillSymbols(SkillDisplay *display) { return start(display, 6); }
-Task *createSkillLight(SkillDisplay *display) { return start(display, 7); }
-Task *createSkillFlash(SkillDisplay *display) { return start(display, 8); }
-Task *createSkillBackdrop(SkillDisplay *display) { return start(display, 9); }
+void updateSkillDisplay(void *data) {
+    Context context;
+    request(HostSkillDisplay, (unsigned)&context, (unsigned)data);
+}
+
+void updateSkillDemo(void *data) {
+    auto *sequence = (SkillDemo *)data;
+    Context context;
+    unsigned action = 0;
+    for (;;) {
+        action = request(HostSkillDemo, (unsigned)&context, (unsigned)data, action);
+        auto *actor = sequence->actor;
+        switch (action) {
+        case 0: return;
+        case 1:
+            sequence->actor = createScenePlayer(sequence->player, &context.origin);
+            if (sequence->actor) setEnvironment(201);
+            break;
+        case 2:
+            startCameraShot(0, 9, 0, &actor->lighting.position, &actor->lighting.position,
+                            &actor->lighting.rotation.y, &actor->lighting.rotation.y,
+                            &actor->lighting.position);
+            break;
+        case 3: disableShotCollision(0); break;
+        case 4: removeScenePlayer(actor); break;
+        case 5: setEnvironment(currentStage); break;
+        case 6:
+            enableClearEvent();
+            changeGameMode(InMission);
+            break;
+        case 7:
+            updatePlayerCamera(0, &actor->lighting.position, actor->lighting.rotation.y, 0);
+            return;
+        default: fail("Invalid skill demo", action);
+        }
+    }
+}
 
 static_assert(sizeof(TexturedPacket) == 160 && __builtin_offsetof(TexturedPacket, uv) == 128);
+static_assert(sizeof(SkillDemo) == 44 && __builtin_offsetof(SkillDemo, remaining) == 38);
+static_assert(sizeof(SkillDisplay) == 112 && __builtin_offsetof(SkillDisplay, frame) == 56);
+static_assert(__builtin_offsetof(Context, origin) == 60);
+static_assert(__builtin_offsetof(Actor, requests) == 760);
+static_assert(__builtin_offsetof(Actor, lighting.position) == 272);
+static_assert(__builtin_offsetof(Actor, lighting.lightScale) == 320);
+static_assert(__builtin_offsetof(PlayerCamera, mode) == 44);

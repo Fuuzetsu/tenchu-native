@@ -9,6 +9,7 @@ pub(crate) mod frame;
 mod gauge;
 pub(crate) mod stealth;
 mod strikes;
+pub(crate) use strikes::flags;
 mod tasks;
 
 #[derive(Default)]
@@ -18,6 +19,12 @@ pub(crate) struct Actors {
     blockers: i16,
     deaths: Option<tasks::Deaths>,
     negative: [tasks::Negative; 2],
+}
+
+impl Actors {
+    pub(crate) fn allow_events(&mut self) {
+        self.blockers = self.blockers.wrapping_sub(1);
+    }
 }
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]

@@ -430,10 +430,18 @@ impl<S: ReadAt> Host<S> {
                     .tag(ram, &mut self.graphics.effects, start, layer)?;
                 return Ok(status);
             }
-            op::StartSkillEffect => {
-                return self
-                    .skills
-                    .start(ram, &mut self.pool, &mut self.tasks, args);
+            op::SkillDemo => {
+                return crate::effects::skill::sequence::Playback {
+                    skills: &mut self.skills,
+                    actors: &mut self.actors,
+                    audio: &mut self.audio,
+                    tasks: &mut self.tasks,
+                    pool: &mut self.pool,
+                }
+                .step(ram, args);
+            }
+            op::SkillDisplay => {
+                crate::effects::skill::sequence::update_display(ram, &mut self.audio, args)?
             }
             op::SkillEffect => return self.skills.run(ram, &mut self.rng, args),
             op::ScreenQuad => {

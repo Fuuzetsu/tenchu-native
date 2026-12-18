@@ -62,7 +62,7 @@ impl Strike {
     }
 }
 
-pub(super) fn flags(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> {
+pub(crate) fn flags(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> {
     let value = ram.read::<u32>(address)?;
     ram.write(address, bytes_of(&((value & !clear) | set)))
 }

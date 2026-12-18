@@ -102,6 +102,10 @@ impl Tasks {
         Ok(id)
     }
 
+    pub(crate) fn suspend_gameplay(&mut self, value: i16) {
+        self.gameplay = value;
+    }
+
     pub(crate) fn suspend_actors(&mut self, value: i16) {
         self.actors = value;
     }
@@ -181,7 +185,7 @@ impl Tasks {
             }
             op::NextTask => return self.next(ram, pool, a),
             op::SuspendActors => self.suspend_actors(a as i16),
-            op::SuspendGameplay => self.gameplay = a as i16,
+            op::SuspendGameplay => self.suspend_gameplay(a as i16),
             op::GameplaySuspended => return Ok(self.gameplay as u32),
             _ => unreachable!(),
         }

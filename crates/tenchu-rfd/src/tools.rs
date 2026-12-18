@@ -104,6 +104,7 @@ pub(super) struct Edit {
     heading: f32,
     end: [f32; 3],
     items: [u8; 60],
+    launch: [u8; 4],
 }
 
 #[derive(Default)]
@@ -173,6 +174,14 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.tools.fixed = fixed;
         self.host.tools.tweaks = tweaks;
+    }
+
+    pub(crate) fn launch_mission(&mut self, launch: [u8; 4]) -> Result<()> {
+        self.edit(Edit {
+            kind: 8,
+            launch,
+            ..Edit::zeroed()
+        })
     }
 
     fn edit(&mut self, edit: Edit) -> Result<()> {

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness campaign and practice (2026-12-18)
+
+The mission order, reverse lookup and skill logic in
+`tenchu-rfd/src/campaign.rs` follow `src/stage/skills.cpp` and
+`include/character.h` in the supplied f01592ee source. Stage labels
+follow `src/title/debug_menu.cpp`. Mission lists use the limits in
+`src/title/mission_select.cpp` plus the prologue, bonus and training
+routes in `src/stage/mission_menu.cpp` and `src/title/menu_flow.inl`.
+The practice entry hands the selected mission to the title's normal
+phase 100 fade and close, then uses choice 10 in `src/stage/title.cpp`
+to load player resources, the hook, the retry inventory and the scene.
+The direct-load fixture accepts the event choice in
+`src/stage/event_choice.cpp` and the lesson in `src/stage/stage_lesson.cpp`.
+It verifies entry only.
+
 ## Return from Darkness Rust progress and save tasks (2026-12-18)
 
 The payload layout, hero stock, ranks, skill flags and defaults in

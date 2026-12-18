@@ -4,6 +4,10 @@
 #include "terrain.h"
 #include "model.h"
 #include "native_tools.h"
+#include "title.h"
+#include "enemy_data.h"
+#include "stage_resources.h"
+#include "save.h"
 
 bool missionLoaded();
 
@@ -127,7 +131,29 @@ struct Edit {
     float x, y, z, heading;
     float endX, endY, endZ;
     unsigned char items[60];
+    unsigned char hero, stage, layout, difficulty;
 };
+
+// Enter updateTitle's existing direct-load branch after the normal title
+// fade and texture teardown. This never runs in a regular story launch.
+static const char *launch(const Edit &change) {
+    for (Task *task = taskHead; task; task = task->next) {
+        if (task->update != runLocalizedTitle && task->update != runJapaneseTitle) continue;
+        auto *title = (TitleTask *)task;
+        if (title->phase != 1 || gameMode != TitleScreen) break;
+        playerPort[0] = 0;
+        playerPort[1] = UnassignedPort;
+        setNextMode(1);
+        stageLayout = change.hero;
+        currentStage = change.stage;
+        enemyLayout = change.layout;
+        gameSave.data.difficulty = change.difficulty;
+        title->result = 10;
+        title->phase = 100;
+        return nullptr;
+    }
+    return "Wait for the RFD title prompt.";
+}
 
 // A deferred item is still referenced by the HUD. Avoid moving it until
 // the original icon shrink and consume sequence has completed.
@@ -215,6 +241,7 @@ static const char *spawn(Actor *source, const Edit &change) {
 }
 
 static const char *apply(const Edit &change) {
+    if (change.kind == 8) return launch(change);
     if (!missionLoaded() || mission->phase != 5 || gameMode != InMission)
         return "Start a mission and wait for gameplay.";
     if (change.kind == 6 || change.kind == 7) return intersection(change);

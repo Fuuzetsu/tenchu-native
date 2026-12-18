@@ -123,6 +123,7 @@ excluded = {
     "save/auto_load.cpp",
     "save/manual.cpp",
     "save/warnings.cpp",
+    "stage/skills.cpp",
 }
 
 flags = [

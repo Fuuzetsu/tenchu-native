@@ -37,6 +37,7 @@ pub(super) struct Contacts {
     pub surfaces: Surfaces,
     revision: u32,
     centers: Vec<Vec3>,
+    water: bool,
 }
 
 impl Contacts {
@@ -44,10 +45,11 @@ impl Contacts {
         self.centers.is_empty()
     }
 
-    pub fn update(&mut self, game: &Game, walls: bool) -> bool {
+    pub fn update(&mut self, game: &Game, walls: bool, water: bool) -> bool {
         let players = players(game);
         let revision = game.surface_revision();
         if revision == self.revision
+            && self.water == water
             && self.centers.len() == players
             && self
                 .centers
@@ -68,6 +70,7 @@ impl Contacts {
         );
         let changed = self.revision != revision;
         self.revision = revision;
+        self.water = water;
         let mut vertices = Vec::new();
         game.contact_surfaces(&self.centers, walls, |face, snow| {
             let flags = render_mesh::FOG | if snow { render_mesh::SNOW } else { 0 };
@@ -78,7 +81,18 @@ impl Contacts {
                 ..Vertex::zeroed()
             }));
         });
+        let currents = if water {
+            crate::visuals::water::darkness::contacts(game, &mut vertices)
+        } else {
+            Vec::new()
+        };
         self.surfaces = Surfaces::new(&vertices);
+        for (range, speed) in currents {
+            for face in vertices[range].chunks_exact(3) {
+                self.surfaces
+                    .add_water_current(face, glam::Vec2::new(0., speed));
+            }
+        }
         changed
     }
 }
@@ -123,7 +137,7 @@ impl Atmosphere {
         let next = self.tick != Some(tick);
         self.tick = Some(tick);
         let players = players(game);
-        if self.ground.update(game, false) {
+        if self.ground.update(game, false, false) {
             for cloud in &mut self.clouds {
                 cloud.invalidate_surfaces();
             }

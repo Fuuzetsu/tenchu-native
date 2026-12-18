@@ -47,6 +47,12 @@ impl Runtime {
                 Item::BloodFadeSeconds => {
                     "Set how long Original and Original HD marks fade after landing, or pools after growing. Zero keeps Xbox timing. Retain original blood overrides the fade. Modern stains persist."
                 }
+                Item::BloodWaterSeconds => {
+                    "Spread blood on water and let it dissolve over 1–30 seconds. Source effect keeps the Xbox marks. Changing the duration clears existing clouds."
+                }
+                Item::BloodWaterFlow => {
+                    "Follow the direction of scrolling river textures. At 0% or on still pools, blood spreads in place."
+                }
                 Item::BloodyFootprints => {
                     "Characters who step in retained blood leave prints that fade over eight steps. Prints share the stain and memory limits."
                 }
@@ -54,7 +60,7 @@ impl Runtime {
                     "Moving fallen bodies through retained blood leaves short smears on the floor. Smears share the stain limits."
                 }
                 Item::ClearBlood => {
-                    "Remove retained marks, pools and trails. Xbox effects keep their original timing."
+                    "Remove retained marks, pools, trails and blood in water. Xbox effects keep their original timing."
                 }
                 Item::BloodAmount => {
                     "Adjust the opacity of cut sprays, surface marks and pools. Zero hides these effects. The game keeps updating them."
@@ -315,10 +321,11 @@ impl Runtime {
             return match item {
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodDeathSize
                 | BloodAmount | BloodPlayerDeath | BloodRetain | BloodConform
-                | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
-                | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponBloodMetalOnly
-                | WeaponBloodCoverage | WeaponBloodFlow | DeathGush | GushStyle | GushSeconds
-                | BloodModels | BloodDrips | BloodSeconds | BloodSpurts => None,
+                | BloodFadeSeconds | BloodWaterSeconds | BloodWaterFlow | BloodMarks
+                | BloodMemory | ClearBlood | BloodRunoff | BloodyFootprints | CorpseSmears
+                | BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow
+                | DeathGush | GushStyle | GushSeconds | BloodModels | BloodDrips | BloodSeconds
+                | BloodSpurts => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints

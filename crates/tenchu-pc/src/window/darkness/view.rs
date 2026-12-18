@@ -192,6 +192,7 @@ impl Drawing {
             &self.device,
             include_str!("../../renderer/blood_mask.wgsl"),
             particles,
+            environment.blood.submerged(game, &g.blood),
         );
         if let Some(matrix) = primary
             && (daylight.is_some() || g.sky.scenery())
@@ -1228,6 +1229,125 @@ mod tests {
             assert!(original == draw("restored", &settings)?);
             assert_eq!(before, *game.state());
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_river_contact_and_dry_bank() -> Result<()> {
+        use glam::Vec3;
+        use tenchu_rfd::{
+            Pad,
+            campaign::{Hero, Mission},
+        };
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 4,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        // Riverbed, bank edge and a raised bank above the same water mesh.
+        let wet = Vec3::new(2480., -5263., -17760.);
+        let edge = Vec3::new(2000., -5295., -17040.);
+        let dry = Vec3::new(2400., -5493., -16960.);
+        game.land_blood(wet);
+        game.land_blood(dry);
+        game.land_blood(edge);
+        let mut settings = Settings::default();
+        let mut environment = weather::Environment::default();
+        settings.graphics.blood.water_seconds = 2;
+        for _ in 0..25 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            environment.blood.advance(&game, &settings.graphics.blood);
+        }
+        let before = *game.state();
+        let camera = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: wet + Vec3::new(0., -330., -120.),
+                yaw: 0.,
+                pitch: -1.14,
+                fov: 56.,
+            },
+        );
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut draw = |name: &str,
+                        settings: &Settings,
+                        environment: &weather::Environment|
+         -> Result<Vec<u8>> {
+            gpu.draw(
+                &game,
+                &image,
+                environment,
+                settings,
+                &Debug::default(),
+                camera,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-river-blood-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let submerged = environment.blood.submerged(&game, &settings.graphics.blood);
+        let mut wet_count = 0;
+        let mut dry_count = 0;
+        for (i, c) in game.frame().commands.iter().enumerate() {
+            if let tenchu_rfd::Command::Draw(d) = c
+                && let Some(center) = d.blood_center()
+            {
+                if center.z < -17600. {
+                    assert!(submerged.contains(&i));
+                    wet_count += 1;
+                } else if center.x > 2300. {
+                    assert!(!submerged.contains(&i));
+                    dry_count += 1;
+                }
+            }
+        }
+        assert_eq!((wet_count, dry_count), (6, 6));
+        assert!(submerged.len() > 6 && submerged.len() < 12);
+        let original = draw("original", &Settings::default(), &environment)?;
+        let stream = draw("stream", &settings, &environment)?;
+        settings.graphics.blood.water_flow = 0;
+        environment.blood.advance(&game, &settings.graphics.blood);
+        let still = draw("still", &settings, &environment)?;
+        settings.retro = true;
+        assert!(original == draw("retro", &settings, &environment)?);
+        settings.retro = false;
+        let mut timed = weather::Environment::default();
+        timed.blood.advance(&game, &settings.graphics.blood);
+        environment.blood.clear();
+        let clear = draw("clear", &settings, &environment)?;
+        assert!(still != stream && stream != original && still != clear && stream != clear);
+        assert_eq!(before, *game.state());
+        let particles = |game: &Game, timed: &weather::Environment| {
+            let mut output = Vec::new();
+            timed.blood.append(
+                game,
+                &settings.graphics.blood,
+                camera.unwrap(),
+                0,
+                &mut output,
+            );
+            output.len()
+        };
+        assert!(particles(&game, &timed) > 0);
+        for _ in 25..122 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            timed.blood.advance(&game, &settings.graphics.blood);
+        }
+        assert_eq!(particles(&game, &timed), 0);
         Ok(())
     }
 }

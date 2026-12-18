@@ -33,22 +33,26 @@ impl Surfaces {
             }) {
                 continue;
             }
-            let du = Vec2::from(t[1].uv) - Vec2::from(t[0].uv);
-            let dv = Vec2::from(t[2].uv) - Vec2::from(t[0].uv);
-            let determinant = du.perp_dot(dv);
-            if determinant.abs() < 0.001 {
-                continue;
-            }
-            let step = -Vec2::from(velocity) * Vec2::new(pixels, 1.0);
-            let a = step.perp_dot(dv) / determinant;
-            let b = du.perp_dot(step) / determinant;
-            let p: [Vec3; 3] = std::array::from_fn(|i| Vec3::from(t[i].position));
-            let drift = ((p[1] - p[0]) * a + (p[2] - p[0]) * b).clamp_length_max(12.0);
-            self.flows.push(Flow {
-                triangle: [t[0], t[1], t[2]],
-                velocity: drift,
-            });
+            self.add_water_current(t, -Vec2::from(velocity) * Vec2::new(pixels, 1.0));
         }
+    }
+
+    /// Map one tick of texture motion to the triangle's plane.
+    pub(crate) fn add_water_current(&mut self, t: &[Vertex], step: Vec2) {
+        let du = Vec2::from(t[1].uv) - Vec2::from(t[0].uv);
+        let dv = Vec2::from(t[2].uv) - Vec2::from(t[0].uv);
+        let determinant = du.perp_dot(dv);
+        if determinant.abs() < 0.001 {
+            return;
+        }
+        let a = step.perp_dot(dv) / determinant;
+        let b = du.perp_dot(step) / determinant;
+        let p: [Vec3; 3] = std::array::from_fn(|i| Vec3::from(t[i].position));
+        let drift = ((p[1] - p[0]) * a + (p[2] - p[0]) * b).clamp_length_max(12.0);
+        self.flows.push(Flow {
+            triangle: [t[0], t[1], t[2]],
+            velocity: drift,
+        });
     }
 
     pub(crate) fn water_flow(&self, position: Vec3) -> Vec3 {

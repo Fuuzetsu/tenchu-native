@@ -181,25 +181,16 @@ pub(crate) fn prepare(
         reflective: settings.reflective,
         ..Water::default()
     };
-    let images: HashMap<_, _> = game
-        .textures()
-        .filter_map(|(id, t)| t.name.as_deref().map(|name| (id, name)))
-        .collect();
     let mut sheets = [Sheet::default(), Sheet::default()];
-    for (index, command) in game.frame().commands.iter().enumerate() {
-        if let Command::Draw(draw) = command
-            && let Some(name) = images.get(&draw.device.textures[0])
-            && let Some(surface) = face(draw, name)
-        {
-            let sheet = &mut sheets[usize::from(draw.device.viewport[0] != 0)];
-            if matches!(surface, Surface::Fall { .. }) {
-                sheet.draws.push(index);
-                sheet.vertices.extend(strip(draw));
-            } else if draw.primitive == 6 {
-                sheet.pools.push(draw);
-            }
-            water.surfaces.insert(index, surface);
+    for (index, draw, surface) in surfaces(game) {
+        let sheet = &mut sheets[usize::from(draw.device.viewport[0] != 0)];
+        if matches!(surface, Surface::Fall { .. }) {
+            sheet.draws.push(index);
+            sheet.vertices.extend(strip(draw));
+        } else if draw.primitive == 6 {
+            sheet.pools.push(draw);
         }
+        water.surfaces.insert(index, surface);
     }
     for (sheet, camera) in sheets.into_iter().zip(cameras) {
         if let Some(camera) = camera {
@@ -207,4 +198,77 @@ pub(crate) fn prepare(
         }
     }
     water
+}
+
+fn surfaces(
+    game: &Game<impl tenchu_assets::ReadAt>,
+) -> impl Iterator<Item = (usize, &Draw, Surface)> {
+    let images: HashMap<_, _> = game
+        .textures()
+        .filter_map(|(id, t)| t.name.as_deref().map(|name| (id, name)))
+        .collect();
+    game.frame()
+        .commands
+        .iter()
+        .enumerate()
+        .filter_map(move |(index, command)| {
+            let Command::Draw(draw) = command else {
+                return None;
+            };
+            let name = images.get(&draw.device.textures[0])?;
+            Some((index, draw.as_ref(), face(draw, name)?))
+        })
+}
+
+/// Keep a single receiver for both layers of a scrolling pool and
+/// for triangles submitted to both views of a split-screen frame.
+pub(crate) fn contacts(
+    game: &Game<impl tenchu_assets::ReadAt>,
+    vertices: &mut Vec<Vertex>,
+) -> Vec<(std::ops::Range<usize>, f32)> {
+    let mut seen = std::collections::HashSet::new();
+    let mut currents = Vec::new();
+    for (_, draw, surface) in surfaces(game) {
+        if !matches!(surface, Surface::Flat) {
+            continue;
+        }
+        let start = vertices.len();
+        let mut triangle = |indices: [u16; 3]| {
+            let points = indices.map(|index| {
+                let offset = 24 * usize::from(index);
+                bytemuck::pod_read_unaligned::<Point>(&draw.streams[0][offset..offset + 24])
+            });
+            let [a, b, c] = points.map(|p| Vec3::from_array(p.position));
+            let normal = (b - a).cross(c - a).normalize_or_zero();
+            if normal.y.abs() <= 0.55 {
+                return;
+            }
+            let mut key = points.map(|p| p.position.map(f32::to_bits));
+            key.sort_unstable();
+            if seen.insert(key) {
+                vertices.extend(points.map(|p| Vertex {
+                    position: (Vec3::from_array(p.position) * SCALE).to_array(),
+                    uv: p.uv,
+                    flags: render_mesh::WATER,
+                    ..Vertex::zeroed()
+                }));
+            }
+        };
+        if draw.primitive == 6 {
+            for t in draw.indices.windows(3) {
+                triangle([t[0], t[1], t[2]]);
+            }
+        } else {
+            for q in draw.indices.chunks_exact(4) {
+                triangle([q[0], q[1], q[2]]);
+                triangle([q[0], q[2], q[3]]);
+            }
+        }
+        if draw.device.stage[0][21] == 2 && vertices.len() != start {
+            // The slow layer's V transform decreases once per Xbox tick.
+            let speed = if draw.primitive == 8 { 0.0128 } else { 0.0016 };
+            currents.push((start..vertices.len(), speed * 2.));
+        }
+    }
+    currents
 }

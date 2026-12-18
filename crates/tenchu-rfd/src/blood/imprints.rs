@@ -63,3 +63,21 @@ impl<S: ReadAt> Game<S> {
         }
     }
 }
+
+#[cfg(feature = "fixtures")]
+impl<S: ReadAt> Game<S> {
+    /// Start a floor contact in the same ring used by a landed spray.
+    pub fn land_blood(&mut self, position: Vec3) {
+        let blood = &mut self.host.blood;
+        let marks = blood.marks.as_mut().expect("no active stage");
+        marks.add(
+            &mut blood.serial,
+            super::spray::Contact {
+                position: position.extend(1.).to_array(),
+                normal: -Vec3::Y,
+                ground: position.y + 3.,
+                wall: false,
+            },
+        );
+    }
+}

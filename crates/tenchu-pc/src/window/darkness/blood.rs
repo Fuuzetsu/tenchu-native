@@ -80,6 +80,7 @@ impl Stains {
         let weapons = s.weapons && s.amount != 0;
         let enabled = matches!(state.mode, 3 | 5)
             && (weapons
+                || s.water()
                 || s.wounds()
                 || s.gush(false)
                 || s.retained_ground()
@@ -116,8 +117,9 @@ impl Stains {
             self.settings = *s;
             return;
         }
-        self.contacts.update(game, true);
+        self.contacts.update(game, true, s.water());
         let ground = &self.contacts.surfaces;
+        let water_changed = self.settings.water() != s.water();
         let pools_changed = self
             .blood
             .ground_tick(tick, ground, &[tile(0), tile(4), tile(8)], s);
@@ -136,10 +138,37 @@ impl Stains {
             }
             let age = if p.pool { p.age.min(31) } else { 1 };
             let changed = if p.pool { pools_changed } else { marks_changed };
-            if self.seen.insert(p.id, age) == Some(age) && !changed {
+            let previous = self.seen.insert(p.id, age);
+            if previous == Some(age) && !changed && !water_changed {
                 continue;
             }
             let corners = p.corners.map(|p| p * UNITS);
+            let started = tick.saturating_sub(u64::from(p.age.saturating_sub(1)) / 2);
+            if s.water()
+                && ground.contains(render_mesh::WATER)
+                && (!p.pool || s.death != BloodStyle::Off && s.death_size != 0)
+            {
+                let center = corners.iter().copied().sum::<Vec3>() * 0.25;
+                // Growing pools submit the same patch each tick. Only its
+                // first contact starts a cloud.
+                if previous.is_none() || water_changed {
+                    let radius = if p.pool {
+                        f32::from(s.death_size) * 1.5
+                    } else {
+                        90.
+                    };
+                    if self.blood.water_contact(
+                        ground,
+                        center,
+                        radius * (f32::from(s.amount) / 100.).sqrt(),
+                        started,
+                    ) {
+                        continue;
+                    }
+                } else if ground.water_at(center).is_some() {
+                    continue;
+                }
+            }
             if p.pool {
                 self.blood.surface_pool(
                     ground,
@@ -157,7 +186,7 @@ impl Stains {
                     ground,
                     corners,
                     tile(p.tile),
-                    tick.saturating_sub(u64::from(p.age - 1) / 2),
+                    started,
                     Some(corners[0].distance(corners[1]) * 0.5),
                 );
             }
@@ -206,6 +235,36 @@ impl Stains {
 
     fn active(&self, s: &settings::Blood) -> bool {
         self.stage.is_some() && self.settings == *s
+    }
+
+    /// Suppress only the Xbox marks replaced by diffusion. In Original
+    /// mode other marks in the same queue still use the game renderer.
+    pub fn submerged(&self, game: &Game, s: &settings::Blood) -> Vec<usize> {
+        use tenchu_rfd::{Command, EffectLayer};
+        if !s.water()
+            || !self.active(s)
+            || !self.contacts.surfaces.contains(render_mesh::WATER)
+            || s.retained_ground() && s.custom_death(false)
+        {
+            return Vec::new();
+        }
+        game.frame()
+            .commands
+            .iter()
+            .enumerate()
+            .filter_map(|(i, cmd)| {
+                let Command::Draw(draw) = cmd else {
+                    return None;
+                };
+                match draw.layer {
+                    EffectLayer::BloodMark if !s.retained_ground() => {}
+                    EffectLayer::BloodPool if !s.custom_death(false) => {}
+                    _ => return None,
+                }
+                let center = draw.blood_center()? * Vec3::new(UNITS, -UNITS, UNITS);
+                self.contacts.surfaces.water_at(center).map(|_| i)
+            })
+            .collect()
     }
 
     pub fn options(&self, s: &settings::Blood) -> gpu::BloodOptions {
@@ -349,6 +408,17 @@ impl Stains {
             append(page);
         }
         append(&self.blood.pool_geometry().vertices);
+        if s.water() {
+            let mut water = self
+                .blood
+                .water_geometry(&self.contacts.surfaces, (self.time & 1) as f32 * 0.5);
+            if s.ground == BloodStyle::Modern {
+                for v in &mut water.vertices {
+                    v.color = gpu.pigment;
+                }
+            }
+            append(&water.vertices);
+        }
         let mut vertices = Vec::new();
         self.bodies.append(&self.blood, half, &mut vertices);
         if s.weapons {

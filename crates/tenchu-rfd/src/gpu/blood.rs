@@ -35,6 +35,23 @@ impl Default for BloodOptions {
     }
 }
 
+impl Draw {
+    /// Center of a world-space blood mark in the renderer's coordinates.
+    pub fn blood_center(&self) -> Option<Vec3> {
+        if !matches!(self.layer, EffectLayer::BloodPool | EffectLayer::BloodMark)
+            || self.strides[0] != 24
+            || self.streams[0].len() != 96
+        {
+            return None;
+        }
+        let mut center = Vec3::ZERO;
+        for vertex in self.streams[0].chunks_exact(24) {
+            center += Vec3::from_array(bytemuck::pod_read_unaligned(&vertex[..12]));
+        }
+        Some(center * 0.25)
+    }
+}
+
 impl BloodOptions {
     pub(super) fn style(self, layer: EffectLayer) -> Option<BloodStyle> {
         let style = match layer {
@@ -61,12 +78,10 @@ impl BloodOptions {
             return [0.; 4];
         };
         let pool = draw.layer == EffectLayer::BloodPool;
-        if pool && self.death_size != 1. && draw.strides[0] == 24 && draw.streams[0].len() == 96 {
-            let mut center = Vec3::ZERO;
-            for vertex in draw.streams[0].chunks_exact(24) {
-                center += Vec3::from_array(bytemuck::pod_read_unaligned(&vertex[..12]));
-            }
-            center *= 0.25;
+        if pool
+            && self.death_size != 1.
+            && let Some(center) = draw.blood_center()
+        {
             *projection = *projection
                 * Mat4::from_translation(center)
                 * Mat4::from_scale(Vec3::splat(self.death_size))

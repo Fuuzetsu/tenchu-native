@@ -14,6 +14,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   size and the color of Modern pools and marks. Retain stains,
   set a fade time, or cap their count and memory use. Enable bloody
   footprints, smears, runoff and an earlier pool beneath a fallen player.
+  Let blood spread and dissolve on water. Set how long it lasts and
+  how far it drifts with the current.
   Stain wounded characters and adjust the style, duration and strength
   of extra bleeding. Wounds follow the animated surface. Optional death
   bursts start with the first cut after a fatal hit.

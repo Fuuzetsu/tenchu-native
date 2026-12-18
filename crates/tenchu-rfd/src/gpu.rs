@@ -118,6 +118,7 @@ pub struct Renderer {
     lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
     particles: Option<surfaces::Drawing<Particle>>,
+    submerged: Vec<usize>,
     sky: Option<sky::Drawing>,
 }
 
@@ -167,6 +168,7 @@ impl Renderer {
             lighting: None,
             surfaces: None,
             particles: None,
+            submerged: Vec::new(),
             sky: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
@@ -418,6 +420,7 @@ impl Renderer {
                 if d.device.target != id || stencil_shade(d) != shade {
                     break;
                 }
+                let index = commands.len() - remaining.len();
                 let record = records.next().unwrap();
                 remaining = &remaining[1..];
                 if skip_shade
@@ -426,6 +429,7 @@ impl Renderer {
                         && d.layer == crate::EffectLayer::Precipitation)
                     || (self.options.replace_tracks && d.layer == crate::EffectLayer::Tracks)
                     || self.options.blood.style(d.layer) == Some(BloodStyle::Off)
+                    || (overlay.is_none() && self.submerged.binary_search(&index).is_ok())
                     || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
                     || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))

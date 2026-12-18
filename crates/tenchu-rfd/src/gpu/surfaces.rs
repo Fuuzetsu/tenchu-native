@@ -271,7 +271,12 @@ impl Renderer {
         device: &wgpu::Device,
         mask: &str,
         [mut left, right]: [Vec<Particle>; 2],
+        submerged: Vec<usize>,
     ) {
+        if self.submerged != submerged {
+            self.submerged = submerged;
+            self.drawn = None;
+        }
         if left.is_empty() && right.is_empty() {
             if self.particles.take().is_some() {
                 self.drawn = None;

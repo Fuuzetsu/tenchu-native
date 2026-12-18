@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness blood in water (2026-12-18)
+
+For the optional F1 effect, reuse the T1/T2 diffusion, projection and
+texture drift routines. Identify horizontal water faces from the same
+Xbox draw calls as the water renderer. The slower V transform moves by
+−0.0016 per update in f01592ee `src/model/stage_pass.inl` and −0.0128
+on the prologue river in `tenchu-rfd/src/river.rs`. Use one copy of each
+triangle across texture passes and local views. These extra surfaces
+are for presentation only. Game contacts still use the stage terrain.
+
 ## Return from Darkness water regions (2026-12-18)
 
 Rust replaces f01592ee `src/stage/water_region.cpp`. The two shallows

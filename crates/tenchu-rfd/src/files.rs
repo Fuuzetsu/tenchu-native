@@ -14,6 +14,7 @@ pub struct Files<S> {
     stages: Vec<darkness::collision::StageData>,
     pub regions: darkness::areas::Regions,
     pub events: darkness::events::Events,
+    pub rooms: Vec<darkness::lighting::rooms::Room>,
     pub lights: Vec<darkness::lighting::Stage>,
     pub patches: darkness::lighting::Patches,
     areas: Vec<Option<darkness::areas::Stage>>,
@@ -70,6 +71,7 @@ impl<S: ReadAt> Files<S> {
             stages,
             regions: darkness::areas::Regions::read(&exe)?,
             events: darkness::events::Events::read(&exe)?,
+            rooms: darkness::lighting::rooms::Room::all(&exe)?,
             lights: darkness::lighting::Stage::all(&exe)?,
             patches: darkness::lighting::Patches::read(&exe)?,
             areas: (0..31)

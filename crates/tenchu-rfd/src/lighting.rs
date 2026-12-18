@@ -1,10 +1,11 @@
 //! Stage lighting selection and the volumes that affect detection.
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+use tenchu_assets::darkness::lighting::Volume as Preset;
 
+pub(crate) mod area;
 pub(crate) mod bank;
 mod bridge;
-use tenchu_assets::darkness::lighting::Volume as Preset;
 mod model;
 mod patch;
 pub(crate) mod visibility;

@@ -1,11 +1,5 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
-use super::{
-    active,
-    bank::{self, Light},
-    inside,
-    model::Model,
-    select,
-};
+use super::{active, bank::Light, inside, model::Model, select};
 use crate::host::{Host, Memory, op};
 use bytemuck::{bytes_of, cast_slice};
 use glam::Vec3;
@@ -88,18 +82,77 @@ impl<S: ReadAt> Host<S> {
             }
             op::ShadowDirection => {
                 let [x, y, z, scale] = ram.read::<[f32; 4]>(a)?;
-                let direction = bank.shadow(
-                    (b as usize).min(bank::AREA_END - bank::FIRST_AREA),
-                    Vec3::new(x, y, z),
-                    scale,
-                    ram.read(c)?,
-                );
+                let direction =
+                    bank.shadow(self.lamps.count, Vec3::new(x, y, z), scale, ram.read(c)?);
                 ram.write(d, bytes_of(&direction.to_array()))?;
             }
             op::TransformLights => {
                 let mut model: Model = ram.read(a)?;
                 model.transform(bank, c, &ram.read(b)?);
                 ram.write(a, bytes_of(&model))?;
+            }
+            op::RoomAmbient => {
+                let room = self
+                    .files
+                    .rooms
+                    .get(slot)
+                    .ok_or("Unknown RFD ambient stage")?;
+                let color = if b == 8 { room.indoor } else { room.ambient };
+                bank.ambient(b as usize, color.ok_or("Missing RFD ambient color")?);
+            }
+            op::RoomFixed => {
+                let lights = match a {
+                    2 | 5 => &self.files.rooms[slot].fixed[..],
+                    12 => &self.files.lights[12].lights[10..25],
+                    _ => return Err("Invalid RFD fixed light group".into()),
+                };
+                for (i, &preset) in lights.iter().enumerate() {
+                    bank.set(b as usize + i, preset.into());
+                }
+                return Ok(lights.len() as u32);
+            }
+            op::RoomBegin => {
+                self.lamps.begin(match a {
+                    1 => &self.files.rooms[0].fixed[..19],
+                    2 => &self.files.rooms[0].fixed[19..],
+                    3 => &self.files.rooms[9].fixed,
+                    _ => &[],
+                });
+            }
+            op::RoomSelect => {
+                let focus = Vec3::from(ram.read::<[f32; 3]>(c)?);
+                let room = self
+                    .files
+                    .rooms
+                    .get(slot)
+                    .ok_or("Unknown RFD room lighting")?;
+                if a == 16 {
+                    self.lamps
+                        .consider(focus, &room.groups[0], |p| self.views.index(0, p) != 0);
+                    return Ok(1);
+                }
+                self.lamps
+                    .set(room, b as usize, d != 0, focus, &self.views)?;
+                return Ok(room.sets[b as usize].count as u32);
+            }
+            op::RoomApply => {
+                let [flame, torch, candles, contacts, ids] = ram.read::<[u32; 5]>(a)?;
+                let capacities = [
+                    ram.read(flame + 2)?,
+                    ram.read(torch + 2)?,
+                    ram.read(candles + 2)?,
+                ];
+                let effects = self.lamps.apply(bank, b as u8, capacities);
+                for (address, sites) in [flame, torch, candles, contacts]
+                    .into_iter()
+                    .zip(effects.sites.iter().chain([&effects.contacts]))
+                {
+                    ram.write(address, bytes_of(&(sites.positions().len() as i16)))?;
+                    ram.write(address + 4, cast_slice(sites.positions()))?;
+                }
+                for (i, sites) in effects.sites[..2].iter().enumerate() {
+                    ram.write(ids + 64 * i as u32, cast_slice(sites.lights()))?;
+                }
             }
             _ => unreachable!(),
         }

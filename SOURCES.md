@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness room lights and flame placement (2026-12-18)
+
+`tenchu-assets/src/darkness/lighting/rooms.rs` reads pointers, group
+membership, lamps and ambient colors from the user's DEFAULT.XBE. The
+addresses come from f01592ee `config/symbols.txt`, `src/lighting/presets.cpp`
+and `src/stage/light_tables.cpp`. `tenchu-rfd/src/lighting/area.rs` follows
+`src/stage/area_lights.cpp` and the fixed lists in `stage0_areas.cpp`,
+`late_areas.cpp`, `early_areas.cpp`, `start_gardens.cpp` and `fixed_scenes.cpp`.
+Stage callbacks still choose the set and consume the resulting sites.
+
+Compared 32,768 camera and capacity combinations across 161 set selections
+against the original lists. Checked active distances, lamp contents,
+light bank, flames, candles, contact positions and flame light indices.
+13 Bamboo Forest captures matched the earlier renderer byte for byte.
+
 ## Return from Darkness stage and model lighting (2026-12-18)
 
 `tenchu-assets/src/darkness/lighting.rs` reads the 35 stage banks from

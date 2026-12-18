@@ -47,6 +47,10 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
 struct Vec4;
+void nativeRoomAmbient(int stage, int slot);
+int nativeFixedLights(int stage, int start);
+void nativeBeginLights(int group);
+int nativeRoomLights(int stage, int set, const Vec4 *, int first);
 const Vec4 *nativeAmbient(int);
 const Vec4 *nativeLightColor(int);
 void snapshotSelectionLights(void *);
@@ -142,6 +146,45 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
     path.chmod(0o644)
     path.write_text('#include "native_tools.h"\n' + text)
 
+
+# Keep only the room callback's choice of set. Rust reads the groups,
+# their lamps and the original ambient colors from the user's disc.
+for unit in ("start_early", "start_gardens", "start_missions", "start_scenery"):
+    path = Path("src/stage") / (unit + ".cpp")
+    changes = [(line, f"nativeRoomAmbient({stage}, {slot});")
+               for line, slot, stage in re.findall(
+                   r"(setAmbientColor\(([38]), &stage(\d+)Ambient\2\);)", path.read_text())]
+    assert changes
+    instrument("stage/" + unit, *changes)
+instrument("stage/start_gardens", ("loadAreaLights(stage5Group1, &current, 4);",
+                                  "current += nativeFixedLights(5, current);"))
+instrument("stage/early_areas", ("loadLight(1, stage2Group1);", "nativeFixedLights(2, 1);"))
+instrument("stage/fixed_scenes", ("for (int i = 10; i < 25; ++i)\n        loadLight(i, &stage12Lights[i]);",
+                                  "nativeFixedLights(12, 10);"))
+stage0 = Path("src/stage/stage0_areas.cpp").read_text()
+instrument("stage/stage0_areas", (
+    stage0[stage0.index("void setStage0Lights"):stage0.index("void updateStage0Area(")],
+    "void setStage0Lights(int mesh) { nativeBeginLights(mesh ? 2 : 1); }\n\n"))
+instrument("stage/late_areas", (
+    "areaLights.count = 1;\n        areaLights.entries[0].preset = &stage9BossLight;",
+    "nativeBeginLights(3);"))
+
+for unit in ("stage0_areas", "early_areas", "stage3_areas", "garden_areas",
+             "stage6_areas", "stage7_areas", "late_areas", "extra_areas", "bonus_areas"):
+    path = Path("src/stage") / (unit + ".cpp")
+    text = path.read_text().replace("areaLights.count = 0;", "nativeBeginLights(0);")
+    text = re.sub(
+        r"for \((\w+) = 0; \1 < stage(\d+)LightSets\[(\w+)\].count; \+\+\1\)\s*"
+        r"selectAreaLights\(&areaLights, focus, &stage\2LightGroups\[stage\2LightSets\[\3\].groups\[\1\]\]\);",
+        r"\1 = nativeRoomLights(\2, \3, focus, 0);", text)
+    text = re.sub(
+        r"selectAreaLights\(&areaLights, focus, &stage(\d+)LightGroups\[stage\1LightSets\[(\w+)\].groups\[0\]\]\);",
+        r"nativeRoomLights(\1, \2, focus, 1);", text)
+    text = text.replace("selectAreaLights(&areaLights, focus, &stage16LightGroup);",
+                        "nativeRoomLights(16, 0, focus, 1);")
+    assert "areaLights" not in text and "nativeRoomLights(" in text, unit
+    path.chmod(0o644)
+    path.write_text('#include "native_tools.h"\n' + text)
 
 # Static geometry and the search tree are read in Rust before addresses
 # are relocated. The prop tasks still refer to their original group headers.
@@ -245,6 +288,9 @@ excluded = {
     "stage/actor_status.cpp",
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
+    "lighting/presets.cpp",
+    "stage/area_lights.cpp",
+    "stage/light_tables.cpp",
     "lighting/query.cpp",
     "lighting/lights.cpp",
     "lighting/nearest.cpp",

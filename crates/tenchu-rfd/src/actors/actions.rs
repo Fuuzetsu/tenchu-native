@@ -52,6 +52,44 @@ pub(super) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<(
     Ok(())
 }
 
+pub(crate) fn start_item(ram: &mut Memory<'_>, actor: u32, code: i32) -> Result<u32> {
+    const ACTION_CODE: u32 = 1360;
+    const BLEND: u32 = 1810;
+    const MOTION_CODE: u32 = 1834;
+    ram.write(actor + ACTION_CODE, bytes_of(&(code as u16)))?;
+    let action = match code {
+        10000..=10015
+        | 10017
+        | 10018
+        | 10020
+        | 10023..=10027
+        | 10029
+        | 10030
+        | 10041..=10043
+        | 10046
+        | 10048
+        | 10050
+        | 10051
+        | 10058
+        | 10059 => 90,
+        10032..=10040 | 10047 => 84,
+        10044 => return Ok(44),
+        _ => return Ok(0),
+    };
+    let state = ram.read::<u32>(actor + STATE)?;
+    let blend = if state & 10 == 2 {
+        ram.write(actor + STATE, bytes_of(&(state & !2)))?;
+        10i16
+    } else {
+        0
+    };
+    ram.write(actor + BLEND, bytes_of(&blend))?;
+    ram.write(actor + MOTION_CODE, bytes_of(&(code as i16)))?;
+    behavior(ram, actor, 6)?;
+    set(ram, actor, action)?;
+    Ok(action)
+}
+
 fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result<u32> {
     let old = ram.read::<u32>(actor + FLAGS)?;
     if (old & DETACHED == 0) == attached {

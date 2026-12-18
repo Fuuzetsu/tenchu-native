@@ -1,0 +1,160 @@
+//! Enemy and player inventory have different spending rules. Both use
+//! the same action transitions and share the six successful starts per tick.
+use super::{BASE, read_bag};
+use crate::{
+    actors::start_item,
+    campaign::Hero,
+    host::{Host, Memory},
+};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use tenchu_assets::{ReadAt, Result};
+
+const BAG: u32 = 1840;
+const STATE: u32 = 800;
+const STATUS: u32 = 914;
+const ENEMY_CODE: u32 = 934;
+const DOORS: u32 = 48;
+const DOOR_SIZE: u32 = 844;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Context {
+    player: u32,
+    doors: u32,
+    uses: i32,
+    area: i32,
+    hero: i32,
+}
+
+fn doors(ram: &Memory<'_>, manager: u32) -> Result<impl Iterator<Item = u32> + use<>> {
+    let count = ram.read::<u8>(manager + 34)?;
+    if count > 48 {
+        return Err("Invalid RFD door count".into());
+    }
+    Ok((0..u32::from(count)).map(move |i| manager + DOORS + DOOR_SIZE * i))
+}
+
+pub(crate) fn reset_locks(ram: &mut Memory<'_>, manager: u32) -> Result<()> {
+    for door in doors(ram, manager)? {
+        if ram.read::<u8>(door + 7)? == 1 {
+            ram.write(door + 6, &[1])?;
+        }
+    }
+    Ok(())
+}
+
+impl Context {
+    fn unlock(&self, ram: &mut Memory<'_>) -> Result<bool> {
+        let defs = ram.read::<u32>(self.doors + 44)?;
+        for door in doors(ram, self.doors)? {
+            let def = u32::from(ram.read::<u8>(door + 1)?);
+            let area = ram.read::<u8>(defs + 56 * def + 36)?;
+            if i32::from(area) == self.area && ram.read::<u8>(door + 6)? != 0 {
+                ram.write(door + 6, &[0])?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn stage_result<S: ReadAt>(
+        &self,
+        host: &Host<S>,
+        ram: &mut Memory<'_>,
+        stage: u32,
+        item: i16,
+    ) -> Result<i32> {
+        const KEY: i16 = 49;
+        const POWDER: i16 = 50;
+        let tesshu = self.hero == Hero::Tesshu as i32;
+        let zone = match (stage, item) {
+            (2, KEY) if self.area == 55 => 0,
+            (3, KEY) if self.area == 78 && tesshu => 1,
+            (3, KEY) if self.area == 93 && !tesshu => 2,
+            (2 | 3, KEY) => return Ok(0),
+            (4, KEY) if tesshu => return Ok(0),
+            (4, POWDER) if self.hero == Hero::Ayame as i32 => {
+                let p = ram.read(self.player + 32)?;
+                return Ok(if host.terrain.area(p, 0) == 49 { 2 } else { 0 });
+            }
+            _ => return Ok(-1),
+        };
+        let p = ram.read(self.player + 32)?;
+        // On success the icon shrinks before the key leaves the bag.
+        Ok(i32::from(
+            host.files.regions.keys[zone].contains(p) && self.unlock(ram)?,
+        ))
+    }
+}
+
+impl<S: ReadAt> Host<S> {
+    pub(crate) fn dispatch_item(
+        &self,
+        ram: &mut Memory<'_>,
+        [actor, context, enemy, _]: [u32; 4],
+    ) -> Result<u32> {
+        let ctx: Context = ram.read(context)?;
+        if ctx.uses >= 6 {
+            return Ok(0);
+        }
+        let mut bag = read_bag(ram, actor + BAG)?;
+        let code = if enemy != 0 {
+            let code = i32::from(ram.read::<i16>(actor + ENEMY_CODE)?);
+            if !bag.consume((code - BASE) as i16) {
+                return Ok(0);
+            }
+            code
+        } else {
+            let mut state = ram.read::<u32>(actor + STATE)?;
+            let status = ram.read::<u8>(actor + STATUS)?;
+            if status & 8 != 0 {
+                state |= 0x800;
+            } else if status & 32 != 0 {
+                state |= 0x40000000;
+            }
+            let Some(item) = bag.usable(state) else {
+                return start_item(ram, actor, -1);
+            };
+            let rule = ctx.stage_result(self, ram, bag.stage, item)?;
+            bag.use_selected(rule, ctx.player == actor && self.tools.keep_item(item))
+        };
+        ram.write(actor + BAG, bytes_of(&bag))?;
+        start_item(ram, actor, code)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_opens_one_matching_door_and_reset_only_relocks_marked_doors() -> Result<()> {
+        let mut ram = Memory(&mut [0; 4096]);
+        let ctx = Context {
+            doors: 256,
+            area: 78,
+            ..Context::zeroed()
+        };
+        ram.write(ctx.doors + 34, &[3])?;
+        ram.write(ctx.doors + 44, bytes_of(&32u32))?;
+        ram.write(32 + 36, &[78])?;
+        ram.write(32 + 56 + 36, &[93])?;
+        let first = ctx.doors + DOORS;
+        let second = first + DOOR_SIZE;
+        let third = second + DOOR_SIZE;
+        ram.write(first + 1, &[1])?;
+        ram.write(first + 6, &[1, 1])?;
+        ram.write(second + 6, &[1, 2])?;
+        ram.write(third + 6, &[1, 1])?;
+        assert!(ctx.unlock(&mut ram)?);
+        assert_eq!(ram.read::<u8>(first + 6)?, 1);
+        assert_eq!(ram.read::<u8>(second + 6)?, 0);
+        assert_eq!(ram.read::<u8>(third + 6)?, 1);
+        assert!(ctx.unlock(&mut ram)?);
+        assert!(!ctx.unlock(&mut ram)?);
+        reset_locks(&mut ram, ctx.doors)?;
+        assert_eq!(ram.read::<u8>(second + 6)?, 0);
+        assert_eq!(ram.read::<u8>(third + 6)?, 1);
+        Ok(())
+    }
+}

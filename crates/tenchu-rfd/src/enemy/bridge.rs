@@ -82,6 +82,17 @@ impl<S: ReadAt> Host<S> {
                 let point = Vec3::from(ram.read::<[f32; 3]>(b)?);
                 Ok(u32::from(self.visible(ram, eye, point, c != 0, d)?))
             }
+            op::ClearNoticeable => {
+                self.noticeable.count = 0;
+                Ok(0)
+            }
+            op::AddNoticeable => Ok(u32::from(self.noticeable.register(a))),
+            op::RemoveNoticeable => {
+                self.noticeable.unregister(a);
+                Ok(0)
+            }
+            op::FacingObject => super::notice::facing_object(ram, a, b, f32::from_bits(c)),
+            op::NoticeItem => self.notice_item(ram, a, b, c),
             op::NoticeFallen => self.notice_fallen(ram, a, b, c),
             op::EnemyForward => {
                 let [x, y, z, w, height, yaw] = ram.read::<[f32; 6]>(a)?;

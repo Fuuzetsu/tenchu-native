@@ -22,6 +22,7 @@ pub struct Trapdoor {
 }
 
 pub struct Regions {
+    pub keys: [Bounds; 3],
     pub trapdoors: [Trapdoor; 16],
     pub gears: [Bounds; 2],
     pub revolving: [RevolvingWall; 10],
@@ -105,6 +106,11 @@ impl Regions {
             *value = float(executable, starts + 4 * i)?;
         }
         Ok(Self {
+            keys: [
+                Bounds::read(executable, 0x4b8324)?,
+                Bounds::read(executable, 0x4b8990)?,
+                Bounds::read(executable, 0x4b8990 + 24)?,
+            ],
             trapdoors,
             gears,
             revolving,

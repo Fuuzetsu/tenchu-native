@@ -8,6 +8,7 @@ use tenchu_assets::Result;
 pub(crate) mod aim;
 pub(crate) mod bridge;
 pub(crate) mod charm;
+pub(crate) mod dispatch;
 pub(crate) mod grapple;
 pub(crate) mod motion;
 pub(crate) mod rewards;
@@ -64,7 +65,7 @@ struct Bag {
     unknown08: i32,
     quick_item: i32,
     equipped: i32,
-    stage_action: u32,
+    stage: u32,
     // The extra slot overlaps the pickup timer/status. Only the item
     // room's removal operation copies the spare slot over the last one.
     slots: [Slot; CAPACITY + 1],

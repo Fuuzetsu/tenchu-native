@@ -2,6 +2,7 @@
 use bytemuck::{Pod, Zeroable};
 
 mod actions;
+pub(crate) use actions::start_item;
 pub(crate) mod air;
 mod attack;
 mod bridge;

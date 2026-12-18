@@ -58,6 +58,7 @@ pub(crate) fn request(
                     if op == op::ResetLoadout {
                         bag.reset(&mut extra);
                     } else {
+                        bag.stage = if (2..=4).contains(&d) { d } else { 1 };
                         bag.setup(&mut extra, c == 1);
                     }
                     ram.write(b, bytes_of(&extra))?;
@@ -80,15 +81,6 @@ pub(crate) fn request(
                 op::ClearItems => {
                     bag.clear();
                     0
-                }
-                op::UsableItem => return Ok(bag.usable(b).map_or(u32::MAX, |id| id as u32)),
-                op::UseItem => {
-                    let keep = c != 0
-                        && bag
-                            .held()
-                            .get(bag.selected as usize)
-                            .is_some_and(|s| tools.keep_item(s.item));
-                    bag.use_selected(b as i32, keep) as u32
                 }
                 op::ConsumeItem => bag.consume(id).into(),
                 op::TakeItem => bag.take(id).into(),

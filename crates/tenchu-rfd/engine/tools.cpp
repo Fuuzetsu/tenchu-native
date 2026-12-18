@@ -173,7 +173,7 @@ static const char *inventory(Actor *actor, const Edit &change) {
     auto &bag = actor->bag;
     if ((bag.deferredUse & ItemShrinkMask) || actor->action == 90 || actor->action == 84)
         return "Finish using the current item first.";
-    if (bag.size > MaxCarriedTypes || !bag.stageAction)
+    if (bag.size > MaxCarriedTypes || !bag.itemStage)
         return "This player has no active loadout.";
     request(HostEditBag, (unsigned)&bag, (unsigned)change.items);
     return nullptr;

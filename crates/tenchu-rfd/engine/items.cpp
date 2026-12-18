@@ -1,5 +1,8 @@
 // Shared item records for the stage, title and HUD code during the Rust port.
 #include "host.h"
+#include "doors.h"
+#include "item_use.h"
+#include "enemy_behavior.h"
 #include "inventory.h"
 #include "mission.h"
 #include "results.h"
@@ -32,11 +35,37 @@ static bool primary(Loadout *bag) {
     return missionLoaded() && mission->player && bag == &mission->player->bag;
 }
 
-int useSelectedItem(int state, Loadout *bag) {
-    int item = request(HostUsableItem, (unsigned)bag, state);
-    if (item < 0) return -1;
-    return request(HostUseItem, (unsigned)bag, bag->stageAction(item), primary(bag));
+signed char currentArea;
+DoorManager *keyDoors;
+
+static_assert(__builtin_offsetof(DoorManager, count) == 34);
+static_assert(__builtin_offsetof(DoorManager, definitions) == 44);
+static_assert(__builtin_offsetof(DoorManager, doors) == 48 && sizeof(Door) == 844);
+static_assert(__builtin_offsetof(DoorDefinition, area) == 36 && sizeof(DoorDefinition) == 56);
+static_assert(__builtin_offsetof(Actor, enemyItemCode) == 934);
+static_assert(__builtin_offsetof(Actor, actionItemCode) == 1360);
+static_assert(__builtin_offsetof(Actor, itemMotion.code) == 1834);
+
+void resetDoorLocks() { request(HostResetDoorLocks, (unsigned)keyDoors); }
+
+static int useItem(Actor *actor, bool enemy) {
+    struct {
+        Actor *player;
+        DoorManager *doors;
+        int uses, area, hero;
+    } context = {mission->player, keyDoors, itemManager->usesThisFrame, currentArea, missionStats[0].character};
+    switch (request(HostDispatchItem, (unsigned)actor, (unsigned)&context, enemy)) {
+    case 90: actor->updateAction(actor); break;
+    case 84: changeEquipmentAction(actor); break;
+    case 44: playItemAlert(actor, actor->playerIndex); return 0;
+    default: return 0;
+    }
+    ++itemManager->usesThisFrame;
+    return 1;
 }
+int useActorItem(Actor *actor) { return useItem(actor, false); }
+int useEnemyItem(Actor *actor) { return useItem(actor, true); }
+
 int consumeItem(int code, Loadout *bag) {
     return request(HostConsumeItem, (unsigned)bag, code);
 }
@@ -77,13 +106,7 @@ void resetLoadout(int player) {
 }
 void setupLoadout(int player, int reset) {
     auto &bag = loadouts[player];
-    switch (currentStage) {
-    case 2: bag.stageAction = stage2ItemAction; break;
-    case 3: bag.stageAction = stage3ItemAction; break;
-    case 4: bag.stageAction = stage4ItemAction; break;
-    default: bag.stageAction = defaultItemAction;
-    }
-    request(HostSetupLoadout, (unsigned)&bag, (unsigned)&extraItems[player], reset);
+    request(HostSetupLoadout, (unsigned)&bag, (unsigned)&extraItems[player], reset, currentStage);
 }
 void giveStartingItems(int player) {
     request(HostStartingItems, (unsigned)&loadouts[player], currentStage);

@@ -1,6 +1,6 @@
-//! Discovery of fallen actors. The range check includes the boundary
+//! Discovery of fallen actors and items. The range check includes the boundary
 //! for the rejection mask, but choosing the nearest body excludes ties.
-use super::Fallen;
+use super::Roster;
 use crate::{
     collision::path::Query,
     host::{Host, Memory},
@@ -19,17 +19,17 @@ const TYPE: u32 = 816;
 const INDEX: u32 = 1220;
 const NOTICED: u32 = 1296;
 
-struct Nearby {
-    actors: [u32; 64],
-    squared: [f32; 64],
+struct Nearby<const N: usize> {
+    actors: [u32; N],
+    squared: [f32; N],
     len: usize,
 }
 
-impl Fallen {
-    fn candidates(&self, ram: &Memory<'_>, center: Vec3, limit: f32) -> Result<Nearby> {
+impl<const N: usize> Roster<N> {
+    fn candidates(&self, ram: &Memory<'_>, center: Vec3, limit: f32) -> Result<Nearby<N>> {
         let mut list = Nearby {
-            actors: [0; 64],
-            squared: [0.; 64],
+            actors: [0; N],
+            squared: [0.; N],
             len: 0,
         };
         for &actor in &self.actors[..self.count.max(0) as usize] {
@@ -61,6 +61,20 @@ impl Fallen {
     }
 }
 
+pub(super) fn facing_object(ram: &Memory<'_>, actor: u32, body: u32, limit: f32) -> Result<u32> {
+    if body == 0 {
+        return Ok(0);
+    }
+    let origin = Vec3::from(ram.read::<[f32; 3]>(actor + POSITION)?);
+    let target = Vec3::from(ram.read::<[f32; 3]>(body + POSITION)?);
+    Ok(u32::from(facing(
+        origin,
+        target,
+        ram.read(actor + YAW)?,
+        limit,
+    )))
+}
+
 fn facing(origin: Vec3, target: Vec3, yaw: f32, limit: f32) -> bool {
     let delta = origin - target;
     // The model angle is wrapped, but the difference crosses the seam unchanged.
@@ -89,6 +103,42 @@ impl<S: ReadAt> Host<S> {
             }
         }
         Ok(false)
+    }
+
+    pub(super) fn notice_item(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        out: u32,
+        trace: u32,
+    ) -> Result<u32> {
+        const ATE_BAIT: u32 = 1346;
+        const QUERY_DISTANCE: u32 = 92;
+        if self.noticeable.count <= 0 || ram.read::<i8>(actor + ATE_BAIT)? != 0 {
+            return Ok(0);
+        }
+        let origin = Vec3::from(ram.read::<[f32; 3]>(actor + POSITION)?);
+        let yaw = ram.read(actor + YAW)?;
+        let list = self.noticeable.candidates(ram, origin, 640000.)?;
+        let mut nearest = 1000000.;
+        let mut found = false;
+        for i in 0..list.len {
+            let object = list.actors[i];
+            let squared = list.squared[i];
+            ram.write(object + QUERY_DISTANCE, bytes_of(&squared))?;
+            let position = ram.read::<[f32; 4]>(object + POSITION)?;
+            let p = Vec3::from_slice(&position);
+            if (p.y - origin.y).abs() < 150.
+                && squared < nearest
+                && facing(origin, p, yaw, 1.3962635)
+                && self.visible(ram, model::joint(ram, actor + MODEL, 9)?, p, false, trace)?
+            {
+                ram.write(out, bytes_of(&position))?;
+                nearest = squared;
+                found = true;
+            }
+        }
+        Ok(u32::from(found))
     }
 
     pub(super) fn notice_fallen(

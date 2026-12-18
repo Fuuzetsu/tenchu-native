@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness item discovery, actions and locks (2026-12-19)
+
+Ported f01592ee `src/stage/item_notice.cpp`, the remainder of
+`enemy_notice.cpp`, `item_dispatch.cpp`, `item_actions.cpp`,
+`item_boxes.cpp` and `triggers.cpp`. As for fallen actors, removing
+a noticeable item scans the full array and shifts without clearing
+the last slot. Item visibility also records squared distances for
+nearby objects outside the guard's field of view.
+
+The loadout now holds a stage rule number. The user's executable supplies
+the stage 2 and 3 key boxes at 0x4b8324 and 0x4b8990. A key opens only
+the first matching locked door. Its icon shrinks before the inventory
+changes. The powder box uses the player's current ground map instead of
+the cached area. The action adapter still invokes equipment, sound and
+animation callbacks before counting a successful use.
+
 ## Return from Darkness corpse discovery (2026-12-19)
 
 Ported the fallen search in f01592ee `src/stage/enemy_notice.cpp`

@@ -47,21 +47,21 @@ impl Clash {
     }
 }
 
-pub(crate) struct Fallen {
+pub(crate) struct Roster<const N: usize> {
     count: i32,
-    actors: [u32; 64],
+    actors: [u32; N],
 }
 
-impl Default for Fallen {
+impl<const N: usize> Default for Roster<N> {
     fn default() -> Self {
         Self {
             count: 0,
-            actors: [0; 64],
+            actors: [0; N],
         }
     }
 }
 
-impl Fallen {
+impl<const N: usize> Roster<N> {
     fn register(&mut self, actor: u32) -> bool {
         let Some(place) = self.actors.get_mut(self.count as usize) else {
             return false;
@@ -72,7 +72,7 @@ impl Fallen {
     }
 
     fn unregister(&mut self, actor: u32) {
-        // The original scans all 64 slots and doesn't clear the final
+        // The original scans the full array and doesn't clear the final
         // element after shifting. Even a reset changes only the count.
         for i in 0..self.actors.len() {
             if self.actors[i] == actor {
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn full_roster_retains_the_tail_after_a_middle_removal() {
-        let mut list = Fallen::default();
+        let mut list = Roster::<64>::default();
         for i in 1..=64 {
             assert!(list.register(i));
         }

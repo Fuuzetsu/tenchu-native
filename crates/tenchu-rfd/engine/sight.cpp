@@ -1,6 +1,8 @@
 // The model and task adapters supply joint positions and live actor identities.
 #include "host.h"
 #include "enemy_behavior.h"
+#include "body_list.h"
+#include "item_manager.h"
 #include "fade.h"
 #include "native_tools.h"
 #include "model_draw.h"
@@ -17,6 +19,24 @@ static_assert(__builtin_offsetof(Actor, noticedFallen) == 1296);
 static_assert(__builtin_offsetof(ActorType, sightRange) == 80);
 int findNearbyFallen(Vec4 *out, Actor *actor) {
     return request(HostNoticeFallen, (unsigned)actor, (unsigned)out, traceIndex());
+}
+
+static_assert(__builtin_offsetof(Actor, ateBait) == 1346);
+static_assert(__builtin_offsetof(CollisionBody, queryDistanceSquared) == 92);
+void resetNoticeableItems() { request(HostClearNoticeable); }
+int registerNoticeableItem(CollisionBody *item) {
+    if (request(HostAddNoticeable, (unsigned)item)) registerActor(item);
+    return -1;
+}
+void unregisterNoticeableItem(CollisionBody *item) {
+    request(HostRemoveNoticeable, (unsigned)item);
+    unregisterActor(item);
+}
+int facingObject(Actor *actor, CollisionBody *object, float limit) {
+    return request(HostFacingObject, (unsigned)actor, (unsigned)object, __builtin_bit_cast(unsigned, limit));
+}
+int findNearbyObject(Vec4 *out, Actor *actor) {
+    return request(HostNoticeItem, (unsigned)actor, (unsigned)out, traceIndex());
 }
 
 struct Point {

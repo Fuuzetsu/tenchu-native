@@ -114,7 +114,8 @@ pub struct Host<S> {
     weather: crate::weather::Weather,
     pub(crate) blood: crate::blood::Blood,
     lightning: crate::lightning::Lightning,
-    pub fallen: crate::enemy::Fallen,
+    pub fallen: crate::enemy::Roster<64>,
+    pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
@@ -158,6 +159,7 @@ impl<S: ReadAt> Host<S> {
             blood: Default::default(),
             lightning: Default::default(),
             fallen: Default::default(),
+            noticeable: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
             rivers: Default::default(),
@@ -935,6 +937,8 @@ impl<S: ReadAt> Host<S> {
                 return crate::results::request(&mut self.rng, ram, op, args);
             }
             op::SelectMission => return crate::menu::select(ram, args),
+            op::DispatchItem => return self.dispatch_item(ram, args),
+            op::ResetDoorLocks => crate::items::dispatch::reset_locks(ram, a)?,
             op::ItemTables..=op::SelectItems => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }

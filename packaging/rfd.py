@@ -18,6 +18,13 @@ original = "#define EFFECT_ADDRESS(callback) ((unsigned)(unsigned long)(EffectCa
 assert original in text
 path.write_text(text.replace(original, "#define EFFECT_ADDRESS(callback) (callback)"))
 
+# The bag now carries the stage rule number in the old callback slot.
+path = include / "loadout.h"
+text = path.read_text()
+original = "int (*stageAction)(int item);"
+assert original in text
+path.write_text(text.replace(original, "unsigned itemStage;"))
+
 path = include / "effect_render.h"
 text = path.read_text()
 declarations = []
@@ -127,9 +134,6 @@ pickup = Path("src/stage/item_pickup.cpp").read_text()
 instrument("stage/item_pickup",
            (pickup[pickup.index("int pickupRestriction("):pickup.index("#define SHOW_FULL_BAG")], ""))
 
-notice = Path("src/stage/enemy_notice.cpp").read_text()
-instrument("stage/enemy_notice",
-           (notice[notice.index("int findNearbyFallen("):notice.index("int useEnemyItem(")], ""))
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
@@ -734,6 +738,12 @@ excluded = {
     "stage/enemy_decision.cpp",
     "stage/enemy_behavior.cpp",
     "stage/fallen.cpp",
+    "stage/item_notice.cpp",
+    "stage/enemy_notice.cpp",
+    "stage/item_dispatch.cpp",
+    "stage/item_actions.cpp",
+    "stage/item_boxes.cpp",
+    "stage/triggers.cpp",
     "stage/area.cpp",
     "stage/area_active.cpp",
     "stage/area_layers.cpp",

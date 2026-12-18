@@ -1,5 +1,6 @@
 //! Hold Y to aim. A quick throw can skip the camera change. A hook
 //! keeps its view through the release and waits for contact before recovery.
+pub(crate) mod bow;
 use super::{standing::SOUND, *};
 use crate::{
     items::{self, grapple, spawn, world},
@@ -23,6 +24,9 @@ struct Throw {
     shots: u32,
     primary: u32,
     controller: u32,
+    fire: [[u32; 2]; 2],
+    restore: u32,
+    stance: u32,
 }
 
 #[repr(C)]
@@ -79,9 +83,18 @@ impl Player<'_, '_> {
         self.ram.read(table + animation * 6 + 4)
     }
 
-    pub(super) fn projectile(&mut self, resume: u32, tools: &Tools) -> Result<u32> {
+    pub(super) fn projectile(
+        &mut self,
+        resume: u32,
+        tools: &Tools,
+        tasks: &mut crate::tasks::Tasks,
+        pool: &mut crate::pool::Pool,
+    ) -> Result<u32> {
         let [_, id, context] = self.scene.args;
         let action: Throw = self.ram.read(context)?;
+        if matches!(id, 7 | 18 | 33) {
+            return self.weapon_shot(&action, tools, resume, tasks, pool);
+        }
         if id == 1 || id == 2 {
             return self.throw_hook(&action, tools, id, resume);
         }
@@ -105,7 +118,7 @@ impl Player<'_, '_> {
         }
     }
 
-    fn start_throw(&mut self, action: &Throw, hook: bool, clip: u32, item: u32) -> Result<()> {
+    fn prepare_throw(&mut self, action: &Throw, hook: bool, clip: u32) -> Result<()> {
         self.write(STATE, 16u32)?;
         if !hook {
             view::reset(self.ram, self.actor, self.scene.binding, action.controller)?;
@@ -116,7 +129,11 @@ impl Player<'_, '_> {
             view::lock(self.ram, self.scene.binding, action.controller, false)?;
             self.write(CAMERA, 37i32)?;
         }
-        self.play(clip, self.read::<i16>(BLEND)? as u32)?;
+        self.play(clip, self.read::<i16>(BLEND)? as u32)
+    }
+
+    fn start_throw(&mut self, action: &Throw, hook: bool, clip: u32, item: u32) -> Result<()> {
+        self.prepare_throw(action, hook, clip)?;
         self.hold_projectile(action, item, 0)
     }
 
@@ -237,18 +254,7 @@ impl Player<'_, '_> {
                 self.write(AIM_TIME, 0i32)?;
                 return Ok(0);
             }
-            (1, _) if self.aim_timer()? > if self.scene.pal != 0 { 4 } else { 5 } => {
-                self.write(CAMERA, 37i32)?;
-                self.phase(2)?;
-            }
-            (1 | 2, _) => {
-                if phase == 1 && !self.has(HELD, Y)? {
-                    self.phase(2)?;
-                }
-                if self.has(FLAGS, ENDED)? {
-                    self.phase(3)?;
-                }
-            }
+            (1 | 2, _) => self.ready_shot(phase, 1, 37)?,
             (3, 0) if !self.has(HELD, Y)? || self.read::<i32>(CAMERA)? != 37 => {
                 return self.call_out(SOUND, u32::from(shot.fire_sound));
             }
@@ -261,10 +267,7 @@ impl Player<'_, '_> {
                     if self.read::<i32>(CAMERA)? == 37 {
                         view::lock(self.ram, self.scene.binding, action.controller, true)?;
                     }
-                    if view::state(self.ram, action.controller)? == 2 {
-                        let angle = self.throw_heading()?;
-                        target::start_aim(self.ram, self.actor, angle, action.turns)?;
-                    }
+                    self.aim_at_camera(action)?;
                 }
                 let release = if shot.release == 220 {
                     2
@@ -317,7 +320,9 @@ impl Player<'_, '_> {
         match (phase, resume) {
             (0, _) => {
                 self.change(STATE, 0, 16)?;
-                self.change(FLAGS, 0, 32)?;
+                if !matches!(shot.item, 7 | 18 | 33) {
+                    self.change(FLAGS, 0, 32)?;
+                }
                 self.write(CAMERA, 41i32)?;
                 self.write(AIM_TIME, 0i32)?;
                 self.phase(1)?;
@@ -334,19 +339,33 @@ impl Player<'_, '_> {
                     self.write(AIM_TIME, 0i32)?;
                     self.phase(3)?;
                 } else if self.has(RECENT, X | LEFT)? {
+                    if matches!(shot.item, 7 | 18 | 33) {
+                        self.change(MOTION, 1, 0)?;
+                    }
                     self.refund(action, tools, shot.item as i16)?;
+                    if shot.item == 18 {
+                        world::retire_held(self.ram, self.actor)?;
+                    }
                     self.write(AIM_TIME, rate / 6)?;
                     self.phase(4)?;
                 }
             }
             (3, 0) => {
                 if self.aim_timer()? > rate / 6 {
+                    if matches!(shot.item, 18 | 33) {
+                        return self.allocate_arrow(if shot.item == 18 { 25 } else { 23 }, 1);
+                    }
                     return self.call_out(SOUND, u32::from(shot.fire_sound));
                 }
                 return Ok(0);
             }
-            (3, SOUND) => {
-                self.hold_projectile(action, shot.item, 3)?;
+            (3, SOUND | bow::ALLOCATE) => {
+                if resume == bow::ALLOCATE {
+                    self.loose_arrow(true)?;
+                    self.change(MODEL + 212, 0, 0x20000000)?;
+                } else {
+                    self.hold_projectile(action, if shot.item == 7 { 55 } else { shot.item }, 3)?;
+                }
                 self.remember_heading()?;
                 self.write(HEADING, self.throw_heading()?)?;
                 self.write(AIM_TIME, 0i32)?;

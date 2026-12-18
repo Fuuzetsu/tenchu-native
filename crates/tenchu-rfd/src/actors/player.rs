@@ -9,7 +9,7 @@ mod evade;
 pub(crate) mod hit;
 mod input;
 mod passage;
-mod projectile;
+pub(crate) mod projectile;
 mod standing;
 mod stride;
 pub(crate) mod view;
@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 39] = [
+pub(crate) const SCRIPTS: [(u32, usize); 41] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -72,6 +72,8 @@ pub(crate) const SCRIPTS: [(u32, usize); 39] = [
     (0x4a3a7c, 5),
     (0x4a3ab8, 5),
     (0x49105c, 5),
+    (0x4cf118, 3),
+    (0x4cf13c, 4),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -240,7 +242,9 @@ pub(crate) fn step<S>(
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }
-        op::UseProjectile => player.projectile(resume, &host.tools),
+        op::UseProjectile => {
+            player.projectile(resume, &host.tools, &mut host.tasks, &mut host.pool)
+        }
         op::ResetAction => {
             player.reset()?;
             Ok(0)

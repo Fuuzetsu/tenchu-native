@@ -35,6 +35,9 @@
 #include "grab_action.h"
 #include "item_loss.h"
 #include "equipment.h"
+#include "attachment.h"
+#include "body_list.h"
+#include "weapon_effects.h"
 #include "arrow_fire.h"
 #include "timed_flash.h"
 #include "vanish.h"
@@ -58,6 +61,7 @@ static ActorFrameEvent sneakForward[5], sneakBack[5], crouchFlipTrack[7];
 ActorFrameEvent wallStepA[5], wallStepB[5], rikimaruHide[4], ayameHide[4], rikimaruReveal[2], ayameReveal[2];
 ActorFrameEvent proneHitEvents[2], tumbleEvents[10], wallImpactEvents[4];
 ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatType67Events[5];
+ActorFrameEvent blowpipeEvents[3], fireArrowEvents[4];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -67,7 +71,8 @@ static ActorFrameEvent *scripts[] = {
     rikimaruRoll, rikimaruReverseRoll, rikimaruUkemi,
     ayameRoll, ayameReverseRoll, ayameUkemi,
     tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
-    defeat47Events, defeat48Events, defeat49Events, defeatType67Events
+    defeat47Events, defeat48Events, defeat49Events, defeatType67Events,
+    blowpipeEvents, fireArrowEvents
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -90,7 +95,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[39], *pending;
+        ActorFrameEvent *events[41], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -107,7 +112,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 296);
+    static_assert(sizeof(world) == 304);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -147,6 +152,12 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 24: detachActor(actor); break;
         case 25: playActorVoice(actor, 12); break;
         case 29: drawAimMarker(1, 1, id); return 0;
+        case 66:
+            actor->itemMotion.arrow = allocateWeaponEffect(world.args[0] >> 16, (unsigned short)world.args[0],
+                                                            &actor->lighting, actor);
+            break;
+        case 67: actor->attachment = replaceAttachment(18, 4, actor->attachment); break;
+        case 68: unregisterActor((CollisionBody *)world.args[0]); break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -303,7 +314,28 @@ static_assert(__builtin_offsetof(Actor, itemMotion.releaseFrame) == 1832);
 static_assert(sizeof(ActorAnimation) == 6 && sizeof(ProjectileAction) == 16);
 
 bool missionLoaded();
-static void throwItem(Actor *actor, int item) {
+static_assert(__builtin_offsetof(Actor, itemMotion.arrow) == 1820);
+static_assert(__builtin_offsetof(Actor, bag.equipped) == 1856);
+static_assert(__builtin_offsetof(WeaponEffect, flags) == 588);
+static_assert(__builtin_offsetof(WeaponEffect, target) == 620);
+
+void cancelWeaponEffect(void *data) {
+    if (request(HostCancelWeapon, (unsigned)data)) unregisterActor((WeaponEffect *)data);
+}
+void restoreBowEquipment(void *data) {
+    unsigned change = request(HostRestoreBow, (unsigned)data, stageSignals & 1);
+    if (change) {
+        auto *actor = *(Actor **)((Task *)data + 1);
+        actor->attachment = replaceAttachment(change - 1, 5, actor->attachment);
+        request(HostRestoredBow, (unsigned)data, (unsigned)actor);
+    }
+}
+void fireDart(Actor *actor);
+void fireLowDart(Actor *actor);
+void fireArrow(Actor *actor);
+void fireLowArrow(Actor *actor);
+
+static void throwItem(Actor *actor, int item, unsigned stance = 0) {
     unsigned id = actor->playerIndex;
     struct {
         NativeItemFactory factory;
@@ -311,11 +343,23 @@ static void throwItem(Actor *actor, int item) {
         ProjectileAction *shots;
         Actor *primary;
         CameraController *controller;
+        ActorAction fire[2][2];
+        TaskCallback restore;
+        unsigned stance;
     } actions{{}, turnAimNegative, turnAimPositive, projectileActions,
-              missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr};
+              missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr,
+              {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance};
     run(actor, HostUseProjectile, 0, item, (unsigned)&actions);
 }
 
+void useBlowpipe(Actor *actor) { throwItem(actor, 7); }
+void useFireArrow(Actor *actor) { throwItem(actor, 18); }
+void fireDart(Actor *actor) { throwItem(actor, 7, 1); }
+void fireLowDart(Actor *actor) { throwItem(actor, 7, 2); }
+void fireArrow(Actor *actor) { throwItem(actor, 18, 1); }
+void fireLowArrow(Actor *actor) { throwItem(actor, 18, 2); }
+void useBow(Actor *actor) { throwItem(actor, 33, 1); }
+void useLowBow(Actor *actor) { throwItem(actor, 33, 2); }
 void useIronSpike(Actor *actor) { throwItem(actor, 1); }
 void useRetrievingHook(Actor *actor) { throwItem(actor, 2); }
 void useShuriken(Actor *actor) { throwItem(actor, 5); }

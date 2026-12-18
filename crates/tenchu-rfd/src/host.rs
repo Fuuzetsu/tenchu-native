@@ -102,8 +102,8 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     areas: crate::areas::Areas,
-    pool: crate::pool::Pool,
-    tasks: crate::tasks::Tasks,
+    pub(crate) pool: crate::pool::Pool,
+    pub(crate) tasks: crate::tasks::Tasks,
     events: crate::events::Director,
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
@@ -814,6 +814,13 @@ impl<S: ReadAt> Host<S> {
             op::HookVelocity..=op::MoveLaunched => {
                 crate::actors::player::hit::request(ram, op, args)?
             }
+            op::CancelWeapon => {
+                return Ok(crate::actors::player::projectile::bow::cancel(ram, a)?.into());
+            }
+            op::RestoreBow => {
+                return crate::actors::player::projectile::bow::restore(ram, a, b != 0);
+            }
+            op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile
             | op::HookedActor..=op::StepDefeat => {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness bow, blowpipe and fire arrow aiming (2026-12-19)
+
+Ported f01592ee `src/stage/aimed_shot.cpp`, `bow.cpp`,
+`ready_shot.inl` and `low_shot.inl`. Both frame event tracks come
+from the disc executable at the addresses in `config/symbols.txt`.
+Regular projectiles and the new weapon actions share the hold and
+low stance transitions. Bow restoration reads the equipped item
+after the actor leaves action 84.
+
 ## Return from Darkness attack credit and hit direction (2026-12-19)
 
 Ported f01592ee `src/stage/actor_hit.cpp`. The direction calculation

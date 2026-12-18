@@ -14,7 +14,7 @@ pub(super) fn heading(yaw: f32) -> Vec3 {
     normalize(Vec3::new(-yaw.sin() * 2., 0., -yaw.cos() * 2.))
 }
 
-pub(super) fn camera(ram: &Memory<'_>, owner: u32) -> Result<([f32; 4], [f32; 4])> {
+pub(crate) fn camera(ram: &Memory<'_>, owner: u32) -> Result<([f32; 4], [f32; 4])> {
     let slot = ram.read::<u32>(owner + 936)?;
     let camera = ram.read::<u32>(slot)?;
     Ok((ram.read(camera)?, ram.read(camera + 64)?))

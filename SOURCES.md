@@ -1,5 +1,44 @@
 # Source provenance
 
+## Return from Darkness application and devices (2026-12-18)
+
+The source input for `tenchu-rfd` is the supplied Xbox decompilation at
+[Fuuzetsu/tenchu-3-decomp f01592ee](https://github.com/Fuuzetsu/tenchu-3-decomp/tree/f01592ee288a91eee4c86583eef0025142dd3818).
+The sibling checkout and its documentation were used read-only. Nix pins
+this same revision and verifies the archive. The build uses the scalar C++
+under `src/` and headers under `include/`. The reference project's match
+count of 5,899 covers its Xbox build. It does not establish the behavior
+of a different compiler, math library, device adapter or platform.
+
+- `packaging/rfd.py` compiles with Clang for 32-bit linear memory to retain
+  the game's pointer layout and packed file references. The two linker
+  aliases into MissionStats use the character fields at offsets 16 and 44.
+  Native builds translate the linked module to C with WABT wasm2c. Browser
+  builds instantiate that module directly. Generated files stay in the
+  Nix store or Cargo output directory.
+- `src/system/main.cpp`, `system/disc_error.cpp`, `system/font_startup.cpp`,
+  `model/shaders.cpp` and `audio/thread.cpp` have host replacements. The
+  application runs the original `system/frame_update.cpp` and
+  `system/frame_render.cpp` at 60 Hz, including the game's task and packet
+  submission order. The mixer runs at 30 Hz and outputs 48 kHz stereo.
+  `engine/folded.cpp` follows `config/symbols.txt` at 0x13c50, 0x22f120
+  and 0x22eb40. The remaining platform services implement the interfaces
+  declared in the reference headers. No Xbox SDK or retail library code
+  is linked. The console network adapter reports offline.
+- The existing XDVDFS reader verifies a user-provided game partition and
+  title ID 41560026. DEFAULT.XBE SHA-256 is
+  `e7a2909056a56f38f857d9abb23724a10ae377b7dc39de3522ecac9e8915faef`.
+  The warning DDS at virtual address 0x434d28 comes from that file at run
+  time. Archives, DDS artwork, WMA tracks and movies come from the disc.
+  Z: is an instance-local cache. The original save task uses a separate
+  portable U: payload with SHA-256 in place of a console signature.
+- The owned-disc prologue test exercises startup, input, title music,
+  character selection, loading, stage 26, a cutscene and analog movement.
+  It checks the spawn against `stage/player_starts.cpp` entry 16. It uses
+  immediate movie end-of-stream and has no renderer or retail replay.
+  The PS1 reference repositories supply the project's existing validation
+  tools. They contain no matching Xbox game implementation.
+
 ## Demo characters and regional HUD artwork (2026-12-17)
 
 The resource readers reuse the existing portable ISO/AFS, TPD/TIM, MAD/AMD and

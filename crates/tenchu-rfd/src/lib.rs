@@ -1,0 +1,185 @@
+//! Return from Darkness simulation and platform-independent device state.
+//! One call to Game::tick runs the game's update and task list exactly once.
+
+mod audio;
+mod files;
+mod graphics;
+mod host;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "native.rs"]
+mod runtime;
+#[cfg(target_arch = "wasm32")]
+#[path = "web.rs"]
+mod runtime;
+
+use bytemuck::{Pod, Zeroable};
+pub use graphics::{Command, Device, Draw, Frame, Texture};
+use host::Host;
+use tenchu_assets::{ReadAt, Result, disc::Disc};
+
+pub const TICKS_PER_SECOND: u32 = 60;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pad {
+    pub buttons: u16,
+    /// X increases rightwards and Y increases upwards.
+    pub left: [i16; 2],
+    pub right: [i16; 2],
+}
+
+impl Pad {
+    pub const UP: u16 = 1;
+    pub const DOWN: u16 = 2;
+    pub const LEFT: u16 = 4;
+    pub const RIGHT: u16 = 8;
+    pub const START: u16 = 16;
+    pub const BACK: u16 = 32;
+    pub const LEFT_THUMB: u16 = 64;
+    pub const RIGHT_THUMB: u16 = 128;
+    pub const A: u16 = 256;
+    pub const B: u16 = 512;
+    pub const X: u16 = 1024;
+    pub const Y: u16 = 2048;
+    pub const BLACK: u16 = 4096;
+    pub const WHITE: u16 = 8192;
+    pub const LEFT_TRIGGER: u16 = 16384;
+    pub const RIGHT_TRIGGER: u16 = 32768;
+
+    fn packet(self) -> [u32; 3] {
+        let pack = |[x, y]: [i16; 2]| u32::from(x as u16) | (u32::from(y as u16) << 16);
+        [self.buttons.into(), pack(self.left), pack(self.right)]
+    }
+}
+
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, Pod, Zeroable, PartialEq)]
+pub struct Player {
+    pub position: [f32; 3],
+    pub heading: f32,
+    pub health: f32,
+    pub maximum: f32,
+    pub action: i32,
+    pub animation: i32,
+    pub phase: i32,
+    pub frame: i32,
+    pub stick_speed: i32,
+    pub buttons: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, Pod, Zeroable, PartialEq)]
+pub struct State {
+    pub total: u32,
+    pub mission_time: u32,
+    pub unpaused: u32,
+    pub mode: u32,
+    pub previous_mode: u32,
+    pub stage: i32,
+    pub flags: u32,
+    pub mission_flags: u32,
+    pub phase: u32,
+    pub substep: u32,
+    pub choice: u32,
+    pub rng: u32,
+    pub tasks: u32,
+    pub actors: i32,
+    pub player_ports: [i32; 2],
+    pub movie: i32,
+    pub movie_frame: i32,
+    pub hero: i32,
+    pub held: [u32; 2],
+    pub shared: u32,
+    pub pressed: u32,
+    pub title_phase: i32,
+    pub title_cursor: i32,
+    pub players: [Player; 2],
+}
+
+/// The host supplies the movie decoder. Each result is a full RGBA picture
+/// at the indicated time, or None at the end of the stream.
+pub trait Movies {
+    fn open(&mut self, name: &str, data: Vec<u8>, repeat: bool) -> Result<()>;
+    fn frame(&mut self, index: u32) -> Result<Option<Vec<u8>>>;
+    fn close(&mut self);
+}
+
+pub struct Game<S> {
+    runtime: runtime::Runtime<S>,
+    host: Host<S>,
+    state: State,
+    failed: bool,
+}
+
+impl<S: ReadAt> Game<S> {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
+        Self::boot(Host::new(disc, save, movies)?, runtime::Runtime::new()?)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub async fn open(
+        disc: Disc<S>,
+        save: Option<Vec<u8>>,
+        movies: Box<dyn Movies>,
+    ) -> Result<Self> {
+        Self::boot(
+            Host::new(disc, save, movies)?,
+            runtime::Runtime::new().await?,
+        )
+    }
+
+    fn boot(mut host: Host<S>, mut runtime: runtime::Runtime<S>) -> Result<Self> {
+        let state = runtime.run(&mut host, None)?;
+        Ok(Self {
+            runtime,
+            host,
+            state,
+            failed: false,
+        })
+    }
+
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+    pub fn frame(&self) -> &Frame {
+        &self.host.graphics.frame
+    }
+    pub fn textures(&self) -> impl Iterator<Item = (u32, &Texture)> {
+        self.host.graphics.textures.iter().map(|(&id, t)| (id, t))
+    }
+    pub fn samples(&self) -> &[[f32; 2]] {
+        &self.host.audio.output
+    }
+    pub fn motors(&self) -> &[[u16; 2]; 4] {
+        &self.host.motors
+    }
+    pub fn exited(&self) -> bool {
+        self.host.exit
+    }
+    pub fn save(&self) -> Option<&[u8]> {
+        self.host.files.save()
+    }
+    pub fn take_save_change(&mut self) -> bool {
+        std::mem::take(&mut self.host.files.save_changed)
+    }
+
+    pub fn tick(&mut self, pads: [Option<Pad>; 4]) -> Result<()> {
+        if self.failed {
+            return Err("RFD stopped after a failed update".into());
+        }
+        if self.exited() {
+            return Err("RFD has exited".into());
+        }
+        self.host.graphics.frame.commands.clear();
+        self.host.audio.output.fill([0.0; 2]);
+        let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
+        self.state = self
+            .runtime
+            .run(&mut self.host, Some(&input))
+            .inspect_err(|_| self.failed = true)?;
+        Ok(())
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;

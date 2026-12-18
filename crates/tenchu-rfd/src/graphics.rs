@@ -1,0 +1,219 @@
+use crate::host::{Memory, op};
+use bytemuck::{Pod, Zeroable};
+use std::{collections::BTreeMap, sync::Arc};
+use tenchu_assets::{Result, darkness::texture};
+
+#[derive(Clone)]
+pub struct Texture {
+    pub width: u32,
+    pub height: u32,
+    pub format: u32,
+    pub pixels: Option<Arc<[u8]>>,
+    pub revision: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub struct Device {
+    pub render: [u32; 168],
+    pub stage: [[u32; 32]; 4],
+    pub transforms: [[[f32; 4]; 4]; 7],
+    pub constants: [[f32; 4]; 256],
+    pub viewport: [u32; 4],
+    pub depth: [f32; 2],
+    pub target: u32,
+    pub textures: [u32; 4],
+    pub shader: u32,
+    pub pixel_shader: u32,
+    streams: [[u32; 2]; 3],
+    indices: u32,
+    base: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Submission {
+    primitive: u32,
+    count: u32,
+    indices: u32,
+    base: u32,
+    streams: [[u32; 2]; 3],
+}
+
+pub struct Draw {
+    pub device: Device,
+    pub primitive: u32,
+    pub indices: Vec<u16>,
+    pub streams: [Vec<u8>; 3],
+    pub strides: [u32; 3],
+}
+
+impl Draw {
+    fn read(ram: &Memory<'_>, state: u32, data: u32) -> Result<Box<Self>> {
+        let s: Submission = ram.read(data)?;
+        if s.count > 65535 {
+            return Err(format!("Excessive RFD primitive count {}", s.count));
+        }
+        let count = match s.primitive {
+            1 => s.count,
+            2 => s.count * 2,
+            4 => s.count + 1,
+            5 => s.count * 3,
+            6 | 7 => s.count + 2,
+            8 => s.count * 4,
+            other => return Err(format!("Unknown RFD primitive {other}")),
+        };
+        let mut indices: Vec<u16> = if s.indices == 0 {
+            if count > 65536 {
+                return Err("Too many inline RFD vertices".into());
+            }
+            (0..count).map(|i| i as u16).collect()
+        } else {
+            ram.bytes(s.indices, count as usize * 2)?
+                .chunks_exact(2)
+                .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                .collect()
+        };
+        let first = *indices.iter().min().ok_or("Empty RFD draw")?;
+        let last = *indices.iter().max().unwrap();
+        for i in &mut indices {
+            *i -= first;
+        }
+        let mut streams: [Vec<u8>; 3] = Default::default();
+        let device: Device = ram.read(state)?;
+        let active = match device.shader {
+            0x1003 => 3,
+            0x1000..=0x1005 => 2,
+            _ => 1,
+        };
+        for (dst, [address, stride]) in streams.iter_mut().zip(s.streams).take(active) {
+            if stride == 0 || address == 0 {
+                continue;
+            }
+            if stride > 128 {
+                return Err("Excessive RFD vertex stride".into());
+            }
+            let start = s
+                .base
+                .checked_add(first.into())
+                .and_then(|i| i.checked_mul(stride))
+                .and_then(|i| address.checked_add(i))
+                .ok_or("Invalid RFD vertex start")?;
+            *dst = ram
+                .bytes(start, (usize::from(last - first) + 1) * stride as usize)?
+                .into_owned();
+        }
+        Ok(Box::new(Self {
+            device,
+            primitive: s.primitive,
+            indices,
+            streams,
+            strides: s.streams.map(|s| s[1]),
+        }))
+    }
+}
+
+pub enum Command {
+    Draw(Box<Draw>),
+    Clear {
+        target: u32,
+        flags: u32,
+        color: u32,
+        depth: f32,
+    },
+    Copy {
+        source: u32,
+        target: u32,
+    },
+}
+
+#[derive(Default)]
+pub struct Frame {
+    pub commands: Vec<Command>,
+    pub gamma: Option<Box<[u8; 768]>>,
+}
+
+#[derive(Default)]
+pub struct Graphics {
+    pub textures: BTreeMap<u32, Texture>,
+    pub frame: Frame,
+}
+
+impl Graphics {
+    pub fn movie(&mut self, id: u32, pixels: Vec<u8>) -> Result<()> {
+        let texture = self
+            .textures
+            .get_mut(&id)
+            .ok_or("Unknown RFD movie target")?;
+        if pixels.len() != texture.width as usize * texture.height as usize * 4 {
+            return Err("Wrong RFD movie picture size".into());
+        }
+        texture.pixels = Some(pixels.into());
+        texture.revision = texture.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub fn request(
+        &mut self,
+        ram: &mut Memory<'_>,
+        op: u32,
+        [a, b, c, d]: [u32; 4],
+    ) -> Result<u32> {
+        match op {
+            op::Texture => {
+                let mut resource: [u32; 6] = ram.read(a)?;
+                let pixels = if b != 0 {
+                    let raw = ram.bytes(b, c as usize)?;
+                    let img = texture::dds(&raw).map_err(|e| {
+                        format!(
+                            "RFD texture {}: {e} ({:02x?})",
+                            resource[1],
+                            raw.get(80..108).unwrap_or_default()
+                        )
+                    })?;
+                    resource[2..4].copy_from_slice(&img.size);
+                    resource[4] = u32::from_le_bytes(raw[84..88].try_into().unwrap());
+                    drop(raw);
+                    ram.write(a, bytemuck::bytes_of(&resource))?;
+                    Some(img.rgba.into())
+                } else {
+                    None
+                };
+                let [_, id, width, height, format, _] = resource;
+                if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
+                    return Err("Invalid RFD texture size".into());
+                }
+                self.textures.insert(
+                    id,
+                    Texture {
+                        width,
+                        height,
+                        format,
+                        pixels,
+                        revision: 0,
+                    },
+                );
+            }
+            op::Release => {
+                self.textures.remove(&a);
+            }
+            op::Draw => self
+                .frame
+                .commands
+                .push(Command::Draw(Draw::read(ram, a, b)?)),
+            op::ClearTarget => self.frame.commands.push(Command::Clear {
+                target: a,
+                flags: b,
+                color: c,
+                depth: f32::from_bits(d),
+            }),
+            op::CopyTarget => self.frame.commands.push(Command::Copy {
+                source: a,
+                target: b,
+            }),
+            op::Gamma => self.frame.gamma = Some(Box::new(ram.read(a)?)),
+            _ => return Err("Invalid RFD graphics service".into()),
+        }
+        Ok(0)
+    }
+}

@@ -59,12 +59,28 @@ pub fn dds(data: &[u8]) -> Result<Image> {
     {
         return Err("Invalid RFD DDS texture".into());
     }
+    let pixels = (width * height) as usize;
+    if u32_le(header, 80)? == 0x41
+        && u32_le(header, 88)? == 32
+        && u32_le(header, 92)? == 0x00ff0000
+        && u32_le(header, 96)? == 0x0000ff00
+        && u32_le(header, 100)? == 0x000000ff
+        && u32_le(header, 104)? == 0xff000000
+    {
+        let mut rgba = slice(data, 128, pixels * 4)?.to_vec();
+        for pixel in rgba.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        return Ok(Image {
+            size: [width, height],
+            rgba,
+        });
+    }
     let bytes = match &header[84..88] {
         b"DXT1" => 8,
         b"DXT5" => 16,
         _ => return Err("Unsupported RFD texture compression".into()),
     };
-    let pixels = (width * height) as usize;
     let blocks = slice(data, 128, pixels / 16 * bytes)?;
     let mut rgba = vec![0; pixels * 4];
     let stride = width as usize;
@@ -124,6 +140,23 @@ fn dds_transparency_and_truncated_blocks() {
         [255, 0, 0, 0, 255, 0, 0, 255]
     );
     assert!(dds(&data[..143]).is_err());
+}
+
+#[test]
+fn dds_argb_channels_and_truncation() {
+    let mut data = [0u8; 192];
+    data[..4].copy_from_slice(b"DDS ");
+    data[4] = 124;
+    data[12] = 4;
+    data[16] = 4;
+    data[80] = 0x41;
+    data[88] = 32;
+    for index in [94, 97, 100, 107] {
+        data[index] = 255;
+    }
+    data[128..132].copy_from_slice(&[1, 2, 3, 4]);
+    assert_eq!(dds(&data).unwrap().rgba[..4], [3, 2, 1, 4]);
+    assert!(dds(&data[..191]).is_err());
 }
 
 pub fn ps2(data: &[u8]) -> Result<Image> {

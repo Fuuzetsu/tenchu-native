@@ -1,0 +1,100 @@
+use std::{env, fs, path::PathBuf, process::Command};
+
+fn run(command: &mut Command) {
+    let status = command
+        .status()
+        .unwrap_or_else(|e| panic!("{command:?}: {e}"));
+    assert!(status.success(), "{command:?} returned {status}");
+}
+
+fn main() {
+    println!("cargo:rerun-if-changed=engine");
+    println!("cargo:rerun-if-changed=native.c");
+    println!("cargo:rerun-if-env-changed=TENCHU_RFD_KIT");
+    let kit = PathBuf::from(
+        env::var_os("TENCHU_RFD_KIT").expect("Build using the pinned ./dev.sh shell"),
+    );
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let mut services = String::new();
+    for (index, line) in include_str!("engine/services.def").lines().enumerate() {
+        let name = line
+            .strip_prefix("SERVICE(")
+            .unwrap()
+            .strip_suffix(')')
+            .unwrap();
+        services.push_str(&format!("pub const {name}: u32 = {index};\n"));
+    }
+    fs::write(out.join("services.rs"), services).unwrap();
+
+    let mut files: Vec<_> = fs::read_dir("engine")
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
+        .collect();
+    files.sort();
+    let mut linker = Command::new(kit.join("bin/wasm-ld"));
+    linker.arg(kit.join("game.o"));
+    for file in files {
+        let obj = out.join(file.file_stem().unwrap()).with_extension("o");
+        run(Command::new(kit.join("bin/clang++"))
+            .args(fs::read_to_string(kit.join("flags")).unwrap().lines())
+            .args(["-Wall", "-Werror", "-Wno-invalid-offsetof", "-I"])
+            .arg(kit.join("include"))
+            .arg("-c")
+            .arg(file)
+            .arg("-o")
+            .arg(&obj));
+        linker.arg(obj);
+    }
+    let module = out.join("game.wasm");
+    run(linker
+        .args([
+            "--no-entry",
+            "--initial-memory=134217728",
+            "--max-memory=134217728",
+            "-z",
+            "stack-size=2097152",
+            "--allow-undefined-file=engine/imports.txt",
+            "--export=__wasm_call_ctors",
+            "--export=boot",
+            "--export=pad",
+            "--export=tick",
+            "--export=inspect",
+            "-o",
+        ])
+        .arg(&module));
+
+    if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32" {
+        return;
+    }
+
+    let wabt = kit.join("wabt");
+    let runtime = wabt.join("share/wabt/wasm2c");
+    run(Command::new(wabt.join("bin/wasm2c"))
+        .args(["--num-outputs=32", "-n", "rfd", "-o"])
+        .arg(out.join("game.c"))
+        .arg(module));
+    let mut native = cc::Build::new();
+    native
+        .include(wabt.join("include"))
+        .include(&runtime)
+        .include(&out)
+        .define("WASM_RT_USE_MMAP", "0")
+        .define("WASM_RT_MEMCHECK_BOUNDS_CHECK", "1")
+        .flag_if_supported("-ffp-contract=off")
+        .warnings(false)
+        .debug(false)
+        .opt_level(if env::var("PROFILE").unwrap() == "release" {
+            2
+        } else {
+            1
+        })
+        .file(runtime.join("wasm-rt-impl.c"))
+        .file(runtime.join("wasm-rt-mem-impl.c"))
+        .file(runtime.join("wasm-rt-exceptions-impl.c"))
+        .file("native.c");
+    for i in 0..32 {
+        native.file(out.join(format!("game_{i}.c")));
+    }
+    native.compile("rfd");
+}

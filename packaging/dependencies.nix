@@ -96,6 +96,7 @@ let
   components = libraries ++ [
     (import ./sdl.nix { inherit pkgs; })
     pkgs.rustc-unwrapped
+    pkgs.wabt
   ];
   sourceNames = map (p: p.name) sourceLibraries;
   sourceKey = p: builtins.unsafeDiscardStringContext (toString p.src);

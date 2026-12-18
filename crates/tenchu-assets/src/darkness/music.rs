@@ -118,7 +118,7 @@ pub fn label(index: usize, track: &Track) -> String {
     )
 }
 
-pub(crate) struct Music {
+pub struct Music {
     data: Vec<u8>,
     next: usize,
     end: usize,
@@ -130,6 +130,10 @@ pub(crate) struct Music {
 impl Music {
     pub fn open(disc: &Disc<impl ReadAt>, track: &Track) -> Result<Self> {
         let data = Archive::open(disc, ARCHIVE)?.read(disc, &track.path)?;
+        Self::from_wma(data)
+    }
+
+    pub fn from_wma(data: Vec<u8>) -> Result<Self> {
         let (count, duration) = header(&data, data.len())?;
         let mut params = CodecParameters::audio(CodecId::new("wma2"));
         params.sample_rate = Some(48000);
@@ -149,7 +153,7 @@ impl Music {
         })
     }
 
-    pub fn next(&mut self) -> Result<Option<Clip>> {
+    pub fn next_clip(&mut self) -> Result<Option<Clip>> {
         while self.remaining > 0 {
             match self.decoder.receive_frame() {
                 Ok(Frame::Audio(audio)) => {

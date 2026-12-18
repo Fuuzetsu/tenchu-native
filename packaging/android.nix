@@ -53,6 +53,7 @@ let
 in
 pkgs.mkShell {
   TENCHU_DEV_SHELL = "1";
+  TENCHU_RFD_KIT = import ./rfd.nix { inherit pkgs; };
   TENCHU_ANDROID_SHELL = "1";
   ANDROID_HOME = "${sdk.androidsdk}/libexec/android-sdk";
   JAVA_HOME = pkgs.jdk17.home;

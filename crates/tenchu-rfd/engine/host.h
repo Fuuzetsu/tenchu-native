@@ -1,0 +1,30 @@
+#pragma once
+
+enum Service {
+#define SERVICE(name) Host##name,
+#include "services.def"
+#undef SERVICE
+};
+
+extern "C" unsigned request(Service, unsigned = 0, unsigned = 0, unsigned = 0, unsigned = 0);
+
+[[noreturn]] inline void fail(const char *reason, unsigned detail = 0) {
+    request(HostFailure, (unsigned)reason, detail);
+    __builtin_trap();
+}
+
+extern "C" {
+void *memcpy(void *dest, const void *src, unsigned bytes);
+void *memset(void *dest, int value, unsigned bytes);
+unsigned strlen(const char *text);
+char *strcpy(char *dest, const char *src);
+int _stricmp(const char *left, const char *right);
+float sinf(float);
+float cosf(float);
+float atan2f(float, float);
+float sqrtf(float);
+int rand();
+void srand(unsigned seed);
+}
+
+extern unsigned rngState;

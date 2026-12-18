@@ -1,0 +1,8 @@
+sinf
+cosf
+atan2f
+atanf
+acosf
+exp2f
+log10f
+request

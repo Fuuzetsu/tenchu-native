@@ -94,7 +94,7 @@ impl Stream {
 
     pub fn next<S: ReadAt>(&mut self, disc: &Disc<S>) -> Result<Option<Clip>> {
         match &mut self.0 {
-            Input::Wma(music) => music.next(),
+            Input::Wma(music) => music.next_clip(),
             Input::Pcm { file, offset, end } => {
                 if offset == end {
                     return Ok(None);

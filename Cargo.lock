@@ -3392,6 +3392,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-rfd"
+version = "0.57.0"
+dependencies = [
+ "bytemuck",
+ "cc",
+ "glam",
+ "js-sys",
+ "sha2 0.10.9",
+ "tenchu-assets",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "termcolor"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

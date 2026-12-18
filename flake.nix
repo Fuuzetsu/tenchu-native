@@ -52,6 +52,7 @@
           cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
           source = source pkgs.lib;
         };
+      rfd = pkgs: import ./packaging/rfd.nix { inherit pkgs; };
       sdl = pkgs: import ./packaging/sdl.nix { inherit pkgs; };
       icons = pkgs: import ./packaging/icons.nix { inherit pkgs; };
       native =
@@ -62,6 +63,7 @@
           TENCHU_BUILD_REVISION = revision;
           TENCHU_ICON_DIR = icons pkgs.buildPackages;
           WINDRES = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isWindows "${pkgs.stdenv.cc.bintools}/bin/${pkgs.stdenv.cc.targetPrefix}windres";
+          TENCHU_RFD_KIT = rfd pkgs.buildPackages;
           src = source pkgs.lib;
           cargoLock.lockFile = ./Cargo.lock;
           nativeBuildInputs = [
@@ -110,6 +112,7 @@
         pkgs.rustPlatform.buildRustPackage {
           pname = "tenchu-native-web";
           inherit version;
+          TENCHU_RFD_KIT = rfd pkgs.buildPackages;
           src = source pkgs.lib;
           cargoLock.lockFile = ./Cargo.lock;
           nativeBuildInputs = [
@@ -152,6 +155,7 @@
               null;
         in
         {
+          rfd-kit = rfd pkgs;
           default = native pkgs;
           web = web pkgs;
           dependency-notices = (distribution pkgs).notices;
@@ -185,6 +189,7 @@
         {
           default = pkgs.mkShell {
             TENCHU_DEV_SHELL = "1";
+            TENCHU_RFD_KIT = rfd pkgs;
             TENCHU_ICON_DIR = icons pkgs;
             PLAYWRIGHT_MODULE = "${pkgs.playwright-driver}/index.mjs";
             BROWSER_EXECUTABLE = pkgs.lib.optionalString pkgs.stdenv.isLinux "${pkgs.chromium}/bin/chromium";
@@ -244,6 +249,7 @@
             in
             pkgs.mkShell {
               TENCHU_DEV_SHELL = "1";
+              TENCHU_RFD_KIT = rfd pkgs;
               TENCHU_ICON_DIR = icons pkgs;
               WINDRES = "${cross.stdenv.cc.bintools}/bin/x86_64-w64-mingw32-windres";
               packages = [
@@ -311,13 +317,14 @@
           wasm = pkgs.rustPlatform.buildRustPackage {
             pname = "tenchu-portable-core";
             inherit version;
+            TENCHU_RFD_KIT = rfd pkgs.buildPackages;
             src = source pkgs.lib;
             cargoLock.lockFile = ./Cargo.lock;
             nativeBuildInputs = [ pkgs.lld ];
             CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
             buildPhase = ''
               cargo build --frozen --offline --release --target wasm32-unknown-unknown \
-                -p tenchu-assets -p tenchu-audio -p tenchu-core --lib
+                -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd --lib
             '';
             doCheck = false;
             installPhase = ''

@@ -1,0 +1,151 @@
+use crate::{
+    Movies,
+    audio::Audio,
+    files::{self, Files},
+    graphics::Graphics,
+};
+use std::borrow::Cow;
+use tenchu_assets::{ReadAt, Result, disc::Disc};
+
+#[allow(non_upper_case_globals)]
+pub mod op {
+    include!(concat!(env!("OUT_DIR"), "/services.rs"));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub struct Memory<'a>(pub &'a mut [u8]);
+#[cfg(target_arch = "wasm32")]
+pub struct Memory<'a>(pub &'a js_sys::Uint8Array);
+
+impl Memory<'_> {
+    pub fn bytes(&self, address: u32, len: usize) -> Result<Cow<'_, [u8]>> {
+        let start = address as usize;
+        let end = start
+            .checked_add(len)
+            .ok_or("Overflowing RFD memory span")?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(data) = self.0.get(start..end) {
+            return Ok(Cow::Borrowed(data));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if end <= self.0.length() as usize {
+            return Ok(Cow::Owned(self.0.subarray(address, end as u32).to_vec()));
+        }
+        Err(format!("Invalid RFD read {start:#x}..{end:#x}"))
+    }
+
+    pub fn fill(
+        &mut self,
+        address: u32,
+        len: usize,
+        fill: impl FnOnce(&mut [u8]) -> Result<()>,
+    ) -> Result<()> {
+        let start = address as usize;
+        let end = start
+            .checked_add(len)
+            .ok_or("Overflowing RFD memory span")?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(dest) = self.0.get_mut(start..end) {
+            return fill(dest);
+        }
+        #[cfg(target_arch = "wasm32")]
+        if end <= self.0.length() as usize {
+            let mut data = vec![0; len];
+            fill(&mut data)?;
+            self.0.subarray(address, end as u32).copy_from(&data);
+            return Ok(());
+        }
+        Err(format!("Invalid RFD write {start:#x}..{end:#x}"))
+    }
+
+    pub fn write(&mut self, address: u32, bytes: &[u8]) -> Result<()> {
+        self.fill(address, bytes.len(), |dst| {
+            dst.copy_from_slice(bytes);
+            Ok(())
+        })
+    }
+    pub fn read<T: bytemuck::Pod>(&self, address: u32) -> Result<T> {
+        Ok(bytemuck::pod_read_unaligned(
+            &self.bytes(address, size_of::<T>())?,
+        ))
+    }
+
+    pub fn string(&self, address: u32) -> Result<String> {
+        let bytes = self.bytes(address, 512)?;
+        let end = bytes
+            .iter()
+            .position(|&c| c == 0)
+            .ok_or("Unterminated RFD name")?;
+        String::from_utf8(bytes[..end].to_owned()).map_err(|e| e.to_string())
+    }
+}
+
+pub struct Host<S> {
+    pub files: Files<S>,
+    pub graphics: Graphics,
+    pub audio: Audio,
+    pub movies: Box<dyn Movies>,
+    pub movie_frame: u32,
+    pub motors: [[u16; 2]; 4],
+    pub exit: bool,
+}
+
+impl<S: ReadAt> Host<S> {
+    pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
+        Ok(Self {
+            files: Files::open(disc, save)?,
+            graphics: Graphics::default(),
+            audio: Audio::default(),
+            movies,
+            movie_frame: 0,
+            motors: Default::default(),
+            exit: false,
+        })
+    }
+
+    pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
+        let [a, b, c, _] = args;
+        match op {
+            op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
+            op::FileSize..=op::Digest => return self.files.request(ram, op, args),
+            op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),
+            op::Rumble => {
+                *self
+                    .motors
+                    .get_mut(a as usize)
+                    .ok_or("Invalid RFD motor index")? = [b as u16, c as u16]
+            }
+            op::Exit => self.exit = true,
+            op::MovieOpen => {
+                let name = files::path(&ram.string(a)?)?;
+                let data = self.files.movie(&name)?;
+                let header: [u32; 9] =
+                    bytemuck::try_pod_read_unaligned(data.get(..36).ok_or("Short XMV header")?)
+                        .map_err(|e| e.to_string())?;
+                if header[3] != u32::from_le_bytes(*b"xobX")
+                    || header[4] != 4
+                    || !(1..=1024).contains(&header[5])
+                    || !(1..=512).contains(&header[6])
+                {
+                    return Err(format!("Invalid XMV header in {name}"));
+                }
+                self.movies.open(&name, data, b & 2 != 0)?;
+                self.movie_frame = 0;
+                let info = [header[5], header[6], 30, header[8] & 0xffff];
+                ram.write(c, bytemuck::bytes_of(&info))?;
+            }
+            op::MovieFrame => {
+                if let Some(frame) = self.movies.frame(self.movie_frame)? {
+                    self.graphics.movie(a, frame)?;
+                    self.movie_frame += 1;
+                    return Ok(1);
+                }
+                return Ok(2);
+            }
+            op::MovieClose => self.movies.close(),
+            op::MusicOpen..=op::Mix => return self.audio.request(&self.files, ram, op, args),
+            _ => return Err(format!("Invalid RFD host operation {op}")),
+        }
+        Ok(0)
+    }
+}

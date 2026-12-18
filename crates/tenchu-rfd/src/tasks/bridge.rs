@@ -102,6 +102,10 @@ impl Tasks {
         Ok(id)
     }
 
+    pub(crate) fn suspend_actors(&mut self, value: i16) {
+        self.actors = value;
+    }
+
     pub(crate) fn destroy(ram: &mut Memory<'_>, task: u32) -> Result<()> {
         let flags = ram.read::<u16>(task + 10)?;
         ram.write(task + 10, bytes_of(&(flags & !ACTIVE)))
@@ -176,7 +180,7 @@ impl Tasks {
                 return Ok(u32::from(self.frozen));
             }
             op::NextTask => return self.next(ram, pool, a),
-            op::SuspendActors => self.actors = a as i16,
+            op::SuspendActors => self.suspend_actors(a as i16),
             op::SuspendGameplay => self.gameplay = a as i16,
             op::GameplaySuspended => return Ok(self.gameplay as u32),
             _ => unreachable!(),

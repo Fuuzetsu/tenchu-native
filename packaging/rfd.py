@@ -457,6 +457,7 @@ excluded = {
     "stage/stealth_skip.cpp",
     "stage/stealth_check.cpp",
     "stage/stealth.cpp",
+    "stage/stealth_gauge.cpp",
     "stage/actor_floor.cpp",
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",

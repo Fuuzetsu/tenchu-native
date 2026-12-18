@@ -6,6 +6,7 @@ mod attack;
 mod bridge;
 mod effects;
 pub(crate) mod frame;
+mod gauge;
 pub(crate) mod stealth;
 mod strikes;
 mod tasks;

@@ -122,7 +122,7 @@ const ENRAGE: u16 = 0x800;
 const CAMOUFLAGE: u16 = 0x2000;
 const UKEMI: u16 = 0x4000;
 
-fn reward(hero: Hero, stage: u8) -> u16 {
+pub(crate) fn reward(hero: Hero, stage: u8) -> u16 {
     let skills = match hero {
         Hero::Rikimaru => [
             HOOK_COMBO,

@@ -11,16 +11,16 @@ pub(crate) use bridge::request;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
-struct Stats {
+pub(crate) struct Stats {
     time: u32,
     funds: u32,
     stealth_kills: u16,
     kills: u16,
     innocents: u16,
     sightings: u16,
-    character: u16,
-    stealth_gauge: u16,
-    displayed_gauge: u16,
+    pub(crate) character: u16,
+    pub(crate) stealth_gauge: u16,
+    pub(crate) displayed_gauge: u16,
     score_codes: u16,
     continues: u16,
     reserved: u16,

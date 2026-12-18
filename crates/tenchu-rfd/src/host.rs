@@ -560,6 +560,11 @@ impl<S: ReadAt> Host<S> {
             op::ClearFloor..=op::EventFloor => {
                 return self.collision.actor_floor(ram, &self.terrain, op, args);
             }
+            op::AwardGauge..=op::StepDecrease => {
+                return self
+                    .actors
+                    .gauge(ram, &mut self.tasks, &mut self.pool, op, args);
+            }
             op::StealthClass => return crate::actors::stealth::selection::class(ram, a, b),
             op::PrepareVictim => {
                 return crate::actors::stealth::attempt::prepare(

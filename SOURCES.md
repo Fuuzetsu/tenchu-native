@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness stealth gauge (2026-12-19)
+
+Ported f01592ee `src/stage/stealth_gauge.cpp` and fragment creation
+in `src/draw/gauge_fragments.cpp`. Used `include/stealth_gauge.h`,
+`results.h` and `task.h` for layout, scheduling and HUD counters.
+The award pauses actors, blocks events and starts the skill sequence
+before removing its own block. The displayed count continues to catch
+up after the award ends. Packet drawing and the skill sequence are
+separate from these updates.
+
+Compared 12 gauge scenarios over 2,662 ticks, including both clock
+rates, dismissal, character exclusions, split screen, full gauge,
+skill reveal and broken symbols. Compared another 8,076 attack updates
+and 4,760 updates through the skill demonstration for Ayame and Rikimaru.
+These are direct task and actor fixtures using the supplied disc.
+
 ## Return from Darkness effect pass (2026-12-19)
 
 Ported f01592ee `src/draw/effect_pass.cpp` and `effect_render.cpp`

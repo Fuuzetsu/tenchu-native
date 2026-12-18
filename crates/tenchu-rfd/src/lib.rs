@@ -24,6 +24,7 @@ mod host;
 mod input;
 mod items;
 mod lighting;
+pub use lighting::PointLight;
 mod menu;
 mod movie;
 mod random;

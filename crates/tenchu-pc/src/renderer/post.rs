@@ -265,6 +265,7 @@ impl Post {
         &mut self,
         queue: &wgpu::Queue,
         camera: Mat4,
+        second: Option<Mat4>,
         graphics: &Graphics,
         lights: &[crate::lighting::Light],
         time: f32,
@@ -272,7 +273,7 @@ impl Post {
         let heat_active = self.heat.as_mut().is_some_and(|heat| {
             heat.prepare(
                 queue,
-                camera,
+                (camera, second),
                 lights,
                 time,
                 graphics.lighting.heat_shimmer,

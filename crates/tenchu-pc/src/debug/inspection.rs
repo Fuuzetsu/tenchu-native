@@ -18,6 +18,9 @@ pub struct Actor {
 /// Read-only facts needed by inspection tools, independent of either simulation.
 pub trait Scene {
     fn camera(&self) -> Option<Camera>;
+    fn millimetres_per_unit(&self) -> f32 {
+        1.0
+    }
     fn player(&self) -> usize;
     fn actors(&self) -> impl Iterator<Item = Actor>;
 
@@ -93,7 +96,8 @@ impl Debug {
         let direction = (source.light.position - camera.position).normalize_or_zero();
         camera.yaw = direction.x.atan2(direction.z);
         camera.focus(source.light.position, false);
-        camera.position = source.light.position - camera.forward() * 4500.0;
+        camera.position =
+            source.light.position - camera.forward() * (4500.0 / scene.millimetres_per_unit());
         self.return_camera();
         self.camera = Some(camera);
         Ok(())
@@ -183,7 +187,7 @@ impl Debug {
                         .actor(scene.player())
                         .ok_or("No player in this scene")?
                         .position
-                        + Vec3::new(2000.0, -4000.0, 2000.0),
+                        + Vec3::new(2000.0, -4000.0, 2000.0) / scene.millimetres_per_unit(),
                 );
                 self.light_follow = false;
             }
@@ -198,7 +202,8 @@ impl Debug {
                 let eye = self.inspection_eye(scene)?;
                 self.light_follow = false;
                 let light = self.light.get_or_insert(eye);
-                light[axis] = (light[axis] + delta as f32 * 500.0).clamp(-320_000.0, 320_000.0);
+                light[axis] = (light[axis] + delta as f32 * 500.0 / scene.millimetres_per_unit())
+                    .clamp(-320_000.0, 320_000.0);
             }
             Item::Speed => {
                 self.speed =

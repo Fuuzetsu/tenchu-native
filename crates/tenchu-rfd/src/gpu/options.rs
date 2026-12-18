@@ -15,6 +15,7 @@ pub struct Options {
     /// Override the primary world view and projection.
     pub camera: Option<glam::Mat4>,
     pub collision: CollisionView,
+    pub stencil_shadows: bool,
     pub samples: u32,
     pub filtering: u16,
     pub magnification: u16,
@@ -34,6 +35,7 @@ impl Default for Options {
         Self {
             camera: None,
             collision: CollisionView::Hidden,
+            stencil_shadows: true,
             samples: 1,
             filtering: 0,
             magnification: 0,

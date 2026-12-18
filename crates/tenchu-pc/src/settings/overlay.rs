@@ -385,9 +385,11 @@ fn show_on_screen(
                                             ui.set_min_height(25.0);
                                             let selected = menu.row == index;
                                             let text =
-                                                RichText::new(if runtime == Runtime::Darkness && row.item == Item::GiveItems {
-                                                    "Pack six supplies"
-                                                } else { row.label }).color(if selected {
+                                                RichText::new(match (runtime, row.item) {
+                                                    (Runtime::Darkness, Item::GiveItems) => "Pack six supplies",
+                                                    (Runtime::Darkness, Item::BlobShadows) => "Xbox stencil shadows",
+                                                    _ => row.label,
+                                                }).color(if selected {
                                                     Color32::from_rgb(234, 198, 133)
                                                 } else {
                                                     ui.visuals().text_color()

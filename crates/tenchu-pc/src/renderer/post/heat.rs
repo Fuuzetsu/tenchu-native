@@ -22,7 +22,7 @@ impl Heat {
         samples: u32,
         gl: bool,
     ) -> Self {
-        let data = buffer(device, 24 * 4);
+        let data = buffer(device, 44 * 4);
         let mut uniform = uniform_entry(0);
         uniform.visibility = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -110,7 +110,7 @@ impl Heat {
         });
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Visible flame heat plumes"),
-            size: (MAX_PLUMES * 32) as u64,
+            size: (2 * MAX_PLUMES * 32) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -127,43 +127,52 @@ impl Heat {
     pub fn prepare(
         &mut self,
         queue: &wgpu::Queue,
-        camera: Mat4,
+        (camera, second): (Mat4, Option<Mat4>),
         lights: &[Light],
         time: f32,
         strength: u16,
         size: [u32; 2],
     ) -> bool {
-        let frustum = Frustum::new(camera);
-        let mut plumes: Vec<_> = lights
-            .iter()
-            .filter(|l| l.flame)
-            .filter_map(|light| {
-                let width = (light.emission_radius * 0.7).clamp(300.0, 800.0);
-                let height = width * 4.0;
-                let center = light.position - Vec3::Y * height * 0.5;
-                let extent = Vec3::new(width, height * 0.5, width);
-                let clip = camera * center.extend(1.0);
-                if clip.w <= 0.0 || !frustum.contains([center - extent, center + extent], 0.0) {
-                    return None;
-                }
-                Some((
-                    clip.w,
-                    [
-                        light.position.x,
-                        light.position.y,
-                        light.position.z,
-                        width,
-                        height,
-                        crate::lighting::flames::phase(light.position),
-                        0.0,
-                        0.0,
-                    ],
-                ))
-            })
-            .collect();
-        plumes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        plumes.truncate(MAX_PLUMES);
-        let instances: Vec<_> = plumes.into_iter().map(|(_, instance)| instance).collect();
+        let mut instances = Vec::new();
+        let mut gather = |camera: Mat4, side: f32| {
+            let frustum = Frustum::new(camera);
+            let mut plumes: Vec<_> = lights
+                .iter()
+                .filter(|l| l.flame)
+                .filter_map(|light| {
+                    let width = (light.emission_radius * 0.7).clamp(300.0, 800.0);
+                    let height = width * 4.0;
+                    let center = light.position - Vec3::Y * height * 0.5;
+                    let extent = Vec3::new(width, height * 0.5, width);
+                    let clip = camera * center.extend(1.0);
+                    if clip.w <= 0.0 || !frustum.contains([center - extent, center + extent], 0.0) {
+                        return None;
+                    }
+                    Some((
+                        clip.w,
+                        [
+                            light.position.x,
+                            light.position.y,
+                            light.position.z,
+                            width,
+                            height,
+                            crate::lighting::flames::phase(light.position),
+                            side,
+                            0.0,
+                        ],
+                    ))
+                })
+                .collect();
+            plumes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            plumes.truncate(MAX_PLUMES);
+            instances.extend(plumes.into_iter().map(|(_, instance)| instance));
+        };
+        if let Some(second) = second {
+            gather(camera, -1.);
+            gather(second, 1.);
+        } else {
+            gather(camera, 0.);
+        }
         self.count = instances.len() as u32;
         if self.count == 0 {
             return false;
@@ -179,6 +188,18 @@ impl Heat {
             size[0] as f32,
             size[1] as f32,
         ]);
+        if let Some(second) = second {
+            data.extend(second.to_cols_array());
+            data.extend(
+                second
+                    .inverse()
+                    .x_axis
+                    .truncate()
+                    .normalize_or_zero()
+                    .extend(0.)
+                    .to_array(),
+            );
+        }
         queue.write_buffer(&self.data, 0, bytemuck::cast_slice(&data));
         true
     }

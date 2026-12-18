@@ -5,6 +5,8 @@ use glam::{Mat4, Vec3};
 
 mod bounds;
 mod culling;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod darkness;
 mod rain_haze;
 mod weather_bounds;
 
@@ -40,10 +42,7 @@ pub struct Shadows {
     point_sizes: [u32; MAX_SHADOW_LIGHTS],
     sampler: wgpu::Sampler,
     views: Vec<wgpu::TextureView>,
-    faces: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
-    pipeline: wgpu::RenderPipeline,
-    weather_pipeline: wgpu::RenderPipeline,
-    clear_pipeline: wgpu::RenderPipeline,
+    paletted: Option<Paletted>,
     resolution: u32,
     sun: wgpu::TextureView,
     sun_resolution: u32,
@@ -69,11 +68,192 @@ pub struct Shadows {
     pub(super) skip_bounds: bool,
 }
 
+struct Paletted {
+    faces: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    pipeline: wgpu::RenderPipeline,
+    weather_pipeline: wgpu::RenderPipeline,
+    clear_pipeline: wgpu::RenderPipeline,
+}
+
+impl Paletted {
+    fn new(
+        device: &wgpu::Device,
+        vram: &wgpu::Texture,
+        materials: &wgpu::BindGroupLayout,
+        gl: bool,
+        uniform: wgpu::BindGroupLayoutEntry,
+    ) -> Self {
+        let face_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Shadow face"),
+            entries: &[
+                uniform,
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let faces = (0..FACES + 2)
+            .map(|_| {
+                let data = buffer(device, 112);
+                let binding = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("Shadow face and original texture"),
+                    layout: &face_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: data.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(
+                                &vram.create_view(&Default::default()),
+                            ),
+                        },
+                    ],
+                });
+                (data, binding)
+            })
+            .collect();
+        #[cfg(target_os = "android")]
+        crate::android::graphics_stage("Creating shadow shader");
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Paletted cutout shadows"),
+            source: wgpu::ShaderSource::Wgsl(
+                format!(
+                    "const MAX_MIPS: u32 = {}u;\n{}\n{}\n{}\n{}",
+                    super::materials::MAX_MIPS,
+                    include_str!("shadow.wgsl"),
+                    include_str!("palette.wgsl"),
+                    super::materials::shader(device).replace("@group(2)", "@group(1)"),
+                    include_str!("foliage.wgsl")
+                )
+                .into(),
+            ),
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Shadow face"),
+            bind_group_layouts: &[&face_layout, materials],
+            push_constant_ranges: &[],
+        });
+        let pipeline = |label, bias| {
+            #[cfg(target_os = "android")]
+            crate::android::graphics_stage(&format!("Compiling shadow pipeline: {label}"));
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vertex"),
+                    compilation_options: Default::default(),
+                    buffers: &super::geometry::LAYOUTS,
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: true,
+                    depth_compare: wgpu::CompareFunction::LessEqual,
+                    stencil: Default::default(),
+                    bias,
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(if gl { "readable_depth" } else { "fragment" }),
+                    compilation_options: Default::default(),
+                    targets: if gl {
+                        &[Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::R32Float,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::RED,
+                        })]
+                    } else {
+                        &[]
+                    },
+                }),
+                multiview: None,
+                cache: None,
+            })
+        };
+        let weather_pipeline = pipeline("Precipitation shelter", wgpu::DepthBiasState::default());
+        #[cfg(target_os = "android")]
+        crate::android::graphics_stage("Compiling shadow clear pipeline");
+        let clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Clear changed shadow region"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("clear_vertex"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: true,
+                depth_compare: wgpu::CompareFunction::Always,
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: gl.then_some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("clear_depth"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: wgpu::TextureFormat::R32Float,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::RED,
+                })],
+            }),
+            multiview: None,
+            cache: None,
+        });
+        let pipeline = pipeline(
+            "Point light shadow caster",
+            wgpu::DepthBiasState {
+                constant: 2,
+                slope_scale: 2.0,
+                clamp: 0.0,
+            },
+        );
+        Self {
+            faces,
+            pipeline,
+            weather_pipeline,
+            clear_pipeline,
+        }
+    }
+}
+
+struct Face {
+    index: usize,
+    matrix: Mat4,
+    options: [f32; 12],
+}
+
 impl Shadows {
     pub fn new(
         device: &wgpu::Device,
         vram: &wgpu::Texture,
         materials: &wgpu::BindGroupLayout,
+        gl: bool,
+    ) -> Self {
+        Self::create(device, Some((vram, materials)), gl)
+    }
+
+    fn create(
+        device: &wgpu::Device,
+        materials: Option<(&wgpu::Texture, &wgpu::BindGroupLayout)>,
         gl: bool,
     ) -> Self {
         let uniform = wgpu::BindGroupLayoutEntry {
@@ -236,149 +416,8 @@ impl Shadows {
                 bounds: false,
             },
         );
-        let face_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Shadow face"),
-            entries: &[
-                uniform,
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Uint,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let faces = (0..FACES + 2)
-            .map(|_| {
-                let data = buffer(device, 112);
-                let binding = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Shadow face and original texture"),
-                    layout: &face_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: data.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(
-                                &vram.create_view(&Default::default()),
-                            ),
-                        },
-                    ],
-                });
-                (data, binding)
-            })
-            .collect();
-        #[cfg(target_os = "android")]
-        crate::android::graphics_stage("Creating shadow shader");
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Paletted cutout shadows"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!(
-                    "const MAX_MIPS: u32 = {}u;\n{}\n{}\n{}\n{}",
-                    super::materials::MAX_MIPS,
-                    include_str!("shadow.wgsl"),
-                    include_str!("palette.wgsl"),
-                    super::materials::shader(device).replace("@group(2)", "@group(1)"),
-                    include_str!("foliage.wgsl")
-                )
-                .into(),
-            ),
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Shadow face"),
-            bind_group_layouts: &[&face_layout, materials],
-            push_constant_ranges: &[],
-        });
-        let pipeline = |label, bias| {
-            #[cfg(target_os = "android")]
-            crate::android::graphics_stage(&format!("Compiling shadow pipeline: {label}"));
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vertex"),
-                    compilation_options: Default::default(),
-                    buffers: &super::geometry::LAYOUTS,
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: true,
-                    depth_compare: wgpu::CompareFunction::LessEqual,
-                    stencil: Default::default(),
-                    bias,
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(if gl { "readable_depth" } else { "fragment" }),
-                    compilation_options: Default::default(),
-                    targets: if gl {
-                        &[Some(wgpu::ColorTargetState {
-                            format: wgpu::TextureFormat::R32Float,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::RED,
-                        })]
-                    } else {
-                        &[]
-                    },
-                }),
-                multiview: None,
-                cache: None,
-            })
-        };
-        let weather_pipeline = pipeline("Precipitation shelter", wgpu::DepthBiasState::default());
-        #[cfg(target_os = "android")]
-        crate::android::graphics_stage("Compiling shadow clear pipeline");
-        let clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Clear changed shadow region"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("clear_vertex"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Always,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: gl.then_some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("clear_depth"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::R32Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::RED,
-                })],
-            }),
-            multiview: None,
-            cache: None,
-        });
-        let pipeline = pipeline(
-            "Point light shadow caster",
-            wgpu::DepthBiasState {
-                constant: 2,
-                slope_scale: 2.0,
-                clamp: 0.0,
-            },
-        );
+        let paletted =
+            materials.map(|(vram, layout)| Paletted::new(device, vram, layout, gl, uniform));
         Self {
             layout,
             bindings,
@@ -387,10 +426,7 @@ impl Shadows {
             point_sizes: [1; MAX_SHADOW_LIGHTS],
             sampler,
             views,
-            faces,
-            pipeline,
-            weather_pipeline,
-            clear_pipeline,
+            paletted,
             resolution: 1,
             sun,
             sun_resolution: 1,
@@ -505,6 +541,37 @@ impl Shadows {
                 self.invalidate();
             }
         }
+        let (faces, weather_inverse) =
+            self.prepare(queue, frame, camera, lights, geometry.meshes, None);
+        for Face {
+            index,
+            matrix,
+            options,
+        } in faces
+        {
+            self.draw_face(encoder, queue, index, matrix, options, geometry);
+            if index >= FACES && frame.weather_bounds {
+                let layer = index - FACES;
+                let inv = weather_inverse[layer].to_cols_array();
+                self.weather_bounds
+                    .draw(encoder, queue, layer, [inv[1], inv[5], inv[9], inv[13]]);
+            }
+        }
+        if self.bounds.enabled() {
+            self.bounds.draw(encoder, queue);
+        }
+    }
+
+    fn prepare(
+        &mut self,
+        queue: &wgpu::Queue,
+        frame: &super::sun::Frame,
+        camera: Mat4,
+        lights: &[Light],
+        meshes: &[&Mesh],
+        second_view: Option<Mat4>,
+    ) -> (Vec<Face>, [Mat4; 2]) {
+        let mut faces = Vec::new();
         let settings = &frame.settings;
         let count = if settings.enabled && settings.count > 0 {
             lights.len().min(MAX_SCENE_LIGHTS)
@@ -526,6 +593,7 @@ impl Shadows {
             .update(queue, &lights[..count], usize::from(settings.count));
         let mut data = vec![0.0f32; LIGHT_WORDS + FACES * 16];
         let receivers = super::culling::Volume::new(camera);
+        let second_view = second_view.map(super::culling::Volume::new);
         let eye = camera.inverse().project_point3(Vec3::ZERO);
         let mut flame_offsets = [Vec3::ZERO; MAX_SHADOW_LIGHTS];
         for i in 0..self.grid.order.len() {
@@ -557,15 +625,17 @@ impl Shadows {
                 let index = slot * 6 + face;
                 data[LIGHT_WORDS + index * 16..LIGHT_WORDS + (index + 1) * 16]
                     .copy_from_slice(&matrix.to_cols_array());
-                if !self.face_visible(&receivers, *matrix) {
+                if !self.face_visible(&receivers, *matrix)
+                    && !second_view
+                        .as_ref()
+                        .is_some_and(|view| self.face_visible(view, *matrix))
+                {
                     continue;
                 }
-                self.draw_face(
-                    encoder,
-                    queue,
+                faces.push(Face {
                     index,
-                    *matrix,
-                    [
+                    matrix: *matrix,
+                    options: [
                         u8::from(settings.lamps) as f32,
                         foliage_time,
                         frame.wind,
@@ -579,8 +649,7 @@ impl Shadows {
                         0.0,
                         0.0,
                     ],
-                    geometry,
-                );
+                });
             }
         }
         let sun_matrix = super::sun::matrix(&settings.directional, camera, frame.direction);
@@ -590,12 +659,10 @@ impl Shadows {
         let sun_shadows =
             settings.enabled && settings.shadows && settings.directional.intensity > 0;
         if sun_shadows {
-            self.draw_face(
-                encoder,
-                queue,
+            faces.push(Face {
                 index,
-                sun_matrix,
-                [
+                matrix: sun_matrix,
+                options: [
                     u8::from(settings.lamps) as f32,
                     frame.visual_time,
                     frame.wind,
@@ -609,8 +676,7 @@ impl Shadows {
                     0.0,
                     0.0,
                 ],
-                geometry,
-            );
+            });
         }
         data.extend([
             frame.ambient,
@@ -637,12 +703,8 @@ impl Shadows {
         data.extend(frame.direction.extend(frame.strength).to_array());
         data.extend(frame.color.to_array());
         data.push(u8::from(sun_shadows) as f32);
-        let weather_matrices = weather_matrices(
-            camera,
-            self.weather_resolution,
-            frame.precipitation,
-            geometry.meshes,
-        );
+        let weather_matrices =
+            weather_matrices(camera, self.weather_resolution, frame.precipitation, meshes);
         for matrix in weather_matrices {
             data.extend(matrix.to_cols_array());
         }
@@ -696,12 +758,10 @@ impl Shadows {
         }
         if self.weather_resolution > 1 {
             for (layer, matrix) in weather_matrices.into_iter().enumerate() {
-                self.draw_face(
-                    encoder,
-                    queue,
-                    FACES + layer,
+                faces.push(Face {
+                    index: FACES + layer,
                     matrix,
-                    [
+                    options: [
                         0.0,
                         frame.visual_time,
                         frame.wind,
@@ -715,23 +775,11 @@ impl Shadows {
                         0.0,
                         0.0,
                     ],
-                    geometry,
-                );
-                if frame.weather_bounds {
-                    let inv = weather_inverse[layer].to_cols_array();
-                    self.weather_bounds.draw(
-                        encoder,
-                        queue,
-                        layer,
-                        [inv[1], inv[5], inv[9], inv[13]],
-                    );
-                }
+                });
             }
         }
-        if self.bounds.enabled() {
-            self.bounds.draw(encoder, queue);
-        }
         queue.write_buffer(&self.data, 0, bytemuck::cast_slice(&data));
+        (faces, weather_inverse)
     }
 
     fn face_visible(&self, receivers: &super::culling::Volume, matrix: Mat4) -> bool {
@@ -879,7 +927,8 @@ impl Shadows {
         } else {
             &self.views[index]
         };
-        let (buffer, bindings) = &self.faces[index];
+        let paletted = self.paletted.as_ref().unwrap();
+        let (buffer, bindings) = &paletted.faces[index];
         let mut face = matrix.to_cols_array().to_vec();
         face.extend(options);
         queue.write_buffer(buffer, 0, bytemuck::cast_slice(&face));
@@ -923,13 +972,13 @@ impl Shadows {
             region.max[1] - region.min[1],
         );
         if region != Rect::full(size) {
-            pass.set_pipeline(&self.clear_pipeline);
+            pass.set_pipeline(&paletted.clear_pipeline);
             pass.draw(0..3, 0..1);
         }
         pass.set_pipeline(if index >= FACES {
-            &self.weather_pipeline
+            &paletted.weather_pipeline
         } else {
-            &self.pipeline
+            &paletted.pipeline
         });
         for (mesh, ranges) in draws {
             mesh.bind(&mut pass);

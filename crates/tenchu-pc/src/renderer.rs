@@ -17,6 +17,8 @@ mod pipelines;
 mod posing;
 pub(crate) mod post;
 mod shadows;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use shadows::darkness;
 mod sky;
 pub(crate) mod sun;
 pub mod timing;
@@ -943,6 +945,7 @@ impl Renderer {
             post.prepare(
                 &self.queue,
                 matrix,
+                None,
                 &self.graphics,
                 lights,
                 self.visual_time,

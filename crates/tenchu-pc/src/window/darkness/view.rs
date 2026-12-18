@@ -17,6 +17,7 @@ pub(super) struct Drawing {
     pub(super) samples: Vec<u32>,
     gl: bool,
     effects: Option<Effects>,
+    lights: Option<crate::renderer::darkness::Stage>,
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: tenchu_rfd::gpu::Renderer,
@@ -50,6 +51,7 @@ impl Drawing {
             samples,
             gl: adapter.get_info().backend == wgpu::Backend::Gl,
             effects: None,
+            lights: None,
             device,
             queue,
             renderer,
@@ -109,6 +111,7 @@ impl Drawing {
         };
         let options = tenchu_rfd::gpu::Options {
             collision,
+            stencil_shadows: g.blob_shadows,
             camera,
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),
@@ -134,6 +137,44 @@ impl Drawing {
             },
         };
         self.renderer.configure(&self.device, resolution, options);
+        use crate::renderer::darkness::{Scene, Stage};
+        let view = matches!(game.state().mode, 3 | 5)
+            .then(|| game.frame().primary_view())
+            .flatten();
+        let lights: Vec<_> = if g.lighting.enabled && view.is_some() {
+            lighting::active(game, debug, &g.lighting)
+                .into_iter()
+                .map(|s| s.light)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let frame = Scene {
+            graphics: g,
+            lights: &lights,
+            second: view
+                .filter(|v| v.viewport[2] == 320)
+                .and_then(|_| game.frame().world_view(320))
+                .map(|v| v.matrix()),
+            tick: game.state().total,
+        };
+        if let Some(view) = view
+            && g.lighting.enabled
+        {
+            let stage = self
+                .lights
+                .get_or_insert_with(|| Stage::new(&self.device, self.gl));
+            stage.apply(
+                &self.device,
+                &self.queue,
+                &mut self.renderer,
+                camera.unwrap_or_else(|| view.matrix()),
+                &frame,
+            );
+        } else {
+            self.renderer.clear_lighting();
+            self.lights = None;
+        }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if let Some(scene) =
             self.renderer
@@ -145,7 +186,7 @@ impl Drawing {
                 &self.queue,
                 &mut encoder,
                 scene,
-                g,
+                &frame,
                 self.gl,
             );
         } else if !g.post.enabled {
@@ -249,6 +290,7 @@ impl View {
     pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
         let start = Instant::now();
         if std::mem::take(&mut session.reset_drawing) {
+            self.gpu.lights = None;
             self.gpu.renderer = tenchu_rfd::gpu::Renderer::new(
                 &self.gpu.device,
                 &self.gpu.queue,
@@ -405,7 +447,8 @@ mod tests {
                 return Ok(());
             }
             let mut draw = |name: &str, settings: &Settings, debug: &Debug| -> Result<Vec<u8>> {
-                gpu.draw(game, &image, size, settings, debug, None)?;
+                let camera = debug.camera.and_then(|c| inspection::projection(game, c));
+                gpu.draw(game, &image, size, settings, debug, camera)?;
                 if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
                     let file = PathBuf::from(dir).join(format!("rfd-ayame-{name}.png"));
                     crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
@@ -415,6 +458,35 @@ mod tests {
             let mut settings = Settings::default();
             let mut debug = Debug::default();
             let baseline = draw("pc-original", &settings, &debug)?;
+            let mut preview = settings.clone();
+            preview.shadow_preview();
+            debug.change_tool(game, crate::settings::menu::Item::PlayerLight, 1)?;
+            let cast = draw("pc-preview", &preview, &debug)?;
+            preview.graphics.lighting.shadows = false;
+            let lit = draw("pc-no-shadow", &preview, &debug)?;
+            assert!(cast != lit);
+            debug.light = None;
+            assert!(lit != draw("pc-ambient", &preview, &debug)?);
+            preview.graphics.lighting.directional.intensity = 175;
+            preview.graphics.lighting.directional.resolution = 512;
+            let sky = draw("pc-sky", &preview, &debug)?;
+            preview.graphics.lighting.shadows = true;
+            assert!(sky != draw("pc-sky-shadow", &preview, &debug)?);
+            assert!(draw("pc-after-light", &settings, &debug)? == baseline);
+            assert_eq!(game.state().total, 2880);
+            let mut fire = settings.clone();
+            fire.graphics.lighting.enabled = true;
+            fire.graphics.lighting.shadows = false;
+            fire.graphics.post.enabled = true;
+            let mut inspect = Debug::default();
+            lighting::focus(game, &mut inspect, &fire.graphics.lighting)?;
+            let steady = draw("pc-flame", &fire, &inspect)?;
+            fire.graphics.lighting.heat_shimmer = 100;
+            assert!(steady != draw("pc-shimmer", &fire, &inspect)?);
+            fire.graphics.lighting.heat_shimmer = 0;
+            assert!(steady == draw("pc-cool", &fire, &inspect)?);
+            fire.graphics.lighting.fires = false;
+            assert!(steady != draw("pc-flame-off", &fire, &inspect)?);
             debug.photo_mode = true;
             let photo = draw("pc-photo", &settings, &debug)?;
             debug.photo_mode = false;
@@ -454,6 +526,51 @@ mod tests {
             Ok(())
         })?;
         assert!(captured);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn shared_lights_in_both_views() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::split_screen(&mut game, true)?;
+        let mut gpu = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .ok_or("No graphics adapter")?;
+            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })?;
+        let size = [640, 480];
+        let image = gpu.texture(size);
+        let mut settings = Settings::default();
+        settings.shadow_preview();
+        let mut debug = Debug::default();
+        let mut draw = |name: &str, debug: &Debug| -> Result<Vec<u8>> {
+            gpu.draw(&game, &image, size, &settings, debug, None)?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-coop-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let original = draw("ambient", &debug)?;
+        for (i, p) in game.state().players.iter().enumerate() {
+            debug.light = Some(glam::Vec3::from(p.position) + glam::Vec3::new(200., -400., 200.));
+            let lit = draw(&format!("player-{i}"), &debug)?;
+            let changed = original
+                .chunks_exact(640 * 4)
+                .zip(lit.chunks_exact(640 * 4))
+                .any(|(a, b)| {
+                    let side = i * 320 * 4..(i + 1) * 320 * 4;
+                    a[side.clone()] != b[side]
+                });
+            assert!(changed, "player {i} light missing");
+        }
         Ok(())
     }
 }

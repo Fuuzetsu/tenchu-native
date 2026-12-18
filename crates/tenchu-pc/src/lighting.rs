@@ -12,7 +12,7 @@ pub const MAX_LIGHTS: usize = 16;
 pub const MAX_SCENE_LIGHTS: usize = 256;
 pub const MAX_SHADOW_LIGHTS: usize = 8;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Light {
     pub flame: bool,
     /// Burning bodies emit around their surface; nearby scenery still casts shadows.

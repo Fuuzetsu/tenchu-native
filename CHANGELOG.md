@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Lighting** now supports movable lights, lamp and flame
+  lighting, model and weapon shadows, source markers, flame motion and
+  heat shimmer. **Preview model shadows** puts a light over player one.
+  The sky controls add directional lighting and shadows. Modern High
+  and Ultra use the new lighting. Original keeps the Xbox lighting.
+  The game still chooses which rooms and geometry to draw, so a caster
+  outside both views can be missing. Guard detection stays unchanged.
+
 - RFD's **F1 → Overlays → Enemy sight bounds** shows the wider field
   at close range and full circles when guards bypass angle checks.
   Select a guard to see its last sight line. **Inspect actor** shows

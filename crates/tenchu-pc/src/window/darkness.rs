@@ -26,6 +26,7 @@ use winit::{
 
 mod inspection;
 mod launcher;
+mod lighting;
 mod menu;
 mod practice;
 mod view;

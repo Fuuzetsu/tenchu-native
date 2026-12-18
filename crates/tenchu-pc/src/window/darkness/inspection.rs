@@ -22,6 +22,9 @@ fn yaw(heading: f32) -> i16 {
 }
 
 impl Scene for Game {
+    fn millimetres_per_unit(&self) -> f32 {
+        crate::renderer::darkness::UNITS
+    }
     fn camera(&self) -> Option<Camera> {
         if !matches!(self.state().mode, 3 | 5) {
             return None;
@@ -137,15 +140,17 @@ pub(super) fn change(
 ) -> Result<bool> {
     use Item::*;
     match item {
-        Actor | Target(_) | SnapFloor | InspectActor | FreeCamera | FlightSpeed | Fov
-        | FollowActor | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
-        | SightStance | Patrols | Events | Trail => {
+        DebugLight | LightAxis(_) | FollowLight | Actor | Target(_) | SnapFloor | InspectActor
+        | FreeCamera | FlightSpeed | Fov | FollowActor | Hitboxes | Collision | CollisionOnly
+        | Xray | Labels | Sight | SightStance | Patrols | Events | Trail => {
             return match delta {
                 Some(step) => debug.change_tool(game, item, step),
                 None => debug.reset_tool(game, item),
             };
         }
-        PlayerPosition | CameraPosition | SaveCamera | RestoreCamera if delta.is_some() => {
+        PlaceLight | PlayerLight | PlayerPosition | CameraPosition | SaveCamera | RestoreCamera
+            if delta.is_some() =>
+        {
             return debug.change_tool(game, item, 1);
         }
         _ => {}

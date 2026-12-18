@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness optional F1 lighting (2026-12-18)
+
+The GPU adapter reuses this project's Gaisen and T2 light grid, source
+selection, shadow maps, filtering, heat and surface lighting. It converts
+Xbox stage positions to the renderer's millimetres and reconstructs the
+same points from projected X, Y and W of the skinned and stage draws.
+The depth pass reuses RFD texture alpha tests. f01592ee
+`src/lighting/nearest.cpp` supplies the point-light eligibility and search
+radius, `src/stage/area_lights.cpp` the flame flags and `src/model/frame.cpp`
+the original stencil shading sequence. Only the optional lighting uses the
+new surface response. Actual visibility and model colors use the source
+light bank. The existing lighting demos cover the shared controls on PS1
+stages. RFD uses its own F1 shadow preview and inspection camera.
+
 ## Return from Darkness room lights and flame placement (2026-12-18)
 
 `tenchu-assets/src/darkness/lighting/rooms.rs` reads pointers, group

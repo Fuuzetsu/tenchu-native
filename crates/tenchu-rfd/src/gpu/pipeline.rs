@@ -9,7 +9,7 @@ fn stream(stride: u64, attributes: &'static [wgpu::VertexAttribute]) -> Layout<'
     }
 }
 
-fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
+pub(super) fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
     use wgpu::vertex_attr_array as attrs;
     const XYZ: &[wgpu::VertexAttribute] = &attrs![0=>Float32x3,1=>Unorm8x4,2=>Float32x2];
     const XYZW: &[wgpu::VertexAttribute] = &attrs![0=>Float32x4,1=>Unorm8x4,2=>Float32x2];
@@ -47,7 +47,8 @@ fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub(super) struct Key {
-    shader: u32,
+    pub(super) shader: u32,
+    pub(super) lit: bool,
     samples: u32,
     topology: wgpu::PrimitiveTopology,
     cull: Option<wgpu::Face>,
@@ -79,7 +80,7 @@ fn factor(value: u32) -> Result<wgpu::BlendFactor> {
 }
 
 impl Key {
-    pub(super) fn from_draw(draw: &Draw, samples: u32) -> Result<Self> {
+    pub(super) fn from_draw(draw: &Draw, samples: u32, lighting: bool) -> Result<Self> {
         let state = &draw.device.render;
         let blend = if state[59] != 0 {
             Some(wgpu::BlendComponent {
@@ -108,7 +109,15 @@ impl Key {
             2 | 4 => wgpu::PrimitiveTopology::LineList,
             _ => wgpu::PrimitiveTopology::TriangleList,
         };
+        let write = state[143] != 0 && state[64] != 0;
+        let lit = lighting
+            && write
+            && draw.device.target == 0
+            && draw.device.transforms[1][2][3] == 1.
+            && topology == wgpu::PrimitiveTopology::TriangleList
+            && !matches!(draw.device.shader, 0x44 | 0x144 | 0x1002);
         Ok(Self {
+            lit,
             shader: draw.device.shader,
             samples,
             topology,
@@ -122,7 +131,7 @@ impl Key {
             } else {
                 Compare::Always
             },
-            write: state[143] != 0 && state[64] != 0,
+            write,
             color: state[67] != 0,
             blend,
             stencil,

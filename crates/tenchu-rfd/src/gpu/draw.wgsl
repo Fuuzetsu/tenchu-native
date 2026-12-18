@@ -1,6 +1,7 @@
 struct Draw {
     c: array<vec4f, 256>,
     projection: mat4x4f,
+    world_from_clip: mat4x4f,
     transform: mat4x4f,
     viewport: vec4f,
     texel: vec4f,
@@ -22,6 +23,7 @@ struct Fragment {
     @location(2) uv: vec2f,
     @location(3) uv1: vec2f,
     @location(4) fog: f32,
+    @location(5) world: vec3f,
 }
 
 fn lit(v: vec4f) -> vec4f {
@@ -31,7 +33,8 @@ fn lit(v: vec4f) -> vec4f {
 
 fn vertex(p: vec4f, diffuse: vec4f, specular: vec4f, uv: vec2f, uv1: vec2f) -> Fragment {
     var out: Fragment;
-    out.position = p;
+    out.world = (draw.world_from_clip * vec4f(p.xy, p.w, 1.0)).xyz;
+    out.position = project(p, out.world);
     out.diffuse = saturate(diffuse);
     out.specular = saturate(specular);
     out.uv = uv * draw.texel.xy;
@@ -140,6 +143,7 @@ fn closeup(uv: vec2f, footprint: vec2f, size: vec2f) -> vec4f {
     let one = vec4f(color.rgb, alpha);
     var rgb = combine(draw.stage.z, t1, one).rgb;
     let a = combine(draw.stage.w, t1, one).a;
+    rgb *= light_surface(f.world);
     if round(a * 255.0) < f32(draw.options.x) { discard; }
     if draw.options.y != 0u && !unlit { rgb += f.specular.rgb; }
     return vec4f(mix(saturate(rgb * draw.fog.w), draw.fog_color.rgb, f.fog), a);

@@ -81,6 +81,29 @@ impl Session {
                 self.debug.target[axis] = value;
                 return;
             }
+            Edit::Change(Item::ShadowPreview, _) => {
+                if !self.game.state().playing() {
+                    return self.notice("Start a mission to preview shadows.".into());
+                }
+                if let Err(e) = self.debug.change_tool(&self.game, Item::PlayerLight, 1) {
+                    return self.notice(e);
+                }
+                self.settings.shadow_preview();
+                self.notice("Close F1 to see the shadow as you move.".into());
+            }
+            Edit::Change(Item::FocusLight, _) => {
+                match lighting::focus(
+                    &self.game,
+                    &mut self.debug,
+                    &self.settings.graphics.lighting,
+                ) {
+                    Ok(name) => {
+                        self.settings.graphics.lighting.markers = true;
+                        self.notice(format!("Focused on {name}"));
+                    }
+                    Err(e) => return self.notice(e),
+                }
+            }
             Edit::Change(Item::RecenterOrbit, _) => {
                 if let Some(actor) = self.debug.followed_inspection(&self.game) {
                     self.inspection.orbit.recenter(actor);
@@ -271,7 +294,12 @@ impl Session {
                     settings: &self.settings,
                     debug: &self.debug,
                     paused: self.paused,
-                    lights: 0,
+                    lights: lighting::active(
+                        &self.game,
+                        &self.debug,
+                        &self.settings.graphics.lighting,
+                    )
+                    .len(),
                     samples: &self.samples,
                 },
                 Some(&self.presets.library),

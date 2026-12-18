@@ -11,6 +11,34 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::LightAxis(0) => "Arrows move the light 50 stage units at a time.",
+                Item::LightRadius => {
+                    "Each step is 100 Xbox stage units for the movable light. Lamps scale with the setting. Flame and effect ranges come from the game."
+                }
+                Item::BlobShadows => {
+                    "Show the Xbox game's original stencil shadows. This setting is independent of dynamic lighting."
+                }
+                Item::Shadows => {
+                    "Cast shadows from the stage, characters and weapons submitted by the game. Scenery outside both cameras can be missing."
+                }
+                Item::LampLights => {
+                    "Add light from the room's active point lights. Guard detection and the game's own model lighting stay unchanged."
+                }
+                Item::FireLights => {
+                    "Include flames, candles and transient effects from the Xbox light list."
+                }
+                Item::LightMarkers => {
+                    "Label active sources and shadow candidates. With dynamic lighting off, show the loaded sources for inspection."
+                }
+                Item::FocusLight => {
+                    "Move the first camera next to the nearest room light in view and show source labels. If none are in view, use the nearest loaded light. The game still culls scenery from its own camera."
+                }
+                Item::ShadowPreview => {
+                    "Place a movable light above player one and turn down ambient brightness. Turns off the original stencil shadows."
+                }
+                Item::FlameMotion => {
+                    "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
+                }
                 Item::GameplayPreset => {
                     "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets return simulation speed to normal and turn off armour protection. Equipment and graphics stay unchanged."
                 }
@@ -216,23 +244,132 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
-                Volume | Vsync | Fullscreen | Fps | Performance | Focus | MenuPause
-                | MenuButtons | Retro | Preset | Vibration | VibrationIntensity | Speed
-                | CutsceneSpeed | PhotoMode | Pause | Step | Screenshot | Fog | FogDistance
-                | Exposure | Textures | Shading | Filtering | Magnification | Antialiasing
-                | Hud | HideCinematicBars | FogTint | Haze | Post | Filmic | Bloom
-                | BloomThreshold | Occlusion | OcclusionRadius | Contrast | Saturation
-                | Temperature | Gamma | Vignette | Sharpen | GodMode | Stealth | Armor
-                | SightDistance | KeepEnemiesActive | RememberExperiment | RememberItems
-                | ReduceItemCounts | GiveItems | ClearItems | Inventory(_) | Actor
-                | InspectActor | KillActor | ActorPosition | MoveActor | SpawnActor
-                | RemoveActor | PickActorPosition | ClickKill | ClickTeleport | PickTeleport
-                | Teleport | PlayerPosition | SnapFloor | Target(0..=2) | FreeCamera
-                | FlightSpeed | Fov | FocusActor | FocusPlayer | FollowActor | Overhead
-                | SaveCamera | RestoreCamera | FollowDistance | RecenterOrbit
-                | MouseSensitivity | StickSensitivity | StickDeadzone | InvertCameraY
-                | CameraPosition | Hitboxes | Collision | CollisionOnly | Xray | Labels | Sight
-                | SightStance | Patrols | Events | Trail | GameplayPreset | ResetTweaks => None,
+                Volume
+                | Vsync
+                | Fullscreen
+                | Fps
+                | Performance
+                | Focus
+                | MenuPause
+                | MenuButtons
+                | Retro
+                | Preset
+                | Vibration
+                | VibrationIntensity
+                | Speed
+                | CutsceneSpeed
+                | PhotoMode
+                | Pause
+                | Step
+                | Screenshot
+                | Fog
+                | FogDistance
+                | Exposure
+                | Textures
+                | Shading
+                | Filtering
+                | Magnification
+                | Antialiasing
+                | Hud
+                | HideCinematicBars
+                | FogTint
+                | Haze
+                | Post
+                | Filmic
+                | Bloom
+                | BloomThreshold
+                | Occlusion
+                | OcclusionRadius
+                | Contrast
+                | Saturation
+                | Temperature
+                | Gamma
+                | Vignette
+                | Sharpen
+                | GodMode
+                | Stealth
+                | Armor
+                | SightDistance
+                | KeepEnemiesActive
+                | RememberExperiment
+                | RememberItems
+                | ReduceItemCounts
+                | GiveItems
+                | ClearItems
+                | Inventory(_)
+                | Actor
+                | InspectActor
+                | KillActor
+                | ActorPosition
+                | MoveActor
+                | SpawnActor
+                | RemoveActor
+                | PickActorPosition
+                | ClickKill
+                | ClickTeleport
+                | PickTeleport
+                | Teleport
+                | PlayerPosition
+                | SnapFloor
+                | Target(0..=2)
+                | FreeCamera
+                | FlightSpeed
+                | Fov
+                | FocusActor
+                | FocusPlayer
+                | FollowActor
+                | Overhead
+                | SaveCamera
+                | RestoreCamera
+                | FollowDistance
+                | RecenterOrbit
+                | MouseSensitivity
+                | StickSensitivity
+                | StickDeadzone
+                | InvertCameraY
+                | CameraPosition
+                | Hitboxes
+                | Collision
+                | CollisionOnly
+                | Xray
+                | Labels
+                | Sight
+                | SightStance
+                | Patrols
+                | Events
+                | Trail
+                | GameplayPreset
+                | ResetTweaks
+                | Lighting
+                | Shadows
+                | FireLights
+                | LampLights
+                | LightCount
+                | LightRadius
+                | LightIntensity
+                | LightAmbient
+                | ShadowCount
+                | ShadowPreview
+                | LightResolution
+                | ShadowSoftness
+                | LightSourceSize
+                | FlameMotion
+                | HeatShimmer
+                | BlobShadows
+                | PlaceLight
+                | PlayerLight
+                | LightAxis(0..=2)
+                | FollowLight
+                | DebugLight
+                | FocusLight
+                | LightMarkers
+                | SkyTint
+                | DirectionalIntensity
+                | DirectionalColor
+                | DirectionalAzimuth
+                | DirectionalElevation
+                | DirectionalResolution
+                | DirectionalRadius => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

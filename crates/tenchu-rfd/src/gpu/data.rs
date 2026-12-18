@@ -13,6 +13,7 @@ pub(super) fn color(value: u32) -> [f32; 4] {
 pub(super) struct Uniforms {
     constants: [[f32; 4]; 256],
     projection: [[f32; 4]; 4],
+    world_from_clip: [[f32; 4]; 4],
     transform: [[f32; 4]; 4],
     viewport: [f32; 4],
     texel: [f32; 4],
@@ -23,7 +24,12 @@ pub(super) struct Uniforms {
 }
 
 impl Uniforms {
-    pub fn new(state: &crate::Device, texel: [f32; 4], options: Options) -> Self {
+    pub fn new(
+        state: &crate::Device,
+        texel: [f32; 4],
+        options: Options,
+        units: Option<f32>,
+    ) -> Self {
         let r = &state.render;
         let [s, t, _, _] = &state.stage;
         let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
@@ -76,8 +82,23 @@ impl Uniforms {
                 constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
             }
         }
+        // In a centered perspective W is view Z. Reconstruct positions from
+        // XYW before perspective division so the depth range loses no precision.
+        let world_from_clip = units.map_or(Mat4::ZERO, |units| {
+            let view = if state.viewport[0] == 0 {
+                options.camera
+            } else {
+                None
+            }
+            .unwrap_or_else(|| matrix(1) * matrix(0));
+            let rows = view.transpose();
+            let clip =
+                Mat4::from_cols(rows.x_axis, rows.y_axis, rows.w_axis, glam::Vec4::W).transpose();
+            Mat4::from_scale(glam::Vec3::new(units, -units, units)) * clip.inverse()
+        });
         Self {
             constants,
+            world_from_clip: world_from_clip.to_cols_array_2d(),
             projection: projection.to_cols_array_2d(),
             transform: if s[21] != 0 {
                 state.transforms[2]
@@ -102,6 +123,27 @@ pub(super) struct Record {
     pub uniform: u32,
     pub viewport: [u32; 4],
     pub depth: [f32; 2],
+}
+
+impl Record {
+    pub(super) fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        buffers: &Buffers,
+        images: &HashMap<u32, Image>,
+    ) {
+        pass.set_bind_group(0, &buffers.bindings, &[self.uniform]);
+        for (i, (id, sampler)) in self.bindings.iter().enumerate() {
+            pass.set_bind_group(1 + i as u32, &images[id].bindings[sampler], &[]);
+        }
+        for (i, range) in self.streams.iter().enumerate() {
+            if !range.is_empty() {
+                pass.set_vertex_buffer(i as u32, buffers.vertices.slice(range.clone()));
+            }
+        }
+        pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(self.indices.clone(), 0, 0..1);
+    }
 }
 
 #[derive(Default)]

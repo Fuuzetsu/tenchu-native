@@ -1,4 +1,5 @@
 use super::{FORMAT, Graphics, Post, attachment, target};
+use crate::renderer::darkness::Scene as Frame;
 use tenchu_rfd::gpu::Scene;
 
 pub(crate) struct Effects {
@@ -78,13 +79,15 @@ impl Effects {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         scene: Scene<'_>,
-        graphics: &Graphics,
+        frame: &Frame<'_>,
         gl: bool,
     ) {
+        let graphics = frame.graphics;
         if slot.as_ref().is_none_or(|s| {
             s.size != scene.size
                 || s.samples != scene.samples
                 || s.occlusion != (graphics.post.occlusion > 0)
+                || s.post.heat.is_some() != super::heat_enabled(graphics)
         }) {
             *slot = Some(Self::new(device, &scene, graphics, gl));
         }
@@ -116,9 +119,14 @@ impl Effects {
             pass.set_bind_group(0, &input, &[]);
             pass.draw(0..3, 0..1);
         }
-        // The shared occlusion radius uses 1,000 units/metre, RFD uses 100.
-        let camera = scene.camera * glam::Mat4::from_scale(glam::Vec3::splat(0.1));
-        effects.post.prepare(queue, camera, graphics, &[], 0.);
+        effects.post.prepare(
+            queue,
+            Frame::projection(scene.camera),
+            frame.second.map(Frame::projection),
+            graphics,
+            frame.lights,
+            frame.time(),
+        );
         effects
             .post
             .draw(encoder, scene.target, graphics.post.bloom > 0);

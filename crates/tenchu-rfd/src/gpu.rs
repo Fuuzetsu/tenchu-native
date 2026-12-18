@@ -1,6 +1,8 @@
 //! Direct3D 8 draw queue presentation. No gameplay callbacks or clock.
 mod data;
 mod display;
+mod lighting;
+pub use lighting::{Lighting, ShadowFace};
 mod mips;
 mod options;
 mod pipeline;
@@ -49,7 +51,7 @@ impl crate::Frame {
         self.world_view(0)
     }
 
-    fn world_view(&self, left: u32) -> Option<View> {
+    pub fn world_view(&self, left: u32) -> Option<View> {
         self.commands.iter().find_map(|cmd| {
             let Command::Draw(d) = cmd else { return None };
             let state = &d.device;
@@ -106,6 +108,8 @@ pub struct Renderer {
     filtered: Option<Image>,
     options: Options,
     shadows: Shadows,
+    programs: Option<lighting::Programs>,
+    lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
 }
 
@@ -135,17 +139,7 @@ impl Renderer {
             bind_group_layouts: &[&uniforms, &textures, &textures],
             push_constant_ranges: &[],
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("RFD"),
-            source: wgpu::ShaderSource::Wgsl(
-                concat!(
-                    include_str!("gpu/draw.wgsl"),
-                    "\n",
-                    include_str!(concat!(env!("TENCHU_RFD_KIT"), "/shaders.wgsl"))
-                )
-                .into(),
-            ),
-        });
+        let shader = lighting::shader(device, lighting::ORIGINAL);
         let display = Display::new(device, format, &textures);
         let white = Image::create(device, [1, 1], false, [1.; 2]);
         white.upload(queue, &[255; 4]);
@@ -161,6 +155,8 @@ impl Renderer {
             filtered: None,
             options: Options::default(),
             shadows: Shadows::default(),
+            programs: None,
+            lighting: None,
             surfaces: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
@@ -245,9 +241,15 @@ impl Renderer {
             } else {
                 1
             };
-            let key = Key::from_draw(draw, samples)?;
+            let key = Key::from_draw(draw, samples, self.lighting.is_some())?;
             if let Entry::Vacant(slot) = self.pipelines.entry(key) {
-                slot.insert(key.create(device, &self.layout, &self.shader)?);
+                let (layout, shader) = if key.lit {
+                    let programs = self.programs.as_ref().unwrap();
+                    (&programs.layout, &programs.receiver)
+                } else {
+                    (&self.layout, &self.shader)
+                };
+                slot.insert(key.create(device, layout, shader)?);
             }
             let state = &draw.device;
             let world = !matches!(state.shader, 0x44 | 0x144);
@@ -295,7 +297,12 @@ impl Renderer {
                 draw,
                 key,
                 bindings,
-                &Uniforms::new(state, scale, options),
+                &Uniforms::new(
+                    state,
+                    scale,
+                    options,
+                    self.lighting.as_ref().filter(|_| key.lit).map(|l| l.units),
+                ),
                 alignment,
             );
         }
@@ -361,7 +368,7 @@ impl Renderer {
             // Switching MSAA on a paused tick can leave the previous
             // stencil incompatible. The fresh target has no shadow.
             // Repainting it must not read this tick's own volumes.
-            let skip_shade = shade && depth.is_none();
+            let skip_shade = shade && (!self.options.stencil_shadows || depth.is_none());
             let depth = depth
                 .or(target.depth.as_ref())
                 .ok_or("RFD missing depth surface")?;
@@ -395,14 +402,8 @@ impl Renderer {
                 }
                 let buffers = self.buffers.as_ref().unwrap();
                 pass.set_pipeline(&self.pipelines[&record.pipeline]);
-                pass.set_bind_group(0, &buffers.bindings, &[record.uniform]);
-                for (i, (id, sampler)) in record.bindings.iter().enumerate() {
-                    pass.set_bind_group(1 + i as u32, &self.images[id].bindings[sampler], &[]);
-                }
-                for (i, range) in record.streams.iter().enumerate() {
-                    if !range.is_empty() {
-                        pass.set_vertex_buffer(i as u32, buffers.vertices.slice(range.clone()));
-                    }
+                if record.pipeline.lit {
+                    pass.set_bind_group(3, &self.lighting.as_ref().unwrap().bindings, &[]);
                 }
                 let [x, y, w, h] = record.viewport.map(|v| v as f32);
                 let sx = self.size[0] as f32 / 640.;
@@ -415,8 +416,7 @@ impl Renderer {
                     record.depth[0],
                     record.depth[1],
                 );
-                pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint16);
-                pass.draw_indexed(record.indices.clone(), 0, 0..1);
+                record.draw(&mut pass, buffers, &self.images);
             }
         }
         Ok(())
@@ -461,6 +461,7 @@ impl Renderer {
         let index = (game.state().total, end);
         if self.drawn != Some(index) {
             self.prepare(device, queue, game, end)?;
+            self.cast_shadows(device, queue, encoder)?;
             if self.shadows.tick != Some(game.state().total)
                 && game
                     .frame()

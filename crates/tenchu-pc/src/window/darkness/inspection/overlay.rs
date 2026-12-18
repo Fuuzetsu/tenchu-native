@@ -159,7 +159,10 @@ fn report(sight: tenchu_rfd::Sighting) -> String {
 impl Session {
     pub(in crate::window::darkness) fn inspection_overlay(&self, ctx: &egui::Context) {
         let d = &self.debug;
-        if !(d.inspect_actor
+        let settings = self.settings.rendering();
+        let light = &settings.graphics.lighting;
+        if !(light.markers
+            || d.inspect_actor
             || d.labels
             || d.hitboxes
             || d.sight
@@ -187,6 +190,42 @@ impl Session {
             rect,
             matrix: self.camera_matrix().unwrap_or_else(|| view.matrix()),
         };
+        if light.markers {
+            let lights = super::super::lighting::markers(&self.game, d, light);
+            for (i, source) in lights.iter().enumerate() {
+                let Some(pos) =
+                    overlay.point(source.light.position / crate::renderer::darkness::UNITS)
+                else {
+                    continue;
+                };
+                let shadow = light.enabled && light.shadows && i < usize::from(light.shadow_count);
+                let color = if shadow {
+                    Color32::GOLD
+                } else {
+                    Color32::LIGHT_YELLOW
+                };
+                let p = pos + vec2(0., -7.);
+                let name = if shadow {
+                    format!("{} · shadow", source.name)
+                } else {
+                    source.name.clone()
+                };
+                let font = FontId::monospace(12.);
+                overlay
+                    .painter
+                    .circle(pos, 4., color, Stroke::new(1.0f32, Color32::BLACK));
+                overlay.painter.text(
+                    p + vec2(1., 1.),
+                    Align2::CENTER_BOTTOM,
+                    &name,
+                    font.clone(),
+                    Color32::BLACK,
+                );
+                overlay
+                    .painter
+                    .text(p, Align2::CENTER_BOTTOM, name, font, color);
+            }
+        }
         if d.events {
             overlay.events(&self.game);
         }

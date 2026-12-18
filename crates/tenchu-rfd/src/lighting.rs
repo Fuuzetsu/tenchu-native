@@ -66,6 +66,38 @@ pub(crate) fn select(stage: i32, alternate: bool, ambient: u32) -> Option<(u16, 
     }
 }
 
+/// A point light in stage coordinates after the current tick's tasks.
+#[derive(Clone, Copy, Debug)]
+pub struct PointLight {
+    pub slot: usize,
+    pub position: Vec3,
+    pub color: [f32; 3],
+    pub radius: f32,
+    pub flame: bool,
+    pub transient: bool,
+}
+
+impl<S> crate::Game<S> {
+    pub fn lights(&self) -> impl Iterator<Item = PointLight> + '_ {
+        let bank = &self.host.lights;
+        (0..32)
+            .chain(bank::DYNAMIC..bank::DYNAMIC + bank.dynamic)
+            .filter_map(|slot| {
+                let light = bank.get(slot);
+                if light.enabled == 0 || light.kind != 0 || light.radius <= 0. {
+                    return None;
+                }
+                Some(PointLight {
+                    slot,
+                    position: Vec3::from_slice(&light.position),
+                    color: [light.color[0], light.color[1], light.color[2]],
+                    radius: light.radius,
+                    flame: light.flags & 0xcc00 != 0,
+                    transient: slot >= bank::DYNAMIC,
+                })
+            })
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -100,7 +100,8 @@ struct Session {
 
 impl Session {
     fn new(path: PathBuf, disc: Disc, quick: bool, title: bool) -> Result<Self> {
-        let save_path = UserFile::DarknessProgress.path()?;
+        let save_path =
+            crate::campaign_saves::Catalog::active_path(UserFile::DarknessProgress.path()?)?;
         let mut game = Game::open(disc, load(&save_path)?, Box::<tenchu_rfd::Xmv>::default())?;
         if quick || title {
             game.advance_to_title()?;
@@ -153,19 +154,46 @@ impl Session {
     }
 
     fn restart(&mut self, selection: Option<tenchu_rfd::campaign::Mission>) -> Result<()> {
-        let disc = crate::source::open_disc(&self.path)?;
         let save = load(&self.save_path)?;
         let save = if selection.is_some() {
             save.filter(|bytes| tenchu_rfd::valid_save(bytes))
         } else {
             save
         };
-        let mut game = Game::open(disc, save, Box::<tenchu_rfd::Xmv>::default())?;
-        game.advance_to_title()?;
+        let mut game = self.title_game(save)?;
         if let Some(mission) = selection {
             game.start_mission(mission)?;
         }
-        self.quick.practicing = selection.is_some();
+        self.replace_game(game, selection.is_some());
+        Ok(())
+    }
+
+    fn title_game(&self, save: Option<Vec<u8>>) -> Result<Game> {
+        let disc = crate::source::open_disc(&self.path)?;
+        let mut game = Game::open(disc, save, Box::<tenchu_rfd::Xmv>::default())?;
+        game.advance_to_title()?;
+        Ok(game)
+    }
+
+    fn select_campaign(&mut self, id: u64) -> Result<()> {
+        let path = self.panel.campaigns.path(id)?;
+        let save = load(&path)?;
+        if save
+            .as_deref()
+            .is_some_and(|bytes| !tenchu_rfd::valid_save(bytes))
+        {
+            return Err("Invalid Return from Darkness save".into());
+        }
+        let game = self.title_game(save)?;
+        self.panel.campaigns.activate(id)?;
+        self.save_path = path;
+        self.panel.open = false;
+        self.replace_game(game, false);
+        Ok(())
+    }
+
+    fn replace_game(&mut self, mut game: Game, practice: bool) {
+        self.quick.practicing = practice;
         self.practice
             .reset(&mut game, &self.settings, &mut self.debug);
         self.debug.return_camera();
@@ -173,9 +201,9 @@ impl Session {
         self.game = game;
         self.reset_drawing = true;
         self.paused = false;
+        self.step = false;
         self.launcher = false;
         self.reset_input();
-        Ok(())
     }
 
     fn notice(&mut self, message: String) {
@@ -203,6 +231,7 @@ impl Session {
     }
 
     fn toggle(&mut self) {
+        self.panel.campaigns.open = false;
         self.panel.open = !self.panel.open;
         if self.panel.open {
             inspection::catalog(&self.game, &mut self.panel);
@@ -239,7 +268,9 @@ impl Session {
             KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Gaisen),
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
-                if self.controls.editor.open {
+                if self.panel.campaigns.open {
+                    self.panel.campaigns.open = false;
+                } else if self.controls.editor.open {
                     self.controls.close_editor();
                 } else if self.presets.open {
                     self.presets.open = false;
@@ -247,6 +278,7 @@ impl Session {
                     self.toggle();
                 }
             }
+            _ if self.panel.campaigns.open => {}
             KeyCode::Escape if self.launcher => {
                 self.launcher = false;
                 self.reset_input();
@@ -270,6 +302,7 @@ impl Session {
             }
             KeyCode::F6 => {
                 self.launcher = !self.launcher;
+                self.panel.campaigns.open = false;
                 self.controls.close_editor();
                 self.presets.open = false;
                 self.panel.open = false;
@@ -317,6 +350,7 @@ impl Session {
         let blocked = self.launcher || self.panel.open || !self.focused;
         let paused = self.paused
             || self.launcher
+            || self.panel.campaigns.open
             || self.panel.open && self.settings.pause_in_menu
             || !self.focused && self.settings.pause_on_defocus;
         let cinema = self.game.state().mode == 5;

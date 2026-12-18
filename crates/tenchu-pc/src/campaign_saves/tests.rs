@@ -110,3 +110,23 @@ fn native_t2_slots_preserve_supplies_and_ignore_unplayed_unlocks_in_summary() {
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn darkness_summary_counts_story_missions_once_across_layouts() {
+    let mut save = tenchu_rfd::save::SaveData::default();
+    let records = &mut save.progress.missions[0];
+    records[0].cleared = 1;
+    records[0].rank = [5, 3, 5];
+    records[1].rank[0] = 0;
+    records[12].cleared = 1;
+    records[12].rank = [5, -1, -1];
+    save.progress.missions[2][7].cleared = 1;
+    let mut bytes = save.encode();
+    let summary = Game::Darkness.summary(&bytes).unwrap();
+    assert!(summary[0].contains("1 / 12 missions cleared · 1 Grand Master"));
+    assert!(summary[1].contains("0 / 12"));
+    assert!(summary[2].contains("1 / 8"));
+    assert!(summary[3].contains("bonus mission"));
+    bytes[35] ^= 1;
+    assert!(Game::Darkness.summary(&bytes).is_err());
+}

@@ -57,6 +57,12 @@ impl Session {
             }
         }
         match edit {
+            Edit::Campaign(id) => {
+                if let Err(error) = self.select_campaign(id) {
+                    self.notice(error);
+                }
+                return;
+            }
             Edit::Coordinate(axis, value) => {
                 self.debug.target[axis] = value;
                 return;
@@ -153,7 +159,7 @@ impl Session {
             self.keyboard(KeyCode::Escape, true, false);
             return;
         }
-        if self.controls.editor.open || self.presets.open {
+        if self.controls.editor.open || self.presets.open || self.panel.campaigns.open {
             return;
         }
         let rows = settings::menu::rows(self.panel.page, &self.settings, &self.debug, self.paused);
@@ -173,6 +179,14 @@ impl Session {
         if self.controls.capturing() {
             return;
         }
+        if self.panel.campaigns.open {
+            if let Some(controls::Command::Menu(Action::Back)) =
+                controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
+            {
+                self.panel.campaigns.open = false;
+            }
+            return;
+        }
         if pressed & L1 != 0 {
             self.panel.page(-1);
         } else if pressed & R1 != 0 {
@@ -185,7 +199,11 @@ impl Session {
     }
 
     fn navigation(&mut self, ctx: &egui::Context) {
-        if self.presets.open || self.controls.editor.open || ctx.wants_keyboard_input() {
+        if self.presets.open
+            || self.controls.editor.open
+            || self.panel.campaigns.open
+            || ctx.wants_keyboard_input()
+        {
             return;
         }
         ctx.input_mut(|keys| {
@@ -309,5 +327,69 @@ impl Session {
                     });
                 });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::campaign_saves::{Catalog, Game as SavedGame};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn switch_campaigns_and_handle_a_damaged_copy() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        let root = std::env::temp_dir().join(format!("rfd-campaigns-{}", std::process::id()));
+        let base = root.join("progress.sav");
+        let mut data = tenchu_rfd::save::SaveData::default();
+        data.difficulty = 2;
+        let original = data.encode();
+        store(&base, Some(&original))?;
+        let mut catalog = Catalog::load(base.clone())?;
+        let copy = catalog.create("Second", Some(0))?;
+        let fresh = catalog.create("Fresh", None)?;
+        session.toggle();
+        session
+            .panel
+            .campaigns
+            .open_at(SavedGame::Darkness, base.clone())?;
+        session.edit(Edit::Campaign(copy));
+        assert!(session.title());
+        assert_eq!(session.game.state().difficulty, 2);
+        assert_eq!(session.game.save(), Some(original.as_slice()));
+        assert_eq!(session.save_path, catalog.path(copy)?);
+        assert_eq!(Catalog::active_path(base.clone())?, session.save_path);
+
+        session.restart(Some(tenchu_rfd::campaign::Mission::default()))?;
+        session.toggle();
+        session
+            .panel
+            .campaigns
+            .open_at(SavedGame::Darkness, base.clone())?;
+        session.edit(Edit::Campaign(fresh));
+        assert!(session.title());
+        assert!(!session.quick.practicing);
+        assert!(session.game.save().is_none());
+        assert_eq!(session.game.state().auto_load, 20);
+        session.toggle();
+        session
+            .panel
+            .campaigns
+            .open_at(SavedGame::Darkness, base.clone())?;
+        storage::atomic_write(&catalog.path(copy)?, b"damaged")?;
+        let tick = session.game.state().total;
+        session.edit(Edit::Campaign(copy));
+        assert!(session.panel.campaigns.open);
+        assert!(session.panel.notice.contains("Invalid"));
+        assert_eq!(session.game.state().total, tick);
+        assert_eq!(Catalog::active_path(base.clone())?, catalog.path(fresh)?);
+        assert_eq!(session.save_path, catalog.path(fresh)?);
+        session.edit(Edit::Campaign(0));
+        assert!(session.title());
+        assert_eq!(load(&base)?, Some(original));
+        assert_eq!(session.save_path, base);
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }
 }

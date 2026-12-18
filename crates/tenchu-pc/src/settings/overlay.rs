@@ -213,11 +213,16 @@ fn show_on_screen(
             });
             crate::online::ui::update_notice(ui);
             if runtime==Runtime::Darkness {ui.weak("Return from Darkness · Xbox");}
-            if runtime!=Runtime::Darkness && ui.button("Campaign saves…").clicked() {
+            if ui.button("Campaign saves…").clicked() {
                 menu.notice.clear();
-                let game = crate::campaign_saves::Game::Tenchu1;
-                #[cfg(not(target_arch = "wasm32"))]
-                let game = if runtime == Runtime::Tenchu2 { crate::campaign_saves::Game::Tenchu2 } else { game };
+                use crate::campaign_saves::Game;
+                let game = match runtime {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Runtime::Tenchu2 => Game::Tenchu2,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Runtime::Darkness => Game::Darkness,
+                    _ => Game::Tenchu1,
+                };
                 if let Err(error) = menu.campaigns.open(game) { menu.notice = error; }
             }
             if runtime == Runtime::Tenchu2 {

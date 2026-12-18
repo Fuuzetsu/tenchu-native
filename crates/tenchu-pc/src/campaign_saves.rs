@@ -12,6 +12,8 @@ pub enum Game {
     Tenchu1,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2,
+    #[cfg(not(target_arch = "wasm32"))]
+    Darkness,
 }
 
 impl Game {
@@ -20,6 +22,8 @@ impl Game {
             Self::Tenchu1 => "Tenchu · Shinobi Gaisen",
             #[cfg(not(target_arch = "wasm32"))]
             Self::Tenchu2 => "Tenchu 2 · Japan",
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => "Tenchu · Return from Darkness",
         }
     }
 
@@ -28,6 +32,8 @@ impl Game {
             Self::Tenchu1 => storage::UserFile::Progress.path(),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Tenchu2 => storage::UserFile::Tenchu2Progress.path(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => storage::UserFile::DarknessProgress.path(),
         }
     }
 
@@ -69,6 +75,26 @@ impl Game {
                     .collect();
                 if progress.tatsumaru_unlocked {
                     lines.push("Tatsumaru unlocked in this campaign".into());
+                }
+                Ok(lines)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Darkness => {
+                let save = tenchu_rfd::save::SaveData::decode(bytes)
+                    .ok_or("Invalid Return from Darkness save")?;
+                let mut lines = Vec::new();
+                for hero in tenchu_rfd::campaign::Hero::ALL {
+                    let total = hero.story().len();
+                    let records = &save.progress.missions[hero as usize][..total];
+                    let completed = records.iter().filter(|r| r.cleared != 0).count();
+                    let masters = records.iter().filter(|r| r.rank.contains(&5)).count();
+                    lines.push(format!(
+                        "{} · {completed} / {total} missions cleared · {masters} Grand Master",
+                        hero.name()
+                    ));
+                }
+                if save.progress.missions[0][12].rank[0] >= 0 {
+                    lines.push("Rikimaru’s bonus mission unlocked".into());
                 }
                 Ok(lines)
             }
@@ -265,6 +291,7 @@ pub fn state_directory(game: Game) -> Result<PathBuf> {
         let game = match game {
             Game::Tenchu1 => "t1",
             Game::Tenchu2 => "t2",
+            Game::Darkness => "rfd",
         };
         directory.join(format!("{game}-campaign-{active}"))
     })

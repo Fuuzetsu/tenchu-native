@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD supports named campaigns in F1. Create, duplicate, rename or
+  switch saves and see cleared missions and Grand Master ranks for each
+  hero. Your existing save stays in Campaign 1.
+
 - The RFD quick launcher (F6) can start a practice run with Rikimaru,
   Ayame or Tesshu. Pick a story mission, layout and difficulty, or use
   Rikimaru’s prologue, bonus mission or training. Practice starts with

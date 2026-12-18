@@ -423,6 +423,7 @@ impl Runtime {
                     | Edit::Coordinate(..)
                     | Edit::Reset(_)
                     | Edit::Controls
+                    | Edit::Campaign(_)
                     | Edit::PresetLibrary
                     | Edit::Preset(_)
                     | Edit::Preference(super::edit::Preference::CheckForUpdates(_))

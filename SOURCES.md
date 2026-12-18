@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness grapple targeting (2026-12-19)
+
+Ported f01592ee `src/stage/grapple_target.cpp`. The reticle and the
+launch have different origins but both measure range from joint 9.
+The terrain test shortens the stage segment and backs up one cell on
+diagonals only. Direct hits take priority over projected hits within
+30 units. An in-range face with bit 8 changes the target and vetoes
+attachment. The Rust terrain step uses zero for the unwritten fourth
+component, matching the captured target records.
+
 ## Return from Darkness hanging and climbing (2026-12-19)
 
 Ported f01592ee `src/stage/ledge_action.cpp`, `ledge_align.cpp` and

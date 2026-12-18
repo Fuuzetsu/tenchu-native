@@ -34,6 +34,31 @@ impl From<super::Hit<'_>> for FloorHit {
 }
 
 impl Stage {
+    pub(crate) fn grapple_line(
+        &mut self,
+        ram: &mut Memory<'_>,
+        index: u32,
+        origin: Vec3,
+        delta: Vec3,
+    ) -> Result<Option<([f32; 4], u32)>> {
+        let query = Trace {
+            origin,
+            delta,
+            radius: 1.,
+            mask: 0x60000,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            capacity: 0,
+        };
+        let hits = self.scene.trace(&query, &mut self.projection_w);
+        hits.store(ram, 0, index, true)?;
+        let hit = hits
+            .line
+            .or_else(|| hits.normal.filter(|h| h.distance.abs() < 30.));
+        Ok(hit.map(|h| (h.point, h.triangle.flags())))
+    }
+
     pub(crate) fn ground_contact(
         &mut self,
         ram: &mut Memory<'_>,

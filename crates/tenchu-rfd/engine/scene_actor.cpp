@@ -42,8 +42,8 @@ void release(void *data, bool joint) {
         }
     }
 }
-void releaseJoint(void *data) { release(data, true); }
 }
+void releaseJoint(void *data) { release(data, true); }
 
 void loadScenePlayer(void *data) { load(data, perform); }
 void loadJointActor(void *data) { load(data, nullptr); }

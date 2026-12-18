@@ -26,6 +26,17 @@ const READY: u32 = 1;
 const ACTIVE: u32 = 2;
 const ENDED: u32 = 8;
 
+pub(super) fn copy_character(ram: &mut Memory<'_>, actor: u32, player: u32) -> Result<u32> {
+    let kind: u32 = ram.read(player + KIND)?;
+    let index: u8 = ram.read(player + PLAYER)?;
+    let clips: u32 = ram.read(kind + 28)?;
+    let blends: u32 = ram.read(kind + 16)?;
+    ram.write(actor + KIND, bytes_of(&kind))?;
+    ram.write(actor + 1172, bytes_of(&[clips, blends]))?;
+    ram.write(actor + PLAYER, &[index])?;
+    Ok(kind)
+}
+
 pub(crate) fn performer(
     ram: &mut Memory<'_>,
     tasks: &mut Tasks,
@@ -51,13 +62,7 @@ pub(crate) fn performer(
             label: *b"SSPL",
         },
     )?;
-    let kind: u32 = ram.read(player + KIND)?;
-    let index: u8 = ram.read(player + PLAYER)?;
-    let clips: u32 = ram.read(kind + 28)?;
-    let blends: u32 = ram.read(kind + 16)?;
-    ram.write(actor + KIND, bytes_of(&kind))?;
-    ram.write(actor + 1172, bytes_of(&[clips, blends]))?;
-    ram.write(actor + PLAYER, &[index])?;
+    let kind = copy_character(ram, actor, player)?;
     ram.write(actor + POSITION, bytes_of(&origin))?;
     let [radius, height] = ram.read::<[f32; 2]>(kind + 36)?;
     let category = ram.read(kind + 2)?;

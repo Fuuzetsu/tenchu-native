@@ -2,6 +2,7 @@
 //! on the attacker's body category, including in split-screen play.
 pub(crate) mod attempt;
 mod entries;
+pub(crate) mod joint;
 pub(crate) mod monitor;
 pub(crate) mod recover;
 pub(crate) mod selection;

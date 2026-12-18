@@ -444,13 +444,33 @@ pub(crate) fn play_action(
     animation: u32,
     frames: u32,
 ) -> Result<()> {
+    play_clip(
+        ram,
+        rig,
+        [resources, files],
+        actor,
+        animation,
+        frames,
+        false,
+    )
+}
+
+pub(crate) fn play_clip(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    [resources, files]: [u32; 2],
+    actor: u32,
+    animation: u32,
+    frames: u32,
+    shared: bool,
+) -> Result<()> {
     let scene = Scene {
         resources,
         files,
         frames: frames as i32,
         ..Scene::zeroed()
     };
-    actor::play(ram, scene, rig, false, actor + 160, animation, 0)
+    actor::play(ram, scene, rig, shared, actor + 160, animation, 0)
 }
 
 pub(crate) fn rotate(ram: &mut Memory<'_>, [mesh, index, angles, scratch]: [u32; 4]) -> Result<()> {

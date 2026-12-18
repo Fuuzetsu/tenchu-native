@@ -587,6 +587,35 @@ impl<S: ReadAt> Host<S> {
                     .actors
                     .gauge(ram, &mut self.tasks, &mut self.pool, op, args);
             }
+            op::TryJoint => {
+                return self.actors.try_joint(
+                    ram,
+                    &mut self.collision,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &self.files.joint,
+                    args,
+                );
+            }
+            op::JointPlayer | op::JointTarget => {
+                return crate::actors::stealth::joint::find(
+                    ram,
+                    a,
+                    (op == op::JointPlayer).then_some(b),
+                );
+            }
+            op::JointScene => {
+                return self.actors.joint_scene(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &self.files.rig,
+                    args,
+                );
+            }
+            op::JointAction => {
+                return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
+            }
             op::StealthClass => return crate::actors::stealth::selection::class(ram, a, b),
             op::PrepareVictim => {
                 return crate::actors::stealth::attempt::prepare(

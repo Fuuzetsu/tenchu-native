@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness co-op stealth attacks (2026-12-19)
+
+Ported f01592ee `src/stage/joint_selection.cpp`, `joint_scene.cpp`
+and `joint_actions.cpp`, with role assignments from `actor_actions.cpp`
+and the counters in `include/results.h`. Confirmed all 259 events in
+the twelve scripts against the user's executable and read those scripts
+from the disc at runtime. The lead supplies the animation bank and action
+table. Either player can skip after the three actors are ready. Gameplay,
+controls and the timer resume on separate updates. The adapter still
+creates the attachments and starts camera shots, frame events and
+health displays.
+
+Compared 8,266 updates of co-op play on stage 23 using isolated attack
+fixtures. Both lead choices and both sides for each character pairing
+matched through normal completion and early dismissal. Checked scene
+phases, temporary actors, mission counters, audio, motors, RNG, command
+counts and fixed-function draws.
+
 ## Return from Darkness scene performers (2026-12-19)
 
 Ported the model task phases and skill demonstration animation

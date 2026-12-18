@@ -46,6 +46,17 @@ struct Manager {
     flags: u16,
 }
 
+pub(crate) fn remove_code(ram: &mut Memory<'_>, manager: u32, code: i32) -> Result<()> {
+    let mut item = ram.read::<Manager>(manager + HEADER)?.last;
+    while item != 0 {
+        if i32::from(ram.read::<i16>(item + super::world::CATEGORY)?) == code {
+            super::world::retire(ram, item)?;
+        }
+        item = ram.read(item + PREV)?;
+    }
+    Ok(())
+}
+
 pub(super) fn first(ram: &Memory<'_>, manager: u32) -> Result<(u32, i16)> {
     let state = ram.read::<Manager>(manager + HEADER)?;
     Ok((state.first, state.count))

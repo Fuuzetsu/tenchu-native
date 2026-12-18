@@ -1025,6 +1025,9 @@ impl<S: ReadAt> Host<S> {
             op::SpinItem..=op::WaitTossBait => crate::items::settle::wait(ram, op, args)?,
             op::HookPickup => return crate::items::retrieve::catch(ram, args),
             op::FollowHook => return crate::items::retrieve::follow(ram, &mut self.actors, args),
+            op::SelectPickup..=op::EatBait => {
+                return crate::actors::pickup::step(ram, &self.files.rig, &mut self.rng, op, args);
+            }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

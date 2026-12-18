@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness pickup actions (2026-12-19)
+
+Ported f01592ee `src/stage/pickup_action.cpp` and the corresponding
+low-stance return, item attachment and removal paths from `aimed_throw.cpp`,
+`item_hold.cpp` and `item_attachment.cpp`. Standing pickups check the
+animation frame. Crouched pickups use two post-increment delays and
+retire matching equipment across the stage. Preserve bait animation
+fallthrough, player and NPC exit conditions and the conditional RNG draw.
+
 ## Return from Darkness item landing and retrieval (2026-12-19)
 
 Ported f01592ee `src/stage/item_settle.cpp`, `item_settle.inl` and

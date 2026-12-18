@@ -13,6 +13,7 @@ mod gauge;
 pub(crate) mod health;
 pub(crate) mod kick;
 pub(crate) mod movement;
+pub(crate) mod pickup;
 pub(crate) mod pit;
 pub(crate) mod player;
 pub(crate) mod position;

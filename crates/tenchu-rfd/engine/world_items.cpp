@@ -3,6 +3,9 @@
 #include "actor_events.h"
 #include "model_motion.h"
 #include "item_hook.h"
+#include "equipment.h"
+#include "model_pool.h"
+#include "model.h"
 #include "screen.h"
 #include "settings.h"
 #include "results.h"
@@ -223,3 +226,21 @@ void followRetrievingHook(void *data) {
         retireWorldItem(item);
     } else drawItemModel(item);
 }
+
+static_assert(__builtin_offsetof(Actor, enemyDelay) == 1212);
+static_assert(__builtin_offsetof(Actor, interactionItem) == 804);
+static_assert(sizeof(ItemDefinition) == 8);
+static void pickupAction(Service service, Actor *actor) {
+    unsigned scene[] = {(unsigned)modelResources, (unsigned)modelFiles, (unsigned)standingPickup,
+        (unsigned)lowPickup, (unsigned)itemManager, (unsigned)extraItems, (unsigned)missionStats,
+        (unsigned)itemDefinitions};
+    auto effect = request(service, (unsigned)actor, (unsigned)scene);
+    if (!effect) return;
+    if (effect == 1) playActorSound(21, actor);
+    else applyTimedEffect(actor, effect, 0, 1, actor->baitOwner);
+    request(service, (unsigned)actor, (unsigned)scene, effect);
+}
+void selectPickup(Actor *actor) { pickupAction(HostSelectPickup, actor); }
+void standingPickup(Actor *actor) { pickupAction(HostStandingPickup, actor); }
+void lowPickup(Actor *actor) { pickupAction(HostLowPickup, actor); }
+void playerEatBait(Actor *actor) { pickupAction(HostEatBait, actor); }

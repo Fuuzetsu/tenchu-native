@@ -37,6 +37,19 @@ pub(super) fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<(
     ram.write(item + PHASE, &[0; 2])
 }
 
+pub(crate) fn give(ram: &mut Memory<'_>, item: u32, owner: u32, definitions: u32) -> Result<()> {
+    if item != 0 {
+        ram.write(item + OWNER, bytes_of(&owner))?;
+        let action = ram.read::<u32>(owner + 808)? as i16;
+        ram.write(item + OWNER_ACTION, bytes_of(&action))?;
+        let index = i32::from(ram.read::<i16>(item + CATEGORY)?) - super::BASE;
+        let actions = ram.read::<u32>(definitions.wrapping_add_signed(index * 8) + 4)?;
+        schedule(ram, item, ram.read(actions)?)?;
+        crate::actors::flags(ram, item + FLAGS, 0, ATTACHED)?;
+    }
+    Ok(())
+}
+
 pub(super) fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
     ram.write(item + 136, &[0; 2])

@@ -209,7 +209,13 @@ fn react(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     Ok(())
 }
 
-fn collect(ram: &mut Memory<'_>, actor: u32, item: u32, extras: u32, stats: u32) -> Result<()> {
+pub(crate) fn collect(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    item: u32,
+    extras: u32,
+    stats: u32,
+) -> Result<()> {
     let player = u32::from(ram.read::<u8>(actor + PLAYER)?);
     let object = ram.read::<u16>(item + CATEGORY)?;
     let icon = if matches!(object, 10056 | 10057) {

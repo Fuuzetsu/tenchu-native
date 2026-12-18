@@ -1,0 +1,172 @@
+//! BOH stage geometry. The group order, per-triangle flags, sphere tests
+//! and tree leaves are all part of contact selection.
+use crate::terrain::{normalize, plane_side};
+use bytemuck::{Pod, Zeroable};
+use glam::Vec3;
+
+mod archive;
+mod bridge;
+mod radius;
+mod trace;
+
+type Vector = [f32; 4];
+
+fn xyz(v: Vector) -> Vec3 {
+    Vec3::from_slice(&v)
+}
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    min: Vec3,
+    max: Vec3,
+}
+impl Bounds {
+    fn overlaps(self, other: Self) -> bool {
+        !self.min.cmpgt(other.max).any() && !other.min.cmpgt(self.max).any()
+    }
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Triangle {
+    a: Vector,
+    b: Vector,
+    c: Vector,
+    normal: Vector,
+    sphere: Vector,
+}
+
+impl Triangle {
+    fn flags(&self) -> u32 {
+        self.a[3].to_bits()
+    }
+
+    fn contains(&self, p: Vec3, threshold: f32) -> bool {
+        let (a, b, c, normal) = (xyz(self.a), xyz(self.b), xyz(self.c), xyz(self.normal));
+        for (start, end) in [(a, b), (b, c), (c, a)] {
+            let product = (end - start).cross(p - start);
+            if normal.dot(product) - threshold <= 0.0 {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn face_normal(&self) -> Vec3 {
+        let a = xyz(self.a);
+        normalize((xyz(self.c) - a).cross(xyz(self.b) - a))
+    }
+}
+
+struct Group {
+    offset: u32,
+    disabled: bool,
+    bounds: Bounds,
+    sphere: Vector,
+    triangles: Vec<Triangle>,
+}
+
+#[derive(Default)]
+struct Scene {
+    groups: Vec<Group>,
+    tree: Option<archive::Node>,
+}
+
+#[derive(Default)]
+pub(crate) struct Stage {
+    scene: Scene,
+    base: u32,
+    projection_w: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Hit<'a> {
+    point: Vector,
+    distance: f32,
+    triangle: &'a Triangle,
+    index: usize,
+    offset: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        trace::{Search, Trace},
+        *,
+    };
+
+    fn floor(offset: u32, flags: u32) -> Group {
+        let sphere = [50., 0., -50., 72.];
+        let triangle = Triangle {
+            a: [0., 0., 0., f32::from_bits(flags)],
+            b: [100., 0., 0., 0.],
+            c: [0., 0., -100., 1.],
+            sphere,
+            normal: [0., 1., 0., 0.],
+        };
+        Group {
+            offset,
+            disabled: false,
+            bounds: Bounds {
+                min: Vec3::new(0., 0., -100.),
+                max: Vec3::new(100., 0., 0.),
+            },
+            sphere,
+            triangles: vec![triangle, triangle],
+        }
+    }
+
+    fn down(mode: Search) -> Trace {
+        Trace {
+            origin: Vec3::new(20., -10., -20.),
+            delta: Vec3::Y * 30.,
+            mask: 0x20000,
+            exclude: 0,
+            mode,
+            strict: false,
+            radius: 10.,
+            capacity: 3,
+        }
+    }
+
+    #[test]
+    fn duplicate_floor_contacts_and_ties() {
+        let scene = Scene {
+            groups: vec![floor(48, 0x20000), floor(288, 0x20000)],
+            tree: None,
+        };
+        let hits = scene.trace(&down(Search::Collect), &mut 0.);
+        assert_eq!(hits.count, 3);
+        assert_eq!(
+            hits.list.iter().map(|h| h.offset).collect::<Vec<_>>(),
+            [128, 208, 368]
+        );
+        let hit = hits.line.unwrap();
+        assert_eq!(hit.distance, 11.);
+        assert_eq!(hit.offset, 368);
+        assert_eq!(hit.triangle.face_normal(), Vec3::NEG_Y);
+        let first = scene.trace(&down(Search::First), &mut 0.);
+        assert_eq!(first.count, 2);
+        assert_eq!(first.line.unwrap().offset, 368);
+    }
+
+    #[test]
+    fn material_gate_and_moving_sphere() {
+        let mut group = floor(48, 0x20000);
+        group.triangles[0].a[3] = 0.;
+        let mut scene = Scene {
+            groups: vec![group],
+            tree: None,
+        };
+        assert_eq!(scene.trace(&down(Search::Both), &mut 0.).count, 0);
+        let nearest = scene.trace(&down(Search::Nearest), &mut 0.);
+        assert_eq!(nearest.line.unwrap().index, 1);
+        let center = [20., -4., -20., 1.];
+        assert_eq!(scene.push(center, 10., 5., 0x20000, 0).groups, 0);
+        scene.groups[0].triangles.remove(0);
+        let push = scene.push(center, 10., 5., 0x20000, 0);
+        assert_eq!(push.last.unwrap().point, [20., -9., -20., 1.]);
+        scene.groups[0].disabled = true;
+        assert_eq!(scene.trace(&down(Search::Nearest), &mut 0.).count, 0);
+    }
+}

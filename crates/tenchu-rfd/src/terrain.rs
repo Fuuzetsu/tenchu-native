@@ -133,7 +133,7 @@ fn project_height(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> f32 {
         - c.y)
 }
 
-fn normalize(v: Vec3) -> Vec3 {
+pub(crate) fn normalize(v: Vec3) -> Vec3 {
     let length = v.length();
     if length == 0.0 {
         Vec3::ZERO
@@ -142,7 +142,7 @@ fn normalize(v: Vec3) -> Vec3 {
     }
 }
 
-fn plane_side(point: Vec3, origin: Vec3, normal: Vec3) -> u32 {
+pub(crate) fn plane_side(point: Vec3, origin: Vec3, normal: Vec3) -> u32 {
     let projection = (origin - point).dot(normal);
     if projection < -0.001 {
         16

@@ -83,30 +83,46 @@ pub fn load_layout(disc: &Disc<impl ReadAt>, id: u8, layout: usize) -> Result<Co
     })
 }
 
-pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
+/// A BOH group contains an 80-byte header and a run of 80-byte faces.
+/// Keep the directory order, including door groups used by the live game.
+pub struct Group<'a> {
+    pub offset: usize,
+    pub flags: u8,
+    pub header: &'a [u8],
+    pub faces: &'a [u8],
+}
+
+pub fn groups(data: &[u8]) -> Result<Vec<Group<'_>>> {
     let count = usize::from(u16_le(data, 0)?);
     if count == 0 || count > 4096 {
         return Err("Invalid collision object count".into());
     }
     let table = u32_le(data, 4)? as usize;
-    let mut triangles = Vec::new();
+    let mut groups = Vec::with_capacity(count);
     for index in 0..count {
         let at = u32_le(data, table + index * 4)? as usize;
-        let flags = u32_le(data, at)?;
-        let count = (flags & 65535) as usize;
-        slice(data, at, 0x50 + count * 0x50)?;
+        let header = slice(data, at, 0x50)?;
+        let count = usize::from(u16_le(header, 0)?);
+        groups.push(Group {
+            offset: at,
+            flags: header[2],
+            header,
+            faces: slice(data, at + 0x50, count * 0x50)?,
+        });
+    }
+    Ok(groups)
+}
+
+pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
+    let mut triangles = Vec::new();
+    for group in groups(data)? {
         // Door panels are animated actors in the source game. The scenery
         // sandbox has no door controller, so leave their openings traversable.
-        if flags & 0x500000 != 0 {
+        if group.flags & 0x50 != 0 {
             continue;
         }
-        for i in 0..count {
-            let at = at + 0x50 + i * 0x50;
-            let points = [
-                point(data, at)?,
-                point(data, at + 16)?,
-                point(data, at + 32)?,
-            ];
+        for face in group.faces.chunks_exact(0x50) {
+            let points = [point(face, 0)?, point(face, 16)?, point(face, 32)?];
             let a: [f32; 3] = std::array::from_fn(|i| points[1][i] - points[0][i]);
             let b: [f32; 3] = std::array::from_fn(|i| points[2][i] - points[0][i]);
             if [
@@ -121,8 +137,8 @@ pub fn objects(data: &[u8]) -> Result<Vec<Triangle>> {
             }
             let triangle = Triangle {
                 points,
-                normal: point(data, at + 48)?,
-                attributes: u32_le(data, at + 12)?,
+                normal: point(face, 48)?,
+                attributes: u32_le(face, 12)?,
             };
             if triangle.normal.iter().any(|v| v.abs() > 1.01) {
                 return Err("Invalid collision plane".into());

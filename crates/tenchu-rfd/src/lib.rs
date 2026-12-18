@@ -3,6 +3,7 @@
 
 mod audio;
 pub mod campaign;
+mod collision;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;

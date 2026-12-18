@@ -83,6 +83,7 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     pub files: Files<S>,
+    pub collision: crate::collision::Stage,
     pub terrain: crate::terrain::Terrain,
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
@@ -101,6 +102,7 @@ impl<S: ReadAt> Host<S> {
         Ok(Self {
             input: Default::default(),
             files: Files::open(disc)?,
+            collision: Default::default(),
             terrain: Default::default(),
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
@@ -118,6 +120,7 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::CollisionArchive..=op::BodyRadius => return self.collision.request(ram, op, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = a,
             op::RandomState => return Ok(self.rng.0),

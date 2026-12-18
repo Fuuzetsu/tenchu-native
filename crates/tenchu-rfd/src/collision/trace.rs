@@ -1,0 +1,183 @@
+use super::{Bounds, Group, Hit, Scene, Vec3, Vector, normalize, plane_side, xyz};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Search {
+    Both,
+    Nearest,
+    First,
+    Collect,
+}
+
+pub(super) struct Trace {
+    pub origin: Vec3,
+    pub delta: Vec3,
+    pub mask: u32,
+    pub exclude: u32,
+    pub mode: Search,
+    pub strict: bool,
+    pub radius: f32,
+    pub capacity: usize,
+}
+
+#[derive(Default)]
+pub(super) struct Contacts<'a> {
+    pub count: u32,
+    pub line: Option<Hit<'a>>,
+    pub normal: Option<Hit<'a>>,
+    pub list: Vec<Hit<'a>>,
+}
+
+struct Ray<'a> {
+    trace: &'a Trace,
+    direction: Vec3,
+    length: f32,
+    bounds: Bounds,
+}
+
+impl Scene {
+    pub(super) fn trace(&self, trace: &Trace, projection_w: &mut f32) -> Contacts<'_> {
+        let end = trace.origin + trace.delta;
+        let padding = if matches!(trace.mode, Search::Both | Search::Collect) {
+            Vec3::splat(trace.radius)
+        } else {
+            Vec3::ZERO
+        };
+        let ray = Ray {
+            trace,
+            direction: normalize(trace.delta),
+            length: trace.delta.length(),
+            bounds: Bounds {
+                min: trace.origin.min(end) - padding,
+                max: trace.origin.max(end) + padding,
+            },
+        };
+        let mut contacts = Contacts::default();
+        if let Some(tree) = &self.tree {
+            tree.walk(ray.bounds, &mut |indices, right| {
+                let strict = trace.strict && !(right && trace.mode == Search::Collect);
+                for &id in indices {
+                    if ray.group(&self.groups[id], strict, &mut contacts, projection_w)
+                        && trace.mode == Search::First
+                    {
+                        return true;
+                    }
+                }
+                false
+            });
+        } else {
+            // On flat stages even a first-hit query continues into later groups.
+            for group in &self.groups {
+                ray.group(group, trace.strict, &mut contacts, projection_w);
+            }
+        }
+        if !contacts.list.is_empty() {
+            contacts.count += 1;
+        }
+        contacts
+    }
+}
+
+impl Ray<'_> {
+    fn misses(&self, sphere: Vector) -> bool {
+        let origin = self.trace.origin;
+        let center = xyz(sphere);
+        let offset = self.direction.dot(center - origin);
+        let closest = self.direction * offset + origin;
+        (closest - center).length() > sphere[3]
+    }
+
+    fn group<'a>(
+        &self,
+        group: &'a Group,
+        strict: bool,
+        best: &mut Contacts<'a>,
+        projection_w: &mut f32,
+    ) -> bool {
+        let trace = self.trace;
+        if group.disabled || !group.bounds.overlaps(self.bounds) {
+            return false;
+        }
+        let project = matches!(trace.mode, Search::Both | Search::Collect);
+        if !project && self.misses(group.sphere) {
+            return false;
+        }
+        let threshold = if strict { -1.0 } else { -800.0 };
+        let mut line: Option<Hit> = None;
+        let mut normal: Option<Hit> = None;
+        for (index, triangle) in group.triangles.iter().enumerate() {
+            // A zero material stalls the pointer in these two loops.
+            if project && triangle.a[3] == 0.0 {
+                break;
+            }
+            let flags = triangle.flags();
+            if flags & trace.mask == 0 || flags & trace.exclude != 0 || self.misses(triangle.sphere)
+            {
+                continue;
+            }
+            let n = xyz(triangle.normal);
+            let facing = n.dot(self.direction);
+            if !(facing <= 1.0 || facing.to_bits() == 0x3f800001) {
+                continue;
+            }
+            let start = trace.origin - n;
+            if plane_side(start, xyz(triangle.a), n) == 16 {
+                continue;
+            }
+
+            let numerator = n.dot(start) + triangle.b[3];
+            *projection_w += triangle.normal[3];
+            let candidate = |distance: f32, dir: Vec3| {
+                if !(distance > 0.0 && distance <= self.length) {
+                    return None;
+                }
+                let p = dir * distance + start;
+                if !triangle.contains(p, threshold) {
+                    return None;
+                }
+                Some(Hit {
+                    triangle,
+                    point: p.extend(*projection_w).to_array(),
+                    distance,
+                    index,
+                    offset: group.offset + (index as u32 + 1) * 80,
+                })
+            };
+            if facing != 0.0
+                && let Some(hit) = candidate(-(numerator / facing), self.direction)
+                && line.is_none_or(|old| hit.distance < old.distance)
+            {
+                line = Some(hit);
+                if trace.mode == Search::First {
+                    break;
+                }
+            }
+            if project && let Some(hit) = candidate(-(numerator / triangle.c[3]), n) {
+                if trace.mode == Search::Collect {
+                    if best.list.len() < trace.capacity {
+                        best.list.push(hit);
+                    }
+                } else if normal.is_none_or(|old| hit.distance < old.distance) {
+                    normal = Some(hit);
+                }
+            }
+        }
+        if line.is_none() && normal.is_none() {
+            return false;
+        }
+        // Equal distances favor the earlier face within the group and
+        // the later group when merging candidates.
+        if let Some(hit) = line
+            && (trace.mode == Search::First
+                || best.line.is_none_or(|old| hit.distance <= old.distance))
+        {
+            best.line = Some(hit);
+        }
+        if let Some(hit) = normal
+            && best.normal.is_none_or(|old| hit.distance <= old.distance)
+        {
+            best.normal = Some(hit);
+        }
+        best.count += 1;
+        true
+    }
+}

@@ -1,6 +1,7 @@
 """Compile the recovered scalar Xbox game with its 32-bit data layout."""
 import concurrent.futures
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -45,6 +46,8 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
+void nativeCollisionArchive(const void *, int);
+void nativeSurface(void *, unsigned, int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
@@ -137,6 +140,35 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
     path.write_text('#include "native_tools.h"\n' + text)
 
 
+# Static geometry and the search tree are read in Rust before addresses
+# are relocated. The prop tasks still refer to their original group headers.
+instrument("collision/archive",
+    ("        resourcePool.release(&collisionData);", """        resourcePool.release(&collisionData);
+    nativeCollisionArchive(nullptr, 0);"""),
+    ("            collisionGroupCount = file->groupCount;", """            nativeCollisionArchive(collisionData, collisionSizes[collisionStage]);
+            collisionGroupCount = file->groupCount;"""))
+instrument("stage/door_zone", ("    cursor = (StageTriangle *)(geometry + 1);", """
+    nativeSurface(geometry, mask, clear);
+    cursor = (StageTriangle *)(geometry + 1);"""))
+(include / "stage_collision.h").chmod(0o644)
+with (include / "stage_collision.h").open("a") as header:
+    header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
+changes = 0
+for path in Path("src/stage").iterdir():
+    if path.suffix not in (".cpp", ".inl"):
+        continue
+    text = path.read_text()
+    if "GroupDisabled" not in text:
+        continue
+    text, count = re.subn(r"([a-zA-Z0-9.>_\[\]-]+)->flags (\|= |&= ~)GroupDisabled;",
+        lambda m: f"nativeDisable({m[1]}, {'true' if m[2].startswith('|') else 'false'});", text)
+    assert "GroupDisabled" not in text, path
+    changes += count
+    path.chmod(0o644)
+    path.write_text(text)
+assert changes == 53
+
+
 # Keep the title renderers while the Rust menus take the original input
 # and stock updates. The references below use the original callbacks.
 def replace_block(name, start, end, body):
@@ -211,6 +243,13 @@ excluded = {
     "stage/terrain_edges.cpp",
     "collision/terrain.cpp",
     "collision/grid.cpp",
+    "collision/bounds.cpp",
+    "collision/triangle.cpp",
+    "collision/intersection.cpp",
+    "collision/group.cpp",
+    "collision/leaves.cpp",
+    "collision/trace.cpp",
+    "collision/radius.cpp",
     "math/random.cpp",
     "results/score.cpp",
     "results/prizes.cpp",

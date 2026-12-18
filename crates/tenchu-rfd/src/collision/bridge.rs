@@ -1,0 +1,194 @@
+//! Convert face references and returned records for the remaining actor
+//! tasks. Untouched result fields retain the caller's previous values.
+use super::{
+    Group, Scene, Stage, Triangle, Vector,
+    trace::{Search, Trace},
+    xyz,
+};
+use crate::host::{Memory, op};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use tenchu_assets::Result;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Face {
+    a: Vector,
+    b: Vector,
+    c: Vector,
+    normal: Vector,
+    stored: Vector,
+    flags: u32,
+    reserved: [u32; 3],
+}
+
+impl Face {
+    fn set(&mut self, t: &Triangle) {
+        self.a = t.a;
+        self.b = t.b;
+        self.c = t.c;
+        self.normal = t.face_normal().extend(0.0).to_array();
+        self.stored = t.normal;
+        self.flags = t.flags();
+    }
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct ResultRecord {
+    normal_point: Vector,
+    point: Vector,
+    index: u32,
+    distance: f32,
+    normal_distance: f32,
+    count: i16,
+    normal_count: i16,
+    normal_face: Face,
+    face: Face,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Query {
+    origin: Vector,
+    delta: Vector,
+    radius: f32,
+    mask: u32,
+    exclude: u32,
+    mode: u32,
+    strict: i32,
+    capacity: i32,
+    count: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct ListEntry {
+    point: Vector,
+    address: u32,
+    distance: f32,
+    index: u32,
+}
+
+impl Stage {
+    fn group(&mut self, address: u32) -> Result<&mut Group> {
+        let offset = address.wrapping_sub(self.base);
+        self.scene
+            .groups
+            .iter_mut()
+            .find(|group| group.offset == offset)
+            .ok_or_else(|| format!("Unknown RFD collision group {offset:#x}"))
+    }
+
+    fn trace(&mut self, ram: &mut Memory<'_>, [a, b, c, d]: [u32; 4]) -> Result<u32> {
+        let mut q: Query = ram.read(a)?;
+        let trace = Trace {
+            origin: xyz(q.origin),
+            delta: xyz(q.delta),
+            radius: q.radius,
+            mask: q.mask,
+            exclude: q.exclude,
+            mode: match q.mode {
+                0 => Search::Both,
+                1 => Search::Nearest,
+                2 => Search::First,
+                3 => Search::Collect,
+                _ => return Err("Invalid RFD stage trace".into()),
+            },
+            strict: q.strict != 0,
+            capacity: q.capacity.max(0) as usize,
+        };
+        let hits = self.scene.trace(&trace, &mut self.projection_w);
+        // The nearest-line variant leaves the index in the shared
+        // packet workspace unchanged, even when the triangle changes.
+        if trace.mode != Search::Nearest
+            && let Some(hit) = hits.line
+        {
+            ram.write(d, bytes_of(&(hit.index as u32)))?;
+        }
+        if b != 0 {
+            let mut result: ResultRecord = ram.read(b)?;
+            result.count = i16::from(hits.line.is_some());
+            result.normal_count = i16::from(hits.normal.is_some());
+            if let Some(hit) = hits.line {
+                result.point = hit.point;
+                result.distance = hit.distance;
+                result.index = ram.read(d)?;
+                result.face.set(hit.triangle);
+            }
+            if let Some(hit) = hits.normal {
+                result.normal_point = hit.point;
+                result.normal_distance = hit.distance;
+                result.normal_face.set(hit.triangle);
+            }
+            ram.write(b, bytes_of(&result))?;
+        }
+        if trace.mode == Search::Collect {
+            for (i, hit) in hits.list.iter().enumerate() {
+                let entry = ListEntry {
+                    point: hit.point,
+                    address: self.base + hit.offset,
+                    distance: hit.distance,
+                    index: hit.index as u32,
+                };
+                ram.write(c + 32 * i as u32, bytes_of(&entry))?;
+            }
+            q.count = hits.list.len() as u32;
+            ram.write(a, bytes_of(&q))?;
+        }
+        Ok(hits.count)
+    }
+
+    pub(crate) fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
+        let [a, b, c, d] = args;
+        match op {
+            op::CollisionArchive => {
+                self.scene = if a == 0 {
+                    Scene::default()
+                } else {
+                    Scene::parse(&ram.bytes(a, b as usize)?)?
+                };
+                self.base = a;
+            }
+            op::DisableGroup => self.group(a)?.disabled = b != 0,
+            op::SetSurface => {
+                for t in &mut self.group(a)?.triangles {
+                    t.a[3] = f32::from_bits(if c == 0 {
+                        t.flags() | b
+                    } else {
+                        t.flags() & !b
+                    });
+                }
+            }
+            op::ReadFace => {
+                let mut face: Face = ram.read(a)?;
+                face.set(&ram.read(b)?);
+                ram.write(a, bytes_of(&face))?;
+            }
+            op::StageTrace => return self.trace(ram, args),
+            op::BodyRadius => {
+                let [radius, body, mask, exclude] = ram.read::<[u32; 4]>(b)?;
+                let push = self.scene.push(
+                    ram.read(a)?,
+                    f32::from_bits(radius),
+                    f32::from_bits(body),
+                    mask,
+                    exclude,
+                );
+                if let Some(hit) = push.last {
+                    let mut result: ResultRecord = ram.read(c)?;
+                    result.count = push.contacts;
+                    result.point = hit.point;
+                    result.distance = hit.distance;
+                    result.index = hit.index as u32;
+                    result.face.set(hit.triangle);
+                    ram.write(a, bytes_of(&hit.point))?;
+                    ram.write(c, bytes_of(&result))?;
+                    ram.write(d, bytes_of(&result))?;
+                }
+                return Ok(push.groups);
+            }
+            _ => unreachable!(),
+        }
+        Ok(0)
+    }
+}

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness stage object collision (2026-12-18)
+
+The BOH reader in `tenchu-assets` now exposes the unfiltered group records.
+`tenchu-rfd/src/collision` follows `include/{collision,stage_collision}.h`
+and `src/collision/{archive,bounds,triangle,intersection,group,leaves,trace,radius}.cpp`
+with the associated search and tree includes at f01592ee. Stage callbacks
+still control the active group flags and sliding-door surface masks.
+Preserve repeated visits to a shared group, immediate left leaves but
+deferred left branches, per-branch strict thresholds, the one-ULP facing
+exception, stalled zero flags, tie order, and the old triangle index for
+nearest-line results. Compared 59,424 queries on 15 stages with the
+recovered functions, including normal lists in original order, caller
+fields, body positions, face flags, and archive-relative triangle offsets.
+
 ## Return from Darkness terrain (2026-12-18)
 
 The live stage uses the existing `tenchu-assets` THIT and area readers.

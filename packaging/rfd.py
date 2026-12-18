@@ -576,6 +576,7 @@ excluded = {
     "stage/actor_fall.cpp",
     "stage/health_queue.cpp",
     "stage/health_hud.cpp",
+    "stage/player_gauge.cpp",
     "stage/item_icons.cpp",
     "stage/pickup_notice.cpp",
     "stage/item_display.cpp",

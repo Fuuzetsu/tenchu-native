@@ -591,6 +591,7 @@ impl<S: ReadAt> Host<S> {
                 };
                 match op {
                     op::HudHealth..=op::HudNumber => hud.health(ram, op, args)?,
+                    op::PlayerGauge | op::DamageTrail => hud.player_gauge(ram, op, args)?,
                     op::PickupNotice | op::RecordedPickup => {
                         hud.pickup(ram, &mut self.graphics.text, args, op == op::RecordedPickup)?
                     }

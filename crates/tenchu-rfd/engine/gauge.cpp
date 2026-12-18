@@ -100,6 +100,19 @@ static_assert(__builtin_offsetof(GaugeFragments, remaining) == 1030);
 
 static_assert(__builtin_offsetof(StageHud, closing) == 41);
 static_assert(__builtin_offsetof(Actor, collectedFunds) == 1400);
+static_assert(sizeof(PlayerGauge) == 128 && __builtin_offsetof(PlayerGauge, sprite) == 64);
+static_assert(__builtin_offsetof(StageHud, alert) == 44 && __builtin_offsetof(StageHud, proximity) == 56);
+static void life(Service service, void *task, bool update) {
+    int i = ((PlayerGauge *)task)->player;
+    float health[] = {healthBeforeChange[i], healthAfterChange[i]};
+    request(service, (unsigned)task, (unsigned)health, (unsigned)&playerStatus[i],
+            update | (showStageOverlay() ? 2 : 0));
+}
+void updatePlayerGauge(void *task) { life(HostPlayerGauge, task, true); }
+void redrawPlayerGauge(void *task) { life(HostPlayerGauge, task, false); }
+void updateDamageTrail(void *task) { life(HostDamageTrail, task, true); }
+void redrawDamageTrail(void *task) { life(HostDamageTrail, task, false); }
+
 static_assert(__builtin_offsetof(HealthDisplay, sprite) == 52 && sizeof(HealthDisplay) == 116);
 static_assert(__builtin_offsetof(FundsDisplay, sprite) == 40 && sizeof(FundsDisplay) == 104);
 

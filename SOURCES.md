@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness player health (2026-12-19)
+
+Ported f01592ee `src/stage/player_gauge.cpp`, including the separate
+damage trail and paused callbacks, one-point animated recovery, condition
+colors and proximity digits. A negative animated health digit indexes
+the end of the item atlas immediately before the first health digit in
+DEFAULT.XBE. Use the disc layout even when the host linker orders these
+tables differently.
+
 ## Return from Darkness text and pickup notices (2026-12-19)
 
 Ported f01592ee `src/draw/debug_text.cpp`, `text.cpp` and

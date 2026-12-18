@@ -33,7 +33,17 @@ impl Hud<'_> {
                 continue;
             }
             started = true;
-            if let Some(region) = self.atlas.digits.get((base + digit) as usize) {
+            // During recovery the animated health can still be negative.
+            // The Xbox health digits immediately follow the item tiles.
+            let index = base + digit;
+            let region = if index < 0 {
+                self.atlas
+                    .items
+                    .get((self.atlas.items.len() as i32 + index) as usize)
+            } else {
+                self.atlas.digits.get(index as usize)
+            };
+            if let Some(region) = region {
                 sprite.region(*region);
             }
             sprite.bounds(x + column * width + 0x6c0, y + 0x790, width, height);

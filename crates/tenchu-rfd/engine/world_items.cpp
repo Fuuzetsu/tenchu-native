@@ -21,6 +21,11 @@
 #include "effects.h"
 #include "stage_collision.h"
 #include "stage_maps.h"
+#include "stage_items.h"
+#include "inventory.h"
+#include "enemy_data.h"
+#include "stage_resources.h"
+#include "controller.h"
 
 static_assert(sizeof(WorldItem) == 744 && sizeof(ItemManager) == 53136);
 static_assert(__builtin_offsetof(ItemManager, slots) == 64);
@@ -75,6 +80,57 @@ int playItemAlert(CollisionBody *source, short alternate) {
     auto cue = request(HostItemAlert, (unsigned)itemManager, alternate);
     if (!cue) return 0;
     return emit(source, cue, alternate ? 0x8005 : 0x8004, cue >> 16);
+}
+
+static_assert(__builtin_offsetof(WorldItem, placements) == 192);
+static_assert(__builtin_offsetof(WorldItem, scattered) == 192);
+static_assert(__builtin_offsetof(WorldItem, contents) == 714);
+static_assert(sizeof(StageBundle) == 16 && sizeof(StagePickup) == 16);
+
+void giveActorFunds(Actor *actor, int code) {
+    request(HostGiveFunds, (unsigned)&actor->funds, code);
+}
+
+WorldItem *startStageItems() {
+    return (WorldItem *)request(HostStartStageItems, (unsigned)itemManager, (unsigned)loadStageItems,
+        onlineSessionActive() && !isSessionHost());
+}
+
+static unsigned placement(Service op, const void *data, unsigned arg = 0) {
+    unsigned stage[] = {(unsigned)itemManager, (unsigned)currentStage, (unsigned)stageLayout,
+        (unsigned)enemyLayout, (unsigned)(stageSignals & EndStage), (unsigned)(gameFlags & SplitScreen),
+        (unsigned)&inventoryStorage.players[0], (unsigned)loadouts, (unsigned)pickupLists, (unsigned)bundleLists,
+        (unsigned)bundleChoices, (unsigned)secondChoices, (unsigned)thirdChoices,
+        (unsigned)lateBundleChoices, (unsigned)lateSecondChoices, (unsigned)lateThirdChoices,
+        (unsigned)setupStagePickup, (unsigned)emptyTask};
+    return request(op, (unsigned)stage, (unsigned)data, arg);
+}
+
+void loadStageItems(void *item) { placement(HostLoadStageItems, item); }
+WorldItem *spawnStagePickup(const Vec4 *pos, int category) {
+    return (WorldItem *)placement(HostSpawnPickup, pos, category);
+}
+void dropLoadout(void *item) { placement(HostDropLoadout, item); }
+WorldItem *scatterLoadout(int player) {
+    return (WorldItem *)placement(HostScatterLoadout, (const void *)dropLoadout, (unsigned)&loadouts[player]);
+}
+
+void setupStagePickup(void *data) {
+    auto *item = (WorldItem *)data;
+    TaskCallback actions[] = {updatePlacedItem, armMine, placeTrap, landKey,
+        emptyTask, updateWorldItem, drawWorldItem, drawWorldKey};
+    if (item->phase == 1) {
+        initSharedModel(&item->lighting, 0, 0, &legacyItems[item->category - ItemCodeBase], 0);
+        ++item->phase;
+        item->lighting.unknown166 = 30;
+    }
+    if (item->phase == 2) {
+        initBaseMotion(&item->lighting, 0);
+    }
+    switch (request(HostSetupPickup, (unsigned)item, (unsigned)itemManager, (unsigned)actions)) {
+    case 1: registerActor(item); break;
+    case 2: createPinwheelBlade(item); break;
+    }
 }
 
 static_assert(__builtin_offsetof(WorldItem, shadow) == 648);

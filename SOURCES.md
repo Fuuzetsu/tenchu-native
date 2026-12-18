@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness stage pickups, bundles and scattered supplies (2026-12-19)
+
+Ported f01592ee `src/stage/stage_items.cpp`, `stage_pickup.cpp`,
+`stage_loadout.cpp` and `enemy_funds.cpp`. The packed list skips stages
+10 through 28 in all but the first layout. The same slot holds both the
+bundle contents and the ring index. Keep one placement per callback,
+the stock and bag checks, the 50/60 Hz independent RNG order, and the
+seven scatter coordinates. Model setup and registration still use the
+shared callbacks. The stage tables are read through the adapter.
+
 ## Return from Darkness bomb flight, flash reactions and potions (2026-12-19)
 
 Ported f01592ee `src/stage/item_bombs.cpp`, `item_bomb_*.inl` and

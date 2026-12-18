@@ -21,6 +21,7 @@ pub(crate) mod lifetime;
 pub(crate) mod manager;
 pub(crate) mod motion;
 pub(crate) mod pickup;
+pub(crate) mod placements;
 pub(crate) mod retrieve;
 pub(crate) mod rewards;
 mod room;

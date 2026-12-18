@@ -229,6 +229,31 @@ pub(super) fn untrack(ram: &mut Memory<'_>, manager: u32, item: u32, index: i16)
     Ok(())
 }
 
+pub(super) fn allocate(
+    ram: &mut Memory<'_>,
+    task: u32,
+    update: u32,
+    draw: u32,
+    state: u32,
+) -> Result<u32> {
+    if task == 0 {
+        return Ok(0);
+    }
+    let mut manager: Manager = ram.read(task + HEADER)?;
+    let item = manager.allocate(ram, update, draw, state)?;
+    ram.write(task + HEADER, bytes_of(&manager))?;
+    Ok(item)
+}
+
+pub(super) fn release(ram: &mut Memory<'_>, task: u32, item: u32) -> Result<()> {
+    if task == 0 {
+        return Ok(());
+    }
+    let mut manager: Manager = ram.read(task + HEADER)?;
+    manager.release(ram, item)?;
+    ram.write(task + HEADER, bytes_of(&manager))
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     rng: &mut Random,
@@ -237,6 +262,17 @@ pub(crate) fn request(
 ) -> Result<u32> {
     if task == 0 {
         return Ok(0);
+    }
+    match op {
+        op::AllocateItem => return allocate(ram, task, b, c, d),
+        op::ReleaseItem => {
+            if c != 0 {
+                ram.write(b + PHASE, bytes_of(&3i16))?;
+            }
+            release(ram, task, b)?;
+            return Ok(0);
+        }
+        _ => {}
     }
     let mut manager: Manager = ram.read(task + HEADER)?;
     let mut result = 0;
@@ -254,13 +290,6 @@ pub(crate) fn request(
                 Tasks::destroy(ram, task)?;
                 result = 1;
             }
-        }
-        op::AllocateItem => result = manager.allocate(ram, b, c, d)?,
-        op::ReleaseItem => {
-            if c != 0 {
-                ram.write(b + PHASE, bytes_of(&3i16))?;
-            }
-            manager.release(ram, b)?;
         }
         op::TrackItem => result = manager.track(ram, task, b)?,
         op::UntrackItem => untrack(ram, task, b, c as i16)?,

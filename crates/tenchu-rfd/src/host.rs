@@ -1070,6 +1070,15 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
+            op::StartStageItems..=op::GiveFunds => {
+                return crate::items::placements::request(
+                    ram,
+                    &mut self.actors,
+                    &mut self.rng,
+                    op,
+                    args,
+                );
+            }
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);
             }

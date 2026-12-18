@@ -21,11 +21,16 @@ const FALLEN: u32 = 16;
 const REGISTERED: u32 = 64;
 const NOTICEABLE: u32 = 128;
 
-fn init(ram: &mut Memory<'_>, item: u32, position: u32, category: i16, state: u32) -> Result<()> {
+pub(super) fn init_at(
+    ram: &mut Memory<'_>,
+    item: u32,
+    p: [f32; 4],
+    category: i16,
+    state: u32,
+) -> Result<()> {
     ram.write(item + ROTATION, &[0; 16])?;
     ram.write(item + HEAD + 12, bytes_of(&1f32))?;
     ram.write(item + RIPPLE, &[0])?;
-    let p = ram.read::<[f32; 4]>(position)?;
     ram.write(item + POSITION, bytes_of(&p))?;
     ram.write(item + POSITION + 16, &[0; 16])?;
     Contacts::init_body(ram, item, 5., -10., category)?;
@@ -127,7 +132,14 @@ pub(crate) fn request(
     [item, b, c, d]: [u32; 4],
 ) -> Result<u32> {
     match op {
-        op::InitWorldItem => init(ram, item, b, c as i16, d)?,
+        op::InitWorldItem => {
+            let mut position: [f32; 4] = ram.read(b)?;
+            // Some spawns pass the item's own model position as the source.
+            if b == item + HEAD {
+                position[3] = 1.;
+            }
+            init_at(ram, item, position, c as i16, d)?;
+        }
         op::ActivateWorldItem => activate(ram, item)?,
         op::WorldAction => schedule(ram, item, b)?,
         op::WorldRegistration => return Ok(u32::from(register(ram, actors, item, b != 0)?)),

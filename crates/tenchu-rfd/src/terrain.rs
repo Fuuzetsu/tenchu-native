@@ -15,6 +15,7 @@ mod steps;
 pub(crate) use push::{OPPOSING, Push};
 mod wall;
 mod water;
+mod zones;
 
 #[derive(Default)]
 pub(crate) struct Terrain {

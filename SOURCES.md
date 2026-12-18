@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness fall zones and trapdoors (2026-12-19)
+
+Ported f01592ee `src/stage/fall_zones.cpp` and `trapdoors.cpp`.
+The user's XBE supplies gear boxes at 0x4bde0c, door file IDs at
+0x4bdf08, model placements at 0x4bdf48 and indexed trigger boxes at
+0x4be0c8, as identified in `config/symbols.txt`. The castle uses the
+static floor lookup even for an actor. Only player triggers shake
+the lid. The first downward step also disables the collision group,
+and the final fade frame still draws before the trigger clears.
+
 ## Return from Darkness standing and patrol input (2026-12-19)
 
 Ported f01592ee `src/stage/standby.cpp`, `guard_input.cpp` and

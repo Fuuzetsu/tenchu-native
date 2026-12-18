@@ -1,6 +1,6 @@
 //! Per-stage tables in the Xbox executable's data section.
 use super::{data_offset, events::Bounds, float};
-use crate::{Result, u32_le};
+use crate::{Result, u16_le, u32_le};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RevolvingWall {
@@ -11,7 +11,19 @@ pub struct RevolvingWall {
     pub position: [f32; 4],
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Trapdoor {
+    pub zone: Bounds,
+    pub index: u32,
+    pub file: u32,
+    pub offset: u32,
+    pub position: [f32; 4],
+    pub delay: u16,
+}
+
 pub struct Regions {
+    pub trapdoors: [Trapdoor; 16],
+    pub gears: [Bounds; 2],
     pub revolving: [RevolvingWall; 10],
     pub pairs: [[[f32; 4]; 2]; 5],
     pub alignment: [Vec<Bounds>; 30],
@@ -67,12 +79,34 @@ impl Regions {
                 *word = float(executable, record + 4 + axis * 4)?;
             }
         }
+        let mut trapdoors = [Trapdoor::default(); 16];
+        for (i, lid) in trapdoors.iter_mut().enumerate() {
+            let zone = 0x4be0c8 + 28 * i as u32;
+            lid.index = u32_le(executable, data_offset(zone)?)?;
+            if lid.index >= 16 {
+                return Err("Invalid RFD trapdoor trigger index".into());
+            }
+            lid.zone = Bounds::read(executable, zone + 4)?;
+            lid.file = u32_le(executable, data_offset(0x4bdf08)? + i * 4)?;
+            let record = data_offset(0x4bdf48)? + 24 * i;
+            lid.offset = u32_le(executable, record)?;
+            for (axis, word) in lid.position.iter_mut().enumerate() {
+                *word = float(executable, record + 4 + axis * 4)?;
+            }
+            lid.delay = u16_le(executable, record + 20)?;
+        }
+        let gears = [
+            Bounds::read(executable, 0x4bde0c + 4)?,
+            Bounds::read(executable, 0x4bde0c + 28 + 4)?,
+        ];
         let mut pairs = [[[0.; 4]; 2]; 5];
         let starts = data_offset(0x4d97b0)?;
         for (i, value) in pairs.iter_mut().flatten().flatten().enumerate() {
             *value = float(executable, starts + 4 * i)?;
         }
         Ok(Self {
+            trapdoors,
+            gears,
             revolving,
             pairs,
             alignment,

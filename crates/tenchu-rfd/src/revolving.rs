@@ -44,7 +44,7 @@ struct Motion {
     turn: f32,
 }
 
-fn trap_area(room: i32) -> bool {
+pub(crate) fn trap_area(room: i32) -> bool {
     matches!(room, 68 | 69 | 77)
 }
 

@@ -9,7 +9,7 @@ use tenchu_assets::{Result, darkness::areas::Regions};
 pub(crate) struct Activity {
     player: [f32; 4],
     pub stage: i32,
-    active: i32,
+    pub(crate) active: i32,
     flags: u32,
     pub mask: u32,
     loaded: u32,
@@ -25,7 +25,7 @@ fn garden(regions: &Regions, room: i8) -> u32 {
         .unwrap_or(0)
 }
 
-fn mapped(raw: i8) -> i8 {
+pub(super) fn mapped(raw: i8) -> i8 {
     if raw == -1 { 0 } else { raw }
 }
 
@@ -53,7 +53,7 @@ fn floor(y: f32) -> i8 {
     }
 }
 
-fn static_floor(regions: &Regions, p: Vec3) -> i8 {
+pub(super) fn static_floor(regions: &Regions, p: Vec3) -> i8 {
     if p.y > -1460.
         && regions
             .passages

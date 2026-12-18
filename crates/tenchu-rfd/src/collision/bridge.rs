@@ -104,6 +104,15 @@ impl super::trace::Contacts<'_> {
 }
 
 impl Stage {
+    pub(crate) fn disable_group(&mut self, address: u32, disabled: bool) -> Result<()> {
+        let group = self.group(address)?;
+        if group.disabled != disabled {
+            group.disabled = disabled;
+            self.revision = self.revision.wrapping_add(1);
+        }
+        Ok(())
+    }
+
     fn group(&mut self, address: u32) -> Result<&mut Group> {
         let offset = address.wrapping_sub(self.base);
         self.scene
@@ -164,13 +173,7 @@ impl Stage {
             op::ActorSight => {
                 return Ok(u32::from(self.actor_sight(ram, a, b, c, d)?));
             }
-            op::DisableGroup => {
-                let group = self.group(a)?;
-                if group.disabled != (b != 0) {
-                    group.disabled = b != 0;
-                    self.revision = self.revision.wrapping_add(1);
-                }
-            }
+            op::DisableGroup => self.disable_group(a, b != 0)?,
             op::SetSurface => {
                 let mut changed = false;
                 for (i, t) in self.group(a)?.triangles.iter_mut().enumerate() {

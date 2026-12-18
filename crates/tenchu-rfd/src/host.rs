@@ -561,6 +561,23 @@ impl<S: ReadAt> Host<S> {
                     .ok_or("Invalid RFD paired start")?;
                 crate::actors::position::pair(ram, a, *point)?;
             }
+            op::FallZone => {
+                return Ok(self
+                    .terrain
+                    .in_fall_zone(&self.files.regions, a, ram.read(b)?, c as i32)
+                    .into());
+            }
+            op::TrapResponse => return self.trap_response(ram, args),
+            op::CreateTrapdoor => {
+                return crate::trapdoors::create(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &self.files.regions,
+                    args,
+                );
+            }
+            op::Trapdoor => return self.trapdoor(ram, args),
             op::RevolvingZone..=op::ReleaseRevolving => {
                 return crate::revolving::request(
                     ram,

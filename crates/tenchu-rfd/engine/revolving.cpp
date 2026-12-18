@@ -1,6 +1,9 @@
-// Camera tasks, model resources and sound calls for the castle walls.
+// Camera tasks, model resources and sound calls for the castle mechanisms.
 #include "host.h"
 #include "audio.h"
+#include "activity.h"
+#include "input.h"
+#include "screen.h"
 #include "camera_control.h"
 #include "continue.h"
 #include "model_draw.h"
@@ -86,4 +89,69 @@ void createRevolvingWall(CollisionGroup *geometry) {
     if (!wall) return;
     initLegacyItem(&wall->model, (int *)(stageObjectData + item.offset), 0, item.file, 1);
     memcpy(&wall->model.position, &item.position, 12);
+}
+
+#define FALL_ZONE(id) \
+    int stage##id##FallZone(const Vec4 *p, int layer) { \
+        return request(HostFallZone, id, (unsigned)p, layer); \
+    }
+FALL_ZONE(1)
+FALL_ZONE(2)
+FALL_ZONE(4)
+FALL_ZONE(6)
+FALL_ZONE(7)
+FALL_ZONE(8)
+FALL_ZONE(9)
+FALL_ZONE(30)
+#undef FALL_ZONE
+
+unsigned stage7ActorResponse(Actor *actor, Vec4 *, float *) {
+    unsigned result = request(HostTrapResponse, (unsigned)actor, currentArea, (unsigned)stage7ZoneState,
+                              (unsigned)&stageEffectFlags);
+    if (result & 4) setPlayerControlLock(1);
+    return result & 2;
+}
+
+static_assert(sizeof(StageMechanism) == 600 && __builtin_offsetof(StageMechanism, phase) == 160);
+static_assert(__builtin_offsetof(StageMechanism, brightness) == 172);
+static_assert(__builtin_offsetof(StageMechanism, model) == 180);
+static_assert(__builtin_offsetof(StageMechanism, geometry) == 592);
+
+static void trapdoor(void *data, bool alternate) {
+    auto *lid = (StageMechanism *)data;
+    struct {
+        AreaActivity view;
+        int *state;
+        TaskCallback release;
+        unsigned end, alternate;
+    } scene{{}, stage7ZoneState, releaseStageMechanism, stageSignals & EndStage, alternate};
+    unsigned resume = 0;
+    for (;;) {
+        resume = request(HostTrapdoor, (unsigned)lid, (unsigned)&scene, resume);
+        switch (resume) {
+        case 0: return;
+        case 1:
+            advanceModelAnimation(&lid->model);
+            updateModelBounds(&lid->model);
+            drawModel(&lid->model, 2);
+            return;
+        case 2: vibrate(0, 1, 60, 5); break;
+        case 3: playPositionSound(0xc9d, &lid->model.position); break;
+        default: fail("Invalid trapdoor event", resume);
+        }
+    }
+}
+void updateTrapdoor(void *data) { trapdoor(data, false); }
+void drawTrapdoor(void *data) { trapdoor(data, true); }
+void createTrapdoor(CollisionGroup *geometry) {
+    struct {
+        unsigned offset, file;
+        Vec4 position;
+    } item;
+    auto *lid = (StageMechanism *)request(HostCreateTrapdoor, (unsigned)geometry,
+                                         (unsigned)updateTrapdoor, (unsigned)drawTrapdoor, (unsigned)&item);
+    if (!lid) return;
+    initLegacyItem(&lid->model, (int *)(stageObjectData + item.offset), 0, item.file, 1);
+    memcpy(&lid->model.position, &item.position, 12);
+    lid->model.rotation.y = item.position.w;
 }

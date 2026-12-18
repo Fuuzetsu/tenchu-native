@@ -47,6 +47,7 @@ mod sky;
 mod tasks;
 mod terrain;
 mod tools;
+mod trapdoors;
 mod weather;
 mod wind;
 pub use model::motion::AnimationClock;

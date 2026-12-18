@@ -529,6 +529,8 @@ excluded = {
     "stage/bounds.cpp",
     "stage/box_queries.cpp",
     "stage/revolving_walls.cpp",
+    "stage/fall_zones.cpp",
+    "stage/trapdoors.cpp",
     "stage/wall_alignment.cpp",
     "stage/wall_follow.cpp",
     "stage/wall_cling.cpp",

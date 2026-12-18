@@ -1,5 +1,6 @@
 //! Impact setup, airborne reactions, landing and recovery.
 mod barrier;
+pub(crate) mod credit;
 mod defeat;
 mod flinch;
 mod lethal;

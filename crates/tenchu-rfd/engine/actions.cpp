@@ -107,14 +107,32 @@ HealthList pendingHealth, healthLists[2];
 HealthFrame healthFrames[PlaybackFrames];
 static_assert(sizeof(HealthFrame) == 9 && sizeof(HealthList) == 204);
 
+struct NativeHealthQueue {
+    HealthList *pending = &pendingHealth, *lists = healthLists;
+    HealthFrame *record = healthFrames + recordingFrame, *playback = healthFrames + viewPlaybackFrame;
+    Actor **players = playerActors, **actors = stageActors.actors;
+    unsigned online = onlineSessionActive(), host = online && isSessionHost();
+};
+
+float relativeHitAngle(float x, float z, float heading) {
+    auto angle = request(HostRelativeHitAngle, __builtin_bit_cast(unsigned, x),
+        __builtin_bit_cast(unsigned, z), __builtin_bit_cast(unsigned, heading));
+    return __builtin_bit_cast(float, angle);
+}
+Actor *attackOwner(CollisionBody *source) {
+    return (Actor *)request(HostAttackOwner, (unsigned)source);
+}
+void recordActorHit(Actor *actor, CollisionBody *source, unsigned flags) {
+    NativeHealthQueue queue;
+    request(HostRecordActorHit, (unsigned)actor, (unsigned)source, flags, (unsigned)&queue);
+}
+void applyHitReaction(Actor *actor, CollisionBody *source, unsigned damage) {
+    NativeHealthQueue queue;
+    request(HostApplyHitReaction, (unsigned)actor, (unsigned)source, damage, (unsigned)&queue);
+}
+
 static void health(Service op, Actor *actor = nullptr, unsigned source = 0, int extended = 0, unsigned flags = 0) {
-    struct {
-        HealthList *pending, *lists;
-        HealthFrame *record, *playback;
-        Actor **players, **actors;
-        unsigned host;
-    } queue{&pendingHealth, healthLists, healthFrames + recordingFrame, healthFrames + viewPlaybackFrame,
-            playerActors, stageActors.actors, onlineSessionActive() && isSessionHost()};
+    NativeHealthQueue queue;
     unsigned event[] = {(unsigned)extended, flags};
     request(op, (unsigned)&queue, (unsigned)actor, source, (unsigned)event);
 }

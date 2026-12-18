@@ -28,6 +28,10 @@ fn angle(x: f32, z: f32) -> f32 {
     }
 }
 
+pub(crate) fn relative(x: f32, z: f32, heading: f32) -> f32 {
+    wrap(angle(x, z) - heading)
+}
+
 pub(super) fn heading(x: f32, z: f32) -> f32 {
     wrap(angle(x, z) + 0.)
 }

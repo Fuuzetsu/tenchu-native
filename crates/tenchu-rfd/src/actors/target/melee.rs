@@ -11,7 +11,7 @@ fn valid_category(ram: &Memory<'_>, target: u32, allow_enemy: bool) -> Result<bo
 }
 
 fn hit_angle(ram: &Memory<'_>, actor: u32, x: f32, z: f32) -> Result<f32> {
-    Ok(wrap(angle(x, z) - ram.read::<f32>(actor + HEADING)?))
+    Ok(relative(x, z, ram.read(actor + HEADING)?))
 }
 
 fn contact_turn(ram: &Memory<'_>, actor: u32, target: u32) -> Result<Option<f32>> {

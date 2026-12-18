@@ -39,13 +39,14 @@ struct Frame {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Queue {
+pub(crate) struct Queue {
     pending: u32,
     lists: u32,
     record: u32,
     playback: u32,
     players: u32,
     actors: u32,
+    pub(super) online: u32,
     host: u32,
 }
 
@@ -136,6 +137,41 @@ impl List {
 }
 
 impl Queue {
+    pub(super) fn display(
+        &self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        source: u32,
+        extended: bool,
+        flags: u32,
+    ) -> Result<()> {
+        if actor == 0 || source == actor {
+            return Ok(());
+        }
+        let [first, second] = ram.read::<[u32; 2]>(self.players)?;
+        let player = if source == 0 {
+            2
+        } else if source == first {
+            0
+        } else if source == second {
+            1
+        } else {
+            2
+        };
+        let mut list: List = ram.read(self.pending)?;
+        self.enqueue(
+            ram,
+            &mut list,
+            Damage {
+                actor,
+                player,
+                extended,
+                flags: effect(ram, actor, flags)?,
+            },
+        )?;
+        ram.write(self.pending, bytes_of(&list))
+    }
+
     fn record(&self, ram: &mut Memory<'_>, damage: Damage) -> Result<()> {
         let mut frame: Frame = ram.read(self.record)?;
         let n = frame.count as usize;
@@ -220,28 +256,13 @@ pub(crate) fn request(
         op::PlayHealth => queue.replay(ram, &mut list)?,
         op::ShareHealth => list.share(&ram.read(queue.lists)?)?,
         op::RecordHealth | op::QueueHealth | op::DisplayHealth => {
-            let [extended, mut flags] = ram.read::<[u32; 2]>(event)?;
-            let player = if op == op::DisplayHealth {
-                if actor == 0 || source == actor {
-                    return Ok(());
-                }
-                flags = effect(ram, actor, flags)?;
-                let players = ram.read::<[u32; 2]>(queue.players)?;
-                if source == 0 {
-                    2
-                } else if source == players[0] {
-                    0
-                } else if source == players[1] {
-                    1
-                } else {
-                    2
-                }
-            } else {
-                source as i32
-            };
+            let [extended, flags] = ram.read::<[u32; 2]>(event)?;
+            if op == op::DisplayHealth {
+                return queue.display(ram, actor, source, extended != 0, flags);
+            }
             let damage = Damage {
                 actor,
-                player,
+                player: source as i32,
                 extended: extended != 0,
                 flags,
             };

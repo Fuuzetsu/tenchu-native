@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness attack credit and hit direction (2026-12-19)
+
+Ported f01592ee `src/stage/actor_hit.cpp`. The direction calculation
+shares the existing melee bearing and retains the source even when
+its owner supplies the position. Attack categories select different
+owner slots and some have no attacker. The health queue receives
+the previous health before an imposed reaction changes the action.
+
 ## Return from Darkness burning arrows (2026-12-19)
 
 Ported f01592ee `src/stage/arrow_fire.cpp`, `arrow_fire_particles.cpp`,

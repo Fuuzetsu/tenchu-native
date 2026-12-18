@@ -796,6 +796,21 @@ impl<S: ReadAt> Host<S> {
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
             op::TurnToward => crate::actors::target::turn_toward(ram, a, b != 0)?,
+            op::RelativeHitAngle => {
+                return Ok(crate::actors::target::relative(
+                    f32::from_bits(a),
+                    f32::from_bits(b),
+                    f32::from_bits(c),
+                )
+                .to_bits());
+            }
+            op::AttackOwner => return crate::actors::player::hit::credit::owner(ram, a),
+            op::RecordActorHit => {
+                crate::actors::player::hit::credit::record(ram, a, b, c & 1 != 0, ram.read(d)?)?
+            }
+            op::ApplyHitReaction => {
+                crate::actors::player::hit::credit::apply(ram, a, b, c, ram.read(d)?)?
+            }
             op::HookVelocity..=op::MoveLaunched => {
                 crate::actors::player::hit::request(ram, op, args)?
             }

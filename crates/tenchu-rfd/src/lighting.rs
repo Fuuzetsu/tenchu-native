@@ -2,6 +2,9 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+mod patch;
+pub(crate) mod visibility;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 pub(crate) struct Volume {

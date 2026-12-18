@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness lighting regions and visibility (2026-12-18)
+
+`tenchu-assets/src/darkness/lighting.rs` reads the 104 patches and the
+three raised areas from DEFAULT.XBE using f01592ee `config/symbols.txt`
+and `include/light_patch.h`. `tenchu-rfd/src/lighting/{patch,visibility}.rs`
+follows `src/lighting/{areas,patch}.cpp` and `src/camera/visibility.cpp`.
+Sloped patches and THIT use the same plane projection. A degenerate plane
+rejects a sloped patch and retains the input Y for terrain queries.
+Compared 131,072 placements, including strip seams, raised floors, the
+skipped tenth prologue record, solo play after split screen and strict
+view box edges. The stage 3 camera task still reads its copy of the three
+raised areas through the temporary room adapter.
+
 ## Return from Darkness sight and targeting (2026-12-18)
 
 `tenchu-rfd/src/enemy/{sight,target}.rs`, `src/collision/path.rs` and

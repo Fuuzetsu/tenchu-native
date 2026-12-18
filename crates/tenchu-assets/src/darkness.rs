@@ -6,6 +6,7 @@ pub mod characters;
 pub mod collision;
 pub mod events;
 pub mod layout;
+pub mod lighting;
 pub mod motions;
 pub mod music;
 pub mod scene;

@@ -122,16 +122,22 @@ impl<'a> Cell<'a> {
 }
 
 fn project_height(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> f32 {
+    plane_height(point, a, b, c).unwrap_or(point.y)
+}
+
+pub(crate) fn plane_height(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
     let first = a - c;
     let second = b - c;
     let ny = first.z * second.x - first.x * second.z;
     if ny == 0.0 {
-        return point.y;
+        return None;
     }
-    0.0 - (((first.y * second.z - first.z * second.y) * (point.x - c.x)
-        + (first.x * second.y - first.y * second.x) * (point.z - c.z))
-        / ny
-        - c.y)
+    Some(
+        0.0 - (((first.y * second.z - first.z * second.y) * (point.x - c.x)
+            + (first.x * second.y - first.y * second.x) * (point.z - c.z))
+            / ny
+            - c.y),
+    )
 }
 
 pub(crate) fn normalize(v: Vec3) -> Vec3 {

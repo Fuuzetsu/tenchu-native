@@ -90,6 +90,7 @@ pub struct Host<S> {
     pub fallen: crate::enemy::Fallen,
     pub bodies: crate::bodies::Contacts,
     pub terrain: crate::terrain::Terrain,
+    pub views: crate::lighting::visibility::Views,
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
@@ -114,6 +115,7 @@ impl<S: ReadAt> Host<S> {
             fallen: Default::default(),
             bodies: Default::default(),
             terrain: Default::default(),
+            views: Default::default(),
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
@@ -130,6 +132,11 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::RaisedAreas..=op::AlternateLight => {
+                return self
+                    .views
+                    .request(&self.files.patches, &self.terrain, ram, op, args);
+            }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
             op::EnemyLayer..=op::StageLights => return self.enemy(ram, op, args),
             op::EventStart..=op::DoorInside => {

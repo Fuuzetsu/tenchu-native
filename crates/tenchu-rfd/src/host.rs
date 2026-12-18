@@ -557,12 +557,25 @@ impl<S: ReadAt> Host<S> {
                 let offset = crate::model::motion::opposite(ram, a, b, resources, projection)?;
                 ram.write(c + 8, bytemuck::bytes_of(&offset))?;
             }
+            op::ClearFloor..=op::EventFloor => {
+                return self.collision.actor_floor(ram, &self.terrain, op, args);
+            }
+            op::StealthClass..=op::AerialCheck => {
+                return crate::actors::stealth::selection::run(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    op,
+                    args,
+                );
+            }
             op::GroundStealth..=op::StealthRecovery => {
                 return crate::actors::stealth::recover::run(
                     ram,
                     &self.files.rig,
                     &self.files.expressions,
                     &mut self.files.stealth,
+                    (&mut self.collision, &self.terrain),
                     op,
                     args,
                 );

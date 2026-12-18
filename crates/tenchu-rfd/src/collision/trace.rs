@@ -236,14 +236,20 @@ impl super::Stage {
             .map(|hit| (hit.point, hit.triangle.face_normal()))
     }
 
-    fn effect_trace(&mut self, origin: Vec3, dy: f32, radius: f32) -> Contacts<'_> {
+    pub(super) fn vertical(
+        &mut self,
+        origin: Vec3,
+        dy: f32,
+        radius: f32,
+        strict: bool,
+    ) -> Contacts<'_> {
         let query = Trace {
             origin,
             delta: Vec3::new(0., dy, 0.),
             mask: 0x20000,
             exclude: 0,
             mode: Search::Both,
-            strict: false,
+            strict,
             radius,
             capacity: 0,
         };
@@ -256,7 +262,7 @@ impl super::Stage {
         p: Vec3,
         radius: f32,
     ) -> (f32, Option<u32>) {
-        let hits = self.effect_trace(p, -p.y, radius);
+        let hits = self.vertical(p, -p.y, radius, false);
         let y = if hits.count != 0 {
             10.
         } else {
@@ -270,7 +276,7 @@ impl super::Stage {
         terrain: &crate::terrain::Terrain,
         p: Vec3,
     ) -> (f32, Vec3, Option<u32>, bool) {
-        let hits = self.effect_trace(p, 5., 1.);
+        let hits = self.vertical(p, 5., 1., false);
         if let Some(hit) = hits.line {
             (
                 hit.point[1],
@@ -295,7 +301,7 @@ impl super::Stage {
         if !castle {
             return self.effect_clearance(terrain, p, 1.);
         }
-        let hits = self.effect_trace(p, 0. - p.y, 1.);
+        let hits = self.vertical(p, 0. - p.y, 1., false);
         let y = if hits.count == 0 {
             terrain.height(p, false).0
         } else {

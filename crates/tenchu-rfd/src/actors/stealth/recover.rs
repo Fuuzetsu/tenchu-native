@@ -2,8 +2,9 @@
 use super::*;
 use crate::{
     actors::strikes,
-    math,
+    collision, math,
     model::{self, motion::Rig},
+    terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable};
 use tenchu_assets::darkness::expressions::Expressions;
@@ -18,8 +19,7 @@ const SPLASH: u32 = 1;
 const EVENTS: u32 = 2;
 const LANDING: u32 = 3;
 const NEEDLE: u32 = 4;
-const FLOOR: u32 = 5;
-const FLASH: u32 = 6;
+const FLASH: u32 = 5;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -32,8 +32,7 @@ struct Stage {
     skip: u32,
     scripts: u32,
     pal: u32,
-    height: f32,
-    grounded: u32,
+    index: u32,
 }
 
 struct Attack<'a, 'm> {
@@ -414,28 +413,33 @@ impl Attack<'_, '_> {
 }
 
 impl Attack<'_, '_> {
-    fn recover(&mut self, phase: i16, resume: u32) -> Result<u32> {
+    fn recover(
+        &mut self,
+        phase: i16,
+        stage: &mut collision::Stage,
+        terrain: &Terrain,
+    ) -> Result<u32> {
         let a = self.actor;
         match phase {
             0 => {
-                if resume != FLOOR {
-                    self.camera(0)?;
-                    flags(self.ram, a + COMBAT, 64, 0)?;
-                    flags(self.ram, a + MOTION, 1, 0)?;
-                    let heading = self.ram.read::<f32>(a + VIEW)?;
-                    self.ram.write(a + HEADING, bytes_of(&heading))?;
-                    flags(self.ram, a + FLAGS, 0x100, 0)?;
-                    position(self.ram, a + POSITION, a + 600)?;
-                    if self.ram.read::<u32>(a + STATE)? & 0x200 != 0 {
-                        return Ok(FLOOR);
+                self.camera(0)?;
+                flags(self.ram, a + COMBAT, 64, 0)?;
+                flags(self.ram, a + MOTION, 1, 0)?;
+                let heading = self.ram.read::<f32>(a + VIEW)?;
+                self.ram.write(a + HEADING, bytes_of(&heading))?;
+                flags(self.ram, a + FLAGS, 0x100, 0)?;
+                position(self.ram, a + POSITION, a + 600)?;
+                let grounded = if self.ram.read::<u32>(a + STATE)? & 0x200 != 0 {
+                    let (height, grounded) =
+                        stage.stealth_floor(self.ram, terrain, a, self.stage.index)?;
+                    if grounded {
+                        self.ram.write(a + POSITION + 4, bytes_of(&height))?;
                     }
-                }
-                let grounded = resume != FLOOR || self.stage.grounded != 0;
+                    grounded
+                } else {
+                    true
+                };
                 let clip = if grounded {
-                    if resume == FLOOR {
-                        self.ram
-                            .write(a + POSITION + 4, bytes_of(&self.stage.height))?;
-                    }
                     if self.ram.read::<u32>(a + 824)? & 0x4000 != 0 {
                         135
                     } else {
@@ -492,6 +496,7 @@ pub(crate) fn run(
     rig: &Rig,
     expressions: &Expressions,
     scripts: &mut Scripts,
+    (collision, terrain): (&mut collision::Stage, &Terrain),
     kind: u32,
     [actor, context, resume, _]: [u32; 4],
 ) -> Result<u32> {
@@ -505,7 +510,7 @@ pub(crate) fn run(
     };
     let mut phase = attack.ram.read::<i16>(actor + PHASE)?;
     if kind == op::StealthRecovery {
-        return attack.recover(phase, resume);
+        return attack.recover(phase, collision, terrain);
     }
     let victim = attack.ram.read(actor + OTHER)?;
     if resume == 0 {
@@ -576,6 +581,7 @@ mod tests {
                     &rig,
                     &expressions,
                     &mut scripts,
+                    (&mut collision::Stage::default(), &Terrain::default()),
                     op::AirStealth,
                     [actor, 4000, resume, 0],
                 )

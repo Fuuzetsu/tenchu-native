@@ -1,7 +1,7 @@
 //! Floor materials and line-of-sight probes used by the camera, damage,
 //! grab and stealth checks.
 use super::{
-    Stage, Vec3, Vector,
+    Stage, Vec3,
     trace::{Search, Trace},
     xyz,
 };
@@ -10,59 +10,59 @@ use crate::{
     host::{Memory, op},
     terrain::Terrain,
 };
-use bytemuck::{Pod, Zeroable, bytes_of};
+use bytemuck::bytes_of;
 use tenchu_assets::{ReadAt, Result, darkness::collision::StageData};
 
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-pub(super) struct Sight {
-    start: Vector,
-    end: Vector,
-    actor_joint: Vector,
-    target_joint: Vector,
-    target: Vector,
-    radius: f32,
-    actor_height: f32,
-    target_height: f32,
-}
-
 impl Stage {
-    pub(super) fn blocked(&mut self, sight: Sight, mode: u32) -> Option<u32> {
-        let mut start = xyz(sight.start);
-        let mut end = xyz(sight.target_joint);
+    pub(crate) fn actor_sight(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        target: u32,
+        mode: u32,
+        index: u32,
+    ) -> Result<bool> {
+        let mut start = xyz(ram.read(actor + 600)?);
+        let mut end = crate::model::joint(ram, target + 160, 1)?;
+        let radius = ram.read(actor + 64)?;
+        let height = |body: u32| ram.read::<f32>(ram.read::<u32>(body + 816)? + 40);
         let mut mask = 0x840000;
         match mode {
             2 => {
-                start = xyz(sight.actor_joint);
+                start = crate::model::joint(ram, actor + 160, 1)?;
                 mask |= 0x20000;
             }
             3 | 4 => {
-                if start.y > sight.end[1] - 60. {
-                    end.y += sight.actor_height * 0.9;
+                if start.y > ram.read::<f32>(target + 604)? - 60. {
+                    end.y += height(actor)? * 0.9;
                 } else {
                     // When looking down, test the space above the target
                     // before using the full joint-to-joint mask.
-                    let mut base = xyz(sight.target);
-                    base.y += sight.target_height * 0.5;
-                    let dy = sight.target_height * 0.5 + sight.actor_height * 0.5;
-                    if let Some((_, index)) =
-                        self.segment(base, Vec3::new(0., dy, 0.), mask, sight.radius)
+                    let mut base = xyz(ram.read(target + 32)?);
+                    let half = height(target)? * 0.5;
+                    base.y += half;
+                    let dy = half + height(actor)? * 0.5;
+                    if let Some((_, hit)) = self.segment(base, Vec3::new(0., dy, 0.), mask, radius)
                     {
-                        return Some(index);
+                        ram.write(index, bytes_of(&hit))?;
+                        return Ok(true);
                     }
                     mask |= 0x20000;
                 }
-                start = xyz(sight.actor_joint);
+                start = crate::model::joint(ram, actor + 160, 1)?;
             }
             _ => {
                 start.y -= 60.;
                 if mode == 5 {
-                    end.y += sight.actor_height;
+                    end.y += height(actor)?;
                 }
             }
         }
-        self.segment(start, end - start, mask, sight.radius)
-            .map(|(_, index)| index)
+        if let Some((_, hit)) = self.segment(start, end - start, mask, radius) {
+            ram.write(index, bytes_of(&hit))?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     pub(super) fn surface(

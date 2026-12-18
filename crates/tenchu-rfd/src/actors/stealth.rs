@@ -2,6 +2,7 @@
 //! on the attacker's body category, including in split-screen play.
 mod entries;
 pub(crate) mod recover;
+pub(crate) mod selection;
 use super::{
     actions,
     strikes::{anchors, flags},

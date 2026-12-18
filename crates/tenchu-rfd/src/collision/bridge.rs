@@ -151,10 +151,7 @@ impl Stage {
             }
             op::LoadCollision => return self.load_step(ram, args),
             op::ActorSight => {
-                if let Some(index) = self.blocked(ram.read(a)?, b) {
-                    ram.write(c, bytes_of(&index))?;
-                    return Ok(1);
-                }
+                return Ok(u32::from(self.actor_sight(ram, a, b, c, d)?));
             }
             op::DisableGroup => {
                 let group = self.group(a)?;

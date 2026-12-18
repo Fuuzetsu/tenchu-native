@@ -3,6 +3,7 @@
 #include "stage_collision.h"
 #include "native_tools.h"
 #include "stage.h"
+#include "actor_terrain.h"
 #include "block_pool.h"
 #include "resource.h"
 
@@ -114,20 +115,22 @@ void faceNormal(Vec4 *out, const CollisionFace *face) {
     out->w = 0;
 }
 
-struct Sight {
-    Vec4 start, end, actorJoint, targetJoint, target;
-    float radius, actorHeight, targetHeight;
-};
-
-int actorSightBlocked(Actor *actor, Actor *target, int mode) {
-    Sight input = {actor->stagePosition, target->stagePosition, {}, {}, target->position, actor->radius};
-    if (mode >= 2 && mode <= 4) jointPosition(&input.actorJoint, &actor->lighting, 1);
-    jointPosition(&input.targetJoint, &target->lighting, 1);
-    if (mode >= 3 && mode <= 5) input.actorHeight = actor->type->height;
-    if (mode == 3 || mode == 4) input.targetHeight = target->type->height;
-    auto *work = (CollisionWork *)spriteBuffer;
-    return request(HostActorSight, (unsigned)&input, mode, (unsigned)&work->best[0].index);
+static unsigned hitIndex() {
+    return (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
 }
+int actorSightBlocked(Actor *actor, Actor *target, int mode) {
+    return request(HostActorSight, (unsigned)actor, (unsigned)target, mode, hitIndex());
+}
+int clearActorFloor(Actor *actor, float distance) {
+    return request(HostClearFloor, (unsigned)actor, __builtin_bit_cast(unsigned, distance), hitIndex());
+}
+float eventFloorHeight(Actor *actor, const Vec4 *point) {
+    return __builtin_bit_cast(float, request(HostEventFloor, (unsigned)actor, (unsigned)point, hitIndex()));
+}
+
+static_assert(__builtin_offsetof(ActorType, height) == 40);
+static_assert(__builtin_offsetof(Actor, rotation) == 48);
+static_assert(__builtin_offsetof(Actor, radius) == 64);
 
 unsigned char stageMaterial(unsigned char surface) {
     return request(HostStageMaterial, currentStage, surface);

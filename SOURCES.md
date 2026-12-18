@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness approach and landing probes (2026-12-19)
+
+Ported the model, alert, position and facing tests in f01592ee
+`src/stage/stealth_check.cpp` and the three floor queries in
+`src/stage/actor_floor.cpp`. Checked `src/math/angles.cpp`, `distance.cpp`
+and `vector.cpp` for the subtraction, wrapping and length calculations.
+Ground checks use the collision yaw and the full distance. Air checks
+use the animated heading and the horizontal distance. The height limit
+for recovering after a skip uses the unshifted stage position.
+
+Compared 96 variations at each of 705 sampled updates in stages 1–3.
+Checked model classes in both screen modes, attack directions, all six
+sight modes, landing points, face indices, vertical movement corrections
+and the restored body coordinates. The ordinary and interrupted paired
+action fixtures also matched after connecting the floor query directly.
+
 ## Return from Darkness actor inspection (2026-12-18)
 
 The live animation sample uses f01592ee `include/stage.h` and

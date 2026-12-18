@@ -7,6 +7,7 @@ use glam::Vec3;
 mod archive;
 mod bridge;
 mod camera;
+mod floor;
 pub(crate) mod path;
 mod radius;
 mod surface;
@@ -166,6 +167,37 @@ mod tests {
         let first = scene.trace(&down(Search::First), &mut 0.);
         assert_eq!(first.count, 2);
         assert_eq!(first.line.unwrap().offset, 368);
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_drop_beyond_the_limit_can_still_land_on_a_platform() -> tenchu_assets::Result<()> {
+        use bytemuck::bytes_of;
+        let actor = 16;
+        let mut ram = crate::host::Memory(&mut [0; 1024]);
+        let mut stage = Stage::default();
+        let terrain = crate::terrain::Terrain::default();
+        let position = [20f32, 40., -20., 1.];
+        ram.write(actor + 32, bytes_of(&position))?;
+        ram.write(actor + 64, bytes_of(&10f32))?;
+        // Unmapped terrain has height 1. The 200-unit limit uses stagePosition.
+        ram.write(actor + 604, bytes_of(&(-199f32)))?;
+        assert_eq!(
+            stage.stealth_floor(&mut ram, &terrain, actor, 912)?,
+            (1., true)
+        );
+        ram.write(actor + 604, bytes_of(&(-200f32)))?;
+        assert_eq!(
+            stage.stealth_floor(&mut ram, &terrain, actor, 912)?,
+            (1., false)
+        );
+        stage.scene.groups.push(floor(48, 0x20000));
+        assert_eq!(
+            stage.stealth_floor(&mut ram, &terrain, actor, 912)?,
+            (0., true)
+        );
+        assert_eq!(ram.read::<[f32; 4]>(actor + 32)?, position);
+        Ok(())
     }
 
     #[test]

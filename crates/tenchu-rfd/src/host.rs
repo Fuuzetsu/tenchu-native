@@ -83,6 +83,7 @@ impl Memory<'_> {
 pub struct Host<S> {
     pub input: crate::input::Input,
     pub files: Files<S>,
+    pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub audio: Audio,
@@ -99,6 +100,7 @@ impl<S: ReadAt> Host<S> {
         Ok(Self {
             input: Default::default(),
             files: Files::open(disc)?,
+            rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             audio: Audio::default(),
@@ -114,6 +116,14 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::Seed => self.rng.0 = a,
+            op::RandomState => return Ok(self.rng.0),
+            op::RandomInt => return Ok(self.rng.next() as u32),
+            op::RandomUnit => return Ok(self.rng.unit().to_bits()),
+            op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
+            op::Score | op::Grade | op::Award => {
+                return crate::results::request(&mut self.rng, ram, op, args);
+            }
             op::ItemTables..=op::EditBag => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }

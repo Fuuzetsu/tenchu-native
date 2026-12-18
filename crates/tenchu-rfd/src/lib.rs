@@ -16,6 +16,8 @@ mod host;
 mod input;
 mod items;
 mod movie;
+mod random;
+mod results;
 mod tools;
 pub use movie::Xmv;
 pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};

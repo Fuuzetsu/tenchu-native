@@ -26,5 +26,3 @@ float sqrtf(float);
 int rand();
 void srand(unsigned seed);
 }
-
-extern unsigned rngState;

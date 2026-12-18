@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness scores, rewards and RNG (2026-12-18)
+
+Ported the calculations in `include/results.h`, `src/results/score.cpp`,
+`scoring.h`, `prepare.inl`, `unlocks.inl`, `carry.inl`, `award.inl`,
+`rewards.cpp` and `prizes.cpp` at f01592ee into `tenchu-rfd/src/results.rs`
+and `items/rewards.rs`. Score and reward processing still occur on the
+two original screen updates. Preserve signed quantity comparisons, the
+write to the next prize list on overflow, Tesshu's transposed item lookup
+and the separate per-layout ranks and shared best time. The bonus mission
+looks past the master prize table into zero padding, verified in the
+supported Xbox executable at 0x4ecea0. `src/random.rs` implements the
+VC7.1 generator per game, with the integer product preceding conversion
+to float in `src/math/random.cpp`. Compared 1,024 cases against the
+recovered functions, including progress, prize lists and final seeds.
+
 ## Return from Darkness inventory (2026-12-18)
 
 Ported `src/items/{carried,loadout,selection,storage,starting,save}.cpp`

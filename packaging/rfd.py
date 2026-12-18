@@ -97,6 +97,28 @@ instrument("stage/enemy_run",
 instrument("stage/enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
     actor->alertState = level;"""))
 
+# The two result callbacks share the same code before choosing artwork.
+# The original reward draw occurs later, after the score labels are ready.
+prepare = Path("src/results/prepare.inl")
+text = prepare.read_text()
+begin = text.index("        display->time = results->time;")
+end = text.index("        switch (display->rank)", begin)
+text = text[:begin] + """        saveSkills(display->player, endCharacter);
+        short nativeGrade(int, int *, bool);
+        display->rank = nativeGrade(display->player, &display->stealthPoints,
+#ifdef STAGE_28_RESULTS
+                                    true);
+#else
+                                    false);
+#endif
+
+""" + text[end:]
+text = text.replace('#include "carry.inl"', '').replace(
+    '#include "award.inl"', """        short nativeAward(int, int, Reward *);
+        display->masterItem = nativeAward(display->player, display->rank, display->supplies);""")
+prepare.chmod(0o644)
+prepare.write_text(text)
+
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
@@ -117,6 +139,10 @@ excluded = {
     "save/manual.cpp",
     "save/warnings.cpp",
     "stage/skills.cpp",
+    "math/random.cpp",
+    "results/score.cpp",
+    "results/prizes.cpp",
+    "results/rewards.cpp",
     # All inventory, bag operations, and item tables are owned in Rust.
     # The unused presets directory has no reader.
     *("items/" + p.name for p in Path("src/items").glob("*.cpp")),

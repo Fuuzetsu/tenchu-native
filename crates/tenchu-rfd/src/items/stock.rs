@@ -8,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct Inventory {
-    entries: [Stock; 66],
+    pub(super) entries: [Stock; 66],
     pub(super) active: u32,
 }
 

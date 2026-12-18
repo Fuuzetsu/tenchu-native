@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use tables::DEFAULTS;
 
 pub(crate) mod bridge;
+pub(crate) mod rewards;
 mod stock;
 mod tables;
 

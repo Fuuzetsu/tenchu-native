@@ -1,12 +1,10 @@
 #include "host.h"
 
-// VC7.1 CRT. The seed belongs to the game instance, including session resets.
-unsigned rngState = 1;
-void srand(unsigned seed) { rngState = seed; }
-int rand() {
-    rngState = rngState * 214013u + 2531011u;
-    return (rngState >> 16) & 0x7fff;
-}
+void srand(unsigned seed) { request(HostSeed, seed); }
+int rand() { return request(HostRandomInt); }
+int randomInt() { return rand(); }
+float randomUnit() { return __builtin_bit_cast(float, request(HostRandomUnit)); }
+int randomBelow(int limit) { return (int)request(HostRandomBelow, limit); }
 
 unsigned floatBits(float value) { return __builtin_bit_cast(unsigned, value); }
 float fabs(float value) { return __builtin_fabsf(value); }

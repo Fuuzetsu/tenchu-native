@@ -146,7 +146,7 @@ const State *inspect() {
     state = {
         frameTimers[TotalFrames], frameTimers[MissionFrames], frameTimers[UnpausedFrames],
         gameMode, previousGameMode, currentStage, gameFlags, ::missionFlags,
-        mission->phase, mission->substep, mission->menuChoice, rngState,
+        mission->phase, mission->substep, mission->menuChoice, request(HostRandomState),
         taskCount, stageActors.count, {playerPort[0], playerPort[1]}, storyMovie, movieFrameIndex,
         missionStats[0].character, {heldButtons[0], heldButtons[1]}, sharedButtons, sharedPressed,
         -1, -1, {}, autoLoadResult, activeSaveTask ? ((SaveTask *)activeSaveTask)->phase : -1,

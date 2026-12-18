@@ -22,6 +22,8 @@ struct Scene {
     index: u32,
     setting: u32,
     display: u32,
+    rendered: u32,
+    cut: i32,
 }
 
 pub(crate) struct World<'a> {
@@ -40,7 +42,7 @@ impl Blood {
             return EffectLayer::BloodMark;
         }
         match self.effects.get(&id) {
-            Some(Effect::Spray(_)) => EffectLayer::BloodSpray,
+            Some(Effect::Spray(_) | Effect::Bleed(_)) => EffectLayer::BloodSpray,
             Some(Effect::Pool(_)) => EffectLayer::BloodPool,
             None => EffectLayer::None,
         }
@@ -134,6 +136,8 @@ impl Blood {
             index,
             setting,
             display,
+            rendered,
+            cut,
         } = ram.read(addr)?;
         let stage = activity.stage;
         let scene = mission & 1 != 0;
@@ -189,6 +193,28 @@ impl Blood {
             }
             frame.draw_views(ram, |view| spray.draw(view, source))?;
             submitted = true;
+        } else if let Some(Effect::Bleed(emitter)) = self.effects.get_mut(&id) {
+            let model = emitter.model;
+            if end
+                || advance
+                    && (emitter.done(cut as i16) || ram.read::<u32>(model + 212)? & 0x400 != 0)
+            {
+                self.effects.remove(&id);
+                return Ok(1);
+            }
+            if advance {
+                let joint =
+                    crate::model::attachment(ram, model, emitter.joint, display, world.basis)?;
+                emitter.tick(joint, world.rng);
+            }
+            if ram.read::<u32>(model + 376)? == rendered {
+                for half in 0..=frame.split as usize {
+                    let camera = frame.camera(ram, half)?;
+                    let mut view = frame.view(ram, half)?;
+                    emitter.draw(&mut view, camera.target - camera.eye);
+                    frame.append(ram, &view)?;
+                }
+            }
         } else if let Some(Effect::Pool(pool)) = self.effects.get_mut(&id) {
             if end || advance && pool.life == 0 {
                 self.effects.remove(&id);
@@ -213,6 +239,40 @@ impl Blood {
             return Ok(1);
         }
         Ok(u32::from(submitted) << 1)
+    }
+
+    pub fn start_bleed(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate, address, _]: [u32; 4],
+    ) -> Result<u32> {
+        let [model, joint, offset, direction, flags, setting, cut] =
+            ram.read::<[u32; 7]>(address)?;
+        if Self::mode(setting) == 0 {
+            return Ok(0);
+        }
+        let (offset, direction) = if offset == 0 {
+            (Vec3::new(-3., -4., -8.5), [-0.2, -0.3, -0.5, 0.])
+        } else {
+            (Vec3::from_array(ram.read(offset)?), ram.read(direction)?)
+        };
+        let id = tasks.schedule(
+            ram,
+            pool,
+            Spec {
+                callback,
+                alternate,
+                priority: 23000,
+                size: 860,
+                label: *b"Blee",
+                group: if flags & 8 != 0 { 3 } else { 17 },
+            },
+        )?;
+        let effect = bleed::Bleed::new(model, joint, offset, direction, flags as u16, cut as i16);
+        self.effects.insert(id, Effect::Bleed(Box::new(effect)));
+        Ok(id)
     }
 
     pub fn start_cut(

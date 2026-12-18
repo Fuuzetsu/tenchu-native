@@ -245,6 +245,11 @@ impl<S: ReadAt> Host<S> {
                 }
             }
             op::BloodMode => return Ok(crate::blood::Blood::mode(a)),
+            op::StartBleed => {
+                return self
+                    .blood
+                    .start_bleed(ram, &mut self.pool, &mut self.tasks, args);
+            }
             op::StartCut => {
                 return self
                     .blood

@@ -1,4 +1,5 @@
 //! The stage owns one ring of splash marks and independent expanding pools.
+mod bleed;
 mod bridge;
 mod imprints;
 pub(crate) use bridge::World;
@@ -25,6 +26,7 @@ pub(crate) struct Blood {
 enum Effect {
     Pool(Box<pools::Pool>),
     Spray(spray::Spray),
+    Bleed(Box<bleed::Bleed>),
 }
 
 #[derive(Default)]

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness joint bleeding (2026-12-18)
+
+Rust now runs f01592ee `src/stage/{bleed,bleed_motion,bleed_draw}.cpp`
+using the offsets in `include/bleed.h` and the joint selection in
+`src/stage/{second_aura,cut_commands}.cpp`. Transform and ribbon width
+follow `src/math/{matrix,products,orientation}.cpp`. The three strips
+and ten particles use the existing per-view queue and the user's common
+effect texture. The placement and flags of the remaining callers pass
+through the temporary task interface.
+
 ## Return from Darkness blood presentation (2026-12-18)
 
 The optional desktop blood styles use the shared settings and palette.

@@ -1,6 +1,7 @@
 #include "host.h"
 #include "activity.h"
-#include "blood_effects.h"
+#include "bleed.h"
+#include "model_draw.h"
 #include "effects.h"
 #include "game_state.h"
 #include "mission_event.h"
@@ -22,8 +23,11 @@ void submit(void *task, bool advance) {
         EffectFrame frame;
         AreaActivity activity;
         int layout, event;
-        unsigned mission, index, setting, display;
+        unsigned mission, index, setting, display, rendered;
+        int cut;
     } state;
+    state.rendered = renderFrame;
+    state.cut = eventCut;
     state.setting = regionalEffectMode;
     state.display = displayFlags;
     state.layout = stageLayout;
@@ -72,4 +76,13 @@ void createForwardCut(Actor *, ModelLighting *model, unsigned short joint, short
 }
 Task *createCutStreams(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags) {
     return cut(model, joint, direction, flags, true);
+}
+
+Task *createBleed(ModelLighting *model, short joint, const Vec4 *offset, const Vec4 *direction, short flags) {
+    unsigned input[] = {(unsigned)model, (unsigned)(unsigned short)joint, (unsigned)offset, (unsigned)direction,
+                        (unsigned)(unsigned short)flags, regionalEffectMode, (unsigned)eventCut};
+    return (Task *)request(HostStartBleed, (unsigned)update, (unsigned)draw, (unsigned)input);
+}
+void createJoint11Bleed(ModelLighting *model, short flags) {
+    createBleed(model, 11, nullptr, nullptr, flags);
 }

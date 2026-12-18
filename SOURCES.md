@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness sight and targeting (2026-12-18)
+
+`tenchu-rfd/src/enemy/{sight,target}.rs`, `src/collision/path.rs` and
+`src/lighting.rs` follow f01592ee
+`src/stage/{enemy_sight,enemy_path,enemy_target,enemy_trace,enemy_alert}.cpp`,
+`src/lighting/query.cpp` and `src/math/{angles,distance,vector}.cpp`.
+The existing THIT and BOH queries run in that order. The model callbacks
+supply joint positions and keep the hit index in the shared collision
+workspace. F1 uses the actual sight test for the selected guard, including
+previous visibility, target effects, light and alert state. Its stance
+previews use the same range and angle calculations.
+
+Compared 65,536 cases against the supplied sources for vision, selection,
+alert counts and light volumes. Of these, 11,798 reached the terrain
+query. Those isolated checks used controlled collision responses. The
+five 960-tick encounters and fourteen scene sequences used the user's
+disc and matched the previous build.
+
 ## Return from Darkness actor status and scheduling (2026-12-18)
 
 `tenchu-rfd/src/actors` follows f01592ee

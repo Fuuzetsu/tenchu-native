@@ -111,11 +111,21 @@ pub(super) struct Edit {
 pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
+    pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
     pub edit: Option<Edit>,
     pub error: Option<String>,
     hit: Option<[f32; 3]>,
+}
+
+impl Tweaks {
+    pub(crate) fn sight_range(&self, range: f32) -> f32 {
+        match self.sight_percent {
+            100 => range,
+            percent => range * (f32::from(percent.min(400)) * 0.01),
+        }
+    }
 }
 
 impl Tools {
@@ -135,7 +145,6 @@ impl Tools {
             t.armor.map_or(-1, i32::from),
             i32::from(t.stealth),
             i32::from(t.keep_active),
-            i32::from(t.sight_percent.min(400)),
         ];
         match op {
             op::Tweaks if b as usize == size_of_val(&options) => {
@@ -151,10 +160,18 @@ impl Tools {
                 self.event = ram.read(d)?;
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
-                self.actors.extend(
-                    data.chunks_exact(c as usize)
-                        .map(bytemuck::pod_read_unaligned::<Actor>),
-                );
+                let mut present = 0u128;
+                for record in data.chunks_exact(c as usize) {
+                    let mut actor: Actor = bytemuck::pod_read_unaligned(record);
+                    actor.sight = t.sight_range(actor.sight);
+                    present |= 1u128 << actor.slot;
+                    self.actors.push(actor);
+                }
+                for (slot, observation) in self.sightings.iter_mut().enumerate() {
+                    if present & (1u128 << slot) == 0 {
+                        *observation = None;
+                    }
+                }
             }
             _ => return Err("Mismatched RFD tool interface".into()),
         }
@@ -167,6 +184,16 @@ impl<S: ReadAt> Game<S> {
         &self.host.tools.actors
     }
 
+    /// Last sight test by a guard, even when the guard is between checks.
+    pub fn sighting(&self, slot: i32) -> Option<crate::Sighting> {
+        self.host
+            .tools
+            .sightings
+            .get(slot as usize)
+            .copied()
+            .flatten()
+    }
+
     pub fn set_tweaks(&mut self, tweaks: Tweaks) {
         let mut fixed = 0;
         if let Some(counts) = tweaks.fixed_items {
@@ -175,6 +202,10 @@ impl<S: ReadAt> Game<S> {
                     fixed |= 1 << code;
                 }
             }
+        }
+        let old = self.host.tools.tweaks;
+        if tweaks.sight_percent != old.sight_percent || tweaks.stealth != old.stealth {
+            self.host.tools.sightings.clear();
         }
         self.host.tools.fixed = fixed;
         self.host.tools.tweaks = tweaks;
@@ -206,7 +237,13 @@ impl<S: ReadAt> Game<S> {
         let result = self.runtime.run(&mut self.host, None);
         self.host.tools.edit = None;
         self.state = result.inspect_err(|_| self.failed = true)?;
-        self.host.tools.error.take().map_or(Ok(()), Err)
+        if let Some(error) = self.host.tools.error.take() {
+            return Err(error);
+        }
+        if matches!(edit.kind, 2..=5 | 8) {
+            self.host.tools.sightings.clear();
+        }
+        Ok(())
     }
 
     /// Apply all changes together. None leaves an item untouched. Zero removes it.

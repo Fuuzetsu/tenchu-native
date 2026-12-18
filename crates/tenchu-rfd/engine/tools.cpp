@@ -16,9 +16,8 @@ bool missionLoaded();
 
 struct Tweaks {
     int invulnerable, armor, undetected, activeEnemies;
-    unsigned sight;
 };
-static Tweaks tweaks = {0, -1, 0, 0, 100};
+static Tweaks tweaks = {0, -1, 0, 0};
 
 static Actor *pendingSpawns[128], *edited[128];
 static bool hasEdits;
@@ -67,9 +66,6 @@ bool nativeArmor(Actor *actor) {
 }
 
 bool nativeUndetected() { return tweaks.undetected; }
-float nativeSight(float range) {
-    return tweaks.sight == 100 ? range : range * (tweaks.sight * 0.01f);
-}
 
 void nativeForgetPlayer(Actor *actor) {
     if (actor->alertState >= 16 || (actor->flags & ActorInEvent)) return;
@@ -125,7 +121,7 @@ void inspectActors() {
                 p.x, p.y, p.z, a->lighting.rotation.y, a->radius, a->height,
                 a->health, a->maxHealth, a->flags, a->stateFlags, a->combatFlags,
                 a->action, a->animation, a->phase, a->phaseFrame, a->behaviorId, a->alertState,
-                nativeSight(a->type->sightRange), a->type->horizontalFov, a->type->verticalFov,
+                a->type->sightRange, a->type->horizontalFov, a->type->verticalFov,
                 home.x, home.y, home.z, route.x, route.y, route.z};
         }
     }

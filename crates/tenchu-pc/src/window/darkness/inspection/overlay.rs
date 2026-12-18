@@ -59,58 +59,101 @@ impl Overlay {
         }
     }
 
-    fn sight(&self, a: &tenchu_rfd::Actor, state: &tenchu_rfd::State, stance: u8, color: Color32) {
-        let (range, angle) = sight(a, state, stance);
-        if range <= 0. {
-            return;
+    fn sight(&self, actor: &tenchu_rfd::Actor, session: &Session, color: Color32) {
+        use std::f32::consts::PI;
+        use tenchu_rfd::{SightField, SightResult};
+        let debug = &session.debug;
+        let state = session.game.state();
+        let stance = match debug.sight_stance {
+            1 => Some(0),
+            2 => Some(2),
+            _ => None,
+        };
+        let last = session.game.sighting(actor.slot);
+        let (eye, yaw) = if let Some(check) = last {
+            (Vec3::from(check.eye), check.heading())
+        } else {
+            (
+                Vec3::from(actor.position) + Vec3::Y * actor.height * 0.9,
+                actor.heading,
+            )
+        };
+        let extent = |distance| match last {
+            Some(check) => check.field(stance, distance),
+            None => actor.field(state, stance.unwrap_or(state.players[0].state), distance),
+        };
+        let far = extent(SightField::NEAR);
+        let near = extent(0.);
+        let range = far.range;
+        let point = |angle: f32, r: f32| {
+            let (x, z) = (yaw + angle).sin_cos();
+            eye - Vec3::new(x, 0., z) * r
+        };
+        let arc = |radius: f32, start: f32, end: f32| {
+            let steps = ((end - start).abs() * 10.).ceil() as usize;
+            let mut prev = point(start, radius);
+            for i in 1..=steps {
+                let next = point(start + (end - start) * (i as f32 / steps as f32), radius);
+                self.line(prev, next, color);
+                prev = next;
+            }
+        };
+        if range > 0. {
+            let mid = range.min(SightField::NEAR);
+            let inner = near.horizontal.min(PI);
+            let outer = if range <= SightField::NEAR {
+                inner
+            } else {
+                far.horizontal.min(PI)
+            };
+            arc(range, -outer, outer);
+            for sign in [-1., 1.] {
+                if inner < PI {
+                    self.line(eye, point(inner * sign, mid), color);
+                }
+                if range > mid {
+                    arc(mid, outer * sign, inner * sign);
+                    if outer < PI {
+                        self.line(point(outer * sign, mid), point(outer * sign, range), color);
+                    }
+                }
+            }
         }
-        let eye = Vec3::from(a.position) + Vec3::Y * a.height * 0.9;
-        let mut previous = eye;
-        for i in 0..=24 {
-            let theta = a.heading + angle * (i as f32 / 12. - 1.);
-            let (x, z) = theta.sin_cos();
-            let next = eye - Vec3::new(x, 0., z) * range;
-            self.line(previous, next, color);
-            previous = next;
+        if debug.selected_actor == actor.slot as usize + 2
+            && stance.is_none()
+            && let Some(check) = last
+        {
+            let color = match check.result {
+                SightResult::Visible => Color32::LIGHT_GREEN,
+                SightResult::Terrain | SightResult::Object => Color32::LIGHT_RED,
+                _ => Color32::GRAY,
+            };
+            let end = Vec3::from(check.impact.unwrap_or(check.target));
+            self.line(eye, end, color);
+            if let Some(p) = self.point(end) {
+                self.painter.circle_filled(p, 3., color);
+            }
         }
-        self.line(previous, eye, color);
     }
 }
 
-// Horizontal extent before the terrain and body traces in enemy_sight.cpp.
-fn sight(a: &tenchu_rfd::Actor, state: &tenchu_rfd::State, stance: u8) -> (f32, f32) {
-    let player = state.players[0];
-    let flags = match stance {
-        1 => 0,
-        2 => 2,
-        _ => player.state,
+fn report(sight: tenchu_rfd::Sighting) -> String {
+    use tenchu_rfd::SightResult::*;
+    let reason = match sight.result {
+        Visible => "visible",
+        Defeated => "defeated",
+        Concealed => "concealed",
+        Range => "out of range",
+        Horizontal => "outside horizontal angle",
+        Vertical => "outside vertical angle",
+        Terrain => "blocked by terrain",
+        Object => "blocked by object",
     };
-    let mut distance = a.sight;
-    let mut angle = a.horizontal_fov;
-    let mut scale = 1.;
-    if state.alert & 8 != 0 {
-        scale = 1.1;
-        angle *= 1.2;
-    } else {
-        if flags & 0x820 != 0 {
-            distance = 0.;
-        } else if flags & 0x200002 != 0 {
-            distance *= 2. / 3.;
-        } else if flags & 4 != 0 {
-            distance *= 0.8;
-        } else if flags & 8 != 0 {
-            distance *= 0.75;
-        }
-        if flags & 0x200 != 0 {
-            distance *= 0.8;
-        }
-    }
-    if (player.combat | a.combat) & 0x200 != 0 {
-        distance *= 0.3;
-        scale *= 0.3;
-        angle *= 0.3;
-    }
-    (distance * scale, angle)
+    let field = sight.field(None, sight.distance);
+    format!(
+        "\nLast check  {reason}\nDistance {:.0}  Range {:.0}",
+        sight.distance, field.range
+    )
 }
 
 impl Session {
@@ -181,7 +224,7 @@ impl Session {
             }
             if let Some(e) = npc {
                 if d.sight && a.health > 0 {
-                    overlay.sight(e, self.game.state(), d.sight_stance, color);
+                    overlay.sight(e, self, color);
                 }
                 if d.patrols {
                     for dest in [e.home, e.target] {
@@ -194,7 +237,7 @@ impl Session {
             if d.inspect_actor && d.selected_actor == a.id {
                 let text = if let Some(e) = npc {
                     format!(
-                        "AI {}  Alert {}  Behavior {}\nAction {}.{} +{}  Animation {}\nFlags {:08X}  State {:08X}\nCombat {:08X}",
+                        "AI {}  Alert {}  Behavior {}\nAction {}.{} +{}  Animation {}\nFlags {:08X}  State {:08X}\nCombat {:08X}{}",
                         e.id,
                         e.alert,
                         e.behavior,
@@ -204,7 +247,8 @@ impl Session {
                         e.animation,
                         e.flags,
                         e.state,
-                        e.combat
+                        e.combat,
+                        self.game.sighting(e.slot).map(report).unwrap_or_default()
                     )
                 } else {
                     let p = self.game.state().players[a.id];

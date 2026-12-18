@@ -59,7 +59,6 @@ bool nativeUndetected();
 bool nativeSpawn(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
-float nativeSight(float);
 void nativeForgetPlayer(Actor *);
 """)
 
@@ -89,18 +88,11 @@ instrument("stage/enemy_update", ("        if (currentStage >= 10 && currentStag
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
 instrument("model/playback", ("if (!outside && !newMotion) {",
                               "if ((!outside || nativeActiveModel(this)) && !newMotion) {"))
-instrument("stage/enemy_sight",
-           ("if (screenFadeAlpha == 128)", "if (screenFadeAlpha == 128 || nativeUndetected())"),
-           ("s.range = actor->type->sightRange;", "s.range = nativeSight(actor->type->sightRange);"))
-instrument("stage/enemy_target", ("actor->targetDistance <= actor->type->sightRange",
-                            "actor->targetDistance <= nativeSight(actor->type->sightRange)"))
 instrument("stage/enemy_run",
            ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
     rememberEnemyTarget(actor);"""),
            ("if (!change && !inEffectAction(actor) && !(change & 8))",
             "if (!change && !inEffectAction(actor) && !(change & 8) && !nativeUndetected())"))
-instrument("stage/enemy_alert", ("    actor->alertState = level;", """    if (level == 8 && nativeUndetected()) return;
-    actor->alertState = level;"""))
 
 # Publish new maps when the stage loader reports a completed transfer,
 # including replacements into existing buffers during stage transitions.
@@ -239,6 +231,12 @@ excluded = {
     "stage/actor_status.cpp",
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
+    "lighting/query.cpp",
+    "stage/enemy_sight.cpp",
+    "stage/enemy_trace.cpp",
+    "stage/enemy_path.cpp",
+    "stage/enemy_target.cpp",
+    "stage/enemy_alert.cpp",
     "stage/enemy_area.cpp",
     "stage/enemy_layer.cpp",
     "stage/enemy_decision.cpp",

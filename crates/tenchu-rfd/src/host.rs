@@ -131,7 +131,7 @@ impl<S: ReadAt> Host<S> {
         let [a, b, c, _] = args;
         match op {
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
-            op::EnemyLayer..=op::FindFallen => return self.enemy(ram, op, args),
+            op::EnemyLayer..=op::StageLights => return self.enemy(ram, op, args),
             op::EventStart..=op::DoorInside => {
                 return self.events.request(&self.files.events, ram, op, args);
             }

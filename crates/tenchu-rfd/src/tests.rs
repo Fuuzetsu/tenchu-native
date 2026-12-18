@@ -723,12 +723,17 @@ fn guard_encounter() -> Result<()> {
         let [x, y, z] = guard(&game).position;
         game.move_player(0, [x - 220., y, z])?;
         game.set_tweaks(tweaks);
+        let mut visible = false;
         for _ in 0..488 {
             game.tick([Some(Pad::default()), None, None, None])?;
+            if let Some(check) = game.sighting(guard(&game).slot) {
+                visible |= check.result == SightResult::Visible;
+            }
             if tweaks.stealth {
                 assert_eq!(guard(&game).alert, 0);
             }
         }
+        assert_ne!(visible, tweaks.stealth);
         Ok(*game.state())
     };
     let ordinary = encounter(Tweaks::default())?;

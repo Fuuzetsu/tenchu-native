@@ -18,7 +18,10 @@ impl Runtime {
                     "Restore normal simulation speed, cutscene speed, guard activation and sight. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
                 Item::Sight => {
-                    "Show horizontal sight cones using guard range, target stance, light and alert multipliers. Walls and vertical angles still affect actual detection."
+                    "Show each guard’s horizontal sight bounds. Select a guard to see its last check in green for visible, red for blocked or grey for a rejected target. Inspect actor shows the reason."
+                }
+                Item::SightStance => {
+                    "Player uses the last observed target stance. Stand and Sneak preview the same guard’s range with a different stance and hide the recorded sight line."
                 }
                 Item::Patrols => "Show guards' current route destinations and home points.",
                 Item::Events => {

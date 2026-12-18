@@ -5,6 +5,8 @@ use bytemuck::{Pod, Zeroable};
 mod area;
 mod bridge;
 mod decision;
+pub(crate) mod sight;
+mod target;
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]

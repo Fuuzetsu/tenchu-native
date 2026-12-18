@@ -7,6 +7,7 @@ use glam::Vec3;
 mod archive;
 mod bridge;
 mod camera;
+pub(crate) mod path;
 mod radius;
 mod surface;
 mod trace;

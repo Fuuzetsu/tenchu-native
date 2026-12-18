@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD's **F1 → Overlays → Enemy sight bounds** shows the wider field
+  at close range and full circles when guards bypass angle checks.
+  Select a guard to see its last sight line. **Inspect actor** shows
+  distance, range and why the guard could or couldn't see its target.
+  Stand and Sneak preview a different stance without affecting play.
+
 - RFD supports all five F1 gameplay presets during missions. Switch
   guard activity, sight, cutscene speed and practice tools together.
   Reset simulation tweaks keeps the current armour setting. Both

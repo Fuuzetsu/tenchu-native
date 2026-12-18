@@ -98,7 +98,7 @@ impl Contacts {
             let mut probe = None;
             let mut index = None;
             self.detect(&mut bodies, |player, origin, delta| {
-                let hit = stage.segment(origin, delta, 0xffffff);
+                let hit = stage.segment(origin, delta, 0xffffff, delta.length());
                 probe = Some((player, delta.length(), hit.map(|h| h.0)));
                 if let Some((_, i)) = hit {
                     index = Some(i);
@@ -133,6 +133,20 @@ impl Contacts {
     ) -> Result<u32> {
         let [a, b, c, d] = args;
         match op {
+            op::InitBody => {
+                let mut body = ram.read::<Record>(a + 0x20)?;
+                body.radius = f32::from_bits(b);
+                body.height = f32::from_bits(c);
+                body.category = d as i16;
+                body.flags = 0;
+                body.solid = 2;
+                body.shape = 0;
+                body.source = 0;
+                body.contact = 0;
+                body.modes[..3].fill(0);
+                ram.write(a + 0x20, bytes_of(&body))?;
+                ram.write(a + 0x1a, &[16])?;
+            }
             op::BodyLists => {
                 *self = Self {
                     stage: a,

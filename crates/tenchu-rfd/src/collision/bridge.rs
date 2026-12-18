@@ -88,7 +88,7 @@ impl Stage {
             mask: q.mask,
             exclude: q.exclude,
             mode: match q.mode {
-                0 => Search::Both,
+                0 | 4 => Search::Both,
                 1 => Search::Nearest,
                 2 => Search::First,
                 3 => Search::Collect,
@@ -135,19 +135,26 @@ impl Stage {
             q.count = hits.list.len() as u32;
             ram.write(a, bytes_of(&q))?;
         }
+        if q.mode == 4 && hits.count != 0 {
+            return Ok(u32::from(hits.line.is_some()) | u32::from(hits.normal.is_some()) << 1);
+        }
         Ok(hits.count)
     }
 
     pub(crate) fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, d] = args;
         match op {
-            op::CollisionArchive => {
-                self.scene = if a == 0 {
-                    Scene::default()
-                } else {
-                    Scene::parse(&ram.bytes(a, b as usize)?)?
-                };
-                self.base = a;
+            op::ReleaseCollision => {
+                self.scene = Scene::default();
+                self.loading = Default::default();
+                self.base = 0;
+            }
+            op::LoadCollision => return self.load_step(ram, args),
+            op::ActorSight => {
+                if let Some(index) = self.blocked(ram.read(a)?, b) {
+                    ram.write(c, bytes_of(&index))?;
+                    return Ok(1);
+                }
             }
             op::DisableGroup => self.group(a)?.disabled = b != 0,
             op::SetSurface => {
@@ -175,15 +182,8 @@ impl Stage {
                     exclude,
                 );
                 if let Some(hit) = push.last {
-                    let mut result: ResultRecord = ram.read(c)?;
-                    result.count = push.contacts;
-                    result.point = hit.point;
-                    result.distance = hit.distance;
-                    result.index = hit.index as u32;
-                    result.face.set(hit.triangle);
                     ram.write(a, bytes_of(&hit.point))?;
-                    ram.write(c, bytes_of(&result))?;
-                    ram.write(d, bytes_of(&result))?;
+                    write_radius(ram, c, d, hit, push.contacts)?;
                 }
                 return Ok(push.groups);
             }
@@ -191,4 +191,23 @@ impl Stage {
         }
         Ok(0)
     }
+}
+
+pub(super) fn write_radius(
+    ram: &mut Memory<'_>,
+    address: u32,
+    destination: u32,
+    hit: super::Hit<'_>,
+    contacts: i16,
+) -> Result<()> {
+    let mut result: ResultRecord = ram.read(address)?;
+    result.count = contacts;
+    result.point = hit.point;
+    result.distance = hit.distance;
+    result.index = hit.index as u32;
+    result.face.set(hit.triangle);
+    if address != destination {
+        ram.write(destination, bytes_of(&result))?;
+    }
+    ram.write(address, bytes_of(&result))
 }

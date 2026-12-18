@@ -11,6 +11,7 @@ const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 
 pub struct Files<S> {
     disc: Disc<S>,
+    stages: Vec<darkness::collision::StageData>,
     entries: HashMap<String, Entry>,
     cache: HashMap<String, Vec<u8>>,
 }
@@ -26,8 +27,15 @@ pub fn path(value: &str) -> Result<String> {
 }
 
 pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
-    if !disc.is_xbox() || format!("{:x}", Sha256::digest(darkness::executable(disc)?)) != EXECUTABLE
-    {
+    verified_executable(disc).map(drop)
+}
+
+fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
+    if !disc.is_xbox() {
+        return Err("Select a retail Return from Darkness Xbox game partition (41560026)".into());
+    }
+    let exe = darkness::executable(disc)?;
+    if format!("{:x}", Sha256::digest(&exe)) != EXECUTABLE {
         return Err("Select a retail Return from Darkness Xbox game partition (41560026)".into());
     }
     for name in [
@@ -43,18 +51,28 @@ pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
             return Err(format!("Missing RFD media file {name}"));
         }
     }
-    Ok(())
+    Ok(exe)
 }
 
 impl<S: ReadAt> Files<S> {
     pub fn open(disc: Disc<S>) -> Result<Self> {
-        verify(&disc)?;
+        let exe = verified_executable(&disc)?;
+        let stages = (0..31)
+            .map(|id| darkness::collision::stage_data(&exe, id))
+            .collect::<Result<_>>()?;
         Ok(Self {
             disc,
+            stages,
             entries: HashMap::new(),
             cache: HashMap::new(),
         })
     }
+    pub fn stage(&self, id: u32) -> Result<&darkness::collision::StageData> {
+        self.stages
+            .get(id as usize)
+            .ok_or_else(|| format!("Invalid RFD stage {id}"))
+    }
+
     pub fn cached(&self, name: &str) -> Result<&[u8]> {
         self.cache
             .get(name)

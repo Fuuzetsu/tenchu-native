@@ -46,7 +46,6 @@ landscape.write_text(text.replace("#define LAND landscapePresets[landscapeIndex]
 # Hook the original calculations at their source. The off paths keep the
 # same RNG calls, damage reactions, enemy range gates and timer updates.
 (include / "native_tools.h").write_text("""#pragma once
-void nativeCollisionArchive(const void *, int);
 void nativeSurface(void *, unsigned, int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
@@ -142,11 +141,6 @@ for name in ("init_stage", "stage0_areas", "fixed_start"):
 
 # Static geometry and the search tree are read in Rust before addresses
 # are relocated. The prop tasks still refer to their original group headers.
-instrument("collision/archive",
-    ("        resourcePool.release(&collisionData);", """        resourcePool.release(&collisionData);
-    nativeCollisionArchive(nullptr, 0);"""),
-    ("            collisionGroupCount = file->groupCount;", """            nativeCollisionArchive(collisionData, collisionSizes[collisionStage]);
-            collisionGroupCount = file->groupCount;"""))
 instrument("stage/door_zone", ("    cursor = (StageTriangle *)(geometry + 1);", """
     nativeSurface(geometry, mask, clear);
     cursor = (StageTriangle *)(geometry + 1);"""))
@@ -241,20 +235,10 @@ excluded = {
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",
-    "collision/terrain.cpp",
-    "collision/grid.cpp",
-    "collision/bounds.cpp",
-    "collision/triangle.cpp",
-    "collision/intersection.cpp",
-    "collision/group.cpp",
-    "collision/leaves.cpp",
-    "collision/trace.cpp",
-    "collision/radius.cpp",
-    "collision/body_list.cpp",
-    "collision/contact_query.cpp",
-    "collision/contact_task.cpp",
-    "collision/contacts.cpp",
-    "collision/overlap.cpp",
+    "stage/surfaces.cpp",
+    "camera/collision.cpp",
+    # All active geometry, material and actor contact queries now live in Rust.
+    *("collision/" + p.name for p in Path("src/collision").glob("*.cpp")),
     "math/random.cpp",
     "results/score.cpp",
     "results/prizes.cpp",

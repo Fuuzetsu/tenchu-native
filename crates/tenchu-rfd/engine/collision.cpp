@@ -2,11 +2,35 @@
 #include "host.h"
 #include "stage_collision.h"
 #include "native_tools.h"
+#include "stage.h"
+#include "block_pool.h"
+#include "resource.h"
 
 static_assert(sizeof(StageTriangle) == 80 && sizeof(CollisionResult) == 240 && sizeof(StageHit) == 32);
 
-void nativeCollisionArchive(const void *data, int length) {
-    request(HostCollisionArchive, (unsigned)data, length);
+void *collisionData;
+short collisionGroupCount;
+unsigned *collisionGroups;
+static signed char ready;
+static struct { int offset, size; } span;
+
+void beginCollisionLoad(short stage) {
+    request(HostBeginCollision, stage, (unsigned)&span);
+}
+void releaseCollision() {
+    if (collisionData) resourcePool.release(&collisionData);
+    collisionData = collisionGroups = nullptr;
+    collisionGroupCount = 0;
+    request(HostReleaseCollision);
+}
+int loadCollision() {
+    int result = request(HostLoadCollision, (unsigned)collisionData, ready,
+                         (unsigned)&collisionGroups, (unsigned)&collisionGroupCount);
+    if (result == 1) {
+        resourcePool.allocate(&collisionData, span.size);
+        readResource("\\STG\\BOH.BIN;1", collisionData, span.offset, span.size, &ready);
+    }
+    return result == 2;
 }
 
 void nativeDisable(CollisionGroup *group, bool disabled) {
@@ -23,7 +47,7 @@ void getTriangleFace(CollisionFace *out, const StageTriangle *triangle) {
     request(HostReadFace, (unsigned)out, (unsigned)triangle);
 }
 
-enum Search { Both, Nearest, First, Collect };
+enum Search { Both, Nearest, First, Collect, ContactBits };
 struct Trace {
     Vec4 origin, delta;
     float radius;
@@ -75,4 +99,48 @@ int checkBodyRadius(CollisionBody *body, float radius, int, CollisionResult *hit
     auto *work = (CollisionWork *)spriteBuffer;
     unsigned params[] = {__builtin_bit_cast(unsigned, radius), __builtin_bit_cast(unsigned, body->radius), mask, flags};
     return request(HostBodyRadius, (unsigned)&body->position, (unsigned)params, (unsigned)&work->result, (unsigned)hit);
+}
+
+
+int traceBody(CollisionBody *body, const Vec4 *delta, CollisionResult *hit, unsigned mask, unsigned flags) {
+    return trace(body, delta, hit, mask, flags, Nearest, 0);
+}
+int testBodyContacts(CollisionBody *body, const Vec4 *delta, CollisionResult *hit, unsigned mask, unsigned flags) {
+    return trace(body, delta, hit, mask, flags, ContactBits, 1);
+}
+void copyCollision(CollisionResult *out, const CollisionResult *in) { *out = *in; }
+void faceNormal(Vec4 *out, const CollisionFace *face) {
+    *out = face->normal;
+    out->w = 0;
+}
+
+struct Sight {
+    Vec4 start, end, actorJoint, targetJoint, target;
+    float radius, actorHeight, targetHeight;
+};
+
+int actorSightBlocked(Actor *actor, Actor *target, int mode) {
+    Sight input = {actor->stagePosition, target->stagePosition, {}, {}, target->position, actor->radius};
+    if (mode >= 2 && mode <= 4) jointPosition(&input.actorJoint, &actor->lighting, 1);
+    jointPosition(&input.targetJoint, &target->lighting, 1);
+    if (mode >= 3 && mode <= 5) input.actorHeight = actor->type->height;
+    if (mode == 3 || mode == 4) input.targetHeight = target->type->height;
+    auto *work = (CollisionWork *)spriteBuffer;
+    return request(HostActorSight, (unsigned)&input, mode, (unsigned)&work->best[0].index);
+}
+
+unsigned char stageMaterial(unsigned char surface) {
+    return request(HostStageMaterial, currentStage, surface);
+}
+unsigned char actorMaterial(Actor *actor) { return actor ? stageMaterial(actor->surface) : 0; }
+void resetSurfaceView(Actor *actor) {
+    actor->viewType = request(HostSurfaceView, actorMaterial(actor));
+}
+int playerSurfaceFlags(Actor *actor) {
+    return actor ? request(HostSurfaceFlags, actorMaterial(actor), actor->playerIndex, actor->stateFlags, actor->statusFlags) : 0;
+}
+int querySurface(const Vec4 *position, float margin, float *height, unsigned char *material) {
+    unsigned result = request(HostQuerySurface, currentStage, (unsigned)position, __builtin_bit_cast(unsigned, margin), (unsigned)height);
+    if (result) *material = result >> 8;
+    return result & 0xff;
 }

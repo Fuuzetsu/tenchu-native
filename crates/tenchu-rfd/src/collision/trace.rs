@@ -188,6 +188,7 @@ impl super::Stage {
         origin: Vec3,
         delta: Vec3,
         mask: u32,
+        radius: f32,
     ) -> Option<(Vector, u32)> {
         let trace = Trace {
             origin,
@@ -196,7 +197,7 @@ impl super::Stage {
             exclude: 0,
             mode: Search::Both,
             strict: false,
-            radius: delta.length(),
+            radius,
             capacity: 0,
         };
         self.scene

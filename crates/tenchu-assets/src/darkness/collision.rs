@@ -31,6 +31,42 @@ fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
     Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct StageData {
+    pub offset: u32,
+    pub size: u32,
+    // Faces supply three bits. Actor and effect queries index the same
+    // row with a full byte, including the adjacent executable data.
+    materials: [u8; 256],
+}
+
+impl StageData {
+    pub fn material(&self, surface: u8) -> u8 {
+        self.materials[usize::from(surface)]
+    }
+}
+
+/// BOH spans and the surface translation table in the retail Xbox executable.
+pub fn stage_data(executable: &[u8], id: u8) -> Result<StageData> {
+    if id >= 31 {
+        return Err("Invalid RFD stage".into());
+    }
+    let word = |address| {
+        u32_le(
+            executable,
+            super::data_offset(address)? + usize::from(id) * 4,
+        )
+    };
+    let offset = word(0x4a9030)?;
+    let size = word(0x4a90b0)?;
+    let materials = super::data_offset(word(0x4a6168)?)?;
+    Ok(StageData {
+        offset,
+        size,
+        materials: slice(executable, materials, 256)?.try_into().unwrap(),
+    })
+}
+
 pub fn load(disc: &Disc<impl ReadAt>, id: u8) -> Result<Collision> {
     load_layout(disc, id, 0)
 }
@@ -40,14 +76,21 @@ pub fn load_layout(disc: &Disc<impl ReadAt>, id: u8, layout: usize) -> Result<Co
         return Err("Invalid stage".into());
     }
     let executable = super::executable(disc)?;
-    let (offsets, sizes, archive) = if disc.is_xbox() {
-        (0x499490, 0x499510, "MEDIA/K2/STG/BOH.BIN")
+    let (at, size, archive) = if disc.is_xbox() {
+        let stage = stage_data(&executable, id)?;
+        (
+            stage.offset as usize,
+            stage.size as usize,
+            "MEDIA/K2/STG/BOH.BIN",
+        )
     } else {
-        (0x3b20f0 - 0x0fff80, 0x3b2160 - 0x0fff80, "STG/BOH.BIN")
+        let column = usize::from(id) * 4;
+        (
+            u32_le(&executable, 0x3b20f0 - 0x0fff80 + column)? as usize,
+            u32_le(&executable, 0x3b2160 - 0x0fff80 + column)? as usize,
+            "STG/BOH.BIN",
+        )
     };
-    let at = slice(&executable, offsets + usize::from(id) * 4, 4)?;
-    let size = slice(&executable, sizes + usize::from(id) * 4, 4)?;
-    let (at, size) = (u32_le(at, 0)? as usize, u32_le(size, 0)? as usize);
     if size == 0 || size > 8 * 1024 * 1024 {
         return Err("Missing stage collision".into());
     }

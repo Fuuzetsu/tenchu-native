@@ -156,3 +156,53 @@ impl Node {
         deferred.is_some_and(|node| node.walk(bounds, visit))
     }
 }
+
+#[derive(Default)]
+pub(super) enum Loading {
+    #[default]
+    Ready,
+    Start(u32),
+    Pending(u32),
+    Tree,
+}
+
+impl super::Stage {
+    pub(crate) fn load(&mut self, size: u32) {
+        self.loading = Loading::Start(size);
+    }
+
+    pub(super) fn load_step(
+        &mut self,
+        ram: &mut crate::host::Memory<'_>,
+        [base, ready, table, count]: [u32; 4],
+    ) -> Result<u32> {
+        match self.loading {
+            Loading::Start(size) => {
+                self.loading = Loading::Pending(size);
+                return Ok(1);
+            }
+            Loading::Pending(size) if ready != 0 => {
+                let data = ram.bytes(base, size as usize)?;
+                let scene = Scene::parse(&data)?;
+                // Prop tasks reference raw group headers by address. The
+                // Rust tree and its leaf indices need no relocation.
+                let start = base + read::<u32>(&data, 4)?;
+                ram.write(table, bytemuck::bytes_of(&start))?;
+                ram.write(count, bytemuck::bytes_of(&(scene.groups.len() as u16)))?;
+                for (i, group) in scene.groups.iter().enumerate() {
+                    ram.write(
+                        start + i as u32 * 4,
+                        bytemuck::bytes_of(&(base + group.offset)),
+                    )?;
+                }
+                self.scene = scene;
+                self.base = base;
+                self.loading = Loading::Tree;
+            }
+            Loading::Pending(_) => {}
+            Loading::Tree => self.loading = Loading::Ready,
+            Loading::Ready => return Ok(2),
+        }
+        Ok(0)
+    }
+}

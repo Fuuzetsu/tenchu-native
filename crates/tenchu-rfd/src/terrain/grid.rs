@@ -3,7 +3,7 @@ use super::{Cell, Terrain, Vec3, indices, normalize};
 const STEP: f32 = 20.0;
 
 #[derive(Default)]
-pub(super) struct Line {
+pub(crate) struct Line {
     pub result: u32,
     pub point: Option<Vec3>,
     pub normal: Option<Vec3>,
@@ -115,7 +115,7 @@ impl Terrain {
         }
     }
 
-    pub(super) fn line(&self, start: Vec3, end: Vec3, diagonal: bool) -> Line {
+    pub(crate) fn line(&self, start: Vec3, end: Vec3, diagonal: bool) -> Line {
         let direction = normalize(end - start);
         let segment = Segment {
             start,
@@ -149,7 +149,7 @@ impl Terrain {
         out
     }
 
-    pub(super) fn radius(&self, mut center: Vec3, radius: f32) -> Option<Vec3> {
+    pub(crate) fn radius(&self, mut center: Vec3, radius: f32) -> Option<Vec3> {
         let mut min = center - Vec3::splat(radius);
         let mut max = center + Vec3::splat(radius);
         let steps = ((radius * 2.0 / STEP) as i32).max(1) + 1;

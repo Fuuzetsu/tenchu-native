@@ -84,3 +84,21 @@ CollisionBody *contactPlayerOne(CollisionBody *body, short *category) {
 CollisionBody *contactPlayerTwo(CollisionBody *body, short *category) {
     return findBody(body, category, 3, playerActors[1]->stateFlags);
 }
+
+void setBodySegment(CollisionBody *body, const Vec4 *start, const Vec4 *end) {
+    body->segmentStart = *start;
+    body->segmentEnd = *end;
+}
+void setBodyHeading(CollisionBody *body, const Vec4 *position, float heading) {
+    body->position = *position;
+    body->rotation.y = heading;
+}
+void setBodyTransform(CollisionBody *body, const Vec4 *position, const Vec4 *rotation) {
+    body->position = *position;
+    body->rotation = *rotation;
+}
+void initBody(CollisionBody *body, const Vec4 *position, const Vec4 *rotation,
+              float radius, float height, short category) {
+    setBodyTransform(body, position, rotation);
+    request(HostInitBody, (unsigned)body, __builtin_bit_cast(unsigned,radius), __builtin_bit_cast(unsigned,height), category);
+}

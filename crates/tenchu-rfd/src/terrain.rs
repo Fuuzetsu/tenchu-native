@@ -46,7 +46,7 @@ impl Terrain {
         Cell::new(map, point, indices(map, point))
     }
 
-    fn height(&self, point: Vec3, material: bool) -> (f32, Option<u8>) {
+    pub(crate) fn height(&self, point: Vec3, material: bool) -> (f32, Option<u8>) {
         let Some(map) = self.map(point) else {
             return (if material { 100.0 } else { 1.0 }, None);
         };

@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness sight, surfaces and camera (2026-12-18)
+
+`tenchu-assets/src/darkness/collision.rs` reads the BOH offsets and
+lengths at Xbox virtual addresses 0x4a9030 and 0x4a90b0, and follows the
+stage material pointers at 0x4a6168 in the verified user executable.
+`tenchu-rfd/src/collision` and `src/bodies/bridge.rs` follow
+`src/collision/{archive,body,sight,surface}.cpp`, `src/stage/surfaces.cpp`
+and `src/camera/collision.cpp` at f01592ee. This includes the archive
+read and ready ticks, two-step sight clearance, stage-specific margins
+and asymmetric camera radius adjustment. Stage scripts still use a
+relocated group table. The task, resource and model adapters in
+`engine/{bodies,collision,camera}.cpp` still exchange transforms,
+joint positions and workspace results. Compared 7,428 probe records on
+15 stages for all seven sight modes, surface queries and four camera
+checks, including positions, normals, material bytes and clip radii.
+
 ## Return from Darkness body contacts (2026-12-18)
 
 `tenchu-rfd/src/bodies` ports the active lists, ordering, geometric

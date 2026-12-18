@@ -122,10 +122,27 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
-            op::BodyLists..=op::BodyPass => {
+            op::InitBody | op::BodyLists..=op::BodyPass => {
                 return self.bodies.request(&mut self.collision, ram, op, args);
             }
-            op::CollisionArchive..=op::BodyRadius => return self.collision.request(ram, op, args),
+            op::CameraLine..=op::CameraFollow => {
+                return self
+                    .collision
+                    .clip_camera(&self.files, &self.terrain, ram, op, args);
+            }
+            op::BeginCollision => {
+                let data = self.files.stage(a)?;
+                self.collision.load(data.size);
+                ram.write(b, bytemuck::bytes_of(&[data.offset, data.size]))?;
+            }
+            op::StageMaterial..=op::QuerySurface => {
+                return self
+                    .collision
+                    .surface_request(&self.files, &self.terrain, ram, op, args);
+            }
+            op::ReleaseCollision..=op::ActorSight | op::DisableGroup..=op::BodyRadius => {
+                return self.collision.request(ram, op, args);
+            }
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = a,
             op::RandomState => return Ok(self.rng.0),

@@ -6,7 +6,9 @@ use glam::Vec3;
 
 mod archive;
 mod bridge;
+mod camera;
 mod radius;
+mod surface;
 mod trace;
 
 type Vector = [f32; 4];
@@ -75,6 +77,7 @@ struct Scene {
 #[derive(Default)]
 pub(crate) struct Stage {
     scene: Scene,
+    loading: archive::Loading,
     base: u32,
     projection_w: f32,
 }

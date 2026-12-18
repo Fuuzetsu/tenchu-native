@@ -1,5 +1,6 @@
 //! Awards change the real gauge immediately. An independent task catches
 //! the displayed value up one point at a time, even after dismissal.
+pub(crate) mod hud;
 use super::{Actors, strikes::flags, tasks::Suspension};
 use crate::{
     campaign::{self, Hero},
@@ -262,8 +263,6 @@ impl World {
         if task != 0 {
             ram.write(task + 32, bytes_of(&[(index * 20 + 36) as f32, 348.]))?;
             ram.write(task + 1030, bytes_of(&35i16))?;
-            ram.write(task + 520, &[0; 120])?;
-            ram.write(task + 1032, &[0; 60])?;
         }
         Ok(())
     }
@@ -467,6 +466,7 @@ impl Actors {
     ) -> Result<u32> {
         let world: World = ram.read(context)?;
         match service {
+            op::CreateGauge => return world.meter(ram, tasks, pool, a as i16, b, resume),
             op::AwardGauge => self.award(ram, tasks, pool, &world, a as i16, b as i16)?,
             op::LowerGauge => return world.change(ram, tasks, pool, b as i16, a as i16, false),
             op::StepAward => return self.step_award(ram, tasks, pool, &world, [a, b, resume]),

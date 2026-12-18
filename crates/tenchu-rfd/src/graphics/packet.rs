@@ -1,19 +1,38 @@
 //! Fixed-point HUD packets passed to the depth-sorted drawing queue.
+use super::queue::{Geometry, Queue};
+use crate::{
+    effects::screen::{ColorVertex, Tile},
+    host::{Memory, op},
+};
 use bytemuck::{Pod, Zeroable};
+use tenchu_assets::Result;
+
+pub(super) const SMOOTH: u32 = 8;
+pub(super) const BLEND: u32 = 0x40;
+const FIXED: u32 = 0x100;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(crate) struct TexturedPacket {
-    position: [[i32; 4]; 4],
+    pub position: [[i32; 4]; 4],
     color: [[u32; 2]; 4],
     st: [[f32; 2]; 4],
-    uv: [[i16; 2]; 4],
+    pub uv: [[i16; 2]; 4],
     flags: u32,
     texture: u32,
     reserved: [u32; 2],
 }
 
+pub(crate) fn fixed(value: f32) -> i32 {
+    (value * 16.) as i32
+}
+
 impl TexturedPacket {
+    pub fn shade(&mut self, colors: [u32; 4]) {
+        self.flags |= SMOOTH;
+        self.color = colors.map(|rgba| [rgba, 0]);
+    }
+
     pub fn rectangle(
         [left, top, right, bottom]: [i32; 4],
         [u, v, u2, v2]: [i16; 4],
@@ -29,22 +48,11 @@ impl TexturedPacket {
             ],
             color: [[rgba, 0]; 4],
             uv: [[u, v], [u2, v], [u, v2], [u2, v2]],
-            flags: 0x100 | 0x40,
+            flags: FIXED | BLEND,
             ..Self::zeroed()
         }
     }
 }
-
-use super::queue::{Geometry, Queue};
-use crate::{
-    effects::screen::{ColorVertex, Tile},
-    host::{Memory, op},
-};
-use tenchu_assets::Result;
-
-pub(super) const SMOOTH: u32 = 8;
-pub(super) const BLEND: u32 = 0x40;
-const FIXED: u32 = 0x100;
 
 type Position = [i32; 4];
 
@@ -163,6 +171,20 @@ impl Queue {
             uv: [[first[0], last[0]][i % 2], [first[1], last[1]][i / 2]],
         });
         self.push(Geometry::Textured(tiles), packet.flags);
+    }
+
+    pub(crate) fn begin_fan(&mut self) {
+        self.fan.clear();
+    }
+
+    pub(crate) fn fan_vertex(&mut self, [x, y, z]: [i32; 3], uv: [i16; 2], rgba: u32) {
+        self.fan_point(FanPoint {
+            position: [x, y, z, 0],
+            rgba,
+            flags: FIXED | BLEND,
+            uv,
+            reserved: 0,
+        });
     }
 
     fn fan_point(&mut self, point: FanPoint) {

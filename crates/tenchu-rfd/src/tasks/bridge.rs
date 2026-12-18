@@ -102,6 +102,10 @@ impl Tasks {
         Ok(id)
     }
 
+    pub(crate) fn gameplay_suspended(&self) -> bool {
+        self.gameplay != 0
+    }
+
     pub(crate) fn suspend_gameplay(&mut self, value: i16) {
         self.gameplay = value;
     }

@@ -119,6 +119,7 @@ pub struct Host<S> {
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
     skills: crate::effects::skill::Skills,
+    hud: crate::actors::hud::Overlay,
     joint_effects: crate::effects::joint::Overlays,
     cascades: crate::cascade::Cascades,
     trails: crate::cascade::Trails,
@@ -160,6 +161,7 @@ impl<S: ReadAt> Host<S> {
             terrain: Default::default(),
             rivers: Default::default(),
             skills: Default::default(),
+            hud: Default::default(),
             joint_effects: Default::default(),
             cascades: Default::default(),
             trails: Default::default(),
@@ -196,6 +198,7 @@ impl<S: ReadAt> Host<S> {
             op::InitTasks..=op::GameplaySuspended => {
                 if op == op::InitTasks {
                     self.skills = Default::default();
+                    self.hud = Default::default();
                     self.joint_effects = Default::default();
                 } else if op == op::BeginTasks {
                     self.trails.begin(self.animals.beetle());
@@ -589,7 +592,17 @@ impl<S: ReadAt> Host<S> {
             op::ClearFloor..=op::EventFloor => {
                 return self.collision.actor_floor(ram, &self.terrain, op, args);
             }
-            op::AwardGauge..=op::StepDecrease => {
+            op::StageOverlay => {
+                return Ok(u32::from(crate::actors::hud::visible(
+                    self.tasks.gameplay_suspended(),
+                    args,
+                )));
+            }
+            op::GaugeMeter..=op::GaugeIncreaseDraw => {
+                self.hud
+                    .run(ram, &mut self.graphics.queue, &mut self.rng, op, args)?
+            }
+            op::CreateGauge..=op::StepDecrease => {
                 return self
                     .actors
                     .gauge(ram, &mut self.tasks, &mut self.pool, op, args);

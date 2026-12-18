@@ -78,20 +78,27 @@ fn world(origin: Vec3) -> crate::math::Matrix {
     world
 }
 
-fn texture(index: usize) -> u32 {
+pub(crate) fn texture(index: usize) -> u32 {
     if index == 8 { 2 } else { 9 }
 }
 
+fn symbol_origin(index: usize) -> [i16; 2] {
+    let tile = index.min(7) as i16;
+    [tile % 4 * 1024, tile / 4 * 2048]
+}
+
 fn symbol_uv(index: usize) -> [f32; 2] {
-    let tile = index.min(7);
-    [(tile % 4) as f32 * 0.25, (tile / 4) as f32 * 0.5]
+    symbol_origin(index).map(|value| f32::from(value) / 4096.)
+}
+
+pub(crate) fn gauge_region(index: usize, glyph: bool) -> [i16; 4] {
+    let [u, v] = symbol_origin(index).map(|value| value + 8);
+    let v = if glyph { v + 1024 } else { v };
+    [u, v, u + 1008, v + 1008]
 }
 
 fn gauge_uv(index: usize, glyph: bool) -> [f32; 4] {
-    let [u, v] = symbol_uv(index);
-    let v = if glyph { v + 0.25 } else { v };
-    let inset = 8. / 4096.;
-    [u + inset, v + inset, u + 0.25 - inset, v + 0.25 - inset]
+    gauge_region(index, glyph).map(|value| f32::from(value) / 4096.)
 }
 
 enum Effect {

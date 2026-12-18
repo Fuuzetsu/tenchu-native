@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness stealth HUD (2026-12-19)
+
+Ported f01592ee `src/draw/stealth_gauge.cpp`, `gauge_award.cpp`
+and `gauge_fragments.cpp` using the positions in `gauge_uv.cpp` and
+the field conversion in `src/math/projection.cpp`. The meter crops
+the partial symbol and its texture together. Its pulse advances even
+when the overlay is hidden. The award burst uses the queue's triangle
+fan. Individual particles keep their lifetime, rotation and texture
+tile, including the early respawn window. Other HUD tasks query the
+same visibility rules through the adapter.
+
+Compared 2,662 updates covering gains, losses, skips, multiple symbols
+and both timing modes. Also compared the individual particle fields
+by repacking them in the original order for the test only. The skill
+demonstrations, encounter and scene checks and all 61,981 drawing
+queue frames matched.
+
 ## Return from Darkness drawing queue (2026-12-19)
 
 Ported f01592ee `src/draw/queue.cpp`, `submit.cpp`, `flush.cpp`,

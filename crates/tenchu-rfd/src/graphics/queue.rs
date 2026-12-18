@@ -187,7 +187,7 @@ impl Graphics {
             op::PacketBlend => self.queue.blend = Blend::decode(a),
             op::PacketSelect => self.queue.select(a)?,
             op::PacketClear => self.queue.selected = -1,
-            op::PacketBeginFan => self.queue.fan.clear(),
+            op::PacketBeginFan => self.queue.begin_fan(),
             op::PacketMovie => {
                 if a as i32 > 0 {
                     self.queue.movie(b != 0);

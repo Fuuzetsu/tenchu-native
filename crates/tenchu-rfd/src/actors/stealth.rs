@@ -1,6 +1,7 @@
 //! The victim borrows the attacker's clip bank. Its event list depends
 //! on the attacker's body category, including in split-screen play.
 mod entries;
+pub(crate) mod recover;
 use super::{
     actions,
     strikes::{anchors, flags},
@@ -67,9 +68,6 @@ impl Scripts {
             .flatten()
             .zip(scripts.chunks_exact_mut(STRIDE))
         {
-            if address == 0 {
-                continue;
-            }
             let script = frame_events(exe, address, STRIDE / 12)?;
             row[..script.len()].copy_from_slice(script);
         }

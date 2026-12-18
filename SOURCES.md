@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness stealth recovery (2026-12-18)
+
+Ported the ground, aerial and step phases, movement after release,
+interruption and return to the resting stance from f01592ee
+`src/stage/stealth_step.cpp`, `stealth_drop.cpp`, `tesshu_air.cpp`,
+`stealth_skip.cpp` and `stealth_skip.inl`. The reverse animation offset
+also used by crouch and combo actions comes from `motion_offset.cpp`.
+Compared the four Tesshu aerial event records in the user's DEFAULT.XBE
+to the source list. They use the same runtime disc reader as the other
+attacks. Repeated the paired comparisons below through release and
+recovery. Isolated checks cover landing on the last approach frame
+and forced separation beyond 90 units, including a held skip button.
+
 ## Return from Darkness paired attacks (2026-12-18)
 
 Translated the link and unlink operations, paired actor references,

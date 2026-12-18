@@ -126,7 +126,12 @@ pub(super) fn end(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     effect(ram, actor + 160, false, false)
 }
 
-fn effect(ram: &mut Memory<'_>, model: u32, enable: bool, alternate: bool) -> Result<()> {
+pub(super) fn effect(
+    ram: &mut Memory<'_>,
+    model: u32,
+    enable: bool,
+    alternate: bool,
+) -> Result<()> {
     let bit = 25 + u32::from(!enable) + 2 * u32::from(alternate);
     flags(ram, model + 212, 0, 1 << bit)
 }
@@ -140,6 +145,18 @@ pub(super) fn anchors(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     };
     ram.write(actor + 648, bytes_of(&[a, b]))?;
     flags(ram, actor + 796, 0, 0x10)
+}
+
+pub(super) fn movement(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    heading: f32,
+    distance: f32,
+) -> Result<()> {
+    let mut movement = ram.read::<[f32; 4]>(actor + 632)?;
+    movement[0] -= heading.sin() * distance;
+    movement[2] -= heading.cos() * distance;
+    ram.write(actor + 632, bytes_of(&movement))
 }
 
 impl Actors {
@@ -179,10 +196,7 @@ impl Actors {
                 if ram.read::<u32>(actor + 800)? & 0x200 != 0 {
                     distance *= f32::from_bits(d);
                 }
-                let mut movement = ram.read::<[f32; 4]>(actor + 632)?;
-                movement[0] -= heading.sin() * distance;
-                movement[2] -= heading.cos() * distance;
-                ram.write(actor + 632, bytes_of(&movement))?;
+                movement(ram, actor, heading, distance)?;
             }
             op::ActorOffset => {
                 let mut movement = ram.read::<[f32; 4]>(actor + 632)?;

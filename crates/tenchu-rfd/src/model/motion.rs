@@ -395,17 +395,61 @@ pub(super) fn play(
     ram.write(mesh + 0x1890, bytes_of(&state))
 }
 
-pub(crate) fn sample(ram: &mut Memory<'_>, [out, bank, index, frame]: [u32; 4]) -> Result<()> {
+fn motion_point(ram: &Memory<'_>, bank: u32, index: u32, frame: i32) -> Result<Option<[f32; 4]>> {
     if bank != 0 {
         let clip = Clip::read(ram, bank, (index as i32).wrapping_sub(2))?;
-        let frame = frame as i32;
         if frame <= i32::from(clip.frames) {
             let at = (clip.track(ram, 1)? + 2).wrapping_add_signed(frame / 2 * 8);
             let [x, y, z] = position(ram.read(at)?);
-            ram.write(out, bytes_of(&[x, -y, z, 1.]))?;
+            return Ok(Some([x, -y, z, 1.]));
         }
     }
+    Ok(None)
+}
+
+pub(crate) fn sample(ram: &mut Memory<'_>, [out, bank, index, frame]: [u32; 4]) -> Result<()> {
+    if let Some(point) = motion_point(ram, bank, index, frame as i32)? {
+        ram.write(out, bytes_of(&point))?;
+    }
     Ok(())
+}
+
+pub(crate) fn opposite(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    animation: u32,
+    resources: u32,
+    projection: u32,
+) -> Result<[f32; 2]> {
+    let [offset, bank, _] = actor::clip(ram, actor, false, animation)?;
+    let bank = slots::animation(ram, resources, bank.into())?;
+    let mut point =
+        motion_point(ram, bank, offset.into(), 0)?.ok_or("Missing RFD motion offset")?;
+    for v in &mut point[..3] {
+        *v += *v;
+    }
+    let heading = math::wrap(ram.read::<f32>(actor + 160 + 132)? + std::f32::consts::PI);
+    let rotation = math::multiply(math::IDENTITY, math::rotation_y(heading));
+    ram.write(projection, bytes_of(&rotation))?;
+    let [x, _, z, _] = math::transform(&rotation, point);
+    Ok([x, z])
+}
+
+pub(crate) fn play_action(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    [resources, files]: [u32; 2],
+    actor: u32,
+    animation: u32,
+    frames: u32,
+) -> Result<()> {
+    let scene = Scene {
+        resources,
+        files,
+        frames: frames as i32,
+        ..Scene::zeroed()
+    };
+    actor::play(ram, scene, rig, false, actor + 160, animation, 0)
 }
 
 pub(crate) fn rotate(ram: &mut Memory<'_>, [mesh, index, angles, scratch]: [u32; 4]) -> Result<()> {

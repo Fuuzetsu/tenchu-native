@@ -31,7 +31,7 @@ pub(super) fn set(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     ram.write(actor + PHASE, &[0; 4])
 }
 
-fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
+pub(super) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     let callback = handler(ram, actor, 24, index)?;
     if ram.read::<u32>(actor + 788)? != callback {
         let previous = ram.read::<u8>(actor + 1367)?;
@@ -56,7 +56,7 @@ fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result<u32> {
     })
 }
 
-fn anchor(ram: &mut Memory<'_>, actor: u32, projection: u32) -> Result<()> {
+pub(super) fn anchor(ram: &mut Memory<'_>, actor: u32, projection: u32) -> Result<()> {
     if ram.read::<i16>(actor + 132)? != 5100 {
         return anchors(ram, actor);
     }
@@ -155,6 +155,14 @@ pub(super) fn step(
     Ok(u32::from(ended))
 }
 
+pub(super) fn rest(ram: &Memory<'_>, actor: u32, rate: u32, alt: u32) -> Result<[u32; 3]> {
+    Ok(if ram.read::<u32>(actor + 1228)? & 0x8000 != 0 {
+        [0, alt, 0]
+    } else {
+        [12, rate, 3]
+    })
+}
+
 pub(super) fn request(
     ram: &mut Memory<'_>,
     service: u32,
@@ -165,11 +173,7 @@ pub(super) fn request(
         op::SetBehavior => behavior(ram, actor, b)?,
         op::ActorAttached => return attach(ram, actor, b != 0),
         op::RestAction => {
-            let next = if ram.read::<u32>(actor + 1228)? & 0x8000 != 0 {
-                [0, c, 0]
-            } else {
-                [12, b, 3]
-            };
+            let next = rest(ram, actor, b, c)?;
             ram.write(d, bytes_of(&next))?;
         }
         op::SetAnchors => anchor(ram, actor, b)?,

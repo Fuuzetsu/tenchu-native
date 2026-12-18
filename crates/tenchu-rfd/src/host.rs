@@ -552,6 +552,21 @@ impl<S: ReadAt> Host<S> {
                     .bodies
                     .step_poison(ram, &mut self.actors, &self.blood, args);
             }
+            op::OppositeMotion => {
+                let [resources, projection] = ram.read::<[u32; 2]>(c)?;
+                let offset = crate::model::motion::opposite(ram, a, b, resources, projection)?;
+                ram.write(c + 8, bytemuck::bytes_of(&offset))?;
+            }
+            op::GroundStealth..=op::StealthRecovery => {
+                return crate::actors::stealth::recover::run(
+                    ram,
+                    &self.files.rig,
+                    &self.files.expressions,
+                    &mut self.files.stealth,
+                    op,
+                    args,
+                );
+            }
             op::LinkActors => crate::actors::stealth::link(ram, a, b)?,
             op::StealthEntry => return self.files.stealth.begin(ram, args),
             op::VictimClip => return self.files.stealth.select(ram, args),

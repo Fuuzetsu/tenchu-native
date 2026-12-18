@@ -1,3 +1,11 @@
+#include "actor_contact.h"
+#include "actor_fall.h"
+#include "actor_terrain.h"
+#include "frame_effects.h"
+#include "model.h"
+#include "projection.h"
+#include "results.h"
+
 #include "host.h"
 #include "actor_events.h"
 #include "enemy.h"
@@ -66,3 +74,61 @@ static_assert(__builtin_offsetof(Actor, stealth.finishAnimation) == 1772);
 static_assert(__builtin_offsetof(Actor, stealth.restoreHeading) == 1776);
 static_assert(__builtin_offsetof(Actor, stealth.turn) == 1788);
 static_assert(__builtin_offsetof(ActorType, character) == 0);
+
+void oppositeMotionOffset(Actor *actor, int animation, float *x, float *z) {
+    struct {
+        ModelResource *resources;
+        ApiMatrix *basis;
+        float x, z;
+    } sample{modelResources, &projection};
+    request(HostOppositeMotion, (unsigned)actor, animation, (unsigned)&sample);
+    *x = sample.x;
+    *z = sample.z;
+}
+
+namespace {
+void follow(Actor *actor, Service service) {
+    struct {
+        ModelResource *resources;
+        const ModelFiles *files;
+        ApiMatrix *basis;
+        MissionStats *stats;
+        ActorAction idle, skip;
+        ActorFrameEvent *scripts;
+        unsigned pal;
+        float height;
+        int grounded;
+    } world{modelResources, modelFiles, &projection, missionStats, idleActor, finishSkippedStealth,
+            scripts[0], gameFlags & Timing50Hz};
+    unsigned resume = 0;
+    for (;;) {
+        resume = request(service, (unsigned)actor, (unsigned)&world, resume);
+        switch (resume) {
+        case 0: return;
+        case 1: splashActorEffect(actor, 2); playFootstep(actor, 7); break;
+        case 2: playFrameEvents(actor, actor->events); break;
+        case 3: playFrameEvents(actor, landingEvents); break;
+        case 4: createStealthNeedle(actor, 5); break;
+        case 5: world.grounded = findStealthFloor(actor, &world.height); break;
+        case 6: drawScreenQuad(0xffffff, 0x40808080, 1, 1); return;
+        default: playFrameEvents(actor, (ActorFrameEvent *)resume); return;
+        }
+    }
+}
+}
+
+void stepGroundStealth(Actor *actor) { follow(actor, HostGroundStealth); }
+void stepAirStealth(Actor *actor) { follow(actor, HostAirStealth); }
+void ayameAirStealth(Actor *actor) { follow(actor, HostAyameAir); }
+void tesshuAirStealth(Actor *actor) { follow(actor, HostTesshuAir); }
+void acrossStepStealth(Actor *actor) { follow(actor, HostStepStealth); }
+void finishSkippedStealth(Actor *actor) { follow(actor, HostStealthRecovery); }
+
+static_assert(__builtin_offsetof(Actor, pressedButtons) == 832);
+static_assert(__builtin_offsetof(Actor, buttons) == 824);
+static_assert(__builtin_offsetof(Actor, appearanceTimer) == 906);
+static_assert(__builtin_offsetof(Actor, speedDecay) == 884);
+static_assert(__builtin_offsetof(Actor, stealth.heading) == 1780);
+static_assert(__builtin_offsetof(Actor, stealthFlash) == 1212);
+static_assert(__builtin_offsetof(Actor, unpairFrame) == 1212);
+static_assert(sizeof(MissionStats) == 28 && __builtin_offsetof(MissionStats, stealthKills) == 8);

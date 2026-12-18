@@ -1,0 +1,232 @@
+//! Mission inspection and optional edits. Edits run between ticks so opening
+//! the panel never consumes input or advances a paused animation.
+use crate::{
+    Game,
+    host::{Memory, op},
+};
+use bytemuck::{Pod, Zeroable};
+use tenchu_assets::{ReadAt, Result};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
+pub struct Actor {
+    pub slot: i32,
+    pub id: i32,
+    pub category: i32,
+    pub model: i32,
+    pub position: [f32; 3],
+    pub heading: f32,
+    pub radius: f32,
+    pub height: f32,
+    pub health: f32,
+    pub maximum: f32,
+    pub flags: u32,
+    pub state: u32,
+    pub combat: u32,
+    pub action: i32,
+    pub animation: i32,
+    pub phase: i32,
+    pub frame: i32,
+    pub behavior: i32,
+    pub alert: i32,
+    pub sight: f32,
+    pub horizontal_fov: f32,
+    pub vertical_fov: f32,
+    pub home: [f32; 3],
+    pub target: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tweaks {
+    pub god_mode: bool,
+    pub armor: Option<bool>,
+    pub stealth: bool,
+    pub keep_active: bool,
+    pub sight_percent: u16,
+}
+
+impl Default for Tweaks {
+    fn default() -> Self {
+        Self {
+            god_mode: false,
+            armor: None,
+            stealth: false,
+            keep_active: false,
+            sight_percent: 100,
+        }
+    }
+}
+
+// Normal player consumables with dispatch entries in stage/item_callbacks.cpp.
+// Leave the grappling hook, special mission items and weapon swaps alone.
+pub const EQUIPMENT: [(usize, &str); 30] = [
+    (1, "Iron spike"),
+    (2, "Retrieving hook"),
+    (3, "Healing potion"),
+    (4, "Antidote"),
+    (5, "Shuriken"),
+    (6, "Needle"),
+    (7, "Blowpipe"),
+    (8, "Caltrop"),
+    (9, "Grenade"),
+    (10, "Mine"),
+    (11, "Smoke bomb"),
+    (12, "Poisoned rice"),
+    (13, "Colored rice"),
+    (14, "Strength potion"),
+    (15, "Karyu scroll"),
+    (17, "Camouflage scroll"),
+    (18, "Fire arrow"),
+    (20, "Disguise"),
+    (23, "Spread shot"),
+    (24, "Dog whistle"),
+    (25, "Magazine"),
+    (26, "Bamboo gun"),
+    (27, "Spread shot (27)"),
+    (29, "Disguise (29)"),
+    (30, "Pinwheel"),
+    (41, "Trap"),
+    (42, "Fireworks"),
+    (43, "Charm"),
+    (58, "Longevity potion"),
+    (59, "Flash bomb"),
+];
+pub type Loadout = [Option<u8>; EQUIPMENT.len()];
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(super) struct Edit {
+    kind: u32,
+    slot: i32,
+    position: [f32; 3],
+    items: [u8; 60],
+}
+
+#[derive(Default)]
+pub(super) struct Tools {
+    tweaks: Tweaks,
+    actors: Vec<Actor>,
+    pub edit: Option<Edit>,
+    error: Option<String>,
+}
+
+impl Tools {
+    pub fn request(
+        &mut self,
+        ram: &mut Memory<'_>,
+        op: u32,
+        [address, b, c, _]: [u32; 4],
+    ) -> Result<u32> {
+        let t = self.tweaks;
+        let options = [
+            i32::from(t.god_mode),
+            t.armor.map_or(-1, i32::from),
+            i32::from(t.stealth),
+            i32::from(t.keep_active),
+            i32::from(t.sight_percent.min(400)),
+        ];
+        match op {
+            op::Tweaks if b as usize == size_of_val(&options) => {
+                ram.write(address, bytemuck::bytes_of(&options))?
+            }
+            op::Edit if b as usize == size_of::<Edit>() => ram.write(
+                address,
+                bytemuck::bytes_of(self.edit.as_ref().ok_or("No RFD edit pending")?),
+            )?,
+            op::Rejected => self.error = Some(ram.string(address)?),
+            op::Actors if b <= 128 && c as usize == size_of::<Actor>() => {
+                let data = ram.bytes(address, (b * c) as usize)?;
+                self.actors.clear();
+                self.actors.extend(
+                    data.chunks_exact(c as usize)
+                        .map(bytemuck::pod_read_unaligned::<Actor>),
+                );
+            }
+            _ => return Err("Mismatched RFD tool interface".into()),
+        }
+        Ok(0)
+    }
+}
+
+impl<S: ReadAt> Game<S> {
+    pub fn actors(&self) -> &[Actor] {
+        &self.host.tools.actors
+    }
+
+    pub fn set_tweaks(&mut self, tweaks: Tweaks) {
+        self.host.tools.tweaks = tweaks;
+    }
+
+    fn edit(&mut self, edit: Edit) -> Result<()> {
+        if self.failed || self.exited() {
+            return Err("The RFD game is no longer running.".into());
+        }
+        self.host.tools.edit = Some(edit);
+        let result = self.runtime.run(&mut self.host, None);
+        self.host.tools.edit = None;
+        self.state = result.inspect_err(|_| self.failed = true)?;
+        self.host.tools.error.take().map_or(Ok(()), Err)
+    }
+
+    /// Apply all changes together. None leaves an item untouched. Zero removes it.
+    pub fn set_inventory(&mut self, player: usize, counts: &Loadout) -> Result<()> {
+        let mut edit = Edit {
+            kind: 1,
+            slot: player_slot(player)?,
+            items: [255; 60],
+            ..Edit::zeroed()
+        };
+        for ((code, _), &count) in EQUIPMENT.iter().zip(counts) {
+            if let Some(count) = count {
+                if count > 25 {
+                    return Err("RFD stacks hold up to 25 items.".into());
+                }
+                edit.items[*code] = count;
+            }
+        }
+        self.edit(edit)
+    }
+
+    pub fn move_player(&mut self, player: usize, position: [f32; 3]) -> Result<()> {
+        self.move_to(player_slot(player)?, position)
+    }
+
+    pub fn move_actor(&mut self, slot: i32, position: [f32; 3]) -> Result<()> {
+        self.move_to(enemy_slot(slot)?, position)
+    }
+
+    fn move_to(&mut self, slot: i32, position: [f32; 3]) -> Result<()> {
+        if !position.iter().all(|x| x.abs() <= 320000.) {
+            return Err("Position outside the mission editor range.".into());
+        }
+        self.edit(Edit {
+            kind: 2,
+            slot,
+            position,
+            ..Edit::zeroed()
+        })
+    }
+
+    pub fn remove_actor(&mut self, slot: i32) -> Result<()> {
+        self.edit(Edit {
+            kind: 3,
+            slot: enemy_slot(slot)?,
+            ..Edit::zeroed()
+        })
+    }
+}
+
+fn enemy_slot(slot: i32) -> Result<i32> {
+    (0..128)
+        .contains(&slot)
+        .then_some(slot)
+        .ok_or_else(|| "Invalid RFD actor.".into())
+}
+
+fn player_slot(player: usize) -> Result<i32> {
+    match player {
+        0 => Ok(-1),
+        1 => Ok(-2),
+        _ => Err("Invalid player.".into()),
+    }
+}

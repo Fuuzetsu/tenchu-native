@@ -11,7 +11,9 @@ pub mod gpu;
 mod graphics;
 mod host;
 mod movie;
+mod tools;
 pub use movie::Xmv;
+pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;
@@ -59,7 +61,7 @@ impl Pad {
 }
 
 #[repr(C)]
-#[derive(Debug, Default, Clone, Copy, Pod, Zeroable, PartialEq)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable, PartialEq)]
 pub struct Player {
     pub position: [f32; 3],
     pub heading: f32,
@@ -71,6 +73,17 @@ pub struct Player {
     pub frame: i32,
     pub stick_speed: i32,
     pub buttons: u32,
+    pub radius: f32,
+    pub height: f32,
+    pub armor: i32,
+    pub selected: i32,
+    pub items: [u8; 60],
+}
+
+impl Default for Player {
+    fn default() -> Self {
+        Self::zeroed()
+    }
 }
 
 #[repr(C)]

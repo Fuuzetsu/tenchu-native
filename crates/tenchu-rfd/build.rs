@@ -60,6 +60,7 @@ fn main() {
             "--export=pad",
             "--export=tick",
             "--export=inspect",
+            "--export=edit",
             "-o",
         ])
         .arg(&module));

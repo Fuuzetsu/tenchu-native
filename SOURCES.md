@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness mission tools (2026-12-18)
+
+The optional tools use the same pinned Xbox source as the application.
+Actor slots follow `stage/enemy_roster.cpp`. Position copies follow
+`stage/stage_lesson.cpp`, and removals use `runEnemy`'s pending request.
+The editor uses `items/carried.cpp` and the callbacks at
+`stage/item_callbacks.cpp`. The seven-slot limit includes the hook.
+It preserves equipped weapons, special items and deferred HUD operations.
+The build instruments damage credit and armour at the original deduction
+and protection checks. Sight, alert and activation controls use the original
+enemy sight, target, area and behavior loops. The overrides are local host
+features and disabled by default.
+
 ## Return from Darkness desktop integration (2026-12-18)
 
 From the same f01592ee source, `include/input.h` and

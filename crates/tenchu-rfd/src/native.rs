@@ -14,6 +14,7 @@ unsafe extern "C" {
         instance: *mut c_void,
         context: *mut c_void,
         pads: *const u32,
+        edit: u32,
         state: *mut State,
         size: u32,
     ) -> *const c_char;
@@ -75,6 +76,7 @@ impl<S: ReadAt> Runtime<S> {
                 instance.as_ptr(),
                 (&raw mut ctx).cast(),
                 pads.map_or(std::ptr::null(), |p| p.as_ptr().cast()),
+                u32::from(ctx.host.tools.edit.is_some()),
                 &mut state,
                 size_of::<State>() as u32,
             )

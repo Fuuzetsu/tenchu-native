@@ -15,6 +15,7 @@ extern "C" {
         instance: &JsValue,
         callback: &mut Callback<'_>,
         pads: &[u32],
+        edit: bool,
     ) -> std::result::Result<u32, JsValue>;
 }
 
@@ -43,6 +44,7 @@ impl<S: ReadAt> Runtime<S> {
     }
 
     pub fn run(&mut self, host: &mut Host<S>, pads: Option<&[[u32; 3]; 4]>) -> Result<State> {
+        let edit = host.tools.edit.is_some();
         let mut ram = Memory(&self.ram);
         let mut callback =
             |op, a, b, c, d| host.request(&mut ram, op, [a, b, c, d]).map_err(Into::into);
@@ -50,6 +52,7 @@ impl<S: ReadAt> Runtime<S> {
             &self.instance,
             &mut callback,
             pads.map_or(&[][..], |p| p.as_flattened()),
+            edit,
         )
         .map_err(error)?;
         ram.read(addr)

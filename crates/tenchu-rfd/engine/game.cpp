@@ -73,10 +73,16 @@ static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx
 static GameApplication *app;
 void initializeDevice();
 void mixTick();
+void readTweaks();
+bool missionLoaded();
+void inspectActors();
 struct Player {
     float x, y, z, heading, health, maximum;
     int action, animation, phase, frame, stickSpeed;
     unsigned buttons;
+    float radius, height;
+    int armor, selected;
+    unsigned char items[60];
 };
 struct State {
     int total, missionTime, unpaused, mode, previousMode, stage;
@@ -126,6 +132,7 @@ void tick() {
     setPad(app->combined, buttons, 0, 0, 0, 0);
     // render() owns runTasks, input edges, timers and the game draw queue.
     // Run it on every logic tick. The host presents the resulting packets.
+    readTweaks();
     app->update();
     app->render();
     mixTick();
@@ -142,14 +149,23 @@ const State *inspect() {
         -1, -1, {}, autoLoadResult, activeSaveTask ? ((SaveTask *)activeSaveTask)->phase : -1,
         -1, -1, -1, -1, gameSave.data.difficulty, -1, -1, -1, 0
     };
-    if (mission->update == runMission && mission->phase >= 3) {
+    inspectActors();
+    if (missionLoaded()) {
         for (int i = 0; i < 2; ++i) {
             auto *actor = i ? mission->secondPlayer : mission->player;
             if (!actor || (i && !(gameFlags & SplitScreen))) continue;
             auto &v = actor->lighting.position;
             state.players[i] = {v.x, v.y, v.z, actor->lighting.rotation.y, actor->health,
                 actor->maxHealth, actor->action, actor->animation, actor->phase, actor->phaseFrame,
-                actor->stickSpeed, actor->buttons};
+                actor->stickSpeed, actor->buttons, actor->radius, actor->height,
+                actor->statusFlags & 1, -1, {}};
+            auto &bag = actor->bag;
+            for (int j = 0; j < bag.size && j < MaxCarriedTypes; ++j) {
+                int item = bag.slots[j].item;
+                if (item < 0 || item >= 60) continue;
+                state.players[i].items[item] = bag.slots[j].count;
+                if (bag.selected == j) state.players[i].selected = item;
+            }
         }
     }
     for (auto *task = taskHead; task; task = task->next) {

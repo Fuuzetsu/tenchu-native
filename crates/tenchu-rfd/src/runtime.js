@@ -14,11 +14,13 @@ export function memory(ctx) {
     return new Uint8Array(ctx.game.memory.buffer);
 }
 
-export function advance(ctx, callback, pads) {
+export function advance(ctx, callback, pads, edit) {
     const game = ctx.game;
     ctx.callback = callback;
     try {
-        if (pads.length) {
+        if (edit) {
+            game.edit();
+        } else if (pads.length) {
             for (let i = 0; i < 4; i++)
                 game.pad(i, pads[3*i], pads[3*i+1], pads[3*i+2]);
             game.tick();

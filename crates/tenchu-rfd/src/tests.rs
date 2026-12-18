@@ -613,3 +613,142 @@ fn tutorial_lessons_and_training() -> Result<()> {
         game.state()
     ))
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn mission_edits() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    assert!(game.move_player(0, [0.; 3]).is_err());
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let state = *game.state();
+    let mut counts = [Some(0); EQUIPMENT.len()];
+    for (i, (code, _)) in EQUIPMENT.iter().enumerate() {
+        if [3, 5, 8, 11, 12, 18].contains(code) {
+            counts[i] = Some(10);
+        }
+    }
+    game.set_inventory(0, &counts)?;
+    let before = *game.state();
+    assert_eq!(
+        (before.total, before.rng, before.mission_time),
+        (state.total, state.rng, state.mission_time)
+    );
+    assert_eq!(before.players[0].items[0], 1);
+    assert_eq!(before.players[0].items[5], 10);
+    counts[0] = Some(1);
+    counts[4] = Some(25);
+    assert!(game.set_inventory(0, &counts).is_err());
+    assert_eq!(game.state(), &before);
+    counts[2] = Some(0);
+    game.set_inventory(0, &counts)?;
+    assert_eq!(game.state().players[0].items[5], 25);
+    assert_eq!(game.state().players[0].items[3], 0);
+    let actor = *game.actors().iter().find(|a| a.sight > 0.).unwrap();
+    let mut pos = actor.position;
+    pos[0] += 10.;
+    game.move_actor(actor.slot, pos)?;
+    assert_eq!(
+        game.actors()
+            .iter()
+            .find(|a| a.slot == actor.slot)
+            .unwrap()
+            .position,
+        pos
+    );
+    game.move_actor(actor.slot, actor.position)?;
+    let mut pos = state.players[0].position;
+    pos[0] += 5.;
+    game.move_player(0, pos)?;
+    assert_eq!(game.state().players[0].position, pos);
+    assert_eq!(game.state().total, state.total);
+    game.set_tweaks(Tweaks {
+        sight_percent: 50,
+        keep_active: true,
+        ..Default::default()
+    });
+    let pads = [Some(Pad::default()), None, None, None];
+    game.tick(pads)?;
+    assert_eq!(
+        game.actors()
+            .iter()
+            .find(|a| a.slot == actor.slot)
+            .unwrap()
+            .sight,
+        actor.sight * 0.5
+    );
+    game.remove_actor(actor.slot)?;
+    for _ in 0..6 {
+        game.tick(pads)?;
+    }
+    assert!(!game.actors().iter().any(|a| a.slot == actor.slot));
+    let mut shuriken = [Some(0); EQUIPMENT.len()];
+    shuriken[4] = Some(2);
+    game.set_inventory(0, &shuriken)?;
+    for i in 0..120 {
+        let buttons = match i {
+            0 => Pad::RIGHT,
+            36 => Pad::Y,
+            _ => 0,
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+    }
+    assert_eq!(game.state().players[0].selected, 5);
+    assert_eq!(game.state().players[0].items[5], 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn guard_encounter() -> Result<()> {
+    // Guard 23 faces negative X on the first patrol. Move within his
+    // cone, let his original attack connect, and compare the same hit.
+    let encounter = |tweaks: Tweaks| -> Result<State> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = |game: &Game<Source>| *game.actors().iter().find(|a| a.id == 23).unwrap();
+        let [x, y, z] = guard(&game).position;
+        game.move_player(0, [x - 220., y, z])?;
+        game.set_tweaks(tweaks);
+        for _ in 0..488 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            if tweaks.stealth {
+                assert_eq!(guard(&game).alert, 0);
+            }
+        }
+        Ok(*game.state())
+    };
+    let ordinary = encounter(Tweaks::default())?;
+    let protected = encounter(Tweaks {
+        armor: Some(true),
+        ..Default::default()
+    })?;
+    let immune = encounter(Tweaks {
+        god_mode: true,
+        ..Default::default()
+    })?;
+    let hidden = encounter(Tweaks {
+        stealth: true,
+        ..Default::default()
+    })?;
+    let health = ordinary.players[0].health;
+    assert!(health < 100.);
+    assert_eq!(ordinary.players[0].action, 73);
+    assert!((protected.players[0].health - (100. - (100. - health) * 0.7)).abs() < 0.00001);
+    assert_eq!(immune.players[0].health, 100.);
+    for other in [protected, immune] {
+        assert_eq!(ordinary.rng, other.rng);
+        assert_eq!(ordinary.players[0].action, other.players[0].action);
+        assert_eq!(ordinary.players[0].position, other.players[0].position);
+    }
+    assert_eq!(hidden.players[0].health, 100.);
+    assert_ne!(hidden.players[0].action, 73);
+    Ok(())
+}

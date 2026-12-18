@@ -45,14 +45,16 @@ void rfd_free(struct w2c_env *env) {
 }
 
 const char *rfd_run(struct w2c_env *env, void *context, const uint32_t *pads,
-                    void *state, uint32_t size) {
+                    uint32_t edit, void *state, uint32_t size) {
     env->context = context;
     wasm_rt_trap_t trap = wasm_rt_impl_try();
     if (trap) {
         env->context = NULL;
         return wasm_rt_strerror(trap);
     }
-    if (pads) {
+    if (edit) {
+        w2c_rfd_edit(&env->game);
+    } else if (pads) {
         for (int i = 0; i < 4; ++i)
             w2c_rfd_pad(&env->game, i, pads[3*i], pads[3*i+1], pads[3*i+2]);
         w2c_rfd_tick(&env->game);

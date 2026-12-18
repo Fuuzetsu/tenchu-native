@@ -88,6 +88,7 @@ pub struct Host<S> {
     pub movie_frame: u32,
     pub skip_movies: bool,
     pub motors: [[u16; 2]; 4],
+    pub tools: crate::tools::Tools,
     pub exit: bool,
 }
 
@@ -101,6 +102,7 @@ impl<S: ReadAt> Host<S> {
             movie_frame: 0,
             skip_movies: false,
             motors: Default::default(),
+            tools: Default::default(),
             exit: false,
         })
     }
@@ -108,6 +110,7 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::Tweaks..=op::Actors => return self.tools.request(ram, op, args),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::FileSize..=op::Digest => return self.files.request(ram, op, args),
             op::Texture..=op::Gamma => return self.graphics.request(ram, op, args),

@@ -20,6 +20,7 @@ enum Layers {
     Candle(Vec<Fire<CandleCore>>),
     Torch(Vec<Fire<[Particle; 8]>>),
     Lantern(Vec<Lantern>),
+    Campfire(Box<[Particle; 64]>),
 }
 
 #[derive(Clone, Default)]
@@ -37,6 +38,13 @@ struct Lantern {
 }
 
 impl Task {
+    fn campfire() -> Self {
+        Self {
+            flags: 0,
+            layers: Layers::Campfire(Box::new([Particle::default(); 64])),
+        }
+    }
+
     fn new(kind: u32, capacity: usize, flags: u16) -> Result<Self> {
         let layers = match kind {
             0 => Layers::Candle(vec![Fire::default(); capacity]),
@@ -52,6 +60,7 @@ impl Task {
             Layers::Candle(sites) => sites.len(),
             Layers::Torch(sites) => sites.len(),
             Layers::Lantern(sites) => sites.len(),
+            Layers::Campfire(_) => 1,
         }
     }
 
@@ -59,6 +68,11 @@ impl Task {
         let flags = self.flags;
         for (i, &p) in positions.iter().enumerate() {
             match &mut self.layers {
+                Layers::Campfire(particles) => {
+                    for f in particles.iter_mut() {
+                        f.tick_campfire(p, wind, rng);
+                    }
+                }
                 Layers::Candle(sites) => {
                     let site = &mut sites[i];
                     if flags & 1 != 0 {

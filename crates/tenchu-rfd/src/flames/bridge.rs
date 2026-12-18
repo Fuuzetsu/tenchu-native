@@ -84,6 +84,10 @@ impl Flames {
                 }
                 self.0.insert(id, Task::new(b, c as usize, d as u16)?);
             }
+            op::StartCampfire => {
+                ram.write(b, bytes_of(&[3418_f32, -4893., -1963., 1.]))?;
+                self.0.insert(id, Task::campfire());
+            }
             op::DropFlames => {
                 self.0.remove(&id);
             }
@@ -104,6 +108,15 @@ impl Flames {
                 let positions: Vec<_> = (0..frame.count as u32)
                     .map(|i| point(frame.sites + 16 * i))
                     .collect::<Result<_>>()?;
+                if d != 0 {
+                    let eyes: [u32; 2] = ram.read(d)?;
+                    if ![point(eyes[0])?, point(eyes[1])?]
+                        .iter()
+                        .any(|eye| positions[0].distance_squared(*eye) < 9_000_000.)
+                    {
+                        return Ok(0);
+                    }
+                }
                 if c != 0 {
                     let wind = (frame.wind != 0).then(|| point(frame.wind)).transpose()?;
                     task.tick(&positions, wind, rng);

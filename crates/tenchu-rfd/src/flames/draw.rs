@@ -16,6 +16,27 @@ fn cell(x: f32, y: f32) -> [[f32; 2]; 4] {
     .map(|p| p.map(|t| t / 256.))
 }
 
+fn campfire(view: &mut View, p: &Particle) {
+    if !p.active || p.life == 0 {
+        return;
+    }
+    let x = p.angle.cos() * p.size;
+    let y = p.angle.sin() * p.size;
+    let corners = [[-x, -y], [y, -x], [-y, x], [x, y]];
+    let uv = cell(f32::from(p.frame) * 32., 160.);
+    let vertices = std::array::from_fn(|i| {
+        let [x, y] = corners[i];
+        let [u, v] = uv[i];
+        Vertex { x, y, u, v }
+    });
+    view.billboard(
+        p.position,
+        vertices,
+        u32::from(p.alpha) << 24 | 0x803010,
+        Material::Add(6),
+    );
+}
+
 fn particle(view: &mut View, p: &Particle, y: f32, tint: u32, material: Material) {
     if !p.active || p.alpha == 0 {
         return;
@@ -118,6 +139,11 @@ impl Task {
         let blue = flags & 32 != 0;
         for (i, &p) in positions.iter().enumerate() {
             match &self.layers {
+                Layers::Campfire(particles) => {
+                    for f in particles.iter() {
+                        campfire(&mut views[0], f);
+                    }
+                }
                 Layers::Candle(sites) => {
                     let site = &sites[i];
                     if flags & 1 != 0 {

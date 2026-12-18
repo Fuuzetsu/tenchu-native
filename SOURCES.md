@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness wind and campfire (2026-12-18)
+
+`tenchu-rfd/src/wind.rs` and its bridge follow f01592ee
+`src/stage/wind.cpp`, `stage_wind.cpp` and the gust loop in
+`weapon_effects.cpp`. `src/flames` also follows `stage/campfire.cpp`.
+Stage effects still use the shared task and effect queues. Rust updates
+the wind vector, cloth forces and particles. Campfire sparks add wind
+before their own motion and check both camera distances for visibility.
+
+Compared 32,768 wind updates, gusts, cloth samples and random seeds with
+the C++ routines. Repeated the 17 scene effect comparisons and a 520-tick
+stage 6 close-up, including 914 campfire draws, against the previous build.
+
 ## Return from Darkness flame effects (2026-12-18)
 
 `tenchu-rfd/src/flames` and `flames.rs` implement f01592ee

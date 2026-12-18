@@ -72,6 +72,8 @@ struct FlameTask;
 void nativeNewFlame(FlameTask *);
 void nativeDropFlame(FlameTask *);
 void nativeFlames(FlameTask *, bool);
+void nativeClearGusts();
+void nativeDecayGusts();
 """)
 
 
@@ -101,6 +103,13 @@ for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "L
     changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
     changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
 instrument("stage/flame_tasks", *changes)
+weapon = Path("src/stage/weapon_effects.cpp").read_text()
+begin = weapon.index("    for (index = 0; index < 8; ++index) {\n        setOrigin(&system->gusts")
+end = weapon.index("    system->alternate = drawWeaponEffects;", begin)
+pulse = weapon.index("    Gust *pulse = system->gusts;")
+instrument("stage/weapon_effects",
+           (weapon[begin:end], "    nativeClearGusts();\n"),
+           (weapon[pulse:weapon.index("\n}", pulse)], "    nativeDecayGusts();"))
 instrument("stage/stage4_walls",
            ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
 instrument("stage/player_load", ("                eventBlockers = 0;\n                actorPauseCount = 0;",
@@ -301,6 +310,9 @@ excluded = {
     "stage/actor_tasks.cpp",
     "stage/event_transition.cpp",
     "lighting/presets.cpp",
+    "stage/campfire.cpp",
+    "stage/wind.cpp",
+    "stage/stage_wind.cpp",
     "stage/flame_motion.cpp",
     "stage/flame_glow.cpp",
     "stage/flame_particles.cpp",

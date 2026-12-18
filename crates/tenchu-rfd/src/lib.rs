@@ -34,6 +34,7 @@ mod random;
 mod results;
 mod terrain;
 mod tools;
+mod wind;
 pub use movie::Xmv;
 pub use tools::{Actor, EQUIPMENT, Loadout, Tweaks};
 #[cfg(not(target_arch = "wasm32"))]

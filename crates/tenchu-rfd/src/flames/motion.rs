@@ -16,16 +16,52 @@ pub(super) enum Layer {
 pub(super) struct Particle {
     pub position: Vec3,
     velocity: Vec3,
-    angle: f32,
+    pub angle: f32,
     spin: f32,
     pub frame: i16,
     pub size: f32,
     pub alpha: u8,
-    life: i16,
+    pub life: i16,
     pub active: bool,
 }
 
 impl Particle {
+    pub fn tick_campfire(&mut self, origin: Vec3, wind: Option<Vec3>, rng: &mut Random) {
+        if !self.active {
+            let offset =
+                (Vec3::new(rng.unit(), rng.unit(), rng.unit()) - Vec3::new(0.5, 0.6, 0.5)) * 40.;
+            self.position = origin + offset;
+            self.velocity = offset * 0.15;
+            self.angle = (rng.unit() - 0.5) * PI;
+            self.spin = (rng.unit() - 0.5) * 0.5;
+            self.life = rng.below(30) as i16;
+            self.size = 30.;
+            self.alpha = (self.life * 8) as u8;
+            self.frame = rng.below(4) as i16;
+            self.active = true;
+            return;
+        }
+        self.velocity *= 0.95;
+        self.velocity.y -= 0.2;
+        if let Some(wind) = wind {
+            self.position += wind;
+        }
+        self.position += self.velocity;
+        self.angle = wrap(self.angle + self.spin);
+        if self.life != 0 {
+            self.life -= 1;
+        } else {
+            self.active = false;
+        }
+        self.size -= 0.4;
+        if self.alpha >= 8 {
+            self.alpha -= 8;
+        }
+        if self.life % 6 == 0 {
+            self.frame = (self.frame + 1) & 3;
+        }
+    }
+
     pub fn tick(&mut self, layer: Layer, origin: Vec3, wind: Option<Vec3>, rng: &mut Random) {
         use Layer::*;
         let candle = matches!(layer, CandleFire | CandleSmoke);
@@ -200,6 +236,29 @@ mod tests {
         assert_eq!((glow.alpha, glow.level), (20, 1));
         glow.tick(20, &mut rng);
         assert_eq!(glow.alpha, 21);
+    }
+
+    #[test]
+    fn campfire_cycles_the_tile_on_both_zero_life_ticks_before_respawn() {
+        let mut fire = Particle {
+            active: true,
+            life: 1,
+            frame: 3,
+            alpha: 8,
+            ..Default::default()
+        };
+        let mut rng = Random(7);
+        fire.tick_campfire(Vec3::ZERO, None, &mut rng);
+        assert_eq!(
+            (fire.active, fire.life, fire.alpha, fire.frame),
+            (true, 0, 0, 0)
+        );
+        fire.tick_campfire(Vec3::ZERO, None, &mut rng);
+        assert_eq!(
+            (fire.active, fire.life, fire.alpha, fire.frame),
+            (false, 0, 0, 1)
+        );
+        assert_eq!(rng.0, 7);
     }
 
     #[test]

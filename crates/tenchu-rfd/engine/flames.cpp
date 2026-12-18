@@ -6,6 +6,8 @@
 #include "flame_effects.h"
 #include "screen.h"
 #include "screen_capture.h"
+#include "stage.h"
+#include "view.h"
 #include "wind.h"
 
 void nativeNewFlame(FlameTask *task) {
@@ -15,7 +17,7 @@ void nativeNewFlame(FlameTask *task) {
 
 void nativeDropFlame(FlameTask *task) { request(HostDropFlames, (unsigned)task); }
 
-void nativeFlames(FlameTask *task, bool update) {
+static void submit(Task *task, Vec4 *sites, short *lights, int count, bool update, Vec4 **eyes = nullptr) {
     struct Frame {
         Vec4 *sites;
         short *lights;
@@ -28,7 +30,7 @@ void nativeFlames(FlameTask *task, bool update) {
         unsigned *offsets, *length, *countByView;
         unsigned additive, alpha, capture;
     } frame = {
-        task->positions, task->lightIds, *task->count,
+        sites, lights, count,
         stageWind ? &stageWind->velocity : 0,
         (gameFlags & SplitScreen) != 0, (unsigned)onlineSessionActive(),
         captureWidth, captureHeight,
@@ -38,5 +40,34 @@ void nativeFlames(FlameTask *task, bool update) {
         EFFECT_ADDRESS(drawTextureQuad<InverseSourceAlpha>),
         EFFECT_ADDRESS(drawCaptureQuad)
     };
-    request(HostFlames, (unsigned)task, (unsigned)&frame, update);
+    request(HostFlames, (unsigned)task, (unsigned)&frame, update, (unsigned)eyes);
 }
+
+void nativeFlames(FlameTask *task, bool update) {
+    submit(task, task->positions, task->lightIds, *task->count, update);
+}
+
+void createStage6Fire() {
+    auto *fire = (Campfire *)createTask(updateCampfire, 23000, sizeof(Campfire), "CmpFr");
+    if (!fire) return;
+    fire->alternate = drawCampfire;
+    fire->group = 17;
+    request(HostStartCampfire, (unsigned)fire, (unsigned)&fire->center);
+}
+
+static void campfire(Campfire *fire, bool update) {
+    if (!positionIsActive(&fire->center)) return;
+    Vec4 *eyes[] = {&primaryCamera->eye, &secondaryCamera->eye};
+    submit(fire, &fire->center, nullptr, 1, update, eyes);
+}
+
+void updateCampfire(void *data) {
+    if (stageSignals & EndStage) {
+        request(HostDropFlames, (unsigned)data);
+        destroyTask((Task *)data);
+        return;
+    }
+    campfire((Campfire *)data, true);
+}
+
+void drawCampfire(void *data) { campfire((Campfire *)data, false); }

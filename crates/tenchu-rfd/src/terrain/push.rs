@@ -11,7 +11,7 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
 type Vector = [f32; 4];
-const OPPOSING: u32 = 0x10000;
+pub(crate) const OPPOSING: u32 = 0x10000;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -45,6 +45,9 @@ impl Push {
                 low + high
             }
         })
+    }
+    pub(crate) fn opposing_z(&self) -> bool {
+        self.z[0] < 0. && self.z[1] > 0.
     }
     pub(crate) fn pinched(&self, radius: f32) -> bool {
         [self.x, self.z]

@@ -20,10 +20,9 @@ const PARTNER: u32 = 1180;
 const RETAIN: u32 = 0x10000000;
 const BLOCKED: u32 = 0x8000;
 
+mod footing;
 pub(crate) mod ground;
 mod pair;
-const CEILING: u32 = 2;
-const CAREFUL: u32 = 3;
 const HORIZONTAL: u32 = 4;
 const VERTICAL: u32 = 5;
 
@@ -194,30 +193,23 @@ pub(crate) fn step(
                 return Ok(VERTICAL);
             }
             let state = ram.read::<u32>(actor + STATE)?;
-            if state & 8 != 0 {
-                let hit = if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
+            let contacts = if state & 8 != 0 {
+                if ram.read::<u32>(actor + FLAGS)? & 0x2000 == 0 {
                     cover::follow(ram, stage, terrain, actor, data.spacing)?
                 } else {
                     0
-                };
-                data.correct(ram, actor, hit, false)?;
+                }
+            } else if state & 0x08000000 != 0 {
+                data.footing(ram, stage, terrain, actor, true)?
+            } else if ram.read::<i32>(actor + 808)? == 12 && ram.read::<u8>(actor + 915)? < 2 {
+                data.footing(ram, stage, terrain, actor, false)?
             } else {
                 ram.write(address, bytes_of(&data))?;
-                if state & 0x08000000 != 0 {
-                    return Ok(CEILING);
-                }
-                if ram.read::<i32>(actor + 808)? == 12 && ram.read::<u8>(actor + 915)? < 2 {
-                    return Ok(CAREFUL);
-                }
                 return Ok(HORIZONTAL);
-            }
+            };
+            data.correct(ram, actor, contacts, false)?;
         }
-        CEILING | CAREFUL | HORIZONTAL => data.correct(
-            ram,
-            actor,
-            contacts,
-            resume == HORIZONTAL && contacts & 16 != 0,
-        )?,
+        HORIZONTAL => data.correct(ram, actor, contacts, contacts & 16 != 0)?,
         VERTICAL => {
             for offset in [CENTER, MODEL] {
                 ram.write(actor + offset + 12, bytes_of(&1f32))?;

@@ -216,8 +216,6 @@ void moveOnTerrain(Actor *actor) {
         phase = request(HostTerrainMove, (unsigned)actor, (unsigned)&motion, phase, contacts);
         switch (phase) {
         case 0: return;
-        case 2: contacts = moveOnCeiling(actor); break;
-        case 3: contacts = resolveCarefulStep(actor); break;
         case 4: contacts = checkHorizontalMotion(actor, &motion.start); break;
         case 5: checkVerticalMotion(actor); break;
         default: fail("Invalid terrain motion", phase);

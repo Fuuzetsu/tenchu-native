@@ -483,6 +483,7 @@ excluded = {
     "stage/actor_pair_motion.cpp",
     "stage/actor_ground.cpp",
     "stage/actor_vertical.cpp",
+    "stage/actor_footing.cpp",
     "stage/ledge_grip.cpp",
     "stage/actor_contact.cpp",
     "stage/grapple_ground.cpp",

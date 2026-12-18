@@ -15,6 +15,14 @@ fn samples(start: Vec3, step: Vec3, distance: f32, spacing: f32) -> impl Iterato
 }
 
 impl Terrain {
+    pub(crate) fn unsafe_footing(&self, point: Vec3) -> bool {
+        let Some(cell) = self.cell(point) else {
+            return false;
+        };
+        let (min, max) = limits(cell.corners());
+        point.y - min < -120. || (min - max < -60. && min - point.y > -60.)
+    }
+
     pub(crate) fn reaches(
         &self,
         start: Vec3,

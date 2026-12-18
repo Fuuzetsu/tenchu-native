@@ -10,7 +10,7 @@ mod bridge;
 mod contact;
 mod grid;
 mod push;
-pub(crate) use push::Push;
+pub(crate) use push::{OPPOSING, Push};
 mod wall;
 mod water;
 
@@ -245,6 +245,18 @@ mod tests {
         );
         assert_eq!(terrain.actor_contact(Vec3::ZERO, 50.), (1., None, 8));
         assert_eq!(terrain.contact_at(Vec3::ZERO, 50.), (1., None, None));
+    }
+
+    #[test]
+    fn careful_steps_use_strict_drop_and_relief_thresholds() {
+        let flat = terrain([0.; 4]);
+        let ledge = terrain([0., 0., 0., 61.]);
+        let point = |y| Vec3::new(75., y, -75.);
+        assert!(!flat.unsafe_footing(point(-120.)));
+        assert!(flat.unsafe_footing(point(-120.01)));
+        assert!(ledge.unsafe_footing(point(59.99)));
+        assert!(!ledge.unsafe_footing(point(60.)));
+        assert!(!terrain([0., 0., 0., 60.]).unsafe_footing(point(10.)));
     }
 
     #[test]

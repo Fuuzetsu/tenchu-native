@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness careful steps and ceiling traversal (2026-12-19)
+
+Ported f01592ee `src/stage/actor_footing.cpp` and the extrema rules in
+`src/stage/actor_wall_push.h`. Careful movement starts the wall sweep
+with the terrain-adjusted movement. On a ceiling, terrain contributes
+to a separate correction and only opposing Z pushes set the opposing
+walls flag. Both paths check support per axis. The ceiling path uses
+the clipped destination for its final height probe.
+
 ## Return from Darkness vertical movement and ledge grip (2026-12-19)
 
 Ported f01592ee `src/stage/{actor_vertical,ledge_grip}.cpp`, including

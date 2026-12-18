@@ -14,7 +14,61 @@ pub(crate) struct WallHit {
     pub index: Option<u32>,
 }
 
+impl WallHit {
+    fn from_face(hit: super::Hit<'_>, direct: bool) -> Self {
+        Self {
+            point: xyz(hit.point),
+            normal: hit.triangle.face_normal(),
+            distance: hit.distance,
+            flags: hit.triangle.flags(),
+            index: direct.then_some(hit.index as u32),
+        }
+    }
+}
+
 impl Stage {
+    fn sweep(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        radius: f32,
+        mask: u32,
+        strict: bool,
+    ) -> super::trace::Contacts<'_> {
+        let query = Trace {
+            origin,
+            delta,
+            radius,
+            mask,
+            exclude: 0,
+            mode: Search::Collect,
+            capacity: 16,
+            strict,
+        };
+        self.scene.trace(&query, &mut self.projection_w)
+    }
+
+    // The line correction precedes the ordered list of face projections.
+    // Only that first hit updates the shared triangle index.
+    pub(crate) fn wall_contacts(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        radius: f32,
+        mask: u32,
+        strict: bool,
+    ) -> impl Iterator<Item = WallHit> {
+        let hits = self.sweep(origin, delta, radius, mask, strict);
+        hits.line
+            .into_iter()
+            .map(|hit| WallHit::from_face(hit, true))
+            .chain(
+                hits.list
+                    .into_iter()
+                    .map(|hit| WallHit::from_face(hit, false)),
+            )
+    }
+
     pub(crate) fn wall_hit(
         &mut self,
         origin: Vec3,
@@ -37,13 +91,7 @@ impl Stage {
         };
         let hits = self.scene.trace(&query, &mut self.projection_w);
         let hit = hits.line.or(hits.normal)?;
-        Some(WallHit {
-            point: xyz(hit.point),
-            normal: hit.triangle.face_normal(),
-            distance: hit.distance,
-            flags: hit.triangle.flags(),
-            index: hits.line.map(|line| line.index as u32),
-        })
+        Some(WallHit::from_face(hit, hits.line.is_some()))
     }
 }
 
@@ -58,17 +106,7 @@ impl Stage {
         distance: f32,
         combined: bool,
     ) -> (crate::terrain::Push, bool, Option<u32>) {
-        let query = Trace {
-            origin,
-            delta,
-            radius,
-            mask: 0x840000,
-            exclude: 0,
-            mode: Search::Collect,
-            capacity: 16,
-            strict: false,
-        };
-        let hits = self.scene.trace(&query, &mut self.projection_w);
+        let hits = self.sweep(origin, delta, radius, 0x840000, false);
         let mut push = crate::terrain::Push::default();
         let mut changed = false;
         if let Some(hit) = hits.line {

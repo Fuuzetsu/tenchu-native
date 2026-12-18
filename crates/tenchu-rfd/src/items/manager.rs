@@ -12,7 +12,7 @@ use crate::{
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
-const PREV: u32 = 12;
+pub(super) const PREV: u32 = 12;
 pub(super) const NEXT: u32 = 16;
 const HEADER: u32 = 32;
 pub(super) const FLOOR_CHECKED: u32 = HEADER + std::mem::offset_of!(Manager, floor) as u32;
@@ -46,8 +46,12 @@ struct Manager {
     flags: u16,
 }
 
+pub(super) fn last(ram: &Memory<'_>, manager: u32) -> Result<u32> {
+    Ok(ram.read::<Manager>(manager + HEADER)?.last)
+}
+
 pub(crate) fn remove_code(ram: &mut Memory<'_>, manager: u32, code: i32) -> Result<()> {
-    let mut item = ram.read::<Manager>(manager + HEADER)?.last;
+    let mut item = last(ram, manager)?;
     while item != 0 {
         if i32::from(ram.read::<i16>(item + super::world::CATEGORY)?) == code {
             super::world::retire(ram, item)?;

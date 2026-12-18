@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness held items and model attachment (2026-12-19)
+
+Ported the remaining f01592ee `src/stage/item_hold.cpp`,
+`item_attachment.cpp` and `attached_items.inl`. Keep the model-specific
+joints, per-item offsets and phases, separate parent and owner checks,
+release heading draw and reverse traversal for pickup markers. Preserve
+the distinctions between dropping, retiring and hiding an interrupted item.
+
 ## Return from Darkness pickup actions (2026-12-19)
 
 Ported f01592ee `src/stage/pickup_action.cpp` and the corresponding

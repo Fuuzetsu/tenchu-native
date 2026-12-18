@@ -3,6 +3,7 @@
 #include "actor_events.h"
 #include "model_motion.h"
 #include "item_hook.h"
+#include "replay_effects.h"
 #include "equipment.h"
 #include "model_pool.h"
 #include "model.h"
@@ -244,3 +245,45 @@ void selectPickup(Actor *actor) { pickupAction(HostSelectPickup, actor); }
 void standingPickup(Actor *actor) { pickupAction(HostStandingPickup, actor); }
 void lowPickup(Actor *actor) { pickupAction(HostLowPickup, actor); }
 void playerEatBait(Actor *actor) { pickupAction(HostEatBait, actor); }
+
+WorldItem *nextActiveMarker(WorldItem *previous) {
+    return (WorldItem *)request(HostItemMarker, (unsigned)itemManager, (unsigned)previous);
+}
+void dropAttachedBait(ModelLighting *model) {
+    request(HostDropBait, (unsigned)itemManager, (unsigned)model, (unsigned)updateDroppedItem);
+}
+void removeAttachedItems(ModelLighting *model) {
+    request(HostRemoveAttached, (unsigned)itemManager, (unsigned)model);
+}
+void removeItemsByModel(unsigned char id) {
+    request(HostRemoveModelItems, (unsigned)itemManager, id);
+}
+void removeItemsByCode(int code) {
+    request(HostRemoveItemCode, (unsigned)itemManager, code);
+}
+void detachWorldItem(WorldItem *item, int joint) {
+    request(HostDetachItem, (unsigned)item, joint);
+}
+void dropWorldItem(WorldItem *item) {
+    request(HostDropItem, (unsigned)item, (unsigned)updateDroppedItem);
+}
+void placeWorldItem(WorldItem *item, const Vec4 *position) {
+    if (request(HostPlaceItem, (unsigned)item, (unsigned)position, (unsigned)updatePlacedItem))
+        registerActor(item);
+}
+void giveWorldItem(WorldItem *item, Actor *owner, ModelLighting *) {
+    request(HostGiveItem, (unsigned)item, (unsigned)owner, (unsigned)itemDefinitions);
+}
+int itemOwnerMovedOn(WorldItem *item) {
+    return request(HostOwnerMoved, (unsigned)item);
+}
+void holdWorldItem(void *data) {
+    auto *item = (WorldItem *)data;
+    auto effect = request(HostHoldItem, (unsigned)item, (unsigned)updateDroppedItem);
+    if (effect & 4) {
+        playItemSound(item, 7, 2, 18);
+        effect = request(HostHoldItem, (unsigned)item, (unsigned)updateDroppedItem, 1);
+    }
+    if (effect & 2) createFuse(&item->lighting, &item->position);
+    if (effect & 1) drawItemModel(item);
+}

@@ -13,7 +13,6 @@ use tenchu_assets::{ReadAt, Result};
 const CONTACT: u32 = 136;
 const SERIAL: u32 = 152;
 const RIPPLE: u32 = 167;
-const JOINT: u32 = 182;
 const RING_INDEX: u32 = 714;
 const ALTERNATE_INDEX: u32 = 716;
 const PART: u32 = 724;

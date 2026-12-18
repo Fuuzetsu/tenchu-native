@@ -111,8 +111,7 @@ pub(crate) fn wait(ram: &mut Memory<'_>, op: u32, [item, action, _, _]: [u32; 4]
         ram.write(item + 136, &[0])?;
         ram.write(item + PHASE, bytes_of(&1i16))?;
     }
-    let owner = ram.read::<u32>(item + OWNER)?;
-    if u32::from(ram.read::<u16>(item + OWNER_ACTION)?) != ram.read::<u32>(owner + 808)? {
+    if moved_on(ram, item)? {
         let clear = if replace { RESERVED } else { RESERVED | ACTIVE };
         flags(ram, item + FLAGS, clear, 0)?;
         schedule(ram, item, action)?;

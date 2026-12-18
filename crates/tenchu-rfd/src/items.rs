@@ -6,11 +6,13 @@ use tables::DEFAULTS;
 use tenchu_assets::Result;
 
 pub(crate) mod aim;
+pub(crate) mod attachment;
 pub(crate) mod bridge;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
 pub(crate) mod draw;
 pub(crate) mod grapple;
+pub(crate) mod hold;
 mod icons;
 pub(crate) use icons::controls;
 pub(crate) mod lifetime;

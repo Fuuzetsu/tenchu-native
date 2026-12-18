@@ -17,6 +17,7 @@ pub(crate) const POST: u32 = 176;
 pub(crate) const OWNER_ACTION: u32 = 180;
 pub(super) const CULLED: u32 = 0x8000;
 pub(super) const SHADOW: u32 = 648;
+pub(super) const JOINT: u32 = 182;
 pub(super) const ATTACHED: u32 = 0x1000;
 pub(super) const LAYER: u32 = 188;
 pub(crate) const MODEL: u32 = 192;
@@ -35,6 +36,11 @@ pub(crate) const CONSUMED: u32 = 0x10000;
 pub(super) fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
     ram.write(item + ACTION, bytes_of(&action))?;
     ram.write(item + PHASE, &[0; 2])
+}
+
+pub(super) fn moved_on(ram: &Memory<'_>, item: u32) -> Result<bool> {
+    let owner = ram.read::<u32>(item + OWNER)?;
+    Ok(u32::from(ram.read::<u16>(item + OWNER_ACTION)?) != ram.read::<u32>(owner + 808)?)
 }
 
 pub(crate) fn give(ram: &mut Memory<'_>, item: u32, owner: u32, definitions: u32) -> Result<()> {

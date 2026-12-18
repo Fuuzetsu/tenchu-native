@@ -1028,6 +1028,16 @@ impl<S: ReadAt> Host<S> {
             op::SelectPickup..=op::EatBait => {
                 return crate::actors::pickup::step(ram, &self.files.rig, &mut self.rng, op, args);
             }
+            op::ItemMarker..=op::OwnerMoved => {
+                return crate::items::attachment::request(
+                    ram,
+                    &mut self.actors,
+                    &mut self.rng,
+                    op,
+                    args,
+                );
+            }
+            op::HoldItem => return crate::items::hold::hold(ram, &mut self.rng, args),
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
             op::CreateItemManager => {
                 return crate::items::manager::create(ram, &mut self.pool, &mut self.tasks, args);

@@ -4,21 +4,6 @@ use tenchu_core::{actor::State, effects::RumbleAction};
 
 const COATING_LIMIT: usize = 128;
 
-#[derive(Clone, Copy)]
-pub(crate) struct WeaponPose {
-    pub rotation: Mat3,
-    pub translation: Vec3,
-}
-
-impl From<Matrix> for WeaponPose {
-    fn from(matrix: Matrix) -> Self {
-        Self {
-            rotation: rotation(matrix),
-            translation: translation(matrix),
-        }
-    }
-}
-
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Coating {
     vertices: Vec<Vertex>,
@@ -129,7 +114,7 @@ impl Weapons {
     fn contact(
         &mut self,
         key: Part,
-        matrix: impl Into<WeaponPose>,
+        matrix: impl Into<PartPose>,
         tick: u64,
         settings: &settings::Blood,
         geometry: impl FnOnce() -> Vec<Vertex>,
@@ -223,7 +208,7 @@ impl Weapons {
         &mut self,
         tick: u64,
         live: &BTreeMap<Part, bool>,
-        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
         drops: &mut Vec<Drop>,
         settings: &settings::Blood,
     ) {
@@ -234,7 +219,7 @@ impl Weapons {
             let Some(&matrix) = transforms.get(key) else {
                 return true;
             };
-            let WeaponPose {
+            let PartPose {
                 rotation: r,
                 translation: offset,
             } = matrix.into();
@@ -287,7 +272,7 @@ impl Weapons {
     pub fn append(
         &self,
         out: &mut Vec<Vertex>,
-        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
         settings: &settings::Blood,
         alpha: f32,
     ) {
@@ -295,7 +280,7 @@ impl Weapons {
             let Some(&matrix) = transforms.get(key) else {
                 continue;
             };
-            let WeaponPose {
+            let PartPose {
                 rotation: r,
                 translation: offset,
             } = matrix.into();
@@ -340,7 +325,7 @@ impl Blood {
     pub(crate) fn coat_weapon(
         &mut self,
         key: Part,
-        matrix: impl Into<WeaponPose>,
+        matrix: impl Into<PartPose>,
         tick: u64,
         geometry: impl FnOnce() -> Vec<Vertex>,
     ) {
@@ -352,7 +337,7 @@ impl Blood {
         &mut self,
         tick: u64,
         live: &BTreeMap<Part, bool>,
-        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
     ) {
         self.weapons
             .advance(tick, live, transforms, &mut self.drops, &self.settings);
@@ -361,7 +346,7 @@ impl Blood {
     pub(crate) fn append_weapon_blood(
         &self,
         vertices: &mut Vec<Vertex>,
-        transforms: &BTreeMap<Part, impl Copy + Into<WeaponPose>>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
         alpha: f32,
     ) {
         self.weapons

@@ -27,6 +27,7 @@ impl Particle {
     pub const SOLID: u32 = 4;
     /// Color stores coverage, surface brightness, wetness and opacity.
     pub const WEAPON: u32 = 5;
+    pub const ROUND: u32 = 6;
 }
 
 pub(super) struct Drawing<T = Vertex> {

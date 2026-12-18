@@ -26,6 +26,9 @@ impl Runtime {
                 Item::BloodDeathSize => {
                     "Scale each expanding patch of a death pool around its center. Existing pools update immediately."
                 }
+                Item::DeathGush => {
+                    "Add upward bursts starting with the first cut after a fatal hit. Requires a death pool style. Player death pool also enables bursts for players."
+                }
                 Item::BloodWeapons => {
                     "Follow the game's blood effects on player and enemy weapons. Wet blades shed drops during swings. Clear blood removes the coatings."
                 }
@@ -314,7 +317,8 @@ impl Runtime {
                 | BloodAmount | BloodPlayerDeath | BloodRetain | BloodConform
                 | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
                 | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponBloodMetalOnly
-                | WeaponBloodCoverage | WeaponBloodFlow => None,
+                | WeaponBloodCoverage | WeaponBloodFlow | DeathGush | GushStyle | GushSeconds
+                | BloodModels | BloodDrips | BloodSeconds | BloodSpurts => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints

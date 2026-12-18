@@ -289,6 +289,12 @@ impl Blood {
                 let attachment =
                     crate::model::attachment(ram, spray.model, spray.joint, display, world.basis)?;
                 if advance {
+                    if spray.opening() {
+                        self.wounds.push(Wound {
+                            model: ram.read::<u32>(spray.model + 384)? as usize,
+                            position: source,
+                        });
+                    }
                     let (contact, hit) = spray.tick(
                         world.collision,
                         world.terrain,
@@ -315,7 +321,12 @@ impl Blood {
                 if advance {
                     let joint =
                         crate::model::attachment(ram, model, emitter.joint, display, world.basis)?;
-                    emitter.tick(joint, world.rng);
+                    if let Some(position) = emitter.tick(joint, world.rng) {
+                        self.wounds.push(Wound {
+                            model: ram.read::<u32>(model + 384)? as usize,
+                            position,
+                        });
+                    }
                 }
                 if ram.read::<u32>(model + 376)? == rendered {
                     for half in 0..=frame.split as usize {

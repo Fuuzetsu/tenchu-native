@@ -1,13 +1,28 @@
 use super::*;
 
-pub(crate) struct BodyPart {
+#[derive(Clone, Copy)]
+pub(crate) struct PartPose {
+    pub rotation: Mat3,
+    pub translation: Vec3,
+}
+
+impl From<Matrix> for PartPose {
+    fn from(matrix: Matrix) -> Self {
+        Self {
+            rotation: rotation(matrix),
+            translation: translation(matrix),
+        }
+    }
+}
+
+pub(crate) struct BodyPart<V = Vec<Vertex>> {
     pub key: Part,
-    pub matrix: Matrix,
-    pub vertices: Vec<Vertex>,
+    pub pose: PartPose,
+    pub vertices: V,
 }
 
 pub(crate) struct Attachment<'a> {
-    pub matrix: Matrix,
+    pub pose: PartPose,
     pub deformation: Option<super::super::motion::Deformation<'a>>,
 }
 
@@ -29,17 +44,17 @@ impl Blood {
 
     pub(crate) fn wound_body(
         &mut self,
-        parts: &[BodyPart],
+        parts: &[BodyPart<impl AsRef<[Vertex]>>],
         position: Vec3,
         approach: Option<Vec3>,
         settings: &settings::Blood,
-    ) {
+    ) -> Option<(Part, Vec3)> {
         let contact = approach.and_then(|direction| {
             parts
                 .iter()
                 .enumerate()
                 .flat_map(|(index, BodyPart { vertices, .. })| {
-                    vertices.chunks_exact(3).filter_map(move |t| {
+                    vertices.as_ref().chunks_exact(3).filter_map(move |t| {
                         surfaces::intersect(
                             &[t[0], t[1], t[2]],
                             position + direction * 2000.0,
@@ -56,7 +71,7 @@ impl Blood {
                 .iter()
                 .enumerate()
                 .flat_map(|(i, BodyPart { vertices, .. })| {
-                    vertices.chunks_exact(3).map(move |t| {
+                    vertices.as_ref().chunks_exact(3).map(move |t| {
                         let triangle = [t[0], t[1], t[2]];
                         let point = surfaces::closest(&triangle, position);
                         let [a, b, c] = triangle.map(|v| Vec3::from(v.position));
@@ -68,11 +83,9 @@ impl Blood {
                         .total_cmp(&b.1.distance_squared(position))
                 })
         });
-        let Some((index, center, normal)) = nearest else {
-            return;
-        };
+        let (index, center, normal) = nearest?;
         if center.distance_squared(position) > 1200.0_f32.powi(2) {
-            return;
+            return None;
         }
         self.random();
         let stamp = Stamp {
@@ -83,22 +96,46 @@ impl Blood {
             seed: self.seed,
             shape: None,
         };
+        if settings.model_stains {
+            self.stain_body(parts, stamp, settings.mark_limit());
+        }
+        let BodyPart { key, pose, .. } = &parts[index];
+        let r = pose.rotation;
+        if r.determinant().abs() < 0.0001 {
+            return None;
+        }
+        let position = r.inverse() * (center - pose.translation);
+        if settings.drips != BloodStyle::Off && settings.seconds != 0 {
+            self.wounds.push_back(Wound {
+                part: *key,
+                position,
+                normal: r.transpose() * normal,
+                age: 0,
+            });
+            while self.wounds.len() > WOUND_LIMIT {
+                self.wounds.pop_front();
+            }
+        }
+        Some((*key, position))
+    }
+
+    fn stain_body(&mut self, parts: &[BodyPart<impl AsRef<[Vertex]>>], stamp: Stamp, limit: usize) {
         let projection = stamp.prepare();
         let mut patches = Vec::new();
         for &BodyPart {
             key,
-            matrix,
+            pose,
             ref vertices,
         } in parts
         {
-            let r = rotation(matrix);
+            let r = pose.rotation;
             if r.determinant().abs() < 0.0001 {
                 continue;
             }
             let inverse = r.inverse();
-            let offset = translation(matrix);
+            let offset = pose.translation;
             let mut projected = Vec::new();
-            for triangle in vertices.chunks_exact(3) {
+            for triangle in vertices.as_ref().chunks_exact(3) {
                 projection.project(&[triangle[0], triangle[1], triangle[2]], &mut projected);
             }
             for v in &mut projected {
@@ -114,26 +151,7 @@ impl Blood {
                 });
             }
         }
-        if settings.model_stains {
-            self.retain(Mark(patches, Kind::Body), settings.mark_limit());
-        }
-        if settings.drips == BloodStyle::Off || settings.seconds == 0 {
-            return;
-        }
-        let BodyPart { key, matrix, .. } = &parts[index];
-        let r = rotation(*matrix);
-        if r.determinant().abs() < 0.0001 {
-            return;
-        }
-        self.wounds.push_back(Wound {
-            part: *key,
-            position: r.inverse() * (center - translation(*matrix)),
-            normal: r.transpose() * normal,
-            age: 0,
-        });
-        while self.wounds.len() > WOUND_LIMIT {
-            self.wounds.pop_front();
-        }
+        self.retain(Mark(patches, Kind::Body), limit);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -167,12 +185,12 @@ impl Blood {
                     attachment
                 } else {
                     Attachment {
-                        matrix: Matrix::default(),
+                        pose: Matrix::default().into(),
                         deformation: None,
                     }
                 };
-                let rotation = rotation(attachment.matrix);
-                let offset = translation(attachment.matrix);
+                let rotation = attachment.pose.rotation;
+                let offset = attachment.pose.translation;
                 if rotation.determinant().abs() < 0.0001 {
                     continue;
                 }

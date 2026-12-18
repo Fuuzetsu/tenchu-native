@@ -1,6 +1,7 @@
 #include "host.h"
 #include "draw_queue.h"
 #include "model_mesh.h"
+#include "model_motion.h"
 #include "model_render.h"
 #include "render.h"
 #include "screen.h"
@@ -100,6 +101,12 @@ int lock(void *buffer, unsigned start, unsigned size, void **out) {
 
 unsigned deviceAddress() { return (unsigned)&device; }
 unsigned textureId(Texture *texture) { return texture ? ((Resource *)texture)->id : 0; }
+
+static_assert(__builtin_offsetof(Model, paletteCount) == 0x32a);
+static_assert(__builtin_offsetof(Model, palette) == 0x330);
+void Model::uploadPalette() {
+    request(HostPalette, (unsigned)this, deviceAddress(), (unsigned)&modelViewTransform);
+}
 
 void initializeDevice() {
     device.viewport = {0, 0, 640, 480, 0, 1};

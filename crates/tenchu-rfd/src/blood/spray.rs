@@ -94,10 +94,19 @@ impl Spray {
             flags,
             direction,
             streams,
-            life: if flags & 3 == 2 { 240 } else { 600 },
+            life: Self::duration(flags),
             drops: vec![Drop::default(); if streams { 5 } else { 40 }],
             landed: false,
         }
+    }
+
+    // Each cut launches one stream task, with an optional spray alongside.
+    pub fn opening(&self) -> bool {
+        self.streams && self.life == Self::duration(self.flags)
+    }
+
+    fn duration(flags: u16) -> u16 {
+        if flags & 3 == 2 { 240 } else { 600 }
     }
 
     pub fn done(&self) -> bool {

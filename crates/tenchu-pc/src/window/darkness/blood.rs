@@ -1,3 +1,4 @@
+mod bodies;
 mod weapons;
 use super::{Game, weather};
 use crate::{
@@ -6,7 +7,7 @@ use crate::{
     settings::{self, BloodStyle},
     visuals::blood::{Blood, SurfacePool},
 };
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 use std::collections::BTreeMap;
 use tenchu_assets::texture::Image;
 use tenchu_rfd::{
@@ -47,6 +48,7 @@ pub(super) struct Stains {
     settings: settings::Blood,
     blood: Blood,
     weapons: weapons::Weapons,
+    bodies: bodies::Bodies,
     patches: Vec<BloodPatch>,
     seen: BTreeMap<u32, u16>,
     cleared: u32,
@@ -67,6 +69,7 @@ fn tile(index: u8) -> Image {
 impl Stains {
     pub fn clear(&mut self) {
         self.blood.clear();
+        self.bodies = bodies::Bodies::default();
         if let Some(patch) = self.patches.last() {
             self.cleared = self.cleared.max(patch.id);
         }
@@ -76,7 +79,12 @@ impl Stains {
         let state = game.state();
         let weapons = s.weapons && s.amount != 0;
         let enabled = matches!(state.mode, 3 | 5)
-            && (weapons || s.retained_ground() || s.custom_death(false) || s.custom_death(true));
+            && (weapons
+                || s.wounds()
+                || s.gush(false)
+                || s.retained_ground()
+                || s.custom_death(false)
+                || s.custom_death(true));
         if self.stage.is_some()
             && (!enabled || self.stage != Some(state.stage) || state.unpaused < self.time)
         {
@@ -85,15 +93,22 @@ impl Stains {
         if !enabled || (self.active(s) && self.time == state.unpaused) {
             return;
         }
+        let fresh = self.stage.is_none() || self.time != state.unpaused;
+        let step = self.stage.is_none() || self.time / 2 != state.unpaused / 2;
         self.stage = Some(state.stage);
         self.time = state.unpaused;
         let tick = u64::from(self.time) / 2;
+        self.bodies.track(game, &mut self.blood, s);
         game.blood_patches(&mut self.patches);
         let count = weather::players(game);
         if self.seen.is_empty()
             && self.patches.is_empty()
             && self.contacts.empty()
             && self.blood.weapon_parts().next().is_none()
+            && self.blood.attached_parts().next().is_none()
+            && self.blood.wound_parts().next().is_none()
+            && self.blood.gush_parts().next().is_none()
+            && (game.wounds().is_empty() || !(s.wounds() || s.gush(false)))
             && !self.blood.has_drops()
             && !(weapons && game.weapons().iter().any(|w| w.bleeding))
             && state.players[..count].iter().all(|p| p.health > 0.)
@@ -148,10 +163,27 @@ impl Stains {
             }
         }
         if weapons {
-            self.weapons
-                .advance(game, &mut self.blood, tick, &self.contacts.surfaces);
+            self.weapons.advance(game, &mut self.blood, tick, step);
         } else {
             self.weapons = weapons::Weapons::default();
+        }
+        if s.wounds() || s.gush(false) {
+            self.bodies.advance(game, &mut self.blood, s, fresh);
+        } else {
+            self.bodies = bodies::Bodies::default();
+        }
+        if step
+            && (self.blood.wound_parts().next().is_some()
+                || self.blood.gush_parts().next().is_some()
+                || self.blood.has_drops())
+        {
+            let emitters = self.bodies.emitters(&self.blood);
+            self.blood.advance_wounds(
+                tick,
+                &emitters,
+                &self.contacts.surfaces,
+                &[tile(0), tile(4), tile(8)],
+            );
         }
         self.players(game, tick, pools_changed);
         if s.footprints || s.smears {
@@ -290,6 +322,8 @@ impl Stains {
                             Particle::BLOOD
                         };
                         (texture, uv, [64. / 255., 0., 0.])
+                    } else if flags & render_mesh::BLOOD_HD != 0 {
+                        (Particle::ROUND, v.uv, v.color)
                     } else if flags & render_mesh::STAIN == 0 {
                         let style = if flags & render_mesh::SOFT != 0 {
                             Particle::SOFT
@@ -315,12 +349,21 @@ impl Stains {
             append(page);
         }
         append(&self.blood.pool_geometry().vertices);
-        append(&self.blood.temporary_ground_geometry().vertices);
+        let mut vertices = Vec::new();
+        self.bodies.append(&self.blood, half, &mut vertices);
         if s.weapons {
-            let mut weapons = Vec::new();
-            self.weapons
-                .append(&self.blood, projection, half, &mut weapons);
-            append(&weapons);
+            self.weapons.append(&self.blood, half, &mut vertices);
         }
+        if self.blood.has_drops() {
+            let axes = projection.transpose();
+            let basis = Mat3::from_cols(
+                axes.x_axis.truncate().normalize_or_zero(),
+                -axes.y_axis.truncate().normalize_or_zero(),
+                axes.w_axis.truncate().normalize_or_zero(),
+            );
+            self.blood
+                .append_facing_drops(basis, 1., tile(0), &mut vertices);
+        }
+        append(&vertices);
     }
 }

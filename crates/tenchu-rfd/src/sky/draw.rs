@@ -111,6 +111,7 @@ impl Pass<'_> {
             queue_slot: None,
             letterbox: false,
             background: true,
+            skin: None,
             layer: Default::default(),
         })));
     }

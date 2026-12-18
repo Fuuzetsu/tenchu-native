@@ -104,7 +104,7 @@ impl Blood {
     pub(super) fn emit_gushes(
         &mut self,
         settings: &settings::Blood,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
     ) {
         if self.gushes.is_empty() {
             return;
@@ -139,7 +139,8 @@ impl Blood {
             if !emit {
                 continue;
             }
-            let position = rotation(*matrix) * *position + translation(*matrix);
+            let pose = (*matrix).into();
+            let position = pose.rotation * *position + pose.translation;
             // STAGE8A/R.CAD sequence 15 and CHRANIM.C use repeated upward bursts,
             // unlike the directed SetGore jets used for ordinary deaths.
             let count = (20.0 / 3.0 * strength * amount * pressure).ceil() as usize;

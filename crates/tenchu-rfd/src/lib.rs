@@ -6,7 +6,8 @@ mod animals;
 mod areas;
 mod audio;
 mod blood;
-pub use blood::BloodPatch;
+pub use blood::{BloodPatch, Wound};
+pub use model::skin::Skin;
 mod bodies;
 pub mod campaign;
 mod cascade;
@@ -48,7 +49,7 @@ mod tools;
 mod weather;
 mod wind;
 pub use movie::Xmv;
-pub use tools::{Actor, EQUIPMENT, Foot, Loadout, Tweaks, Weapon};
+pub use tools::{Actor, Character, EQUIPMENT, Foot, Loadout, Tweaks, Weapon};
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;
@@ -289,6 +290,7 @@ impl<S: ReadAt> Game<S> {
             return Err("RFD has exited".into());
         }
         self.host.graphics.begin_frame();
+        self.host.blood.wounds.clear();
         self.host.audio.output.fill([0.0; 2]);
         self.host.audio.music.fill([0.; 2]);
         for (motor, pad) in self.host.motors.iter_mut().zip(pads) {

@@ -18,7 +18,7 @@ impl Blood {
     pub(crate) fn advance_wounds(
         &mut self,
         tick: u64,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
         surfaces: &Surfaces,
         images: &[tenchu_assets::texture::Image],
     ) -> Vec<tenchu_core::math::Position> {
@@ -44,7 +44,7 @@ impl Blood {
         &mut self,
         tick: u64,
         settings: &settings::Blood,
-        transforms: &BTreeMap<Part, Matrix>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
     ) {
         let duration = settings.seconds.min(60) * 30;
         self.wounds.retain_mut(|wound| {
@@ -55,8 +55,8 @@ impl Blood {
         if tick.is_multiple_of(8) {
             for index in 0..self.wounds.len() {
                 let wound = &self.wounds[index];
-                let m = transforms[&wound.part];
-                let position = rotation(m) * wound.position + translation(m);
+                let pose = transforms[&wound.part].into();
+                let position = pose.rotation * wound.position + pose.translation;
                 if self.drops.len() >= drop_limit(settings) || self.random() > amount {
                     break;
                 }
@@ -83,15 +83,15 @@ impl Blood {
             if wound.age % 18 >= 3 {
                 continue;
             }
-            let m = transforms[&wound.part];
-            let r = rotation(m);
+            let pose = transforms[&wound.part].into();
+            let r = pose.rotation;
             if r.determinant().abs() < 0.0001 {
                 continue;
             }
             let Some(normal) = (r.inverse().transpose() * wound.normal).try_normalize() else {
                 continue;
             };
-            let position = r * wound.position + translation(m) + normal * 12.0;
+            let position = r * wound.position + pose.translation + normal * 12.0;
             let pressure = (1.0 - f32::from(wound.age) / f32::from(duration)).sqrt();
             for _ in 0..(strength * 2.0).ceil() as usize {
                 if self.drops.len() >= drop_limit(settings) {

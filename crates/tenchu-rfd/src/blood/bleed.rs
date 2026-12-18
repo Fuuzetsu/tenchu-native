@@ -47,11 +47,12 @@ fn scatter(rng: &mut Random) -> Vec3 {
 }
 
 impl Bleed {
+    const DURATION: u8 = 50;
     pub fn done(&self, cut: i16) -> bool {
         self.life == 0 || self.flags & 4 != 0 && cut != self.cut
     }
 
-    pub fn tick(&mut self, joint: Matrix, rng: &mut Random) {
+    pub fn tick(&mut self, joint: Matrix, rng: &mut Random) -> Option<Vec3> {
         let position = Vec3::from_slice(&transform(&joint, self.offset.extend(1.).to_array()));
         self.direction = Vec3::from_slice(&transform(&joint, self.local));
         if self.flags & 7 != 0 {
@@ -62,7 +63,7 @@ impl Bleed {
             };
         }
         if self.interval != 0 {
-            return;
+            return None;
         }
         self.life -= 1;
         for strip in &mut self.strips {
@@ -116,6 +117,7 @@ impl Bleed {
                 }
             }
         }
+        (self.life == Self::DURATION - 1).then_some(position)
     }
 
     pub fn new(
@@ -132,7 +134,7 @@ impl Bleed {
             offset,
             flags,
             cut,
-            life: 50,
+            life: Self::DURATION,
             local: normalize(Vec3::from_slice(&direction))
                 .extend(direction[3])
                 .to_array(),

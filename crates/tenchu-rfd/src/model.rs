@@ -8,6 +8,7 @@ use glam::Vec3;
 use tenchu_assets::Result;
 
 pub(crate) mod detached;
+pub(crate) mod skin;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]

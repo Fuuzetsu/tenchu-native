@@ -1,5 +1,5 @@
 use super::*;
-use crate::visuals::{blood::WeaponPose, interpolation::Part};
+use crate::visuals::{blood::PartPose, interpolation::Part};
 use bytemuck::Zeroable;
 use glam::Mat3;
 use std::collections::BTreeSet;
@@ -8,8 +8,7 @@ use tenchu_rfd::{Command, Draw, Weapon};
 #[derive(Default)]
 pub(super) struct Weapons {
     coated: BTreeSet<Part>,
-    visible: [BTreeMap<Part, WeaponPose>; 2],
-    last: Option<u64>,
+    visible: [BTreeMap<Part, PartPose>; 2],
 }
 
 fn part(w: &Weapon) -> Part {
@@ -65,13 +64,7 @@ fn geometry(game: &Game, draws: &[&Draw]) -> Vec<Vertex> {
 }
 
 impl Weapons {
-    pub fn advance(
-        &mut self,
-        game: &Game,
-        blood: &mut Blood,
-        tick: u64,
-        ground: &crate::visuals::surfaces::Surfaces,
-    ) {
+    pub fn advance(&mut self, game: &Game, blood: &mut Blood, tick: u64, step: bool) {
         for half in &mut self.visible {
             half.clear();
         }
@@ -86,7 +79,7 @@ impl Weapons {
                 continue;
             }
             live.insert(key, w.swinging);
-            let pose = WeaponPose {
+            let pose = PartPose {
                 rotation: Mat3::from_mat4(w.transform),
                 translation: w.transform.w_axis.truncate() * UNITS,
             };
@@ -112,23 +105,12 @@ impl Weapons {
                 self.coated.insert(key);
             }
         }
-        if self.last != Some(tick) {
-            self.last = Some(tick);
+        if step {
             blood.advance_weapons(tick, &live, &poses);
-            blood.advance_wounds(tick, &BTreeMap::new(), ground, &[tile(0), tile(4), tile(8)]);
         }
     }
 
-    pub fn append(&self, blood: &Blood, projection: Mat4, half: usize, vertices: &mut Vec<Vertex>) {
+    pub fn append(&self, blood: &Blood, half: usize, vertices: &mut Vec<Vertex>) {
         blood.append_weapon_blood(vertices, &self.visible[half], 1.);
-        if blood.has_drops() {
-            let axes = projection.transpose();
-            let basis = Mat3::from_cols(
-                axes.x_axis.truncate().normalize_or_zero(),
-                -axes.y_axis.truncate().normalize_or_zero(),
-                axes.w_axis.truncate().normalize_or_zero(),
-            );
-            blood.append_facing_drops(basis, 1., tile(0), vertices);
-        }
     }
 }

@@ -214,7 +214,7 @@ impl Wounds {
                     });
                     bodies.entry(root).or_default().push(BodyPart {
                         key,
-                        matrix,
+                        pose: matrix.into(),
                         vertices,
                     });
                 },
@@ -394,7 +394,7 @@ pub(super) fn geometry(
         |key| {
             let &(meshes, geometry, matrix) = poses.get(&key)?;
             Some(Attachment {
-                matrix,
+                pose: matrix.into(),
                 deformation: meshes.deformation(motion, key, geometry, matrix),
             })
         },

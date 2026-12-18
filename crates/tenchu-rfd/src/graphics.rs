@@ -1,4 +1,7 @@
-use crate::host::{Memory, op};
+use crate::{
+    host::{Memory, op},
+    model::skin::Palette,
+};
 use bytemuck::{Pod, Zeroable};
 use std::{collections::BTreeMap, sync::Arc};
 use tenchu_assets::{Result, darkness::texture};
@@ -67,10 +70,17 @@ pub struct Draw {
     pub letterbox: bool,
     pub background: bool,
     pub layer: EffectLayer,
+    pub(crate) skin: Option<(Palette, u32)>,
 }
 
 impl Draw {
-    fn read(ram: &Memory<'_>, state: u32, data: u32, effects: &Effects) -> Result<Box<Self>> {
+    fn read(
+        ram: &Memory<'_>,
+        state: u32,
+        data: u32,
+        effects: &Effects,
+        palette: Palette,
+    ) -> Result<Box<Self>> {
         let s: Submission = ram.read(data)?;
         if s.count > 65535 {
             return Err(format!("Excessive RFD primitive count {}", s.count));
@@ -122,6 +132,13 @@ impl Draw {
                 .into_owned();
         }
         Ok(Box::new(Self {
+            skin: (active > 1
+                && device.shader != 0x1002
+                && device.target == 0
+                && device.render[67] != 0
+                && matches!(s.primitive, 5 | 6)
+                && s.indices != 0)
+                .then_some((palette, s.indices)),
             device,
             primitive: s.primitive,
             indices,
@@ -165,6 +182,7 @@ pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     retired: Vec<u32>,
+    palette: Palette,
     capture: Option<(u32, [f32; 2])>,
     pub(crate) effects: Effects,
 }
@@ -250,11 +268,14 @@ impl Graphics {
             op::Release => {
                 self.retired.push(a);
             }
-            op::Draw => {
-                self.frame
-                    .commands
-                    .push(Command::Draw(Draw::read(ram, a, b, &self.effects)?))
-            }
+            op::Palette => self.palette = Palette::upload(ram, a, b, c)?,
+            op::Draw => self.frame.commands.push(Command::Draw(Draw::read(
+                ram,
+                a,
+                b,
+                &self.effects,
+                self.palette,
+            )?)),
             op::ClearTarget => self.frame.commands.push(Command::Clear {
                 target: a,
                 flags: b,

@@ -486,13 +486,8 @@ mod tests {
         })
     }
 
-    #[test]
-    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
-    fn blood_on_paired_blades_waits_for_the_stealth_kill_cue() -> Result<()> {
-        use tenchu_rfd::{
-            Pad,
-            campaign::{Hero, Mission},
-        };
+    fn guard_scene(distance: f32) -> Result<Game> {
+        use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let mut game = Game::open(
             crate::source::open_disc(&path)?,
@@ -509,12 +504,99 @@ mod tests {
             },
         )?;
         let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
-        game.move_player(0, [x - 100., y, z])?;
+        game.move_player(0, [x - distance, y, z])?;
+        Ok(game)
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_on_a_moving_character_follows_the_guard_hit() -> Result<()> {
+        use tenchu_rfd::Pad;
+        let mut game = guard_scene(220.)?;
+        let original = Settings::default();
+        let mut marked = original.clone();
+        marked.graphics.blood.model_stains = true;
+        let mut bleeding = marked.clone();
+        bleeding.graphics.blood.drips = settings::BloodStyle::Modern;
+        bleeding.graphics.blood.spurts = 200;
+        let mut retro = bleeding.clone();
+        retro.retro = true;
+        let mut stains = weather::Environment::default();
+        let mut drops = weather::Environment::default();
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        for tick in 0..=351 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            stains.blood.advance(&game, &marked.graphics.blood);
+            drops.blood.advance(&game, &bleeding.graphics.blood);
+            if !matches!(tick, 276 | 277 | 332 | 351) {
+                continue;
+            }
+            let before = *game.state();
+            let mut draw = |name: &str,
+                            settings: &Settings,
+                            environment: &weather::Environment|
+             -> Result<Vec<u8>> {
+                gpu.draw(
+                    &game,
+                    &image,
+                    environment,
+                    settings,
+                    &Debug::default(),
+                    None,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-wound-{tick}-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let base = draw("original", &original, &drops)?;
+            let stain = draw("stain", &marked, &stains)?;
+            let wet = draw("drips", &bleeding, &drops)?;
+            assert_eq!(game.wounds().len(), usize::from(tick == 277));
+            if tick == 276 {
+                assert!(base == stain && base == wet);
+            } else {
+                // The cut moves down the screen with the coat during recoil.
+                let rows: Vec<_> = base
+                    .chunks_exact(4)
+                    .zip(stain.chunks_exact(4))
+                    .enumerate()
+                    .filter_map(|(i, (a, b))| (a != b).then_some(i / 640))
+                    .collect();
+                assert!(!rows.is_empty());
+                if tick == 277 {
+                    assert!(rows.iter().all(|&y| (250..285).contains(&y)));
+                }
+                if tick == 332 {
+                    assert!(rows.iter().all(|&y| (290..350).contains(&y)));
+                    assert!(stain != wet);
+                }
+            }
+            assert!(base == draw("retro", &retro, &drops)?);
+            if tick == 351 {
+                drops.blood.clear();
+                assert!(base == draw("cleared", &bleeding, &drops)?);
+            }
+            assert_eq!(before, *game.state());
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_on_paired_blades_waits_for_the_stealth_kill_cue() -> Result<()> {
+        use tenchu_rfd::Pad;
+        let mut game = guard_scene(100.)?;
         let mut full = Settings::default();
         full.graphics.blood.weapons = true;
         full.graphics.blood.weapon_coverage = 200;
         let mut metal = full.clone();
         metal.graphics.blood.weapon_metal_only = true;
+        let mut burst = Settings::default();
+        burst.graphics.blood.death_gush = 200;
+        let mut gush = weather::Environment::default();
         let mut both = weather::Environment::default();
         let mut edges = weather::Environment::default();
         let mut gpu = drawing()?;
@@ -527,7 +609,8 @@ mod tests {
             game.tick([Some(pad), None, None, None])?;
             both.blood.advance(&game, &full.graphics.blood);
             edges.blood.advance(&game, &metal.graphics.blood);
-            if !matches!(tick, 98 | 104 | 126 | 175) {
+            gush.blood.advance(&game, &burst.graphics.blood);
+            if !matches!(tick, 96 | 98 | 104 | 126 | 175) {
                 continue;
             }
             let before = *game.state();
@@ -543,6 +626,14 @@ mod tests {
             let original = draw("original", &Settings::default(), &both)?;
             let all = draw("full", &full, &both)?;
             let blades = draw("metal", &metal, &edges)?;
+            let fatal = draw("burst", &burst, &gush)?;
+            if tick == 96 {
+                assert!(game.actors().iter().any(|a| a.id == 23 && a.health == 0.));
+                assert!(game.wounds().is_empty());
+                assert!(original == fatal);
+            } else if tick >= 104 {
+                assert!(original != fatal);
+            }
             let mut retro = full.clone();
             retro.retro = true;
             assert!(draw("retro", &retro, &both)? == original);

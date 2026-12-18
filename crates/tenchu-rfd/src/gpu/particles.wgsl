@@ -23,6 +23,7 @@ struct Particle {
             let mask = weapon_blood(p.uv, p.color.r, p.color.b);
             return vec4f(weapon_color(p.color.b) * p.color.g, saturate(mask * p.color.a));
         }
+        case 6u: { coverage = 1. - smoothstep(.72, .92, dot(p.uv, p.uv)); }
         default: {}
     }
     return vec4f(p.color.rgb, saturate(p.color.a * coverage));

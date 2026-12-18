@@ -95,6 +95,9 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
+passes = Path("src/model/passes.cpp").read_text()
+instrument("model/passes", (passes[passes.index("void Model::uploadPalette()"):
+                                   passes.index("void uploadLegacyLights(")], ""))
 for unit in ("model/lighting", "model/render_actor"):
     instrument(unit, ("&ambientColors[model->ambientIndex]", "nativeAmbient(model->ambientIndex)"))
 instrument("title/character_lights",

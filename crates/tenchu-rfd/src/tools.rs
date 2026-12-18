@@ -111,6 +111,13 @@ pub(super) struct Edit {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub struct Character {
+    pub model: usize,
+    pub player: bool,
+    pub health: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Foot {
     pub actor: usize,
     pub joint: usize,
@@ -149,6 +156,7 @@ pub(super) struct Tools {
     pub(crate) tweaks: Tweaks,
     actors: Vec<Actor>,
     feet: Vec<Foot>,
+    meshes: Vec<usize>,
     weapons: Vec<Weapon>,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
@@ -196,12 +204,22 @@ impl Tools {
             op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
             op::Feet => {
+                let mut mesh = |actor: u32| -> Result<()> {
+                    self.meshes.push(if actor == 0 {
+                        0
+                    } else {
+                        ram.read::<u32>(actor + 160 + 384)? as usize
+                    });
+                    Ok(())
+                };
                 for actor in ram.read::<[u32; 2]>(address)? {
+                    mesh(actor)?;
                     Foot::collect(&mut self.feet, ram, actor, c)?;
                     Weapon::collect(&mut self.weapons, ram, actor)?;
                 }
                 for actor in &self.actors {
                     let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
+                    mesh(ptr)?;
                     Weapon::collect(&mut self.weapons, ram, ptr)?;
                     if actor.health > 0. {
                         Foot::collect(&mut self.feet, ram, ptr, c)?;
@@ -213,6 +231,7 @@ impl Tools {
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
                 self.feet.clear();
+                self.meshes.clear();
                 self.weapons.clear();
                 let mut present = 0u128;
                 for record in data.chunks_exact(c as usize) {
@@ -236,6 +255,24 @@ impl Tools {
 impl<S: ReadAt> Game<S> {
     pub fn sound_triggers(&self) -> impl Iterator<Item = crate::SoundTrigger> + '_ {
         self.host.ambience.triggers()
+    }
+
+    /// Player slots followed by the current actor roster, including corpses.
+    pub fn characters(&self) -> impl Iterator<Item = Character> + '_ {
+        let players = self.state().players.iter().map(|p| (true, p.health));
+        let enemies = self.actors().iter().map(|a| (false, a.health));
+        self.host
+            .tools
+            .meshes
+            .iter()
+            .zip(players.chain(enemies))
+            .filter_map(|(&model, (player, health))| {
+                (model != 0).then_some(Character {
+                    model,
+                    player,
+                    health,
+                })
+            })
     }
 
     pub fn weapons(&self) -> &[Weapon] {

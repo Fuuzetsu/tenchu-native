@@ -6,7 +6,7 @@ mod bridge;
 mod hya;
 mod imprints;
 pub(crate) use bridge::World;
-pub use imprints::BloodPatch;
+pub use imprints::{BloodPatch, Wound};
 mod impacts;
 mod poison;
 mod pools;
@@ -23,6 +23,7 @@ use tenchu_assets::darkness::blood::Tiles;
 #[derive(Default)]
 pub(crate) struct Blood {
     marks: Option<Box<Marks>>,
+    pub wounds: Vec<Wound>,
     cut_flags: Option<u16>,
     serial: u32,
     effects: std::collections::HashMap<u32, Effect>,

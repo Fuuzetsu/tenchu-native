@@ -22,7 +22,7 @@ mod ground;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use ground::SurfacePool;
 mod body;
-pub(crate) use body::{Attachment, BodyPart};
+pub(crate) use body::{Attachment, BodyPart, PartPose};
 mod drops;
 mod fade;
 mod gush;
@@ -39,8 +39,6 @@ mod storage;
 mod trails;
 pub(crate) mod water;
 mod weapons;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use weapons::WeaponPose;
 mod wounds;
 use gush::Gush;
 use runoff::Runoff;
@@ -643,7 +641,7 @@ impl Blood {
                 render_mesh::append_geometry(&mut vertices, geometry, matrix, Some(models));
                 parts.push(BodyPart {
                     key: key.canonical(),
-                    matrix,
+                    pose: matrix.into(),
                     vertices,
                 });
             }
@@ -1194,7 +1192,7 @@ impl Blood {
                 |key| {
                     let matrix = *transforms.get(&key)?;
                     Some(Attachment {
-                        matrix,
+                        pose: matrix.into(),
                         deformation: models.deformation(key, matrix),
                     })
                 },

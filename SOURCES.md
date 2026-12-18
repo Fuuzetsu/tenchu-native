@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness character geometry and wound attachment (2026-12-18)
+
+Rust now implements the palette upload from f01592ee
+`src/model/passes.cpp`. The device and model layouts come from
+`include/{render,model,model_mesh}.h`. The vertex and joint stream layouts
+and the submitted triangle lists and strips follow
+`src/model/{mesh,detail}.cpp`. The CPU positions used for optional
+surface marks follow `src/model/shaders/{actor,distant,key_blend,pose,camouflage}.vsh`.
+All 1,170 frame hashes of the first 90 vertex constants across
+Rikimaru and Ayame stealth kills and a guard attack matched the previous
+C++ upload. These are isolated encounter comparisons.
+
+The initial cut stream and the first active emission of a joint bleed
+supply the injury positions. Death bursts wait for both zero health
+and the opening emission. Player and stage model ownership follows
+`include/{stage,lighting}.h`. Each wound uses the shared T1 and T2
+projection and drip logic. The optional attachment to the animated
+triangle uses two edge coordinates and the normal offset. It runs
+outside gameplay, with a separate visibility check in each viewport.
+
 ## Return from Darkness weapon coatings and capture scaling (2026-12-18)
 
 Weapon poses use the live actor and attachment fields in f01592ee

@@ -13,7 +13,18 @@ pub struct BloodPatch {
     pub pool: bool,
 }
 
+/// The first emission of a cut, in game coordinates.
+#[derive(Clone, Copy, Debug)]
+pub struct Wound {
+    pub model: usize,
+    pub position: Vec3,
+}
+
 impl<S: ReadAt> Game<S> {
+    pub fn wounds(&self) -> &[Wound] {
+        &self.host.blood.wounds
+    }
+
     pub fn blood_patches(&self, patches: &mut Vec<BloodPatch>) {
         patches.clear();
         let blood = &self.host.blood;

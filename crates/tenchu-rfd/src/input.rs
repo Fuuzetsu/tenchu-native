@@ -36,6 +36,7 @@ struct Frame {
 #[derive(Default)]
 struct Reader {
     frame: Frame,
+    travel: u16,
     startup: u8,
     history: [u32; 6],
     stick_history: [u32; 6],
@@ -96,6 +97,25 @@ fn axes(pad: Pad) -> [u8; 4] {
     ]
 }
 
+impl Input {
+    // Only the free stride consumes this choice. Retain the packet speed
+    // for grabs, attack direction, wall checks and the input history.
+    pub(crate) fn gait(&self, player: u8, threshold: Option<u16>) -> Option<i16> {
+        let limit = threshold?.clamp(25, 95);
+        let pad = self.players.get(usize::from(player))?;
+        if pad.frame.speed == 0 {
+            return None;
+        }
+        let modifier = pad.frame.held & u32::from(Pad::LEFT_THUMB) != 0;
+        // The larger quantized axis runs from 41 to 128 while moving.
+        Some(if modifier || 100 * pad.travel < 88 * limit {
+            1
+        } else {
+            2
+        })
+    }
+}
+
 impl Reader {
     fn poll(&mut self, pad: Option<Pad>) -> (bool, Option<u8>) {
         let Some(pad) = pad else {
@@ -146,6 +166,7 @@ impl Reader {
         let x = f32::from(raw[2]) - 127.;
         let y = f32::from(raw[3]) - 127.;
         let magnitude = x.abs().max(y.abs());
+        self.travel = (magnitude as u16).saturating_sub(40);
         f.heading = if magnitude > 40. { x.atan2(y) } else { TAU };
         f.speed = i16::from(magnitude > 40.) + i16::from(magnitude > 75.);
         f.right_moved = i16::from(f.axes[..2].iter().any(|a| !(2..=6).contains(a)));
@@ -217,6 +238,38 @@ mod tests {
         let shared = combined(&[Some(pad), None, None, Some(pad)]);
         assert_eq!(shared.left, [0, -5536]);
         assert_eq!(shared.right, [-15730, 0]);
+    }
+
+    #[test]
+    fn custom_stride_uses_the_active_range_but_leaves_controller_packets_intact() {
+        let mut input = Input::default();
+        input.players[0].read(Pad {
+            left: [0, 21000],
+            ..Default::default()
+        });
+        input.players[1].read(Pad {
+            left: [i16::MAX, 0],
+            ..Default::default()
+        });
+        assert_eq!(input.gait(0, None), None);
+        assert_eq!(input.gait(0, Some(65)), Some(1));
+        assert_eq!(input.gait(0, Some(25)), Some(2));
+        assert_eq!(input.gait(1, Some(65)), Some(2));
+        assert_eq!(input.players[0].frame.speed, 2);
+        input.players[1].read(Pad {
+            left: [i16::MAX, 0],
+            buttons: Pad::LEFT_THUMB,
+            ..Default::default()
+        });
+        assert_eq!(input.gait(1, Some(25)), Some(1));
+        assert_eq!(input.players[1].frame.speed, 2);
+        assert_eq!(input.players[1].frame.pressed, u32::from(Pad::LEFT_THUMB));
+        input.players[1].read(Pad {
+            buttons: Pad::LEFT_THUMB,
+            ..Default::default()
+        });
+        assert_eq!(input.gait(1, Some(65)), None);
+        assert_eq!(input.gait(2, Some(65)), None);
     }
 
     #[test]

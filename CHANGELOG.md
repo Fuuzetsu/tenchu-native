@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In **RFD → F1 → Movement**, adjust how far to tilt the stick to run
+  or hold Left thumb (Left Alt by default) to walk. The optional
+  setting keeps RFD’s original walk and run animations and is saved
+  separately from Gaisen and Tenchu 2.
+
 - RFD now uses the Xbox model draw order at the start of Ayame’s
   Samurai Mansion mission.
 

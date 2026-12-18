@@ -340,7 +340,7 @@ fn show_on_screen(
                         });
                         ui.separator();
                     }
-                    if menu.page == Page::Movement {
+                    if menu.page == Page::Movement && runtime != Runtime::Darkness {
                         ui.horizontal_wrapped(|ui| {
                             action_button(ui, "Import Tatsumaru moves…", Edit::ImportUnarmed, runtime, &mut edits);
                             action_button(ui, "Import Wang Xiaohai moves…", Edit::ImportWang, runtime, &mut edits);

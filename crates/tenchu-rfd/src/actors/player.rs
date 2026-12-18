@@ -89,6 +89,7 @@ struct Player<'a, 'm> {
     scene: Scene,
     pending: u32,
     actor: u32,
+    custom_gait: Option<i16>,
 }
 
 pub(crate) fn step(
@@ -96,6 +97,7 @@ pub(crate) fn step(
     rig: &Rig,
     bodies: &Contacts,
     expressions: &Expressions,
+    custom_gait: Option<i16>,
     service: u32,
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
@@ -107,6 +109,7 @@ pub(crate) fn step(
         expressions,
         scene,
         actor,
+        custom_gait,
         pending: address + std::mem::offset_of!(Scene, pending) as u32,
     };
     let success = success != 0;

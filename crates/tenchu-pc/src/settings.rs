@@ -71,6 +71,7 @@ pub struct Settings {
     pub unarmed_guard: bool,
     pub circle_action: tenchu_core::input::CircleAction,
     pub walking: Walking,
+    pub rfd_walking: Walking,
     pub sheathing: tenchu_core::game::sheathing::Settings,
     pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
@@ -150,6 +151,7 @@ impl Default for Settings {
             unarmed_guard: false,
             circle_action: Default::default(),
             walking: Walking::default(),
+            rfd_walking: Walking::default(),
             sheathing: Default::default(),
             hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
@@ -288,6 +290,7 @@ impl Settings {
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
         self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
+        self.rfd_walking.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
         self.rewind_speed = self.rewind_speed.clamp(25, 800);
@@ -604,6 +607,10 @@ mod tests {
             native_stealth_heads: [17, 34, 51, 68],
             native_blade_heads: [10, 20, 30, 40, 50],
             rfd_stealth_heads: [0, 10, 20, 30, 40, 100],
+            rfd_walking: Walking {
+                enabled: true,
+                threshold: 75,
+            },
             native_stealth_terrain: true,
             sight_percent: 125,
             cutscene_speed: 4,
@@ -656,6 +663,7 @@ mod tests {
         assert_eq!(original.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(original.native_blade_heads, selected.native_blade_heads);
         assert_eq!(original.rfd_stealth_heads, selected.rfd_stealth_heads);
+        assert_eq!(original.rfd_walking, selected.rfd_walking);
         assert_eq!(
             original.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -675,6 +683,7 @@ mod tests {
         assert_eq!(settings.native_stealth_heads, selected.native_stealth_heads);
         assert_eq!(settings.native_blade_heads, selected.native_blade_heads);
         assert_eq!(settings.rfd_stealth_heads, selected.rfd_stealth_heads);
+        assert_eq!(settings.rfd_walking, selected.rfd_walking);
         assert_eq!(
             settings.native_stealth_terrain,
             selected.native_stealth_terrain
@@ -736,10 +745,11 @@ mod tests {
         assert_eq!(loaded.native_stealth_heads, [0; 4]);
         assert_eq!(loaded.native_blade_heads, [0; 5]);
         assert_eq!(loaded.rfd_stealth_heads, RFD_STEALTH_HEADS);
+        assert_eq!(loaded.rfd_walking, Walking::default());
         assert!(!loaded.native_stealth_terrain);
         fs::write(
             &store.path,
-            br#"{"reinforcement_call":{"count":65535,"random":true},"native_stealth_heads":[0,1,100,65535],"rfd_stealth_heads":[5,7,10,100,101,65535]}"#,
+            br#"{"reinforcement_call":{"count":65535,"random":true},"native_stealth_heads":[0,1,100,65535],"rfd_stealth_heads":[5,7,10,100,101,65535],"rfd_walking":{"enabled":true,"threshold":65535}}"#,
         )
         .unwrap();
         let loaded = store.load().unwrap();
@@ -750,6 +760,13 @@ mod tests {
         assert!(loaded.reinforcement_call.random);
         assert_eq!(loaded.native_stealth_heads, [0, 1, 100, 100]);
         assert_eq!(loaded.rfd_stealth_heads, [5, 7, 10, 100, 100, 100]);
+        assert_eq!(
+            loaded.rfd_walking,
+            Walking {
+                enabled: true,
+                threshold: 95
+            }
+        );
         fs::write(&store.path, br#"{"cutscene_speed":7,"graphics":{"lighting":{"enabled":true,"count":99,"radius":0,"intensity":65535,"ambient":200,"resolution":99999}}}"#).unwrap();
         let loaded = store.load().unwrap();
         assert_eq!(loaded.cutscene_speed, 1);

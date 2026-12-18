@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness optional walking (2026-12-19)
+
+Used the existing F1 walking controls with the Xbox input quantization
+from f01592ee `src/system/poll_input.cpp` and free movement from
+`src/stage/player_motion.cpp`. The configurable threshold and Left thumb
+modifier are native extensions. Only free movement sees the override.
+The live Ayame mission test switches gaits with the stick packet still
+at speed 2 and checks reset with Retro enabled. All 17,040 movement
+updates still matched with the option disabled.
+
 ## Return from Darkness player movement (2026-12-19)
 
 Ported f01592ee `src/stage/player_motion.cpp`, `player_idle.inl` and

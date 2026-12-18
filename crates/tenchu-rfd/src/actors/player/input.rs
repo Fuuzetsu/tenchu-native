@@ -233,6 +233,7 @@ mod tests {
             ram: &mut ram,
             actor,
             pending: 3000,
+            custom_gait: None,
             rig: &Rig::default(),
             bodies: &Contacts::default(),
             expressions: &Expressions::default(),

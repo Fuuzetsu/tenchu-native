@@ -120,11 +120,17 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::AnalogWalking => {
+                    "Choose the walk and run cutoff for free movement. Hold Left thumb (Left Alt by default) to walk at any tilt. Off uses the Xbox cutoff. This setting is saved separately for RFD."
+                }
+                Item::WalkThreshold => {
+                    "Set how far to tilt the stick past the Xbox dead zone to start running. Lower values start a run sooner. This keeps the original turn, slowdown, attack and grab rules."
+                }
                 Item::GameplayPreset => {
-                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed and Xbox decapitation chances and turn off armour protection. Equipment and graphics stay unchanged."
+                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox walking and decapitation chances and turn off armour protection. Equipment and graphics stay unchanged."
                 }
                 Item::ResetTweaks => {
-                    "Restore normal simulation speed, cutscene speed, guard activation, sight and Xbox decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
+                    "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox walking and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
                 Item::Sight => {
                     "Show each guard’s horizontal sight bounds. Select a guard to see its last check in green for visible, red for blocked or grey for a rejected target. Inspect actor shows the reason."
@@ -328,7 +334,7 @@ impl Runtime {
         use tenchu_core::effects::RumbleAction;
         if self == Self::Darkness {
             return match item {
-                RfdStealthHead(0..6) => None,
+                RfdStealthHead(0..6) | AnalogWalking | WalkThreshold => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

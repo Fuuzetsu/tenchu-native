@@ -33,6 +33,10 @@ impl Practice {
         debug.armor = self.armor.unwrap_or(game.state().players[0].armor != 0);
         game.set_tweaks(Tweaks {
             armor: self.armor,
+            walk_threshold: settings
+                .rfd_walking
+                .enabled
+                .then_some(settings.rfd_walking.threshold),
             fixed_items: settings
                 .experiment
                 .darkness_items()
@@ -124,6 +128,7 @@ impl Practice {
     ) {
         settings.keep_enemies_active = preset.active;
         settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
+        settings.rfd_walking.enabled = false;
         settings.cutscene_speed = preset.cutscenes;
         settings.sight_percent = preset.sight;
         debug.sight_percent = preset.sight;
@@ -175,6 +180,17 @@ impl Practice {
                 } else {
                     item.change_setting(settings, step);
                 }
+            }
+            AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
+            WalkThreshold => {
+                let slider = item.slider().unwrap();
+                let threshold = &mut settings.rfd_walking.threshold;
+                *threshold = if reset {
+                    crate::settings::Walking::default().threshold
+                } else {
+                    (i32::from(*threshold) + step * slider.step).clamp(slider.min, slider.max)
+                        as u16
+                };
             }
             ClickTeleport => {
                 debug.click_teleport = !reset && !debug.click_teleport;
@@ -501,6 +517,94 @@ mod tests {
         )?;
         assert_eq!(game.state().players[0].items[0], 1);
         assert!(debug.inventory.iter().all(|s| s.count == 0));
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn movement_panel_selects_native_gaits_without_changing_the_stick_packet() -> Result<()> {
+        use crate::settings::menu::{Page, rows_for};
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Ayame,
+                stage: 1,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut settings = Settings {
+            retro: true,
+            ..Default::default()
+        };
+        settings.walking.enabled = true;
+        let mut debug = Debug::default();
+        let mut practice = Practice::default();
+        practice.reset(&mut game, &settings, &mut debug);
+        let run = |game: &mut Game, buttons: u16, tilt: i16| -> Result<i32> {
+            for _ in 0..16 {
+                game.tick([
+                    Some(Pad {
+                        buttons,
+                        left: [0, tilt],
+                        ..Default::default()
+                    }),
+                    None,
+                    None,
+                    None,
+                ])?;
+            }
+            let player = game.state().players[0];
+            assert_eq!(player.stick_speed, 2);
+            assert_eq!(player.action, 5);
+            Ok(player.animation)
+        };
+        assert_eq!(run(&mut game, 0, 21000)?, 6);
+        let before = *game.state();
+        assert!(practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::AnalogWalking,
+            Some(1)
+        )?);
+        assert_eq!(*game.state(), before);
+        assert_eq!(
+            gameplay::current_for(Runtime::Darkness, &settings, &debug),
+            None
+        );
+        assert_eq!(run(&mut game, 0, 21000)?, 2);
+        assert!(practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::WalkThreshold,
+            Some(-8)
+        )?);
+        let rows = rows_for(Runtime::Darkness, Page::Movement, &settings, &debug, false);
+        for (item, value) in [(Item::AnalogWalking, "On"), (Item::WalkThreshold, "25%")] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+            assert_eq!(rows.iter().find(|r| r.item == item).unwrap().value, value);
+        }
+        assert_eq!(run(&mut game, 0, 21000)?, 6);
+        assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 2);
+        assert!(practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ResetTweaks,
+            Some(1)
+        )?);
+        assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 6);
+        assert!(settings.walking.enabled);
+        assert_eq!(settings.walking.threshold, 65);
         Ok(())
     }
 }

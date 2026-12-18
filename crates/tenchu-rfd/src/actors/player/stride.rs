@@ -31,8 +31,17 @@ impl Direction {
 }
 
 impl Player<'_, '_> {
+    fn gait_speed(&self) -> Result<i16> {
+        let raw = self.read::<i16>(STICK_SPEED)?;
+        Ok(if raw > 0 {
+            self.custom_gait.unwrap_or(raw)
+        } else {
+            raw
+        })
+    }
+
     fn gait(&mut self) -> Result<()> {
-        let speed = self.read::<i16>(STICK_SPEED)?;
+        let speed = self.gait_speed()?;
         self.write(GAIT, speed)?;
         let (clip, camera, field) = if speed == 2 {
             (6, 2u32, 64)
@@ -45,7 +54,7 @@ impl Player<'_, '_> {
     }
 
     fn gait_change(&mut self) -> Result<()> {
-        let speed = self.read::<i16>(STICK_SPEED)?;
+        let speed = self.gait_speed()?;
         if speed == self.read::<i16>(GAIT)? {
             self.write(SLOWER, 0i16)?;
         } else if speed == 2 {
@@ -279,6 +288,7 @@ mod tests {
             ram: &mut ram,
             actor,
             pending: 3000,
+            custom_gait: None,
             rig: &Rig::default(),
             bodies: &Contacts::default(),
             expressions: &Expressions::default(),

@@ -47,6 +47,8 @@ pub struct Tweaks {
     pub stealth: bool,
     pub keep_active: bool,
     pub sight_percent: u16,
+    /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
+    pub walk_threshold: Option<u16>,
     /// Front, left and right for Rikimaru, then Ayame. None reads the script thresholds.
     pub stealth_heads: Option<[u16; 6]>,
     pub fixed_items: Option<Loadout>,
@@ -60,6 +62,7 @@ impl Default for Tweaks {
             stealth: false,
             keep_active: false,
             sight_percent: 100,
+            walk_threshold: None,
             stealth_heads: None,
             fixed_items: None,
         }

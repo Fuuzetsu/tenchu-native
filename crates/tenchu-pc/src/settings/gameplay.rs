@@ -61,7 +61,10 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
     PRESETS.iter().position(|p| {
         settings.keep_enemies_active == p.active
             && match runtime {
-                Runtime::Darkness => settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS,
+                Runtime::Darkness => {
+                    !settings.rfd_walking.enabled
+                        && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
+                }
                 _ => original_ps1_rules(settings, p.active),
             }
             && debug.sight_percent == p.sight

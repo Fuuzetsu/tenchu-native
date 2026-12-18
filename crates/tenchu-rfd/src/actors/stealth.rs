@@ -1,6 +1,8 @@
 //! The victim borrows the attacker's clip bank. Its event list depends
 //! on the attacker's body category, including in split-screen play.
+pub(crate) mod attempt;
 mod entries;
+pub(crate) mod monitor;
 pub(crate) mod recover;
 pub(crate) mod selection;
 use super::{

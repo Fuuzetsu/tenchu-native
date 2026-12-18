@@ -49,14 +49,13 @@ impl Actors {
             op::ActorSerial => self.serial().into(),
             op::ActorFacing => facing(f32::from_bits(a)).into(),
             op::ActorLevel => effects::level(a, b as u8),
-            op::ActorTimers | op::ActorClear => {
+            op::ActorClear => {
+                effects::clear(ram, a, b)?;
+                0
+            }
+            op::ActorTimers => {
                 let mut timers: Timers = ram.read(a)?;
-                let actions = if op == op::ActorClear {
-                    timers.clear();
-                    effects::CLEAR_SOURCE
-                } else {
-                    timers.advance(b != 0)
-                };
+                let actions = timers.advance(b != 0);
                 ram.write(a, bytes_of(&timers))?;
                 actions
             }

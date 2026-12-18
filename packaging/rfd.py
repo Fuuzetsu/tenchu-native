@@ -429,6 +429,7 @@ excluded = {
     "stage/tesshu_air.cpp",
     "stage/stealth_skip.cpp",
     "stage/stealth_check.cpp",
+    "stage/stealth.cpp",
     "stage/actor_floor.cpp",
     "stage/actor_animation.cpp",
     "stage/actor_tasks.cpp",

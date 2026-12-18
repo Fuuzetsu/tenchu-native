@@ -17,7 +17,7 @@ const LANDED: u32 = 0x20000;
 const IN_AIR: u32 = 0x200;
 const ENDED: u32 = 8;
 
-fn handler(ram: &Memory<'_>, actor: u32, table: u32, index: u32) -> Result<u32> {
+pub(super) fn handler(ram: &Memory<'_>, actor: u32, table: u32, index: u32) -> Result<u32> {
     let kind = ram.read::<u32>(actor + 816)?;
     let list = ram.read::<u32>(kind + table)?;
     ram.read(list.wrapping_add(index.wrapping_mul(4)))

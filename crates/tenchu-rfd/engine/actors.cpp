@@ -34,7 +34,7 @@ int actorEffectLevel(Actor *actor) {
     return request(HostActorLevel, actor->stateFlags, actor->statusFlags);
 }
 
-static void timers(Actor *a, Service op) {
+int updateActorTimers(Actor *a) {
     int player = a->playerIndex;
     struct {
         unsigned state;
@@ -49,12 +49,11 @@ static void timers(Actor *a, Service op) {
         (unsigned short)(player < 2 ? playerStatus[player] : 0), a->statusFlags, a->effectFlags, 0
     };
     static_assert(sizeof(t) == 32);
-    unsigned actions = request(op, (unsigned)&t, gameFlags & Timing50Hz);
+    unsigned actions = request(HostActorTimers, (unsigned)&t, gameFlags & Timing50Hz);
     if (player < 2) playerStatus[player] = t.player;
     a->effectTimer = t.effect;
     a->effectFlags = t.effects;
     if (actions & 1) a->effectSource = nullptr;
-    if (op == HostActorClear) return;
     a->effectDelay = t.delay;
     a->strengthTime = t.strength;
     if (actions & 2) ((PowerAura *)a->goldAura)->life = 0;
@@ -75,13 +74,13 @@ static void timers(Actor *a, Service op) {
     a->enrageTime = t.enrage;
     a->grabGrace = t.grab;
     a->damageGrace = t.damage;
-}
-
-void clearActorEffect(Actor *actor) { timers(actor, HostActorClear); }
-int updateActorTimers(Actor *actor) {
-    timers(actor, HostActorTimers);
     return 0;
 }
+
+void clearActorEffect(Actor *actor) { request(HostActorClear, (unsigned)actor, (unsigned)playerStatus); }
+static_assert(__builtin_offsetof(Actor, effectFlags) == 1366);
+static_assert(__builtin_offsetof(Actor, effectTimer) == 900);
+static_assert(__builtin_offsetof(Actor, effectSource) == 920);
 
 static unsigned condition(Actor *a, Service op) {
     struct {

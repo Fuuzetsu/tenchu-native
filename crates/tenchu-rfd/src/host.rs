@@ -560,14 +560,32 @@ impl<S: ReadAt> Host<S> {
             op::ClearFloor..=op::EventFloor => {
                 return self.collision.actor_floor(ram, &self.terrain, op, args);
             }
-            op::StealthClass..=op::AerialCheck => {
-                return crate::actors::stealth::selection::run(
+            op::StealthClass => return crate::actors::stealth::selection::class(ram, a, b),
+            op::PrepareVictim => {
+                return crate::actors::stealth::attempt::prepare(
                     ram,
-                    &mut self.collision,
-                    &self.terrain,
-                    op,
+                    &self.files.expressions,
                     args,
                 );
+            }
+            op::SelectVictim => {
+                return crate::actors::stealth::attempt::choose(
+                    ram,
+                    &self.files.expressions,
+                    &mut self.collision,
+                    &self.terrain,
+                    args,
+                );
+            }
+            op::SoloStealth => {
+                self.actors
+                    .solo_stealth(ram, &mut self.tasks, &mut self.pool, args)?
+            }
+            op::HealAttacker => crate::actors::stealth::monitor::heal(ram, &mut self.rng, args)?,
+            op::StealthEffect => {
+                return self
+                    .actors
+                    .stealth_effect(ram, &self.files, &mut self.rng, args);
             }
             op::GroundStealth..=op::StealthRecovery => {
                 return crate::actors::stealth::recover::run(

@@ -11,6 +11,8 @@
 #include "screen.h"
 #include "stealth.h"
 #include "stage_collision.h"
+#include "scene_actor.h"
+#include "environment.h"
 
 static ActorFrameEvent scripts[36][20];
 
@@ -144,14 +146,70 @@ struct Conditions {
     Conditions() : stage(currentStage), split(gameFlags & SplitScreen), first(playerActors[0]),
                    alert(stageActors.alertLevel), index(&((CollisionWork *)spriteBuffer)->best[0].index) {}
 };
-int check(Service service, Actor *target, Actor *attacker = nullptr) {
-    Conditions world;
-    return request(service, (unsigned)target, (unsigned)attacker, (unsigned)&world);
+struct Players {
+    Actor *actors[2]{playerActors[0], playerActors[1]};
+    float *before = healthBeforeChange;
+    float *after = healthAfterChange;
+};
 }
-}
-int stealthModelClass(Actor *actor) { return check(HostStealthClass, actor); }
-int classifyStealthAttack(Actor *target, Actor *attacker) { return check(HostStealthCheck, target, attacker); }
-int checkAerialAttack(Actor *target, Actor *attacker) { return check(HostAerialCheck, target, attacker); }
 
+int stealthModelClass(Actor *actor) {
+    Conditions world;
+    return request(HostStealthClass, (unsigned)actor, (unsigned)&world);
+}
+int prepareStealthVictim(Actor *victim, int action, Actor *actor) {
+    return request(HostPrepareVictim, (unsigned)victim, action, (unsigned)actor, (unsigned)playerStatus);
+}
+
+Actor *tryStealthAttack(Actor *actor, Actor **targets, int count) {
+    struct {
+        Conditions conditions;
+        unsigned short *status = playerStatus;
+        unsigned *timer = &timerFlags;
+        TaskCallback callback = updateStealthEffect;
+        unsigned action = 0, gauge = 0;
+    } setup;
+    auto *victim = (Actor *)request(HostSelectVictim, (unsigned)actor, (unsigned)targets, count, (unsigned)&setup);
+    if (victim && !tryJointKill(actor, victim))
+        request(HostSoloStealth, (unsigned)actor, (unsigned)victim, (unsigned)&setup);
+    return victim;
+}
+
+void healAttacker(Actor *actor, float amount) {
+    Players players;
+    request(HostHealAttacker, (unsigned)actor, __builtin_bit_cast(unsigned, amount), (unsigned)&players);
+}
+void destroyOnStageEnd(void *task) {
+    if (stageSignals & EndStage) destroyTask((Task *)task);
+}
+void updateStealthEffect(void *task) {
+    struct {
+        Players players;
+        ModelResource *resources;
+        const ModelFiles *files;
+        unsigned split, end;
+        unsigned *screen, *blend, *timer;
+        TaskCallback alternate;
+    } world{{}, modelResources, modelFiles, gameFlags & SplitScreen, stageSignals & EndStage,
+            &screenEffects, &frameBlend, &timerFlags, destroyOnStageEnd};
+    auto *effect = (StealthEffect *)task;
+    unsigned resume = 0;
+    for (;;) {
+        resume = request(HostStealthEffect, (unsigned)effect, (unsigned)&world, resume);
+        switch (resume) {
+        case 0: return;
+        case 1: setEnvironment(currentStage); break;
+        case 2: addStealthGauge(effect->gauge, effect->attacker->playerIndex); break;
+        case 3: drawScreenQuad(0xffffff, 0x40808080, 1, 1); return;
+        default: fail("Invalid stealth effect", resume);
+        }
+    }
+}
+
+static_assert(sizeof(StealthEffect) == 60 && __builtin_offsetof(StealthEffect, phase) == 48);
+static_assert(__builtin_offsetof(Actor, previousHealth) == 84);
+static_assert(__builtin_offsetof(ActorAttachment, id) == 164);
+static_assert(__builtin_offsetof(ActorType, animations) == 28);
 static_assert(__builtin_offsetof(ActorType, appearance) == 1);
 static_assert(__builtin_offsetof(ModelLighting, modelId) == 216);
+static_assert(__builtin_offsetof(ModelLighting, lookYaw) == 104);

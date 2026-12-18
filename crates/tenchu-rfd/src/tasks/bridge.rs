@@ -102,6 +102,11 @@ impl Tasks {
         Ok(id)
     }
 
+    pub(crate) fn destroy(ram: &mut Memory<'_>, task: u32) -> Result<()> {
+        let flags = ram.read::<u16>(task + 10)?;
+        ram.write(task + 10, bytes_of(&(flags & !ACTIVE)))
+    }
+
     fn priorities(&mut self, ram: &mut Memory<'_>) -> Result<()> {
         let mut i = 1;
         let mut moved = false;
@@ -163,10 +168,7 @@ impl Tasks {
         match op {
             op::InitTasks => return self.init(ram, pool, a),
             op::CreateTask => return self.create(ram, pool, args),
-            op::DestroyTask => {
-                let flags = ram.read::<u16>(a + 10)?;
-                ram.write(a + 10, bytes_of(&(flags & !ACTIVE)))?;
-            }
+            op::DestroyTask => Self::destroy(ram, a)?,
             op::TaskCount => return Ok(self.order.len() as u32),
             op::BeginTasks => {
                 self.priorities(ram)?;

@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness target selection and kill effects (2026-12-19)
+
+Ported f01592ee `src/stage/stealth.cpp`, including the target list
+order, borrowed victim action, equipment restrictions, health and HUD
+updates and end of the stealth camera effect. Checked the status reset
+against `src/stage/actor_status.cpp`, the blend flags against
+`src/draw/screen.cpp` and the task layout against `include/stealth.h`.
+The co-op branch still calls the joint scene selector.
+
+Compared victim and healing state in 45,120 direct cases across all
+three playable characters. Compared another 8,076 updates starting at
+the target search, including skipped attacks, timer flags, frame blend,
+health arrays and stealth gauge. The Rikimaru aerial approach in this
+setup selects the step attack. The paired tests separately exercise
+his aerial action directly.
+
 ## Return from Darkness approach and landing probes (2026-12-19)
 
 Ported the model, alert, position and facing tests in f01592ee

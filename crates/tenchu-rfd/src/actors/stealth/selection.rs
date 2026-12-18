@@ -1,12 +1,7 @@
 //! Ground attacks use the collision heading. Air attacks use the model's
 //! heading and temporarily move the body to the proposed landing point.
 use super::{FLAGS, HEADING};
-use crate::{
-    collision::Stage,
-    host::{Memory, op},
-    math::wrap,
-    terrain::Terrain,
-};
+use crate::{collision::Stage, host::Memory, math::wrap, terrain::Terrain};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
@@ -165,20 +160,8 @@ impl Conditions {
     }
 }
 
-pub(crate) fn run(
-    ram: &mut Memory<'_>,
-    stage: &mut Stage,
-    terrain: &Terrain,
-    service: u32,
-    [target, actor, world, _]: [u32; 4],
-) -> Result<u32> {
-    let conditions = ram.read::<Conditions>(world)?;
-    Ok(match service {
-        op::StealthClass => conditions.class(ram, target)?,
-        op::StealthCheck => conditions.classify(ram, stage, terrain, target, actor)? as u32,
-        op::AerialCheck => conditions.aerial(ram, stage, terrain, target, actor)? as u32,
-        _ => unreachable!(),
-    })
+pub(crate) fn class(ram: &Memory<'_>, target: u32, world: u32) -> Result<u32> {
+    ram.read::<Conditions>(world)?.class(ram, target)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

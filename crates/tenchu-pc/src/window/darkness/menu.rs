@@ -222,46 +222,6 @@ impl Session {
         });
     }
 
-    fn launcher(&mut self, ctx: &egui::Context) {
-        let mut restart = false;
-        egui::Window::new("Tenchu · Return from Darkness")
-            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.label("Xbox · 41560026");
-                ui.label(
-                    self.path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .as_ref(),
-                );
-                ui.separator();
-                ui.label("P / Start opens the game menu. Enter confirms and Esc goes back.");
-                ui.label("WASD moves. Space, Shift, J and E are A, B, X and Y.");
-                ui.label("Q and K are White and Black. Z and C operate the triggers.");
-                ui.horizontal_wrapped(|ui| {
-                    if ui.button("Resume · F6").clicked() {
-                        self.launcher = false;
-                        self.reset_input();
-                    }
-                    if ui.button("Settings · F1").clicked() {
-                        self.toggle();
-                    }
-                    if ui.button("Return to title").clicked() {
-                        restart = true;
-                    }
-                    if ui.button("Quit").clicked() {
-                        self.quit = true;
-                    }
-                });
-            });
-        if restart && let Err(e) = self.restart() {
-            self.notice(e);
-        }
-    }
-
     pub(super) fn show(&mut self, ctx: &egui::Context) {
         if !self.debug.photo_mode && !self.launcher {
             self.inspection_overlay(ctx);

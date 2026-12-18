@@ -25,6 +25,7 @@ use winit::{
 };
 
 mod inspection;
+mod launcher;
 mod menu;
 mod practice;
 mod view;
@@ -80,6 +81,7 @@ struct Session {
     screenshot: bool,
     reset_drawing: bool,
     launcher: bool,
+    quick: launcher::Launcher,
     destination: Option<Destination>,
     controls: Controls,
     audio: Option<Pcm>,
@@ -132,6 +134,7 @@ impl Session {
             screenshot: false,
             reset_drawing: false,
             launcher: quick,
+            quick: Default::default(),
             destination: None,
             settings,
             samples: vec![1],
@@ -149,14 +152,20 @@ impl Session {
         })
     }
 
-    fn restart(&mut self) -> Result<()> {
+    fn restart(&mut self, selection: Option<tenchu_rfd::campaign::Mission>) -> Result<()> {
         let disc = crate::source::open_disc(&self.path)?;
-        let mut game = Game::open(
-            disc,
-            load(&self.save_path)?,
-            Box::<tenchu_rfd::Xmv>::default(),
-        )?;
+        let save = load(&self.save_path)?;
+        let save = if selection.is_some() {
+            save.filter(|bytes| tenchu_rfd::valid_save(bytes))
+        } else {
+            save
+        };
+        let mut game = Game::open(disc, save, Box::<tenchu_rfd::Xmv>::default())?;
         game.advance_to_title()?;
+        if let Some(mission) = selection {
+            game.start_mission(mission)?;
+        }
+        self.quick.practicing = selection.is_some();
         self.practice
             .reset(&mut game, &self.settings, &mut self.debug);
         self.debug.return_camera();
@@ -274,7 +283,8 @@ impl Session {
             KeyCode::F10 => {
                 self.debug.photo_mode = !self.debug.photo_mode;
             }
-            _ if !self.panel.open && !self.launcher => {
+            _ if self.launcher => self.quick_key(key),
+            _ if !self.panel.open => {
                 self.controls.key(key, true);
             }
             _ => (),
@@ -294,6 +304,8 @@ impl Session {
         let buttons = self.controls.poll(self.focused);
         if self.panel.open {
             self.controller(buttons.menu_pressed);
+        } else if self.launcher {
+            self.quick_pad(buttons.menu_pressed);
         } else if self.title() {
             use tenchu_core::input::{LEFT, RIGHT};
             if buttons.menu_pressed & LEFT != 0 {
@@ -336,8 +348,11 @@ impl Session {
                         .is_some())
         } {
             let mut pads = self.controls.xbox_pads();
-            if blocked || self.debug.camera.is_some() {
-                for pad in pads.iter_mut().flatten() {
+            let primary = self.game.state().player_ports[0] as usize;
+            for (port, pad) in pads.iter_mut().enumerate() {
+                if (blocked || self.debug.camera.is_some() && primary == port)
+                    && let Some(pad) = pad
+                {
                     *pad = Default::default();
                 }
             }
@@ -363,8 +378,15 @@ impl Session {
             {
                 self.notice(error);
             }
-            if self.game.take_save_change() {
+            if self.game.take_save_change() && !self.quick.practicing {
                 store(&self.save_path, self.game.save())?;
+            }
+            if self.quick.practicing
+                && self.game.state().mode == 1
+                && self.game.state().title_phase == 1
+            {
+                self.restart(None)?;
+                break;
             }
             if let Some(audio) = &self.audio {
                 audio.write(self.game.samples());
@@ -510,6 +532,19 @@ impl Application {
         }
         assert_eq!(session.game.state().total, tick);
         session.toggle();
+        session.launcher = true;
+        view.draw(session, time).unwrap();
+        assert_eq!(session.game.state().total, tick);
+        session
+            .restart(Some(tenchu_rfd::campaign::Mission::default()))
+            .unwrap();
+        assert!(session.quick.practicing);
+        assert_eq!(session.game.state().title_phase, 100);
+        view.draw(session, time).unwrap();
+        session.restart(None).unwrap();
+        assert!(!session.quick.practicing);
+        assert!(session.title());
+        view.draw(session, time).unwrap();
     }
 
     pub(super) fn destination(&mut self) -> Option<Destination> {

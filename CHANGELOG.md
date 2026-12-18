@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The RFD quick launcher (F6) can start a practice run with Rikimaru,
+  Ayame or Tesshu. Pick a story mission, layout and difficulty, or use
+  Rikimaru’s prologue, bonus mission or training. Practice starts with
+  the grappling hook and leaves campaign saves unchanged. Player two
+  can keep moving while the first player uses free camera.
+
 - F2 and the Camera, Actor and inspection tools in F1 now work in RFD.
   Fly, follow an actor, bookmark a view, inspect health and AI, and show
   hitboxes, labels, sight cones, patrol targets or the player trail.

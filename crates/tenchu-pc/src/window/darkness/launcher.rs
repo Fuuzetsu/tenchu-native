@@ -1,0 +1,402 @@
+use super::Session;
+use crate::{campaign::Action, controls};
+use egui::{Align2, Color32, FontId, RichText, Stroke, vec2};
+use tenchu_rfd::campaign::{Hero, Mission, stage_name};
+use winit::keyboard::KeyCode;
+
+const GOLD: Color32 = Color32::from_rgb(239, 192, 119);
+const WHITE: Color32 = Color32::from_rgb(245, 237, 222);
+const MUTED: Color32 = Color32::from_rgb(188, 175, 161);
+const INK: Color32 = Color32::from_rgb(24, 20, 22);
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Row {
+    Hero,
+    Stage,
+    Layout,
+    Difficulty,
+    #[default]
+    Launch,
+    Resume,
+    Settings,
+    Title,
+    Quit,
+}
+
+const ROWS: [Row; 9] = [
+    Row::Hero,
+    Row::Stage,
+    Row::Layout,
+    Row::Difficulty,
+    Row::Launch,
+    Row::Resume,
+    Row::Settings,
+    Row::Title,
+    Row::Quit,
+];
+
+#[derive(Default)]
+pub(super) struct Launcher {
+    mission: Mission,
+    cursor: Row,
+    pub practicing: bool,
+}
+
+fn cycle(index: usize, step: i32, count: usize) -> usize {
+    (index as i32 + step).rem_euclid(count as i32) as usize
+}
+
+impl Launcher {
+    fn single_layout(&self) -> bool {
+        matches!(self.mission.stage, 17 | 26 | 28)
+    }
+
+    fn step(&mut self, row: Row, delta: i32) {
+        let fixed = self.single_layout();
+        let m = &mut self.mission;
+        match row {
+            Row::Hero => {
+                m.hero = Hero::ALL[cycle(m.hero as usize, delta, 3)];
+                m.stage = m.hero.story()[0];
+            }
+            Row::Stage => {
+                let extra: &[u8] = if m.hero == Hero::Rikimaru {
+                    &[17, 26, 28]
+                } else {
+                    &[]
+                };
+                let mut stages = m.hero.story().iter().chain(extra);
+                let index = stages.clone().position(|&s| s == m.stage).unwrap();
+                let next = cycle(index, delta, m.hero.story().len() + extra.len());
+                m.stage = *stages.nth(next).unwrap();
+                if self.single_layout() {
+                    self.mission.layout = 0;
+                }
+            }
+            Row::Layout if !fixed => {
+                self.mission.layout = cycle(self.mission.layout as usize, delta, 3) as u8
+            }
+            Row::Difficulty => m.difficulty = cycle(m.difficulty as usize, delta, 3) as u8,
+            _ => {}
+        }
+    }
+
+    fn navigate(&mut self, action: Action) -> Option<Row> {
+        let delta = if matches!(action, Action::Left | Action::Up) {
+            -1
+        } else {
+            1
+        };
+        match action {
+            Action::Up | Action::Down => {
+                let i = ROWS.iter().position(|&r| r == self.cursor).unwrap();
+                self.cursor = ROWS[cycle(i, delta, ROWS.len())];
+                if self.cursor == Row::Layout && self.single_layout() {
+                    self.cursor = if delta > 0 {
+                        Row::Difficulty
+                    } else {
+                        Row::Stage
+                    };
+                }
+            }
+            Action::Left | Action::Right => self.step(self.cursor, delta),
+            Action::Confirm => match self.cursor {
+                Row::Hero | Row::Stage | Row::Layout | Row::Difficulty => self.step(self.cursor, 1),
+                row => return Some(row),
+            },
+            Action::Start => return Some(Row::Launch),
+            Action::Back => return Some(Row::Resume),
+            Action::Replay => {}
+        }
+        None
+    }
+
+    fn selector(&mut self, ui: &mut egui::Ui, row: Row, name: &str, value: &str) {
+        let enabled = row != Row::Layout || !self.single_layout();
+        let active = self.cursor == row && enabled;
+        let width = ui.available_width();
+        let height = ui.spacing().interact_size.y;
+        let label = if width < 400. { 76. } else { 104. };
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                [label, height],
+                egui::Label::new(RichText::new(name).size(14.).color(if active {
+                    GOLD
+                } else {
+                    MUTED
+                }))
+                .halign(egui::Align::Min),
+            );
+            let space = ui.spacing().item_spacing.x;
+            let available = ui.available_width();
+            ui.add_enabled_ui(enabled, |ui| {
+                ui.horizontal(|ui| {
+                    let style = &mut ui.style_mut().visuals.widgets;
+                    style.inactive.bg_fill = Color32::from_rgb(49, 40, 40);
+                    style.inactive.weak_bg_fill = style.inactive.bg_fill;
+                    if active {
+                        style.inactive.bg_stroke = Stroke::new(1.0_f32, GOLD);
+                    }
+                    let arrow = |symbol| egui::Button::new(RichText::new(symbol).color(GOLD));
+                    let previous = ui.add_sized([32., height], arrow("◀"));
+                    let text = egui::Button::new(RichText::new(value).size(14.).color(if active {
+                        GOLD
+                    } else {
+                        WHITE
+                    }))
+                    .truncate();
+                    let center = ui.add_sized([available - 64. - space * 2., height], text);
+                    let next = ui.add_sized([32., height], arrow("▶"));
+                    let left = previous.clicked_by(egui::PointerButton::Primary);
+                    if left
+                        || next.clicked_by(egui::PointerButton::Primary)
+                        || center.clicked_by(egui::PointerButton::Primary)
+                    {
+                        self.cursor = row;
+                        self.step(row, if left { -1 } else { 1 });
+                    }
+                });
+            });
+        });
+    }
+
+    fn body(&mut self, ui: &mut egui::Ui, title: bool) -> Option<Row> {
+        let width = ui.available_width();
+        let mut result = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("Practice mission")
+                    .font(FontId::proportional(22.))
+                    .color(WHITE),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(if width > 320. {
+                        "RETURN FROM DARKNESS"
+                    } else {
+                        "RFD"
+                    })
+                    .color(GOLD)
+                    .size(11.)
+                    .strong(),
+                );
+            });
+        });
+        ui.label(
+            RichText::new(if title {
+                "Start with the grappling hook. Practice won’t change your campaign save."
+            } else {
+                "Starting practice ends this run. Your campaign save stays unchanged."
+            })
+            .color(MUTED),
+        );
+        ui.add_space(3.);
+        self.selector(ui, Row::Hero, "Character", self.mission.hero.name());
+        let m = self.mission;
+        let stage = stage_name(m.stage);
+        let stage = m
+            .hero
+            .story()
+            .iter()
+            .position(|&s| s == m.stage)
+            .map_or_else(|| stage.to_owned(), |i| format!("{:02}   {stage}", i + 1));
+        self.selector(ui, Row::Stage, "Mission", &stage);
+        self.selector(
+            ui,
+            Row::Layout,
+            "Layout",
+            ["A", "B", "C"][self.mission.layout as usize],
+        );
+        self.selector(
+            ui,
+            Row::Difficulty,
+            "Difficulty",
+            ["Easy", "Normal", "Hard"][self.mission.difficulty as usize],
+        );
+        ui.add_space(4.);
+        let mut button = |ui: &mut egui::Ui, row, name: &str, w: f32| {
+            let selected = self.cursor == row;
+            let accent = row == Row::Launch;
+            let text = RichText::new(name)
+                .size(if accent { 15. } else { 13. })
+                .color(if accent {
+                    INK
+                } else if selected {
+                    GOLD
+                } else {
+                    WHITE
+                });
+            let mut b = egui::Button::new(text).fill(if accent {
+                GOLD
+            } else {
+                Color32::from_rgb(50, 41, 41)
+            });
+            if selected {
+                b = b.stroke(Stroke::new(1.5_f32, if accent { WHITE } else { GOLD }));
+            }
+            if ui
+                .add_sized(
+                    [
+                        w,
+                        if accent {
+                            ui.spacing().interact_size.y + 5.
+                        } else {
+                            ui.spacing().interact_size.y
+                        },
+                    ],
+                    b,
+                )
+                .clicked_by(egui::PointerButton::Primary)
+            {
+                result = Some(row);
+            }
+        };
+
+        button(ui, Row::Launch, "Start practice", ui.available_width());
+        let n = if width < 395. { 2. } else { 4. };
+        let w = (ui.available_width() - (n - 1.) * 6.) / n;
+        ui.horizontal_wrapped(|ui| {
+            button(
+                ui,
+                Row::Resume,
+                if title { "Play · F6" } else { "Resume · F6" },
+                w,
+            );
+            button(ui, Row::Settings, "Settings · F1", w);
+            button(ui, Row::Title, "Title screen", w);
+            button(ui, Row::Quit, "Quit", w);
+        });
+        ui.add_space(2.);
+        ui.label(
+            RichText::new("↑ ↓ Select     ◀ ▶ Change     Enter Confirm     Esc Back")
+                .size(12.)
+                .color(MUTED),
+        );
+
+        result
+    }
+
+    fn show(&mut self, ctx: &egui::Context, title: bool) -> Option<Row> {
+        let screen = ctx.screen_rect();
+        let width = (screen.width() - 48.).clamp(265., 510.);
+        let compact = screen.height() < 620. || screen.width() < 470.;
+        let bottom = if compact {
+            12.
+        } else if title {
+            (screen.height() * 0.07).max(12.)
+        } else {
+            ((screen.height() - 354.) * 0.5).max(12.)
+        };
+        let mut result = None;
+        let frame = egui::Frame::new()
+            .inner_margin(if compact { 10 } else { 16 })
+            .fill(INK)
+            .stroke(Stroke::new(1.0_f32, Color32::from_rgb(147, 109, 74)))
+            .corner_radius(5);
+        egui::Area::new("rfd-launcher".into())
+            .anchor(Align2::CENTER_BOTTOM, [0., -bottom])
+            .movable(false)
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                frame.show(ui, |ui| {
+                    ui.set_width(width);
+                    let height = (screen.height() - bottom - 52.).max(100.);
+                    ui.set_max_height(height);
+                    ui.spacing_mut().item_spacing = vec2(6., if compact { 2. } else { 5. });
+                    ui.spacing_mut().interact_size.y = if compact { 24. } else { 29. };
+                    egui::ScrollArea::vertical()
+                        .max_height(height)
+                        .show(ui, |ui| {
+                            result = self.body(ui, title);
+                        });
+                });
+            });
+        result
+    }
+}
+
+impl Session {
+    fn choose(&mut self, row: Row) {
+        match row {
+            Row::Launch | Row::Title => {
+                let mission = (row == Row::Launch).then_some(self.quick.mission);
+                if let Err(error) = self.restart(mission) {
+                    self.notice(error);
+                }
+            }
+            Row::Resume => {
+                self.launcher = false;
+                self.reset_input();
+            }
+            Row::Settings => self.toggle(),
+            Row::Quit => self.quit = true,
+            _ => {}
+        }
+    }
+
+    fn quick_action(&mut self, action: Action) {
+        if let Some(row) = self.quick.navigate(action) {
+            self.choose(row);
+        }
+    }
+
+    pub(super) fn quick_pad(&mut self, buttons: u16) {
+        if let Some(controls::Command::Menu(action)) =
+            controls::gamepad_command(buttons, false, false, self.settings.menu_buttons())
+        {
+            self.quick_action(action);
+        }
+    }
+
+    pub(super) fn quick_key(&mut self, key: KeyCode) {
+        self.quick_action(match key {
+            KeyCode::ArrowUp => Action::Up,
+            KeyCode::ArrowDown => Action::Down,
+            KeyCode::ArrowLeft => Action::Left,
+            KeyCode::ArrowRight => Action::Right,
+            KeyCode::Space | KeyCode::Enter | KeyCode::NumpadEnter => Action::Confirm,
+            _ => return,
+        });
+    }
+
+    pub(super) fn launcher(&mut self, ctx: &egui::Context) {
+        let title = self.game.state().mode == 1 && self.game.state().title_phase == 1;
+        if let Some(row) = self.quick.show(ctx, title) {
+            self.choose(row);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn specials_skip_layout_and_hero_change_reselects_first_mission() {
+        let mut launcher = Launcher {
+            cursor: Row::Stage,
+            ..Default::default()
+        };
+        launcher.mission.layout = 2;
+        launcher.navigate(Action::Left);
+        assert!(launcher.single_layout());
+        assert_eq!(launcher.mission.layout, 0);
+        launcher.navigate(Action::Down);
+        assert!(launcher.cursor == Row::Difficulty);
+        launcher.navigate(Action::Up);
+        launcher.navigate(Action::Up);
+        launcher.navigate(Action::Right);
+        assert_eq!(
+            (launcher.mission.hero, launcher.mission.stage),
+            (Hero::Ayame, 1)
+        );
+        launcher.navigate(Action::Down);
+        launcher.navigate(Action::Left);
+        assert_eq!(launcher.mission.stage, 9);
+        launcher.navigate(Action::Down);
+        launcher.navigate(Action::Left);
+        assert_eq!(launcher.mission.layout, 2);
+        assert!(launcher.navigate(Action::Start) == Some(Row::Launch));
+        assert!(launcher.navigate(Action::Back) == Some(Row::Resume));
+    }
+}

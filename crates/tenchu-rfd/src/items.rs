@@ -12,6 +12,7 @@ pub(crate) mod caltrops;
 pub(crate) mod charm;
 pub(crate) mod dispatch;
 pub(crate) mod draw;
+pub(crate) mod equipment;
 pub(crate) mod flight;
 pub(crate) mod fuse;
 pub(crate) mod grapple;

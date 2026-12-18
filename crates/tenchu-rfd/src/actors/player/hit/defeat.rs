@@ -62,12 +62,16 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    fn defeat_point(&mut self, joint: u32, body_height: bool) -> Result<()> {
-        let mut position = model::joint_point(self.ram, self.actor + MODEL, joint)?;
-        if body_height {
+    fn death_effect(&mut self, category: i16) -> Result<()> {
+        let mut position = model::joint_point(
+            self.ram,
+            self.actor + MODEL,
+            if category == 3400 { 10 } else { 20 },
+        )?;
+        if category != 3400 {
             position[1] = self.read(POSITION + 4)?;
-            position[3] = 1.;
         }
+        position[3] = 1.;
         self.ram.write(
             self.world + std::mem::offset_of!(Scene, point) as u32,
             bytes_of(&position),
@@ -83,7 +87,7 @@ impl Player<'_, '_> {
             }
             actions::finish(self.ram, self.actor)?;
             if impacts::allows_cut(self.read(MODEL_ID)?) {
-                self.defeat_point(if category == 3400 { 10 } else { 20 }, category != 3400)?;
+                self.death_effect(category)?;
                 return Ok(BLOOD);
             }
         }
@@ -124,8 +128,12 @@ impl Player<'_, '_> {
             }
             _ => return Ok(None),
         };
-        self.defeat_point(1, false)?;
-        Ok(Some(self.call_out(EQUIPMENT, code)?))
+        let origin = model::joint_point(self.ram, self.actor + MODEL, 1)?;
+        let item = factory.drop_weapon(self.ram, actors, attachment, origin, code)?;
+        if item == 0 {
+            return Ok(None);
+        }
+        Ok(Some(self.call_out(EQUIPMENT, item)?))
     }
 
     fn track_defeat(&mut self, actors: &mut Actors) -> Result<()> {

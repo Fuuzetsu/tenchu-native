@@ -1087,6 +1087,9 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::UpdateEquipment => {
+                return crate::items::equipment::update(ram, &mut self.actors, a, b, c != 0);
+            }
             op::LoseItems => {
                 return crate::items::loss::select(
                     ram,

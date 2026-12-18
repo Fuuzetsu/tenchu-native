@@ -126,7 +126,14 @@ NativeItemFactory::NativeItemFactory()
     : values{(unsigned)itemManager, (unsigned)itemDefinitions, (unsigned)emptyTask,
         (unsigned)setupWorldItem, (unsigned)setupRevivalItem, (unsigned)setupPinwheelBlade,
         (unsigned)updateDroppedItem, (unsigned)updateWorldItem, (unsigned)drawWorldItem, (unsigned)drawWorldKey,
-        (unsigned)updateCaltropGroup} {}
+        (unsigned)updateCaltropGroup, (unsigned)updateEquipment} {}
+
+static_assert(__builtin_offsetof(ActorAttachment, parentModel) == 580);
+static_assert(__builtin_offsetof(WorldItem, equipment) == 680);
+void updateEquipment(void *item) {
+    if (request(HostUpdateEquipment, (unsigned)itemManager, (unsigned)item, stageSignals & EndStage))
+        unregisterActor((WorldItem *)item);
+}
 
 static unsigned spawn(Service op, void *data, int code = 0, int mode = 0) {
     NativeItemFactory factory;

@@ -182,7 +182,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 59: stepDefeat(actor); return 0;
         case 60: lowerGauge(-1, 0); break;
         case 61: startDeathEffect(&world.point); break;
-        case 62: spawnEquipment(actor->attachment, &world.point, world.args[0]); break;
+        case 62: registerActor((WorldItem *)world.args[0]); break;
         case 63:
             createVanish(&actor->lighting);
             playActorSound(0xd89, actor);

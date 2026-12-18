@@ -1,5 +1,12 @@
 # Source provenance
 
+## Return from Darkness dropped equipment (2026-12-19)
+
+Ported f01592ee `src/stage/equipment_pickup.cpp` into the item
+factory and the defeat action. Equipment retains the parent model
+and follows joint 1 for contact. A changed action or missing owner
+releases a reservation. Retiring a reserved weapon hides its model.
+
 ## Return from Darkness defeat and revival (2026-12-19)
 
 Ported f01592ee `src/stage/defeat.cpp`, including the stealth branch,

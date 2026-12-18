@@ -327,6 +327,22 @@ impl View {
         self.words[start] = (self.words.len() - start) as u32;
     }
 
+    pub(crate) fn trail(&mut self, path: &[Vec3], count: u32) {
+        let start = self.header(0., tag::TRAIL, Some(0), crate::math::IDENTITY);
+        for (i, p) in path.iter().enumerate() {
+            let u = if i % 2 == 0 { 73. } else { 49. };
+            let point = Point {
+                position: [p.x, -p.y, p.z],
+                color: u32::MAX,
+                uv: [u / 256., 123. / 256.],
+            };
+            self.words
+                .extend_from_slice(bytemuck::cast_slice(std::slice::from_ref(&point)));
+        }
+        self.words.push(count);
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
     fn begin(&mut self, callback: u32, depth: f32) -> usize {
         let start = self.words.len();
         self.offsets.push(self.length + start as u32);

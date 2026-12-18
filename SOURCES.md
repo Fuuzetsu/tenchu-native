@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness grapple flight and cable (2026-12-19)
+
+Ported f01592ee `src/stage/{grapple,grapple_draw,grapple_curve}.cpp`,
+the strip layout from `src/stage/hook_strip.h`, vertex packing from
+`src/draw/trail.cpp` and item scheduling and retirement in
+`src/stage/item_lifetime.cpp`. The head uses the sagged position and
+the straight displacement for pitch. Settling still draws one last
+curved cable on the tick that schedules a taut cable. The taut strip
+queues the final full step before replacing the point with the endpoint.
+The loose strip counts only its last write. Both views receive the same
+path and advance the wave phase once between them.
+
 ## Return from Darkness grapple targeting (2026-12-19)
 
 Ported f01592ee `src/stage/grapple_target.cpp`. The reticle and the

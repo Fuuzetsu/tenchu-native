@@ -741,6 +741,12 @@ impl<S: ReadAt> Host<S> {
             op::AimGrapple => {
                 return crate::items::grapple::aim(ram, &mut self.collision, &self.terrain, args);
             }
+            op::GrappleStatus..=op::WaitGrapple => {
+                return crate::items::grapple::update(ram, op, args);
+            }
+            op::LooseGrapple..=op::TightGrapple => {
+                crate::items::grapple::draw(ram, op, args)?;
+            }
             op::TerrainPush => return Ok(self.terrain.push(ram, a, b, f32::from_bits(c))?.0),
             op::TerrainMove..=op::DropLedge => {
                 return crate::actors::movement::step(

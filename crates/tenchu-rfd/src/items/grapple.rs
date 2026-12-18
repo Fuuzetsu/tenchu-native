@@ -6,12 +6,53 @@ use crate::{
     model,
     terrain::{Terrain, normalize},
 };
-use bytemuck::bytes_of;
+use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
 use tenchu_assets::Result;
 
+mod cable;
+mod flight;
+pub(crate) use cable::draw;
+pub(crate) use flight::update;
+
 const POSITION: u32 = 32;
+const FLAGS: u32 = 160;
+const MODE: u32 = 166;
 const OWNER: u32 = 168;
+const MODEL: u32 = 192;
+const HEAD: u32 = MODEL + 112;
+const ROTATION: u32 = MODEL + 128;
+const STEP: u32 = 600;
+const TARGET: u32 = 616;
+const LAUNCH: u32 = 680;
+const CABLE: u32 = 696;
+const RETIRE: u32 = 8;
+const BOUNCE: u32 = 0x400;
+const TRIGGERED: u32 = 0x4000;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+struct Cable {
+    side_step: f32,
+    side_decay: f32,
+    side: f32,
+    vertical_step: f32,
+    vertical_decay: f32,
+    sag: f32,
+    side_ripple: f32,
+    vertical_ripple: f32,
+    duration: f32,
+    speed: f32,
+    draw: u32,
+    points: i16,
+    wave_frame: i16,
+}
+
+fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
+    crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
+    ram.write(item + 136, &[0; 2])
+}
+
 const RANGE: u32 = 40;
 const SURFACE: u32 = 48;
 

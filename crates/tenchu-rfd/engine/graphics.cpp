@@ -1,4 +1,5 @@
 #include "host.h"
+#include "draw_queue.h"
 #include "model_mesh.h"
 #include "model_render.h"
 #include "render.h"
@@ -50,15 +51,40 @@ struct Device {
 };
 Device device;
 
+// DrawQueue::flush submits each command's inline vertex array directly.
+// Keep its original texture slot, independent of texture allocation order.
+const DrawCommand *queued(const void *data) {
+    unsigned offset = (unsigned)data - (unsigned)drawQueue.commands;
+    if (offset >= sizeof(drawQueue.commands) || offset % sizeof(DrawCommand)) return nullptr;
+    return &drawQueue.commands[offset / sizeof(DrawCommand)];
+}
+
+bool letterbox(const DrawCommand &command) {
+    if (command.type != SolidQuad || command.texture != -1) return false;
+    const auto *v = command.solid;
+    if (!((v[0].y == 0 && v[2].y == 64) || (v[0].y == 384 && v[2].y == 480)))
+        return false;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (v[i].x != ((i & 1) ? 640 : 0) || v[i].y != v[i & 2].y ||
+            v[i].z != 0xfffffc / 150994944.0f || v[i].color != 0xff000000)
+            return false;
+    }
+    return true;
+}
+
 int record(unsigned type, unsigned count, const unsigned short *indices, unsigned base,
            const Stream *streams) {
     if (count && (device.render[ColorWriteEnable] || device.render[StencilEnable])) {
+        const auto *command = queued(streams[0].data);
         struct Draw {
             unsigned type, count;
             const unsigned short *indices;
             unsigned base;
             Stream streams[3];
-        } draw = {type, count, indices, base, {streams[0], streams[1], streams[2]}};
+            int slot;
+            unsigned bar;
+        } draw = {type, count, indices, base, {streams[0], streams[1], streams[2]},
+                  command ? command->texture : -2, command && letterbox(*command)};
         request(HostDraw, (unsigned)&device, (unsigned)&draw);
     }
     return 0;

@@ -15,7 +15,7 @@ mod materials;
 mod overlay;
 mod pipelines;
 mod posing;
-mod post;
+pub(crate) mod post;
 mod shadows;
 mod sky;
 pub(crate) mod sun;

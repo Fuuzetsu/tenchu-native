@@ -222,6 +222,25 @@ pub fn read_image(
     destination: &Path,
 ) -> Result<()> {
     let [width, height] = [texture.width(), texture.height()];
+    let pixels = read_pixels(device, queue, texture)?;
+    let file = BufWriter::new(File::create(destination).map_err(|e| e.to_string())?);
+    let mut png = png::Encoder::new(file, width, height);
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    png.write_header()
+        .map_err(|e| e.to_string())?
+        .write_image_data(&pixels)
+        .map_err(|e| e.to_string())?;
+    eprintln!("Saved {}", destination.display());
+    Ok(())
+}
+
+pub(crate) fn read_pixels(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<Vec<u8>> {
+    let [width, height] = [texture.width(), texture.height()];
     let bgra = match texture.format() {
         wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => true,
         wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => false,
@@ -240,16 +259,7 @@ pub fn read_image(
             pixel.swap(0, 2);
         }
     }
-    let file = BufWriter::new(File::create(destination).map_err(|e| e.to_string())?);
-    let mut png = png::Encoder::new(file, width, height);
-    png.set_color(png::ColorType::Rgba);
-    png.set_depth(png::BitDepth::Eight);
-    png.write_header()
-        .map_err(|e| e.to_string())?
-        .write_image_data(&pixels)
-        .map_err(|e| e.to_string())?;
-    eprintln!("Saved {}", destination.display());
-    Ok(())
+    Ok(pixels)
 }
 
 pub struct Readback {

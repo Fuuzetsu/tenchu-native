@@ -13,6 +13,8 @@ pub struct Options {
     pub textures: bool,
     pub shading: bool,
     pub exposure: f32,
+    pub hide_hud: bool,
+    pub hide_cinematic_bars: bool,
 }
 
 impl Default for Options {
@@ -28,6 +30,8 @@ impl Default for Options {
             textures: true,
             shading: true,
             exposure: 1.,
+            hide_hud: false,
+            hide_cinematic_bars: false,
         }
     }
 }

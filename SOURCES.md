@@ -37,6 +37,17 @@ does not establish exact video matching or console playback timing.
 
 ## Return from Darkness renderer (2026-12-18)
 
+The Xbox renderer recognizes deferred draws by their inline vertex
+addresses in `include/draw_queue.h` and `src/draw/flush.cpp`. The original
+slot numbers in `src/stage/{player_hud,health_bars,item_controls,stealth_gauge,mini_map}.cpp`
+identify the gameplay gauges and items. `drawLetterbox` in
+`src/draw/screen.cpp` specifies the two solid rectangles and their depth.
+`src/system/frame_render.cpp` orders capture and history before the 2D
+queue. PC post-processing reuses the Gaisen and T2 renderer after converting
+the game color to linear RGB and resolving the nearest depth. The optional
+occlusion pass uses a 10:1 scale between PS1 and Xbox stage coordinates.
+
+
 The optional filters use the existing desktop renderer's
 `renderer/materials.wgsl` close-up curves with Xbox sampler coordinates
 and texture alpha. `src/model/frame.cpp` case 13 in the supplied source

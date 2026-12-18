@@ -78,3 +78,6 @@ sdl3 = { version = "=0.22.1", features = ["use-pkg-config"] }
 egui-winit.workspace = true
 winit = { workspace = true, features = ["android-native-activity"] }
 jni = "=0.22.4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tenchu-rfd = { workspace = true, features = ["fixtures"] }

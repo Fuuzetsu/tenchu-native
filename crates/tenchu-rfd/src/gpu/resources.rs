@@ -13,6 +13,7 @@ pub(super) struct Image {
 
 pub(super) struct Depth {
     pub attachment: wgpu::TextureView,
+    pub sampled: wgpu::TextureView,
     pub samples: u32,
 }
 
@@ -29,6 +30,10 @@ impl Depth {
         );
         Self {
             attachment: depth.create_view(&Default::default()),
+            sampled: depth.create_view(&wgpu::TextureViewDescriptor {
+                aspect: wgpu::TextureAspect::DepthOnly,
+                ..Default::default()
+            }),
             samples,
         }
     }

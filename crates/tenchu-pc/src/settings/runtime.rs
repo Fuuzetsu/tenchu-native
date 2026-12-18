@@ -9,7 +9,11 @@ pub enum Runtime {
 
 impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
-        if self == Self::Darkness && item == Item::Filtering {
+        if self == Self::Darkness && item == Item::HideCinematicBars {
+            "Hide the two Xbox letterbox rectangles during in-engine cinematics. Movies, fades, subtitles and camera framing are unchanged."
+        } else if self == Self::Darkness && item == Item::Vsync {
+            "Display pacing only. The Xbox game updates at 60 Hz."
+        } else if self == Self::Darkness && item == Item::Filtering {
             "Xbox keeps the game's per-material filters. Higher levels override filtering on 3D geometry. Menus and HUD keep their original sampling."
         } else if self == Self::Tenchu2
             && item == Item::VibrationAction(tenchu_core::effects::RumbleAction::HeavyLanding)
@@ -136,7 +140,9 @@ impl Runtime {
                 | MenuButtons | Retro | Preset | Vibration | VibrationIntensity | Speed
                 | CutsceneSpeed | PhotoMode | Pause | Step | Screenshot | Fog | FogDistance
                 | Exposure | Textures | Shading | Filtering | Magnification | Antialiasing
-                | FogTint | Haze => None,
+                | Hud | HideCinematicBars | FogTint | Haze | Post | Filmic | Bloom
+                | BloomThreshold | Occlusion | OcclusionRadius | Contrast | Saturation
+                | Temperature | Gamma | Vignette | Sharpen => None,
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }

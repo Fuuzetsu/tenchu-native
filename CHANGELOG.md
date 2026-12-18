@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD supports F1 bloom, ambient occlusion, tone and color adjustments,
+  sharpening and vignette. The game draws its HUD after these effects.
+  Hide the HUD with F10 or F1, or turn off the black bars in in-engine
+  cutscenes. F8 restores the original display settings.
+
 - RFD's F1 graphics controls now include anti-aliasing, texture filtering
   up to 16× anisotropic, close-up filters, fog distance, exposure, textures
   and vertex shading. These apply to the world and preserve the original

@@ -1,5 +1,7 @@
 use crate::settings::Graphics;
 use glam::Mat4;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod darkness;
 mod heat;
 
 pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

@@ -3,6 +3,8 @@
 
 mod audio;
 mod files;
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
 pub use files::{valid_save, verify};
 #[cfg(feature = "gpu")]
 pub mod gpu;

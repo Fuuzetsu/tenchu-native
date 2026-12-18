@@ -38,6 +38,8 @@ struct Submission {
     indices: u32,
     base: u32,
     streams: [[u32; 2]; 3],
+    slot: i32,
+    bar: u32,
 }
 
 pub struct Draw {
@@ -46,6 +48,8 @@ pub struct Draw {
     pub indices: Vec<u16>,
     pub streams: [Vec<u8>; 3],
     pub strides: [u32; 3],
+    pub queue_slot: Option<i32>,
+    pub letterbox: bool,
 }
 
 impl Draw {
@@ -106,6 +110,8 @@ impl Draw {
             indices,
             streams,
             strides: s.streams.map(|s| s[1]),
+            queue_slot: (s.slot != -2).then_some(s.slot),
+            letterbox: s.bar != 0,
         }))
     }
 }

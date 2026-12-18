@@ -22,6 +22,7 @@ wasm-bindgen-futures = "=0.4.71"
 cc = { version = "1", features = ["parallel"] }
 
 [features]
+fixtures = []
 gpu = ["dep:wgpu"]
 
 [dev-dependencies]

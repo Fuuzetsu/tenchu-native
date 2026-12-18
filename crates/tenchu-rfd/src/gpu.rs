@@ -19,6 +19,43 @@ const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const WHITE: u32 = u32::MAX;
 
+pub struct Scene<'a> {
+    pub size: [u32; 2],
+    pub samples: u32,
+    pub camera: glam::Mat4,
+    pub color: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub target: &'a wgpu::TextureView,
+}
+
+fn camera(commands: &[Command]) -> Option<glam::Mat4> {
+    commands.iter().find_map(|cmd| {
+        let Command::Draw(d) = cmd else { return None };
+        let state = &d.device;
+        if state.target != 0 || state.render[143] == 0 || matches!(state.shader, 0x44 | 0x144) {
+            return None;
+        }
+        let [view, projection, ..] = &state.transforms;
+        let camera =
+            glam::Mat4::from_cols_array_2d(projection) * glam::Mat4::from_cols_array_2d(view);
+        (camera.is_finite() && camera.determinant() != 0.).then_some(camera)
+    })
+}
+
+// system/frame_render.cpp submits capture, camouflage and motion history
+// before flushing the queued screen primitives. Leave those last draws out
+// of grading and occlusion, and keep the ungraded capture for the next tick.
+fn world_end(commands: &[Command]) -> usize {
+    let mut end = commands.len();
+    while let Some(Command::Draw(d)) = commands[..end].last() {
+        if d.device.target != 0 || d.queue_slot.is_none() {
+            break;
+        }
+        end -= 1;
+    }
+    end
+}
+
 pub struct Renderer {
     size: [u32; 2],
     shader: wgpu::ShaderModule,
@@ -30,7 +67,8 @@ pub struct Renderer {
     batch: Batch,
     buffers: Option<Buffers>,
     display: Display,
-    drawn: Option<u32>,
+    drawn: Option<(u32, usize)>,
+    filtered: Option<Image>,
     options: Options,
     shadows: Shadows,
 }
@@ -84,6 +122,7 @@ impl Renderer {
             shader,
             display,
             drawn: None,
+            filtered: None,
             options: Options::default(),
             shadows: Shadows::default(),
             pipelines: HashMap::new(),
@@ -107,6 +146,7 @@ impl Renderer {
         }
         if self.size != size {
             self.shadows = Shadows::default();
+            self.filtered = None;
             self.images.retain(|_, t| t.depth.is_none());
         }
         if self.size != size || self.options.samples != options.samples {
@@ -123,6 +163,7 @@ impl Renderer {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         game: &Game<impl ReadAt>,
+        world_end: usize,
     ) -> Result<()> {
         let resources = &game.host.graphics.textures;
         self.images
@@ -160,9 +201,9 @@ impl Renderer {
         }
         self.batch.clear();
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
-        for cmd in &game.frame().commands {
+        for (index, cmd) in game.frame().commands.iter().enumerate() {
             let Command::Draw(draw) = cmd else { continue };
-            let samples = if draw.device.target == 0 {
+            let samples = if draw.device.target == 0 && index < world_end {
                 self.options.samples
             } else {
                 1
@@ -231,8 +272,18 @@ impl Renderer {
         Ok(())
     }
 
-    fn scene(&self, encoder: &mut wgpu::CommandEncoder, commands: &[Command]) -> Result<()> {
-        let mut records = self.batch.records.iter();
+    fn scene(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        commands: &[Command],
+        overlay: Option<&Image>,
+    ) -> Result<()> {
+        let mut records = if overlay.is_some() {
+            // The final 2D queue contains only draws.
+            self.batch.records[self.batch.records.len() - commands.len()..].iter()
+        } else {
+            self.batch.records.iter()
+        };
         let mut remaining = commands;
         while let Some(first) = remaining.first() {
             let (id, flags, color, z) = match *first {
@@ -258,7 +309,9 @@ impl Renderer {
                 }
                 Command::Draw(ref d) => (d.device.target, 0, 0, 1.),
             };
-            let target = self.images.get(&id).ok_or("RFD missing render target")?;
+            let target = overlay
+                .or_else(|| self.images.get(&id))
+                .ok_or("RFD missing render target")?;
             let shade = matches!(remaining.first(), Some(Command::Draw(d)) if stencil_shade(d));
             let depth = if shade {
                 self.shadows
@@ -292,7 +345,10 @@ impl Renderer {
                 }
                 let record = records.next().unwrap();
                 remaining = &remaining[1..];
-                if record.indices.is_empty() {
+                if record.indices.is_empty()
+                    || (self.options.hide_cinematic_bars && d.letterbox)
+                    || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
+                {
                     continue;
                 }
                 let buffers = self.buffers.as_ref().unwrap();
@@ -333,8 +389,30 @@ impl Renderer {
         dest: &wgpu::TextureView,
         viewport: [f32; 4],
     ) -> Result<()> {
-        if self.drawn != Some(game.state().total) {
-            self.prepare(device, queue, game)?;
+        self.render_scene(device, queue, game, encoder, false)?;
+        self.present(device, queue, game, encoder, dest, viewport)
+    }
+
+    /// If requested, return the resolved world and a separate color target
+    /// for an optional finishing pass before the game's deferred HUD.
+    pub fn render_scene(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        game: &Game<impl ReadAt>,
+        encoder: &mut wgpu::CommandEncoder,
+        process: bool,
+    ) -> Result<Option<Scene<'_>>> {
+        let commands = &game.frame().commands;
+        let camera = process.then(|| camera(commands)).flatten();
+        let end = if camera.is_some() {
+            world_end(commands)
+        } else {
+            commands.len()
+        };
+        let index = (game.state().total, end);
+        if self.drawn != Some(index) {
+            self.prepare(device, queue, game, end)?;
             if self.shadows.tick != Some(game.state().total)
                 && game
                     .frame()
@@ -357,13 +435,47 @@ impl Renderer {
                     image.begin_tick(device, encoder, game.state().total);
                 }
             }
-            self.scene(encoder, &game.frame().commands)?;
-            self.drawn = Some(game.state().total);
+            self.scene(encoder, &commands[..end], None)?;
+            self.drawn = Some(index);
+        }
+        let Some(camera) = camera else {
+            self.filtered = None;
+            return Ok(None);
+        };
+        let back = &self.images[&0];
+        let target = self
+            .filtered
+            .get_or_insert_with(|| Image::target(device, self.size, [1.; 2], 1));
+        Ok(Some(Scene {
+            size: self.size,
+            samples: self.options.samples,
+            camera,
+            color: &back.view,
+            depth: &back.depth.as_ref().unwrap().sampled,
+            target: &target.view,
+        }))
+    }
+
+    pub fn present(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        game: &Game<impl ReadAt>,
+        encoder: &mut wgpu::CommandEncoder,
+        dest: &wgpu::TextureView,
+        viewport: [f32; 4],
+    ) -> Result<()> {
+        let (tick, end) = self.drawn.ok_or("Missing RFD scene")?;
+        if tick != game.state().total {
+            return Err("Stale RFD scene".into());
+        }
+        if let Some(overlay) = &self.filtered {
+            self.scene(encoder, &game.frame().commands[end..], Some(overlay))?;
         }
         let back = self
-            .images
-            .get_mut(&0)
-            .unwrap()
+            .filtered
+            .as_mut()
+            .unwrap_or_else(|| self.images.get_mut(&0).unwrap())
             .bind(device, &self.textures, 7);
         self.display.apply(
             queue,

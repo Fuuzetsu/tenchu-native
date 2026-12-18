@@ -19,17 +19,6 @@ impl ReadAt for Source {
     }
 }
 
-struct EndMovies;
-impl Movies for EndMovies {
-    fn open(&mut self, _: &str, _: Vec<u8>, _: bool) -> Result<()> {
-        Ok(())
-    }
-    fn frame(&mut self, _: u32) -> Result<Option<Vec<u8>>> {
-        Ok(None)
-    }
-    fn close(&mut self) {}
-}
-
 fn disc() -> Result<Disc<Source>> {
     let path = std::env::var_os("TENCHU_RFD_DISC").ok_or("Set TENCHU_RFD_DISC")?;
     Disc::open(
@@ -62,90 +51,32 @@ fn story(ayame: bool) -> Result<()> {
     #[cfg(feature = "gpu")]
     let mut capture =
         std::env::var_os("TENCHU_RFD_FRAMES").map(|path| Capture::new(path.into(), ayame));
-    let mut game = Game::open(disc()?, None, Box::new(EndMovies))?;
-    let mut prompt = false;
-    let mut menu = false;
-    let mut cutscene = false;
-    let mut analog = 0;
-    let mut character_frames = 0;
-    let mut preview = false;
-    let mut items = false;
-    for _ in 0..4200 {
-        let s = *game.state();
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut bars = 0;
+    fixtures::story(&mut game, ayame, |game| {
+        let count = game
+            .frame()
+            .commands
+            .iter()
+            .filter(|c| matches!(c, Command::Draw(d) if d.letterbox))
+            .count();
+        if count > 0 {
+            assert_eq!(count, 2);
+            bars += 1;
+        }
         #[cfg(feature = "gpu")]
         if let Some(c) = capture.as_mut() {
-            c.draw(&game)?;
+            c.draw(game)?;
+            if !ayame && bars == 720 && count > 0 {
+                c.compare_bars(game)?;
+            }
         }
-        let mut pad = Pad::default();
-        match (s.mode, s.title_phase) {
-            (1, 1) => {
-                assert!(game.samples().iter().flatten().any(|&s| s != 0.0));
-                assert!(
-                    game.frame()
-                        .commands
-                        .iter()
-                        .any(|cmd| matches!(cmd,Command::Draw(d) if d.device.textures[0]!=0))
-                );
-                prompt = true;
-                pad.buttons = Pad::START;
-            }
-            (1, 3 | 4) if s.total.is_multiple_of(30) => {
-                menu |= s.title_phase == 4;
-                pad.buttons = Pad::A;
-            }
-            (7, _) if s.phase == 4 => {
-                character_frames += 1;
-                if ayame && character_frames == 300 {
-                    pad.buttons = Pad::RIGHT;
-                }
-                if character_frames == 360 {
-                    pad.buttons = Pad::A;
-                }
-            }
-            (9, _) if s.total.is_multiple_of(60) => pad.buttons = Pad::A,
-            (2 | 8 | 10, _) if s.total.is_multiple_of(45) => {
-                preview |= s.mode == 10;
-                items |= s.mode == 8;
-                pad.buttons = Pad::START;
-            }
-            (5, _) => {
-                cutscene = true;
-                if s.total.is_multiple_of(10) {
-                    pad.buttons = Pad::START;
-                }
-            }
-            (3, _) if (ayame || cutscene) && s.mission_time > 90 => {
-                let player = s.players[0];
-                // stage/player_starts.cpp, firstPlayerStarts[16] and storyStarts[1][1].
-                let (stage, hero, x, z) = if ayame {
-                    (1, 1, 6998., -21307.)
-                } else {
-                    (26, 0, 8406., -10217.)
-                };
-                if analog == 0 {
-                    assert!(prompt && menu);
-                    if ayame {
-                        assert!(preview && items);
-                    }
-                    assert_eq!((s.stage, s.hero, s.player_ports), (stage, hero, [0, -2]));
-                    assert_eq!([player.position[0], player.position[2]], [x, z]);
-                    assert_eq!(player.health, 100.);
-                } else if analog == 30 {
-                    assert_eq!(player.stick_speed, 2);
-                    assert_ne!([player.position[0], player.position[2]], [x, z]);
-                    if !ayame {
-                        assert_eq!((player.action, player.animation), (5, 6));
-                    }
-                    return Ok(());
-                }
-                analog += 1;
-                pad.left = [0, 30000];
-            }
-            _ => {}
-        }
-        game.tick([Some(pad), None, None, None])?;
+        Ok(())
+    })?;
+    if !ayame {
+        assert!(bars >= 720);
     }
-    Err(format!("Story failed to start: {:?}", game.state()))
+    Ok(())
 }
 
 #[cfg(feature = "gpu")]
@@ -231,6 +162,28 @@ impl Capture {
             )
             .map_err(|e| format!("tick {tick}: {e}"))?;
         self.queue.submit([encoder.finish()]);
+        Ok(())
+    }
+
+    fn compare_bars(&mut self, game: &Game<Source>) -> Result<()> {
+        use crate::gpu::Options;
+        let original = self.capture("letterbox");
+        self.renderer.configure(
+            &self.device,
+            [640, 480],
+            Options {
+                hide_cinematic_bars: true,
+                ..Options::default()
+            },
+        );
+        self.render(game)?;
+        let full = self.capture("unmasked");
+        let row = 640 * 4;
+        assert!(original[..64 * row] != full[..64 * row]);
+        assert!(original[64 * row..384 * row] == full[64 * row..384 * row]);
+        assert!(original[384 * row..] != full[384 * row..]);
+        self.renderer
+            .configure(&self.device, [640, 480], Options::default());
         Ok(())
     }
 
@@ -479,4 +432,81 @@ fn options_save_and_reload() -> Result<()> {
         }
     }
     Err(format!("Save did not complete: {:?}", game.state()))
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn local_versus() -> Result<()> {
+    split_screen(false)
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn local_coop() -> Result<()> {
+    split_screen(true)
+}
+
+fn split_screen(coop: bool) -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.advance_to_title()?;
+    // title/multiplayer_art.cpp and stage/player_starts.cpp
+    let (stage, starts) = if coop {
+        (23, [[3500., -1100.], [3500., -600.]])
+    } else {
+        (13, [[767., -1054.], [2882., -3312.]])
+    };
+    let mut started = false;
+    for i in 0..2900 {
+        let s = *game.state();
+        let mut pads = [Pad::default(); 2];
+        if s.mode == 3 {
+            let positions = s.players.map(|p| [p.position[0], p.position[2]]);
+            if !started {
+                assert_eq!(s.stage, stage);
+                assert_ne!(s.flags & (1 << 26), 0);
+                assert_eq!(s.player_ports, [0, 1]);
+                assert_eq!(positions, starts);
+                assert_eq!(s.players.map(|p| p.health), [100.; 2]);
+                started = true;
+            }
+            // Wait for the versus countdown to finish before moving either player.
+            if s.mission_time > 300 {
+                pads[0].left = [0, 30000];
+                pads[1].left = [30000, 0];
+            }
+            if s.mission_time == 336 {
+                assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
+                assert_eq!(s.players.map(|p| p.buttons), [1, 8]);
+                for (actual, start) in positions.into_iter().zip(starts) {
+                    assert_ne!(actual, start);
+                }
+                for x in [0, 320] {
+                    assert!(game.frame().commands.iter().any(|c| matches!(c,Command::Draw(d) if d.device.viewport == [x,0,320,480] && d.device.render[143]!=0)));
+                }
+                #[cfg(feature = "gpu")]
+                if let Some(path) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let mut c = Capture::new(path.into(), false);
+                    c.render(&game)?;
+                    c.capture(if coop { "coop" } else { "versus" });
+                }
+                return Ok(());
+            }
+        } else if i % 20 == 0 {
+            pads[0].buttons = match (s.mode, s.title_phase) {
+                (1, 1) => Pad::START,
+                (1, 3) => Pad::A,
+                (1, 4) if s.title_cursor == 0 => Pad::DOWN,
+                (1, 4) => Pad::A,
+                (1, 11) if coop && s.title_cursor == 0 => Pad::DOWN,
+                (1, 11) | (7 | 9, _) => Pad::A,
+                (2 | 5 | 8 | 10, _) => Pad::START,
+                _ => 0,
+            };
+            if s.mode == 7 {
+                pads[1].buttons = if i % 40 == 0 { Pad::A } else { Pad::START };
+            }
+        }
+        game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+    }
+    Err(format!("Could not start a local match: {:?}", game.state()))
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::performance::CpuFrame;
+use crate::{performance::CpuFrame, renderer::post::darkness::Effects};
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -15,6 +15,8 @@ pub(super) struct View {
 
 pub(super) struct Drawing {
     pub(super) samples: Vec<u32>,
+    gl: bool,
+    effects: Option<Effects>,
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: tenchu_rfd::gpu::Renderer,
@@ -46,6 +48,8 @@ impl Drawing {
         let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480]);
         Ok(Self {
             samples,
+            gl: adapter.get_info().backend == wgpu::Backend::Gl,
+            effects: None,
             device,
             queue,
             renderer,
@@ -76,6 +80,7 @@ impl Drawing {
         screen: &wgpu::Texture,
         size: [u32; 2],
         settings: &Settings,
+        photo_mode: bool,
     ) -> Result<()> {
         let rect = viewport(size);
         let resolution = if settings.retro {
@@ -88,6 +93,7 @@ impl Drawing {
         };
         let effective = settings.rendering();
         let g = &effective.graphics;
+        let post = g.post.enabled && matches!(game.state().mode, 3 | 5);
         let options = tenchu_rfd::gpu::Options {
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),
@@ -102,11 +108,35 @@ impl Drawing {
             },
             textures: g.textures,
             shading: g.shading,
-            exposure: f32::from(g.exposure) / 100.,
+            hide_hud: (photo_mode || !settings.show_hud)
+                && game.state().mode == 3
+                && game.state().flags & (1 << 31) == 0,
+            hide_cinematic_bars: g.hide_cinematic_bars,
+            exposure: if post {
+                1.
+            } else {
+                f32::from(g.exposure) / 100.
+            },
         };
         self.renderer.configure(&self.device, resolution, options);
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        self.renderer.draw(
+        if let Some(scene) =
+            self.renderer
+                .render_scene(&self.device, &self.queue, game, &mut encoder, post)?
+        {
+            Effects::apply(
+                &mut self.effects,
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                scene,
+                g,
+                self.gl,
+            );
+        } else if !g.post.enabled {
+            self.effects = None;
+        }
+        self.renderer.present(
             &self.device,
             &self.queue,
             game,
@@ -134,7 +164,7 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     let original = Settings::default();
     for _ in 0..60 {
         game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
-        gpu.draw(&game, &image, size, &original)?;
+        gpu.draw(&game, &image, size, &original, false)?;
     }
     crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
 }
@@ -242,8 +272,13 @@ impl View {
         time.draw.wait += ms(start);
         let size = [size.width, size.height];
         let start = Instant::now();
-        self.gpu
-            .draw(&session.game, &frame.texture, size, &session.settings)?;
+        self.gpu.draw(
+            &session.game,
+            &frame.texture,
+            size,
+            &session.settings,
+            session.debug.photo_mode,
+        )?;
         time.draw.submit += ms(start);
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
@@ -286,7 +321,13 @@ impl View {
         paint(&mut encoder, &frame.texture);
         let screenshot = std::mem::take(&mut session.screenshot).then(|| gpu.texture(size));
         if let Some(image) = &screenshot {
-            gpu.draw(&session.game, image, size, &session.settings)?;
+            gpu.draw(
+                &session.game,
+                image,
+                size,
+                &session.settings,
+                session.debug.photo_mode,
+            )?;
             paint(&mut encoder, image);
         }
         gpu.queue
@@ -317,5 +358,68 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
         wgpu::PresentMode::AutoVsync
     } else {
         wgpu::PresentMode::AutoNoVsync
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
+    use tenchu_rfd::fixtures;
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn presentation_on_a_single_game_tick() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let disc = crate::source::open_disc(&path)?;
+        let mut game = Game::open(disc, None, Box::new(fixtures::EndMovies))?;
+        let mut gpu = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .ok_or("No graphics adapter")?;
+            Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })?;
+        let size = [640, 480];
+        let image = gpu.texture(size);
+        let mut captured = false;
+        fixtures::story(&mut game, true, |game| {
+            if game.state().total != 2880 {
+                return Ok(());
+            }
+            let mut draw = |name: &str, settings: &Settings, photo| -> Result<Vec<u8>> {
+                gpu.draw(game, &image, size, settings, photo)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-ayame-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let mut settings = Settings::default();
+            let baseline = draw("pc-original", &settings, false)?;
+            let photo = draw("pc-photo", &settings, true)?;
+            assert!(baseline != photo);
+            settings.show_hud = false;
+            assert!(draw("pc-nohud", &settings, false)? == photo);
+            settings.show_hud = true;
+            settings.set_visual_preset(MODERN_HIGH);
+            let high = draw("pc-high", &settings, false)?;
+            assert!(baseline != high);
+            settings.set_visual_preset(MODERN_ULTRA);
+            let ultra = draw("pc-ultra", &settings, false)?;
+            assert!(ultra != baseline);
+            settings.graphics.post.saturation = 0;
+            let mono = draw("pc-mono", &settings, false)?;
+            assert!(mono != ultra);
+            settings.graphics.post.occlusion = 0;
+            settings.graphics.samples = 1;
+            draw("pc-single", &settings, false)?;
+            settings.retro = true;
+            assert!(draw("pc-f8", &settings, false)? == baseline);
+            captured = true;
+            Ok(())
+        })?;
+        assert!(captured);
+        Ok(())
     }
 }

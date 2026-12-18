@@ -72,12 +72,6 @@ int proneTargetAhead(Actor *a) { return request(HostProneAttack, (unsigned)a); }
 int tryJumpAttack(Actor *a) {
     return isPlayerActor(a) && (tryAirStealthAttack(a) || request(HostProneAttack, (unsigned)a, 1));
 }
-Actor *findWallTarget(Actor *a, float heading) {
-    return (Actor *)request(HostWallTarget, (unsigned)a, currentStage, bits(heading));
-}
-int tryWallKick(Actor *a) {
-    return prepareWallKick(a) && request(HostStartKick, (unsigned)a, (unsigned)idleActor);
-}
 
 static_assert(__builtin_offsetof(Actor, attack.target) == 1744);
 static_assert(__builtin_offsetof(Actor, turnGoal) == 860);

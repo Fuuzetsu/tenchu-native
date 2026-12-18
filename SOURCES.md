@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness wall kick (2026-12-19)
+
+Ported f01592ee `src/stage/wall_kick.cpp` using `actor_fall.h`,
+`character.h`, `stage.h`, `src/math/orientation.cpp`, `products.cpp`
+and `matrix.cpp`. Verified all four event records against the disc at
+0x4cd9b4. The kick keeps a valid joint direction or reconstructs it
+after clipping the pitch against sine values. Movement uses the old
+speed, even for the step beyond the cap. Rust applies the strike,
+slide and release at the original phases. Ceiling correction, sounds,
+camera shake and dust still cross the adapter.
+
+Compared 4,200 updates in 30 cases at 50 and 60 Hz, including rejected
+inputs, launch, impact, slide and recovery. Only Rikimaru and Ayame
+normally have the skill. Forcing it on Tesshu held animation 73 at
+frame zero in both builds. The targeting, encounter and mission scene
+comparisons matched.
+
 ## Return from Darkness combat targeting (2026-12-19)
 
 Ported the roster scans and turn rules in f01592ee

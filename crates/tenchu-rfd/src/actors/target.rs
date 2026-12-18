@@ -2,7 +2,7 @@
 //! differ in angular tests, the handling of ties and versus priority.
 mod lock;
 mod melee;
-use super::{actions, flags, stealth::attempt::equipment};
+use super::{actions, stealth::attempt::equipment};
 use crate::{
     bodies::Contacts,
     host::{Memory, op},
@@ -170,20 +170,11 @@ pub(crate) fn request(
         op::StepAim => turn_aim(ram, actor, b != 0, c)?,
         op::AimEnemy => approach(ram, actor, b, f32::from_bits(c), d != 0)?,
         op::GetUpTarget => return Targets::new(ram, bodies, actor, b)?.recovery(ram, actor),
-        op::WallTarget => {
-            return Targets::new(ram, bodies, actor, b)?.wall(ram, actor, f32::from_bits(c));
-        }
         op::AirAttack => {
             if (d != 0 && character(ram, actor)? > 2) || (b != 22 && c == 0) {
                 return Ok(0);
             }
             return Ok(u32::from(!matches!(equipment(ram, actor)?, 17 | 21)));
-        }
-        op::StartKick => {
-            actions::set(ram, actor, 20)?;
-            idle(ram, actor, b)?;
-            flags(ram, actor + 796, 0x100000, 0)?;
-            return Ok(1);
         }
         op::UpdateLock..=op::WarpAim => return lock::request(ram, bodies, service, args),
         _ => return melee::request(ram, bodies, service, args),

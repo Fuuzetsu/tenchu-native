@@ -29,7 +29,7 @@ impl AnimationClock {
     }
 }
 
-pub(super) fn clip(ram: &Memory<'_>, actor: u32, shared: bool, index: u32) -> Result<[u16; 3]> {
+pub(crate) fn clip(ram: &Memory<'_>, actor: u32, shared: bool, index: u32) -> Result<[u16; 3]> {
     let bank = ram.read::<u32>(actor + if shared { 820 } else { 1172 })?;
     ram.read(bank.wrapping_add(index.wrapping_mul(6)))
 }

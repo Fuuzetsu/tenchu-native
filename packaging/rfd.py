@@ -454,6 +454,7 @@ excluded = {
     "stage/lock_target.cpp",
     "stage/get_up_target.cpp",
     "stage/fall_attack.cpp",
+    "stage/wall_kick.cpp",
     "stage/actor_attack.cpp",
     "stage/actor_action.cpp",
     "stage/actor_drop.cpp",

@@ -655,6 +655,11 @@ impl<S: ReadAt> Host<S> {
             op::JointAction => {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }
+            op::WallKickEvents => ram.write(a, &self.files.wall_kick)?,
+            op::StartKick => return crate::actors::kick::prepare(ram, &self.bodies, args),
+            op::StepKick => {
+                return crate::actors::kick::step(ram, &mut self.actors, &self.files.rig, args);
+            }
             op::OffsetHeading..=op::StickTurn => {
                 return crate::actors::target::request(ram, &self.bodies, op, args);
             }

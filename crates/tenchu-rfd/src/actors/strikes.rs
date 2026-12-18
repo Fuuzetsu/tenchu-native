@@ -12,20 +12,20 @@ const GUARD: u32 = 0x10000;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Damage {
-    mask: u32,
-    power: f32,
-    flags: u32,
+pub(super) struct Damage {
+    pub(super) mask: u32,
+    pub(super) power: f32,
+    pub(super) flags: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Strike {
-    hit: Damage,
-    impact: i16,
-    final_phase: i16,
-    codes: u32,
-    gauge: [u16; 2],
+pub(super) struct Strike {
+    pub(super) hit: Damage,
+    pub(super) impact: i16,
+    pub(super) final_phase: i16,
+    pub(super) codes: u32,
+    pub(super) gauge: [u16; 2],
 }
 
 impl Strike {
@@ -160,7 +160,12 @@ pub(super) fn movement(
 }
 
 impl Actors {
-    fn begin(&mut self, ram: &mut Memory<'_>, actor: u32, mut strike: Strike) -> Result<()> {
+    pub(super) fn begin(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        mut strike: Strike,
+    ) -> Result<()> {
         strike.scale(
             ram.read(actor + 915)?,
             ram.read::<i16>(actor + 1370)? > 0,

@@ -407,7 +407,13 @@ static void flashEnemies(WorldItem *item, unsigned index) {
     }
 }
 
-static void flight(Service service, WorldItem *item) {
+enum FlightEffect : unsigned {
+#define FLIGHT(name, flag) name = flag,
+#include "flight.def"
+#undef FLIGHT
+};
+
+static unsigned flight(Service service, WorldItem *item, const Vec4 *step = nullptr) {
     auto *work = (CollisionWork *)spriteBuffer;
     unsigned frame[] = {(unsigned)itemManager, (unsigned)playerActors, gameFlags & SplitScreen,
         gameFlags & Timing50Hz, (unsigned)&work->best[0].index, __builtin_bit_cast(unsigned, heightMapSpacing),
@@ -417,36 +423,60 @@ static void flight(Service service, WorldItem *item) {
         (unsigned)updateSmokeBomb, (unsigned)updateGrenadeTimer, (unsigned)updateDroppedItem,
         (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats, (unsigned)throwGrenade,
         (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
-        (unsigned)landFlashBomb, (unsigned)landPotion};
-    auto effects = request(service, (unsigned)item, (unsigned)frame);
-    if (effects & 8192) {
+        (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)drawWorldItem,
+        (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
+        (unsigned)landMagazine, (unsigned)bounceMagazine};
+    auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
+    if (effects & FlightEffect::SHOT_FLASH) {
+        playItemFlash(item, &item->lighting.position);
+        if (effects & FlightEffect::SHOT_NOISE) recordNoise(&item->lighting.position, 1000000.0f);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
+    if (effects & FlightEffect::FLASH) {
         flashEnemies(item, (unsigned)&work->best[0].index);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
     }
-    if (effects & 32768) unregisterActor(item);
-    if (effects & 64) {
+    if (effects & FlightEffect::UNREGISTER) unregisterActor(item);
+    if (effects & FlightEffect::BEFORE_PLACEMENT) {
         playActorSound(23, item);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
     }
-    if (effects & 128) playActorSound(23, item);
-    if (effects & 1024) createFuse(&item->lighting, &item->position);
-    if (effects & 2048) playItemSound(item, 7, 2, 18);
-    if (effects & 4096) {
+    if (effects & FlightEffect::AFTER_PLACEMENT) playActorSound(23, item);
+    if (effects & FlightEffect::LIGHT_BOX) createFuse(&item->lighting, &item->position);
+    if (effects & FlightEffect::FUSE_SOUND) playItemSound(item, 7, 2, 18);
+    if (effects & FlightEffect::FIRE_BURST) {
         createFireBurst(&item->position);
         blast(item, &item->position);
     }
-    if (effects & 1) registerActor(item);
-    if (effects & (256 | 512)) {
-        startItemExplosion(item, effects & 512 ? &item->position : &item->lighting.position);
+    if (effects & FlightEffect::REGISTER) registerActor(item);
+    if (effects & (FlightEffect::EXPLOSION | FlightEffect::PINWHEEL_BLAST)) {
+        startItemExplosion(item, effects & FlightEffect::PINWHEEL_BLAST ? &item->position : &item->lighting.position);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
     }
-    if (effects & 2) registerNoticeableItem(item);
-    if (effects & 4) createFuse(&item->lighting, &item->lighting.position);
-    if (effects & 8) drawItemModel(item);
-    if (effects & 16) projectItemShadow(item);
-    if (effects & 16384) reuseItemShadow(item);
-    if (effects & 32) staggerItemContact(item, 2, 0);
+    if (effects & FlightEffect::NOTICE) registerNoticeableItem(item);
+    if (effects & FlightEffect::LIGHT) createFuse(&item->lighting, &item->lighting.position);
+    if (effects & FlightEffect::DRAW) drawItemModel(item);
+    if (effects & FlightEffect::DRAW_SPIN) drawSpinningItem(item);
+    if (effects & FlightEffect::DRAW_NEEDLE) drawNeedle(item);
+    if (effects & FlightEffect::PROJECT) projectItemShadow(item);
+    if (effects & FlightEffect::REUSE) reuseItemShadow(item);
+    if (effects & FlightEffect::STAGGER) staggerItemContact(item, 2, 0);
+    return effects;
 }
+void flashProjectile(WorldItem *item) { flight(HostFlashProjectile, item); }
+int checkMagazineContact(WorldItem *item) {
+    return (flight(HostMagazineContact, item) & FlightEffect::MAGAZINE_CONTACT) != 0;
+}
+void moveShuriken(WorldItem *item, const Vec4 *step) { flight(HostMoveShuriken, item, step); }
+void moveNeedle(WorldItem *item, const Vec4 *step) { flight(HostMoveNeedle, item, step); }
+void moveMagazine(WorldItem *item, const Vec4 *step) { flight(HostMoveMagazine, item, step); }
+void hitDart(void *data) { flight(HostHitDart, (WorldItem *)data); }
+void deflectShuriken(void *data) { flight(HostDeflectShuriken, (WorldItem *)data); }
+void deflectNeedle(void *data) { flight(HostDeflectNeedle, (WorldItem *)data); }
+void bounceMagazine(void *data) { flight(HostBounceMagazine, (WorldItem *)data); }
+void landShuriken(void *data) { flight(HostLandShuriken, (WorldItem *)data); }
+void landNeedle(void *data) { flight(HostLandNeedle, (WorldItem *)data); }
+void landMagazine(void *data) { flight(HostLandMagazine, (WorldItem *)data); }
 void throwWorldItem(void *data) { flight(HostThrowItem, (WorldItem *)data); }
 void bounceWorldItem(void *data) { flight(HostBounceItem, (WorldItem *)data); }
 void bounceGrenade(void *data) { flight(HostBounceGrenade, (WorldItem *)data); }

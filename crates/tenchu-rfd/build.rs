@@ -26,6 +26,19 @@ fn main() {
     }
     fs::write(out.join("services.rs"), services).unwrap();
 
+    let mut flight = String::new();
+    for line in include_str!("engine/flight.def").lines() {
+        let (name, value) = line
+            .strip_prefix("FLIGHT(")
+            .unwrap()
+            .strip_suffix(')')
+            .unwrap()
+            .split_once(", ")
+            .unwrap();
+        flight.push_str(&format!("const {name}: u32 = {value};\n"));
+    }
+    fs::write(out.join("flight.rs"), flight).unwrap();
+
     let mut tags = String::new();
     for line in include_str!("engine/effects.def").lines() {
         let mut fields = line.split_whitespace();

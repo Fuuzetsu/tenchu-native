@@ -7,6 +7,7 @@ pub(crate) mod device;
 mod dropped;
 pub(crate) mod place;
 mod potion;
+mod projectile;
 
 use super::{
     aim, fuse, lifetime, manager,
@@ -30,22 +31,7 @@ use tenchu_assets::Result;
 
 const IN_FLIGHT: u32 = 0x100;
 const REBOUND: u32 = 696;
-const REGISTER: u32 = 1;
-const NOTICE: u32 = 2;
-const LIGHT: u32 = 4;
-const DRAW: u32 = 8;
-const PROJECT: u32 = 16;
-const STAGGER: u32 = 32;
-const FLASH: u32 = 8192;
-const REUSE: u32 = 16384;
-const UNREGISTER: u32 = 32768;
-const EXPLOSION: u32 = 256;
-const PINWHEEL_BLAST: u32 = 512;
-const LIGHT_BOX: u32 = 1024;
-const FUSE_SOUND: u32 = 2048;
-const FIRE_BURST: u32 = 4096;
-const BEFORE_PLACEMENT: u32 = 64;
-const AFTER_PLACEMENT: u32 = 128;
+include!(concat!(env!("OUT_DIR"), "/flight.rs"));
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -80,6 +66,8 @@ struct Frame {
     land_smoke: u32,
     land_flash: u32,
     land_potion: u32,
+    draw_item: u32,
+    shots: [[u32; 2]; 3],
 }
 
 struct Flight<'a, 'm> {
@@ -100,7 +88,7 @@ pub(crate) fn update(
     rng: &mut Random,
     (stage, terrain): (&mut Stage, &Terrain),
     op: u32,
-    [item, context, played, _]: [u32; 4],
+    [item, context, played, step]: [u32; 4],
 ) -> Result<u32> {
     let frame: Frame = ram.read(context)?;
     let mut flight = Flight {
@@ -118,7 +106,11 @@ pub(crate) fn update(
         item,
         effects: 0,
     };
-    flight.update(op, played != 0)?;
+    if (op::FlashProjectile..=op::LandMagazine).contains(&op) {
+        flight.impact(op, step, played != 0)?;
+    } else {
+        flight.update(op, played != 0)?;
+    }
     Ok(flight.effects)
 }
 
@@ -214,12 +206,15 @@ impl Flight<'_, '_> {
     }
 
     fn sweep(&mut self) -> Result<u32> {
-        let step = Vec3::from_array(self.read(STEP)?);
+        self.move_by(Vec3::from_array(self.read(STEP)?), 10.)
+    }
+
+    fn move_by(&mut self, step: Vec3, offset: f32) -> Result<u32> {
         let hit = self.motion.advance(
             self.ram,
             self.item,
             step,
-            10.,
+            offset,
             self.item + HEAD,
             self.item + SURFACE_NORMAL,
         )?;

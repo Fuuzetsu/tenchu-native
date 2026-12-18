@@ -1064,7 +1064,7 @@ impl<S: ReadAt> Host<S> {
             op::FlashCandidate => return crate::enemy::notice::flash_candidate(ram, args),
             op::FlashVisible => return self.flash_visible(ram, args),
             op::FlashAlert => crate::enemy::notice::flash_alert(ram, a)?,
-            op::ThrowItem..=op::LandPotion => {
+            op::ThrowItem..=op::LandMagazine => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,

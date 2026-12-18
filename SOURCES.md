@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness projectile impacts and landings (2026-12-19)
+
+Ported f01592ee `src/stage/item_projectile_hit.cpp`. A floor contact
+copies the body before raising the model. Needles orient after the sweep.
+Blade bounce height is 12 at both rates. Magazines use the notice list
+when they land. The impact flash precedes the update that changes the
+item phase. Flight effects share names in `engine/flight.def`.
+
 ## Return from Darkness seeded missions and patrols (2026-12-19)
 
 The F1/F7 editor and seed domains extend the existing native randomizer.

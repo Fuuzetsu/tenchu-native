@@ -598,6 +598,7 @@ excluded = {
     "stage/item_devices.cpp",
     "stage/item_potion.cpp",
     "stage/item_bombs.cpp",
+    "stage/item_projectile_hit.cpp",
     "stage/item_placement.cpp",
     "stage/item_settle.cpp",
     "stage/item_shadow.cpp",

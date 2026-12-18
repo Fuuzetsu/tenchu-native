@@ -119,7 +119,7 @@ impl View {
                 v: v.clamp(0., height),
             }
         });
-        self.submit(vertices, color, Material::Capture);
+        self.submit(vertices, color, Material::Capture, [0., 0., 0., 1.]);
     }
 
     pub fn billboard(
@@ -130,11 +130,31 @@ impl View {
         material: Material,
     ) -> bool {
         self.place(p);
-        self.submit(vertices, color, material)
+        self.submit(vertices, color, material, [0., 0., 0., 1.])
     }
 
-    fn submit(&mut self, vertices: [Vertex; 4], color: u32, material: Material) -> bool {
-        let center = transform(&self.camera, transform(&self.world, [0., 0., 0., 1.]));
+    pub(crate) fn offset_billboard(
+        &mut self,
+        p: Vec3,
+        vertices: [Vertex; 4],
+        color: u32,
+        material: Material,
+    ) {
+        self.place(p);
+        let [a, b, c, d] = vertices;
+        let x = (a.x + b.x + c.x + d.x) * 0.25;
+        let y = (a.y + b.y + c.y + d.y) * 0.25;
+        self.submit(vertices, color, material, [x, y, 0., 1.]);
+    }
+
+    fn submit(
+        &mut self,
+        vertices: [Vertex; 4],
+        color: u32,
+        material: Material,
+        local: [f32; 4],
+    ) -> bool {
+        let center = transform(&self.camera, transform(&self.world, local));
         if self.reject(center) {
             return false;
         }

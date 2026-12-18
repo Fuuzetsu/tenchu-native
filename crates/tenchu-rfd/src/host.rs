@@ -176,9 +176,13 @@ impl<S: ReadAt> Host<S> {
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
             op::StartCascade => {
-                return self
-                    .cascades
-                    .start(ram, &mut self.pool, &mut self.tasks, args);
+                return self.cascades.start(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    args,
+                );
             }
             op::Cascade => {
                 return self.cascades.run(

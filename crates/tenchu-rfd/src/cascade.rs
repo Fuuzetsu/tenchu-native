@@ -1,12 +1,14 @@
-//! Stage 4 and 6 cascades and their pools, plus the related prologue rings.
+//! Stage 4 and 6 cascades and the prologue waterfall.
 mod bridge;
 mod particles;
+mod prologue;
 mod rings;
 mod sheet;
 
 use crate::{effects::View, random::Random};
 use glam::Vec3;
 use particles::Particle;
+use prologue::{Basin, POOL, Pillar, Spray, Stream};
 use rings::{Kind, Rings};
 use sheet::Sheet;
 use std::collections::HashMap;
@@ -61,15 +63,42 @@ enum Effect {
     Drops(Source, Box<[Particle; 15]>),
     Sheet(Sheet),
     Rings(Rings),
+    Basin(Basin),
+    Stream(Stream),
+    Crest(Spray),
+    Pillar(Pillar),
 }
 
 impl Water {
+    fn cinematic(&self) -> bool {
+        match &self.effect {
+            Effect::Basin(_) | Effect::Stream(_) | Effect::Crest(_) | Effect::Pillar(_) => true,
+            Effect::Rings(r) => matches!(r.kind, Kind::Fall | Kind::FallRipple | Kind::Pillar),
+            _ => false,
+        }
+    }
+
+    fn finished(&mut self, end_stage: bool) -> bool {
+        match &mut self.effect {
+            Effect::Basin(b) if end_stage && !b.ending => {
+                b.ending = true;
+                false
+            }
+            Effect::Pillar(p) => end_stage || p.life == 0,
+            Effect::Rings(r) => end_stage || r.life == 0,
+            _ => end_stage,
+        }
+    }
+
     fn in_range(&self, eye: Vec3) -> bool {
         let distance = match &self.effect {
             Effect::Mist(_) | Effect::Spray(_) => 2500.,
             Effect::Sheet(_) | Effect::Drops(..) => 5500.,
             Effect::Rings(r) if r.kind == Kind::Pillar => return true,
             Effect::Rings(_) => 3000.,
+            Effect::Basin(_) | Effect::Stream(_) | Effect::Crest(_) | Effect::Pillar(_) => {
+                return true;
+            }
         };
         let delta = self.origin - eye;
         (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt() < distance
@@ -77,6 +106,20 @@ impl Water {
 
     fn render(&mut self, view: &mut View, cut: i32, advance: bool, rng: &mut Random) {
         match &mut self.effect {
+            Effect::Basin(b) => b.run(view, cut, advance, rng),
+            Effect::Crest(s) => s.run(view, cut, advance, rng),
+            Effect::Stream(s) => {
+                if advance {
+                    s.tick(rng);
+                }
+                s.draw(view, cut);
+            }
+            Effect::Pillar(p) => {
+                if advance {
+                    p.tick(self.origin, rng);
+                }
+                p.draw(view);
+            }
             Effect::Mist(p) => particles::pool(p.as_mut(), self.origin, true, advance, rng, view),
             Effect::Spray(p) => particles::pool(p.as_mut(), self.origin, false, advance, rng, view),
             Effect::Drops(source, p) => {

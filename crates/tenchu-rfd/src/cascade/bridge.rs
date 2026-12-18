@@ -24,19 +24,26 @@ impl Cascades {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
+        rng: &mut Random,
         [kind, callbacks, pos, ayame]: [u32; 4],
     ) -> Result<u32> {
         let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
         let mut schedule = |ram: &mut Memory<'_>, origin: Vec3, mut effect: Effect| {
-            let size = match &effect {
-                Effect::Mist(_) => 484,
-                Effect::Spray(_) => 700,
-                Effect::Drops(..) => 676,
-                Effect::Sheet(_) => 88,
-                Effect::Rings(r) if matches!(r.kind, Kind::PoolRipple | Kind::FallRipple) => 324,
-                Effect::Rings(_) => 320,
+            let (size, label, priority) = match &effect {
+                Effect::Mist(_) => (484, *b"fall", 23000),
+                Effect::Spray(_) => (700, *b"fall", 23000),
+                Effect::Drops(..) => (676, *b"fall", 23000),
+                Effect::Sheet(_) => (88, *b"fall", 23000),
+                Effect::Rings(r) if matches!(r.kind, Kind::PoolRipple | Kind::FallRipple) => {
+                    (324, *b"fall", 23000)
+                }
+                Effect::Rings(r) if r.kind == Kind::Pillar => (320, *b"Hmn2", 23050),
+                Effect::Rings(_) => (320, *b"fall", 23000),
+                Effect::Basin(_) => (1_683_500, *b"Fal2", 23010),
+                Effect::Stream(_) => (417_900, *b"Fpl2", 23000),
+                Effect::Crest(_) => (4332, *b"Fsb2", 23010),
+                Effect::Pillar(_) => (3316, *b"Pill", 23100),
             };
-            let pillar = matches!(&effect, Effect::Rings(r) if r.kind == Kind::Pillar);
             let id = tasks.schedule(
                 ram,
                 pool,
@@ -45,12 +52,18 @@ impl Cascades {
                     alternate,
                     size,
                     group: 17,
-                    label: if pillar { *b"Hmn2" } else { *b"fall" },
-                    priority: if pillar { 23050 } else { 23000 },
+                    label,
+                    priority,
                 },
             )?;
             if let Effect::Sheet(sheet) = &mut effect {
                 sheet.buffer = pool.buffer(ram, sheet.reserve())?;
+            }
+            if let Effect::Stream(s) = &mut effect {
+                s.buffers = [
+                    pool.buffer(ram, s.rows() * 16)?,
+                    pool.buffer(ram, s.rows() * 4)?,
+                ];
             }
             self.tasks.insert(id, Water { origin, effect });
             Ok::<_, String>(id)
@@ -71,17 +84,29 @@ impl Cascades {
             }
             return Ok(0);
         }
-        let mut origin = Vec3::from_array(ram.read(pos)?);
-        let kind = match kind {
-            0 => Kind::Fall,
-            1 => Kind::FallRipple,
-            2 => {
-                origin.y -= 10.;
-                Kind::Pillar
+        match kind {
+            0 => {
+                let id = schedule(ram, POOL, Effect::Basin(Default::default()))?;
+                schedule(ram, prologue::SOURCE, Effect::Stream(Stream::new(rng)))?;
+                for _ in 0..4 {
+                    let drift =
+                        Vec3::new((rng.unit() - 0.5) * 100., -10., (rng.unit() - 0.5) * 100.)
+                            + POOL;
+                    schedule(ram, drift, Effect::Rings(Rings::new(Kind::Fall)))?;
+                    schedule(ram, drift, Effect::Rings(Rings::new(Kind::FallRipple)))?;
+                }
+                Ok(id)
             }
-            _ => return Err("Unknown RFD waterfall".into()),
-        };
-        schedule(ram, origin, Effect::Rings(Rings::new(kind)))
+            1 => schedule(ram, prologue::SOURCE, Effect::Crest(Default::default())),
+            2 => {
+                let mut origin = Vec3::from_array(ram.read(pos)?);
+                let id = schedule(ram, origin, Effect::Pillar(Default::default()))?;
+                origin.y -= 10.;
+                schedule(ram, origin, Effect::Rings(Rings::new(Kind::Pillar)))?;
+                Ok(id)
+            }
+            _ => Err("Unknown RFD waterfall".into()),
+        }
     }
 
     pub(crate) fn run(
@@ -97,9 +122,17 @@ impl Cascades {
             return Ok(1);
         };
         let advance = flags & 1 != 0;
-        if advance && (flags & 2 != 0 || matches!(&water.effect, Effect::Rings(r) if r.life == 0)) {
-            if let Effect::Sheet(s) = &water.effect {
-                pool.release(s.buffer);
+        if advance && water.finished(flags & 2 != 0) {
+            match &water.effect {
+                Effect::Sheet(s) => {
+                    pool.release(s.buffer);
+                }
+                Effect::Stream(s) => {
+                    for buffer in s.buffers {
+                        pool.release(buffer);
+                    }
+                }
+                _ => (),
             }
             self.tasks.remove(&id);
             return Ok(1);
@@ -108,10 +141,7 @@ impl Cascades {
         if !water.in_range(Vec3::from_slice(&scene.eye)) {
             return Ok(0);
         }
-        let cinematic = matches!(&water.effect, Effect::Rings(r) if matches!(
-            r.kind, Kind::Fall | Kind::FallRipple | Kind::Pillar
-        ));
-        if !cinematic {
+        if !water.cinematic() {
             let active = if scene.activity.stage == 4 {
                 let mask = if water.origin.x > 6000. { 0x1000 } else { 2 };
                 scene.activity.mask & mask != 0

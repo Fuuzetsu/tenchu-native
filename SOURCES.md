@@ -1,5 +1,23 @@
 # Source provenance
 
+## Return from Darkness prologue waterfall (2026-12-18)
+
+`tenchu-rfd/src/cascade/prologue` follows f01592ee
+`src/stage/waterfall.cpp`, `waterfall_particles.cpp`, `waterfall_draw.cpp`,
+`waterfall_spray.cpp`, `fall_stream.cpp`, `fall_stream_draw.cpp`,
+`water_pillar.cpp`, `water_pillar_draw.cpp` and the billboard and quad
+macros. The two stream layers share one path, changing the winding
+between adjacent faces. All the mist, spray and foam pools advance even
+when only half their particles are eligible for drawing. The foam uses
+its top V to compute the right U. The impact jet and its spray stop
+recycling on different ticks. Only the basin survives the first end signal.
+
+An isolated 2,048-tick comparison with the recovered updates included
+all 1,264 particles, the stream path, waves and random state. The first
+80 ticks provide the regression seed in `prologue.rs`. The stage 26
+transition matched the previous portable build for 4,376 ticks of
+state, audio, random state and effects, including the unskipped scene.
+
 ## Return from Darkness cascades and pools (2026-12-18)
 
 `tenchu-rfd/src/cascade` follows f01592ee `src/stage/cascade.cpp`,

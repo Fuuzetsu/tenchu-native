@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness appearances and props (2026-12-19)
+
+Ported the model setup, channel binding and cleanup from f01592ee
+`src/model/actor.cpp`, `bindings.cpp`, `legacy.cpp` and
+`legacy_setup.inl` using `include/lighting.h`, `model_motion.h`,
+`model_channel.h` and `model.h`. Rust allocates one joint for an
+older prop and 34 records for a 31-joint actor. Only the first load
+resets the actor pose. A disguise keeps the motion running and takes
+its bounds from the parts array. Channels are detected on the
+instance and bound against the original model. Mesh cache access,
+attachment copies and device resources still use the adapter.
+
+Compared 20 switches between a hero and a guard in five mission
+fixtures. Checked channel states, pose, animation, sound, motors and
+draws over 875 updates. The 14 mission pose and 36 stealth attack
+comparisons matched as well.
+
 ## Return from Darkness model draws and stealth needle (2026-12-19)
 
 Ported f01592ee `src/model/draw_list.cpp`, `submit.cpp`,

@@ -16,7 +16,7 @@ const DISABLE: u32 = 2;
 const FINISHED: u32 = 4;
 const NO_TRANSLATION: u32 = 16;
 const FIXED: u32 = 32;
-const OLD: u32 = 0x6d444c4f;
+pub(super) const OLD: u32 = 0x6d444c4f;
 pub(super) const NEW: u32 = 0x6d57454e;
 const SLOW: [f32; 8] = [1., 0.4, 0.3, 0.2, 0.1, 0.03125, 0.015625, 0.0078125];
 

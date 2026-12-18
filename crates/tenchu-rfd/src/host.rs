@@ -278,14 +278,11 @@ impl<S: ReadAt> Host<S> {
             op::ClothStep..=op::ClothAttachments => {
                 return crate::model::cloth::request(ram, &mut self.rng, op, args);
             }
-            op::HasChannel | op::MaterialOption => {
-                return crate::model::material::request(ram, op, args);
+            op::InitProp..=op::DropAppearance => {
+                return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }
-            op::CreateChannel
-            | op::PlayChannel
-            | op::BlendChannel
-            | op::UpdateChannel
-            | op::ApplyChannel => {
+            op::MaterialOption => return crate::model::material::set_option(ram, args),
+            op::PlayChannel | op::BlendChannel | op::UpdateChannel | op::ApplyChannel => {
                 return crate::model::channels::request(ram, &self.files.expressions, op, args);
             }
             op::ModelSlots

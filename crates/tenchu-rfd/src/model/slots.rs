@@ -13,7 +13,7 @@ pub(super) fn animation(ram: &Memory<'_>, slots: u32, id: u32) -> Result<u32> {
     ram.read(slots.wrapping_add(id.wrapping_mul(SIZE)).wrapping_add(8))
 }
 
-fn ready(ram: &Memory<'_>, slots: u32, id: u32) -> Result<bool> {
+pub(super) fn ready(ram: &Memory<'_>, slots: u32, id: u32) -> Result<bool> {
     Ok(id < COUNT && ram.read::<u32>(slots + id * SIZE + 12)? & (READY | UNAVAILABLE) == READY)
 }
 

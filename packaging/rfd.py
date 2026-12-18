@@ -515,6 +515,8 @@ excluded = {
     "stage/snow_tracks.cpp",
     "stage/player_snow.cpp",
     "stage/pool_steam.cpp",
+    "model/actor.cpp",
+    "model/legacy.cpp",
     "model/submit.cpp",
     "model/draw_list.cpp",
     "model/pose.cpp",

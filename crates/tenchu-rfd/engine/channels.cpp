@@ -1,5 +1,4 @@
 #include "host.h"
-#include "block_pool.h"
 #include "model.h"
 #include "model_channel.h"
 #include "screen.h"
@@ -7,20 +6,7 @@
 void Model::setMaterialOption(const char *name, unsigned char value) {
     request(HostMaterialOption, (unsigned)this, (unsigned)name, value);
 }
-int Model::hasChannel(const char *name, int variant, int key) {
-    return request(HostHasChannel, (unsigned)this, (unsigned)name, variant, key);
-}
 
-ModelChannel *createModelChannel(int id, int index, ModelLighting *) {
-    ModelChannel *channel;
-    resourcePool.allocate((void **)&channel, sizeof(*channel));
-    request(HostCreateChannel, (unsigned)channel, id, index, (unsigned)modelResources);
-    return channel;
-}
-int releaseModelChannel(ModelChannel *channel) {
-    resourcePool.release((void **)&channel);
-    return 1;
-}
 int blendModelChannel(ModelLighting *model, int channel, int key, float duration) {
     return request(HostBlendChannel, (unsigned)model, channel, key, __builtin_bit_cast(unsigned, duration));
 }

@@ -1,6 +1,5 @@
 //! S4 split-key groups share the first material's identity and bit mask.
 use super::*;
-use crate::host::op;
 
 pub(super) const GROUP_SIZE: u32 = 2792;
 pub(super) const MATERIALS: u32 = 512;
@@ -93,15 +92,8 @@ pub(super) fn blend(
     Ok(())
 }
 
-pub(crate) fn request(
-    ram: &mut Memory<'_>,
-    service: u32,
-    [mesh, address, a, b]: [u32; 4],
-) -> Result<u32> {
+pub(crate) fn set_option(ram: &mut Memory<'_>, [mesh, address, value, _]: [u32; 4]) -> Result<u32> {
     let name = ram.read::<[u8; 16]>(address)?;
-    if service == op::HasChannel {
-        return Ok(u32::from(has(ram, mesh, label(&name), a as i32, b as i32)?));
-    }
     for (_, group) in groups(ram, mesh)? {
         let count = ram.read::<i32>(group + 8)?;
         if count > 30 {
@@ -110,7 +102,7 @@ pub(crate) fn request(
         for j in 0..count {
             let at = group + MATERIALS + j as u32 * size_of::<Material>() as u32;
             if ram.read::<Material>(at)?.matches(label(&name)) {
-                ram.write(at + 13, &[a as u8])?;
+                ram.write(at + 13, &[value as u8])?;
             }
         }
     }

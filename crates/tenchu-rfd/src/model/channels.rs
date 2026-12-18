@@ -1,7 +1,7 @@
 //! Facial animation runs on the model's draw task. An ended sequence
 //! keeps its last blend moving until the weight saturates.
 use super::*;
-use crate::host::op;
+use crate::{host::op, pool::Pool};
 use tenchu_assets::darkness::expressions::{Action, Expressions};
 
 const PLAYING: u16 = 1;
@@ -31,15 +31,52 @@ struct Channel {
     delay: i32,
 }
 
+const NAMES: [&[u8]; 4] = [b"Eyes", b"Mouth", b"RHand", b"LHand"];
+
+pub(super) fn detect(ram: &Memory<'_>, instance: u32) -> Result<u32> {
+    let mut flags = 0;
+    for (index, name) in NAMES.into_iter().enumerate() {
+        if material::has(ram, instance, name, -1, -1)? {
+            flags |= 1 << index;
+        }
+    }
+    Ok(flags)
+}
+
+pub(super) fn bind(
+    ram: &mut Memory<'_>,
+    pool: &mut Pool,
+    id: u32,
+    mesh: u32,
+    flags: u32,
+) -> Result<[u32; 4]> {
+    let mut channels = [0; 4];
+    for (index, name) in NAMES.into_iter().enumerate() {
+        if flags & (1 << index) == 0 {
+            continue;
+        }
+        let mut channel = Channel {
+            model_id: id as i16,
+            index: index as i16,
+            ..Channel::zeroed()
+        };
+        if material::has(ram, mesh, name, 0, 0)? {
+            channel.data = mesh;
+            channel.resource = mesh;
+        }
+        let address = pool.buffer(ram, size_of::<Channel>() as u32)?;
+        ram.write(address, bytes_of(&channel))?;
+        channels[index] = address;
+    }
+    Ok(channels)
+}
+
 impl Channel {
     fn name(&self) -> Result<&'static [u8]> {
-        match self.index {
-            0 => Ok(b"Eyes"),
-            1 => Ok(b"Mouth"),
-            2 => Ok(b"RHand"),
-            3 => Ok(b"LHand"),
-            _ => Err("Invalid RFD model channel".into()),
-        }
+        NAMES
+            .get(self.index as usize)
+            .copied()
+            .ok_or_else(|| "Invalid RFD model channel".into())
     }
 
     fn blend(&mut self, from: i16, to: i16, duration: f32) {
@@ -150,21 +187,6 @@ pub(crate) fn request(
     let mut channel = ram.read::<Channel>(address)?;
     let mut result = 0;
     match service {
-        op::CreateChannel => {
-            channel = Channel {
-                model_id: b as i16,
-                index: c as i16,
-                sequence: channel.sequence,
-                time_left: channel.time_left,
-                delay: channel.delay,
-                ..Channel::zeroed()
-            };
-            let mesh = ram.read::<u32>(d + slots::SIZE * b)?;
-            if material::has(ram, mesh, channel.name()?, 0, 0)? {
-                channel.data = mesh;
-                channel.resource = mesh;
-            }
-        }
         op::ApplyChannel => {
             channel.value = 0;
             if d & 0x8000 != 0 || ram.read::<u8>((b + 380).wrapping_add(c))? & 3 <= 1 {

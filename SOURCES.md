@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness Rust input (2026-12-18)
+
+The Rust controller readers in `crates/tenchu-rfd/src/input.rs` and
+`input/codes.rs` follow `src/system/{controller,input,input_codes,poll_input,shared_input}.cpp`,
+`pack_controller.inl` and `src/math/angles.cpp` from the supplied
+`tenchu-3-decomp` at f01592ee. Preserve the three setup polls, the two
+independent repeat delays, the square stick thresholds and the 16-bit
+wrap after combining controllers. The Xbox reads both motors from the
+large motor byte. Code recognition on the title uses the previous shared
+sample. The temporary adapter copies the results to the remaining tasks
+and reads back the pause menu's stick-history reset and injected Start.
+The build omits the four replaced input translation units.
+
 ## Return from Darkness inspection camera (2026-12-18)
 
 The device's view and projection matrices follow `system/frame_update.cpp`

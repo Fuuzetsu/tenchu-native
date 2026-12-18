@@ -112,6 +112,11 @@ excluded = {
     "system/disc_error.cpp",
     "system/font_startup.cpp",
     "system/main.cpp",
+    # Ported to tenchu-rfd/src/input, including the shared title pad.
+    "system/input.cpp",
+    "system/poll_input.cpp",
+    "system/shared_input.cpp",
+    "system/input_codes.cpp",
 }
 
 flags = [

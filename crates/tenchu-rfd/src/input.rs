@@ -1,0 +1,263 @@
+//! The Xbox build still quantizes both sticks through the original eight-bit
+//! pad packet. Players and the all-ports title pad have independent histories.
+use crate::Pad;
+use bytemuck::{Pod, Zeroable};
+use std::f32::consts::TAU;
+
+mod bridge;
+mod codes;
+
+#[derive(Default)]
+pub(crate) struct Input {
+    pub pads: [Option<Pad>; 4],
+    players: [Reader; 2],
+    shared: Reader,
+    codes: codes::Codes,
+}
+
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[repr(C)]
+struct Frame {
+    held: u32,
+    pressed: u32,
+    released: u32,
+    recent: u32,
+    repeat: u32,
+    directions: u32,
+    direction_pressed: u32,
+    direction_recent: u32,
+    menu: u32,
+    axes: [u8; 4],
+    heading: f32,
+    speed: i16,
+    right_moved: i16,
+}
+
+#[derive(Default)]
+struct Reader {
+    frame: Frame,
+    startup: u8,
+    history: [u32; 6],
+    stick_history: [u32; 6],
+    cursor: usize,
+    repeat: u8,
+    timers: [u8; 16],
+    vibration: Vibration,
+}
+
+#[derive(Default)]
+struct Vibration {
+    start: Option<u8>,
+    remaining: i32,
+}
+
+impl Vibration {
+    // Both Xbox motors use the low byte of the large motor command.
+    fn update(&mut self) -> Option<u8> {
+        if let Some(power) = self.start.take() {
+            return Some(power);
+        }
+        if self.remaining > 0 {
+            self.remaining -= 1;
+            if self.remaining == 0 {
+                return Some(0);
+            }
+        }
+        None
+    }
+}
+
+fn combined(pads: &[Option<Pad>; 4]) -> Pad {
+    let mut result = Pad::default();
+    for pad in pads.iter().flatten() {
+        result.buttons |= pad.buttons;
+        for (sum, axis) in result
+            .left
+            .iter_mut()
+            .chain(&mut result.right)
+            .zip(pad.left.into_iter().chain(pad.right))
+        {
+            if axis.unsigned_abs() > 7864 {
+                *sum = sum.wrapping_add(axis);
+            }
+        }
+    }
+    result
+}
+
+fn axes(pad: Pad) -> [u8; 4] {
+    let x = |n: i16| ((i32::from(n) + 32768) * 255 / 65535) as u8;
+    let y = |n: i16| ((32767 - i32::from(n)) * 255 / 65535) as u8;
+    [
+        x(pad.right[0]),
+        y(pad.right[1]),
+        x(pad.left[0]),
+        y(pad.left[1]),
+    ]
+}
+
+impl Reader {
+    fn poll(&mut self, pad: Option<Pad>) -> (bool, Option<u8>) {
+        let Some(pad) = pad else {
+            if self.startup != 0 {
+                // Reset leaves the repeat counters and six-sample rings intact.
+                self.frame = Frame {
+                    axes: [4; 4],
+                    repeat: self.frame.repeat,
+                    ..Default::default()
+                };
+                self.startup = 0;
+                self.vibration = Vibration::default();
+            }
+            self.frame.axes[..2].fill(4);
+            return (false, None);
+        };
+        // Probe, configure and wait each take one poll with the Xbox stubs.
+        if self.startup < 3 {
+            self.startup += 1;
+            self.frame.axes[..2].fill(4);
+            return (false, None);
+        }
+        self.read(pad);
+        (true, self.vibration.update())
+    }
+
+    fn read(&mut self, pad: Pad) {
+        let f = &mut self.frame;
+        let held = u32::from(pad.buttons);
+        if f.held != held {
+            self.repeat = 0;
+        }
+        f.repeat = if self.repeat == 0 {
+            self.repeat = 15;
+            held
+        } else {
+            self.repeat -= 1;
+            0
+        };
+        f.pressed = !f.held & held;
+        f.released = f.held & !held;
+        f.held = held;
+        self.history[self.cursor] = f.pressed;
+        f.recent = self.history.iter().fold(0, |a, b| a | b);
+
+        let raw = axes(pad);
+        f.axes = raw.map(|n| ((u16::from(n) + 16) >> 5) as u8);
+        let x = f32::from(raw[2]) - 127.;
+        let y = f32::from(raw[3]) - 127.;
+        let magnitude = x.abs().max(y.abs());
+        f.heading = if magnitude > 40. { x.atan2(y) } else { TAU };
+        f.speed = i16::from(magnitude > 40.) + i16::from(magnitude > 75.);
+        f.right_moved = i16::from(f.axes[..2].iter().any(|a| !(2..=6).contains(a)));
+
+        let mut directions = pad.buttons & 0xfff0;
+        directions |= match f.axes[2] {
+            0..=1 => Pad::LEFT,
+            7.. => Pad::RIGHT,
+            _ => 0,
+        };
+        directions |= match f.axes[3] {
+            0..=1 => Pad::UP,
+            7.. => Pad::DOWN,
+            _ => 0,
+        };
+        f.direction_pressed = !f.directions & u32::from(directions);
+        f.directions = directions.into();
+        self.stick_history[self.cursor] = f.direction_pressed;
+        f.direction_recent = self.stick_history.iter().fold(0, |a, b| a | b);
+        self.cursor = (self.cursor + 1) % self.history.len();
+
+        // The menu repeats each key independently, including the case
+        // where the D-pad and stick issue the same direction in succession.
+        f.menu = 0;
+        for (i, timer) in self.timers.iter_mut().enumerate() {
+            let bit = 1 << i;
+            if (held | f.directions) & bit == 0 {
+                continue;
+            }
+            if (f.pressed | f.direction_pressed) & bit != 0 {
+                *timer = 25;
+                f.menu |= bit;
+            } else if *timer == 0 {
+                *timer = 5;
+                f.menu |= bit;
+            } else {
+                *timer -= 1;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packet_axes_dead_zone_and_shared_narrowing() {
+        let mut pad = Pad {
+            left: [i16::MAX, i16::MIN],
+            right: [i16::MIN, i16::MAX],
+            ..Pad::default()
+        };
+        assert_eq!(axes(pad), [0, 0, 255, 255]);
+        let mut reader = Reader::default();
+        for (offset, speed) in [(40, 0), (41, 1), (75, 1), (76, 2)] {
+            let value = (127 + offset) * 257;
+            pad.left = [(value - 32768) as i16, (32767 - value) as i16];
+            reader.read(pad);
+            assert_eq!(reader.frame.speed, speed);
+            if speed == 0 {
+                assert_eq!(reader.frame.heading, TAU);
+            } else {
+                assert_eq!(reader.frame.heading, std::f32::consts::FRAC_PI_4);
+            }
+        }
+        pad.left = [7864, 30000];
+        pad.right = [-7865, i16::MIN];
+        let shared = combined(&[Some(pad), None, None, Some(pad)]);
+        assert_eq!(shared.left, [0, -5536]);
+        assert_eq!(shared.right, [-15730, 0]);
+    }
+
+    #[test]
+    fn probe_repeat_disconnect_and_motor_duration() {
+        let mut reader = Reader::default();
+        let pad = Some(Pad {
+            buttons: Pad::A,
+            ..Default::default()
+        });
+        reader.vibration = Vibration {
+            start: Some(190),
+            remaining: 2,
+        };
+        for _ in 0..3 {
+            assert_eq!(reader.poll(pad), (false, None));
+            assert_eq!(reader.frame.held, 0);
+        }
+        let mut repeats = Vec::new();
+        let mut menu = Vec::new();
+        let mut motor = Vec::new();
+        for i in 0..36 {
+            if let (_, Some(power)) = reader.poll(pad) {
+                motor.push((i, power));
+            }
+            if reader.frame.repeat != 0 {
+                repeats.push(i);
+            }
+            if reader.frame.menu != 0 {
+                menu.push(i);
+            }
+            assert_eq!(reader.frame.recent != 0, i < 6);
+        }
+        assert_eq!(repeats, [0, 16, 32]);
+        assert_eq!(menu, [0, 26, 32]);
+        assert_eq!(motor, [(0, 190), (2, 0)]);
+        reader.poll(None);
+        assert_eq!(reader.frame.held, 0);
+        for _ in 0..3 {
+            assert!(!reader.poll(pad).0);
+        }
+        reader.poll(pad);
+        assert_eq!(reader.frame.pressed, u32::from(Pad::A));
+    }
+}

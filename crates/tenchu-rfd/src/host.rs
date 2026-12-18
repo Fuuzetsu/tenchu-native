@@ -81,6 +81,7 @@ impl Memory<'_> {
 }
 
 pub struct Host<S> {
+    pub input: crate::input::Input,
     pub files: Files<S>,
     pub graphics: Graphics,
     pub audio: Audio,
@@ -95,6 +96,7 @@ pub struct Host<S> {
 impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
+            input: Default::default(),
             files: Files::open(disc, save)?,
             graphics: Graphics::default(),
             audio: Audio::default(),
@@ -110,6 +112,7 @@ impl<S: ReadAt> Host<S> {
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, _] = args;
         match op {
+            op::PollPad..=op::InputCodes => return self.input.request(ram, op, args),
             op::Tweaks..=op::Intersection => return self.tools.request(ram, op, args),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::FileSize..=op::Digest => return self.files.request(ram, op, args),

@@ -10,6 +10,7 @@ pub use files::{valid_save, verify};
 pub mod gpu;
 mod graphics;
 mod host;
+mod input;
 mod movie;
 mod tools;
 pub use movie::Xmv;
@@ -237,6 +238,7 @@ impl<S: ReadAt> Game<S> {
                 *motor = [0; 2];
             }
         }
+        self.host.input.pads = pads;
         let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
         self.state = self
             .runtime

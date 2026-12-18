@@ -225,7 +225,40 @@ impl<S: ReadAt> Host<S> {
                     ram.write(a, bytemuck::bytes_of(&rotation::from_matrix(ram.read(b)?)))?;
                 }
             }
-            op::Pose => return crate::model::update(ram, &mut self.collision, &self.terrain, args),
+            op::ResetJoints => crate::model::motion::step::reset(ram, a)?,
+            op::JointPosition => {
+                if b != 0 {
+                    let point = crate::model::joint_point(ram, b, c)?;
+                    ram.write(a, bytemuck::bytes_of(&point))?;
+                }
+            }
+            op::AttachmentMatrix => {
+                let matrix = crate::model::motion::step::socket(
+                    ram,
+                    b,
+                    c,
+                    ram.read(d)?,
+                    self.files.impacts.basis,
+                )?;
+                ram.write(a, bytemuck::bytes_of(&matrix))?;
+            }
+            op::Pose
+            | op::AdvanceModel
+            | op::InitMotion
+            | op::ExternalMotion
+            | op::OffsetMotion
+            | op::BaseMotion
+            | op::BlendMotion
+            | op::BlendExternal => {
+                return crate::model::motion::step::request(
+                    ram,
+                    &mut self.collision,
+                    &self.terrain,
+                    self.files.impacts.basis,
+                    op,
+                    args,
+                );
+            }
             op::ModelFloor => {
                 let p = glam::Vec3::from_array(ram.read(a)?);
                 let (y, index) = self

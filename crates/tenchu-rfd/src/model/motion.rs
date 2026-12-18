@@ -4,6 +4,35 @@ use super::{
     rotation::{self, Quaternion},
     *,
 };
+mod bank;
+pub(crate) mod step;
+
+const HOLD: u32 = 1;
+const DISABLE: u32 = 2;
+const FINISHED: u32 = 4;
+const NO_TRANSLATION: u32 = 16;
+const FIXED: u32 = 32;
+const OLD: u32 = 0x6d444c4f;
+const NEW: u32 = 0x6d57454e;
+const SLOW: [f32; 8] = [1., 0.4, 0.3, 0.2, 0.1, 0.03125, 0.015625, 0.0078125];
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Scene {
+    pub(super) mode: u32,
+    pub(super) device: u32,
+    pub(super) scratch: u32,
+    pub(super) flags: u32,
+    pub(super) active: u32,
+    display: u32,
+    pub(super) map: u32,
+    pub(super) index: u32,
+    resources: u32,
+    files: u32,
+    bounds: u32,
+    frames: i32,
+}
+
 type Key = [i16; 4];
 type Position = [f32; 3];
 

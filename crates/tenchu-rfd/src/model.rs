@@ -5,6 +5,7 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
+use motion::Scene;
 use tenchu_assets::Result;
 
 pub(crate) mod detached;
@@ -29,28 +30,46 @@ struct Pose {
 }
 
 fn pose(ram: &Memory<'_>, model: u32, index: u32) -> Result<u32> {
-    Ok(ram.read::<u32>(model + 40)? + size_of::<Pose>() as u32 * index)
+    Ok(ram
+        .read::<u32>(model + 40)?
+        .wrapping_add((size_of::<Pose>() as u32).wrapping_mul(index)))
 }
 
 pub(crate) fn joint(ram: &Memory<'_>, model: u32, index: u32) -> Result<Vec3> {
-    let pose = pose(ram, model, if index > 33 { 0 } else { index })?;
-    Ok(Vec3::from_array(ram.read(pose + 192)?))
+    Ok(Vec3::from_slice(&joint_point(ram, model, index)?))
+}
+
+pub(crate) fn joint_point(ram: &Memory<'_>, model: u32, index: u32) -> Result<[f32; 4]> {
+    let pose = pose(ram, model, if index as i32 > 33 { 0 } else { index })?;
+    ram.read(pose + 192)
+}
+
+fn socket_world(
+    ram: &Memory<'_>,
+    model: u32,
+    mut joint: u32,
+    display: u32,
+) -> Result<Option<(u32, Matrix)>> {
+    if i32::from(ram.read::<u16>(model + 362)?) < joint as i32 {
+        if display & 0x10000 == 0 {
+            return Ok(None);
+        }
+        joint = 0;
+    }
+    let world: Matrix = ram.read(pose(ram, model, joint)? + 144)?;
+    Ok(Some((joint, world)))
 }
 
 pub(crate) fn attachment(
     ram: &Memory<'_>,
     model: u32,
-    mut joint: u32,
+    joint: u32,
     display: u32,
     basis: Matrix,
 ) -> Result<Matrix> {
-    if u32::from(ram.read::<u16>(model + 362)?) < joint {
-        if display & 0x10000 == 0 {
-            return Ok(math::IDENTITY);
-        }
-        joint = 0;
-    }
-    let world: Matrix = ram.read(pose(ram, model, joint)? + 144)?;
+    let Some((joint, world)) = socket_world(ram, model, joint, display)? else {
+        return Ok(math::IDENTITY);
+    };
     Ok(match joint {
         0 | 1 | 4..=7 | 21 | 26 => world,
         _ => math::multiply(basis, world),
@@ -79,9 +98,18 @@ fn prepare(
     ram: &mut Memory<'_>,
     stage: &mut crate::collision::Stage,
     terrain: &crate::terrain::Terrain,
-    [model, _, index, scene]: [u32; 4],
+    model: u32,
+    scene: &Scene,
 ) -> Result<(u32, u32)> {
-    let [mode, device, scratch, split, active] = ram.read::<[u32; 5]>(scene)?;
+    let Scene {
+        mode,
+        device,
+        scratch,
+        flags,
+        active,
+        index,
+        ..
+    } = *scene;
     let mesh = ram.read::<u32>(model + 384)?;
     let motion = ram.read::<u32>(model + 80)? & !BLEND_COMPLETE;
     ram.write(model + 80, bytes_of(&motion))?;
@@ -105,7 +133,7 @@ fn prepare(
         0
     };
     ram.write(model + 88, bytes_of(&(f32::from(length) - 1.)))?;
-    motion::play(ram, mesh, [device, scratch, split, active])?;
+    motion::play(ram, mesh, [device, scratch, flags & 0x04000000, active])?;
     Ok((mesh, motion))
 }
 
@@ -169,14 +197,15 @@ fn local_pose(ram: &mut Memory<'_>, model: u32, mesh: u32, map: u32) -> Result<(
     Ok(())
 }
 
-pub(crate) fn update(
+fn update(
     ram: &mut Memory<'_>,
     stage: &mut crate::collision::Stage,
     terrain: &crate::terrain::Terrain,
-    args: [u32; 4],
+    model: u32,
+    scene: &Scene,
 ) -> Result<u32> {
-    let [model, map, _, _] = args;
-    let (mesh, mut motion) = prepare(ram, stage, terrain, args)?;
+    let map = scene.map;
+    let (mesh, mut motion) = prepare(ram, stage, terrain, model, scene)?;
     if motion & NO_MOTION == 0 {
         let world = placement(ram.read(model + 112)?, ram.read(model + 128)?, true);
         ram.write(mesh + 16, bytes_of(&world))?;
@@ -185,7 +214,7 @@ pub(crate) fn update(
     let mut dust = 0;
     if ram.read::<u32>(model + 212)? & 0x800 != 0 {
         let scatter = ram.read::<u16>(model + 216)? == 54;
-        dust = detached::adjust(ram, stage, terrain, args, scatter)?;
+        dust = detached::adjust(ram, stage, terrain, [model, map, scene.index, 0], scatter)?;
         if !scatter {
             ram.write(mesh + 0x5e, &[1])?;
         }

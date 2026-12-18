@@ -1,5 +1,19 @@
 # Source provenance
 
+## Return from Darkness clip selection and frame advance (2026-12-18)
+
+Rust replaces f01592ee `src/model/{banks,motion,offset_motion,step}.cpp`.
+The lighting, bone and animation fields follow `include/{lighting,model,model_motion}.h`.
+Clip numbers count the two leading words of the bank. The request guard
+accepts the index at count plus two while mesh selection rejects it.
+Legacy, banked and external transitions retain the different address
+and offset conventions. Root blending keeps the original argument order.
+
+Attachment transforms follow `src/math/{matrix,rotation}.cpp`, including
+the reversed product order and the fourth translation component. Motion
+slowdown precedes pose evaluation. The end flag is published separately
+from the last pose, including the early return on a held frame.
+
 ## Return from Darkness skeletal animation and visibility (2026-12-18)
 
 Rust replaces f01592ee `src/model/{keys,evaluate,sample,playback,visibility}.cpp`

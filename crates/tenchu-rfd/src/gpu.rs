@@ -27,6 +27,7 @@ pub struct Renderer {
     batch: Batch,
     buffers: Option<Buffers>,
     display: Display,
+    drawn: Option<u32>,
 }
 
 impl Renderer {
@@ -65,6 +66,7 @@ impl Renderer {
             layout,
             shader,
             display,
+            drawn: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
@@ -75,6 +77,7 @@ impl Renderer {
     pub fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
         if self.size != size {
             self.size = size;
+            self.drawn = None;
             self.images.retain(|_, t| t.depth.is_none());
             self.images
                 .insert(0, Image::create(device, size, true, [1.; 2]));
@@ -254,8 +257,11 @@ impl Renderer {
         dest: &wgpu::TextureView,
         viewport: [f32; 4],
     ) -> Result<()> {
-        self.prepare(device, queue, game)?;
-        self.scene(encoder, &game.frame().commands)?;
+        if self.drawn != Some(game.state().total) {
+            self.prepare(device, queue, game)?;
+            self.scene(encoder, &game.frame().commands)?;
+            self.drawn = Some(game.state().total);
+        }
         let back = self
             .images
             .get_mut(&0)

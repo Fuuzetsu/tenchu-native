@@ -212,15 +212,24 @@ pub fn read_texture(
     texture: &wgpu::Texture,
     destination: &Path,
 ) -> Result<()> {
+    read_image(&renderer.device, &renderer.queue, texture, destination)
+}
+
+pub fn read_image(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+    destination: &Path,
+) -> Result<()> {
     let [width, height] = [texture.width(), texture.height()];
     let bgra = match texture.format() {
         wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => true,
         wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => false,
         format => return Err(format!("Screenshot format {format:?} is unsupported")),
     };
-    let readback = Readback::new(renderer, texture);
+    let readback = Readback::allocate(device, texture);
     let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-    readback.read(renderer, texture, |mapped, stride| {
+    readback.download(device, queue, texture, |mapped, stride| {
         for row in mapped.chunks_exact(stride) {
             pixels.extend_from_slice(&row[..width as usize * 4]);
         }
@@ -250,9 +259,13 @@ pub struct Readback {
 
 impl Readback {
     pub fn new(renderer: &Renderer, texture: &wgpu::Texture) -> Self {
+        Self::allocate(&renderer.device, texture)
+    }
+
+    fn allocate(device: &wgpu::Device, texture: &wgpu::Texture) -> Self {
         let stride = (texture.width() * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         Self {
-            buffer: renderer.device.create_buffer(&wgpu::BufferDescriptor {
+            buffer: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Capture readback"),
                 size: u64::from(stride) * u64::from(texture.height()),
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
@@ -268,7 +281,17 @@ impl Readback {
         texture: &wgpu::Texture,
         consume: impl FnOnce(&[u8], usize) -> Result<()>,
     ) -> Result<()> {
-        let mut encoder = renderer.device.create_command_encoder(&Default::default());
+        self.download(&renderer.device, &renderer.queue, texture, consume)
+    }
+
+    fn download(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        consume: impl FnOnce(&[u8], usize) -> Result<()>,
+    ) -> Result<()> {
+        let mut encoder = device.create_command_encoder(&Default::default());
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
@@ -281,14 +304,14 @@ impl Readback {
             },
             texture.size(),
         );
-        renderer.queue.submit([encoder.finish()]);
+        queue.submit([encoder.finish()]);
         let (send, receive) = std::sync::mpsc::channel();
         self.buffer
             .slice(..)
             .map_async(wgpu::MapMode::Read, move |result| {
                 let _ = send.send(result);
             });
-        renderer.device.poll(wgpu::Maintain::Wait);
+        device.poll(wgpu::Maintain::Wait);
         receive
             .recv()
             .map_err(|e| e.to_string())?

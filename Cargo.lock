@@ -3379,6 +3379,7 @@ dependencies = [
  "tenchu-assets",
  "tenchu-audio",
  "tenchu-core",
+ "tenchu-rfd",
  "tungstenite",
  "ureq",
  "url",

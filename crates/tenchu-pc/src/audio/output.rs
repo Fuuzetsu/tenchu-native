@@ -19,7 +19,14 @@ mod pulse;
 #[cfg(test)]
 mod tests;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod pcm;
+#[cfg(not(target_arch = "wasm32"))]
+pub use pcm::Pcm;
+
 pub enum Command {
+    #[cfg(not(target_arch = "wasm32"))]
+    Stream(Receiver<Box<[[f32; 2]]>>),
     Library(tenchu_audio::library::Shared),
     OriginalPreview(tenchu_audio::library::Original),
     ReplacementPreview(Arc<Clip>, f32, bool),
@@ -187,6 +194,8 @@ impl Output {
 }
 
 struct Playback {
+    #[cfg(not(target_arch = "wasm32"))]
+    pcm: pcm::Buffer,
     mixer: Mixer,
     commands: Receiver<Command>,
     volume: f32,
@@ -199,6 +208,8 @@ impl Playback {
     fn new(rate: u32, commands: Receiver<Command>) -> Self {
         Self {
             mixer: Mixer::new(rate),
+            #[cfg(not(target_arch = "wasm32"))]
+            pcm: pcm::Buffer::new(rate),
             commands,
             volume: 1.0,
             combat_sounds: [None, None],
@@ -207,9 +218,19 @@ impl Playback {
         }
     }
 
+    fn frame(&mut self) -> [f32; 2] {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(frame) = self.pcm.frame() {
+            return frame;
+        }
+        self.mixer.frame()
+    }
+
     fn update(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
             match command {
+                #[cfg(not(target_arch = "wasm32"))]
+                Command::Stream(receiver) => self.pcm.connect(receiver),
                 Command::Library(library) => self.mixer.set_library(library),
                 Command::OriginalPreview(original) => self.mixer.preview_original(original),
                 Command::ReplacementPreview(clip, gain, music) => {
@@ -329,6 +350,8 @@ impl Playback {
                 Command::Tenchu2Ambience(ambience) => self.mixer.tenchu2_ambience(ambience),
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pcm.update(self.mixer.paused);
         self.mixer.refresh_library();
     }
 
@@ -373,7 +396,7 @@ fn build<T: SizedSample + FromSample<f32>>(
             move |data: &mut [T], _| {
                 playback.update();
                 for frame in data.chunks_exact_mut(channels) {
-                    let [left, right] = playback.mixer.frame();
+                    let [left, right] = playback.frame();
                     for (channel, out) in frame.iter_mut().enumerate() {
                         let value = if channels == 1 {
                             (left + right) * 0.5

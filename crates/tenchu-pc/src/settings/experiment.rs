@@ -93,6 +93,7 @@ impl Experiment {
         let saved: &mut [Option<u8>] = match runtime {
             Runtime::Gaisen => &mut self.gaisen_items,
             Runtime::Tenchu2 => &mut self.tenchu2_items,
+            Runtime::Darkness => return,
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {

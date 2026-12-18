@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Start **Return from Darkness** directly from a verified Xbox game
+  partition ISO (41560026). The desktop picker and `play` remember the
+  selected game separately from the Gaisen disc used by imports. No game
+  assets are included. Use `play-rfd GAME.iso --quick` for the launcher or
+  `render-rfd GAME.iso OUTPUT.png` to capture the title.
+- The Xbox game has its own progress file, controller ports, 60 Hz
+  simulation, movie playback and stereo audio. F1 exposes display, audio,
+  controls, timing, screenshots and performance tools. F8 compares the
+  display with the original 640×480 resolution. Xbox Live is offline.
+
 ## 0.57.0 — 2026-12-17
 
 - **Hide cinematic black bars** now works through native T2's settings menu

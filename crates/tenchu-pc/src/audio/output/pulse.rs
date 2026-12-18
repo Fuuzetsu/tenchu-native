@@ -57,7 +57,7 @@ fn connect() -> Result<(pulseaudio::PlaybackStream, mpsc::Sender<Command>)> {
     let source = move |data: &mut [u8]| {
         playback.update();
         for frame in data.chunks_exact_mut(8) {
-            let [left, right] = playback.mixer.frame();
+            let [left, right] = playback.frame();
             frame[..4].copy_from_slice(&(left * playback.volume).to_le_bytes());
             frame[4..].copy_from_slice(&(right * playback.volume).to_le_bytes());
         }

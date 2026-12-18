@@ -86,6 +86,7 @@ pub struct Host<S> {
     pub audio: Audio,
     pub movies: Box<dyn Movies>,
     pub movie_frame: u32,
+    pub skip_movies: bool,
     pub motors: [[u16; 2]; 4],
     pub exit: bool,
 }
@@ -98,6 +99,7 @@ impl<S: ReadAt> Host<S> {
             audio: Audio::default(),
             movies,
             movie_frame: 0,
+            skip_movies: false,
             motors: Default::default(),
             exit: false,
         })
@@ -129,13 +131,17 @@ impl<S: ReadAt> Host<S> {
                 {
                     return Err(format!("Invalid XMV header in {name}"));
                 }
-                self.movies.open(&name, data, b & 2 != 0)?;
+                if !self.skip_movies {
+                    self.movies.open(&name, data, b & 2 != 0)?;
+                }
                 self.movie_frame = 0;
                 let info = [header[5], header[6], 30, header[8] & 0xffff];
                 ram.write(c, bytemuck::bytes_of(&info))?;
             }
             op::MovieFrame => {
-                if let Some(frame) = self.movies.frame(self.movie_frame)? {
+                if !self.skip_movies
+                    && let Some(frame) = self.movies.frame(self.movie_frame)?
+                {
                     self.graphics.movie(a, frame)?;
                     self.movie_frame += 1;
                     return Ok(1);

@@ -151,6 +151,11 @@ impl Controls {
         } else {
             [0; 2]
         };
+        self.drive_motors(motors);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn drive_motors(&mut self, motors: [u16; 2]) {
         if motors == [0; 2] {
             self.stop_rumble();
             return;

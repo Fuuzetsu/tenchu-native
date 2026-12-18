@@ -1,0 +1,410 @@
+//! Desktop boundary for the original Xbox game. The source application
+//! advances at 60 Hz regardless of surface acquisition or redraw cadence.
+use crate::{
+    audio::output::Pcm,
+    controls::Controls,
+    debug::Debug,
+    performance::{CpuFrame, Performance},
+    settings::{self, Settings, Store, library::Manager, menu::Menu},
+    source::DiscSource,
+    storage::{self, UserFile},
+};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+use tenchu_assets::Result;
+use tenchu_core::clock::GameClock;
+use winit::{
+    application::ApplicationHandler,
+    event::{ElementState, WindowEvent},
+    event_loop::{ActiveEventLoop, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::{Fullscreen, WindowId},
+};
+
+mod menu;
+mod view;
+pub(crate) use view::render;
+type Disc = tenchu_assets::disc::Disc<DiscSource>;
+type Game = tenchu_rfd::Game<DiscSource>;
+
+fn ms(start: Instant) -> f32 {
+    start.elapsed().as_secs_f32() * 1000.
+}
+
+fn load(path: &Path) -> Result<Option<Vec<u8>>> {
+    match storage::read(path) {
+        Ok(data) => Ok(Some(data)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+fn store(path: &Path, save: Option<&[u8]>) -> Result<()> {
+    match save {
+        Some(data) if tenchu_rfd::valid_save(data) => storage::atomic_write(path, data),
+        Some(_) => Err("Incomplete RFD save. Previous file preserved.".into()),
+        None => match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(format!("{}: {e}", path.display())),
+        },
+    }
+}
+
+struct Session {
+    game: Game,
+    path: PathBuf,
+    save_path: PathBuf,
+    clock: GameClock,
+    last: Instant,
+    fps: f32,
+    frames: u32,
+    elapsed: f32,
+    paused: bool,
+    focused: bool,
+    step: bool,
+    screenshot: bool,
+    reset_drawing: bool,
+    launcher: bool,
+    controls: Controls,
+    audio: Option<Pcm>,
+    settings: Settings,
+    store: Store,
+    performance: Performance,
+    debug: Debug,
+    panel: Menu,
+    presets: Manager,
+    message: Option<(String, Instant)>,
+    quit: bool,
+}
+
+impl Session {
+    fn new(path: PathBuf, disc: Disc, quick: bool) -> Result<Self> {
+        let save_path = UserFile::DarknessProgress.path()?;
+        let mut game = Game::open(disc, load(&save_path)?, Box::<tenchu_rfd::Xmv>::default())?;
+        if quick {
+            game.advance_to_title()?;
+        }
+        let store = Store::new()?;
+        let settings = store.load().unwrap_or_else(|e| {
+            eprintln!("Settings unavailable, using defaults. {e}");
+            Settings::default()
+        });
+        let audio = Pcm::new()
+            .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
+            .ok();
+        let controls = Controls::xbox();
+        let presets = Manager::new(UserFile::Presets.path()?);
+        crate::online::updates::UPDATES.start(settings.check_for_updates);
+        Ok(Self {
+            path,
+            game,
+            save_path,
+            clock: GameClock::default(),
+            last: Instant::now(),
+            fps: 0.,
+            frames: 0,
+            elapsed: 0.,
+            focused: true,
+            paused: false,
+            step: false,
+            screenshot: false,
+            reset_drawing: false,
+            launcher: quick,
+            settings,
+            store,
+            controls,
+            audio,
+            presets,
+            debug: Debug::default(),
+            panel: Menu::default(),
+            performance: Default::default(),
+            message: None,
+            quit: false,
+        })
+    }
+
+    fn restart(&mut self) -> Result<()> {
+        let disc = crate::source::open_disc(&self.path)?;
+        let mut game = Game::open(
+            disc,
+            load(&self.save_path)?,
+            Box::<tenchu_rfd::Xmv>::default(),
+        )?;
+        game.advance_to_title()?;
+        self.game = game;
+        self.reset_drawing = true;
+        self.paused = false;
+        self.launcher = false;
+        self.reset_input();
+        Ok(())
+    }
+
+    fn notice(&mut self, message: String) {
+        if self.panel.open {
+            self.panel.notice = message;
+        } else {
+            self.message = Some((message, Instant::now()));
+        }
+    }
+
+    fn save_settings(&mut self) {
+        if let Err(e) = self.store.write(&self.settings) {
+            self.notice(e);
+        }
+    }
+
+    fn reset_input(&mut self) {
+        self.controls.clear();
+        self.last = Instant::now();
+        self.clock.discard_host_backlog();
+        if let Some(audio) = &mut self.audio {
+            audio.configure(true, self.settings.volume);
+        }
+    }
+
+    fn toggle(&mut self) {
+        self.panel.open = !self.panel.open;
+        self.launcher = false;
+        self.presets.open = false;
+        self.controls.close_editor();
+        self.reset_input();
+    }
+
+    fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
+        if !pressed {
+            self.controls.key(key, false);
+            return;
+        }
+        if self.controls.capturing() {
+            if !repeat {
+                self.controls.editor_key(key);
+            }
+            return;
+        }
+        if repeat {
+            return;
+        }
+        match key {
+            KeyCode::F1 => self.toggle(),
+            KeyCode::Escape if self.panel.open => {
+                if self.controls.editor.open {
+                    self.controls.close_editor();
+                } else if self.presets.open {
+                    self.presets.open = false;
+                } else {
+                    self.toggle();
+                }
+            }
+            KeyCode::Escape if self.launcher => {
+                self.launcher = false;
+                self.reset_input();
+            }
+            KeyCode::F3 => {
+                self.paused = !self.paused;
+                self.reset_input();
+            }
+            KeyCode::F4 => {
+                self.step = true;
+                self.paused = true;
+            }
+            KeyCode::F6 => {
+                self.launcher = !self.launcher;
+                self.controls.close_editor();
+                self.presets.open = false;
+                self.panel.open = false;
+                self.reset_input();
+            }
+            KeyCode::F8 => {
+                self.settings.retro = !self.settings.retro;
+                self.save_settings();
+            }
+            KeyCode::F9 => self.screenshot = true,
+            KeyCode::F10 => {
+                self.debug.photo_mode = !self.debug.photo_mode;
+            }
+            _ if !self.panel.open && !self.launcher => {
+                self.controls.key(key, true);
+            }
+            _ => (),
+        }
+    }
+
+    fn update(&mut self, now: Instant) -> Result<()> {
+        let elapsed = now.saturating_duration_since(self.last);
+        self.last = now;
+        self.elapsed += elapsed.as_secs_f32();
+        self.frames += 1;
+        if self.elapsed >= 0.5 {
+            self.fps = self.frames as f32 / self.elapsed;
+            self.frames = 0;
+            self.elapsed = 0.;
+        }
+        let buttons = self.controls.poll(self.focused);
+        if self.panel.open {
+            self.controller(buttons.menu_pressed);
+        }
+        let blocked = self.launcher || self.panel.open || !self.focused;
+        let paused = self.paused
+            || self.launcher
+            || self.panel.open && self.settings.pause_in_menu
+            || !self.focused && self.settings.pause_on_defocus;
+        let cinema = self.game.state().mode == 5;
+        let speed = if cinema {
+            self.settings.cutscene_speed
+        } else {
+            1
+        };
+        let factor = f64::from(self.debug.speed) * f64::from(speed) / 100.;
+        if let Some(audio) = &mut self.audio {
+            audio.configure(paused || factor != 1., self.settings.volume);
+        }
+        let step = std::mem::take(&mut self.step);
+        if paused {
+            self.clock.discard_host_backlog();
+        } else if factor != 0. {
+            self.clock
+                .elapse(elapsed.min(Duration::from_millis(250)).mul_f64(factor));
+        }
+        let mut count = 0;
+        while if step {
+            count == 0
+        } else {
+            !paused
+                && (factor == 0.
+                    || self
+                        .clock
+                        .step_at_rate(tenchu_rfd::TICKS_PER_SECOND)
+                        .is_some())
+        } {
+            let mut pads = self.controls.xbox_pads();
+            if blocked {
+                for pad in pads.iter_mut().flatten() {
+                    *pad = Default::default();
+                }
+            }
+            self.game.tick(pads)?;
+            if self.game.take_save_change() {
+                store(&self.save_path, self.game.save())?;
+            }
+            if let Some(audio) = &self.audio {
+                audio.write(self.game.samples());
+            }
+            if self.game.exited() {
+                self.quit = true;
+                break;
+            }
+            count += 1;
+            if cinema && self.game.state().mode != 5 && speed != 1 {
+                self.clock.discard_host_backlog();
+                break;
+            }
+            if count >= 24 || factor == 0. && now.elapsed() >= Duration::from_millis(12) {
+                break;
+            }
+        }
+        let motors = if paused || blocked || !self.settings.frontend.rumble {
+            [0; 2]
+        } else {
+            let [low, high] = self.game.motors()[0];
+            [high, low].map(|v| {
+                (f32::from(v) * f32::from(self.settings.vibration.intensity) / 100.) as u16
+            })
+        };
+        self.controls.drive_motors(motors);
+        Ok(())
+    }
+}
+
+struct Application {
+    session: Session,
+    view: Option<view::View>,
+    error: Option<String>,
+}
+
+impl ApplicationHandler for Application {
+    fn resumed(&mut self, events: &ActiveEventLoop) {
+        if self.view.is_some() {
+            return;
+        }
+        match pollster::block_on(view::View::new(events, &self.session.settings)) {
+            Ok(view) => {
+                self.view = Some(view);
+                self.session.reset_input();
+            }
+            Err(e) => {
+                self.error = Some(e);
+                events.exit();
+            }
+        }
+    }
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.session.reset_input();
+        self.view = None;
+    }
+    fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(view) = &mut self.view else { return };
+        if id != view.window.id() {
+            return;
+        }
+        let session = &mut self.session;
+        let _ = view.state.on_window_event(&view.window, &event);
+        match event {
+            WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::Focused(focused) => {
+                session.focused = focused;
+                session.reset_input();
+            }
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } => {
+                if let PhysicalKey::Code(key) = event.physical_key {
+                    session.keyboard(key, event.state == ElementState::Pressed, event.repeat);
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                let start = Instant::now();
+                let mut time = CpuFrame {
+                    gameplay: session.game.state().mode == 3,
+                    ..Default::default()
+                };
+                let result = session.update(start).and_then(|()| {
+                    time.simulation = ms(start);
+                    view.draw(session, &mut time)
+                });
+                session.performance.record_at(start, time, None);
+                if let Err(e) = result {
+                    self.error = Some(format!("RFD tick {}: {e}", session.game.state().total));
+                    events.exit();
+                }
+                if session.quit {
+                    events.exit();
+                }
+            }
+            _ => (),
+        }
+    }
+    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+        if let Some(view) = &self.view {
+            view.window.request_redraw();
+        }
+    }
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.session.reset_input();
+    }
+}
+
+pub fn run(path: PathBuf, disc: Disc, quick: bool) -> Result<()> {
+    let mut app = Application {
+        session: Session::new(path, disc, quick)?,
+        view: None,
+        error: None,
+    };
+    let events = EventLoop::new().map_err(|e| e.to_string())?;
+    events.run_app(&mut app).map_err(|e| e.to_string())?;
+    app.error.map_or(Ok(()), Err)
+}

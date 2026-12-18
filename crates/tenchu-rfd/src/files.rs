@@ -27,32 +27,40 @@ pub fn path(value: &str) -> Result<String> {
     Ok(name)
 }
 
+pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
+    if !disc.is_xbox() || format!("{:x}", Sha256::digest(darkness::executable(disc)?)) != EXECUTABLE
+    {
+        return Err("Select a retail Return from Darkness Xbox game partition (41560026)".into());
+    }
+    for name in [
+        "t.con",
+        "g.con",
+        "e.con",
+        "s.con",
+        "m.con",
+        "i.con",
+        "k2/arc/en_sdata.bin",
+    ] {
+        if disc.find(&format!("media/{name}"))?.directory {
+            return Err(format!("Missing RFD media file {name}"));
+        }
+    }
+    Ok(())
+}
+
+pub fn valid_save(data: &[u8]) -> bool {
+    data.len() == 32 + 0x434 && data[..32] == Sha256::digest(&data[32..])[..]
+}
+
 impl<S: ReadAt> Files<S> {
     pub fn open(disc: Disc<S>, save: Option<Vec<u8>>) -> Result<Self> {
-        if !disc.is_xbox()
-            || format!("{:x}", Sha256::digest(darkness::executable(&disc)?)) != EXECUTABLE
-        {
-            return Err(
-                "Select a retail Return from Darkness Xbox game partition (41560026)".into(),
-            );
-        }
+        verify(&disc)?;
         let mut files = Self {
             disc,
             entries: HashMap::new(),
             cache: HashMap::new(),
             save_changed: false,
         };
-        for name in [
-            "t.con",
-            "g.con",
-            "e.con",
-            "s.con",
-            "m.con",
-            "i.con",
-            "k2/arc/en_sdata.bin",
-        ] {
-            files.entry(&format!("d:/media/{name}"))?;
-        }
         if let Some(data) = save {
             files.cache.insert(SAVE.into(), data);
         }

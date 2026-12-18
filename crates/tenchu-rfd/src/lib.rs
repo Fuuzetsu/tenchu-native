@@ -3,6 +3,7 @@
 
 mod audio;
 mod files;
+pub use files::{valid_save, verify};
 #[cfg(feature = "gpu")]
 pub mod gpu;
 mod graphics;
@@ -97,6 +98,13 @@ pub struct State {
     pub title_phase: i32,
     pub title_cursor: i32,
     pub players: [Player; 2],
+    pub auto_load: i32,
+    pub save_phase: i32,
+    pub option_page: i32,
+    pub option_phase: i32,
+    pub option_cursor: i32,
+    pub option_row: i32,
+    pub difficulty: i32,
 }
 
 /// The host supplies the movie decoder. Each result is a full RGBA picture
@@ -142,6 +150,23 @@ impl<S: ReadAt> Game<S> {
             state,
             failed: false,
         })
+    }
+
+    /// For an explicit title launch, let the source movie controller
+    /// observe end of stream and finish the normal startup sequence.
+    pub fn advance_to_title(&mut self) -> Result<()> {
+        self.host.skip_movies = true;
+        let result = (|| {
+            for _ in 0..1800 {
+                if self.state.mode == 1 && self.state.title_phase == 1 {
+                    return Ok(());
+                }
+                self.tick([Some(Pad::default()), None, None, None])?;
+            }
+            Err("RFD did not enter the title screen".into())
+        })();
+        self.host.skip_movies = false;
+        result
     }
 
     pub fn state(&self) -> &State {

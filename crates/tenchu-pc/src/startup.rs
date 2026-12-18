@@ -1,4 +1,7 @@
-use crate::source;
+use crate::{
+    source,
+    storage::{self, UserFile},
+};
 #[cfg(not(target_os = "android"))]
 use rfd::{FileDialog, MessageDialog, MessageLevel};
 use std::path::{Path, PathBuf};
@@ -6,26 +9,99 @@ use tenchu_assets::{Result, game::GameAssets};
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "This port needs your original Tenchu: Shinobi Gaisen disc (SLPS-019.01, Japan, with English/Japanese/French/Italian).\n\nSelect its .cue file with the referenced .bin files nearby, or a ZIP/TAR/TAR.GZ/TAR.XZ/TAR.ZST containing them. Command-line disc folders are also accepted. Archives are unpacked once into your local cache. Game assets are not included. Tenchu 2 is an optional import after Gaisen starts.";
+const DISC_HELP: &str = "Select your original Shinobi Gaisen disc (SLPS-019.01, Japan) or Return from Darkness Xbox game partition (41560026).\n\nFor Gaisen select the CUE with its BIN files nearby. For Return from Darkness select your Xbox ISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are also accepted. Archives are unpacked once into your local cache. Game assets are not included. Tenchu 2 is an optional import after Gaisen starts.";
 
-pub fn open(path: &Path) -> Result<Assets> {
+pub enum Game {
+    Gaisen(Box<Assets>),
+    Darkness(tenchu_assets::disc::Disc<source::DiscSource>),
+}
+
+pub fn open_game(path: &Path) -> Result<Game> {
     let load = || {
-        let assets = GameAssets::open(source::open_disc(path)?)?;
+        let disc = source::open_disc(path)?;
+        if disc.is_xbox() {
+            tenchu_rfd::verify(&disc)?;
+            return Ok(Game::Darkness(disc));
+        }
+        let assets = GameAssets::open(disc)?;
         assets.verify_contents()?;
-        Ok(assets)
+        Ok(Game::Gaisen(Box::new(assets)))
     };
     load().map_err(|error: String| format!("{}: {error}\n\n{DISC_HELP}", path.display()))
 }
 
-pub fn select(explicit: Option<&Path>) -> Result<Option<(PathBuf, Assets)>> {
-    let remembered = crate::storage::UserFile::LastDisc
-        .path()
-        .inspect_err(|error| eprintln!("Disc path will not be remembered: {error}"))
-        .ok();
-    select_with(explicit, remembered.as_deref(), open, choose)
+pub fn open(path: &Path) -> Result<Assets> {
+    match open_game(path)? {
+        Game::Gaisen(game) => Ok(*game),
+        Game::Darkness(_) => Err("Select Shinobi Gaisen for this mode".into()),
+    }
 }
 
-fn select_with<T>(
+pub fn remember(path: &Path, xbox: bool) -> Result<()> {
+    let file = if xbox {
+        UserFile::Darkness
+    } else {
+        UserFile::LastDisc
+    }
+    .path()?;
+    save_path(&file, path)?;
+    storage::atomic_write(
+        &UserFile::LaunchTitle.path()?,
+        if xbox { b"rfd" } else { b"gaisen" },
+    )
+}
+
+fn save_path(file: &Path, path: &Path) -> Result<()> {
+    let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+    let previous = registered_path(file);
+    let bytes = serde_json::to_vec(&absolute).map_err(|e| e.to_string())?;
+    storage::atomic_write(file, &bytes)?;
+    if let Some(old) = previous.filter(|old| *old != absolute) {
+        crate::disc_storage::discard_previous(&old);
+    }
+    Ok(())
+}
+
+pub fn select(explicit: Option<&Path>) -> Result<Option<(PathBuf, Game)>> {
+    let xbox = UserFile::LaunchTitle
+        .path()
+        .ok()
+        .and_then(|p| storage::read(&p).ok())
+        .as_deref()
+        == Some(b"rfd");
+    let remembered = if xbox {
+        UserFile::Darkness
+    } else {
+        UserFile::LastDisc
+    }
+    .path()
+    .ok();
+    resolve(
+        explicit,
+        remembered.as_deref(),
+        open_game,
+        choose,
+        |path, game| remember(path, matches!(game, Game::Darkness(_))),
+    )
+}
+
+fn resolve<T>(
+    explicit: Option<&Path>,
+    saved: Option<&Path>,
+    open: impl Fn(&Path) -> Result<T>,
+    choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
+    save: impl Fn(&Path, &T) -> Result<()>,
+) -> Result<Option<(PathBuf, T)>> {
+    let result = previous_or_choose(explicit, saved, open, choose)?;
+    if let Some((path, game)) = &result
+        && let Err(error) = save(path, game)
+    {
+        eprintln!("Game opened, but its disc path could not be saved: {error}");
+    }
+    Ok(result)
+}
+
+fn previous_or_choose<T>(
     explicit: Option<&Path>,
     saved: Option<&Path>,
     open: impl Fn(&Path) -> Result<T>,
@@ -54,22 +130,6 @@ fn select_with<T>(
             None => choose()?,
         }
     };
-    if let Some((path, _)) = &selected
-        && let Some(saved) = saved
-    {
-        let remember = || {
-            let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
-            let bytes = serde_json::to_vec(&absolute).map_err(|e| e.to_string())?;
-            crate::storage::atomic_write(saved, &bytes)?;
-            if let Some(old) = registered.filter(|old| *old != absolute) {
-                crate::disc_storage::discard_previous(&old);
-            }
-            Ok::<_, String>(())
-        };
-        if let Err(error) = remember() {
-            eprintln!("Game disc opened, but its path could not be saved: {error}");
-        }
-    }
     Ok(selected)
 }
 
@@ -97,7 +157,7 @@ fn registered_path(saved: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "android"))]
-fn choose() -> Result<Option<(PathBuf, Assets)>> {
+fn choose() -> Result<Option<(PathBuf, Game)>> {
     eprintln!("{DISC_HELP}\n\nCommand line: tenchu-native play '/path/to/game.cue'");
     if cfg!(target_os = "linux")
         && std::env::var_os("DISPLAY").is_none()
@@ -109,21 +169,22 @@ fn choose() -> Result<Option<(PathBuf, Assets)>> {
         .set_title("Tenchu Native — game disc required")
         .set_description(DISC_HELP)
         .show();
-    let mut title = "Tenchu Native — select your Shinobi Gaisen disc or archive";
+    let mut title = "Tenchu Native — select your game disc or archive";
     loop {
         let Some(path) = FileDialog::new()
             .set_title(title)
-            .add_filter("Shinobi Gaisen disc or archive", source::DISC_EXTENSIONS)
+            .add_filter("Game disc or archive", source::DISC_EXTENSIONS)
             .pick_file()
         else {
             return Ok(None);
         };
-        match open(&path) {
+        match open_game(&path) {
             Ok(assets) => return Ok(Some((path, assets))),
             Err(error) => {
                 eprintln!("{error}");
                 show_error(&error);
-                title = "Disc unsupported or damaged — select a Shinobi Gaisen SLPS-019.01 .cue";
+                title =
+                    "Disc unsupported or damaged — select a Gaisen CUE or Return from Darkness ISO";
             }
         }
     }
@@ -142,7 +203,7 @@ pub fn show_error(error: &str) {
 mod tests;
 
 #[cfg(target_os = "android")]
-fn choose() -> Result<Option<(PathBuf, Assets)>> {
+fn choose() -> Result<Option<(PathBuf, Game)>> {
     Err("Import a disc from the Android launcher before starting the game".into())
 }
 #[cfg(target_os = "android")]

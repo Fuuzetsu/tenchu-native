@@ -4,6 +4,7 @@ use super::{menu::Item, overlay::Edit};
 pub enum Runtime {
     Gaisen,
     Tenchu2,
+    Darkness,
 }
 
 impl Runtime {
@@ -127,6 +128,14 @@ impl Runtime {
     pub fn unavailable(self, item: Item) -> Option<&'static str> {
         use Item::*;
         use tenchu_core::effects::RumbleAction;
+        if self == Self::Darkness {
+            return match item {
+                Volume | Vsync | Fullscreen | Fps | Performance | Focus | MenuPause
+                | MenuButtons | Retro | Preset | Vibration | VibrationIntensity | Speed
+                | CutsceneSpeed | PhotoMode | Pause | Step | Screenshot => None,
+                _ => Some("This tool is unavailable during Return from Darkness play."),
+            };
+        }
         if cfg!(target_arch = "wasm32") && item == RikimaruSheath {
             return Some("Importing Tenchu 2 discs is available on desktop and Android.");
         }
@@ -327,6 +336,19 @@ impl Runtime {
     }
 
     pub fn unavailable_edit(self, edit: &Edit) -> Option<&'static str> {
+        if self == Self::Darkness
+            && !matches!(
+                edit,
+                Edit::Change(..)
+                    | Edit::Reset(_)
+                    | Edit::Controls
+                    | Edit::PresetLibrary
+                    | Edit::Preset(_)
+                    | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
+            )
+        {
+            return Some("This tool is unavailable during Return from Darkness play.");
+        }
         match edit {
             Edit::Change(item, _) | Edit::Reset(item) => self.unavailable(*item),
             _ if self == Self::Gaisen => None,

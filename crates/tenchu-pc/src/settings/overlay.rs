@@ -212,7 +212,8 @@ fn show_on_screen(
                 ui.weak(if mobile { "Back: close · Swipe to scroll" } else { "F1 / Esc: close · Tab / Shift+Tab: category" });
             });
             crate::online::ui::update_notice(ui);
-            if ui.button("Campaign saves…").clicked() {
+            if runtime==Runtime::Darkness {ui.weak("Return from Darkness · Xbox");}
+            if runtime!=Runtime::Darkness && ui.button("Campaign saves…").clicked() {
                 menu.notice.clear();
                 let game = crate::campaign_saves::Game::Tenchu1;
                 #[cfg(not(target_arch = "wasm32"))]
@@ -267,10 +268,10 @@ fn show_on_screen(
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                     ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
-                    if menu.page == Page::Time {
+                    if runtime!=Runtime::Darkness && menu.page == Page::Time {
                         super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
                     }
-                    if menu.page == Page::PersistentEffects {
+                    if runtime!=Runtime::Darkness && menu.page == Page::PersistentEffects {
                         super::blood_palette::show(ui, &settings.graphics.blood, &mut edits);
                     }
                     if menu.page == Page::General {
@@ -280,8 +281,8 @@ fn show_on_screen(
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
-                            if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(); }
-                            if ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
+                            if runtime!=Runtime::Darkness && ui.button("Custom audio…").clicked() { menu.combat_sounds.open(); }
+                            if runtime!=Runtime::Darkness && ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
@@ -296,7 +297,7 @@ fn show_on_screen(
                         ui.label("Native JP mission selection and integration tools.");
                         ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
                     }
-                    if menu.page == Page::Weather {
+                    if runtime!=Runtime::Darkness && menu.page == Page::Weather {
                         ui.add_enabled_ui(settings.graphics.weather.mode != super::WeatherMode::Original, |ui| {
                             if let Some(seconds) = weather::preview(ui, &mut menu.weather_preview_seconds) {
                                 edits.push(Edit::WeatherPreview(seconds));
@@ -304,12 +305,12 @@ fn show_on_screen(
                         });
                         ui.separator();
                     }
-                    if menu.page == Page::Assets {
+                    if runtime!=Runtime::Darkness && menu.page == Page::Assets {
                         ui.label(&menu.artwork_status);
                         crate::online::ui::artwork(ui, runtime == Runtime::Tenchu2);
                         ui.separator();
                     }
-                    if menu.page == Page::PlayerModel {
+                    if runtime!=Runtime::Darkness && menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
                             if let Some(library) = models.as_ref().and_then(|m| m.library)
                                 && ui.button("Mix fighting styles…").clicked()

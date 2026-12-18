@@ -12,6 +12,8 @@ mod diagnostic;
 pub use bindings::{SHEATHE, WALK};
 mod editor;
 mod rumble;
+#[cfg(not(target_arch = "wasm32"))]
+mod xbox;
 use bindings::{Bindings, PadInput, StickAxis};
 
 pub enum Command {
@@ -230,6 +232,8 @@ pub struct Controls {
     #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     sdl_rumble: Option<rumble::SdlRumble>,
     pad: Pad,
+    #[cfg(not(target_arch = "wasm32"))]
+    xbox: Option<xbox::Ports>,
     rumble: Option<gilrs::ff::Effect>,
     native_rumble: Option<(Option<usize>, [u16; 2])>,
     pub(super) vibration_error: Option<String>,
@@ -359,6 +363,10 @@ impl Controls {
         self.keys.clear();
         self.pending_keys = 0;
         self.pad.suppress();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ports) = &mut self.xbox {
+            ports.suppress();
+        }
     }
 
     pub fn bandage(&self) -> bool {
@@ -508,6 +516,15 @@ impl Controls {
             let focused = focused && !event.change.suppressed();
             if matches!(event.change, Change::Connected | Change::Disconnected) {
                 self.controller_history.devices(self.devices());
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(ports) = &mut self.xbox {
+                ports.event(
+                    &event,
+                    &self.bindings,
+                    self.selected_device,
+                    focused && !self.editor.open,
+                );
             }
             if matches!(event.change, Change::Disconnected) {
                 if self.pad.disconnect(id) {

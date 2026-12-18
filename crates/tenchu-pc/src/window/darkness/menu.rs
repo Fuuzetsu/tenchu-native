@@ -1,0 +1,288 @@
+use super::*;
+use crate::{
+    campaign::Action,
+    controls,
+    settings::{
+        menu::Item,
+        overlay::{self, Edit},
+        runtime::Runtime,
+    },
+};
+
+impl Session {
+    fn edit(&mut self, edit: Edit) {
+        if let Some(reason) = Runtime::Darkness.unavailable_edit(&edit) {
+            self.panel.notice = reason.into();
+            return;
+        }
+        self.panel.notice.clear();
+        match edit {
+            Edit::Controls => {
+                self.controls.clear();
+                self.controls.editor.open = true;
+                return;
+            }
+            Edit::PresetLibrary => {
+                self.presets.open = true;
+                return;
+            }
+            Edit::Preference(pref) => pref.apply(&mut self.settings),
+            Edit::Preset(choice) => {
+                if let Err(e) = self.presets.library.apply(choice, &mut self.settings) {
+                    self.panel.notice = e;
+                    return;
+                }
+            }
+            Edit::Change(Item::Preset, delta) => {
+                let library = &self.presets.library;
+                let list = library.choices();
+                let current = library.current(&self.settings);
+                let i = list.iter().position(|(choice, _)| Some(*choice) == current);
+                let index = i.map_or(if delta < 0 { list.len() - 1 } else { 0 }, |i| {
+                    (i as i32 + delta).rem_euclid(list.len() as i32) as usize
+                });
+                return self.edit(Edit::Preset(list[index].0));
+            }
+            Edit::Change(Item::Pause, _) => {
+                self.paused = !self.paused;
+                self.toggle();
+                return;
+            }
+            Edit::Change(Item::Step, _) => {
+                self.paused = true;
+                self.step = true;
+                self.toggle();
+                return;
+            }
+            Edit::Change(Item::Screenshot, _) => {
+                self.screenshot = true;
+                self.toggle();
+                return;
+            }
+            Edit::Change(Item::PhotoMode, _) => {
+                self.debug.photo_mode = !self.debug.photo_mode;
+                self.toggle();
+                return;
+            }
+            Edit::Change(Item::Speed, delta) => {
+                self.debug.speed =
+                    settings::edit::cycle(self.debug.speed, &[25, 50, 100, 200, 400, 0], delta);
+                return;
+            }
+            Edit::Reset(Item::Speed) => {
+                self.debug.speed = 100;
+                return;
+            }
+            Edit::Reset(Item::PhotoMode) => {
+                self.debug.photo_mode = false;
+                return;
+            }
+            Edit::Change(item, delta) => {
+                if !item.change_setting(&mut self.settings, delta) {
+                    return;
+                }
+            }
+            Edit::Reset(item) => {
+                if !item.reset_setting(&mut self.settings) {
+                    return;
+                }
+            }
+            _ => return,
+        }
+        self.save_settings();
+    }
+
+    fn navigate(&mut self, action: Action) {
+        if matches!(action, Action::Back) {
+            self.keyboard(KeyCode::Escape, true, false);
+            return;
+        }
+        if self.controls.editor.open || self.presets.open {
+            return;
+        }
+        let rows = settings::menu::rows(self.panel.page, &self.settings, &self.debug, self.paused);
+        self.panel.row = self.panel.row.min(rows.len().saturating_sub(1));
+        let Some(row) = rows.get(self.panel.row) else {
+            return;
+        };
+        if let Some(delta) = self.panel.action(action, rows.len())
+            && (!row.item.button() || matches!(action, Action::Confirm | Action::Start))
+        {
+            self.edit(Edit::Change(row.item, delta));
+        }
+    }
+
+    pub(super) fn controller(&mut self, pressed: u16) {
+        use tenchu_core::input::{L1, R1};
+        if self.controls.capturing() {
+            return;
+        }
+        if pressed & L1 != 0 {
+            self.panel.page(-1);
+        } else if pressed & R1 != 0 {
+            self.panel.page(1);
+        } else if let Some(controls::Command::Menu(action)) =
+            controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
+        {
+            self.navigate(action);
+        }
+    }
+
+    fn navigation(&mut self, ctx: &egui::Context) {
+        if self.presets.open || self.controls.editor.open || ctx.wants_keyboard_input() {
+            return;
+        }
+        ctx.input_mut(|keys| {
+            use egui::{Key as K, Modifiers as M};
+            if keys.consume_key(M::SHIFT, K::Tab) || keys.consume_key(M::NONE, K::PageUp) {
+                self.panel.page(-1);
+            }
+            if keys.consume_key(M::NONE, K::Tab) || keys.consume_key(M::NONE, K::PageDown) {
+                self.panel.page(1);
+            }
+            if keys.consume_key(M::NONE, K::R) {
+                let rows =
+                    settings::menu::rows(self.panel.page, &self.settings, &self.debug, self.paused);
+                if let Some(item) = self
+                    .panel
+                    .hovered
+                    .or_else(|| rows.get(self.panel.row).map(|r| r.item))
+                {
+                    self.edit(Edit::Reset(item));
+                }
+            }
+            for (k, a) in [
+                (K::ArrowLeft, Action::Left),
+                (K::ArrowRight, Action::Right),
+                (K::ArrowUp, Action::Up),
+                (K::ArrowDown, Action::Down),
+                (K::Space, Action::Confirm),
+                (K::Enter, Action::Confirm),
+            ] {
+                if keys.consume_key(M::NONE, k) {
+                    self.navigate(a);
+                }
+            }
+        });
+    }
+
+    fn launcher(&mut self, ctx: &egui::Context) {
+        let mut restart = false;
+        egui::Window::new("Tenchu · Return from Darkness")
+            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label("Xbox · 41560026");
+                ui.label(
+                    self.path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .as_ref(),
+                );
+                ui.separator();
+                ui.label("P / Start opens the game menu. Enter confirms and Esc goes back.");
+                ui.label("WASD moves. Space, Shift, J and E are A, B, X and Y.");
+                ui.label("Q and K are White and Black. Z and C operate the triggers.");
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Resume · F6").clicked() {
+                        self.launcher = false;
+                        self.reset_input();
+                    }
+                    if ui.button("Settings · F1").clicked() {
+                        self.toggle();
+                    }
+                    if ui.button("Return to title").clicked() {
+                        restart = true;
+                    }
+                    if ui.button("Quit").clicked() {
+                        self.quit = true;
+                    }
+                });
+            });
+        if restart && let Err(e) = self.restart() {
+            self.notice(e);
+        }
+    }
+
+    pub(super) fn show(&mut self, ctx: &egui::Context) {
+        if self.launcher {
+            self.launcher(ctx);
+        }
+        if self.panel.open {
+            self.navigation(ctx);
+            let edits = overlay::show(
+                ctx,
+                &mut self.panel,
+                overlay::State {
+                    runtime: Runtime::Darkness,
+                    settings: &self.settings,
+                    debug: &self.debug,
+                    paused: self.paused,
+                    lights: 0,
+                    samples: &[1],
+                },
+                Some(&self.presets.library),
+                None,
+            );
+            for edit in edits {
+                self.edit(edit);
+            }
+            if let Some(choice) = self.presets.show(ctx, &self.settings) {
+                self.edit(Edit::Preset(choice));
+            }
+            self.controls.show_bindings(ctx);
+            if !self.panel.open {
+                self.reset_input();
+            }
+        }
+        if self.debug.photo_mode {
+            return;
+        }
+        if self.settings.show_performance {
+            self.performance.show(
+                ctx,
+                &mut self.settings.show_performance,
+                self.panel.open,
+                false,
+                false,
+            );
+        }
+        if self.settings.show_fps {
+            egui::Area::new("rfd-fps".into())
+                .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])
+                .show(ctx, |ui| {
+                    ui.label(format!("{:.0} FPS", self.fps));
+                });
+        }
+        if let Some((message, time)) = &self.message
+            && time.elapsed().as_secs() < 5
+        {
+            egui::Area::new("rfd-notice".into())
+                .anchor(egui::Align2::CENTER_TOP, [0., 10.])
+                .show(ctx, |ui| {
+                    ui.label(message);
+                });
+        }
+        if !self.launcher
+            && !self.panel.open
+            && self.game.state().mode == 1
+            && self.game.state().title_phase == 1
+        {
+            egui::Area::new("rfd-title".into())
+                .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
+                .show(ctx, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Settings · F1").clicked() {
+                            self.toggle();
+                        }
+                        if ui.button("Quick launcher · F6").clicked() {
+                            self.launcher = true;
+                            self.reset_input();
+                        }
+                    });
+                });
+        }
+    }
+}

@@ -16,6 +16,9 @@ unsigned sessionMilliseconds() { return samples / 48; }
 
 namespace {
 struct Decoder final : MusicDecoder {
+    // MusicStream::update creates the output on the first ready status.
+    // play() may poll earlier, before the mixer has serviced this decoder.
+    bool ready = false;
     unsigned references = 1;
     unsigned retain() override { return ++references; }
     unsigned release() override {
@@ -25,7 +28,7 @@ struct Decoder final : MusicDecoder {
         return 0;
     }
     int getInfo(void *) override { return -1; }
-    int getStatus(unsigned *status) override { *status = 2; return 0; }
+    int getStatus(unsigned *status) override { *status = ready ? 2 : 0; return 0; }
     int process(StreamPacket *, StreamPacket *dst) override {
         *dst->completed = request(HostMusicRead, (unsigned)this, (unsigned)dst->data, dst->size);
         *dst->status = 0;
@@ -35,7 +38,7 @@ struct Decoder final : MusicDecoder {
     int rewind() override { return request(HostMusicRewind, (unsigned)this); }
     void reserved1c() override {}
     void reserved20() override {}
-    void service() override {}
+    void service() override { ready = true; }
     int details(MusicDetails *out) override { *out = {0,48000,2,{}}; return 0; }
 };
 

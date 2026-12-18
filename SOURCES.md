@@ -1,5 +1,22 @@
 # Source provenance
 
+## Return from Darkness desktop integration (2026-12-18)
+
+From the same f01592ee source, `include/input.h` and
+`src/system/pack_controller.inl` define button bits and signed stick
+directions. The desktop maps these through the existing control bindings.
+`src/audio/stream.cpp` creates an output stream only when the decoder
+first reports ready during a mixer update. The adapter therefore reports
+ready after the first service call, even if playback was requested earlier.
+
+`include/save.h` and `src/save/{storage,progress,auto_load,manual}.cpp`
+define the 0x434-byte payload, its defaults and the save and load tasks.
+The host verifies its portable 32-byte digest before committing the file.
+A private disc fixture navigates the localized Options pages, changes
+difficulty, writes progress, then checks that a new session loads the
+changed difficulty and recognizes a damaged payload. A separate title
+capture goes through the desktop command and GPU readback.
+
 ## Return from Darkness movies (2026-12-18)
 
 The f01592ee application's movie controller supplies clip paths, playback

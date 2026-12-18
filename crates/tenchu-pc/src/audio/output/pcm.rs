@@ -1,0 +1,150 @@
+//! The Xbox mixer runs on logic ticks. Bound both the producer queue and
+//! the resampler backlog so a stalled device cannot hold up the game.
+use super::{Command, Output};
+use std::{
+    collections::VecDeque,
+    sync::mpsc::{self, Receiver, SyncSender},
+};
+use tenchu_assets::Result;
+
+type Chunk = Box<[[f32; 2]]>;
+const RATE: u32 = 48_000;
+const CAPACITY: usize = 4800;
+
+pub struct Pcm {
+    output: Output,
+    sender: SyncSender<Chunk>,
+    paused: bool,
+    volume: u16,
+}
+
+impl Pcm {
+    pub fn new() -> Result<Self> {
+        let output = Output::open()?;
+        let (sender, receiver) = mpsc::sync_channel(6);
+        output.send(Command::Stream(receiver));
+        Ok(Self {
+            output,
+            sender,
+            paused: false,
+            volume: 100,
+        })
+    }
+
+    pub fn configure(&mut self, paused: bool, volume: u16) {
+        if self.paused != paused {
+            self.output.send(Command::Pause {
+                paused,
+                music_while_paused: false,
+            });
+            self.paused = paused;
+        }
+        if self.volume != volume {
+            self.output.send(Command::Volume(volume));
+            self.volume = volume;
+        }
+    }
+
+    pub fn write(&self, audio: &[[f32; 2]]) {
+        if !self.paused && self.volume != 0 {
+            let _ = self.sender.try_send(audio.into());
+        }
+    }
+}
+
+pub(super) struct Buffer {
+    receiver: Option<Receiver<Chunk>>,
+    queue: VecDeque<[f32; 2]>,
+    rate: u32,
+    phase: u32,
+    primed: bool,
+}
+impl Buffer {
+    pub fn new(rate: u32) -> Self {
+        Self {
+            receiver: None,
+            queue: VecDeque::new(),
+            rate,
+            phase: 0,
+            primed: false,
+        }
+    }
+    pub fn connect(&mut self, receiver: Receiver<Chunk>) {
+        self.receiver = Some(receiver);
+        self.queue.reserve(CAPACITY);
+    }
+    pub fn update(&mut self, paused: bool) {
+        let Some(receiver) = &self.receiver else {
+            return;
+        };
+        if paused {
+            self.queue.clear();
+            self.primed = false;
+            self.phase = 0;
+        }
+        while let Ok(chunk) = receiver.try_recv() {
+            if paused {
+                continue;
+            }
+            let frames = &chunk[chunk.len().saturating_sub(CAPACITY)..];
+            let discard = (self.queue.len() + frames.len()).saturating_sub(CAPACITY);
+            self.queue.drain(..discard);
+            self.queue.extend(frames.iter().copied());
+        }
+        // Leave a tick in reserve for 60 Hz producers on a different clock.
+        self.primed |= self.queue.len() >= 1600;
+    }
+    pub fn frame(&mut self) -> Option<[f32; 2]> {
+        self.receiver.as_ref()?;
+        if self.queue.is_empty() {
+            self.primed = false;
+            self.phase = 0;
+        }
+        if !self.primed {
+            return Some([0.; 2]);
+        }
+        let a = self.queue[0];
+        let b = self.queue.get(1).copied().unwrap_or(a);
+        let t = self.phase as f32 / self.rate as f32;
+        self.phase += RATE;
+        while self.phase >= self.rate {
+            self.phase -= self.rate;
+            self.queue.pop_front();
+        }
+        Some(std::array::from_fn(|i| {
+            (a[i] + (b[i] - a[i]) * t).clamp(-1., 1.)
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn resample_across_ticks_and_discard_before_resuming() {
+        for rate in [44_100, 48_000, 96_000] {
+            let mut out = Buffer::new(rate);
+            let (tx, rx) = mpsc::channel();
+            out.connect(rx);
+            for tick in 0..2 {
+                tx.send(
+                    (tick * 800..(tick + 1) * 800)
+                        .map(|i| [i as f32 / 1600., -0.5])
+                        .collect(),
+                )
+                .unwrap();
+            }
+            out.update(false);
+            for i in 0..rate / 30 {
+                let [l, r] = out.frame().unwrap();
+                assert!((l - i as f32 * 30. / rate as f32).abs() < 0.001);
+                assert_eq!(r, -0.5);
+            }
+            assert_eq!(out.frame(), Some([0.; 2]));
+            tx.send(vec![[0.5; 2]; 1600].into()).unwrap();
+            out.update(true);
+            out.update(false);
+            assert_eq!(out.frame(), Some([0.; 2]));
+        }
+    }
+}

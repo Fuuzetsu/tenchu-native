@@ -3,6 +3,8 @@ mod actors;
 mod android;
 mod behavior;
 pub mod benchmark;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod darkness;
 mod demo;
 mod diagnostics;
 mod enemy_replacements;

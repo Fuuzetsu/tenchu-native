@@ -14,6 +14,21 @@ fn run() -> Result<()> {
         );
         return Ok(());
     }
+    if args[0] == "render-rfd" && args.len() == 3 {
+        return window::darkness::render(source::open_disc(args[1].as_ref())?, args[2].as_ref());
+    }
+    if args[0] == "play-rfd" {
+        if !matches!(args.len(), 2 | 3) || args.get(2).is_some_and(|flag| flag != "--quick") {
+            return Err("Usage: tenchu-native play-rfd GAME.iso [--quick]".into());
+        }
+        let path = std::path::PathBuf::from(&args[1]);
+        let disc = source::open_disc(&path)?;
+        tenchu_rfd::verify(&disc)?;
+        if let Err(e) = crate::startup::remember(&path, true) {
+            eprintln!("Could not remember the Xbox disc. {e}");
+        }
+        return window::darkness::run(path, disc, args.len() == 3);
+    }
     if args[0] == "net-relay" {
         return crate::netplay::relay::command(&args[1..]);
     }
@@ -78,12 +93,17 @@ fn run() -> Result<()> {
     }
     if args[0] == "--help" {
         println!(
-            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag its CUE onto the executable.\nDISC: original Shinobi Gaisen SLPS-019.01 .cue with its referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation; render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
+            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen CUE or Return from Darkness Xbox ISO onto the executable.\nDISC: original Shinobi Gaisen SLPS-019.01 .cue with its referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation; render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
         );
         return Ok(());
     }
     if args[0] == "verify" && args.len() == 2 {
-        crate::startup::open(args[1].as_ref())?;
+        if let crate::startup::Game::Darkness(_) = crate::startup::open_game(args[1].as_ref())? {
+            println!(
+                "Verified Return from Darkness Xbox 41560026: DEFAULT.XBE (SHA-256) and required media paths."
+            );
+            return Ok(());
+        }
         println!(
             "Verified Shinobi Gaisen SLPS-019.01: MAIN.EXE, MENU.EXE, ENDING.EXE and DATA.VOL (SHA-256)."
         );
@@ -339,7 +359,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "play" && args.get(1).is_some_and(|s| s == "--help") {
         println!(
-            "tenchu-native play [DISC] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, disc folder, ZIP or compressed TAR. Repeat --tenchu2 to connect both Europe and Japan; their paths are remembered. F6 selects Gaisen missions or either imported edition's areas.\nWithout the Gaisen DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Requires Shinobi Gaisen SLPS-019.01; executables and base artwork are checked with SHA-256. F1: settings and benchmarks."
+            "tenchu-native play [DISC] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, disc folder, ZIP or compressed TAR. Repeat --tenchu2 to connect both Europe and Japan; their paths are remembered. F6 selects Gaisen missions or either imported edition's areas.\nReturn from Darkness accepts a retail Xbox game partition ISO (41560026) and --quick.\nWithout a DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. PS1 play requires Shinobi Gaisen SLPS-019.01; executables and base artwork are checked with SHA-256. F1: settings and benchmarks."
         );
         return Ok(());
     }
@@ -419,7 +439,17 @@ fn run() -> Result<()> {
         let Some((path, assets)) = selected else {
             return Ok(());
         };
-        return window::run(assets, options, &path, recordings, None, startup);
+        return match assets {
+            crate::startup::Game::Gaisen(assets) => {
+                window::run(*assets, options, &path, recordings, None, startup)
+            }
+            crate::startup::Game::Darkness(disc) => {
+                if !launch.is_empty() || recordings.is_some() || startup.multiplayer.is_some() {
+                    return Err("Use play-rfd GAME.iso [--quick] for Return from Darkness".into());
+                }
+                window::darkness::run(path, disc, startup.quick_launcher)
+            }
+        };
     }
     if args[0] == "replay" && args.len() >= 3 {
         let mut launch = Vec::new();

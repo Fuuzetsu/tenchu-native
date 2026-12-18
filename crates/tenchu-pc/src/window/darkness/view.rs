@@ -1,0 +1,291 @@
+use super::*;
+use crate::performance::CpuFrame;
+use std::sync::Arc;
+use winit::window::Window;
+
+pub(super) struct View {
+    pub window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    gpu: Drawing,
+    context: egui::Context,
+    pub state: egui_winit::State,
+    overlay: egui_wgpu::Renderer,
+}
+
+struct Drawing {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    renderer: tenchu_rfd::gpu::Renderer,
+    format: wgpu::TextureFormat,
+}
+
+fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
+    let (w, h) = (w as f32, h as f32);
+    let width = w.min(h * 4. / 3.);
+    let height = h.min(w * 3. / 4.);
+    [(w - width) * 0.5, (h - height) * 0.5, width, height]
+}
+
+impl Drawing {
+    async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
+        let (device, queue) = adapter
+            .request_device(&Default::default(), None)
+            .await
+            .map_err(|e| e.to_string())?;
+        let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480]);
+        Ok(Self {
+            device,
+            queue,
+            renderer,
+            format,
+        })
+    }
+
+    fn texture(&self, [width, height]: [u32; 2]) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Return from Darkness screenshot"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    fn draw(
+        &mut self,
+        game: &Game,
+        screen: &wgpu::Texture,
+        size: [u32; 2],
+        original: bool,
+    ) -> Result<()> {
+        let rect = viewport(size);
+        let resolution = if original {
+            [640, 480]
+        } else {
+            [
+                rect[2].round().max(1.) as u32,
+                rect[3].round().max(1.) as u32,
+            ]
+        };
+        self.renderer.resize(&self.device, resolution);
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.renderer.draw(
+            &self.device,
+            &self.queue,
+            game,
+            &mut encoder,
+            &screen.create_view(&Default::default()),
+            rect,
+        )?;
+        self.queue.submit([encoder.finish()]);
+        Ok(())
+    }
+}
+
+pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
+    let mut game = tenchu_rfd::Game::open(disc, None, Box::<tenchu_rfd::Xmv>::default())?;
+    game.advance_to_title()?;
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .ok_or("No graphics adapter")?;
+        Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let size = [1280, 960];
+    let image = gpu.texture(size);
+    for _ in 0..60 {
+        game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+        gpu.draw(&game, &image, size, false)?;
+    }
+    crate::capture::read_image(&gpu.device, &gpu.queue, &image, path)
+}
+
+impl View {
+    pub async fn new(events: &ActiveEventLoop, settings: &Settings) -> Result<Self> {
+        let window = Arc::new(
+            events
+                .create_window(
+                    crate::app_icon::window_attributes()
+                        .with_title("Tenchu Native · Return from Darkness")
+                        .with_inner_size(winit::dpi::LogicalSize::new(1024., 768.))
+                        .with_fullscreen(
+                            settings.fullscreen.then_some(Fullscreen::Borderless(None)),
+                        ),
+                )
+                .map_err(|e| e.to_string())?,
+        );
+        let instance = wgpu::Instance::default();
+        let surface = instance
+            .create_surface(window.clone())
+            .map_err(|e| e.to_string())?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                compatible_surface: Some(&surface),
+                ..Default::default()
+            })
+            .await
+            .ok_or("No graphics adapter")?;
+        let size = window.inner_size();
+        let mut config = surface
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+            .ok_or("No surface configuration")?;
+        if let Some(format) = surface
+            .get_capabilities(&adapter)
+            .formats
+            .into_iter()
+            .find(|f| !f.is_srgb())
+        {
+            config.format = format;
+        }
+        let gpu = Drawing::new(&adapter, config.format).await?;
+        config.present_mode = present_mode(settings.vsync);
+        surface.configure(&gpu.device, &config);
+        let context = egui::Context::default();
+        crate::fonts::install(&context);
+        let state = egui_winit::State::new(
+            context.clone(),
+            egui::ViewportId::ROOT,
+            window.as_ref(),
+            Some(window.scale_factor() as f32),
+            window.theme(),
+            None,
+        );
+        let overlay = egui_wgpu::Renderer::new(&gpu.device, config.format, None, 1, false);
+        Ok(Self {
+            window,
+            surface,
+            config,
+            gpu,
+            context,
+            state,
+            overlay,
+        })
+    }
+
+    pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
+        let start = Instant::now();
+        if std::mem::take(&mut session.reset_drawing) {
+            self.gpu.renderer = tenchu_rfd::gpu::Renderer::new(
+                &self.gpu.device,
+                &self.gpu.queue,
+                self.gpu.format,
+                [640, 480],
+            );
+        }
+        let win = &self.window;
+        let fullscreen = session.settings.fullscreen;
+        if win.fullscreen().is_some() != fullscreen {
+            win.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+        }
+        let size = win.inner_size();
+        if size.width == 0 || size.height == 0 {
+            return Ok(());
+        }
+        let mode = present_mode(session.settings.vsync);
+        if self.config.width != size.width
+            || self.config.height != size.height
+            || self.config.present_mode != mode
+        {
+            self.config.width = size.width;
+            self.config.height = size.height;
+            self.config.present_mode = mode;
+            self.surface.configure(&self.gpu.device, &self.config);
+        }
+        let frame = match self.surface.get_current_texture() {
+            Ok(f) => f,
+            Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
+                self.surface.configure(&self.gpu.device, &self.config);
+                return Ok(());
+            }
+            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
+            Err(error) => return Err(error.to_string()),
+        };
+        time.draw.wait += ms(start);
+        let size = [size.width, size.height];
+        let start = Instant::now();
+        self.gpu
+            .draw(&session.game, &frame.texture, size, session.settings.retro)?;
+        time.draw.submit += ms(start);
+        let start = Instant::now();
+        let input = self.state.take_egui_input(win);
+        let output = self.context.run(input, |ctx| session.show(ctx));
+        self.state
+            .handle_platform_output(win, output.platform_output);
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: size,
+            pixels_per_point: output.pixels_per_point,
+        };
+        let jobs = self
+            .context
+            .tessellate(output.shapes, output.pixels_per_point);
+        let gpu = &mut self.gpu;
+        for (id, delta) in &output.textures_delta.set {
+            self.overlay
+                .update_texture(&gpu.device, &gpu.queue, *id, delta);
+        }
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let buffers =
+            self.overlay
+                .update_buffers(&gpu.device, &gpu.queue, &mut encoder, &jobs, &screen);
+        let paint = |encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture| {
+            let target = texture.create_view(&Default::default());
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("RFD tools"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            self.overlay
+                .render(&mut pass.forget_lifetime(), &jobs, &screen);
+        };
+        paint(&mut encoder, &frame.texture);
+        let screenshot = std::mem::take(&mut session.screenshot).then(|| gpu.texture(size));
+        if let Some(image) = &screenshot {
+            gpu.draw(&session.game, image, size, session.settings.retro)?;
+            paint(&mut encoder, image);
+        }
+        gpu.queue
+            .submit(buffers.into_iter().chain([encoder.finish()]));
+        for id in &output.textures_delta.free {
+            self.overlay.free_texture(id);
+        }
+        time.overlay += ms(start);
+        let start = Instant::now();
+        win.pre_present_notify();
+        frame.present();
+        time.draw.wait += ms(start);
+        if let Some(image) = screenshot {
+            let result =
+                crate::capture::screenshot_path(&format!("rfd-{}", session.game.state().total))
+                    .and_then(|path| {
+                        crate::capture::read_image(&gpu.device, &gpu.queue, &image, &path)?;
+                        Ok(format!("Saved {}", path.display()))
+                    });
+            session.notice(result.unwrap_or_else(|e| e));
+        }
+        Ok(())
+    }
+}
+
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    }
+}

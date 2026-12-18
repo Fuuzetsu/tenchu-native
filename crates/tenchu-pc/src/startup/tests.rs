@@ -1,6 +1,17 @@
 use super::*;
 use std::{cell::RefCell, fs};
 
+fn select_with<T>(
+    explicit: Option<&Path>,
+    saved: Option<&Path>,
+    open: impl Fn(&Path) -> Result<T>,
+    choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
+) -> Result<Option<(PathBuf, T)>> {
+    resolve(explicit, saved, open, choose, |path, _| {
+        saved.map_or(Ok(()), |file| save_path(file, path))
+    })
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {

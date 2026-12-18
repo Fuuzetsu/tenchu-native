@@ -83,6 +83,10 @@ pub enum UserFile {
     Wrath,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Progress,
+    #[cfg(not(target_arch = "wasm32"))]
+    DarknessProgress,
+    #[cfg(not(target_arch = "wasm32"))]
+    LaunchTitle,
 }
 
 impl UserFile {
@@ -247,6 +251,18 @@ impl UserFile {
             Self::Darkness => (
                 "darkness-disc.json",
                 "TENCHU_RFD_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::DarknessProgress => (
+                "return-from-darkness.sav",
+                "TENCHU_RFD_SAVE",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            Self::LaunchTitle => (
+                "launch-title",
+                "TENCHU_LAUNCH_TITLE",
                 "XDG_CONFIG_HOME",
                 ".config",
             ),

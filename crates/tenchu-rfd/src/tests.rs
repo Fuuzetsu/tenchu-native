@@ -332,3 +332,71 @@ fn title_after_intro_movies() -> Result<()> {
     }
     Err(format!("Movie startup stalled at {:?}", game.state()))
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn options_save_and_reload() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::<Xmv>::default())?;
+    game.advance_to_title()?;
+    assert_eq!(game.state().auto_load, 20);
+    let mut adjusted = false;
+    for i in 0..1800 {
+        let s = *game.state();
+        let buttons = if i % 15 != 0 {
+            0
+        } else if s.save_phase >= 0 {
+            Pad::A
+        } else if s.option_phase == 3 && !adjusted {
+            adjusted = true;
+            Pad::RIGHT
+        } else if s.option_phase == 3 {
+            Pad::A
+        } else if s.option_phase == 2 {
+            if s.option_page == 8 || s.option_cursor == if adjusted { 5 } else { 1 } {
+                Pad::A
+            } else {
+                Pad::DOWN
+            }
+        } else {
+            match s.title_phase {
+                1 => Pad::START,
+                3 => Pad::A,
+                4 if s.title_cursor == 0 => Pad::DOWN,
+                4 => Pad::A,
+                _ => 0,
+            }
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        if game.take_save_change() {
+            let saved = game.save().ok_or("No RFD save")?.to_vec();
+            assert!(valid_save(&saved));
+            assert_eq!(saved[32 + 4], 2);
+            drop(game);
+            let mut corrupt = saved.clone();
+            corrupt[36] ^= 1;
+            assert!(!valid_save(&corrupt));
+            let mut loaded = Game::open(disc()?, Some(saved), Box::<Xmv>::default())?;
+            loaded.advance_to_title()?;
+            assert_eq!(
+                (loaded.state().auto_load, loaded.state().difficulty),
+                (0, 2)
+            );
+            assert!(!loaded.take_save_change());
+            drop(loaded);
+            let mut damaged = Game::open(disc()?, Some(corrupt), Box::<Xmv>::default())?;
+            damaged.advance_to_title()?;
+            assert_eq!(damaged.state().auto_load, 10);
+            assert!(!damaged.take_save_change());
+            return Ok(());
+        }
+    }
+    Err(format!("Save did not complete: {:?}", game.state()))
+}

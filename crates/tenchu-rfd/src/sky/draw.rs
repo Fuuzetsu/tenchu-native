@@ -1,7 +1,8 @@
 use super::{Sky, mesh::argb};
 use crate::{
-    Command, Device, Draw, Frame,
+    Device, Frame,
     effects::{Point, screen::Tile},
+    graphics::{Layer, queue::Queue},
     math::{IDENTITY, Matrix, inverse, rotation_y, transform, wrap},
 };
 use bytemuck::{Pod, Zeroable};
@@ -23,14 +24,6 @@ pub(crate) struct View {
     connected: u32,
     pub suspended: u32,
     moon: u32,
-    stars: u32,
-    sky: u32,
-    landscape: u32,
-    alternate_layout: u32,
-    disc: u32,
-    alternate_sky: u32,
-    second_sky: u32,
-    alternate_landscape: u32,
 }
 
 impl View {
@@ -91,29 +84,13 @@ struct Pass<'a> {
     view: View,
     device: &'a mut Device,
     frame: &'a mut Frame,
+    queue: &'a Queue,
 }
 
 impl Pass<'_> {
     fn submit<T: Pod>(&mut self, primitive: u32, vertices: &[T]) {
-        if self.device.render[67] == 0 && self.device.render[144] == 0 {
-            return;
-        }
-        self.frame.commands.push(Command::Draw(Box::new(Draw {
-            device: *self.device,
-            primitive,
-            streams: [
-                bytemuck::cast_slice(vertices).to_vec(),
-                Vec::new(),
-                Vec::new(),
-            ],
-            indices: (0..vertices.len() as u16).collect(),
-            strides: [size_of::<T>() as u32, 0, 0],
-            queue_slot: None,
-            letterbox: false,
-            background: true,
-            skin: None,
-            layer: Default::default(),
-        })));
+        self.frame
+            .inline(self.device, primitive, vertices, Layer::Sky);
     }
 
     fn landscape(&mut self, land: &Landscape) {
@@ -159,9 +136,9 @@ impl Pass<'_> {
             }
             state[CULL] = CCW;
             self.device.textures[0] = if land.alternate {
-                self.view.alternate_landscape
+                self.queue.texture(234)
             } else {
-                self.view.landscape
+                self.queue.texture(11)
             };
             self.device.shader = 0x144;
             self.device.transforms[6] = IDENTITY;
@@ -201,10 +178,10 @@ impl Pass<'_> {
         let [x, y, z, _] = self.view.eye;
         let mut world = rotation_y(preset.rotation);
         self.device.textures[0] = match (sky.preset, sky.variant) {
-            (Some(35..), 1) if self.view.layout == 2 => self.view.alternate_layout,
-            (Some(35..), 1) => self.view.alternate_sky,
-            (Some(35..), 2..) => self.view.second_sky,
-            _ => self.view.sky,
+            (Some(35..), 1) if self.view.layout == 2 => self.queue.texture(15),
+            (Some(35..), 1) => self.queue.texture(134),
+            (Some(35..), 2..) => self.queue.texture(135),
+            _ => self.queue.texture(10),
         };
         for layer in 0..=usize::from(preset.flags & 4 != 0) {
             let (vertical, height) = if layer == 0 {
@@ -247,7 +224,7 @@ impl Pass<'_> {
                 self.device.render[DESTINATION] = 1;
                 self.device.render[CULL] = 0;
                 self.device.shader = 0x142;
-                self.device.textures[0] = self.view.stars;
+                self.device.textures[0] = self.queue.texture(2);
                 self.submit(STRIP, &points);
             }
         }
@@ -260,7 +237,7 @@ impl Pass<'_> {
             self.device.render[DESTINATION] = 0x303;
             self.device.render[CULL] = 0;
             self.device.shader = 0x142;
-            self.device.textures[0] = self.view.disc;
+            self.device.textures[0] = self.queue.texture(47);
             self.submit(STRIP, &sky.moon.points());
         }
     }
@@ -273,6 +250,7 @@ impl Sky {
         view: View,
         device: &mut Device,
         frame: &mut Frame,
+        queue: &Queue,
     ) -> bool {
         let port = view.viewport as usize;
         let projection = device.transforms[1];
@@ -296,6 +274,7 @@ impl Sky {
             view,
             device,
             frame,
+            queue,
         };
         if self.landscape_active
             && let Some(index) = self.landscape

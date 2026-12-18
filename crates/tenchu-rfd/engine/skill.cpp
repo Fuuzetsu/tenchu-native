@@ -9,7 +9,6 @@
 #include "player_camera.h"
 #include "scene_actor.h"
 #include "skill_demo.h"
-#include "draw_queue.h"
 
 void loadScenePlayer(void *);
 void releaseScenePlayer(void *);
@@ -20,14 +19,8 @@ SkillDisplay *skillDisplay;
 namespace {
 void submit(void *data, bool update) {
     EffectFrame frame;
-    TexturedPacket packet;
     unsigned flags = (stageSignals & EndStage) | (gameFlags & Timing50Hz) | (update ? 2 : 0);
-    unsigned slot = request(HostSkillEffect, (unsigned)data, (unsigned)&frame, (unsigned)&packet, flags);
-    if (slot) {
-        drawQueue.resetBlend();
-        drawQueue.selectTexture(slot);
-        drawQueue.texturedQuad(&packet);
-    }
+    request(HostSkillEffect, (unsigned)data, (unsigned)&frame, flags);
 }
 void step(void *data) { submit(data, true); }
 void draw(void *data) { submit(data, false); }
@@ -86,7 +79,6 @@ void updateSkillDemo(void *data) {
     }
 }
 
-static_assert(sizeof(TexturedPacket) == 160 && __builtin_offsetof(TexturedPacket, uv) == 128);
 static_assert(sizeof(SkillDemo) == 44 && __builtin_offsetof(SkillDemo, remaining) == 38);
 static_assert(sizeof(SkillDisplay) == 112 && __builtin_offsetof(SkillDisplay, frame) == 56);
 static_assert(__builtin_offsetof(Context, actorSize) == 60);

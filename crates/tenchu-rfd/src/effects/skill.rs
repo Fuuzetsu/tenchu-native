@@ -119,8 +119,9 @@ impl Skills {
         &mut self,
         ram: &mut Memory<'_>,
         rng: &mut Random,
-        [id, addr, packet, flags]: [u32; 4],
-    ) -> Result<u32> {
+        queue: &mut crate::graphics::queue::Queue,
+        [id, addr, flags, _]: [u32; 4],
+    ) -> Result<()> {
         let update = flags & 2 != 0;
         let (display, effect) = self.effects.get_mut(&id).ok_or("Unknown RFD skill task")?;
         let display: Display = ram.read(*display + 32)?;
@@ -132,14 +133,13 @@ impl Skills {
         if update && (flags & 1 != 0 || expired) {
             self.effects.remove(&id);
             Tasks::destroy(ram, id)?;
-            return Ok(0);
+            return Ok(());
         }
 
         let timing = Timing::new(flags);
         let frame: Frame = ram.read(addr)?;
         let origin = Vec3::from_slice(&display.position);
         let mut view = frame.view(ram, 0)?;
-        let mut slot = 0;
         match effect {
             Effect::Flash(flash) => {
                 if update {
@@ -149,13 +149,14 @@ impl Skills {
             }
             Effect::Backdrop(card) => {
                 if (!update || card.step(&display, timing)) && display.reveal != 0 {
-                    ram.write(packet, bytemuck::bytes_of(&card.packet()))?;
-                    slot = 28;
+                    queue.blend = crate::graphics::queue::Blend::Translucent;
+                    queue.select(28)?;
+                    queue.textured(&card.packet(), false);
                 }
             }
             Effect::Fragments(pieces) => {
                 if display.reveal == 0 {
-                    return Ok(0);
+                    return Ok(());
                 }
                 // The alternate callback also advances the fragments.
                 fragments::update(pieces, frame.camera(ram, 0)?, display.frame, rng);
@@ -212,7 +213,6 @@ impl Skills {
                 }
             }
         }
-        frame.append(ram, &view)?;
-        Ok(slot)
+        frame.append(ram, &view)
     }
 }

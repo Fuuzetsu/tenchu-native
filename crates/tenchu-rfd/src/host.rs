@@ -450,7 +450,10 @@ impl<S: ReadAt> Host<S> {
             op::SkillDisplay => {
                 crate::effects::skill::sequence::update_display(ram, &mut self.audio, args)?
             }
-            op::SkillEffect => return self.skills.run(ram, &mut self.rng, args),
+            op::SkillEffect => {
+                self.skills
+                    .run(ram, &mut self.rng, &mut self.graphics.queue, args)?
+            }
             op::ScreenQuad => {
                 let frame: crate::effects::Frame = ram.read(a)?;
                 let mut view = frame.view(ram, 0)?;
@@ -496,6 +499,7 @@ impl<S: ReadAt> Host<S> {
                     ram.read(a)?,
                     &mut device,
                     &mut self.graphics.frame,
+                    &self.graphics.queue,
                 );
                 ram.write(b, bytemuck::bytes_of(&device))?;
                 return Ok(u32::from(stars));

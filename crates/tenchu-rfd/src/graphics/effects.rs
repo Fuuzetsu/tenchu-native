@@ -22,7 +22,6 @@ struct Pass {
     words: u32,
     offsets: u32,
     count: u32,
-    textures: u32,
     capture: u32,
     projection: u32,
     ortho: u32,
@@ -46,15 +45,6 @@ fn geometry(tag: u32, last: u32) -> Result<(u32, u32)> {
 }
 
 impl Pass {
-    fn texture(&self, ram: &Memory<'_>, slot: u32) -> Result<u32> {
-        let resource = ram.read::<u32>(self.textures.wrapping_add(slot.wrapping_mul(4)))?;
-        if resource == 0 {
-            Ok(0)
-        } else {
-            ram.read(resource + 4)
-        }
-    }
-
     fn draw(
         &self,
         ram: &Memory<'_>,
@@ -102,7 +92,9 @@ impl Pass {
             device.stage[0][0..2].fill(3);
             device.stage[0][16] = 3;
         } else {
-            device.textures[0] = self.texture(ram, if tag == TRAIL { 231 } else { slot })?;
+            device.textures[0] = graphics
+                .queue
+                .lookup(if tag == TRAIL { 231 } else { slot })?;
         }
         if ortho {
             device.transforms[1] = ram.read(self.ortho)?;
@@ -138,7 +130,6 @@ impl Pass {
                 primitive,
                 count,
                 streams: [[vertices, stride], [0; 2], [0; 2]],
-                slot: -2,
                 ..Submission::zeroed()
             };
             let draw = Draw::read(
@@ -236,7 +227,6 @@ mod tests {
             offsets: 6200,
             count: 2,
             words: 7000,
-            textures: 8000,
             ..Pass::zeroed()
         };
         ram.write(6400, bytes_of(&pass))?;
@@ -244,8 +234,6 @@ mod tests {
         state.render[64] = 1;
         state.render[67] = 1;
         ram.write(pass.device, bytes_of(&state))?;
-        ram.write(pass.textures + 6 * 4, bytes_of(&9000u32))?;
-        ram.write(9004, bytes_of(&77u32))?;
         ram.write(pass.offsets, bytes_of(&[0u32, 47]))?;
         for (offset, tag, count) in [(0, QUADS, 2u32), (47, QUADS_ADD, 1)] {
             let start = pass.words + offset * 4;
@@ -254,6 +242,7 @@ mod tests {
         }
 
         let mut graphics = Graphics::default();
+        graphics.queue.register(6, 77, [256; 2])?;
         graphics.draw_effects(&mut ram, 6400)?;
         let [Command::Draw(first), Command::Draw(second)] = &graphics.frame.commands[..] else {
             panic!("Expected both skill batches");

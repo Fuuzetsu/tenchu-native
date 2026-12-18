@@ -34,3 +34,194 @@ impl TexturedPacket {
         }
     }
 }
+
+use super::queue::{Geometry, Queue};
+use crate::{
+    effects::screen::{ColorVertex, Tile},
+    host::{Memory, op},
+};
+use tenchu_assets::Result;
+
+pub(super) const SMOOTH: u32 = 8;
+pub(super) const BLEND: u32 = 0x40;
+const FIXED: u32 = 0x100;
+
+type Position = [i32; 4];
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Solid {
+    position: [Position; 4],
+    color: [u32; 2],
+    flags: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(crate) struct Sprite {
+    pub corners: [Position; 2],
+    pub uv: [[i16; 2]; 2],
+    pub rgba: u32,
+    pub flags: u32,
+    pub texture: i32,
+    pub width: i32,
+    pub height: i32,
+    pub delay: i32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Rectangle {
+    corners: [Position; 2],
+    rgba: u32,
+    flags: u32,
+    reserved: [u32; 2],
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct FanPoint {
+    position: Position,
+    rgba: u32,
+    flags: u32,
+    uv: [i16; 2],
+    reserved: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct ScreenPoint {
+    xyz: [f32; 3],
+    color: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct TexturedPoint {
+    point: ScreenPoint,
+    uv: [f32; 2],
+}
+
+fn argb(rgba: u32) -> u32 {
+    let [r, g, b, a] = rgba.to_le_bytes();
+    u32::from_le_bytes([b, g, r, a])
+}
+
+pub(super) fn screen(x: i32, y: i32, z: i32) -> [f32; 4] {
+    [
+        (x >> 4) as f32 - 1728.,
+        ((y >> 4) as f32 - 1936.) * 2. + 16.,
+        z as f32 / 150994944.,
+        1.,
+    ]
+}
+
+fn texel(uv: [i16; 2], size: [u32; 2], last: [i32; 2]) -> [f32; 2] {
+    std::array::from_fn(|i| ((i32::from(uv[i]) >> 4) - last[i]) as f32 / size[i] as f32)
+}
+
+fn bounds(points: [Position; 2]) -> [[f32; 4]; 4] {
+    std::array::from_fn(|i| screen(points[i % 2][0], points[i / 2][1], points[0][2]))
+}
+
+impl ScreenPoint {
+    fn vertex(self) -> ColorVertex {
+        let [x, y, z] = self.xyz;
+        ColorVertex {
+            position: [x, y, z, 1.],
+            color: self.color,
+        }
+    }
+}
+
+impl Queue {
+    pub(crate) fn textured(&mut self, packet: &TexturedPacket, shaded: bool) {
+        let tiles = std::array::from_fn(|i| {
+            let [x, y, _, _] = packet.position[i];
+            let uv = if shaded && packet.flags & FIXED == 0 {
+                let q = f32::from_bits(packet.color[i][1]);
+                packet.st[i].map(|v| v / q)
+            } else {
+                texel(packet.uv[i], self.size, [0; 2])
+            };
+            Tile {
+                position: screen(x, y, packet.position[0][2]),
+                color: argb(packet.color[if shaded { i } else { 0 }][0]),
+                uv,
+            }
+        });
+        self.push(Geometry::Textured(tiles), packet.flags);
+    }
+
+    pub(crate) fn sprite(&mut self, packet: &Sprite) {
+        let positions = bounds(packet.corners);
+        let first = texel(packet.uv[0], self.size, [0; 2]);
+        let last = texel(packet.uv[1], self.size, [1; 2]);
+        let tiles = std::array::from_fn(|i| Tile {
+            position: positions[i],
+            color: argb(packet.rgba),
+            uv: [[first[0], last[0]][i % 2], [first[1], last[1]][i / 2]],
+        });
+        self.push(Geometry::Textured(tiles), packet.flags);
+    }
+
+    fn fan_point(&mut self, point: FanPoint) {
+        let [x, y, z, _] = point.position;
+        let tile = Tile {
+            position: screen(x, y, z),
+            color: argb(point.rgba),
+            uv: texel(point.uv, self.size, [0, 1]),
+        };
+        if self.fan.len() < 2 {
+            self.fan.push(tile);
+        } else if self.push(
+            Geometry::Triangle([self.fan[0], self.fan[1], tile]),
+            point.flags,
+        ) {
+            self.fan[1] = tile;
+        }
+    }
+
+    pub(super) fn packet(&mut self, ram: &Memory<'_>, service: u32, at: u32) -> Result<()> {
+        if self.full() && !(service == op::PacketFan && self.fan.len() < 2) {
+            return Ok(());
+        }
+        match service {
+            op::PacketTextured | op::PacketShaded => {
+                self.textured(&ram.read(at)?, service == op::PacketShaded)
+            }
+            op::PacketSprite => self.sprite(&ram.read(at)?),
+            op::PacketFan => self.fan_point(ram.read(at)?),
+            op::PacketSolid => {
+                let packet: Solid = ram.read(at)?;
+                let quad = packet.position.map(|[x, y, _, _]| ColorVertex {
+                    position: screen(x, y, packet.position[0][2]),
+                    color: argb(packet.color[0]),
+                });
+                self.push(Geometry::Solid(quad), packet.flags);
+            }
+            op::PacketRect => {
+                let packet: Rectangle = ram.read(at)?;
+                let quad = bounds(packet.corners).map(|position| ColorVertex {
+                    position,
+                    color: argb(packet.rgba),
+                });
+                self.push(Geometry::Solid(quad), packet.flags);
+            }
+            op::PacketScreen => {
+                let quad = ram.read::<[ScreenPoint; 4]>(at)?.map(ScreenPoint::vertex);
+                self.push(Geometry::Solid(quad), SMOOTH | BLEND);
+            }
+            op::PacketScreenSprite => {
+                let tiles = ram.read::<[TexturedPoint; 4]>(at)?.map(|p| Tile {
+                    position: p.point.vertex().position,
+                    color: p.point.color,
+                    uv: p.uv,
+                });
+                self.push(Geometry::Textured(tiles), SMOOTH | BLEND);
+            }
+            _ => unreachable!(),
+        }
+        Ok(())
+    }
+}

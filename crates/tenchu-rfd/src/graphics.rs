@@ -1,5 +1,6 @@
 mod effects;
 pub(crate) mod packet;
+pub(crate) mod queue;
 use crate::{
     host::{Memory, op},
     model::skin::Palette,
@@ -45,8 +46,6 @@ struct Submission {
     indices: u32,
     base: u32,
     streams: [[u32; 2]; 3],
-    slot: i32,
-    bar: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -144,8 +143,8 @@ impl Draw {
             indices,
             streams,
             strides: s.streams.map(|s| s[1]),
-            queue_slot: (s.slot != -2).then_some(s.slot),
-            letterbox: s.bar != 0,
+            queue_slot: None,
+            letterbox: false,
             background: false,
             layer: effects
                 .iter()
@@ -181,10 +180,51 @@ pub struct Frame {
 pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
+    pub(crate) queue: queue::Queue,
     retired: Vec<u32>,
     palette: Palette,
     capture: Option<(u32, [f32; 2])>,
     pub(crate) effects: Effects,
+}
+
+pub(crate) enum Layer {
+    Sky,
+    Movie,
+    Hud(i32, bool),
+}
+
+impl Frame {
+    pub(crate) fn inline<T: Pod>(
+        &mut self,
+        device: &Device,
+        primitive: u32,
+        vertices: &[T],
+        layer: Layer,
+    ) {
+        if device.render[67] == 0 && device.render[144] == 0 {
+            return;
+        }
+        let (queue_slot, letterbox) = match layer {
+            Layer::Hud(slot, bar) => (Some(slot), bar),
+            _ => (None, false),
+        };
+        self.commands.push(Command::Draw(Box::new(Draw {
+            device: *device,
+            primitive,
+            indices: (0..vertices.len() as u16).collect(),
+            streams: [
+                bytemuck::cast_slice(vertices).to_vec(),
+                Vec::new(),
+                Vec::new(),
+            ],
+            strides: [size_of::<T>() as u32, 0, 0],
+            queue_slot,
+            letterbox,
+            background: matches!(layer, Layer::Sky),
+            layer: EffectLayer::None,
+            skin: None,
+        })));
+    }
 }
 
 impl Graphics {
@@ -269,6 +309,7 @@ impl Graphics {
                 self.retired.push(a);
             }
             op::Palette => self.palette = Palette::upload(ram, a, b, c)?,
+            op::PacketRegister..=op::PacketFlush => self.queue_request(ram, op, [a, b, c, d])?,
             op::DrawEffects => self.draw_effects(ram, a)?,
             op::Draw => self.frame.commands.push(Command::Draw(Draw::read(
                 ram,

@@ -1,6 +1,5 @@
 #include "host.h"
 #include "controller.h"
-#include "draw_queue.h"
 #include "game_state.h"
 #include "mission_event.h"
 #include "skill_demo.h"
@@ -11,7 +10,6 @@
 #include "stage_resources.h"
 
 unsigned deviceAddress();
-unsigned textureId(Texture *);
 int effectViewIndex;
 int moonActive;
 
@@ -65,7 +63,6 @@ void drawSky(int viewport) {
         Vec4 primary, eye, target;
         float centerX, centerY, nearPlane, farPlane;
         unsigned stage, layout, viewport, connected, suspended, moon;
-        unsigned textures[8];
     } view = {};
     Camera *camera = viewport < 2 ? primaryCamera : secondaryCamera;
     if (primaryCamera) view.primary = primaryCamera->eye;
@@ -84,7 +81,5 @@ void drawSky(int viewport) {
     view.connected = isSessionConnected();
     view.suspended = gameplaySuspended();
     view.moon = moonActive;
-    unsigned slots[] = {2, 10, 11, 15, 47, 134, 135, 234};
-    for (int i = 0; i < 8; ++i) view.textures[i] = textureId(drawQueue.textures[slots[i]]);
     if (request(HostDrawSky, (unsigned)&view, deviceAddress())) effectViewIndex = viewport >= 2;
 }

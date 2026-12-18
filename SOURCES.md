@@ -1,5 +1,25 @@
 # Source provenance
 
+## Return from Darkness drawing queue (2026-12-19)
+
+Ported f01592ee `src/draw/queue.cpp`, `submit.cpp`, `flush.cpp`,
+`packet_api.cpp` and `movie_draw.cpp`. Used `color.cpp`, `textures.cpp`,
+`include/draw_packets.h`, `draw_queue.h` and `render.h` for component
+order, slot lifetime, fixed coordinates and render state. Rust now
+owns the depth-sorted queue and the 266 texture slots. The archive
+adapter registers resources when a group loads. A sprite uses the
+dimensions at selection, even when the texture changes before flush.
+Movie rectangles place a separate video draw in the same stable order.
+The first flat draw inherits the previous shade mode. The HUD, sky
+and movie plane share inline draw submission.
+
+Compared 61,981 frames from 14 existing disc scenarios before and
+after the conversion, including intro movies, options, both local
+multiplayer modes, tutorials, actor placement and combat. Checked
+device state, order, vertices and cinematic bar identification along
+with non-queue render state. Also compared the twelve stealth gauge
+and eight skill demonstration traces and thirteen reference images.
+
 ## Return from Darkness co-op mist (2026-12-19)
 
 Ported f01592ee `src/stage/joint_effect.cpp`, `joint_effect_draw.cpp`,

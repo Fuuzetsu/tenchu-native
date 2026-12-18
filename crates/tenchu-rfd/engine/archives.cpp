@@ -5,6 +5,8 @@
 
 extern "C" Texture *uploadTexture(const void *, unsigned, unsigned);
 
+unsigned textureId(Texture *);
+
 ArchiveIndex stageArchive;
 ArchiveIndex::ArchiveIndex() {}
 ArchiveIndex::~ArchiveIndex() {}
@@ -38,9 +40,7 @@ unsigned char *readLegacyFile(const char *name) {
 }
 
 void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned height) {
-    textures[slot] = texture;
-    widths[slot] = width;
-    heights[slot] = height;
+    ::request(HostPacketRegister, slot, textureId(texture), width, height);
 }
 
 void DrawQueue::removeTexture(int slot) { setTexture(slot, nullptr, 256, 256); }

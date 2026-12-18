@@ -684,7 +684,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
             op::StrideEvents => self.files.strides.bind(ram, a)?,
-            op::ResetAction..=op::CoverAction => {
+            op::ResetAction..=op::Crawl => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

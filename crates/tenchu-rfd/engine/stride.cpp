@@ -9,6 +9,9 @@
 #include "model.h"
 #include "player_camera.h"
 #include "player_motion.h"
+#include "player_frame.h"
+#include "actor_events.h"
+#include "item_actions.h"
 #include "revival.h"
 #include "screen.h"
 #include "wall_cling.h"
@@ -37,7 +40,7 @@ void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts);
 }
 
-static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask = 0, unsigned blend = 0) {
+static int run(Actor *actor, Service service, unsigned argument = 0, unsigned mask = 0, unsigned blend = 0) {
     unsigned id = actor->playerIndex;
     struct {
         ModelResource *resources;
@@ -50,14 +53,14 @@ static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask =
         ActorFrameEvent *events[18], *pending;
         ApiMatrix *basis;
         float approach;
-        unsigned aligned, held[3];
+        unsigned aligned, args[3];
         ModelAttachment *cloth;
         unsigned *effects;
     } world{modelResources, modelFiles, idleActor, freeMovement, lockedMovement,
             advanceForwardOffset, standByAction, gameFlags & Timing50Hz, displayFlags,
             activeSkills, id < 2 ? playerCameras[id] : nullptr,
             id < 2 && cameraControllers[id] ? cameraState(id) : 0, {}, nullptr,
-            &projection, 0, 0, {clip, mask, blend}, activeCloth, &stageEffectFlags};
+            &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags};
     memcpy(world.events, scripts, sizeof(scripts));
     static_assert(sizeof(world) == 156);
     unsigned resume = 0, success = 0;
@@ -83,6 +86,13 @@ static int run(Actor *actor, Service service, unsigned clip = 0, unsigned mask =
         case 16: changeCameraMode(0, 0, 0, &actor->lighting.position, world.approach, 0, 1); break;
         case 17: refreshPlayerCamera(id); break;
         case 18: playItemAlert(actor, id); break;
+        case 19: playActorVoice(actor->passage.guard, 20); break;
+        case 20: success = inStageBox(); break;
+        case 21: playActorSound(40, actor); break;
+        case 22: startItemExplosion(actor, &actor->passage.explosion); break;
+        case 23: playActorVoice(actor, 11); break;
+        case 24: detachActor(actor); break;
+        case 25: playActorVoice(actor, 12); break;
         default: fail("Invalid player motion", resume);
         }
     }
@@ -125,6 +135,24 @@ void stepHeldDirection(Actor *actor, int clip, unsigned button, int blend) {
 int wantsAnimalCall(Actor *actor) { return run(actor, HostAnimalCall); }
 void wallClingAction(Actor *actor) { run(actor, HostCoverAction); }
 
+void crawlPassage(Actor *actor) {
+    struct {
+        TaskCallback crawl[2], stage[2];
+        float *before, *after;
+        int alert, level;
+        unsigned split;
+    } scene{{updatePassagePlayer, redrawPassagePlayer}, {updateStagePlayer, redrawStagePlayer},
+            healthBeforeChange, healthAfterChange, stageActors.alertLevel, currentStage,
+            gameFlags & SplitScreen};
+    static_assert(sizeof(scene) == 36);
+    run(actor, HostCrawl, (unsigned)&scene);
+}
+
+static_assert(__builtin_offsetof(ModelLighting, lastFrame) == 88);
+static_assert(__builtin_offsetof(Actor, passage) == 1744 && sizeof(PassageMotion) == 56);
+static_assert(__builtin_offsetof(Actor, blastDelay) == 1212);
+static_assert(__builtin_offsetof(Actor, height) == 68);
+static_assert(__builtin_offsetof(Actor, previousHealth) == 84);
 static_assert(__builtin_offsetof(Actor, turnStep) == 864);
 static_assert(__builtin_offsetof(Actor, viewHeading) == 1188);
 static_assert(__builtin_offsetof(Actor, fadeTimer) == 908);

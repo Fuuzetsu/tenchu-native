@@ -128,6 +128,8 @@ instrument("stage/revival_action",
            (revival[revival.index("void resetActionState("):revival.index("void useRevival(")], ""))
 
 # Keep startDefeatShot with the camera task for now.
+passage = Path("src/stage/passage.cpp").read_text()
+instrument("stage/passage", (passage[passage.index("int choosePassageExit("):passage.index("void updatePassagePlayer(")], ""))
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness crawlspaces (2026-12-19)
+
+Ported the passage action and its guard search, sound and exit routines
+from f01592ee `src/stage/passage.cpp` using the layout in `include/stage.h`.
+A guard spotting the entry diverts the player into a four-blast sequence.
+The search keeps the last eligible guard within range. The damage roll
+comes after spawning the explosion and setting the delay. The passage
+player update and redraw still run in the reference engine.
+
 ## Return from Darkness revolving walls and paired starts (2026-12-19)
 
 Ported the wall task in f01592ee `src/stage/revolving_walls.cpp` and

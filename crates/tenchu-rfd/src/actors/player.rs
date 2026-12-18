@@ -5,6 +5,7 @@ mod crouch;
 mod direction;
 mod evade;
 mod input;
+mod passage;
 mod stride;
 
 use super::{actions, air, fall, flags, stealth::attempt::equipment, strikes, target};
@@ -107,7 +108,7 @@ struct Scene {
     projection: u32,
     approach: f32,
     aligned: u32,
-    held: [u32; 3],
+    args: [u32; 3],
     cloth: u32,
     effects: u32,
 }
@@ -149,6 +150,9 @@ pub(crate) fn step<S>(
         custom_gait,
         world: address,
     };
+    if service == op::Crawl {
+        return player.passage(resume, success);
+    }
     let success = success != 0;
     match service {
         op::ResetAction => {
@@ -176,7 +180,7 @@ pub(crate) fn step<S>(
         op::AnimalCall => Ok(u32::from(player.animal_call()?)),
         op::CoverAction => player.wall_action(resume, success),
         op::HeldStep => {
-            player.held_direction(scene.held)?;
+            player.held_direction(scene.args)?;
             Ok(0)
         }
         _ => unreachable!(),

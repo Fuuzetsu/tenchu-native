@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness model channels (2026-12-18)
+
+Rust replaces f01592ee `src/model/{channels,bindings,materials}.cpp`
+using the layouts in `include/{model,model_channel,lighting}.h`. Read
+the 13 eye and eight mouth sequences from the user's executable via
+`eyeSequences` and `mouthSequences` in `config/symbols.txt`. A timed
+sequence tests the old counter before decrementing. A stopped sequence
+can continue blending and reports saturation only past weight one.
+
+The first material of a group supplies its key mask. Lookup accepts
+wildcards while application wraps key shifts to five bits. Tested
+playback, reset, timeouts and direct changes for every sequence, as
+well as eye, mouth and both hand material lookups, against the C++
+implementation over 705 fixture frames.
+
 ## Return from Darkness cloth motion (2026-12-18)
 
 Rust implements the spring order, pinning, floor contact, grid correction

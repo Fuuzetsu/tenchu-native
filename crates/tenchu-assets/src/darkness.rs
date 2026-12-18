@@ -7,6 +7,7 @@ pub mod blood;
 pub mod characters;
 pub mod collision;
 pub mod events;
+pub mod expressions;
 pub mod layout;
 pub mod lighting;
 pub mod motions;

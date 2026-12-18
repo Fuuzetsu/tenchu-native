@@ -9,8 +9,10 @@ pub(crate) use motion::Rig;
 use motion::Scene;
 use tenchu_assets::Result;
 
+pub(crate) mod channels;
 pub(crate) mod cloth;
 pub(crate) mod detached;
+pub(crate) mod material;
 pub(crate) mod motion;
 pub(crate) mod rotation;
 pub(crate) mod skin;

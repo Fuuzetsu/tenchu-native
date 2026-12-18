@@ -246,6 +246,16 @@ impl<S: ReadAt> Host<S> {
                 ram.write(a, bytemuck::bytes_of(&matrix))?;
             }
             op::ClothStep => crate::model::cloth::step(ram, a, b)?,
+            op::HasChannel | op::MaterialOption => {
+                return crate::model::material::request(ram, op, args);
+            }
+            op::CreateChannel
+            | op::PlayChannel
+            | op::BlendChannel
+            | op::UpdateChannel
+            | op::ApplyChannel => {
+                return crate::model::channels::request(ram, &self.files.expressions, op, args);
+            }
             op::ModelSlots
             | op::AnimationBank
             | op::ModelMesh

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness hadou halo and arcs (2026-12-19)
+
+Port the offline projectile effect from tenchu-3-decomp f01592ee
+`src/stage/{hadou,hadou_draw,hadou_arcs}.cpp`, `hadou_shell.inl`,
+`arc_segment.inl`, `arc_points.inl` and the orientation calculation
+in `prop_draw.cpp`. Keep the center mutation on arc creation and
+the final camera's slice positions on redraws. The timeout fade
+uses the last attached center. Reuse the local RNG and packet
+queue. Xbox Live effect recording remains outside the offline port.
+
 ## Return from Darkness hadou attacks and EM10 movement (2026-12-19)
 
 Use `src/stage/{em10_actions,em10_hadou,em23_hadou,bs19_hadou}.cpp`

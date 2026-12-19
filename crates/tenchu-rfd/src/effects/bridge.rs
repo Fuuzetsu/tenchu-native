@@ -54,6 +54,10 @@ impl Frame {
             .transpose()
     }
 
+    pub fn eye(&self, ram: &Memory<'_>, half: usize) -> Result<[f32; 4]> {
+        ram.read(self.cameras[half])
+    }
+
     pub fn camera(&self, ram: &Memory<'_>, half: usize) -> Result<Camera> {
         let addr = self.cameras[half];
         Ok(Camera {

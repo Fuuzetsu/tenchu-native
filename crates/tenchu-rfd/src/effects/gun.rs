@@ -5,15 +5,15 @@ mod hit;
 pub(crate) use hit::start as impact;
 
 use super::{
-    Frame,
+    Frame, directed,
     impact::{Cloud5, add},
+    scatter,
 };
 use crate::{
     host::{Host, Memory, op},
     math, model,
     random::Random,
     tasks::{Spec, Tasks},
-    terrain::normalize,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -77,21 +77,6 @@ struct Sparks {
     velocity: [Vector; 10],
     timer: i16,
     phase: i16,
-}
-
-fn directed(v: Vector, speed: f32) -> Vector {
-    (normalize(Vec3::from_slice(&v)) * speed)
-        .extend(v[3])
-        .to_array()
-}
-
-fn scatter(rng: &mut Random, width: f32) -> Vector {
-    [
-        (rng.unit() - 0.5) * width,
-        (rng.unit() - 0.5) * width,
-        (rng.unit() - 0.5) * width,
-        0.,
-    ]
 }
 
 fn drift(rng: &mut Random) -> Vector {

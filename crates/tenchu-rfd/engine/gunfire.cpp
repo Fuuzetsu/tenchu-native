@@ -215,3 +215,20 @@ static void flyHadou(void *data, unsigned kind) {
 void updateEm10Hadou(void *data) { flyHadou(data, EM10); }
 void updateEm23Hadou(void *data) { flyHadou(data, EM23); }
 void updateHadouPulse(void *data) { flyHadou(data, BS19); }
+
+static_assert(sizeof(Hadou) == 984 && sizeof(HadouShell) == 72);
+Task *createHadou(Vec4 *position) {
+    return (Task *)request(HostHadouOrb, (unsigned)position, (unsigned)updateHadou, (unsigned)drawHadou);
+}
+
+void releaseHadou(Hadou *effect) { request(HostReleaseHadou, (unsigned)effect); }
+
+void updateHadou(void *data) {
+    EffectFrame frame;
+    request(HostHadouFrame, (unsigned)data, stageSignals & EndStage ? 0 : (unsigned)&frame, 1);
+}
+
+void drawHadou(void *data) {
+    EffectFrame frame;
+    request(HostHadouFrame, (unsigned)data, (unsigned)&frame);
+}

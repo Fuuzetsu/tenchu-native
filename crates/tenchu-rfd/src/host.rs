@@ -713,6 +713,9 @@ impl<S: ReadAt> Host<S> {
             op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::CancelBreath => crate::actors::player::cancel_breath(ram, a, b)?,
+            op::HadouOrb..=op::HadouFrame => {
+                return crate::effects::hadou::request(self, ram, op, args);
+            }
             op::BreathManager | op::BreathFrame => {
                 return crate::effects::breath::request(self, ram, op, args);
             }

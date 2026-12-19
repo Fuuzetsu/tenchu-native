@@ -6,6 +6,7 @@ pub(crate) mod fire;
 pub(crate) mod flare;
 pub(crate) mod guard;
 pub(crate) mod gun;
+pub(crate) mod hadou;
 pub(crate) mod impact;
 pub(crate) mod joint;
 pub(crate) mod ribbon;
@@ -25,6 +26,21 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+
+fn directed(v: [f32; 4], speed: f32) -> [f32; 4] {
+    (crate::terrain::normalize(Vec3::from_slice(&v)) * speed)
+        .extend(v[3])
+        .to_array()
+}
+
+fn scatter(rng: &mut Random, width: f32) -> [f32; 4] {
+    [
+        (rng.unit() - 0.5) * width,
+        (rng.unit() - 0.5) * width,
+        (rng.unit() - 0.5) * width,
+        0.,
+    ]
+}
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]

@@ -302,6 +302,36 @@ unsigned fightGuard(Actor *actor) {
     return buttons;
 }
 
+unsigned fightBoss(Actor *actor) {
+    struct {
+        unsigned pal, held, options, frame, scene, standby, mission, events;
+        unsigned sound, voice;
+        float pursuit;
+        unsigned jump, boss, item;
+        unsigned stage, split, pending;
+    } call{gameFlags & Timing50Hz, (unsigned)heldButtons, 3,
+           (unsigned)frameTimers[UnpausedFrames], missionFlags & SceneRunning,
+           (unsigned)standByAction, missionFlags, (unsigned)stageActors.playerEventFlags,
+           0, 0, 0, 0, 1, 0, (unsigned)currentStage, gameFlags & SplitScreen,
+           (unsigned)&pendingDefeatSource};
+    unsigned id = actor->enemyId;
+    auto run = [&](unsigned step) {
+        return request(HostBossFight, (unsigned)actor, id, (unsigned)&call, step);
+    };
+    unsigned check = run(0);
+    if (!check || (check == 1 && !canEngageTarget(actor))) return 0;
+    unsigned buttons = run(1);
+    if (call.voice) playActorVoice(actor, call.voice);
+    if (call.pursuit) return pursue(actor, true, call.jump, call.pursuit);
+    if (call.item) {
+        if (call.item & 0x100) finishActorAction(actor, 69);
+        run(2);
+        useEnemyItem(actor);
+        run(3);
+    }
+    return buttons;
+}
+
 unsigned pursueAsBoss(Actor *a, int jump, float range) { return pursue(a, true, jump, range); }
 unsigned pursueAsGuard(Actor *a, int jump, float range) { return pursue(a, false, jump, range); }
 

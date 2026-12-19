@@ -137,12 +137,14 @@ audio.write_text(text[:text.index("struct GameAudio {")] + """struct GameAudio {
 
 """ + text[text.index("extern GameAudio *gameAudio;"):])
 # The offline voice service has no Xbox device or effects image.
-# Guard decisions now dispatch by placement ID in Rust.
+# Guard and boss decisions dispatch by placement ID in Rust.
 responses = Path("src/stage/enemy_responses.cpp")
 text, count = re.subn(r"\bfightEm\w+\b", "fightGuard", responses.read_text())
 assert count == 44
+text, count = re.subn(r"\bfight(?:Bs|Pl)\w+\b", "fightBoss", text)
+assert count == 24
 responses.chmod(0o644)
-responses.write_text("struct Actor;\nunsigned fightGuard(Actor *);\n" + text)
+responses.write_text("struct Actor;\nunsigned fightGuard(Actor *);\nunsigned fightBoss(Actor *);\n" + text)
 
 voice = Path("src/stage/voice_start.cpp").read_text()
 instrument("stage/voice_start",
@@ -1175,6 +1177,25 @@ excluded = {
     "stage/enemy_aim.cpp",
     "stage/enemy_tactics.cpp",
     "stage/guard_tactics.cpp",
+    "stage/boss_attacks.cpp",
+    "stage/boss_tactics.cpp",
+    "stage/fight_bs00.cpp",
+    "stage/fight_bs01.cpp",
+    "stage/fight_bs02.cpp",
+    "stage/fight_bs03.cpp",
+    "stage/fight_bs04.cpp",
+    "stage/fight_bs05.cpp",
+    "stage/fight_bs05alternate.cpp",
+    "stage/fight_bs06.cpp",
+    "stage/fight_bs08.cpp",
+    "stage/fight_bs10.cpp",
+    "stage/fight_bs11.cpp",
+    "stage/fight_bs13.cpp",
+    "stage/fight_bs18.cpp",
+    "stage/fight_bs19.cpp",
+    "stage/fight_bs21.cpp",
+    "stage/fight_bs22.cpp",
+    "stage/fight_duel.cpp",
     "stage/fight_contact.cpp",
     "stage/fight_counter.cpp",
     "stage/fight_em00.cpp",

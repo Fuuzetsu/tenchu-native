@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness boss and duel tactics (2026-12-20)
+
+Port the combat choices, movement and follow-ups in tenchu-3-decomp
+f01592ee stage/fight_bs*.cpp, fight_duel.cpp, boss_attacks.cpp,
+boss_decisions.h, combat_decisions.h, boss_stage3.inl and
+boss_step_attack.inl. Read the 27 CombatTactics records from the
+user's executable at the addresses in config/symbols.txt. Compare
+the bytes with stage/boss_tactics.cpp. The temporary adapter passes
+the existing engagement, pursuit, action, voice and item callbacks.
+
 ## Return from Darkness guard reinforcements (2026-12-20)
 
 Adapt the optional recruitment and witness rules from

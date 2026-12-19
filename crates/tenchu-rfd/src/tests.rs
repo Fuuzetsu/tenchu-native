@@ -1502,3 +1502,35 @@ fn patrols_call_from_cover_after_retreat_or_a_witnessed_defeat() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn bosses_wait_for_the_blend_on_different_ticks() -> Result<()> {
+    use crate::host::{Memory, op};
+    use bytemuck::bytes_of;
+    let mut host = Host::new(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut ram = Memory(&mut [0u8; 4608]);
+    let actor = 128;
+    let target = 2304u32;
+    let context = 16;
+    ram.write(actor + 1268, bytes_of(&target))?;
+    ram.write(actor + 1264, bytes_of(&200f32))?;
+    ram.write(target + 40, bytes_of(&-200f32))?;
+    ram.write(actor + 1228, bytes_of(&0x80000000u32))?;
+    for (id, queue) in [(4, 4u32), (6, 2), (19, 4)] {
+        ram.write(actor + 1276, bytes_of(&41u16))?;
+        ram.write(actor + 1196, bytes_of(&0x20000u32))?;
+        let mut update = |flags: u32| -> Result<(u16, u32)> {
+            ram.write(actor + 796, bytes_of(&flags))?;
+            host.enemy(&mut ram, op::BossFight, [actor, id, context, 1])?;
+            Ok((ram.read(actor + 1276)?, ram.read(actor + 1196)?))
+        };
+        assert_eq!(update(32)?, (41, 0x20000));
+        if id == 19 {
+            assert_eq!(update(0)?, (42, 0x20000));
+            assert_eq!(update(4)?, (42, 0x20000));
+        }
+        assert_eq!(update(0)?, (10, queue));
+    }
+    Ok(())
+}

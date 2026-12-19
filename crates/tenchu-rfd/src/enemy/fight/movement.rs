@@ -1,6 +1,6 @@
 use super::*;
 
-impl<S: ReadAt> Fight<'_, '_, S> {
+impl<S: ReadAt, K, R> Fight<'_, '_, S, K, R> {
     pub(super) fn turn(&mut self) -> Result<()> {
         target::turn_toward(self.ram, self.actor, self.pal)
     }
@@ -19,7 +19,8 @@ impl<S: ReadAt> Fight<'_, '_, S> {
         self.timer = self.timer.wrapping_sub(1);
         previous
     }
-
+}
+impl<S: ReadAt> Fight<'_, '_, S> {
     pub(super) fn move_choice(&mut self) -> Result<()> {
         let action = self.select(1)?;
         let duration = match self.kind {
@@ -27,11 +28,7 @@ impl<S: ReadAt> Fight<'_, '_, S> {
             kind if self.ranges.style == Ranged && kind != Em11Type66 => 60,
             _ => 30,
         };
-        let (input, phase, queued) = tactics::movement(&mut self.game.rng, action);
-        self.timer = tactics::ticks(duration, self.pal);
-        self.input = input.unwrap_or(self.input);
-        self.phase = phase.unwrap_or(self.phase);
-        self.queued = queued.unwrap_or(self.queued);
+        self.start_movement(action, duration);
         if action == 8
             && self.ranges.style == Melee
             && !matches!(self.kind, Em03 | Em03Variant | Em28 | Em28Variant)

@@ -1,6 +1,7 @@
-//! Guard combat. A response can skip a decision, queue an action, or press
+//! Guard, boss and duel combat. A response can skip a decision, queue an action, or press
 //! buttons this tick. These have different effects on the next input update.
 mod attacks;
+mod boss;
 mod follow;
 mod movement;
 mod profile;
@@ -116,13 +117,13 @@ fn restart(kind: Guard, ranges: Ranges, phase: u16, distance: f32) -> bool {
     }
 }
 
-struct Fight<'a, 'm, S> {
+struct Fight<'a, 'm, S, K = Guard, R = Ranges> {
     game: &'a mut Host<S>,
     ram: &'a mut Memory<'m>,
     actor: u32,
     target: u32,
-    kind: Guard,
-    ranges: Ranges,
+    kind: K,
+    ranges: R,
     weights: [[Weights; 3]; 3],
     pal: bool,
     combat: u32,
@@ -326,7 +327,7 @@ fn face(ram: &mut Memory<'_>, a: u32, target: u32) -> Result<()> {
     ram.write(a + 292, bytes_of(&wrap(wrap(x.atan2(z)))))
 }
 
-impl<S: ReadAt> Fight<'_, '_, S> {
+impl<S: ReadAt, K, R> Fight<'_, '_, S, K, R> {
     fn apply(self) -> Result<u32> {
         let a = self.actor;
         self.ram.write(a + PHASE, bytes_of(&self.phase))?;
@@ -340,17 +341,30 @@ impl<S: ReadAt> Fight<'_, '_, S> {
     fn roll(&mut self, max: i32) -> i32 {
         self.game.rng.below(max)
     }
-    fn select(&mut self, table: usize) -> Result<i32> {
+    fn select_range(&mut self, table: usize, near: f32, far: f32) -> Result<i32> {
         let range = if self.combat & 0x1000000 != 0 {
             0
-        } else if self.distance < self.ranges.near {
+        } else if self.distance < near {
             1
-        } else if self.distance < self.ranges.far {
+        } else if self.distance < far {
             2
         } else {
             return Ok(-1);
         };
         self.weights[table][range].choose(self.roll(100))
+    }
+
+    fn start_movement(&mut self, action: i32, duration: i32) {
+        let (input, phase, queued) = tactics::movement(&mut self.game.rng, action);
+        self.timer = tactics::ticks(duration, self.pal);
+        self.input = input.unwrap_or(self.input);
+        self.phase = phase.unwrap_or(self.phase);
+        self.queued = queued.unwrap_or(self.queued);
+    }
+}
+impl<S: ReadAt> Fight<'_, '_, S> {
+    fn select(&mut self, table: usize) -> Result<i32> {
+        self.select_range(table, self.ranges.near, self.ranges.far)
     }
 
     fn step(&mut self, context: u32) -> Result<()> {

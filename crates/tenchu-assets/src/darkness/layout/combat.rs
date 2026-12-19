@@ -117,3 +117,78 @@ impl Guards {
             .ok_or_else(|| format!("Invalid RFD guard response {id}"))
     }
 }
+
+/// Boss and duel handlers can change tables with the opponent or game mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BossTable {
+    Bs00,
+    Bs16,
+    Bs17,
+    Bs01,
+    Bs02A,
+    Bs02B,
+    Bs02C,
+    Bs03A,
+    Bs03B,
+    Bs04,
+    Bs05,
+    Bs05AlternateA,
+    Bs05AlternateB,
+    Bs06A,
+    Bs06B,
+    Bs18,
+    Bs08A,
+    Bs08B,
+    Bs10,
+    Bs11,
+    Pl20,
+    Pl01,
+    Pl02,
+    Bs13,
+    Bs19,
+    Bs21,
+    Bs22,
+}
+
+pub struct Bosses([[u8; 180]; 27]);
+impl Bosses {
+    pub fn read(exe: &[u8]) -> Result<Self> {
+        use BossTable::*;
+        let mut tables = [[0; 180]; 27];
+        for (table, address) in [
+            (Bs00, 0x472a48),
+            (Bs16, 0x472b00),
+            (Bs17, 0x472bb8),
+            (Bs01, 0x472e10),
+            (Bs02A, 0x472ee0),
+            (Bs02B, 0x472f98),
+            (Bs02C, 0x473050),
+            (Bs03A, 0x473148),
+            (Bs03B, 0x473200),
+            (Bs04, 0x4732b8),
+            (Bs05, 0x473370),
+            (Bs05AlternateA, 0x473428),
+            (Bs05AlternateB, 0x4734e0),
+            (Bs06A, 0x4735a0),
+            (Bs06B, 0x473658),
+            (Bs18, 0x4738a0),
+            (Bs08A, 0x473960),
+            (Bs08B, 0x473a18),
+            (Bs10, 0x473ae0),
+            (Bs11, 0x473bb0),
+            (Pl20, 0x473c68),
+            (Pl01, 0x473d20),
+            (Pl02, 0x473dd8),
+            (Bs13, 0x473ee8),
+            (Bs19, 0x473fa0),
+            (Bs21, 0x474060),
+            (Bs22, 0x474128),
+        ] {
+            tables[table as usize].copy_from_slice(slice(exe, data_offset(address)?, 180)?);
+        }
+        Ok(Self(tables))
+    }
+    pub fn get(&self, table: BossTable) -> &[u8; 180] {
+        &self.0[table as usize]
+    }
+}

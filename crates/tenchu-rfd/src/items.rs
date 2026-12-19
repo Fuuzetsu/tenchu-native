@@ -36,7 +36,7 @@ mod stock;
 mod tables;
 pub(crate) mod world;
 
-const BAG: u32 = 1840;
+pub(crate) const BAG: u32 = 1840;
 pub(crate) const BASE: i32 = 10000;
 const CAPACITY: usize = 7;
 const MAX_STACK: u8 = 25;

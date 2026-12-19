@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness damage and kill credit (2026-12-19)
+
+Ported `src/stage/damage_credit.cpp` at f01592ee and moved the F1
+god mode check to the Rust damage roll. Read the source model slot
+before classifying the contact, including for items and effects.
+Difficulty multipliers precede stealth overrides. Kill credit can
+follow ownership, while healing still tests the contact itself.
+Reuse the existing stealth, gauge, scoring, clothing and HUD logic.
+
 ## Return from Darkness guard and parry recovery (2026-12-19)
 
 Ported `src/stage/guard_action.cpp` at f01592ee. A deflection ends

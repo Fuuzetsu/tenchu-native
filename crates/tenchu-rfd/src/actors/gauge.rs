@@ -207,12 +207,12 @@ const SKILL: u32 = 3;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct World {
-    stats: u32,
+pub(super) struct World {
+    pub(super) stats: u32,
     skills: [u16; 2],
     timer: u32,
-    stage: i32,
-    flags: u32,
+    pub(super) stage: i32,
+    pub(super) flags: u32,
     end: u32,
     award: [u32; 2],
     increase: [u32; 2],
@@ -350,7 +350,7 @@ impl World {
 }
 
 impl Actors {
-    fn award(
+    pub(super) fn award(
         &mut self,
         ram: &mut Memory<'_>,
         tasks: &mut Tasks,

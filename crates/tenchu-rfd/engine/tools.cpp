@@ -30,9 +30,9 @@ float nativeGuardMaximum(Actor *actor) {
 }
 
 struct Tweaks {
-    int invulnerable, armor, undetected, activeEnemies;
+    int armor, undetected, activeEnemies;
 };
-static Tweaks tweaks = {0, -1, 0, 0};
+static Tweaks tweaks = {-1, 0, 0};
 
 static Actor *pendingSpawns[128], *edited[128];
 static bool hasEdits;
@@ -69,10 +69,6 @@ void readTweaks() {
         memset(edited, 0, sizeof(edited));
     }
     request(HostTweaks, (unsigned)&tweaks, sizeof(tweaks));
-}
-
-bool nativeInvulnerable(Actor *actor) {
-    return tweaks.invulnerable && isPlayerActor(actor);
 }
 
 bool nativeArmor(Actor *actor) {

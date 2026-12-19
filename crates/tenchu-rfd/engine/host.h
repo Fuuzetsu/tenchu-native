@@ -14,6 +14,11 @@ struct NativeHealthQueue {
     NativeHealthQueue();
 };
 
+struct NativeGauge {
+    unsigned values[15];
+    NativeGauge();
+};
+
 struct NativeItemFactory {
     unsigned values[12];
     NativeItemFactory();

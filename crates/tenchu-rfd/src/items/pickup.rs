@@ -18,7 +18,7 @@ const CONTENTS: u32 = 714;
 // Funds use a signed variant and bundles use the same field as an unsigned count.
 const AMOUNT: u32 = 716;
 
-fn classify(code: i16) -> u32 {
+pub(crate) fn classify(code: i16) -> u32 {
     match code {
         10000..=10033 | 10041..=10999 => 1,
         ..=9999 | 10034..=10040 => 3,

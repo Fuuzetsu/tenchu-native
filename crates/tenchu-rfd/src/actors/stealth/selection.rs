@@ -49,18 +49,26 @@ fn side(angle: f32) -> Style {
     }
 }
 
+pub(in crate::actors) fn model_class(
+    ram: &Memory<'_>,
+    target: u32,
+    stage: u32,
+    split: bool,
+    first: u32,
+) -> Result<u32> {
+    Ok(match ram.read::<u16>(target + 160 + 216)? {
+        29 | 32 | 36 | 37 | 39 | 40 | 42 | 45 | 46 | 52..=54 | 59 | 61 | 62 | 104 | 105 => 1,
+        2 | 6 => u32::from(split),
+        41 | 43 | 44 | 47..=50 | 55..=58 => 2,
+        69 | 70 => 3,
+        35 => u32::from(stage != 2 || ram.read::<u8>(ram.read::<u32>(first + 816)?)? != 0),
+        _ => 0,
+    })
+}
+
 impl Conditions {
     fn class(&self, ram: &Memory<'_>, target: u32) -> Result<u32> {
-        Ok(match ram.read::<u16>(target + 160 + 216)? {
-            29 | 32 | 36 | 37 | 39 | 40 | 42 | 45 | 46 | 52..=54 | 59 | 61 | 62 | 104 | 105 => 1,
-            2 | 6 => u32::from(self.split != 0),
-            41 | 43 | 44 | 47..=50 | 55..=58 => 2,
-            69 | 70 => 3,
-            35 => u32::from(
-                self.stage != 2 || ram.read::<u8>(ram.read::<u32>(self.first + 816)?)? != 0,
-            ),
-            _ => 0,
-        })
+        model_class(ram, target, self.stage, self.split != 0, self.first)
     }
 
     pub(super) fn classify(

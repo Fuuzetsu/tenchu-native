@@ -18,8 +18,7 @@
 #include "settings.h"
 #include "enemy.h"
 
-namespace {
-unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0) {
+NativeGauge::NativeGauge() {
     struct {
         MissionStats *stats;
         unsigned short skills[2];
@@ -31,6 +30,13 @@ unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0)
             gameFlags, stageSignals & EndStage,
             {updateGaugeAward, drawGaugeAward}, {updateGaugeIncrease, drawGaugeIncrease},
             {updateGaugeDecrease, emptyTask}, {updateGaugeFragments, drawGaugeFragments}, updateSkillDemo};
+    static_assert(sizeof(world) == sizeof(values));
+    memcpy(values, &world, sizeof(values));
+}
+
+namespace {
+unsigned gauge(Service service, unsigned a, unsigned b = 0, unsigned resume = 0) {
+    NativeGauge world;
     return request(service, (unsigned)&world, a, b, resume);
 }
 }

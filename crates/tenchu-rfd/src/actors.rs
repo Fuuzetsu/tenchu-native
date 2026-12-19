@@ -6,6 +6,7 @@ pub(crate) use actions::{set as set_action, start_item};
 pub(crate) mod air;
 mod attack;
 mod bridge;
+pub(crate) mod damage;
 mod effects;
 pub(crate) mod fall;
 pub(crate) mod frame;

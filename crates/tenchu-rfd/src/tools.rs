@@ -210,7 +210,6 @@ impl Tools {
     ) -> Result<u32> {
         let t = self.tweaks;
         let options = [
-            i32::from(t.god_mode),
             t.armor.map_or(-1, i32::from),
             i32::from(t.stealth),
             i32::from(t.keep_active),

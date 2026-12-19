@@ -14,9 +14,9 @@ pub(crate) use bridge::request;
 pub(crate) struct Stats {
     time: u32,
     pub(crate) funds: u32,
-    stealth_kills: u16,
-    kills: u16,
-    innocents: u16,
+    pub(crate) stealth_kills: u16,
+    pub(crate) kills: u16,
+    pub(crate) innocents: u16,
     sightings: u16,
     pub(crate) character: u16,
     pub(crate) stealth_gauge: u16,

@@ -15,14 +15,14 @@ const FLASH: u32 = 3;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Players {
-    actors: [u32; 2],
-    before: u32,
-    after: u32,
+pub(in crate::actors) struct Players {
+    pub(in crate::actors) actors: [u32; 2],
+    pub(in crate::actors) before: u32,
+    pub(in crate::actors) after: u32,
 }
 
 impl Players {
-    fn heal(
+    pub(in crate::actors) fn heal(
         &self,
         ram: &mut Memory<'_>,
         rng: &mut Random,

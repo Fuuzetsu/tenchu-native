@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard and boss threat assessment (2026-12-19)
+
+Port stage/enemy_threat.cpp and the alert state transfer from
+tenchu-3-decomp f01592ee. Share the existing Rust alert transition,
+including reaction clips, the campaign spotting counter and F1
+stealth and detection damage settings. Preserve the immediate
+assessment countdown and repeat attempts after a failed rank
+check, and both turns on boss contact.
+
 ## Return from Darkness patrol interruptions and engagement (2026-12-19)
 
 Port stage/enemy_engage.cpp and enemy_switch.cpp from

@@ -93,7 +93,7 @@ impl Damage {
     }
 }
 
-pub(super) fn visibility(
+pub(crate) fn visibility(
     ram: &mut Memory<'_>,
     model: u32,
     visible: bool,

@@ -15,6 +15,7 @@ pub(crate) mod noise;
 pub(crate) mod notice;
 pub(crate) mod sight;
 mod target;
+mod threat;
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]

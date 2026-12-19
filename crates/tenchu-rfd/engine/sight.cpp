@@ -135,18 +135,7 @@ void selectEnemyTarget(Actor *a) {
 }
 
 void setEnemyAlert(Actor *a, int level) {
-    struct {
-        int level, category;
-        unsigned combat;
-        unsigned short reaction, count;
-    } state = {level, a->category, a->combatFlags, 25, missionStats[0].timesSpotted};
-    if (level == 8 && (a->combatFlags & (TargetVisible | 1)) == TargetVisible && a->animations)
-        state.reaction = a->animations[223].offset;
-    if (request(HostEnemyAlert, (unsigned)&state, missionFlags, (unsigned)a)) {
-        a->alertState = state.level;
-        a->combatFlags = state.combat;
-        missionStats[0].timesSpotted = state.count;
-    }
+    request(HostEnemyAlert, (unsigned)a, level, missionFlags, (unsigned)&missionStats[0].timesSpotted);
 }
 
 unsigned activeEnemyVolumes;
@@ -159,3 +148,23 @@ int checkPatrolInterrupts(Actor *actor) {
                        renderFrame, traceIndex()};
     return request(HostEnemyInterrupt, (unsigned)actor, (unsigned)context);
 }
+
+#include "actor_events.h"
+#include "enemy_responses.h"
+static_assert(__builtin_offsetof(StageActors, playerEventFlags) == 0x2ca);
+static_assert(__builtin_offsetof(StageActors, alertLevel) == 0x29a);
+static_assert(__builtin_offsetof(Actor, alertRange) == 1260);
+static unsigned threat(Actor *actor, Service op) {
+    unsigned context[]{(unsigned)&stageActors, missionFlags,
+                       (unsigned)&missionStats[0].timesSpotted, gameFlags & Timing50Hz};
+    if (op == HostBossWatchTarget) playActorVoice(actor, 0);
+    unsigned input = request(op, (unsigned)actor, (unsigned)context);
+    if (input & 0x10000) playActorVoice(actor, 1);
+    return input & 0xffff;
+}
+unsigned guardStartSearch(Actor *a) { return threat(a, HostGuardStartSearch); }
+unsigned guardAssessThreat(Actor *a) { return threat(a, HostGuardAssessThreat); }
+unsigned patrolBoss(Actor *a) { return threat(a, HostPatrolBoss); }
+unsigned bossStartSearch(Actor *a) { return threat(a, HostBossStartSearch); }
+unsigned bossWatchTarget(Actor *a) { return threat(a, HostBossWatchTarget); }
+unsigned bossAssessThreat(Actor *a) { return threat(a, HostBossAssessThreat); }

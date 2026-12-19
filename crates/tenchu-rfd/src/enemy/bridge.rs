@@ -4,7 +4,7 @@ use super::{
     area::{self, Activity},
     decision::Decision,
     sight::{Observation, SightResult},
-    target::{self, Alert, Selection, Target},
+    target::{self, Selection, Target},
 };
 use crate::collision::path::Query;
 use crate::host::{Host, Memory, op};
@@ -148,18 +148,10 @@ impl<S: ReadAt> Host<S> {
             op::EnemyLight => Ok(u32::from(self.enemy_light(ram, a, b, c)?)),
             op::EnemySwitch..=op::EnemyEngage => self.engage_service(ram, op, args),
             op::EnemyAlert => {
-                let mut alert = ram.read::<Alert>(a)?;
-                let change = alert.update(b, self.tools.tweaks.stealth);
-                if change
-                    && alert.level == 8
-                    && alert.combat & target::VISIBLE != 0
-                    && self.tools.tweaks.damage_escalation.enabled()
-                {
-                    self.tools.guards.alert(ram, c)?;
-                }
-                ram.write(a, bytes_of(&alert))?;
-                Ok(u32::from(change))
+                self.set_alert(ram, a, b as i32, c, d)?;
+                Ok(0)
             }
+            op::GuardStartSearch..=op::BossAssessThreat => self.threat(ram, op, a, b),
             op::ClearFallen => {
                 self.tools.sightings.clear();
                 self.tools.guards.clear();

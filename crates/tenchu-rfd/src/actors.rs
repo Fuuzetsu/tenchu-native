@@ -26,7 +26,7 @@ pub(crate) mod scene;
 pub(crate) mod shape;
 pub(crate) mod stealth;
 mod strikes;
-pub(crate) use strikes::flags;
+pub(crate) use strikes::{flags, visibility};
 pub(crate) mod target;
 mod tasks;
 

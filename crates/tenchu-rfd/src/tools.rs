@@ -209,11 +209,7 @@ impl Tools {
         axes: crate::math::Matrix,
     ) -> Result<u32> {
         let t = self.tweaks;
-        let options = [
-            t.armor.map_or(-1, i32::from),
-            i32::from(t.stealth),
-            i32::from(t.keep_active),
-        ];
+        let options = [i32::from(t.stealth), i32::from(t.keep_active)];
         match op {
             op::Tweaks if b as usize == size_of_val(&options) => {
                 ram.write(address, bytemuck::bytes_of(&options))?

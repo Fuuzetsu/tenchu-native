@@ -78,7 +78,6 @@ void clearTerrainMaps();
 void loadAreaMap(int slot, const void *, int length);
 void loadGroundMap(int slot, const void *, int length);
 struct Actor;
-bool nativeArmor(Actor *);
 bool nativeUndetected();
 bool nativeSpawn(Actor *);
 void nativePatrols(unsigned);
@@ -250,7 +249,6 @@ instrument("stage/player_load",
            ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
            ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
-instrument("stage/damage_reaction", ("if (!(actor->statusFlags & 1))", "if (!nativeArmor(actor))"))
 # Built-in maps unconditionally read placement data during activation.
 # A manually added actor has no associated placement, even on those maps.
 instrument("stage/enemy_roster", ("    for (i = 0; i < limit; ++i) {",
@@ -606,6 +604,12 @@ excluded = {
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",
     "stage/damage_credit.cpp",
+    "stage/actor_damage.cpp",
+    "stage/damage_reaction.cpp",
+    "stage/player_damage.cpp",
+    "stage/enemy_damage.cpp",
+    "stage/guard_damage.cpp",
+    "stage/model_damage.cpp",
     "stage/knockback.cpp",
     "stage/knockback_motion.cpp",
     "stage/knockback_landing.cpp",

@@ -840,9 +840,8 @@ impl<S: ReadAt> Host<S> {
             op::RecordActorHit => {
                 crate::actors::player::hit::credit::record(ram, a, b, c & 1 != 0, ram.read(d)?)?
             }
-            op::ApplyDamage => {
-                let scene: crate::actors::damage::Scene = ram.read(d)?;
-                return Ok(scene.apply(self, ram, a, b, f32::from_bits(c))?.into());
+            op::ApplyDamage..=op::HitRecoil => {
+                return crate::actors::damage::request(self, ram, op, args);
             }
             op::ApplyHitReaction => {
                 crate::actors::player::hit::credit::apply(ram, a, b, c, ram.read(d)?)?

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness damage reactions (2026-12-19)
+
+Ported f01592ee `src/stage/actor_damage.cpp`, `damage_reaction.cpp`,
+`player_damage.cpp`, `enemy_damage.cpp`, `guard_damage.cpp` and
+`model_damage.cpp`. Preserve the player and NPC order of height and
+knockback checks, paired attack sight and stage-five bounds, bosses'
+guard limits, model 18's second damage application, and the distinct
+armor reductions before consuming damage. F1 armor overrides the
+player check while NPCs still use their own flags.
+
 ## Return from Darkness damage and kill credit (2026-12-19)
 
 Ported `src/stage/damage_credit.cpp` at f01592ee and moved the F1

@@ -1,11 +1,12 @@
 //! Damage and kill credit use the original contact. A weapon may award
 //! a kill to its owner, but only a direct hit can heal the attacker.
+mod reaction;
 use super::{
     actions, flags, gauge,
     stealth::{attempt::equipment, monitor::Players, selection},
 };
 use crate::{
-    host::{Host, Memory},
+    host::{Host, Memory, op},
     items::{pickup, world},
     model::cloth,
     results::Stats,
@@ -234,5 +235,39 @@ impl Scene {
             return self.player_hit(host, ram, actor, index, lethal);
         }
         Ok(lethal)
+    }
+}
+
+pub(crate) fn request<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    op: u32,
+    [actor, source, c, d]: [u32; 4],
+) -> Result<u32> {
+    match op {
+        op::ApplyDamage | op::DamageActor => {
+            if op == op::DamageActor {
+                if matches!(ram.read::<i16>(actor + CATEGORY)?, 3000..=5099) {
+                    let health = ram.read::<f32>(actor + HEALTH)?;
+                    ram.write(actor + PREVIOUS, bytes_of(&health))?;
+                    return Ok(0);
+                }
+                ram.write(actor + 1168, bytes_of(&source))?;
+            }
+            let scene: Scene = ram.read(d)?;
+            Ok(scene
+                .apply(host, ram, actor, source, f32::from_bits(c))?
+                .into())
+        }
+        op::ProtectedDamage => Ok(reaction::protected(host, ram, actor, source)?.to_bits()),
+        op::SelectDamage => Ok(reaction::select(host, ram, actor, source, ram.read(c)?)? as u32),
+        op::GuardFeedback => {
+            Ok(reaction::feedback(ram, actor, source, ram.read(c)?, d as i32)? as u32)
+        }
+        op::HitRecoil => {
+            reaction::recoil(ram, actor, source)?;
+            Ok(0)
+        }
+        _ => unreachable!(),
     }
 }

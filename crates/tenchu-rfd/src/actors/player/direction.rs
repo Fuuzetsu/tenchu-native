@@ -111,11 +111,11 @@ impl Player<'_, '_> {
         Ok(())
     }
 
-    pub(super) fn retreat(&mut self, resume: u32, success: bool) -> Result<u32> {
+    pub(super) fn retreat(&mut self, resume: u32, success: bool, standard: bool) -> Result<u32> {
         if resume == 0 {
             self.write(CAMERA, 3u32)?;
             self.write(LANDING, 28u8)?;
-            if self.has(RECENT, A)? {
+            if standard && self.has(RECENT, A)? {
                 self.action(32)?;
                 return Ok(0);
             }
@@ -138,7 +138,9 @@ impl Player<'_, '_> {
                 self.crouch()?;
                 return Ok(0);
             }
-            return self.events(actions::handler(self.ram, self.actor, 32, 3)?);
+            if standard {
+                return self.events(actions::handler(self.ram, self.actor, 32, 3)?);
+            }
         }
         self.held_direction([8, 2, 8])?;
         strikes::movement(self.ram, self.actor, self.read(HEADING)?, self.kind(68)?)?;

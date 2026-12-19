@@ -15,6 +15,7 @@
 #include "actor_cues.h"
 #include "em04_actions.h"
 #include "guard_defeat.h"
+#include "em06_actions.h"
 #include "em12_actions.h"
 #include "gunshot.h"
 #include "scene_actor.h"
@@ -156,6 +157,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+static ActorFrameEvent em06AttackEvents[8];
 static ActorFrameEvent selfHitDefault[11], selfHit24[11], selfHit17Or21[11], selfHitUnarmed[10];
 static ActorFrameEvent itemDefeatEvents[4], blastDefeatEvents[4], blastDefeat43Events[3];
 ActorFrameEvent bs21Attack58Events[8];
@@ -182,7 +184,7 @@ static ActorFrameEvent *comboTracks[]{
     bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound,
     bs22Windup, bs22Release, bs21Attack58Events,
     selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
-    itemDefeatEvents, blastDefeatEvents, blastDefeat43Events
+    itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents
 };
 AttackWindow chainWindows[86];
 static AttackWindow bossWindows[6];
@@ -361,6 +363,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
             break;
+        case 155: playActorVoice(actor, 4); break;
         case 150: drawScreenQuad(0xffffff, 0xff808080, 1, 1); break;
         case 149: fireBlank(actor); break;
         case 145: playActorVoice(actor->shotSubject, world.args[0]); break;
@@ -1548,3 +1551,18 @@ void em04BlastRush(Actor *actor) { guardDefeat(actor, HostEm04BlastRush); }
 void guardSelfHit(Actor *actor) { guardDefeat(actor, HostGuardSelfHit); }
 void guardItemDefeat(Actor *actor) { guardDefeat(actor, HostGuardItemDefeat); }
 void guardBlastDefeat(Actor *actor) { guardDefeat(actor, HostGuardBlastDefeat); }
+
+void em06Back(Actor *a) { run(a, HostEm06Back); }
+void em06Attack(Actor *a) { run(a, HostEm06Attack, (unsigned)em06AttackEvents); }
+void em06AlertStance(Actor *a) { run(a, HostEm06AlertStance); }
+void em06PatrolStance(Actor *a) { run(a, HostEm06PatrolStance); }
+void em06TurnLeft(Actor *a) { run(a, HostEm06TurnLeft); }
+void em06TurnRight(Actor *a) { run(a, HostEm06TurnRight); }
+void em06Walk(Actor *a) { run(a, HostEm06Walk); }
+void em06Run(Actor *a) { run(a, HostEm06Run); }
+void em12AlertStance(Actor *a) { run(a, HostEm12AlertStance); }
+void em12PatrolStance(Actor *a) { run(a, HostEm12PatrolStance); }
+void em12TurnLeft(Actor *a) { run(a, HostEm12TurnLeft); }
+void em12TurnRight(Actor *a) { run(a, HostEm12TurnRight); }
+void em12Walk(Actor *a) { run(a, HostEm12Walk); }
+void em12Run(Actor *a) { run(a, HostEm12Run); }

@@ -35,6 +35,7 @@ pub(crate) mod hit;
 mod input;
 mod loadout;
 mod passage;
+mod patrol;
 pub(crate) mod projectile;
 mod slam;
 mod standing;
@@ -589,7 +590,9 @@ pub(crate) fn step<S>(
         op::DirectionalInput => player.directional_input(false, resume, success),
         op::DirectionalRun => player.run(resume, success),
         op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
-        op::WalkBack => player.retreat(resume, success),
+        op::WalkBack | op::Em06Back => player.retreat(resume, success, service == op::WalkBack),
+        op::Em06Attack => player.em06_attack(resume),
+        op::Em06AlertStance..=op::Em12Run => player.patrol(service, resume, success),
         op::AnimalCall => Ok(u32::from(player.animal_call()?)),
         op::CoverAction => player.wall_action(resume, success),
         op::DigitalCommand => player.digital(&files.commands),

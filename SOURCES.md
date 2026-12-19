@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness EM06 and EM12 locomotion and stance changes (2026-12-19)
+
+Port stage/em06_input.cpp, em06_stance.cpp, em06_motion.cpp,
+em12_input.cpp, em12_stance.cpp and em12_motion.cpp from
+tenchu-3-decomp f01592ee. Use config/symbols.txt to load the EM06
+attack events at 0x48b5c0 from the disc. Reuse the retreat action
+with EM06's input and event exceptions. Keep the order of EM06's
+independent steering checks, ten-step braking, delayed weapon events
+and EM12's earlier alert flag and separate walking turn rates.
+
 ## Return from Darkness EM04 capture and rushes, EM05 grab and guard defeats (2026-12-19)
 
 Port stage/em04_capture.cpp, em04_rush.cpp, em05_grab.cpp and

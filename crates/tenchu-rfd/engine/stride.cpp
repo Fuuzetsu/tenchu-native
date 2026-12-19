@@ -955,6 +955,19 @@ int tryCivilianPatrol(Actor *actor) { return run(actor, HostCivilianPatrol); }
 int tryCivilianEscape(Actor *actor) { return run(actor, HostCivilianEscape); }
 int tryPatrolGesture(Actor *actor) { return run(actor, HostPatrolGesture); }
 int tryAlertGesture(Actor *actor) { return run(actor, HostAlertGesture); }
+int tryCivilianGesture(Actor *a) { return run(a, HostCivilianGesture); }
+void walkNpc00(Actor *a) { run(a, HostCivilianWalk, 1); }
+void runNpc00(Actor *a) { run(a, HostCivilianRun, 1); }
+void walkCivilian(Actor *a) { run(a, HostCivilianWalk); }
+void runCivilian(Actor *a) { run(a, HostCivilianRun); }
+void turnNpc00Left(Actor *a) { run(a, HostCivilianTurn, 1, 1); }
+void turnNpc00Right(Actor *a) { run(a, HostCivilianTurn, 1, 0); }
+void turnCivilianLeft(Actor *a) { run(a, HostCivilianTurn, 0, 1); }
+void turnCivilianRight(Actor *a) { run(a, HostCivilianTurn, 0, 0); }
+void idleNpc00(Actor *a) { run(a, HostCivilianIdle, 1, 0); }
+void alarmedNpc00(Actor *a) { run(a, HostCivilianIdle, 1, 1); }
+void idleCivilian(Actor *a) { run(a, HostCivilianIdle, 0, 0); }
+void alarmedCivilian(Actor *a) { run(a, HostCivilianIdle, 0, 1); }
 int tryNpc00Alarm(Actor *actor) { return run(actor, HostCivilianAlarm); }
 int tryCivilianRecovery(Actor *actor) { return run(actor, HostCivilianRecovery); }
 void stopCivilian(Actor *actor) { run(actor, HostStopCivilian); }

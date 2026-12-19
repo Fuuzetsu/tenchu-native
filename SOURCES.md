@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness civilian motion and gestures (2026-12-19)
+
+Port stage/civilian_gestures.cpp, civilian_turn.cpp and both
+civilian_motion.inl profiles from tenchu-3-decomp f01592ee.
+Share patrol stepping, animation events, input and recovery.
+Preserve first-match gesture order after the optional random
+bit, turning through a gesture, NPC00's distinct walk and
+alarm clips, and the delayed reaction in phases 20-22.
+
 ## Return from Darkness civilian alert and escape decisions (2026-12-19)
 
 Port stage/civilian_alert.cpp and civilian_escape.cpp from

@@ -664,6 +664,7 @@ pub(crate) fn step<S>(
         op::GuardTurnLeft | op::GuardTurnRight => {
             player.guard_turn(service == op::GuardTurnLeft, resume)
         }
+        op::CivilianGesture..=op::CivilianIdle => player.civilian_motion(service, resume),
         op::GuardBow => {
             let (event, shot) = player.guard_bow(resume)?;
             if let Some(shot) = shot {

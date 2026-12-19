@@ -2,6 +2,7 @@
 //! over ten movement ticks and checks both turn buttons on a run.
 mod alert;
 mod bow;
+mod civilian;
 mod guard;
 mod stance;
 use super::*;

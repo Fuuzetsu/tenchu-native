@@ -2,6 +2,9 @@ use super::*;
 
 impl<S: ReadAt> Props<'_, '_, S> {
     pub(super) fn submit(&mut self, model: u32, mode: u32, actor: bool) -> Result<()> {
+        self.submit_visible(model, mode, actor).map(|_| ())
+    }
+    pub(super) fn submit_visible(&mut self, model: u32, mode: u32, actor: bool) -> Result<bool> {
         let key = self.host.request(
             self.ram,
             op::DrawModel,
@@ -17,7 +20,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
             let flags = self.ram.read::<u32>(model + 76)? | 0x1000;
             self.ram.write(model + 76, bytes_of(&flags))?;
         }
-        Ok(())
+        Ok(!matches!(key, 0x80000000 | u32::MAX))
     }
     pub(super) fn tree(&mut self, t: u32, tick: bool) -> Result<()> {
         let model = t + 40;

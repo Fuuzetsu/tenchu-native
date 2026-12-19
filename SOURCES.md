@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness Stage 7 hazards (2026-12-20)
+
+Ported stage/trap_master.cpp, trap_zones.cpp, trap_shadows.cpp,
+spike_launch.cpp, spike_rows.cpp, spike_row.inl, spikes.cpp,
+spike_motion.cpp, blast_traps.cpp, trap_cannon.cpp, gas_trap.cpp
+and magma_trap.cpp from the supplied tenchu-3-decomp f01592ee.
+The 69 four-word records beginning at 0x4f8ae0 come from the disc
+at load time. Rust controls placement, timing, movement, collision,
+damage, rendering and cleanup. engine/traps.cpp connects task callbacks
+and the common roster, camera, sound and item services.
+
 ## Return from Darkness Optional guard executions (2026-12-20)
 
 The Xbox guard extension reuses the existing F1 execution settings

@@ -191,6 +191,13 @@ impl ScreenPoint {
 }
 
 impl Queue {
+    pub(crate) fn solid(&mut self, position: [Position; 4], color: u32, flags: u32) {
+        let quad = position.map(|[x, y, _, _]| ColorVertex {
+            position: screen(x, y, position[0][2]),
+            color: argb(color),
+        });
+        self.push(Geometry::Solid(quad), flags);
+    }
     pub(crate) fn rectangle(&mut self, corners: [Position; 2], rgba: u32, flags: u32) {
         let quad = bounds(corners).map(|position| ColorVertex {
             position,
@@ -322,11 +329,7 @@ impl Queue {
             op::PacketFan => self.fan_point(ram.read(at)?),
             op::PacketSolid => {
                 let packet: Solid = ram.read(at)?;
-                let quad = packet.position.map(|[x, y, _, _]| ColorVertex {
-                    position: screen(x, y, packet.position[0][2]),
-                    color: argb(packet.color[0]),
-                });
-                self.push(Geometry::Solid(quad), packet.flags);
+                self.solid(packet.position, packet.color[0], packet.flags);
             }
             op::PacketRect => {
                 let packet: Rectangle = ram.read(at)?;

@@ -14,6 +14,7 @@ pub(crate) mod breakage;
 mod machinery;
 mod panels;
 mod placement;
+pub(crate) mod traps;
 
 const PROP: u32 = 52;
 const MECHANISM: u32 = 180;

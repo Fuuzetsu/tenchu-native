@@ -26,6 +26,8 @@ pub struct Gear {
 }
 
 pub struct Scenery {
+    /// Contiguous stage 7 spike, cannon, blast, gas and magma tables.
+    pub traps: [[f32; 4]; 69],
     pub gears: [Model; 4],
     pub moving: [Gear; 5],
     pub large: [Gear; 10],
@@ -133,6 +135,7 @@ impl Scenery {
             gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,
             moving,
             large,
+            traps: points(exe, 0x4f8ae0)?,
             lifts: points(exe, 0x4bdec8)?,
             blades: points(exe, 0x4bdee8)?,
             port: models(exe, 0x4b6ab8, 0x4b6ac8, 20)?,

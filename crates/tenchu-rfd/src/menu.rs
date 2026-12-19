@@ -1,5 +1,6 @@
 //! The title menus repeat directions but only act on the edge of Start,
 //! confirm and cancel. Confirm and cancel follow the active game settings.
+pub(crate) mod heroes;
 pub(crate) mod loading;
 pub(crate) mod mission;
 pub(crate) mod title;

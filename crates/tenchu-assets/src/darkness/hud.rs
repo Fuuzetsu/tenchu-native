@@ -194,6 +194,26 @@ impl Missions {
     }
 }
 
+fn scene_files(exe: &[u8], address: u32) -> Result<[(String, u32); 6]> {
+    let mut archives = std::array::from_fn(|_| (String::new(), 0));
+    let files = data_offset(address)?;
+    for (i, pair) in archives.iter_mut().enumerate() {
+        let at = files + i * 8;
+        let path = super::xbox_address(exe, u32_le(exe, at)? as usize, 32)?;
+        let end = path
+            .iter()
+            .position(|&c| c == 0)
+            .ok_or("Unterminated RFD scene path")?;
+        *pair = (
+            std::str::from_utf8(&path[..end])
+                .map_err(|_| "Invalid RFD scene path")?
+                .into(),
+            u32_le(exe, at + 4)?,
+        );
+    }
+    Ok(archives)
+}
+
 pub struct ItemRoom {
     pub archives: [(String, u32); 6],
     pub entries: [[[u32; 4]; 4]; 7],
@@ -208,22 +228,7 @@ pub struct ItemRoom {
 
 impl ItemRoom {
     fn read(exe: &[u8]) -> Result<Self> {
-        let mut archives = std::array::from_fn(|_| (String::new(), 0));
-        let files = data_offset(0x4f3c10)?;
-        for (i, pair) in archives.iter_mut().enumerate() {
-            let at = files + i * 8;
-            let path = super::xbox_address(exe, u32_le(exe, at)? as usize, 32)?;
-            let end = path
-                .iter()
-                .position(|&c| c == 0)
-                .ok_or("Unterminated RFD item room path")?;
-            *pair = (
-                std::str::from_utf8(&path[..end])
-                    .map_err(|_| "Invalid RFD item room path")?
-                    .into(),
-                u32_le(exe, at + 4)?,
-            );
-        }
+        let archives = scene_files(exe, 0x4f3c10)?;
         let mut entries = [[[0; 4]; 4]; 7];
         let pages = data_offset(0x4f3c40)?;
         for (i, page) in entries.iter_mut().enumerate() {
@@ -270,7 +275,77 @@ impl ItemRoom {
     }
 }
 
+pub struct CharacterSelect {
+    pub archives: [(String, u32); 6],
+    pub motion: [[u32; 4]; 6],
+    pub tiles: [[i16; 8]; 7],
+    pub names: [[i16; 8]; 3],
+    pub colors: [u32; 7],
+    pub selected: [u32; 7],
+    pub heading: [[i16; 5]; 2],
+    pub glow: [[i16; 5]; 2],
+    pub anchor: [f32; 4],
+    pub shadows: [[i16; 5]; 2],
+    pub sizes: [[i32; 4]; 2],
+}
+
+impl CharacterSelect {
+    fn read(exe: &[u8]) -> Result<Self> {
+        fn tiles<const N: usize, const M: usize>(
+            exe: &[u8],
+            address: u32,
+        ) -> Result<[[i16; N]; M]> {
+            let mut rows = [[0; N]; M];
+            let start = data_offset(address)?;
+            for (i, row) in rows.iter_mut().enumerate() {
+                for (j, v) in row.iter_mut().enumerate() {
+                    *v = i16_le(exe, start + i * 16 + j * 2)?;
+                }
+            }
+            Ok(rows)
+        }
+        let colors = |address| -> Result<[u32; 7]> {
+            let mut row = [0; 7];
+            let start = data_offset(address)?;
+            for (i, value) in row.iter_mut().enumerate() {
+                *value = u32_le(exe, start + 4 * i)?;
+            }
+            Ok(row)
+        };
+        let mut anchor = [0.; 4];
+        for (i, value) in anchor.iter_mut().enumerate() {
+            *value = super::float(exe, data_offset(0x4f3990)? + 4 * i)?;
+        }
+        let mut motion = [[0; 4]; 6];
+        for (i, page) in motion.iter_mut().enumerate() {
+            for (j, value) in page.iter_mut().enumerate() {
+                *value = u32_le(exe, data_offset(0x4f32d8)? + i * 128 + 7 * 16 + j * 4)?;
+            }
+        }
+        let mut sizes = [[0; 4]; 2];
+        for (i, size) in sizes.iter_mut().enumerate() {
+            for (j, value) in size.iter_mut().enumerate() {
+                *value = u32_le(exe, data_offset(0x4f386c)? + 28 * i + 4 * j)? as i32;
+            }
+        }
+        Ok(Self {
+            archives: scene_files(exe, 0x4f32a8)?,
+            motion,
+            tiles: tiles(exe, 0x4f35d8)?,
+            names: tiles(exe, 0x4f3648)?,
+            colors: colors(0x4f3678)?,
+            selected: colors(0x4f3694)?,
+            heading: tiles(exe, 0x4f36b0)?,
+            glow: tiles(exe, 0x4f36d0)?,
+            anchor,
+            shadows: tiles(exe, 0x4f382c)?,
+            sizes,
+        })
+    }
+}
+
 pub struct Atlas {
+    pub characters: Box<CharacterSelect>,
     pub shop: Box<ItemRoom>,
     pub missions: Missions,
     pub routes: [[Route; 12]; 3],
@@ -330,6 +405,7 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            characters: Box::new(CharacterSelect::read(executable)?),
             shop: Box::new(ItemRoom::read(executable)?),
             missions: Missions::read(executable)?,
             routes: routes(executable)?,

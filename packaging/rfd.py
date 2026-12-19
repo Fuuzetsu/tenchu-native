@@ -68,7 +68,6 @@ void nativeRoomAmbient(int stage, int slot);
 int nativeFixedLights(int stage, int start);
 void nativeBeginLights(int group);
 int nativeRoomLights(int stage, int set, const Vec4 *, int first);
-void snapshotSelectionLights(void *);
 void activateLightVolume(int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
@@ -157,9 +156,6 @@ instrument("stage/voice_start",
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 
-instrument("title/character_lights",
-           ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
-            "        snapshotSelectionLights(current->snapshot);"))
 missions = Path("src/stage/start_missions.cpp").read_text()
 changes = []
 for stage in (2, 17):
@@ -330,6 +326,17 @@ prepare.write_text(text)
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
+    "title/character_art.cpp",
+    "title/character_equipment.cpp",
+    "title/character_figure.cpp",
+    "title/character_labels.cpp",
+    "title/character_lights.cpp",
+    "title/character_load.cpp",
+    "title/character_menu.cpp",
+    "title/character_pose.cpp",
+    "title/character_scenery.cpp",
+    "title/character_shadow.cpp",
+    "title/character_wave.cpp",
     "title/item_load.cpp",
     "title/item_menu.cpp",
     "title/item_room.cpp",

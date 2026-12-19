@@ -158,6 +158,7 @@ pub struct Host<S> {
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
     pub(crate) shop: Option<Box<crate::items::room::Scene>>,
+    pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
     pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
     pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
     pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
@@ -176,6 +177,7 @@ impl<S: ReadAt> Host<S> {
             tasks: Default::default(),
             events: Default::default(),
             shop: None,
+            heroes: None,
             mission_map: None,
             preview: None,
             loading_screen: None,
@@ -1317,6 +1319,9 @@ impl<S: ReadAt> Host<S> {
             op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
             op::Score | op::Grade | op::Award => {
                 return crate::results::request(&mut self.rng, ram, op, args);
+            }
+            op::StartHeroes | op::StepHeroes => {
+                return crate::menu::heroes::request(self, ram, op, args);
             }
             op::StartMissionMap..=op::StepPreview => {
                 return crate::menu::mission::request(self, ram, op, args);

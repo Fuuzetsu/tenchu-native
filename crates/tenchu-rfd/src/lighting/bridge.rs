@@ -1,7 +1,6 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
 use super::{bank::Light, select};
 use crate::host::{Host, Memory, op};
-use bytemuck::cast_slice;
 use glam::Vec3;
 use tenchu_assets::{ReadAt, Result, darkness::lighting::Light as Preset};
 
@@ -42,7 +41,6 @@ impl<S: ReadAt> Host<S> {
                 let light = Preset::read(&ram.bytes(b, 32)?, 0)?;
                 return Ok(bank.set(slot, Light::from(light)).into());
             }
-            op::SnapshotLights => ram.write(a, cast_slice(&bank.lights[..17]))?,
             op::ActivateVolume => {
                 bank.volumes
                     .entries

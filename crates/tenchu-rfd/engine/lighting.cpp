@@ -78,7 +78,6 @@ void selectStageLights(ModelLighting *model, int stage, int alternate) {
     }
 }
 
-void snapshotSelectionLights(void *out) { request(HostSnapshotLights, (unsigned)out); }
 void nativeRoomAmbient(int stage, int slot) { request(HostRoomAmbient, stage, slot); }
 int nativeFixedLights(int stage, int start) { return request(HostRoomFixed, stage, start); }
 void nativeBeginLights(int group) { request(HostRoomBegin, group); }

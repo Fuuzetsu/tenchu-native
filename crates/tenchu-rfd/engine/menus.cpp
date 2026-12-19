@@ -130,3 +130,59 @@ void drawFunds(int x, int y, short width, short height, int amount) {
     int args[] = {x, y, width, height, amount};
     request(HostDrawFunds, (unsigned)args);
 }
+
+#include "actor_assets.h"
+#include "character_menu.h"
+#include "portrait_flame.h"
+#include "projection.h"
+
+extern ApiMatrix boundsTransform;
+
+static void drawCharacterPart(void *data);
+
+CharacterMenu *openCharacterSelection(unsigned *choice, int) {
+    auto *menu = (CharacterMenu *)request(HostStartHeroes, (unsigned)loadCharacterMenu,
+        (unsigned)choice, sizeof(CharacterMenu), (progress.unlocks & 4) ? 1 : (gameLanguage ? 2 : 0));
+    menu->flame = menu->haze = nullptr;
+    startWind(0.1f, 0, 3000);
+    return menu;
+}
+
+static void characterPart(void *data, bool redraw) {
+    EffectFrame frame;
+    Figure sources;
+    MotionScene animation(nullptr, 0);
+    DrawWorld world;
+    struct {
+        TaskCallback step, redraw, fileRead;
+        unsigned sizes[9], offsets[3];
+        unsigned *flags, mode, language, region, pressed, confirm, cancel, time;
+        unsigned short *layout;
+        Wind **wind;
+        void *camera, *view, *projection, *bounds;
+        const void *files, *device, *cloth, *frame, *sources, *animation, *world;
+        Vec4 origin;
+        float width;
+        unsigned count, haze;
+    } input{loadCharacterMenu, drawCharacterPart, updateResourceRead,
+            {sizeof(SelectionScenery), sizeof(SelectionWave), sizeof(SelectionCamera),
+             sizeof(SelectionLabels), sizeof(SelectionLights), sizeof(SelectionShadow),
+             sizeof(CharacterFigure), sizeof(SelectionEquipment), sizeof(SelectionSound)},
+            {__builtin_offsetof(SelectionScenery, model), __builtin_offsetof(CharacterFigure, model),
+             __builtin_offsetof(SelectionEquipment, model)},
+            &gameFlags, (unsigned)gameMode, gameLanguage, releaseLanguage,
+            pressedButtons[0] | stickPressed[0], confirmButton, cancelButton,
+            (unsigned)getTimer(UnpausedFrames), &stageLayout, &stageWind, primaryCamera,
+            &primaryView.viewProjection, &projection, &boundsTransform, legacyFiles,
+            graphicsDevice, activeCloth, &frame, &sources, &animation, &world};
+    unsigned action = request(HostStepHeroes, (unsigned)data, (unsigned)&input, redraw);
+    if (action) {
+        auto *menu = (CharacterMenu *)data;
+        if (menu->flame) destroyTask(menu->flame);
+        if (action == 1) menu->flame = startPortraitFlame(&input.origin, input.width, input.count);
+        if (menu->haze) destroyTask(menu->haze);
+        if (action == 1) menu->haze = startPortraitHaze(&input.origin, input.width, input.haze);
+    }
+}
+void loadCharacterMenu(void *data) { characterPart(data, false); }
+static void drawCharacterPart(void *data) { characterPart(data, true); }

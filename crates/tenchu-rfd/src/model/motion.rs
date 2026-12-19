@@ -37,6 +37,13 @@ pub(super) struct Scene {
     frames: i32,
 }
 
+pub(crate) fn blend_duration(ram: &mut Memory<'_>, context: u32, frames: i32) -> Result<()> {
+    ram.write(
+        context + std::mem::offset_of!(Scene, frames) as u32,
+        bytemuck::bytes_of(&frames),
+    )
+}
+
 type Key = [i16; 4];
 type Position = [f32; 3];
 

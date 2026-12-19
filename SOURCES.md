@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness character selection (2026-12-20)
+
+Translate the eleven title/character_*.cpp units (load, menu, labels, lights, shadow, figure, pose, equipment, scenery, wave and art) and draw/sprite.cpp tile and region rules in tenchu-3-decomp f01592ee. Read the sprite and motion directories from the user disc at the addresses in config/symbols.txt. The Xbox wave tasks immediately release empty buffers, and the flicker passes do not modify the light bank. Reuse Rust model submission, channels, motion, lighting and effect queues. The portrait particles and shared wind still use their original task entry points.
+
 ## Return from Darkness item room and loadout (2026-12-20)
 
 Translate title/item_load.cpp, item_room.cpp, item_menu.cpp, item_overlay.inl, results/funds.cpp and reward_sprites.h from the supplied tenchu-3-decomp f01592ee. Use the existing Rust bag, stock, campaign, model and packet routines. Read the item room directory, display meshes, positions, captions, prompts and camera targets from the user disc via the addresses for title/item_room_data.cpp in config/symbols.txt. The Start path enters the last fade step directly. The item window still shares the stage window beam renderer.

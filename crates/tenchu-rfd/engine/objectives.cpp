@@ -22,6 +22,7 @@
 #include "body_list.h"
 #include "enemy_data.h"
 #include "model_draw.h"
+#include "vanish.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -139,7 +140,7 @@ struct MissionContext {
     int alternate = progress.flags[0], placement = enemyLayout;
     unsigned frame = renderFrame, areaFade = (unsigned)&areaFadeFrames;
     unsigned resources = (unsigned)modelResources, files = (unsigned)modelFiles;
-    unsigned resume = 0;
+    unsigned resume = 0, output = 0;
     unsigned display[4] = {gameFlags & Timing50Hz, 1, gameLanguage == Japanese, (unsigned)debugText};
 };
 
@@ -150,8 +151,26 @@ int enterClearEvent(Actor *actor) {
     return request(HostEnterClear, (unsigned)actor, (unsigned)&context);
 }
 
+static_assert(__builtin_offsetof(Actor, enemyFlags) == 1232);
+void updateWaveLight(void *data) {
+    auto *glow = (WaveLight *)data;
+    unsigned mode = (stageSignals & 1) | ((gameFlags & Timing50Hz) ? 2 : 0);
+    if (request(HostWaveLight, (unsigned)glow->actor, (unsigned)&glow->elapsed,
+                (unsigned)glow->active, mode))
+        destroyTask(glow);
+}
+
+static void watch(ClearEvent *event, Actor *actor) {
+    auto *glow = (WaveLight *)createTask(updateWaveLight, 9100, sizeof(WaveLight), "ST05PE");
+    glow->actor = actor;
+    glow->elapsed = 0;
+    glow->active = &event->activeEnemies;
+}
+
 static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
+    struct { int character; Vec4 point; } spawn;
     MissionContext context;
+    context.output = (unsigned)&spawn;
     for (;;) {
         switch (request(HostSoloClear, (unsigned)event, stage, layout, (unsigned)&context)) {
         case 1: startTimeUp(&event->messageDone); return;
@@ -169,6 +188,18 @@ static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
             reviveEnemy(event->actor);
             context.resume = 2;
             break;
+        case 8:
+            watch(event, stageActors.actors[5]);
+            watch(event, stageActors.actors[6]);
+            return;
+        case 9:
+            spawnEnemy(spawn.character, 62, 0, &spawn.point);
+            context.resume = 3;
+            break;
+        case 10:
+            watch(event, event->second);
+            createDarkSpout(&event->second->position);
+            return;
         default: return;
         }
     }
@@ -180,6 +211,7 @@ void clearStage2Layout2(ClearEvent *e) { solo(e, 2, 2); }
 void clearStage3Layout2(ClearEvent *e) { solo(e, 3, 2); }
 void clearStage4Layout1(ClearEvent *e) { solo(e, 4, 1); }
 void clearStage4Layout2(ClearEvent *e) { solo(e, 4, 2); }
+void clearStage5Layout0(ClearEvent *e) { solo(e, 5, 0); }
 void clearStage5Layout1(ClearEvent *e) { solo(e, 5, 1); }
 void clearStage5Layout2(ClearEvent *e) { solo(e, 5, 2); }
 void clearStage6Layout1(ClearEvent *e) { solo(e, 6, 1); }

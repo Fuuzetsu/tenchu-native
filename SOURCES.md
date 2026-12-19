@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness stage 5 enemy waves (2026-12-19)
+
+Port stage/clear_waves.cpp from tenchu-3-decomp f01592ee.
+Keep the masked selection, predecessor rule and RNG advance,
+the nine character choices, delayed initialization and the
+shared wave count decremented by the light task. Actor creation,
+task scheduling, spout emission and music still use adapters.
+
 ## Return from Darkness story mission sequences (2026-12-19)
 
 Port stage/clear_sequences.cpp from tenchu-3-decomp f01592ee.

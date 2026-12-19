@@ -53,7 +53,7 @@ pub(crate) fn set(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     ram.write(actor + PHASE, &[0; 4])
 }
 
-pub(super) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
+pub(crate) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<()> {
     let callback = handler(ram, actor, 24, index)?;
     if ram.read::<u32>(actor + 788)? != callback {
         let previous = ram.read::<u8>(actor + 1367)?;

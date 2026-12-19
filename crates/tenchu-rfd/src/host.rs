@@ -765,7 +765,7 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
-            op::SoloClear..=op::EnterClear => {
+            op::WaveLight..=op::EnterClear => {
                 return crate::results::clear::request(self, ram, op, args);
             }
             op::ObjectiveDisplay => return self.objective_display(ram, a, b, c),

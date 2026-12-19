@@ -3,6 +3,7 @@
 //! be separated by many frames, including a complete defeat animation.
 mod extra;
 mod story;
+mod wave;
 #[repr(u32)]
 enum Cue {
     None,
@@ -13,6 +14,9 @@ enum Cue {
     Reinforcements,
     Begin,
     Revive,
+    WatchPair,
+    SpawnWave,
+    WatchSpawn,
 }
 fn retire(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
     for i in slots {
@@ -67,6 +71,7 @@ struct Mission {
     area_fade: u32,
     models: [u32; 2],
     resume: u32,
+    output: u32,
     display: [u32; 4],
 }
 
@@ -333,6 +338,7 @@ impl Event {
                 (2, 0) => return self.reinforcements(ram, scene),
                 (3, 0 | 1) => return self.group(ram, scene, layout),
                 (4, 0) => self.successive(ram, scene)?,
+                (5, 0) => return self.wave(ram, scene, &mut host.rng),
                 (6, 0) => return self.partners(ram, scene),
                 (9, 0 | 1) => return self.finale(host, ram, scene, layout),
                 (4 | 5, 2) => self.exit(ram, scene, stage == 4)?,
@@ -352,6 +358,7 @@ pub(crate) fn request<S>(
     [a, b, c, d]: [u32; 4],
 ) -> Result<u32> {
     match op {
+        op::WaveLight => wave::light(ram, [a, b, c, d]),
         op::ClearPlayerAlive => Ok(u32::from(alive(ram, a)?)),
         op::ClearActor => find(ram, a, b),
         op::EnterClear => Ok(u32::from(ram.read::<Mission>(b)?.enter(ram, a)?)),

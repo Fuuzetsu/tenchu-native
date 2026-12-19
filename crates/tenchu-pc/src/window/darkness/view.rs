@@ -135,6 +135,7 @@ impl Drawing {
                 contours: g.model_detail,
                 surfaces: g.models.characters,
                 heroes: g.models.heroes,
+                grapple: g.models.grapple,
             },
             collision,
             stencil_shadows: g.blob_shadows,
@@ -757,6 +758,127 @@ mod tests {
             assert!(draw("restored", &original)? == baseline);
             assert_eq!(game.state().total, before.total);
             assert_eq!(game.state().players[0].frame, player.frame);
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn detailed_rope_follows_the_grappling_hook() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::{
+            Command, EffectLayer, Pad,
+            campaign::{Hero, Mission},
+        };
+        assert_eq!(Runtime::Darkness.unavailable(Item::GrappleDetail), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 9,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        let mut detail = original.clone();
+        detail.graphics.models.grapple = true;
+        let mut retro = detail.clone();
+        retro.retro = true;
+        let mut lit = original.clone();
+        lit.graphics.lighting.enabled = true;
+        lit.graphics.lighting.shadows = false;
+        let mut lit_detail = lit.clone();
+        lit_detail.graphics.models.grapple = true;
+        for tick in 0..=162 {
+            game.tick([
+                Some(Pad {
+                    buttons: if (32..98).contains(&tick) { Pad::Y } else { 0 },
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            if tick < 106 {
+                continue;
+            }
+            let before = *game.state();
+            let (target, yaw, distance) = match tick {
+                106..=120 => (Vec3::new(15824., -180., -9116.), 2.2f32, 65.),
+                121..=135 => (Vec3::new(15760., -220., -9206.), 2.2, 500.),
+                _ => (Vec3::new(15716., -240., -9260.), -0.94, 330.),
+            };
+            let eye = target - Vec3::new(yaw.sin(), 0., yaw.cos()) * distance;
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: eye,
+                    yaw,
+                    pitch: 0.,
+                    fov: 48.,
+                },
+            );
+            // Keep the Xbox capture history current through the cast.
+            if !matches!(tick, 120 | 135 | 162) {
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    &original,
+                    &Debug::default(),
+                    camera,
+                )?;
+                continue;
+            }
+            let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-braid-{tick}-{name}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let baseline = draw("original", &original)?;
+            for layer in [EffectLayer::Rope, EffectLayer::GrappleHook] {
+                assert!(
+                    game.frame()
+                        .commands
+                        .iter()
+                        .any(|cmd| matches!(cmd,Command::Draw(d) if d.layer==layer))
+                );
+            }
+            let high = draw("detailed", &detail)?;
+            assert!(high != baseline);
+            assert!(draw("paused", &detail)? == high);
+            assert!(draw("retro", &retro)? == baseline);
+            assert!(draw("lit", &lit)? != draw("lit-detail", &lit_detail)?);
+            assert!(draw("restored", &original)? == baseline);
+            assert_eq!(game.state().total, before.total);
+            assert_eq!(game.state().players[0].frame, before.players[0].frame);
         }
         Ok(())
     }

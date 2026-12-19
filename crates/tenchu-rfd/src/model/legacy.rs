@@ -234,5 +234,15 @@ fn paint<S>(
     let model: Model = ram.read(address)?;
     model.setup(ram, &host.lights, state, scene, &mut lights)?;
     ram.write(scene.legacy, bytes_of(&lights))?;
-    model.draw(&mut host.graphics, ram, state, scene.highlight != 0)
+    let graphics = &mut host.graphics;
+    let start = graphics.frame.commands.len();
+    model.draw(graphics, ram, state, scene.highlight != 0)?;
+    if address == scene.items {
+        for command in &mut graphics.frame.commands[start..] {
+            if let crate::Command::Draw(draw) = command {
+                draw.layer = crate::EffectLayer::GrappleHook;
+            }
+        }
+    }
+    Ok(())
 }

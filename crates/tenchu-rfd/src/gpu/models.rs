@@ -10,6 +10,7 @@ pub struct ModelOptions {
     pub contours: u16,
     pub surfaces: u16,
     pub heroes: bool,
+    pub grapple: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,6 +44,7 @@ struct Cached {
 
 #[derive(Default)]
 pub(super) struct Cache {
+    grapple: bool,
     characters: HashMap<usize, Style>,
     meshes: HashMap<(u32, u32, Style), Cached>,
 }
@@ -53,6 +55,7 @@ impl Cache {
         options: ModelOptions,
         characters: impl Iterator<Item = crate::Character>,
     ) {
+        self.grapple = options.grapple;
         self.characters.clear();
         if options == ModelOptions::default() {
             self.meshes.clear();
@@ -74,13 +77,30 @@ impl Cache {
     }
 
     pub fn get(&mut self, d: &Draw) -> Option<&Mesh> {
-        let (_, address) = d.skin?;
-        let style = *self.characters.get(&d.skin()?.model)?;
-        if d.strides[..2] != [32, 20]
-            || !matches!(d.device.shader, 0x1000 | 0x1001 | 0x1003..=0x1005)
+        let (address, style) = if self.grapple
+            && d.layer == crate::EffectLayer::GrappleHook
+            && d.strides[0] == 32
+            && matches!(d.device.shader, 0x1006 | 0x1007)
         {
-            return None;
-        }
+            (
+                0,
+                Style {
+                    smooth: true,
+                    contours: 2,
+                    surfaces: 2,
+                    player: false,
+                },
+            )
+        } else {
+            let (_, address) = d.skin?;
+            let style = *self.characters.get(&d.skin()?.model)?;
+            if d.strides[..2] != [32, 20]
+                || !matches!(d.device.shader, 0x1000 | 0x1001 | 0x1003..=0x1005)
+            {
+                return None;
+            }
+            (address, style)
+        };
         let key = (address, d.primitive, style);
         let build = || Cached {
             input: Mesh {
@@ -122,15 +142,17 @@ fn position_key(v: [f32; 3]) -> [u32; 3] {
 fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
     let [first, weights, second] = &draw.streams;
     let keyed = !second.is_empty();
-    if first.len() / 32 != weights.len() / 20 || keyed && second.len() != first.len() {
+    let rigid = draw.layer == crate::EffectLayer::GrappleHook;
+    if (!rigid && first.len() / 32 != weights.len() / 20) || keyed && second.len() != first.len() {
         return None;
     }
     let mut points = Vec::with_capacity(first.len() / 32);
-    for (i, (v, joints)) in first
-        .chunks_exact(32)
-        .zip(weights.chunks_exact(20))
-        .enumerate()
-    {
+    for (i, v) in first.chunks_exact(32).enumerate() {
+        let joints = if rigid {
+            [0; 20]
+        } else {
+            weights.get(i * 20..i * 20 + 20)?.try_into().ok()?
+        };
         let a: Vertex = bytemuck::pod_read_unaligned(v);
         let b = if keyed {
             bytemuck::pod_read_unaligned(&second[32 * i..32 * i + 32])
@@ -139,7 +161,7 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
         };
         points.push(Point {
             keys: [a, b],
-            joints: joints.try_into().ok()?,
+            joints,
         });
     }
     let mut faces: Vec<_> = draw.triangle_indices().collect();
@@ -248,7 +270,9 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
     let mut streams: [Vec<u8>; 3] = Default::default();
     for p in points {
         streams[0].extend_from_slice(bytemuck::bytes_of(&p.keys[0]));
-        streams[1].extend_from_slice(&p.joints);
+        if !rigid {
+            streams[1].extend_from_slice(&p.joints);
+        }
         if keyed {
             streams[2].extend_from_slice(bytemuck::bytes_of(&p.keys[1]));
         }

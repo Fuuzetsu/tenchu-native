@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects → Detailed rope / hook** gives the
+  grappling and retrieving hooks a round braided rope. It also refines
+  the original grappling hook mesh. Modern High and Ultra enable it.
+  F8 restores the original line and hook.
+
 - **RFD → F1 → Model refinement** adds High-detail heroes and Character
   surfaces for player characters and enemies. **Visual assets** adds
   Smooth model lighting and Character contours. Modern High and Ultra

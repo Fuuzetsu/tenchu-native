@@ -132,13 +132,16 @@ impl Pass {
                 streams: [[vertices, stride], [0; 2], [0; 2]],
                 ..Submission::zeroed()
             };
-            let draw = Draw::read(
+            let mut draw = Draw::read(
                 ram,
                 *device,
                 submission,
                 &graphics.effects,
                 graphics.palette,
             )?;
+            if tag == TRAIL {
+                draw.layer = EffectLayer::Rope;
+            }
             graphics.frame.commands.push(Command::Draw(draw));
         }
         if solid {

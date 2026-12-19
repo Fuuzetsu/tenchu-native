@@ -7,6 +7,7 @@ mod lighting;
 pub use lighting::{Lighting, ShadowFace};
 mod mips;
 mod models;
+mod rope;
 pub use models::ModelOptions;
 mod options;
 mod pipeline;
@@ -257,6 +258,12 @@ impl Renderer {
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for (index, cmd) in game.frame().commands.iter().enumerate() {
             let Command::Draw(draw) = cmd else { continue };
+            let rope = if self.options.models.grapple {
+                rope::detailed(draw)
+            } else {
+                None
+            };
+            let draw = rope.as_deref().unwrap_or(draw);
             let samples = if draw.device.target == 0 && index < world_end {
                 self.options.samples
             } else {

@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::GrappleDetail => {
+                    "Draw a braided rope along the original cable points and refine the grappling hook from your disc. The retrieving hook also uses the detailed rope. Timing and collision stay unchanged."
+                }
                 Item::HeroModels => {
                     "Use two passes of curved subdivision on the player characters in both views. Keeps the original joint weights, textures and hitboxes. Overrides Character surfaces and Character contours for players."
                 }
@@ -378,7 +381,9 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                HeroModels | CharacterRefinement | SmoothModels | ModelDetail => None,
+                HeroModels | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => {
+                    None
+                }
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | Randomizer | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit

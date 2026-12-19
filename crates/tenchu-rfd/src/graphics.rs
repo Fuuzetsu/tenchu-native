@@ -62,6 +62,8 @@ pub enum EffectLayer {
     BloodMark,
     BloodPool,
     WaterContact,
+    Rope,
+    GrappleHook,
     Gunfire,
 }
 

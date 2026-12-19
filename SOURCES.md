@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness braided grapple (2026-12-19)
+
+The F1 option follows the same cosmetic approach as
+`tenchu-pc/src/visuals/contact/rope.rs`. Use the line strip from
+the Rust grappling and retrieving hook effects and the first legacy
+item mesh (tenchu-3-decomp f01592ee `src/stage/item_spawn.cpp`).
+Sweep three strands together along the existing points and refine
+the rigid mesh with the character edge splitter. Keep those meshes
+in the renderer. The original line submission count, including
+the one-point loose path, and the item transforms are unchanged.
+
 ## Return from Darkness frame rendering (2026-12-19)
 
 Port the offline model pass from tenchu-3-decomp f01592ee

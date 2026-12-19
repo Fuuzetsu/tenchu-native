@@ -12,6 +12,7 @@ mod input;
 mod loadout;
 mod passage;
 pub(crate) mod projectile;
+mod slam;
 mod standing;
 mod stride;
 mod throws;
@@ -35,7 +36,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 60] = [
+pub(crate) const SCRIPTS: [(u32, usize); 62] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -96,6 +97,8 @@ pub(crate) const SCRIPTS: [(u32, usize); 60] = [
     (0x4748bc, 3),
     (0x4d21d0, 7),
     (0x4727d0, 10),
+    (0x4d3d38, 6),
+    (0x4d3d80, 6),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -193,11 +196,22 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
-    if matches!(service, op::AyameHeld | op::Bs22Held)
-        && resume == 0
-        && throws::impact(host, ram, actor, service == op::Bs22Held, scene.args)?
-    {
-        return Ok(throws::SHAKE);
+    match service {
+        op::AyameHeld | op::Bs22Held
+            if resume == 0
+                && throws::impact(host, ram, actor, service == op::Bs22Held, scene.args)? =>
+        {
+            return Ok(throws::SHAKE);
+        }
+        op::EnemyHeld if resume == slam::SLAM && slam::hurt(host, ram, actor, scene.args)? => {
+            return Ok(0);
+        }
+        op::TesshuHeld
+            if resume == PLAY && slam::finish(host, ram, actor, scene.args, address)? =>
+        {
+            return Ok(slam::SHAKE_STAGE);
+        }
+        _ => {}
     }
     let files = &host.files;
     let mut player = Player {
@@ -275,6 +289,15 @@ pub(crate) fn step<S>(
         }
         op::AyameGrab | op::Bs22Grab => player.throw_partner(resume, service == op::Bs22Grab),
         op::AyameHeld | op::Bs22Held => player.thrown(resume, service == op::Bs22Held),
+        op::TesshuGrab | op::EnemyGrab => player.slam_grab(resume, service == op::TesshuGrab),
+        op::TesshuHeld => player.tesshu_held(resume),
+        op::EnemyHeld => {
+            let next = player.enemy_held(resume)?;
+            if next == slam::SLAM {
+                slam::prepare(host, ram, actor, address)?;
+            }
+            Ok(next)
+        }
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

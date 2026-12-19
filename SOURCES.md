@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness Tesshu and enemy throws (2026-12-19)
+
+Ported `src/stage/tesshu_grab.cpp` and `enemy_grab.cpp` at f01592ee,
+including the standard enemy's frame 18, 38 and 42 fallthrough and
+the immediate hit reaction at the end of Tesshu's held animation.
+Read both Tesshu event tracks from the user's executable at 0x4d3d38
+and 0x4d3d80 per `config/symbols.txt`. Keep the existing Slam vibration
+source, damage adjustments and landing branches.
+
 ## Return from Darkness Ayame and BS22 throws (2026-12-19)
 
 Ported the paired actions from `src/stage/ayame_grab.cpp`,

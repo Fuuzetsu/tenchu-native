@@ -20,7 +20,7 @@ pub(super) fn impact<S>(
     ram: &mut Memory<'_>,
     actor: u32,
     boss: bool,
-    [scene, queue, _]: [u32; 3],
+    [_, scene, queue]: [u32; 3],
 ) -> Result<bool> {
     if ram.read::<i16>(actor + PHASE)? != 1
         || ram.read::<i32>(actor + FRAME)? < if boss { 72 } else { 54 }
@@ -197,7 +197,7 @@ impl Player<'_, '_> {
         self.phase(3)
     }
 
-    fn break_hold(&mut self, holder: u32, horizontal: bool) -> Result<()> {
+    pub(super) fn break_hold(&mut self, holder: u32, horizontal: bool) -> Result<()> {
         if self.has(FLAGS, 16)? {
             actions::release(self.ram, self.actor, horizontal)?;
         }

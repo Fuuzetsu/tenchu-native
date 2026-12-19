@@ -25,7 +25,16 @@ pub struct Trapdoor {
     pub delay: u16,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StageIntro {
+    pub fade: bool,
+    pub frames: i32,
+    pub mode: u32,
+    pub track: Option<u16>,
+}
+
 pub struct Regions {
+    pub intros: [StageIntro; 55],
     pub breakables: breakage::Breakables,
     pub scenery: scenery::Scenery,
     pub doors: doors::Doors,
@@ -50,6 +59,19 @@ pub struct Regions {
 
 impl Regions {
     pub fn read(executable: &[u8]) -> Result<Self> {
+        // The story, bonus and extra stage tables are consecutive in the XBE.
+        let mut intros = [StageIntro::default(); 55];
+        let base = data_offset(0x4c04f0)?;
+        for (index, intro) in intros.iter_mut().enumerate() {
+            let offset = base + index * 16;
+            *intro = StageIntro {
+                fade: u32_le(executable, offset)? != 0,
+                frames: u32_le(executable, offset + 4)? as i32,
+                mode: u32_le(executable, offset + 8)?,
+                track: (u16_le(executable, offset + 14)? != 0)
+                    .then_some(u16_le(executable, offset + 12)?),
+            };
+        }
         let mut stage9_remove = [[0; 7]; 2];
         for (i, v) in stage9_remove.iter_mut().flatten().enumerate() {
             *v = u32_le(executable, data_offset(0x4746b0)? + 4 * i)? as i32;
@@ -147,6 +169,7 @@ impl Regions {
             *value = float(executable, starts + 4 * i)?;
         }
         Ok(Self {
+            intros,
             keys: [
                 Bounds::read(executable, 0x4b8324)?,
                 Bounds::read(executable, 0x4b8990)?,

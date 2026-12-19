@@ -7,6 +7,7 @@ mod menus;
 mod play;
 mod results;
 pub(crate) mod revive;
+pub(crate) mod tempo;
 
 use crate::{
     audio::Song,
@@ -152,6 +153,9 @@ struct World {
     ports: u32,
     layout_id: u32,
     recovery: revive::Recovery,
+    controller: u32,
+    limits: u32,
+    timer: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -181,7 +185,7 @@ struct Process {
 }
 
 #[cfg(test)]
-const _: () = assert!(size_of::<World>() == 288 && size_of::<Process>() == 64);
+const _: () = assert!(size_of::<World>() == 300 && size_of::<Process>() == 64);
 
 struct Mission<'a, 'b, S> {
     host: &'a mut Host<S>,

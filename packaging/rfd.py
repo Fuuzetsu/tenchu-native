@@ -1108,6 +1108,8 @@ excluded = {
     "stage/load_maps.cpp",
     "stage/map_tables.cpp",
     "stage/init_stage.cpp",
+    "stage/intro.cpp",
+    "stage/mission_timer.cpp",
     "stage/control.cpp",
     "stage/active.cpp",
     "stage/stage_state.cpp",

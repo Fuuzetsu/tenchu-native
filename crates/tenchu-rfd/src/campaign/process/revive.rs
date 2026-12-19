@@ -16,7 +16,7 @@ pub(super) struct Recovery {
     models: [u32; 2],
     events: u32,
     status: u32,
-    lock: u32,
+    pub(super) lock: u32,
     effects: u32,
     stats: u32,
 }

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness stage introductions and mission timing (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/intro.cpp and
+stage/mission_timer.cpp. Read all three tables from the user's XBE
+at 0x4c04f0 through 0x4c085f. Rust retains the selected music and
+timer handle with rewind state, preserves the separate load and play
+ticks, and keeps the reversed frame subtraction for both optional limits.
+
 ## Return from Darkness stage lifetime, focus and lighting (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/active.cpp, stage/control.cpp

@@ -1,4 +1,6 @@
 #include "host.h"
+#include "input.h"
+#include "debug_text.h"
 #include "mission_selection.h"
 #include "item_selection.h"
 #include "character_menu.h"
@@ -56,7 +58,7 @@
 #include "weapon_effects.h"
 #include "window_lights.h"
 
-unsigned stageEffectFlags;
+unsigned stageEffectFlags, timeLimitFlags;
 void setPlayerControlLock(int locked) {
     request(HostControlLock, (unsigned)&controlLocks, (unsigned)&stageActors.playerLockFlags, locked);
 }
@@ -83,6 +85,13 @@ struct Clock {
     unsigned *flags = &gameFlags, *timer = &timerFlags;
     int *frames = frameTimers;
 };
+
+void updateMissionTimer(void *data) {
+    Clock clock;
+    unsigned controls[] = {(unsigned)rightStickMoved, (unsigned)stickSpeed, (unsigned)heldButtons, (unsigned)debugText};
+    unsigned color = request(HostMissionTimer, (unsigned)data, (unsigned)&clock, (unsigned)&timeLimitFlags, (unsigned)controls);
+    if (color) drawColoredText(304, 8, debugText, 0, color);
+}
 
 struct World {
     Clock clock;
@@ -125,10 +134,13 @@ struct World {
     unsigned char *lock = &stageActors.playerLockFlags;
     unsigned *effectFlags = &stageEffectFlags;
     unsigned stats = (unsigned)missionStats;
+    unsigned short *controller = &controllerFlags;
+    unsigned *limits = &timeLimitFlags;
+    TaskCallback timer = updateMissionTimer;
 };
 static_assert(sizeof(Mission) == 96 && __builtin_offsetof(Mission, sceneReady) == 80);
 static_assert(__builtin_offsetof(Actor, requests) == 760 && __builtin_offsetof(Actor, lighting.renderFlags) == 372);
-static_assert(sizeof(World)==72*4);
+static_assert(sizeof(World)==75*4);
 
 enum Callback {
     Stop,
@@ -194,7 +206,7 @@ void execute(Service operation, void *data) {
             break;
         case ACTIVATE: result = activateActor(m->player); break;
         case ACTIVATE_PARTNER: activateActor(m->secondPlayer); break;
-        case INTRO_START: startStageIntro(0); setCaptureSize(960, 360); break;
+        case INTRO_START: setCaptureSize(960, 360); break;
         case EQUIP: giveStartingItems(0); break;
         case LIGHTS: startStageLights(); break;
         case WATERFALL_4: startStage4Waterfalls(); break;
@@ -224,11 +236,8 @@ void execute(Service operation, void *data) {
             startFootprints();
             resetStageLayers();
             break;
-        case INTRO_WAIT: result = startStageIntro(1); break;
-        case INTRO_END: result = startStageIntro(2); break;
         case SKY: startSky(); break;
         case LANDSCAPE: startLandscape(); break;
-        case START_TIMER: startMissionTimer(m->idleSeconds, m->limitSeconds); break;
         case CONTINUE_PROMPT: startContinue((int *)&m->menuChoice); break;
         case END_PLAYER_CAMERA: endCameraEvent(0); break;
         case RESET_PLAYER_CAMERA: {
@@ -236,9 +245,8 @@ void execute(Service operation, void *data) {
             resetCameraController(cameraControllers[0], &model.position, model.rotation.y, 0);
             break;
         }
-        case STOP_TIMER: stopMissionTimer(); stopAmbientSounds(); break;
+        case STOP_TIMER: stopAmbientSounds(); break;
         case FOOTPRINTS: stopFootprints(); break;
-        case STOP_CLOCK: stopMissionTimer(); break;
         case REMOVE_PLAYER: removePlayer(m->player); break;
         case REMOVE_PARTNER: removePlayer(m->secondPlayer); break;
         case STOP_STAGE:

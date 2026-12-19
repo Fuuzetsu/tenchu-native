@@ -57,17 +57,19 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             FIRE if matches!(w.stage, 5 | 11) => SEALS,
             POPULATE => {
                 self.flow.phase = 2;
-                INTRO_WAIT
+                return self.load_intro();
             }
             _ => self.populate(),
         };
+        if command == INTRO_START {
+            self.begin_intro()?;
+        }
         Ok(command)
     }
 
-    fn intro(&mut self, previous: u32, result: u32) -> Result<u32> {
+    fn intro(&mut self, previous: u32) -> Result<u32> {
         match previous {
-            0 => return Ok(INTRO_END),
-            INTRO_END => return Ok(if result != 0 { SKY } else { 0 }),
+            0 => return Ok(if self.play_intro()? { SKY } else { 0 }),
             SKY if !matches!(self.w.stage, 29 | 30) => return Ok(LANDSCAPE),
             _ => {}
         }
@@ -104,6 +106,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 }
                 bits(self.ram, w.signals, DECLINED, 0)?;
             }
+            self.stop_clock()?;
             return Ok(STOP_TIMER);
         }
         self.flow.phase = 10;
@@ -198,8 +201,10 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         let w = self.w;
         let session = self.flow.phase >= 10000;
         match previous {
-            FOOTPRINTS if session => return Ok(STOP_CLOCK),
-            FOOTPRINTS | STOP_CLOCK => {
+            FOOTPRINTS => {
+                if session {
+                    self.stop_clock()?;
+                }
                 bits(self.ram, w.signals, 0, END_STAGE)?;
                 return Ok(REMOVE_PLAYER);
             }
@@ -330,25 +335,18 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             0 => return self.activate(previous, result),
             1 | 2 => {
                 self.flow.phase = 2;
-                if previous == 0 {
-                    return Ok(INTRO_WAIT);
-                }
-                if result != 0 {
-                    self.flow.phase = 3;
-                }
+                return self.load_intro();
             }
-            3 => return self.intro(previous, result),
+            3 => return self.intro(previous),
             4 => {
-                if previous == START_TIMER {
-                    self.flow.result = 0;
-                    self.flow.phase = 5;
-                    return self.play(0);
-                }
                 if self.host.graphics.overlay.fade.complete() {
                     self.mode(3)?;
                     self.ram.write(self.w.clock.frames + 8, &[0; 4])?;
                     bits(self.ram, self.w.clock.timer, 1, 0)?;
-                    return Ok(START_TIMER);
+                    self.start_clock()?;
+                    self.flow.result = 0;
+                    self.flow.phase = 5;
+                    return self.play(0);
                 }
             }
             5 => return self.play(previous),

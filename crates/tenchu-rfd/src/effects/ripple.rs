@@ -266,7 +266,9 @@ pub(crate) fn request<S>(
             };
             if draw {
                 let frame: Frame = ram.read(c)?;
-                frame.draw_views(ram, |view| ring.draw(view, b, wide))?;
+                frame.draw_water(ram, &mut host.graphics.effects, |view| {
+                    ring.draw(view, b, wide)
+                })?;
                 if update && ring.life != 0 {
                     ring.life = ring.life.wrapping_sub(1);
                 }

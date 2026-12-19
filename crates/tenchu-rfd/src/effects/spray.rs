@@ -276,7 +276,9 @@ pub(crate) fn step<S>(
     };
     if draw {
         let frame: Frame = ram.read(address)?;
-        frame.draw_views(ram, |view| spray.draw(view, stage, kind == STANDING))?;
+        frame.draw_water(ram, &mut host.graphics.effects, |view| {
+            spray.draw(view, stage, kind == STANDING)
+        })?;
     }
     Ok(u32::from(draw))
 }

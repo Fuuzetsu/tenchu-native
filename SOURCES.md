@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness modern water contacts (2026-12-19)
+
+Reuse the shared PC contact effects for RFD water entries and steps.
+Mark the original packets in both effect queues so only the matching
+sprays and ripples are hidden while the F1 replacement is active.
+Use the height of the paired ring when a foot is underwater and keep the
+two event streams independent. Ground marks use the shared projected
+wet contact mesh. The Xbox effects still run on every logic tick.
+
 ## Return from Darkness water spray (2026-12-19)
 
 Ported `src/stage/spray.cpp`, `spray_motion.cpp`, its inline motion

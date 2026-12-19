@@ -50,6 +50,9 @@ impl Runtime {
                 Item::BloodWeapons => {
                     "Follow the game's blood effects on player and enemy weapons. Wet blades shed drops during swings. Clear blood removes the coatings."
                 }
+                Item::ContactSplashes => {
+                    "Replace water sprites with droplets and expanding rings when someone wades or lands in water. Splashes leave fading marks on nearby ground."
+                }
                 Item::ContactSparks => {
                     "Add a flash and moving sparks to blocked strikes and projectile impacts. Dynamic lighting lets the sparks illuminate nearby surfaces."
                 }
@@ -361,7 +364,7 @@ impl Runtime {
         if self == Self::Darkness {
             return match item {
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | Randomizer | ContactSparks | SparkDensity => None,
+                | Randomizer | ContactSparks | SparkDensity | ContactSplashes => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

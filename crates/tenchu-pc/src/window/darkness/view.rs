@@ -128,6 +128,7 @@ impl Drawing {
             blood: environment.blood.options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
+            replace_splashes: view.is_some() && g.effects.splashes,
             collision,
             stencil_shadows: g.blob_shadows,
             camera,
@@ -1341,14 +1342,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
-    fn blood_river_contact_and_dry_bank() -> Result<()> {
-        use glam::Vec3;
-        use tenchu_rfd::{
-            Pad,
-            campaign::{Hero, Mission},
-        };
+    fn river_scene() -> Result<Game> {
+        use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let mut game = Game::open(
             crate::source::open_disc(&path)?,
@@ -1364,6 +1359,97 @@ mod tests {
                 difficulty: 1,
             },
         )?;
+        Ok(game)
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn modern_water_follows_the_ford() -> Result<()> {
+        use glam::Vec3;
+        use tenchu_rfd::{Pad, WaterContact};
+        let mut game = river_scene()?;
+        game.move_player(0, [2480., -5263., -17760.])?;
+        let original = Settings::default();
+        let mut modern = original.clone();
+        modern.graphics.effects.splashes = true;
+        let mut retro = modern.clone();
+        retro.retro = true;
+        let mut env = weather::Environment::default();
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        for tick in 0..=108 {
+            let pad = Pad {
+                buttons: if tick == 12 { Pad::A } else { 0 },
+                left: if tick >= 55 { [0, 32767] } else { [0; 2] },
+                ..Pad::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            let before = *game.state();
+            env.impacts.advance(&game, &modern.graphics);
+            match tick {
+                28 | 70 => assert!(
+                    matches!(game.water_contacts(),[WaterContact::Spray{spread,..},WaterContact::Ripple{wide:true,..}] if *spread==(tick==70))
+                ),
+                100 => assert!(matches!(
+                    game.water_contacts(),
+                    [WaterContact::FineSpray { .. }, WaterContact::Ripple { .. }]
+                )),
+                27 | 36 | 78 | 108 => {}
+                _ => continue,
+            }
+            let [x, _, z] = game.state().players[0].position;
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: Vec3::new(x, -5330., z) + Vec3::new(0., -250., -300.),
+                    yaw: 0.,
+                    pitch: -0.64,
+                    fov: 56.,
+                },
+            );
+            let mut draw = |name: &str,
+                            settings: &Settings,
+                            environment: &weather::Environment|
+             -> Result<Vec<u8>> {
+                gpu.draw(
+                    &game,
+                    &image,
+                    environment,
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-water-{tick}-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let base = draw("original", &original, &env)?;
+            let changed = draw("modern", &modern, &env)?;
+            if tick == 27 {
+                assert!(base == changed);
+            } else if matches!(tick, 36 | 78 | 108) {
+                assert!(game.frame().commands.iter().any(|command|matches!(command,tenchu_rfd::Command::Draw(d) if d.layer==tenchu_rfd::EffectLayer::WaterContact)));
+                let empty = draw("suppressed", &modern, &weather::Environment::default())?;
+                assert!(base != empty, "tick {tick} original");
+                assert!(changed != empty, "tick {tick} modern");
+                assert!(base == draw("retro", &retro, &env)?);
+                env.impacts.advance(&game, &modern.graphics);
+                assert!(changed == draw("paused", &modern, &env)?);
+                assert!(env.impacts.lights(&modern.graphics.effects).is_empty());
+            }
+            assert_eq!(game.state(), &before);
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn blood_river_contact_and_dry_bank() -> Result<()> {
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        let mut game = river_scene()?;
         // Riverbed, bank edge and a raised bank above the same water mesh.
         let wet = Vec3::new(2480., -5263., -17760.);
         let edge = Vec3::new(2000., -5295., -17040.);

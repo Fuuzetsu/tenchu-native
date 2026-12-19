@@ -111,6 +111,17 @@ impl Frame {
         self.append(ram, &view)
     }
 
+    pub fn draw_water(
+        &self,
+        ram: &mut Memory<'_>,
+        effects: &mut crate::graphics::Effects,
+        draw: impl FnMut(&mut View),
+    ) -> Result<()> {
+        let starts = self.cursors(ram)?;
+        self.draw_views(ram, draw)?;
+        self.tag(ram, effects, starts, crate::EffectLayer::WaterContact)
+    }
+
     pub fn draw_views(&self, ram: &mut Memory<'_>, mut draw: impl FnMut(&mut View)) -> Result<()> {
         for half in 0..=self.split as usize {
             let mut view = self.view(ram, half)?;

@@ -3,12 +3,13 @@
 use super::{Game, weather::Contacts};
 use crate::{
     lighting::{Source, sparks},
+    render_mesh,
     renderer::darkness::{Scene, UNITS},
     settings::{Effects, Graphics},
     visuals::contact::Contact,
 };
 use glam::{Mat4, Vec3};
-use tenchu_rfd::gpu::Particle;
+use tenchu_rfd::{WaterContact, gpu::Particle};
 
 #[derive(Default)]
 pub(super) struct Impacts {
@@ -18,7 +19,7 @@ pub(super) struct Impacts {
     particles: Contact,
 }
 
-fn enabled(settings: &Effects) -> bool {
+fn sparks_enabled(settings: &Effects) -> bool {
     settings.sparks && settings.spark_density > 0
 }
 
@@ -26,7 +27,7 @@ impl Impacts {
     pub fn advance(&mut self, game: &Game, graphics: &Graphics) {
         let state = game.state();
         let settings = &graphics.effects;
-        let active = matches!(state.mode, 3 | 5) && enabled(settings);
+        let active = matches!(state.mode, 3 | 5) && (sparks_enabled(settings) || settings.splashes);
         if self.stage.is_some()
             && (!active || self.stage != Some(state.stage) || state.unpaused < self.time)
         {
@@ -35,30 +36,67 @@ impl Impacts {
         if !active || self.stage.is_some() && self.time == state.unpaused {
             return;
         }
-        if self.stage.is_none() && game.impact_points().is_empty() {
+        if self.stage.is_none()
+            && (!sparks_enabled(settings) || game.impact_points().is_empty())
+            && (!settings.splashes || game.water_contacts().is_empty())
+        {
             return;
         }
         self.stage = Some(state.stage);
         self.time = state.unpaused;
         let tick = u64::from(self.time) / 2;
         if self.particles.last_tick() != Some(tick) {
-            self.ground.update(game, true, false);
+            self.ground.update(game, true, settings.splashes);
             let eye = Vec3::from_array(state.players[0].position) * UNITS;
             self.particles
                 .begin_tick(tick, &self.ground.surfaces, graphics, eye);
         }
-        for &position in game.impact_points() {
-            self.particles.spark(
-                position * UNITS,
-                Vec3::NEG_Y,
-                settings.spark_density,
-                [1., 0.64, 0.2],
-            );
+        if settings.splashes {
+            self.water(game.water_contacts());
+        }
+        if sparks_enabled(settings) {
+            for &position in game.impact_points() {
+                self.particles.spark(
+                    position * UNITS,
+                    Vec3::NEG_Y,
+                    settings.spark_density,
+                    [1., 0.64, 0.2],
+                );
+            }
+        }
+    }
+
+    fn water(&mut self, contacts: &[WaterContact]) {
+        for &contact in contacts {
+            let (position, strength) = match contact {
+                WaterContact::Ripple { position, wide } => {
+                    self.particles
+                        .ripple(position * UNITS, if wide { 1.8 } else { 0.75 });
+                    continue;
+                }
+                WaterContact::Spray { position, spread } => {
+                    (position, if spread { 1.3 } else { 1. })
+                }
+                WaterContact::StandingSpray { position } => (position, 0.7),
+                WaterContact::FineSpray { position } => {
+                    // The foot can be below the water. Its paired ring starts on the surface.
+                    let surface = contacts.iter().find_map(|event| match *event {
+                        WaterContact::Ripple { position: p, .. }
+                            if p.x == position.x && p.z == position.z =>
+                        {
+                            Some(p)
+                        }
+                        _ => None,
+                    });
+                    (surface.unwrap_or(position), 0.55)
+                }
+            };
+            self.particles.droplets(position * UNITS, strength);
         }
     }
 
     pub fn lights(&self, settings: &Effects) -> Vec<Source> {
-        if !enabled(settings) || self.stage.is_none() {
+        if !sparks_enabled(settings) || self.stage.is_none() {
             return Vec::new();
         }
         let mut sources = sparks::clusters(self.particles.spark_lights(1.));
@@ -67,23 +105,37 @@ impl Impacts {
     }
 
     pub fn append(&self, settings: &Effects, view: Mat4, out: &mut Vec<Particle>) {
-        if !enabled(settings) || self.stage.is_none() {
+        if self.stage.is_none() || (!sparks_enabled(settings) && !settings.splashes) {
             return;
         }
+        let settings = &Effects {
+            sparks: sparks_enabled(settings),
+            scatter: false,
+            ..settings.clone()
+        };
         let camera = Scene::projection(view);
         let streaks = self.particles.geometry(camera, 1., settings);
         let flash = self.particles.impact_geometry(camera, 0., settings);
-        out.extend(
-            streaks
-                .vertices
-                .into_iter()
-                .chain(flash.vertices)
-                .map(|v| Particle {
-                    material: Particle::SOFT,
-                    clip: (camera * Vec3::from_array(v.position).extend(1.)).to_array(),
-                    color: [v.color[0], v.color[1], v.color[2], v.opacity],
-                    uv: v.uv,
-                }),
-        );
+        out.extend(streaks.vertices.into_iter().chain(flash.vertices).map(|v| {
+            let soft = v.flags & render_mesh::SOFT != 0;
+            let (color, uv) = if v.flags & render_mesh::WET_CONTACT != 0 {
+                (
+                    [0.04, 0.09, 0.13, 0.35 * v.opacity],
+                    [v.color[0], v.color[1]],
+                )
+            } else {
+                ([v.color[0], v.color[1], v.color[2], v.opacity], v.uv)
+            };
+            Particle {
+                material: if soft {
+                    Particle::SOFT
+                } else {
+                    Particle::SOLID
+                },
+                clip: (camera * Vec3::from_array(v.position).extend(1.)).to_array(),
+                color,
+                uv,
+            }
+        }));
     }
 }

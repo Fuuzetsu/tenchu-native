@@ -59,6 +59,7 @@ pub enum EffectLayer {
     BloodSpray,
     BloodMark,
     BloodPool,
+    WaterContact,
 }
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;

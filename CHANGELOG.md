@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects → Water contact splashes** adds droplets,
+  expanding rings and fading wet marks when characters wade or land in
+  water. Modern High and Ultra enable it. Original and F8 keep the Xbox
+  sprites.
+
 - **RFD → F1 → Contact effects** adds Modern sparks and Spark amount
   for blocked strikes and projectile impacts. With dynamic lighting,
   the sparks light nearby surfaces. Original and F8 keep the Xbox effects.

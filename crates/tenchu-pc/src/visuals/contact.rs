@@ -203,6 +203,11 @@ impl Contact {
     }
 
     pub fn splash(&mut self, position: Vec3, strength: f32) {
+        self.droplets(position, strength);
+        self.ripple(position, strength);
+    }
+
+    pub(crate) fn droplets(&mut self, position: Vec3, strength: f32) {
         self.burst(
             Kind::Drop,
             position - Vec3::Y * 8.0,
@@ -210,7 +215,6 @@ impl Contact {
             12,
             [0.6, 0.76, 0.86],
         );
-        self.ripple(position, strength);
     }
 
     pub fn prewarm(&mut self, surfaces: &Surfaces, graphics: &Graphics, eye: Vec3, seconds: u16) {

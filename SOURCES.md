@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness equipment changes (2026-12-19)
+
+Ported the remaining actions in f01592ee `src/stage/equipment_action.cpp`.
+The player reads the eight sound tracks from the disc, binds the
+matching animation and blend profiles, and charges health on the two
+cursed weapons. The outgoing weapon determines which motion to play.
+Three alternate character profiles also reset their command histories.
+
 ## Return from Darkness disguise, camouflage and fire scrolls (2026-12-19)
 
 Ported f01592ee `src/stage/disguise.cpp`. The appearance tables

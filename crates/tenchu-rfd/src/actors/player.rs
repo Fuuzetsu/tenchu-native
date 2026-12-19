@@ -8,6 +8,7 @@ mod direction;
 mod evade;
 pub(crate) mod hit;
 mod input;
+mod loadout;
 mod passage;
 pub(crate) mod projectile;
 mod standing;
@@ -32,7 +33,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 47] = [
+pub(crate) const SCRIPTS: [(u32, usize); 55] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -80,6 +81,14 @@ pub(crate) const SCRIPTS: [(u32, usize); 47] = [
     (0x4cdddc, 3),
     (0x4d2224, 5),
     (0x4d3ea0, 3),
+    (0x4ce81c, 3),
+    (0x4ce840, 3),
+    (0x4ce864, 3),
+    (0x4d22d8, 3),
+    (0x4d22fc, 3),
+    (0x4d2320, 3),
+    (0x4d3e1c, 3),
+    (0x4d3e40, 3),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -248,6 +257,8 @@ pub(crate) fn step<S>(
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }
+        op::ChangeEquipment => player.change_equipment(resume),
+        op::EquipMotion => player.equip_motion(resume),
         op::UseRecovery => player.recovery(resume),
         op::UseScroll => player.scroll(resume, &host.files.disguises),
         op::SelectHandItem => player.select_hand_item(&mut host.actors, resume),

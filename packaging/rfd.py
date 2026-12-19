@@ -176,8 +176,6 @@ instrument("stage/player_camera",
 controller = Path("src/camera/controller.cpp").read_text()
 instrument("camera/controller",
            (controller[controller.index("int cameraState("):controller.index("void overrideCameraState(")], ""))
-equipment = Path("src/stage/equipment_action.cpp").read_text()
-instrument("stage/equipment_action", (equipment[equipment.index("void drainEquipmentHealth("):], ""))
 # Keep startDefeatShot with the camera task for now.
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
@@ -602,6 +600,7 @@ excluded = {
     "stage/item_set_action.cpp",
     "stage/item_recovery.cpp",
     "stage/disguise.cpp",
+    "stage/equipment_action.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

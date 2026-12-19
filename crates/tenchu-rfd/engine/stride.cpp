@@ -1,6 +1,7 @@
 #include "host.h"
 #include "actor_contact.h"
 #include "actor_commands.h"
+#include "actor_profiles.h"
 #include "actor_fall.h"
 #include "actor_movement.h"
 #include "camera_control.h"
@@ -66,6 +67,9 @@ ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatT
 ActorFrameEvent blowpipeEvents[3], fireArrowEvents[4];
 ActorFrameEvent bambooGunEvents[3], throwingEvents[4], whistleEvents[5];
 ActorFrameEvent charmEvents[3], ayamePrayerEvents[5], tesshuScrollEvents[3];
+ActorFrameEvent rikimaruReturn[3], rikimaruSwap[3], rikimaruAlternate[3];
+ActorFrameEvent ayameReturn[3], ayameSwap[3], ayameAlternate[3];
+ActorFrameEvent tesshuReturn[3], tesshuAlternate[3];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -77,7 +81,9 @@ static ActorFrameEvent *scripts[] = {
     tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
     defeat47Events, defeat48Events, defeat49Events, defeatType67Events,
     blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents,
-    charmEvents, ayamePrayerEvents, tesshuScrollEvents
+    charmEvents, ayamePrayerEvents, tesshuScrollEvents,
+    rikimaruReturn, rikimaruSwap, rikimaruAlternate,
+    ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -100,7 +106,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[47], *pending;
+        ActorFrameEvent *events[55], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -117,7 +123,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 328);
+    static_assert(sizeof(world) == 360);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -180,6 +186,9 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 76: spawnChangeEffect(&actor->lighting.position, world.args[0]); break;
         case 77: startTimedFlash(4, 10); break;
         case 78: setActorAppearance(&actor->lighting, world.args[0]); break;
+        case 80: actor->attachment = replaceAttachment(world.args[0], 5, actor->attachment); break;
+        case 81: applyTimedEffect(actor, 17, 120, 2, nullptr); break;
+        case 82: actor->updateAction(actor); return 0;
         case 79:
             createKaryuContact(actor);
             shakeCamera(-1, 1, 0, &actor->stagePosition);
@@ -377,6 +386,28 @@ static void throwItem(Actor *actor, int item, unsigned stance = 0, Service actio
               missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr,
               {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance, updateSpreadGroup, updateRangedShot};
     run(actor, action, context, item, (unsigned)&actions);
+}
+
+void switchEquipmentSet(Actor *actor) { run(actor, HostEquipMotion, 158); }
+void swapEquipmentModel(Actor *actor) { run(actor, HostEquipMotion, 113); }
+void changeEquipmentAction(Actor *actor) {
+    struct {
+        ActorAnimation *animations[3][2];
+        ActionBlend *blends[3][2];
+        ActorAnimation **others[2];
+        ActionBlend **otherBlends[2];
+        ActorAction motions[2], bows[2];
+        NativeHealthQueue health;
+    } loadout{{{rikimaruAnimations, rikimaruAlternateAnimations},
+               {ayameAnimations, ayameAlternateAnimations},
+               {tesshuAnimations, tesshuAlternateAnimations}},
+              {{rikimaruBlends, rikimaruAlternateBlends},
+               {ayameBlends, ayameAlternateBlends},
+               {tesshuBlends, tesshuAlternateBlends}},
+              {equipmentAnimations, alternateEquipmentAnimations},
+              {equipmentBlends, alternateEquipmentBlends},
+              {switchEquipmentSet, swapEquipmentModel}, {useBow, useLowBow}, {}};
+    run(actor, HostChangeEquipment, 0, (unsigned)&loadout);
 }
 
 static_assert(__builtin_offsetof(Actor, strengthTime) == 904);

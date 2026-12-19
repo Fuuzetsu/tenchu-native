@@ -1,11 +1,7 @@
 use super::*;
 use crate::actors::chain;
 
-use super::super::sequence::{
-    AIM, BLEND, CLIP, CONTINUE, FOLLOWUP, NEXT_PHASE, NEXT_READER, READER,
-};
-const DELAY: u32 = WORK + 24;
-const COUNTERS: u32 = WORK + 48;
+use super::super::sequence::{BLEND, CLIP, CONTINUE, FOLLOWUP, NEXT_PHASE, NEXT_READER, READER};
 
 impl Player<'_, '_> {
     pub(in crate::actors::player) fn seal_select(&mut self) -> Result<u32> {
@@ -59,14 +55,11 @@ impl Player<'_, '_> {
         let index = match self.read::<i16>(PHASE)? {
             0 => {
                 let hooks = self.seal_hooks()?;
-                self.write(CLIP, 116i32)?;
-                self.write(READER, if player { hooks.read } else { hooks.guard })?;
-                self.write(NEXT_WINDOW, [hooks.windows; 2])?;
-                self.write(COUNTERS, [0u32; 4])?;
-                self.write(DELAY, 0u16)?;
-                self.write(AIM, 1u16)?;
-                self.write(HIT_PLAYER, 0i16)?;
-                self.write(BLEND, 6i32)?;
+                self.initial_combo(
+                    if player { hooks.read } else { hooks.guard },
+                    hooks.windows,
+                    6,
+                )?;
                 self.write(FOLLOWUP, CONTINUE)?;
                 Some(8)
             }

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS16 and BS17 melee actions and magic (2026-12-19)
+
+Port stage/bs16_actions.cpp, bs16_chains.cpp and bs00_events.cpp
+from tenchu-3-decomp f01592ee. Read BS00/16/17 event tracks and
+window ranges on the disc using config/symbols.txt. Keep aliases,
+including the separate grab continuation after the two sounds.
+Check the four references to damageShotSubject in the BS17 capture
+track against the symbol address and bind them to the local handler.
+Reuse the paired turns, shared chain and BS00 projectile logic.
+
 ## Return from Darkness spell collision bodies and emitters (2026-12-19)
 
 Port stage/bs00_magic.cpp, bs16_magic.cpp, rock_wave.inl and

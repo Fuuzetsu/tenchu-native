@@ -7,9 +7,58 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
-/// The two BS06 attack windows, each with first frame, last frame and blend.
-pub fn seal_windows(exe: &[u8]) -> Result<[u8; 12]> {
-    Ok(slice(exe, data_offset(0x473890)?, 12)?.try_into().unwrap())
+/// Disc-relative offsets keep shared scripts and entrances partway through
+/// a grab intact when binding the BS00, BS16 and BS17 event lists.
+pub struct BossEvents {
+    pub windows: [u8; 36],
+    pub records: Box<[u8]>,
+    pub offsets: [[u32; 18]; 3],
+    pub hits: Vec<u32>,
+}
+
+impl BossEvents {
+    pub fn read(exe: &[u8]) -> Result<Self> {
+        let mut windows = [0u8; 36];
+        windows[..12].copy_from_slice(slice(exe, data_offset(0x473890)?, 12)?);
+        for (index, window) in windows[12..].chunks_exact_mut(6).enumerate() {
+            window.copy_from_slice(slice(exe, data_offset(0x472df0)? + index * 8, 6)?);
+        }
+        const START: u32 = 0x45cf50;
+        const END: u32 = 0x45d720;
+        let records = slice(exe, data_offset(START)?, (END - START) as usize)?;
+        let tables = data_offset(END)?;
+        let mut offsets = [[0; 18]; 3];
+        let mut hits = Vec::new();
+        for (i, offset) in offsets.iter_mut().flatten().enumerate() {
+            let addr = u32_le(exe, tables + i * 4)?;
+            if !(START..END).contains(&addr) || !addr.is_multiple_of(4) {
+                return Err("Invalid RFD boss event address".into());
+            }
+            *offset = addr - START;
+            // Only the capture list calls damageShotSubject. Bind a
+            // local function at each use, never an executable address.
+            let callback = if addr == 0x45d648 {
+                Some((19, 0x6f700))
+            } else {
+                None
+            };
+            let track = checked_track(exe, addr, ((END - addr) / 12) as usize, callback)?;
+            for (index, event) in track.chunks_exact(12).enumerate() {
+                if u16_le(event, 2)? == 19 {
+                    hits.push(*offset + index as u32 * 12 + 4);
+                }
+            }
+        }
+        if hits.len() != 4 {
+            return Err("Invalid BS17 capture event count".into());
+        }
+        Ok(Self {
+            windows,
+            records: records.into(),
+            offsets,
+            hits,
+        })
+    }
 }
 
 /// Fixed encounter positions in comparison order. The warp search stops
@@ -383,6 +432,15 @@ fn decode(bank: &[u8], start: usize, rig: &Rig) -> Result<Vec<Frame>> {
 /// Animation commands with no callback addresses. Scripts containing
 /// callbacks require an explicit mapping to native handlers.
 pub fn frame_events(exe: &[u8], address: u32, capacity: usize) -> Result<&[u8]> {
+    checked_track(exe, address, capacity, None)
+}
+
+fn checked_track(
+    exe: &[u8],
+    address: u32,
+    capacity: usize,
+    callback: Option<(u16, u32)>,
+) -> Result<&[u8]> {
     let start = data_offset(address)?;
     let mut previous = -1;
     for i in 0..capacity {
@@ -394,12 +452,16 @@ pub fn frame_events(exe: &[u8], address: u32, capacity: usize) -> Result<&[u8]> 
         }
         // Defeat 48 has a late effect behind a footstep. Ayame's prayer
         // runs into the adjacent charm track, which starts at frame 10.
-        // Preserve the stored order in both cases.
+        // BS17 enters the grab hold from the start or directly at
+        // the frame-29 unpair command following the frame-34 sounds.
+        // Preserve the stored order in each case.
         let shared_tail = matches!(
             (address, i, previous, frame, kind),
-            (0x4a3a7c, 3, 253, 235, 6) | (0x4d2224, 2, 20, 10, 1)
+            (0x4a3a7c, 3, 253, 235, 6) | (0x4d2224, 2, 20, 10, 1) | (0x45d5cc, 3, 34, 29, 22)
         );
-        if frame < 0 || (frame < previous && !shared_tail) || !matches!(kind,1..=17 | 20..=47) {
+        let supported =
+            matches!(kind,1..=17|20..=47) || callback == Some((kind, u32_le(command, 4)?));
+        if frame < 0 || (frame < previous && !shared_tail) || !supported {
             return Err(format!("Invalid RFD frame event in script {address:#x}"));
         }
         previous = frame;

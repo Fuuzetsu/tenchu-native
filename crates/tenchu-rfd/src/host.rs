@@ -920,7 +920,19 @@ impl<S: ReadAt> Host<S> {
             op::StrideEvents => {
                 self.files.strides.bind(ram, a)?;
                 ram.write(b, &self.files.projectiles)?;
-                ram.write(c, &self.files.seal_windows)?;
+                let events = &self.files.boss_events;
+                ram.write(c, &events.windows)?;
+                let [records, first, second, third, hit] = ram.read::<[u32; 5]>(d)?;
+                ram.write(records, &events.records)?;
+                for offset in &events.hits {
+                    ram.write(records + offset, &hit.to_le_bytes())?;
+                }
+                for (table, offsets) in [first, second, third].into_iter().zip(events.offsets) {
+                    ram.write(
+                        table,
+                        bytemuck::bytes_of(&offsets.map(|offset| records + offset)),
+                    )?;
+                }
             }
             op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
             op::ActorShape => crate::actors::shape::update(ram, a)?,

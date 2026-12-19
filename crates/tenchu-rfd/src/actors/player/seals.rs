@@ -2,7 +2,11 @@
 mod cast;
 mod combo;
 mod movement;
-use super::{sequence::NEXT_WINDOW, warp::DEPART, *};
+use super::{
+    sequence::{HIT_PLAYER, NEXT_WINDOW},
+    warp::DEPART,
+    *,
+};
 use crate::Pad;
 
 #[repr(C)]
@@ -34,7 +38,6 @@ const COMBAT: u32 = 1228;
 const BUTTONS: u32 = 824;
 const STAGE_POSITION: u32 = 600;
 const BEHAVIOR_PHASE: u32 = 1276;
-const HIT_PLAYER: u32 = 1824;
 
 impl Player<'_, '_> {
     fn seal_hooks(&self) -> Result<Hooks> {

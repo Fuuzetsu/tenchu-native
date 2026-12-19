@@ -12,6 +12,9 @@ pub(super) const BLEND: u32 = WORK + 32;
 pub(super) const FOLLOWUP: u32 = WORK + 61;
 pub(super) const NEXT_WINDOW: u32 = WORK + 64;
 pub(super) const CONTINUE: u8 = 1;
+pub(super) const HIT_PLAYER: u32 = WORK + 80;
+const DELAY: u32 = WORK + 24;
+const COUNTERS: u32 = WORK + 48;
 const START_BLEND: u32 = WORK + 44;
 const TIMER: u32 = WORK + 52;
 const HOLD: u32 = WORK + 62;
@@ -60,6 +63,18 @@ fn protection(phase: i16, active: bool, accepting: bool) -> i16 {
 }
 
 impl Player<'_, '_> {
+    pub(super) fn initial_combo(&mut self, reader: u32, window: u32, blend: i32) -> Result<()> {
+        self.write(CLIP, 116i32)?;
+        self.write(READER, reader)?;
+        self.write(NEXT_WINDOW, [window; 2])?;
+        self.write(COUNTERS, [0u32; 4])?;
+        self.write(DELAY, 0u16)?;
+        self.write(AIM, 1u16)?;
+        self.write(HIT_PLAYER, 0i16)?;
+        self.write(BLEND, blend)?;
+        Ok(())
+    }
+
     fn begin_chain(&mut self, kind: Chain, turn: [u32; 2]) -> Result<()> {
         actions::behavior(self.ram, self.actor, 4)?;
         let state = self.read::<u32>(STATE)?;

@@ -1,6 +1,9 @@
 #include "em10_actions.h"
 #include "charm_shots.h"
 #include "bs00_actions.h"
+#include "bs16_actions.h"
+#include "poison_effect.h"
+#include "cut_actions.h"
 #include "magic_spark.h"
 #include "combo.h"
 #include "settings.h"
@@ -113,9 +116,12 @@ static ActorFrameEvent *scripts[] = {
     rikimaruGrab, rikimaruCarry, thrownLandingEvents,
     prayer, dash, bind, fall, ayameDash
 };
-static AttackWindow sealWindows[2];
+static AttackWindow bossWindows[6];
+ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
 void initializeStrideEvents() {
-    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)sealWindows);
+    alignas(4) static unsigned char records[0x7d0];
+    unsigned tracks[]{(unsigned)records, (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)damageShotSubject};
+    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)tracks);
 }
 
 struct Reaction {
@@ -192,6 +198,23 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorVoice(actor, 24);
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
+            break;
+        case 110: createQuakePulse(actor); break;
+        case 111:
+        case 112:
+        case 113: createCurvingRocks(actor, __builtin_bit_cast(float, world.args[0])); break;
+        case 114:
+            createCutWave(&actor->position);
+            shakeCamera(-1, 2, 0, &actor->position);
+            break;
+        case 115:
+            actor->enemyEffects[3] = createPoison(&actor->lighting, world.args[0]);
+            playActorSound(0xd83, actor);
+            break;
+        case 116: launchPoison(actor); break;
+        case 117:
+            stopPoison((PoisonCloud *)actor->enemyEffects[3]);
+            actor->enemyEffects[3] = nullptr;
             break;
         case 106:
             playActorSound(0xd6a, actor);
@@ -818,7 +841,7 @@ static void sealAction(Actor *actor, Service service) {
         unsigned japanese;
     } hooks{bs06Combo, alternateCombo, bs06DelayedShot, readBs06Chain, readBs06GuardChain,
             pollChainButtons, readChainButtons, turnAttackNegative, turnAttackPositive,
-            landingEvents, longFallEvents, sealWindows, releaseLanguage == Japanese};
+            landingEvents, longFallEvents, bossWindows, releaseLanguage == Japanese};
     run(actor, service, 0, (unsigned)&direction, (unsigned)&hooks);
 }
 void selectBs06Combo(Actor *actor) { sealAction(actor, HostSealSelect); }
@@ -848,3 +871,16 @@ void bs00Warp(Actor *actor) { run(actor, HostMagicWarpAction); }
 void bs00IceFan(Actor *actor) { run(actor, HostIceFanAction); }
 void bs00Rocks(Actor *actor) { run(actor, HostRocksAction); }
 void bs00Thunder(Actor *actor) { run(actor, HostThunderAction); }
+
+void bs16Quake(Actor *actor) { run(actor, HostBs16Quake, 0, !!(gameFlags & SplitScreen)); }
+void bs16GuardRush(Actor *actor) { run(actor, HostBs16Rush); }
+void bs17Poison(Actor *actor) { run(actor, HostBs17Poison); }
+void bs17Rush(Actor *actor) { run(actor, HostBs17Rush); }
+
+static void bs16Third(Actor *actor) { run(actor, HostBs16Hit, (unsigned)&bossWindows[3], (unsigned)idleActor, 3); }
+static void bs16Second(Actor *actor) { run(actor, HostBs16Hit, (unsigned)&bossWindows[3], (unsigned)bs16Third, 2); }
+static void bs17Third(Actor *actor) { run(actor, HostBs17Hit, (unsigned)&bossWindows[5], (unsigned)idleActor, 3); }
+static void bs17Second(Actor *actor) { run(actor, HostBs17Hit, (unsigned)&bossWindows[5], (unsigned)bs17Third, 2); }
+static const ActorAction pairTurns[]{turnAttackNegative, turnAttackPositive};
+void bs16Combo(Actor *actor) { run(actor, HostBs16Combo, (unsigned)&bossWindows[2], (unsigned)bs16Second, (unsigned)pairTurns); }
+void bs17Combo(Actor *actor) { run(actor, HostBs17Combo, (unsigned)&bossWindows[4], (unsigned)bs17Second, (unsigned)pairTurns); }

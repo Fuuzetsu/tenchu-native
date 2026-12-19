@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;
@@ -346,6 +347,12 @@ pub(crate) fn step<S>(
         op::SealWarp | op::MagicWarpAction => {
             player.fixed_warp(resume, &files.warps, service == op::MagicWarpAction)
         }
+        op::Bs16Combo | op::Bs17Combo => player.boss_combo(resume, service == op::Bs17Combo),
+        op::Bs16Hit | op::Bs17Hit => player.boss_hit(service == op::Bs17Hit),
+        op::Bs16Quake => player.quake(resume),
+        op::Bs16Rush => player.guard_rush(resume),
+        op::Bs17Poison => player.poison_cloud(resume),
+        op::Bs17Rush => player.poison_rush(resume),
         op::IceFanAction => player.ice_fan(resume),
         op::RocksAction => player.rocks(resume),
         op::ThunderAction => player.thunder(resume),

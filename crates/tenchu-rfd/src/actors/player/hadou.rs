@@ -65,11 +65,11 @@ impl Player<'_, '_> {
         self.change(COMBAT, 0x10000, 0)
     }
 
-    fn slide_forward(&mut self, speed: f32) -> Result<()> {
+    pub(super) fn slide_forward(&mut self, speed: f32) -> Result<()> {
         strikes::movement(self.ram, self.actor, self.read(HEADING)?, speed)
     }
 
-    fn motion_events(&mut self, index: u32) -> Result<u32> {
+    pub(super) fn motion_events(&mut self, index: u32) -> Result<u32> {
         let scripts = self.kind::<u32>(32)?;
         self.events(self.ram.read(scripts + 4 * index)?)
     }

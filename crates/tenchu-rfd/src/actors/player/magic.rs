@@ -36,7 +36,7 @@ impl Player<'_, '_> {
         self.phase(1)
     }
 
-    fn spell_ready(&mut self, normal: i16, pal: i16) -> Result<bool> {
+    pub(super) fn spell_ready(&mut self, normal: i16, pal: i16) -> Result<bool> {
         let ticks = self.read::<i16>(TIMER)?.wrapping_add(1);
         self.write(TIMER, ticks)?;
         Ok(ticks >= if self.scene.pal != 0 { pal } else { normal })

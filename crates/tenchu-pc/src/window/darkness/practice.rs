@@ -57,6 +57,7 @@ impl Practice {
             multi_target_attacks: settings.rfd_multi_target_attacks,
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
+            behavior: settings.rfd_behavior,
             damage_escalation: settings.rfd_damage_escalation,
             sight_percent: debug.sight_percent,
             stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
@@ -147,6 +148,8 @@ impl Practice {
         settings.rfd_multi_target_attacks = false;
         settings.rfd_independent_attacks = false;
         settings.rfd_quick_shuriken_dodge = false;
+        settings.rfd_behavior = Default::default();
+        game.clear_guard_overrides();
         settings.rfd_damage_escalation = Default::default();
         settings.cutscene_speed = preset.cutscenes;
         settings.sight_percent = preset.sight;
@@ -214,6 +217,20 @@ impl Practice {
                 } else {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
+            }
+            BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
+            | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {
+                crate::settings::behavior::change(&mut settings.rfd_behavior, item, step, reset);
+            }
+            ActorCombat | ActorIdle => {
+                let slot = super::inspection::slot(debug.selected_actor)?;
+                let (mut overrides, _) = game
+                    .guard_behavior(slot)
+                    .ok_or("Select a living patrol guard.")?;
+                crate::settings::behavior::change_actor(&mut overrides, item, step, reset);
+                game.set_guard_behavior(slot, overrides)?;
+                debug.actors_edited = true;
+                super::inspection::behavior(game, debug);
             }
             IndependentAttacks => {
                 settings.rfd_independent_attacks = !reset && !settings.rfd_independent_attacks
@@ -300,6 +317,7 @@ impl Practice {
             .experiment
             .capture(Runtime::Darkness, debug, item, reset);
         self.configure(game, settings, debug);
+        super::inspection::behavior(game, debug);
         Ok(true)
     }
 }
@@ -822,6 +840,132 @@ mod tests {
         assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 6);
         assert!(settings.walking.enabled);
         assert_eq!(settings.walking.threshold, 65);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn behavior_profiles_protect_scripted_guards_and_keep_an_individual_assignment() -> Result<()> {
+        use crate::settings::menu::{Page, rows_for};
+        use tenchu_core::ai::profiles::{Combat, Idle, Overrides};
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let mut settings = Settings::default();
+        let mut debug = Debug::default();
+        let mut practice = Practice::default();
+        practice.reset(&mut game, &settings, &mut debug);
+        practice.sync(&mut game, &settings, &mut debug)?;
+        let before = *game.state();
+        let mut change = |game: &mut Game,
+                          settings: &mut Settings,
+                          debug: &mut Debug,
+                          item,
+                          delta|
+         -> Result<()> {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+            assert!(practice.change(game, settings, debug, item, delta)?);
+            Ok(())
+        };
+        for item in [
+            Item::BehaviorProfiles,
+            Item::BehaviorShuriken,
+            Item::BehaviorCombat,
+            Item::BehaviorIdle,
+            Item::BehaviorQuickTurns,
+            Item::BehaviorSeed,
+        ] {
+            change(&mut game, &mut settings, &mut debug, item, Some(1))?;
+        }
+        assert_eq!(settings.behavior_profiles, Default::default());
+        assert!(settings.rfd_behavior.enabled && settings.rfd_behavior.watchman_shuriken);
+        let scripted = game.actors().iter().find(|a| a.id == 70).unwrap().slot;
+        debug.selected_actor = scripted as usize + 2;
+        assert!(
+            change(
+                &mut game,
+                &mut settings,
+                &mut debug,
+                Item::ActorCombat,
+                Some(1)
+            )
+            .is_err()
+        );
+        let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+        debug.selected_actor = guard.slot as usize + 2;
+        let index = |role| Combat::ALL.iter().position(|p| *p == role).unwrap() as i32 + 1;
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ActorCombat,
+            Some(index(Combat::Watchman)),
+        )?;
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ActorIdle,
+            Some(3),
+        )?;
+        let overrides = Overrides {
+            combat: Some(Combat::Watchman),
+            idle: Some(Idle::Lookout),
+        };
+        assert_eq!(
+            game.guard_behavior(guard.slot),
+            Some((overrides, Some(Combat::Watchman)))
+        );
+        let rows = rows_for(
+            Runtime::Darkness,
+            Page::EnemyBehavior,
+            &settings,
+            &debug,
+            false,
+        );
+        assert_eq!(
+            rows.iter()
+                .find(|row| row.item == Item::ActorCombat)
+                .unwrap()
+                .value,
+            Combat::Watchman.name()
+        );
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::BehaviorProgression,
+            Some(1),
+        )?;
+        assert_eq!(game.guard_behavior(guard.slot), Some((overrides, None)));
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::BehaviorProgression,
+            None,
+        )?;
+        assert_eq!(*game.state(), before);
+        let saved = serde_json::to_vec(&settings).unwrap();
+        let mut settings: Settings = serde_json::from_slice(&saved).unwrap();
+        assert!(settings.rfd_behavior.enabled);
+        assert!(!settings.rfd_behavior.quick_turns);
+        assert_eq!(settings.rfd_behavior.seed, 2);
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ResetTweaks,
+            Some(1),
+        )?;
+        assert_eq!(
+            game.guard_behavior(guard.slot),
+            Some((Overrides::default(), None))
+        );
+        assert_eq!(settings.rfd_behavior, Default::default());
         Ok(())
     }
 }

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Enemy behavior** adds combat and patrol profiles,
+  seeded assignments, mission progression and individual guard overrides.
+  Watchmen can carry three extra shuriken. Profiles default to off, save
+  separately for RFD and leave story actors and bosses alone.
+
 - **RFD → F1 → Simulation** adds Independent enemy attacks and Quick
   shuriken evasion. More than three enemies can engage each player at
   once. Guards can sidestep an aimed shuriken once per second. Both

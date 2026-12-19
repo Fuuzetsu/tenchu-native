@@ -134,7 +134,30 @@ impl<S: ReadAt> Host<S> {
                 ram.write(actor + HEADING, bytes_of(&goal))?;
                 wait(ram, actor)?;
             }
-            5 | 11 => return self.route_walk(ram, actor, id == 11, scene.pal != 0),
+            5 | 11 => {
+                let settings = self.tools.tweaks.behavior;
+                if settings.enabled
+                    && settings.quick_turns
+                    && scene.mission & 9 == 0
+                    && ram.read::<u16>(actor + ALERT)? == 0
+                    && ram.read::<u16>(actor + INDEX)? == 0
+                    && self
+                        .tools
+                        .guards
+                        .role(ram, actor, settings)?
+                        .is_some_and(|role| role.idle == tenchu_core::ai::profiles::Idle::Patrol)
+                {
+                    let [x, z] = crate::actors::target::delta(ram, actor + POINT, actor + 32)?;
+                    let yaw = x.atan2(z);
+                    if x * x + z * z >= 1600.
+                        && wrap(yaw - ram.read::<f32>(actor + HEADING)?).abs()
+                            > std::f32::consts::FRAC_PI_2
+                    {
+                        ram.write(actor + HEADING, bytes_of(&wrap(yaw)))?;
+                    }
+                }
+                return self.route_walk(ram, actor, id == 11, scene.pal != 0);
+            }
             2 | 6 if allowed => {
                 phase(ram, actor, 5)?;
                 return Ok(if id == 2 { 0x8000000 } else { 0x10000000 });
@@ -350,7 +373,9 @@ impl<S: ReadAt> Host<S> {
     ) -> Result<u32> {
         let scene = ram.read::<Scene>(context)?;
         let state = ram.read::<u16>(actor + PHASE)?;
-        let input = if state <= 1 {
+        let input = if let Some(input) = self.idle_profile(ram, actor, scene, true)? {
+            input
+        } else if state <= 1 {
             if state == 0 {
                 flags(ram, actor + FLAGS, STARTED, 0)?;
                 ram.write(actor + PHASE, bytes_of(&[1u16, 0]))?;

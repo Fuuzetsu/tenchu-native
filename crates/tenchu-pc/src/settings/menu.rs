@@ -461,6 +461,11 @@ pub fn rows_for(
     } else {
         s.damage_escalation
     };
+    let behavior = if runtime == super::runtime::Runtime::Darkness {
+        s.rfd_behavior
+    } else {
+        s.behavior_profiles
+    };
     let walking = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_walking
     } else {
@@ -616,43 +621,43 @@ pub fn rows_for(
             (
                 Item::BehaviorProfiles,
                 "Enemy behavior profiles",
-                on(s.behavior_profiles.enabled),
+                on(behavior.enabled),
                 "GAMEPLAY EDIT: optional decisions for ordinary guards. Original AI is the default. Story actors, bosses, civilians and animals are protected. Perception, damage and collision rules remain; disables input recording and TRIAL records.",
             ),
             (
                 Item::BehaviorCombat,
                 "Combat profile",
-                s.behavior_profiles.combat.name().into(),
+                behavior.combat.name().into(),
                 "Coward retreats to seek one bounded reinforcement group per alert. Reckless rushes and attacks; Cautious retreats and waits for openings; Flanker sidesteps; Watchman adapts to distance, health and attacks. Seeded mix chooses per actor. Watchman shuriken is a separate option.",
             ),
             (
                 Item::BehaviorShuriken,
                 "Watchman shuriken",
-                on(s.behavior_profiles.watchman_shuriken),
+                on(behavior.watchman_shuriken),
                 "Gaisen only: eligible Watchman guards receive three separate shuriken, once per actor. Requires profiles; also applies to Watchmen in Seeded mix. Uses source aim, throw motions and projectiles outside melee reach, with the existing attack cooldown. Settings changes do not refill stock; a committed throw finishes if disabled. Saves and rewind restore the historical budget. Off by default.",
             ),
             (
                 Item::BehaviorIdle,
                 "Undetected behavior",
-                s.behavior_profiles.idle.name().into(),
+                behavior.idle.name().into(),
                 "Keep authored behavior, follow an existing patrol route (look out if none), watch from one spot, or turn periodically toward the player. Sleeping guards and scripted actions retain their authored behavior.",
             ),
             (
                 Item::BehaviorQuickTurns,
                 "Patrol quick turns",
-                on(s.behavior_profiles.quick_turns),
+                on(behavior.quick_turns),
                 "Allow the original rapid turnaround at the end of a patrol loop when Follow patrol is selected. Off turns naturally toward the next point.",
             ),
             (
                 Item::BehaviorProgression,
                 "Later-mission progression",
-                on(s.behavior_profiles.progression),
+                on(behavior.progression),
                 "Optional starting thresholds: Mission 6 on Easy, 4 on Normal, 2 on Hard. Earlier missions retain authored AI. Off applies to all missions; TRIAL maps always allow profiles.",
             ),
             (
                 Item::BehaviorSeed,
                 "Assignment seed",
-                s.behavior_profiles.seed.to_string(),
+                behavior.seed.to_string(),
                 "Seeded mix uses actor ID, kind and this seed; it does not consume the game's RNG. The same stage/layout and seed reproduce the assignment. Savestates retain profiles and individual overrides.",
             ),
             (

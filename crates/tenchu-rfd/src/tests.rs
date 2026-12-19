@@ -1367,3 +1367,46 @@ fn combat_follow_up_replaces_or_retains_the_backstep_by_guard_type() -> Result<(
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn watchman_finishes_the_throw_after_disabling_profiles() -> Result<()> {
+    use tenchu_core::ai::profiles::{Combat, Idle, Settings};
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+    let [x, y, z] = guard.position;
+    let mut tweaks = Tweaks {
+        god_mode: true,
+        keep_active: true,
+        behavior: Settings {
+            enabled: true,
+            combat: Combat::Watchman,
+            idle: Idle::Lookout,
+            watchman_shuriken: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    game.set_tweaks(tweaks);
+    game.move_player(0, [x - 620., y, z])?;
+    let mut released = false;
+    for _ in 0..420 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+        let actor = game.actors().iter().find(|a| a.slot == guard.slot).unwrap();
+        if actor.action == 90 {
+            released |= actor.animation == 104;
+            if tweaks.behavior.enabled {
+                assert_eq!(game.host.tools.guards.shuriken(guard.slot as u16), Some(2));
+                tweaks.behavior.enabled = false;
+                game.set_tweaks(tweaks);
+            }
+        } else if released {
+            tweaks.behavior.enabled = true;
+            game.set_tweaks(tweaks);
+            assert_eq!(game.host.tools.guards.shuriken(guard.slot as u16), Some(2));
+            return Ok(());
+        }
+    }
+    panic!("Watchman did not complete his throw");
+}

@@ -68,6 +68,7 @@ pub struct Tweaks {
     pub multi_target_attacks: bool,
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
+    pub behavior: tenchu_core::ai::profiles::Settings,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
@@ -89,6 +90,7 @@ impl Default for Tweaks {
             multi_target_attacks: false,
             independent_attacks: false,
             quick_shuriken_dodge: false,
+            behavior: Default::default(),
             damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,

@@ -89,7 +89,7 @@ pub(super) struct Inspection {
     pub trail: std::collections::VecDeque<Vec3>,
 }
 
-fn slot(id: usize) -> Result<i32> {
+pub(super) fn slot(id: usize) -> Result<i32> {
     id.checked_sub(PLAYER_SLOTS)
         .map(|i| i as i32)
         .ok_or_else(|| "Select a non-player actor.".into())
@@ -118,6 +118,14 @@ fn focus(game: &Game, debug: &mut Debug, item: Item) -> Result<()> {
     camera.pitch = if overhead { -1.55 } else { -0.3 };
     camera.position = center - camera.forward() * if overhead { 1800. } else { 600. };
     Ok(())
+}
+
+pub(super) fn behavior(game: &Game, debug: &mut Debug) {
+    let info = slot(debug.selected_actor)
+        .ok()
+        .and_then(|slot| game.guard_behavior(slot));
+    debug.actor_combat = info.and_then(|(_, combat)| combat);
+    debug.actor_behavior = info.map(|(overrides, _)| overrides);
 }
 
 pub(super) fn catalog(game: &Game, menu: &mut Menu) {

@@ -2,6 +2,7 @@ mod experiment;
 mod menu_buttons;
 pub use experiment::Experiment;
 pub use menu_buttons::MenuButtons;
+pub(crate) mod behavior;
 mod blood;
 pub(crate) mod edit;
 pub mod menu;
@@ -71,6 +72,7 @@ pub struct Settings {
     pub rfd_multi_target_attacks: bool,
     pub rfd_independent_attacks: bool,
     pub rfd_quick_shuriken_dodge: bool,
+    pub rfd_behavior: tenchu_core::ai::profiles::Settings,
     pub rfd_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub guard_controls: bool,
     pub guard_draw: bool,
@@ -157,6 +159,7 @@ impl Default for Settings {
             rfd_multi_target_attacks: false,
             rfd_independent_attacks: false,
             rfd_quick_shuriken_dodge: false,
+            rfd_behavior: Default::default(),
             rfd_damage_escalation: Default::default(),
             guard_controls: false,
             guard_draw: false,

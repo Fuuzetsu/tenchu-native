@@ -1,6 +1,5 @@
 use super::*;
-use crate::settings::edit::cycle as choose;
-use tenchu_core::ai::profiles::{Combat, Idle, Settings as Profiles};
+use tenchu_core::ai::profiles::Settings as Profiles;
 
 impl Application {
     pub(super) fn set_behavior_profiles(&mut self, settings: Profiles) {
@@ -19,36 +18,7 @@ impl Application {
             }
             self.debug.update(&self.campaign.game);
             let mut overrides = self.debug.actor_behavior.ok_or("Select an ordinary living guard; story actors, bosses, civilians and animals are protected")?;
-            match item {
-                Item::ActorCombat => {
-                    overrides.combat = if reset {
-                        None
-                    } else {
-                        choose(
-                            overrides.combat,
-                            &[None]
-                                .into_iter()
-                                .chain(Combat::ALL.map(Some))
-                                .collect::<Vec<_>>(),
-                            direction,
-                        )
-                    }
-                }
-                _ => {
-                    overrides.idle = if reset {
-                        None
-                    } else {
-                        choose(
-                            overrides.idle,
-                            &[None]
-                                .into_iter()
-                                .chain(Idle::ALL.map(Some))
-                                .collect::<Vec<_>>(),
-                            direction,
-                        )
-                    }
-                }
-            }
+            crate::settings::behavior::change_actor(&mut overrides, item, direction, reset);
             self.campaign
                 .game
                 .set_actor_behavior(self.debug.selected_actor, overrides)?;
@@ -59,37 +29,7 @@ impl Application {
             return Ok(());
         }
         let mut settings = self.settings.behavior_profiles;
-        let defaults = Profiles::default();
-        match item {
-            Item::BehaviorProfiles => settings.enabled = !reset && !settings.enabled,
-            Item::BehaviorCombat => {
-                settings.combat = if reset {
-                    defaults.combat
-                } else {
-                    choose(settings.combat, &Combat::ALL, direction)
-                }
-            }
-            Item::BehaviorIdle => {
-                settings.idle = if reset {
-                    defaults.idle
-                } else {
-                    choose(settings.idle, &Idle::ALL, direction)
-                }
-            }
-            Item::BehaviorQuickTurns => settings.quick_turns = reset || !settings.quick_turns,
-            Item::BehaviorShuriken => {
-                settings.watchman_shuriken = !reset && !settings.watchman_shuriken
-            }
-            Item::BehaviorProgression => settings.progression = !reset && !settings.progression,
-            Item::BehaviorSeed => {
-                settings.seed = if reset {
-                    defaults.seed
-                } else {
-                    (i32::from(settings.seed) + direction).clamp(0, 65535) as u16
-                }
-            }
-            _ => unreachable!(),
-        }
+        crate::settings::behavior::change(&mut settings, item, direction, reset);
         self.set_behavior_profiles(settings);
         Ok(())
     }

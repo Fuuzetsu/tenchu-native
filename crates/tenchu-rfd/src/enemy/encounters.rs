@@ -1,6 +1,6 @@
 //! A clear sight test and a combat alert can occur on different ticks.
 //! Only count the guard's own sighting of its current player target.
-use super::sight::Observation;
+use super::{profiles::Profile, sight::Observation};
 use crate::host::Memory;
 use std::collections::BTreeMap;
 use tenchu_assets::Result;
@@ -12,6 +12,7 @@ struct Guard {
     visible: u32,
     encounters: Encounters,
     last_dodge: Option<u32>,
+    profile: Option<Profile>,
 }
 
 impl Guard {
@@ -36,6 +37,26 @@ pub(crate) struct Guards(BTreeMap<u16, Guard>);
 impl Guards {
     pub(crate) fn spawn(&mut self, slot: u16) {
         self.0.remove(&slot);
+    }
+
+    pub(super) fn assign(&mut self, actor: u32, slot: u16, profile: Profile) {
+        self.guard(actor, slot).profile = Some(profile);
+    }
+
+    pub(super) fn profile(&self, slot: u16) -> Option<&Profile> {
+        self.0.get(&slot)?.profile.as_ref()
+    }
+    pub(super) fn profile_mut(&mut self, slot: u16) -> Option<&mut Profile> {
+        self.0.get_mut(&slot)?.profile.as_mut()
+    }
+    pub(super) fn clear_overrides(&mut self) {
+        for profile in self
+            .0
+            .values_mut()
+            .filter_map(|guard| guard.profile.as_mut())
+        {
+            profile.clear();
+        }
     }
 
     pub(crate) fn clear(&mut self) {

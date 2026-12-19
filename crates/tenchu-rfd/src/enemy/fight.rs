@@ -3,6 +3,7 @@
 mod attacks;
 mod follow;
 mod movement;
+mod profile;
 
 use super::{
     attention, focus,
@@ -207,7 +208,15 @@ impl<S: ReadAt> Host<S> {
             face(ram, a, target)?;
             return Ok(0);
         }
-        if kind == Em00Type47 {
+        let role = if ram.read::<u32>(context + 24)? & 9 == 0 {
+            self.tools
+                .guards
+                .role(ram, a, self.tools.tweaks.behavior)?
+                .filter(|role| role.combat != tenchu_core::ai::profiles::Combat::Original)
+        } else {
+            None
+        };
+        if role.is_none() && kind == Em00Type47 {
             let response = self.guard_retreat(ram, a, pal, context)?;
             if response != 0 {
                 return Ok(response);
@@ -261,7 +270,7 @@ impl<S: ReadAt> Host<S> {
             phase = 0;
             ram.write(a + PHASE, bytes_of(&phase))?;
         }
-        if matches!(kind, Em00Sentry | Em00Type48 | Em18Type75) {
+        if role.is_none() && matches!(kind, Em00Sentry | Em00Type48 | Em18Type75) {
             let response = self.guard_retreat(ram, a, pal, context)?;
             if response != 0 {
                 return Ok(response);
@@ -286,6 +295,11 @@ impl<S: ReadAt> Host<S> {
             buttons: 0,
             ram,
         };
+        if let Some(role) = role
+            && fight.profile(context, role)?
+        {
+            return fight.apply();
+        }
         fight.step(context)?;
         fight.apply()
     }

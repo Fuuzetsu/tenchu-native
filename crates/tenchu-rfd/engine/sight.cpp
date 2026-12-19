@@ -195,7 +195,8 @@ static unsigned patrolInput(Actor *actor, Service service, bool civilian) {
     unsigned context[]{(unsigned)currentStage, activeEnemyVolumes, (unsigned)itemManager, renderFrame,
                        traceIndex(), (unsigned)&stageActors, gameFlags & Timing50Hz,
                        (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&sound,
-                       enemyLayerMap(), fallMap()};
+                       enemyLayerMap(), fallMap(), missionFlags, (unsigned)playerActors[0],
+                       (unsigned)frameTimers[UnpausedFrames]};
     unsigned input = request(service, (unsigned)actor, (unsigned)context, civilian);
     if (sound) {
         if (civilian) playActorVoice(actor, 0);
@@ -281,18 +282,20 @@ static unsigned pursue(Actor *a, bool boss, int allowJump, float range) {
     }
     return input;
 }
+int useWatchmanShuriken(Actor *actor, unsigned tick);
 unsigned fightGuard(Actor *actor) {
     struct {
         unsigned pal, held, options, frame, scene, standby, mission, events;
         unsigned sound, voice;
         float pursuit;
-        unsigned jump, boss;
+        unsigned jump, boss, shuriken;
     } call{gameFlags & Timing50Hz, (unsigned)heldButtons, 3,
            (unsigned)frameTimers[UnpausedFrames], missionFlags & SceneRunning,
            (unsigned)standByAction, missionFlags, (unsigned)stageActors.playerEventFlags};
     unsigned id = actor->enemyId;
     if (id == 45 && request(HostGuardFight, (unsigned)actor, id, (unsigned)&call, 2)) return 0;
     unsigned buttons = request(HostGuardFight, (unsigned)actor, id, (unsigned)&call, canEngageTarget(actor));
+    if (call.shuriken) useWatchmanShuriken(actor, call.frame);
     if (call.sound) playActorSound(call.sound, actor);
     if (call.voice) playActorVoice(actor, call.voice);
     if (call.pursuit) return pursue(actor, call.boss, call.jump, call.pursuit);

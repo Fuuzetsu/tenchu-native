@@ -385,6 +385,9 @@ impl View {
     }
 
     pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
+        if session.panel.open {
+            super::inspection::behavior(&session.game, &mut session.debug);
+        }
         let start = Instant::now();
         if std::mem::take(&mut session.reset_drawing) {
             self.gpu.reset();

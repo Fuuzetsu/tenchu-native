@@ -250,8 +250,18 @@ impl<S: ReadAt> Host<S> {
     ) -> Result<u32> {
         let scene = ram.read::<Scene>(context)?;
         let mut state = Movement::read(ram, actor, scene.pal != 0)?;
-        let mut buttons = self.patrol_move(ram, actor, &mut state, scene, civilian)?;
-        state.save(ram, actor)?;
+        let idle = if civilian {
+            None
+        } else {
+            self.idle_profile(ram, actor, scene, false)?
+        };
+        let mut buttons = if let Some(input) = idle {
+            input
+        } else {
+            let buttons = self.patrol_move(ram, actor, &mut state, scene, civilian)?;
+            state.save(ram, actor)?;
+            buttons
+        };
         if civilian {
             return self.civilian_response(ram, actor, scene, buttons);
         }

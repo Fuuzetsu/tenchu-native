@@ -88,13 +88,23 @@ impl Context {
 
 impl<S: ReadAt> Host<S> {
     pub(crate) fn dispatch_item(
-        &self,
+        &mut self,
         ram: &mut Memory<'_>,
-        [actor, context, enemy, _]: [u32; 4],
+        [actor, context, enemy, tick]: [u32; 4],
     ) -> Result<u32> {
         let ctx: Context = ram.read(context)?;
         if ctx.uses >= 6 {
             return Ok(0);
+        }
+        if enemy == 2 {
+            if !self
+                .tools
+                .guards
+                .spend_shuriken(ram.read(actor + 1220)?, tick)
+            {
+                return Ok(0);
+            }
+            return start_item(ram, actor, 10005);
         }
         let mut bag = read_bag(ram, actor + BAG)?;
         let code = if enemy != 0 {

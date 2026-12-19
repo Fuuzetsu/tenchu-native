@@ -37,6 +37,56 @@ struct Scene {
     sound: u32,
     layer: u32,
     zones: u32,
+    mission: u32,
+    player: u32,
+    tick: u32,
+}
+
+impl<S: tenchu_assets::ReadAt> Host<S> {
+    fn idle_profile(
+        &self,
+        ram: &Memory<'_>,
+        actor: u32,
+        scene: Scene,
+        scripted: bool,
+    ) -> Result<Option<u32>> {
+        use tenchu_core::ai::profiles::Idle;
+        if scene.mission & 9 != 0
+            || !self.tools.tweaks.behavior.enabled
+            || ram.read::<u16>(actor + ALERT)? != 0
+            || ram.read::<u32>(actor + COMBAT)? & 0x30000 != 0
+        {
+            return Ok(None);
+        }
+        let Some(role) = self
+            .tools
+            .guards
+            .role(ram, actor, self.tools.tweaks.behavior)?
+        else {
+            return Ok(None);
+        };
+        if scripted
+            && (!matches!(ram.read::<u16>(actor + ID)?, 0 | 1 | 3..=5 | 8 | 11)
+                || ram.read::<u16>(actor + PHASE)? > 1)
+        {
+            return Ok(None);
+        }
+        match role.idle {
+            Idle::Original => Ok(None),
+            Idle::Patrol if scripted => Ok(None),
+            Idle::TracePlayer if scene.player != 0 => {
+                let interval = if scene.pal == 0 { 120 } else { 100 };
+                if scene.tick.wrapping_add(u32::from(role.slot) * 13) % interval >= interval / 3 {
+                    return Ok(Some(0));
+                }
+                let [x, z] = crate::actors::target::delta(ram, scene.player + 32, actor + 32)?;
+                Ok(Some(steer(wrap(
+                    x.atan2(z) - ram.read::<f32>(actor + HEADING)?,
+                ))))
+            }
+            _ => Ok(Some(0)),
+        }
+    }
 }
 
 fn phase(ram: &mut Memory<'_>, actor: u32, value: u16) -> Result<()> {

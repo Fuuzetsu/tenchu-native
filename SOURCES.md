@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness F1 guard behavior profiles (2026-12-19)
+
+Use tenchu_core::ai::profiles for the assignment seed, modes, overrides
+and Watchman allowance. Adapt the T2 profile decisions in
+tenchu-core/src/tenchu2/ai/profiles.rs to the Xbox guard ranges, response
+table and patrol commands in tenchu-3-decomp f01592ee stage/fight_*.cpp,
+enemy_script.cpp and enemy_tactics.cpp. Retain placement and stage
+restrictions. The Watchman uses the regular RFD item action with separate
+per-guard stock.
+
 ## Return from Darkness guard combat decisions (2026-12-19)
 
 Use tenchu-3-decomp f01592ee stage/enemy_responses.cpp,

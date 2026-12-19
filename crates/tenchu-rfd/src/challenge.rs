@@ -127,7 +127,7 @@ struct Replacement {
 }
 
 impl Placement {
-    fn patrol(&self, difficulty: u8) -> bool {
+    pub(crate) fn patrol(&self, difficulty: u8) -> bool {
         let [kind, id] = self.profile;
         GUARDS.iter().any(|&(ty, _, ai)| kind == ty && id == ai)
             && self.difficulty & (1 << difficulty) != 0

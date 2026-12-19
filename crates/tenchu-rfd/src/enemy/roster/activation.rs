@@ -34,14 +34,19 @@ struct SetupFrame {
 }
 
 impl SetupFrame {
-    fn callbacks(&self, ram: &Memory<'_>) -> Result<[u32; 2]> {
+    fn placed(&self, ram: &Memory<'_>) -> Result<bool> {
         let s = self.placement;
         let built_in = matches!(s.stage,10..=17|19..=28);
         let placed = built_in
             || (self.bank != 0
                 && s.layout != 0
                 && s.index < u32::from(ram.read::<u16>(self.bank)?));
-        if self.manual == 0 && placed && ram.read::<u16>(s.layout + s.index * 64 + 46)? != 0 {
+        Ok(self.manual == 0 && placed)
+    }
+
+    fn callbacks(&self, ram: &Memory<'_>) -> Result<[u32; 2]> {
+        let s = self.placement;
+        if self.placed(ram)? && ram.read::<u16>(s.layout + s.index * 64 + 46)? != 0 {
             Ok([self.wait; 2])
         } else if self.weapon[8] != 0 {
             Ok(self.online)
@@ -164,6 +169,26 @@ impl<S> Host<S> {
         let profile = ram.read::<u32>(a + 816)?;
         let mut health = ram.read::<f32>(profile + 52)?;
         self.tools.guards.spawn(index);
+        let scene = s.placement;
+        if scene.layout != 0 && s.placed(ram)? {
+            let placement = ram.read::<placement::Placement>(scene.layout + scene.index * 64)?;
+            if placement.patrol(scene.difficulty.min(2) as u8)
+                && u16::from(placement.profile[1]) == ram.read::<u16>(a + 1222)?
+                && let Some(&hero) =
+                    crate::campaign::Hero::ALL.get(usize::from(ram.read::<u16>(s.stats + 16)?))
+            {
+                self.tools.guards.assign(
+                    a,
+                    index,
+                    crate::enemy::profiles::Profile::new(
+                        placement.profile,
+                        hero,
+                        scene.stage as u8,
+                        scene.difficulty,
+                    ),
+                );
+            }
+        }
         if let Some(challenge) = &self.tools.challenge {
             health = challenge.guard_health(index, health);
         }

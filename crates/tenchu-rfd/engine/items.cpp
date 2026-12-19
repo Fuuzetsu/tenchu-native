@@ -48,13 +48,13 @@ static_assert(__builtin_offsetof(Actor, itemMotion.code) == 1834);
 
 void resetDoorLocks() { request(HostResetDoorLocks, (unsigned)keyDoors); }
 
-static int useItem(Actor *actor, bool enemy) {
+static int useItem(Actor *actor, unsigned enemy, unsigned tick = 0) {
     struct {
         Actor *player;
         DoorManager *doors;
         int uses, area, hero;
     } context = {mission->player, keyDoors, itemManager->usesThisFrame, currentArea, missionStats[0].character};
-    switch (request(HostDispatchItem, (unsigned)actor, (unsigned)&context, enemy)) {
+    switch (request(HostDispatchItem, (unsigned)actor, (unsigned)&context, enemy, tick)) {
     case 90: actor->updateAction(actor); break;
     case 84: changeEquipmentAction(actor); break;
     case 44: playItemAlert(actor, actor->playerIndex); return 0;
@@ -64,6 +64,7 @@ static int useItem(Actor *actor, bool enemy) {
     return 1;
 }
 int useActorItem(Actor *actor) { return useItem(actor, false); }
+int useWatchmanShuriken(Actor *actor, unsigned tick) { return useItem(actor, 2, tick); }
 int useEnemyItem(Actor *actor) { return useItem(actor, true); }
 
 int consumeItem(int code, Loadout *bag) {

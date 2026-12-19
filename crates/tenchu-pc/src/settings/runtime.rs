@@ -210,6 +210,33 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::BehaviorProfiles => {
+                    "Use optional combat and patrol decisions for ordinary guards. Bosses, civilians, scripted spawns and story scenes keep their original behavior. Saved separately for RFD."
+                }
+                Item::BehaviorCombat => {
+                    "Coward retreats. Reckless closes in and attacks. Cautious waits for openings. Flanker circles before attacking. Watchman adapts to health, incoming attacks and distance. Seeded mix assigns one style per guard."
+                }
+                Item::BehaviorIdle => {
+                    "Original keeps each guard’s assigned behavior. Follow patrol uses the guard’s route when available. Guards without a route stand watch. Trace player periodically turns a guard toward you."
+                }
+                Item::BehaviorQuickTurns => {
+                    "Allow guards set to Follow patrol to turn immediately toward the first point when they reverse at the start of a loop."
+                }
+                Item::BehaviorShuriken => {
+                    "Give each Watchman with an item action three shuriken for this mission. Guards can throw one every two seconds at medium range. Changing profiles keeps the remaining stock."
+                }
+                Item::BehaviorProgression => {
+                    "Apply profiles from mission 6 on Easy, 4 on Normal or 2 on Hard, following the selected character’s mission order."
+                }
+                Item::BehaviorSeed => {
+                    "Seeded mix uses this number, placement slot and character type. Changing the assignment leaves the game’s random stream untouched."
+                }
+                Item::ActorCombat => {
+                    "Set this guard’s combat behavior, or choose Follow global to use the combat profile. R clears the override."
+                }
+                Item::ActorIdle => {
+                    "Set this guard’s undetected behavior. Follow global uses the idle profile. R clears the override."
+                }
                 Item::IndependentAttacks => {
                     "Let more than three enemies engage each player at once. Each attacker keeps their own timing and range. Saved separately for RFD."
                 }
@@ -461,6 +488,9 @@ impl Runtime {
                 | FallingLeaves | LeafDensity => None,
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
+                BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
+                | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed | ActorCombat
+                | ActorIdle => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
                 | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter

@@ -5,6 +5,9 @@
 #include "civilian.h"
 #include "controller.h"
 #include "hud_frames.h"
+#include "enemy.h"
+#include "fade.h"
+#include "stage_resources.h"
 #include "match_banner.h"
 #include "model.h"
 #include "results.h"
@@ -27,10 +30,14 @@ unsigned followCivilianRoute(Actor *actor) {
 static void objective(ClearEvent *event, unsigned stage, TaskCallback draw = nullptr, bool guest = false) {
     unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&stageActors,
                        (unsigned)missionStats, (unsigned)&controlLocks, gameFlags & Timing50Hz,
-                       (unsigned)onlineSessionActive(), sessionSignals(), guest};
+                       (unsigned)onlineSessionActive(), sessionSignals(), guest,
+                       (unsigned)&missionFlags, (unsigned)healthBeforeChange, (unsigned)healthAfterChange,
+                       (unsigned)(stage == 21 && event->phase == 9 && fadeComplete())};
     unsigned resume = 0;
     for (;;) {
         unsigned action = request(HostCoopObjective, (unsigned)event, stage, (unsigned)context, resume);
+        unsigned round = (action >> 8) & 255, duration = action >> 16;
+        action &= 255;
         switch (action) {
         case 1: startMissionIntro(&event->messageDone); return;
         case 2: startMissionVerdict(&event->messageDone, 1); return;
@@ -60,11 +67,35 @@ static void objective(ClearEvent *event, unsigned stage, TaskCallback draw = nul
             if (draw) draw(event);
             resume = 1 + readObjectiveSignal();
             break;
+        case 15: positionPlayerPair(round); resume = 1; break;
+        case 16:
+            startStage21Pair(round, (signed char *)&event->messageDone);
+            changeGameMode(5);
+            return;
+        case 17:
+        case 18:
+            spawnPlacedEnemy(round * 2);
+            spawnPlacedEnemy(round * 2 + 1);
+            startFade(duration, FromBlack);
+            if (action == 17) startMissionIntro(&event->messageDone);
+            changeGameMode(3);
+            return;
+        case 19: startRoundIntro(&event->messageDone, round); return;
+        case 20: resume = 1 + readObjectiveSignal(); break;
+        case 21: startFade(duration, ToBlack); resume = 1; break;
+        case 22:
+        case 23:
+            startMissionVerdict(&event->messageDone, 1);
+            if (action == 23) queueSessionSignal(4);
+            event->messageDone = 0;
+            return;
         default: return;
         }
     }
 }
 void clearStage20(ClearEvent *event) { objective(event, 20, drawStage20Status); }
+void clearStage21(ClearEvent *event) { objective(event, 21); }
+void clearStage21Guest(ClearEvent *event) { objective(event, 21, nullptr, true); }
 void clearStage22(ClearEvent *event) { objective(event, 22, drawStage22Status); }
 void clearStage23(ClearEvent *event) { objective(event, 23, drawStage23Status); }
 void clearStage24(ClearEvent *event) { objective(event, 24); }

@@ -1,5 +1,6 @@
 //! Split-screen mission objectives. The status display runs before the
 //! countdown. A timeout takes priority over a simultaneous completion.
+mod rounds;
 use super::Stats;
 use crate::{
     Pad,
@@ -78,6 +79,10 @@ struct Scene {
     online: u32,
     signals: u32,
     guest: u32,
+    mission: u32,
+    before: u32,
+    after: u32,
+    faded: u32,
 }
 
 // The four shorts at 0x46, 0x4a, 0x4c and 0x4e have different uses in
@@ -113,6 +118,15 @@ enum Cue {
     Draw,
     Record,
     Playback,
+    Position,
+    Load,
+    SpawnFirst,
+    Spawn,
+    RoundIntro,
+    ReadRound,
+    FadeOut,
+    FinalWin,
+    GuestFinalWin,
 }
 
 fn sum(stats: [Stats; 2], field: impl Fn(Stats) -> u16) -> i32 {
@@ -410,15 +424,22 @@ impl Objective {
 pub(crate) fn objective(
     ram: &mut Memory<'_>,
     [event, stage, context, resume]: [u32; 4],
+    rounds: &mut [u8; 2],
 ) -> Result<u32> {
     let scene = ram.read::<Scene>(context)?;
-    if scene.players.contains(&0) {
+    if scene.players.contains(&0) && (stage != 21 || ram.read::<i16>(event + 68)? == 0) {
         return Ok(0);
     }
     let mut objective = ram.read::<Objective>(event + 60)?;
-    let cue = objective.step(ram, scene, stage, resume)?;
+    let action = if stage == 21 {
+        let round = &mut rounds[usize::from(scene.guest != 0)];
+        let cue = objective.round(ram, scene, event, round, resume)?;
+        cue as u32 | u32::from(*round) << 8 | (if scene.pal != 0 { 25 } else { 30 }) << 16
+    } else {
+        objective.step(ram, scene, stage, resume)? as u32
+    };
     ram.write(event + 60, bytes_of(&objective))?;
-    Ok(cue as u32)
+    Ok(action)
 }
 
 #[cfg(test)]

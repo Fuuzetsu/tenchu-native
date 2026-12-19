@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness co-op round changes (2026-12-19)
+
+Port stage/coop_rounds.cpp and round_intro.inl from
+tenchu-3-decomp f01592ee. Track separate local and guest round
+indices per game. Preserve the five pairs, health updates and
+scan by character after the intro, loss before joint victory,
+fade and removal order and first-pair intro timing. Loading,
+banners and session signals use the existing adapters.
+
 ## Return from Darkness co-op objectives and escort route (2026-12-19)
 
 Port stage/clear_coop.cpp, coop_flow.inl and civilian_route.cpp

@@ -141,6 +141,7 @@ pub struct Host<S> {
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
     pub death: crate::failure::Death,
+    coop_rounds: [u8; 2],
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
@@ -201,6 +202,7 @@ impl<S: ReadAt> Host<S> {
             lights: Default::default(),
             views: Default::default(),
             death: Default::default(),
+            coop_rounds: [0; 2],
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
@@ -763,7 +765,9 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
-            op::CoopObjective => return crate::results::coop::objective(ram, args),
+            op::CoopObjective => {
+                return crate::results::coop::objective(ram, args, &mut self.coop_rounds);
+            }
             op::EscortRoute => return crate::results::coop::escort(ram, &self.files.rig, args),
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {

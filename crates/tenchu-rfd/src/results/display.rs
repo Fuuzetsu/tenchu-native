@@ -86,7 +86,9 @@ impl Display<'_, '_> {
             return Ok(());
         }
         let stopwatch = stage == 20;
-        let (x, y) = if !connected {
+        let (x, y) = if stage == 7 {
+            (500, 15)
+        } else if !connected {
             (276, 120)
         } else if stopwatch {
             (472, 15)

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness objective task dispatch and pause display (2026-12-19)
+
+Port stage/clear_setup.cpp and the retirement path of
+stage/clear_event.cpp from tenchu-3-decomp f01592ee using the
+Rust task scheduler. Keep the registered and unregistered
+layout distinctions, zones, callbacks, timers, lock and
+split-screen group changes. Retain narrow task accessors
+for remaining scripts. Correct the stage 7 alternate HUD draw
+to use the same fixed position as the live countdown.
+
 ## Return from Darkness versus completion and clocks (2026-12-19)
 
 Port stage/clear_versus.cpp from tenchu-3-decomp f01592ee.

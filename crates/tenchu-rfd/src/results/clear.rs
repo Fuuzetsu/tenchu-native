@@ -2,6 +2,7 @@
 //! before it requests their transition to an event. Those signals can
 //! be separated by many frames, including a complete defeat animation.
 mod extra;
+mod setup;
 mod special;
 mod story;
 mod wave;
@@ -368,11 +369,14 @@ pub(crate) fn request<S: tenchu_assets::ReadAt>(
     [a, b, c, d]: [u32; 4],
 ) -> Result<u32> {
     match op {
+        op::StartObjective => setup::start(host, ram, [a, b, c, d]),
+        op::EndObjective => setup::end(ram, a, b, c),
         op::WaveLight => wave::light(ram, [a, b, c, d]),
         op::SoloClear => {
             let mut event = ram.read::<Event>(a + 36)?;
-            let scene = ram.read(d)?;
-            let cue = event.solo(host, ram, scene, b, c)?;
+            let scene = ram.read(b)?;
+            let [stage, layout] = host.active_objective;
+            let cue = event.solo(host, ram, scene, stage, layout)?;
             ram.write(a + 36, bytes_of(&event))?;
             Ok(cue as u32)
         }

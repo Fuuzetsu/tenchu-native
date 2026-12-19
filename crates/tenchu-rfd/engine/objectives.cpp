@@ -27,6 +27,7 @@
 #include "stage_lesson.h"
 #include "lobby_results.h"
 #include "multiplayer_menu.h"
+#include "stage_props.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -42,15 +43,16 @@ unsigned followCivilianRoute(Actor *actor) {
     return request(HostEscortRoute, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles);
 }
 
-static void objective(ClearEvent *event, unsigned stage, TaskCallback draw = nullptr, bool guest = false) {
+static void objective(ClearEvent *event, bool guest) {
+    TaskCallback draw = event->alternate;
     unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&stageActors,
                        (unsigned)missionStats, (unsigned)&controlLocks, gameFlags & Timing50Hz,
                        (unsigned)onlineSessionActive(), sessionSignals(), guest,
                        (unsigned)&missionFlags, (unsigned)healthBeforeChange, (unsigned)healthAfterChange,
-                       (unsigned)(stage == 21 && event->phase == 9 && fadeComplete())};
+                       (unsigned)(event->phase == 9 && fadeComplete())};
     unsigned resume = 0;
     for (;;) {
-        unsigned action = request(HostCoopObjective, (unsigned)event, stage, (unsigned)context, resume);
+        unsigned action = request(HostCoopObjective, (unsigned)event, 0, (unsigned)context, resume);
         unsigned round = (action >> 8) & 255, duration = action >> 16;
         action &= 255;
         switch (action) {
@@ -108,16 +110,8 @@ static void objective(ClearEvent *event, unsigned stage, TaskCallback draw = nul
         }
     }
 }
-void clearStage20(ClearEvent *event) { objective(event, 20, drawStage20Status); }
-void clearStage21(ClearEvent *event) { objective(event, 21); }
-void clearStage21Guest(ClearEvent *event) { objective(event, 21, nullptr, true); }
-void clearStage22(ClearEvent *event) { objective(event, 22, drawStage22Status); }
-void clearStage23(ClearEvent *event) { objective(event, 23, drawStage23Status); }
-void clearStage24(ClearEvent *event) { objective(event, 24); }
-void clearStage25(ClearEvent *event) { objective(event, 25); }
-void clearGuest(ClearEvent *event) {
-    objective(event, currentStage, guestConditions[currentStage - 20].draw, true);
-}
+static void cooperative(ClearEvent *event) { objective(event, false); }
+static void guest(ClearEvent *event) { objective(event, true); }
 
 static void display(void *data, unsigned stage) {
     unsigned config[]{gameFlags & Timing50Hz, (unsigned)isSessionConnected(),
@@ -165,12 +159,12 @@ static void watch(ClearEvent *event, Actor *actor) {
     glow->active = &event->activeEnemies;
 }
 
-static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
+static void solo(ClearEvent *event) {
     struct { int character; Vec4 point; } spawn;
     MissionContext context;
     context.output = (unsigned)&spawn;
     for (;;) {
-        switch (request(HostSoloClear, (unsigned)event, stage, layout, (unsigned)&context)) {
+        switch (request(HostSoloClear, (unsigned)event, (unsigned)&context)) {
         case 1: startTimeUp(&event->messageDone); return;
         case 2: detachActor(event->actor); return;
         case 3: unregisterActor(event->second); break;
@@ -203,41 +197,6 @@ static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
         }
     }
 }
-void clearStage1Layout0(ClearEvent *e) { solo(e, 1, 0); }
-void clearStage1Layout1(ClearEvent *e) { solo(e, 1, 1); }
-void clearStage2Layout1(ClearEvent *e) { solo(e, 2, 1); }
-void clearStage2Layout2(ClearEvent *e) { solo(e, 2, 2); }
-void clearStage3Layout2(ClearEvent *e) { solo(e, 3, 2); }
-void clearStage4Layout1(ClearEvent *e) { solo(e, 4, 1); }
-void clearStage4Layout2(ClearEvent *e) { solo(e, 4, 2); }
-void clearStage5Layout0(ClearEvent *e) { solo(e, 5, 0); }
-void clearStage5Layout1(ClearEvent *e) { solo(e, 5, 1); }
-void clearStage5Layout2(ClearEvent *e) { solo(e, 5, 2); }
-void clearStage6Layout1(ClearEvent *e) { solo(e, 6, 1); }
-void clearStage6Layout2(ClearEvent *e) { solo(e, 6, 2); }
-void clearStage7Layout0(ClearEvent *e) { solo(e, 7, 0); }
-void clearStage7Layout1(ClearEvent *e) { solo(e, 7, 1); }
-void clearStage8Layout0(ClearEvent *e) { solo(e, 8, 0); }
-void clearStage8Layout1(ClearEvent *e) { solo(e, 8, 1); }
-void clearStage16(ClearEvent *e) { solo(e, 16); }
-void clearStage28(ClearEvent *e) { solo(e, 28); }
-void clearStage17(ClearEvent *e) { solo(e, 17); }
-void clearStage26(ClearEvent *e) { solo(e, 26); }
-void clearStage29Layout0(ClearEvent *e) { solo(e, 29, 0); }
-void clearStage29Layout1(ClearEvent *e) { solo(e, 29, 1); }
-void clearStage29Layout2(ClearEvent *e) { solo(e, 29, 2); }
-void clearStage30Layout0(ClearEvent *e) { solo(e, 30, 0); }
-void clearStage30Layout1(ClearEvent *e) { solo(e, 30, 1); }
-void clearStage30Layout2(ClearEvent *e) { solo(e, 30, 2); }
-void clearStage0Layout1(ClearEvent *e) { solo(e, 0, 1); }
-void clearStage0Layout2(ClearEvent *e) { solo(e, 0, 2); }
-void clearStage2Layout0(ClearEvent *e) { solo(e, 2, 0); }
-void clearStage3Layout0(ClearEvent *e) { solo(e, 3, 0); }
-void clearStage3Layout1(ClearEvent *e) { solo(e, 3, 1); }
-void clearStage4Layout0(ClearEvent *e) { solo(e, 4, 0); }
-void clearStage6Layout0(ClearEvent *e) { solo(e, 6, 0); }
-void clearStage9Layout0(ClearEvent *e) { solo(e, 9, 0); }
-void clearStage9Layout1(ClearEvent *e) { solo(e, 9, 1); }
 
 static_assert(__builtin_offsetof(VersusRecord, firstWins) == 13);
 static_assert(__builtin_offsetof(VersusRecord, winner) == 16);
@@ -260,4 +219,34 @@ void clearVersus(ClearEvent *event) {
     case 5: startVersusResults(&event->messageDone); break;
     case 6: startVersusResults(&event->messageDone); clearSessionSignal(4); break;
     }
+}
+
+ClearEvent *clearEvent;
+int clearEventFinished;
+
+void enableClearEvent() { if (clearEvent) clearEvent->enabled = 1; }
+void disableClearEvent() { if (clearEvent) clearEvent->enabled = 0; }
+void setClearEventFinished(int finished) { clearEventFinished = finished; }
+
+void updateClearEvent(void *data) {
+    auto *event = (ClearEvent *)data;
+    if (clearEventFinished) {
+        request(HostEndObjective, (unsigned)event, gameFlags & SplitScreen, (unsigned)&controlLocks);
+        clearEvent = nullptr;
+    } else if (event->callback) {
+        event->callback(event);
+    }
+}
+
+ClearEvent *createClearEvent() {
+    static ClearZone zone;
+    unsigned config[]{(unsigned)updateClearEvent, (unsigned)solo, (unsigned)cooperative,
+                      (unsigned)guest, (unsigned)clearVersus, (unsigned)drawStage7Timer,
+                      (unsigned)drawVersusTimer, (unsigned)drawStage20Status,
+                      (unsigned)drawStage22Status, (unsigned)drawStage23Status,
+                      (unsigned)&zone, (unsigned)&timeLimitFlags, (unsigned)&controlLocks};
+    unsigned remote = (gameFlags & SplitScreen) && onlineSessionActive() && !isSessionHost();
+    clearEvent = (ClearEvent *)request(HostStartObjective, currentStage, stageLayout, remote, (unsigned)config);
+    clearEventFinished = 0;
+    return clearEvent;
 }

@@ -141,6 +141,7 @@ pub struct Host<S> {
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
     pub death: crate::failure::Death,
+    pub(crate) active_objective: [u32; 2],
     coop_rounds: [u8; 2],
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
@@ -202,6 +203,7 @@ impl<S: ReadAt> Host<S> {
             lights: Default::default(),
             views: Default::default(),
             death: Default::default(),
+            active_objective: [0; 2],
             coop_rounds: [0; 2],
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
@@ -765,13 +767,17 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
-            op::WaveLight..=op::SoloClear => {
+            op::StartObjective..=op::SoloClear => {
                 return crate::results::clear::request(self, ram, op, args);
             }
             op::VersusClear => return self.versus(ram, a, b),
             op::ObjectiveDisplay => return self.objective_display(ram, a, b, c),
             op::CoopObjective => {
-                return crate::results::coop::objective(ram, args, &mut self.coop_rounds);
+                return crate::results::coop::objective(
+                    ram,
+                    [a, self.active_objective[0], c, d],
+                    &mut self.coop_rounds,
+                );
             }
             op::EscortRoute => return crate::results::coop::escort(ram, &self.files.rig, args),
             op::GameOver => return crate::failure::step(self, ram, args),

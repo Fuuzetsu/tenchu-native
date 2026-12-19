@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD** keeps the escape timer in the upper right when you pause
+  in Amagai Castle, leaving the mission instructions visible.
 - **RFD** keeps a defeated character in the death animation after
   a lethal throw. Some split-screen grabs could restart when the
   victim’s final voice line played.

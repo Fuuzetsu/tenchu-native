@@ -308,6 +308,8 @@ for name in ("result_task.h", "result_art.h"):
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
+    "results/monzen.cpp",
+    "results/credits.cpp",
     "results/digits.cpp",
     "title/options_art.cpp",
     "title/options_load.cpp",
@@ -399,6 +401,8 @@ excluded = {
     "system/font_startup.cpp",
     "system/main.cpp",
     "system/warnings.cpp",
+    "draw/fog.cpp",
+    "draw/environment.cpp",
     "draw/dialog.cpp",
     "draw/message_window.cpp",
     "system/application.cpp",

@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness credits, results stage and environment (2026-12-20)
+
+Port results/credits.cpp, results/monzen.cpp and draw/environment.cpp and fog.cpp from the supplied tenchu-3-decomp f01592ee. Retain the actual task order, single-precision scrolling, looping song, on-disc camera track, actor and linked door models, stage overrides and cleared fog colors. The remaining task bindings supply shared model and camera addresses. Pages, textures, meshes, audio and tracks still come from the checked user disc.
+
 ## Return from Darkness mission rewind and recording (2026-12-20)
 
 Reuse the Gaisen and Tenchu 2 recorder, reversible deltas, .treplay container and F1 timeline. Use the checked Xbox executable identity, RFD tick rate, shared texture and sample banks, stage grids and page comparisons to bound storage. Record the current local camera and light as metadata. Imported recordings enter practice so they cannot overwrite the player's campaign.

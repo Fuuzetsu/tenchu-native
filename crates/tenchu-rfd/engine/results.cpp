@@ -1,4 +1,3 @@
-// The backdrop and the Monzen animation still share the ready and skip bytes.
 #include "host.h"
 #include "character.h"
 #include "environment.h"
@@ -30,6 +29,36 @@ static void backdrop(void *task) { request(HostStepBackdrop, (unsigned)task); }
 
 static void stepAward(void *task) { request(HostStepReward, (unsigned)task); }
 
+#include "actor_assets.h"
+#include "area_loading.h"
+#include "draw_list.h"
+#include "resource.h"
+#include "sky.h"
+#include "view.h"
+
+extern ApiMatrix boundsTransform;
+unsigned environmentBindings();
+
+void showMonzen(void *data) {
+    auto *task = (MonzenTask *)data;
+    MotionScene motion(nullptr, 0);
+    DrawWorld world;
+    Figure figure;
+    TaskCallback sky[] = {updateSky, emptyTask};
+    struct {
+        void *actor, *left, *right, *node;
+        void *camera, *mesh;
+        unsigned stride;
+        const void *files, *device, *root, *path, *cloth, *bounds, *sources, *motion, *world;
+        unsigned environment, stage, layout;
+        void *sky;
+    } input{&task->actor, &task->leftDoor, &task->rightDoor, &task->stage,
+            primaryCamera, areaMeshes, sizeof(StageMesh), legacyFiles, graphicsDevice, mediaRoot,
+            "stg_model\\monzenbarai\\monzen.bgm", activeCloth, &boundsTransform, &figure, &motion, &world,
+            environmentBindings(), (unsigned)currentStage, stageLayout, sky};
+    request(HostStepMonzen, (unsigned)task, (unsigned)&input);
+}
+
 void updateResults(void *task) {
     auto *screen = (ResultTask *)task;
     int player = screen->player;
@@ -41,24 +70,29 @@ void updateResults(void *task) {
         void *ready, *skip;
         TaskCallback reward, background;
         unsigned size, backgroundSize;
-        void *data[5];
+        TaskCallback monzen;
+        unsigned monzenSize;
     } input{&missionStats[player], &gameSave.data.flags, &gameFlags, &progress,
             &loadouts[player], &inventoryStorage.players[player], &progress.inventory[hero],
             currentStage, missionNumber, enemyLayout, gameSave.data.difficulty, activeSkills[player],
             gameLanguage, releaseLanguage, pressedButtons[0], confirmButton, cancelButton,
-            &screen->ready, &screen->skip, stepAward, backdrop, sizeof(RewardDisplay), sizeof(ResultBackdrop)};
+            &screen->ready, &screen->skip, stepAward, backdrop, sizeof(RewardDisplay), sizeof(ResultBackdrop),
+            showMonzen, sizeof(MonzenTask)};
     unsigned scene = request(HostStepResults, (unsigned)task, (unsigned)&input);
-    if (scene == 6) {
-        auto *bg = (MonzenTask *)createTask(showMonzen, 29990, sizeof(MonzenTask), "monze");
-        bg->screen = screen;
-        bg->choice = screen->choice;
-        bg->phase = 0;
-        bg->camera = (unsigned char *)input.data[0];
-        bg->motion = (unsigned char *)input.data[1];
-        bg->scene = (unsigned char *)input.data[2];
-        bg->doors = (unsigned char *)input.data[3];
-        bg->textures = (unsigned char *)input.data[4];
-    } else if (scene == 7) {
+    if (scene == 7) {
         setFog(4000, 5000, 0, 0, 0, 0, 1);
     }
+}
+
+#include "credits.h"
+#include "screen.h"
+
+Credits *startCredits(unsigned *finished, int) {
+    return (Credits *)request(HostStartRoll, (unsigned)updateCredits, (unsigned)finished, sizeof(Credits));
+}
+
+void updateCredits(void *task) {
+    unsigned input[] = {(unsigned)getTimer(UnpausedFrames), pressedButtons[0], (unsigned)gameMode,
+                        gameFlags & Timing50Hz, environmentBindings()};
+    request(HostStepRoll, (unsigned)task, (unsigned)input);
 }

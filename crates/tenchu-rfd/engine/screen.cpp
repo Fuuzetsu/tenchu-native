@@ -43,3 +43,25 @@ void drawFrameEffects() {
 }
 void submitDeferredFade() { request(HostSubmitFade, holdFade); }
 void submitDeferredIndicator() { request(HostSubmitIndicator); }
+
+#include "environment.h"
+#include "view.h"
+
+unsigned deviceAddress();
+unsigned environmentBindings() {
+    static struct {
+        unsigned device;
+        void *start, *end, *squared, *limit, *scale, *color, *saved;
+        void *effects, *blend, *intensity, *depth, *distance, *farClip, *nearClip;
+    } registers = {0, &fogStart, &fogEnd, &fogRangeSquared, &fogRangeLimit, &fogScale,
+        &fogColor, &savedFogColor, &screenEffects, &frameBlend, &stageValue674,
+        &projectionDepthMax, &stageValue1d8, &cameras[2].farMargin, &cameras[2].nearMargin};
+    registers.device = deviceAddress();
+    return (unsigned)&registers;
+}
+
+void setFog(float start, float end, int, int, int, int, float scale) {
+    request(HostSetFog, environmentBindings(), __builtin_bit_cast(unsigned, start),
+            __builtin_bit_cast(unsigned, end), __builtin_bit_cast(unsigned, scale));
+}
+void setEnvironment(int stage) { request(HostStageEnvironment, environmentBindings(), stage); }

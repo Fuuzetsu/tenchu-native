@@ -25,6 +25,7 @@ pub(crate) mod banner;
 mod bridge;
 pub(crate) mod clear;
 pub(crate) mod coop;
+pub(crate) mod credits;
 mod display;
 pub(crate) mod lesson;
 mod versus;

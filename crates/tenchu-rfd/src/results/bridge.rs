@@ -4,6 +4,7 @@ mod backdrop;
 mod draw;
 mod lines;
 mod money;
+mod monzen;
 
 use super::{Hero, Progress, Score, Stats};
 use crate::{
@@ -47,7 +48,8 @@ struct Input {
     background: u32,
     size: u32,
     background_size: u32,
-    data: [u32; 5],
+    monzen: u32,
+    monzen_size: u32,
 }
 
 impl Input {
@@ -83,6 +85,7 @@ pub(crate) struct Screen {
     owner: u32,
     choice: u32,
     backdrop: Option<backdrop::Backdrop>,
+    monzen: Option<monzen::Scene>,
     phase: Phase,
     archive: u32,
     groups: Vec<String>,
@@ -244,12 +247,10 @@ impl Screen {
         host: &mut Host<impl ReadAt>,
         ram: &mut Memory<'_>,
         s: &Input,
-        address: u32,
     ) -> Result<u32> {
         let art = &host.files.hud.results;
         let language = s.language as usize;
         let hero = self.hero as usize;
-        let mut scene = 0;
         let mut unpack = |entry| crate::files::unpack(ram, &mut host.pool, self.archive, entry);
         if self.rank == 5 {
             let page = unpack(art.master[if s.region == 6 { 6 } else { language }][hero])?;
@@ -262,14 +263,9 @@ impl Screen {
             for (slot, entry) in data.iter_mut().zip(&entries[1..]) {
                 *slot = crate::files::unpack(ram, &mut host.pool, self.archive, *entry)?;
             }
-            ram.write(
-                address + std::mem::offset_of!(Input, data) as u32,
-                bytes_of(&data),
-            )?;
-            ram.write(s.ready, &[0])?;
-            scene = 6;
+            self.monzen = Some(monzen::Scene::start(host, ram, s, data)?);
         }
-        if scene == 0 {
+        if self.monzen.is_none() {
             let task = host.tasks.schedule(
                 ram,
                 &mut host.pool,
@@ -290,7 +286,7 @@ impl Screen {
         }
         host.pool.release(self.archive);
         self.phase = Phase::Backdrop;
-        Ok(scene)
+        Ok(0)
     }
 
     fn scores(
@@ -364,12 +360,11 @@ impl Screen {
         host: &mut Host<impl ReadAt>,
         ram: &mut Memory<'_>,
         s: &Input,
-        address: u32,
     ) -> Result<u32> {
         use Phase::*;
         match self.phase {
             Open => self.open(host, ram, s)?,
-            Load if ram.read::<u8>(s.ready)? != 0 => return self.load(host, ram, s, address),
+            Load if ram.read::<u8>(s.ready)? != 0 => return self.load(host, ram, s),
             Backdrop if ram.read::<u8>(s.ready)? != 0 => {
                 host.graphics.queue.blend = Blend::Translucent;
                 self.phase = Song;
@@ -415,6 +410,17 @@ pub(crate) fn request(
     let scene = if service == op::StepReward {
         menu.update_line(host, ram, a)?;
         0
+    } else if service == op::StepMonzen {
+        let mut stage = menu
+            .monzen
+            .take()
+            .filter(|s| s.task == a)
+            .ok_or("Missing RFD results stage")?;
+        let bindings = ram.read(b)?;
+        if stage.step(host, ram, bindings, &menu)? {
+            menu.monzen = Some(stage);
+        }
+        0
     } else if service == op::StepBackdrop {
         if ram.read::<u32>(menu.choice)? != 0 {
             Tasks::destroy(ram, a)?;
@@ -430,13 +436,14 @@ pub(crate) fn request(
         0
     } else if service == op::StepResults {
         let input: Input = ram.read(b)?;
-        let scene = menu.update(host, ram, &input, b)?;
+        let scene = menu.update(host, ram, &input)?;
         ram.write(input.skip, &[u8::from(menu.skip)])?;
         scene
     } else {
         return Err("Unknown RFD results callback".into());
     };
-    if menu.backdrop.is_some() || menu.owner != 0 || !menu.parts.is_empty() {
+    if menu.backdrop.is_some() || menu.monzen.is_some() || menu.owner != 0 || !menu.parts.is_empty()
+    {
         host.results = Some(menu);
     }
     Ok(scene)

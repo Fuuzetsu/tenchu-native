@@ -175,6 +175,7 @@ simulation! {
     pub lamps: crate::lighting::area::Selection,
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
+    pub(crate) credits: Option<crate::results::credits::Roll>,
     pub death: crate::failure::Death,
     pub(crate) active_objective: [u32; 2],
     coop_rounds: [u8; 2],
@@ -252,6 +253,7 @@ impl<S: ReadAt> Host<S> {
             lamps: Default::default(),
             lights: Default::default(),
             views: Default::default(),
+            credits: None,
             death: Default::default(),
             active_objective: [0; 2],
             coop_rounds: [0; 2],
@@ -1350,6 +1352,12 @@ impl<S: ReadAt> Host<S> {
             op::RandomInt => return Ok(self.rng.next() as u32),
             op::RandomUnit => return Ok(self.rng.unit().to_bits()),
             op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
+            op::SetFog | op::StageEnvironment => {
+                return crate::graphics::environment::request(ram, op, args);
+            }
+            op::StartRoll | op::StepRoll => {
+                return crate::results::credits::request(self, ram, op, args);
+            }
             op::Score..=op::StepReward => {
                 return crate::results::request(self, ram, op, args);
             }

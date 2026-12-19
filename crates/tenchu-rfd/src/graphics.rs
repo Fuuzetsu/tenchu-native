@@ -1,6 +1,7 @@
 mod buffers;
 pub(crate) mod dialog;
 mod effects;
+pub(crate) mod environment;
 pub(crate) mod overlay;
 pub(crate) use effects::Pass as EffectPass;
 pub(crate) mod hud;

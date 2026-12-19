@@ -6,7 +6,7 @@ use tenchu_assets::darkness::lighting::Volume as Preset;
 pub(crate) mod area;
 pub(crate) mod bank;
 mod bridge;
-mod model;
+pub(crate) mod model;
 mod patch;
 mod scene;
 pub(crate) mod visibility;

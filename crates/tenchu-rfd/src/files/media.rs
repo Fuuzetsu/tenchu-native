@@ -198,7 +198,12 @@ impl<S: ReadAt> Files<S> {
         Ok(0)
     }
 
-    fn legacy_file(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, name: &str) -> Result<u32> {
+    pub(crate) fn legacy_file(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        name: &str,
+    ) -> Result<(u32, u32)> {
         let kind = Container::Legacy;
         if !self.archives.contains_key(&kind) {
             self.open_archive(ram, pool, kind)?;
@@ -210,7 +215,7 @@ impl<S: ReadAt> Files<S> {
         let data = pool.buffer(ram, size)?;
         self.read_into(ram, kind.path(), file.offset, data, size)?;
         decode(ram, data, size, size)?;
-        Ok(data)
+        Ok((data, size))
     }
 
     pub(crate) fn extract(
@@ -311,7 +316,9 @@ impl<S: ReadAt> Files<S> {
                 }
                 Ok(data)
             }
-            op::ReadLegacy => self.legacy_file(ram, pool, &ram.string(a)?),
+            op::ReadLegacy => self
+                .legacy_file(ram, pool, &ram.string(a)?)
+                .map(|(data, _)| data),
             op::LoadTextures => self.load_textures(ram, pool, &ram.string(a)?, b != 0, c),
             op::ReleaseTextures => self.release_textures(ram, &ram.string(a)?, b),
             op::FindTexture => Ok(self

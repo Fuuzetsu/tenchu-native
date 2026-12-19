@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness stage cloth (2026-12-19)
+
+Derive the stage file selection, shared texture ownership, culling,
+wind response, lighting and draw order from `src/model/stage_cloth.cpp`
+and `legacy_files.cpp` in tenchu-3-decomp f01592ee. Read the mesh and
+texture payloads from the user's disc. Preserve the previous vertex
+read at the start of the first mesh and the second visibility check
+after motion. Submit the shaded vertices through the Rust renderer.
+
 ## Return from Darkness joint and projectile enchantments (2026-12-19)
 
 Port the attached and moving lights, sparks, arc strips and dust

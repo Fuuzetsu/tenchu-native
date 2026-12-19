@@ -3,6 +3,8 @@
 use super::*;
 
 impl Cloth {
+    pub(super) const FILE_SIZE: u32 = std::mem::offset_of!(Cloth, reserved) as u32 + 16;
+
     pub(super) fn load(&mut self, ram: &Memory<'_>, data: u32) -> Result<u32> {
         // The file starts with the in-memory layout up through the palette slot.
         const END: usize = std::mem::offset_of!(Cloth, reserved);
@@ -17,10 +19,10 @@ impl Cloth {
         }
         self.len()?;
         self.index_len()?;
-        Ok(END as u32 + 16)
+        Ok(Self::FILE_SIZE)
     }
 
-    fn index_len(&self) -> Result<usize> {
+    pub(super) fn index_len(&self) -> Result<usize> {
         if !(0..=768).contains(&self.index_count) || self.index_count % 3 != 0 {
             return Err("Invalid RFD cloth indices".into());
         }

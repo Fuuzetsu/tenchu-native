@@ -3,6 +3,10 @@
 #include "model_motion.h"
 #include "model_render.h"
 #include "legacy_files.h"
+#include "render.h"
+#include "wind.h"
+#include "weapon_effects.h"
+#include "game_state.h"
 
 void ModelAttachment::step() {
     // The first vertex of a grid can read the preceding 24-byte vertex.
@@ -64,3 +68,39 @@ static_assert(__builtin_offsetof(Model, attachmentCount) == 0x94);
 static_assert(__builtin_offsetof(Model, attachments) == 0x98);
 static_assert(__builtin_offsetof(ModelAttachment, unknown3214) == 0x3214);
 static_assert(__builtin_offsetof(ModelAttachment, owner) == 0x3294);
+
+unsigned deviceAddress();
+extern "C" Texture *uploadTexture(const void *, unsigned, unsigned);
+
+int stageClothCount, stageClothFile;
+
+int loadStageCloth(int stage) {
+    struct {
+        unsigned char *file, *data;
+        unsigned bytes, count;
+    } texture;
+    int state[] = {stageClothCount, stageClothFile};
+    if (!request(HostLoadStageCloth, stage, (unsigned)stageCloth, (unsigned)state, (unsigned)&texture)) return 1;
+    auto *resource = uploadTexture(texture.data, texture.bytes, 0);
+    request(HostBindStageCloth, (unsigned)&stageCloth[stageClothCount], texture.count,
+            (unsigned)resource, (unsigned)texture.file);
+    stageClothCount += texture.count;
+    ++stageClothFile;
+    return 0;
+}
+
+void releaseStageCloth() {
+    Texture *textures[20];
+    unsigned count = request(HostReleaseStageCloth, (unsigned)stageCloth, stageClothCount, (unsigned)textures);
+    for (unsigned i = 0; i < count; ++i) releaseGraphicsResource(textures[i]);
+    stageClothCount = stageClothFile = 0;
+}
+
+static void stageAttachments(bool draw) {
+    unsigned scene[] = {deviceAddress(), (unsigned)&legacyLights,
+                        (unsigned)&legacyEquipment[35].materialCount, gameMode,
+                        stageWind != nullptr, weaponMaster != nullptr};
+    request(HostStageCloth, (unsigned)stageCloth, stageClothCount, (unsigned)scene, draw);
+}
+void updateStageCloth() { stageAttachments(false); }
+void drawStageCloth() { stageAttachments(true); }

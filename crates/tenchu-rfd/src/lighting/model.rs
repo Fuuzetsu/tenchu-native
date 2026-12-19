@@ -8,7 +8,7 @@ type Matrix = [Vector; 4];
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 #[repr(C)]
-pub(super) struct Model {
+pub(crate) struct Model {
     pub ambient: Vector,
     pub colors: [Vector; 4],
     pub positions: [Vector; 4],

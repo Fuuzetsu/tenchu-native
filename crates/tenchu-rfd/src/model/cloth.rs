@@ -2,6 +2,7 @@
 mod build;
 mod light;
 mod position;
+pub(crate) mod stage;
 use super::*;
 pub(crate) use position::enable;
 

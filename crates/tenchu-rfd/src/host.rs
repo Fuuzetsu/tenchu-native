@@ -288,6 +288,9 @@ impl<S: ReadAt> Host<S> {
                 )?;
                 ram.write(a, bytemuck::bytes_of(&matrix))?;
             }
+            op::LoadStageCloth..=op::StageCloth => {
+                return crate::model::cloth::stage::request(self, ram, op, args);
+            }
             op::ClothStep..=op::ClothAttachments => {
                 return crate::model::cloth::request(ram, &mut self.rng, op, args);
             }

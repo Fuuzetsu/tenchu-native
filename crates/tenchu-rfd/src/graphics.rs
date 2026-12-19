@@ -233,6 +233,30 @@ impl Frame {
 }
 
 impl Graphics {
+    pub(crate) fn triangles(
+        &mut self,
+        ram: &Memory<'_>,
+        device: &Device,
+        vertices: u32,
+        stride: u32,
+        indices: u32,
+        index_count: u32,
+    ) -> Result<()> {
+        if index_count == 0 || device.render[67] == 0 && device.render[144] == 0 {
+            return Ok(());
+        }
+        let submission = Submission {
+            primitive: 5,
+            count: index_count / 3,
+            indices,
+            base: 0,
+            streams: [[vertices, stride], [0; 2], [0; 2]],
+        };
+        let draw = Draw::read(ram, *device, submission, &self.effects, self.palette)?;
+        self.frame.commands.push(Command::Draw(draw));
+        Ok(())
+    }
+
     // A surface can be released after submission but before presentation.
     pub fn begin_frame(&mut self) {
         self.frame.commands.clear();

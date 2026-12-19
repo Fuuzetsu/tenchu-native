@@ -802,6 +802,7 @@ excluded = {
     "model/channels.cpp",
     "model/materials.cpp",
     "model/cloth.cpp",
+    "model/stage_cloth.cpp",
     "model/cloth_transform.cpp",
     "model/cloth_motion.cpp",
     "model/resources.cpp",

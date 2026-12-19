@@ -1,5 +1,5 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
-use super::{active, bank::Light, model::Model, select};
+use super::{active, bank::Light, select};
 use crate::host::{Host, Memory, op};
 use bytemuck::{bytes_of, cast_slice};
 use glam::Vec3;
@@ -78,11 +78,6 @@ impl<S: ReadAt> Host<S> {
                 let (ids, strength) = bank.nearest(Vec3::from(ram.read::<[f32; 3]>(a)?));
                 ram.write(b, bytes_of(&ids))?;
                 ram.write(c, bytes_of(&strength))?;
-            }
-            op::TransformLights => {
-                let mut model: Model = ram.read(a)?;
-                model.transform(bank, c, &ram.read(b)?);
-                ram.write(a, bytes_of(&model))?;
             }
             op::RoomAmbient => {
                 let room = self

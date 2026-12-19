@@ -797,6 +797,8 @@ excluded = {
     "model/materials.cpp",
     "model/detail.cpp",
     "model/passes.cpp",
+    "model/legacy_draw.cpp",
+    "model/legacy_item.cpp",
     "model/cloth.cpp",
     "model/cloth_draw.cpp",
     "model/camouflage.cpp",

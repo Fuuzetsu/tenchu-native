@@ -1,6 +1,7 @@
 //! Character color, stencil and screen-capture passes share the palette.
 //! Each pass restores only the nine render states saved by the model code.
 mod group;
+mod legacy;
 use super::*;
 use crate::{
     graphics::{Device, Graphics},
@@ -180,7 +181,10 @@ pub(crate) fn request<S>(
     service: u32,
     [model, device, scratch, scene]: [u32; 4],
 ) -> Result<u32> {
-    if service != op::LegacyConstants && ram.read::<u8>(model + 0x5a)? == 0 {
+    if matches!(service, op::DrawLegacyMesh | op::DrawLegacyItem) {
+        return legacy::draw(host, ram, service, [model, device, scratch, scene]);
+    }
+    if ram.read::<u8>(model + 0x5a)? == 0 {
         return Ok(0);
     }
     let mut state: Device = ram.read(device)?;
@@ -190,11 +194,6 @@ pub(crate) fn request<S>(
         op::DrawActorShadow => shadow(host, ram, &mut state, model, scratch, scene)?,
         op::DrawActorCapture => {
             camouflage(&mut host.graphics, ram, &mut state, model, scratch, scene)?
-        }
-        op::LegacyConstants => {
-            let world = ram.read(model)?;
-            let lights = ram.read(scene)?;
-            light_constants(ram, &mut state, world, &lights, scratch, true)?;
         }
         _ => unreachable!(),
     }

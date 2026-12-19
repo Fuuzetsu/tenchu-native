@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness items, equipment and prop rendering (2026-12-19)
+
+Port `src/model/{legacy_draw,legacy_item}.cpp` in tenchu-3-decomp
+f01592ee. Keep the separate vertex-color and normal formats, old
+texture binding on missing material textures, mixed-case weapon
+highlight check, second-stage detail texture and actor light update.
+The direct item path initializes the unused two nearest-light indices
+and untouched lighting fields to zero. The recovered routine leaves
+those fields unwritten on its stack.
+
 ## Return from Darkness character rendering passes (2026-12-19)
 
 Port the offline model passes and group submission from

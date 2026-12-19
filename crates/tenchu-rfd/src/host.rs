@@ -291,7 +291,7 @@ impl<S: ReadAt> Host<S> {
             op::LoadStageCloth..=op::StageCloth => {
                 return crate::model::cloth::stage::request(self, ram, op, args);
             }
-            op::DrawActorMesh..=op::LegacyConstants => {
+            op::DrawActorMesh..=op::DrawLegacyItem => {
                 return crate::model::pass::request(self, ram, op, args);
             }
             op::DrawAttachments..=op::DrawCamouflage => {

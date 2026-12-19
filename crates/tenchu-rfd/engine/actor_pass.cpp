@@ -1,6 +1,7 @@
 #include "host.h"
 #include "game_state.h"
 #include "model_motion.h"
+#include "model_frame.h"
 #include "model_render.h"
 #include "screen_capture.h"
 
@@ -40,7 +41,15 @@ void Model::drawCamouflaged() {
             (unsigned)&modelViewTransform, (unsigned)capture);
 }
 
-void uploadLegacyLights(void *, const ModelLights *settings, const ApiMatrix *world) {
-    request(HostLegacyConstants, (unsigned)world, deviceAddress(),
-            (unsigned)&modelViewTransform, (unsigned)settings);
+static_assert(sizeof(LegacyModel) == 2132 && sizeof(LegacyMaterial) == 124);
+
+static void legacyDraw(Service op, unsigned value) {
+    unsigned scene[] = {(unsigned)&legacyLights, (unsigned)&actorLights,
+                        (unsigned)&modelViewTransform, gameMode,
+                        (unsigned)modelHighlight, (unsigned)highlightLevel,
+                        (unsigned)legacyItems, (unsigned)legacyEquipment};
+    request(op, value, deviceAddress(), (unsigned)scene);
 }
+
+void LegacyModel::draw() { legacyDraw(HostDrawLegacyMesh, (unsigned)this); }
+void drawLegacyItem(int id) { legacyDraw(HostDrawLegacyItem, id); }

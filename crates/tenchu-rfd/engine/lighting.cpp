@@ -88,13 +88,6 @@ void nearestLights(ModelLighting *model, float *strength, const Vec4 *position) 
     request(HostNearestLights, (unsigned)position, (unsigned)model->nearest, (unsigned)strength);
 }
 
-void transformModelLights(ModelLights *settings, const ApiMatrix *world) {
-    ApiMatrix inverse = {};
-    apiInverse(&inverse, nullptr, world);
-    request(HostTransformLights, (unsigned)settings, (unsigned)&inverse, gameMode);
-}
-
-
 void nativeRoomAmbient(int stage, int slot) { request(HostRoomAmbient, stage, slot); }
 int nativeFixedLights(int stage, int start) { return request(HostRoomFixed, stage, start); }
 void nativeBeginLights(int group) { request(HostRoomBegin, group); }

@@ -1,0 +1,204 @@
+//! Items, equipment and static props use a single vertex stream.
+//! Textures persist across materials when the next binding is empty.
+use super::*;
+use crate::lighting::bank::Bank;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Material {
+    first_triangle: u32,
+    triangles: i32,
+    first_vertex: u32,
+    vertices: i32,
+    texture: u32,
+    name: [u8; 32],
+    color: u32,
+    diffuse: [f32; 4],
+    ambient: [f32; 4],
+    specular: [f32; 4],
+    emissive: [f32; 4],
+    power: f32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Model {
+    device: u32,
+    shared: i32,
+    reserved: u32,
+    path: u32,
+    reserved1: [u32; 3],
+    vertices: u32,
+    indices: u32,
+    textures: [u32; 16],
+    reserved2: u32,
+    vertex_count: i32,
+    index_count: i32,
+    texture_count: i32,
+    reserved3: [u32; 2],
+    materials: [Material; 16],
+    count: i32,
+    mode: i32,
+    stride: u32,
+    format: u32,
+    slot: i32,
+    owns_buffers: i32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Scene {
+    legacy: u32,
+    actor: u32,
+    scratch: u32,
+    mode: u32,
+    highlight: i32,
+    level: i32,
+    items: u32,
+    equipment: u32,
+}
+
+fn item_lights(bank: &Bank, world: &Matrix) -> Lights {
+    let [x, y, z, _] = world[3];
+    let ([a, b], _) = bank.nearest(Vec3::new(x, 0. - y, z));
+    // The item setup only writes two nearest indices and the first
+    // color. Clear the unused stack fields before lighting the mesh.
+    let mut lights = Lights {
+        ambient: [0.6, 0.6, 0.6, 0.8],
+        nearest: [i32::from(a), i32::from(b), 0, 0],
+        radius_scale: 2.5,
+        light_scale: 2.,
+        specular: 0.05,
+        ..Lights::default()
+    };
+    lights.colors[0] = [0.4, 0.4, 0.4, 0.8];
+    lights
+}
+
+impl Material {
+    fn draw(
+        &self,
+        graphics: &mut Graphics,
+        ram: &Memory<'_>,
+        state: &mut Device,
+        textures: &[u32; 16],
+        highlight: bool,
+    ) -> Result<()> {
+        if self.vertices <= 0 || self.triangles <= 0 {
+            return Ok(());
+        }
+        let texture = *textures
+            .get(self.texture as usize)
+            .ok_or("Invalid RFD legacy texture index")?;
+        if texture != 0 {
+            state.textures[0] = Device::texture(ram, texture)?;
+        }
+        let shine = highlight && self.name[..7].eq_ignore_ascii_case(b"weap01\0");
+        if shine {
+            state.stage[1][16] = 11;
+            state.stage[1][12] = 11;
+            state.textures[1] = graphics.queue.texture(265);
+        }
+        let first = self
+            .first_triangle
+            .checked_mul(3)
+            .ok_or("Invalid RFD first triangle")?;
+        graphics.indexed(ram, state, 5, first, self.triangles as u32)?;
+        if shine {
+            state.stage[1][16] = 1;
+            state.stage[1][12] = 1;
+            state.textures[1] = 0;
+        }
+        Ok(())
+    }
+}
+
+impl Model {
+    fn setup(
+        &self,
+        ram: &mut Memory<'_>,
+        bank: &Bank,
+        state: &mut Device,
+        scene: &Scene,
+        lights: &mut Lights,
+    ) -> Result<()> {
+        state.render[64] = 1;
+        state.render[63] = 0x303;
+        state.render[62] = 0x302;
+        state.render[59] = 1;
+        state.render[147] = COUNTERCLOCKWISE;
+        let world = state.transforms[6];
+        if matches!(self.mode, 0 | 2) {
+            let highlight = self.mode == 2 && scene.highlight != 0;
+            state.render[105] = 0;
+            state.render[102] = 1;
+            state.render[61] = 1;
+            state.shader = if highlight { 0x1007 } else { 0x1006 };
+            lights.transform(bank, scene.mode, &math::inverse(&world).unwrap_or_default());
+            if !highlight {
+                ram.write(scene.actor, bytes_of(lights))?;
+            }
+            light_constants(ram, state, world, lights, scene.scratch, true)?;
+            if highlight {
+                state.constants[17] = [scene.level as f32 / 256., 0., 0., 0.];
+            }
+        } else {
+            state.render[143] = 1;
+            state.render[105] = 1;
+            state.render[102] = 0;
+            state.shader = 0x1008;
+            let [view, projection, ..] = state.transforms;
+            let clip = math::multiply(math::multiply(world, view), projection);
+            state.constants[..4].copy_from_slice(&transpose(clip));
+            state.constants[4] = [0., 0.5, 1., 1.];
+            state.constants[17] = lights.colors[0];
+        }
+        Ok(())
+    }
+
+    fn draw(
+        &self,
+        graphics: &mut Graphics,
+        ram: &Memory<'_>,
+        state: &mut Device,
+        highlight: bool,
+    ) -> Result<()> {
+        if !(0..=16).contains(&self.count) {
+            return Err("Invalid RFD legacy material count".into());
+        }
+        state.stream(0, self.vertices, self.stride);
+        state.index_buffer(self.indices, 0);
+        for m in &self.materials[..self.count as usize] {
+            m.draw(graphics, ram, state, &self.textures, highlight)?;
+        }
+        state.render[147] = 0;
+        Ok(())
+    }
+}
+
+pub(super) fn draw<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    service: u32,
+    [id, device, context, _]: [u32; 4],
+) -> Result<u32> {
+    let scene: Scene = ram.read(context)?;
+    let mut state: Device = ram.read(device)?;
+    let (address, mut lights) = if service == op::DrawLegacyItem {
+        let stride = size_of::<Model>() as u32;
+        let address = match id {
+            0..71 => scene.items + id * stride,
+            71..=106 => scene.equipment + (id - 71) * stride,
+            _ => return Ok(0),
+        };
+        (address, item_lights(&host.lights, &state.transforms[6]))
+    } else {
+        (id, ram.read(scene.legacy)?)
+    };
+    let model: Model = ram.read(address)?;
+    model.setup(ram, &host.lights, &mut state, &scene, &mut lights)?;
+    ram.write(scene.legacy, bytes_of(&lights))?;
+    model.draw(&mut host.graphics, ram, &mut state, scene.highlight != 0)?;
+    ram.write(device, bytes_of(&state))?;
+    Ok(0)
+}

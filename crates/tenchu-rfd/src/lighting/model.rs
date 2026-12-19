@@ -25,7 +25,7 @@ fn transform(p: Vec3, m: &Matrix) -> Vec3 {
 }
 
 impl Bank {
-    pub(super) fn nearest(&self, position: Vec3) -> ([u16; 2], f32) {
+    pub(crate) fn nearest(&self, position: Vec3) -> ([u16; 2], f32) {
         let mut ids = [0u16; 2];
         let mut closest = [1e10; 2];
         for index in (0..32).chain(DYNAMIC..DYNAMIC + self.dynamic) {

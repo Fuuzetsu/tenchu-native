@@ -7,14 +7,8 @@
 #include "screen.h"
 #include "screen_capture.h"
 
-// In the portable renderer each vertex program has a stable pipeline key.
-// Fixed-function formats are Xbox FVF numbers (all below 0x1000).
-int Model::initShaders() {
-    legacyShader = 0x1006;
-    highlightShader = 0x1007;
-    vertexColorShader = 0x1008;
-    return 1;
-}
+// Pipeline keys are assigned directly in the Rust model passes.
+int Model::initShaders() { return 1; }
 
 namespace {
 struct Resource {

@@ -3,6 +3,7 @@
 pub(crate) mod heroes;
 pub(crate) mod loading;
 pub(crate) mod mission;
+pub(crate) mod multiplayer;
 pub(crate) mod options;
 pub(crate) mod paper;
 pub(crate) mod title;
@@ -116,6 +117,41 @@ impl Selection {
             },
         }
     }
+}
+
+use crate::{
+    graphics::{packet::Sprite, queue::Queue},
+    host::Memory,
+};
+use bytemuck::bytes_of;
+use tenchu_assets::Result;
+fn portrait_camera(ram: &mut Memory<'_>, camera: u32) -> Result<()> {
+    ram.write(camera, bytes_of(&[0f32, -134.22202, -230.57549, 1.]))?;
+    ram.write(camera + 64, bytes_of(&[0f32, -155.20221, -0.073035, 1.]))?;
+    ram.write(camera + 80, bytes_of(&800f32))?;
+    Ok(())
+}
+fn show(q: &mut Queue, tile: &Sprite) -> Result<()> {
+    q.select(tile.texture as u32)?;
+    q.sprite(tile);
+    Ok(())
+}
+
+fn draw(q: &mut Queue, sprites: &[Sprite]) -> Result<()> {
+    for tile in sprites {
+        show(q, tile)?;
+    }
+    Ok(())
+}
+
+fn top(tile: &mut Sprite, y: i32) {
+    tile.corners[0][1] = ((y >> 1) + 1936) << 4;
+    tile.corners[1][1] = tile.corners[0][1] + tile.height;
+}
+
+fn left(tile: &mut Sprite, x: i32) {
+    tile.corners[0][0] = x;
+    tile.corners[1][0] = x + tile.width;
 }
 
 #[cfg(test)]

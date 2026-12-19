@@ -7,7 +7,7 @@ mod skills;
 mod sound;
 mod transition;
 
-use super::{Keys, PAL, Pad, paper};
+use super::{Keys, PAL, Pad, draw, left, paper, show, top};
 use crate::{
     Pulse, State,
     graphics::{
@@ -113,19 +113,6 @@ fn cancel(pad: Keys) -> bool {
     pad.cancel() || pad.pressed & (Pad::BACK | Pad::B) != 0
 }
 
-fn show(q: &mut Queue, tile: &Sprite) -> Result<()> {
-    q.select(tile.texture as u32)?;
-    q.sprite(tile);
-    Ok(())
-}
-
-fn draw(q: &mut Queue, sprites: &[Sprite]) -> Result<()> {
-    for tile in sprites {
-        show(q, tile)?;
-    }
-    Ok(())
-}
-
 fn help(q: &mut Queue, layouts: &[SpriteLayout]) -> Result<()> {
     for l in layouts {
         show(q, &Sprite::from_layout(l))?;
@@ -135,16 +122,6 @@ fn help(q: &mut Queue, layouts: &[SpriteLayout]) -> Result<()> {
 
 fn alpha(tile: &mut Sprite, amount: u32) {
     tile.rgba = (tile.rgba & 0xffffff) | (amount << 24);
-}
-
-fn top(tile: &mut Sprite, y: i32) {
-    tile.corners[0][1] = ((y >> 1) + 1936) << 4;
-    tile.corners[1][1] = tile.corners[0][1] + tile.height;
-}
-
-fn left(tile: &mut Sprite, x: i32) {
-    tile.corners[0][0] = x;
-    tile.corners[1][0] = x + tile.width;
 }
 
 fn highlight(sprites: &mut [Sprite], row: usize) {

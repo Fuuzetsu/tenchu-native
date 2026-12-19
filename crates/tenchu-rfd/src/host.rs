@@ -159,6 +159,7 @@ pub struct Host<S> {
     pub tools: crate::tools::Tools,
     pub(crate) shop: Option<Box<crate::items::room::Scene>>,
     pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
+    pub(crate) multiplayer: Option<Box<crate::menu::multiplayer::Menu>>,
     pub(crate) options: Option<Box<crate::menu::options::Menu>>,
     pub(crate) tutorial: Option<Box<crate::menu::tutorial::Tutorial>>,
     pub(crate) paper: Option<crate::menu::paper::Background>,
@@ -182,6 +183,7 @@ impl<S: ReadAt> Host<S> {
             events: Default::default(),
             shop: None,
             heroes: None,
+            multiplayer: None,
             options: None,
             tutorial: None,
             paper: None,
@@ -1327,6 +1329,9 @@ impl<S: ReadAt> Host<S> {
             op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
             op::Score..=op::StepReward => {
                 return crate::results::request(self, ram, op, args);
+            }
+            op::StartRoster | op::LoadRoster | op::StepRoster | op::StepRosterPart => {
+                return crate::menu::multiplayer::request(self, ram, op, args);
             }
             op::StartOptions | op::StepOptions | op::StepOptionSound => {
                 return crate::menu::options::request(self, ram, op, args);

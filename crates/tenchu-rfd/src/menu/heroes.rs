@@ -175,15 +175,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             Kind::Wave => false,
             Kind::Camera => {
                 if *phase == 0 {
-                    self.ram.write(
-                        self.input.camera,
-                        bytes_of(&[0f32, -134.22202, -230.57549, 1.]),
-                    )?;
-                    self.ram.write(
-                        self.input.camera + 64,
-                        bytes_of(&[0f32, -155.20221, -0.073035, 1.]),
-                    )?;
-                    self.ram.write(self.input.camera + 80, bytes_of(&800f32))?;
+                    super::portrait_camera(self.ram, self.input.camera)?;
                     *phase = 1;
                     true
                 } else {

@@ -262,3 +262,76 @@ void runLocalizedOptions(void *task) {
         stopVibration(1);
     }
 }
+
+#include "multiplayer_menu.h"
+#include "results.h"
+
+signed char sessionCharacterFlags, sessionStageRanks[6];
+unsigned sessionRosterMask;
+short versusTimeChoice;
+extern SpriteLayout warningLayouts[10];
+static DialogBox missingController;
+static void runSelection(void *data);
+
+MultiplayerMenu *openMultiplayerMenu(unsigned *result) {
+    return (MultiplayerMenu *)request(HostStartRoster, (unsigned)loadMultiplayerMenu,
+                                      (unsigned)result, sizeof(MultiplayerMenu));
+}
+
+static void drawSelectionPart(void *data) {
+    request(HostStepRosterPart, (unsigned)data);
+}
+
+void loadMultiplayerMenu(void *data) {
+    auto *menu = (MultiplayerMenu *)data;
+    request(HostLoadRoster);
+    startWind(.1f, 0, 3000);
+    menu->smoke = startMenuSmoke(0xff200);
+    menu->flames[0] = menu->flames[1] = nullptr;
+    menu->update = runSelection;
+    runSelection(data);
+}
+
+static void runSelection(void *data) {
+    auto *menu = (MultiplayerMenu *)data;
+    struct {
+        MenuKeys pad[2];
+        unsigned mode, *flags;
+        GameProgress *progress;
+        int *both, missing;
+        DialogBox *dialog;
+        SpriteLayout *warning;
+        TaskCallback draw;
+        unsigned backdrop, panel;
+        void *camera;
+        short *stage, *time;
+        unsigned short *characters[2];
+        Vec4 flames[2];
+    } input{{keys(), {0, (unsigned short)menuButtons[1], (unsigned short)pressedButtons[1],
+               (unsigned short)confirmButton, (unsigned short)cancelButton}},
+            gameMode, &gameFlags, &progress, &checkBothPads, playerPort[1] == UnassignedPort,
+            &missingController, warningLayouts, drawSelectionPart, sizeof(MultiplayerBackdrop),
+            sizeof(FallingPanel), primaryCamera, &currentStage, &versusTimeChoice,
+            {&missionStats[0].character, &missionStats[1].character}, {}};
+    if (menuInputBlocked()) {
+        for (auto &pad : input.pad) pad.directions = pad.pressed = 0;
+    }
+    unsigned actions = request(HostStepRoster, (unsigned)&input);
+    inputCodes = input.pad[0].codes;
+    for (int i = 0; i < 2; ++i) {
+        auto &flame = menu->flames[i];
+        if ((actions & (1 << i)) && flame) {
+            destroyTask(flame);
+            flame = nullptr;
+        }
+        if (actions & (4 << i)) flame = startPortraitFlame(&input.flames[i], 14.5f, 180);
+        if (flame && (actions & 16)) flame->origin.x += input.flames[i].x;
+    }
+    if (actions & 32) changeGameMode(MissionScreen);
+    if (actions & 64) setMenuRepeatBlock(0);
+    if (actions & 128) stopMenuSmoke(menu->smoke);
+    if (actions & 256) {
+        destroyTask(stageWind);
+        stageWind = nullptr;
+    }
+}

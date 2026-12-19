@@ -201,3 +201,40 @@ void updateCutFade(void *data) {
 void startCutFade(ModelLighting *model, unsigned short fade, unsigned short step) {
     request(HostCutFade, (unsigned)model, fade | (unsigned(step) << 16), eventCut, (unsigned)updateCutFade);
 }
+
+#include "damage_contact.h"
+#include "special_damage.h"
+
+static_assert(sizeof(SpecialDamage) == 768);
+
+void updateCutLightning(void *data) {
+    request(HostStepCutLightning, (unsigned)data, eventCut, stageSignals & EndStage);
+}
+
+static Task *damageEffect(ModelLighting *model, short scale, short duration, unsigned variant) {
+    if (onlineSessionActive() && isSessionHost()) {
+        LongEffect event{};
+        event.type = 11;
+        event.option = effectModelId(model);
+        event.value[3] = scale;
+        event.value[4] = duration;
+        recordEffect(&event, 1);
+    }
+    unsigned scene[]{(unsigned)updateSpecialDamage, (unsigned)drawSpecialDamage,
+                     (unsigned)updateCutLightning, (unsigned)eventCut, variant};
+    return (Task *)request(HostDamageEffect, (unsigned)model, scale, duration, (unsigned)scene);
+}
+Task *createSpecialDamage(ModelLighting *model, short scale, short duration) {
+    return damageEffect(model, scale, duration, 0);
+}
+Task *startBreathHitEffect(ModelLighting *model, short duration) {
+    return damageEffect(model, 1, duration, 1);
+}
+Task *startCutLightning(ModelLighting *model) { return damageEffect(model, 5, 100, 2); }
+Task *startCutSparks(ModelLighting *model) { return damageEffect(model, 3, 100, 3); }
+static void drawDamage(void *data, bool advance) {
+    EffectFrame frame;
+    request(HostStepDamageEffect, (unsigned)data, (unsigned)&frame, advance, stageSignals & EndStage);
+}
+void updateSpecialDamage(void *data) { drawDamage(data, true); }
+void drawSpecialDamage(void *data) { drawDamage(data, false); }

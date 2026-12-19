@@ -1236,6 +1236,9 @@ impl<S: ReadAt> Host<S> {
             op::Fuse..=op::StepCutFade => {
                 return crate::effects::fuse::request(self, ram, op, args);
             }
+            op::DamageEffect..=op::StepCutLightning => {
+                return crate::effects::damage::request(self, ram, op, args);
+            }
             op::CreateEyes | op::StepEyes => {
                 return crate::effects::eyes::request(self, ram, op, args);
             }

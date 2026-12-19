@@ -27,6 +27,20 @@ pub(super) fn orient(center: &mut Vector, offset: Vector, rotation: Vector) -> V
     add(p, *center)
 }
 
+pub(super) fn orbit(rng: &mut Random, center: &mut Vector, radius: f32, points: &mut [Vector]) {
+    let normal = scatter(rng, TAU);
+    let mut heading = (rng.unit() - 0.5) * TAU;
+    let advance = rng.unit() * 0.2 + 0.2;
+    for p in points {
+        let mut corner = *center;
+        corner[0] += heading.sin() * radius;
+        corner[2] += heading.cos() * radius;
+        let offset = difference(corner, *center);
+        *p = orient(center, offset, normal);
+        heading = math::wrap(heading + advance);
+    }
+}
+
 pub(super) fn segments(view: &mut View, points: &[Vector; 8], width: &[f32; 8], rgb: u32) {
     strip(view, points, width, 0, rgb, 6, false);
 }
@@ -124,17 +138,7 @@ impl Loops {
                     self.delay[i] -= 1;
                     continue;
                 }
-                let normal = scatter(rng, TAU);
-                let mut heading = (rng.unit() - 0.5) * TAU;
-                let advance = rng.unit() * 0.2 + 0.2;
-                for p in &mut self.points[i] {
-                    let mut corner = *center;
-                    corner[0] += heading.sin() * radius;
-                    corner[2] += heading.cos() * radius;
-                    let offset = difference(corner, *center);
-                    *p = orient(center, offset, normal);
-                    heading = math::wrap(heading + advance);
-                }
+                orbit(rng, center, radius, &mut self.points[i]);
                 self.life[i] = rng.below(5) as i16 + 2;
                 self.phase[i] = 1;
             } else {

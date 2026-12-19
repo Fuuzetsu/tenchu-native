@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness lightning damage and cutscene discharges (2026-12-19)
+
+Port stage/special_damage.cpp, special_damage_draw.cpp and
+damage_variants.cpp from tenchu-3-decomp f01592ee. Share the
+arc generator with weapon lights. Sample a newly chosen joint
+one tick after generating the discharge, center on the nine
+segment starts and stop the attached effect on a cut change.
+
 ## Return from Darkness fuses and cutscene fade (2026-12-19)
 
 Port stage/fuse.cpp, fuse_draw.cpp, cut_fuse.cpp and cut_fade.cpp

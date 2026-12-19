@@ -318,6 +318,15 @@ impl Session {
             && self.game.state().title_phase == 1
     }
 
+    fn holding_death(&self) -> bool {
+        self.settings.wait_after_death && self.game.death_waiting()
+    }
+
+    fn finish_death(&mut self) {
+        self.game.finish_death();
+        self.reset_input();
+    }
+
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
         if !pressed {
             self.controls.key(key, false);
@@ -398,6 +407,9 @@ impl Session {
                 self.debug.photo_mode = !self.debug.photo_mode;
             }
             _ if self.launcher => self.quick_key(key),
+            KeyCode::Enter | KeyCode::NumpadEnter if !self.panel.open && self.holding_death() => {
+                self.finish_death();
+            }
             _ if !self.panel.open => {
                 self.controls.key(key, true);
             }
@@ -431,6 +443,19 @@ impl Session {
             self.controller(buttons.menu_pressed);
         } else if self.launcher {
             self.quick_pad(buttons.menu_pressed);
+        } else if self.holding_death() {
+            use crate::{campaign::Action, controls};
+            if let Some(controls::Command::Menu(Action::Start | Action::Confirm)) =
+                controls::gamepad_command(
+                    buttons.menu_pressed,
+                    false,
+                    false,
+                    self.settings.menu_buttons(),
+                )
+            {
+                self.finish_death();
+                return Ok(());
+            }
         } else if self.title() {
             use tenchu_core::input::{LEFT, RIGHT};
             if buttons.menu_pressed & LEFT != 0 {
@@ -440,14 +465,17 @@ impl Session {
             }
         }
         let blocked = self.randomizer.open() || self.launcher || self.panel.open || !self.focused;
-        let paused = self.randomizer.open()
+        let waiting = self.holding_death();
+        let frozen = waiting && !self.settings.live_death_scene;
+        let paused = frozen
+            || self.randomizer.open()
             || self.paused
             || self.launcher
             || self.panel.campaigns.open
             || self.panel.combat_sounds.open
             || self.panel.open && self.settings.pause_in_menu
             || !self.focused && self.settings.pause_on_defocus;
-        let cinema = self.game.state().mode == 5;
+        let cinema = self.game.state().mode == 5 && !waiting;
         let speed = if cinema {
             self.settings.cutscene_speed
         } else {
@@ -455,6 +483,7 @@ impl Session {
         };
         let factor = f64::from(self.debug.speed) * f64::from(speed) / 100.;
         let music = paused
+            && !waiting
             && !self.launcher
             && !self.panel.combat_sounds.open
             && self.settings.music_while_paused
@@ -469,7 +498,7 @@ impl Session {
         if let Some(audio) = &mut self.audio {
             audio.configure(mode, self.settings.volume);
         }
-        let step = std::mem::take(&mut self.step);
+        let step = std::mem::take(&mut self.step) && !frozen;
         if music && !step {
             self.music_clock
                 .elapse(elapsed.min(Duration::from_millis(250)));
@@ -504,16 +533,20 @@ impl Session {
                         .step_at_rate(tenchu_rfd::TICKS_PER_SECOND)
                         .is_some())
         } {
-            let mut pads = self.controls.xbox_pads();
-            let primary = self.game.state().player_ports[0] as usize;
-            for (port, pad) in pads.iter_mut().enumerate() {
-                if (blocked || self.debug.camera.is_some() && primary == port)
-                    && let Some(pad) = pad
-                {
-                    *pad = Default::default();
+            if waiting {
+                self.game.observe_death()?;
+            } else {
+                let mut pads = self.controls.xbox_pads();
+                let primary = self.game.state().player_ports[0] as usize;
+                for (port, pad) in pads.iter_mut().enumerate() {
+                    if (blocked || self.debug.camera.is_some() && primary == port)
+                        && let Some(pad) = pad
+                    {
+                        *pad = Default::default();
+                    }
                 }
+                self.game.tick(pads)?;
             }
-            self.game.tick(pads)?;
             self.tick_environment();
             if self.debug.show_trail && self.game.state().playing() {
                 let path = &mut self.inspection.trail;
@@ -560,6 +593,10 @@ impl Session {
                 self.quit = true;
                 break;
             }
+            if !waiting && self.holding_death() {
+                self.reset_input();
+                break;
+            }
             count += 1;
             if cinema && self.game.state().mode != 5 && speed != 1 {
                 self.clock.discard_host_backlog();
@@ -570,7 +607,7 @@ impl Session {
             }
         }
         self.camera_tick(elapsed.as_secs_f32(), blocked);
-        let gains = if paused || blocked || !self.settings.frontend.rumble {
+        let gains = if paused || blocked || self.holding_death() || !self.settings.frontend.rumble {
             [0.; 4]
         } else {
             self.game

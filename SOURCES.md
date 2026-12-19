@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness optional death observation (2026-12-19)
+
+Adapt the desktop Gaisen death hold from window/playback.rs to the
+last unfaded tick of a fatal stage/mission_failure.cpp delay. The
+Easy continue prompt in stage/mission_run.cpp runs first. Extra live
+ticks use neutral pads. Sample the seed on the original teardown tick
+and restore it at actual cleanup. Keep the extra model cloth draws on
+the fully obscured tick out of that seed, as src/model/submit.cpp in
+tenchu-3-decomp f01592ee skips models at alpha 128. The fixture uses
+the existing Defeat action and damage dispatch on the player.
+
 ## Return from Darkness mission failure and retry routing (2026-12-19)
 
 Use stage/mission_failure.cpp in tenchu-3-decomp f01592ee for

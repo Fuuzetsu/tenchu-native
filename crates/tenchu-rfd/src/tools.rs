@@ -471,6 +471,15 @@ impl<S: ReadAt> Game<S> {
         })
     }
 
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn defeat_player(&mut self) -> Result<()> {
+        self.edit(Edit {
+            kind: 4,
+            slot: -1,
+            ..Edit::zeroed()
+        })
+    }
+
     pub fn kill_actor(&mut self, slot: i32) -> Result<()> {
         self.edit(Edit {
             kind: 4,

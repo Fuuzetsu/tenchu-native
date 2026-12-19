@@ -11,6 +11,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::WaitAfterDeath => {
+                    "Wait before the game-over fade after a fatal defeat. On Easy, the continue prompt comes first. Press Enter, menu confirm or Start to proceed."
+                }
+                Item::LiveDeathScene => {
+                    "Let the stage and effects run while you wait. The retry seed stays the same. Also turns on Wait after death."
+                }
                 Item::AssetPack => {
                     "Use PNG overrides for world, character, HUD and menu artwork. Each missing image falls back to the Xbox disc."
                 }
@@ -438,6 +444,8 @@ impl Runtime {
                 | WindVolume | ThunderStyle | BakedSnowFootprints => None,
                 Volume
                 | MusicWhilePaused
+                | WaitAfterDeath
+                | LiveDeathScene
                 | Vsync
                 | Fullscreen
                 | Fps

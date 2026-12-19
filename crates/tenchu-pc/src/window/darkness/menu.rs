@@ -426,6 +426,18 @@ impl Session {
                     ui.label(message);
                 });
         }
+        if self.holding_death() && !self.launcher && !self.panel.open {
+            egui::Area::new("rfd-death".into())
+                .anchor(egui::Align2::CENTER_BOTTOM, [0., -16.])
+                .show(ctx, |ui| {
+                    if ui
+                        .button("Proceed to game over  ·  Enter / Confirm / Start")
+                        .clicked()
+                    {
+                        self.finish_death();
+                    }
+                });
+        }
         if self.title() {
             egui::Area::new("rfd-title".into())
                 .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
@@ -454,6 +466,69 @@ impl Session {
 mod tests {
     use super::*;
     use crate::campaign_saves::{Catalog, Game as SavedGame};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn death_hold_stops_fast_forward_and_respects_menus_and_step() -> Result<()> {
+        use tenchu_rfd::{
+            campaign::{Hero, Mission},
+            fixtures,
+        };
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings = Settings::default();
+        session.settings.pause_in_menu = false;
+        session.settings.wait_after_death = true;
+        session.settings.live_death_scene = false;
+        session.settings.cutscene_speed = 8;
+        session.reset_game(true);
+        let mission = Mission {
+            hero: Hero::Ayame,
+            stage: 1,
+            layout: 1,
+            difficulty: 1,
+        };
+        session.game.start_mission(mission)?;
+        fixtures::wait_for_mission(&mut session.game, mission)?;
+        session.game.defeat_player()?;
+        for _ in 0..50 {
+            session.update(session.last + Duration::from_millis(240))?;
+            if session.holding_death() {
+                break;
+            }
+        }
+        assert!(session.holding_death());
+        let state = *session.game.state();
+        assert_eq!((state.mode, state.phase), (5, 3));
+        session.update(session.last + Duration::from_secs(1))?;
+        assert_eq!(session.game.state(), &state);
+        session.toggle();
+        session.keyboard(KeyCode::Enter, true, false);
+        session.update(session.last + Duration::from_millis(100))?;
+        assert!(session.holding_death());
+        assert_eq!(session.game.state(), &state);
+        session.toggle();
+        session.keyboard(KeyCode::F3, true, false);
+        session.keyboard(KeyCode::F4, true, false);
+        session.update(session.last)?;
+        assert_eq!(session.game.state(), &state);
+        assert!(Item::LiveDeathScene.change_setting(&mut session.settings, 1));
+        session.keyboard(KeyCode::F4, true, false);
+        session.update(session.last)?;
+        assert_eq!(session.game.state().total, state.total + 1);
+        assert!(session.holding_death());
+        session.keyboard(KeyCode::F3, true, false);
+        session.update(session.last + Duration::from_millis(50))?;
+        assert!(session.game.state().total > state.total + 1);
+        session.keyboard(KeyCode::Enter, true, true);
+        assert!(session.holding_death());
+        session.keyboard(KeyCode::Enter, true, false);
+        assert!(!session.holding_death());
+        session.update(session.last + Duration::from_millis(50))?;
+        assert_eq!(session.game.state().phase, 20);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

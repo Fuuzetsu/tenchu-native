@@ -121,7 +121,14 @@ impl Model {
                 scene.wind != 0,
                 scene.weapon != 0,
             );
-            cloth::character_wind(ram, &mut host.rng, mesh, scene.draw.scratch, wind, paused)?;
+            cloth::character_wind(
+                ram,
+                host.death.model_rng(&mut host.rng),
+                mesh,
+                scene.draw.scratch,
+                wind,
+                paused,
+            )?;
         }
         material::option(ram, mesh, b"Option", u8::from(self.render & 0x1000 != 0))?;
         Ok(true)

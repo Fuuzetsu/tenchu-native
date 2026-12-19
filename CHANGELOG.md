@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → General → Wait after death** holds the scene just
+  before the game-over fade. Press Enter, menu confirm or Start to
+  proceed. **Keep world running after death** lets the stage and
+  effects continue while you wait. Easy’s continue prompt still comes
+  first.
+
 - **RFD → F1 → Visual assets** loads local PNG replacements from
   `assets/hd-rfd` or `TENCHU_RFD_ASSET_PACK`. Reload edits while
   paused or press F8 to compare with the disc. A failed reload

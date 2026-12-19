@@ -257,19 +257,18 @@ static const char *apply(const Edit &change) {
         a->removeRequested = 1;
         return nullptr;
     case 4: {
-        if (change.slot < 0) break;
         if (a->health < 1 || a->alertState == 16) return "This actor is already defeated.";
         if (a->partner || a->removeRequested) return "Wait for this actor's action to finish.";
         auto *player = mission->player;
         // damage_dispatch.cpp, Defeat. Let the game account for the kill
         // and play action 23, including any mission-specific follow-up.
-        markEdited(a);
+        if (change.slot >= 0) markEdited(a);
         a->combatFlags &= ~2u;
         applyActorDamage(a, 1000000, player, 0x30);
         recordActorHit(a, player, 0);
         a->lighting.rotation.x = 0;
         a->impact.reaction = 0;
-        a->actorSerial = player->serial;
+        if (change.slot >= 0) a->actorSerial = player->serial;
         setActorAction(a, 23);
         setActorBehavior(a, 6);
         return nullptr;

@@ -849,6 +849,65 @@ fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn observing_death_preserves_the_retry_seed_through_item_selection() -> Result<()> {
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 2,
+        layout: 0,
+        difficulty: 2,
+    };
+    let mut reference = direct_mission(mission)?;
+    let mut live = direct_mission(mission)?;
+    let idle = [Some(Pad::default()), None, None, None];
+    for game in [&mut reference, &mut live] {
+        for _ in 0..10 {
+            game.tick(idle)?;
+        }
+        game.defeat_player()?;
+        for _ in 0..400 {
+            if game.death_waiting() {
+                break;
+            }
+            game.tick(idle)?;
+        }
+        assert!(game.death_waiting());
+    }
+    assert_eq!(live.state(), reference.state());
+    let before = live.state().total;
+    for _ in 0..145 {
+        live.observe_death()?;
+        assert!(live.death_waiting());
+    }
+    assert_eq!(live.state().total, before + 145);
+    assert_ne!(live.state().rng, reference.state().rng);
+    live.finish_death();
+    let mut scene = 0;
+    for _ in 0..520 {
+        let state = reference.state();
+        if state.mode == 6 && state.phase == 34 {
+            scene += 1;
+        }
+        let mut pads = idle;
+        if scene == 160 {
+            pads[0].as_mut().unwrap().buttons = Pad::START;
+        }
+        reference.tick(pads)?;
+        live.tick(pads)?;
+        let a = reference.state();
+        let b = live.state();
+        assert_eq!((a.mode, a.phase, a.choice), (b.mode, b.phase, b.choice));
+        if a.mode == 6 || a.mode == 8 {
+            assert_eq!(a.rng, b.rng);
+        }
+        if a.mode == 8 {
+            return Ok(());
+        }
+    }
+    Err("Retry failed to reach item selection".into())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn paired_animation_advances_while_the_action_timer_is_stationary() -> Result<()> {
     let mut game = direct_mission(campaign::Mission {
         hero: campaign::Hero::Ayame,

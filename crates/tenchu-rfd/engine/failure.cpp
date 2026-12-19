@@ -24,6 +24,7 @@ void runGameOver(void *data) {
         unsigned flags = stageLayout | (unsigned(gameMode) << 16);
         if (gameFlags & Timing50Hz) flags |= 256;
         if (!(gameFlags & SplitScreen) && gameSave.data.difficulty <= 1) flags |= 512;
+        if (flow->phase == 3 && flow->player && flow->player->health < 1.0f) flags |= 1024;
         previous = request(HostGameOver, (unsigned)data, flags, previous, result);
         switch (previous) {
         case 2:

@@ -3,9 +3,76 @@
 use crate::{
     audio::Song,
     host::{Host, Memory, op},
+    random::Random,
 };
 use bytemuck::{Pod, Zeroable};
 use tenchu_assets::{ReadAt, Result};
+
+const FADE: u32 = 90;
+
+#[derive(Default)]
+pub(crate) struct Death {
+    waiting: bool,
+    observing: bool,
+    retry: Option<Retry>,
+}
+
+enum Retry {
+    After(u32),
+    Black(Random),
+    Seed(u32),
+}
+
+impl Death {
+    // The stage keeps using rand() during the normal fade. Sample the
+    // seed at the original teardown tick, even if the fade starts later.
+    fn advance(&mut self, rng: u32) {
+        self.retry = match self.retry {
+            Some(Retry::After(0)) => Some(Retry::Black(Random(rng))),
+            Some(Retry::After(n)) => Some(Retry::After(n - 1)),
+            Some(Retry::Black(_)) => Some(Retry::Seed(rng)),
+            _ => return,
+        };
+    }
+
+    // At full black the retail model list is empty. Extra cloth draws
+    // on that tick must not spend the retry's random numbers.
+    pub(crate) fn model_rng<'a>(&'a mut self, rng: &'a mut Random) -> &'a mut Random {
+        match &mut self.retry {
+            Some(Retry::Black(display)) => display,
+            _ => rng,
+        }
+    }
+}
+
+impl<S: ReadAt> crate::Game<S> {
+    /// True on the last unfaded frame of a fatal mission failure.
+    pub fn death_waiting(&self) -> bool {
+        self.host.death.waiting
+    }
+
+    pub fn finish_death(&mut self) {
+        self.host.death.waiting = false;
+    }
+
+    /// Run one additional world tick with neutral input and no fade.
+    /// Calling tick normally instead proceeds to the game-over screen.
+    pub fn observe_death(&mut self) -> Result<()> {
+        if !self.death_waiting() {
+            return Err("The death sequence is not waiting".into());
+        }
+        self.host.death.observing = true;
+        self.host.death.retry.get_or_insert(Retry::After(FADE));
+        let pads = self
+            .host
+            .input
+            .pads
+            .map(|pad| pad.map(|_| crate::Pad::default()));
+        let result = self.tick(pads);
+        self.host.death.observing = false;
+        result
+    }
+}
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -97,14 +164,25 @@ pub(crate) fn step<S: ReadAt>(
                 action = 2;
             }
             3 => {
-                if !flow.waiting() {
-                    flow.frames = 90;
+                host.death.advance(host.rng.0);
+                if host.death.observing {
+                    return Ok(0);
+                }
+                if flow.waiting() {
+                    host.death.waiting = flow.frames == 0 && flags & 1024 != 0;
+                } else {
+                    host.death.waiting = false;
+                    flow.frames = FADE;
                     flow.phase = 20;
                     action = 3;
                 }
             }
             20 => {
+                host.death.advance(host.rng.0);
                 if !flow.waiting() {
+                    if let Some(Retry::Seed(seed)) = host.death.retry.take() {
+                        host.rng.0 = seed;
+                    }
                     action = 20;
                 }
             }

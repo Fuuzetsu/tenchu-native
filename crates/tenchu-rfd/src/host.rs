@@ -804,6 +804,9 @@ impl<S: ReadAt> Host<S> {
             op::StartDust..=op::StepBladeDust => {
                 return crate::effects::dust::request(self, ram, op, args);
             }
+            op::ColdBreath..=op::StepFootRings => {
+                return crate::effects::frost::request(self, ram, op, args);
+            }
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
             op::StepSpray => return crate::effects::spray::step(self, ram, args),
             op::SpiritFrame => crate::effects::spirit::frame(ram, &mut self.rng, args)?,

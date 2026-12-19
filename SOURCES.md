@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness cold breath and periodic water rings (2026-12-19)
+
+Port stage/breath.cpp, breath_draw.cpp, bubbles.cpp,
+foot_splash.cpp and foot_splash_draw.cpp from tenchu-3-decomp
+f01592ee. Use joint eleven and its attachment basis for the
+six breath particles. Preserve the interval restart, submitted
+frame check for water, conditional height write to the caller's
+scratch word, ordered joint tests and independent redraws.
+The rings use the original uncropped draw queue.
+
 ## Return from Darkness player loading, stage entry and equipment (2026-12-19)
 
 Port stage/player_load.cpp, stage/player_starts.cpp and the

@@ -9,6 +9,7 @@ pub(crate) mod dust;
 pub(crate) mod enchant;
 pub(crate) mod fire;
 pub(crate) mod flare;
+pub(crate) mod frost;
 pub(crate) mod guard;
 pub(crate) mod gun;
 pub(crate) mod hadou;

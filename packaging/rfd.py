@@ -595,6 +595,7 @@ excluded = {
     "stage/item_callbacks.cpp",
     "stage/attachment.cpp",
     "stage/weapon_effects.cpp",
+    "stage/arrow_start.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

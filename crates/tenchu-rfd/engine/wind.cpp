@@ -7,7 +7,12 @@
 #include "stage.h"
 #include "stage_resources.h"
 #include "weapon_effects.h"
+#include "attachment.h"
+#include "enemy.h"
 #include "fire_effect.h"
+#include "model_motion.h"
+#include "projection.h"
+#include "screen.h"
 #include "model.h"
 
 Wind *stageWind;
@@ -55,6 +60,26 @@ void updateWind(void *data) {
     }
     request(HostWindTick, (unsigned)&((Wind *)data)->velocity);
 }
+
+extern ApiMatrix boundsTransform;
+static void launchArrow(void *data, bool fire) {
+    auto *effect = (WeaponEffect *)data;
+    struct {
+        TaskCallback arrow, fire, redraw;
+        unsigned display;
+        ModelResource *resources;
+        ApiMatrix *bounds;
+        int shutdown;
+    } scene{updateArrow, updateFireArrow, redrawPairedAttachment, displayFlags,
+            modelResources, &boundsTransform, enemyShutdown};
+    if (request(HostLaunchArrow, (unsigned)data, (unsigned)&scene, fire)) {
+        initBaseMotion(&effect->model, 0);
+        request(HostLaunchArrow, (unsigned)data, (unsigned)&scene, fire, 1);
+    }
+    drawFlyingModel(effect);
+}
+void initFlyingEffect(void *data) { launchArrow(data, true); }
+void updateLooseEffect(void *data) { launchArrow(data, false); }
 
 static_assert(sizeof(WeaponPreset) == 48 && sizeof(WeaponEffect) == 636);
 static_assert(sizeof(WeaponMaster) == 20656 && __builtin_offsetof(WeaponMaster, effects) == 48);

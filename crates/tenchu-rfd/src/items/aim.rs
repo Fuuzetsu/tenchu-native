@@ -101,7 +101,7 @@ pub(super) fn sight(
     point.ok_or_else(|| "Missing RFD item aim point".into())
 }
 
-pub(super) fn power(ram: &Memory<'_>, owner: u32) -> Result<f32> {
+pub(crate) fn power(ram: &Memory<'_>, owner: u32) -> Result<f32> {
     Ok(if owner != 0 && ram.read::<u8>(owner + 914)? & 0x40 != 0 {
         1.5
     } else {

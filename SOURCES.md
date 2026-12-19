@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness arrow release (2026-12-19)
+
+Ported f01592ee `src/stage/arrow_start.cpp` and `arrow_velocity.inl`.
+Bow shots stay attached until a release flag is observed. Trap shots
+can launch without a model. Targeted and free shots consume different
+vertical random offsets. The fire arrow's initial yaw uses the original
+matrix multiplication even at zero yaw.
+
 ## Return from Darkness weapon effect pool (2026-12-19)
 
 Ported f01592ee `src/stage/weapon_effects.cpp`. The 36 model, collision and

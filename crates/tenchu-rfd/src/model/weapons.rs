@@ -1,5 +1,6 @@
 //! The weapon effect pool is shared by arrows and loose equipment.
 //! Updates can activate or retire later slots in the same pass.
+mod arrow;
 use super::{appearance, slots};
 use crate::{
     effects::fire,
@@ -167,6 +168,9 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     let [a, b, c, _] = args;
     match service {
+        op::LaunchArrow => {
+            return arrow::launch(ram, &mut host.rng, host.files.rig.tables.axes, args);
+        }
         op::WeaponProfiles => ram.write(a, bytemuck::cast_slice(&host.files.weapons))?,
         op::StartWeapons => return start(host, ram, args),
         op::StopWeapons if a != 0 => ram.write(a, bytes_of(&b))?,

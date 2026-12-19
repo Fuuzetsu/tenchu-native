@@ -361,6 +361,8 @@ pub(crate) fn step<S>(
             }
             player.hero_combo(service, resume)
         }
+        op::EnemyStrike57..=op::TesshuSlide => player.solo_attack(service, resume),
+        op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),
         op::Bs16Combo | op::Bs17Combo => player.boss_combo(resume, service == op::Bs17Combo),
         op::Bs16Hit | op::Bs17Hit => player.boss_hit(service == op::Bs17Hit),

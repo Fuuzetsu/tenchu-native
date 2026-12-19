@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness weapon selection, rising strikes, hook follow-up and slides (2026-12-19)
+
+Port stage/attack_selection.cpp, combo_select.h, player_strikes.cpp
+and tesshu_combo.cpp from tenchu-3-decomp f01592ee. The binding
+table supplies action handles. Rust checks equipment, direction
+and the no-op selector, installs the attack and uses the short
+combo runner. Read 17 more tracks using config/symbols.txt on the
+user XBE. Preserve the fixed three-slot hook scan and cancellation,
+separate slot and model blends, special attack contact timing,
+mid-frame action change, slide reductions and distinct uppercut
+fallthrough. Use the same hook item, aim and release path as other
+actions.
+
 ## Return from Darkness optional forward melee assistance (2026-12-19)
 
 Use the same preference for a clear approach near the center of

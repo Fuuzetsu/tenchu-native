@@ -7,7 +7,9 @@ use super::sequence::{
 use super::*;
 use crate::actors::chain;
 
-pub(crate) const TRACKS: [(u32, usize); 25] = [
+mod solo;
+
+pub(crate) const TRACKS: [(u32, usize); 42] = [
     (0x4cde00, 15), // rikimaruReverse
     (0x4cdeb8, 11), // rikimaruFirst
     (0x4cdf40, 11), // rikimaruSecond
@@ -33,6 +35,23 @@ pub(crate) const TRACKS: [(u32, usize); 25] = [
     (0x4d3630, 12), // tesshuReverse
     (0x4d36c0, 9),  // tesshuFirst
     (0x4d3730, 10), // tesshuSecond
+    (0x4ce9d8, 10), // enemyAttack57Events
+    (0x4ce888, 14), // rikimaruRise
+    (0x4ce930, 14), // rikimaruHookRise
+    (0x4d1fc0, 11), // ayameHookRise
+    (0x4d2048, 11), // ayameRise
+    (0x4ceb80, 14), // rikimaruSlide
+    (0x4cec28, 14), // weapon5Slide
+    (0x4ced60, 12), // weapon5Special
+    (0x4cecd0, 12), // rikimaruSpecial
+    (0x4d1dd0, 12), // ayameSpecial
+    (0x4d3a10, 9),  // tesshuSpecial
+    (0x4cedf0, 10), // rikimaruProne
+    (0x4d1d40, 12), // ayameProne
+    (0x4d3c18, 4),  // tesshuProne
+    (0x484e20, 7),  // alternateSingleHit
+    (0x484e78, 11), // alternateDoubleHit
+    (0x4d3c48, 17), // upperStraightEvents
 ];
 
 const PRESSED: u32 = 832;
@@ -55,6 +74,7 @@ struct Hooks {
     scripts: u32,
     layout: u32,
     event: u32,
+    grapple: u32,
 }
 
 impl Hooks {
@@ -189,21 +209,32 @@ impl Player<'_, '_> {
         Ok(script)
     }
 
+    fn alternate_moves(&self, h: &Hooks) -> Result<bool> {
+        Ok(self.scene.args[2] & 1 != 0
+            || (self.scene.stage == 4
+                && self.ram.read::<u16>(h.layout)? == 0
+                && self.ram.read::<i8>(h.event)? >= 2))
+    }
+
+    fn scaled_slide(&mut self, speed: f32, scale: f32) -> Result<()> {
+        self.slide_forward(if self.has(STATE, 0x200)? {
+            speed * scale
+        } else {
+            speed
+        })
+    }
+
     fn hero_slide(&mut self, first: i32, last: i32, decay: f32) -> Result<()> {
         if (first..=last).contains(&self.read::<i32>(FRAME)?) {
             let speed = self.read::<f32>(SLIDE)?;
-            self.slide_forward(if self.has(STATE, 0x200)? {
-                speed * 0.2
-            } else {
-                speed
-            })?;
+            self.scaled_slide(speed, 0.2)?;
             self.write(SLIDE, speed * decay)?;
         }
         Ok(())
     }
 
     pub(super) fn hero_combo(&mut self, service: u32, resume: u32) -> Result<u32> {
-        let [hooks, _, progress] = self.scene.args;
+        let hooks = self.scene.args[0];
         let h: Hooks = self.ram.read(hooks)?;
         if resume != 0 {
             if self.assist.is_some() {
@@ -226,10 +257,7 @@ impl Player<'_, '_> {
             (op::RikimaruCombo, 2) => Some(2),
             (op::RikimaruCombo, 3) => Some(3),
             (op::RikimaruCombo, phase @ (4 | 6)) => {
-                let alternate = progress & 1 != 0
-                    || (self.scene.stage == 4
-                        && self.ram.read::<u16>(h.layout)? == 0
-                        && self.ram.read::<i8>(h.event)? >= 2);
+                let alternate = self.alternate_moves(&h)?;
                 if phase == 4 {
                     self.hero_slide(10, 22, 0.93)?;
                     Some(if alternate { 6 } else { 7 })

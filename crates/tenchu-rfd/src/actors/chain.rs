@@ -80,12 +80,35 @@ pub(super) fn accept(ram: &mut Memory<'_>, actor: u32, service: u32, idle: u32) 
     Ok(true)
 }
 
+// The selector only runs once per action. BS01 has no default
+// callback for attack 58 and leaves the selector installed in that case.
+fn select(ram: &mut Memory<'_>, actor: u32, choices: u32, japanese: bool) -> Result<bool> {
+    let [normal, alternate, fifth, stick] = ram.read::<[u32; 4]>(choices)?;
+    let chosen = match super::stealth::attempt::equipment(ram, actor)? {
+        17 | 21 => alternate,
+        5 if fifth != 0 => fifth,
+        _ if stick != 0
+            && ram.read::<u32>(actor + 824)? & u32::from(Pad::RIGHT_TRIGGER) != 0
+            && directional(ram, actor, japanese)? =>
+        {
+            stick
+        }
+        _ => normal,
+    };
+    if chosen == 0 {
+        return Ok(false);
+    }
+    ram.write(actor + 780, bytes_of(&chosen))?;
+    Ok(true)
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     service: u32,
-    [actor, b, _, _]: [u32; 4],
+    [actor, b, c, _]: [u32; 4],
 ) -> Result<u32> {
     let accepted = match service {
+        op::SelectStrike => select(ram, actor, b, c != 0)?,
         op::AttackStick => beyond(ram, actor, f32::from_bits(b))?,
         op::DirectionalAttack => directional(ram, actor, b != 0)?,
         op::ReverseAttack => beyond(ram, actor, REVERSE)?,

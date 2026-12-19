@@ -44,7 +44,7 @@ impl Player<'_, '_> {
         self.ram.read(self.scene.args[2])
     }
 
-    fn unanchor(&mut self) -> Result<()> {
+    pub(super) fn unanchor(&mut self) -> Result<()> {
         if self.has(FLAGS, ANCHORED)? {
             actions::release(self.ram, self.actor, false)?;
         }

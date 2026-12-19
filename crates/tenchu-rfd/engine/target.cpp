@@ -1,6 +1,7 @@
 #include "host.h"
 #include "combo.h"
 #include "attack_selection.h"
+#include "weapon_wave.h"
 #include "settings.h"
 #include "actor_fall.h"
 #include "attack_target.h"
@@ -105,3 +106,62 @@ int useDirectionalAttack(Actor *actor) {
     return request(HostDirectionalAttack, (unsigned)actor, releaseLanguage == Japanese);
 }
 int useReverseAttack(Actor *actor) { return request(HostReverseAttack, (unsigned)actor); }
+
+static void chooseStrike(Actor *actor, ActorAction normal, ActorAction alternate,
+                         ActorAction fifth = nullptr, ActorAction directional = nullptr) {
+    const ActorAction actions[]{normal, alternate, fifth, directional};
+    if (request(HostSelectStrike, (unsigned)actor, (unsigned)actions, releaseLanguage == Japanese))
+        actor->updateAction(actor);
+}
+void selectBs02Special(Actor *a) { chooseStrike(a, bs02Special, alternateCombo); }
+void selectBs02Combo(Actor *a) { chooseStrike(a, bs02Combo, alternateCombo); }
+void selectBs02Attack58(Actor *a) { chooseStrike(a, bs02Attack58, alternateDoubleStrike); }
+void selectBs05Attack58(Actor *a) { chooseStrike(a, weaponWaveAction, alternateDoubleStrike); }
+void selectBs05Special(Actor *a) { chooseStrike(a, bs05Strike, alternateCombo); }
+void selectBs05Attack59(Actor *a) { chooseStrike(a, bs05Strike, alternateSingleStrike); }
+void selectBs06Attack58(Actor *a) { chooseStrike(a, bs06Attack58, alternateDoubleStrike); }
+void selectBs06Special(Actor *a) { chooseStrike(a, bs06Special, alternateCombo); }
+void selectBs06AirAttack(Actor *a) { chooseStrike(a, bs06AirAttack, airAttack); }
+void selectBs18Attack58(Actor *a) { chooseStrike(a, bs18Attack58, alternateDoubleStrike); }
+void selectBs18Grab(Actor *a) { chooseStrike(a, bs18Grab, standardEnemyGrab); }
+void selectBs18Combo(Actor *a) { chooseStrike(a, bs18Combo, alternateCombo); }
+void selectBs18Attack59(Actor *a) { chooseStrike(a, bs18Attack59, alternateSingleStrike); }
+void selectBs08Attack59(Actor *a) { chooseStrike(a, bs08Attack59, alternateSingleStrike); }
+void selectBs08Special(Actor *a) { chooseStrike(a, bs08Special, alternateCombo); }
+void selectBs10Attack59(Actor *a) { chooseStrike(a, bs10Attack59, alternateSingleStrike); }
+void selectBs19Attack59(Actor *a) { chooseStrike(a, bs19Attack59, alternateSingleStrike); }
+void selectBs19Attack58(Actor *a) { chooseStrike(a, bs19Attack58, alternateDoubleStrike); }
+void selectBs19Combo(Actor *a) { chooseStrike(a, bs19Combo, alternateCombo); }
+void selectBs21Grab(Actor *a) { chooseStrike(a, bs21Grab, standardEnemyGrab); }
+void selectBs21Combo(Actor *a) { chooseStrike(a, bs21Combo, alternateCombo); }
+void selectBs21Attack59(Actor *a) { chooseStrike(a, bs21Attack59, alternateSingleStrike); }
+void selectBs21Attack58(Actor *a) { chooseStrike(a, bs21Attack58, alternateDoubleStrike); }
+void selectBs22Grab(Actor *a) { chooseStrike(a, bs22Grab, standardEnemyGrab); }
+void selectBs22Combo(Actor *a) { chooseStrike(a, bs22Combo, alternateCombo); }
+void selectBs22Attack59(Actor *a) { chooseStrike(a, bs22Attack59, alternateSingleStrike); }
+void selectBs22Attack58(Actor *a) { chooseStrike(a, bs22Attack58, alternateDoubleStrike); }
+void selectEm04Special(Actor *a) { chooseStrike(a, em04Special, alternateCombo); }
+void selectEm04Type98Combo(Actor *a) { chooseStrike(a, em04Type98Combo, alternateCombo); }
+void selectEm04Type99Combo(Actor *a) { chooseStrike(a, em04Type99Combo, alternateCombo); }
+void selectEm28Combo(Actor *a) { chooseStrike(a, em28Combo, alternateCombo); }
+void selectEm23Combo(Actor *a) { chooseStrike(a, em23Combo, alternateCombo); }
+void selectEm23Attack58(Actor *a) { chooseStrike(a, em23Attack58, alternateDoubleStrike); }
+void selectEm23Special(Actor *a) { chooseStrike(a, em23Special, alternateCombo); }
+void selectEm23Attack59(Actor *a) { chooseStrike(a, em23Attack59, alternateSingleStrike); }
+void selectPlayerAttack58(Actor *a) { chooseStrike(a, playerAttack58, alternateDoubleStrike); }
+void selectEnemyAttack58(Actor *a) { chooseStrike(a, enemyAttack58, alternateDoubleStrike); }
+void selectEnemyAttack59(Actor *a) { chooseStrike(a, slidingStrike, alternateSingleStrike); }
+void selectRikimaruSpecial(Actor *a) { chooseStrike(a, playerSpecial, selectRikimaruCombo); }
+void selectProneStrike(Actor *a) { chooseStrike(a, proneStrike, alternateCombo); }
+void selectAyameCombo(Actor *a) { chooseStrike(a, ayameCombo, alternateCombo); }
+void selectAyameSpecial(Actor *a) { chooseStrike(a, playerSpecial, selectAyameCombo); }
+void selectTesshuCombo(Actor *a) { chooseStrike(a, tesshuCombo, alternateCombo); }
+void selectTesshuSpecial(Actor *a) { chooseStrike(a, playerSpecial, selectTesshuCombo); }
+void tesshuAttack58(Actor *a) { chooseStrike(a, upperStraightCombo, alternateDoubleStrike); }
+void tesshuAttack59(Actor *a) { chooseStrike(a, tesshuSlidingStrike, alternateSingleStrike); }
+void selectBs01Combo(Actor *a) { chooseStrike(a, bs01Combo, alternateCombo, nullptr, bs01DirectionalAttack); }
+void selectBs05Combo(Actor *a) { chooseStrike(a, bs05Combo, alternateCombo, nullptr, weaponWaveAction); }
+void selectBs08Combo(Actor *a) { chooseStrike(a, bs08Combo, alternateCombo, nullptr, bs08DirectionalAttack); }
+void selectBs01Attack58(Actor *a) { chooseStrike(a, nullptr, alternateDoubleStrike); }
+void selectRikimaruCombo(Actor *a) { chooseStrike(a, rikimaruCombo, alternateCombo, rikimaruComboWithWeapon5); }
+void selectPlayerAttack59(Actor *a) { chooseStrike(a, slidingStrike, alternateSingleStrike, slidingStrikeWithWeapon5); }

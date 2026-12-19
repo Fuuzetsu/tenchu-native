@@ -127,6 +127,12 @@ ActorFrameEvent ayameSecond[11], ayameEarlyFinish[13], ayameThird[11];
 ActorFrameEvent ayameLateFinish[14], ayameFourth[13], ayameOpening[8];
 ActorFrameEvent ayameReverse[12], tesshuReverse[12], tesshuFirst[9];
 ActorFrameEvent tesshuSecond[10];
+ActorFrameEvent enemyAttack57Events[10], rikimaruRise[14], rikimaruHookRise[14];
+ActorFrameEvent ayameHookRise[11], ayameRise[11], rikimaruSlide[14];
+ActorFrameEvent weapon5Slide[14], weapon5Special[12], rikimaruSpecial[12];
+ActorFrameEvent ayameSpecial[12], tesshuSpecial[9], rikimaruProne[10];
+ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
+ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent *heroTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
@@ -134,7 +140,12 @@ static ActorFrameEvent *heroTracks[]{
     alternateFirst, alternateSecond, ayameFirst, ayameSecond,
     ayameEarlyFinish, ayameThird, ayameLateFinish, ayameFourth,
     ayameOpening, ayameReverse, tesshuReverse, tesshuFirst,
-    tesshuSecond
+    tesshuSecond,
+    enemyAttack57Events, rikimaruRise, rikimaruHookRise, ayameHookRise,
+    ayameRise, rikimaruSlide, weapon5Slide, weapon5Special,
+    rikimaruSpecial, ayameSpecial, tesshuSpecial, rikimaruProne,
+    ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
+    upperStraightEvents
 };
 AttackWindow chainWindows[23];
 static AttackWindow bossWindows[6];
@@ -220,6 +231,12 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorVoice(actor, 24);
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
+            break;
+        case 118: actor->interactionItem = spawnItem(actor, 2, 6); break;
+        case 119:
+            playActorSound(25, actor);
+            playActorSound(53, actor);
+            releaseHeldItem(actor->interactionItem);
             break;
         case 110: createQuakePulse(actor); break;
         case 111:
@@ -908,6 +925,20 @@ void bs16Combo(Actor *actor) { run(actor, HostBs16Combo, (unsigned)&bossWindows[
 void bs17Combo(Actor *actor) { run(actor, HostBs17Combo, (unsigned)&bossWindows[4], (unsigned)bs17Second, (unsigned)pairTurns); }
 
 static void heroAction(Actor *, Service);
+void grappleFollowup(Actor *actor) {
+    run(actor, HostFollowGrapple, 0, (unsigned)turnAimNegative, (unsigned)turnAimPositive);
+}
+void enemyAttack57(Actor *actor) { heroAction(actor, HostEnemyStrike57); }
+void enemyAttack58(Actor *actor) { heroAction(actor, HostEnemyRise); }
+void slidingStrike(Actor *actor) { heroAction(actor, HostSlidingStrike); }
+void slidingStrikeWithWeapon5(Actor *actor) { heroAction(actor, HostWeaponSlide); }
+void proneStrike(Actor *actor) { heroAction(actor, HostProneStrike); }
+void playerAttack58(Actor *actor) { heroAction(actor, HostPlayerRise); }
+void playerSpecial(Actor *actor) { heroAction(actor, HostPlayerSpecial); }
+void alternateDoubleStrike(Actor *actor) { heroAction(actor, HostAlternateDouble); }
+void alternateSingleStrike(Actor *actor) { heroAction(actor, HostAlternateSingle); }
+void upperStraightCombo(Actor *actor) { heroAction(actor, HostUpperStraight); }
+void tesshuSlidingStrike(Actor *actor) { heroAction(actor, HostTesshuSlide); }
 void rikimaruCombo(Actor *actor) { heroAction(actor, HostRikimaruCombo); }
 void alternateCombo(Actor *actor) { heroAction(actor, HostAlternateCombo); }
 void rikimaruComboWithWeapon5(Actor *actor) { heroAction(actor, HostWeapon5Combo); }
@@ -934,12 +965,13 @@ static void heroAction(Actor *actor, Service service) {
         ActorFrameEvent **scripts;
         unsigned short *layout;
         signed char *event;
+        ActorAction grapple;
     } hooks{
         {turnAttackNegative, turnAttackPositive}, pollChainAction, readQueuedChain,
         {readRikimaruSecond, readRikimaruThird, readRikimaruFinish}, readAlternateSecond,
         {readWeapon5Second, readWeapon5Third},
         {readAyameSecond, readAyameThird, readAyameFourth, readAyameFinish},
-        {readTesshuSecond, readTesshuFinish}, chainWindows, heroTracks, &stageLayout, &stageEventIndex
+        {readTesshuSecond, readTesshuFinish}, chainWindows, heroTracks, &stageLayout, &stageEventIndex, grappleFollowup
     };
     run(actor, service, (unsigned)&hooks, releaseLanguage == Japanese, progress.flags[1]);
 }

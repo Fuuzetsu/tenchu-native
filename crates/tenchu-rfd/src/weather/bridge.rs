@@ -20,6 +20,7 @@ pub(crate) struct Scene {
     mission: u32,
     player: u32,
     index: u32,
+    activity: crate::terrain::Activity,
 }
 
 impl Scene {
@@ -32,7 +33,15 @@ impl Weather {
     pub fn layer(&self, id: u32) -> crate::EffectLayer {
         use crate::EffectLayer;
         match self.tasks.get(&id) {
-            Some(Layer::Steam(_)) | None => EffectLayer::None,
+            Some(
+                Layer::Crystals(_)
+                | Layer::Temple(_)
+                | Layer::Steam(_)
+                | Layer::Motes(_)
+                | Layer::Petals(_)
+                | Layer::Maples(_),
+            )
+            | None => EffectLayer::None,
             Some(Layer::Tracks(_)) => EffectLayer::Tracks,
             _ => EffectLayer::Precipitation,
         }
@@ -43,11 +52,17 @@ impl Weather {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
+        rng: &mut Random,
         [kind, addr, data, extra]: [u32; 4],
     ) -> Result<u32> {
         let [callback, alternate] = ram.read::<[u32; 2]>(addr)?;
         let mut add = |ram: &mut Memory<'_>, layer: Layer| {
             let (label, size) = match &layer {
+                Layer::Motes(_) => (*b"Dust", 36),
+                Layer::Crystals(_) => (*b"CWin", 2144),
+                Layer::Temple(_) => (*b"WWin", 6752),
+                Layer::Petals(_) => (*b"Cher", 1028),
+                Layer::Maples(_) => (*b"Mapl", 804),
                 Layer::Mist(..) => (*b"Mist", 2112),
                 Layer::Haze(..) => (*b"Haze", 1424),
                 Layer::Snow(..) => (*b"Snow", 7180),
@@ -111,6 +126,23 @@ impl Weather {
                 ram.write(data + 12, bytes_of(&1f32))?;
                 Ok(id)
             }
+            5 => {
+                let eye = Vec3::from_array(ram.read(data)?);
+                let target = Vec3::from_array(ram.read(data + 64)?);
+                let center = eye + normalize(target - eye) * 300.;
+                add(
+                    ram,
+                    Layer::Petals(Box::new(season::Leaves::cherry(center, rng))),
+                )
+            }
+            6 => add(ram, Layer::Maples(Box::default())),
+            7 => {
+                let id = add(ram, Layer::Motes(Box::default()))?;
+                pool.allocate(ram, id + 32, 2 * 272)?;
+                Ok(id)
+            }
+            8 => add(ram, Layer::Crystals(Box::default())),
+            9 => add(ram, Layer::Temple(Box::default())),
             _ => Err("Unknown RFD weather task".into()),
         }
     }
@@ -122,7 +154,7 @@ impl Weather {
         [id, addr, flags, _]: [u32; 4],
     ) -> Result<u32> {
         let advance = flags & 1 != 0;
-        if advance && flags & 2 != 0 {
+        if advance && flags & 2 != 0 && !matches!(self.tasks.get(&id), Some(Layer::Motes(_))) {
             self.tasks.remove(&id);
             return Ok(1);
         }
@@ -133,6 +165,10 @@ impl Weather {
             terrain,
             collision,
             tables,
+            ambient,
+            ripples,
+            regions,
+            pool,
             rng,
         } = world;
         let Scene {
@@ -143,6 +179,7 @@ impl Weather {
             mission,
             player,
             index,
+            activity,
             ..
         } = ram.read(addr)?;
         let mut view = frame.view(ram, 0)?;
@@ -150,7 +187,54 @@ impl Weather {
         let camera = frame.camera(ram, 0)?;
         let ahead = |distance| camera.eye + normalize(camera.target - camera.eye) * distance;
         let mut finished = false;
+        let visible = |p| activity.visible(p, terrain, regions);
         match layer {
+            Layer::Crystals(groups) => {
+                for (group, site) in groups.iter_mut().zip(&ambient.crystals) {
+                    group.crystals(site, &mut view, advance, rng, visible);
+                }
+            }
+            Layer::Temple(groups) => {
+                for (group, site) in groups.iter_mut().zip(&ambient.temple) {
+                    group.temple(site, &mut view, advance, rng, visible);
+                }
+            }
+            Layer::Motes(groups) => {
+                // The stage checks for shutdown in draw, after the final update.
+                let sites = ambient.dust.map(Vec3::from_array);
+                let visible = sites.map(visible);
+                if advance {
+                    for (i, group) in groups.iter_mut().enumerate() {
+                        if visible[i] {
+                            group.tick(sites[i], rng);
+                        }
+                    }
+                }
+                if flags & 2 != 0 {
+                    pool.free(ram, id + 32)?;
+                    self.tasks.remove(&id);
+                    return Ok(1);
+                }
+                // Before the first puff the source reads unwritten depth and W.
+                let mut test = [0.; 4];
+                for (i, group) in groups.iter().enumerate() {
+                    if visible[i] {
+                        group.draw(&mut view, &mut test);
+                    }
+                }
+            }
+            Layer::Petals(leaves) => {
+                if advance {
+                    leaves.petals(ahead(300.), wind, rng, ripples);
+                }
+                leaves.draw(&mut view, None);
+            }
+            Layer::Maples(leaves) => {
+                if advance {
+                    leaves.maples(ahead(200.), wind, rng);
+                }
+                leaves.draw(&mut view, Some(&ambient.maple_regions));
+            }
             Layer::Mist(center, vapor) => {
                 if advance {
                     *center = ahead(200.);

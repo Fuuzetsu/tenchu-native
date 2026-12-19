@@ -115,7 +115,7 @@ impl Pool {
         self.zero(ram, span)
     }
 
-    fn free(&mut self, ram: &mut Memory<'_>, handle: u32) -> Result<()> {
+    pub(crate) fn free(&mut self, ram: &mut Memory<'_>, handle: u32) -> Result<()> {
         if self.release(ram.read(handle)?) {
             ram.write(handle, &[0; 4])?;
         }

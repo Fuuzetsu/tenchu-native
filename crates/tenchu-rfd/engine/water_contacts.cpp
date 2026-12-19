@@ -8,7 +8,7 @@ extern int effectViewIndex;
 static_assert(sizeof(RippleSource) == 44 && sizeof(StageRipple) == 124);
 static_assert(__builtin_offsetof(StageRipple, life) == 118);
 
-static const TaskCallback rings[] = {
+extern const TaskCallback stageRings[] = {
     updateStageRipple, drawStageRipple, updateWideRipple, drawWideRipple
 };
 
@@ -16,13 +16,13 @@ RippleSource *createRippleSource(ModelLighting *model) {
     return (RippleSource *)request(HostRippleEmitter, (unsigned)model, (unsigned)updateRippleSource);
 }
 void updateRippleSource(void *data) {
-    request(HostStepRippleEmitter, (unsigned)data, currentStage, (unsigned)rings, stageSignals & EndStage);
+    request(HostStepRippleEmitter, (unsigned)data, currentStage, (unsigned)stageRings, stageSignals & EndStage);
 }
 StageRipple *createStageRipple(const Vec4 *p) {
-    return (StageRipple *)request(HostStageRipple, (unsigned)p, currentStage, (unsigned)rings);
+    return (StageRipple *)request(HostStageRipple, (unsigned)p, currentStage, (unsigned)stageRings);
 }
 StageRipple *createWideRipple(const Vec4 *p) {
-    return (StageRipple *)request(HostStageRipple, (unsigned)p, currentStage, (unsigned)rings, 1);
+    return (StageRipple *)request(HostStageRipple, (unsigned)p, currentStage, (unsigned)stageRings, 1);
 }
 
 static void ripple(void *data, bool wide, bool update) {

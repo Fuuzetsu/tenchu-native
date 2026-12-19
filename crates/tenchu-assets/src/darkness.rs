@@ -1,5 +1,6 @@
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
+pub mod ambient;
 pub mod animals;
 pub mod archive;
 pub mod areas;

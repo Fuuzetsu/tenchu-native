@@ -2,7 +2,9 @@
 mod bridge;
 pub(crate) use bridge::Scene;
 mod cloud;
+mod drafts;
 mod kick;
+mod season;
 mod snow;
 mod tracks;
 
@@ -19,7 +21,11 @@ use tenchu_assets::{Result, darkness::snow::Snow};
 pub(crate) struct World<'a> {
     pub terrain: &'a Terrain,
     pub collision: &'a mut Stage,
+    pub ambient: &'a tenchu_assets::darkness::ambient::Ambient,
     pub tables: &'a Snow,
+    pub regions: &'a tenchu_assets::darkness::areas::Regions,
+    pub pool: &'a mut crate::pool::Pool,
+    pub ripples: &'a mut Vec<[f32; 4]>,
     pub rng: &'a mut Random,
 }
 
@@ -37,6 +43,11 @@ enum Layer {
     Steam(Box<[cloud::Vapor; 200]>),
     Spray(kick::Spray),
     Dust(kick::Dust),
+    Petals(Box<season::Leaves>),
+    Maples(Box<season::Leaves>),
+    Crystals(Box<[drafts::Wind; 3]>),
+    Temple(Box<[drafts::Wind; 10]>),
+    Motes(Box<[crate::effects::motes::Dust; 2]>),
 }
 
 pub(crate) fn scatter(center: Vec3, width: f32, rng: &mut Random) -> Vec3 {

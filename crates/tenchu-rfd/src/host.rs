@@ -475,6 +475,7 @@ impl<S: ReadAt> Host<S> {
                     _ => EffectLayer::Precipitation,
                 };
                 let start = scene.frame.cursors(ram)?;
+                let mut ripples = Vec::new();
                 let status = match op {
                     op::Lightning => self.lightning.run(
                         ram,
@@ -489,6 +490,10 @@ impl<S: ReadAt> Host<S> {
                             terrain: &self.terrain,
                             collision: &mut self.collision,
                             tables: &self.files.snow,
+                            ambient: &self.files.ambient,
+                            ripples: &mut ripples,
+                            regions: &self.files.regions,
+                            pool: &mut self.pool,
                             rng: &mut self.rng,
                         },
                         args,
@@ -503,6 +508,9 @@ impl<S: ReadAt> Host<S> {
                     )?,
                     _ => unreachable!(),
                 };
+                for point in ripples {
+                    crate::effects::ripple::start(self, ram, point, scene.stage as u32, d, false)?;
+                }
                 scene
                     .frame
                     .tag(ram, &mut self.graphics.effects, start, layer)?;
@@ -542,9 +550,13 @@ impl<S: ReadAt> Host<S> {
                 ));
             }
             op::StartWeather => {
-                return self
-                    .weather
-                    .start(ram, &mut self.pool, &mut self.tasks, args);
+                return self.weather.start(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    args,
+                );
             }
 
             op::WeatherRegion => {

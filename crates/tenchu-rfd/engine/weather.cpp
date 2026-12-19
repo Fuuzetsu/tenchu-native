@@ -1,5 +1,11 @@
 #include "host.h"
 #include "effects.h"
+#include "activity.h"
+#include "crystal.h"
+#include "foliage.h"
+#include "stage3_dust.h"
+#include "view.h"
+
 #include "game_state.h"
 #include "snowfall.h"
 #include "screen.h"
@@ -12,12 +18,15 @@
 #include "stage_resources.h"
 #include "stage_snow.h"
 
+extern const TaskCallback stageRings[];
+
 namespace {
 void step(Service op, void *task, bool advance) {
     struct {
         EffectFrame frame;
         int stage, layout, mode, event;
         unsigned rendering, mission, player, index;
+        AreaActivity activity;
     } state;
     state.stage = currentStage;
     state.layout = stageLayout;
@@ -28,18 +37,30 @@ void step(Service op, void *task, bool advance) {
     state.player = (unsigned)playerActors[0];
     state.index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
     unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
-    if (request(op, (unsigned)task, (unsigned)&state, flags))
+    if (request(op, (unsigned)task, (unsigned)&state, flags, (unsigned)stageRings))
         destroyTask((Task *)task);
 }
 template<Service Op> void tick(void *task) { step(Op, task, true); }
 template<Service Op> void draw(void *task) { step(Op, task, false); }
 
-enum Kind { Mist, Haze, Snow, Spray, Powder };
+enum Kind { Mist, Haze, Snow, Spray, Powder, Petals, Maples, Motes, CaveWind, Temple };
 unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
     unsigned callbacks[] = {(unsigned)tick<HostDrawWeather>, (unsigned)draw<HostDrawWeather>};
     return request(HostStartWeather, kind, (unsigned)callbacks, data, extra);
 }
 }
+
+static_assert(sizeof(CherryPetals) == 1028 && sizeof(MapleLeaves) == 804);
+CherryPetals *startCherryPetals() {
+    return (CherryPetals *)start(Petals, (unsigned)primaryCamera);
+}
+MapleLeaves *startMapleLeaves() { return (MapleLeaves *)start(Maples); }
+
+static_assert(sizeof(Stage3Dust) == 36 && sizeof(Stage3DustGroup) == 272);
+void createStage3Dust() { start(Motes); }
+static_assert(sizeof(CrystalWind) == 2144 && sizeof(Stage6Wind) == 6752);
+CrystalWind *startCrystalWind() { return (CrystalWind *)start(CaveWind); }
+Stage6Wind *startStage6Wind() { return (Stage6Wind *)start(Temple); }
 
 StageMist *createStageMist() { return (StageMist *)start(Mist); }
 StageHaze *startStageHaze() { return (StageHaze *)start(Haze); }

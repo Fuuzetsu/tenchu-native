@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness ambient petals, dust and wind (2026-12-19)
+
+Port cherry petals, pond rings, maple leaves, dust and the two wind
+effects from `src/stage/{cherry,maple,foliage_draw,stage3_dust,stage6_wind,crystal_wind}.cpp`
+and `wind_particles.inl` in tenchu-3-decomp f01592ee. Read maple volumes
+and emitter tables from the user's executable via the addresses in
+`config/symbols.txt`. Retain the different visibility, random sampling
+and lifetime rules at each site. Initialize the shared dust test vector's
+unwritten depth and W to zero before the first puff. Compare with both
+the original and an explicitly initialized reference build.
+
 ## Return from Darkness tree variation, vegetation volume and breeze (2026-12-19)
 
 Identify static plant strips by the opaque stage pass and disc

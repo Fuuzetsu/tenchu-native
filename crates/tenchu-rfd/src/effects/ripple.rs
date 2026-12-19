@@ -28,7 +28,7 @@ struct Ring {
     tail: i16,
 }
 
-fn start<S>(
+pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     center: Vector,

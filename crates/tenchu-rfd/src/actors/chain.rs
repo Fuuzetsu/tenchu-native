@@ -12,7 +12,7 @@ use tenchu_assets::Result;
 const COMMAND: u8 = 2;
 const MOVEMENT: u8 = 3;
 const BOTH: u8 = 4;
-const REVERSE: f32 = 2.3561945;
+pub(super) const REVERSE: f32 = 2.3561945;
 
 pub(super) fn beyond(ram: &Memory<'_>, actor: u32, angle: f32) -> Result<bool> {
     if ram.read::<i16>(actor + 844)? <= 1 {

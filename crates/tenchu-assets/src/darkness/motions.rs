@@ -7,6 +7,25 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
+/// First frame, last frame and blend for each player combo window.
+/// The alternate weapon group includes a frame-255 sentinel.
+pub fn hero_windows(exe: &[u8]) -> Result<[u8; 23 * 6]> {
+    let mut windows = [0; 23 * 6];
+    let mut offset = 0;
+    for (address, count) in [
+        (0x4cd410, 6),
+        (0x4cd434, 4),
+        (0x4cd44c, 3),
+        (0x4d1560, 7),
+        (0x4d3618, 3),
+    ] {
+        let end = offset + 6 * count;
+        windows[offset..end].copy_from_slice(slice(exe, data_offset(address)?, 6 * count)?);
+        offset = end;
+    }
+    Ok(windows)
+}
+
 /// Disc-relative offsets keep shared scripts and entrances partway through
 /// a grab intact when binding the BS00, BS16 and BS17 event lists.
 pub struct BossEvents {

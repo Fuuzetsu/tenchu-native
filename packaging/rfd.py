@@ -617,6 +617,7 @@ excluded = {
     "stage/gunshot.cpp",
     "stage/bs00_magic.cpp",
     "stage/bs16_magic.cpp",
+    "stage/player_chains.cpp",
     "stage/bs00_events.cpp",
     "stage/bs16_actions.cpp",
     "stage/bs16_chains.cpp",

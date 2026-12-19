@@ -30,6 +30,8 @@
 #include "player_camera.h"
 #include "player_motion.h"
 #include "player_frame.h"
+#include "stage_resources.h"
+#include "save.h"
 #include "actor_events.h"
 #include "item_actions.h"
 #include "sinm.h"
@@ -116,9 +118,29 @@ static ActorFrameEvent *scripts[] = {
     rikimaruGrab, rikimaruCarry, thrownLandingEvents,
     prayer, dash, bind, fall, ayameDash
 };
+ActorFrameEvent rikimaruReverse[15], rikimaruFirst[11], rikimaruSecond[11];
+ActorFrameEvent rikimaruThird[12], rikimaruAltFinish[16], rikimaruFinish[16];
+ActorFrameEvent rikimaruAltLunge[14], rikimaruLunge[14], rikimaruOpening[17];
+ActorFrameEvent weapon5First[11], weapon5Second[11], weapon5Third[11];
+ActorFrameEvent alternateFirst[7], alternateSecond[7], ayameFirst[11];
+ActorFrameEvent ayameSecond[11], ayameEarlyFinish[13], ayameThird[11];
+ActorFrameEvent ayameLateFinish[14], ayameFourth[13], ayameOpening[8];
+ActorFrameEvent ayameReverse[12], tesshuReverse[12], tesshuFirst[9];
+ActorFrameEvent tesshuSecond[10];
+static ActorFrameEvent *heroTracks[]{
+    rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
+    rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
+    rikimaruOpening, weapon5First, weapon5Second, weapon5Third,
+    alternateFirst, alternateSecond, ayameFirst, ayameSecond,
+    ayameEarlyFinish, ayameThird, ayameLateFinish, ayameFourth,
+    ayameOpening, ayameReverse, tesshuReverse, tesshuFirst,
+    tesshuSecond
+};
+AttackWindow chainWindows[23];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
 void initializeStrideEvents() {
+    request(HostHeroTracks, (unsigned)heroTracks, (unsigned)chainWindows);
     alignas(4) static unsigned char records[0x7d0];
     unsigned tracks[]{(unsigned)records, (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)damageShotSubject};
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)tracks);
@@ -884,3 +906,40 @@ static void bs17Second(Actor *actor) { run(actor, HostBs17Hit, (unsigned)&bossWi
 static const ActorAction pairTurns[]{turnAttackNegative, turnAttackPositive};
 void bs16Combo(Actor *actor) { run(actor, HostBs16Combo, (unsigned)&bossWindows[2], (unsigned)bs16Second, (unsigned)pairTurns); }
 void bs17Combo(Actor *actor) { run(actor, HostBs17Combo, (unsigned)&bossWindows[4], (unsigned)bs17Second, (unsigned)pairTurns); }
+
+static void heroAction(Actor *, Service);
+void rikimaruCombo(Actor *actor) { heroAction(actor, HostRikimaruCombo); }
+void alternateCombo(Actor *actor) { heroAction(actor, HostAlternateCombo); }
+void rikimaruComboWithWeapon5(Actor *actor) { heroAction(actor, HostWeapon5Combo); }
+void ayameCombo(Actor *actor) { heroAction(actor, HostAyameCombo); }
+void tesshuCombo(Actor *actor) { heroAction(actor, HostTesshuCombo); }
+void readRikimaruSecond(Actor *actor) { heroAction(actor, HostRikimaruSecond); }
+void readRikimaruThird(Actor *actor) { heroAction(actor, HostRikimaruThird); }
+void readRikimaruFinish(Actor *actor) { heroAction(actor, HostRikimaruFinish); }
+void readAlternateSecond(Actor *actor) { heroAction(actor, HostAlternateSecond); }
+void readWeapon5Second(Actor *actor) { heroAction(actor, HostWeapon5Second); }
+void readWeapon5Third(Actor *actor) { heroAction(actor, HostWeapon5Third); }
+void readAyameSecond(Actor *actor) { heroAction(actor, HostAyameSecond); }
+void readAyameThird(Actor *actor) { heroAction(actor, HostAyameThird); }
+void readAyameFourth(Actor *actor) { heroAction(actor, HostAyameFourth); }
+void readAyameFinish(Actor *actor) { heroAction(actor, HostAyameFinish); }
+void readTesshuSecond(Actor *actor) { heroAction(actor, HostTesshuSecond); }
+void readTesshuFinish(Actor *actor) { heroAction(actor, HostTesshuFinish); }
+
+static void heroAction(Actor *actor, Service service) {
+    static const struct {
+        ActorAction turns[2], poll, queued;
+        ActorAction rikimaru[3], alternate, weapon[2], ayame[4], tesshu[2];
+        AttackWindow *windows;
+        ActorFrameEvent **scripts;
+        unsigned short *layout;
+        signed char *event;
+    } hooks{
+        {turnAttackNegative, turnAttackPositive}, pollChainAction, readQueuedChain,
+        {readRikimaruSecond, readRikimaruThird, readRikimaruFinish}, readAlternateSecond,
+        {readWeapon5Second, readWeapon5Third},
+        {readAyameSecond, readAyameThird, readAyameFourth, readAyameFinish},
+        {readTesshuSecond, readTesshuFinish}, chainWindows, heroTracks, &stageLayout, &stageEventIndex
+    };
+    run(actor, service, (unsigned)&hooks, releaseLanguage == Japanese, progress.flags[1]);
+}

@@ -13,6 +13,7 @@ mod duel;
 mod evade;
 mod fire;
 mod hadou;
+pub(crate) mod heroes;
 mod magic;
 mod seals;
 mod sequence;
@@ -347,6 +348,8 @@ pub(crate) fn step<S>(
         op::SealWarp | op::MagicWarpAction => {
             player.fixed_warp(resume, &files.warps, service == op::MagicWarpAction)
         }
+        op::RikimaruCombo..=op::TesshuCombo => player.hero_combo(service, resume),
+        op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),
         op::Bs16Combo | op::Bs17Combo => player.boss_combo(resume, service == op::Bs17Combo),
         op::Bs16Hit | op::Bs17Hit => player.boss_hit(service == op::Bs17Hit),
         op::Bs16Quake => player.quake(resume),

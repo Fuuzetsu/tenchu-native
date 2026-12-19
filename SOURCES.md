@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness hero attack chains (2026-12-19)
+
+Port stage/player_chains.cpp and the route predicate in
+stage/pause_objective.cpp from tenchu-3-decomp f01592ee.
+Read all 25 frame tracks and the five active window sets from
+the user disc at the addresses in config/symbols.txt. Preserve
+skill and release checks, queued command priority, alternating
+input callbacks, actor-specific reset widths, slide damping
+and the separate Tesshu handoff to action 57. The old actor cue
+table still shares its references to these tracks.
+
 ## Return from Darkness BS16 and BS17 melee actions and magic (2026-12-19)
 
 Port stage/bs16_actions.cpp, bs16_chains.cpp and bs00_events.cpp

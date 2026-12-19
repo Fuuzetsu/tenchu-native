@@ -427,6 +427,8 @@ excluded = {
     "stage/duel_chains.cpp",
     "stage/duel_decisions.cpp",
     "stage/combo_behavior.cpp",
+    "stage/clash.cpp",
+    "stage/clash_action.cpp",
     "stage/fall_zones.cpp",
     "stage/actor_fall.cpp",
     "stage/health_queue.cpp",

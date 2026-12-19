@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness blade clashes (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/clash.cpp and
+stage/clash_action.cpp. Keep body iteration order, the failed-roll
+contact clear, line-of-sight test, separate leader and follower clocks,
+button margins, pairing and animation watcher. The lead faces using
+headingXZ, with atan2 of the stage position difference.
+
 ## Return from Darkness duel chains and enemy decisions (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/duel_chains.cpp,

@@ -1,5 +1,7 @@
 // The remaining prop and floor tasks refer to faces by archive address.
 #include "host.h"
+#include "body_list.h"
+#include "actor_contact.h"
 #include "stage_collision.h"
 #include "native_tools.h"
 #include "stage.h"
@@ -133,6 +135,9 @@ void faceNormal(Vec4 *out, const CollisionFace *face) {
 
 static unsigned hitIndex() {
     return (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
+}
+int checkBladeClash(Actor *actor) {
+    return request(HostCheckBladeClash, (unsigned)actor, (unsigned)actorBodies, actorBodyCount, hitIndex());
 }
 int actorSightBlocked(Actor *actor, Actor *target, int mode) {
     return request(HostActorSight, (unsigned)actor, (unsigned)target, mode, hitIndex());

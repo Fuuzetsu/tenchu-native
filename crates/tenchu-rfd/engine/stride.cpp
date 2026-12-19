@@ -1657,6 +1657,14 @@ void em12Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
 void em12Type68Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
 static_assert(__builtin_offsetof(Actor, ceilingDropHeight)==1800 && __builtin_offsetof(Actor, warningPhase)==1806);
 static_assert(__builtin_offsetof(Actor, stickAxes)==840 && __builtin_offsetof(Actor, ceilingCost)==1212);
+static_assert(sizeof(ClashWatch)==36 && __builtin_offsetof(Actor, clash.opponent)==1744);
+void watchClash(void *data) { request(HostWatchClash, (unsigned)data, stageSignals & EndStage); }
+void bladeClashAction(Actor *actor) {
+    run(actor, HostBladeClash, (unsigned)leadBladeClash, (unsigned)followBladeClash, (unsigned)watchClash);
+}
+void leadBladeClash(Actor *actor) { run(actor, HostLeadClash, 0, 0, (unsigned)watchClash); }
+void followBladeClash(Actor *actor) { run(actor, HostFollowClash); }
+
 void ceilingCling(Actor *actor) {
     unsigned context[] = {vibrationEnabled(actor->playerIndex), (unsigned)gameSave.data.difficulty, (unsigned)advanceFall};
     run(actor, HostCeilingCling, (unsigned)landingEvents, (unsigned)longFallEvents, (unsigned)context);

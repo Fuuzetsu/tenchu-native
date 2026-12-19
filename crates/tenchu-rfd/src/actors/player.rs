@@ -15,6 +15,7 @@ mod bs22;
 pub(crate) use bs22::set_capture_trail;
 pub(crate) mod carry;
 mod ceiling;
+pub(crate) mod clash;
 pub(crate) mod commands;
 pub(crate) mod controls;
 mod counter;
@@ -244,6 +245,9 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if matches!(service, op::BladeClash | op::LeadClash) && resume == clash::FLASH {
+        host.watch_clash(ram, actor, scene.args[2])?;
+    }
     if service == op::FeignDeath
         && resume == 0
         && ram.read::<i16>(actor + PHASE)? == 1
@@ -438,6 +442,7 @@ pub(crate) fn step<S>(
     };
     let success = success != 0;
     match service {
+        op::BladeClash | op::LeadClash | op::FollowClash => player.clash(service, resume),
         op::FeignDeath => player.feign_death(resume),
         op::CeilingCling => player.ceiling(&mut host.input, resume, success),
         op::HookedActor => player.hooked(resume),

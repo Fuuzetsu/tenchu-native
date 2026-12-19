@@ -3,7 +3,7 @@
 use super::*;
 use std::f32::consts::PI;
 
-pub(crate) const TRACKS: [(u32, usize); 77] = [
+pub(crate) const TRACKS: [(u32, usize); 78] = [
     (0x4cde00, 15), // rikimaruReverse
     (0x4cdeb8, 11), // rikimaruFirst
     (0x4cdf40, 11), // rikimaruSecond
@@ -81,6 +81,7 @@ pub(crate) const TRACKS: [(u32, usize); 77] = [
     (0x4d3848, 14), // tesshuChargedStrike
     (0x4d38f0, 14), // tesshuFullStrike
     (0x4d3d14, 3),  // enrageEvents
+    (0x46d3c8, 16), // pl20Finisher
 ];
 
 pub(super) const CLIP: u32 = WORK + 8;
@@ -105,7 +106,7 @@ const POST: u32 = 784;
 const QUEUED: u32 = 1196;
 const EFFECT_PHASE: u32 = 1375;
 const GRACE: u32 = 1410;
-const INPUT: u32 = 96;
+pub(super) const INPUT: u32 = 96;
 
 #[derive(Copy, Clone, PartialEq)]
 enum Chain {

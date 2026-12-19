@@ -540,6 +540,8 @@ pub(crate) fn step<S>(
         }
         op::GuardRisingRush => player.guard_rising_rush(resume),
         op::GuardSlide => player.em23_slide(resume),
+        op::DuelFollowup..=op::Swing118 => player.duel_decision(service),
+        op::Pl20Combo..=op::Pl02Combo => player.duel_combo(service, resume),
         op::ChooseBs02Chain..=op::Bs02Special => player.boss_chain(service, resume),
         op::ReadBs03Guard..=op::Bs04Whirl => {
             player.heavy_attack(service, resume, &mut host.actors, &mut host.air)

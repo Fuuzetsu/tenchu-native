@@ -186,6 +186,7 @@ ActorFrameEvent bs18WireEvents[4], bs18BlankSound[2];
 ActorFrameEvent bs13GrabEvents[13], bs19GrabEvents[12];
 ActorFrameEvent em15DropEvents[14];
 ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6], bs02Impact[3];
+static ActorFrameEvent pl20Finisher[16];
 static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
@@ -206,9 +207,9 @@ static ActorFrameEvent *comboTracks[]{
     selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
     itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents,
     em11StrikeEvents, em15LungeEvents, em15ChargeEvents, em22StrikeEvents, em22DoubleEvents, em25StrikeEvents,
-    tesshuQuickStrike, tesshuChargedStrike, tesshuFullStrike, enrageEvents
+    tesshuQuickStrike, tesshuChargedStrike, tesshuFullStrike, enrageEvents, pl20Finisher
 };
-AttackWindow chainWindows[89];
+AttackWindow chainWindows[100];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18];
 ActorFrameEvent *bs16Events[18];
@@ -1335,6 +1336,26 @@ void em23Special(Actor *a) {
 void em23Attack58(Actor *a) { run(a, HostGuardRisingRush); }
 void em23Attack59(Actor *a) { run(a, HostGuardSlide); }
 
+
+void readDuelFollowup(Actor *actor) { run(actor, HostDuelFollowup); }
+void readBs01Followup(Actor *actor) { run(actor, HostDuelFollowup); }
+void chooseThreeHitChain(Actor *actor) { run(actor, HostChooseThreeHits); }
+void choosePl20Chain(Actor *actor) { run(actor, HostChoosePl20); }
+void choosePl01Chain(Actor *actor) { run(actor, HostChoosePl01); }
+void chooseBs01Chain(Actor *actor) { run(actor, HostChooseBs01); }
+void readBs01Guard(Actor *actor) { run(actor, HostBs01Guard); }
+void clearBs11Input(Actor *actor) { run(actor, HostBs11Neutral); }
+void readBs08Swings(Actor *actor) { run(actor, HostSwing117); }
+void readBs10Swings(Actor *actor) { run(actor, HostSwing117); }
+void readEm08Swings(Actor *actor) { run(actor, HostSwing118); }
+static void duelCombo(Actor *actor, Service service) {
+    unsigned context[]{(unsigned)turnAttackNegative, (unsigned)turnAttackPositive,
+                       (unsigned)(chainWindows + 89), (unsigned)pl20Finisher};
+    run(actor, service, (unsigned)context);
+}
+void pl20DuelCombo(Actor *actor) { duelCombo(actor, HostPl20Combo); }
+void pl01DuelCombo(Actor *actor) { duelCombo(actor, HostPl01Combo); }
+void pl02DuelCombo(Actor *actor) { duelCombo(actor, HostPl02Combo); }
 
 static void bossChain(Actor *, Service);
 void chooseBs02Chain(Actor *a) { bossChain(a, HostChooseBs02Chain); }

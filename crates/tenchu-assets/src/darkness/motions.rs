@@ -52,8 +52,8 @@ impl Bites {
 
 /// Compact the Xbox attack windows in order, retaining frame-255
 /// sentinels and skipping the padding between single records.
-pub fn combo_windows(exe: &[u8]) -> Result<[u8; 89 * 6]> {
-    let mut windows = [0; 89 * 6];
+pub fn combo_windows(exe: &[u8]) -> Result<[u8; 100 * 6]> {
+    let mut windows = [0; 100 * 6];
     let mut offset = 0;
     for (address, count) in [
         (0x4cd410, 6), // Rikimaru
@@ -99,6 +99,11 @@ pub fn combo_windows(exe: &[u8]) -> Result<[u8; 89 * 6]> {
         let end = offset + 6 * count;
         windows[offset..end].copy_from_slice(slice(exe, data_offset(address)?, 6 * count)?);
         offset = end;
+    }
+    // Duel windows have two bytes of padding between records.
+    let first = data_offset(0x473e8c)?;
+    for (index, window) in windows[offset..].chunks_exact_mut(6).enumerate() {
+        window.copy_from_slice(slice(exe, first + 8 * index, 6)?);
     }
     Ok(windows)
 }

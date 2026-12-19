@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness duel chains and enemy decisions (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/duel_chains.cpp,
+stage/duel_decisions.cpp and stage/combo_behavior.cpp. The PL20, PL01
+and PL02 attacks reuse the guard chain, with queued follow-up readers
+identified and dispatched in Rust. Read their padded attack windows
+and the PL20 finisher from the XBE. Preserve inclusive chance thresholds,
+individual contact latches and the extra direction and finisher rolls.
+
 ## Return from Darkness Feign Death and ceiling cling (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/feign_death.cpp and

@@ -136,7 +136,66 @@ fn routes(exe: &[u8]) -> Result<[[Route; 12]; 3]> {
     Ok(routes)
 }
 
+pub struct Missions {
+    pub labels: [SpriteLayout; 20],
+    pub movie: SpriteLayout,
+    pub numbers: [SpriteLayout; 12],
+    pub names: [[SpriteLayout; 12]; 3],
+    pub ranks: [[SpriteLayout; 6]; 4],
+    pub paths: [[SpriteLayout; 10]; 3],
+    pub markers: [[i16; 2]; 31],
+    pub sheets: [[SpriteLayout; 5]; 2],
+    pub audio: [[[u16; 2]; 13]; 3],
+    pub timing: [[[[i16; 2]; 13]; 3]; 6],
+}
+
+impl Missions {
+    fn read(exe: &[u8]) -> Result<Self> {
+        fn rows<const N: usize, const M: usize>(
+            exe: &[u8],
+            address: u32,
+        ) -> Result<[[SpriteLayout; N]; M]> {
+            let mut rows = [[SpriteLayout::default(); N]; M];
+            for (i, row) in rows.iter_mut().enumerate() {
+                *row = layouts(exe, address + (32 * N * i) as u32)?;
+            }
+            Ok(rows)
+        }
+        let mut markers = [[0; 2]; 31];
+        for (i, val) in markers.as_flattened_mut().iter_mut().enumerate() {
+            *val = i16_le(exe, data_offset(0x4f6fd8)? + 2 * i)?;
+        }
+        let mut audio = [[[0; 2]; 13]; 3];
+        for (i, val) in audio
+            .as_flattened_mut()
+            .as_flattened_mut()
+            .iter_mut()
+            .enumerate()
+        {
+            *val = u16_le(exe, data_offset(0x4c4330)? + 2 * i)?;
+        }
+        let mut timing = [[[[0; 2]; 13]; 3]; 6];
+        let base = data_offset(0x4c43d0)?;
+        for (i, row) in timing.iter_mut().flatten().flatten().enumerate() {
+            *row = [i16_le(exe, base + 4 * i)?, i16_le(exe, base + 4 * i + 2)?];
+        }
+        Ok(Self {
+            labels: layouts(exe, 0x4f6098)?,
+            movie: SpriteLayout::read(exe, data_offset(0x4f6074)?)?,
+            numbers: layouts(exe, 0x4f6318)?,
+            names: rows(exe, 0x4f6498)?,
+            ranks: rows(exe, 0x4f6918)?,
+            paths: rows(exe, 0x4f6c18)?,
+            markers,
+            sheets: rows(exe, 0x4c41f0)?,
+            audio,
+            timing,
+        })
+    }
+}
+
 pub struct Atlas {
+    pub missions: Missions,
     pub routes: [[Route; 12]; 3],
     pub title: Title,
     pub warnings: [u8; 320],
@@ -194,6 +253,7 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            missions: Missions::read(executable)?,
             routes: routes(executable)?,
             title: Title {
                 japanese: layouts(executable, 0x4f7760)?,

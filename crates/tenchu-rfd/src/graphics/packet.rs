@@ -72,7 +72,7 @@ struct Solid {
     flags: u32,
 }
 
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub(crate) struct Sprite {
     pub corners: [Position; 2],

@@ -1,10 +1,10 @@
 //! The title menus repeat directions but only act on the edge of Start,
 //! confirm and cancel. Confirm and cancel follow the active game settings.
 pub(crate) mod loading;
+pub(crate) mod mission;
 pub(crate) mod title;
-use crate::{Pad, campaign::Hero, host::Memory, save::Record};
-use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::Result;
+use crate::{Pad, campaign::Hero, save::Record};
+use bytemuck::{Pod, Zeroable};
 
 const ALL_MISSIONS: u32 = 0x4000;
 const ALL_LAYOUTS: u32 = 0x8000;
@@ -107,24 +107,6 @@ impl Selection {
             },
         }
     }
-}
-
-pub(crate) fn select(ram: &mut Memory<'_>, [a, b, c, d]: [u32; 4]) -> Result<u32> {
-    let hero = *Hero::ALL
-        .get(d as usize)
-        .ok_or("Invalid RFD mission menu hero")?;
-    let mut keys: Keys = ram.read(a)?;
-    let mut current: Selection = ram.read(b)?;
-    let mut list: [Record; 14] = ram.read(c)?;
-    let missions = &mut list[..hero.story().len()];
-    if current.mission as usize >= missions.len() || !(0..=2).contains(&current.layout) {
-        return Err("Invalid RFD mission selection".into());
-    }
-    let choice = current.update(missions, &mut keys);
-    ram.write(a, bytes_of(&keys))?;
-    ram.write(b, bytes_of(&current))?;
-    ram.write(c, bytes_of(&list))?;
-    Ok(u32::from(choice.result) | (u32::from(choice.preview) << 8))
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-// Title artwork, music and model tasks still live in the original renderer.
+// Bridge the shared movie targets, mission globals and item room.
 #include "host.h"
 #include "audio.h"
 #include "character.h"
@@ -22,27 +22,46 @@ static MenuKeys keys() {
             (unsigned short)confirmButton, (unsigned short)cancelButton};
 }
 
-void nativeSelectMission(MissionSelection *current) {
-    MenuKeys pad = keys();
-    unsigned result = request(HostSelectMission, (unsigned)&pad, (unsigned)&current->mission,
-                              (unsigned)&progress.missions[stageLayout], stageLayout);
-    inputCodes = pad.codes;
-    if (result & 256) {
-        playChannelEffect(38, 1, 0x3fff, 0x3fff);
-        closeMovie();
-        openMovie(mapPreviewMovies[missionStage(stageLayout, current->mission)], 1);
+#include "game_state.h"
+#include "mission_preview.h"
+#include "settings.h"
+#include "stage_resources.h"
+
+MissionSelection *openMissionSelection(unsigned *choice) {
+    return (MissionSelection *)request(HostStartMissionMap, (unsigned)updateMissionSelection,
+                                       (unsigned)choice, sizeof(MissionSelection));
+}
+void updateMissionSelection(void *task) {
+    struct {
+        MenuKeys pad;
+        unsigned *flags;
+        void *records;
+        unsigned hero, mode;
+        short *stage, *layout;
+        MovieRect *rectangle;
+    } input{keys(), &gameFlags, progress.missions[stageLayout], stageLayout, gameMode,
+            &currentStage, &enemyLayout, &movieRect};
+    unsigned movie = request(HostSelectMission, (unsigned)task, (unsigned)&input);
+    inputCodes = input.pad.codes;
+    if (movie & 1) closeMovie();
+    if (movie & 2) {
+        openMovie(mapPreviewMovies[movie >> 8], 1);
         setMovieRate(gameFlags & Timing50Hz ? 25 : 30);
         movieFullScreen = 0;
     }
-    if (unsigned char choice = result) {
-        playChannelEffect(choice == 1 ? 39 : 52, 1, 0x3fff, 0x3fff);
-        if (choice == 1) {
-            currentStage = missionStage(stageLayout, current->mission);
-            enemyLayout = current->layout;
-        }
-        current->result = choice;
-        ++current->phase;
-    }
+    if (movie & 4) advanceMovie();
+}
+
+MissionPreview *openMissionPreview(unsigned *choice, int) {
+    return (MissionPreview *)request(HostStartPreview, (unsigned)runMissionPreview,
+                                     (unsigned)choice, sizeof(MissionPreview));
+}
+void runMissionPreview(void *task) {
+    struct {
+        unsigned *flags, mode, stage, hero, number, text, voice, japanese, pressed;
+    } input{&gameFlags, gameMode, (unsigned)currentStage, stageLayout, (unsigned)missionNumber,
+            textLanguage, voiceLanguage, releaseLanguage == Japanese, pressedButtons[0]};
+    request(HostStepPreview, (unsigned)task, (unsigned)&input);
 }
 
 struct Room {

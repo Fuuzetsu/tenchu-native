@@ -317,11 +317,6 @@ def replace_block(name, start, end, body):
     instrument("title/" + name, (text[first:last], body))
 
 
-replace_block("mission_select", "    case 2:", "    case 3:", """    case 2:
-        void nativeSelectMission(MissionSelection *);
-        nativeSelectMission(current);
-        break;
-""")
 replace_block("item_load", "        resetInventory(0);", "        display->angle = 0;", """
         void nativeOpenItems(ItemSelection *);
         nativeOpenItems(display);
@@ -1126,6 +1121,11 @@ excluded = {
     "title/loading_routes.cpp",
     "title/loading_draw.cpp",
     "title/loading_hints.cpp",
+    "title/mission_select.cpp",
+    "title/mission_load.cpp",
+    "title/mission_art.cpp",
+    "title/preview.cpp",
+    "title/preview_data.cpp",
     "title/art.cpp",
     "title/start.cpp",
     "title/menu.cpp",

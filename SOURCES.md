@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness mission selection and briefing (2026-12-20)
+
+Translate title/mission_load.cpp, mission_select.cpp, mission_overlay.inl,
+mission_art.cpp, preview.cpp and preview_data.cpp from tenchu-3-decomp
+f01592ee. Read map, route, marker, rank and movie placements at 004f6074
+through 004f7053 and narration sheets, music, voices and timings starting
+at 004c41f0 in the supplied DEFAULT.XBE. Use the existing Rust selection,
+movie, bank, save, overlay and packet code. Keep the shared movie targets
+and task callbacks in engine/menus.cpp.
+
 ## Return from Darkness mission loading screens (2026-12-20)
 
 Translate title/loading_start.cpp, loading_path.cpp, loading_routes.cpp,

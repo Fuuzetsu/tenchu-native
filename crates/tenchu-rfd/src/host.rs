@@ -157,6 +157,8 @@ pub struct Host<S> {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
+    pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
+    pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
     pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
@@ -171,6 +173,8 @@ impl<S: ReadAt> Host<S> {
             pool: Default::default(),
             tasks: Default::default(),
             events: Default::default(),
+            mission_map: None,
+            preview: None,
             loading_screen: None,
             camera_banks: Default::default(),
             navigation: Default::default(),
@@ -1307,7 +1311,9 @@ impl<S: ReadAt> Host<S> {
             op::Score | op::Grade | op::Award => {
                 return crate::results::request(&mut self.rng, ram, op, args);
             }
-            op::SelectMission => return crate::menu::select(ram, args),
+            op::StartMissionMap..=op::StepPreview => {
+                return crate::menu::mission::request(self, ram, op, args);
+            }
             op::SpawnWorld..=op::ReleaseHeld => return crate::items::spawn::request(ram, op, args),
             op::InitWorldItem..=op::BeginWorldItem => {
                 return crate::items::lifetime::request(ram, &mut self.actors, op, args);

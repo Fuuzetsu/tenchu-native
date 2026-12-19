@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness gunfire (2026-12-19)
+
+Ported `src/stage/gun_effect.cpp`, `gun_particles.cpp` and
+`gun_effect_draw.cpp` with their flash, smoke and trail includes
+at f01592ee. Use joint 5 or the supplied direction, model-specific
+offsets, separate fire, smoke, trail and spark tasks, timed Nak
+discharges at both rates, McGun joint offset, late stop and redraw
+paths. Share the centered cloud renderer with item impacts while
+keeping their distinct projection and texture coordinates.
+
 ## Return from Darkness PL20 versus throw (2026-12-19)
 
 Ported `src/stage/duel_grab.cpp` at f01592ee. Preserve both

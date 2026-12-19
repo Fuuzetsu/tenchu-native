@@ -4,6 +4,7 @@ mod bridge;
 pub(crate) mod fire;
 pub(crate) mod flare;
 pub(crate) mod guard;
+pub(crate) mod gun;
 pub(crate) mod impact;
 pub(crate) mod joint;
 pub(crate) mod ribbon;

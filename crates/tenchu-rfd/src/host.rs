@@ -114,6 +114,7 @@ pub struct Host<S> {
     weather: crate::weather::Weather,
     pub(crate) blood: crate::blood::Blood,
     pub(crate) impacts: Vec<glam::Vec3>,
+    pub(crate) stop_gun_trails: bool,
     pub(crate) water_contacts: Vec<crate::WaterContact>,
     lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Roster<64>,
@@ -160,6 +161,7 @@ impl<S: ReadAt> Host<S> {
             weather: Default::default(),
             blood: Default::default(),
             impacts: Vec::new(),
+            stop_gun_trails: false,
             water_contacts: Vec::new(),
             lightning: Default::default(),
             fallen: Default::default(),
@@ -699,6 +701,9 @@ impl<S: ReadAt> Host<S> {
             op::TryGrab => return crate::actors::grab::attempt(self, ram, args),
             op::GrabHolderReleased | op::GrabTargetReleased => {
                 return crate::actors::grab::released(ram, op, a, b);
+            }
+            op::GunFire..=op::GunParticle => {
+                return crate::effects::gun::request(self, ram, op, args);
             }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),

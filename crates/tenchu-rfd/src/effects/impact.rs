@@ -132,25 +132,25 @@ impl Flash {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Smoke {
-    origin: Vector,
-    point: [Vector; 5],
-    velocity: [Vector; 5],
-    radius: [f32; 5],
-    tile: [i16; 5],
-    alpha: [u8; 5],
-    pad: u8,
-    life: [i16; 5],
-    timer: i16,
-    phase: [i16; 5],
-    tail: i16,
+pub(super) struct Cloud5 {
+    pub(super) origin: Vector,
+    pub(super) point: [Vector; 5],
+    pub(super) velocity: [Vector; 5],
+    pub(super) radius: [f32; 5],
+    pub(super) tile: [i16; 5],
+    pub(super) alpha: [u8; 5],
+    pub(super) pad: u8,
+    pub(super) life: [i16; 5],
+    pub(super) timer: i16,
+    pub(super) phase: [i16; 5],
+    pub(super) tail: i16,
 }
 
-fn add(a: Vector, b: Vector) -> Vector {
+pub(super) fn add(a: Vector, b: Vector) -> Vector {
     std::array::from_fn(|i| a[i] + b[i])
 }
 
-impl Smoke {
+impl Cloud5 {
     fn advance(&mut self, rng: &mut Random) {
         for i in 0..5 {
             match self.phase[i] {
@@ -198,30 +198,63 @@ impl Smoke {
     }
 
     fn draw(&self, view: &mut View) {
+        Cloud {
+            point: &self.point,
+            radius: &self.radius,
+            tile: &self.tile,
+            alpha: &self.alpha,
+            phase: &self.phase,
+            life: &self.life,
+        }
+        .draw(view, Style::Item)
+    }
+}
+
+pub(super) enum Style {
+    Item,
+    GunSmoke,
+}
+
+pub(super) struct Cloud<'a> {
+    pub point: &'a [Vector],
+    pub radius: &'a [f32],
+    pub tile: &'a [i16],
+    pub alpha: &'a [u8],
+    pub phase: &'a [i16],
+    pub life: &'a [i16],
+}
+
+impl Cloud<'_> {
+    pub(super) fn draw(&self, view: &mut View, style: Style) {
+        // Inactive slots still contribute to the shared depth and visibility test.
         let mut center = [0., 0., 0., 1.];
-        for [x, y, z, _] in self.point {
+        for &[x, y, z, _] in self.point {
             center[0] += x;
             center[1] += -y;
             center[2] += z;
         }
         for c in &mut center[..3] {
-            *c /= 5.;
+            *c /= self.point.len() as f32;
         }
         let mut world = view.inverse_camera();
         world[3] = center;
-        let (depth, reject) = view.test_point(math::transform(&world, center));
+        let (test, tint, inset) = match style {
+            Style::Item => (center, 0x606060, 0.),
+            Style::GunSmoke => ([0., 0., 0., 1.], 0x0a0a0a, 0.5),
+        };
+        let (depth, reject) = view.test_point(math::transform(&world, test));
         if reject {
             return;
         }
         let start = view.header(depth, tag::QUADS, Some(6), world);
         let mut count = 0;
-        for i in 0..5 {
+        for i in 0..self.point.len() {
             if self.phase[i] == 0 || self.life[i] == 0 {
                 continue;
             }
             let [x, y, z, _] = self.point[i];
-            let color = (u32::from(self.alpha[i]) << 24) | 0x606060;
-            let u = f32::from(self.tile[i]) * 32. / 256.;
+            let color = (u32::from(self.alpha[i]) << 24) | tint;
+            let u = (f32::from(self.tile[i]) * 32. + inset) / 256.;
             let [mut a, mut b, mut c, mut d] =
                 quad([x, -y, z], self.radius[i], color, u, 32.5 / 256.);
             for point in [&mut a, &mut b, &mut c, &mut d] {
@@ -394,7 +427,7 @@ pub(crate) fn step<S>(
             frame.draw_views(ram, |view| flash.draw(view))?;
         }
         1 => {
-            let mut smoke: Smoke = ram.read(id + 32)?;
+            let mut smoke: Cloud5 = ram.read(id + 32)?;
             if timer.is_some() {
                 smoke.advance(&mut host.rng);
                 ram.write(id + 32, bytes_of(&smoke))?;

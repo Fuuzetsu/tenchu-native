@@ -15,19 +15,15 @@ int modelDrawRequests, skippedModels;
 short lastModelId;
 ApiMatrix boundsTransform;
 
+DrawWorld::DrawWorld()
+    : resources(modelResources), projectionMatrix(&projection), bounds(&boundsTransform),
+      frame(renderFrame), fade(screenFadeAlpha), split(gameFlags & SplitScreen),
+      display(displayFlags), end(stageSignals & EndStage) {}
+
 namespace {
-struct World {
-    FrameList list;
-    ModelResource *resources = modelResources;
-    ApiMatrix *projectionMatrix = &projection, *bounds = &boundsTransform;
-    unsigned frame = renderFrame;
-    int fade = screenFadeAlpha;
-    unsigned split = gameFlags & SplitScreen;
-    unsigned display = displayFlags, end = stageSignals & EndStage;
-};
 
 int submit(ModelLighting *model, int mode, bool actor) {
-    World world;
+    DrawWorld world;
     unsigned key = request(HostDrawModel, (unsigned)&world, (unsigned)model, mode, actor);
     if (key == 0x80000000) {
         setActorAppearance(model, model->modelId);
@@ -82,7 +78,7 @@ StealthNeedle *createStealthNeedle(Actor *actor, short joint) {
 
 void updateStealthNeedle(void *task) {
     auto *needle = (StealthNeedle *)task;
-    World world;
+    DrawWorld world;
     unsigned resume = 0;
     for (;;) {
         resume = request(HostStepNeedle, (unsigned)task, (unsigned)&world, resume);

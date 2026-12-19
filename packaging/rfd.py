@@ -186,9 +186,6 @@ last = extra.index("    for (i = 0; i < stage17LightSets", first)
 instrument("stage/extra_areas", (extra[first:last],
                                  "    nativeVisibleFlames(17, lightSet);\n    lightSet = lightSet == 5;\n"))
 instrument("stage/extra_areas", ("flames[1].count = 0;", "nativeClearFlames(2);"))
-item = Path("src/title/item_load.cpp").read_text()
-instrument("title/item_load", (item[item.index("        flames[0].count = 1;"):item.index("        startSkyPreset(1);")],
-                               "        nativeEquipmentFlames();\n"))
 # Preserve resource pool allocation order until the shared task pool is retired.
 path = Path("src/stage/flame_tasks.cpp")
 text = path.read_text()
@@ -308,27 +305,6 @@ for path in Path("src/stage").iterdir():
 assert changes == 53
 
 
-# Keep the title renderers while the Rust menus take the original input
-# and stock updates. The references below use the original callbacks.
-def replace_block(name, start, end, body):
-    text = Path(f"src/title/{name}.cpp").read_text()
-    first = text.index(start)
-    last = text.index(end, first)
-    instrument("title/" + name, (text[first:last], body))
-
-
-replace_block("item_load", "        resetInventory(0);", "        display->angle = 0;", """
-        void nativeOpenItems(ItemSelection *);
-        nativeOpenItems(display);
-        setupLoadout(0, 1);
-""")
-replace_block("item_menu", "    if (inputCodes & EnableItems)", "    if ((inputCodes & ItemMenuOption)", "")
-replace_block("item_menu", "#define MOVE_CURSOR", "    }\n\n    {\n        float targetX", """        void nativeSelectItems(ItemSelection *);
-        nativeSelectItems(current);
-        itemCode = grid[current->cursor].id;
-        break;
-""")
-
 # The two result callbacks share the same code before choosing artwork.
 # The original reward draw occurs later, after the score labels are ready.
 prepare = Path("src/results/prepare.inl")
@@ -354,6 +330,11 @@ prepare.write_text(text)
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
+    "title/item_load.cpp",
+    "title/item_menu.cpp",
+    "title/item_room.cpp",
+    "title/item_room_data.cpp",
+    "results/funds.cpp",
     "audio/actor_sound.cpp",
     "audio/ambient.cpp",
     "audio/ambient_cues.cpp",

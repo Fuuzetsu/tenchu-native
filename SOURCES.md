@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness item room and loadout (2026-12-20)
+
+Translate title/item_load.cpp, item_room.cpp, item_menu.cpp, item_overlay.inl, results/funds.cpp and reward_sprites.h from the supplied tenchu-3-decomp f01592ee. Use the existing Rust bag, stock, campaign, model and packet routines. Read the item room directory, display meshes, positions, captions, prompts and camera targets from the user disc via the addresses for title/item_room_data.cpp in config/symbols.txt. The Start path enters the last fade step directly. The item window still shares the stage window beam renderer.
+
 ## Return from Darkness F1 player bodies and voices (2026-12-20)
 
 Use the existing tenchu-assets M.CON directory and S.CON and E.CON sound catalogs. Reuse the S4, joint palette, model and cloth routines translated from tenchu-3-decomp f01592ee model/ and the original cue schedule from audio/. Bind a replacement mesh by joint identity. Use separate cloth RNG and keep both original and replacement draws for presentation. Individual sound replacements have priority over voice substitutions. Read meshes and sounds from the user disc.

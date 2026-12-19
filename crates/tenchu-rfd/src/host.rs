@@ -157,6 +157,7 @@ pub struct Host<S> {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
+    pub(crate) shop: Option<Box<crate::items::room::Scene>>,
     pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
     pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
     pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
@@ -174,6 +175,7 @@ impl<S: ReadAt> Host<S> {
             pool: Default::default(),
             tasks: Default::default(),
             events: Default::default(),
+            shop: None,
             mission_map: None,
             preview: None,
             loading_screen: None,
@@ -1464,7 +1466,10 @@ impl<S: ReadAt> Host<S> {
             }
             op::DispatchItem => return self.dispatch_item(ram, args),
             op::ResetDoorLocks => crate::items::dispatch::reset_locks(ram, a)?,
-            op::ItemTables..=op::SelectItems => {
+            op::StartItemRoom..=op::DrawFunds => {
+                return crate::items::room::request(self, ram, op, args);
+            }
+            op::ItemTables..=op::EditBag => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }
             op::MissionStage..=op::SaveSkills => return crate::campaign::request(ram, op, args),

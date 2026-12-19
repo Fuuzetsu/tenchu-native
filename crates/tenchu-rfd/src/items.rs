@@ -28,7 +28,7 @@ pub(crate) mod pickup;
 pub(crate) mod placements;
 pub(crate) mod retrieve;
 pub(crate) mod rewards;
-mod room;
+pub(crate) mod room;
 pub(crate) mod settle;
 pub(crate) mod shadow;
 pub(crate) mod spawn;

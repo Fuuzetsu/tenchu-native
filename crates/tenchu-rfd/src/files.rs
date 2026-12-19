@@ -2,7 +2,7 @@ mod media;
 mod queue;
 mod textures;
 
-pub(crate) use media::Container;
+pub(crate) use media::{Container, unpack};
 pub(crate) use queue::MapRead;
 
 use crate::host::Memory;

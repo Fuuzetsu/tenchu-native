@@ -12,7 +12,7 @@ use crate::{host::op, pool::Pool};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
 
-pub(super) const STRIDE: u32 = size_of::<Model>() as u32;
+pub(crate) const STRIDE: u32 = size_of::<Model>() as u32;
 const ORIGIN: [f32; 4] = [0., 0., 0., 1.];
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -246,6 +246,35 @@ impl Model {
         }
         Ok(true)
     }
+}
+
+pub(crate) fn display_item(
+    ram: &mut Memory<'_>,
+    address: u32,
+    [x, y, z, angle]: [f32; 4],
+    horizontal: bool,
+) -> Result<()> {
+    let mut model: Model = ram.read(address)?;
+    model.position = [x, y, z, 1.];
+    model.origin = model.position;
+    model.rotation = if horizontal {
+        [angle, 0., 0., 1.]
+    } else {
+        [0., angle, 0., 1.]
+    };
+    ram.write(address, bytes_of(&model))?;
+    super::submit::lights(ram, address, [1, 2, 3, 4, 0])
+}
+
+pub(crate) fn highlight(ram: &mut Memory<'_>, address: u32, selected: bool) -> Result<()> {
+    let mut model: Model = ram.read(address)?;
+    let level = if selected { 224. } else { 128. };
+    model.light_scale = [level, level, level, 128.];
+    ram.write(address, bytes_of(&model))?;
+    if model.instance != 0 {
+        legacy::highlight(ram, model.instance, level / 256.)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn actor<S: ReadAt>(

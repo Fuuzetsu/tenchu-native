@@ -58,6 +58,15 @@ struct Model {
     owns_buffers: i32,
 }
 
+pub(super) fn highlight(ram: &mut Memory<'_>, address: u32, level: f32) -> Result<()> {
+    let mut model: Model = ram.read(address)?;
+    for material in model.materials.iter_mut().take(model.count as usize) {
+        material.diffuse[..3].fill(level);
+        material.ambient[..3].fill(level * 0.5);
+    }
+    ram.write(address, bytes_of(&model))
+}
+
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(super) struct Scene {

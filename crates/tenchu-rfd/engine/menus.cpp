@@ -64,43 +64,69 @@ void runMissionPreview(void *task) {
     request(HostStepPreview, (unsigned)task, (unsigned)&input);
 }
 
-struct Room {
-    int funds;
-    short remaining, time;
-    signed char cursor, message;
-    short padding;
-    union {
-        MenuKeys keys;
-        void *saved;
-    };
-};
-static_assert(sizeof(Room) == 24);
+#include "area_loading.h"
+#include "doors.h"
+#include "draw_list.h"
+#include "effects.h"
+#include "legacy_files.h"
+#include "loadout.h"
+#include "model_pool.h"
+#include "resource.h"
+#include "sky.h"
+#include "stage.h"
+#include "stage_control.h"
+#include "view.h"
 
-static unsigned room(ItemSelection *current, Service service) {
-    Room state = {current->funds, current->remaining, current->messageTime, current->cursor,
-                  current->message};
-    if (service == HostOpenItems)
-        state.saved = &progress.inventory[stageLayout];
-    else
-        state.keys = keys();
-    unsigned effects = request(service, (unsigned)&loadouts[0], (unsigned)&inventoryStorage.players[0],
-                               (unsigned)&state, stageLayout);
-    current->funds = state.funds;
-    current->remaining = state.remaining;
-    current->messageTime = state.time;
-    current->cursor = state.cursor;
-    current->message = state.message;
-    if (service == HostSelectItems) inputCodes = state.keys.codes;
-    return effects;
+extern void updateResourceRead(void *);
+extern void nativeEquipmentFlames();
+extern void *graphicsDevice;
+
+ItemSelection *openItemSelection(unsigned *choice) {
+    return (ItemSelection *)request(HostStartItemRoom, (unsigned)loadItemSelection,
+                                    (unsigned)choice, sizeof(ItemSelection));
 }
-void nativeOpenItems(ItemSelection *current) { room(current, HostOpenItems); }
-void nativeSelectItems(ItemSelection *current) {
-    unsigned effects = room(current, HostSelectItems);
-    for (int i = effects & 255; i; --i) playChannelEffect(22, 1, 0x3fff, 0x3fff);
-    if (unsigned char sound = effects >> 8) playChannelEffect(sound, 2, 0x3fff, 0x3fff);
-    if (unsigned char sound = effects >> 16) playChannelEffect(sound, 2, 0x3fff, 0x3fff);
-    if (unsigned char sound = effects >> 24) {
-        playChannelEffect(sound, 3, 0x3fff, 0x3fff);
-        current->update = leaveItemRoom;
+
+void loadItemSelection(void *data) {
+    auto *task = (ItemSelection *)data;
+    EffectFrame frame;
+    MotionScene animation(nullptr, 0);
+    DrawWorld world;
+    struct {
+        MenuKeys keys;
+        unsigned hero, language, region;
+        unsigned *flags;
+        void *stage, *bag, *owned, *extra, *saved, *backup;
+        void *camera, *mesh;
+        unsigned stride;
+        void *models, *tree, *room;
+        const void *files, *device, *root, *path, *cloth;
+        TaskCallback fileRead;
+        EffectFrame *frame;
+        MotionScene *animation;
+        DrawWorld *world;
+        Matrix4 *view, *projection;
+    } input{keys(), stageLayout, gameLanguage, releaseLanguage, &gameFlags, &currentStage,
+            loadouts, inventoryStorage.players, extraItems, &progress.inventory[stageLayout],
+            inventoryStorage.backup, primaryCamera, areaMeshes, sizeof(StageMesh),
+            task->models, &task->tree, &task->room, legacyFiles, graphicsDevice, mediaRoot,
+            "stg_model\\itemselect\\item.bgm", activeCloth, updateResourceRead, &frame,
+            &animation, &world, frame.view[0], frame.projection[0]};
+    unsigned action = request(HostStepItemRoom, (unsigned)task, (unsigned)&input);
+    inputCodes = input.keys.codes;
+    if (action == 1) {
+        nativeEquipmentFlames();
+        startSkyPreset(1);
+        task->window = startItemWindow();
+    } else if (action == 2) {
+        updateStageArea = nullptr;
+        drawStageModel = nullptr;
+        stageActive = 0;
+        stopSky();
+        stopItemWindow(task->window);
     }
+}
+
+void drawFunds(int x, int y, short width, short height, int amount) {
+    int args[] = {x, y, width, height, amount};
+    request(HostDrawFunds, (unsigned)args);
 }

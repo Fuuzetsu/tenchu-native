@@ -5,9 +5,12 @@ use super::{
     stock::Inventory,
     tables::{LIMITS, MENU},
 };
-use crate::{Pad, campaign::Hero, host::Memory, menu::Keys, save};
-use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::Result;
+mod display;
+mod scene;
+use crate::{Pad, campaign::Hero, menu::Keys, save};
+#[cfg(test)]
+use bytemuck::Zeroable;
+pub(crate) use scene::{Scene, request};
 
 const ENABLE: u32 = 0x400;
 const RESTOCK: u32 = 0x800;
@@ -21,19 +24,16 @@ enum Warning {
     TooExpensive,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod, Default)]
+#[derive(Default)]
 struct Room {
     funds: i32,
     remaining: i16,
     message_time: i16,
     cursor: i8,
     message: i8,
-    reserved: [u8; 2],
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod, Default, Debug, PartialEq)]
+#[derive(Default, Debug, PartialEq)]
 struct Effects {
     moves: u8,
     purchase: u8,
@@ -127,6 +127,16 @@ impl Room {
         true
     }
 
+    fn enable(hero: Hero, keys: &mut Keys, stock: &mut Inventory) {
+        let grid = &MENU[hero as usize];
+        if keys.codes & ENABLE != 0 {
+            for cell in grid.iter().filter(|c| c.id >= 0) {
+                stock.entries[cell.id as usize].flags |= UNLOCKED;
+            }
+            keys.codes &= !ENABLE;
+        }
+    }
+
     fn update(
         &mut self,
         hero: Hero,
@@ -136,12 +146,7 @@ impl Room {
     ) -> Effects {
         let mut effects = Effects::default();
         let grid = &MENU[hero as usize];
-        if keys.codes & ENABLE != 0 {
-            for cell in grid.iter().filter(|c| c.id >= 0) {
-                stock.entries[cell.id as usize].flags |= UNLOCKED;
-            }
-            keys.codes &= !ENABLE;
-        }
+        Self::enable(hero, keys, stock);
         if keys.codes & RESTOCK != 0 {
             self.funds = self.funds.wrapping_add(100000).min(99999999);
             for cell in grid.iter().filter(|c| c.id >= 0) {
@@ -199,35 +204,6 @@ impl Room {
         }
         effects
     }
-}
-
-pub(super) fn request(ram: &mut Memory<'_>, open: bool, [a, b, c, d]: [u32; 4]) -> Result<u32> {
-    let mut bag: Bag = ram.read(a)?;
-    let mut stock: Inventory = ram.read(b)?;
-    let mut room: Room = ram.read(c)?;
-    let hero = *Hero::ALL
-        .get(d as usize)
-        .ok_or("Invalid RFD item room hero")?;
-    let shared = c + size_of::<Room>() as u32;
-    let effects = if open {
-        let address = ram.read::<u32>(shared)?;
-        let mut saved: save::Stock = ram.read(address)?;
-        room.open(hero, &mut bag, &mut stock, &mut saved);
-        ram.write(address, bytes_of(&saved))?;
-        Effects::default()
-    } else {
-        if room.cursor as usize >= 32 || bag.size as usize > CAPACITY {
-            return Err("Invalid RFD item room selection".into());
-        }
-        let mut keys: Keys = ram.read(shared)?;
-        let effects = room.update(hero, &mut keys, &mut bag, &mut stock);
-        ram.write(shared, bytes_of(&keys))?;
-        effects
-    };
-    ram.write(a, bytes_of(&bag))?;
-    ram.write(b, bytes_of(&stock))?;
-    ram.write(c, bytes_of(&room))?;
-    Ok(bytemuck::cast(effects))
 }
 
 #[cfg(test)]

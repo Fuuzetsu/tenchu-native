@@ -21,9 +21,6 @@ pub(crate) fn request(
 ) -> Result<u32> {
     let id = (b as i32).wrapping_sub(BASE) as i16;
     match op {
-        op::OpenItems | op::SelectItems => {
-            return super::room::request(ram, op == op::OpenItems, [a, b, c, d]);
-        }
         op::ItemTables => {
             ram.write(a, bytes_of(&DEFAULTS))?;
             ram.write(b, bytes_of(&LIMITS))?;

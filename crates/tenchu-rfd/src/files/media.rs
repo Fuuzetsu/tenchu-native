@@ -78,8 +78,12 @@ fn decode(ram: &mut Memory<'_>, data: u32, bytes: u32, total: u32) -> Result<()>
     })
 }
 
-fn unpack(ram: &mut Memory<'_>, pool: &mut Pool, base: u32, entry: u32) -> Result<u32> {
-    let [offset, packed, size, _] = ram.read::<[u32; 4]>(entry)?;
+pub(crate) fn unpack(
+    ram: &mut Memory<'_>,
+    pool: &mut Pool,
+    base: u32,
+    [offset, packed, size, _]: [u32; 4],
+) -> Result<u32> {
     let start = base.checked_add(offset).ok_or("Invalid RFD packed entry")?;
     let data = pool.buffer(ram, size)?;
     let input = ram.bytes(start, packed as usize)?.into_owned();
@@ -277,7 +281,7 @@ impl<S: ReadAt> Files<S> {
                 self.open_audio(ram, pool)?;
                 Ok(1)
             }
-            op::UnpackEntry => unpack(ram, pool, a, b),
+            op::UnpackEntry => unpack(ram, pool, a, ram.read(b)?),
             _ => unreachable!(),
         }
     }

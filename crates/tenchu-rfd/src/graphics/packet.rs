@@ -226,10 +226,24 @@ impl Queue {
         color: u32,
         [u0, v0, u1, v1]: [f32; 4],
     ) {
+        self.screen_tile(
+            positions,
+            depth,
+            color,
+            [[u0, v0], [u1, v0], [u0, v1], [u1, v1]],
+        );
+    }
+    pub(crate) fn screen_tile(
+        &mut self,
+        positions: [[f32; 2]; 4],
+        depth: f32,
+        color: u32,
+        uv: [[f32; 2]; 4],
+    ) {
         let tiles = std::array::from_fn(|i| Tile {
             position: [positions[i][0], positions[i][1], depth, 1.],
             color,
-            uv: [[u0, u1][i % 2], [v0, v1][i / 2]],
+            uv: uv[i],
         });
         self.push(Geometry::Textured(tiles), SMOOTH | BLEND);
     }

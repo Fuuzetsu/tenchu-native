@@ -194,7 +194,84 @@ impl Missions {
     }
 }
 
+pub struct ItemRoom {
+    pub archives: [(String, u32); 6],
+    pub entries: [[[u32; 4]; 4]; 7],
+    pub meshes: [u32; 66],
+    pub trees: [u32; 31],
+    pub labels: [SpriteLayout; 9],
+    pub descriptions: [SpriteLayout; 60],
+    pub messages: [SpriteLayout; 5],
+    pub targets: [f32; 32],
+    pub positions: [[[f32; 4]; 32]; 3],
+}
+
+impl ItemRoom {
+    fn read(exe: &[u8]) -> Result<Self> {
+        let mut archives = std::array::from_fn(|_| (String::new(), 0));
+        let files = data_offset(0x4f3c10)?;
+        for (i, pair) in archives.iter_mut().enumerate() {
+            let at = files + i * 8;
+            let path = super::xbox_address(exe, u32_le(exe, at)? as usize, 32)?;
+            let end = path
+                .iter()
+                .position(|&c| c == 0)
+                .ok_or("Unterminated RFD item room path")?;
+            *pair = (
+                std::str::from_utf8(&path[..end])
+                    .map_err(|_| "Invalid RFD item room path")?
+                    .into(),
+                u32_le(exe, at + 4)?,
+            );
+        }
+        let mut entries = [[[0; 4]; 4]; 7];
+        let pages = data_offset(0x4f3c40)?;
+        for (i, page) in entries.iter_mut().enumerate() {
+            for (entry, j) in page.iter_mut().zip([11, 12, 18, 19]) {
+                for (k, word) in entry.iter_mut().enumerate() {
+                    *word = u32_le(exe, pages + (i * 23 + j) * 16 + 4 * k)?;
+                }
+            }
+        }
+        let mut meshes = [0; 66];
+        for (i, v) in meshes.iter_mut().enumerate() {
+            *v = u32_le(exe, data_offset(0x4f39a0)? + 4 * i)?;
+        }
+        // The later stages index back into the last directory page.
+        let mut trees = [0; 31];
+        let base = pages + 7 * 23 * 16;
+        for (i, tree) in trees.iter_mut().enumerate() {
+            let at = if i > 10 { base - 19 * 4 } else { base };
+            let index = u32_le(exe, at + 4 * i)? as usize;
+            if index > 9 {
+                continue;
+            }
+            *tree = u32_le(exe, base + 4 * (6 + index))?;
+        }
+        let mut targets = [0.; 32];
+        for (i, x) in targets.iter_mut().enumerate() {
+            *x = super::float(exe, data_offset(0x4f47b0)? + 16 * i + 12)?;
+        }
+        let mut positions = [[[0.; 4]; 32]; 3];
+        for (i, v) in positions.iter_mut().flatten().flatten().enumerate() {
+            *v = super::float(exe, data_offset(0x4f55c0)? + 4 * i)?;
+        }
+        Ok(Self {
+            archives,
+            entries,
+            meshes,
+            trees,
+            targets,
+            positions,
+            labels: layouts(exe, 0x4f4690)?,
+            descriptions: layouts(exe, 0x4f4cb0)?,
+            messages: layouts(exe, 0x4f5430)?,
+        })
+    }
+}
+
 pub struct Atlas {
+    pub shop: Box<ItemRoom>,
     pub missions: Missions,
     pub routes: [[Route; 12]; 3],
     pub title: Title,
@@ -253,6 +330,7 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            shop: Box::new(ItemRoom::read(executable)?),
             missions: Missions::read(executable)?,
             routes: routes(executable)?,
             title: Title {

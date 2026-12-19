@@ -17,20 +17,18 @@ void updateJointBounds(ModelLighting *model) { request(HostJointBounds, (unsigne
 
 extern ApiMatrix boundsTransform;
 
-namespace {
-struct Scene {
-    unsigned gameMode, device, scratch, flags, active, display;
-    unsigned index, resources, files, bounds;
-    int frames;
-};
+#include "draw_list.h"
+MotionScene::MotionScene(ModelLighting *model, int count)
+    : gameMode(::gameMode), device(deviceAddress()), scratch((unsigned)&modelViewTransform),
+      flags(gameFlags), active(model ? nativeActiveModel(model->instance) : 0), display(displayFlags),
+      index((unsigned)&((CollisionWork *)spriteBuffer)->best[0].index),
+      resources((unsigned)modelResources), files((unsigned)modelFiles), bounds((unsigned)&boundsTransform),
+      frames(count) {}
 
+namespace {
 unsigned run(Service service, ModelLighting *model, unsigned bank = 0, unsigned clip = 0,
              int frames = 0) {
-    auto *work = (CollisionWork *)spriteBuffer;
-    Scene scene = {(unsigned)gameMode, deviceAddress(), (unsigned)&modelViewTransform,
-                   gameFlags, nativeActiveModel(model->instance), displayFlags,
-                   (unsigned)&work->best[0].index,
-                   (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&boundsTransform, frames};
+    MotionScene scene(model, frames);
     unsigned result = request(service, (unsigned)model, (unsigned)&scene, bank, clip);
     for (unsigned dust = result & ~1u; dust; dust &= dust - 1)
         createGroundDust2(&model->joints[__builtin_ctz(dust)].position);

@@ -161,7 +161,7 @@ instrument("stage/enemy_attention",
            (attention[attention.index("void turnTowardTarget("):attention.index("void aimAtTarget(")], ""))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
-           (player_camera[player_camera.index("void lockPlayerView("):player_camera.index("unsigned short playerCameraFlags(")], ""))
+           (player_camera[player_camera.index("void bindCameraSubject("):player_camera.index("unsigned short playerCameraFlags(")], ""))
 controller = Path("src/camera/controller.cpp").read_text()
 instrument("camera/controller",
            (controller[controller.index("int cameraState("):controller.index("void overrideCameraState(")], ""))
@@ -630,6 +630,7 @@ excluded = {
     "stage/em15_grab.cpp",
     "stage/bs03_grab.cpp",
     "stage/bs04_grab.cpp",
+    "stage/bs08_actions.cpp",
     "stage/bs05_capture.cpp",
     "stage/bs03_actions.cpp",
     "stage/bs04_actions.cpp",

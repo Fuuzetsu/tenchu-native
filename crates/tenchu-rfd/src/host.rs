@@ -951,6 +951,8 @@ impl<S: ReadAt> Host<S> {
             op::RetireHeld => crate::items::world::retire_held(ram, a)?,
             op::ResumeLow => crate::actors::actions::resume_low(ram, a)?,
             op::ResetAim => crate::actors::player::view::reset(ram, a, b, c)?,
+            op::BindCameraSubject => crate::actors::player::view::bind(ram, a, b, c, d)?,
+            op::RestoreCameraSubject => crate::actors::player::view::restore(ram, a)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
             op::TurnToward => crate::actors::target::turn_toward(ram, a, b != 0)?,

@@ -180,6 +180,10 @@ impl Player {
         Ok(())
     }
 
+    pub(super) fn limit(&mut self, value: u32, percent: i8) -> u32 {
+        self.volume(value.min(u32::from(setting(percent))))
+    }
+
     fn volume(&mut self, value: u32) -> u32 {
         self.level = attenuation(value, 6400);
         self.stream
@@ -256,7 +260,7 @@ impl Player {
             ),
             op::SongState => return Ok(self.state as u32),
             op::SongVolume => return Ok(self.volume(a)),
-            op::LimitSongVolume => return Ok(self.volume(a.min(u32::from(setting(b as i8))))),
+            op::LimitSongVolume => return Ok(self.limit(a, b as i8)),
             op::ChannelLevel => return Ok(attenuation(a, 6400) as u32),
             op::VolumeSetting => return Ok(setting(a as i8) as u32),
             _ => unreachable!(),

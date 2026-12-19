@@ -64,10 +64,7 @@ impl Player<'_, '_> {
         match phase {
             0 | 1 => {
                 if phase == 0 {
-                    let body = self.read::<u32>(140)?;
-                    let hit = self.has(STATE, 0x100)?
-                        && body != 0
-                        && (1..=4).contains(&self.ram.read::<i16>(body + 132)?);
+                    let hit = self.hit_player_body()?;
                     self.write(HIT_PLAYER, i16::from(hit))?;
                     if hit {
                         self.write(BEHAVIOR_PHASE, 1u16)?;

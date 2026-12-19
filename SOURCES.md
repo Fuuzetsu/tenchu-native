@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS08 attacks, item drops and shot changes (2026-12-19)
+
+Port stage/bs08_actions.cpp, the body category test in enemy_focus.cpp,
+the profile change from enemy_switch.cpp and camera binding and
+restoration in player_camera.cpp from tenchu-3-decomp f01592ee.
+Retain the two-point overload of headingTo from math/angles.cpp.
+The item stance can leave the volume limited after restoring the
+camera. Split screen suppresses the shot and retains the control
+lock changes.
+
 ## Return from Darkness character animation and paired-scene events (2026-12-19)
 
 Port the data lookup for stage/actor_cues.cpp, bs03_events.cpp

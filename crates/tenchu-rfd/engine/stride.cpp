@@ -328,6 +328,9 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 129: startArrowFire(&actor->lighting, 3, 1); break;
+        case 130: actor->interactionItem = spawnItem(actor, world.args[0], 0); break;
+        case 131: placeWorldItem(actor->interactionItem, &world.point); break;
         case 124: spawnMaterialEffect(actor, &actor->position); break;
         case 125: createColoredDust(&world.point, 0x303030); break;
         case 126:
@@ -1315,3 +1318,18 @@ void bs17CaptureVictim(Actor *a) { held(a, HostBs17CaptureVictim); }
 void em15Held(Actor *a) { held(a, HostEm15Held, (unsigned)em15DropEvents); }
 void damageScenePlayer(Actor *a, unsigned *value) { held(a, HostDamageScenePlayer, *value); }
 void damageShotSubject(Actor *a, unsigned *value) { held(a, HostDamageShotSubject, *value); }
+
+void bs08Grab(Actor *a) { run(a, HostBs08Grab); }
+void bs08DirectionalAttack(Actor *a) { run(a, HostBs08DirectionalAttack); }
+void bs08Attack59(Actor *a) { run(a, HostBs08Attack59); }
+void bs08Special(Actor *a) { run(a, HostBs08Special); }
+void bs08ItemStance(Actor *a) {
+    struct {
+        PlayerCamera *view;
+        unsigned *locks;
+        ActorType *alternate;
+        int split, layout, music;
+    } scene{playerCameras[0], &controlLocks, actorTypes[34],
+            int(gameFlags & SplitScreen), stageLayout, gameSave.data.musicVolume};
+    run(a, HostBs08ItemStance, 0, (unsigned)&scene);
+}

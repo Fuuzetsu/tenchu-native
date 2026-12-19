@@ -10,6 +10,12 @@ static_assert(__builtin_offsetof(PlayerCamera, owner) == 32);
 int cameraState(int player) {
     return request(HostCameraState, (unsigned)cameraControllers[player]);
 }
+void bindCameraSubject(short player, Actor *actor, int mode, int shot) {
+    request(HostBindCameraSubject, (unsigned)playerCameras[player], (unsigned)actor, mode, shot);
+}
+void restoreCameraSubject(short player) {
+    request(HostRestoreCameraSubject, (unsigned)playerCameras[player]);
+}
 static void lockView(unsigned player, bool lock) {
     if (player < 2)
         request(HostPlayerViewLock, (unsigned)playerCameras[player], (unsigned)cameraControllers[player], lock);

@@ -2,6 +2,7 @@
 //! between free and locked movement without restarting the actor action.
 mod boss_chain;
 mod boss_throw;
+mod bs08;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -407,6 +408,8 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs08Grab..=op::Bs08Special => player.bs08_attack(service, resume),
+        op::Bs08ItemStance => player.bs08_item(resume, &mut host.audio),
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),
@@ -517,6 +520,14 @@ impl Player<'_, '_> {
 
     fn kind<T: Pod>(&self, offset: u32) -> Result<T> {
         self.ram.read(self.read::<u32>(816)? + offset)
+    }
+
+    fn hit_player_body(&self) -> Result<bool> {
+        if !self.has(STATE, 0x100)? {
+            return Ok(false);
+        }
+        let body = self.read::<u32>(140)?;
+        Ok(body != 0 && (1..=4).contains(&self.ram.read::<i16>(body + 132)?))
     }
 
     fn skill(&self, flag: u16) -> Result<bool> {

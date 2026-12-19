@@ -165,6 +165,10 @@ impl Default for Audio {
 }
 
 impl Audio {
+    pub(crate) fn limit_music(&mut self, value: u32, percent: i8) {
+        self.player.limit(value, percent);
+    }
+
     pub(crate) fn song(&self) -> Song {
         self.player.state
     }

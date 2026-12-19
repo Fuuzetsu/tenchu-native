@@ -19,6 +19,46 @@ pub(crate) fn state(ram: &Memory<'_>, camera: u32) -> Result<i32> {
     })
 }
 
+// A repeated request for the current subject leaves its mode and shot
+// untouched. Only a change of subject releases the lock.
+fn change_subject(ram: &mut Memory<'_>, binding: u32, subject: u32) -> Result<bool> {
+    if binding == 0 || ram.read::<u32>(binding + 36)? == subject {
+        return Ok(false);
+    }
+    ram.write(binding + 36, bytes_of(&subject))?;
+    ram.write(binding + 44, bytes_of(&-1i32))?;
+    let flags = ram.read::<u16>(binding + 40)? & !2;
+    ram.write(binding + 40, bytes_of(&flags))?;
+    Ok(true)
+}
+
+pub(crate) fn bind(
+    ram: &mut Memory<'_>,
+    binding: u32,
+    subject: u32,
+    mode: u32,
+    shot: u32,
+) -> Result<()> {
+    if change_subject(ram, binding, subject)? {
+        let action = ram.read::<i32>(subject + 808)? as i16;
+        ram.write(binding + 42, bytes_of(&action))?;
+        ram.write(subject + CAMERA, bytes_of(&[mode, shot]))?;
+        let owner = ram.read::<u32>(binding + 32)?;
+        ram.write(subject + 1160, bytes_of(&[owner, subject]))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn restore(ram: &mut Memory<'_>, binding: u32) -> Result<()> {
+    if binding != 0 {
+        let owner = ram.read(binding + 32)?;
+        if change_subject(ram, binding, owner)? {
+            ram.write(owner + CAMERA, &[0; 4])?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn lock(
     ram: &mut Memory<'_>,
     binding: u32,

@@ -14,6 +14,9 @@ pub use weapons::Weapon;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WaterContact {
     Ripple { position: Vec3, wide: bool },
+    Spray { position: Vec3, spread: bool },
+    FineSpray { position: Vec3 },
+    StandingSpray { position: Vec3 },
 }
 
 #[repr(C)]

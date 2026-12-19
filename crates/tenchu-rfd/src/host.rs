@@ -689,6 +689,8 @@ impl<S: ReadAt> Host<S> {
             op::RippleEmitter..=op::StepRipple => {
                 return crate::effects::ripple::request(self, ram, op, args);
             }
+            op::StartSpray => crate::effects::spray::start(self, ram, args)?,
+            op::StepSpray => return crate::effects::spray::step(self, ram, args),
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::FireEffect => {

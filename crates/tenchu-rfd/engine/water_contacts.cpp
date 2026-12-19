@@ -35,3 +35,32 @@ void updateStageRipple(void *data) { ripple(data, false, true); }
 void drawStageRipple(void *data) { ripple(data, false, false); }
 void updateWideRipple(void *data) { ripple(data, true, true); }
 void drawWideRipple(void *data) { ripple(data, true, false); }
+
+static_assert(sizeof(WaterSpray) == 224 && __builtin_offsetof(WaterSpray, life) == 212);
+static const TaskCallback sprays[] = {
+    updateStandingSpray, drawStandingSpray,
+    updateWaterSpray, drawWaterSpray,
+    updateFineSpray, drawWaterSpray
+};
+
+void createStandingSpray(const Vec4 *position) {
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays);
+}
+void createWaterSpray(Vec4 *position, int spread) {
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays, 1 | ((unsigned)spread << 16));
+}
+void createFineSpray(const Vec4 *position) {
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays, 2);
+}
+
+static void spray(void *data, unsigned kind, bool update) {
+    EffectFrame frame;
+    unsigned mode = kind | (update ? 4 | (stageSignals & EndStage ? 8 : 0) : 0);
+    if (request(HostStepSpray, (unsigned)data, currentStage, (unsigned)&frame, mode))
+        effectViewIndex = frame.split;
+}
+void updateStandingSpray(void *data) { spray(data, 0, true); }
+void updateWaterSpray(void *data) { spray(data, 1, true); }
+void updateFineSpray(void *data) { spray(data, 2, true); }
+void drawStandingSpray(void *data) { spray(data, 0, false); }
+void drawWaterSpray(void *data) { spray(data, 1, false); }

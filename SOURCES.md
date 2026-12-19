@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness water spray (2026-12-19)
+
+Ported `src/stage/spray.cpp`, `spray_motion.cpp`, its inline motion
+and `spray_draw.cpp` at f01592ee. Standing spray staggers droplets on
+creation, while the other two kinds stagger on their first update.
+Preserve the first droplet's lifetime as the retirement condition,
+the stage-dependent height rules and the write to the regular spray's
+input vector. Pass the three contact kinds to presentation separately.
+
 ## Return from Darkness surface ripples (2026-12-19)
 
 Ported the ripple source, motion and draw routines in `src/stage/ripple_*`

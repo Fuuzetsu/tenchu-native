@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness smoke balls, shadows and scene smoke (2026-12-19)
+
+Use tenchu-3-decomp f01592ee stage/smoke_ball, smoke_ball_draw,
+smoke_shadow, smoke, smoke_draw and smoke_wind. Keep the live source
+address and the earlier floor probe task for gas and item clouds.
+Simulate forty particles and submit only the even slots. Preserve
+the results scene’s distinct 24-slot redraw and local projection,
+and the WIND task’s accumulating acceleration. Read the seven
+Stage0Regions records at 0x4b5fc0 from the player’s executable as
+in config/symbols.txt. Xbox Live tracking remains outside offline play.
+
 ## Return from Darkness artwork packs and export (2026-12-19)
 
 Use the existing T.CON reader, Xbox DDS decoder, and the PC

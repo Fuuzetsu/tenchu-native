@@ -5,6 +5,7 @@ mod cloud;
 mod drafts;
 mod kick;
 mod season;
+mod smoke;
 mod snow;
 mod tracks;
 
@@ -36,6 +37,8 @@ pub(crate) struct Weather {
 }
 
 enum Layer {
+    SmokeWind(smoke::Wind),
+    SceneSmoke(Box<smoke::SceneSmoke>),
     Mist(Vec3, Box<[cloud::Vapor; 48]>),
     Haze(Vec3, Box<[cloud::Vapor; 32]>),
     Snow(Vec3, Box<snow::Snowfall>),

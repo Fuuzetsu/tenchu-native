@@ -8,7 +8,6 @@ void closeBackgroundEntry(void *) {}
 void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
 void finishPackets(struct PacketCursor *) {}
 void idleActor(struct Actor *) {}
-void ignoreWindRegion(struct SmokeWind *) {}
 void initBackgroundEntry(void *, void *) {}
 void prepareHandTrap() {}
 void prepareMissionMenu() {}
@@ -30,7 +29,6 @@ int prepareBackgroundBlock(void *) { return 0; }
 void selectPacketLayer(int, int) {}
 void selectResultTexture(int, int) {}
 int setMotorMap(unsigned, int, const unsigned char *) { return 0; }
-int showAllSmoke(struct SmokeParticle *) { return 0; }
 int tryPauseEffect(int, unsigned short, unsigned short) { return 0; }
 void uploadResultPage(void *, int) {}
 

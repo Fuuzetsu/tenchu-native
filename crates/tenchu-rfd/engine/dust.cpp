@@ -2,6 +2,7 @@
 #include "effects.h"
 #include "attachment_dust.h"
 #include "stage_dust.h"
+#include "tracked_effects.h"
 #include "stage_collision.h"
 #include "screen.h"
 
@@ -12,7 +13,21 @@ static_assert(sizeof(AttachmentDust) == 116 && sizeof(WeaponDustCloud) == 316);
 static_assert(__builtin_offsetof(EquipmentAttachment, trailIndex) == 166);
 static_assert(AttackActive == 0x1000);
 
+static_assert(sizeof(SmokeBall) == 1784 && sizeof(SmokeShadow) == 68);
+
 namespace {
+void smoke(void *task, bool advance) {
+    EffectFrame frame;
+    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0);
+    unsigned index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
+    unsigned result = request(HostStepSmokeBall, (unsigned)task, (unsigned)&frame, flags, index);
+    if (result == 1) destroyTask((Task *)task);
+    if (result == 2) effectViewIndex = frame.split;
+}
+void tickSmoke(void *task) { smoke(task, true); }
+void drawSmokeBallTask(void *task) { smoke(task, false); }
+const TaskCallback smokeCallbacks[] = {tickSmoke, drawSmokeBallTask};
+
 void cloud(void *task, bool advance) {
     EffectFrame frame;
     unsigned flags = advance | (stageSignals & EndStage ? 2u : 0);
@@ -34,6 +49,9 @@ AttachmentDust *attach(Service op, EquipmentAttachment *item, unsigned *flags, f
 }
 }
 
+void createSmokeBall(ModelLighting *owner, Vec4 *position) {
+    request(HostStartSmokeBall, (unsigned)owner, (unsigned)position, (unsigned)smokeCallbacks, gameFlags & Timing50Hz);
+}
 void createGroundDust(Vec4 *position) {
     request(HostStartDust, (unsigned)position, currentStage, (unsigned)callbacks);
 }

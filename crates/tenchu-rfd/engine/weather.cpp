@@ -5,6 +5,8 @@
 #include "foliage.h"
 #include "stage3_dust.h"
 #include "view.h"
+#include "projection.h"
+#include "smoke.h"
 
 #include "game_state.h"
 #include "snowfall.h"
@@ -27,7 +29,10 @@ void step(Service op, void *task, bool advance) {
         int stage, layout, mode, event;
         unsigned rendering, mission, player, index;
         AreaActivity activity;
+        unsigned matrix, destination;
     } state;
+    state.matrix = (unsigned)&primaryView.viewProjection;
+    state.destination = (unsigned)&projection;
     state.stage = currentStage;
     state.layout = stageLayout;
     state.mode = stageViewMode;
@@ -43,7 +48,7 @@ void step(Service op, void *task, bool advance) {
 template<Service Op> void tick(void *task) { step(Op, task, true); }
 template<Service Op> void draw(void *task) { step(Op, task, false); }
 
-enum Kind { Mist, Haze, Snow, Spray, Powder, Petals, Maples, Motes, CaveWind, Temple };
+enum Kind { Mist, Haze, Snow, Spray, Powder, Petals, Maples, Motes, CaveWind, Temple, Draft, SceneCloud };
 unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
     unsigned callbacks[] = {(unsigned)tick<HostDrawWeather>, (unsigned)draw<HostDrawWeather>};
     return request(HostStartWeather, kind, (unsigned)callbacks, data, extra);
@@ -72,6 +77,22 @@ void createFineSnow(Actor *actor, Vec4 *p) {
     if (actorMaterial(actor) == 11) start(Powder, (unsigned)p);
 }
 int snowRegion(const Vec4 *point) { return request(HostSnowRegion, (unsigned)point); }
+
+static_assert(sizeof(SmokeWind) == 100 && sizeof(SmokeEmitter) == 1120);
+SmokeWind *createSmokeWind(unsigned flags) {
+    return (SmokeWind *)start(Draft, flags, (int)emptyTask);
+}
+int startSceneSmoke(const Vec4 *anchor, const Vec4 *, SceneSmoke *out, int) {
+    out->wind = createSmokeWind(0);
+    out->emitter = (SmokeEmitter *)start(SceneCloud, (unsigned)anchor, (int)out->wind);
+    return 1;
+}
+void startPlayerStorm(Actor *actor) {
+    createSmokeWind(3);
+    createRain(12, &actor->lighting);
+    startStageRain();
+    createThunder(&actor->lighting);
+}
 
 StageRain *startStageRain() {
     return (StageRain *)request(HostStartRain, (unsigned)tick<HostDrawRain>, (unsigned)draw<HostDrawRain>);

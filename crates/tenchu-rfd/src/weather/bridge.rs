@@ -21,6 +21,8 @@ pub(crate) struct Scene {
     player: u32,
     index: u32,
     activity: crate::terrain::Activity,
+    matrix: u32,
+    destination: u32,
 }
 
 impl Scene {
@@ -38,6 +40,8 @@ impl Weather {
                 | Layer::Temple(_)
                 | Layer::Steam(_)
                 | Layer::Motes(_)
+                | Layer::SceneSmoke(_)
+                | Layer::SmokeWind(_)
                 | Layer::Petals(_)
                 | Layer::Maples(_),
             )
@@ -58,6 +62,8 @@ impl Weather {
         let [callback, alternate] = ram.read::<[u32; 2]>(addr)?;
         let mut add = |ram: &mut Memory<'_>, layer: Layer| {
             let (label, size) = match &layer {
+                Layer::SceneSmoke(_) => (*b"SMOK", 1120),
+                Layer::SmokeWind(_) => (*b"WIND", 100),
                 Layer::Motes(_) => (*b"Dust", 36),
                 Layer::Crystals(_) => (*b"CWin", 2144),
                 Layer::Temple(_) => (*b"WWin", 6752),
@@ -71,15 +77,12 @@ impl Weather {
                 Layer::Spray(_) => (*b"sibu", 224),
                 Layer::Dust(_) => (*b"SDus", 276),
             };
-            let priority = if matches!(layer, Layer::Tracks(_)) {
-                8999
-            } else {
-                23000
-            };
-            let group = if matches!(layer, Layer::Dust(_)) {
-                2
-            } else {
-                17
+            let (priority, group, alternate) = match &layer {
+                Layer::Tracks(_) => (8999, 17, alternate),
+                Layer::Dust(_) => (23000, 2, alternate),
+                Layer::SmokeWind(_) => (24998, 2, extra),
+                Layer::SceneSmoke(_) => (24999, 2, alternate),
+                _ => (23000, 17, alternate),
             };
             let id = tasks.schedule(
                 ram,
@@ -143,6 +146,11 @@ impl Weather {
             }
             8 => add(ram, Layer::Crystals(Box::default())),
             9 => add(ram, Layer::Temple(Box::default())),
+            10 => add(ram, Layer::SmokeWind(smoke::Wind::new(data & 2 != 0, rng))),
+            11 => add(
+                ram,
+                Layer::SceneSmoke(Box::new(smoke::SceneSmoke::new(data, extra, rng))),
+            ),
             _ => Err("Unknown RFD weather task".into()),
         }
     }
@@ -154,10 +162,21 @@ impl Weather {
         [id, addr, flags, _]: [u32; 4],
     ) -> Result<u32> {
         let advance = flags & 1 != 0;
-        if advance && flags & 2 != 0 && !matches!(self.tasks.get(&id), Some(Layer::Motes(_))) {
+        let current = self.tasks.get(&id);
+        if flags & 2 != 0
+            && (advance || matches!(current, Some(Layer::SceneSmoke(_))))
+            && !matches!(current, Some(Layer::Motes(_)))
+        {
             self.tasks.remove(&id);
             return Ok(1);
         }
+        let draft = match current {
+            Some(Layer::SceneSmoke(smoke)) => match self.tasks.get(&smoke.wind) {
+                Some(Layer::SmokeWind(wind)) => Some(*wind),
+                _ => None,
+            },
+            _ => None,
+        };
         let Some(layer) = self.tasks.get_mut(&id) else {
             return Ok(1);
         };
@@ -180,6 +199,9 @@ impl Weather {
             player,
             index,
             activity,
+            mode,
+            matrix,
+            destination,
             ..
         } = ram.read(addr)?;
         let mut view = frame.view(ram, 0)?;
@@ -189,6 +211,36 @@ impl Weather {
         let mut finished = false;
         let visible = |p| activity.visible(p, terrain, regions);
         match layer {
+            Layer::SmokeWind(wind) => {
+                if advance {
+                    let hero = if wind.regional {
+                        Some(Vec3::from_array(ram.read(player + 600)?))
+                    } else {
+                        None
+                    };
+                    wind.advance(rng, hero);
+                }
+            }
+            Layer::SceneSmoke(smoke) => {
+                if advance && mode == 0 {
+                    smoke.follow(
+                        Vec3::from_array(ram.read(smoke.anchor)?),
+                        camera.eye,
+                        frame.primary_yaw(ram)?,
+                    );
+                }
+                ram.write(destination, bytes_of(&smoke.projection(ram.read(matrix)?)))?;
+                if advance {
+                    smoke.advance(
+                        &mut view,
+                        rng,
+                        &draft.ok_or("Missing RFD scene smoke wind")?,
+                        ambient,
+                    );
+                } else {
+                    smoke.redraw(&mut view);
+                }
+            }
             Layer::Crystals(groups) => {
                 for (group, site) in groups.iter_mut().zip(&ambient.crystals) {
                     group.crystals(site, &mut view, advance, rng, visible);

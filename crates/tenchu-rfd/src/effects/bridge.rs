@@ -62,6 +62,10 @@ impl Frame {
         ram.read(self.cameras[half])
     }
 
+    pub fn primary_yaw(&self, ram: &Memory<'_>) -> Result<f32> {
+        ram.read(self.cameras[0] + 20)
+    }
+
     pub fn camera(&self, ram: &Memory<'_>, half: usize) -> Result<Camera> {
         let addr = self.cameras[half];
         Ok(Camera {

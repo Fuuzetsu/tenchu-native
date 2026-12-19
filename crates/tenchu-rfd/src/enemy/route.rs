@@ -1,6 +1,7 @@
 //! Patrol programs share writable command lists. Resolve immediate
 //! switches and jumps before handing the current command to playback.
 mod dialogue;
+mod investigate;
 mod patrol;
 mod playback;
 use super::target::{Command, nearest_point};
@@ -66,6 +67,14 @@ pub(super) fn turn_input(mut delta: f32) -> u32 {
         Pad::LEFT.into()
     } else if delta > 0. {
         Pad::RIGHT.into()
+    } else {
+        0
+    }
+}
+
+fn steer(delta: f32) -> u32 {
+    if delta.abs() > 0.08726647 {
+        if turn_input(delta) & 8 != 0 { 8 } else { 4 }
     } else {
         0
     }

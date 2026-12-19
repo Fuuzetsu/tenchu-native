@@ -230,3 +230,13 @@ unsigned playSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue,
 unsigned interruptSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue, true); }
 unsigned idleStageGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, false); }
 unsigned interruptIdleGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, true); }
+
+static_assert(__builtin_offsetof(Actor, recoveryFrames) == 1332);
+static unsigned investigate(Actor *actor, unsigned reason) {
+    unsigned context[]{stageActors.alertLevel, renderFrame, traceIndex(), gameFlags & Timing50Hz};
+    return request(HostEnemyInvestigate, (unsigned)actor, reason, (unsigned)context);
+}
+unsigned investigateObject(Actor *actor) { return investigate(actor, FoundObject); }
+unsigned returnToRoutePoint(Actor *actor) { return investigate(actor, ReturnToPoint); }
+unsigned investigateFallen(Actor *actor) { return investigate(actor, FoundFallen); }
+unsigned followEnemyTarget(Actor *actor) { return investigate(actor, FollowingTarget); }

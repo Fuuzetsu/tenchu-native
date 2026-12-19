@@ -84,9 +84,7 @@ impl<S: ReadAt> Host<S> {
         let height = ram.read::<f32>(actor + 36)? - self.ground_ahead(ram, actor, 120.)?[1];
         let mut buttons = if run { 0x1001 } else { 1 };
         let delta = x.atan2(z) - ram.read::<f32>(actor + HEADING)?;
-        if delta.abs() > 0.08726647 {
-            buttons |= if turn_input(delta) & 8 != 0 { 8 } else { 4 };
-        }
+        buttons |= steer(delta);
         if ram.read::<u32>(actor + 796)? & 0x8000 == 0 {
             ram.write(actor + BLOCKED, bytes_of(&0i16))?;
             return Ok(buttons);

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness enemy investigations and pursuit (2026-12-19)
+
+Port stage/enemy_investigation.cpp from tenchu-3-decomp
+f01592ee. Keep the previous-value floor and wall timeouts,
+different jump buttons, movement inhibition exceptions and
+the return path's clearing of fallen and object flags instead
+of ReturnToPoint. Use the patrol turn input for steering.
+
 ## Return from Darkness guard conversations and idle pairs (2026-12-19)
 
 Port stage/guard_dialogue.cpp, guard_conversation.cpp,

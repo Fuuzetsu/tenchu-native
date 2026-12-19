@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness weapon attachments (2026-12-19)
+
+Ported f01592ee `src/stage/attachment.cpp`. Weapon creation, pairing,
+replacement, retirement and task allocation now use the Rust scheduler.
+Reusing a blade keeps its trail storage and rotates an off-hand model
+about Z. Creating a new off-hand blade rotates it about X and Y.
+Small and paired models retire on a separate two-update schedule.
+
 ## Return from Darkness inventory action selection (2026-12-19)
 
 Ported f01592ee `src/stage/item_callbacks.cpp`. Action 90 selects and

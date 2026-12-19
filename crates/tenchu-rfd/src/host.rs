@@ -280,6 +280,15 @@ impl<S: ReadAt> Host<S> {
             op::ClothStep..=op::ClothAttachments => {
                 return crate::model::cloth::request(ram, &mut self.rng, op, args);
             }
+            op::CreateAttachment..=op::RetireAttachment => {
+                return crate::model::attachment::request(
+                    ram,
+                    &mut self.tasks,
+                    &mut self.pool,
+                    op,
+                    args,
+                );
+            }
             op::InitProp..=op::DropAppearance => {
                 return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }

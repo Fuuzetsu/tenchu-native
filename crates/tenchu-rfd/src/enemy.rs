@@ -9,6 +9,7 @@ mod decision;
 pub(crate) mod encounters;
 pub(crate) mod exit;
 mod focus;
+pub(crate) mod noise;
 pub(crate) mod notice;
 pub(crate) mod sight;
 mod target;

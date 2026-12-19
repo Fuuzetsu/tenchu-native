@@ -498,6 +498,8 @@ excluded = {
     "stage/actor_status.cpp",
     "stage/aim_turn.cpp",
     "stage/attack_chain.cpp",
+    "stage/guard_stance.cpp",
+    "stage/stance_frames.cpp",
     "stage/guard_movement.cpp",
     "stage/guard_chain.cpp",
     "stage/combo_step.cpp",

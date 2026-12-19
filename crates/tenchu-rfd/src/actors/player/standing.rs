@@ -10,7 +10,7 @@ const BLACK: u32 = 0x1000;
 const THUMB: u32 = 0x40;
 const RIPPLE_24: u32 = 14;
 const RIPPLE_29: u32 = 26;
-const VOICE: u32 = 27;
+pub(super) const VOICE: u32 = 27;
 pub(super) const SOUND: u32 = 28;
 
 #[derive(Clone, Copy, Eq, PartialEq)]

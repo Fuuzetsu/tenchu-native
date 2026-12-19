@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness idle and alert guard stances (2026-12-19)
+
+Port stage/guard_stance.cpp, stance_frames.cpp and the shared
+recordNoise operation from footsteps.cpp in tenchu-3-decomp
+f01592ee. Keep the three distinct weapon and alert thresholds,
+gesture channels, spotting cooldown and noise at actor position,
+and preserve the fallthrough to the look and recovery checks.
+
 ## Return from Darkness guard movement and forward strikes (2026-12-19)
 
 Port stage/guard_movement.cpp from tenchu-3-decomp f01592ee.

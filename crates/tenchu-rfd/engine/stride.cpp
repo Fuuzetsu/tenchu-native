@@ -1676,3 +1676,10 @@ void guardTurnLeft(Actor *a) { run(a, HostGuardTurnLeft); }
 void guardTurnRight(Actor *a) { run(a, HostGuardTurnRight); }
 void guardWalk(Actor *a) { run(a, HostGuardWalk); }
 void guardRun(Actor *a) { run(a, HostGuardRun); }
+
+static_assert(__builtin_offsetof(Actor, playerDistance) == 1304);
+static_assert(__builtin_offsetof(StageActors, noisePosition) == 0x240);
+static_assert(__builtin_offsetof(StageActors, noiseIndex) == 0x2d8);
+static_assert(__builtin_offsetof(StageActors, noiseTime) == 0x2a0);
+void guardIdleStance(Actor *a) { run(a, HostGuardIdleStance, (unsigned)&stageActors); }
+void guardAlertStance(Actor *a) { run(a, HostGuardAlertStance, (unsigned)&stageActors); }

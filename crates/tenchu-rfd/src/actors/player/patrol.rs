@@ -1,5 +1,6 @@
 //! Guards, EM06 and EM12 choose a gait from digital buttons. EM06 brakes
 //! over ten movement ticks and checks both turn buttons on a run.
+mod alert;
 mod guard;
 mod stance;
 use super::*;

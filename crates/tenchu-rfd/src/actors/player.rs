@@ -657,6 +657,9 @@ pub(crate) fn step<S>(
         op::DirectionalRun | op::GuardRun => player.run(resume, success, service == op::GuardRun),
         op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
         op::WalkBack | op::Em06Back => player.retreat(resume, success, service == op::WalkBack),
+        op::GuardIdleStance | op::GuardAlertStance => {
+            player.guard_alert(service == op::GuardAlertStance, resume, success)
+        }
         op::GuardForwardStrike => player.guard_forward(resume),
         op::GuardTurnLeft | op::GuardTurnRight => {
             player.guard_turn(service == op::GuardTurnLeft, resume)

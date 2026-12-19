@@ -17,6 +17,7 @@ pub(crate) mod detached;
 mod draw_list;
 pub(crate) mod material;
 pub(crate) mod motion;
+pub(crate) mod pass;
 pub(crate) mod rotation;
 pub(crate) mod skin;
 pub(crate) mod slots;

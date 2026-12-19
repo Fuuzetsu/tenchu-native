@@ -183,9 +183,6 @@ data = Path("src/model/mesh_data.cpp").read_text()
 instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
                                     data.index("void Model::setTextureFolder")], ""),
            (data[data.index("int ModelAttachment::load"):], ""))
-passes = Path("src/model/passes.cpp").read_text()
-instrument("model/passes", (passes[passes.index("void Model::uploadPalette()"):
-                                   passes.index("void uploadLegacyLights(")], ""))
 for unit in ("model/lighting", "model/render_actor"):
     instrument(unit, ("&ambientColors[model->ambientIndex]", "nativeAmbient(model->ambientIndex)"))
 instrument("title/character_lights",
@@ -798,6 +795,8 @@ excluded = {
     "model/bindings.cpp",
     "model/channels.cpp",
     "model/materials.cpp",
+    "model/detail.cpp",
+    "model/passes.cpp",
     "model/cloth.cpp",
     "model/cloth_draw.cpp",
     "model/camouflage.cpp",

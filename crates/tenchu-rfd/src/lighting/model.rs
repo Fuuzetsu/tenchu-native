@@ -57,7 +57,7 @@ impl Bank {
         (ids, strength)
     }
 
-    pub(super) fn shadow(
+    pub(crate) fn shadow(
         &self,
         area_count: usize,
         position: Vec3,

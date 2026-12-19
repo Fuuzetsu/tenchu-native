@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness character rendering passes (2026-12-19)
+
+Port the offline model passes and group submission from
+`src/model/{detail,passes,occlusion}.cpp` in tenchu-3-decomp f01592ee.
+Reuse the Rust palette, matrix math, nearest-light bank and indexed
+draw capture. Preserve the first usable group in detail selection,
+one-shot detail overrides, depth and color passes, material culling,
+split position keys, screen projection, both stencil faces and the
+partial state restore. The numeric shader keys belong to this
+renderer. Xbox Live guest synchronization remains outside offline play.
+
 ## Return from Darkness character cloth and camouflage (2026-12-19)
 
 Use `src/model/{cloth_draw,camouflage}.cpp` in tenchu-3-decomp

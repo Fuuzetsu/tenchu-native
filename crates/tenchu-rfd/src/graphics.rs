@@ -187,7 +187,7 @@ pub struct Graphics {
     pub(crate) queue: queue::Queue,
     pub(crate) text: text::Text,
     retired: Vec<u32>,
-    palette: Palette,
+    pub(crate) palette: Palette,
     capture: Option<(u32, [f32; 2])>,
     pub(crate) effects: Effects,
 }
@@ -232,7 +232,47 @@ impl Frame {
     }
 }
 
+impl Device {
+    pub(crate) fn texture(ram: &Memory<'_>, address: u32) -> Result<u32> {
+        if address == 0 {
+            Ok(0)
+        } else {
+            ram.read(address + 4)
+        }
+    }
+
+    // Graphics resources have a six-word header preceding the buffer.
+    pub(crate) fn stream(&mut self, slot: usize, buffer: u32, stride: u32) {
+        self.streams[slot] = [if buffer == 0 { 0 } else { buffer + 24 }, stride];
+    }
+    pub(crate) fn index_buffer(&mut self, buffer: u32, base: u32) {
+        self.indices = if buffer == 0 { 0 } else { buffer + 24 };
+        self.base = base;
+    }
+}
+
 impl Graphics {
+    pub(crate) fn indexed(
+        &mut self,
+        ram: &Memory<'_>,
+        device: &Device,
+        primitive: u32,
+        first: u32,
+        count: u32,
+    ) -> Result<()> {
+        self.submit(
+            ram,
+            device,
+            Submission {
+                primitive,
+                count,
+                indices: device.indices + first * 2,
+                base: device.base,
+                streams: device.streams,
+            },
+        )
+    }
+
     pub(crate) fn triangles(
         &mut self,
         ram: &Memory<'_>,
@@ -242,9 +282,6 @@ impl Graphics {
         indices: u32,
         index_count: u32,
     ) -> Result<()> {
-        if index_count == 0 || device.render[67] == 0 && device.render[144] == 0 {
-            return Ok(());
-        }
         let submission = Submission {
             primitive: 5,
             count: index_count / 3,
@@ -252,6 +289,13 @@ impl Graphics {
             base: 0,
             streams: [[vertices, stride], [0; 2], [0; 2]],
         };
+        self.submit(ram, device, submission)
+    }
+
+    fn submit(&mut self, ram: &Memory<'_>, device: &Device, submission: Submission) -> Result<()> {
+        if submission.count == 0 || device.render[67] == 0 && device.render[144] == 0 {
+            return Ok(());
+        }
         let draw = Draw::read(ram, *device, submission, &self.effects, self.palette)?;
         self.frame.commands.push(Command::Draw(draw));
         Ok(())
@@ -337,7 +381,6 @@ impl Graphics {
             op::Release => {
                 self.retired.push(a);
             }
-            op::Palette => self.palette = Palette::upload(ram, a, b, c)?,
             op::PacketRegister..=op::PacketFlush => self.queue_request(ram, op, [a, b, c, d])?,
             op::DrawEffects => self.draw_effects(ram, a)?,
             op::Draw => self.frame.commands.push(Command::Draw(Draw::read(

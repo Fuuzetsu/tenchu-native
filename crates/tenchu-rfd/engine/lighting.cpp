@@ -88,14 +88,6 @@ void nearestLights(ModelLighting *model, float *strength, const Vec4 *position) 
     request(HostNearestLights, (unsigned)position, (unsigned)model->nearest, (unsigned)strength);
 }
 
-void setShadowDirection(const ModelLights *settings, const ApiMatrix *world) {
-    ApiMatrix inverse = {};
-    apiInverse(&inverse, nullptr, world);
-    Vec4 origin = world->rows[3];
-    origin.w = settings->radiusScale;
-    request(HostShadowDirection, (unsigned)&origin, 0,
-            (unsigned)&inverse, (unsigned)&shadowDirection);
-}
 void transformModelLights(ModelLights *settings, const ApiMatrix *world) {
     ApiMatrix inverse = {};
     apiInverse(&inverse, nullptr, world);

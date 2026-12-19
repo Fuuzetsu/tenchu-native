@@ -10,12 +10,6 @@
 // In the portable renderer each vertex program has a stable pipeline key.
 // Fixed-function formats are Xbox FVF numbers (all below 0x1000).
 int Model::initShaders() {
-    distantShader = 0x1000;
-    actorShader = 0x1001;
-    shadowShader = 0x1002;
-    keyBlendShader = 0x1003;
-    poseShader = 0x1004;
-    camouflageShader = 0x1005;
     legacyShader = 0x1006;
     highlightShader = 0x1007;
     vertexColorShader = 0x1008;
@@ -76,12 +70,6 @@ int lock(void *buffer, unsigned start, unsigned size, void **out) {
 
 unsigned deviceAddress() { return (unsigned)&device; }
 unsigned textureId(Texture *texture) { return texture ? ((Resource *)texture)->id : 0; }
-
-static_assert(__builtin_offsetof(Model, paletteCount) == 0x32a);
-static_assert(__builtin_offsetof(Model, palette) == 0x330);
-void Model::uploadPalette() {
-    request(HostPalette, (unsigned)this, deviceAddress(), (unsigned)&modelViewTransform);
-}
 
 void initializeDevice() {
     device.viewport = {0, 0, 640, 480, 0, 1};

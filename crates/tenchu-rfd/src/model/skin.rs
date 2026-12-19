@@ -14,14 +14,18 @@ pub(crate) struct Palette {
     world: Matrix,
 }
 
-fn transpose(matrix: Matrix) -> Matrix {
+pub(super) fn transpose(matrix: Matrix) -> Matrix {
     std::array::from_fn(|i| matrix.map(|row| row[i]))
 }
 
 impl Palette {
-    pub fn upload(ram: &mut Memory<'_>, mesh: u32, device: u32, scratch: u32) -> Result<Self> {
+    pub fn upload(
+        ram: &mut Memory<'_>,
+        mesh: u32,
+        state: &mut Device,
+        scratch: u32,
+    ) -> Result<Self> {
         let world: Matrix = ram.read(mesh + 16)?;
-        let mut state: Device = ram.read(device)?;
         let [view, projection, ..] = state.transforms;
         let clip = math::multiply(math::multiply(world, view), projection);
         state.constants[..4].copy_from_slice(&transpose(clip));
@@ -39,7 +43,6 @@ impl Palette {
         if let Some(matrix) = last {
             ram.write(scratch, bytes_of(&matrix))?;
         }
-        ram.write(device, bytes_of(&state))?;
         Ok(Self {
             model: mesh as usize,
             world,

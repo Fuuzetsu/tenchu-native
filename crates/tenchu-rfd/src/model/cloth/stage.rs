@@ -201,11 +201,7 @@ fn frame<S>(
             if outside(p) {
                 continue;
             }
-            state.textures[0] = if cloth.texture == 0 {
-                0
-            } else {
-                ram.read(cloth.texture + 4)?
-            };
+            state.textures[0] = Device::texture(ram, cloth.texture)?;
             cloth.stage_light(&mut lights, &host.lights, mode, p)?;
             ram.write(id, bytes_of(&cloth))?;
             cloth.draw(&mut host.graphics, ram, id, &mut state)?;

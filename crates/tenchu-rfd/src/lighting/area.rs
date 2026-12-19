@@ -19,7 +19,7 @@ pub(super) struct Candidate {
 #[derive(Default)]
 pub(crate) struct Selection {
     pub(super) entries: [Candidate; LIMIT],
-    pub(super) count: usize,
+    pub(crate) count: usize,
 }
 
 impl Selection {

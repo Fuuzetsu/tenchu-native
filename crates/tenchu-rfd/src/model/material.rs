@@ -43,7 +43,10 @@ impl Material {
     }
 }
 
-fn groups(ram: &Memory<'_>, mesh: u32) -> Result<impl Iterator<Item = (u32, u32)> + use<>> {
+pub(super) fn groups(
+    ram: &Memory<'_>,
+    mesh: u32,
+) -> Result<impl Iterator<Item = (u32, u32)> + use<>> {
     let count = ram.read::<i8>(mesh + 0x67)?.max(0) as u32;
     let base = ram.read::<u32>(mesh + 0x88)?;
     if count > 30 {
@@ -73,11 +76,7 @@ pub(super) fn cloth_texture(ram: &Memory<'_>, mesh: u32) -> Result<u32> {
             }
         }
     }
-    if texture == 0 {
-        Ok(0)
-    } else {
-        ram.read(texture + 4)
-    }
+    crate::Device::texture(ram, texture)
 }
 
 pub(super) fn has(

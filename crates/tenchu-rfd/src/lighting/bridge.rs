@@ -79,12 +79,6 @@ impl<S: ReadAt> Host<S> {
                 ram.write(b, bytes_of(&ids))?;
                 ram.write(c, bytes_of(&strength))?;
             }
-            op::ShadowDirection => {
-                let [x, y, z, scale] = ram.read::<[f32; 4]>(a)?;
-                let direction =
-                    bank.shadow(self.lamps.count, Vec3::new(x, y, z), scale, ram.read(c)?);
-                ram.write(d, bytes_of(&direction.to_array()))?;
-            }
             op::TransformLights => {
                 let mut model: Model = ram.read(a)?;
                 model.transform(bank, c, &ram.read(b)?);

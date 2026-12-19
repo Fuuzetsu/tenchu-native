@@ -54,3 +54,20 @@ static void fly(void *data, bool advance) {
 }
 void updateFly(void *data) { fly(data, true); }
 void drawFly(void *data) { fly(data, false); }
+
+static_assert(sizeof(EyeGlow) == 180);
+
+EyeGlow *createEyeEffect(ModelLighting *model, float *health) {
+    return (EyeGlow *)request(HostCreateEyes, (unsigned)model, (unsigned)health,
+                              (unsigned)updateEyeGlow, (unsigned)drawEyeGlow);
+}
+
+static void eyeGlow(void *data, bool advance) {
+    struct {
+        EffectFrame frame;
+        unsigned display = displayFlags;
+    } scene;
+    request(HostStepEyes, (unsigned)data, (unsigned)&scene, advance, stageSignals & EndStage);
+}
+void updateEyeGlow(void *data) { eyeGlow(data, true); }
+void drawEyeGlow(void *data) { eyeGlow(data, false); }

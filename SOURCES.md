@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness eye trails and glow (2026-12-19)
+
+Port stage/eye_glow.cpp and stage/eye_draw.cpp from
+tenchu-3-decomp f01592ee. Read five pairs of offsets from the
+disc executable at 0047ffa8. Keep head-space transforms,
+midpoint sorting, grouped eye draws, individual halo passes
+and split-screen projections. If both centers are clipped
+the reference can read uninitialized halo color bits. Use
+transparent black in this case, matching the observed alpha.
+
 ## Return from Darkness character effects and flies (2026-12-19)
 
 Port stage/enemy_effects.cpp, stage/aura_presets.cpp and

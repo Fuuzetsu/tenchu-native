@@ -245,6 +245,7 @@ pub struct Proportions {
     player: [[f32; 3]; 31],
     enemy: [[f32; 3]; 31],
     pub axes: [[f32; 4]; 4],
+    pub eyes: [[[f32; 4]; 2]; 5],
 }
 
 impl Proportions {
@@ -258,6 +259,10 @@ impl Proportions {
             for (i, value) in table.iter_mut().flatten().enumerate() {
                 *value = float(exe, offset + 4 * i)?;
             }
+        }
+        let eyes = data_offset(0x47ffa8)?;
+        for (i, value) in tables.eyes.iter_mut().flatten().flatten().enumerate() {
+            *value = float(exe, eyes + 4 * i)?;
         }
         let axes = data_offset(0x4c1cb8)?;
         for (i, value) in tables.axes.iter_mut().flatten().enumerate() {

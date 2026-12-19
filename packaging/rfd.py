@@ -693,6 +693,8 @@ excluded = {
     "stage/magic_guard.cpp",
     "stage/item_light.cpp",
     "stage/item_light_draw.cpp",
+    "stage/eye_glow.cpp",
+    "stage/eye_draw.cpp",
     "stage/enemy_effects.cpp",
     "stage/aura_presets.cpp",
     "stage/fly.cpp",

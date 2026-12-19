@@ -1224,6 +1224,9 @@ impl<S: ReadAt> Host<S> {
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::CharacterEffects => self.character_effects(ram, a, b, c != 0)?,
+            op::CreateEyes | op::StepEyes => {
+                return crate::effects::eyes::request(self, ram, op, args);
+            }
             op::StepFly => crate::effects::character::fly(ram, &mut self.rng, args)?,
             op::CreatePlayer..=op::ClearSkills => return self.player_task(ram, op, args),
             op::LoadPlayer => return self.load_player(ram, a, b, c),

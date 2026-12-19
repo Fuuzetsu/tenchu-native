@@ -1,17 +1,4 @@
-// Prop and mechanism callbacks still live in the shared stage task list.
-#include "actor_assets.h"
-#include "activity.h"
-#include "audio.h"
-#include "camera_control.h"
-#include "ground_effects.h"
-#include "replay_effects.h"
-#include "body_list.h"
-#include "draw_list.h"
-#include "resource.h"
-#include "stage_scenery.h"
-#include "stage_transition.h"
-
-extern ApiMatrix boundsTransform;
+#include "scenery_frame.h"
 
 namespace {
 enum Fixture {
@@ -24,26 +11,9 @@ static_assert(sizeof(EventDoor) == 852 && __builtin_offsetof(EventDoor, front) =
 static_assert(sizeof(StagePropGroup) == 1264 && __builtin_offsetof(StagePropGroup, models) == 40);
 static_assert(__builtin_offsetof(SceneryPlacement, option) == 20 && LegacyFileCount == 543);
 
-struct Scene {
-    unsigned device = (unsigned)graphicsDevice, files = (unsigned)legacyFiles;
-    unsigned motion = 0, world = 0, bounds = (unsigned)&boundsTransform;
-    TaskCallback update = nullptr, alternate = nullptr, drop = nullptr;
-    unsigned layout = stageLayout, end = stageSignals & EndStage;
-    unsigned active = (unsigned)stageActive, mission = missionFlags, mask = activeAreaMask;
-    int event = stageEventIndex, area = currentArea;
-    unsigned pal = gameFlags & Timing50Hz;
-    Actor *player = playerActors[0];
-    AreaActivity view;
-    unsigned paused = gameFlags & GamePaused;
-    Figure *figure = nullptr;
-    ModelAttachment *cloth = activeCloth;
-    Vec4 *effects = nullptr;
-    CameraController *cameras[2] = {cameraControllers[0],cameraControllers[1]};
-};
-
 unsigned place(Fixture kind, TaskCallback update, TaskCallback alt = nullptr,
            void *input = nullptr, unsigned arg = 0) {
-    Scene s;
+    SceneryFrame s;
     s.update = update;
     s.alternate = alt;
     return request(HostPlaceScenery, (unsigned)&s, kind, (unsigned)input, arg);
@@ -51,7 +21,7 @@ unsigned place(Fixture kind, TaskCallback update, TaskCallback alt = nullptr,
 void run(void *task, Fixture kind, TaskCallback drop = releaseStageProp, unsigned resume = 0) {
     MotionScene motion(nullptr, 0);
     DrawWorld world;
-    Scene s;
+    SceneryFrame s;
     Vec4 points[2];
     Figure figure;
     s.figure = &figure;

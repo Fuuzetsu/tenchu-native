@@ -194,6 +194,15 @@ impl super::Stage {
             .map(|hit| (hit.point, hit.index as u32))
     }
 
+    pub(crate) fn shard_wall(&mut self, origin: Vec3, delta: Vec3) -> Option<([f32; 4], u32)> {
+        self.segment_hit(origin, delta, 0x40000, 30.).map(|hit| {
+            let normal = hit.triangle.face_normal();
+            (
+                [normal.x, normal.z, hit.point[0], hit.point[2]],
+                hit.index as u32,
+            )
+        })
+    }
     pub(crate) fn joint_wall(&mut self, p: Vec3, delta: Vec3) -> Option<(Vec3, u32)> {
         self.segment_hit(p, delta, 0x40000, 30.)
             .map(|hit| (hit.triangle.face_normal(), hit.index as u32))

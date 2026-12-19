@@ -217,7 +217,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
     fn bamboo(&mut self, index: u32) -> Result<()> {
         let s = self.src;
         for i in 3 * index..3 * index + 3 {
-            let file = self.ram.read::<u32>(s.variants + i * 4)?;
+            let file = self.host.files.regions.breakables.bamboo[i as usize];
             let path = self.ram.read(s.paths + file * 4)?;
             appearance::actor(
                 self.host,

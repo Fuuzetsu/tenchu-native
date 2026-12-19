@@ -30,7 +30,6 @@ struct Sources {
     cloth: u32,
     count: u32,
     bamboo: u32,
-    variants: u32,
     bells: u32,
     block_count: u32,
     blocks: u32,

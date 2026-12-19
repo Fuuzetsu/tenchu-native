@@ -55,7 +55,6 @@ struct SceneSources {
     ModelAttachment *cloth=stageCloth;
     int *count=&stageClothCount;
     ModelLighting *bamboo=&bambooModels[0][0];
-    int *variants=&bambooFiles[0][0];
     LegacyModel *bells=stage30Scenery;
     unsigned blockCount=stageBlockCount;
     void **blocks=stageBlocks;
@@ -66,7 +65,7 @@ struct SceneSources {
 };
 
 static_assert(sizeof(StageLoad)==0x1104 && __builtin_offsetof(StageLoad, loaded)==0x36);
-static_assert(sizeof(ModelSources)==64 && sizeof(SceneSources)==64+28*4);
+static_assert(sizeof(ModelSources)==64 && sizeof(SceneSources)==64+27*4);
 
 int stageResourceIndex() {return request(HostSceneIndex,currentStage);}
 StageLoad *startSceneLoad(unsigned short scene,signed char *ready) {

@@ -92,6 +92,9 @@ impl Default for Bank {
 }
 
 impl Bank {
+    pub(crate) fn cave_switch(&mut self) {
+        self.volumes.entries[0].mask |= 0x80000000;
+    }
     pub(crate) fn inside(&self, position: [f32; 3]) -> bool {
         super::inside(position, &self.volumes.entries)
     }

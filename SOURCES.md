@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Breakable scenery and the cave switch (2026-12-20)
+
+Ported stage/bamboo.cpp, breakable.cpp, props.cpp, prop_handlers.cpp, prop_hit.cpp, stage4_walls.cpp, prop_particles.cpp, shard.cpp, shard_data.cpp and shard_slots.cpp from tenchu-3-decomp f01592ee. Read durability, file indices, fragment offsets, bamboo rows and cave positions from the user's Xbox executable. The original fragment-zero table indexing, bamboo contact-category check, delayed launches and initialization-time chip destruction are intentional. The cave wall uses an identity orientation for unused scratch rotation. The remaining prop packet emitters and special stage handlers still use the shared task bridge.
+
 ## Return from Darkness Tesshu skills and optional unarmed attacks (2026-12-20)
 
 Ported stage/tesshu_skills.cpp and stage/tesshu_charge.cpp from tenchu-3-decomp f01592ee, using the four original event tracks in the user's XBE. The F1 option borrows Tesshu’s animation bank, attack tracks and charge action through the existing shared motion channel for grounded punches without changing either player's equipment. The guard options act on remapped stage buttons. Xbox Live effect replication remains offline.

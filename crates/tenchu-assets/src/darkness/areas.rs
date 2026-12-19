@@ -1,4 +1,5 @@
 //! Per-stage tables in the Xbox executable's data section.
+pub mod breakage;
 pub mod doors;
 pub mod maps;
 pub mod scenery;
@@ -25,6 +26,7 @@ pub struct Trapdoor {
 }
 
 pub struct Regions {
+    pub breakables: breakage::Breakables,
     pub scenery: scenery::Scenery,
     pub doors: doors::Doors,
     pub keys: [Bounds; 3],
@@ -122,6 +124,7 @@ impl Regions {
                 Bounds::read(executable, 0x4b8990 + 24)?,
             ],
             scenery: scenery::Scenery::read(executable)?,
+            breakables: breakage::Breakables::read(executable)?,
             trapdoors,
             doors: doors::Doors::read(executable)?,
             gears,

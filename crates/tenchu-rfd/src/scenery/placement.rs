@@ -22,7 +22,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
             },
         )
     }
-    fn file(&self, file: u32) -> Result<u32> {
+    pub(super) fn file(&self, file: u32) -> Result<u32> {
         if file >= 543 {
             return Err(format!("Invalid RFD scenery file {file}"));
         }

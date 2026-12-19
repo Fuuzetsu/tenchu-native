@@ -68,7 +68,6 @@ void nativeRoomAmbient(int stage, int slot);
 int nativeFixedLights(int stage, int start);
 void nativeBeginLights(int group);
 int nativeRoomLights(int stage, int set, const Vec4 *, int first);
-void activateLightVolume(int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
@@ -193,8 +192,6 @@ for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "L
     changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
     changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
 instrument("stage/flame_tasks", *changes)
-instrument("stage/stage4_walls",
-           ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
 stage_control = Path("src/stage/control.cpp").read_text()
 instrument("stage/control",
     (stage_control[stage_control.index("    for (i = 0; i < 16; ++i) {"):stage_control.index("    for (i = 7; i >= 0; --i) {")],
@@ -1238,6 +1235,16 @@ excluded = {
     "stage/events.cpp",
     "stage/tesshu_charge.cpp",
     "stage/tesshu_skills.cpp",
+    "stage/bamboo.cpp",
+    "stage/breakable.cpp",
+    "stage/props.cpp",
+    "stage/prop_handlers.cpp",
+    "stage/prop_hit.cpp",
+    "stage/stage4_walls.cpp",
+    "stage/prop_particles.cpp",
+    "stage/shard.cpp",
+    "stage/shard_data.cpp",
+    "stage/shard_slots.cpp",
     "stage/scenery_tasks.cpp",
     "stage/falling_panels.cpp",
     "stage/prop_task.cpp",

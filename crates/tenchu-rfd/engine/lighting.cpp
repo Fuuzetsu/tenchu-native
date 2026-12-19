@@ -68,7 +68,6 @@ void disableRemainingLights(int *index) {
     request(HostDisableLights, *index);
     if (*index < AreaLightEnd) *index = AreaLightEnd;
 }
-void activateLightVolume(int index) { request(HostActivateVolume, index); }
 int inLightVolume(const Vec4 *position) { return request(HostInsideLight, (unsigned)position); }
 void selectStageLights(ModelLighting *model, int stage, int alternate) {
     unsigned update = request(HostStageLights, stage, alternate, model->ambientIndex);

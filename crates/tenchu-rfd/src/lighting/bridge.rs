@@ -41,13 +41,6 @@ impl<S: ReadAt> Host<S> {
                 let light = Preset::read(&ram.bytes(b, 32)?, 0)?;
                 return Ok(bank.set(slot, Light::from(light)).into());
             }
-            op::ActivateVolume => {
-                bank.volumes
-                    .entries
-                    .get_mut(slot)
-                    .ok_or("Invalid RFD light volume")?
-                    .mask |= 0x80000000;
-            }
             op::InsideLight => return Ok(bank.inside(ram.read(a)?).into()),
             op::StageLights => {
                 return Ok(select(a as i32, b != 0, c).map_or(0, |(ambient, light)| {

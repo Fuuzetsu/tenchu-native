@@ -10,6 +10,7 @@ use glam::Vec3;
 use tenchu_assets::{ReadAt, Result, darkness::areas::scenery::Model};
 include!(concat!(env!("OUT_DIR"), "/scenery.rs"));
 mod animated;
+pub(crate) mod breakage;
 mod panels;
 mod placement;
 
@@ -117,12 +118,15 @@ fn retire(
 
 impl<S: ReadAt> Props<'_, '_, S> {
     fn draw(&mut self, model: u32) -> Result<()> {
+        self.draw_mode(model, 2)
+    }
+    fn draw_mode(&mut self, model: u32, mode: u32) -> Result<()> {
         let s = self.s;
         self.host
             .request(self.ram, op::AdvanceModel, [model, s.motion, 0, 0])?;
         self.host
             .request(self.ram, op::ModelBounds, [model, s.bounds, 0, 0])?;
-        self.submit(model, 2, false)
+        self.submit(model, mode, false)
     }
     fn visible(&self, model: u32) -> Result<bool> {
         let pos = Vec3::from_array(self.ram.read(model + POSITION)?);

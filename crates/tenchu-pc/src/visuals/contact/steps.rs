@@ -40,7 +40,7 @@ impl Tracker {
         &mut self,
         actors: impl Iterator<Item = Actor> + Clone,
         surfaces: &Surfaces,
-        eye: Vec3,
+        eyes: &[Vec3],
     ) -> Vec<Contact> {
         let mut contacts = Vec::new();
         self.actors
@@ -52,7 +52,11 @@ impl Tracker {
             active,
         } in actors
         {
-            if !active || position.distance_squared(eye) > 30000.0_f32.powi(2) {
+            if !active
+                || eyes
+                    .iter()
+                    .all(|&eye| position.distance_squared(eye) > 30000.0_f32.powi(2))
+            {
                 continue;
             }
             let previous = self.actors.entry(id).or_insert(Previous {

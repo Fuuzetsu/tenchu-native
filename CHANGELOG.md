@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects → Footstep / landing scatter** lets
+  players and enemies kick up snow in the Bamboo Forest and disturb
+  fresh snow and rain puddles. Works in split screen.
+
 - **RFD → F1 → Surface depth** adds bump shading and optional
   parallax on opaque stage textures. Depth strength controls the
   amount. Modern High uses Bump and Ultra uses Parallax.

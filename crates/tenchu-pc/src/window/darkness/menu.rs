@@ -123,6 +123,7 @@ impl Session {
                 return;
             }
             Edit::Change(Item::ClearWeather, _) => {
+                self.environment.impacts.clear_weather();
                 self.settings.graphics.weather.mode = settings::WeatherMode::Clear;
                 self.environment.weather.advance(
                     &self.game,

@@ -228,9 +228,6 @@ impl Session {
 
     fn tick_environment(&mut self) {
         self.environment
-            .impacts
-            .advance(&self.game, &self.settings.graphics);
-        self.environment
             .blood
             .advance(&self.game, &self.settings.graphics.blood);
         self.environment.sky.tick_at_rate(
@@ -241,6 +238,11 @@ impl Session {
         let settings = &self.settings.graphics.weather;
         let weather = &mut self.environment.weather;
         let advanced = weather.advance(&self.game, settings, None);
+        self.environment.impacts.advance(
+            &self.game,
+            &self.settings.graphics,
+            weather.sample(settings),
+        );
         let active = !self.settings.retro
             && settings.mode != settings::WeatherMode::Original
             && matches!(self.game.state().mode, 3 | 5);

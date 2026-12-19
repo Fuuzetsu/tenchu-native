@@ -23,6 +23,52 @@ fn floor(center: Vec3, flags: u32) -> Vec<Vertex> {
 }
 
 #[test]
+fn scatter_samples_both_players_and_shelters_puddles() {
+    let eyes = [Vec3::ZERO, Vec3::X * 130000.];
+    let mut world = floor(eyes[0], render_mesh::FOG);
+    world.extend(floor(eyes[1], render_mesh::SNOW));
+    let mut covered = world.clone();
+    covered.extend(floor(eyes[0] - Vec3::Y * 800., render_mesh::FOG));
+    let mut graphics = Graphics::default();
+    graphics.effects.scatter = true;
+    let weather = crate::visuals::weather::SurfaceWeather {
+        wet: 1.,
+        puddles: 1.,
+        ..Default::default()
+    };
+    let landing = |ground: &Surfaces| {
+        let mut contact = Contact::default();
+        for tick in 0..3 {
+            let actors = eyes.into_iter().enumerate().map(|(id, p)| StepActor {
+                id,
+                active: true,
+                airborne: tick == 0,
+                position: p - Vec3::Y * if tick == 0 { 300. } else { 0. },
+            });
+            contact.begin_views(tick, ground, &graphics, &eyes);
+            contact.scatter_on(actors, ground, &graphics, weather, &eyes, true);
+        }
+        contact
+    };
+    let outside = landing(&Surfaces::new(&world));
+    assert!(
+        outside
+            .particles
+            .iter()
+            .any(|p| p.kind == Kind::Drop && p.position.distance(eyes[0]) < 200.)
+    );
+    assert_eq!(outside.rings.len(), 1);
+    let inside = landing(&Surfaces::new(&covered));
+    assert!(inside.rings.is_empty());
+    assert!(
+        inside
+            .particles
+            .iter()
+            .any(|p| p.kind == Kind::Snow && p.position.distance(eyes[1]) < 200.)
+    );
+}
+
+#[test]
 fn offscreen_effects_preserve_crossing_tails_and_interpolated_positions() {
     let camera = Mat4::orthographic_rh(-100.0, 100.0, -100.0, 100.0, 1.0, 2000.0)
         * Mat4::look_at_rh(Vec3::new(0.0, -1000.0, 0.0), Vec3::ZERO, Vec3::Z);
@@ -167,11 +213,11 @@ fn contact_effects_follow_contacts_without_changing_gameplay() {
         let mut tracker = steps::Tracker::default();
         game.roster.get_mut(game.player_id).position = origin.as_ivec3().to_array().into();
         game.roster.get_mut(game.player_id).map.height = 0;
-        tracker.update(steps::gaisen(&game), &surfaces, origin);
+        tracker.update(steps::gaisen(&game), &surfaces, &[origin]);
         for _ in 0..12 {
             game.roster.get_mut(game.player_id).position.x += speed;
             if let Some(step) = tracker
-                .update(steps::gaisen(&game), &surfaces, origin)
+                .update(steps::gaisen(&game), &surfaces, &[origin])
                 .first()
             {
                 strengths.push(step.strength);
@@ -188,12 +234,12 @@ fn contact_effects_follow_contacts_without_changing_gameplay() {
     game.roster.get_mut(game.player_id).position =
         (origin - Vec3::Y * 600.0).as_ivec3().to_array().into();
     game.roster.get_mut(game.player_id).map.height = 600;
-    tracker.update(steps::gaisen(&game), &surfaces, origin);
+    tracker.update(steps::gaisen(&game), &surfaces, &[origin]);
     game.roster.get_mut(game.player_id).position.y += 400;
-    tracker.update(steps::gaisen(&game), &surfaces, origin);
+    tracker.update(steps::gaisen(&game), &surfaces, &[origin]);
     game.roster.get_mut(game.player_id).position.y += 200;
     game.roster.get_mut(game.player_id).map.height = 0;
-    let landing = tracker.update(steps::gaisen(&game), &surfaces, origin);
+    let landing = tracker.update(steps::gaisen(&game), &surfaces, &[origin]);
     assert_eq!(landing.len(), 1);
     assert!(landing[0].strength > strengths[1]);
 

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness footstep and landing scatter (2026-12-19)
+
+Reuse the shared Gaisen and Tenchu 2 step tracker and contact
+particles. Sample the player and enemy slots at 30 Hz, using the
+airborne bit from `src/stage/{jump_action,air_attack,knockback_landing}.cpp`
+and snow material 11 from `src/stage/material_effect.cpp` in
+tenchu-3-decomp f01592ee. Keep both split-screen players in range.
+The Bamboo Forest uses the disc material underfoot. Additional snow
+and puddles use the surface weather and overhead shelter test.
+
 ## Return from Darkness actor and prop instances (2026-12-19)
 
 Port model table setup, appearance changes and prop lifetime from

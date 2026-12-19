@@ -9,8 +9,19 @@ impl Contact {
         weather: crate::visuals::weather::SurfaceWeather,
         eye: Vec3,
     ) {
+        self.scatter_on(actors, surfaces, graphics, weather, &[eye], false)
+    }
+    pub(crate) fn scatter_on(
+        &mut self,
+        actors: impl Iterator<Item = StepActor> + Clone,
+        surfaces: &Surfaces,
+        graphics: &Graphics,
+        weather: crate::visuals::weather::SurfaceWeather,
+        eyes: &[Vec3],
+        snow_material: bool,
+    ) {
         if graphics.effects.scatter {
-            let contacts = self.steps.update(actors, surfaces, eye);
+            let contacts = self.steps.update(actors, surfaces, eyes);
             for contact in contacts {
                 let p = contact.hit.position;
                 let strength = contact.strength;
@@ -52,7 +63,9 @@ impl Contact {
                     );
                 }
                 let exposed = surfaces.exposed(p - Vec3::Y * 5.0, graphics.weather.direction());
-                if weather.snow > 0.03 && exposed {
+                if snow_material && contact.hit.flags & render_mesh::SNOW != 0
+                    || weather.snow > 0.03 && exposed
+                {
                     self.burst(
                         Kind::Snow,
                         p - Vec3::Y * 15.0,

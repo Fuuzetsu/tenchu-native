@@ -71,6 +71,9 @@ impl Runtime {
                 Item::ContactSplashes => {
                     "Replace water sprites with droplets and expanding rings when someone wades or lands in water. Splashes leave fading marks on nearby ground."
                 }
+                Item::ContactScatter => {
+                    "Kick up snow on the Bamboo Forest floor and where snow has accumulated. Walking, running and landing also disturb rain puddles."
+                }
                 Item::ContactSparks => {
                     "Add a flash and moving sparks to blocked strikes and projectile impacts. Dynamic lighting lets the sparks illuminate nearby surfaces."
                 }
@@ -391,7 +394,8 @@ impl Runtime {
                     None
                 }
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | Randomizer | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
+                | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

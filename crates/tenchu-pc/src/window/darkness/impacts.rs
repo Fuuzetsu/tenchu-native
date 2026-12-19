@@ -1,13 +1,19 @@
 //! The game emits impact positions at 60 Hz. The shared contact effects
 //! simulate at 30 Hz, so accept events on either tick of a pair.
 mod gun;
-use super::{Game, weather::Contacts};
+use super::{
+    Game,
+    weather::{Contacts, players},
+};
 use crate::{
     lighting::{Source, sparks},
     render_mesh,
     renderer::darkness::{Scene, UNITS},
     settings::{Effects, Graphics},
-    visuals::contact::Contact,
+    visuals::{
+        contact::{Contact, StepActor},
+        weather::SurfaceWeather,
+    },
 };
 use glam::{Mat4, Vec3};
 use tenchu_rfd::{WaterContact, gpu::Particle};
@@ -25,8 +31,29 @@ fn sparks_enabled(settings: &Effects) -> bool {
     settings.sparks && settings.spark_density > 0
 }
 
+fn steps(game: &Game) -> impl Iterator<Item = StepActor> + Clone + '_ {
+    let step = |id, position, health: f32, state: u32| StepActor {
+        id,
+        position: Vec3::from_array(position) * UNITS,
+        active: health > 0.,
+        airborne: state & 0x200 != 0,
+    };
+    game.state().players[..players(game)]
+        .iter()
+        .enumerate()
+        .map(move |(id, p)| step(id, p.position, p.health, p.state))
+        .chain(
+            game.actors()
+                .iter()
+                .map(move |a| step(2 + a.slot as usize, a.position, a.health, a.state)),
+        )
+}
+
 impl Impacts {
-    pub fn advance(&mut self, game: &Game, graphics: &Graphics) {
+    pub fn clear_weather(&mut self) {
+        self.particles.clear_weather();
+    }
+    pub fn advance(&mut self, game: &Game, graphics: &Graphics, weather: SurfaceWeather) {
         let state = game.state();
         let settings = &graphics.effects;
         let active = matches!(state.mode, 3 | 5);
@@ -38,7 +65,10 @@ impl Impacts {
         if !active || self.stage.is_some() && self.time == state.unpaused {
             return;
         }
+        let scatter =
+            settings.scatter && (state.stage == 1 || weather.snow > 0. || weather.puddles > 0.);
         if self.stage.is_none()
+            && !scatter
             && (!sparks_enabled(settings) || game.impact_points().is_empty())
             && (!settings.splashes || game.water_contacts().is_empty())
             && game.gunfire().is_empty()
@@ -48,16 +78,27 @@ impl Impacts {
         self.stage = Some(state.stage);
         self.time = state.unpaused;
         self.shots.advance(self.time, game.gunfire());
-        if !sparks_enabled(settings) && !settings.splashes {
+        if !sparks_enabled(settings) && !settings.splashes && !scatter {
             self.particles = Contact::default();
             return;
         }
         let tick = u64::from(self.time) / 2;
         if self.particles.last_tick() != Some(tick) {
             self.ground.update(game, true, settings.splashes);
-            let eye = Vec3::from_array(state.players[0].position) * UNITS;
+            let eyes = state.players.map(|p| Vec3::from_array(p.position) * UNITS);
+            let eyes = &eyes[..players(game)];
             self.particles
-                .begin_tick(tick, &self.ground.surfaces, graphics, eye);
+                .begin_views(tick, &self.ground.surfaces, graphics, eyes);
+            if scatter {
+                self.particles.scatter_on(
+                    steps(game),
+                    &self.ground.surfaces,
+                    graphics,
+                    weather,
+                    eyes,
+                    state.stage == 1,
+                );
+            }
         }
         if settings.splashes {
             self.water(game.water_contacts());
@@ -125,12 +166,11 @@ impl Impacts {
         if settings.gunfire {
             self.shots.append(self.time, camera, out);
         }
-        if !sparks_enabled(settings) && !settings.splashes {
+        if !sparks_enabled(settings) && !settings.splashes && !settings.scatter {
             return;
         }
         let settings = &Effects {
             sparks: sparks_enabled(settings),
-            scatter: false,
             ..settings.clone()
         };
         let streaks = self.particles.geometry(camera, 1., settings);

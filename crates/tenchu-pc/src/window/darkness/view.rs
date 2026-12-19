@@ -557,7 +557,8 @@ mod tests {
                 None,
                 None,
             ])?;
-            env.impacts.advance(&game, &modern.graphics);
+            env.impacts
+                .advance(&game, &modern.graphics, Default::default());
             for fire in game.gunfire() {
                 match *fire {
                     Gunfire::Muzzle {
@@ -631,7 +632,8 @@ mod tests {
                 // keeps drawing until its own 110 ticks elapse.
                 assert_eq!(changed == empty, tick == 160, "tick {tick} modern");
                 assert!(base == draw("retro", &retro, &env)?);
-                env.impacts.advance(&game, &modern.graphics);
+                env.impacts
+                    .advance(&game, &modern.graphics, Default::default());
                 assert!(changed == draw("paused", &modern, &env)?);
                 if tick == 93 {
                     let mut lit = modern.clone();
@@ -1012,6 +1014,102 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn scatter_follows_feet_and_landings() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        assert_eq!(Runtime::Darkness.unavailable(Item::ContactScatter), None);
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 1,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+
+        let mut scatter = original.clone();
+        scatter.graphics.effects.scatter = true;
+        let mut retro = scatter.clone();
+        retro.retro = true;
+        let mut env = weather::Environment::default();
+        for tick in 0..=114 {
+            game.tick([
+                Some(Pad {
+                    left: if tick < 50 { [0, 29000] } else { [0, 0] },
+                    buttons: if tick == 52 { Pad::A } else { 0 },
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            let before = *game.state();
+            let player = before.players[0];
+            env.impacts
+                .advance(&game, &scatter.graphics, Default::default());
+            let yaw = player.heading + std::f32::consts::PI + 0.7;
+            let eye = Vec3::from_array(player.position)
+                - Vec3::new(yaw.sin() * 140., 70., yaw.cos() * 140.);
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: eye,
+                    yaw,
+                    pitch: -0.38,
+                    fov: 48.,
+                },
+            );
+            if tick == 100 {
+                assert_ne!(player.state & 0x200, 0);
+            }
+            if !matches!(tick, 49 | 114) {
+                continue;
+            }
+            assert_eq!(player.state & 0x200, 0);
+            env.impacts
+                .advance(&game, &scatter.graphics, Default::default());
+            let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                gpu.draw(&game, &image, &env, settings, &Debug::default(), camera)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-footfall-{tick}-{name}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let baseline = draw("original", &original)?;
+
+            let disturbed = draw("scatter", &scatter)?;
+            assert!(disturbed != baseline);
+            assert!(draw("paused", &scatter)? == disturbed);
+            assert!(draw("retro", &retro)? == baseline);
+            assert!(draw("restored", &original)? == baseline);
+            assert_eq!(*game.state(), before);
+        }
+        Ok(())
+    }
+
     fn guard_scene(distance: f32) -> Result<Game> {
         use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
@@ -1059,8 +1157,12 @@ mod tests {
             };
             game.tick([Some(pad), None, None, None])?;
             let before = *game.state();
-            normal.impacts.advance(&game, &modern.graphics);
-            extra.impacts.advance(&game, &dense.graphics);
+            normal
+                .impacts
+                .advance(&game, &modern.graphics, Default::default());
+            extra
+                .impacts
+                .advance(&game, &dense.graphics, Default::default());
             if !matches!(tick, 276 | 277 | 282 | 325) {
                 continue;
             }
@@ -1085,7 +1187,9 @@ mod tests {
                 assert!(base == draw("zero", &zero, &normal)?);
                 assert!(base == draw("retro", &retro, &normal)?);
                 assert!(normal.impacts.lights(&zero.graphics.effects).is_empty());
-                normal.impacts.advance(&game, &modern.graphics);
+                normal
+                    .impacts
+                    .advance(&game, &modern.graphics, Default::default());
                 assert!(modern_frame == draw("paused", &modern, &normal)?);
                 if tick == 277 {
                     assert_eq!(game.impact_points().len(), 1);
@@ -1902,7 +2006,8 @@ mod tests {
             };
             game.tick([Some(pad), None, None, None])?;
             let before = *game.state();
-            env.impacts.advance(&game, &modern.graphics);
+            env.impacts
+                .advance(&game, &modern.graphics, Default::default());
             match tick {
                 28 | 70 => assert!(
                     matches!(game.water_contacts(),[WaterContact::Spray{spread,..},WaterContact::Ripple{wide:true,..}] if *spread==(tick==70))
@@ -1952,7 +2057,8 @@ mod tests {
                 assert!(base != empty, "tick {tick} original");
                 assert!(changed != empty, "tick {tick} modern");
                 assert!(base == draw("retro", &retro, &env)?);
-                env.impacts.advance(&game, &modern.graphics);
+                env.impacts
+                    .advance(&game, &modern.graphics, Default::default());
                 assert!(changed == draw("paused", &modern, &env)?);
                 assert!(env.impacts.lights(&modern.graphics.effects).is_empty());
             }

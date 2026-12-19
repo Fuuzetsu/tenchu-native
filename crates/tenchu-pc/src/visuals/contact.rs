@@ -173,6 +173,15 @@ impl Contact {
         graphics: &Graphics,
         eye: Vec3,
     ) -> bool {
+        self.begin_views(tick, surfaces, graphics, &[eye])
+    }
+    pub(crate) fn begin_views(
+        &mut self,
+        tick: u64,
+        surfaces: &Surfaces,
+        graphics: &Graphics,
+        eyes: &[Vec3],
+    ) -> bool {
         if self.tick == Some(tick) {
             return false;
         }
@@ -180,7 +189,7 @@ impl Contact {
             self.clear();
         }
         self.tick = Some(tick);
-        self.advance(surfaces, graphics, eye);
+        self.advance(surfaces, graphics, eyes);
         true
     }
 
@@ -219,11 +228,11 @@ impl Contact {
 
     pub fn prewarm(&mut self, surfaces: &Surfaces, graphics: &Graphics, eye: Vec3, seconds: u16) {
         for _ in 0..u32::from(seconds) * 30 {
-            self.advance(surfaces, graphics, eye);
+            self.advance(surfaces, graphics, &[eye]);
         }
     }
 
-    fn advance(&mut self, surfaces: &Surfaces, graphics: &Graphics, eye: Vec3) {
+    fn advance(&mut self, surfaces: &Surfaces, graphics: &Graphics, eyes: &[Vec3]) {
         let options = &graphics.effects;
         let wind_strength = if graphics.weather.mode.precipitates() {
             graphics.weather.wind
@@ -274,7 +283,9 @@ impl Contact {
         }
         self.particles.retain(|p| {
             p.age < p.life
-                && p.position.distance_squared(eye) < 100000.0_f32.powi(2)
+                && eyes
+                    .iter()
+                    .any(|&eye| p.position.distance_squared(eye) < 100000.0_f32.powi(2))
                 && match p.kind {
                     Kind::Petal | Kind::Leaf => options.leaves || options.scatter,
                     Kind::Drop => options.splashes || options.scatter,
@@ -296,8 +307,9 @@ impl Contact {
         if options.leaves && options.leaf_density > 0 {
             for index in 0..self.canopies.len() {
                 let tree = self.canopies[index];
-                if ((tree.min + tree.max) * 0.5).distance_squared(eye) > 60000.0_f32.powi(2)
-                    || self.random() > f32::from(options.leaf_density) / 100.0 * 0.055
+                if eyes.iter().all(|&eye| {
+                    ((tree.min + tree.max) * 0.5).distance_squared(eye) > 60000.0_f32.powi(2)
+                }) || self.random() > f32::from(options.leaf_density) / 100.0 * 0.055
                 {
                     continue;
                 }

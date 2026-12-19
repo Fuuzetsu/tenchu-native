@@ -4,12 +4,7 @@ use bytemuck::cast_slice;
 
 impl Shell {
     pub(super) fn draw(&mut self, view: &mut View, outer: bool, center: Vector, eye: Vector) {
-        let axis = directed(difference(eye, center), self.radius * 0.25);
-        let mut point = center;
-        for p in &mut self.center {
-            point = add(point, axis);
-            *p = point;
-        }
+        self.center = crate::effects::sphere::slices(center, eye, self.radius);
         let color = (u32::from(self.alpha) << 24) | if outer { 0x6e80b2 } else { 0 };
         let material = if outer {
             Material::Add(6)

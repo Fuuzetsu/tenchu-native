@@ -95,7 +95,7 @@ impl Shell {
         if life < 30 {
             self.phase = 3;
         }
-        self.size = [0.968, 0.866, 0.661].map(|scale| self.radius * scale);
+        self.size = super::sphere::extent(self.radius);
     }
 }
 

@@ -13,6 +13,7 @@ pub(crate) mod ribbon;
 pub(crate) mod ripple;
 pub(crate) mod screen;
 pub(crate) mod skill;
+pub(crate) mod sphere;
 pub(crate) mod spray;
 pub(crate) mod trail;
 pub(crate) mod tag {

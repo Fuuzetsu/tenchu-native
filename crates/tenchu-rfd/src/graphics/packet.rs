@@ -123,7 +123,7 @@ struct TexturedPoint {
     uv: [f32; 2],
 }
 
-pub(super) fn argb(rgba: u32) -> u32 {
+pub(crate) fn argb(rgba: u32) -> u32 {
     let [r, g, b, a] = rgba.to_le_bytes();
     u32::from_le_bytes([b, g, r, a])
 }

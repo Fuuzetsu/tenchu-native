@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness sphere lights and scene controls (2026-12-19)
+
+Use `src/stage/{sphere_glow,sphere_draw,cut_sphere}.cpp`,
+`sphere_views.inl` and `sphere_draw.inl` in tenchu-3-decomp f01592ee
+for the fixed and attached lights, wind cocoon, eye flare and
+pulsating scene light. Preserve active area checks, the single
+camera distance cutoff, base corner visibility and inverted slice
+UVs. Reuse the hadou slice math, directional flares and color
+conversion from the local Rust renderer.
+
 ## Return from Darkness hadou halo and arcs (2026-12-19)
 
 Port the offline projectile effect from tenchu-3-decomp f01592ee

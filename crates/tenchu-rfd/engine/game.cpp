@@ -77,6 +77,7 @@ void initializeModelSounds();
 void initializeLighting();
 void initializeJumpEvents();
 void initializeStrideEvents();
+void initializeWeaponProfiles();
 void mixTick();
 void readTweaks();
 bool missionLoaded();
@@ -116,6 +117,7 @@ void boot() {
     initializeLighting();
     initializeJumpEvents();
     initializeStrideEvents();
+    initializeWeaponProfiles();
     app = new GameApplication;
     app->initialize();
 }

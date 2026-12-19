@@ -70,8 +70,6 @@ impl Air {
                 self.tick(rng);
                 ram.write(a, bytes_of(&self.velocity.to_array()))?;
             }
-            op::ClearGusts => self.clear(),
-            op::DecayGusts => self.decay(),
             op::CreateGust => self.emit(
                 Vec3::from(ram.read::<[f32; 3]>(a)?),
                 f32::from_bits(b),

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness weapon effect pool (2026-12-19)
+
+Ported f01592ee `src/stage/weapon_effects.cpp`. The 36 model, collision and
+trail profiles at 0x4fb480 come from the user disc. Rust owns starting,
+reusing, ticking and retiring the 32 slots. Traversal checks the next
+slot after each callback to see activations within the same tick.
+The offset scan only called the unused resource check.
+
 ## Return from Darkness fire arrow flight effects (2026-12-19)
 
 Ported f01592ee `src/stage/fire_effect.cpp`, `fire_sprites.cpp`,

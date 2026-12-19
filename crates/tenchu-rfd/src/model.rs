@@ -22,6 +22,7 @@ pub(crate) mod skin;
 pub(crate) mod slots;
 pub(crate) mod submit;
 pub(crate) mod visibility;
+pub(crate) mod weapons;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]

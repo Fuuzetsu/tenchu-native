@@ -7,6 +7,8 @@
 #include "stage.h"
 #include "stage_resources.h"
 #include "weapon_effects.h"
+#include "fire_effect.h"
+#include "model.h"
 
 Wind *stageWind;
 WeaponMaster *weaponMaster;
@@ -54,8 +56,45 @@ void updateWind(void *data) {
     request(HostWindTick, (unsigned)&((Wind *)data)->velocity);
 }
 
-void nativeClearGusts() { request(HostClearGusts); }
-void nativeDecayGusts() { request(HostDecayGusts); }
+static_assert(sizeof(WeaponPreset) == 48 && sizeof(WeaponEffect) == 636);
+static_assert(sizeof(WeaponMaster) == 20656 && __builtin_offsetof(WeaponMaster, effects) == 48);
+static_assert(__builtin_offsetof(WeaponEffect, active) == 592);
+WeaponPreset weaponPresets[36];
+
+void initializeWeaponProfiles() {
+    request(HostWeaponProfiles, (unsigned)weaponPresets);
+}
+
+void initWeaponEffects() {
+    weaponMaster = (WeaponMaster *)request(HostStartWeapons, (unsigned)updateWeaponEffects,
+                                           (unsigned)drawWeaponEffects, (unsigned)&legacyEquipment[23]);
+}
+void stopWeaponEffects() {
+    request(HostStopWeapons, (unsigned)weaponMaster, (unsigned)releaseWeaponEffects);
+}
+void releaseWeaponEffects(void *data) {
+    if (request(HostReleaseWeapons, (unsigned)data)) weaponMaster = nullptr;
+}
+
+static void eachWeapon(void *data, bool alternate) {
+    unsigned slot = 0;
+    while (auto *effect = (WeaponEffect *)request(HostNextWeapon, (unsigned)data, (unsigned)&slot, alternate)) {
+        auto callback = alternate ? effect->alternate : effect->update;
+        callback(effect);
+    }
+}
+void updateWeaponEffects(void *data) { eachWeapon(data, false); }
+void drawWeaponEffects(void *data) { eachWeapon(data, true); }
+
+WeaponEffect *allocateWeaponEffect(int preset, unsigned short joint, ModelLighting *parent, Actor *owner) {
+    struct {
+        ModelResource *resources;
+        TaskCallback fly, loose, fire;
+        Actor *owner;
+        ModelLighting *parent;
+    } bindings{modelResources, initFlyingEffect, updateLooseEffect, updateFireEffect, owner, parent};
+    return (WeaponEffect *)request(HostAllocateWeapon, (unsigned)weaponMaster, preset, joint, (unsigned)&bindings);
+}
 
 void createGust(const Vec4 *center, float strength, float radius, float step) {
     if (weaponMaster)

@@ -19,6 +19,21 @@ pub fn draw_priorities(exe: &[u8]) -> Result<[u16; MODEL_SLOTS]> {
     Ok(priorities)
 }
 
+/// Model, resource offset, contact radius, flags and two blade endpoints.
+pub fn weapon_profiles(exe: &[u8]) -> Result<&[u8; 36 * 48]> {
+    let at = data_offset(0x4fb480)?;
+    let profiles = slice(exe, at, 36 * 48)?;
+    for row in profiles.chunks_exact(48) {
+        if u32_le(row, 0)? >= MODEL_SLOTS as u32 || float(row, 8)? < 0. {
+            return Err("Invalid RFD weapon profile".into());
+        }
+        for i in (16..48).step_by(4) {
+            float(row, i)?;
+        }
+    }
+    Ok(profiles.try_into().unwrap())
+}
+
 /// Four model choices per stage for Rikimaru, Ayame and Tesshu.
 pub type Disguises = [[[u16; 4]; 31]; 3];
 

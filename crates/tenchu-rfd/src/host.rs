@@ -125,7 +125,7 @@ pub struct Host<S> {
     cascades: crate::cascade::Cascades,
     trails: crate::cascade::Trails,
     pub flames: crate::flames::Flames,
-    air: crate::wind::Air,
+    pub(crate) air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
@@ -214,6 +214,9 @@ impl<S: ReadAt> Host<S> {
                 return self
                     .views
                     .request(&self.files.patches, &self.terrain, ram, op, args);
+            }
+            op::WeaponProfiles..=op::AllocateWeapon => {
+                return crate::model::weapons::request(self, ram, op, args);
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
             op::StartWaterTrail | op::WaterTrail => {

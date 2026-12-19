@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use tenchu_assets::Result;
 
 mod bridge;
-pub(crate) use bridge::stagger;
+pub(crate) use bridge::{shot, stagger};
 mod contact;
 mod flame;
 mod pass;

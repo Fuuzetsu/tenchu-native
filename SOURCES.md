@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness gunshot bodies and execution shots (2026-12-19)
+
+Port launch, tracking, swept contact, terrain response and late
+removal from `src/stage/{em08_shot,em25_shot,bs04_shot,gunshot}.cpp`
+and the corresponding attack setup in `fire_action.cpp` in
+tenchu-3-decomp f01592ee. Reuse held target damage, gun impacts
+and the enemy health queue. Keep the joint discharge's fourth
+direction component at zero. The recovered aimed path initializes
+only XYZ, leaving a stack value that also copies to position W.
+The two horizontal coordinates and height match without this
+normalization. Stage callbacks still attach sounds and effects.
+
 ## Return from Darkness optional bamboo gun grants (2026-12-19)
 
 Use the hero equipment menus and master rewards (item 26), and

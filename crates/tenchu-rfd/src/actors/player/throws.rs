@@ -15,15 +15,6 @@ const POSITION: u32 = MODEL + 112;
 const STAGE: u32 = 600;
 const AIRBORNE: u32 = 0x400000;
 
-pub(super) fn show_health(ram: &mut Memory<'_>, actor: u32, holder: u32, queue: u32) -> Result<()> {
-    if ram.read::<u8>(actor + 915)? > 1 {
-        let health: health::Queue = ram.read(queue)?;
-        let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
-        health.display(ram, actor, holder, true, u32::from(effect))?;
-    }
-    Ok(())
-}
-
 pub(super) fn impact<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -44,7 +35,7 @@ pub(super) fn impact<S>(
         op::DamageActor,
         [actor, holder, amount.to_bits(), scene],
     )?;
-    show_health(ram, actor, holder, queue)?;
+    health::show_nonplayer(ram, actor, holder, queue)?;
     ram.write(actor + PHASE, bytes_of(&2i16))?;
     Ok(true)
 }

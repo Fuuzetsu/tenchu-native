@@ -2,14 +2,13 @@
 use super::*;
 use crate::effects::impact::{self, Style};
 
-pub(super) fn start<S>(
+pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    point: u32,
+    origin: Vector,
     callbacks: u32,
     body: bool,
 ) -> Result<()> {
-    let origin: Vector = ram.read(point)?;
     host.gunfire.push(crate::Gunfire::Impact {
         position: Vec3::from_slice(&origin),
         body,

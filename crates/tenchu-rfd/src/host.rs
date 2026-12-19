@@ -704,6 +704,9 @@ impl<S: ReadAt> Host<S> {
             op::GrabHolderReleased | op::GrabTargetReleased => {
                 return crate::actors::grab::released(ram, op, a, b);
             }
+            op::FireShot..=op::HeldImpact => {
+                return crate::bodies::shot::request(self, ram, op, args);
+            }
             op::GunFire..=op::GunHitParticle => {
                 return crate::effects::gun::request(self, ram, op, args);
             }

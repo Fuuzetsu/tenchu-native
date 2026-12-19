@@ -293,6 +293,20 @@ pub(super) fn fallen(ram: &mut Memory<'_>, pending: u32, actor: u32) -> Result<(
     ram.write(pending, bytes_of(&list))
 }
 
+pub(crate) fn show_nonplayer(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    holder: u32,
+    queue: u32,
+) -> Result<()> {
+    if ram.read::<u8>(actor + 915)? > 1 {
+        let health: Queue = ram.read(queue)?;
+        let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
+        health.display(ram, actor, holder, true, u32::from(effect))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     op: u32,

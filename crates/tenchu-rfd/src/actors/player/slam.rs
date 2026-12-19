@@ -43,7 +43,7 @@ pub(super) fn hurt<S>(
         actions::set(ram, actor, 23)?;
         return Ok(true);
     }
-    throws::show_health(ram, actor, source, queue)?;
+    crate::actors::health::show_nonplayer(ram, actor, source, queue)?;
     ram.write(actor + PHASE, bytes_of(&5i16))?;
     Ok(false)
 }

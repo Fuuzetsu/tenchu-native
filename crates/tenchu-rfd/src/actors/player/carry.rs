@@ -74,7 +74,7 @@ pub(super) fn impact<S>(
         op::DamageActor,
         [actor, source, 10f32.to_bits(), scene],
     )?;
-    throws::show_health(ram, actor, source, queue)
+    crate::actors::health::show_nonplayer(ram, actor, source, queue)
 }
 
 impl Player<'_, '_> {

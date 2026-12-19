@@ -219,6 +219,29 @@ impl super::Stage {
         self.scene.trace(&trace, &mut self.projection_w).line
     }
 
+    pub(crate) fn shot_hit(
+        &mut self,
+        origin: Vec3,
+        delta: Vec3,
+        radius: f32,
+        exclude: u32,
+    ) -> Option<Vec3> {
+        let query = Trace {
+            origin,
+            delta,
+            radius,
+            mask: 0xffffff,
+            exclude,
+            mode: Search::Nearest,
+            strict: false,
+            capacity: 0,
+        };
+        self.scene
+            .trace(&query, &mut self.projection_w)
+            .line
+            .map(|hit| xyz(hit.point))
+    }
+
     pub(crate) fn spray_wall(&mut self, p: Vec3, delta: Vec3) -> Option<(Vector, Vec3)> {
         let query = Trace {
             origin: p,

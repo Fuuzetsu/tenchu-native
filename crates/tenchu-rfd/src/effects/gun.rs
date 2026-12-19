@@ -2,6 +2,7 @@
 //! but run as independent tasks. Stop requests shorten only the trails.
 mod draw;
 mod hit;
+pub(crate) use hit::start as impact;
 
 use super::{
     Frame,
@@ -439,7 +440,7 @@ pub(crate) fn request<S>(
         }
         op::StepNakSpark => burst(host, ram, args)?,
         op::JointMcGun => joint_shot(ram, args)?,
-        op::GunHit => hit::start(host, ram, a, b, c != 0)?,
+        op::GunHit => impact(host, ram, ram.read(a)?, b, c != 0)?,
         op::GunHitParticle | op::GunParticle => {
             let frame: Frame = ram.read(c)?;
             let starts = frame.cursors(ram)?;

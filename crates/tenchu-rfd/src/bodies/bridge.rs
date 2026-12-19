@@ -1,5 +1,6 @@
 //! Read poses from the remaining stage tasks and publish the sorted actor
 //! list, source and contact IDs back to their consumers.
+pub(crate) mod shot;
 use super::flame::{Flame, Step};
 use super::{Bodies, Body, COMPOUND, Contacts, Id, order};
 use crate::{

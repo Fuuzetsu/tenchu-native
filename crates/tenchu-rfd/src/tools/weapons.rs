@@ -14,6 +14,18 @@ pub struct Weapon {
     pub bleeding: bool,
 }
 
+impl<S: tenchu_assets::ReadAt> crate::Game<S> {
+    /// Weapon meshes separate the blade faces into the shared metal texture.
+    pub fn blade_material(&self, draw: &Draw) -> bool {
+        self.host
+            .graphics
+            .textures
+            .get(&draw.device.textures[0])
+            .and_then(|texture| texture.name.as_deref())
+            .is_some_and(|name| name.eq_ignore_ascii_case("weap01.dds"))
+    }
+}
+
 impl Weapon {
     pub(super) fn collect(out: &mut Vec<Self>, ram: &Memory<'_>, actor: u32) -> Result<()> {
         if actor == 0 {

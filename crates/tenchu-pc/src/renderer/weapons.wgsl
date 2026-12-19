@@ -4,9 +4,6 @@ fn weapon_finish(v: Fragment, input: vec3<f32>, normal: vec3<f32>, surface: vec3
     let ray = reflect(-view, normal);
     var sky = sky_color(ray).rgb / max(camera.options.x, 0.001);
     if camera.viewport.z == 0.0 { sky = pow(max(sky, vec3(0.0)), vec3(2.2)); }
-    let fresnel = 0.35 + 0.65 * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
-    var reflected = sky * fresnel * 0.25 + surface_reflection(v.world, normal, surface, 0.45) * 0.75;
-    if !linear { reflected = pow(max(reflected, vec3(0.0)), vec3(1.0 / 2.2)) * 0.5; }
     let strength = camera.motion.y * select(1.0, 0.18, (v.flags & WEAPON_COAT) != 0u);
-    return input * (1.0 - min(strength, 1.0) * 0.15) + reflected * strength;
+    return metal_finish(v.world, input, normal, surface, view, sky, strength, linear);
 }

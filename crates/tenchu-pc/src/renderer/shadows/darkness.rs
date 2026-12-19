@@ -16,6 +16,7 @@ struct Snapshot {
     camera: Mat4,
     settings: crate::settings::Lighting,
     water: crate::settings::Water,
+    weapon_reflections: u16,
     weather: crate::settings::Weather,
     sample: SurfaceWeather,
     daylight: Option<Daylight>,
@@ -64,6 +65,7 @@ impl Stage {
                 && s.daylight == scene.daylight
                 && s.settings == *settings
                 && s.water == scene.graphics.water
+                && s.weapon_reflections == scene.graphics.weapon_reflections
                 && s.weather == scene.graphics.weather
                 && s.sample == scene.weather
                 && s.lights == scene.lights
@@ -83,6 +85,7 @@ impl Stage {
             camera,
             settings: settings.clone(),
             water: scene.graphics.water.clone(),
+            weapon_reflections: scene.graphics.weapon_reflections,
             weather: scene.graphics.weather.clone(),
             sample: scene.weather,
             daylight: scene.daylight,
@@ -93,6 +96,7 @@ impl Stage {
         snapshot.daylight = scene.daylight;
         snapshot.settings.clone_from(settings);
         snapshot.water.clone_from(&scene.graphics.water);
+        snapshot.weapon_reflections = scene.graphics.weapon_reflections;
         snapshot.weather.clone_from(&scene.graphics.weather);
         snapshot.sample = scene.weather;
         snapshot.lights.clear();
@@ -138,6 +142,8 @@ impl Stage {
             enabled: frame.settings.enabled || frame.weather_resolution > 1,
             relighting: scene.daylight.map_or(0., |sky| sky.relighting),
             day: frame.day,
+            horizon: scene.daylight.map(|sky| sky.horizon.to_array()),
+            weapon_reflections: f32::from(scene.graphics.weapon_reflections) / 100.,
             water: crate::visuals::water::darkness::prepare(
                 game,
                 &scene.graphics.water,
@@ -163,6 +169,7 @@ fn shader(gl: bool) -> String {
     let water = include_str!("../water.wgsl");
     let mist = include_str!("../mist.wgsl");
     let weather = include_str!("../weather.wgsl");
+    let gradient = include_str!("../sky_gradient.wgsl");
     let ray = include_str!("../rain_ray.wgsl");
     let receiver = include_str!("darkness.wgsl");
     let bounds = include_str!("bounds_query.wgsl");
@@ -189,6 +196,7 @@ const FLAME_MOTION = true;
 {ray}
 {mist}
 {weather}
+{gradient}
 {receiver}
 "#
     )

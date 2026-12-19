@@ -24,6 +24,7 @@ pub(super) struct Uniforms {
     water: [f32; 4],
     waves: [f32; 4],
     blood: [f32; 4],
+    metal: [f32; 4],
 }
 
 impl Uniforms {
@@ -33,6 +34,7 @@ impl Uniforms {
         options: Options,
         lights: Option<&Lighting>,
         surface: Option<&water::Surface>,
+        blade: bool,
     ) -> Self {
         let state = &draw.device;
         let r = &state.render;
@@ -120,7 +122,14 @@ impl Uniforms {
             ([0.; 4], [0.; 4])
         };
         let blood = options.blood.adjust(draw, &mut projection, &mut overrides);
+        let metal = lights.filter(|_| blade).map_or([0.; 4], |l| {
+            let [r, g, b] = l
+                .horizon
+                .unwrap_or_else(|| [fog_color[0], fog_color[1], fog_color[2]].map(|v| v.powf(2.2)));
+            [r, g, b, l.weapon_reflections]
+        });
         Self {
+            metal,
             blood,
             water,
             waves,

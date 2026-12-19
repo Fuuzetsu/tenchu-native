@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Persistent effects → Metal weapon reflections** adjusts
+  how strongly blade materials reflect the sky and nearby lights.
+  Modern High uses 65% and Ultra uses 100%. Original and F8 keep the
+  Xbox materials.
+
 - **RFD → F1 → General → Custom audio** now supports sound packs, labels,
   muting and replacement variants. Preview effects and voices from recent
   play or choose a combat sound or any of the 66 music cues directly.

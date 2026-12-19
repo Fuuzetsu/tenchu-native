@@ -18,6 +18,8 @@ pub struct Lighting {
     pub enabled: bool,
     pub relighting: f32,
     pub day: f32,
+    pub horizon: Option<[f32; 3]>,
+    pub weapon_reflections: f32,
     pub water: water::Water,
     pub bindings: wgpu::BindGroup,
     pub faces: Vec<ShadowFace>,

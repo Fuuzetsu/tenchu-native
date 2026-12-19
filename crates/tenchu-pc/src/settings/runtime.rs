@@ -50,6 +50,9 @@ impl Runtime {
                 Item::BloodWeapons => {
                     "Follow the game's blood effects on player and enemy weapons. Wet blades shed drops during swings. Clear blood removes the coatings."
                 }
+                Item::WeaponReflections => {
+                    "Reflect the sky and nearby lights on metal blade materials. Adjust from 0 to 200%. With dynamic lighting, shadows block highlights."
+                }
                 Item::WeaponBloodMetalOnly => {
                     "Use only the blade material on weapons with separate blade and handle textures. Other weapons use the entire striking mesh."
                 }
@@ -357,9 +360,10 @@ impl Runtime {
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds
                 | BloodWaterFlow | BloodMarks | BloodMemory | ClearBlood | BloodRunoff
-                | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponBloodMetalOnly
-                | WeaponBloodCoverage | WeaponBloodFlow | DeathGush | GushStyle | GushSeconds
-                | BloodModels | BloodDrips | BloodSeconds | BloodSpurts => None,
+                | BloodyFootprints | CorpseSmears | BloodWeapons | WeaponReflections
+                | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow | DeathGush
+                | GushStyle | GushSeconds | BloodModels | BloodDrips | BloodSeconds
+                | BloodSpurts => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | RainHaze | RainStreaks | SnowCover | SnowDrift | Footprints

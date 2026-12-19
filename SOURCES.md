@@ -1,5 +1,12 @@
 # Source provenance
 
+## Return from Darkness metal weapon reflections (2026-12-19)
+
+The F1 slider reuses the native renderer's sky gradient, surface
+reflections and shadow visibility. It identifies the same submitted
+attachment transforms and `weap01.dds` blade material as the weapon
+blood display. The original preset uses no added reflection.
+
 ## Return from Darkness weapon attachments (2026-12-19)
 
 Ported f01592ee `src/stage/attachment.cpp`. Weapon creation, pairing,

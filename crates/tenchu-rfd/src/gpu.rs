@@ -260,7 +260,10 @@ impl Renderer {
             let lights = self.lighting.as_ref();
             let water = lights.and_then(|l| l.water.surfaces.get(&index));
             let mut key = Key::from_draw(draw, samples, lights.is_some_and(|l| l.enabled))?;
-            key.lit |= water.is_some();
+            let metal = lights.is_some_and(|l| l.weapon_reflections > 0.)
+                && game.blade_material(draw)
+                && game.weapons().iter().any(|weapon| weapon.submitted(draw));
+            key.lit |= water.is_some() || metal;
             if let Entry::Vacant(slot) = self.pipelines.entry(key) {
                 let (layout, shader) = if key.lit {
                     let programs = self.programs.as_ref().unwrap();
@@ -323,7 +326,14 @@ impl Renderer {
                 draw,
                 key,
                 bindings,
-                Uniforms::new(draw, scale, options, lights.filter(|_| key.lit), water),
+                Uniforms::new(
+                    draw,
+                    scale,
+                    options,
+                    lights.filter(|_| key.lit),
+                    water,
+                    metal,
+                ),
                 alignment,
                 water,
             );

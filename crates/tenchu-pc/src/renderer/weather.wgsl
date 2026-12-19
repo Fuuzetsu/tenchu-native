@@ -234,6 +234,14 @@ fn surface_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>
     return reflection;
 }
 
+fn metal_finish(position: vec3f, input: vec3f, normal: vec3f, surface: vec3f,
+                view: vec3f, sky: vec3f, strength: f32, linear: bool) -> vec3f {
+    let fresnel = 0.35 + 0.65 * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
+    var reflected = sky * fresnel * 0.25 + surface_reflection(position, normal, surface, 0.45) * 0.75;
+    if !linear { reflected = pow(max(reflected, vec3(0.0)), vec3(1.0 / 2.2)) * 0.5; }
+    return input * (1.0 - min(strength, 1.0) * 0.15) + reflected * strength;
+}
+
 fn wet_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, puddle: f32) -> vec3<f32> {
     return surface_reflection(position, normal, surface, puddle) * lighting.rain.x;
 }

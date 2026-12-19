@@ -208,7 +208,11 @@ impl Drawing {
             self.renderer.clear_sky();
         }
         if let Some(matrix) = primary
-            && (g.lighting.enabled || g.water.enabled || daylight.is_some() || replace_weather)
+            && (g.lighting.enabled
+                || g.water.enabled
+                || g.weapon_reflections > 0
+                || daylight.is_some()
+                || replace_weather)
         {
             let stage = self
                 .lights
@@ -655,6 +659,37 @@ mod tests {
                     .filter(|p| p[2] > p[0] && p[2] > p[1] && p[2] > 25)
                     .count();
                 assert!(silver * 2 > changed.len());
+                // Exercise the same paused frame with and without a lighting pass.
+                let mut finish = Settings::default();
+                finish.graphics.weapon_reflections = 100;
+                let reflected = draw("reflected", &finish, &both)?;
+                let pixels = |left: &[u8], right: &[u8]| {
+                    left.chunks_exact(4)
+                        .zip(right.chunks_exact(4))
+                        .filter(|(a, b)| a != b)
+                        .count()
+                };
+                let count = pixels(&original, &reflected);
+                assert!(
+                    (5..640 * 480 / 20).contains(&count),
+                    "{count} reflected pixels"
+                );
+                assert!(
+                    reflected
+                        .chunks_exact(4)
+                        .zip(original.chunks_exact(4))
+                        .zip(blades.chunks_exact(4))
+                        .any(|((metal, base), coated)| base != metal && base != coated)
+                );
+                finish.graphics.weapon_reflections = 200;
+                assert!(reflected != draw("polished", &finish, &both)?);
+                finish.retro = true;
+                assert!(original == draw("retro-finish", &finish, &both)?);
+                finish.retro = false;
+                finish.graphics.lighting.enabled = true;
+                let lit = draw("lit-finish", &finish, &both)?;
+                finish.graphics.weapon_reflections = 0;
+                assert!(lit != draw("lit-base", &finish, &both)?);
             }
             assert_eq!(*game.state(), before);
         }

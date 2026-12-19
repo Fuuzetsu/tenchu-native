@@ -25,7 +25,8 @@ fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
     var surface = n * inverseSqrt(max(dot(n, n), 0.0000001));
     let water = (f.flags & WATER) != 0u;
     let weather = lighting.weather.x + lighting.weather.y + lighting.weather.w + lighting.rain.y + lighting.source.z > 0.0;
-    if (water || weather) && dot(surface, weather_eye() - f.world) < 0.0 {
+    let blade = draw.metal.w > 0.0;
+    if (water || weather || blade) && dot(surface, weather_eye() - f.world) < 0.0 {
         surface = -surface;
     }
     let normal = water_normal(f, surface, dx, dy);
@@ -33,6 +34,13 @@ fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
     let light = illumination(f.world, normal, surface, false) + storm_light(f.world, normal, surface, true);
     let display = pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.2));
     var shaded = water_color(f, rgb * display, normal, surface, display, false);
+    if blade {
+        let view = normalize(weather_eye() - f.world);
+        let ray = reflect(-view, normal);
+        let sky = sky_gradient(ray, weather_day(), draw.metal.rgb);
+        let radiance = sky_weather(sky, ray, weather_day(), lighting.rain.y, lighting.source.z, blizzard_enabled());
+        shaded = metal_finish(f.world, shaded, normal, surface, view, radiance, draw.metal.w, false);
+    }
     if weather {
         let rain = lighting.rain.z > 0.0;
         if !water && (f.flags & 32u) != 0u {

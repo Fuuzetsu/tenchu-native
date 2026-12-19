@@ -91,7 +91,11 @@ impl super::darkness::Scene<'_> {
             queue,
             sky,
             panorama,
-            concat!(include_str!("sky.wgsl"), include_str!("mist.wgsl")),
+            concat!(
+                include_str!("sky_gradient.wgsl"),
+                include_str!("sky.wgsl"),
+                include_str!("mist.wgsl")
+            ),
         );
     }
 }

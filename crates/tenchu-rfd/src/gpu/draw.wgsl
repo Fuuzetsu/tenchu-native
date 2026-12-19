@@ -12,6 +12,7 @@ struct Draw {
     water: vec4f,
     waves: vec4f,
     blood: vec4f,
+    metal: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;

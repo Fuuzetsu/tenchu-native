@@ -21,18 +21,9 @@ fn part(w: &Weapon) -> Part {
 }
 
 fn geometry(game: &Game, draws: &[&Draw]) -> Vec<Vertex> {
-    let metal: BTreeSet<_> = game
-        .textures()
-        .filter_map(|(id, t)| {
-            t.name
-                .as_deref()?
-                .eq_ignore_ascii_case("weap01.dds")
-                .then_some(id)
-        })
-        .collect();
     let mut vertices = Vec::new();
     for &draw in draws {
-        let flags = if metal.contains(&draw.device.textures[0]) {
+        let flags = if game.blade_material(draw) {
             render_mesh::WEAPON_METAL
         } else {
             0

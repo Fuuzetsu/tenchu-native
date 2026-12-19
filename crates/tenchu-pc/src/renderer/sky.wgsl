@@ -1,9 +1,7 @@
 // Shared by the PS1 scene and the RFD background pass. Y points down.
 fn sky_radiance(ray: vec3f, day: f32, horizon: vec3f, linear: bool, options: vec4f,
                 backdrop: vec4f, sun_direction: vec4f, sun_color: vec3f) -> vec3f {
-    let height = clamp(-ray.y, 0.0, 1.0);
-    let top = mix(vec3(0.00015, 0.0004, 0.0015), vec3(0.018, 0.08, 0.23), day);
-    var color = mix(horizon, top, pow(height, 0.45));
+    var color = sky_gradient(ray, day, horizon);
     if options.w == 0.0 {
         color = horizon;
         if !linear { color = pow(max(color, vec3(0.0)), vec3(2.2)); }

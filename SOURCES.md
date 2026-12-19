@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness BS22 chain selection and wind-up attacks (2026-12-19)
+
+Port stage/bs22_chains.cpp, bs22_chains.inl and bs22_actions.cpp
+from tenchu-3-decomp f01592ee. The five combo tracks already live
+in the type 105 table. Read the wind-up, release and five windows
+at config/symbols.txt addresses. Keep guard and free input priority,
+blade trail, early cancel and the short blend for a third swing reached
+through the back attack.
+
 ## Return from Darkness BS18 gun attacks, holds and wire throw (2026-12-19)
 
 Port stage/bs18_actions.cpp and bs18_grab.cpp from tenchu-3-decomp

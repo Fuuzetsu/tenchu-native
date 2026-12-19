@@ -154,6 +154,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent bs22Windup[5], bs22Release[10];
 ActorFrameEvent bs18WireEvents[4], bs18BlankSound[2];
 ActorFrameEvent bs13GrabEvents[13], bs19GrabEvents[12];
 ActorFrameEvent em15DropEvents[14];
@@ -173,9 +174,10 @@ static ActorFrameEvent *comboTracks[]{
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
     bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents,
-    bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound
+    bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound,
+    bs22Windup, bs22Release
 };
-AttackWindow chainWindows[81];
+AttackWindow chainWindows[86];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18];
 ActorFrameEvent *bs16Events[18];
@@ -1461,3 +1463,41 @@ void bs18WireThrow(Actor *a) { run(a, HostBs18WireThrow); }
 void bs18WireVictim(Actor *a) { run(a, HostBs18WireVictim, (unsigned)bs18WireEvents); }
 void bs18Grab(Actor *a) { run(a, HostBs18Grab); }
 void bs18Held(Actor *a) { held(a, HostBs18Held); }
+
+static void bs22Chain(Actor *, Service, unsigned);
+void bs22GuardSecond(Actor *a) { bs22Chain(a, HostBs22GuardInput, 0); }
+void bs22GuardAfterBack(Actor *a) { bs22Chain(a, HostBs22GuardInput, 1); }
+void bs22GuardAfterRepeat(Actor *a) { bs22Chain(a, HostBs22GuardInput, 2); }
+void bs22GuardRepeatInput(Actor *a) { bs22Chain(a, HostBs22GuardInput, 3); }
+void bs22GuardFinish(Actor *a) { bs22Chain(a, HostBs22GuardInput, 4); }
+void bs22GuardThird(Actor *a) { bs22Chain(a, HostBs22GuardInput, 5); }
+void bs22GuardFourth(Actor *a) { bs22Chain(a, HostBs22GuardInput, 6); }
+void bs22GuardFifth(Actor *a) { bs22Chain(a, HostBs22GuardInput, 7); }
+void bs22Second(Actor *a) { bs22Chain(a, HostBs22Input, 0); }
+void bs22AfterBack(Actor *a) { bs22Chain(a, HostBs22Input, 1); }
+void bs22AfterRepeat(Actor *a) { bs22Chain(a, HostBs22Input, 2); }
+void bs22RepeatInput(Actor *a) { bs22Chain(a, HostBs22Input, 3); }
+void bs22Finish(Actor *a) { bs22Chain(a, HostBs22Input, 4); }
+void bs22Third(Actor *a) { bs22Chain(a, HostBs22Input, 5); }
+void bs22Fourth(Actor *a) { bs22Chain(a, HostBs22Input, 6); }
+void bs22Fifth(Actor *a) { bs22Chain(a, HostBs22Input, 7); }
+
+static void bs22Chain(Actor *actor, Service service, unsigned step) {
+    static const struct {
+        ActorAction turns[2], poll, inputs[2][8];
+        AttackWindow *windows;
+        ActorFrameEvent **tracks;
+    } hooks{
+        {turnAttackNegative, turnAttackPositive}, pollChainAction,
+        {{bs22GuardSecond, bs22GuardAfterBack, bs22GuardAfterRepeat, bs22GuardRepeatInput,
+          bs22GuardFinish, bs22GuardThird, bs22GuardFourth, bs22GuardFifth},
+         {bs22Second, bs22AfterBack, bs22AfterRepeat, bs22RepeatInput,
+          bs22Finish, bs22Third, bs22Fourth, bs22Fifth}},
+        chainWindows + 81, bs22Type105Events + 8
+    };
+    run(actor, service, step, (unsigned)&hooks, releaseLanguage == Japanese);
+}
+void bs22GuardCombo(Actor *a) { bs22Chain(a, HostBs22GuardCombo, 0); }
+void bs22Combo(Actor *a) { bs22Chain(a, HostBs22Combo, 0); }
+void bs22Attack59(Actor *a) { run(a, HostBs22Attack59); }
+void bs22Attack58(Actor *a) { run(a, HostBs22Attack58, (unsigned)bs22Windup, (unsigned)bs22Release); }

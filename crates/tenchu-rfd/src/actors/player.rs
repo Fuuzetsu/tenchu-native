@@ -8,6 +8,7 @@ mod bs11;
 mod bs13;
 mod bs16;
 mod bs18;
+mod bs22;
 pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;
@@ -434,6 +435,7 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs22GuardCombo..=op::Bs22Attack59 => player.bs22_attack(service, resume),
         op::ReadBs18Guard..=op::Bs18Attack59 => player.bs18_attack(service, resume),
         op::Bs18Grab => player.bs18_grab(resume),
         op::Bs18Held => player.bs18_held(resume),

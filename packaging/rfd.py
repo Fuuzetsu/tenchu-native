@@ -600,6 +600,8 @@ excluded = {
     "stage/drag_body.cpp",
     "stage/ayame_grab.cpp",
     "stage/bs22_grab.cpp",
+    "stage/bs22_chains.cpp",
+    "stage/bs22_actions.cpp",
     "stage/tesshu_grab.cpp",
     "stage/rikimaru_grab.cpp",
     "stage/thrown_actor.cpp",

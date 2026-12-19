@@ -33,7 +33,7 @@ pub struct Files<S> {
     pub views: [darkness::motions::WallView; 3],
     pub commands: darkness::motions::commands::Commands,
     pub combo_tracks: crate::actors::frame::Tracks,
-    pub combo_windows: [u8; 81 * 6],
+    pub combo_windows: [u8; 86 * 6],
     pub cues: darkness::motions::cues::Cues,
     pub warps: darkness::motions::Warps,
     pub backward: [darkness::motions::BackwardTurn; 2],

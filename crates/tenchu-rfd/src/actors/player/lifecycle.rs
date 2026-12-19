@@ -124,12 +124,6 @@ impl<S: ReadAt> Host<S> {
                 restore(ram, actor, c, d)?;
             }
             op::ClearSkills => ram.write(a, &[0; 4])?,
-            op::PlayerEffects => match ram.read::<u16>(a + 376)? {
-                17 => return Ok(1),
-                20 => flags(ram, a + MODEL + 212, 0, 0x1000)?,
-                31 => return Ok(2),
-                _ => {}
-            },
             _ => unreachable!(),
         }
         Ok(0)

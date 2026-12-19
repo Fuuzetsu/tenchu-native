@@ -4,6 +4,7 @@ pub(crate) mod arrow;
 pub(crate) mod breath;
 mod bridge;
 pub(crate) mod burning;
+pub(crate) mod character;
 pub(crate) mod cut;
 pub(crate) mod dust;
 pub(crate) mod enchant;

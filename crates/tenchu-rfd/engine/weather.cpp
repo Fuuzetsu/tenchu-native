@@ -98,9 +98,11 @@ StageRain *startStageRain() {
     return (StageRain *)request(HostStartRain, (unsigned)tick<HostDrawRain>, (unsigned)draw<HostDrawRain>);
 }
 void endStageRain() { request(HostEndRain); }
+extern const TaskCallback modelRainCallbacks[] = {tick<HostDrawRain>, draw<HostDrawRain>};
+
 Task *createRain(int amount, ModelLighting *model) {
     if (gameFlags & SplitScreen) return nullptr;
-    return (Task *)request(HostStartRain, (unsigned)tick<HostDrawRain>, (unsigned)draw<HostDrawRain>, (unsigned)model, amount);
+    return (Task *)request(HostStartRain, (unsigned)modelRainCallbacks[0], (unsigned)modelRainCallbacks[1], (unsigned)model, amount);
 }
 int weatherRegion(int stage, const Vec4 *point) {
     return request(HostWeatherRegion, stage, currentStage, (unsigned)point);

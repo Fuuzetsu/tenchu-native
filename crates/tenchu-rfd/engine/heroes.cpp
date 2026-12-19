@@ -1,10 +1,7 @@
 #include "actor_assets.h"
-#include "arm_effect.h"
 #include "body_list.h"
 #include "character.h"
-#include "eye_glow.h"
 #include "inventory.h"
-#include "oni_effect.h"
 #include "player_camera.h"
 
 Actor *playerActors[2];
@@ -31,19 +28,6 @@ void releasePlayer(void *task) {
 void removePlayer(Actor *actor) {
     request(HostRemovePlayer, (unsigned)actor, (unsigned)releasePlayer,
             (unsigned)playerBodies, (unsigned)playerCameras);
-}
-
-void startPlayerEffects(Actor *actor) {
-    switch (request(HostPlayerEffects, (unsigned)actor)) {
-    case 1:
-        createOniEffects(&actor->lighting, &actor->health);
-        createOniAura(&actor->lighting);
-        break;
-    case 2:
-        createEyeEffect(&actor->lighting, &actor->health);
-        createArmEffect(&actor->lighting, &actor->health);
-        break;
-    }
 }
 
 #include "player_load.h"

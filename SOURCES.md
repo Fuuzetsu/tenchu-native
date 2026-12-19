@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness character effects and flies (2026-12-19)
+
+Port stage/enemy_effects.cpp, stage/aura_presets.cpp and
+stage/fly.cpp from tenchu-3-decomp f01592ee. Share model effect
+dispatch with the split-screen player. Select rain, cold
+breath, bubbles, colors, insect count and character-specific
+jobs before starting the remaining aura callbacks. Flies
+approach joint twenty at constant speed with random steering
+and an independently changing flight height.
+
 ## Return from Darkness cold breath and periodic water rings (2026-12-19)
 
 Port stage/breath.cpp, breath_draw.cpp, bubbles.cpp,

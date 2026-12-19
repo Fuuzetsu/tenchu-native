@@ -128,7 +128,7 @@ fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result<u32> {
     })
 }
 
-pub(super) fn anchor(ram: &mut Memory<'_>, actor: u32, projection: u32) -> Result<()> {
+pub(crate) fn anchor(ram: &mut Memory<'_>, actor: u32, projection: u32) -> Result<()> {
     if ram.read::<i16>(actor + 132)? != 5100 {
         return anchors(ram, actor);
     }

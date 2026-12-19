@@ -47,6 +47,7 @@ impl<S: ReadAt> Host<S> {
                 Ok(area::layer(a, point, c as i32, |map| self.terrain.area(point, map)) as u32)
             }
             op::EnemyContact..=op::EnemyRetreat => self.focus(ram, op, args),
+            op::ResetDefeatSource..=op::DefeatResponse => self.defeat(ram, op, args),
             op::EnemyExit => self.exit_action(ram, a, b, c),
             op::RememberTarget..=op::EnemyAmbient => self.attention(ram, op, args),
             op::EnemyRange => Ok(u32::from(area::in_range(

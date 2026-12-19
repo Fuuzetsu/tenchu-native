@@ -232,7 +232,6 @@ def exit_action(indent):
 {" " * indent}enemyExitActions[actor->type->character](actor);""", "exitEnemyAction(actor);")
 
 
-instrument("stage/enemy_defeat", exit_action(12))
 instrument("stage/enemy_run", exit_action(16),
            ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
     rememberEnemyTarget(actor);"""),
@@ -1084,6 +1083,7 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_defeat.cpp",
     "stage/enemy_exit.cpp",
     "stage/enemy_floor.cpp",
     "stage/enemy_focus.cpp",

@@ -287,3 +287,22 @@ static int attempt(Actor *a, Service op) {
 void tryEnemyItemAtRange(Actor *a) { attempt(a, HostEnemyRangedItem); }
 int holdEnemyPosition(Actor *a) { return attempt(a, HostEnemyHold); }
 int canEngageTarget(Actor *a) { return attempt(a, HostEnemyEngage); }
+
+#include "model.h"
+#include "projection.h"
+
+void resetDefeatSource(Actor *actor) {
+    request(HostResetDefeatSource, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles);
+}
+void reviveEnemy(Actor *actor) {
+    request(HostReviveEnemy, (unsigned)actor);
+    reattachActor(actor);
+    request(HostReviveEnemy, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles, 1);
+}
+int playDefeatResponse(Actor *actor, int delay) {
+    if (!actor->behaviorPhase) startDefeatShot(playerActors[0], actor, 49, 23);
+    unsigned context[]{(unsigned)modelResources, (unsigned)modelFiles, (unsigned)&projection,
+                       (unsigned)playerActors[0], (unsigned)&pendingDefeatSource};
+    if (request(HostDefeatResponse, (unsigned)actor, (unsigned)context, delay)) exitEnemyAction(actor);
+    return 0;
+}

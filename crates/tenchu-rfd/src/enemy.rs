@@ -8,6 +8,7 @@ mod attention;
 pub(crate) use attention::facing;
 mod bridge;
 mod decision;
+mod defeat;
 pub(crate) mod encounters;
 mod engage;
 pub(crate) mod exit;

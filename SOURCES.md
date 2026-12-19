@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness enemy defeat and revival (2026-12-19)
+
+Port stage/enemy_defeat.cpp from tenchu-3-decomp f01592ee.
+Reuse actor actions, motion and channel evaluation, the fallen
+roster and exit hooks. Keep the remaining camera and body-list
+registration callbacks at the boundary. refreshActorModel has
+no effect in this build.
+
 ## Return from Darkness match introductions and result panels (2026-12-19)
 
 Port stage/match_banner.cpp, stage/match_results.cpp and

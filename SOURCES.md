@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness forearm loops and electrical discharge (2026-12-19)
+
+Port stage/arm_effect.cpp, stage/arm_spark.cpp, stage/arm_draw.cpp,
+orbit_arcs.inl, orbit_lines.inl, orbit_points.inl, arc_points.inl
+and the arm path of magic_arcs.inl from tenchu-3-decomp f01592ee.
+Share glint geometry with Hadou. Retain the hidden arc bank's
+random draws, the tenth frame with no sparks, the independent
+life counters and the two-view submission order. The optional
+network record still uses the disabled session adapter.
+
 ## Return from Darkness eye trails and glow (2026-12-19)
 
 Port stage/eye_glow.cpp and stage/eye_draw.cpp from

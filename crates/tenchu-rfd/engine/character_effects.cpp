@@ -71,3 +71,35 @@ static void eyeGlow(void *data, bool advance) {
 }
 void updateEyeGlow(void *data) { eyeGlow(data, true); }
 void drawEyeGlow(void *data) { eyeGlow(data, false); }
+
+#include "controller.h"
+#include "effect_playback.h"
+#include "recorded_frame.h"
+
+extern int effectViewIndex;
+static_assert(sizeof(ArmEffect) == 912 && sizeof(ArmSpark) == 3704);
+
+Task *createArmSpark(ModelLighting *model, ModelLighting *target) {
+    if (onlineSessionActive() && isSessionHost()) {
+        LongEffect event{};
+        event.type = 97;
+        event.option = effectModelId(model);
+        event.value[3] = effectModelId(target);
+        recordEffect(&event, 1);
+    }
+    return (Task *)request(HostArmSpark, (unsigned)model, (unsigned)target,
+                           (unsigned)updateArmSpark, (unsigned)drawArmSpark);
+}
+Task *createArmEffect(ModelLighting *model, float *health) {
+    return (Task *)request(HostArmEffect, (unsigned)model, (unsigned)health,
+                           (unsigned)updateArmEffect, (unsigned)drawArmEffect);
+}
+static void arm(Service op, void *data, bool advance) {
+    EffectFrame frame;
+    if (request(op, (unsigned)data, (unsigned)&frame, advance, stageSignals & EndStage))
+        effectViewIndex = frame.split;
+}
+void updateArmSpark(void *data) { arm(HostStepArmSpark, data, true); }
+void drawArmSpark(void *data) { arm(HostStepArmSpark, data, false); }
+void updateArmEffect(void *data) { arm(HostStepArmEffect, data, true); }
+void drawArmEffect(void *data) { arm(HostStepArmEffect, data, false); }

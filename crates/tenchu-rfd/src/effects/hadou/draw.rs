@@ -1,6 +1,4 @@
 use super::*;
-use crate::effects::{Point, tag};
-use bytemuck::cast_slice;
 
 impl Shell {
     pub(super) fn draw(&mut self, view: &mut View, outer: bool, center: Vector, eye: Vector) {
@@ -25,28 +23,6 @@ impl Shell {
     }
 }
 
-fn sparks(view: &mut View, points: &[Vector; 8]) {
-    let mut center = Vec3::ZERO;
-    for [x, y, z, _] in *points {
-        center += Vec3::new(x, -y, z);
-    }
-    center /= 8.;
-    let mut world = view.world;
-    world[3] = center.extend(1.).to_array();
-    let start = view.header(0., tag::QUADS_ADD, Some(6), world);
-    for [x, y, z, _] in *points {
-        let [dx, dy, dz] = (Vec3::new(x, -y, z) - center).to_array();
-        let quad = [0, 1, 3, 2].map(|i| Point {
-            position: [dx + [-10., 10.][i % 2], dy + [-10., 10.][i / 2], dz],
-            color: 0x04788a80,
-            uv: [[224.5, 255.5][i % 2] / 256., [64.5, 95.5][i / 2] / 256.],
-        });
-        view.words.extend_from_slice(cast_slice(&quad));
-    }
-    view.words.push(8);
-    view.words[start] = (view.words.len() - start) as u32;
-}
-
 impl Arcs {
     pub(super) fn draw(&self, view: &mut View) {
         for i in 0..4 {
@@ -56,7 +32,7 @@ impl Arcs {
         }
         for i in 0..4 {
             if self.phase[i] != 0 && self.life[i] != 0 {
-                sparks(view, &self.point[i]);
+                arc::sparks(view, &self.point[i], 10., 0x04788a80);
             }
         }
     }

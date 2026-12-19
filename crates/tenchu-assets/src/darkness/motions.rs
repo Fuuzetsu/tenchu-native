@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod commands;
 pub mod cues;
+pub mod profiles;
 pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;

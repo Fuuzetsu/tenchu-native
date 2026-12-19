@@ -4,7 +4,7 @@ use super::{checked_track, data_offset};
 use crate::{Result, slice, u16_le, u32_le};
 use std::{collections::BTreeMap, ops::Range};
 
-const TABLES: [(u32, usize); 49] = [
+pub const TABLES: [(u32, usize); 49] = [
     (0x45d720, 18), // bs00Events
     (0x45d768, 18), // bs16Events
     (0x45d7b0, 18), // bs17Events

@@ -256,6 +256,7 @@ ActorFrameEvent *tesshuFrameEvents[18];
 ActorFrameEvent bs03Attack58Events[10], bs03CaptureEvents[39];
 ActorFrameEvent em15PairedEvents[52], bs05PairedEvents[6];
 
+const void *actorProfileStorage();
 void initializeStrideEvents() {
     request(HostComboTracks, (unsigned)comboTracks, (unsigned)chainWindows);
     alignas(4) static unsigned char records[0x8700];
@@ -264,6 +265,7 @@ void initializeStrideEvents() {
         unsigned capacity;
         ActorFrameEvent **tables[49], *direct[4];
         unsigned handlers[7];
+        const void *profiles;
     } tracks{
         records, sizeof(records),
         {bs00Events, bs16Events, bs17Events, bs01Events,
@@ -282,7 +284,7 @@ void initializeStrideEvents() {
         {bs03Attack58Events, bs03CaptureEvents, em15PairedEvents, bs05PairedEvents},
         {(unsigned)damageShotSubject, (unsigned)bs01CaptureHit, (unsigned)bs05CaptureHit,
          (unsigned)shootHeldActor, (unsigned)em04CaptureHit, (unsigned)em12GrabHit,
-         (unsigned)damageScenePlayer}
+         (unsigned)damageScenePlayer}, actorProfileStorage()
     };
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)&tracks);
 }

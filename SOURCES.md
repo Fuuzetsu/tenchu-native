@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness actor profiles, actions and motion data (2026-12-19)
+
+Use stage/actor_types.cpp, actor_actions.cpp, actor_behaviors.cpp,
+{boss,civilian,enemy,equipment,player}_profiles.cpp and voice_cues.cpp
+in tenchu-3-decomp f01592ee. Resolve the directory and shared tables from
+the player’s verified DEFAULT.XBE. engine/profiles.cpp maps Xbox action
+addresses from config/symbols.txt to the remaining runtime entry points.
+The Rust loader preserves shared slots and keeps distinct handler tables
+separate even where all their functions match.
+
 ## Return from Darkness F1 independent attacks and shuriken evasion (2026-12-19)
 
 Use stage/enemy_tactics.cpp, combat_decisions.h and enemy_input.cpp

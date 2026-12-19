@@ -959,7 +959,7 @@ impl<S: ReadAt> Host<S> {
                 self.files.strides.bind(ram, a)?;
                 ram.write(b, &self.files.projectiles)?;
                 ram.write(c, &self.files.cues.windows)?;
-                crate::actors::frame::bind_cues(ram, d, &self.files.cues)?;
+                crate::actors::frame::bind_cues(ram, d, &self.files.cues, &self.files.profiles)?;
             }
             op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
             op::ActorShape => crate::actors::shape::update(ram, a)?,

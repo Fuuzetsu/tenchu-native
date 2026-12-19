@@ -40,12 +40,14 @@ struct Destinations {
     tables: [u32; 49],
     direct: [u32; 4],
     handlers: [u32; 7],
+    profiles: u32,
 }
 
 pub(crate) fn bind_cues(
     ram: &mut Memory<'_>,
     address: u32,
     cues: &tenchu_assets::darkness::motions::cues::Cues,
+    profiles: &tenchu_assets::darkness::motions::profiles::Profiles,
 ) -> Result<()> {
     let out: Destinations = ram.read(address)?;
     let size = cues.direct[0].start;
@@ -69,7 +71,7 @@ pub(crate) fn bind_cues(
         }
         ram.write(table, bytemuck::cast_slice(&entries[..slots.len()]))?;
     }
-    Ok(())
+    super::profiles::bind(ram, out.profiles, out.tables, profiles)
 }
 
 const INDEX: u32 = 1214;

@@ -21,6 +21,7 @@ pub(crate) mod pickup;
 pub(crate) mod pit;
 pub(crate) mod player;
 pub(crate) mod position;
+mod profiles;
 pub(crate) use gauge::hud;
 pub(crate) mod scene;
 pub(crate) mod shape;

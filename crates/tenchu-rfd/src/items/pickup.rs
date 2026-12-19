@@ -268,7 +268,6 @@ pub(crate) fn collect(
 
 pub(crate) fn request(ram: &mut Memory<'_>, op: u32, [actor, item, c, d]: [u32; 4]) -> Result<u32> {
     match op {
-        op::ClassifyItem => Ok(classify(actor as i16)),
         op::CanPickup => Ok(u32::from(hook(ram, actor, item, c != 0)?)),
         op::ItemContact => contact(ram, actor, item, c != 0, d),
         op::CollectWorldItem => {

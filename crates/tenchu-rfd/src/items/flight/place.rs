@@ -15,10 +15,10 @@ fn damage(dx: f32, dz: f32, radius: f32) -> f32 {
     }
 }
 
-pub(crate) fn blast(ram: &Memory<'_>, [position, radius, source, _]: [u32; 4]) -> Result<u32> {
-    let [x, _, z] = ram.read::<[f32; 3]>(position)?;
+pub(crate) fn blast(ram: &Memory<'_>, actor: u32, source: u32) -> Result<f32> {
+    let [x, _, z] = ram.read::<[f32; 3]>(actor + 600)?;
     let [sx, _, sz] = ram.read::<[f32; 3]>(source + POSITION)?;
-    Ok(damage(x - sx, z - sz, f32::from_bits(radius)).to_bits())
+    Ok(damage(x - sx, z - sz, ram.read(actor + 64)?))
 }
 
 impl Flight<'_, '_> {

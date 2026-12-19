@@ -59,6 +59,8 @@ struct ReactionScene {
 
 #include "actor_contact.h"
 #include "item_use.h"
+#include "item_hook.h"
+#include "gero.h"
 #include "character.h"
 #include "equipment.h"
 #include "fire_breath.h"
@@ -66,6 +68,12 @@ struct ReactionScene {
 #include "model.h"
 #include "replay_effects.h"
 #include "timed_flash.h"
+
+static_assert(__builtin_offsetof(AttackPulse, hit) == 184);
+static_assert(__builtin_offsetof(TrapContact, flags) == 570);
+static_assert(__builtin_offsetof(BlastContact, flags) == 184);
+static_assert(__builtin_offsetof(GeroContact, stop) == 168);
+static_assert(__builtin_offsetof(WorldItem, trappedActor) == 712);
 
 int checkActorDamage(Actor *actor) {
     struct {
@@ -76,16 +84,16 @@ int checkActorDamage(Actor *actor) {
         CollisionBody *body;
         short *paired, *puppet;
         unsigned mission, final;
+        TaskCallback hook;
         unsigned subject, value;
     } scene{{}, standByAction, activeSkills, inputCodes, (unsigned)isPlayerActor(actor),
             actor->source, &stageActors.pairedAttackDelay, &stageActors.puppetActive,
-            missionFlags, (unsigned)inStage9FinalPhase(actor)};
-    unsigned event = 0, reply = 0;
+            missionFlags, (unsigned)inStage9FinalPhase(actor), returnHook};
+    unsigned event = 0;
     for (;;) {
-        event = request(HostDispatchDamage, (unsigned)actor, (unsigned)&scene, event, reply);
+        event = request(HostDispatchDamage, (unsigned)actor, (unsigned)&scene, event);
         switch (event) {
         case 0: case 2: return event;
-        case 1: reply = checkSpecialContact(actor, scene.body); break;
         case 3: actor->type->behaviors[7](actor); break;
         case 4: playActorSound(27, (Actor *)scene.subject); break;
         case 5: createGuardCancel((ActorAttachment *)scene.subject, (ModelLighting *)scene.value, 6, 0); break;

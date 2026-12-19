@@ -318,9 +318,6 @@ void updateWorldItem(void *data) {
 static_assert(__builtin_offsetof(Actor, contactType) == 138 && __builtin_offsetof(Actor, source) == 144);
 static_assert(__builtin_offsetof(WorldItem, contents) == 714 && __builtin_offsetof(WorldItem, variant) == 716);
 static_assert(__builtin_offsetof(WorldItem, quantity) == 716);
-int classifyItemContact(Actor *, CollisionBody *body) {
-    return request(HostClassifyItem, body->category);
-}
 int canPickUpItem(Actor *actor, WorldItem *item) {
     return request(HostCanPickup, (unsigned)actor, (unsigned)item, gameFlags & SplitScreen);
 }
@@ -700,10 +697,6 @@ void placePowderBox(void *data) { flight(HostPlacePowder, (WorldItem *)data); }
 void placeTrap(void *data) { flight(HostPlaceTrap, (WorldItem *)data); }
 void placeColoredRice(void *data) { flight(HostPlaceRice, (WorldItem *)data); }
 void landColoredRice(void *data) { flight(HostLandRice, (WorldItem *)data); }
-float itemBlastDamage(const Vec4 *position, float radius, const CollisionBody *source) {
-    return __builtin_bit_cast(float, request(HostBlastDamage, (unsigned)position,
-        __builtin_bit_cast(unsigned, radius), (unsigned)source));
-}
 
 void armMine(void *data) { flight(HostArmMine, (WorldItem *)data); }
 void armPowderBox(void *data) { flight(HostArmPowder, (WorldItem *)data); }

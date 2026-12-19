@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness special contacts (2026-12-19)
+
+Ported `src/stage/special_contact.cpp` and `item_resistance.cpp` at
+f01592ee, including hooks, traps, blasts, barriers, flame hits, melee
+effects and paired item actions. Test the actor's own armor flag on
+an attachment contact. Preserve the contacts that bind a target,
+stamp a serial or retire the item before immunity is tested.
+Share the existing Rust blast bands and world item transitions.
+
 ## Return from Darkness combat damage dispatch (2026-12-19)
 
 Ported f01592ee `src/stage/damage_dispatch.cpp` with its guard

@@ -918,7 +918,7 @@ impl<S: ReadAt> Host<S> {
             op::ActorDamageCategory => {
                 return Ok(crate::actors::actor_damage_category(a as i16).into());
             }
-            op::ClassifyItem..=op::CollectWorldItem => {
+            op::CanPickup..=op::CollectWorldItem => {
                 return crate::items::pickup::request(ram, op, args);
             }
             op::PickupRestriction => return Ok(crate::items::pickup_restriction(a as i32)),
@@ -1129,7 +1129,6 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::BlastDamage => return crate::items::flight::place::blast(ram, args),
             op::TriggerPinwheel => crate::items::flight::device::trigger(
                 ram,
                 &self.terrain,

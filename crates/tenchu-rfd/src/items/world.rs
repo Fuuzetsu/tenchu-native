@@ -27,9 +27,9 @@ pub(crate) const STEP: u32 = 600;
 pub(crate) const SURFACE_NORMAL: u32 = 616;
 pub(crate) const SPEED: u32 = 632;
 pub(crate) const VELOCITY: u32 = 680;
-pub(super) const IGNORE_OWNER: u32 = 0x200;
+pub(crate) const IGNORE_OWNER: u32 = 0x200;
 pub(super) const HAS_FUSE: u32 = 0x80000;
-pub(super) const HIT_BODY: u32 = 712;
+pub(crate) const HIT_BODY: u32 = 712;
 pub(super) const HEADING: u32 = 708;
 pub(super) const TIMER: u32 = 704;
 pub(crate) const TIME: u32 = 706;
@@ -38,7 +38,7 @@ pub(crate) const BOUNCE: u32 = 0x400;
 pub(crate) const TRIGGERED: u32 = 0x4000;
 pub(crate) const CONSUMED: u32 = 0x10000;
 
-pub(super) fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
+pub(crate) fn schedule(ram: &mut Memory<'_>, item: u32, action: u32) -> Result<()> {
     ram.write(item + ACTION, bytes_of(&action))?;
     ram.write(item + PHASE, &[0; 2])
 }
@@ -65,7 +65,7 @@ pub(crate) fn give(ram: &mut Memory<'_>, item: u32, owner: u32, definitions: u32
     Ok(())
 }
 
-pub(super) fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
+pub(crate) fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
     ram.write(item + 136, &[0; 2])
 }

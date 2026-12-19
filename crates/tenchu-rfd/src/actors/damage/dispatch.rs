@@ -12,7 +12,8 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_2, PI};
 
-const SPECIAL: u32 = 1;
+mod special;
+use special::Contact;
 const HANDLED: u32 = 2;
 const DECIDE: u32 = 3;
 const SOUND: u32 = 4;
@@ -53,6 +54,7 @@ struct Scene {
     puppet: u32,
     mission: u32,
     final_phase: u32,
+    hook: u32,
     subject: u32,
     value: u32,
 }
@@ -69,7 +71,7 @@ struct Collision<'a, 'm, S> {
 pub(super) fn process<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [actor, address, event, reply]: [u32; 4],
+    [actor, address, event, _]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
     let output = address + std::mem::offset_of!(Scene, subject) as u32;
@@ -84,7 +86,6 @@ pub(super) fn process<S>(
     };
     match event {
         0 => hit.begin(),
-        SPECIAL => hit.classified(reply),
         DECIDE => hit.resolve_guard(),
         SOUND => hit.deflected(scene.subject, scene.value),
         CANCEL => {
@@ -168,13 +169,9 @@ impl<S> Collision<'_, '_, S> {
         if self.read::<i16>(CATEGORY)? == 3400 {
             return if direct { self.strike() } else { self.damage() };
         }
-        Ok(SPECIAL)
-    }
-
-    fn classified(&mut self, kind: u32) -> Result<u32> {
-        match kind {
-            1 => return self.damage(),
-            2 => {
+        match self.special()? {
+            Contact::Normal => return self.damage(),
+            Contact::Reacted => {
                 self.record()?;
                 if self.read::<u8>(PLAYER)? < 2 {
                     let instance = self.read(MODEL + 384)?;
@@ -189,8 +186,8 @@ impl<S> Collision<'_, '_, S> {
                 }
                 return Ok(HANDLED);
             }
-            3 => return Ok(0),
-            _ => {}
+            Contact::Ignore => return Ok(0),
+            Contact::Actor => {}
         }
         if self.read::<u16>(MODEL + 216)? == 103 && self.read::<i32>(792)? == 114 {
             let incoming = self.read::<u32>(144)?;
@@ -435,6 +432,18 @@ impl<S> Collision<'_, '_, S> {
         Ok(HANDLED)
     }
 
+    fn paired_channels(&mut self) -> Result<()> {
+        for (slot, index) in [(1, 2), (0, 0)] {
+            channels::request(
+                self.ram,
+                &self.host.files.expressions,
+                op::PlayChannel,
+                [self.actor + MODEL, slot, index, 0],
+            )?;
+        }
+        Ok(())
+    }
+
     fn paired_attack(&mut self) -> Result<u32> {
         let mut partner = self.read::<u32>(TARGET)?;
         let bits = self.source::<u32>(148)?;
@@ -453,14 +462,7 @@ impl<S> Collision<'_, '_, S> {
         actions::behavior(self.ram, partner, 6)?;
         self.write(MODEL + 380, 0u16)?;
         self.change(FLAGS, 0, 0xa0)?;
-        for (slot, index) in [(1, 2), (0, 0)] {
-            channels::request(
-                self.ram,
-                &self.host.files.expressions,
-                op::PlayChannel,
-                [self.actor + MODEL, slot, index, 0],
-            )?;
-        }
+        self.paired_channels()?;
         self.borrow_bank(partner)?;
         self.write(1781, 0u8)?;
         actions::behavior(self.ram, self.actor, 6)?;

@@ -10,6 +10,7 @@ mod bridge;
 mod door;
 mod inspection;
 mod loader;
+pub(crate) mod playback;
 pub use inspection::{EventRegion, EventState};
 mod triggers;
 

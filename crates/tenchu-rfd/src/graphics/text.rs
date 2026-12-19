@@ -175,7 +175,7 @@ impl Text {
         Ok(())
     }
 
-    fn wide(
+    pub(crate) fn wide(
         &mut self,
         queue: &mut Queue,
         ram: &Memory<'_>,
@@ -304,7 +304,7 @@ impl Text {
 
 // These strings contain byte indices into the Xbox font, including values
 // above 127. Read whole spans to avoid a JS boundary crossing per byte.
-fn line<'a>(ram: &'a Memory<'_>, address: u32) -> Result<std::borrow::Cow<'a, [u8]>> {
+pub(crate) fn line<'a>(ram: &'a Memory<'_>, address: u32) -> Result<std::borrow::Cow<'a, [u8]>> {
     use std::borrow::Cow;
     let mut size = 128;
     loop {

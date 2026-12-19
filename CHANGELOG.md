@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → General** lets you switch story subtitles among English,
+  French, German, Spanish and Italian or turn them off. The game reads
+  translations from your disc and keeps the original line where a
+  translation is missing. Voices and movie playback stay unchanged.
+
 - **RFD → F1 → Movement** can put crouch on B and guard and grab on
   Black, or let the three heroes use their reverse attacks with Back
   + attack. These controls are saved separately for RFD. The default

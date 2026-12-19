@@ -104,7 +104,7 @@ pub struct Host<S> {
     areas: crate::areas::Areas,
     pub(crate) pool: crate::pool::Pool,
     pub(crate) tasks: crate::tasks::Tasks,
-    events: crate::events::Director,
+    pub(crate) events: crate::events::Director,
     pub files: Files<S>,
     pub collision: crate::collision::Stage,
     pub(crate) actors: crate::actors::Actors,
@@ -1190,6 +1190,9 @@ impl<S: ReadAt> Host<S> {
                 return self.illumination(ram, op, args);
             }
             op::EnemyLayer..=op::EnemyAlert => return self.enemy(ram, op, args),
+            op::StoryBlackout..=op::PlayScene => {
+                return crate::events::playback::request(self, ram, op, args);
+            }
             op::EventStart..=op::DoorInside => {
                 return self.events.request(&self.files.events, ram, op, args);
             }

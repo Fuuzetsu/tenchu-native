@@ -2137,12 +2137,16 @@ pub fn rows_for(
             (
                 Item::SubtitleLanguage,
                 "Subtitle language",
-                match s.subtitle_language {
-                    None => "Follow game language",
-                    Some(tenchu_assets::script::Language::English) => "English",
-                    Some(tenchu_assets::script::Language::French) => "French",
-                    Some(tenchu_assets::script::Language::Italian) => "Italian",
-                    Some(tenchu_assets::script::Language::Japanese) => "Japanese",
+                if xbox {
+                    s.rfd_subtitles.label()
+                } else {
+                    match s.subtitle_language {
+                        None => "Follow game language",
+                        Some(tenchu_assets::script::Language::English) => "English",
+                        Some(tenchu_assets::script::Language::French) => "French",
+                        Some(tenchu_assets::script::Language::Italian) => "Italian",
+                        Some(tenchu_assets::script::Language::Japanese) => "Japanese",
+                    }
                 }
                 .into(),
                 "Choose T1 cinematic subtitles independently of dialogue audio and scene/camera presentation, including movies and T1 scenes imported into T2. Follow game language preserves their original linked behavior. Native T2 training uses Japanese instructions by default; English uses instruction artwork from your connected European T2 disc, falling back to Japanese if unavailable. Training narration stays Japanese; other subtitle choices also use Japanese there. Native T2 cinematic subtitles remain Japanese-only.",

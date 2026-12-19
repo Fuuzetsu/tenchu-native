@@ -18,9 +18,10 @@ enum Phase {
 pub(crate) struct Director {
     pub(super) stage: usize,
     pub(super) layout: usize,
-    route: u8,
+    pub(super) route: u8,
+    pub(super) film: super::playback::Film,
     voice: usize,
-    text: usize,
+    pub(super) text: usize,
     pub(super) index: usize,
     loads: u16,
     cancel: bool,
@@ -49,7 +50,7 @@ pub(super) enum Action {
     },
 }
 
-fn caption_row(stage: usize, route: u8) -> usize {
+pub(super) fn caption_row(stage: usize, route: u8) -> usize {
     match stage {
         8 => 8 + usize::from(route == 0),
         9 => 10 + usize::from(route == 0),

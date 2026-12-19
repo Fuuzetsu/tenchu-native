@@ -229,6 +229,26 @@ impl<S: ReadAt> Files<S> {
         self.entries.insert(name.to_owned(), entry.clone());
         Ok(entry)
     }
+    pub(crate) fn caption_group(
+        &mut self,
+        language: usize,
+        row: usize,
+        layout: usize,
+        scene: usize,
+    ) -> Result<Option<darkness::events::CaptionGroup>> {
+        let span = self.events.captions(language, row, layout)?;
+        if span.bytes == 0 {
+            return Ok(None);
+        }
+        let path = format!("d:/media/k2/csbin/t{language}p{layout}td.tcd");
+        let entry = self.entry(&path)?;
+        let data = self
+            .disc
+            .file(&entry)
+            .read(span.offset.into(), span.bytes as usize)?;
+        darkness::events::CaptionGroup::read(data, scene)
+    }
+
     pub fn movie(&mut self, name: &str) -> Result<Vec<u8>> {
         let entry = self.entry(name)?;
         if !name.starts_with("d:/media/movie/")

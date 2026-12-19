@@ -47,6 +47,7 @@ impl Practice {
             circle_action: settings.rfd_circle_action,
             guard_controls: settings.rfd_guard_controls,
             back_special: settings.rfd_back_special,
+            subtitles: settings.rfd_subtitles,
             walk_threshold: settings
                 .rfd_walking
                 .enabled
@@ -334,6 +335,17 @@ impl Practice {
                 }
             }
             GuardControls => settings.rfd_guard_controls = !reset && !settings.rfd_guard_controls,
+            SubtitleLanguage => {
+                settings.rfd_subtitles = if reset {
+                    Default::default()
+                } else {
+                    crate::settings::edit::cycle(
+                        settings.rfd_subtitles,
+                        &tenchu_assets::darkness::events::Subtitles::ALL,
+                        step,
+                    )
+                };
+            }
             BackSpecial => settings.rfd_back_special = !reset && !settings.rfd_back_special,
             AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
             WalkThreshold => {
@@ -416,6 +428,47 @@ impl Practice {
 mod tests {
     use super::*;
     use tenchu_rfd::{Pad, fixtures};
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn subtitle_selection_persists_independently_of_ps1_and_gameplay_presets() -> Result<()> {
+        use crate::settings::menu::{Page, rows_for};
+        use tenchu_assets::{darkness::events::Subtitles, script::Language};
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        let mut s = Settings {
+            subtitle_language: Some(Language::Japanese),
+            ..Settings::default()
+        };
+        let mut debug = Debug::default();
+        let mut practice = Practice::default();
+        practice.reset(&mut game, &s, &mut debug);
+        let item = Item::SubtitleLanguage;
+        assert!(Runtime::Darkness.unavailable(item).is_none());
+        assert!(practice.change(&mut game, &mut s, &mut debug, item, Some(3))?);
+        assert_eq!(s.rfd_subtitles, Subtitles::German);
+        practice.apply(&mut game, &mut s, &mut debug, &gameplay::PRESETS[0]);
+        let data = serde_json::to_vec(&s).unwrap();
+        let saved: Settings = serde_json::from_slice(&data).unwrap();
+        assert_eq!(saved.rfd_subtitles, Subtitles::German);
+        let row = |runtime| {
+            rows_for(runtime, Page::General, &saved, &debug, true)
+                .into_iter()
+                .find(|r| r.item == item)
+                .unwrap()
+                .value
+        };
+        assert_eq!(row(Runtime::Gaisen), "Japanese");
+        assert_eq!(row(Runtime::Darkness), "German");
+        assert!(practice.change(&mut game, &mut s, &mut debug, item, None)?);
+        assert_eq!(s.rfd_subtitles, Subtitles::Original);
+        assert_eq!(s.subtitle_language, Some(Language::Japanese));
+        Ok(())
+    }
+
     #[test]
     fn side_chances_appear_only_in_rfd_and_use_the_gameplay_defaults() {
         use crate::settings::menu::{Page, rows_for};

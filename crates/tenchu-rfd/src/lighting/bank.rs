@@ -10,7 +10,7 @@ type Vector = [f32; 4];
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 #[repr(C)]
-pub(super) struct Light {
+pub(crate) struct Light {
     pub position: Vector,
     pub color: Vector,
     pub radius: f32,
@@ -172,7 +172,7 @@ impl Bank {
         true
     }
 
-    pub(super) fn set(&mut self, index: usize, light: Light) -> bool {
+    pub(crate) fn set(&mut self, index: usize, light: Light) -> bool {
         let Some(slot) = self.lights.get_mut(index) else {
             return false;
         };
@@ -191,7 +191,7 @@ impl Bank {
         true
     }
 
-    pub(super) fn ambient(&mut self, index: usize, value: Vector) -> bool {
+    pub(crate) fn ambient(&mut self, index: usize, value: Vector) -> bool {
         let Some(slot) = self.ambient.get_mut(index) else {
             return false;
         };
@@ -200,7 +200,7 @@ impl Bank {
         true
     }
 
-    pub(super) fn enable(&mut self, index: usize, enabled: bool) -> bool {
+    pub(crate) fn enable(&mut self, index: usize, enabled: bool) -> bool {
         let Some(slot) = self.lights.get_mut(index) else {
             return false;
         };

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Return from Darkness story playback and subtitles (2026-12-20)
+
+Port the scene commands, branch selection, light and camera cues, skip
+rules and separate 50/60 Hz clocks from tenchu-3-decomp f01592ee
+stage/event_{playback,cut,commands,choice,camera}.cpp and the camera
+step in event_timing.cpp. The offline build leaves the four event image
+bindings empty. Keep slot zero for that path. engine/film.cpp connects
+the remaining task, actor and credits callbacks.
+
+Use the scene number and line indices from the original voice track
+to select alternate subtitles at draw time. Read the TCDt directories
+and glyphs from the player's CSBIN/T*P*TD.TCD files. A missing group
+or line uses the game's original line. An empty translation remains
+blank. Save the preference separately from the PS1 disc settings.
+
 ## Return from Darkness title and attract screens (2026-12-20)
 
 Port the opening and title sequences and the shared menu to Rust from

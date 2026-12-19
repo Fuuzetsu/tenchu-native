@@ -183,3 +183,109 @@ impl Events {
             .ok_or_else(|| "Invalid RFD caption selection".into())
     }
 }
+
+/// Caption tracks present in the Xbox story archive. The scene's own
+/// language and voices remain independent of this display preference.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub enum Subtitles {
+    #[default]
+    Original,
+    English,
+    French,
+    German,
+    Spanish,
+    Italian,
+    Off,
+}
+
+impl Subtitles {
+    pub const ALL: [Self; 7] = [
+        Self::Original,
+        Self::English,
+        Self::French,
+        Self::German,
+        Self::Spanish,
+        Self::Italian,
+        Self::Off,
+    ];
+    pub const fn language(self) -> Option<usize> {
+        match self {
+            Self::English => Some(1),
+            Self::French => Some(2),
+            Self::German => Some(3),
+            Self::Spanish => Some(4),
+            Self::Italian => Some(5),
+            Self::Original | Self::Off => None,
+        }
+    }
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Original => "Follow game language",
+            Self::English => "English",
+            Self::French => "French",
+            Self::German => "German",
+            Self::Spanish => "Spanish",
+            Self::Italian => "Italian",
+            Self::Off => "Off",
+        }
+    }
+}
+
+/// A TCD block has a directory of scenes. Each scene has a second
+/// directory relative to its own start. Glyph indices are single bytes.
+pub struct CaptionGroup {
+    data: Vec<u8>,
+    lines: Vec<std::ops::Range<usize>>,
+}
+impl CaptionGroup {
+    pub fn read(data: Vec<u8>, scene: usize) -> Result<Option<Self>> {
+        if !data.starts_with(b"TCDt") {
+            return Err("Invalid RFD subtitle block".into());
+        }
+        let count = u32_le(&data, 4)? as usize;
+        if count > data.len().saturating_sub(16) / 4 {
+            return Err("Invalid RFD subtitle scene count".into());
+        }
+        if scene >= count {
+            return Ok(None);
+        }
+        let at = u32_le(&data, 16 + 4 * scene)? as usize;
+        let group = data.get(at..).ok_or("Invalid RFD subtitle group")?;
+        let n = u32_le(group, 0)? as usize;
+        if n > group.len().saturating_sub(4) / 4 {
+            return Err("Invalid RFD subtitle line count".into());
+        }
+        let mut lines = Vec::with_capacity(n);
+        for id in 0..n {
+            let start = u32_le(group, 4 + id * 4)? as usize;
+            let len = group
+                .get(start..)
+                .and_then(|s| s.iter().position(|&b| b == 0))
+                .ok_or("Unterminated RFD subtitle")?;
+            lines.push(at + start..at + start + len);
+        }
+        Ok(Some(Self { data, lines }))
+    }
+    pub fn line(&self, id: usize) -> Option<&[u8]> {
+        self.data.get(self.lines.get(id)?.clone())
+    }
+}
+
+#[test]
+fn captions_distinguish_blanks_from_missing_lines_and_reject_truncation() -> Result<()> {
+    let mut data = b"TCDt".to_vec();
+    for n in [1_u32, 0, 0, 20, 2, 12, 13] {
+        data.extend(n.to_le_bytes());
+    }
+    data.extend([0, 0xe1, 0]);
+    let group = CaptionGroup::read(data.clone(), 0)?.unwrap();
+    assert_eq!(group.line(0), Some(&[][..]));
+    assert_eq!(group.line(1), Some(&[0xe1][..]));
+    assert_eq!(group.line(2), None);
+    assert!(CaptionGroup::read(data.clone(), 1)?.is_none());
+    data.pop();
+    assert!(CaptionGroup::read(data.clone(), 0).is_err());
+    data[4..8].fill(0xff);
+    assert!(CaptionGroup::read(data, usize::MAX - 1).is_err());
+    Ok(())
+}

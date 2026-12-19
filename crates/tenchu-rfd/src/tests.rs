@@ -1701,3 +1701,74 @@ fn title_stage_17_unlock_and_preview_timing() -> Result<()> {
     }
     Err("Did not reach the unlocked stage 17 preview".into())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn story_subtitle_archives() -> Result<()> {
+    let mut files = files_from_disc()?;
+    for (lang, expected) in [39, 39, 35, 35, 35].into_iter().enumerate() {
+        let mut present = 0;
+        for row in 0..17 {
+            for layout in 0..3 {
+                present += usize::from(files.caption_group(lang + 1, row, layout, 0)?.is_some());
+            }
+        }
+        assert_eq!(present, expected);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn story_subtitle_changes_during_speech_preserve_audio_and_timing() -> Result<()> {
+    use tenchu_assets::darkness::events::Subtitles;
+    fn font(frame: &Frame) -> Vec<&[u8]> {
+        frame
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Draw(d) if d.queue_slot == Some(12) => Some(d.streams[0].as_slice()),
+                _ => None,
+            })
+            .collect()
+    }
+    let start = || -> Result<_> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.advance_to_title()?;
+        game.start_mission(campaign::Mission {
+            stage: 0,
+            ..Default::default()
+        })?;
+        Ok(game)
+    };
+    let mut reference = start()?;
+    let mut game = start()?;
+    let input = [Some(Pad::default()), None, None, None];
+    // Rikimaru's prologue, inside the first spoken line.
+    for _ in 0..1740 {
+        game.tick(input)?;
+        reference.tick(input)?;
+    }
+    for subtitles in Subtitles::ALL.into_iter().chain([Subtitles::Original]) {
+        game.set_tweaks(Tweaks {
+            subtitles,
+            ..Default::default()
+        });
+        game.tick(input)?;
+        reference.tick(input)?;
+        assert_eq!(
+            bytemuck::bytes_of(game.state()),
+            bytemuck::bytes_of(reference.state())
+        );
+        assert_eq!(game.samples(), reference.samples());
+        let original = font(reference.frame());
+        let shown = font(game.frame());
+        assert!(!original.is_empty());
+        match subtitles {
+            Subtitles::English | Subtitles::Original => assert!(shown == original),
+            Subtitles::Off => assert!(shown.is_empty()),
+            _ => assert!(!shown.is_empty() && shown != original, "{subtitles:?}"),
+        }
+    }
+    Ok(())
+}

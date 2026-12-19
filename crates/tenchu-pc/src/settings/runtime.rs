@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::SubtitleLanguage => {
+                    "Set dialogue subtitles during in-engine scenes. Changes take effect on the next game tick. Voices, prompts and movies keep their original language. Missing translations use the original line. Saved separately for RFD."
+                }
                 Item::WaitAfterDeath => {
                     "Wait before the game-over fade after a fatal defeat. On Easy, the continue prompt comes first. Press Enter, menu confirm or Start to proceed."
                 }
@@ -519,9 +522,9 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                HairMotion | ClothMotion | EquipmentMotion | BodyMotion | MotionStrength
-                | MotionResponse | MotionWind | FoliageDetail | VegetationVariation
-                | FallingLeaves | LeafDensity => None,
+                SubtitleLanguage | HairMotion | ClothMotion | EquipmentMotion | BodyMotion
+                | MotionStrength | MotionResponse | MotionWind | FoliageDetail
+                | VegetationVariation | FallingLeaves | LeafDensity => None,
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
                 Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage

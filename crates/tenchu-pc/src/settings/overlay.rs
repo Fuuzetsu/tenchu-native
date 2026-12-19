@@ -784,6 +784,12 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::SubtitleLanguage if runtime == Runtime::Darkness => {
+            tenchu_assets::darkness::events::Subtitles::ALL
+                .into_iter()
+                .map(|s| s.label().into())
+                .collect()
+        }
         Item::ExecutionAnimations => tenchu_core::game::executions::Animations::ALL
             .map(|s| s.name().into())
             .into(),

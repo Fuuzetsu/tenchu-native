@@ -12,7 +12,7 @@ pub(crate) const TO_BLACK: u32 = 0;
 pub(crate) const FROM_BLACK: u32 = 1;
 pub(crate) const FROM_WHITE: u32 = 3;
 pub(crate) const TO_HALF_BLACK: u32 = 4;
-const FROM_HALF_BLACK: u32 = 5;
+pub(crate) const FROM_HALF_BLACK: u32 = 5;
 const SPLIT: u32 = 0x04000000;
 const PAUSED: u32 = 0x80000000;
 

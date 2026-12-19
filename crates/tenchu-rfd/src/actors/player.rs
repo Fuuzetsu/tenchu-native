@@ -246,6 +246,12 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
+    if service == op::Bs01CaptureHit {
+        return boss_throw::bs01::capture_hit(host, ram, actor, &scene, address, resume);
+    }
+    if matches!(service, op::Bs01Held | op::Bs01Thrown | op::Bs01Capture) {
+        boss_throw::bs01::impact(host, ram, actor, service, &scene, resume)?;
+    }
     if service == op::Bs11Grab && resume == boss_throw::SHAKE {
         boss_throw::capture_hit(host, ram, actor, &scene, service)?;
     }
@@ -424,6 +430,8 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs01Grab..=op::Bs01Capture => player.bs01_throw(service, resume),
+        op::Bs01Held..=op::Bs01CaptureVictim => player.bs01_held(service, resume),
         op::Bs02Grab | op::Bs02Throw => player.bs02_grab(service == op::Bs02Throw, resume),
         op::Bs02HeavyAttack => player.bs02_heavy(resume),
         op::Bs02Held => {

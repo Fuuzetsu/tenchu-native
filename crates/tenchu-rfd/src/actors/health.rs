@@ -189,6 +189,22 @@ impl Queue {
         ram.write(self.pending, bytes_of(&list))
     }
 
+    pub(super) fn grapple(
+        &self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        source: u32,
+        effect_actor: u32,
+    ) -> Result<()> {
+        if !super::target::player(ram, actor)?
+            || self.online != 0 && source != 0 && super::target::player(ram, source)?
+        {
+            let effect = ram.read::<u8>(effect_actor + 1366)? & 3 != 0;
+            self.display(ram, actor, source, true, u32::from(effect))?;
+        }
+        Ok(())
+    }
+
     pub(super) fn display(
         &self,
         ram: &mut Memory<'_>,

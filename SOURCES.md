@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness BS01 captures, throws and grabs (2026-12-19)
+
+Port stage/bs01_grab.cpp from tenchu-3-decomp f01592ee.
+The capture callback advances the game RNG after each protected
+hit and before displaying health. Preserve the final unprotected
+hit, horizontal-only releases and the impossible throw escape
+check on a stable holder.
+
 ## Return from Darkness BS02 grabs, capture, throws and health transfer (2026-12-19)
 
 Port stage/bs02_grab.cpp and bs02_capture.cpp from tenchu-3-decomp

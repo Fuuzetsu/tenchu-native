@@ -48,12 +48,7 @@ pub(super) fn hurt<S>(
     if boss {
         let partner = ram.read::<u32>(actor + PARTNER)?;
         let hud: crate::actors::health::Queue = ram.read(queue)?;
-        if !target::player(ram, actor)?
-            || hud.online != 0 && partner != 0 && target::player(ram, partner)?
-        {
-            let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
-            hud.display(ram, actor, partner, true, u32::from(effect))?;
-        }
+        hud.grapple(ram, actor, partner, actor)?;
     } else {
         crate::actors::health::show_nonplayer(ram, actor, source, queue)?;
         ram.write(actor + PHASE, bytes_of(&5i16))?;

@@ -1,4 +1,5 @@
 //! Character-specific boss throws and capture sequences.
+pub(super) mod bs01;
 pub(super) mod bs02;
 mod bs11;
 mod bs13;
@@ -54,12 +55,9 @@ pub(super) fn capture_hit<S>(
         _ => ram.read(actor + SUBJECT)?,
     };
     damage_captive(host, ram, actor, victim, amount, flags, damage_scene)?;
-    if service == op::Bs05CaptureHit
-        && (!target::player(ram, victim)? || scene.online != 0 && target::player(ram, actor)?)
-    {
-        let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
+    if service == op::Bs05CaptureHit {
         let list: health::Queue = ram.read(queue)?;
-        list.display(ram, victim, actor, true, u32::from(effect))?;
+        list.grapple(ram, victim, actor, actor)?;
     }
     Ok(0)
 }
@@ -106,16 +104,11 @@ pub(super) fn impact<S>(
             op::DamageActor,
             [actor, source, amount.to_bits(), scene.args[1]],
         )?;
-        if matches!(service, op::Bs13Held | op::Bs19Held) {
-            let versus = service == op::Bs19Held
-                && scene.online != 0
-                && source != 0
-                && target::player(ram, source)?;
-            if !target::player(ram, actor)? || versus {
-                let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
-                let queue: health::Queue = ram.read(scene.args[2])?;
-                queue.display(ram, actor, source, true, u32::from(effect))?;
-            }
+        if service == op::Bs19Held {
+            let queue: health::Queue = ram.read(scene.args[2])?;
+            queue.grapple(ram, actor, source, actor)?;
+        } else if service == op::Bs13Held {
+            health::show_nonplayer(ram, actor, source, scene.args[2])?;
         }
     }
     Ok(())
@@ -293,11 +286,15 @@ impl Player<'_, '_> {
     }
 
     fn fallen_pose(&mut self, down: i32, delay: i16, prone: bool) -> Result<()> {
+        self.set_fallen(down, delay, prone)?;
+        actions::release(self.ram, self.actor, false)
+    }
+
+    fn set_fallen(&mut self, down: i32, delay: i16, prone: bool) -> Result<()> {
         self.write(STATE, 0x801000u32)?;
         self.write(1820, [down, down + 1])?;
         self.write(1788, [i32::from(prone), 0, 0])?;
-        self.write(1212, delay)?;
-        actions::release(self.ram, self.actor, false)
+        self.write(1212, delay)
     }
 
     fn land_side(&mut self, down: i32, turn: f32, delay: i16, prone: bool) -> Result<u32> {

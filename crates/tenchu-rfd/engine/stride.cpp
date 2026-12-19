@@ -335,6 +335,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 145: playActorVoice(actor->shotSubject, world.args[0]); break;
         case 143: playFrameEvents(actor->grabPartner, actor->grabPartner->type->eventLists[15]); break;
         case 144: {
             Actor *victim = actor->shotSubject;
@@ -1426,3 +1427,11 @@ void bs02Thrown(Actor *a) { bs02Action(a, HostBs02Thrown); }
 void bs02HeavyAttack(Actor *a) { bs02Action(a, HostBs02HeavyAttack); }
 void bs02Capture(Actor *a) { bs02Action(a, HostBs02Capture); }
 void bs02CaptureVictim(Actor *a) { bs02Action(a, HostBs02CaptureVictim); }
+
+void bs01Grab(Actor *a) { held(a, HostBs01Grab); }
+void bs01Throw(Actor *a) { held(a, HostBs01Throw); }
+void bs01Capture(Actor *a) { held(a, HostBs01Capture); }
+void bs01Held(Actor *a) { held(a, HostBs01Held); }
+void bs01Thrown(Actor *a) { held(a, HostBs01Thrown); }
+void bs01CaptureVictim(Actor *a) { held(a, HostBs01CaptureVictim); }
+void bs01CaptureHit(Actor *a) { held(a, HostBs01CaptureHit); }

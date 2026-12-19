@@ -37,7 +37,7 @@ impl Flash {
 }
 
 impl Cloud10 {
-    pub(super) fn draw_smoke(&self, view: &mut View) {
+    pub(super) fn draw(&self, view: &mut View, style: Style) {
         Cloud {
             point: &self.point,
             radius: &self.radius,
@@ -46,7 +46,7 @@ impl Cloud10 {
             phase: &self.phase,
             life: &self.life,
         }
-        .draw(view, Style::GunSmoke)
+        .draw(view, style)
     }
 }
 

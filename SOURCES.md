@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness gun impacts (2026-12-19)
+
+Ported `src/stage/gun_hit.cpp`, `gun_hit_draw.cpp` and the shared
+`impact_smoke.inl`, `impact_sparks.inl` and `impact_quad.inl` at
+f01592ee. Reuse item smoke, spark trails and cloud submission. Keep
+the gun's light on first spark, projection at the world origin for
+lines, tile stride of 32.5 and additive flash blending.
+
 ## Return from Darkness gunfire (2026-12-19)
 
 Ported `src/stage/gun_effect.cpp`, `gun_particles.cpp` and

@@ -36,7 +36,7 @@ const LAYERS: [Layer; 4] = [
     Layer {
         name: *b"ItmS",
         size: 1752,
-        timer: 1708,
+        timer: SPARK_TIMER,
         duration: 17,
     },
     // Only the first ten fragment phase flags are part of the allocation.
@@ -151,22 +151,27 @@ pub(super) fn add(a: Vector, b: Vector) -> Vector {
 }
 
 impl Cloud5 {
-    fn advance(&mut self, rng: &mut Random) {
+    pub(super) fn advance(&mut self, rng: &mut Random, gun: bool) {
+        let (rise, life, base) = if gun { (0.9, 30, 20) } else { (0.8, 15, 10) };
         for i in 0..5 {
             match self.phase[i] {
                 0 => {
                     let v = [
                         (rng.unit() - 0.5) * 6.,
-                        (rng.unit() - 0.8) * 4.,
+                        (rng.unit() - rise) * 4.,
                         (rng.unit() - 0.5) * 6.,
                         0.,
                     ];
                     self.point[i] = add(self.origin, v);
                     self.velocity[i] = v;
-                    self.life[i] = rng.below(15) as i16;
+                    self.life[i] = rng.below(life) as i16;
                     self.tile[i] = rng.below(4) as i16;
-                    self.alpha[i] = (self.life[i] * 4 + 10) as u8;
-                    self.radius[i] = rng.unit() * 20. + 10.;
+                    self.alpha[i] = (self.life[i] * 4 + base) as u8;
+                    self.radius[i] = if gun {
+                        rng.unit() * 60.
+                    } else {
+                        rng.unit() * 20. + 10.
+                    };
                     self.phase[i] = 1;
                 }
                 1 => {
@@ -178,7 +183,7 @@ impl Cloud5 {
                     self.point[i] = add(self.point[i], *v);
                     if self.life[i] != 0 {
                         self.life[i] -= 1;
-                    } else if self.timer > 15 {
+                    } else if i32::from(self.timer) > life {
                         self.phase[i] = 0;
                     }
                     if self.life[i] % 5 == 0 {
@@ -197,7 +202,7 @@ impl Cloud5 {
         }
     }
 
-    fn draw(&self, view: &mut View) {
+    pub(super) fn draw(&self, view: &mut View, style: Style) {
         Cloud {
             point: &self.point,
             radius: &self.radius,
@@ -206,13 +211,15 @@ impl Cloud5 {
             phase: &self.phase,
             life: &self.life,
         }
-        .draw(view, Style::Item)
+        .draw(view, style)
     }
 }
 
 pub(super) enum Style {
     Item,
     GunSmoke,
+    HitSmoke,
+    HitFlash,
 }
 
 pub(super) struct Cloud<'a> {
@@ -238,15 +245,18 @@ impl Cloud<'_> {
         }
         let mut world = view.inverse_camera();
         world[3] = center;
-        let (test, tint, inset) = match style {
-            Style::Item => (center, 0x606060, 0.),
-            Style::GunSmoke => ([0., 0., 0., 1.], 0x0a0a0a, 0.5),
+        let origin = [0., 0., 0., 1.];
+        let (test, tint, step, inset, top, callback) = match style {
+            Style::Item => (center, 0x606060, 32., 0., 32.5, tag::QUADS),
+            Style::GunSmoke => (origin, 0x0a0a0a, 32., 0.5, 32.5, tag::QUADS),
+            Style::HitSmoke => (origin, 0x101010, 32.5, 0., 32.5, tag::QUADS),
+            Style::HitFlash => (origin, 0x606060, 32.5, 0., 96.5, tag::QUADS_ADD),
         };
         let (depth, reject) = view.test_point(math::transform(&world, test));
         if reject {
             return;
         }
-        let start = view.header(depth, tag::QUADS, Some(6), world);
+        let start = view.header(depth, callback, Some(6), world);
         let mut count = 0;
         for i in 0..self.point.len() {
             if self.phase[i] == 0 || self.life[i] == 0 {
@@ -254,9 +264,9 @@ impl Cloud<'_> {
             }
             let [x, y, z, _] = self.point[i];
             let color = (u32::from(self.alpha[i]) << 24) | tint;
-            let u = (f32::from(self.tile[i]) * 32. + inset) / 256.;
+            let u = (f32::from(self.tile[i]) * step + inset) / 256.;
             let [mut a, mut b, mut c, mut d] =
-                quad([x, -y, z], self.radius[i], color, u, 32.5 / 256.);
+                quad([x, -y, z], self.radius[i], color, u, top / 256.);
             for point in [&mut a, &mut b, &mut c, &mut d] {
                 for (v, offset) in point.position.iter_mut().zip(center) {
                     *v -= offset;
@@ -268,6 +278,43 @@ impl Cloud<'_> {
         view.words.push(count);
         view.words[start] = (view.words.len() - start) as u32;
     }
+}
+
+pub(super) const SPARK_TIMER: u32 = Streaks::<20, 4>::PHASE - 2;
+
+pub(super) fn gun_sparks<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    origin: Vector,
+    [callback, alternate]: [u32; 2],
+) -> Result<()> {
+    let id = host.tasks.schedule(
+        ram,
+        &mut host.pool,
+        Spec {
+            callback,
+            alternate,
+            priority: 23000,
+            group: 17,
+            size: LAYERS[2].size,
+            label: *b"GunH",
+        },
+    )?;
+    ram.write(id + 32, bytes_of(&origin))?;
+    ram.write(id + SPARK_TIMER, bytes_of(&12i16))
+}
+
+pub(super) fn step_gun_sparks<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    frame: Frame,
+    timer: Option<i16>,
+) -> Result<()> {
+    if timer.is_some() && ram.read::<i16>(id + Streaks::<20, 4>::PHASE)? == 0 {
+        host.lights.flash(ram.read(id + 32)?, [4., 2.4, 1.5], 100.);
+    }
+    Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer, true)
 }
 
 struct Streaks<const COUNT: usize, const POINTS: usize> {
@@ -290,6 +337,7 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
         frame: Frame,
         rng: &mut Random,
         timer: Option<i16>,
+        gun: bool,
     ) -> Result<()> {
         let mut lines = Self {
             points: ram.read(id + 48)?,
@@ -299,19 +347,25 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
             phase: ram.read(id + Self::PHASE)?,
         };
         if let Some(timer) = timer {
-            lines.advance(rng, ram.read(id + 32)?, timer);
+            lines.advance(rng, ram.read(id + 32)?, timer, gun);
             ram.write(id + 48, bytes_of(&lines.points))?;
             ram.write(id + Self::VELOCITY, bytes_of(&lines.velocity))?;
             ram.write(id + Self::ALPHA, bytes_of(&lines.alpha))?;
             ram.write(id + Self::LIFE, bytes_of(&lines.life))?;
             ram.write(id + Self::PHASE, bytes_of(&lines.phase))?;
         }
-        frame.draw_views(ram, |view| lines.draw(view))
+        frame.draw_views(ram, |view| lines.draw(view, gun))
     }
 
-    fn advance(&mut self, rng: &mut Random, origin: Vector, timer: i16) {
+    fn advance(&mut self, rng: &mut Random, origin: Vector, timer: i16, gun: bool) {
         let fragment = P == 2;
-        let (speed, lifetime, fade) = if fragment { (5., 28, 5) } else { (6., 15, 16) };
+        let (speed, lifetime, fade) = if fragment {
+            (5., 28, 5)
+        } else if gun {
+            (8., 10, 16)
+        } else {
+            (6., 15, 16)
+        };
         for i in 0..N {
             let points = &mut self.points[i];
             let v = &mut self.velocity[i];
@@ -350,9 +404,19 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
         }
     }
 
-    fn draw(&self, view: &mut View) {
-        // The original emits the packet depth before computing its first midpoint.
-        let start = view.solid_header(tag::LINES_ADD, 0.);
+    fn draw(&self, view: &mut View, gun: bool) {
+        // Gun sparks test the world origin once. Item sparks write zero
+        // depth before checking the individual midpoints.
+        let depth = if gun {
+            let (depth, reject) = view.test_point([0., 0., 0., 1.]);
+            if reject {
+                return;
+            }
+            depth
+        } else {
+            0.
+        };
+        let start = view.solid_header(tag::LINES_ADD, depth);
         let mut count = 0;
         for i in 0..N {
             if self.phase[i] == 0 || self.life[i] == 0 {
@@ -361,7 +425,7 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
             let [x, y, z, _] = self.points[i][0];
             let [u, v, w, _] = self.points[i][P - 1];
             let mid = [(x + u) / 2., (-y + -v) / 2., (z + w) / 2., 1.];
-            if view.test_point(mid).1 {
+            if !gun && view.test_point(mid).1 {
                 continue;
             }
             let alpha = u32::from(self.alpha[i]) << 24;
@@ -429,13 +493,13 @@ pub(crate) fn step<S>(
         1 => {
             let mut smoke: Cloud5 = ram.read(id + 32)?;
             if timer.is_some() {
-                smoke.advance(&mut host.rng);
+                smoke.advance(&mut host.rng, false);
                 ram.write(id + 32, bytes_of(&smoke))?;
             }
-            frame.draw_views(ram, |view| smoke.draw(view))?;
+            frame.draw_views(ram, |view| smoke.draw(view, Style::Item))?;
         }
-        2 => Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer)?,
-        3 => Streaks::<10, 2>::layer(ram, id, frame, &mut host.rng, timer)?,
+        2 => Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer, false)?,
+        3 => Streaks::<10, 2>::layer(ram, id, frame, &mut host.rng, timer, false)?,
         _ => unreachable!(),
     }
     if let Some(timer) = timer {

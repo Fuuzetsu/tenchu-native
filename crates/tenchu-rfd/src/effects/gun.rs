@@ -1,6 +1,7 @@
 //! Muzzle flash, delayed smoke and both trails share a firing point,
 //! but run as independent tasks. Stop requests shorten only the trails.
 mod draw;
+mod hit;
 
 use super::{
     Frame,
@@ -434,6 +435,8 @@ pub(crate) fn request<S>(
         }
         op::StepNakSpark => burst(host, ram, args)?,
         op::JointMcGun => joint_shot(ram, args)?,
+        op::GunHit => hit::start(host, ram, a, b)?,
+        op::GunHitParticle => return hit::step(host, ram, args),
         op::GunParticle => return step(host, ram, args),
         _ => unreachable!(),
     }
@@ -479,7 +482,7 @@ fn step<S>(
                     smoke.smoke(&mut host.rng);
                     ram.write(data, bytes_of(&smoke))?;
                 }
-                frame.draw_views(ram, |view| smoke.draw_smoke(view))?;
+                frame.draw_views(ram, |view| smoke.draw(view, super::impact::Style::GunSmoke))?;
             }
             2 => {
                 let mut fire: Cloud5 = ram.read(data)?;

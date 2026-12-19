@@ -607,6 +607,8 @@ excluded = {
     "stage/gun_effect.cpp",
     "stage/gun_effect_draw.cpp",
     "stage/gun_particles.cpp",
+    "stage/gun_hit.cpp",
+    "stage/gun_hit_draw.cpp",
     "stage/guard_cancel.cpp",
     "stage/guard_cancel_draw.cpp",
     "stage/magic_guard.cpp",

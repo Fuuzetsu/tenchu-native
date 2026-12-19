@@ -49,3 +49,24 @@ void updateGunSmokeTrail(void *data) { gunParticle(data, 3, true); }
 void drawGunSmokeTrail(void *data) { gunParticle(data, 3, false); }
 void updateGunSparks(void *data) { gunParticle(data, 4, true); }
 void drawGunSparks(void *data) { gunParticle(data, 4, false); }
+
+void createGunHit(Vec4 *point) {
+    static const TaskCallback callbacks[] = {
+        updateGunHitSmoke, drawGunHitSmoke, updateGunHitSparks, drawGunHitSparks,
+        updateGunHitFlash, drawGunHitFlash,
+    };
+    request(HostGunHit, (unsigned)point, (unsigned)callbacks);
+}
+
+static void hitParticle(void *data, unsigned kind, bool update) {
+    EffectFrame frame;
+    if (request(HostGunHitParticle, (unsigned)data, kind, (unsigned)&frame,
+                update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0))
+        effectViewIndex = frame.split;
+}
+void updateGunHitSmoke(void *data) { hitParticle(data, 0, true); }
+void drawGunHitSmoke(void *data) { hitParticle(data, 0, false); }
+void updateGunHitSparks(void *data) { hitParticle(data, 1, true); }
+void drawGunHitSparks(void *data) { hitParticle(data, 1, false); }
+void updateGunHitFlash(void *data) { hitParticle(data, 2, true); }
+void drawGunHitFlash(void *data) { hitParticle(data, 2, false); }

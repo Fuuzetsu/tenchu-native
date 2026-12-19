@@ -702,7 +702,7 @@ impl<S: ReadAt> Host<S> {
             op::GrabHolderReleased | op::GrabTargetReleased => {
                 return crate::actors::grab::released(ram, op, a, b);
             }
-            op::GunFire..=op::GunParticle => {
+            op::GunFire..=op::GunHitParticle => {
                 return crate::effects::gun::request(self, ram, op, args);
             }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,

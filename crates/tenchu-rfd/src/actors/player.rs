@@ -372,6 +372,9 @@ pub(crate) fn step<S>(
         op::GuardRisingRush => player.guard_rising_rush(resume),
         op::GuardSlide => player.em23_slide(resume),
         op::ChooseBs02Chain..=op::Bs02Special => player.boss_chain(service, resume),
+        op::ReadBs03Guard..=op::Bs04Whirl => {
+            player.heavy_attack(service, resume, &mut host.actors, &mut host.air)
+        }
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS03 and BS04 attacks (2026-12-19)
+
+Port stage/bs03_actions.cpp and bs04_actions.cpp from
+tenchu-3-decomp f01592ee. Share the target turn calculation
+with enemy_attention.cpp while keeping the multiply-by-six
+then divide-by-five order in enemy_focus.cpp for the variable
+rate. Keep the blocked charge branch that leaves guard active,
+the two whirl passes, the sound and spark cadences, paired
+shot joints and the original zeroed single-strike window.
+
 ## Return from Darkness boss frame event tables (2026-12-19)
 
 Read stage/bs01_events.cpp, bs02_events.cpp, bs04_events.cpp and

@@ -622,6 +622,8 @@ excluded = {
     "stage/bs01_events.cpp",
     "stage/bs02_events.cpp",
     "stage/bs04_events.cpp",
+    "stage/bs03_actions.cpp",
+    "stage/bs04_actions.cpp",
     "stage/bs05_events.cpp",
     "stage/bs01_actions.cpp",
     "stage/bs02_actions.cpp",

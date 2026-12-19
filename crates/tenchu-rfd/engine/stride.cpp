@@ -11,6 +11,11 @@
 #include "settings.h"
 #include "replay_effects.h"
 #include "bs01_actions.h"
+#include "bs03_actions.h"
+#include "bs04_actions.h"
+#include "ground_effects.h"
+#include "kim_to.h"
+#include "weapon_effects.h"
 #include "bs02_actions.h"
 #include "bs05_actions.h"
 #include "em23_actions.h"
@@ -247,6 +252,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorVoice(actor, 24);
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
+            break;
+        case 120: createHitSpark(&world.point); break;
+        case 121: fireBs04Shot(actor, 15); fireBs04Shot(actor, 19); break;
+        case 122: actor->enemyEffects[3] = createKimTo(&actor->lighting); break;
+        case 123:
+            stopKimTo((KimTo *)actor->enemyEffects[3]);
+            actor->enemyEffects[3] = nullptr;
             break;
         case 118: actor->interactionItem = spawnItem(actor, 2, 6); break;
         case 119:
@@ -1162,6 +1174,38 @@ static void bossChain(Actor *a, Service service) {
          bs02RepeatSlide, readBs05GuardChain, readBs05Chain},
         chainWindows + 70,
         bs02Events, {bs01DirectionalEvents, bs01RushEvents}
+    };
+    run(a, service, 0, (unsigned)&hooks, releaseLanguage == Japanese);
+}
+
+static void heavyAttack(Actor *, Service);
+void readBs03Guard(Actor *a) { heavyAttack(a, HostReadBs03Guard); }
+void playFourAttackEvents(Actor *a) { heavyAttack(a, HostPlayFourAttackEvents); }
+void bs03Special(Actor *a) { heavyAttack(a, HostBs03Special); }
+void bs03Strike(Actor *a) { heavyAttack(a, HostBs03Strike); }
+void bs03Attack57(Actor *a) { heavyAttack(a, HostBs03Attack57); }
+void bs03Attack58(Actor *a) { heavyAttack(a, HostBs03Attack58); }
+void bs03Attack59(Actor *a) { heavyAttack(a, HostBs03Attack59); }
+void bs04Strike(Actor *a) { heavyAttack(a, HostBs04Strike); }
+void selectBs04Attack(Actor *a) { heavyAttack(a, HostSelectBs04Attack); }
+void bs04Volley(Actor *a) { heavyAttack(a, HostBs04Volley); }
+void bs04Charge(Actor *a) { heavyAttack(a, HostBs04Charge); }
+void bs04Whirl(Actor *a) { heavyAttack(a, HostBs04Whirl); }
+
+static void heavyAttack(Actor *a, Service service) {
+    static AttackWindow single{};
+    const struct {
+        ActorAction turns[2], volley, strike;
+        ActorFrameEvent *attack58;
+        AttackWindow *window;
+        int final;
+        unsigned codes;
+        unsigned short gauge[2];
+        WeaponMaster *wind;
+    } hooks{
+        {turnAttackNegative, turnAttackPositive}, bs04Volley, bs04Strike,
+        bs03Attack58Events, &single, inStage9FinalPhase(a), inputCodes,
+        {missionStats[0].stealthGauge, missionStats[1].stealthGauge}, weaponMaster
     };
     run(a, service, 0, (unsigned)&hooks, releaseLanguage == Japanese);
 }

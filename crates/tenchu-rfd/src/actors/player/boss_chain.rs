@@ -1,4 +1,6 @@
 //! BS01, BS02 and BS05 attack windows, player and enemy chains.
+mod heavy;
+
 use super::sequence::{
     AIM, BLEND, CLIP, CONTINUE, COUNTERS, DELAY, FOLLOWUP, HIT_PLAYER, HOLD, NEXT_PHASE,
     NEXT_READER, NEXT_WINDOW, READER,
@@ -279,12 +281,22 @@ impl Player<'_, '_> {
         Ok(event)
     }
 
+    fn start_boss_attack(&mut self) -> Result<()> {
+        self.change(STATE, 0, 0x100)?;
+        self.change(FLAGS, 0, 32)?;
+        self.change(COMBAT, 0, 0x10000)
+    }
+
+    fn end_boss_attack(&mut self) -> Result<()> {
+        self.change(STATE, 0x100, 0)?;
+        self.change(FLAGS, 32, 0)?;
+        self.change(COMBAT, 0x10000, 0)
+    }
+
     fn boss_strike(&mut self, h: &Hooks, service: u32, resume: u32) -> Result<u32> {
         let mut phase = self.read::<i16>(PHASE)?;
         if phase == 0 {
-            self.change(STATE, 0, 0x100)?;
-            self.change(FLAGS, 0, 32)?;
-            self.change(COMBAT, 0, 0x10000)?;
+            self.start_boss_attack()?;
             self.write(COUNTERS + 4, 0u32)?;
             self.write(FRAMES, 0i16)?;
             let clip = match service {
@@ -362,9 +374,7 @@ impl Player<'_, '_> {
             _ => return Ok(0),
         }
         if self.has(FLAGS, ENDED)? {
-            self.change(STATE, 0x100, 0)?;
-            self.change(FLAGS, 32, 0)?;
-            self.change(COMBAT, 0x10000, 0)?;
+            self.end_boss_attack()?;
             actions::release(self.ram, self.actor, false)?;
             self.finish(52)?;
         }

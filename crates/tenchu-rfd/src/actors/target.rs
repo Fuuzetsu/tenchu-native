@@ -157,6 +157,10 @@ pub(super) fn rotate(ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()
 }
 
 pub(crate) fn turn_toward(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
+    turn_at_rate(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 })
+}
+
+pub(super) fn turn_at_rate(ram: &mut Memory<'_>, actor: u32, rate: f32) -> Result<()> {
     let target = ram.read::<u32>(actor + 1268)?;
     if target == 0 {
         return Ok(());
@@ -169,7 +173,6 @@ pub(crate) fn turn_toward(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result
     } else if difference < -PI {
         difference += 2. * PI;
     }
-    let rate = if pal { 0.1 * 1.2 } else { 0.1 };
     ram.write(actor + HEADING, bytes_of(&(difference * rate + yaw)))
 }
 

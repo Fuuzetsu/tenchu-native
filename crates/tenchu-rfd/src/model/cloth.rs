@@ -1,5 +1,6 @@
 //! Attachment motion. Each spring is visited at most once, in mesh order.
 mod build;
+pub(crate) mod draw;
 mod light;
 mod position;
 pub(crate) mod stage;
@@ -268,25 +269,9 @@ pub(crate) fn request(
     let mut part = ram.read::<Cloth>(address)?;
     let mut size = 0;
     match service {
-        op::ClothStep => part.step(Vec3::from_array(ram.read(b)?))?,
         op::ClothGrid => part.grid(b as usize, c as usize, ram.read(d)?)?,
         op::ClothInit => part.init(b)?,
         op::ClothLoad => size = part.load(ram, b)?,
-        op::ClothFloor => part.floor = f32::from_bits(b),
-        op::ClothPins => part.move_pins(&ram.read(b)?)?,
-        op::ClothWorld => part.move_world(&ram.read(b)?),
-        op::ClothCorners => part.corners(ram.read(b)?, ram.read(c)?)?,
-        op::ClothLight => {
-            let [color0, pos0, color1, pos1]: [u32; 4] = ram.read(c)?;
-            part.shade(
-                Vec3::from_array(ram.read(b)?),
-                [
-                    (ram.read(color0)?, ram.read(pos0)?),
-                    (ram.read(color1)?, ram.read(pos1)?),
-                ],
-            )?;
-        }
-        op::ClothFlip => part.flip()?,
         _ => unreachable!(),
     }
     ram.write(address, bytes_of(&part))?;

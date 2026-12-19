@@ -52,6 +52,34 @@ fn groups(ram: &Memory<'_>, mesh: u32) -> Result<impl Iterator<Item = (u32, u32)
     Ok((0..if base == 0 { 0 } else { count }).map(move |i| (i, base + i * GROUP_SIZE)))
 }
 
+pub(super) fn cloth_texture(ram: &Memory<'_>, mesh: u32) -> Result<u32> {
+    let set = ram.read::<u8>(mesh + 0x329)?;
+    let mut texture = 0;
+    // Search stops at the first Cloth material in each group. Later
+    // matching groups still override the previous texture.
+    for (_, group) in groups(ram, mesh)? {
+        let count = ram.read::<i32>(group + 8)?;
+        if count > 30 {
+            return Err("Invalid RFD material count".into());
+        }
+        for j in 0..count.max(0) as u32 {
+            let at = group + MATERIALS + j * size_of::<Material>() as u32;
+            if ram.read::<Material>(at)?.matches(b"Cloth") {
+                if set >= 3 {
+                    return Err("Invalid RFD model texture set".into());
+                }
+                texture = ram.read::<u32>(group + 152 + (u32::from(set) * 30 + j) * 4)?;
+                break;
+            }
+        }
+    }
+    if texture == 0 {
+        Ok(0)
+    } else {
+        ram.read(texture + 4)
+    }
+}
+
 pub(super) fn has(
     ram: &Memory<'_>,
     mesh: u32,

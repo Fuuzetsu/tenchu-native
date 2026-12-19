@@ -7,15 +7,11 @@
 #include "wind.h"
 #include "weapon_effects.h"
 #include "game_state.h"
+#include "controller.h"
+#include "screen_capture.h"
+#include "skill_demo.h"
 
-void ModelAttachment::step() {
-    // The first vertex of a grid can read the preceding 24-byte vertex.
-    // Use the Xbox neighbors even when the host globals are reordered.
-    unsigned preceding = (unsigned)this - sizeof(ClothVertex);
-    if (this == stageCloth) preceding = (unsigned)&legacyEquipment[35].materialCount;
-    if (this == activeCloth) preceding = (unsigned)&actorLights.radiusScale;
-    request(HostClothStep, (unsigned)this, preceding);
-}
+unsigned textureId(Texture *);
 
 static_assert(sizeof(ClothVertex) == 24 && sizeof(AttachmentVertex) == 64);
 static_assert(sizeof(ModelAttachment) == 0x32c0);
@@ -41,27 +37,6 @@ void ModelAttachment::init(void *graphicsDevice) {
 int ModelAttachment::load(void *, const unsigned char *data) {
     return request(HostClothLoad, (unsigned)this, (unsigned)data);
 }
-void ModelAttachment::setFloor(float height) {
-    request(HostClothFloor, (unsigned)this, __builtin_bit_cast(unsigned, height));
-}
-void ModelAttachment::movePins(const ApiMatrix *palette) {
-    request(HostClothPins, (unsigned)this, (unsigned)palette);
-}
-void ModelAttachment::moveWorld(const ApiMatrix *world) {
-    request(HostClothWorld, (unsigned)this, (unsigned)world);
-}
-void ModelAttachment::setCorners(const ApiVector3 *left, const ApiVector3 *right) {
-    request(HostClothCorners, (unsigned)this, (unsigned)left, (unsigned)right);
-}
-
-void ModelAttachment::shade(const Vec4 *ambient, const Vec4 *color0, const ApiVector4 *pos0,
-                            const Vec4 *color1, const ApiVector4 *pos1, const Vec4 *, const ApiVector4 *) {
-    // The cloth shader takes three lights but evaluates only the first two.
-    const void *lights[]{color0, pos0, color1, pos1};
-    request(HostClothLight, (unsigned)this, (unsigned)ambient, (unsigned)lights);
-}
-void ModelAttachment::flipNormals() { request(HostClothFlip, (unsigned)this); }
-
 static_assert(__builtin_offsetof(Model, floorHeight) == 0x84);
 static_assert(__builtin_offsetof(Model, clothEnabled) == 0x93);
 static_assert(__builtin_offsetof(Model, attachmentCount) == 0x94);
@@ -104,3 +79,38 @@ static void stageAttachments(bool draw) {
 }
 void updateStageCloth() { stageAttachments(false); }
 void drawStageCloth() { stageAttachments(true); }
+
+static_assert(__builtin_offsetof(ModelGroup, textures) == 152);
+static_assert(__builtin_offsetof(Model, textureSet) == 0x329);
+static_assert(__builtin_offsetof(Model, bones) == 0x940 && sizeof(ModelBone) == 112);
+
+void Model::drawAttachments() {
+    if (demoFlags & 1) return;
+    saveModelStates(device);
+    request(HostDrawAttachments, (unsigned)this, deviceAddress(),
+            (unsigned)&actorLights, (unsigned)&modelViewTransform);
+    restoreModelStates(device);
+}
+
+void drawCamouflageCloth() {
+    unsigned active = request(HostPrepareCamouflage, (unsigned)activeCloth,
+                              (unsigned)&modelViewTransform, (unsigned)&actorLights.radiusScale,
+                              gameFlags & GamePaused);
+    bool split = (gameFlags & SplitScreen) && !isSessionConnected();
+    for (int view = 0; view < (split ? 2 : 1); ++view) {
+        for (int i = 0; i < 2; ++i) {
+            if (!(active & (1u << i))) continue;
+            ModelAttachment &part = activeCloth[i];
+            if (split) setModelViewport(view);
+            part.viewCount = split ? 2 : 0;
+            part.rightView = view;
+            part.owner->drawMesh();
+            saveModelStates(part.device);
+            float size[] = {captureWidth, captureHeight};
+            request(HostDrawCamouflage, (unsigned)&part, deviceAddress(),
+                    textureId(captureTexture), (unsigned)size);
+            restoreModelStates(part.device);
+            if (split) setModelViewport(-1);
+        }
+    }
+}

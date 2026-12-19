@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness character cloth and camouflage (2026-12-19)
+
+Use `src/model/{cloth_draw,camouflage}.cpp` in tenchu-3-decomp
+f01592ee for the two-sided clothing passes and the screen capture
+applied across a pinned mesh. Preserve the first matching texture
+within each group, normal reversal, joint offsets, pause behavior,
+light radius and the previous vertex read for each slot. Project
+only the opposite corners before interpolating in capture pixels.
+The two views use different halves of the same capture.
+
 ## Return from Darkness stage cloth (2026-12-19)
 
 Derive the stage file selection, shared texture ownership, culling,

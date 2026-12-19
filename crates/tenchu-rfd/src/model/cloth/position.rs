@@ -53,19 +53,24 @@ impl Cloth {
     }
 }
 
+pub(super) fn attachment_count(ram: &Memory<'_>, model: u32) -> Result<u32> {
+    let count = ram.read::<i8>(model + 0x94)?;
+    if count > 30 {
+        return Err("Invalid RFD attachment count".into());
+    }
+    Ok(count.max(0) as u32)
+}
+
 pub(super) fn attachments(
     ram: &mut Memory<'_>,
     rng: &mut Random,
     model: u32,
     scratch: u32,
 ) -> Result<()> {
-    let count = ram.read::<i8>(model + 0x94)?;
-    if count > 30 {
-        return Err("Invalid RFD attachment count".into());
-    }
+    let count = attachment_count(ram, model)?;
     let world: Matrix = ram.read(model + 16)?;
     let floor = ram.read::<f32>(model + 0x84)?;
-    for i in 0..count.max(0) as u32 {
+    for i in 0..count {
         let address = ram.read::<u32>(model + 0x98 + i * 4)?;
         let mut part = ram.read::<Cloth>(address)?;
         part.damping = 0.7;

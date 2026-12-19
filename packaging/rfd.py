@@ -183,9 +183,6 @@ data = Path("src/model/mesh_data.cpp").read_text()
 instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
                                     data.index("void Model::setTextureFolder")], ""),
            (data[data.index("int ModelAttachment::load"):], ""))
-cloth = Path("src/model/cloth_draw.cpp").read_text()
-instrument("model/cloth_draw", (cloth[cloth.index("void ModelAttachment::shade"):
-                                      cloth.index("void ModelAttachment::draw()")], ""))
 passes = Path("src/model/passes.cpp").read_text()
 instrument("model/passes", (passes[passes.index("void Model::uploadPalette()"):
                                    passes.index("void uploadLegacyLights(")], ""))
@@ -802,6 +799,8 @@ excluded = {
     "model/channels.cpp",
     "model/materials.cpp",
     "model/cloth.cpp",
+    "model/cloth_draw.cpp",
+    "model/camouflage.cpp",
     "model/stage_cloth.cpp",
     "model/cloth_transform.cpp",
     "model/cloth_motion.cpp",

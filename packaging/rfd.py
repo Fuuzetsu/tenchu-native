@@ -1013,6 +1013,8 @@ excluded = {
     # All active geometry, material and actor contact queries now live in Rust.
     *("collision/" + p.name for p in Path("src/collision").glob("*.cpp")),
     "math/random.cpp",
+    "results/continue.cpp",
+    "results/game_over.cpp",
     "results/score.cpp",
     "results/prizes.cpp",
     "results/rewards.cpp",

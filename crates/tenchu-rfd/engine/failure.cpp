@@ -5,6 +5,10 @@
 #include "environment.h"
 #include "fade.h"
 #include "game_over.h"
+#include "continue.h"
+#include "input.h"
+#include "loadout.h"
+#include "results.h"
 #include "mission.h"
 #include "save.h"
 #include "sky.h"
@@ -25,6 +29,7 @@ void runGameOver(void *data) {
         if (gameFlags & Timing50Hz) flags |= 256;
         if (!(gameFlags & SplitScreen) && gameSave.data.difficulty <= 1) flags |= 512;
         if (flow->phase == 3 && flow->player && flow->player->health < 1.0f) flags |= 1024;
+        if (flow->phase == 32) flags |= (unsigned(missionStats[0].character) & 3) << 11;
         previous = request(HostGameOver, (unsigned)data, flags, previous, result);
         switch (previous) {
         case 2:
@@ -71,8 +76,17 @@ void runGameOver(void *data) {
             gameFlags &= ~SplitScreen;
             return;
         case 32:
-            startGameOver((int *)&flow->menuChoice);
+        case 33:
+        case 34: {
+            auto *result = (int *)&flow->menuChoice;
+            storeEquipment(0);
+            saveInventory(0);
+            setEnvironment(100 + previous - 32);
+            if (previous == 33) startAyameScene(result);
+            else if (previous == 34) startTesshuScene(result);
+            else startRikimaruScene(result);
             return;
+        }
         case 35:
         case 36:
             releaseScene(20);
@@ -105,4 +119,37 @@ void runGameOver(void *data) {
             return;
         }
     }
+}
+
+static_assert(sizeof(ContinuePrompt) == 216 && __builtin_offsetof(ContinuePrompt, message) == 88);
+
+namespace {
+void prompt(void *task) {
+    unsigned flags = fadeComplete() ? 1 : 0;
+    if (pressedButtons[0] & confirmButton) flags |= 2;
+    if (pressedButtons[0] & cancelButton) flags |= 4;
+    if (gameFlags & Timing50Hz) flags |= 8;
+    switch (request(HostStepContinue, (unsigned)task, (unsigned)playerActors[0], flags, gameMode)) {
+    case 1:
+        timerFlags |= 1;
+        controlLocks |= 7;
+        startFade(30, ToHalfBlack);
+        break;
+    case 2:
+        timerFlags &= ~1;
+        controlLocks &= ~7;
+        break;
+    }
+}
+void text(void *task) {
+    request(HostStepDefeatText, (unsigned)task, gameLanguage == Japanese);
+}
+}
+
+ContinuePrompt *startContinue(int *result) {
+    controlLocks |= 8;
+    return (ContinuePrompt *)request(HostContinuePrompt, (unsigned)prompt, (unsigned)result);
+}
+Task *showGameOverMessage(int character, int delay, unsigned char *finished) {
+    return (Task *)request(HostDefeatText, (unsigned)text, character, delay, (unsigned)finished);
 }

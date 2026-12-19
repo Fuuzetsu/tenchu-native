@@ -27,7 +27,41 @@ impl Font {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct SpriteLayout {
+    pub x: i32,
+    pub y: i32,
+    pub depth: i32,
+    pub u: i16,
+    pub v: i16,
+    pub width: i16,
+    pub height: i16,
+    pub texture: u32,
+    pub rgba: u32,
+    pub flags: u32,
+}
+
+impl SpriteLayout {
+    fn read(exe: &[u8], offset: usize) -> Result<Self> {
+        let bytes = slice(exe, offset, 32)?;
+        Ok(Self {
+            x: u32_le(bytes, 0)? as i32,
+            y: u32_le(bytes, 4)? as i32,
+            depth: u32_le(bytes, 8)? as i32,
+            u: i16_le(bytes, 12)?,
+            v: i16_le(bytes, 14)?,
+            width: i16_le(bytes, 16)?,
+            height: i16_le(bytes, 18)?,
+            texture: u32_le(bytes, 20)?,
+            rgba: u32_le(bytes, 24)?,
+            flags: u32_le(bytes, 28)?,
+        })
+    }
+}
+
 pub struct Atlas {
+    pub continue_message: SpriteLayout,
+    pub game_over: [[[SpriteLayout; 7]; 3]; 2],
     pub font: Font,
     pub explosives: [Vec<u8>; 5],
     pub items: [[i16; 4]; 66],
@@ -65,7 +99,14 @@ impl Atlas {
         for (i, tile) in versus.iter_mut().enumerate() {
             *tile = i16_le(executable, start + 2 * i)?;
         }
+        let start = data_offset(0x4a6a40)?;
+        let mut game_over = [[[SpriteLayout::default(); 7]; 3]; 2];
+        for (i, layout) in game_over.iter_mut().flatten().flatten().enumerate() {
+            *layout = SpriteLayout::read(executable, start + 32 * i)?;
+        }
         Ok(Self {
+            continue_message: SpriteLayout::read(executable, data_offset(0x45a100)?)?,
+            game_over,
             font: Font::read(executable)?,
             explosives,
             items,

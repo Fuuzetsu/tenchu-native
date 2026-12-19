@@ -1,5 +1,7 @@
 //! Mission failure, including the transition from the live stage to the
 //! character scene and both exits from its menu.
+pub(crate) mod prompts;
+
 use crate::{
     audio::Song,
     host::{Host, Memory, op},
@@ -204,7 +206,11 @@ pub(crate) fn step<S: ReadAt>(
             32 if ram.read::<i8>(mission + 80)? != 0 => {
                 flow.choice = 0;
                 flow.phase = 33;
-                action = 32;
+                action = match (flags >> 11) & 3 {
+                    1 => 33,
+                    2 => 34,
+                    _ => 32,
+                };
             }
             33 | 34 => flow.choose(),
             35 => action = if flags & 512 != 0 { 36 } else { 35 },

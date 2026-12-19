@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness continue and game-over prompts (2026-12-19)
+
+Use results/continue.cpp and results/game_over.cpp from
+tenchu-3-decomp f01592ee for the half-black delay, action gate,
+opacity, input and music shutdown, hero selection and seven-part
+message. Use draw/sprite.cpp to convert the disc sprite layouts to
+fixed-point screen corners and UVs. Read continueMessage (0x45a100)
+and gameOverLayouts (0x4a6a40) from the user’s executable. The scene
+adapter still starts the three character scenes and applies locks.
+
 ## Return from Darkness optional death observation (2026-12-19)
 
 Adapt the desktop Gaisen death hold from window/playback.rs to the

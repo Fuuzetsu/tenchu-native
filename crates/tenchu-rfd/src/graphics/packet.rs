@@ -78,6 +78,32 @@ pub(crate) struct Sprite {
 }
 
 impl Sprite {
+    pub(crate) fn from_layout(layout: &tenchu_assets::darkness::hud::SpriteLayout) -> Self {
+        let x = layout.x.wrapping_add(1728) << 4;
+        let y = ((layout.y >> 1) + 1936) << 4;
+        let width = i32::from(layout.width) << 4;
+        let height = i32::from(layout.height >> 1) << 4;
+        Self {
+            corners: [
+                [x, y, layout.depth, 0],
+                [x.wrapping_add(width), y.wrapping_add(height), 0, 0],
+            ],
+            uv: [
+                [layout.u << 4, layout.v << 4],
+                [
+                    layout.u.wrapping_add(layout.width) << 4,
+                    layout.v.wrapping_add(layout.height) << 4,
+                ],
+            ],
+            rgba: layout.rgba,
+            flags: layout.flags,
+            texture: layout.texture as i32,
+            width,
+            height,
+            delay: 0,
+        }
+    }
+
     pub(crate) fn region(&mut self, [u, v, right, bottom]: [i16; 4]) {
         self.uv = [[u, v], [right, bottom]];
     }

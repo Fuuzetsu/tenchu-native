@@ -111,6 +111,19 @@ impl Tasks {
         [callback, alternate]: [u32; 2],
         state: &T,
     ) -> Result<()> {
+        self.panel(ram, pool, label, priority, [callback, alternate], state)
+            .map(|_| ())
+    }
+
+    pub(crate) fn panel<T: Pod>(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        label: [u8; 4],
+        priority: i16,
+        [callback, alternate]: [u32; 2],
+        state: &T,
+    ) -> Result<u32> {
         let task = self.schedule(
             ram,
             pool,
@@ -123,7 +136,8 @@ impl Tasks {
                 size: (size_of::<Header>() + size_of::<T>()) as u32,
             },
         )?;
-        ram.write(task + size_of::<Header>() as u32, bytes_of(state))
+        ram.write(task + size_of::<Header>() as u32, bytes_of(state))?;
+        Ok(task)
     }
 
     pub(crate) fn gameplay_suspended(&self) -> bool {

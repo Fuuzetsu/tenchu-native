@@ -3,7 +3,7 @@
 use super::*;
 use crate::host::op;
 
-const COUNT: u32 = tenchu_assets::darkness::motions::MODEL_SLOTS as u32;
+pub(super) const COUNT: u32 = tenchu_assets::darkness::motions::MODEL_SLOTS as u32;
 pub(super) const SIZE: u32 = 0x110;
 const READY: u32 = 0x20000;
 const UNAVAILABLE: u32 = 0x10000;
@@ -68,7 +68,6 @@ pub(crate) fn request(
         op::SwapModels if id < COUNT && other < COUNT => {
             swap(ram, slots + id * SIZE, slots + other * SIZE)?
         }
-        op::DropModel if id < COUNT => ram.write(slots + id * SIZE, &[0; 16])?,
         _ => return Err("Invalid RFD model slot".into()),
     }
     Ok(0)

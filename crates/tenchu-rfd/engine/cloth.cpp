@@ -23,13 +23,6 @@ void clearActiveAttachments() { request(HostClothReset, (unsigned)activeCloth); 
 void Model::setCloth(int enabled) {
     request(HostClothEnable, (unsigned)activeCloth, (unsigned)this, enabled);
 }
-void ModelAttachment::makeGrid(int columns, int rows, float dx, float dy) {
-    float spacing[]{dx, dy};
-    request(HostClothGrid, (unsigned)this, columns, rows, (unsigned)spacing);
-}
-void ModelAttachment::init(void *graphicsDevice) {
-    request(HostClothInit, (unsigned)this, (unsigned)graphicsDevice);
-}
 static_assert(__builtin_offsetof(Model, floorHeight) == 0x84);
 static_assert(__builtin_offsetof(Model, clothEnabled) == 0x93);
 static_assert(__builtin_offsetof(Model, attachmentCount) == 0x94);

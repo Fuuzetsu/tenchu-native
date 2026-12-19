@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness character cache and model pool (2026-12-19)
+
+Port tenchu-3-decomp f01592ee `src/model/cache.cpp`,
+`src/model/open.cpp` and `src/model/pool.cpp` to the shared
+M.CON queue, mesh loader and resource pool. Match names by requested
+prefix in insertion order and release the mesh input after upload.
+Motion cache hits share the original RAM bank. A mesh cache hit shares
+the group and skeleton but takes separate copies of the attachments.
+Slot cleanup always supplies the force flag, so the Rust caches can
+discard the matching entry without storing unused reference counts.
+Retain the first-record release sizes for skeletons and groups.
+
 ## Return from Darkness character meshes (2026-12-19)
 
 Port `src/model/mesh.cpp`, the index copy from

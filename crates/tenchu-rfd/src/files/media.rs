@@ -90,7 +90,7 @@ fn unpack(ram: &mut Memory<'_>, pool: &mut Pool, base: u32, entry: u32) -> Resul
 }
 
 impl<S: ReadAt> Files<S> {
-    pub(super) fn open_archive(
+    pub(crate) fn open_archive(
         &mut self,
         ram: &mut Memory<'_>,
         pool: &mut Pool,
@@ -278,17 +278,6 @@ impl<S: ReadAt> Files<S> {
                 Ok(1)
             }
             op::UnpackEntry => unpack(ram, pool, a, b),
-            op::ReadModel => {
-                let Some((data, size)) =
-                    self.poll_entry(ram, pool, Container::Models, &ram.string(a)?)?
-                else {
-                    return Ok(0);
-                };
-                if b != 0 {
-                    ram.write(b, &size.to_le_bytes())?;
-                }
-                Ok(data)
-            }
             _ => unreachable!(),
         }
     }

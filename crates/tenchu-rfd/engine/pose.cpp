@@ -6,7 +6,6 @@
 #include "ground_effects.h"
 #include "model_motion.h"
 #include "model_pool.h"
-#include "model_cache.h"
 #include "stage_collision.h"
 #include "resource.h"
 #include "screen.h"
@@ -94,8 +93,27 @@ static_assert(__builtin_offsetof(ModelPool, groups) == 667520);
 static_assert(__builtin_offsetof(Model, textures) == 0x278);
 static_assert(__builtin_offsetof(Model, meshPhase) == 0x61);
 
-int Model::loadMesh(const unsigned char *data) {
-    return request(HostLoadMesh, (unsigned)this, (unsigned)data, meshCache.size, (unsigned)&modelPool);
+ApiMatrix modelViewTransform;
+extern void *graphicsDevice;
+
+Model *acquireModel() {
+    return (Model *)request(HostAcquireModel, (unsigned)&modelPool);
+}
+void releaseModel(Model *m) { request(HostReleaseModel, (unsigned)m); }
+int Model::releaseAttachments() { return request(HostReleaseAttachments, (unsigned)this); }
+void copyModelParts(Model *out, const Model *source) {
+    request(HostCopyMesh, (unsigned)out, (unsigned)source, (unsigned)&modelPool);
+}
+
+static int openCharacter(Service service, Model *m, const char *file, void *device) {
+    unsigned scene[] = {(unsigned)&modelPool, (unsigned)activeCloth, (unsigned)device};
+    return request(service, (unsigned)m, (unsigned)file, (unsigned)scene);
+}
+int Model::open(void *device, const char *file) {
+    return openCharacter(HostOpenModel, this, file, device);
+}
+int Model::loadMotion(const char *file, int) {
+    return openCharacter(HostOpenMotion, this, file, graphicsDevice);
 }
 
 float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {
@@ -186,11 +204,6 @@ void swapModelResources(int first, int second) {
     request(HostSwapModels, (unsigned)modelResources, first, second);
 }
 int releaseModelResource(int id) {
-    if (Model *resource = modelResources[id].model) {
-        resource->close();
-        resource->closeMotion();
-        releaseModel(resource);
-    }
     request(HostDropModel, (unsigned)modelResources, id);
     return 1;
 }

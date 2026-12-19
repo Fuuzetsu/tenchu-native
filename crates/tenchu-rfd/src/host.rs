@@ -137,7 +137,7 @@ pub struct Host<S> {
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub(crate) props: crate::model::legacy::Cache,
-    meshes: crate::model::mesh::Loader,
+    pub(crate) models: crate::model::cache::Cache,
     pub(crate) scenery: crate::model::stage::load::Loader,
     pub(crate) submission: crate::model::submit::Submission,
     pub audio: Audio,
@@ -188,7 +188,7 @@ impl<S: ReadAt> Host<S> {
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             props: Default::default(),
-            meshes: Default::default(),
+            models: Default::default(),
             scenery: Default::default(),
             submission: Default::default(),
             audio: Audio::default(),
@@ -268,10 +268,8 @@ impl<S: ReadAt> Host<S> {
             op::RotateJoint => {
                 crate::model::motion::rotate(ram, a, self.files.rig.bone(b), ram.read(c)?, d)?
             }
-            op::LoadMesh => {
-                return self
-                    .meshes
-                    .step(ram, &mut self.graphics, &mut self.files.rig, args);
+            op::AcquireModel..=op::DropModel => {
+                return crate::model::cache::request(self, ram, op, args);
             }
             op::FitPose => self.files.rig.fit(ram, args)?,
             op::SampleMotion => crate::model::motion::sample(ram, args)?,
@@ -315,7 +313,7 @@ impl<S: ReadAt> Host<S> {
             op::PrepareCamouflage | op::DrawCamouflage => {
                 return crate::model::cloth::draw::request(&mut self.graphics, ram, op, args);
             }
-            op::ClothGrid..=op::ClothEnable => {
+            op::ClothReset..=op::ClothEnable => {
                 return crate::model::cloth::request(ram, &mut self.rng, op, args);
             }
             op::CreateAttachment..=op::RetireAttachment => {
@@ -341,8 +339,7 @@ impl<S: ReadAt> Host<S> {
             | op::AnimationBank
             | op::ModelMesh
             | op::ModelReady
-            | op::SwapModels
-            | op::DropModel => return crate::model::slots::request(ram, op, args),
+            | op::SwapModels => return crate::model::slots::request(ram, op, args),
             op::PlayActor
             | op::PlayShared
             | op::ActorPlayback
@@ -1282,7 +1279,7 @@ impl<S: ReadAt> Host<S> {
                     .files
                     .request(ram, &mut self.pool, &mut self.tasks, op, args);
             }
-            op::OpenArchive..=op::ReadModel => {
+            op::OpenArchive..=op::UnpackEntry => {
                 return self.files.archive_command(ram, &mut self.pool, op, args);
             }
             op::LoadTextures => {

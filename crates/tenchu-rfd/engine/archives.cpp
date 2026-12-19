@@ -10,23 +10,12 @@ ArchiveIndex::ArchiveIndex() {}
 ArchiveIndex::~ArchiveIndex() {}
 TextureIndex::TextureIndex() {}
 TextureIndex::~TextureIndex() {}
-MediaArchive::MediaArchive() {}
-MediaArchive::~MediaArchive() {}
-
 unsigned char *unpackEntry(const unsigned char *archive, const ArchiveEntry *entry) {
     return (unsigned char *)::request(HostUnpackEntry, (unsigned)archive, (unsigned)entry);
 }
 
 int ArchiveIndex::loadIndex(const char *path, BlockPool *) {
     return ::request(HostOpenArchive, (unsigned)path);
-}
-
-int MediaArchive::open(const char *path) {
-    return ::request(HostOpenArchive, (unsigned)path);
-}
-
-void *MediaArchive::readEntry(const char *name, unsigned *size) {
-    return (void *)::request(HostReadModel, (unsigned)name, (unsigned)size);
 }
 
 void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned height) {

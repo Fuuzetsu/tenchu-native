@@ -11,6 +11,7 @@ use tenchu_assets::Result;
 
 pub(crate) mod appearance;
 pub(crate) mod attachment;
+pub(crate) mod cache;
 pub(crate) mod channels;
 pub(crate) mod cloth;
 pub(crate) mod detached;

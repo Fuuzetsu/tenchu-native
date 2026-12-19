@@ -248,36 +248,37 @@ pub(super) fn load(ram: &mut Memory<'_>, address: u32, source: u32) -> Result<()
     ram.write(address, bytes_of(&part))
 }
 
+pub(super) fn initialize(ram: &mut Memory<'_>, active: u32, device: u32) -> Result<()> {
+    let slots = [active, active + size_of::<Cloth>() as u32];
+    for addr in slots {
+        let mut part = ram.read::<Cloth>(addr)?;
+        part.grid(10, 12, [11., 15.])?;
+        ram.write(addr, bytes_of(&part))?;
+    }
+    for addr in slots {
+        let mut part = ram.read::<Cloth>(addr)?;
+        part.init(device)?;
+        ram.write(addr, bytes_of(&part))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     rng: &mut crate::random::Random,
     service: u32,
-    [address, b, c, d]: [u32; 4],
+    [address, b, c, _]: [u32; 4],
 ) -> Result<u32> {
-    use crate::host::op;
-    match service {
-        op::ClothEnable => {
-            position::enable(ram, rng, address, b, c)?;
-            return Ok(0);
+    if service == crate::host::op::ClothEnable {
+        position::enable(ram, rng, address, b, c)?;
+    } else {
+        for slot in [address, address + size_of::<Cloth>() as u32] {
+            ram.write(
+                slot + std::mem::offset_of!(Cloth, owner) as u32,
+                bytes_of(&0u32),
+            )?;
         }
-        op::ClothReset => {
-            for slot in [address, address + size_of::<Cloth>() as u32] {
-                ram.write(
-                    slot + std::mem::offset_of!(Cloth, owner) as u32,
-                    bytes_of(&0u32),
-                )?;
-            }
-            return Ok(0);
-        }
-        _ => {}
     }
-    let mut part = ram.read::<Cloth>(address)?;
-    match service {
-        op::ClothGrid => part.grid(b as usize, c as usize, ram.read(d)?)?,
-        op::ClothInit => part.init(b)?,
-        _ => unreachable!(),
-    }
-    ram.write(address, bytes_of(&part))?;
     Ok(0)
 }
 

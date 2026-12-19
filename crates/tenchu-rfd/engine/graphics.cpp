@@ -8,7 +8,6 @@
 #include "screen_capture.h"
 
 // Pipeline keys are assigned directly in the Rust model passes.
-int Model::initShaders() { return 1; }
 
 namespace {
 struct Resource {

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness stage hives and bee behavior (2026-12-20)
+
+Ported stage/hive_sites.cpp, hive_load.cpp, hive.cpp, hive_draw.cpp,
+bee_behavior.cpp, bee_flight.cpp, bee_target.cpp and nearest_actor.cpp
+from the supplied tenchu-3-decomp f01592ee. The two Stage 3 sites and
+the Stage 6 site come from the user disc at 0x4f9060 and 0x4f9080.
+The five contacts share an attack timer and alternate the active sting.
+The release routine retains the repeated unregister through the hive
+address. The unwritten fourth component on a steering displacement is
+zeroed for the contact in Rust. The draw path sets the model W to one.
+
 ## Return from Darkness alternate combat death poses (2026-12-20)
 
 The optional F1 setting uses the player animation table for death actions

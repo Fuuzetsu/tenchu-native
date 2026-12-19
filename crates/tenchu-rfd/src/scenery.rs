@@ -13,6 +13,7 @@ mod animated;
 pub(crate) mod breakage;
 pub(crate) mod hands;
 pub(crate) mod hazards;
+pub(crate) mod hive;
 mod machinery;
 mod panels;
 mod placement;

@@ -1130,6 +1130,8 @@ excluded = {
     "stage/guard_conversation.cpp",
     "stage/guard_scenery.cpp",
     "stage/idle_guard.cpp",
+    "stage/civilian_alert.cpp",
+    "stage/civilian_escape.cpp",
     "stage/civilian_patrol.cpp",
     "stage/guard_patrol.cpp",
     "stage/enemy_script.cpp",

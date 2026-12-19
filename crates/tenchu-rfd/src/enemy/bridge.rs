@@ -136,6 +136,7 @@ impl<S: ReadAt> Host<S> {
             op::NoticeFallen => self.notice_fallen(ram, a, b, c),
             op::EnemyForward => self.forward_path(ram, a, f32::from_bits(b), c),
             op::GuardDialogue..=op::IdleStageGuard => self.guard_dialogue(ram, op, a, b, c != 0),
+            op::CivilianStart..=op::CivilianFlee => self.civilian(ram, op, args),
             op::EnemyReaction => self.interruption(ram, a, b, c),
             op::RollTactic..=op::EnemyPursuit => self.tactics(ram, op, args),
             op::EnemyInvestigate => self.investigate(ram, a, b, c),

@@ -280,3 +280,25 @@ static unsigned pursue(Actor *a, bool boss, int allowJump, float range) {
 }
 unsigned pursueAsBoss(Actor *a, int jump, float range) { return pursue(a, true, jump, range); }
 unsigned pursueAsGuard(Actor *a, int jump, float range) { return pursue(a, false, jump, range); }
+
+static_assert(__builtin_offsetof(StageActors, nearbyEnemies) == 0x200);
+static_assert(__builtin_offsetof(StageActors, voiceCooldowns) == 0x2b0);
+void playActorCue(Actor *, unsigned);
+static unsigned civilianInput(Actor *a, Service service) {
+    unsigned response[3]{};
+    unsigned context[]{(unsigned)&stageActors, gameFlags & Timing50Hz};
+    unsigned input = request(service, (unsigned)a, (unsigned)context, (unsigned)response);
+    for (int i = 0; i < 2; ++i) {
+        if (response[i] != 0xffff) playActorCue(a, response[i]);
+    }
+    if (response[2]) {
+        bool visible = canSeeActor(&a->targetDistance, a, a->enemyTarget, 0);
+        request(service, (unsigned)a, 0, 0, 1 + visible);
+    }
+    return input;
+}
+unsigned startCivilianSearch(Actor *a) { return civilianInput(a, HostCivilianStart); }
+unsigned watchCivilianTarget(Actor *a) { return civilianInput(a, HostCivilianWatch); }
+unsigned searchCivilianArea(Actor *a) { return civilianInput(a, HostCivilianSearch); }
+unsigned checkCivilianThreat(Actor *a) { return civilianInput(a, HostCivilianThreat); }
+unsigned fleeCivilianTarget(Actor *a) { return civilianInput(a, HostCivilianFlee); }

@@ -225,7 +225,7 @@ pub(super) fn face_recovery(
     Ok(())
 }
 
-pub(super) fn approach(
+pub(crate) fn approach(
     ram: &mut Memory<'_>,
     actor: u32,
     target: u32,

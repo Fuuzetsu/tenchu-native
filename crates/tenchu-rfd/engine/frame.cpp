@@ -65,7 +65,7 @@ void recordNoise(const Vec4 *point, float squared) {
     request(HostRecordNoise, (unsigned)&stageActors, gameFlags & Timing50Hz,
             (unsigned)point, __builtin_bit_cast(unsigned, squared));
 }
-static void playActorCue(Actor *actor, unsigned sound) {
+void playActorCue(Actor *actor, unsigned sound) {
     if (sound & 0x10000) playEffect((unsigned short)sound, 0);
     else playActorSound((unsigned short)sound, actor);
 }

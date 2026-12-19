@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness civilian alert and escape decisions (2026-12-19)
+
+Port stage/civilian_alert.cpp and civilian_escape.cpp from
+tenchu-3-decomp f01592ee. Share the movement timers with
+patrol. Resolve voice choices in sequence before later rolls,
+keep both voice cues on the initial watch tick, the injury
+reversal for close threats, glancing contacts and the distinct
+facing and jump checks during escape.
+
 ## Return from Darkness enemy combat tactics and reactions (2026-12-19)
 
 Port stage/enemy_tactics.cpp, enemy_aim.cpp, enemy_reactions.cpp

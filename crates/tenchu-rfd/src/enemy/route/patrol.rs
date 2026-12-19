@@ -1,5 +1,6 @@
 //! Free patrol. Civilians share the turn phases with guards, but keep
 //! most durations in 60 Hz ticks and can turn after their walk expires.
+mod civilian;
 use super::*;
 use crate::{actors::target, host::op, model::channels, random::Random};
 use tenchu_assets::ReadAt;
@@ -34,6 +35,14 @@ fn channel(ram: &mut Memory<'_>, actor: u32, id: u32) -> Result<()> {
 }
 
 impl Movement {
+    fn read(ram: &Memory<'_>, actor: u32, pal: bool) -> Result<Self> {
+        Ok(Movement {
+            phase: ram.read(actor + PHASE)?,
+            time: ram.read(actor + TIMER)?,
+            input: ram.read(actor + INPUT)?,
+            pal,
+        })
+    }
     fn duration(&self, ticks: i32) -> i32 {
         if self.pal { ticks * 50 / 60 } else { ticks }
     }
@@ -240,12 +249,7 @@ impl<S: ReadAt> Host<S> {
         civilian: bool,
     ) -> Result<u32> {
         let scene = ram.read::<Scene>(context)?;
-        let mut state = Movement {
-            phase: ram.read(actor + PHASE)?,
-            time: ram.read(actor + TIMER)?,
-            input: ram.read(actor + INPUT)?,
-            pal: scene.pal != 0,
-        };
+        let mut state = Movement::read(ram, actor, scene.pal != 0)?;
         let mut buttons = self.patrol_move(ram, actor, &mut state, scene, civilian)?;
         state.save(ram, actor)?;
         if civilian {

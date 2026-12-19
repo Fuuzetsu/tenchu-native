@@ -1230,6 +1230,9 @@ impl<S: ReadAt> Host<S> {
             op::IzaLight | op::AyameSparks | op::StepIzaLight | op::StepAyameSparks => {
                 return crate::effects::sword::request(self, ram, op, args);
             }
+            op::MakeJointLight | op::TrackJointLight | op::WandLight | op::StepWandLight => {
+                return crate::effects::lights::request(self, ram, op, args);
+            }
             op::CreateEyes | op::StepEyes => {
                 return crate::effects::eyes::request(self, ram, op, args);
             }

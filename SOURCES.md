@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness healing, bell, jewel and wand lights (2026-12-19)
+
+Port stage/cut_lights.cpp and stage/wand_light.cpp from
+tenchu-3-decomp f01592ee. Read the eight healing joints and
+four wand offsets and velocities from DEFAULT.XBE at 004818b8,
+004818c8 and 00481908. Preserve the attached glow lifetime,
+early bell cancellation, per-corner rotation order and wand
+visibility measured at the origin. Reuse the scene flare
+and moving sphere render paths.
+
 ## Return from Darkness cutscene sword lighting and sparks (2026-12-19)
 
 Port stage/iza_light.cpp, iza_light_draw.cpp, ayame_sparks.cpp,

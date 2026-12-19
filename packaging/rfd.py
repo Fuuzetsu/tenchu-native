@@ -693,6 +693,8 @@ excluded = {
     "stage/magic_guard.cpp",
     "stage/item_light.cpp",
     "stage/item_light_draw.cpp",
+    "stage/cut_lights.cpp",
+    "stage/wand_light.cpp",
     "stage/iza_light.cpp",
     "stage/iza_light_draw.cpp",
     "stage/ayame_sparks.cpp",

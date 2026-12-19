@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness optional forward melee assistance (2026-12-19)
+
+Use the same preference for a clear approach near the center of
+the forward arc and retention on later swings as tenchu-core
+actor/tracking.rs and tenchu2/world/controls/tracking.rs. Scale
+the scoring penalty from the PS1 3000-unit scan to a nominal 300.
+Keep the Xbox radius-dependent range, height, versus roster and
+turn cap from tenchu-3-decomp f01592ee stage/attack_target.cpp.
+Use the pre-activation interval of stage/attack_chain.inl. The
+additional chest-height sight test uses a copy of the collision
+projection scratch. No assist on the reverse openings, other
+attack actions or AI-controlled actors.
+
 ## Return from Darkness hero attack chains (2026-12-19)
 
 Port stage/player_chains.cpp and the route predicate in

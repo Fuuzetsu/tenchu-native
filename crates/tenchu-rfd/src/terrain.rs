@@ -211,10 +211,8 @@ fn triangle_side(point: Vec3, [a, b, c, _]: [Vec3; 4]) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn terrain(heights: [f32; 4]) -> Terrain {
+impl Terrain {
+    pub(crate) fn test_cell(heights: [f32; 4], cell_size: f32) -> Self {
         let mut terrain = Terrain {
             selector: Some(0),
             ..Default::default()
@@ -222,11 +220,20 @@ mod tests {
         terrain.maps[0] = Some(Ground {
             origin: [50.0, -50.0],
             dimensions: [1, 1],
-            cell_size: 50.0,
+            cell_size,
             heights: heights.to_vec(),
             materials: vec![2, 4, 6, 8],
         });
         terrain
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn terrain(heights: [f32; 4]) -> Terrain {
+        Terrain::test_cell(heights, 50.)
     }
 
     #[test]

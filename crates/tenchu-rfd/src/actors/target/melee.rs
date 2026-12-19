@@ -1,6 +1,8 @@
 //! Attack turns use model facing. The first hit candidate stays selected
 //! until it becomes invalid, including when another contact is closer.
+mod assist;
 use super::*;
+pub(in crate::actors) use assist::Assist;
 
 const TARGET: u32 = 1744;
 const TURN: u32 = TARGET + 4;
@@ -106,9 +108,13 @@ pub(super) fn prone(ram: &Memory<'_>, actor: u32, roster: &[u32]) -> Result<bool
     Ok(false)
 }
 
+fn turn_rate(pal: bool) -> f32 {
+    if pal { 0.25132743 } else { 0.20943952 }
+}
+
 fn step(ram: &mut Memory<'_>, actor: u32, positive: bool, pal: bool, idle: u32) -> Result<()> {
     if ram.read::<u32>(actor + 800)? & 0x100 != 0 {
-        let rate = if pal { 0.25132743 } else { 0.20943952 };
+        let rate = turn_rate(pal);
         let step = if positive { rate } else { -rate };
         let left = ram.read::<f32>(actor + TURN)? - step;
         ram.write(actor + TURN, bytes_of(&left))?;

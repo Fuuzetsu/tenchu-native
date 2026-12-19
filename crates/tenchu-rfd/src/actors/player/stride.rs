@@ -285,6 +285,7 @@ mod tests {
         ram.write(actor + PHASE, bytes_of(&2i16))?;
         ram.write(actor + GOAL, bytes_of(&-0.25f32))?;
         let mut player = Player {
+            assist: None,
             ram: &mut ram,
             actor,
             world: 3000,

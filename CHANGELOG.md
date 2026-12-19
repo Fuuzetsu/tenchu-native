@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation → Forward melee assist** helps a player
+  turn toward a nearby opponent during each swing’s wind-up. A
+  clear path is required. Reach, damage and the active frames of
+  each attack stay the same. Off by default and saved separately.
 - **RFD → F1 → Simulation → Damage per repeat detection** increases
   a guard’s damage each time they spot a player again after the alert
   clears. Set a maximum bonus and check each guard’s count and bonus

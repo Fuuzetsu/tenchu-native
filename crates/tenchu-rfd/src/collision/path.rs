@@ -48,10 +48,16 @@ impl Stage {
     }
 
     /// The extra visibility check must leave the game's projection scratch intact.
-    pub(crate) fn clear_to_body(&self, terrain: &Terrain, eye: Vec3, root: Vec3) -> bool {
+    pub(crate) fn clear_path(
+        &self,
+        terrain: &Terrain,
+        eye: Vec3,
+        root: Vec3,
+        query: Query,
+    ) -> bool {
         let mut scratch = self.projection_w;
         self.scene
-            .obstruction(terrain, eye, root - eye, Query::Object, &mut scratch)
+            .obstruction(terrain, eye, root - eye, query, &mut scratch)
             .is_none()
     }
 }

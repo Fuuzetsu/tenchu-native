@@ -1234,3 +1234,62 @@ fn repeat_detection_damage() -> Result<()> {
     assert_eq!((a.action, a.position), (b.action, b.position));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn forward_melee_assist() -> Result<()> {
+    fn combat(attack_assist: bool) -> Result<Vec<(Player, i32, Actor)>> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = |game: &Game<Source>| *game.actors().iter().find(|a| a.id == 23).unwrap();
+        let [x, y, z] = guard(&game).position;
+        let angle = game.state().players[0].heading + 0.55;
+        game.set_tweaks(Tweaks {
+            attack_assist,
+            ..Default::default()
+        });
+        game.move_player(0, [x + angle.sin() * 260., y, z + angle.cos() * 260.])?;
+        let mut swings = Vec::new();
+        for tick in 0..=120 {
+            let pad = Pad {
+                buttons: if matches!(tick, 85 | 96) { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            if tick >= 85 {
+                swings.push((
+                    game.state().players[0],
+                    game.player_animation(0).unwrap().frame,
+                    guard(&game),
+                ));
+            }
+        }
+        Ok(swings)
+    }
+    let original = combat(false)?;
+    let assisted = combat(true)?;
+    for ((a, t, ga), (b, u, gb)) in original.iter().zip(&assisted) {
+        assert_eq!(
+            (a.action, a.animation, t, ga.action, ga.health),
+            (b.action, b.animation, u, gb.action, gb.health)
+        );
+    }
+    let error = |(p, _, g): &(Player, i32, Actor)| {
+        let x = p.position[0] - g.position[0];
+        let z = p.position[2] - g.position[2];
+        (x.atan2(z) - p.heading).abs()
+    };
+    assert!(error(&original[3]) > 0.15);
+    assert!(error(&assisted[3]) < 0.01);
+    // Once the second swing is active, even a moving guard cannot
+    // turn the player through the block or during hit stop.
+    let (swing, _, _) = assisted[24];
+    assert_eq!(swing.animation, 118);
+    assert_eq!(assisted[28].2.action, 29);
+    assert!(
+        assisted[24..]
+            .iter()
+            .all(|(p, _, _)| p.heading == swing.heading)
+    );
+    Ok(())
+}

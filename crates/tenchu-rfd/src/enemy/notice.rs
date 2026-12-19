@@ -235,7 +235,10 @@ impl<S: ReadAt> Host<S> {
                         continue;
                     }
                     let root = model::joint(ram, body + MODEL, 1)?;
-                    if !self.collision.clear_to_body(&self.terrain, eye, root) {
+                    if !self
+                        .collision
+                        .clear_path(&self.terrain, eye, root, Query::Object)
+                    {
                         continue;
                     }
                 }

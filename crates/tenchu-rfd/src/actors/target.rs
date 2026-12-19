@@ -9,6 +9,7 @@ use crate::{
     math::wrap,
 };
 use bytemuck::bytes_of;
+pub(super) use melee::Assist;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
 use tenchu_assets::Result;
 

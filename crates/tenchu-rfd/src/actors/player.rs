@@ -199,6 +199,7 @@ struct Player<'a, 'm> {
     rng: &'a mut crate::random::Random,
     backward: &'a [BackwardTurn; 2],
     bodies: &'a Contacts,
+    assist: Option<target::Assist<'a>>,
     scene: Scene,
     world: u32,
     actor: u32,
@@ -250,6 +251,7 @@ pub(crate) fn step<S>(
         views: &files.views,
         rng: &mut host.rng,
         bodies: &host.bodies,
+        assist: None,
         backward: &files.backward,
         scene,
         actor,
@@ -348,7 +350,17 @@ pub(crate) fn step<S>(
         op::SealWarp | op::MagicWarpAction => {
             player.fixed_warp(resume, &files.warps, service == op::MagicWarpAction)
         }
-        op::RikimaruCombo..=op::TesshuCombo => player.hero_combo(service, resume),
+        op::RikimaruCombo..=op::TesshuCombo => {
+            if host.tools.tweaks.attack_assist {
+                player.assist = Some(target::Assist {
+                    collision: &host.collision,
+                    terrain: &host.terrain,
+                    versus: (10..=15).contains(&scene.stage),
+                    pal: scene.pal != 0,
+                });
+            }
+            player.hero_combo(service, resume)
+        }
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),
         op::Bs16Combo | op::Bs17Combo => player.boss_combo(resume, service == op::Bs17Combo),
         op::Bs16Hit | op::Bs17Hit => player.boss_hit(service == op::Bs17Hit),

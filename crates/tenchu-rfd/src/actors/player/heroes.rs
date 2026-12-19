@@ -206,6 +206,19 @@ impl Player<'_, '_> {
         let [hooks, _, progress] = self.scene.args;
         let h: Hooks = self.ram.read(hooks)?;
         if resume != 0 {
+            if self.assist.is_some() {
+                let phase = self.read::<i16>(PHASE)?;
+                let opening = if phase == 0 { CLIP } else { ANIMATION };
+                if self.read::<i32>(808)? != 60
+                    || !target::player(self.ram, self.actor)?
+                    || self.read::<f32>(72)? < 1.
+                    || (phase <= 1
+                        && service != op::Weapon5Combo
+                        && self.read::<i32>(opening)? != 116)
+                {
+                    self.assist = None;
+                }
+            }
             return self.attack_chain(op::AttackChain, resume, h.turns);
         }
         let script = match (service, self.read::<i16>(PHASE)?) {

@@ -64,6 +64,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                 Runtime::Darkness => {
                     !settings.rfd_walking.enabled
                         && !settings.rfd_strict_corpse_sight
+                        && !settings.rfd_attack_assist
                         && !settings.rfd_damage_escalation.enabled()
                         && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
                 }

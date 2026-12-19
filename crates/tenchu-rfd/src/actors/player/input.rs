@@ -230,6 +230,7 @@ mod tests {
         ram.write(2048 + 20, bytes_of(&2100u32))?;
         ram.write(actor + RECENT, bytes_of(&(A | X)))?;
         let mut player = Player {
+            assist: None,
             ram: &mut ram,
             actor,
             world: 3000,

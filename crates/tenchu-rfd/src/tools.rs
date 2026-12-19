@@ -64,6 +64,7 @@ pub struct Tweaks {
     pub stealth: bool,
     pub keep_active: bool,
     pub strict_corpse_sight: bool,
+    pub attack_assist: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
@@ -81,6 +82,7 @@ impl Default for Tweaks {
             stealth: false,
             keep_active: false,
             strict_corpse_sight: false,
+            attack_assist: false,
             damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,

@@ -105,12 +105,14 @@ impl Player<'_, '_> {
         self.write(FRAMES, 0i16)?;
         if kind != Chain::Guard && self.read::<u16>(AIM)? != 0 {
             self.change(FLAGS, 0, 0x200)?;
-            target::request(
-                self.ram,
-                self.bodies,
-                op::AttackTarget,
-                [self.actor, self.scene.stage, turn[0], turn[1]],
-            )?;
+            if self.assist.is_none() {
+                target::request(
+                    self.ram,
+                    self.bodies,
+                    op::AttackTarget,
+                    [self.actor, self.scene.stage, turn[0], turn[1]],
+                )?;
+            }
         }
         if kind == Chain::Player {
             actions::start(self.ram, self.actor)?;
@@ -135,7 +137,7 @@ impl Player<'_, '_> {
         let blend = self.ram.read::<i16>(window + 4)?;
         self.play(self.read(CLIP)?, i32::from(blend) as u32)?;
         strikes::anchors(self.ram, self.actor)?;
-        if self.read::<u32>(WORK)? != 0 {
+        if self.assist.is_none() && self.read::<u32>(WORK)? != 0 {
             let callback = if self.read::<f32>(WORK + 4)? < 0. {
                 turn[0]
             } else {
@@ -192,6 +194,12 @@ impl Player<'_, '_> {
                     op::AimEnemy,
                     [self.actor, target, 1.3962635f32.to_bits(), self.scene.pal],
                 )?;
+            }
+        } else if let Some(assist) = self.assist {
+            self.write(POST, self.scene.idle)?;
+            if self.read::<i16>(ATTACK_PHASE)? == 0 && !self.has(FLAGS, 0x1000)? {
+                let opening = self.read::<i16>(FRAMES)? == 0;
+                assist.steer(self.ram, self.bodies, self.actor, opening)?;
             }
         } else if target::player(self.ram, self.actor)? {
             target::request(

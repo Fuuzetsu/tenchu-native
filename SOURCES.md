@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness mission startup and stage placements (2026-12-20)
+
+Ported f01592ee stage/start_scene.cpp, fixed_start.cpp, start_early.cpp,
+start_missions.cpp, start_gardens.cpp and start_scenery.cpp from the supplied
+tenchu-3-decomp. Preserve startup tick counts, layout branches, task order
+and priorities, guard scripts, light and flame capacities and contact setup.
+Rust schedules the trees, bells, bird, doors and moon tasks and selects the
+remaining engine callbacks. Read panel, transom, tree, prop and moon data
+from XBE addresses in config/symbols.txt. No stage data is bundled.
+
 ## Return from Darkness late story, prologue, bonus and fixed rooms (2026-12-20)
 
 Ported src/stage/late_areas.cpp, extra_areas.cpp, bonus_areas.cpp,

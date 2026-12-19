@@ -44,6 +44,7 @@ fn main() {
         ("console.rs", include_str!("engine/console.def")),
         ("breakage.rs", include_str!("engine/breakage.def")),
         ("scenery.rs", include_str!("engine/scenery.def")),
+        ("startup.rs", include_str!("engine/startup.def")),
         ("application.rs", include_str!("engine/application.def")),
     ] {
         let mut actions = String::new();

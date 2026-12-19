@@ -9,6 +9,7 @@ mod bridge;
 pub(crate) mod change;
 mod loader;
 pub(crate) mod rooms;
+pub(crate) mod startup;
 
 const READY: u8 = 0x80;
 const EMPTY: u8 = 99;

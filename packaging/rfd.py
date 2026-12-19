@@ -155,14 +155,6 @@ instrument("stage/voice_start",
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 
-missions = Path("src/stage/start_missions.cpp").read_text()
-changes = []
-for stage in (2, 17):
-    first = missions.index(f"createCandles(stage{stage}Candles0")
-    begin = missions.rindex("    fixedFlameCounts[0]", 0, first)
-    end = missions.index("\n", missions.index("&fixedFlameCounts[2]", first))
-    changes.append((missions[begin:end], f"    nativePlaceFlames({stage});"))
-instrument("stage/start_missions", *changes)
 # Preserve resource pool allocation order until the shared task pool is retired.
 path = Path("src/stage/flame_tasks.cpp")
 text = path.read_text()
@@ -183,28 +175,6 @@ instrument("stage/control",
     ("        heightMaps[i] = 0;", ""),
     ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
     ("findHeightMap = 0;", "clearTerrainMaps();"))
-for name in ("fixed_start",):
-    path = Path("src/stage") / (name + ".cpp")
-    text = path.read_text()
-    for slot in [0, 1, 3, 9, 17, 30]:
-        text = text.replace(f"findHeightMap = stage{slot}HeightMap;", f"setTerrainMap({slot});")
-    text = text.replace("findHeightMap = firstHeightMap;", "setTerrainMap(255);")
-    assert "findHeightMap" not in text and "alternateHeightMap" not in text
-    path.chmod(0o644)
-    path.write_text('#include "native_tools.h"\n' + text)
-
-
-# Keep only the room callback's choice of set. Rust reads the groups,
-# their lamps and the original ambient colors from the user's disc.
-for unit in ("start_early", "start_gardens", "start_missions", "start_scenery"):
-    path = Path("src/stage") / (unit + ".cpp")
-    changes = [(line, f"nativeRoomAmbient({stage}, {slot});")
-               for line, slot, stage in re.findall(
-                   r"(setAmbientColor\(([38]), &stage(\d+)Ambient\2\);)", path.read_text())]
-    assert changes
-    instrument("stage/" + unit, *changes)
-instrument("stage/start_gardens", ("loadAreaLights(stage5Group1, &current, 4);",
-                                  "current += nativeFixedLights(5, current);"))
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -1126,6 +1096,12 @@ excluded = {
     "stage/extra_areas.cpp",
     "stage/bonus_areas.cpp",
     "stage/fixed_scenes.cpp",
+    "stage/fixed_start.cpp",
+    "stage/start_scene.cpp",
+    "stage/start_early.cpp",
+    "stage/start_gardens.cpp",
+    "stage/start_missions.cpp",
+    "stage/start_scenery.cpp",
     "stage/stage0_regions.cpp",
     "stage/stage0_areas.cpp",
     "stage/early_areas.cpp",

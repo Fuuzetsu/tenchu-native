@@ -32,7 +32,19 @@ pub struct SealGate {
     pub end: [f32; 4],
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Tree {
+    pub model: u32,
+    pub position: [f32; 4],
+    pub heading: f32,
+}
+
 pub struct Scenery {
+    pub stage4_trees: [Tree; 2],
+    pub stage5_trees: [Tree; 3],
+    pub stage3_panels: [[f32; 4]; 8],
+    pub stage6_fixture: Model,
+    pub area_moons: [[f32; 4]; 2],
     pub hives: [[f32; 4]; 3],
     pub wall_strips: [[f32; 12]; 5],
     pub posts: [[f32; 4]; 2],
@@ -154,7 +166,30 @@ impl Scenery {
                 floor: float(exe, start + 20)?,
             };
         }
+        fn trees<const N: usize>(exe: &[u8], base: u32) -> Result<[Tree; N]> {
+            let mut entries = [Tree::default(); N];
+            for (i, tree) in entries.iter_mut().enumerate() {
+                let row = base + 24 * i as u32;
+                tree.model = u32_le(exe, data_offset(row)?)?;
+                [tree.position] = points(exe, row + 4)?;
+                tree.heading = float(exe, data_offset(row + 20)?)?;
+            }
+            Ok(entries)
+        }
+        let mut stage3_panels = [[0.; 4]; 8];
+        for (i, position) in stage3_panels[..7].iter_mut().enumerate() {
+            [*position] = points(exe, 0x4b95bc + 20 * i as u32)?;
+        }
+        [stage3_panels[7]] = points(exe, 0x4b9648)?;
+        let [stage6_fixture] = models(exe, 0x4bd1b8, 0x4bd1bc, 24)?;
+        let [castle] = points(exe, 0x4b8270)?;
+        let [mountain] = points(exe, 0x4bd130)?;
         Ok(Self {
+            stage4_trees: trees(exe, 0x4ba088)?,
+            stage5_trees: trees(exe, 0x4bbdc8)?,
+            stage3_panels,
+            stage6_fixture,
+            area_moons: [castle, mountain],
             gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,
             moving,
             large,

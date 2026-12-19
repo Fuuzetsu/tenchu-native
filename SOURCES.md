@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness mission loading screens (2026-12-20)
+
+Translate title/loading_start.cpp, loading_path.cpp, loading_routes.cpp,
+loading_draw.cpp and loading_hints.cpp at tenchu-3-decomp f01592ee. Read
+the 30 story and six bonus route command lists from the player's DEFAULT.XBE
+via 004c4040 and 004c41d8. Rust owns the map, two-span trail, labels,
+hints and fullscreen timing. Reuse the sprite queue and original fade
+and indicator services. The task slot retains the source allocation size.
+
 ## Return from Darkness smooth character motion (2026-12-20)
 
 Sample consecutive character palettes, held weapon attachments and both

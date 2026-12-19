@@ -97,7 +97,47 @@ pub struct Title {
     pub cursor: [i32; 2],
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Route {
+    pub from: i16,
+    pub start: [f32; 2],
+    pub end: [f32; 2],
+    pub duration: f32,
+}
+
+fn routes(exe: &[u8]) -> Result<[[Route; 12]; 3]> {
+    let mut routes = [[Route::default(); 12]; 3];
+    for (layout, row) in routes.iter_mut().enumerate() {
+        for (mission, route) in row.iter_mut().enumerate() {
+            let pointer = if mission < 10 {
+                data_offset(0x4c4040)? + (layout * 10 + mission) * 4
+            } else {
+                data_offset(0x4c41d8)? + (layout * 2 + mission - 10) * 4
+            };
+            let at = data_offset(u32_le(exe, pointer)?)?;
+            // Every retail route consists of SetOrigin, Travel, End.
+            if [
+                i16_le(exe, at)?,
+                i16_le(exe, at + 16)?,
+                i16_le(exe, at + 32)?,
+            ] != [0, 1, 3]
+            {
+                return Err("Invalid RFD loading route".into());
+            }
+            let value = |i| super::float(exe, at + i);
+            *route = Route {
+                from: i16_le(exe, at + 2)?,
+                start: [value(4)?, value(8)?],
+                end: [value(20)?, value(24)?],
+                duration: value(28)?,
+            };
+        }
+    }
+    Ok(routes)
+}
+
 pub struct Atlas {
+    pub routes: [[Route; 12]; 3],
     pub title: Title,
     pub warnings: [u8; 320],
     pub prompts: [SpriteLayout; 6],
@@ -154,6 +194,7 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            routes: routes(executable)?,
             title: Title {
                 japanese: layouts(executable, 0x4f7760)?,
                 localized: layouts(executable, 0x4f7ba0)?,

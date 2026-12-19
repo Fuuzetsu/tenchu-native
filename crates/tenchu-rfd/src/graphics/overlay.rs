@@ -93,7 +93,12 @@ fn cover(queue: &mut Queue, rgba: u32, depth: i32) {
 }
 
 impl Overlay {
-    fn indicator(&mut self, queue: &mut Queue, op: u32, [x, y, restart, gray]: [u32; 4]) {
+    pub(crate) fn indicator(
+        &mut self,
+        queue: &mut Queue,
+        op: u32,
+        [x, y, restart, gray]: [u32; 4],
+    ) {
         let strength = if op == op::FadeIndicator {
             if self.strength <= 1. {
                 self.phase = 0.;

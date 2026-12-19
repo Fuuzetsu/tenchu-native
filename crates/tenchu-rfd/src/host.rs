@@ -157,6 +157,7 @@ pub struct Host<S> {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
+    pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
     pub exit: bool,
@@ -170,6 +171,7 @@ impl<S: ReadAt> Host<S> {
             pool: Default::default(),
             tasks: Default::default(),
             events: Default::default(),
+            loading_screen: None,
             camera_banks: Default::default(),
             navigation: Default::default(),
             files: Files::open(disc)?,
@@ -796,6 +798,8 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::InitTitle..=op::DrawLogo => return crate::menu::title::step(self, ram, op, args),
+            op::StartLoading => return crate::menu::loading::start(self, ram, args),
+            op::UpdateLoading => return crate::menu::loading::update(self, ram, args),
             op::StartTitle => return crate::menu::title::start(self, ram, a, b),
             op::AdvanceTimers..=op::TitleRoute => {
                 return crate::campaign::process::step(self, ram, op, args);

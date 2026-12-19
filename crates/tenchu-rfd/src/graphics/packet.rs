@@ -214,10 +214,20 @@ impl Queue {
         [x0, y0, x1, y1]: [f32; 4],
         depth: f32,
         color: u32,
+        uv: [f32; 4],
+    ) {
+        self.screen_quad([[x0, y0], [x1, y0], [x0, y1], [x1, y1]], depth, color, uv);
+    }
+
+    pub(crate) fn screen_quad(
+        &mut self,
+        positions: [[f32; 2]; 4],
+        depth: f32,
+        color: u32,
         [u0, v0, u1, v1]: [f32; 4],
     ) {
         let tiles = std::array::from_fn(|i| Tile {
-            position: [[x0, x1][i % 2], [y0, y1][i / 2], depth, 1.],
+            position: [positions[i][0], positions[i][1], depth, 1.],
             color,
             uv: [[u0, u1][i % 2], [v0, v1][i / 2]],
         });

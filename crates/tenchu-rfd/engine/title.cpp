@@ -61,3 +61,18 @@ LAYER(TitleLettering, 3, drawTitleLettering)
 LAYER(TitleShadow, 4, drawTitleShadow)
 LAYER(StartPrompt, 5, drawTitleLettering)
 #undef LAYER
+
+#include "loading.h"
+#include "screen.h"
+#include "stage_resources.h"
+
+static_assert(sizeof(LoadingScreen) == 4688);
+int loadingScreenActive;
+LoadingScreen *openLoadingScreen(int *status, unsigned stage) {
+    return (LoadingScreen *)request(HostStartLoading, (unsigned)updateLoadingScreen,
+                                    (unsigned)status, stage, stageLayout);
+}
+void updateLoadingScreen(void *task) {
+    loadingScreenActive = request(HostUpdateLoading, (unsigned)task, currentStage,
+                                  (unsigned)&gameFlags, (unsigned)&indicatorGrayscale);
+}

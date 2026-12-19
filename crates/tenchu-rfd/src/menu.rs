@@ -1,5 +1,6 @@
 //! The title menus repeat directions but only act on the edge of Start,
 //! confirm and cancel. Confirm and cancel follow the active game settings.
+pub(crate) mod loading;
 pub(crate) mod title;
 use crate::{Pad, campaign::Hero, host::Memory, save::Record};
 use bytemuck::{Pod, Zeroable, bytes_of};

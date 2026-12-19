@@ -149,6 +149,10 @@ impl Bank {
         self.dynamic = 0;
     }
 
+    pub(crate) fn flash(&mut self, position: [f32; 3], color: [f32; 3], radius: f32) {
+        self.add(Light::new(position, color, radius, true, 0));
+    }
+
     pub(super) fn add(&mut self, light: Light) -> bool {
         let index = DYNAMIC + self.dynamic;
         if index > self.lights.len() {

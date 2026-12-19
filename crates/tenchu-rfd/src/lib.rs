@@ -302,6 +302,7 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.graphics.begin_frame();
         self.host.blood.wounds.clear();
+        self.host.impacts.clear();
         self.host.audio.refresh_sounds();
         self.host.audio.output.fill([0.0; 2]);
         self.host.audio.music.fill([0.; 2]);

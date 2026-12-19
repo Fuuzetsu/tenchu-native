@@ -317,6 +317,10 @@ impl<S: ReadAt> Game<S> {
         Some(sample.as_ref()?.clock)
     }
 
+    pub fn impact_points(&self) -> &[glam::Vec3] {
+        &self.host.impacts
+    }
+
     pub fn weapons(&self) -> &[Weapon] {
         &self.host.tools.weapons
     }

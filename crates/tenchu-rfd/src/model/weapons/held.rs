@@ -380,6 +380,9 @@ pub(super) fn request<S>(
         op::RedrawHeld => return scene.redraw(ram, item, profile(host, ram, item)?, resume != 0),
         _ => unreachable!(),
     };
+    if service == op::FinishHeld && scene.flash != 0 {
+        host.impacts.push(glam::Vec3::from_slice(&scene.point));
+    }
     ram.write(address, bytes_of(&scene))?;
     Ok(result)
 }

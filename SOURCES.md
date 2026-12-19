@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness projectile impact lights (2026-12-19)
+
+Ported f01592ee `src/stage/item_light.cpp` and `item_light_draw.cpp`,
+including `impact_smoke.inl`, `impact_sparks.inl`, `impact_quad.inl`
+and `item_lines.inl`. The flash tests visibility at the camera origin.
+Smoke transforms its mean a second time. The last ten fragment flags
+are zero-filled allocation padding. The source reads line depth before
+assigning it. Use zero as in the reference adapter. Publish original
+projectile flashes and hand contact points for presentation.
+
 ## Return from Darkness equipment ribbons (2026-12-19)
 
 Ported f01592ee `src/stage/attachment_ribbon.cpp`, `ribbon_draw.cpp`

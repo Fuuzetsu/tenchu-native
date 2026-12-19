@@ -3,6 +3,7 @@
 #include "activity.h"
 #include "arrow_fire.h"
 #include "fire_effect.h"
+#include "item_light.h"
 #include "body_list.h"
 #include "controller.h"
 #include "effects.h"
@@ -206,3 +207,29 @@ void updateFlameContact(void *data) {
     }
     request(HostBodyStepFlame, (unsigned)body);
 }
+
+extern int effectViewIndex;
+static_assert(sizeof(ItemFlash) == 60 && sizeof(ItemSmoke) == 268);
+static_assert(sizeof(ItemSparks) == 1752 && sizeof(ItemFragments) == 600);
+static_assert(__builtin_offsetof(ItemFragments, phase) == 560);
+
+void createItemLight(Vec4 *position) {
+    static const TaskCallback layers[] = {updateItemFlash, drawItemFlash, updateItemSmoke, drawItemSmoke,
+                                          updateItemSparks, drawItemSparks, updateItemFragments, drawItemFragments};
+    request(HostItemLight, (unsigned)position, (unsigned)layers);
+}
+
+static void itemParticle(void *data, unsigned kind, bool update) {
+    EffectFrame frame;
+    if (request(HostItemParticle, (unsigned)data, kind, (unsigned)&frame,
+                update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0))
+        effectViewIndex = frame.split;
+}
+void updateItemFlash(void *data) { itemParticle(data, 0, true); }
+void drawItemFlash(void *data) { itemParticle(data, 0, false); }
+void updateItemSmoke(void *data) { itemParticle(data, 1, true); }
+void drawItemSmoke(void *data) { itemParticle(data, 1, false); }
+void updateItemSparks(void *data) { itemParticle(data, 2, true); }
+void drawItemSparks(void *data) { itemParticle(data, 2, false); }
+void updateItemFragments(void *data) { itemParticle(data, 3, true); }
+void drawItemFragments(void *data) { itemParticle(data, 3, false); }

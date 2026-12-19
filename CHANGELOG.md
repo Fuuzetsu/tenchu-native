@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Visual assets → Texture reconstruction** adds Scale2x
+  and Scale4x for static textures from the disc. The setting works
+  while paused and keeps movies and camera captures at their usual
+  resolution.
+
 - **RFD → F1 → Model refinement** adds Vegetation volume and Varied
   tree shapes for plants in stage meshes. Modern High and Ultra use
   folded leaves sampled from the original disc textures. **Breeze**

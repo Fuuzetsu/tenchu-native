@@ -1,5 +1,87 @@
 use crate::{Result, relative, slice, u16_le, u32_le};
 
+/// Scale2x compares all four channels, including the original alpha class.
+/// A second pass produces Scale4x. The native size borrows the source.
+pub fn reconstruct(
+    mut size: [u32; 2],
+    rgba: &[u8],
+    scale: u16,
+) -> ([u32; 2], std::borrow::Cow<'_, [u8]>) {
+    let mut rgba = std::borrow::Cow::Borrowed(rgba);
+    for _ in 0..scale.clamp(1, 4).ilog2() {
+        let [width, height] = size;
+        let pixel = |x: i32, y: i32| -> [u8; 4] {
+            let index = (y.clamp(0, height as i32 - 1) as u32 * width
+                + x.clamp(0, width as i32 - 1) as u32) as usize
+                * 4;
+            rgba[index..index + 4].try_into().unwrap()
+        };
+        let mut out = vec![0; width as usize * height as usize * 16];
+        for y in 0..height as i32 {
+            for x in 0..width as i32 {
+                let center = pixel(x, y);
+                let up = pixel(x, y - 1);
+                let down = pixel(x, y + 1);
+                let left = pixel(x - 1, y);
+                let right = pixel(x + 1, y);
+                let mut quad = [center; 4];
+                if up != down && left != right {
+                    for (at, a, b) in [
+                        (0, left, up),
+                        (1, up, right),
+                        (2, left, down),
+                        (3, down, right),
+                    ] {
+                        if a == b {
+                            quad[at] = a;
+                        }
+                    }
+                }
+                for (i, color) in quad.into_iter().enumerate() {
+                    let index = (((y as u32 * 2 + i as u32 / 2) * (width * 2)
+                        + x as u32 * 2
+                        + i as u32 % 2)
+                        * 4) as usize;
+                    out[index..index + 4].copy_from_slice(&color);
+                }
+            }
+        }
+        size = [width * 2, height * 2];
+        rgba = std::borrow::Cow::Owned(out);
+    }
+    (size, rgba)
+}
+
+#[test]
+fn reconstruction_keeps_translucent_edges_distinct_from_opaque_neighbors() {
+    let color = [77, 26, 93, 255];
+    let translucent = [77, 26, 93, 128];
+    let empty = [0; 4];
+    let input = [
+        empty,
+        color,
+        empty,
+        color,
+        empty,
+        translucent,
+        empty,
+        translucent,
+        empty,
+    ]
+    .concat();
+    let (size, pixels) = reconstruct([3, 3], &input, 2);
+    assert_eq!(size, [6, 6]);
+    let texel = |x: usize, y: usize| &pixels[(y * 6 + x) * 4..][..4];
+    assert_eq!(texel(2, 2), color);
+    assert_eq!(texel(3, 3), translucent);
+    assert_eq!(texel(3, 2), empty);
+    assert_eq!(texel(2, 3), empty);
+    assert_eq!(
+        reconstruct([3, 3], &input, 4).1,
+        reconstruct(size, &pixels, 2).1
+    );
+}
+
 /// Alpha retains the transparent, semi-transparent and opaque PS1 texture classes.
 pub fn rgba8(word: u16) -> [u8; 4] {
     let [r, g, b] = [0, 5, 10].map(|shift| (((word >> shift) & 31) * 255 / 31) as u8);

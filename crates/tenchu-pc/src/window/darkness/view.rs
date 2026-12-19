@@ -146,6 +146,7 @@ impl Drawing {
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),
             magnification: g.magnification,
+            upscale: g.upscale,
             surface_detail: g.surface_detail,
             surface_strength: g.surface_strength,
             fog: g.fog,
@@ -898,6 +899,83 @@ mod tests {
             assert_eq!(game.state().total, before.total);
             assert_eq!(game.state().players[0].frame, before.players[0].frame);
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn texture_reconstruction_on_paused_frame() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use tenchu_rfd::campaign::{Hero, Mission};
+        assert_eq!(Runtime::Darkness.unavailable(Item::Upscale), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 9,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        let mut twice = original.clone();
+        twice.graphics.upscale = 2;
+        let mut four = twice.clone();
+        four.graphics.upscale = 4;
+        let mut retro = four.clone();
+        retro.retro = true;
+        let mut raised = four.clone();
+        raised.graphics.surface_detail = 2;
+        raised.graphics.surface_strength = 100;
+        let camera = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: glam::Vec3::new(15760., -298., -9195.),
+                yaw: -2.55,
+                pitch: -0.21,
+                fov: 57.,
+            },
+        );
+        let tick = game.state().total;
+        let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+            gpu.draw(
+                &game,
+                &image,
+                &Default::default(),
+                settings,
+                &Debug::default(),
+                camera,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                crate::capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &image,
+                    &PathBuf::from(dir).join(format!("rfd-reconstruction-{name}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let baseline = draw("original", &original)?;
+        let two = draw("2x", &twice)?;
+        let high = draw("4x", &four)?;
+        assert!(two != baseline && high != two);
+        assert!(draw("paused", &four)? == high);
+        assert!(draw("raised", &raised)? != high);
+        assert!(draw("retro", &retro)? == baseline);
+        assert!(draw("restored", &original)? == baseline);
+        assert_eq!(game.state().total, tick);
         Ok(())
     }
 

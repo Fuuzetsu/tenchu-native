@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness texture reconstruction (2026-12-19)
+
+Move the Scale2x algorithm from tenchu-pc’s visuals/pixels.rs into
+tenchu-assets. Run the same passes on static RFD disc images as on
+PS1 textures. Leave movies and feedback surfaces at their native
+sampling scale. Build optional surface slopes at the original
+resolution and regenerate cached textures when the scale changes.
+
 ## Return from Darkness Wrath of Heaven actions (2026-12-19)
 
 Port `src/stage/wrath_action.cpp` from tenchu-3-decomp f01592ee.

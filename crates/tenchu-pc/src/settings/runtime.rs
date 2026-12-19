@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Upscale => {
+                    "Use Scale2x or Scale4x on static textures from the disc. Movies and camera captures keep their original sampling. Larger textures use more video memory."
+                }
                 Item::GrappleDetail => {
                     "Draw a braided rope along the original cable points and refine the grappling hook from your disc. The retrieving hook also uses the detailed rope. Timing and collision stay unchanged."
                 }
@@ -408,9 +411,8 @@ impl Runtime {
                 MotionWind | FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => {
                     None
                 }
-                HeroModels | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => {
-                    None
-                }
+                Upscale | HeroModels | CharacterRefinement | SmoothModels | ModelDetail
+                | GrappleDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
                 | Gunfire => None,

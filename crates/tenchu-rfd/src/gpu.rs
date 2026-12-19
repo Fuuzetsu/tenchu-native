@@ -200,7 +200,9 @@ impl Renderer {
     pub fn configure(&mut self, device: &wgpu::Device, size: [u32; 2], options: Options) {
         if self.options != options {
             self.drawn = None;
-            if self.options.mipmaps() != options.mipmaps() {
+            if self.options.mipmaps() != options.mipmaps()
+                || self.options.upscale != options.upscale
+            {
                 self.images
                     .retain(|&id, t| id == WHITE || t.depth.is_some());
             }
@@ -259,13 +261,26 @@ impl Renderer {
         let resources = &game.host.graphics.textures;
         self.images
             .retain(|k, _| *k == WHITE || *k == 0 || resources.contains_key(k));
+        let limit = device.limits().max_texture_dimension_2d;
         for (&id, t) in resources {
+            // Reconstruction only changes static DDS storage. Movie surfaces
+            // and in-game captures still use the original texel coordinates.
+            let factor = if matches!(t.format, 0x12 | 0x24) || t.pixels.is_none() {
+                1
+            } else {
+                let dim = t.width.max(t.height);
+                match self.options.upscale {
+                    4 if dim <= limit / 4 => 4,
+                    2 | 4 if dim <= limit / 2 => 2,
+                    _ => 1,
+                }
+            };
             let image = self.images.entry(id).or_insert_with(|| {
                 let target = t.format == 0x12;
                 let size = if target {
                     self.size
                 } else {
-                    [t.width, t.height]
+                    [t.width * factor, t.height * factor]
                 };
                 let scale = if target || t.format == 0x24 {
                     [1. / t.width as f32, 1. / t.height as f32]
@@ -285,7 +300,12 @@ impl Renderer {
             });
             if image.revision != t.revision {
                 if let Some(pixels) = &t.pixels {
-                    image.upload(queue, pixels);
+                    let (_, pixels) = tenchu_assets::texture::reconstruct(
+                        [t.width, t.height],
+                        pixels,
+                        factor as u16,
+                    );
+                    image.upload(queue, &pixels);
                 }
                 image.revision = t.revision;
             }
@@ -393,12 +413,12 @@ impl Renderer {
                 && overlay == WHITE
                 && scale[..2] == [1.; 2]
                 && state.transforms[1][2][3] == 1.
-                && let Some(pixels) = resources.get(&color).and_then(|t| t.pixels.as_deref())
+                && let Some(texture) = resources.get(&color)
                 && let Some(sampler) = self.images.get_mut(&color).unwrap().relief(
                     device,
                     queue,
                     &self.textures,
-                    pixels,
+                    texture,
                     filter,
                 )
             {

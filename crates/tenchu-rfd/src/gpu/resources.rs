@@ -165,15 +165,19 @@ impl Image {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
-        pixels: &[u8],
+        source: &crate::Texture,
         sampler: u8,
     ) -> Option<u8> {
         self.relief
             .get_or_init(|| {
-                let size = [self.texture.width(), self.texture.height()];
-                let levels: Vec<_> = (0..self.texture.mip_level_count())
-                    .map(|n| size.map(|d| (d >> n).max(1)))
-                    .collect();
+                // Derive surface slopes at disc resolution independently of reconstruction.
+                let pixels = source.pixels.as_deref()?;
+                let size = [source.width, source.height];
+                let count = self
+                    .texture
+                    .mip_level_count()
+                    .min(source.width.max(source.height).ilog2() + 1);
+                let levels: Vec<_> = (0..count).map(|n| size.map(|d| (d >> n).max(1))).collect();
                 let maps = tenchu_assets::relief::mips(size, pixels, None, &levels);
                 if maps.is_empty() {
                     return None;

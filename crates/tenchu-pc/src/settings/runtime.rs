@@ -66,6 +66,24 @@ impl Runtime {
                 Item::VibrationIntensity => {
                     "Scale every pulse from 0 to 200%. The action levels below are saved separately for RFD. At 100% the game uses the original motor strength."
                 }
+                Item::EnemyExecutions => {
+                    "Chance for an eligible guard to execute you when starting a melee attack from behind. The guard must face you on level ground with no wall between you. Off by default. God mode and Stealth prevent executions."
+                }
+                Item::ExecutionRange => {
+                    "Adjust reach from 25% to 500% of the Xbox stealth range. Guards still choose when to attack using their usual AI."
+                }
+                Item::ExecutionPolearmDemon => {
+                    "Allow guards with polearms to execute you under the same conditions as sword guards."
+                }
+                Item::ExecutionVariants => {
+                    "Use the rear pair or choose among the four grounded pairs using gameplay randomness. The guard must still attack from behind."
+                }
+                Item::ExecutionAnimations => {
+                    "Match the player’s current fighting style or select another hero’s paired animations from your RFD disc. A new selection loads when the mission starts."
+                }
+                Item::ExecutionDecapitation => {
+                    "Chance of a head cut at the impact in a rear execution. Other variants keep the head attached. Combat deaths use the separate settings in Persistent Effects."
+                }
                 Item::Dismemberment => {
                     "On a fatal hit, ordinary human enemies can lose a forearm or lose their head to a diving attack. Uses gameplay randomness. Scripted stealth kills use the separate chances above."
                 }
@@ -630,6 +648,12 @@ impl Runtime {
                 | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
                 | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
                 | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                EnemyExecutions
+                | ExecutionRange
+                | ExecutionVariants
+                | ExecutionPolearmDemon
+                | ExecutionDecapitation
+                | ExecutionAnimations => None,
                 Dismemberment | SeverDive | SeverArms | SeverSide | PlayerDismemberment
                 | PlayerSeverHead | PlayerSeverArms | PlayerSeverSide | HeadRest => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit

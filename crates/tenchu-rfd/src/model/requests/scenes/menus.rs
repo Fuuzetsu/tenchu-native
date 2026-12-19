@@ -170,6 +170,10 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     let players = merge(data.fighter(first), data.fighter(second));
                     self.host.loading.merged = merge(data.multiplayer(stage)?, &players);
                     let settings = &self.host.tools.tweaks.sheathing;
+                    self.host.loading.execution = self.host.tools.tweaks.execution_animations;
+                    if let Some(hero) = self.host.loading.execution {
+                        self.host.loading.add_fighter(data.fighter(hero as u32));
+                    }
                     self.host.loading.unarmed = settings.enabled && settings.unarmed;
                     if self.host.loading.unarmed {
                         self.host.loading.add_fists();
@@ -221,6 +225,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         // Cooperative release deliberately retains the joint stealth texture.
         self.host.loading.movesets = [None; 2];
         self.host.loading.unarmed = false;
+        self.host.loading.execution = None;
         let merged = std::mem::take(&mut self.host.loading.merged);
         self.drop_list(merged)
     }

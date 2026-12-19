@@ -809,6 +809,9 @@ fn widget(
                 .map(|s| s.label().into())
                 .collect()
         }
+        Item::ExecutionAnimations if runtime == Runtime::Darkness => {
+            super::RFD_EXECUTIONS.map(String::from).into()
+        }
         Item::ExecutionAnimations => tenchu_core::game::executions::Animations::ALL
             .map(|s| s.name().into())
             .into(),

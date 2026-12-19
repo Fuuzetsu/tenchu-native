@@ -44,6 +44,7 @@ use serde::{Deserialize, Serialize};
 mod store;
 pub use store::Store;
 
+pub const RFD_EXECUTIONS: [&str; 4] = ["Match player", "Rikimaru", "Ayame", "Tesshu"];
 pub const RFD_MOVESETS: [&str; 4] = ["Original", "Rikimaru", "Ayame", "Tesshu"];
 pub const RFD_STEALTH_HEADS: [u16; 6] = [15, 15, 15, 20, 30, 30];
 
@@ -94,6 +95,8 @@ pub struct Settings {
     pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub rfd_sheathing: tenchu_core::game::sheathing::Settings,
+    pub rfd_executions: tenchu_core::game::executions::Settings,
+    pub rfd_execution_animations: usize,
     pub rfd_dismemberment: tenchu_core::game::dismemberment::Settings,
     pub rfd_bleeding: tenchu_core::game::bleeding::Settings,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
@@ -198,6 +201,8 @@ impl Default for Settings {
             hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
             rfd_sheathing: Default::default(),
+            rfd_executions: Default::default(),
+            rfd_execution_animations: 0,
             rfd_dismemberment: Default::default(),
             rfd_bleeding: Default::default(),
             dismemberment: Default::default(),
@@ -331,9 +336,14 @@ impl Settings {
     }
 
     pub(crate) fn validate(&mut self) {
-        self.enemy_executions.chance = self.enemy_executions.chance.min(100);
-        self.enemy_executions.decapitation = self.enemy_executions.decapitation.min(100);
-        self.enemy_executions.range_percent = self.enemy_executions.range_percent.clamp(25, 500);
+        for s in [&mut self.enemy_executions, &mut self.rfd_executions] {
+            s.chance = s.chance.min(100);
+            s.decapitation = s.decapitation.min(100);
+            s.range_percent = s.range_percent.clamp(25, 500);
+        }
+        if self.rfd_execution_animations >= RFD_EXECUTIONS.len() {
+            self.rfd_execution_animations = 0;
+        }
         self.bleeding.validate();
         self.rfd_dismemberment.validate();
         self.rfd_bleeding.validate();

@@ -11,6 +11,7 @@
 #include "screen.h"
 #include "skill_demo.h"
 #include "stage_control.h"
+#include "stage_collision.h"
 
 void runActorActions(Actor *);
 unsigned changeCallbacks();
@@ -27,10 +28,12 @@ static void tick(Actor *actor, bool remote, bool redraw) {
         unsigned manual[3] = {heldButtons[1], recentButtons[1], pressedButtons[1]};
         unsigned playback = remotePlayback || jointPlayback, cloud = changeCallbacks();
         unsigned guest, draw, reaction = 0;
+        unsigned types = (unsigned)actorTypes, status = (unsigned)playerStatus;
+        unsigned index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
     } scene;
     scene.guest = remote;
     scene.draw = redraw;
-    static_assert(sizeof(scene) == 80);
+    static_assert(sizeof(scene) == 92);
     unsigned command = 0, reply = 0;
     for (;;) {
         command = request(HostEnemyTick, (unsigned)actor, (unsigned)&scene, command, reply);

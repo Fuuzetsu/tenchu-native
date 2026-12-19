@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Enemy Behavior** adds optional executions when guards
+  attack from behind. Choose the chance, reach, guard types, animation
+  set and rear head cut chance. Paired animations load from your Xbox
+  disc. The option starts off.
+
 - **RFD → F1 → Persistent Effects** adds optional enemy and player
   dismemberment on fatal combat hits. Adjust diving attacks, forearm
   chances, side preference and head resting pose independently of the

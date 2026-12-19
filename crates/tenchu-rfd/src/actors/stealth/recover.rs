@@ -118,8 +118,12 @@ impl Attack<'_, '_> {
     fn begin(&mut self, kind: u32, victim: u32) -> Result<()> {
         let a = self.actor;
         actions::behavior(self.ram, a, 6)?;
+        let execution =
+            kind == op::GroundStealth && attempt::execution_hero(self.ram, a)?.is_some();
         if kind == op::GroundStealth {
-            self.count()?;
+            if !execution {
+                self.count()?;
+            }
         } else {
             entries::face(self.ram, a, victim, entries::ABOVE)?;
         }
@@ -153,7 +157,15 @@ impl Attack<'_, '_> {
             op::StepStealth => 96,
             _ => self.ram.read(a + 1768)?,
         };
-        self.play(a, clip, 0)?;
+        model::motion::play_clip(
+            self.ram,
+            self.rig,
+            [self.stage.resources, self.stage.files],
+            a,
+            clip,
+            0,
+            execution,
+        )?;
         if kind != op::GroundStealth {
             self.count()?;
         }
@@ -220,6 +232,10 @@ impl Attack<'_, '_> {
         } else {
             self.ram.read(a + 913)?
         };
+        if kind == op::GroundStealth && attempt::execution_hero(self.ram, a)?.is_some() {
+            self.ram.write(a + 1772, &[0; 4])?;
+            actions::behavior(self.ram, a, 0)?;
+        }
         self.rest(Some(blend))
     }
 

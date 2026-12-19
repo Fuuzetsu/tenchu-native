@@ -2228,3 +2228,70 @@ fn a_fallen_guards_forearm_keeps_the_wrist_on_its_side_of_the_cut() -> Result<()
     assert_eq!(game.state().players[0].health, 100.);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn guards_can_only_execute_from_behind_and_use_the_selected_pair() -> Result<()> {
+    for behind in [false, true] {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        let mut tweaks = Tweaks {
+            execution_animations: Some(campaign::Hero::Tesshu),
+            ..Default::default()
+        };
+        tweaks.executions.chance = 100;
+        tweaks.executions.decapitation = 100;
+        game.set_tweaks(tweaks);
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+        let [x, y, z] = guard.position;
+        game.move_player(0, [x - 220., y, z])?;
+        let mut paired = false;
+        let mut cut = false;
+        for tick in 0..if behind { 810 } else { 488 } {
+            if behind && tick == 410 {
+                let actor = game
+                    .weapons()
+                    .iter()
+                    .find(|w| w.player == Some(0))
+                    .unwrap()
+                    .actor as u32;
+                let mut ram = game.runtime.memory();
+                for offset in [52, 292] {
+                    ram.write(
+                        actor + offset,
+                        bytemuck::bytes_of(&std::f32::consts::FRAC_PI_2),
+                    )?;
+                }
+            }
+            game.tick([Some(Pad::default()), None, None, None])?;
+            let hero = game.state().players[0];
+            paired |= hero.action == 39
+                && hero.animation == 88
+                && game
+                    .actors()
+                    .iter()
+                    .any(|a| a.slot == guard.slot && a.action == 38 && a.animation == 87);
+            if !cut && !game.separations().is_empty() {
+                assert_eq!(tick, 736);
+                cut = true;
+            }
+        }
+        let hero = game.state().players[0];
+        assert_eq!((paired, cut), (behind, behind));
+        if behind {
+            assert_eq!((hero.action, hero.health), (24, 0.));
+            assert_eq!(
+                game.actors()
+                    .iter()
+                    .find(|a| a.slot == guard.slot)
+                    .unwrap()
+                    .action,
+                0
+            );
+        } else {
+            assert!(hero.health > 0. && hero.health < 100.);
+            assert_eq!(hero.action, 73);
+        }
+    }
+    Ok(())
+}

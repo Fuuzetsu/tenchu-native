@@ -38,7 +38,7 @@ impl Scripts {
             });
         }
         self.bind(ram, base)?;
-        let hero = crate::actors::hero(ram, actor)?;
+        let hero = attempt::execution_hero(ram, actor)?.unwrap_or(crate::actors::hero(ram, actor)?);
         let clip = [85u32, 87, 89, 91, 93][side];
         let shot = [0u32, 1, 3, 2, 4][side];
         let blend = [13, 12, 14, 15, 16][side];

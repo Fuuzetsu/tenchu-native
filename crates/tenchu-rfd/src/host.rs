@@ -1251,6 +1251,11 @@ impl<S: ReadAt> Host<S> {
             op::StepSound => return self.footstep(ram, args),
             op::ActorVoice => return self.voice(ram, args),
             op::ActorFrame => {
+                let guard = if self.files.stealth.execution_victim(ram, a, b)? {
+                    Some(self.tools.tweaks.executions.decapitation)
+                } else {
+                    None
+                };
                 return crate::actors::frame::play(
                     ram,
                     &mut self.rng,
@@ -1258,6 +1263,7 @@ impl<S: ReadAt> Host<S> {
                     self.files
                         .stealth
                         .threshold(b, self.tools.tweaks.stealth_heads),
+                    guard,
                     args,
                 );
             }

@@ -65,6 +65,9 @@ struct Scene {
     remote: u32,
     redraw: u32,
     reaction: u32,
+    types: u32,
+    status: u32,
+    index: u32,
 }
 
 struct Tick<'a, 'm, S> {
@@ -292,8 +295,26 @@ impl<S> Tick<'_, '_, S> {
             self.write(1292, 0u32)?;
         }
         self.write(828, [self.read::<u32>(824)?; 2])?;
-        if self.scene.reaction == 0 {
-            controls::enemy(self.ram, self.actor)?;
+        if self.scene.reaction == 0
+            && controls::enemy(self.ram, self.actor)? != 0
+            && self.host.tools.tweaks.executions.chance != 0
+            && matches!(self.read::<u32>(ACTION)?, 57..=59)
+            && self.scene.playback == 0
+            && self.scene.remote == 0
+            && self.scene.shutdown == 0
+            && self.ram.read::<u32>(self.scene.locks)? & 4 == 0
+            && self.ram.read::<u8>(self.scene.stage + 0x2d9)? & 1 == 0
+        {
+            let victim = self.read::<u32>(TARGET)?;
+            if victim != 0 && self.scene.players.contains(&victim) {
+                crate::actors::stealth::attempt::execute(
+                    self.host,
+                    self.ram,
+                    self.actor,
+                    victim,
+                    [self.scene.types, self.scene.status, self.scene.index],
+                )?;
+            }
         }
         Ok(ACTIONS)
     }

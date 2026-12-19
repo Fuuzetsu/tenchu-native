@@ -68,6 +68,11 @@ impl Practice {
             multi_target_attacks: settings.rfd_multi_target_attacks,
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
+            executions: settings.rfd_executions,
+            execution_animations: settings
+                .rfd_execution_animations
+                .checked_sub(1)
+                .and_then(|n| tenchu_rfd::campaign::Hero::ALL.get(n).copied()),
             dismemberment: settings.rfd_dismemberment,
             bleeding: settings.rfd_bleeding,
             sheathing: settings.rfd_sheathing,
@@ -160,6 +165,8 @@ impl Practice {
     ) {
         settings.keep_enemies_active = preset.active;
         settings.rfd_movesets = [0; 2];
+        settings.rfd_executions = Default::default();
+        settings.rfd_execution_animations = 0;
         settings.rfd_dismemberment = Default::default();
         settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
         settings.rfd_walking.enabled = false;
@@ -259,6 +266,51 @@ impl Practice {
                             (i32::from(*v) + step).clamp(0, 100) as u16
                         };
                     }
+                }
+            }
+            EnemyExecutions
+            | ExecutionRange
+            | ExecutionVariants
+            | ExecutionPolearmDemon
+            | ExecutionDecapitation
+            | ExecutionAnimations => {
+                let s = &mut settings.rfd_executions;
+                let default = tenchu_core::game::executions::Settings::default();
+                match item {
+                    ExecutionVariants => s.variants = !reset && !s.variants,
+                    ExecutionPolearmDemon => s.polearm_demon = !reset && !s.polearm_demon,
+                    ExecutionAnimations => {
+                        let index = &mut settings.rfd_execution_animations;
+                        *index = if reset {
+                            0
+                        } else {
+                            (*index as i32 + step)
+                                .rem_euclid(crate::settings::RFD_EXECUTIONS.len() as i32)
+                                as usize
+                        };
+                    }
+                    ExecutionRange => {
+                        s.range_percent = if reset {
+                            default.range_percent
+                        } else {
+                            (i32::from(s.range_percent) + 25 * step).clamp(25, 500) as u16
+                        }
+                    }
+                    EnemyExecutions => {
+                        s.chance = if reset {
+                            default.chance
+                        } else {
+                            (i32::from(s.chance) + 5 * step).clamp(0, 100) as u16
+                        }
+                    }
+                    ExecutionDecapitation => {
+                        s.decapitation = if reset {
+                            default.decapitation
+                        } else {
+                            (i32::from(s.decapitation) + step).clamp(0, 100) as u16
+                        }
+                    }
+                    _ => unreachable!(),
                 }
             }
             RfdStealthHead(_) | RememberExperiment | RememberItems | ReduceItemCounts => {
@@ -699,6 +751,12 @@ mod tests {
         practice.sync(&mut game, &settings, &mut debug)?;
         let state = *game.state();
         for (item, steps) in [
+            (Item::EnemyExecutions, 7),
+            (Item::ExecutionRange, -4),
+            (Item::ExecutionAnimations, -1),
+            (Item::ExecutionVariants, 1),
+            (Item::ExecutionPolearmDemon, 1),
+            (Item::ExecutionDecapitation, 15),
             (Item::Dismemberment, 1),
             (Item::PlayerDismemberment, 1),
             (Item::PlayerSeverHead, 16),
@@ -713,6 +771,26 @@ mod tests {
             assert_eq!(Runtime::Darkness.unavailable(item), None);
             assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(steps))?);
         }
+        let enemy = crate::settings::menu::rows_for(
+            Runtime::Darkness,
+            crate::settings::menu::Page::EnemyBehavior,
+            &settings,
+            &debug,
+            false,
+        );
+        for (item, expected) in [
+            (Item::EnemyExecutions, "35%"),
+            (Item::ExecutionRange, "200%"),
+            (Item::ExecutionAnimations, "Tesshu"),
+            (Item::ExecutionVariants, "All animations"),
+            (Item::ExecutionDecapitation, "15%"),
+        ] {
+            assert_eq!(
+                enemy.iter().find(|row| row.item == item).unwrap().value,
+                expected
+            );
+        }
+        assert_eq!(settings.enemy_executions, initial.enemy_executions);
         let cuts = crate::settings::menu::rows_for(
             Runtime::Darkness,
             crate::settings::menu::Page::PersistentEffects,

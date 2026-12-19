@@ -489,6 +489,11 @@ pub fn rows_for(
         (s.reinforcement_call, s.reinforcement_limit)
     };
     let xbox = runtime == super::runtime::Runtime::Darkness;
+    let executions = if xbox {
+        s.rfd_executions
+    } else {
+        s.enemy_executions
+    };
     let cuts = if xbox {
         s.rfd_dismemberment
     } else {
@@ -605,25 +610,29 @@ pub fn rows_for(
             (
                 Item::EnemyExecutions,
                 "Enemy executions from behind",
-                format!("{}%", s.enemy_executions.chance),
+                format!("{}%", executions.chance),
                 "T1 gameplay option, off by default. Sword ninjas, kunoichi and their demon counterparts can execute you on their next attack from behind, within the chosen range on unobstructed flat ground. Uses your T1/T2 animations. Disables retail input recording.",
             ),
             (
                 Item::ExecutionPolearmDemon,
-                "Polearm demon executions",
-                on(s.enemy_executions.polearm_demon),
+                if xbox {
+                    "Polearm guard executions"
+                } else {
+                    "Polearm demon executions"
+                },
+                on(executions.polearm_demon),
                 "Also allow ONIKERAI, the naginata/halberd demon, to execute you. Off by default. Uses the selected male animation pairs and the rear-execution decapitation chance. KIMEN13, the sword demon, is already included with sword ninjas, kunoichi and female demons. Requires Enemy executions from behind above 0%.",
             ),
             (
                 Item::ExecutionRange,
                 "Enemy execution range",
-                format!("{}%", s.enemy_executions.range_percent),
+                format!("{}%", executions.range_percent),
                 "25–500% of the original close-range limit (enemy body width plus 1000 source units). Default 300% retains the expanded reach. Changes execution eligibility only; enemies still choose attacks with their existing AI. Walls, rear-facing and flat-ground checks always apply.",
             ),
             (
                 Item::ExecutionVariants,
                 "Enemy execution variants",
-                if s.enemy_executions.variants {
+                if executions.variants {
                     "All animations"
                 } else {
                     "Rear only"
@@ -634,13 +643,17 @@ pub fn rows_for(
             (
                 Item::ExecutionAnimations,
                 "Enemy execution animations",
-                s.enemy_executions.animations.name().into(),
+                if xbox {
+                    super::RFD_EXECUTIONS[s.rfd_execution_animations].into()
+                } else {
+                    executions.animations.name().into()
+                },
                 "Choose T1 pairs, or import T2 Rikimaru/Tatsumaru pairs for katana ninjas and T2 Ayame pairs for kunoichi. T2 choices require your Japan or Europe disc imported in the Tenchu 2 menu. Player models and movesets stay independently selectable.",
             ),
             (
                 Item::ExecutionDecapitation,
                 "Enemy execution decapitation",
-                format!("{}%", s.enemy_executions.decapitation),
+                format!("{}%", executions.decapitation),
                 "Chance of losing your head during the rear execution animation only. Front, side, crouching, jumping and drawing/back-to-back animations keep the head attached. Applies to the enabled execution enemies: NINJAB, KUNOITI, KIMEN13 (sword demon) and ONIKUNO_EN, plus ONIKERAI only when Polearm demon executions is enabled. Ordinary combat deaths use the separate Player dismemberment settings in Persistent Effects.",
             ),
             (

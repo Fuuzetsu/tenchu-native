@@ -60,6 +60,8 @@ pub struct Actor {
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tweaks {
+    pub executions: tenchu_core::game::executions::Settings,
+    pub execution_animations: Option<crate::campaign::Hero>,
     /// Read at the next stage load, independently of costume and voice.
     pub movesets: [Option<crate::campaign::Hero>; 2],
     pub god_mode: bool,
@@ -95,6 +97,8 @@ pub struct Tweaks {
 impl Default for Tweaks {
     fn default() -> Self {
         Self {
+            executions: Default::default(),
+            execution_animations: None,
             movesets: [None; 2],
             god_mode: false,
             armor: None,
@@ -439,6 +443,9 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
+        tweaks.executions.chance = tweaks.executions.chance.min(100);
+        tweaks.executions.range_percent = tweaks.executions.range_percent.clamp(25, 500);
+        tweaks.executions.decapitation = tweaks.executions.decapitation.min(100);
         tweaks.dismemberment.validate();
         tweaks.bleeding.validate();
         tweaks.sheathing.validate();

@@ -209,6 +209,7 @@ pub(crate) fn play(
     rng: &mut Random,
     sounds: &Impacts,
     threshold: Option<u32>,
+    execution: Option<u16>,
     [actor, events, out, poem]: [u32; 4],
 ) -> Result<u32> {
     let model = actor + 160;
@@ -277,7 +278,7 @@ pub(crate) fn play(
                 ram.write(actor + 90, bytes_of(&(param as i16)))?;
             }
             END_ATTACK => strikes::end(ram, actor)?,
-            BREAK_APART => {
+            BREAK_APART if execution.is_none() => {
                 if ram.read::<u16>(model + 216)? != 54
                     && rng.below(100) as u32 >= threshold.unwrap_or(value)
                 {
@@ -334,6 +335,15 @@ pub(crate) fn play(
             SET_STATE => strikes::flags(ram, actor + STATE, 0, value)?,
             CLEAR_STATE => strikes::flags(ram, actor + STATE, value, 0)?,
             CHANGE => {
+                // All three rear victim scripts mark the impact, including
+                // Tesshu's, which has no native neck-cut event.
+                if let Some(chance) = execution
+                    && chance != 0
+                    && ram.read::<u32>(actor + 808)? == 39
+                    && rng.below(100) < i32::from(chance)
+                {
+                    callback = BREAK_APART;
+                }
                 let change = ram.read::<u16>(actor + 1408)? | 0x20;
                 ram.write(actor + 1408, bytes_of(&change))?;
             }
@@ -383,7 +393,14 @@ mod tests {
     }
 
     fn next(ram: &mut Memory<'_>, rng: &mut Random) -> Result<u32> {
-        play(ram, rng, &Impacts::default(), None, [ACTOR, TABLE, OUT, 0])
+        play(
+            ram,
+            rng,
+            &Impacts::default(),
+            None,
+            None,
+            [ACTOR, TABLE, OUT, 0],
+        )
     }
 
     #[test]

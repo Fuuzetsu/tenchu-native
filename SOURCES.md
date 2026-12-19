@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness Optional guard executions (2026-12-20)
+
+The Xbox guard extension reuses the existing F1 execution settings
+and the paired attack and victim code ported from the supplied
+tenchu-3-decomp f01592ee. Checked the attack queue in enemy_input.cpp,
+guard profiles in actor_types.cpp, the player action tables and the
+matching clip and event numbers on the supplied Xbox disc. The guard
+borrows only the requested ground clips and uses its own normal profile
+to recover. The eligibility check and the use of the script change event
+for a rear head cut are native options, disabled by default.
+
 ## Return from Darkness Optional dismemberment on fatal combat hits (2026-12-20)
 
 Extended the RFD joint release, wall collision, gravity, bounce and skin

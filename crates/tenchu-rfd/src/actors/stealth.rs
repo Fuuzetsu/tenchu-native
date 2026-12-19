@@ -89,6 +89,24 @@ impl Scripts {
         Ok(())
     }
 
+    pub(crate) fn execution_victim(
+        &self,
+        ram: &Memory<'_>,
+        actor: u32,
+        events: u32,
+    ) -> Result<bool> {
+        let Some(offset) = self.base.and_then(|base| events.checked_sub(base)) else {
+            return Ok(false);
+        };
+        if offset as usize >= VICTIMS.len() * CLIPS.len() * STRIDE
+            || !super::target::player(ram, actor)?
+        {
+            return Ok(false);
+        }
+        let other = ram.read::<u32>(actor + OTHER)?;
+        Ok(other != 0 && attempt::execution_hero(ram, other)?.is_some())
+    }
+
     pub fn threshold(&self, events: u32, chances: Option<[u16; 6]>) -> Option<u32> {
         let chances = chances?;
         let offset = events.checked_sub(self.base?)? as usize;
@@ -122,11 +140,12 @@ impl Scripts {
         }
         self.bind(ram, base)?;
         let other = ram.read::<u32>(actor + OTHER)?;
-        let character = match ram.read::<i16>(other + 132)? {
-            3 => 1,
-            4 => 2,
-            _ => 0,
-        };
+        let character =
+            attempt::execution_hero(ram, other)?.unwrap_or(match ram.read::<i16>(other + 132)? {
+                3 => 1,
+                4 => 2,
+                _ => 0,
+            });
         let index = character * CLIPS.len() + direction;
         let events = base + (index * STRIDE) as u32;
         ram.write(actor + 1216, bytes_of(&events))?;

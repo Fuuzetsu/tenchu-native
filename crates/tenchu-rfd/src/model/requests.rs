@@ -23,11 +23,21 @@ pub(crate) struct Loading {
     merged: Vec<[u16; 2]>,
     pub(crate) movesets: [Option<Swap>; 2],
     pub(crate) unarmed: bool,
+    pub(crate) execution: Option<crate::campaign::Hero>,
     props_ready: bool,
     pub(super) cloth_file: u32,
 }
 
 impl Loading {
+    fn add_fighter(&mut self, slots: &[[u16; 2]]) {
+        for &[slot, flags] in slots {
+            if let Some(entry) = self.merged.iter_mut().find(|v| v[0] == slot) {
+                entry[1] &= flags | !(OMIT_MESH | OMIT_MOTION) as u16;
+            } else {
+                self.merged.push([slot, flags]);
+            }
+        }
+    }
     fn add_fists(&mut self) {
         // Slot 9 supplies Tesshu's joints and animation bank. A guest appearance
         // in a story scene may already have requested only the mesh.

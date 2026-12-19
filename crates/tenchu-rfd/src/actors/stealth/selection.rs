@@ -37,6 +37,15 @@ fn approach(delta: Vec3, heading: f32) -> f32 {
     wrap((0. - delta.x).atan2(0. - delta.z) - heading).abs()
 }
 
+pub(super) fn behind(ram: &Memory<'_>, actor: u32, target: u32, range: u16) -> Result<bool> {
+    let delta = point(ram, actor + 32)? - point(ram, target + 32)?;
+    let heading = ram.read::<f32>(target + 52)?;
+    Ok(delta.y.abs() < 10.
+        && delta.length() <= 175. * f32::from(range) / 100.
+        && approach(delta, ram.read::<f32>(actor + 52)? + PI) < FRAC_PI_2
+        && side(wrap(delta.x.atan2(delta.z) - heading)) == Style::Rear)
+}
+
 fn side(angle: f32) -> Style {
     if angle.abs() < FRAC_PI_3 {
         Style::Rear
@@ -232,4 +241,22 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn guard_must_face_the_players_back_on_even_ground() -> Result<()> {
+    let mut ram = Memory(&mut [0; 256]);
+    let (guard, player) = (64, 160);
+    let mut check = |position: [f32; 3], facing: f32, range| -> Result<bool> {
+        ram.write(guard + 32, bytes_of(&position))?;
+        ram.write(guard + 52, bytes_of(&facing))?;
+        behind(&ram, guard, player, range)
+    };
+    assert!(check([0., 0., 175.], 0., 100)?);
+    assert!(!check([0., 0., 176.], 0., 100)?);
+    assert!(check([0., 0., 176.], 0., 125)?);
+    assert!(!check([0., 10., 100.], 0., 125)?);
+    assert!(!check([0., 0., 100.], PI, 100)?);
+    assert!(!check([0., 0., -100.], PI, 100)?);
+    Ok(())
 }

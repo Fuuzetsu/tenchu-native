@@ -153,7 +153,7 @@ impl Renderer {
         });
         let shader = lighting::shader(device, lighting::ORIGINAL);
         let display = Display::new(device, format, &textures);
-        let white = Image::create(device, [1, 1], false, [1.; 2]);
+        let mut white = Image::create(device, [1, 1], false, [1.; 2]);
         white.upload(queue, &[255; 4]);
         let back = Image::target(device, size, [1.; 2], 1);
         Self {
@@ -333,6 +333,30 @@ impl Renderer {
                 image.bind(device, &self.textures, sampler);
                 *binding = (id, sampler);
                 scale[i * 2..i * 2 + 2].copy_from_slice(&game.host.graphics.texel(id, image.scale));
+            }
+            let [(color, filter), (overlay, _)] = bindings;
+            if options.surface_detail != 0
+                && options.surface_strength != 0
+                && options.textures
+                && options.shading
+                && draw.layer == crate::EffectLayer::OpaqueStage
+                && state.target == 0
+                && water.is_none()
+                && overlay == WHITE
+                && scale[..2] == [1.; 2]
+                && state.transforms[1][2][3] == 1.
+                && let Some(pixels) = resources.get(&color).and_then(|t| t.pixels.as_deref())
+                && let Some(sampler) = self.images.get_mut(&color).unwrap().relief(
+                    device,
+                    queue,
+                    &self.textures,
+                    pixels,
+                    filter,
+                )
+            {
+                bindings[1] = (color, sampler);
+            } else {
+                options.surface_detail = 0;
             }
             self.batch.add(
                 draw,

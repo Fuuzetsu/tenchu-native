@@ -64,6 +64,7 @@ pub enum EffectLayer {
     WaterContact,
     Rope,
     GrappleHook,
+    OpaqueStage,
     Gunfire,
 }
 
@@ -224,6 +225,14 @@ pub(crate) enum Layer {
 }
 
 impl Frame {
+    pub(crate) fn tag(&mut self, start: usize, layer: EffectLayer) {
+        for command in &mut self.commands[start..] {
+            if let Command::Draw(draw) = command {
+                draw.layer = layer;
+            }
+        }
+    }
+
     pub(crate) fn inline<T: Pod>(
         &mut self,
         device: &Device,

@@ -28,6 +28,7 @@ pub struct Lighting {
 const SOURCE: &str = concat!(
     include_str!("magnify.wgsl"),
     include_str!("draw.wgsl"),
+    include_str!("relief.wgsl"),
     "\n",
     include_str!(concat!(env!("TENCHU_RFD_KIT"), "/shaders.wgsl"))
 );
@@ -41,7 +42,7 @@ pub(super) fn shader(device: &wgpu::Device, extra: &str) -> wgpu::ShaderModule {
 
 pub(super) const ORIGINAL: &str = "
 fn project(p: vec4f, world: vec3f) -> vec4f { return p; }
-fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f { return rgb; }
+fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f { return rgb; }
 ";
 
 struct Layer {

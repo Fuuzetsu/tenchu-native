@@ -18,7 +18,7 @@ fn water_sky(input: vec3f) -> vec3f {
 
 fn project(p: vec4f, world: vec3f) -> vec4f { return p; }
 
-fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
+fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
     let dx = dpdx(f.world);
     let dy = dpdy(f.world);
     let n = cross(dy, dx);
@@ -26,10 +26,13 @@ fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
     let water = (f.flags & WATER) != 0u;
     let weather = lighting.weather.x + lighting.weather.y + lighting.weather.w + lighting.rain.y + lighting.source.z > 0.0;
     let blade = draw.metal.w > 0.0;
-    if (water || weather || blade) && dot(surface, weather_eye() - f.world) < 0.0 {
+    if (water || weather || blade || draw.relief.x > 0.0) && dot(surface, weather_eye() - f.world) < 0.0 {
         surface = -surface;
     }
-    let normal = water_normal(f, surface, dx, dy);
+    var normal = water_normal(f, surface, dx, dy);
+    if draw.relief.x > 0.0 && dot(slope, slope) > 0.0 {
+        normal = normalize(surface - slope);
+    }
     // RFD combines textures and baked vertex colors in display space.
     let light = illumination(f.world, normal, surface, false) + storm_light(f.world, normal, surface, true);
     let display = pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.2));

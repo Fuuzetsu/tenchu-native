@@ -25,6 +25,7 @@ pub(super) struct Uniforms {
     waves: [f32; 4],
     blood: [f32; 4],
     metal: [f32; 4],
+    relief: [f32; 4],
 }
 
 impl Uniforms {
@@ -95,8 +96,8 @@ impl Uniforms {
         }
         // In a centered perspective W is view Z. Reconstruct positions from
         // XYW before perspective division so the depth range loses no precision.
-        let world_from_clip = lights.map_or(Mat4::ZERO, |l| {
-            let units = l.units;
+        let world_from_clip = if lights.is_some() || options.surface_detail != 0 {
+            let units = lights.map_or(1., |l| l.units);
             let view = if state.viewport[0] == 0 {
                 options.camera
             } else {
@@ -107,7 +108,9 @@ impl Uniforms {
             let clip =
                 Mat4::from_cols(rows.x_axis, rows.y_axis, rows.w_axis, glam::Vec4::W).transpose();
             Mat4::from_scale(glam::Vec3::new(units, -units, units)) * clip.inverse()
-        });
+        } else {
+            Mat4::ZERO
+        };
         let (water, waves) = if let (Some(l), Some(surface)) = (lights, surface) {
             overrides |= match surface {
                 water::Surface::Flat => 4,
@@ -130,6 +133,12 @@ impl Uniforms {
         });
         Self {
             metal,
+            relief: [
+                f32::from(options.surface_detail),
+                f32::from(options.surface_strength.min(100)) * 0.01,
+                tenchu_assets::relief::GRADIENT_RANGE,
+                0.,
+            ],
             blood,
             water,
             waves,

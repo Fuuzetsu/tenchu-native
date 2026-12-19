@@ -249,6 +249,12 @@ impl Runtime {
                     "Hide the two Xbox letterbox rectangles during in-engine cinematics. Movies, fades, subtitles and camera framing are unchanged."
                 }
                 Item::Vsync => "Display pacing only. The Xbox game updates at 60 Hz.",
+                Item::SurfaceDetail => {
+                    "Infer grain and seams from opaque stage textures on your disc. Bump adds crevice shading and reacts to dynamic lights. Parallax also shifts nearby texture detail with the view."
+                }
+                Item::SurfaceStrength => {
+                    "Scale surface depth. At zero, keep the original texture and shading."
+                }
                 Item::Filtering => {
                     "Xbox keeps the game's per-material filters. Higher levels override filtering on 3D geometry. Menus and HUD keep their original sampling."
                 }
@@ -426,6 +432,8 @@ impl Runtime {
                 | Shading
                 | Filtering
                 | Magnification
+                | SurfaceDetail
+                | SurfaceStrength
                 | Antialiasing
                 | Hud
                 | HideCinematicBars

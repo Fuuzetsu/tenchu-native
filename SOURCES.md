@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness surface depth (2026-12-19)
+
+Reuse the existing `tenchu-pc/src/visuals/relief.rs` texture
+analysis in `tenchu-assets/src/relief.rs`. Adapt the eight-step
+intersection in `tenchu-pc/src/renderer/relief.wgsl` to full
+Xbox textures with the original sampler addressing. Use only
+opaque static UV strips from the stage mesh pass when the second
+texture stage is free. The secondary texture is derived at run
+time from the current disc image and invalidated on a new upload.
+Pass its perturbation to the shared lighting shader, retaining the
+unperturbed face normal for shadow offsets.
+
 ## Return from Darkness braided grapple (2026-12-19)
 
 The F1 option follows the same cosmetic approach as

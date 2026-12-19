@@ -128,7 +128,12 @@ impl Part {
         if self.first < 0 || self.indices < 2 {
             return Err("Invalid RFD stage strip".into());
         }
-        graphics.indexed(ram, state, 6, self.first as u32, (self.indices - 2) as u32)
+        let start = graphics.frame.commands.len();
+        graphics.indexed(ram, state, 6, self.first as u32, (self.indices - 2) as u32)?;
+        if self.cutout == 0 && state.render[64] != 0 && state.stage[0][21] == 0 {
+            graphics.frame.tag(start, crate::EffectLayer::OpaqueStage);
+        }
+        Ok(())
     }
 }
 

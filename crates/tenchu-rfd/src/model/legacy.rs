@@ -238,11 +238,7 @@ fn paint<S>(
     let start = graphics.frame.commands.len();
     model.draw(graphics, ram, state, scene.highlight != 0)?;
     if address == scene.items {
-        for command in &mut graphics.frame.commands[start..] {
-            if let crate::Command::Draw(draw) = command {
-                draw.layer = crate::EffectLayer::GrappleHook;
-            }
-        }
+        graphics.frame.tag(start, crate::EffectLayer::GrappleHook);
     }
     Ok(())
 }

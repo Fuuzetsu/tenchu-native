@@ -1,6 +1,10 @@
 use super::*;
 
+// Sampler bits 0..5 encode address modes and filtering.
+const HEIGHT: u8 = 1 << 7;
+
 pub(super) struct Image {
+    relief: std::sync::OnceLock<Option<wgpu::TextureView>>,
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub multisampled: Option<wgpu::TextureView>,
@@ -108,6 +112,7 @@ impl Image {
             scale,
             revision: u32::MAX,
             bindings: HashMap::new(),
+            relief: Default::default(),
             history: None,
         }
     }
@@ -137,7 +142,10 @@ impl Image {
         encoder.copy_texture_to_texture(src.as_image_copy(), dst.as_image_copy(), src.size());
     }
 
-    pub fn upload(&self, queue: &wgpu::Queue, pixels: &[u8]) {
+    pub fn upload(&mut self, queue: &wgpu::Queue, pixels: &[u8]) {
+        if self.relief.take().is_some() {
+            self.bindings.retain(|key, _| key & HEIGHT == 0);
+        }
         let mut size = self.texture.size();
         let mut data = std::borrow::Cow::Borrowed(pixels);
         for mip_level in 0..self.texture.mip_level_count() {
@@ -146,20 +154,66 @@ impl Image {
                 size.width = (size.width / 2).max(1);
                 size.height = (size.height / 2).max(1);
             }
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    mip_level,
-                    ..self.texture.as_image_copy()
-                },
-                &data,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(size.width * 4),
-                    rows_per_image: None,
-                },
-                size,
-            );
+            self.write_level(queue, mip_level, [size.width, size.height], &data);
         }
+    }
+
+    // The Xbox stage pass leaves its second texture stage unused for
+    // plain opaque strips. Reuse it for the slope and height samples.
+    pub fn relief(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        pixels: &[u8],
+        sampler: u8,
+    ) -> Option<u8> {
+        self.relief
+            .get_or_init(|| {
+                let size = [self.texture.width(), self.texture.height()];
+                let levels: Vec<_> = (0..self.texture.mip_level_count())
+                    .map(|n| size.map(|d| (d >> n).max(1)))
+                    .collect();
+                let maps = tenchu_assets::relief::mips(size, pixels, None, &levels);
+                if maps.is_empty() {
+                    return None;
+                }
+                let image = Self::create(device, size, levels.len() > 1, [1.; 2]);
+                for (mip, pixels) in maps.into_iter().enumerate() {
+                    image.write_level(queue, mip as u32, levels[mip], &pixels);
+                }
+                Some(image.view)
+            })
+            .as_ref()?;
+        let key = sampler | 4 | HEIGHT;
+        self.bind(device, layout, key);
+        Some(key)
+    }
+
+    fn write_level(
+        &self,
+        queue: &wgpu::Queue,
+        mip_level: u32,
+        [width, height]: [u32; 2],
+        data: &[u8],
+    ) {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                mip_level,
+                ..self.texture.as_image_copy()
+            },
+            data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     pub fn bind(
@@ -181,7 +235,12 @@ impl Image {
             } else {
                 wgpu::FilterMode::Linear
             };
-            let level = sampler >> 3;
+            let view = if sampler & HEIGHT != 0 {
+                self.relief.get().unwrap().as_ref().unwrap()
+            } else {
+                &self.view
+            };
+            let level = (sampler & !HEIGHT) >> 3;
             let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
                 address_mode_u: address(1),
                 address_mode_v: address(2),
@@ -198,7 +257,7 @@ impl Image {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&self.view),
+                        resource: wgpu::BindingResource::TextureView(view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,

@@ -13,6 +13,7 @@ struct Draw {
     waves: vec4f,
     blood: vec4f,
     metal: vec4f,
+    relief: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
@@ -96,15 +97,24 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
 }
 
 @fragment fn pixel(f: Fragment) -> @location(0) vec4f {
+    let du = dpdx(f.uv);
+    let dv = dpdy(f.uv);
+    let depth = relief(f, du, dv);
     var t = textureSample(image, image_sampler, f.uv);
     var t1 = textureSample(overlay, overlay_sampler, f.uv1);
+    if draw.relief.x > 0.0 {
+        t1 = vec4f(1.0);
+        if draw.relief.x == 2.0 && any(depth.uv != f.uv) {
+            t = textureSampleGrad(image, image_sampler, depth.uv, du, dv);
+        }
+    }
     if draw.options.w != 0u {
         let size = vec2f(textureDimensions(image, 0));
-        let dx = dpdx(f.uv) * size;
-        let dy = dpdy(f.uv) * size;
+        let dx = du * size;
+        let dy = dv * size;
         let major = max(length(dx), length(dy));
         if major < 1.0 {
-            let detail = closeup(f.uv, abs(dx) + abs(dy), size, draw.options.w);
+            let detail = closeup(depth.uv, abs(dx) + abs(dy), size, draw.options.w);
             t = mix(detail, t, smoothstep(0.5, 1.0, major));
         }
     }
@@ -126,7 +136,7 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
         a = mix(a, edge * f.diffuse.a, 0.42);
     }
     if draw.blood.a > 0.0 { a = saturate(a * draw.blood.a); }
-    rgb = shade_surface(f, rgb);
+    rgb = shade_surface(f, rgb * depth.cavity, depth.slope);
     if f.flags == 16u {
         let fade = 1.0 - smoothstep(0.0, 1.0, dot(f.uv1, f.uv1));
         return vec4f(f.diffuse.rgb * draw.fog.w, f.diffuse.a * fade * (1.0 - f.fog));

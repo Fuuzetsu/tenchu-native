@@ -9,7 +9,7 @@ fn project(p: vec4f, world: vec3f) -> vec4f {
     return shadow.projection * vec4f(world, 1.0);
 }
 
-fn shade_surface(f: Fragment, rgb: vec3f) -> vec3f {
+fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
     return rgb;
 }
 

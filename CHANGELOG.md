@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Surface depth** adds bump shading and optional
+  parallax on opaque stage textures. Depth strength controls the
+  amount. Modern High uses Bump and Ultra uses Parallax.
+
 - **RFD → F1 → Contact effects → Detailed rope / hook** gives the
   grappling and retrieving hooks a round braided rope. It also refines
   the original grappling hook mesh. Modern High and Ultra enable it.

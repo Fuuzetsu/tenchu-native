@@ -202,25 +202,29 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    pub(super) fn enemy_held(&mut self, resume: u32) -> Result<u32> {
+    pub(super) fn enemy_held(&mut self, resume: u32, bs21: bool) -> Result<u32> {
         let mut phase = self.read::<i16>(PHASE)?;
         match phase {
             0 => self.start_slam(false)?,
             1 => self.pair_slam(self.read(TARGET)?, false)?,
-            2..=5 => {
+            2..=5 if !bs21 || phase < 5 => {
                 let frame = self.read::<i32>(MODEL + 96)?;
                 if resume == standing::SOUND {
                     phase += 1;
                     self.phase(phase)?;
                 }
-                if phase == 2 && frame >= 18 {
-                    return self.call_out(standing::SOUND, 67);
+                if phase == 2 && frame >= if bs21 { 13 } else { 18 } {
+                    return self.call_out(standing::SOUND, if bs21 { 33 } else { 67 });
                 }
-                if phase == 3 && frame >= 38 {
+                if phase == 3 && frame >= if bs21 { 100 } else { 38 } {
                     stealth::unpair(self.ram, self.read(PARTNER)?)?;
-                    return self.call_out(standing::SOUND, 32);
+                    if bs21 {
+                        self.phase(4)?;
+                    } else {
+                        return self.call_out(standing::SOUND, 32);
+                    }
                 }
-                if phase == 4 && frame >= 42 {
+                if !bs21 && phase == 4 && frame >= 42 {
                     return Ok(SLAM);
                 }
                 if actions::step(

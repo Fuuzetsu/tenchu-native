@@ -76,6 +76,7 @@
 #include "knockdown.h"
 #include "grab_action.h"
 #include "duel.h"
+#include "bs21_actions.h"
 #include "bs22_actions.h"
 #include "attack_selection.h"
 #include "item_loss.h"
@@ -154,6 +155,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent bs21Attack58Events[8];
 ActorFrameEvent bs22Windup[5], bs22Release[10];
 ActorFrameEvent bs18WireEvents[4], bs18BlankSound[2];
 ActorFrameEvent bs13GrabEvents[13], bs19GrabEvents[12];
@@ -175,7 +177,7 @@ static ActorFrameEvent *comboTracks[]{
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
     bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents,
     bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound,
-    bs22Windup, bs22Release
+    bs22Windup, bs22Release, bs21Attack58Events
 };
 AttackWindow chainWindows[86];
 static AttackWindow bossWindows[6];
@@ -344,6 +346,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createGunFire(&actor->grabPartner->lighting, &world.point);
             shakeCamera(-1, 1, 0, &actor->stagePosition);
             break;
+        case 150: drawScreenQuad(0xffffff, 0xff808080, 1, 1); break;
         case 149: fireBlank(actor); break;
         case 145: playActorVoice(actor->shotSubject, world.args[0]); break;
         case 143: playFrameEvents(actor->grabPartner, actor->grabPartner->type->eventLists[15]); break;
@@ -612,6 +615,7 @@ static void selectArmedHold(Actor *actor, ActorAction action) {
     request(HostSelectArmedHold, (unsigned)actor, (unsigned)action, (unsigned)standardEnemyHeld);
     actor->updateAction(actor);
 }
+void selectBs21Held(Actor *actor) { selectArmedHold(actor, bs21Held); }
 void selectBs22Held(Actor *actor) { selectArmedHold(actor, bs22Held); }
 void selectBs18Held(Actor *actor) { selectArmedHold(actor, bs18Held); }
 
@@ -1501,3 +1505,13 @@ void bs22GuardCombo(Actor *a) { bs22Chain(a, HostBs22GuardCombo, 0); }
 void bs22Combo(Actor *a) { bs22Chain(a, HostBs22Combo, 0); }
 void bs22Attack59(Actor *a) { run(a, HostBs22Attack59); }
 void bs22Attack58(Actor *a) { run(a, HostBs22Attack58, (unsigned)bs22Windup, (unsigned)bs22Release); }
+
+void bs21Charge(Actor *a) { run(a, HostBs21Charge); }
+void bs21Attack58(Actor *a) { run(a, HostBs21Attack58, (unsigned)bs21Attack58Events); }
+void bs21Attack59(Actor *a) { run(a, HostBs21Attack59); }
+void bs21Grab(Actor *a) { run(a, HostBs21Grab); }
+void bs21Held(Actor *a) { run(a, HostBs21Held); }
+void bs21Capture(Actor *a) { run(a, HostBs21Capture); }
+void bs21CaptureVictim(Actor *a) { held(a, HostBs21CaptureVictim); }
+void chooseBs21Chain(Actor *a) { run(a, HostChooseBs21Chain); }
+void chooseBs22Chain(Actor *a) { run(a, HostChooseBs22Chain); }

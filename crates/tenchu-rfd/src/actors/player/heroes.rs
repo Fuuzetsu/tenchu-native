@@ -171,7 +171,7 @@ impl Player<'_, '_> {
                 && self.ram.read::<i8>(h.event)? >= 2))
     }
 
-    fn scaled_slide(&mut self, speed: f32, scale: f32) -> Result<()> {
+    pub(super) fn scaled_slide(&mut self, speed: f32, scale: f32) -> Result<()> {
         self.slide_forward(if self.has(STATE, 0x200)? {
             speed * scale
         } else {

@@ -4,6 +4,7 @@ pub(super) mod bs02;
 mod bs11;
 mod bs13;
 pub(super) mod bs18;
+mod bs21;
 pub(super) use bs13::DROP_SHAKE;
 mod grip;
 use super::*;
@@ -278,7 +279,7 @@ impl Player<'_, '_> {
     fn pair_boss(&mut self, holder: u32, clip: u32) -> Result<()> {
         self.bind_throw(holder)?;
         self.change(MOTION, 0, 0x101)?;
-        if clip == 196 {
+        if matches!(clip, 194 | 196) {
             self.change(FLAGS, 0x10, 0)?;
         }
         actions::anchor(self.ram, self.actor, self.scene.projection)?;
@@ -311,7 +312,9 @@ impl Player<'_, '_> {
         self.knockdown(self.kind::<u8>(0)? < 3, 0)
     }
 
-    pub(super) fn boss_captive(&mut self, bs05: bool, resume: u32) -> Result<u32> {
+    pub(super) fn boss_captive(&mut self, service: u32, resume: u32) -> Result<u32> {
+        let bs03 = service == op::Bs03CaptureVictim;
+        let bs21 = service == op::Bs21CaptureVictim;
         let holder = self.read::<u32>(TARGET)?;
         self.write(MODEL + 380, 0u16)?;
         let phase = self.read::<i16>(PHASE)?;
@@ -319,9 +322,9 @@ impl Player<'_, '_> {
             0 => {
                 actions::behavior(self.ram, self.actor, 6)?;
                 self.write(STATE, 64u32)?;
-                self.change(FLAGS, 0, if bs05 { 0x21a0 } else { 0x25a0 })?;
+                self.change(FLAGS, 0, if bs03 { 0x25a0 } else { 0x21a0 })?;
                 self.change(COMBAT, 0, 64)?;
-                if !bs05 {
+                if bs03 {
                     self.write(784, self.scene.idle)?;
                     self.write(776, self.scene.idle)?;
                 }
@@ -329,13 +332,19 @@ impl Player<'_, '_> {
                 self.phase(1)?;
             }
             1 => {
-                self.write(CAMERA, 49i32)?;
-                self.write(SHOT, if bs05 { 46i32 } else { 34i32 })?;
-                self.pair_boss(holder, if bs05 { 196 } else { 87 })?;
+                let (shot, clip) = match service {
+                    op::Bs03CaptureVictim => (34, 87),
+                    op::Bs21CaptureVictim => (53, 194),
+                    _ => (46, 196),
+                };
+                self.write(CAMERA, [49i32, shot])?;
+                self.pair_boss(holder, clip)?;
             }
-            2 | 3 if phase == 2 || bs05 => {
+            2 | 3 if phase == 2 || !bs03 => {
                 if phase == 2 && resume == 0 {
-                    if bs05 && self.ram.read::<i32>(holder + FRAME)? >= 430 {
+                    if !bs03
+                        && self.ram.read::<i32>(holder + FRAME)? >= if bs21 { 350 } else { 430 }
+                    {
                         self.phase(3)?;
                     } else if self.ram.read::<i16>(holder + PHASE)? == 1
                         && self.ram.read::<u32>(holder + ACTION)? != 38
@@ -344,20 +353,32 @@ impl Player<'_, '_> {
                         return Ok(0);
                     }
                 }
-                let effect = if bs05 { 447 } else { 480 };
+                let effect = if bs03 {
+                    480
+                } else if bs21 {
+                    350
+                } else {
+                    447
+                };
                 if self.read::<i32>(FRAME)? == effect && resume == 0 {
                     return Ok(MATERIAL);
                 }
                 if self.has(FLAGS, ENDED)? {
                     self.write(CAMERA, 0i32)?;
-                    return if bs05 {
-                        self.land_side(43, -2.792527, 0, false)
-                    } else {
+                    return if bs03 {
                         self.land_side(43, FRAC_PI_2, 60, true)
+                    } else if bs21 {
+                        self.set_fallen(41, 0, false)?;
+                        self.write(1344, 60i16)?;
+                        actions::release(self.ram, self.actor, false)?;
+                        self.play(41, 0)?;
+                        self.after_fall()
+                    } else {
+                        self.land_side(43, -2.792527, 0, false)
                     };
                 }
             }
-            3 | 4 if phase == if bs05 { 4 } else { 3 } => {
+            3 | 4 if phase == if bs03 { 3 } else { 4 } => {
                 return self.knockdown(self.kind::<u8>(0)? < 3, resume);
             }
             100 => return self.break_throw(self.read(PARTNER)?, self.scene.args[2], 0),

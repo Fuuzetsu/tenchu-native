@@ -8,6 +8,7 @@ mod bs11;
 mod bs13;
 mod bs16;
 mod bs18;
+mod bs21;
 mod bs22;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -377,8 +378,8 @@ pub(crate) fn step<S>(
         op::AyameHeld | op::Bs22Held => player.thrown(resume, service == op::Bs22Held),
         op::TesshuGrab | op::EnemyGrab => player.slam_grab(resume, service == op::TesshuGrab),
         op::TesshuHeld => player.tesshu_held(resume),
-        op::EnemyHeld => {
-            let next = player.enemy_held(resume)?;
+        op::EnemyHeld | op::Bs21Held => {
+            let next = player.enemy_held(resume, service == op::Bs21Held)?;
             if next == slam::SLAM {
                 slam::prepare(host, ram, actor, address, ram.read(actor + 1760)?, 15.)?;
             }
@@ -430,11 +431,19 @@ pub(crate) fn step<S>(
         }
         op::Bs03Grab..=op::Bs05Capture => player.boss_throw(service, resume),
         op::Bs03Held | op::Bs04Held => player.boss_held(service == op::Bs04Held, resume),
-        op::Bs03CaptureVictim | op::Bs05CaptureVictim => {
-            player.boss_captive(service == op::Bs05CaptureVictim, resume)
+        op::Bs03CaptureVictim | op::Bs05CaptureVictim | op::Bs21CaptureVictim => {
+            player.boss_captive(service, resume)
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::ChooseBs21Chain | op::ChooseBs22Chain => {
+            player.bs21_decide(service == op::ChooseBs22Chain)
+        }
+        op::Bs21Attack58 => player.bs21_counter(resume),
+        op::Bs21Attack59 => player.boss_slide(resume, true),
+        op::Bs21Charge => player.bs21_charge(resume),
+        op::Bs21Grab => player.bs21_grab(resume),
+        op::Bs21Capture => player.bs21_capture(resume),
         op::Bs22GuardCombo..=op::Bs22Attack59 => player.bs22_attack(service, resume),
         op::ReadBs18Guard..=op::Bs18Attack59 => player.bs18_attack(service, resume),
         op::Bs18Grab => player.bs18_grab(resume),

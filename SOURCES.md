@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS21 charge, capture and BS21/22 combo decisions (2026-12-19)
+
+Port stage/bs21_actions.cpp, bs21_decisions.cpp and bs21_grab.cpp
+from tenchu-3-decomp f01592ee. Use config/symbols.txt for the extra
+BS21 counter track. Keep the latched contact across the input
+window, two independent draws for the alternate queue, BS22
+routes 60 and 70 falling through route 80, and both blade trails.
+The capture shares the BS05 callback and selects a separate exit
+when the paired animation is interrupted.
+
 ## Return from Darkness BS22 chain selection and wind-up attacks (2026-12-19)
 
 Port stage/bs22_chains.cpp, bs22_chains.inl and bs22_actions.cpp

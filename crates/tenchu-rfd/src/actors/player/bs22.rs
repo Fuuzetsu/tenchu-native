@@ -134,7 +134,7 @@ impl Player<'_, '_> {
         )
     }
 
-    fn bs22_slide(&mut self, resume: u32) -> Result<u32> {
+    pub(super) fn boss_slide(&mut self, resume: u32, bs21: bool) -> Result<u32> {
         if resume == 0 {
             match self.read::<i16>(PHASE)? {
                 0 => {
@@ -148,8 +148,15 @@ impl Player<'_, '_> {
                     self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 28)?)?;
                     self.write(LANDING, 53u8)?;
                 }
-                1 if (24..=35).contains(&self.read::<i32>(FRAME)?) && self.combo(58)? => {
-                    return Ok(0);
+                1 => {
+                    let frame = self.read::<i32>(FRAME)?;
+                    if bs21 && (0..=36).contains(&frame) {
+                        self.scaled_slide(self.read(892)?, 0.2)?;
+                    }
+                    let window = if bs21 { 35..=60 } else { 24..=35 };
+                    if window.contains(&frame) && self.combo(58)? {
+                        return Ok(0);
+                    }
                 }
                 _ => {}
             }
@@ -162,10 +169,17 @@ impl Player<'_, '_> {
         Ok(next)
     }
 
-    fn capture_trail(&mut self, enabled: bool) -> Result<()> {
+    pub(super) fn capture_trail(&mut self, enabled: bool, both: bool) -> Result<()> {
         let attachment = self.read::<u32>(876)?;
-        self.ram
-            .write(attachment + 588, bytes_of(&u32::from(enabled)))
+        let value = u32::from(enabled);
+        self.ram.write(attachment + 588, bytes_of(&value))?;
+        if both {
+            let secondary = self.ram.read::<u32>(attachment + 592)?;
+            if secondary != 0 {
+                self.ram.write(secondary + 588, bytes_of(&value))?;
+            }
+        }
+        Ok(())
     }
 
     fn bs22_windup(&mut self, resume: u32) -> Result<u32> {
@@ -179,7 +193,7 @@ impl Player<'_, '_> {
             self.write(FRAMES, 0i16)?;
             actions::anchor(self.ram, self.actor, self.scene.projection)?;
             self.play(114, 8)?;
-            self.capture_trail(true)?;
+            self.capture_trail(true, false)?;
             self.phase(1)?;
         }
         match phase {
@@ -211,7 +225,7 @@ impl Player<'_, '_> {
                         actions::release(self.ram, self.actor, false)?;
                     }
                     self.finish(52)?;
-                    self.capture_trail(false)?;
+                    self.capture_trail(false, false)?;
                 }
             }
             _ => {}
@@ -222,7 +236,7 @@ impl Player<'_, '_> {
     pub(super) fn bs22_attack(&mut self, service: u32, resume: u32) -> Result<u32> {
         match service {
             op::Bs22Attack58 => self.bs22_windup(resume),
-            op::Bs22Attack59 => self.bs22_slide(resume),
+            op::Bs22Attack59 => self.boss_slide(resume, false),
             op::Bs22GuardInput | op::Bs22Input => {
                 self.bs22_input(
                     &self.ram.read(self.scene.args[1])?,

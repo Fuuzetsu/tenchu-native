@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects → Falling petals / leaves** adds
+  windblown petals at Echigoya and autumn leaves at Buddha Temple.
+  Adjust **Falling foliage amount** to change how many fall. Footstep
+  scatter lets players and enemies disturb the fallen leaves.
+
 - **RFD → F1 → Contact effects → Footstep / landing scatter** lets
   players and enemies kick up snow in the Bamboo Forest and disturb
   fresh snow and rain puddles. Works in split screen.

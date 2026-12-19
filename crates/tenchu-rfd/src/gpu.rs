@@ -14,6 +14,7 @@ mod pipeline;
 mod resources;
 mod sky;
 mod surfaces;
+pub use crate::model::stage::foliage::Branches;
 pub use sky::{Panorama, Sky};
 pub use surfaces::Particle;
 pub mod water;

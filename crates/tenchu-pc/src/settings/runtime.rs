@@ -71,8 +71,14 @@ impl Runtime {
                 Item::ContactSplashes => {
                     "Replace water sprites with droplets and expanding rings when someone wades or lands in water. Splashes leave fading marks on nearby ground."
                 }
+                Item::FallingLeaves => {
+                    "Let petals drift off the blossoms at Echigoya and autumn leaves fall at Buddha Temple. They follow the wind and settle on surfaces."
+                }
+                Item::LeafDensity => {
+                    "Adjust the amount of falling petals and leaves. Zero stops new ones from falling."
+                }
                 Item::ContactScatter => {
-                    "Kick up snow on the Bamboo Forest floor and where snow has accumulated. Walking, running and landing also disturb rain puddles."
+                    "Kick up snow on the Bamboo Forest floor and where snow has accumulated. Walking, running and landing also disturb fallen leaves, petals and rain puddles."
                 }
                 Item::ContactSparks => {
                     "Add a flash and moving sparks to blocked strikes and projectile impacts. Dynamic lighting lets the sparks illuminate nearby surfaces."
@@ -390,6 +396,7 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
+                FallingLeaves | LeafDensity => None,
                 HeroModels | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => {
                     None
                 }

@@ -11,7 +11,10 @@ use crate::{
     renderer::darkness::{Scene, UNITS},
     settings::{Effects, Graphics},
     visuals::{
-        contact::{Contact, StepActor},
+        contact::{
+            Contact, StepActor,
+            foliage::{Canopy, Tint},
+        },
         weather::SurfaceWeather,
     },
 };
@@ -24,6 +27,7 @@ pub(super) struct Impacts {
     time: u32,
     ground: Contacts,
     particles: Contact,
+    foliage: u32,
     shots: gun::Shots,
 }
 
@@ -50,6 +54,31 @@ fn steps(game: &Game) -> impl Iterator<Item = StepActor> + Clone + '_ {
 }
 
 impl Impacts {
+    fn branches(&mut self, game: &Game) {
+        if self.foliage == game.foliage_revision() {
+            return;
+        }
+        self.foliage = game.foliage_revision();
+        self.particles.canopies.clear();
+        for (texture, branches) in game.foliage() {
+            let Some(pixels) = &texture.pixels else {
+                continue;
+            };
+            let mut tint = Tint::default();
+            tint.sample(pixels);
+            let blossom = branches.blossom;
+            let color = tint.color(blossom);
+            self.particles
+                .canopies
+                .extend(branches.patches().map(|([min, max], light)| Canopy {
+                    min: min * UNITS,
+                    max: max * UNITS,
+                    color: (Vec3::from_array(color) * light.map(f32::sqrt)).to_array(),
+                    blossom,
+                }));
+        }
+    }
+
     pub fn clear_weather(&mut self) {
         self.particles.clear_weather();
     }
@@ -65,10 +94,16 @@ impl Impacts {
         if !active || self.stage.is_some() && self.time == state.unpaused {
             return;
         }
-        let scatter =
-            settings.scatter && (state.stage == 1 || weather.snow > 0. || weather.puddles > 0.);
+        if settings.scatter || settings.leaves {
+            self.branches(game);
+        }
+        let trees = !self.particles.canopies.is_empty();
+        let falling = settings.leaves && trees;
+        let scatter = settings.scatter
+            && (trees || state.stage == 1 || weather.snow > 0. || weather.puddles > 0.);
         if self.stage.is_none()
             && !scatter
+            && !falling
             && (!sparks_enabled(settings) || game.impact_points().is_empty())
             && (!settings.splashes || game.water_contacts().is_empty())
             && game.gunfire().is_empty()
@@ -78,8 +113,8 @@ impl Impacts {
         self.stage = Some(state.stage);
         self.time = state.unpaused;
         self.shots.advance(self.time, game.gunfire());
-        if !sparks_enabled(settings) && !settings.splashes && !scatter {
-            self.particles = Contact::default();
+        if !sparks_enabled(settings) && !settings.splashes && !scatter && !falling {
+            self.particles.clear();
             return;
         }
         let tick = u64::from(self.time) / 2;
@@ -166,7 +201,8 @@ impl Impacts {
         if settings.gunfire {
             self.shots.append(self.time, camera, out);
         }
-        if !sparks_enabled(settings) && !settings.splashes && !settings.scatter {
+        if !sparks_enabled(settings) && !settings.splashes && !settings.scatter && !settings.leaves
+        {
             return;
         }
         let settings = &Effects {

@@ -21,8 +21,7 @@ impl Canopy {
             .filter_map(|kind| {
                 let mut min = Vec3::splat(f32::INFINITY);
                 let mut max = Vec3::splat(f32::NEG_INFINITY);
-                let mut color = Vec3::ZERO;
-                let mut count: f32 = 0.0;
+                let mut tint = Tint::default();
                 for (i, m) in materials
                     .iter()
                     .enumerate()
@@ -35,30 +34,17 @@ impl Canopy {
                         used = true;
                     }
                     if used {
-                        for p in m
-                            .image
-                            .rgba
-                            .chunks_exact(4)
-                            .filter(|p| p[3] > 200 && p[0] > p[1] && p[0] > 30)
-                        {
-                            color += Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
-                            count += 1.0;
-                        }
+                        tint.sample(&m.image.rgba);
                     }
                 }
                 if !min.is_finite() {
                     return None;
                 }
-                color /= count.max(1.0);
-                color /= color.max_element().max(1.0);
                 let blossom = kind == Kind::Blossoms;
-                if blossom {
-                    color = color.lerp(Vec3::ONE, 0.4);
-                }
                 Some(Self {
                     min,
                     max,
-                    color: (color * 0.85).to_array(),
+                    color: tint.color(blossom),
                     blossom,
                 })
             })
@@ -77,5 +63,31 @@ impl Canopy {
             }
         }
         Self { min, max, ..self }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Tint {
+    sum: Vec3,
+    count: f32,
+}
+
+impl Tint {
+    pub fn sample(&mut self, pixels: &[u8]) {
+        for p in pixels
+            .chunks_exact(4)
+            .filter(|p| p[3] > 200 && p[0] > p[1] && p[0] > 30)
+        {
+            self.sum += Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+            self.count += 1.;
+        }
+    }
+    pub fn color(self, blossom: bool) -> [f32; 3] {
+        let mut color = self.sum / self.count.max(1.);
+        color /= color.max_element().max(1.);
+        if blossom {
+            color = color.lerp(Vec3::ONE, 0.4);
+        }
+        (color * 0.85).to_array()
     }
 }

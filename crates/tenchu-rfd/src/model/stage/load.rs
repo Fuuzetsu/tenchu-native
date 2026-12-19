@@ -28,6 +28,8 @@ pub(crate) struct Loader {
     data: u32,
     remaining: u32,
     uploaded: u32,
+    #[cfg(feature = "gpu")]
+    pub(super) foliage: foliage::Foliage,
 }
 
 impl Loader {
@@ -182,6 +184,14 @@ impl Loader {
                     }
                     ram.write(mesh + TEXTURES + i * 4, bytes_of(&texture))?;
                     if texture != 0 {
+                        #[cfg(feature = "gpu")]
+                        self.foliage.collect(
+                            ram,
+                            mesh,
+                            offset,
+                            &part,
+                            Device::texture(ram, texture)?,
+                        )?;
                         let format = ram.read::<u32>(texture + 16)?;
                         ram.write(mesh + TEXTURES + CAPACITY * 4 + i, &[format as u8])?;
                     }
@@ -225,6 +235,8 @@ pub(crate) fn close<S: ReadAt>(host: &mut Host<S>, ram: &mut Memory<'_>, mesh: u
     if ram.read::<u32>(mesh + 4)? == 0 {
         return Ok(1);
     }
+    #[cfg(feature = "gpu")]
+    host.scenery.foliage.release(mesh);
     host.release_group(ram, &ram.string(mesh + 0x8c)?)?;
     let last = ram.read::<u32>(mesh + 0x2520)?;
     if last >= 6 {

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness seasonal foliage (2026-12-19)
+
+Use the stage geometry format in tenchu-3-decomp f01592ee
+and the user disc's BGM strips and T.CON textures. Group the indexed
+branches spatially during loading. The file bounds for a whole strip
+can include the origin or several distant trees. At Echigoya use
+`zmoon13` on the trees, excluding the loose and grounded petals.
+Use the first three `kareha` textures for each Buddha Temple area.
+Reuse the shared canopy color calculation, wind, settling and contact
+effects. Account for the baked light on each patch. The optional
+effects use presentation time and their own random sequence.
+
 ## Return from Darkness footstep and landing scatter (2026-12-19)
 
 Reuse the shared Gaisen and Tenchu 2 step tracker and contact

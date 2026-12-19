@@ -1110,6 +1110,105 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn petals_and_leaves_follow_stage_branches() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        for item in [Item::FallingLeaves, Item::LeafDensity] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+        }
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+
+        let mut leaves = original.clone();
+        leaves.graphics.effects.leaves = true;
+        leaves.graphics.effects.leaf_density = 100;
+        let mut retro = leaves.clone();
+        retro.retro = true;
+        let mut zero = leaves.clone();
+        zero.graphics.effects.leaf_density = 0;
+        for stage in [3, 6] {
+            gpu.reset();
+            let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero: Hero::Rikimaru,
+                    stage,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+
+            let mut env = weather::Environment::default();
+            let mut still = weather::Environment::default();
+            for tick in 0..=360 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+                env.impacts
+                    .advance(&game, &leaves.graphics, Default::default());
+                still
+                    .impacts
+                    .advance(&game, &zero.graphics, Default::default());
+                if tick != 360 {
+                    continue;
+                }
+                let before = *game.state();
+                let camera = inspection::projection(
+                    &game,
+                    crate::debug::camera::Camera {
+                        position: if stage == 3 {
+                            Vec3::new(1230., -675., -9610.)
+                        } else {
+                            Vec3::new(7800., -2650., -9200.)
+                        },
+                        yaw: if stage == 3 { -0.24 } else { 2.97 },
+                        pitch: if stage == 3 { 0.12 } else { 0.2 },
+                        fov: 57.,
+                    },
+                );
+                let mut none = Vec::new();
+                still
+                    .impacts
+                    .append(&zero.graphics.effects, camera.unwrap(), &mut none);
+                assert!(none.is_empty());
+                let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                    gpu.draw(&game, &image, &env, settings, &Debug::default(), camera)?;
+                    if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                        crate::capture::read_image(
+                            &gpu.device,
+                            &gpu.queue,
+                            &image,
+                            &PathBuf::from(dir)
+                                .join(format!("rfd-grove-{stage}-{tick}-{name}.png")),
+                        )?;
+                    }
+                    crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                };
+                let baseline = draw("original", &original)?;
+
+                let enhanced = draw("leaves", &leaves)?;
+                assert!(enhanced != baseline);
+                assert!(draw("paused", &leaves)? == enhanced);
+                assert!(draw("retro", &retro)? == baseline);
+                assert!(draw("restored", &original)? == baseline);
+                assert_eq!(*game.state(), before);
+            }
+        }
+        Ok(())
+    }
+
     fn guard_scene(distance: f32) -> Result<Game> {
         use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());

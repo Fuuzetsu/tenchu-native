@@ -1,5 +1,6 @@
 pub(crate) mod ambient;
 mod banks;
+pub(crate) use banks::BankData;
 mod custom;
 mod effect;
 mod effects;

@@ -36,6 +36,7 @@ mod menu;
 mod motion;
 mod practice;
 mod randomizer;
+mod rewind;
 mod state;
 mod view;
 mod weather;
@@ -81,6 +82,8 @@ struct Session {
     game: Game,
     path: PathBuf,
     save_path: PathBuf,
+    rewind: rewind::Rewind,
+    control: bool,
     clock: GameClock,
     music_clock: GameClock,
     environment: weather::Environment,
@@ -140,6 +143,8 @@ impl Session {
             path,
             game,
             save_path,
+            rewind: Default::default(),
+            control: false,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
             environment: Default::default(),
@@ -225,6 +230,7 @@ impl Session {
     }
 
     fn reset_game(&mut self, practice: bool) {
+        self.clear_history();
         self.apply_players();
         self.quick.practicing = practice;
         self.practice
@@ -410,11 +416,21 @@ impl Session {
                 }
                 self.reset_input();
             }
+            KeyCode::F12 if self.control => self.rewind_action(settings::overlay::Edit::Change(
+                settings::menu::Item::Rewind,
+                1,
+            )),
             KeyCode::F3 => {
+                if !self.resume_preview() {
+                    return;
+                }
                 self.paused = !self.paused;
                 self.reset_input();
             }
             KeyCode::F4 => {
+                if !self.resume_preview() {
+                    return;
+                }
                 self.step = true;
                 self.paused = true;
             }
@@ -492,6 +508,11 @@ impl Session {
             } else if buttons.menu_pressed & RIGHT != 0 {
                 self.destination = Some(Destination::Gaisen);
             }
+        }
+        #[cfg(target_os = "android")]
+        self.poll_recording();
+        if self.update_preview(elapsed) {
+            return Ok(());
         }
         let blocked = self.randomizer.open() || self.launcher || self.panel.open || !self.focused;
         let waiting = self.holding_death();
@@ -610,6 +631,7 @@ impl Session {
             if self.game.take_save_change() && !self.quick.practicing {
                 store(&self.save_path, self.game.save())?;
             }
+            self.record_state();
             if self.offer_next_roll() {
                 break;
             }
@@ -702,7 +724,13 @@ impl ApplicationHandler for Application {
         }
         match event {
             WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::ModifiersChanged(modifiers) => {
+                session.control = modifiers.state().control_key()
+            }
             WindowEvent::Focused(focused) => {
+                if !focused {
+                    session.control = false;
+                }
                 session.focused = focused;
                 session.reset_input();
             }

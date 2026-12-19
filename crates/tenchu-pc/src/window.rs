@@ -168,6 +168,7 @@ impl Application {
             .front()
             .zip(self.rewind.entries.back())
             .map(|(first, last)| crate::rewind::Timeline {
+                rate: tenchu_core::TICKS_PER_SECOND,
                 start: first.tick,
                 end: last.tick,
                 tick: self.campaign.game.tick,

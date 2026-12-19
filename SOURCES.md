@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness mission rewind and recording (2026-12-20)
+
+Reuse the Gaisen and Tenchu 2 recorder, reversible deltas, .treplay container and F1 timeline. Use the checked Xbox executable identity, RFD tick rate, shared texture and sample banks, stage grids and page comparisons to bound storage. Record the current local camera and light as metadata. Imported recordings enter practice so they cannot overwrite the player's campaign.
+
 ## Return from Darkness mission checkpoints and save slots (2026-12-20)
 
 Adapt the existing Gaisen and Tenchu 2 checkpoint recorder, savestate container, campaign state directory and F1 controls to the live Rust RFD simulation. Keep a disc open and retain the selected mission, camera, pending IO, mapped skeleton, animation base, renderer state, player ports and sound position. Reopen the WMA decoder from the same cached track on demand. Include the live resource and task memory while the temporary ABI is present, keyed to its exact build. Game data in local state files belongs to the user. No disc files or states shipped.

@@ -12,10 +12,36 @@ pub mod recording;
 pub use capture::Recorder;
 
 const MEMORY_LIMIT: usize = 96 * 1024 * 1024;
-const INTERVAL: u64 = tenchu_core::TICKS_PER_SECOND as u64;
+// The Xbox campaigns retain two views, decoded textures and audio banks.
+#[derive(Clone, Copy)]
+struct Limits {
+    rate: u32,
+    bytes: usize,
+}
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            rate: tenchu_core::TICKS_PER_SECOND,
+            bytes: MEMORY_LIMIT,
+        }
+    }
+}
+impl Limits {
+    fn for_disc(executable: &str) -> Self {
+        if executable == tenchu_assets::darkness::EXECUTABLE {
+            Self {
+                rate: 60,
+                bytes: 512 * 1024 * 1024,
+            }
+        } else {
+            Self::default()
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct Timeline {
+    pub rate: u32,
     pub start: u64,
     pub end: u64,
     pub tick: u64,
@@ -218,6 +244,7 @@ impl Entry {
 
 #[derive(Default)]
 pub struct History {
+    limits: Limits,
     pub entries: VecDeque<Entry>,
     pub bytes: usize,
     shared: HashMap<usize, (usize, usize)>,
@@ -229,8 +256,17 @@ pub struct History {
 }
 
 impl History {
+    pub fn for_disc(executable: &str) -> Self {
+        Self {
+            limits: Limits::for_disc(executable),
+            ..Self::default()
+        }
+    }
     pub fn clear(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            limits: self.limits,
+            ..Self::default()
+        };
     }
 
     pub fn due(&self, tick: u64) -> bool {
@@ -276,13 +312,18 @@ impl History {
         self.entries.push_back(entry);
         // The recorder and history reference the same immutable resources.
         let buffers = self.tail.data.capacity() + self.scratch.capacity() + largest * 2;
-        let budget = MEMORY_LIMIT
+        let budget = self
+            .limits
+            .bytes
             .saturating_sub(buffers + self.recorder.bytes(|id| self.shared.contains_key(&id)));
-        let oldest = tick.saturating_sub(u64::from(seconds.min(30)) * INTERVAL);
+        let oldest = tick.saturating_sub(u64::from(seconds.min(30)) * u64::from(self.limits.rate));
         self.trim(oldest, budget);
         if self.bytes > budget {
             self.clear();
-            return Err("State exceeds the 96 MiB rewind memory limit".into());
+            return Err(format!(
+                "State exceeds the {} MiB rewind memory limit",
+                self.limits.bytes >> 20
+            ));
         }
         Ok(())
     }

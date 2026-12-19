@@ -10,6 +10,7 @@ use crate::{
 };
 
 struct Suspended {
+    rewind: super::rewind::Rewind,
     game: Game,
     practice: Practice,
     inspection: Inspection,
@@ -99,6 +100,7 @@ impl Session {
             self.inspection = previous.inspection;
             self.environment = previous.environment;
             self.debug = previous.debug;
+            self.rewind = previous.rewind;
             self.practice = previous.practice;
             self.paused = previous.paused;
             self.quick.practicing = previous.practicing;
@@ -117,6 +119,7 @@ impl Session {
         if self.randomizer.previous.is_none() {
             self.randomizer.previous = Some(Box::new(Suspended {
                 game: old,
+                rewind: std::mem::take(&mut self.rewind),
                 debug: std::mem::take(&mut self.debug),
                 practice: std::mem::take(&mut self.practice),
                 inspection: std::mem::take(&mut self.inspection),

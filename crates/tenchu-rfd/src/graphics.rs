@@ -22,6 +22,7 @@ pub struct Texture {
     pub width: u32,
     pub height: u32,
     pub format: u32,
+    #[serde(deserialize_with = "crate::checkpoint::pixels")]
     pub pixels: Option<Arc<[u8]>>,
     pub revision: u32,
 }
@@ -94,9 +95,11 @@ pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Draw {
+    #[serde(with = "crate::checkpoint::device")]
     pub device: Device,
     pub primitive: u32,
     pub indices: Vec<u16>,
+    #[serde(with = "crate::checkpoint::streams")]
     pub streams: [Vec<u8>; 3],
     pub strides: [u32; 3],
     pub queue_slot: Option<i32>,
@@ -231,6 +234,7 @@ pub struct Graphics {
     serial: u32,
     #[serde(skip)]
     pub textures: BTreeMap<u32, Texture>,
+    #[serde(skip)]
     pub frame: Frame,
     pub(crate) overlay: overlay::Overlay,
     pub(crate) queue: queue::Queue,

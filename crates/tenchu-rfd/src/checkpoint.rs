@@ -11,11 +11,14 @@ const PAGE: usize = 16384;
 #[derive(Deserialize)]
 pub struct Snapshot {
     layout: [u8; 32],
+    frame: crate::graphics::Frame,
     state: Vec<u8>,
     files: Resources,
     textures: BTreeMap<u32, Texture>,
     simulation: Box<Simulation>,
-    memory: Vec<Vec<u8>>,
+    banks: crate::audio::BankData,
+    terrain: crate::terrain::Grids,
+    memory: Vec<Bytes>,
 }
 
 impl Snapshot {
@@ -34,7 +37,7 @@ impl Snapshot {
                 .memory
                 .iter()
                 .enumerate()
-                .any(|(i, b)| b.len() != (length - i * PAGE).min(PAGE))
+                .any(|(i, b)| b.0.len() != (length - i * PAGE).min(PAGE))
         {
             return Err("Invalid RFD mission state".into());
         }
@@ -65,7 +68,10 @@ impl<S: ReadAt> Game<S> {
         if !self.can_capture() {
             return Err("Start an RFD mission or in-engine scene before saving a state".into());
         }
+        // Keep draw data at a fixed offset for the rewind delta even as the
+        // number of active sounds and effects changes.
         out.value(LAYOUT)?;
+        out.value(&self.host.graphics.frame)?;
         out.value(bytemuck::bytes_of(&self.state))?;
         self.host.files.capture(out)?;
         let textures = &self.host.graphics.textures;
@@ -85,11 +91,13 @@ impl<S: ReadAt> Game<S> {
             out.value(&tex.revision)?;
         }
         self.host.capture(out)?;
+        self.host.audio.capture_banks(out)?;
+        self.host.terrain.capture_grids(out)?;
         let length = self.host.graphics.used_memory() as usize;
         let memory = self.runtime.memory();
         out.value(&length.div_ceil(PAGE))?;
         for i in (0..length).step_by(PAGE) {
-            out.shared(&memory.bytes(i as u32, (length - i).min(PAGE))?.into_owned())?;
+            out.page(&memory.bytes(i as u32, (length - i).min(PAGE))?)?;
         }
         Ok(())
     }
@@ -107,7 +115,7 @@ impl<S: ReadAt> Game<S> {
         }
         memory.fill(0, length, |dst| {
             for (chunk, page) in dst.chunks_mut(PAGE).zip(&snapshot.memory) {
-                chunk.copy_from_slice(page);
+                chunk.copy_from_slice(&page.0);
             }
             Ok(())
         })?;
@@ -125,7 +133,10 @@ impl<S: ReadAt> Game<S> {
         host.loading_screen = None;
         host.exit = false;
         host.files.resume(snapshot.files);
+        snapshot.simulation.graphics.frame = snapshot.frame;
         snapshot.simulation.graphics.textures = snapshot.textures;
+        snapshot.simulation.audio.restore_banks(snapshot.banks);
+        snapshot.simulation.terrain.restore_grids(snapshot.terrain);
         snapshot.simulation.audio.carry_library(&mut host.audio);
         snapshot.simulation.save.changed = false;
         host.resume(*snapshot.simulation);
@@ -167,5 +178,55 @@ pub(crate) mod gamma {
                     .map_err(|_| D::Error::custom("Invalid RFD gamma ramp"))
             })
             .transpose()
+    }
+}
+
+// Postcard encodes byte vectors as a length followed by the raw bytes.
+// Read large blocks at once instead of visiting every byte separately.
+pub(crate) struct Bytes(pub Vec<u8>);
+impl<'de> Deserialize<'de> for Bytes {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        <&[u8]>::deserialize(d).map(|data| Self(data.to_vec()))
+    }
+}
+
+pub(crate) fn pixels<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<std::sync::Arc<[u8]>>, D::Error> {
+    Option::<&[u8]>::deserialize(d).map(|data| data.map(Into::into))
+}
+
+pub(crate) mod device {
+    use super::*;
+    use crate::graphics::Device;
+    pub fn serialize<S: serde::Serializer>(
+        v: &Device,
+        s: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_bytes(bytemuck::bytes_of(v))
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        d: D,
+    ) -> std::result::Result<Device, D::Error> {
+        bytemuck::try_pod_read_unaligned(<&[u8]>::deserialize(d)?)
+            .map_err(|_| serde::de::Error::custom("Invalid RFD draw state"))
+    }
+}
+
+pub(crate) mod streams {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    struct Raw<'a>(&'a [u8]);
+
+    impl Serialize for Raw<'_> {
+        fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            s.serialize_bytes(self.0)
+        }
+    }
+    pub fn serialize<S: Serializer>(v: &[Vec<u8>; 3], s: S) -> Result<S::Ok, S::Error> {
+        v.each_ref().map(|b| Raw(b)).serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Vec<u8>; 3], D::Error> {
+        <[super::Bytes; 3]>::deserialize(d).map(|v| v.map(|b| b.0))
     }
 }

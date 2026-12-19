@@ -38,11 +38,11 @@ fn tenchu2_saves_require_the_matching_sandbox_and_preserve_retry() {
     assert!(app.campaign.game.mission.world_vram.is_some());
     app.restore_state(&normal).unwrap();
     assert!(app.campaign.sandbox.is_none());
-    assert!(
-        app.restore_state(&imported)
-            .unwrap_err()
-            .contains("same Tenchu 2")
-    );
+    let before = exact(&app.campaign.game);
+    let error = app.restore_state(&imported).unwrap_err();
+    assert!(error.contains("sandbox"), "{error}");
+    assert_eq!(exact(&app.campaign.game), before);
+    assert!(app.campaign.sandbox.is_none());
 }
 
 fn continue_identically(original: &mut Application, restored: &mut Application, ticks: usize) {

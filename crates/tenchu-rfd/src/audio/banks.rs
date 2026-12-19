@@ -21,7 +21,8 @@ const PLAYER: usize = 5;
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Banks {
     slots: [Option<Bank>; 5],
-    voices: [Option<VoiceBank>; 2],
+    #[serde(skip)]
+    voices: [Option<Arc<VoiceBank>>; 2],
     player: usize,
 }
 
@@ -47,7 +48,8 @@ struct Bank {
     cache: String,
     japanese: bool,
     step: Step,
-    data: Samples,
+    #[serde(skip)]
+    data: Arc<Samples>,
     resident: u32,
     map: u32,
     mapping: Vec<u16>,
@@ -55,13 +57,46 @@ struct Bank {
     recordings: RefCell<HashMap<usize, (Weak<Clip>, String)>>,
 }
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Samples {
     pub rows: Vec<Sample>,
     pub resident: Vec<u8>,
     pub stream: Arc<Vec<u8>>,
 }
 
+#[derive(serde::Deserialize)]
+pub(crate) struct BankData {
+    voices: [Option<Arc<VoiceBank>>; 2],
+    samples: [Option<Arc<Samples>>; 5],
+}
+impl Audio {
+    pub(crate) fn capture_banks<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> std::result::Result<(), C::Error> {
+        for voice in &self.banks.voices {
+            out.value(&voice.is_some())?;
+            if let Some(data) = voice {
+                out.shared_arc(data, true)?;
+            }
+        }
+        for slot in &self.banks.slots {
+            out.value(&slot.is_some())?;
+            if let Some(bank) = slot {
+                out.shared_arc(&bank.data, true)?;
+            }
+        }
+        Ok(())
+    }
+    pub(crate) fn restore_banks(&mut self, data: BankData) {
+        self.banks.voices = data.voices;
+        for (slot, samples) in self.banks.slots.iter_mut().zip(data.samples) {
+            if let (Some(bank), Some(samples)) = (slot, samples) {
+                bank.data = samples;
+            }
+        }
+    }
+}
 fn player_index(character: u32) -> usize {
     match character {
         0..=2 => character as usize,
@@ -154,12 +189,14 @@ impl Bank {
                 Ok(0)
             }
             Step::Open => {
-                self.data.stream = files.shared(&files::path(&self.cache)?)?.clone();
+                Arc::make_mut(&mut self.data).stream =
+                    files.shared(&files::path(&self.cache)?)?.clone();
                 self.step = Step::Samples;
                 Ok(0)
             }
             Step::Samples => {
-                self.data.rows = Sample::bank(&self.data.resident, self.data.stream.len())?;
+                Arc::make_mut(&mut self.data).rows =
+                    Sample::bank(&self.data.resident, self.data.stream.len())?;
                 self.step = if group == STAGE {
                     Step::Map
                 } else {
@@ -175,7 +212,8 @@ impl Bank {
         match self.step {
             Step::Preload => {
                 self.resident = address;
-                self.data.resident = ram.bytes(address, len as usize)?.into_owned();
+                Arc::make_mut(&mut self.data).resident =
+                    ram.bytes(address, len as usize)?.into_owned();
                 self.step = Step::Open;
             }
             Step::Map => {
@@ -349,10 +387,10 @@ impl<S: ReadAt> crate::Game<S> {
                     tenchu_assets::darkness::sounds::load(self.host.files.disc(), id, japanese)?;
                 Ok(clips.into_iter().map(Arc::new).collect())
             };
-            *dest = Some(VoiceBank {
+            *dest = Some(Arc::new(VoiceBank {
                 id,
                 clips: [load(false)?, load(true)?],
-            });
+            }));
         }
         Ok(())
     }

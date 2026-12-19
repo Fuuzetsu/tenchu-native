@@ -103,6 +103,19 @@ impl Session {
             return;
         }
         self.panel.notice.clear();
+        if matches!(
+            edit,
+            Edit::Change(Item::Rewind, _)
+                | Edit::PlayRewindForward
+                | Edit::ResumeRewind
+                | Edit::SeekRewind(_)
+                | Edit::SelectRewind(_)
+                | Edit::RecordedVisuals(_)
+                | Edit::ExportRewind
+                | Edit::ImportRewind
+        ) {
+            return self.rewind_action(edit);
+        }
         match edit {
             Edit::Change(Item::StateSlot, step) => {
                 self.debug.state_slot =
@@ -291,11 +304,17 @@ impl Session {
             }
             Edit::Reset(Item::Antialiasing) => self.settings.graphics.samples = 1,
             Edit::Change(Item::Pause, _) => {
+                if !self.resume_preview() {
+                    return;
+                }
                 self.paused = !self.paused;
                 self.toggle();
                 return;
             }
             Edit::Change(Item::Step, _) => {
+                if !self.resume_preview() {
+                    return;
+                }
                 self.paused = true;
                 self.step = true;
                 self.toggle();
@@ -446,9 +465,14 @@ impl Session {
         if self.launcher {
             self.launcher(ctx);
         }
-        if self.panel.open {
+        if self.panel.open
+            || self.debug.rewind.is_some_and(|r| r.preview || r.playing)
+                && !self.launcher
+                && !self.randomizer.open()
+        {
+            let was_open = self.panel.open;
             let audio_open = self.panel.combat_sounds.open;
-            if !audio_open {
+            if was_open && !audio_open {
                 self.navigation(ctx);
             }
             let edits = overlay::show(
@@ -477,16 +501,18 @@ impl Session {
             for edit in edits {
                 self.edit(edit);
             }
-            if let Some(choice) = self.presets.show(ctx, &self.settings) {
-                self.edit(Edit::Preset(choice));
-            }
-            self.controls.show_bindings(ctx);
-            if self.settings.rfd_keyboard_first != self.controls.keyboard_first() {
-                self.settings.rfd_keyboard_first = self.controls.keyboard_first();
-                self.save_settings();
-            }
-            if !self.panel.open {
-                self.reset_input();
+            if was_open {
+                if let Some(choice) = self.presets.show(ctx, &self.settings) {
+                    self.edit(Edit::Preset(choice));
+                }
+                self.controls.show_bindings(ctx);
+                if self.settings.rfd_keyboard_first != self.controls.keyboard_first() {
+                    self.settings.rfd_keyboard_first = self.controls.keyboard_first();
+                    self.save_settings();
+                }
+                if !self.panel.open {
+                    self.reset_input();
+                }
             }
         }
         if self.randomizer.open() {

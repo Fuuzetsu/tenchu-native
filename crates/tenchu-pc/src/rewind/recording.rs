@@ -112,6 +112,8 @@ impl History {
                     .collect(),
             })
             .collect();
+        check_resources(&resources)
+            .map_err(|_| "Recording contains too much game data. Select a shorter interval.")?;
         let recording = Recording {
             format: 2,
             executable: executable.into(),
@@ -146,12 +148,25 @@ impl History {
     }
 }
 
+fn check_resources(resources: &[Arc<Resource>]) -> Result<()> {
+    let expanded = resources
+        .iter()
+        .fold(0usize, |total, r| total.saturating_add(r.decoded_length));
+    if resources.len() > 100_000 || expanded > EXPANDED_LIMIT {
+        Err("Recording resources exceed the memory limit".into())
+    } else {
+        Ok(())
+    }
+}
+
 impl Recording {
     fn restore(self, executable: &str) -> Result<(History, String)> {
         if self.format != 2 || self.executable != executable {
             return Err("Recording requires a different format or game disc".into());
         }
-        if !(2..=901).contains(&self.frames.len())
+        let limits = Limits::for_disc(executable);
+        let duration = 30 * u64::from(limits.rate);
+        if !(2..=duration as usize + 1).contains(&self.frames.len())
             || self.frames[0].before.is_some()
             || self
                 .frames
@@ -159,26 +174,24 @@ impl Recording {
                 .unwrap()
                 .tick
                 .saturating_sub(self.frames[0].tick)
-                > 900
+                > duration
             || self.tail.len() != self.frames.last().unwrap().length
             || self.report.len() > 4 * 1024 * 1024
-            || self.resources.len() > 100_000
         {
             return Err("Invalid recording interval or metadata".into());
         }
-        let mut expanded = 0usize;
+        check_resources(&self.resources)?;
         let mut stored = self.tail.len();
         let mut scratch = Vec::new();
         for resource in &self.resources {
-            expanded = expanded.saturating_add(resource.decoded_length);
             stored = stored.saturating_add(resource.size());
-            if expanded > EXPANDED_LIMIT || stored > MEMORY_LIMIT {
+            if stored > limits.bytes {
                 return Err("Recording resources exceed the memory limit".into());
             }
             scratch.clear();
             resource.append(&mut scratch)?;
         }
-        let mut history = History::default();
+        let mut history = History::for_disc(executable);
         for frame in self.frames {
             if frame
                 .input
@@ -234,7 +247,7 @@ impl Recording {
                 {
                     return Err("Invalid recording frame order or delta length".into());
                 }
-                if stored > MEMORY_LIMIT {
+                if stored > limits.bytes {
                     return Err("Recording exceeds the memory limit".into());
                 }
                 scratch.resize(block.encoded_length, 0);
@@ -294,7 +307,7 @@ impl Recording {
                     }
                 }
             }
-            if expanded > EXPANDED_LIMIT || stored > MEMORY_LIMIT {
+            if expanded > EXPANDED_LIMIT || stored > limits.bytes {
                 return Err("Recording frame exceeds the memory limit".into());
             }
             let entry = Entry {

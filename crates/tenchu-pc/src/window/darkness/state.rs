@@ -11,11 +11,11 @@ use tenchu_assets::checkpoint::Capture;
 
 #[derive(serde::Deserialize)]
 pub(super) struct State {
+    game: tenchu_rfd::checkpoint::Snapshot,
     #[serde(with = "crate::savestate::json")]
     preferences: Settings,
     session: Playback,
     environment: weather::Environment,
-    game: tenchu_rfd::checkpoint::Snapshot,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -75,8 +75,9 @@ fn restore_settings(current: &mut Settings, saved: Settings) {
 }
 
 impl Session {
-    fn checkpoint(&mut self, out: &mut Recorder) -> Result<Snapshot> {
+    pub(super) fn checkpoint(&mut self, out: &mut Recorder) -> Result<Snapshot> {
         out.begin();
+        self.game.capture(out)?;
         out.shared(&serde_json::to_string(&self.settings).map_err(|e| e.to_string())?)?;
         out.value(&Playback {
             practice: self.practice.clone(),
@@ -90,10 +91,9 @@ impl Session {
             actors_edited: self.debug.actors_edited,
         })?;
         out.value(&self.environment)?;
-        self.game.capture(out)?;
         out.finish()
     }
-    fn restore_state(&mut self, state: State) -> Result<()> {
+    pub(super) fn restore_state(&mut self, state: State, recorded: Option<bool>) -> Result<()> {
         state.game.validate()?;
         let playback = state.session;
         if playback.run.as_ref() != self.randomizer.run() {
@@ -105,6 +105,10 @@ impl Session {
         }
         self.stop_preview();
         self.game.restore(state.game)?;
+        if recorded == Some(true) {
+            self.settings.graphics = state.preferences.graphics.clone();
+            self.settings.retro = state.preferences.retro;
+        }
         restore_settings(&mut self.settings, state.preferences);
         self.practice = playback.practice;
         self.quick.practicing = playback.practicing;
@@ -123,10 +127,13 @@ impl Session {
         self.launcher = false;
         self.paused = true;
         self.step = false;
-        if self.panel.open {
-            self.toggle();
-        } else {
-            self.reset_input();
+        if recorded.is_none() {
+            self.clear_history();
+            if self.panel.open {
+                self.toggle();
+            } else {
+                self.reset_input();
+            }
         }
         Ok(())
     }
@@ -136,7 +143,7 @@ impl Session {
     }
     fn load_state(&mut self, path: &Path) -> Result<()> {
         let state = savestate::decode(&savestate::read(path)?)?;
-        self.restore_state(state)
+        self.restore_state(state, None)
     }
     pub(super) fn state_action(&mut self, save: bool) {
         let slot = self.debug.state_slot;

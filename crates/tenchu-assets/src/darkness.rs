@@ -1,5 +1,7 @@
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
+pub const EXECUTABLE: &str = "e7a2909056a56f38f857d9abb23724a10ae377b7dc39de3522ecac9e8915faef";
+
 pub mod ambient;
 pub mod animals;
 pub mod archive;

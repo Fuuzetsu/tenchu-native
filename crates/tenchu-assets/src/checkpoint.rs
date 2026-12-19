@@ -9,6 +9,9 @@ pub trait Capture {
         &mut self,
         value: &T,
     ) -> Result<(), Self::Error>;
+    fn page(&mut self, data: &[u8]) -> Result<(), Self::Error> {
+        self.shared(&data.to_vec())
+    }
     fn words(&mut self, value: &[u16]) -> Result<(), Self::Error>;
     fn shared_arc<T: Serialize + ?Sized + 'static>(
         &mut self,

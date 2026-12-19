@@ -25,10 +25,30 @@ pub(crate) struct Terrain {
     selector: Option<u8>,
     alternate: bool,
     support_material: u8,
+    #[serde(skip)]
     areas: [Option<Area>; 16],
+    #[serde(skip)]
     maps: [Option<Ground>; 8],
 }
 
+#[derive(serde::Deserialize)]
+pub(crate) struct Grids {
+    areas: [Option<Area>; 16],
+    maps: [Option<Ground>; 8],
+}
+impl Terrain {
+    pub(crate) fn capture_grids<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> Result<(), C::Error> {
+        out.shared(&self.areas)?;
+        out.shared(&self.maps)
+    }
+    pub(crate) fn restore_grids(&mut self, data: Grids) {
+        self.areas = data.areas;
+        self.maps = data.maps;
+    }
+}
 struct Cell<'a> {
     map: &'a Ground,
     index: usize,

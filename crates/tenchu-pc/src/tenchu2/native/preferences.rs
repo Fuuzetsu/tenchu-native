@@ -1627,6 +1627,7 @@ mod tests {
             assert!(menu.panel.notice.is_empty());
         }
         menu.tools.debug.rewind = Some(crate::rewind::Timeline {
+            rate: tenchu_core::TICKS_PER_SECOND,
             start: 0,
             end: 5,
             tick: 2,

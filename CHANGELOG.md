@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation** can record missions and in-engine scenes
+  at 60 ticks per second. Ctrl+F12 rewinds or pauses. Scrub the timeline,
+  play forward or press F3 to resume from the selected frame. Export
+  selected intervals privately with their game data. Imported recordings
+  resume in practice mode to protect the current campaign.
+
 - **RFD → F1 → Simulation** has five save-state slots per campaign.
   F11 saves during a mission or in-engine cutscene, including both
   players in local games. F12 restores the selected slot and pauses.

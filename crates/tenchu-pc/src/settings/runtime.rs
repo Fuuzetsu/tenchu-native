@@ -11,6 +11,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::Rewind => {
+                    "Ctrl+F12 plays the recording backward or pauses it. Seek in either direction. F3 resumes here and discards later frames."
+                }
+                Item::RewindHistory => {
+                    "Retain up to 30 seconds of RFD missions and in-engine scenes. The oldest frames expire at the 512 MiB limit. Zero turns recording off."
+                }
                 Item::StateSlot => "Select one of five RFD state slots for this campaign.",
                 Item::SaveState => {
                     "F11 saves the current RFD mission or in-engine cutscene, including both local players. Overwrites the selected slot."
@@ -547,7 +553,7 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                StateSlot | SaveState | LoadState => None,
+                Rewind | RewindHistory | RewindSpeed | StateSlot | SaveState | LoadState => None,
                 SubtitleLanguage | HairMotion | ClothMotion | EquipmentMotion | BodyMotion
                 | MotionStrength | MotionResponse | MotionWind | FoliageDetail
                 | VegetationVariation | FallingLeaves | LeafDensity => None,

@@ -13,7 +13,7 @@ use tenchu_assets::{
     disc::{Disc, Entry},
 };
 
-const EXECUTABLE: &str = "e7a2909056a56f38f857d9abb23724a10ae377b7dc39de3522ecac9e8915faef";
+use tenchu_assets::darkness::EXECUTABLE;
 const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 
 pub struct Files<S> {
@@ -325,7 +325,7 @@ pub(crate) struct Resources {
     queue: queue::Queue,
     archives: HashMap<Container, media::Archive>,
     textures: textures::Cache,
-    cache: HashMap<String, Arc<Vec<u8>>>,
+    cache: HashMap<String, crate::checkpoint::Bytes>,
 }
 
 impl<S> Files<S> {
@@ -353,6 +353,10 @@ impl<S> Files<S> {
         self.queue = state.queue;
         self.archives = state.archives;
         self.textures = state.textures;
-        self.cache = state.cache;
+        self.cache = state
+            .cache
+            .into_iter()
+            .map(|(k, v)| (k, Arc::new(v.0)))
+            .collect();
     }
 }

@@ -78,6 +78,7 @@ impl Rewind {
         let start = self.history.entries.front()?.tick;
         let end = self.history.entries.back()?.tick;
         Some(Timeline {
+            rate: tenchu_core::TICKS_PER_SECOND,
             start,
             end,
             tick: self.tick,

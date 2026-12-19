@@ -114,6 +114,27 @@ impl Capture for Recorder {
         self.append_cached(true)
     }
 
+    fn page(&mut self, data: &[u8]) -> Result<()> {
+        if self.cache.get(self.cursor).is_none_or(|c| {
+            c.value
+                .downcast_ref::<Box<[u8]>>()
+                .is_none_or(|bytes| bytes.as_ref() != data)
+        }) {
+            let mut bytes = postcard::to_allocvec(&data.len()).map_err(|e| e.to_string())?;
+            bytes.extend_from_slice(data);
+            let entry = Cached {
+                value: Box::new(Box::<[u8]>::from(data)),
+                bytes: Arc::new(Resource::new(bytes, true)),
+                owned_bytes: data.len(),
+            };
+            if self.cursor == self.cache.len() {
+                self.cache.push(entry);
+            } else {
+                self.cache[self.cursor] = entry;
+            }
+        }
+        self.append_cached(true)
+    }
     fn words(&mut self, value: &[u16]) -> Result<()> {
         self.value(&value.len())?;
         let start = self.output.len();

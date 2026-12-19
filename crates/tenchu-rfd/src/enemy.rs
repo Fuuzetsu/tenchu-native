@@ -13,6 +13,7 @@ pub(crate) mod exit;
 mod focus;
 pub(crate) mod noise;
 pub(crate) mod notice;
+mod route;
 pub(crate) mod sight;
 mod target;
 mod threat;

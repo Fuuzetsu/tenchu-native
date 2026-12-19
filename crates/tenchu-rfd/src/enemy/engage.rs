@@ -215,15 +215,25 @@ impl<S: ReadAt> Host<S> {
             ram.write(actor + PHASE, bytes_of(&0u16))?;
             return Ok(true);
         }
+        self.patrol_notice(ram, actor, frame, trace)?;
+        Ok(false)
+    }
+
+    pub(super) fn patrol_notice(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        frame: u32,
+        trace: u32,
+    ) -> Result<()> {
         let tick = frame.wrapping_add(u32::from(ram.read::<u16>(actor + 1220)?));
         let found = match tick & 63 {
             32 if self.notice_item(ram, actor, actor + ROUTE, trace)? != 0 => 0x800000,
             0 if self.notice_fallen(ram, actor, actor + ROUTE, trace)? != 0 => 0x400000,
-            _ => return Ok(false),
+            _ => return Ok(()),
         };
         flags(ram, actor + COMBAT, 0, found)?;
-        ram.write(actor + PHASE, bytes_of(&0u16))?;
-        Ok(false)
+        ram.write(actor + PHASE, bytes_of(&0u16))
     }
 
     pub(super) fn engage_service(

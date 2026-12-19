@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness patrol commands and script playback (2026-12-19)
+
+Port stage/enemy_command.cpp and enemy_script.cpp from
+tenchu-3-decomp f01592ee. Share turn input and waypoint selection
+with guard and boss searches. Keep the roll before jump resolution,
+height and option widths, signal returns, writable repeat operands,
+blocked timers and the two contact rolls. Walk immediate jumps
+iteratively and report cycles in malformed command data.
+
 ## Return from Darkness guard searches and dialogue recovery (2026-12-19)
 
 Port stage/guard_search.cpp from tenchu-3-decomp f01592ee.

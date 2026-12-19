@@ -2,7 +2,7 @@
 //! A zero turn still selects left in the directional approach path.
 use super::*;
 use crate::actors::target;
-use std::f32::consts::{PI, TAU};
+use crate::enemy::route::turn_input;
 use tenchu_assets::ReadAt;
 
 const COUNTER: u32 = 1320;
@@ -17,21 +17,6 @@ const RIGHT: u32 = Pad::RIGHT as u32;
 const JUMP: u32 = Pad::A as u32;
 const SPRINT: u32 = 0x1000;
 const THUMB: u32 = Pad::LEFT_THUMB as u32;
-
-pub(in crate::enemy) fn turn_input(mut delta: f32) -> u32 {
-    if delta > PI {
-        delta -= TAU
-    } else if delta < -PI {
-        delta += TAU
-    }
-    if delta < 0. {
-        LEFT
-    } else if delta > 0. {
-        RIGHT
-    } else {
-        0
-    }
-}
 
 pub(super) fn approach(ram: &Memory<'_>, actor: u32, point: u32) -> Result<u32> {
     let [x, z] = target::delta(ram, point, actor + 32)?;

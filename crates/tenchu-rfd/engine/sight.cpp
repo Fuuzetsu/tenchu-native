@@ -88,8 +88,7 @@ int checkForwardPath(Actor *actor, float distance, Vec4 *hit) {
 }
 
 int nearestScriptPoint(Actor *actor) {
-    return request(HostEnemyWaypoint, (unsigned)&actor->position,
-                   (unsigned)actor->enemyScripts[actor->scriptIndex]);
+    return request(HostEnemyWaypoint, (unsigned)actor);
 }
 
 int checkEnemyTarget(Actor *a) {
@@ -178,3 +177,24 @@ static_assert(__builtin_offsetof(Actor, routeStep) == 1288);
 unsigned guardWatchTarget(Actor *a) { return threat(a, HostGuardWatchTarget); }
 unsigned bossSearchArea(Actor *a) { return threat(a, HostBossSearchArea); }
 unsigned guardSearchArea(Actor *a) { return threat(a, HostGuardSearchArea); }
+
+static_assert(__builtin_offsetof(Actor, enemyScripts) == 1236);
+static_assert(__builtin_offsetof(Actor, scriptFlags) == 1248);
+static_assert(__builtin_offsetof(Actor, routeHeading) == 1252);
+int turnInput(Actor *actor, float heading) {
+    return request(HostEnemyTurnInput, (unsigned)actor, __builtin_bit_cast(unsigned, heading));
+}
+void startEnemyCommand(Actor *actor) {
+    request(HostEnemyStartCommand, (unsigned)actor, (unsigned)&stageActors.scriptSignal);
+}
+
+static_assert(__builtin_offsetof(StageActors, scriptSignal) == 0x294);
+unsigned playEnemyScript(Actor *actor) {
+    unsigned sound = 0;
+    unsigned context[]{(unsigned)currentStage, activeEnemyVolumes, (unsigned)itemManager, renderFrame,
+                       traceIndex(), (unsigned)&stageActors, gameFlags & Timing50Hz,
+                       (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&sound};
+    unsigned input = request(HostEnemyScript, (unsigned)actor, (unsigned)context);
+    if (sound) playActorSound(sound, actor);
+    return input;
+}

@@ -124,12 +124,14 @@ impl<S: ReadAt> Host<S> {
                 }
                 Ok(0)
             }
-            op::EnemyWaypoint => {
-                let size = size_of::<target::Command>() as u32;
-                let commands = (b..u32::MAX)
-                    .step_by(size as usize)
-                    .map(|address| ram.read(address));
-                Ok(target::nearest_point(ram.read(a)?, commands)? as u32)
+            op::EnemyWaypoint => Ok(u32::from(super::route::nearest(ram, a)?)),
+            op::EnemyTurnInput => Ok(super::route::turn_input(
+                f32::from_bits(b) - ram.read::<f32>(a + 292)?,
+            )),
+            op::EnemyScript => self.play_script(ram, a, b),
+            op::EnemyStartCommand => {
+                self.start_command(ram, a, b)?;
+                Ok(0)
             }
             op::EnemyTarget => Ok(match ram.read::<Selection>(a)?.select() {
                 Target::Player(side) => side as u32,

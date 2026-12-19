@@ -161,19 +161,7 @@ impl Player<'_, '_> {
                 if resume == 0 {
                     return Ok(REATTACH);
                 }
-                self.write(CAMERA, 10i32)?;
-                self.change(FLAGS, 0x2000100, 0)?;
-                self.write(STATE, 0x1200u32)?;
-                self.change(COMBAT, 64, 0)?;
-                self.write(HEADING, wrap(self.ram.read::<f32>(holder + 52)? + PI))?;
-                hit::credit::apply(
-                    self.ram,
-                    self.actor,
-                    holder,
-                    0x8f0002,
-                    self.ram.read(queue)?,
-                )?;
-                return Ok(82);
+                return self.break_throw(holder, queue, 10);
             }
             _ => {}
         }

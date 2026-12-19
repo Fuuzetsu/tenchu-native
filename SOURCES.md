@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness BS03, BS04 and BS05 grabs and captures (2026-12-19)
+
+Port stage/bs03_grab.cpp, bs03_throw.inl, bs04_grab.cpp and
+bs05_capture.cpp from tenchu-3-decomp f01592ee, including the
+second BS04 landing, interruption paths and BS05 protected damage
+and health display. Preserve the three-tick slam vibration on BS03.
+Finish the death voice at the end of a lethal knockdown without
+re-entering phase zero of the caller after action 24 takes over.
+
 ## Return from Darkness BS03 and BS04 attacks (2026-12-19)
 
 Port stage/bs03_actions.cpp and bs04_actions.cpp from

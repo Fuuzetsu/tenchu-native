@@ -219,7 +219,7 @@ impl Player<'_, '_> {
             SOUND => return self.wall_wire(),
             _ => {}
         }
-        if matches!(phase, 4 | 5) || resume == knockdown::DEATH_VOICE {
+        if matches!(phase, 4 | 5) {
             if phase == 4 {
                 self.phase(5)?;
             }

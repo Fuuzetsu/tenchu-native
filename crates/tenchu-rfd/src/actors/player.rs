@@ -1,6 +1,7 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
 mod boss_chain;
+mod boss_throw;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -152,6 +153,7 @@ const RIGHT: u32 = 0x8000;
 // A completed input check returns whether it started a new action.
 // The remaining results resume after the indicated callback.
 const PLAY: u32 = 2;
+const PRONE_DEATH_VOICE: u32 = 128;
 const GRAB: u32 = 3;
 const COMMAND_GRAB: u32 = 4;
 const ATTACK: u32 = 5;
@@ -223,6 +225,12 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
+    if service == op::Bs05CaptureHit {
+        return boss_throw::capture_hit(host, ram, actor, &scene);
+    }
+    if matches!(service, op::Bs03Held | op::Bs04Held) && resume == boss_throw::LAND {
+        boss_throw::impact(host, ram, actor, service, &scene)?;
+    }
     if service == op::DuelHeld && resume == duel::LANDING {
         duel::impact(host, ram, actor, scene.args)?;
     }
@@ -260,6 +268,14 @@ pub(crate) fn step<S>(
         custom_gait,
         world: address,
     };
+    // A fatal landing has already switched to action 24. Resuming the
+    // old throw at phase zero would start it again.
+    if resume == PRONE_DEATH_VOICE {
+        if scene.args[0] == 0 {
+            player.mark_death_voice()?;
+        }
+        return Ok(0);
+    }
     if service == op::Crawl {
         return player.passage(resume, success);
     }
@@ -374,6 +390,11 @@ pub(crate) fn step<S>(
         op::ChooseBs02Chain..=op::Bs02Special => player.boss_chain(service, resume),
         op::ReadBs03Guard..=op::Bs04Whirl => {
             player.heavy_attack(service, resume, &mut host.actors, &mut host.air)
+        }
+        op::Bs03Grab..=op::Bs05Capture => player.boss_throw(service, resume),
+        op::Bs03Held | op::Bs04Held => player.boss_held(service == op::Bs04Held, resume),
+        op::Bs03CaptureVictim | op::Bs05CaptureVictim => {
+            player.boss_captive(service == op::Bs05CaptureVictim, resume)
         }
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),

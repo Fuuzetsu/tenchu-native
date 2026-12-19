@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD** keeps a defeated character in the death animation after
+  a lethal throw. Some split-screen grabs could restart when the
+  victim’s final voice line played.
 - **RFD → F1 → Simulation → Multi-target player attacks** lets
   new melee swings hit several enemies. Each enemy can take one
   hit per attack window and can block independently. Off by

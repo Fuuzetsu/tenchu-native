@@ -253,6 +253,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 124: spawnMaterialEffect(actor, &actor->position); break;
+        case 125: createColoredDust(&world.point, 0x303030); break;
+        case 126:
+            spawnMaterialEffect(actor, &actor->position);
+            shakeCamera(-1, 2, 0, &actor->stagePosition);
+            break;
+        case 127: vibrate(Pulse::Slam, actor->playerIndex, 1, 100, 3); break;
         case 120: createHitSpark(&world.point); break;
         case 121: fireBs04Shot(actor, 15); fireBs04Shot(actor, 19); break;
         case 122: actor->enemyEffects[3] = createKimTo(&actor->lighting); break;
@@ -335,6 +342,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 22: startItemExplosion(actor, &actor->passage.explosion); break;
         case 23: playActorVoice(actor, 11); break;
         case 24: detachActor(actor); break;
+        case 128:
         case 25: playActorVoice(actor, 12); break;
         case 29: drawAimMarker(1, 1, id); return 0;
         case 66:
@@ -1209,3 +1217,13 @@ static void heavyAttack(Actor *a, Service service) {
     };
     run(a, service, 0, (unsigned)&hooks, releaseLanguage == Japanese);
 }
+
+void bs03Grab(Actor *a) { held(a, HostBs03Grab); }
+void bs04Grab(Actor *a) { held(a, HostBs04Grab); }
+void bs03Capture(Actor *a) { held(a, HostBs03Capture, (unsigned)bs03CaptureEvents); }
+void bs05Capture(Actor *a) { held(a, HostBs05Capture); }
+void bs03Held(Actor *a) { held(a, HostBs03Held); }
+void bs04Held(Actor *a) { held(a, HostBs04Held); }
+void bs03CaptureVictim(Actor *a) { held(a, HostBs03CaptureVictim); }
+void bs05CaptureVictim(Actor *a) { held(a, HostBs05CaptureVictim); }
+void bs05CaptureHit(Actor *a, unsigned *value) { held(a, HostBs05CaptureHit, *value); }

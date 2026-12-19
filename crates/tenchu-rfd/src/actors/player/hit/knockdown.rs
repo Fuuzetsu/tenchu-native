@@ -21,7 +21,7 @@ impl Player<'_, '_> {
         Ok(())
     }
 
-    pub(super) fn mark_death_voice(&mut self) -> Result<()> {
+    pub(in crate::actors::player) fn mark_death_voice(&mut self) -> Result<()> {
         self.write(CHANGE, self.read::<u16>(CHANGE)? | 64)
     }
 
@@ -51,10 +51,10 @@ impl Player<'_, '_> {
         self.write(1160, [self.actor; 2])?;
         self.change(FLAGS, 0, 0x400)?;
         self.action(24)?;
-        if player {
-            return Ok(DEATH_VOICE);
+        if player || self.death_voice()? != 0 {
+            return self.call_out(PRONE_DEATH_VOICE, u32::from(player));
         }
-        self.death_voice()
+        Ok(0)
     }
 
     pub(super) fn death_voice(&mut self) -> Result<u32> {
@@ -156,12 +156,6 @@ impl Player<'_, '_> {
         player: bool,
         resume: u32,
     ) -> Result<u32> {
-        if resume == DEATH_VOICE {
-            if !player {
-                self.mark_death_voice()?;
-            }
-            return Ok(0);
-        }
         let frame = self.read::<i16>(FRAMES)?;
         if frame == 0 {
             if player {

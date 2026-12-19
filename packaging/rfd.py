@@ -151,10 +151,6 @@ instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
-# Keep startDefeatShot with the camera task for now.
-position = Path("src/stage/position.cpp").read_text()
-instrument("stage/position", (position[position.index("void moveActor("):], ""))
-
 # Preserve resource pool allocation order until the shared task pool is retired.
 path = Path("src/stage/flame_tasks.cpp")
 text = path.read_text()
@@ -434,6 +430,10 @@ excluded = {
     "stage/bounds.cpp",
     "stage/box_queries.cpp",
     "stage/revolving_walls.cpp",
+    "stage/position.cpp",
+    "stage/stage_defeat.cpp",
+    "stage/timed_damage.cpp",
+    "stage/eat_bait.cpp",
     "stage/fall_zones.cpp",
     "stage/actor_fall.cpp",
     "stage/health_queue.cpp",

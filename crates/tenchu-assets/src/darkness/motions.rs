@@ -14,6 +14,7 @@ pub const MODEL_SLOTS: usize = 107;
 /// escapes by row 26 (row 22 for type 68) in the Xbox data layout.
 pub struct Bites {
     pub bait: [[i32; 2]; 2],
+    pub ordinary: [[i32; 2]; 2],
     chances: [[[i16; 4]; 27]; 2],
 }
 
@@ -26,12 +27,19 @@ impl Bites {
                 *chance = i16_le(exe, offset + 2 * i)?;
             }
         }
-        let mut bait = [[0; 2]; 2];
-        let offset = data_offset(0x49b16c)?;
-        for (i, frame) in bait.iter_mut().flatten().enumerate() {
-            *frame = u32_le(exe, offset + 4 * i)? as i32;
-        }
-        Ok(Self { bait, chances })
+        let frames = |address| -> Result<[[i32; 2]; 2]> {
+            let mut bait = [[0; 2]; 2];
+            let offset = data_offset(address)?;
+            for (i, frame) in bait.iter_mut().flatten().enumerate() {
+                *frame = u32_le(exe, offset + 4 * i)? as i32;
+            }
+            Ok(bait)
+        };
+        Ok(Self {
+            bait: frames(0x49b16c)?,
+            ordinary: frames(0x4a65a8)?,
+            chances,
+        })
     }
 
     pub fn escape(&self, special: bool, attempt: i16) -> Result<[i16; 4]> {

@@ -1,5 +1,6 @@
 // The roster and character-specific actions still refer to original tasks.
 #include "host.h"
+#include "camera_control.h"
 #include "body_list.h"
 #include "doors.h"
 #include "enemy_behavior.h"
@@ -271,7 +272,10 @@ void reviveEnemy(Actor *actor) {
     request(HostReviveEnemy, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles, 1);
 }
 int playDefeatResponse(Actor *actor, int delay) {
-    if (!actor->behaviorPhase) startDefeatShot(playerActors[0], actor, 49, 23);
+    Actor *p = playerActors[0];
+    if (request(HostDefeatShot, (unsigned)p, (unsigned)actor, (unsigned)&defeatSource))
+        startCameraShot(p->playerIndex, p->shotId, 0, &actor->position, &p->position,
+                        &actor->rotation.y, &p->rotation.y, &actor->lighting.position);
     unsigned context[]{(unsigned)modelResources, (unsigned)modelFiles, (unsigned)&projection,
                        (unsigned)playerActors[0], (unsigned)&pendingDefeatSource};
     if (request(HostDefeatResponse, (unsigned)actor, (unsigned)context, delay)) exitEnemyAction(actor);

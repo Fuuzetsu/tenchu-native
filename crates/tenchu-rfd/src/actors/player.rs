@@ -1,6 +1,7 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
 mod activation;
+mod bait;
 mod boss_chain;
 mod boss_throw;
 mod bs08;
@@ -238,6 +239,16 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    let effect_killed = matches!(service, op::TimedDamage | op::SourcedDamage)
+        && resume == 0
+        && ram.read::<i16>(actor + PHASE)? == 0
+        && hit::timed::hurt(
+            host,
+            ram,
+            actor,
+            scene.args[2],
+            service == op::SourcedDamage,
+        )?;
     if service == op::LethalHit
         && resume == 0
         && ram.read::<u16>(actor + PHASE)? == 0
@@ -567,6 +578,10 @@ pub(crate) fn step<S>(
         op::Em08Flight => player.em08_flight(resume),
         op::Em08Grab | op::Em08Held => player.em08_drop(service == op::Em08Held, resume),
         op::Em12Leap => player.em12_leap(&mut host.actors, resume),
+        op::TimedDamage | op::SourcedDamage => {
+            player.timed_hit(service == op::SourcedDamage, resume, effect_killed)
+        }
+        op::ActorEatBait => player.bait(&files.bites, resume),
         op::Em12EatBait => player.em12_bait(&files.bites, resume),
         op::Em12Grab | op::Em12Type68Grab => {
             player.em12_grab(service == op::Em12Type68Grab, resume)

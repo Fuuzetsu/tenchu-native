@@ -92,12 +92,7 @@ fn begin(ram: &mut Memory<'_>, a: u32) -> Result<Option<u32>> {
     ram.write(a + 632, &[0; 4])?;
     let distance = ram.read::<f32>(a + CENTER + 4)? - ram.read::<f32>(a + START)?;
     if distance > 800. {
-        if ram.read::<u16>(a + 376)? != 15 {
-            strikes::visibility(ram, a + 160, true, false)?;
-        }
-        flags(ram, a + 1228, 0, 0x10000000)?;
-        if ram.read::<f32>(a + 72)? >= 1. {
-            ram.write(a + 1160, bytes_of(&[a; 3]))?;
+        if inactive(ram, a)? {
             return Ok(Some(VOICE));
         }
         return Ok(None);
@@ -114,7 +109,7 @@ pub(super) fn count_defeat(ram: &mut Memory<'_>, counts: u32) -> Result<()> {
 }
 
 impl Scene {
-    fn defeat(&self, ram: &mut Memory<'_>, a: u32) -> Result<bool> {
+    fn defeat(&self, ram: &mut Memory<'_>, a: u32, falling: bool) -> Result<bool> {
         let health = ram.read::<f32>(a + 72)?;
         ram.write(a + 84, bytes_of(&health))?;
         ram.write(a + 72, &[0; 4])?;
@@ -132,8 +127,11 @@ impl Scene {
         flags(ram, a + 236, 0, 0x80)?;
         let attachment = ram.read(a + 876)?;
         actions::highlight(ram, attachment, false)?;
-        ram.write(a + 800, bytes_of(&0x8200u32))?;
-        if player > 1 {
+        ram.write(
+            a + 800,
+            bytes_of(&(if falling { 0x8200u32 } else { 0x8000 })),
+        )?;
+        if falling && player > 1 {
             if ram.read::<u16>(a + 1408)? & 4 == 0 {
                 count_defeat(ram, self.counts)?;
             }
@@ -157,11 +155,94 @@ pub(crate) fn update(ram: &mut Memory<'_>, [a, address, resume, _]: [u32; 4]) ->
         ram.write(a + 1347, &[1])?;
         let phase = ram.read::<i16>(a + 762)?;
         ram.write(a + 762, bytes_of(&phase.wrapping_add(1)))?;
-    } else if scene.defeat(ram, a)? {
+    } else if scene.defeat(ram, a, true)? {
         return Ok(AURA);
     }
     let requests = ram.read::<u16>(a + 760)?;
     let next = requests | if scene.split != 0 { 4 } else { 1 };
     ram.write(a + 760, bytes_of(&next))?;
     Ok(1)
+}
+
+fn inactive(ram: &mut Memory<'_>, a: u32) -> Result<bool> {
+    if ram.read::<u16>(a + 376)? != 15 {
+        strikes::visibility(ram, a + 160, true, false)?;
+    }
+    flags(ram, a + 1228, 0, 0x10000000)?;
+    if ram.read::<f32>(a + 72)? >= 1. {
+        ram.write(a + 1160, bytes_of(&[a; 3]))?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+impl<S: ReadAt> Host<S> {
+    pub(crate) fn trap_defeat(
+        &mut self,
+        ram: &mut Memory<'_>,
+        [a, address, bodies, handler]: [u32; 4],
+    ) -> Result<u32> {
+        if handler != 0 {
+            if ram.read::<u8>(a + RESPONSE)? != 2 {
+                return Ok(0);
+            }
+            ram.write(a + 780, bytes_of(&handler))?;
+        }
+        if ram.read::<i16>(a + 762)? != 0 {
+            return Ok(0);
+        }
+        flags(ram, a + 796, 0xa0000, 0x82002880)?;
+        let [players, list, count] = ram.read::<[u32; 3]>(bodies)?;
+        match actions::attach(ram, a, false)? {
+            1 => {
+                let player = u32::from(ram.read::<u8>(a + 915)?);
+                self.bodies.set_player(player, 0);
+                ram.write(players + player * 4, &[0; 4])?;
+            }
+            2 if list != 0 => {
+                let size = self.bodies.unregister_actor(ram, a, list)?;
+                ram.write(count, bytes_of(&(size as i16)))?;
+            }
+            _ => {}
+        }
+        // The source detaches again after changing combat flags. The
+        // detached bit makes that second call a no-op.
+        inactive(ram, a)?;
+        ram.read::<Scene>(address)?.defeat(ram, a, false)?;
+        ram.write(a + 762, bytes_of(&1i16))?;
+        Ok(0)
+    }
+}
+
+pub(crate) fn defeat_shot(
+    ram: &mut Memory<'_>,
+    [player, target, source, _]: [u32; 4],
+) -> Result<u32> {
+    if ram.read::<i16>(target + 1276)? == 0
+        && matches!(super::defeat_state(ram, player, source)?, 2 | 3)
+    {
+        ram.write(player + 1160, bytes_of(&[player, target]))?;
+        ram.write(player + CAMERA, bytes_of(&[49i32, 23]))?;
+        return Ok(1);
+    }
+    Ok(0)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn only_the_first_enemy_defeat_phase_redirects_the_players_shot() -> Result<()> {
+    let mut ram = Memory(&mut [0; 8192]);
+    let [player, target, source] = [64, 4096, 40];
+    let args = [player, target, source, 0];
+    assert_eq!(defeat_shot(&mut ram, args)?, 0);
+    ram.write(player + 1228, bytes_of(&0x10000000u32))?;
+    ram.write(source, bytes_of(&1234u32))?;
+    ram.write(target + 1276, bytes_of(&1u16))?;
+    assert_eq!(defeat_shot(&mut ram, args)?, 0);
+    ram.write(target + 1276, &[0; 2])?;
+    assert_eq!(defeat_shot(&mut ram, args)?, 1);
+    assert_eq!(ram.read::<[u32; 2]>(player + 1160)?, [player, target]);
+    assert_eq!(ram.read::<u32>(source)?, 1234);
+    assert_eq!(ram.read::<[i32; 2]>(player + CAMERA)?, [49, 23]);
+    Ok(())
 }

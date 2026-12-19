@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness actor effects, bait and trap defeat (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/timed_damage.cpp,
+stage/eat_bait.cpp, stage/stage_defeat.cpp and the remaining defeat
+camera call in stage/position.cpp. The original effect without a source
+leaves its airborne transition unset. The supplied reference build uses
+ten blend frames on all three heroes, including a lethal hit. Keep that
+value explicitly. Read bait timing from the XBE at 0x4a65a8 and share
+pickup and consumption with EM12, retaining different cancel priority.
+
 ## Return from Darkness stage introductions and mission timing (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/intro.cpp and

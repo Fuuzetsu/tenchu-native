@@ -1626,6 +1626,21 @@ static_assert(__builtin_offsetof(Actor, impact.holdCycles) == 1782);
 static_assert(__builtin_offsetof(Actor, impact.escapePresses) == 1804);
 void em12Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
 void em12Type68Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
+void eatBaitAction(Actor *actor) { run(actor, HostActorEatBait, (unsigned)itemDefinitions); }
+static_assert(__builtin_offsetof(Actor, baitTiming)==1744);
+static_assert(__builtin_offsetof(Actor, effectDelay)==902);
+int checkActorEffect(Actor *actor) {
+    return request(HostCheckActorEffect, (unsigned)actor, missionFlags, gameFlags);
+}
+static void damageEffect(Actor *actor, Service service) {
+    DamageScene damage;
+    damage.flags = 48;
+    NativeHealthQueue health;
+    unsigned context[] = {(unsigned)&damage, (unsigned)&health, (unsigned)playerStatus};
+    run(actor, service, (unsigned)landFromHit, (unsigned)moveLaunchedActor, (unsigned)context);
+}
+void timedDamageAction(Actor *actor) { damageEffect(actor, HostTimedDamage); }
+void sourcedDamageAction(Actor *actor) { damageEffect(actor, HostSourcedDamage); }
 void em12EatBait(Actor *a) { run(a, HostEm12EatBait, (unsigned)itemDefinitions); }
 void em12Grab(Actor *a) { run(a, HostEm12Grab); }
 void em12Held(Actor *a) { run(a, HostEm12Held); }

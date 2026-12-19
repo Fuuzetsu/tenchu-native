@@ -702,6 +702,9 @@ impl<S: ReadAt> Host<S> {
                 crate::actors::position::pair(ram, a, *point)?;
             }
             op::CheckResponse => return self.check_response(ram, a, b),
+            op::StageDefeat => return self.trap_defeat(ram, args),
+            op::DefeatShot => return crate::actors::pit::defeat_shot(ram, args),
+            op::CheckActorEffect => return crate::actors::player::hit::timed::check(ram, args),
             op::FallingActor => return crate::actors::pit::update(ram, args),
             op::StartInfo..=op::HudFrame => crate::actors::health::stage::request(
                 ram,

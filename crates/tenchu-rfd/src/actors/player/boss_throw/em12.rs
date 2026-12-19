@@ -1,11 +1,10 @@
 //! EM12 and type 68 share the jump and escape rules. Only type 68
 //! deals its hits directly, without running the paired event tracks.
 use super::*;
-use crate::{actors::Actors, items::world};
+use crate::actors::Actors;
 use tenchu_assets::darkness::motions::Bites;
 
 const CALL: u32 = 156;
-const BAIT_EFFECT: u32 = 157;
 pub(in crate::actors::player) const CUT: u32 = 158;
 const DROP: u32 = 888;
 const DECAY: u32 = 884;
@@ -13,7 +12,6 @@ const ACCELERATION: u32 = 880;
 const DELAY: u32 = 1212;
 const CYCLES: u32 = 1782;
 const PRESSES: u32 = 1804;
-const ANIMAL_ITEM: u32 = 804;
 
 fn lost_target(ram: &mut Memory<'_>, actor: u32, victim: u32, phase: i16) -> Result<bool> {
     if matches!(phase, 0 | 5) {
@@ -132,66 +130,6 @@ impl Player<'_, '_> {
                 }
             }
             _ => {}
-        }
-        Ok(0)
-    }
-
-    pub(in crate::actors::player) fn em12_bait(
-        &mut self,
-        data: &Bites,
-        resume: u32,
-    ) -> Result<u32> {
-        let mut phase = self.read::<i16>(PHASE)?;
-        if phase == 0 {
-            self.change(FLAGS, 64, 32)?;
-            self.write(STATE, 0x40000u32)?;
-            actions::behavior(self.ram, self.actor, 8)?;
-            self.reset_anchors()?;
-            self.play(52, 0)?;
-            self.write(CAMERA, 0i32)?;
-            self.write(WORK, if self.kind::<u8>(0)? == 79 { 2i32 } else { 0 })?;
-            self.phase(1)?;
-            return Ok(0);
-        }
-        let alternate = self.read::<i32>(WORK)? == 2;
-        let [take, eat] = data.bait[usize::from(alternate)];
-        let frame = self.read::<i32>(FRAME)?;
-        if phase == 1 && frame >= take {
-            if resume == 0 {
-                world::give(
-                    self.ram,
-                    self.read(ANIMAL_ITEM)?,
-                    self.actor,
-                    self.scene.args[0],
-                )?;
-                if alternate {
-                    self.channel(1, 7, 1)?;
-                    return self.call_out(SOUND, 0xc17);
-                }
-            }
-            phase += 1;
-            self.phase(phase)?;
-        }
-        if matches!(phase, 1 | 2) && frame >= eat {
-            if resume != BAIT_EFFECT {
-                world::retire_held(self.ram, self.actor)?;
-                let effect = if self.rng.below(3) == 1 { 4 } else { 15 };
-                return self.call_out(BAIT_EFFECT, effect);
-            }
-            self.write(1346, 1u8)?;
-            phase += 1;
-            self.phase(phase)?;
-            self.channel(1, 2, 1)?;
-        }
-        if (1..=3).contains(&phase) && self.has(HELD, B)? {
-            actions::release(self.ram, self.actor, false)?;
-            self.action(0)?;
-            self.change(STATE, 0x40000, 0)?;
-        } else if (1..=4).contains(&phase) && self.has(FLAGS, ENDED)? {
-            self.change(FLAGS, 32, 0)?;
-            self.change(STATE, 0x40000, 0)?;
-            actions::release(self.ram, self.actor, false)?;
-            self.finish(46)?;
         }
         Ok(0)
     }

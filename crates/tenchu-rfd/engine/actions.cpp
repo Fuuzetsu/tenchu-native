@@ -1,4 +1,5 @@
 #include "host.h"
+#include "defeat.h"
 #include "body_list.h"
 #include "enemy.h"
 #include "item_use.h"
@@ -198,13 +199,22 @@ int checkStageResponse(Actor *actor) {
     if (result & 8) detachActor(actor);
     return result & 1;
 }
+struct FallScene {
+    float *before = healthBeforeChange, *after = healthAfterChange;
+    short *counts = &stageActors.activeEnemies;
+    HealthList *pending = &pendingHealth;
+    unsigned split = gameFlags & SplitScreen;
+};
+static void stageDefeat(Actor *actor, ActorAction handler) {
+    FallScene scene;
+    unsigned bodies[] = {(unsigned)playerBodies, (unsigned)actorBodies, (unsigned)&actorBodyCount};
+    request(HostStageDefeat, (unsigned)actor, (unsigned)&scene, (unsigned)bodies, (unsigned)handler);
+}
+void stageDefeatAction(Actor *actor) { stageDefeat(actor, removeDefeatedActor); }
+void removeDefeatedActor(Actor *actor) { stageDefeat(actor, nullptr); }
+
 int updateFallingActor(Actor *actor) {
-    struct {
-        float *before, *after;
-        short *counts;
-        HealthList *pending;
-        unsigned split;
-    } scene{healthBeforeChange, healthAfterChange, &stageActors.activeEnemies, &pendingHealth, gameFlags & SplitScreen};
+    FallScene scene;
     unsigned resume = 0;
     for (;;) {
         resume = request(HostFallingActor, (unsigned)actor, (unsigned)&scene, resume);

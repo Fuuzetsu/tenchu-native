@@ -28,6 +28,7 @@ pub(crate) mod smoke;
 pub(crate) mod sphere;
 pub(crate) mod spirit;
 pub(crate) mod spray;
+pub(crate) mod sword;
 pub(crate) mod trail;
 pub(crate) mod transitions;
 pub(crate) mod wrath;

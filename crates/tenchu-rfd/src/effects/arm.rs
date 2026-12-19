@@ -48,21 +48,10 @@ struct Spark {
     step: i16,
     phase: i16,
     life: i16,
-    points: [[Vector; 8]; 20],
-    offset: [Vector; 20],
-    widths: [[f32; 8]; 20],
-    lives: [i16; 20],
-    delay: [i16; 20],
-    phases: [i16; 20],
+    arcs: arc::Discharge,
 }
 
-fn scale(mut delta: Vector, factor: f32) -> Vector {
-    for v in &mut delta[..3] {
-        *v *= factor;
-    }
-    delta
-}
-
+use super::arc::scale;
 fn between(ram: &Memory<'_>, model: u32, from: u32, to: u32, step: f32) -> Result<Vector> {
     let a = model::joint_point(ram, model, from)?;
     let b = model::joint_point(ram, model, to)?;
@@ -154,58 +143,17 @@ impl Spark {
         if self.active != 0 {
             self.life -= 1;
         }
-        // The second bank consumes random numbers even while hidden.
-        for i in 0..20 {
-            if self.phases[i] == 0 {
-                if self.delay[i] != 0 {
-                    self.delay[i] -= 1;
-                    continue;
-                }
-                let (model, joint, amount, width) = if i < 10 {
-                    (self.model, 9, 0.125, 16.)
-                } else {
-                    (self.target, 20, 0.25, 30.)
-                };
-                let end = model::joint_point(ram, model, joint)?;
-                let delta = scale(arc::difference(end, self.center), amount);
-                self.offset[i] = add(scatter(rng, width), delta);
-                let points = &mut self.points[i];
-                points[0] = add(self.center, delta);
-                for j in 1..8 {
-                    points[j] = add(add(points[j - 1], self.offset[i]), scatter(rng, 16.));
-                }
-                self.widths[i].fill_with(|| (rng.unit() + 1.) * 3.);
-                self.lives[i] = rng.below(5) as i16 + 2;
-                self.phases[i] = 1;
+        self.arcs.advance(rng, self.center, |second| {
+            if second {
+                Ok((model::joint_point(ram, self.target, 20)?, 0.25))
             } else {
-                for p in &mut self.points[i] {
-                    *p = add(*p, scatter(rng, 6.));
-                }
-                self.widths[i][1..7].fill_with(|| (rng.unit() + 1.) * 3.);
-                if self.lives[i] != 0 {
-                    self.lives[i] -= 1;
-                } else {
-                    self.delay[i] = rng.below(20) as i16;
-                    self.phases[i] = 0;
-                }
+                Ok((model::joint_point(ram, self.model, 9)?, 0.125))
             }
-        }
-        Ok(())
+        })
     }
     fn draw(&self, view: &mut View) {
-        let count = if self.phase < 2 { 10 } else { 20 };
-        for i in 0..count {
-            arc::horizontal(
-                view,
-                &self.points[i],
-                &self.widths[i],
-                self.delay[i],
-                0x505080,
-            );
-        }
-        for points in &self.points[..count] {
-            arc::sparks(view, points, 20., 0x06505080);
-        }
+        self.arcs
+            .draw_arm(view, if self.phase < 2 { 10 } else { 20 });
     }
 }
 

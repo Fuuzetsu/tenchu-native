@@ -21,13 +21,14 @@ const OWNER: u32 = 576;
 const ACTIVE: u32 = 592;
 const FIRE: u32 = 600;
 
-/// The curse cue reads the preceding pair without wrapping at slot zero.
 pub(crate) fn curse_pair(ram: &Memory<'_>, item: u32) -> Result<[glam::Vec3; 2]> {
+    Ok(preceding_pair(ram, item)?.map(|p| glam::Vec3::from_slice(&p)))
+}
+
+/// The curse cue and Ayame's sparks do not wrap at slot zero.
+pub(crate) fn preceding_pair(ram: &Memory<'_>, item: u32) -> Result<[[f32; 4]; 2]> {
     let slot = i32::from(ram.read::<i16>(item + held::INDEX)?) - 1;
-    let position = (item + held::TRAIL).wrapping_add_signed(slot * 32);
-    Ok(ram
-        .read::<[[f32; 4]; 2]>(position)?
-        .map(|p| glam::Vec3::from_slice(&p)))
+    ram.read((item + held::TRAIL).wrapping_add_signed(slot * 32))
 }
 
 pub(crate) fn trail_pair(ram: &Memory<'_>, item: u32, previous: bool) -> Result<[[f32; 4]; 2]> {

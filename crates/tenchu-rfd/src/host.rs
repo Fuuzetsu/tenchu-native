@@ -1227,6 +1227,9 @@ impl<S: ReadAt> Host<S> {
             op::ArmEffect | op::ArmSpark | op::StepArmEffect | op::StepArmSpark => {
                 return crate::effects::arm::request(self, ram, op, args);
             }
+            op::IzaLight | op::AyameSparks | op::StepIzaLight | op::StepAyameSparks => {
+                return crate::effects::sword::request(self, ram, op, args);
+            }
             op::CreateEyes | op::StepEyes => {
                 return crate::effects::eyes::request(self, ram, op, args);
             }

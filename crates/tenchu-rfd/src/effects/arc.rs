@@ -5,6 +5,7 @@ use crate::random::Random;
 use bytemuck::{Pod, Zeroable, cast_slice};
 use glam::Vec3;
 use std::f32::consts::TAU;
+use tenchu_assets::Result;
 type Vector = [f32; 4];
 
 pub(super) fn difference(a: Vector, b: Vector) -> Vector {
@@ -27,25 +28,14 @@ pub(super) fn orient(center: &mut Vector, offset: Vector, rotation: Vector) -> V
 }
 
 pub(super) fn segments(view: &mut View, points: &[Vector; 8], width: &[f32; 8], rgb: u32) {
-    let start = view.header(0., tag::QUADS_ADD, Some(6), math::IDENTITY);
-    for j in 0..7 {
-        let quad = [0, 1, 3, 2].map(|i| {
-            let k = j + i / 2;
-            let [x, y, z, _] = points[k];
-            let alpha = (8 - k as u32) * 10;
-            Point {
-                position: [x, -y + [-width[k], width[k]][i % 2], z],
-                color: (alpha << 24) | rgb,
-                uv: [[64.5, 95.5][i % 2] / 256., [144.5, 159.5][i / 2] / 256.],
-            }
-        });
-        view.words.extend_from_slice(cast_slice(&quad));
-    }
-    view.words.push(7);
-    view.words[start] = (view.words.len() - start) as u32;
+    strip(view, points, width, 0, rgb, 6, false);
 }
 
 pub(super) fn sparks(view: &mut View, points: &[Vector; 8], radius: f32, color: u32) {
+    glints(view, points, radius, color, [224.5, 64.5]);
+}
+
+fn glints(view: &mut View, points: &[Vector; 8], radius: f32, color: u32, [u, v]: [f32; 2]) {
     let mut center = Vec3::ZERO;
     for [x, y, z, _] in *points {
         center += Vec3::new(x, -y, z);
@@ -63,7 +53,7 @@ pub(super) fn sparks(view: &mut View, points: &[Vector; 8], radius: f32, color: 
                 dz,
             ],
             color,
-            uv: [[224.5, 255.5][i % 2] / 256., [64.5, 95.5][i / 2] / 256.],
+            uv: [[u, u + 31.][i % 2] / 256., [v, v + 31.][i / 2] / 256.],
         });
         view.words.extend_from_slice(cast_slice(&quad));
     }
@@ -71,14 +61,16 @@ pub(super) fn sparks(view: &mut View, points: &[Vector; 8], radius: f32, color: 
     view.words[start] = (view.words.len() - start) as u32;
 }
 
-pub(super) fn horizontal(
+fn strip(
     view: &mut View,
     points: &[Vector; 8],
     width: &[f32; 8],
     delay: i16,
     rgb: u32,
+    texture: u32,
+    horizontal: bool,
 ) {
-    let start = view.header(0., tag::QUADS_ADD, Some(6), math::IDENTITY);
+    let start = view.header(0., tag::QUADS_ADD, Some(texture), math::IDENTITY);
     for j in 0..7 {
         let quad = [0, 1, 3, 2].map(|i| {
             let k = j + i / 2;
@@ -89,7 +81,11 @@ pub(super) fn horizontal(
                 (8 - k as u32) * 10
             };
             Point {
-                position: [x + [-width[k], width[k]][i % 2], -y, z],
+                position: if horizontal {
+                    [x + [-width[k], width[k]][i % 2], -y, z]
+                } else {
+                    [x, -y + [-width[k], width[k]][i % 2], z]
+                },
                 color: (alpha << 24) | rgb,
                 uv: [[64.5, 95.5][i % 2] / 256., [144.5, 159.5][i / 2] / 256.],
             }
@@ -111,6 +107,10 @@ pub(super) struct Loops {
 }
 
 impl Loops {
+    pub(super) fn swap_timers(&mut self) {
+        std::mem::swap(&mut self.phase, &mut self.delay);
+    }
+
     pub(super) fn advance(
         &mut self,
         rng: &mut Random,
@@ -173,6 +173,100 @@ impl Loops {
         }
         for i in (0..3).filter(|&i| visible(i)) {
             sparks(view, &self.points[i], 16., glint);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Discharge {
+    points: [[Vector; 8]; 20],
+    offset: [Vector; 20],
+    widths: [[f32; 8]; 20],
+    lives: [i16; 20],
+    delay: [i16; 20],
+    phases: [i16; 20],
+}
+
+pub(super) fn scale(mut delta: Vector, factor: f32) -> Vector {
+    for v in &mut delta[..3] {
+        *v *= factor;
+    }
+    delta
+}
+
+impl Discharge {
+    pub(super) fn advance(
+        &mut self,
+        rng: &mut Random,
+        center: Vector,
+        endpoint: impl Fn(bool) -> Result<(Vector, f32)>,
+    ) -> Result<()> {
+        // The second bank consumes random numbers even while hidden.
+        for i in 0..20 {
+            if self.phases[i] == 0 {
+                if self.delay[i] != 0 {
+                    self.delay[i] -= 1;
+                    continue;
+                }
+                let (point, amount) = endpoint(i >= 10)?;
+                let width = if i < 10 { 16. } else { 30. };
+                let delta = scale(difference(point, center), amount);
+                self.offset[i] = add(scatter(rng, width), delta);
+                let points = &mut self.points[i];
+                points[0] = add(center, delta);
+                for j in 1..8 {
+                    points[j] = add(add(points[j - 1], self.offset[i]), scatter(rng, 16.));
+                }
+                self.widths[i].fill_with(|| (rng.unit() + 1.) * 3.);
+                self.lives[i] = rng.below(5) as i16 + 2;
+                self.phases[i] = 1;
+            } else {
+                for p in &mut self.points[i] {
+                    *p = add(*p, scatter(rng, 6.));
+                }
+                self.widths[i][1..7].fill_with(|| (rng.unit() + 1.) * 3.);
+                if self.lives[i] != 0 {
+                    self.lives[i] -= 1;
+                } else {
+                    self.delay[i] = rng.below(20) as i16;
+                    self.phases[i] = 0;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn draw_arm(&self, view: &mut View, count: usize) {
+        for i in 0..count {
+            strip(
+                view,
+                &self.points[i],
+                &self.widths[i],
+                self.delay[i],
+                0x505080,
+                6,
+                true,
+            );
+        }
+        for points in &self.points[..count] {
+            sparks(view, points, 20., 0x06505080);
+        }
+    }
+    pub(super) fn draw_sword(&self, view: &mut View) {
+        for i in 0..20 {
+            strip(
+                view,
+                &self.points[i],
+                &self.widths[i],
+                self.delay[i],
+                0x602020,
+                2,
+                false,
+            );
+        }
+        for points in &self.points {
+            glints(view, points, 16., 0x026e80b2, [160.5, 96.5]);
         }
     }
 }

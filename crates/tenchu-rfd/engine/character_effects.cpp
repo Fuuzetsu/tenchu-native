@@ -103,3 +103,30 @@ void updateArmSpark(void *data) { arm(HostStepArmSpark, data, true); }
 void drawArmSpark(void *data) { arm(HostStepArmSpark, data, false); }
 void updateArmEffect(void *data) { arm(HostStepArmEffect, data, true); }
 void drawArmEffect(void *data) { arm(HostStepArmEffect, data, false); }
+
+#include "cut_lights.h"
+#include "mission_event.h"
+
+void updateIzaLight(void *);
+void drawIzaLight(void *);
+void updateAyameSparks(void *);
+void drawAyameSparks(void *);
+
+Task *createIzaLight(ActorAttachment *item, short option) {
+    unsigned args[]{(unsigned)updateIzaLight, (unsigned)drawIzaLight, (unsigned)eventCut};
+    return (Task *)request(HostIzaLight, (unsigned)item, option, (unsigned)args);
+}
+Task *createAyameSparks(ActorAttachment *item, ModelLighting *model, short joint) {
+    unsigned args[]{(unsigned)updateAyameSparks, (unsigned)drawAyameSparks, (unsigned)eventCut};
+    return (Task *)request(HostAyameSparks, (unsigned)item, (unsigned)model, (unsigned)args, joint);
+}
+static void swordLight(Service op, void *data, bool advance) {
+    EffectFrame frame;
+    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0u) | (missionFlags & SceneRunning ? 4u : 0u);
+    if (request(op, (unsigned)data, (unsigned)&frame, eventCut, flags))
+        effectViewIndex = frame.split;
+}
+void updateIzaLight(void *data) { swordLight(HostStepIzaLight, data, true); }
+void drawIzaLight(void *data) { swordLight(HostStepIzaLight, data, false); }
+void updateAyameSparks(void *data) { swordLight(HostStepAyameSparks, data, true); }
+void drawAyameSparks(void *data) { swordLight(HostStepAyameSparks, data, false); }

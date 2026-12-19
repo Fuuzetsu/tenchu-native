@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness cutscene sword lighting and sparks (2026-12-19)
+
+Port stage/iza_light.cpp, iza_light_draw.cpp, ayame_sparks.cpp,
+ayame_sparks_draw.cpp and their shared arc_segment and orbit
+includes from tenchu-3-decomp f01592ee. The Iza trail wraps
+its index and trims both ends. Ayame samples the preceding
+pair directly, including the fields just before slot zero.
+Share that read with the curse effect and the electrical
+arc generator with the arm discharge.
+
 ## Return from Darkness forearm loops and electrical discharge (2026-12-19)
 
 Port stage/arm_effect.cpp, stage/arm_spark.cpp, stage/arm_draw.cpp,

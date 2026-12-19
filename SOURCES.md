@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness co-op objective displays (2026-12-19)
+
+Port stage/coop_status.cpp from tenchu-3-decomp f01592ee using
+the existing HUD text and sprite queue. Retain original numeric
+padding and shared text buffer, the split/connected coordinates,
+the stage 20 centiseconds and item icon UV endpoint convention.
+The score leaves the current text page intact.
+
 ## Return from Darkness co-op round changes (2026-12-19)
 
 Port stage/coop_rounds.cpp and round_intro.inl from

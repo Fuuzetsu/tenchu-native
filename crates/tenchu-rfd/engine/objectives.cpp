@@ -12,6 +12,7 @@
 #include "model.h"
 #include "results.h"
 #include "screen.h"
+#include "settings.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -103,3 +104,12 @@ void clearStage25(ClearEvent *event) { objective(event, 25); }
 void clearGuest(ClearEvent *event) {
     objective(event, currentStage, guestConditions[currentStage - 20].draw, true);
 }
+
+static void display(void *data, unsigned stage) {
+    unsigned config[]{gameFlags & Timing50Hz, (unsigned)isSessionConnected(),
+                      gameLanguage == Japanese, (unsigned)debugText};
+    request(HostObjectiveDisplay, (unsigned)data, stage, (unsigned)config);
+}
+void drawStage20Status(void *data) { display(data, 20); }
+void drawStage22Status(void *data) { display(data, 22); }
+void drawStage23Status(void *data) { display(data, 23); }

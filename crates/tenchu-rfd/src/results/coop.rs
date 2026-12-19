@@ -1,5 +1,6 @@
 //! Split-screen mission objectives. The status display runs before the
 //! countdown. A timeout takes priority over a simultaneous completion.
+mod display;
 mod rounds;
 use super::Stats;
 use crate::{

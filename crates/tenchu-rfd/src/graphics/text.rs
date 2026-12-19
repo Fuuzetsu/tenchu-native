@@ -9,7 +9,7 @@ use bytemuck::{Pod, Zeroable};
 use tenchu_assets::{Result, darkness::hud::Font};
 
 pub(crate) struct Text {
-    page: u32,
+    pub(crate) page: u32,
     color: u32,
     default_color: u32,
     depth: u32,
@@ -106,7 +106,7 @@ impl Text {
         Ok(())
     }
 
-    fn narrow(
+    pub(crate) fn narrow(
         &mut self,
         queue: &mut Queue,
         font: &Font,

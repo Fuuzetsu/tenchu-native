@@ -93,9 +93,7 @@ int nearestScriptPoint(Actor *actor) {
 }
 
 int checkEnemyTarget(Actor *a) {
-    return request(HostEnemyAcquired, a->enemyTarget->stateFlags,
-                   __builtin_bit_cast(unsigned, a->targetDistance),
-                   __builtin_bit_cast(unsigned, a->type->sightRange), a->combatFlags);
+    return request(HostEnemyAcquired, (unsigned)a);
 }
 
 void selectEnemyTarget(Actor *a) {
@@ -153,13 +151,11 @@ void setEnemyAlert(Actor *a, int level) {
 
 unsigned activeEnemyVolumes;
 int checkEnemyLight(Actor *a) {
-    unsigned result = request(HostEnemyLight, (unsigned)&a->position, currentStage, activeEnemyVolumes);
-    if (!result) return 0;
-    if (result & 1) {
-        a->combatFlags |= 4;
-        a->behaviorPhase = 0;
-    }
-    if (result & 2) a->combatFlags |= InLightVolume;
-    else a->combatFlags &= ~InLightVolume;
-    return result & 1;
+    return request(HostEnemyLight, (unsigned)a, currentStage, activeEnemyVolumes);
+}
+
+int checkPatrolInterrupts(Actor *actor) {
+    unsigned context[]{(unsigned)currentStage, activeEnemyVolumes, (unsigned)itemManager,
+                       renderFrame, traceIndex()};
+    return request(HostEnemyInterrupt, (unsigned)actor, (unsigned)context);
 }

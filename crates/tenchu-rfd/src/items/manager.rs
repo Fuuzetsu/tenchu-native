@@ -49,6 +49,11 @@ struct Manager {
     flags: u16,
 }
 
+pub(crate) fn effect_active(ram: &Memory<'_>, manager: u32) -> Result<bool> {
+    Ok(manager != 0
+        && ram.read::<i16>(manager + HEADER + std::mem::offset_of!(Manager, time) as u32)? != 0)
+}
+
 pub(super) fn next_rice_color(ram: &mut Memory<'_>, manager: u32) -> Result<usize> {
     let at = manager + HEADER + std::mem::offset_of!(Manager, rice) as u32;
     let next = ram.read::<i16>(at)?.wrapping_add(1);

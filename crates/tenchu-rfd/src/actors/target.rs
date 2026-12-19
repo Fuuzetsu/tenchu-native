@@ -157,7 +157,17 @@ pub(super) fn rotate(ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()
 }
 
 pub(crate) fn turn_toward(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
-    turn_at_rate(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 })
+    turn_to_face(ram, actor, pal, 0.).map(|_| ())
+}
+
+pub(crate) fn turn_to_face(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    pal: bool,
+    limit: f32,
+) -> Result<bool> {
+    let difference = track(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 }, false)?;
+    Ok(difference.is_some_and(|angle| angle.abs() < limit))
 }
 
 pub(crate) fn hit_player_body(ram: &Memory<'_>, actor: u32) -> Result<bool> {
@@ -173,17 +183,17 @@ pub(crate) fn turn_at_speed(ram: &mut Memory<'_>, actor: u32, speed: f32, pal: b
 }
 
 pub(crate) fn turn_away(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
-    track(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 }, true)
+    track(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 }, true).map(|_| ())
 }
 
 pub(super) fn turn_at_rate(ram: &mut Memory<'_>, actor: u32, rate: f32) -> Result<()> {
-    track(ram, actor, rate, false)
+    track(ram, actor, rate, false).map(|_| ())
 }
 
-fn track(ram: &mut Memory<'_>, actor: u32, rate: f32, away: bool) -> Result<()> {
+fn track(ram: &mut Memory<'_>, actor: u32, rate: f32, away: bool) -> Result<Option<f32>> {
     let target = ram.read::<u32>(actor + 1268)?;
     if target == 0 {
-        return Ok(());
+        return Ok(None);
     }
     let [x, z] = if away {
         delta(ram, actor + 32, target + 32)?
@@ -197,7 +207,8 @@ fn track(ram: &mut Memory<'_>, actor: u32, rate: f32, away: bool) -> Result<()> 
     } else if difference < -PI {
         difference += 2. * PI;
     }
-    ram.write(actor + HEADING, bytes_of(&(difference * rate + yaw)))
+    ram.write(actor + HEADING, bytes_of(&(difference * rate + yaw)))?;
+    Ok(Some(difference))
 }
 
 pub(super) fn face_recovery(

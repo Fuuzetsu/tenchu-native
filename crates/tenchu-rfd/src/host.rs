@@ -1139,7 +1139,7 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::ActorSerial..=op::NegativeUpdate => return self.actors.request(ram, op, args),
-            op::EnemyLight..=op::StageLights | op::ResetLights..=op::EventLights => {
+            op::InsideLight..=op::StageLights | op::ResetLights..=op::EventLights => {
                 return self.illumination(ram, op, args);
             }
             op::EnemyLayer..=op::EnemyAlert => return self.enemy(ram, op, args),

@@ -1,5 +1,5 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
-use super::{active, bank::Light, select};
+use super::{bank::Light, select};
 use crate::host::{Host, Memory, op};
 use bytemuck::cast_slice;
 use glam::Vec3;
@@ -49,20 +49,6 @@ impl<S: ReadAt> Host<S> {
                     .get_mut(slot)
                     .ok_or("Invalid RFD light volume")?
                     .mask |= 0x80000000;
-            }
-            op::EnemyLight => {
-                let Some(volumes) = self
-                    .files
-                    .lights
-                    .get(b as usize)
-                    .and_then(|s| s.volumes.as_deref())
-                else {
-                    return Ok(0);
-                };
-                let point = ram.read(a)?;
-                return Ok(4
-                    | u32::from(active(point, volumes, c))
-                    | u32::from(bank.inside(point)) << 1);
             }
             op::InsideLight => return Ok(bank.inside(ram.read(a)?).into()),
             op::StageLights => {

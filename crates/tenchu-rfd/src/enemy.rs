@@ -8,6 +8,7 @@ mod attention;
 mod bridge;
 mod decision;
 pub(crate) mod encounters;
+mod engage;
 pub(crate) mod exit;
 mod focus;
 pub(crate) mod noise;

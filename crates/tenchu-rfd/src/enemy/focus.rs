@@ -44,7 +44,7 @@ fn attack_mask(ram: &Memory<'_>, actor: u32) -> Result<u32> {
     })
 }
 
-fn restricted(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<bool> {
+pub(super) fn restricted(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<bool> {
     let combat = ram.read::<u32>(actor + COMBAT)?;
     if combat & 0x100000 == 0 {
         return Ok(false);
@@ -58,7 +58,7 @@ fn restricted(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<bool> {
     Ok(true)
 }
 
-fn rank(ram: &mut Memory<'_>, mut actor: u32, teams: u32) -> Result<bool> {
+pub(super) fn rank(ram: &mut Memory<'_>, mut actor: u32, teams: u32) -> Result<bool> {
     if ram.read::<u8>(actor + 156)? != 0 {
         return Ok(true);
     }

@@ -144,12 +144,9 @@ impl<S: ReadAt> Host<S> {
                     .nearest(&candidates)
                     .map_or(u32::MAX, |n| n as u32))
             }
-            op::EnemyAcquired => Ok(u32::from(target::acquired(
-                a,
-                f32::from_bits(b),
-                self.tools.tweaks.sight_range(f32::from_bits(c)),
-                d,
-            ))),
+            op::EnemyAcquired => Ok(u32::from(self.acquired(ram, a)?)),
+            op::EnemyLight => Ok(u32::from(self.enemy_light(ram, a, b, c)?)),
+            op::EnemySwitch..=op::EnemyEngage => self.engage_service(ram, op, args),
             op::EnemyAlert => {
                 let mut alert = ram.read::<Alert>(a)?;
                 let change = alert.update(b, self.tools.tweaks.stealth);

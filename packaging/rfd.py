@@ -1120,6 +1120,8 @@ excluded = {
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",
     "stage/actor_voice.cpp",
+    "stage/enemy_switch.cpp",
+    "stage/enemy_engage.cpp",
     "stage/enemy_attention.cpp",
     "stage/footsteps.cpp",
     "stage/surfaces.cpp",

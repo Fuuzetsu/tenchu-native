@@ -257,3 +257,33 @@ int facingTarget(Actor *actor, float limit) {
 void aimAtTarget(Actor *actor, const Vec4 *point) {
     request(HostEnemyAim, (unsigned)actor, (unsigned)point, enemyMode);
 }
+
+#include "stage_props.h"
+static_assert(__builtin_offsetof(Actor, behaviorInput) == 1292);
+static_assert(__builtin_offsetof(Actor, homePosition) == 712);
+static_assert(__builtin_offsetof(Actor, homeRadiusSquared) == 1256);
+static_assert(__builtin_offsetof(Actor, bag.slots) == 1864);
+
+void switchEnemyBehavior(Actor *a, int type, int id) {
+    unsigned context[]{(unsigned)actorTypes, (unsigned)currentStage, stageLayout};
+    request(HostEnemySwitch, (unsigned)a, type, id, (unsigned)context);
+}
+unsigned jumpIntoCombat(Actor *a) {
+    unsigned buttons = request(HostEnemyJumpCombat, (unsigned)a, currentStage, stageLayout);
+    if (buttons) playActorSound(3461, a);
+    return buttons;
+}
+int turnToFaceTarget(Actor *a, float limit) {
+    return request(HostEnemyFace, (unsigned)a, gameFlags & Timing50Hz, __builtin_bit_cast(unsigned, limit));
+}
+static int attempt(Actor *a, Service op) {
+    unsigned result = request(op, (unsigned)a, gameFlags & Timing50Hz, (unsigned)stageActors.nearbyEnemies);
+    if (result & 2) {
+        useEnemyItem(a);
+        if (op == HostEnemyEngage) request(op, (unsigned)a, gameFlags & Timing50Hz);
+    }
+    return result & 1;
+}
+void tryEnemyItemAtRange(Actor *a) { attempt(a, HostEnemyRangedItem); }
+int holdEnemyPosition(Actor *a) { return attempt(a, HostEnemyHold); }
+int canEngageTarget(Actor *a) { return attempt(a, HostEnemyEngage); }

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness patrol interruptions and engagement (2026-12-19)
+
+Port stage/enemy_engage.cpp and enemy_switch.cpp from
+tenchu-3-decomp f01592ee. Preserve pre-turn angle comparison,
+the three behavior returns, the stage 30 override, home radius
+and level-ground checks, light and object interrupt order and
+the first eligible carried slot even with count zero. The 30%
+item threshold is double precision. Leave the behavior alone
+on a jump return for types without a defined successor.
+
 ## Return from Darkness enemy attention and voices (2026-12-19)
 
 Port stage/enemy_attention.cpp and actor_voice.cpp in

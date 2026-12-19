@@ -748,6 +748,9 @@ impl<S: ReadAt> Host<S> {
             op::StartWrath | op::StepWrath => {
                 return crate::effects::wrath::request(self, ram, op, args);
             }
+            op::FlyingOfuda..=op::StepOfudaSphere => {
+                return crate::effects::ofuda::flight::request(self, ram, op, args);
+            }
             op::FallingOfuda | op::StepOfuda => {
                 return crate::effects::ofuda::request(self, ram, op, args);
             }

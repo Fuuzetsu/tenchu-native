@@ -9,7 +9,7 @@
 #include "replay_effects.h"
 #include "joint_flames.h"
 #include "model_draw.h"
-#include "ofuda.h"
+#include "ofuda_flight.h"
 #include "stage_collision.h"
 #include "settings.h"
 
@@ -123,20 +123,25 @@ Task *startBurning(ModelLighting *model) {
     return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model);
 }
 
+static_assert(sizeof(FlyingOfuda) == 10692 && sizeof(OfudaSphere) == 1028);
 static_assert(sizeof(FallingOfuda) == 1868);
 extern int effectViewIndex;
 
 namespace {
-void ofuda(void *task, bool advance) {
+void ofuda(void *task, bool advance, Service operation = HostStepOfuda) {
     EffectFrame frame;
     unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
     auto *work = (CollisionWork *)spriteBuffer;
-    if (request(HostStepOfuda, (unsigned)task, (unsigned)&frame, flags, (unsigned)&work->best[0].index))
+    if (request(operation, (unsigned)task, (unsigned)&frame, flags, (unsigned)&work->best[0].index))
         effectViewIndex = frame.split;
 }
 void tickOfuda(void *task) { ofuda(task, true); }
 void drawOfuda(void *task) { ofuda(task, false); }
-const TaskCallback ofudaCallbacks[] = {tickOfuda, drawOfuda};
+void tickFlight(void *task) { ofuda(task, true, HostStepFlight); }
+void drawFlight(void *task) { ofuda(task, false, HostStepFlight); }
+void tickSphere(void *task) { ofuda(task, true, HostStepOfudaSphere); }
+void drawSphere(void *task) { ofuda(task, false, HostStepOfudaSphere); }
+const TaskCallback ofudaCallbacks[] = {tickOfuda, drawOfuda, tickFlight, drawFlight, tickSphere, drawSphere};
 }
 
 Task *createOfudaEnd(Vec4 *point, short mode) {
@@ -145,4 +150,11 @@ Task *createOfudaEnd(Vec4 *point, short mode) {
 Task *createKWarp(ModelLighting *model) {
     return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model,
                            (unsigned)ofudaCallbacks);
+}
+
+Task *createOfuda(Vec4 *point, Vec4 *direction, short mode) {
+    return (Task *)request(HostFlyingOfuda, (unsigned)ofudaCallbacks, (unsigned)point, (unsigned)direction, mode);
+}
+void advanceOfuda(FlyingOfuda **effect) {
+    if (request(HostAdvanceOfuda, (unsigned)*effect)) *effect = nullptr;
 }

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness seal flight, rings and spheres (2026-12-19)
+
+Port stage/ofuda_flight, ofuda_flight_draw, ofuda_ring, ofuda_sphere,
+ofuda_sphere_draw, ofuda_motes.inl and arc_segment.inl from
+tenchu-3-decomp f01592ee. Use prop_draw's normalized orientation
+for the four arcs. Preserve the delay before turning, ring spin,
+release into a falling seal and the two-step advance for mode zero.
+Each view draws the previous slice centers before replacing them,
+including on alternate (paused) draws. As with the other effects
+this covers local play. Xbox Live event replication is external.
+
 ## Return from Darkness falling paper seals (2026-12-19)
 
 Port stage/ofuda_fall, ofuda_draw, ofuda_smoke, ofuda_corners.inl

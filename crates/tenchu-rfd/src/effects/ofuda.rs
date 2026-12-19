@@ -1,5 +1,7 @@
 //! Paper seals settle after contacting the floor. Their final movement
 //! still applies after snapping to the contact height.
+pub(crate) mod flight;
+mod sphere;
 use super::{Frame, Material, Vertex, View, align};
 use crate::{
     collision::Stage,
@@ -14,7 +16,11 @@ use std::{collections::HashMap, f32::consts::TAU};
 use tenchu_assets::Result;
 
 #[derive(Default)]
-pub(crate) struct Charms(HashMap<u32, Box<Falling>>);
+pub(crate) struct Charms {
+    falling: HashMap<u32, Box<Falling>>,
+    flying: HashMap<u32, Box<flight::Seal>>,
+    spheres: HashMap<u32, Box<sphere::Sphere>>,
+}
 
 #[derive(Default)]
 struct Falling {
@@ -215,7 +221,7 @@ pub(super) fn fall<S>(
             label: *b"Huda",
         },
     )?;
-    host.charms.0.insert(
+    host.charms.falling.insert(
         task,
         Box::new(Falling {
             point,
@@ -237,12 +243,12 @@ pub(crate) fn request<S>(
         let point = Vec3::from_array(ram.read(frame)?);
         return fall(host, ram, task, point, flags as i16);
     }
-    let Some(f) = host.charms.0.get_mut(&task) else {
+    let Some(f) = host.charms.falling.get_mut(&task) else {
         return Ok(0);
     };
     if flags & 1 != 0 {
         if flags & 2 != 0 || f.life == 0 {
-            host.charms.0.remove(&task);
+            host.charms.falling.remove(&task);
             Tasks::destroy(ram, task)?;
             return Ok(0);
         }

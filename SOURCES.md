@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy focus, proximity, floor and retreat (2026-12-19)
+
+Port stage/enemy_focus.cpp, enemy_proximity.cpp, enemy_floor.cpp
+and enemy_retreat.cpp from tenchu-3-decomp f01592ee. Preserve the
+tie order as displaced attackers move through each player's three
+slots, the nearest downward stage hit before terrain fallback,
+the postincrement of blocked frames and the separate health rolls
+and timers. Reuse the EM06 stance channels and the actor turn
+helpers. Missing targets cannot join a nearby list or begin retreat.
+
 ## Return from Darkness EM09 trail and ectoplasm effects (2026-12-19)
 
 Port stage/siki_trail.cpp, siki_draw.cpp, ectoplasm.cpp,

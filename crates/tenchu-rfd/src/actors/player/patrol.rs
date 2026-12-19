@@ -183,6 +183,17 @@ impl Player<'_, '_> {
         })
     }
 
+    pub(super) fn guard_clip(&mut self, alert_clip: u32, idle_clip: u32) -> Result<u32> {
+        let alert = self.has(COMBAT, ALERT)?;
+        self.play(
+            if alert { alert_clip } else { idle_clip },
+            self.read::<i16>(DELAY)? as u32,
+        )?;
+        self.channel(0, u32::from(alert), 1)?;
+        self.channel(1, 2, 1)?;
+        Ok(u32::from(alert))
+    }
+
     fn patrol_turn(&mut self, dog: bool, left: bool, resume: u32) -> Result<u32> {
         if resume == PLAY {
             return Ok(0);
@@ -198,9 +209,7 @@ impl Player<'_, '_> {
                 self.play(clip, 8)?;
                 self.phase(1)?;
             } else {
-                self.play(clip, self.read::<i16>(DELAY)? as u32)?;
-                self.channel(0, u32::from(alert), 1)?;
-                self.channel(1, 2, 1)?;
+                self.guard_clip(clip, clip)?;
                 self.phase(if alert { 1 } else { 2 })?;
             }
         } else if phase == 1 || !dog && phase == 2 {

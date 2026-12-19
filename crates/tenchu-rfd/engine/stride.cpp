@@ -1678,3 +1678,7 @@ void updateEm09Cloud(void *data) {
     if (action) unregisterActor(cloud);
     if (action == 2) destroyTask(cloud);
 }
+
+int playStanceAnimation(Actor *a, int alert, int idle) {
+    return run(a, HostGuardStanceClip, alert, idle) ? 1 : 2;
+}

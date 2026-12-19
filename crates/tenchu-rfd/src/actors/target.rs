@@ -160,12 +160,36 @@ pub(crate) fn turn_toward(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result
     turn_at_rate(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 })
 }
 
+pub(crate) fn hit_player_body(ram: &Memory<'_>, actor: u32) -> Result<bool> {
+    if ram.read::<u32>(actor + 800)? & 0x100 == 0 {
+        return Ok(false);
+    }
+    let body = ram.read::<u32>(actor + 140)?;
+    Ok(body != 0 && (1..=4).contains(&ram.read::<i16>(body + 132)?))
+}
+
+pub(crate) fn turn_at_speed(ram: &mut Memory<'_>, actor: u32, speed: f32, pal: bool) -> Result<()> {
+    turn_at_rate(ram, actor, if pal { speed * 6. / 5. } else { speed })
+}
+
+pub(crate) fn turn_away(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<()> {
+    track(ram, actor, if pal { 0.1 * 1.2 } else { 0.1 }, true)
+}
+
 pub(super) fn turn_at_rate(ram: &mut Memory<'_>, actor: u32, rate: f32) -> Result<()> {
+    track(ram, actor, rate, false)
+}
+
+fn track(ram: &mut Memory<'_>, actor: u32, rate: f32, away: bool) -> Result<()> {
     let target = ram.read::<u32>(actor + 1268)?;
     if target == 0 {
         return Ok(());
     }
-    let [x, z] = delta(ram, target + 32, actor + 32)?;
+    let [x, z] = if away {
+        delta(ram, actor + 32, target + 32)?
+    } else {
+        delta(ram, target + 32, actor + 32)?
+    };
     let yaw = ram.read::<f32>(actor + HEADING)?;
     let mut difference = wrap(x.atan2(z)) - yaw;
     if difference > PI {

@@ -180,3 +180,37 @@ void geroAction(Actor *a) {
         finishActorAction(a, 23);
     }
 }
+
+#include "actor_events.h"
+unsigned fallMap();
+unsigned enemyLayerMap();
+static_assert(__builtin_offsetof(Actor, retreatState) == 1374);
+static_assert(__builtin_offsetof(Actor, retreatFrame) == 1372);
+static_assert(__builtin_offsetof(Actor, blockedFrames) == 1330);
+static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);
+
+int hitPlayerBody(Actor *a) { return request(HostEnemyContact, (unsigned)a); }
+void movePointForward(Vec4 *point, float heading, float distance) {
+    request(HostEnemyAdvancePoint, (unsigned)point, __builtin_bit_cast(unsigned, heading),
+            __builtin_bit_cast(unsigned, distance));
+}
+void turnTowardTargetAtRate(Actor *a, float rate) {
+    request(HostEnemyTrackSpeed, (unsigned)a, __builtin_bit_cast(unsigned, rate), gameFlags & Timing50Hz);
+}
+unsigned targetAttackMask(Actor *a) { return request(HostEnemyMask, (unsigned)a); }
+int waitOnRestrictedGround(Actor *a) { return request(HostEnemyWait, (unsigned)a, gameFlags & Timing50Hz); }
+void turnAwayFromTarget(Actor *a) { request(HostEnemyTurnAway, (unsigned)a, gameFlags & Timing50Hz); }
+int glancingContact(Actor *a) { return request(HostEnemyGlance, (unsigned)a); }
+int rankNearbyEnemy(Actor *a) { return request(HostEnemyRank, (unsigned)a, (unsigned)stageActors.nearbyEnemies); }
+float floorHeightAhead(Actor *a, float distance) {
+    return __builtin_bit_cast(float, request(HostEnemyHeight, (unsigned)a, __builtin_bit_cast(unsigned, distance)));
+}
+int fallZoneAhead(Actor *a, float distance) {
+    return request(HostEnemyPit, (unsigned)a, __builtin_bit_cast(unsigned, distance), enemyLayerMap(), fallMap());
+}
+unsigned retreatFromTarget(Actor *a) { return request(HostEnemyRetreat, (unsigned)a, gameFlags & Timing50Hz); }
+unsigned tryLowHealthRetreat(Actor *a) {
+    unsigned result = request(HostEnemyRetreat, (unsigned)a, gameFlags & Timing50Hz, 1, missionFlags);
+    if (result >> 16) playActorSound(result >> 16, a);
+    return result & 0xffff;
+}

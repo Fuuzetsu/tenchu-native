@@ -20,6 +20,7 @@ impl<S: ReadAt> Host<S> {
                 let point = ram.read(b)?;
                 Ok(area::layer(a, point, c as i32, |map| self.terrain.area(point, map)) as u32)
             }
+            op::EnemyContact..=op::EnemyRetreat => self.focus(ram, op, args),
             op::EnemyRange => Ok(u32::from(area::in_range(
                 ram.read(a)?,
                 f32::from_bits(b),

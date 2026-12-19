@@ -325,6 +325,11 @@ impl super::Stage {
         self.scene.trace(&query, &mut self.projection_w).line
     }
 
+    pub(crate) fn enemy_floor(&mut self, origin: Vec3) -> Option<f32> {
+        self.item_floor(origin, 0., 1150., 0x20000)
+            .map(|hit| hit.point[1])
+    }
+
     pub(crate) fn placement_floor(&mut self, origin: Vec3, radius: f32) -> Option<(f32, u32)> {
         let hit = self.item_floor(origin, radius, 1000., 0x60000)?;
         Some((hit.point[1], hit.triangle.flags()))

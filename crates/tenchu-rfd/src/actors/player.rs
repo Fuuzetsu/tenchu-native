@@ -656,6 +656,10 @@ pub(crate) fn step<S>(
         op::DirectionalRun => player.run(resume, success),
         op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
         op::WalkBack | op::Em06Back => player.retreat(resume, success, service == op::WalkBack),
+        op::GuardStanceClip => {
+            let [alert, idle, _] = player.scene.args;
+            player.guard_clip(alert, idle)
+        }
         op::Em06Attack => player.em06_attack(resume),
         op::Em06AlertStance..=op::Em12Run => player.patrol(service, resume, success),
         op::AnimalCall => Ok(u32::from(player.animal_call()?)),
@@ -714,11 +718,7 @@ impl Player<'_, '_> {
     }
 
     fn hit_player_body(&self) -> Result<bool> {
-        if !self.has(STATE, 0x100)? {
-            return Ok(false);
-        }
-        let body = self.read::<u32>(140)?;
-        Ok(body != 0 && (1..=4).contains(&self.ram.read::<i16>(body + 132)?))
+        target::hit_player_body(self.ram, self.actor)
     }
 
     fn skill(&self, flag: u16) -> Result<bool> {
@@ -790,12 +790,7 @@ impl Player<'_, '_> {
     }
 
     fn turn_at_speed(&mut self, speed: f32) -> Result<()> {
-        let rate = if self.scene.pal != 0 {
-            speed * 6. / 5.
-        } else {
-            speed
-        };
-        target::turn_at_rate(self.ram, self.actor, rate)
+        target::turn_at_speed(self.ram, self.actor, speed, self.scene.pal != 0)
     }
 
     fn face_enemy(&mut self) -> Result<()> {

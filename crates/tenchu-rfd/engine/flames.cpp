@@ -1,6 +1,8 @@
 // The legacy task pool still owns the task and its block reservations.
 #include "host.h"
+#include "activity.h"
 #include "arrow_fire.h"
+#include "fire_effect.h"
 #include "body_list.h"
 #include "controller.h"
 #include "effects.h"
@@ -97,6 +99,33 @@ EffectFrame::EffectFrame()
       view{&firstViewMatrix, &secondViewMatrix}, projection{&firstProjection, &secondProjection},
       words(effectWords), offsets(effectOffsets), length(effectWordCount), countByView(effectCount),
       cameras{(unsigned)primaryCamera, (unsigned)secondaryCamera} {}
+
+static_assert(sizeof(FireEffect) == 56 && sizeof(FireSprites) == 264 && sizeof(FireSmoke) == 276);
+static_assert(sizeof(FireFlash) == 56 && sizeof(FireTrail) == 816);
+
+FireEffect *createFireEffect(const Vec4 *point) {
+    return (FireEffect *)request(HostStartFireEffect, (unsigned)point, (unsigned)updateFireEffect);
+}
+void stopFireEffect(FireEffect *fire) { fire->stop = 1; }
+void updateFireEffect(void *data) {
+    static const TaskCallback callbacks[] = {updateFireParticles, drawFireParticles, updateFireSmoke, drawFireSmoke,
+                                           updateFireFlash, drawFireFlash, updateFireTrail, drawFireTrail};
+    request(HostFireEffect, (unsigned)data, (unsigned)callbacks, stageSignals & EndStage);
+}
+static void fireLayer(void *data, unsigned layer, bool update) {
+    EffectFrame frame;
+    AreaActivity activity;
+    unsigned flags = layer | (update ? 4 : 0) | (stageSignals & EndStage ? 8 : 0);
+    request(HostFireLayer, (unsigned)data, (unsigned)&frame, flags, (unsigned)&activity);
+}
+void updateFireParticles(void *data) { fireLayer(data, 0, true); }
+void drawFireParticles(void *data) { fireLayer(data, 0, false); }
+void updateFireSmoke(void *data) { fireLayer(data, 1, true); }
+void drawFireSmoke(void *data) { fireLayer(data, 1, false); }
+void updateFireFlash(void *data) { fireLayer(data, 2, true); }
+void drawFireFlash(void *data) { fireLayer(data, 2, false); }
+void updateFireTrail(void *data) { fireLayer(data, 3, true); }
+void drawFireTrail(void *data) { fireLayer(data, 3, false); }
 
 static_assert(sizeof(ArrowFire) == 68 && sizeof(ArrowFireCloud) == 468);
 

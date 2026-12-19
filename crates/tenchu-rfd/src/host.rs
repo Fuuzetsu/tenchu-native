@@ -675,6 +675,19 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::Flare => return crate::effects::Frame::flare(ram, &self.files.flares, args),
+            op::StartFireEffect => {
+                return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
+            }
+            op::FireEffect => {
+                crate::effects::fire::control(ram, &mut self.pool, &mut self.tasks, args)?
+            }
+            op::FireLayer => crate::effects::fire::layer(
+                ram,
+                &mut self.rng,
+                &self.terrain,
+                &self.files.regions,
+                args,
+            )?,
             op::StartArrowFire => {
                 return crate::effects::arrow::start(ram, &mut self.pool, &mut self.tasks, args);
             }

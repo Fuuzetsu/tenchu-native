@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness fire arrow flight effects (2026-12-19)
+
+Ported f01592ee `src/stage/fire_effect.cpp`, `fire_sprites.cpp`,
+`fire_sprite_draw.cpp` and their included bodies, plus `fire_trail.cpp`
+and `fire_trail_draw.cpp`. The flame and smoke emitters follow the
+arrow. The flash and trail use its initial position. The trail tests
+life before initialization and its center uses the vector division
+operator's reciprocal multiply.
+
 ## Return from Darkness metal weapon reflections (2026-12-19)
 
 The F1 slider reuses the native renderer's sky gradient, surface

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness spell collision bodies and emitters (2026-12-19)
+
+Port stage/bs00_magic.cpp, bs16_magic.cpp, rock_wave.inl and
+stationary_attack.inl from tenchu-3-decomp f01592ee. Use the same
+priority 9300 tasks and attack records as the other projectiles.
+Retain the eight warning and strike positions, pre-movement rock
+emission, decaying angular increment, final poison movement and
+separate unregister and destroy ticks. createIceEffect copies
+direction before initialization so the effect gets the initial
+zeroed vector as on the original task allocator.
+
 ## Return from Darkness ice, rock and thunder actions and magic warp (2026-12-19)
 
 Port stage/bs00_actions.cpp and the other branch of fixed_warp.inl

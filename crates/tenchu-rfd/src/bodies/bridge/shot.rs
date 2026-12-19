@@ -3,6 +3,7 @@
 mod charm;
 mod counter;
 mod hadou;
+mod spells;
 use super::Record;
 use crate::{
     actors::{damage, health},
@@ -420,6 +421,7 @@ pub(crate) fn request<S>(
             Ok(0)
         }
         op::CounterBody..=op::StepCounterCircle => counter::request(host, ram, op, args),
+        op::CastSpell | op::StepSpell => spells::request(host, ram, op, args),
         op::CastCharm => charm::cast(host, ram, args),
         op::StepCharmShot => charm::step(host, ram, args),
         op::CreateHadou => hadou::create(host, ram, args),

@@ -11,6 +11,12 @@
 #include "bs13_actions.h"
 #include "hadou.h"
 #include "charm_shots.h"
+#include "bs00_actions.h"
+#include "bs16_actions.h"
+#include "magic_spark.h"
+#include "cut_actions.h"
+#include "ice_effect.h"
+#include "camera_control.h"
 #include "ofuda_flight.h"
 #include "enchantment.h"
 #include "em08_actions.h"
@@ -262,3 +268,57 @@ static void stepCharm(void *data, unsigned kind) {
 void updateSpreadCharm(void *task) { stepCharm(task, CharmSpread); }
 void updateDelayedCharm(void *task) { stepCharm(task, CharmDelayed); }
 void updateDivingCharm(void *task) { stepCharm(task, CharmDive); }
+
+namespace {
+enum Spell { Ring = 3, Rock, Curve, Quake, Poison };
+const TaskCallback spellCallbacks[] = {
+    updateIceShot, updateThunderStrike, updateRockWave, updateThunderRing,
+    updateRockStrike, updateCurvingRocks, updateQuakePulse, updatePoisonPulse
+};
+void spell(unsigned kind, Actor *actor, AttackPulse *current, float angle) {
+    struct {
+        const TaskCallback *callbacks;
+        unsigned pal, end;
+        AttackPulse *spawn;
+        Vec4 point;
+    } scene{spellCallbacks, !!(gameFlags & Timing50Hz), !!(stageSignals & EndStage)};
+    unsigned result;
+    if (actor) {
+        result = request(HostCastSpell, (unsigned)actor, kind, __builtin_bit_cast(unsigned, angle), (unsigned)&scene);
+    } else {
+        result = request(HostStepSpell, (unsigned)current, kind, 0, (unsigned)&scene);
+        if (result & 0x300) {
+            if (result & 0x100) playActorSound(0xd84, current);
+            if (result & 0x200) {
+                playActorSound(0xd85, current);
+                shakeCamera(-1, 1, 0, &current->position);
+            }
+            result = request(HostStepSpell, (unsigned)current, kind, 1, (unsigned)&scene);
+        }
+    }
+    if (result & 4) registerActor(scene.spawn);
+    if (result & 8) {
+        Vec4 initial{};
+        scene.spawn->ice = createIceEffect(&scene.spawn->position, &initial);
+    }
+    if (result & 16) shatterIce(current->ice);
+    if (result & 32) createRock(&scene.point);
+    if (result & 64) createMagicCircle(&scene.point);
+    if (result & 128) createCutSpark(&scene.point);
+    if (result & 1) unregisterActor(current);
+    if (result & 2) destroyTask(current);
+}
+}
+void castBs00Spell(Actor *a, int kind, float heading) { spell(kind, a, nullptr, heading); }
+void createThunderRing(Actor *a) { spell(Ring, a, nullptr, 0); }
+void createCurvingRocks(Actor *a, float heading) { spell(Curve, a, nullptr, heading); }
+void createQuakePulse(Actor *a) { spell(Quake, a, nullptr, 0); }
+void launchPoison(Actor *a) { spell(Poison, a, nullptr, 0); }
+void updateIceShot(void *p) { spell(IceShot, nullptr, (AttackPulse *)p, 0); }
+void updateThunderStrike(void *p) { spell(ThunderStrike, nullptr, (AttackPulse *)p, 0); }
+void updateRockWave(void *p) { spell(RockWave, nullptr, (AttackPulse *)p, 0); }
+void updateThunderRing(void *p) { spell(Ring, nullptr, (AttackPulse *)p, 0); }
+void updateRockStrike(void *p) { spell(Rock, nullptr, (AttackPulse *)p, 0); }
+void updateCurvingRocks(void *p) { spell(Curve, nullptr, (AttackPulse *)p, 0); }
+void updateQuakePulse(void *p) { spell(Quake, nullptr, (AttackPulse *)p, 0); }
+void updatePoisonPulse(void *p) { spell(Poison, nullptr, (AttackPulse *)p, 0); }

@@ -10,6 +10,12 @@ mod weapons;
 use tenchu_assets::{ReadAt, Result};
 pub use weapons::Weapon;
 
+/// Water effects that started on the latest logic tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WaterContact {
+    Ripple { position: Vec3, wide: bool },
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
 pub struct Actor {
@@ -310,6 +316,10 @@ impl<S: ReadAt> Game<S> {
             .samples
             .get(self.state().players.len() + index)?;
         Some(sample.as_ref()?.clock)
+    }
+
+    pub fn water_contacts(&self) -> &[WaterContact] {
+        &self.host.water_contacts
     }
 
     pub fn impact_points(&self) -> &[glam::Vec3] {

@@ -114,6 +114,7 @@ pub struct Host<S> {
     weather: crate::weather::Weather,
     pub(crate) blood: crate::blood::Blood,
     pub(crate) impacts: Vec<glam::Vec3>,
+    pub(crate) water_contacts: Vec<crate::WaterContact>,
     lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Roster<64>,
     pub noticeable: crate::enemy::Roster<30>,
@@ -159,6 +160,7 @@ impl<S: ReadAt> Host<S> {
             weather: Default::default(),
             blood: Default::default(),
             impacts: Vec::new(),
+            water_contacts: Vec::new(),
             lightning: Default::default(),
             fallen: Default::default(),
             noticeable: Default::default(),
@@ -684,6 +686,9 @@ impl<S: ReadAt> Host<S> {
                 return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
             }
             op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
+            op::RippleEmitter..=op::StepRipple => {
+                return crate::effects::ripple::request(self, ram, op, args);
+            }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::FireEffect => {

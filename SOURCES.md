@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness surface ripples (2026-12-19)
+
+Ported the ripple source, motion and draw routines in `src/stage/ripple_*`
+at f01592ee. Keep the 50-tick joint emitter, delayed narrow ripples,
+immediate wide ones, stage height adjustment and independent queues for
+both views. The last narrow interval submits the same additive layer twice.
+Expose successful starts to the presentation layer once per logic tick.
+
 ## Return from Darkness special contacts (2026-12-19)
 
 Ported `src/stage/special_contact.cpp` and `item_resistance.cpp` at

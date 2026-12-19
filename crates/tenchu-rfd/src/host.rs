@@ -157,6 +157,7 @@ pub struct Host<S> {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
+    pub(crate) navigation: crate::camera::Navigation,
     pub exit: bool,
 }
 
@@ -168,6 +169,7 @@ impl<S: ReadAt> Host<S> {
             pool: Default::default(),
             tasks: Default::default(),
             events: Default::default(),
+            navigation: Default::default(),
             files: Files::open(disc)?,
             collision: Default::default(),
             actors: Default::default(),
@@ -984,7 +986,13 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::StagePad..=op::EquipmentDrain => {
-                return crate::actors::player::controls::step(ram, op, args, &self.tools.tweaks);
+                return crate::actors::player::controls::step(
+                    ram,
+                    op,
+                    args,
+                    &self.tools.tweaks,
+                    self.navigation.basis(),
+                );
             }
             op::InitCommands => crate::actors::player::commands::reset(ram, a, b)?,
             op::CommandCamera => {
@@ -1001,6 +1009,9 @@ impl<S: ReadAt> Host<S> {
             op::BindCameraSubject => crate::actors::player::view::bind(ram, a, b, c, d)?,
             op::RestoreCameraSubject => crate::actors::player::view::restore(ram, a)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
+            op::NewPlayerCamera..=op::SelectPose => {
+                return crate::camera::request(self, ram, op, args);
+            }
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
             op::TurnToward => crate::actors::target::turn_toward(ram, a, b != 0)?,
             op::RelativeHitAngle => {

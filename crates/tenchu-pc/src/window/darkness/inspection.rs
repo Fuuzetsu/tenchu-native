@@ -81,7 +81,9 @@ pub(super) fn projection(game: &Game, camera: Camera) -> Option<Mat4> {
 
 #[derive(Default)]
 pub(super) struct Inspection {
-    pub orbit: Orbit,
+    orbit: Orbit,
+    play_orbit: Orbit,
+    thumb: bool,
     cursor: Option<[f32; 2]>,
     active: bool,
     markers: Vec<overlay::sounds::Marker>,
@@ -229,6 +231,61 @@ fn ray(game: &Game, debug: &Debug, size: [u32; 2], cursor: [f32; 2]) -> Option<(
 }
 
 impl Session {
+    pub(super) fn recenter_orbit(&mut self) {
+        if let Some(actor) = self.debug.followed_inspection(&self.game) {
+            self.inspection.orbit.recenter(actor);
+        } else if self.settings.rfd_camera_relative {
+            self.inspection.play_orbit = Orbit::default();
+        }
+    }
+
+    pub(super) fn play_camera(&mut self, pads: &[Option<tenchu_rfd::Pad>; 4], blocked: bool) {
+        let s = self.game.state();
+        let player = &s.players[0];
+        if !self.settings.rfd_camera_relative
+            || !s.playing()
+            || s.flags & 0x0400_0000 != 0
+            || self.debug.camera.is_some()
+            || self.debug.camera_actor.is_some()
+            || s.mission_flags & 1 != 0
+            || player.health <= 0.
+        {
+            self.game.set_orbit(None);
+            self.inspection.play_orbit = Orbit::default();
+            self.inspection.thumb = false;
+            return;
+        }
+        let target = Target {
+            id: 0,
+            root: player.model as usize,
+            position: Vec3::from(player.position) * 10.,
+            yaw: yaw(player.heading),
+        };
+        let orbit = &mut self.inspection.play_orbit;
+        orbit.observe(u64::from(s.total), target);
+        let pad = pads
+            .get(s.player_ports[0] as usize)
+            .copied()
+            .flatten()
+            .unwrap_or_default();
+        let clicked = pad.buttons & tenchu_rfd::Pad::RIGHT_THUMB != 0;
+        if !blocked && clicked && !self.inspection.thumb {
+            orbit.recenter(target);
+        }
+        self.inspection.thumb = clicked;
+        let nav = &self.settings.navigation;
+        if self.game.orbit_visible() && !blocked {
+            let stick = glam::Vec2::from_array(pad.right.map(f32::from)) / 32768.;
+            orbit.analog_look(stick, 1. / tenchu_rfd::TICKS_PER_SECOND as f32, nav);
+        }
+        self.game.set_orbit(Some(tenchu_rfd::OrbitView {
+            yaw: orbit.yaw,
+            pitch: orbit.pitch,
+            distance: f32::from(nav.distance) * 10.,
+            align_aim: self.settings.rfd_align_aim,
+        }));
+    }
+
     pub(super) fn camera_matrix(&self) -> Option<Mat4> {
         projection(&self.game, self.debug.camera.or(self.debug.follow_camera)?)
     }
@@ -332,6 +389,11 @@ impl Session {
                 }
             }
             WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Middle,
+                ..
+            } => self.recenter_orbit(),
+            WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Right,
                 ..
@@ -366,6 +428,8 @@ impl Session {
             camera.look(dx * scale, dy * if nav.invert_y { -scale } else { scale });
         } else if self.debug.camera_actor.is_some() {
             self.inspection.orbit.mouse(dx, dy, nav);
+        } else if self.game.orbit_visible() && self.settings.rfd_camera_relative {
+            self.inspection.play_orbit.mouse(dx, dy, nav);
         }
     }
 

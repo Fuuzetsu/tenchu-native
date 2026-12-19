@@ -870,14 +870,26 @@ pub fn rows_for(
             ),
             (
                 Item::CameraRelative,
-                "Camera-relative controls",
-                on(s.navigation.camera_relative),
+                if xbox {
+                    "Orbit camera controls"
+                } else {
+                    "Camera-relative controls"
+                },
+                on(if xbox {
+                    s.rfd_camera_relative
+                } else {
+                    s.navigation.camera_relative
+                }),
                 "Camera-relative movement with full left-stick direction. Right stick / held right mouse orbits; click right stick to recenter. Attack + direction selects a slash relative to your current facing, without turning first. Hold Left Ctrl / R1 and back to guard with a drawn weapon; modifier + left/right + attack selects side slashes regardless of camera angle. The Shift / Circle action setting selects crouch or block/dodge; guarded directions stay relative to the character. Recorded input tapes require classic controls.",
             ),
             (
                 Item::AlignAim,
                 "Start aiming toward camera",
-                on(s.navigation.align_aim),
+                on(if xbox {
+                    s.rfd_align_aim
+                } else {
+                    s.navigation.align_aim
+                }),
                 "With camera-relative controls, turn toward the camera view before entering grapple, item aim or look, and start at its vertical angle. Existing attacks and ongoing aim retain their controls.",
             ),
             (

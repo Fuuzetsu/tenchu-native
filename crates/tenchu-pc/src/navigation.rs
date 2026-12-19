@@ -26,7 +26,7 @@ pub struct Target {
 pub struct Orbit {
     pub looking: bool,
     pub yaw: f32,
-    pitch: f32,
+    pub(crate) pitch: f32,
     previous: Vec3,
     center: Vec3,
     tick: Option<u64>,

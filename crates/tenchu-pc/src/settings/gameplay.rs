@@ -65,6 +65,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                     !settings.rfd_bleeding.enabled
                         && !settings.rfd_walking.enabled
                         && !settings.rfd_back_special
+                        && !settings.rfd_camera_relative
                         && settings.rfd_circle_action == Default::default()
                         && !settings.rfd_guard_controls
                         && !settings.rfd_strict_corpse_sight

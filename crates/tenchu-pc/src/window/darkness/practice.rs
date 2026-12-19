@@ -156,6 +156,8 @@ impl Practice {
         settings.rfd_circle_action = Default::default();
         settings.rfd_guard_controls = false;
         settings.rfd_back_special = false;
+        settings.rfd_camera_relative = false;
+        settings.rfd_align_aim = true;
         settings.rfd_strict_corpse_sight = false;
         settings.rfd_attack_assist = false;
         settings.rfd_multi_target_attacks = false;
@@ -346,6 +348,10 @@ impl Practice {
                     )
                 };
             }
+            CameraRelative => {
+                settings.rfd_camera_relative = !reset && !settings.rfd_camera_relative
+            }
+            AlignAim => settings.rfd_align_aim = reset || !settings.rfd_align_aim,
             BackSpecial => settings.rfd_back_special = !reset && !settings.rfd_back_special,
             AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
             WalkThreshold => {
@@ -1015,7 +1021,13 @@ mod tests {
         }
         assert_eq!(run(&mut game, 0, 21000)?, 6);
         assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 2);
-        for item in [Item::CircleAction, Item::GuardControls, Item::BackSpecial] {
+        for item in [
+            Item::CircleAction,
+            Item::GuardControls,
+            Item::BackSpecial,
+            Item::CameraRelative,
+            Item::AlignAim,
+        ] {
             assert_eq!(Runtime::Darkness.unavailable(item), None);
             assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(1))?);
         }
@@ -1024,12 +1036,15 @@ mod tests {
             (Item::CircleAction, "Crouch"),
             (Item::GuardControls, "On"),
             (Item::BackSpecial, "On"),
+            (Item::CameraRelative, "On"),
+            (Item::AlignAim, "Off"),
         ] {
             assert_eq!(
                 rows.iter().find(|row| row.item == item).unwrap().value,
                 value
             );
         }
+        assert!(!settings.navigation.camera_relative && settings.navigation.align_aim);
         let check = |game: &mut Game, keys: u16| -> Result<u32> {
             game.tick([
                 Some(Pad {
@@ -1058,6 +1073,7 @@ mod tests {
         assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 6);
         assert_eq!(settings.rfd_circle_action, Default::default());
         assert!(!settings.rfd_guard_controls && !settings.rfd_back_special);
+        assert!(!settings.rfd_camera_relative && settings.rfd_align_aim);
         assert_eq!(settings.circle_action, Default::default());
         assert!(!settings.guard_controls && !settings.back_special);
         assert!(settings.walking.enabled);

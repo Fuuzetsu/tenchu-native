@@ -151,9 +151,6 @@ instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
-player_camera = Path("src/stage/player_camera.cpp").read_text()
-instrument("stage/player_camera",
-           (player_camera[player_camera.index("void bindCameraSubject("):player_camera.index("unsigned short playerCameraFlags(")], ""))
 controller = Path("src/camera/controller.cpp").read_text()
 instrument("camera/controller",
            (controller[controller.index("int cameraState("):controller.index("void overrideCameraState(")], ""))
@@ -1282,6 +1279,8 @@ excluded = {
     "stage/footsteps.cpp",
     "stage/surfaces.cpp",
     "camera/collision.cpp",
+    "camera/tracking.cpp",
+    "stage/player_camera.cpp",
     # All active geometry, material and actor contact queries now live in Rust.
     *("collision/" + p.name for p in Path("src/collision").glob("*.cpp")),
     "math/random.cpp",

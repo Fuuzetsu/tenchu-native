@@ -159,9 +159,7 @@ impl Session {
                 }
             }
             Edit::Change(Item::RecenterOrbit, _) => {
-                if let Some(actor) = self.debug.followed_inspection(&self.game) {
-                    self.inspection.orbit.recenter(actor);
-                }
+                self.recenter_orbit();
                 return;
             }
             Edit::Controls => {

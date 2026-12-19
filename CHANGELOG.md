@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Movement** adds optional orbit controls for single-player.
+  Rotate the camera with the right stick or hold the right mouse button
+  and drag. Click the stick or middle mouse button to recenter. Choose
+  whether to start aiming in the direction of the camera.
+
 - **RFD → F1 → General** lets you switch story subtitles among English,
   French, German, Spanish and Italian or turn them off. The game reads
   translations from your disc and keeps the original line where a

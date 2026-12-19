@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness player view and orbit controls (2026-12-20)
+
+Port player bindings, temporary shot subjects, White-button latches,
+pose rebasing and player camera tracking from the supplied
+tenchu-3-decomp f01592ee stage/player_camera.cpp and camera/tracking.cpp.
+The remaining controller updates run through engine/camera.cpp. The
+optional orbit uses the shared desktop navigation settings and RFD
+terrain and camera probes, with the Xbox aim and peek modes taking
+control during play. No camera data is packaged for the orbit.
+
 ## Return from Darkness scene actors and props (2026-12-20)
 
 Port character commands, resume and waiting tasks, speech keys, equipment,

@@ -137,6 +137,26 @@ fn follow_radius(previous: f32, distance: f32) -> f32 {
 }
 
 impl Stage {
+    pub(crate) fn orbit_eye(
+        &mut self,
+        terrain: &Terrain,
+        target: Vector,
+        eye: Vector,
+        clip: &mut f32,
+    ) -> Vector {
+        let mut probe = Probe {
+            anchor: target,
+            target,
+            eye,
+            radius: 1.,
+            clip: *clip,
+            ..Probe::zeroed()
+        };
+        probe.follow(self, terrain);
+        *clip = probe.clip;
+        probe.eye
+    }
+
     pub(crate) fn clip_camera(
         &mut self,
         files: &Files<impl ReadAt>,

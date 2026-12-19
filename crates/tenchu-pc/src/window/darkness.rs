@@ -571,6 +571,7 @@ impl Session {
                         *pad = Default::default();
                     }
                 }
+                self.play_camera(&pads, blocked);
                 self.game.tick(pads)?;
             }
             self.tick_environment();

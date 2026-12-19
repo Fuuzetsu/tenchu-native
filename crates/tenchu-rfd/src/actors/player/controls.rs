@@ -49,6 +49,7 @@ impl PadState {
         actor: u32,
         crawl: bool,
         tweaks: &crate::Tweaks,
+        orbit: Option<f32>,
     ) -> Result<bool> {
         let id = ram.read::<u8>(actor + 915)?;
         if self.locks & (1u32 << id) != 0 {
@@ -96,7 +97,14 @@ impl PadState {
         ram.write(actor + BUTTONS, bytes_of(&self.buttons))?;
         ram.write(actor + 840, bytes_of(&self.axes))?;
         ram.write(actor + 844, bytes_of(&self.speed))?;
-        self.orient(ram, actor, crawl)?;
+        if let Some(basis) = orbit.filter(|_| id == 0 && !crawl && self.layout != 0) {
+            ram.write(actor + HOLD, &[0; 4])?;
+            ram.write(actor + CAMERA_HEADING, bytes_of(&basis))?;
+            ram.write(actor + LAST_HEADING, bytes_of(&self.heading))?;
+            self.relative(ram, actor, basis)?;
+        } else {
+            self.orient(ram, actor, crawl)?;
+        }
         Ok(suppress)
     }
 
@@ -250,6 +258,7 @@ pub(crate) fn step(
     service: u32,
     [a, b, c, _]: [u32; 4],
     tweaks: &crate::Tweaks,
+    orbit: Option<f32>,
 ) -> Result<u32> {
     match service {
         op::StagePad => {
@@ -258,6 +267,7 @@ pub(crate) fn step(
                 a,
                 c != 0,
                 tweaks,
+                orbit,
             )?));
         }
         op::EquipmentDrain => drain(ram, a, b != 0, ram.read(c)?)?,

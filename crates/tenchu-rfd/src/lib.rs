@@ -10,6 +10,8 @@ mod blood;
 pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
 pub use model::skin::{Deformation, Deformations, JointWeights, Skin};
 mod bodies;
+mod camera;
+pub use camera::OrbitView;
 pub mod campaign;
 mod cascade;
 pub mod challenge;
@@ -307,6 +309,7 @@ impl<S: ReadAt> Game<S> {
             return Err("RFD has exited".into());
         }
         self.host.graphics.begin_frame();
+        self.host.navigation.begin_frame();
         self.host.blood.wounds.clear();
         self.host.impacts.clear();
         self.host.gunfire.clear();

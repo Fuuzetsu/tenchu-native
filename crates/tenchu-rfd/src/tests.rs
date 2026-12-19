@@ -1772,3 +1772,68 @@ fn story_subtitle_changes_during_speech_preserve_audio_and_timing() -> Result<()
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn camera_orbit_hands_control_to_grapple_and_manual_look() -> Result<()> {
+    use std::f32::consts::PI;
+    let pad = |buttons| {
+        [
+            Some(Pad {
+                buttons,
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ]
+    };
+    for align_aim in [false, true] {
+        let mut game = direct_mission(campaign::Mission {
+            layout: 2,
+            ..Default::default()
+        })?;
+        let original = game.state().players[0].heading;
+        let mut view = OrbitView {
+            yaw: 1.75,
+            pitch: -0.22,
+            distance: 480.,
+            align_aim,
+        };
+        game.set_orbit(Some(view));
+        for _ in 0..5 {
+            game.tick(pad(0))?;
+        }
+        assert!(game.orbit_visible());
+        assert_eq!(game.state().players[0].heading, original);
+        game.tick(pad(Pad::Y))?;
+        assert_eq!(game.state().players[0].action, 90);
+        assert!(!game.orbit_visible());
+        let expected = if align_aim { view.yaw - PI } else { original };
+        assert!((game.state().players[0].heading - expected).abs() < 1e-5);
+        view.yaw = 0.47;
+        game.set_orbit(Some(view));
+        for _ in 0..21 {
+            game.tick(pad(Pad::Y))?;
+        }
+        assert!((game.state().players[0].heading - expected).abs() < 1e-5);
+        for _ in 0..23 {
+            game.tick(pad(0))?;
+        }
+        assert!(game.orbit_visible());
+        for _ in 0..8 {
+            game.tick(pad(Pad::WHITE))?;
+            assert!(game.orbit_visible());
+        }
+        game.tick(pad(Pad::WHITE))?;
+        assert!(!game.orbit_visible());
+        let expected = if align_aim { view.yaw - PI } else { original };
+        assert!((game.state().players[0].heading - expected).abs() < 1e-5);
+        game.tick(pad(0))?;
+        assert!(game.orbit_visible());
+        game.set_orbit(None);
+        game.tick(pad(0))?;
+        assert!(!game.orbit_visible());
+    }
+    Ok(())
+}

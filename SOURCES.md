@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness F1 weapon models (2026-12-20)
+
+Map disc equipment slots via model/equipment_paths.inl and load_parts.cpp from the supplied tenchu-3-decomp f01592ee. Retain distinct models by WEP number. Reuse the Rust legacy material renderer, stage equipment pool and both original hand transforms. Preserve the original pass and submit replacement equipment only for held player meshes. F8 selects the original. All geometry and textures come from the user disc.
+
 ## Return from Darkness character selection (2026-12-20)
 
 Translate the eleven title/character_*.cpp units (load, menu, labels, lights, shadow, figure, pose, equipment, scenery, wave and art) and draw/sprite.cpp tile and region rules in tenchu-3-decomp f01592ee. Read the sprite and motion directories from the user disc at the addresses in config/symbols.txt. The Xbox wave tasks immediately release empty buffers, and the flicker passes do not modify the light bank. Reuse Rust model submission, channels, motion, lighting and effect queues. The portrait particles and shared wind still use their original task entry points.

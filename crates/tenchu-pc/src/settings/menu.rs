@@ -19,6 +19,7 @@ pub enum Item {
     NativeStealthHead(usize),
     RfdStealthHead(usize),
     RfdBody(usize),
+    RfdWeapon(usize),
     RfdVoice(usize),
     SeverDive,
     SeverArms,
@@ -1845,6 +1846,7 @@ pub fn rows_for(
         ],
         Page::PlayerModel if xbox => {
             let body = "Choose a body from your RFD disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
+            let weapon = "Choose a weapon model from your disc or hide the weapon. Both hands use the selected model. Reach, damage, timing and effects follow the original weapon. Retro shows the original equipment.";
             let voice = "Play another character’s voice cues in the current voice language. Missing cues keep the original sound. Individual sound replacements take priority. Narration and cutscenes are unchanged.";
             vec![
                 (
@@ -1852,6 +1854,12 @@ pub fn rows_for(
                     "Player 1 body",
                     s.rfd_bodies[0].clone(),
                     body,
+                ),
+                (
+                    Item::RfdWeapon(0),
+                    "Player 1 weapon",
+                    tenchu_assets::darkness::characters::weapon_label(s.rfd_weapons[0]),
+                    weapon,
                 ),
                 (
                     Item::RfdVoice(0),
@@ -1864,6 +1872,12 @@ pub fn rows_for(
                     "Player 2 body",
                     s.rfd_bodies[1].clone(),
                     body,
+                ),
+                (
+                    Item::RfdWeapon(1),
+                    "Player 2 weapon",
+                    tenchu_assets::darkness::characters::weapon_label(s.rfd_weapons[1]),
+                    weapon,
                 ),
                 (
                     Item::RfdVoice(1),

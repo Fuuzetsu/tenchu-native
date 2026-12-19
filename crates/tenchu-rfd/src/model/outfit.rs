@@ -6,6 +6,7 @@ use tenchu_assets::{ReadAt, darkness::characters};
 
 #[derive(Default)]
 pub(crate) struct Outfit {
+    pub(super) weapon: usize,
     name: String,
     pending: Option<Vec<u8>>,
     buffer: u32,
@@ -13,6 +14,26 @@ pub(crate) struct Outfit {
 }
 
 impl<S: ReadAt> Game<S> {
+    pub fn player_weapon(&self, player: usize) -> usize {
+        self.host
+            .outfits
+            .get(player)
+            .map_or(0, |outfit| outfit.weapon)
+    }
+    /// Applies to both hands. Attack traces keep their authored dimensions.
+    pub fn set_player_weapon(&mut self, player: usize, choice: usize) -> Result<()> {
+        if choice >= characters::WEAPON_CHOICES {
+            return Err("Invalid RFD weapon model".into());
+        }
+        let outfit = self
+            .host
+            .outfits
+            .get_mut(player)
+            .ok_or("Invalid RFD player")?;
+        outfit.weapon = choice;
+        Ok(())
+    }
+
     pub fn body_names(&self) -> Result<Vec<String>> {
         characters::bodies(self.host.files.disc())
     }

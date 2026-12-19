@@ -1850,7 +1850,16 @@ fn alternate_player_bodies_preserve_combat_rng_and_the_original_passes() -> Resu
     let mut original = direct_mission(mission)?;
     let mut dressed = direct_mission(mission)?;
     let mut frames = 0;
+    let mut visible = [false; WEAPON_CHOICES];
+    assert!(dressed.set_player_weapon(0, WEAPON_CHOICES).is_err());
     for tick in 0..240 {
+        let choice = if tick < 205 {
+            (tick / 6) % WEAPON_CHOICES
+        } else {
+            0
+        };
+        dressed.set_player_weapon(0, choice)?;
+
         match tick {
             0 => dressed.set_player_body(0, "pl00")?,
             50 => dressed.set_player_body(0, "bs02")?,
@@ -1869,6 +1878,21 @@ fn alternate_player_bodies_preserve_combat_rng_and_the_original_passes() -> Resu
         }
         assert_eq!(dressed.state(), original.state(), "tick {tick}");
         assert_eq!(dressed.samples(), original.samples());
+        let mut hands = 0;
+        for weapon in dressed.weapons().iter().filter(|w| w.player == Some(0)) {
+            let submitted = dressed
+                .frame()
+                .commands
+                .iter()
+                .any(|v| matches!(v,Command::Draw(d) if weapon.submitted(d)));
+            if submitted {
+                hands += 1;
+            }
+        }
+        if choice == 1 {
+            assert_eq!(hands, 0);
+        }
+        visible[choice] |= hands == if choice == 1 { 0 } else { 2 };
         let cmds = &dressed.frame().commands;
         let outfit = cmds
             .iter()
@@ -1894,6 +1918,7 @@ fn alternate_player_bodies_preserve_combat_rng_and_the_original_passes() -> Resu
         }
         assert!(saved.next().is_none());
     }
+    assert!(visible.iter().all(|v| *v), "Ayame's two hands: {visible:?}");
     assert!(frames > 205);
     Ok(())
 }

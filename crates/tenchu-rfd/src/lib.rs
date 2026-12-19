@@ -9,6 +9,7 @@ mod audio;
 mod blood;
 pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
 pub use model::skin::{Deformation, Deformations, JointWeights, Skin};
+pub use tenchu_assets::darkness::characters::{WEAPON_CHOICES, weapon_label};
 mod bodies;
 mod camera;
 pub use camera::{OrbitView, PlayerView};

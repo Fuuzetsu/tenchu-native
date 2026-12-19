@@ -39,6 +39,9 @@ impl Session {
             if let Err(e) = self.game.set_player_body(i, &self.settings.rfd_bodies[i]) {
                 self.notice(e);
             }
+            if let Err(e) = self.game.set_player_weapon(i, self.settings.rfd_weapons[i]) {
+                self.notice(e);
+            }
             if let Err(e) = self.game.set_player_voice(i, self.settings.rfd_voices[i]) {
                 self.notice(e);
             }
@@ -60,6 +63,11 @@ impl Session {
                 self.game.set_player_body(i, id)?;
                 self.settings.rfd_bodies[i].clone_from(id);
                 self.environment.poses = Default::default();
+            }
+            Item::RfdWeapon(i) => {
+                let id = step(self.settings.rfd_weapons[i], tenchu_rfd::WEAPON_CHOICES);
+                self.game.set_player_weapon(i, id)?;
+                self.settings.rfd_weapons[i] = id;
             }
             Item::RfdVoice(i) => {
                 let id = step(
@@ -105,7 +113,10 @@ impl Session {
             } else {
                 None
             };
-            if matches!(item, Item::RfdBody(0..2) | Item::RfdVoice(0..2)) {
+            if matches!(
+                item,
+                Item::RfdBody(0..2) | Item::RfdWeapon(0..2) | Item::RfdVoice(0..2)
+            ) {
                 return match self.edit_player(item, delta) {
                     Ok(()) => self.save_settings(),
                     Err(e) => self.notice(e),

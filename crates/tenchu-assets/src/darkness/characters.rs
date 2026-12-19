@@ -3,6 +3,57 @@ use crate::{ReadAt, Result, disc::Disc, i16_le, slice, text, u16_le, u32_le};
 
 mod ps2;
 
+// WEP number and first matching entry of equipmentFiles. Repeated
+// entries share their mesh and do not need additional menu choices.
+const EQUIPMENT: &[(u8, u32)] = &[
+    (4, 5),
+    (6, 7),
+    (11, 8),
+    (12, 0),
+    (13, 10),
+    (15, 12),
+    (16, 13),
+    (17, 14),
+    (18, 4),
+    (19, 16),
+    (20, 17),
+    (21, 18),
+    (22, 19),
+    (23, 2),
+    (24, 21),
+    (25, 22),
+    (26, 23),
+    (27, 24),
+    (28, 25),
+    (29, 26),
+    (30, 27),
+    (31, 28),
+    (34, 31),
+    (36, 33),
+    (37, 34),
+    (38, 35),
+];
+pub const WEAPON_CHOICES: usize = EQUIPMENT.len() + 2;
+
+pub fn weapon_label(index: usize) -> String {
+    match index {
+        1 => "Hidden".into(),
+        2..WEAPON_CHOICES => match EQUIPMENT[index - 2].0 {
+            12 => "Rikimaru · WEP12".into(),
+            23 => "Ayame · WEP23".into(),
+            n => format!("WEP{n:02}"),
+        },
+        _ => "Original".into(),
+    }
+}
+
+pub fn equipment_index(choice: usize) -> Option<u32> {
+    choice
+        .checked_sub(2)
+        .and_then(|i| EQUIPMENT.get(i))
+        .map(|v| v.1)
+}
+
 pub struct Character {
     pub id: String,
     pub mesh: Mesh,

@@ -250,7 +250,27 @@ impl Frame {
                                 ];
                                 let mesh = draw::prop(host, ram, address, self.device, context)?;
                                 if mesh != 0 {
-                                    legacy::prop(host, ram, self.device, mesh, &self.props)?;
+                                    let weapon = if (self.props.equipment
+                                        ..self.props.equipment + 36 * legacy::STRIDE)
+                                        .contains(&mesh)
+                                        && host.outfits.iter().any(|o| o.weapon != 0)
+                                    {
+                                        let parent = ram.read::<u32>(address + 68)?;
+                                        self.players
+                                            .iter()
+                                            .position(|p| parent != 0 && p[0] == parent)
+                                            .map_or(0, |i| host.outfits[i].weapon)
+                                    } else {
+                                        0
+                                    };
+                                    legacy::prop(
+                                        host,
+                                        ram,
+                                        self.device,
+                                        mesh,
+                                        &self.props,
+                                        weapon,
+                                    )?;
                                 }
                             }
                             11 if self.actor.draw.demo & 1 == 0 => {

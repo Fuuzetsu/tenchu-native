@@ -282,18 +282,23 @@ impl Tools {
                     });
                     crate::Separation::collect(&mut self.separations, ram, actor, axes)
                 };
-                for (hero, actor) in self.heroes.iter_mut().zip(ram.read::<[u32; 2]>(address)?) {
+                for (i, (hero, actor)) in self
+                    .heroes
+                    .iter_mut()
+                    .zip(ram.read::<[u32; 2]>(address)?)
+                    .enumerate()
+                {
                     if actor != 0 {
                         *hero = crate::campaign::Hero::ALL[crate::actors::hero(ram, actor)?];
                     }
                     sample(actor)?;
                     Foot::collect(&mut self.feet, ram, actor, c)?;
-                    Weapon::collect(&mut self.weapons, ram, actor)?;
+                    Weapon::collect(&mut self.weapons, ram, actor, Some(i))?;
                 }
                 for actor in &self.actors {
                     let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
                     sample(ptr)?;
-                    Weapon::collect(&mut self.weapons, ram, ptr)?;
+                    Weapon::collect(&mut self.weapons, ram, ptr, None)?;
                     if actor.health > 0. {
                         Foot::collect(&mut self.feet, ram, ptr, c)?;
                     }

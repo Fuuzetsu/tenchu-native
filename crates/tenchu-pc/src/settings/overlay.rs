@@ -796,6 +796,9 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::RfdWeapon(_) => (0..tenchu_assets::darkness::characters::WEAPON_CHOICES)
+            .map(tenchu_assets::darkness::characters::weapon_label)
+            .collect(),
         Item::RfdVoice(_) => (0..tenchu_assets::darkness::sounds::bank_count(true))
             .map(super::menu::rfd_voice)
             .collect(),

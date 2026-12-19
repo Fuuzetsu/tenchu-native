@@ -1870,6 +1870,43 @@ mod tests {
                 .count();
             assert!(changed > 100, "view {x}: {changed} changed pixels");
         }
+        let gear = Settings {
+            rfd_weapons: [2, 3],
+            ..Default::default()
+        };
+        for i in 0..2 {
+            assert_eq!(Runtime::Darkness.unavailable(Item::RfdWeapon(i)), None);
+            game.set_player_body(i, "")?;
+            game.set_player_weapon(i, gear.rfd_weapons[i])?;
+        }
+        for g in [&mut original, &mut game] {
+            g.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
+        }
+        gpu.reset();
+        let base = draw(
+            &mut gpu,
+            "weapons-original",
+            &original,
+            &Settings::default(),
+        )?;
+        gpu.reset();
+        let swapped = draw(&mut gpu, "weapons-custom", &game, &gear)?;
+        let retro = Settings {
+            retro: true,
+            ..gear.clone()
+        };
+        assert!(base == draw(&mut gpu, "weapons-retro", &game, &retro)?);
+        assert!(swapped == draw(&mut gpu, "weapons-resume", &game, &gear)?);
+        assert_eq!(original.state(), game.state());
+        for x in [0, 320] {
+            let changed = base
+                .chunks_exact(4)
+                .zip(swapped.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| (x..x + 320).contains(&(i % 640)) && a != b)
+                .count();
+            assert!(changed > 10, "weapon {x}: {changed} changed pixels");
+        }
         Ok(())
     }
 

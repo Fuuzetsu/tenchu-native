@@ -11,11 +11,16 @@ pub(super) struct Weapons {
     visible: [BTreeMap<Part, PartPose>; 2],
 }
 
-fn part(w: &Weapon) -> Part {
+fn part(game: &Game, w: &Weapon) -> Part {
+    let choice = w.player.map_or(0, |i| game.player_weapon(i));
     Part::Actor {
         root: w.actor,
         model: w.attachment,
-        kind: w.kind as i16,
+        kind: if choice == 0 {
+            w.kind as i16
+        } else {
+            (0x100 + choice) as i16
+        },
         inspection: false,
     }
 }
@@ -61,11 +66,14 @@ impl Weapons {
         }
         let mut live = BTreeMap::new();
         let mut poses = BTreeMap::new();
-        self.coated
-            .retain(|key| game.weapons().iter().any(|w| w.bleeding && part(w) == *key));
+        self.coated.retain(|key| {
+            game.weapons()
+                .iter()
+                .any(|w| w.bleeding && part(game, w) == *key)
+        });
         let stained: BTreeSet<_> = blood.weapon_parts().collect();
         for w in game.weapons() {
-            let key = part(w);
+            let key = part(game, w);
             if !w.bleeding && !stained.contains(&key) {
                 continue;
             }

@@ -7,6 +7,7 @@ use tenchu_assets::Result;
 #[derive(Clone, Copy, Debug)]
 pub struct Weapon {
     pub actor: usize,
+    pub player: Option<usize>,
     pub attachment: usize,
     pub kind: u16,
     pub transform: Mat4,
@@ -27,7 +28,12 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
 }
 
 impl Weapon {
-    pub(super) fn collect(out: &mut Vec<Self>, ram: &Memory<'_>, actor: u32) -> Result<()> {
+    pub(super) fn collect(
+        out: &mut Vec<Self>,
+        ram: &Memory<'_>,
+        actor: u32,
+        player: Option<usize>,
+    ) -> Result<()> {
         if actor == 0 {
             return Ok(());
         }
@@ -45,6 +51,7 @@ impl Weapon {
             }
             if !matches!(kind, 0 | 3 | 14 | 24) && ram.read::<u32>(model + 384)? != 0 {
                 out.push(Self {
+                    player,
                     actor: actor as usize,
                     attachment: attachment as usize,
                     kind,
@@ -63,7 +70,8 @@ impl Weapon {
 
     /// Legacy mesh draws use an exact change of basis on the model matrix.
     pub fn submitted(&self, draw: &Draw) -> bool {
-        if !matches!(draw.device.shader, 0x1006..=0x1008)
+        if draw.layer == crate::EffectLayer::OriginalBody
+            || !matches!(draw.device.shader, 0x1006..=0x1008)
             || draw.device.target != 0
             || draw.primitive != 5
         {

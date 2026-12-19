@@ -222,16 +222,24 @@ pub(super) fn prop<S>(
     device: u32,
     address: u32,
     scene: &Scene,
+    weapon: usize,
 ) -> Result<()> {
     let mut state: Device = ram.read(device)?;
-    paint(
-        host,
-        ram,
-        address,
-        scene,
-        &mut state,
-        ram.read(scene.legacy)?,
-    )?;
+    let lights: Lights = ram.read(scene.legacy)?;
+    if let Some(index) = tenchu_assets::darkness::characters::equipment_index(weapon) {
+        let first = host.graphics.frame.commands.len();
+        let target = scene.equipment + index * STRIDE;
+        let mut alternate = state;
+        paint(host, ram, target, scene, &mut alternate, lights)?;
+        host.graphics.frame.tag(first, crate::EffectLayer::Outfit);
+    }
+    let first = host.graphics.frame.commands.len();
+    paint(host, ram, address, scene, &mut state, lights)?;
+    if weapon != 0 {
+        host.graphics
+            .frame
+            .tag(first, crate::EffectLayer::OriginalBody);
+    }
     ram.write(device, bytes_of(&state))
 }
 fn paint<S>(

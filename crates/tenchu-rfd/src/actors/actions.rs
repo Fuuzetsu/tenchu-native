@@ -12,6 +12,7 @@ const RELEASE: u32 = 766;
 const FLAGS: u32 = 796;
 const STATE: u32 = 800;
 const SPEED: u32 = 888;
+const ACTION_CODE: u32 = 1360;
 const DETACHED: u32 = 0x4000;
 const LANDED: u32 = 0x20000;
 const IN_AIR: u32 = 0x200;
@@ -74,26 +75,27 @@ pub(super) fn try_revival(ram: &mut Memory<'_>, actor: u32) -> Result<bool> {
     Ok(true)
 }
 
+fn item_slot(code: i32) -> Option<u32> {
+    const SLOTS: [Option<u32>; 60] = include!(concat!(env!("OUT_DIR"), "/item_actions.rs"));
+    let id = code.checked_sub(crate::items::BASE)?;
+    SLOTS.get(id as usize).copied().flatten()
+}
+
+fn dispatch_item(ram: &mut Memory<'_>, actor: u32, handlers: u32) -> Result<()> {
+    let code = i32::from(ram.read::<u16>(actor + ACTION_CODE)?);
+    let slot = item_slot(code).ok_or_else(|| format!("Invalid RFD item action {code}"))?;
+    let callback: u32 = ram.read(handlers + 4 * slot)?;
+    ram.write(actor + 780, bytes_of(&callback))
+}
+
 pub(crate) fn start_item(ram: &mut Memory<'_>, actor: u32, code: i32) -> Result<u32> {
-    const ACTION_CODE: u32 = 1360;
     const BLEND: u32 = 1810;
     const MOTION_CODE: u32 = 1834;
     ram.write(actor + ACTION_CODE, bytes_of(&(code as u16)))?;
     let action = match code {
-        10000..=10015
-        | 10017
-        | 10018
-        | 10020
-        | 10023..=10027
-        | 10029
-        | 10030
-        | 10041..=10043
-        | 10046
-        | 10048
-        | 10050
-        | 10051
-        | 10058
-        | 10059 => 90,
+        // Revival has a callback but is started by the defeat sequence.
+        10022 => return Ok(0),
+        _ if item_slot(code).is_some() => 90,
         10032..=10040 | 10047 => 84,
         10044 => return Ok(44),
         _ => return Ok(0),
@@ -250,6 +252,7 @@ pub(super) fn request(
 ) -> Result<u32> {
     match service {
         op::SetAction => set(ram, actor, b)?,
+        op::BindItemAction => dispatch_item(ram, actor, b)?,
         op::SetBehavior => behavior(ram, actor, b)?,
         op::ClearHighlight => highlight(ram, actor, false)?,
         op::ActorAttached => return attach(ram, actor, b != 0),

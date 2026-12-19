@@ -13,6 +13,15 @@
 #include "controller.h"
 #include "actor_events.h"
 
+void dispatchItemAction(Actor *actor) {
+    static const ActorAction handlers[] = {
+#define ITEM(id, fn) fn,
+#include "item_actions.def"
+#undef ITEM
+    };
+    request(HostBindItemAction, (unsigned)actor, (unsigned)handlers);
+    actor->updateAction(actor);
+}
 void setActorAction(Actor *actor, int action) {
     request(HostSetAction, (unsigned)actor, action);
 }

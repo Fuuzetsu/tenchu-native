@@ -26,6 +26,18 @@ fn main() {
     }
     fs::write(out.join("services.rs"), services).unwrap();
 
+    let mut slots = [None; 60];
+    for (slot, line) in include_str!("engine/item_actions.def").lines().enumerate() {
+        let (id, _) = line
+            .strip_prefix("ITEM(")
+            .unwrap()
+            .split_once(", ")
+            .unwrap();
+        let id = id.parse::<usize>().unwrap();
+        assert!(slots[id].replace(slot).is_none());
+    }
+    fs::write(out.join("item_actions.rs"), format!("{slots:?}")).unwrap();
+
     let mut flight = String::new();
     for line in include_str!("engine/flight.def").lines() {
         let (name, value) = line

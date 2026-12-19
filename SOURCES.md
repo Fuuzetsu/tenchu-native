@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness inventory action selection (2026-12-19)
+
+Ported f01592ee `src/stage/item_callbacks.cpp`. Action 90 selects and
+stores its replacement callback, then invokes it immediately. Rust uses
+the item IDs in `engine/item_actions.def` for both inventory eligibility
+and callback lookup. Revival is automatic and is excluded from the
+manual selection. Invalid action slots return a diagnostic error.
+
 ## Return from Darkness equipment changes (2026-12-19)
 
 Ported the remaining actions in f01592ee `src/stage/equipment_action.cpp`.

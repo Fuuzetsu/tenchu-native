@@ -17,6 +17,10 @@
 #include "guard_defeat.h"
 #include "em06_actions.h"
 #include "loadout.h"
+#include "em11_actions.h"
+#include "em15_actions.h"
+#include "em22_actions.h"
+#include "em25_actions.h"
 #include "em08_actions.h"
 #include "em12_actions.h"
 #include "gunshot.h"
@@ -160,6 +164,12 @@ ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
 static ActorFrameEvent em06AttackEvents[8];
+static ActorFrameEvent em11StrikeEvents[7];
+static ActorFrameEvent em15LungeEvents[6];
+static ActorFrameEvent em15ChargeEvents[6];
+static ActorFrameEvent em22StrikeEvents[5];
+static ActorFrameEvent em22DoubleEvents[9];
+static ActorFrameEvent em25StrikeEvents[5];
 static ActorFrameEvent selfHitDefault[11], selfHit24[11], selfHit17Or21[11], selfHitUnarmed[10];
 static ActorFrameEvent itemDefeatEvents[4], blastDefeatEvents[4], blastDefeat43Events[3];
 ActorFrameEvent bs21Attack58Events[8];
@@ -186,7 +196,8 @@ static ActorFrameEvent *comboTracks[]{
     bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound,
     bs22Windup, bs22Release, bs21Attack58Events,
     selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
-    itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents
+    itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents,
+    em11StrikeEvents, em15LungeEvents, em15ChargeEvents, em22StrikeEvents, em22DoubleEvents, em25StrikeEvents
 };
 AttackWindow chainWindows[89];
 static AttackWindow bossWindows[6];
@@ -365,6 +376,8 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
             break;
+        case 162: fireEm11Shot(actor, 10); break;
+        case 163: fireEm25Shot(actor, 4); break;
         case 159: fireEm08Shot(actor, 15); fireEm08Shot(actor, 19); break;
         case 160: playItemSound(actor, 7, 2, 18); break;
         case 161:
@@ -1615,3 +1628,20 @@ static void em08Attack(Actor *a, Service service) {
 }
 void em08Combo(Actor *a) { em08Attack(a, HostEm08Combo); }
 void selectEm08Attack(Actor *a) { em08Attack(a, HostSelectEm08Attack); }
+
+static_assert(__builtin_offsetof(Actor, attack.burstSize) == 1814);
+static_assert(__builtin_offsetof(Actor, attackVariant) == 766);
+void em11Melee(Actor *a) { run(a, HostEm11Melee); }
+void em11Volley(Actor *a) { run(a, HostEm11Volley); }
+void em11SingleShot(Actor *a) { run(a, HostEm11SingleShot); }
+void em11Strike(Actor *a) { run(a, HostEm11Strike, 0, (unsigned)em11StrikeEvents); }
+void em15Lunge(Actor *a) { run(a, HostEm15Lunge, 0, (unsigned)em15LungeEvents); }
+void em15BackLunge(Actor *a) { run(a, HostEm15BackLunge, 0, (unsigned)em15LungeEvents); }
+void em15LeftLunge(Actor *a) { run(a, HostEm15LeftLunge, 0, (unsigned)em15LungeEvents); }
+void em15RightLunge(Actor *a) { run(a, HostEm15RightLunge, 0, (unsigned)em15LungeEvents); }
+void em15Charge(Actor *a) { run(a, HostEm15Charge, 0, (unsigned)em15ChargeEvents); }
+void em22DoubleStrike(Actor *a) { run(a, HostEm22DoubleStrike, 0, (unsigned)em22DoubleEvents); }
+void em22Strike(Actor *a) { run(a, HostEm22Strike, 0, (unsigned)em22StrikeEvents); }
+void em25SingleShot(Actor *a) { run(a, HostEm25SingleShot); }
+void em25Burst(Actor *a) { run(a, HostEm25Burst); }
+void em25Strike(Actor *a) { run(a, HostEm25Strike, 0, (unsigned)em25StrikeEvents); }

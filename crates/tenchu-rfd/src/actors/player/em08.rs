@@ -14,7 +14,6 @@ const FRAME: u32 = MODEL + 96;
 const SPEED: u32 = 892;
 const TIMER: u32 = COUNTERS + 4;
 const STEP: u32 = TIMER + 2;
-const COMBAT: u32 = 1228;
 const INTERACTION: u32 = 804;
 const SOUND: u32 = standing::SOUND;
 
@@ -36,9 +35,7 @@ impl Player<'_, '_> {
 
     fn em08_end(&mut self, blend: u8) -> Result<u32> {
         if self.has(FLAGS, ENDED)? {
-            self.change(STATE, 0x100, 0)?;
-            self.change(FLAGS, 32, 0)?;
-            self.change(COMBAT, 0x10000, 0)?;
+            self.clear_strike()?;
             if blend == 51 {
                 self.change(MOTION, 1, 0)?;
             }

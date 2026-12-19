@@ -29,7 +29,7 @@ struct Heavy {
 }
 
 impl Player<'_, '_> {
-    fn four_events(&mut self) -> Result<u32> {
+    pub(in crate::actors::player) fn four_events(&mut self) -> Result<u32> {
         match self.read::<u32>(ANIMATION)? {
             clip @ 116..=119 => self.motion_events(clip - 108),
             _ => Ok(0),

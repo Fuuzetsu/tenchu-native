@@ -23,11 +23,15 @@ impl Player<'_, '_> {
         self.change(COMBAT, 0, 0x10000)
     }
 
+    pub(super) fn clear_strike(&mut self) -> Result<()> {
+        self.change(STATE, 0x100, 0)?;
+        self.change(FLAGS, 32, 0)?;
+        self.change(COMBAT, 0x10000, 0)
+    }
+
     fn end_strike(&mut self, blend: u8) -> Result<u32> {
         if self.has(FLAGS, ENDED)? {
-            self.change(STATE, 0x100, 0)?;
-            self.change(FLAGS, 32, 0)?;
-            self.change(COMBAT, 0x10000, 0)?;
+            self.clear_strike()?;
             actions::release(self.ram, self.actor, false)?;
             self.finish(blend)?;
         }

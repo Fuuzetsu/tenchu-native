@@ -25,6 +25,7 @@ mod fire;
 mod flight;
 mod guard_chain;
 mod guard_defeat;
+mod guard_strikes;
 mod hadou;
 mod heroes;
 mod magic;
@@ -475,6 +476,13 @@ pub(crate) fn step<S>(
         op::Em08Slide => player.armed_slide(resume, 8., 8..=60),
         op::Em08Hit => player.em08_hit(),
         op::Em08Combo | op::SelectEm08Attack => player.em08_combo(service, resume),
+        op::Em11Melee => player.em11_melee(resume),
+        op::Em11Volley | op::Em11SingleShot | op::Em11Strike => player.em11_attack(service, resume),
+        op::Em15Lunge..=op::Em15Charge => player.em15_lunge(service, resume),
+        op::Em22Strike | op::Em22DoubleStrike => {
+            player.em22_strike(service == op::Em22DoubleStrike, resume)
+        }
+        op::Em25SingleShot..=op::Em25Strike => player.em25_attack(service, resume),
         op::Em08Idle => player.em08_idle(resume, success),
         op::Em08Flight => player.em08_flight(resume),
         op::Em08Grab | op::Em08Held => player.em08_drop(service == op::Em08Held, resume),

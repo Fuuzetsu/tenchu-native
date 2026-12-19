@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness EM11, EM15, EM22 and EM25 ground attacks (2026-12-19)
+
+Port stage/em11_actions.cpp, em15_actions.cpp, em15_lunge.inl,
+em22_actions.cpp, em25_actions.cpp and em25_fire.inl from
+tenchu-3-decomp f01592ee. Use config/symbols.txt to load six event
+lists from the user's disc. Preserve single and double strikes,
+the optional melee followup, end-of-clip decisions, target turns,
+side-specific motion, first shot delay, the noncontiguous burst
+mask and the charge's extra recovery displacement.
+
 ## Return from Darkness EM08 attacks and pickup (2026-12-19)
 
 Port stage/em08_actions.cpp from tenchu-3-decomp f01592ee.

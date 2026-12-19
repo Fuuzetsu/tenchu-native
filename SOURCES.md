@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness held weapons and hand attachments (2026-12-19)
+
+Ported f01592ee `src/stage/attachment_model.cpp` and
+`attachment_pair.cpp`, including their inline bodies and
+`attachment_empty.inl`. The primary pass checks the requested frame.
+The alternate pass checks the submitted frame. Hit sparks sample the
+oldest blade trail point after the history cursor advances. The remote
+callbacks retain the separate original phase and visibility rules.
+
 ## Return from Darkness melee attack segments (2026-12-19)
 
 Ported f01592ee `src/stage/attack_segment.cpp` and its include plus

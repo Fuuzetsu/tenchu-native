@@ -1,6 +1,7 @@
 //! The weapon effect pool is shared by arrows and loose equipment.
 //! Updates can activate or retire later slots in the same pass.
 mod arrow;
+mod held;
 mod segment;
 use super::{appearance, slots};
 use crate::{
@@ -175,7 +176,7 @@ pub(crate) fn request<S>(
         op::DrawFlyingModel => return arrow::flight::draw(ram, args),
         op::ReadyArrow => return arrow::flight::ready(ram, a),
         op::ArrowFlight => return arrow::flight::update(host, ram, args),
-        op::AttackSegment => segment::update(ram, a, b, c != 0)?,
+        op::PrepareHeld..=op::RedrawHeld => return held::request(host, ram, service, args),
         op::WeaponProfiles => ram.write(a, bytemuck::cast_slice(&host.files.weapons))?,
         op::StartWeapons => return start(host, ram, args),
         op::StopWeapons if a != 0 => ram.write(a, bytes_of(&b))?,

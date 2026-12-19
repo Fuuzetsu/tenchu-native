@@ -215,7 +215,7 @@ impl<S: ReadAt> Host<S> {
                     .views
                     .request(&self.files.patches, &self.terrain, ram, op, args);
             }
-            op::WeaponProfiles..=op::AttackSegment => {
+            op::WeaponProfiles..=op::RedrawHeld => {
                 return crate::model::weapons::request(self, ram, op, args);
             }
             op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),

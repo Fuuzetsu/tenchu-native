@@ -11,6 +11,9 @@
 #include "projection.h"
 #include "replay_effects.h"
 #include "screen.h"
+#include "settings.h"
+#include "skill_demo.h"
+#include "blood_effects.h"
 #include "stage.h"
 #include "stage_collision.h"
 #include "weapon_effects.h"
@@ -131,9 +134,88 @@ void highlightModel(ModelLighting *model) { model->highlighted = 1; }
 static_assert(__builtin_offsetof(ActorAttachment, sweep) == 596);
 static_assert(__builtin_offsetof(EquipmentAttachment, trail) == 664);
 
-void updateAttackSegment(ActorAttachment *item) {
-    request(HostAttackSegment, (unsigned)item, renderFrame, 0);
+namespace {
+struct Held {
+    unsigned frame = renderFrame;
+    unsigned shutdown = enemyShutdown;
+    unsigned demo = demoFlags;
+    unsigned region = regionalEffectMode;
+    ApiMatrix *matrix = &projection;
+    unsigned kind, remote;
+    LegacyModel *mesh;
+    TaskCallback redraw;
+    unsigned visible = 0, active = 0, ribbon = 0, blood = 0;
+    int flash = 0, count = 0, sparks = 0;
+    Vec4 point{};
+
+    Held(AttachedBody *item, unsigned type, bool client = false)
+        : kind(type), remote(client), mesh(&legacyEquipment[item->id]),
+          redraw(client ? emptyTask : type == 0 ? redrawModelAttachment : redrawPairedAttachment) {}
+};
+
+void trail(EquipmentAttachment *item, unsigned command) {
+    switch (command) {
+    case 1: updateSolidTrail(item); break;
+    case 2: updateCaptureTrail(item); break;
+    case 3: drawSolidTrail(item); break;
+    case 4: drawCaptureTrail(item); break;
+    }
 }
-void updateTwinSegment(EquipmentAttachment *item) {
-    request(HostAttackSegment, (unsigned)item, renderFrame, 1);
+
+void held(void *data, unsigned type, bool remote) {
+    auto *item = (ActorAttachment *)data;
+    auto *equipment = (EquipmentAttachment *)data;
+    Held scene(item, type, remote);
+    unsigned step = request(HostPrepareHeld, (unsigned)data, (unsigned)&scene);
+    if (step == 1) {
+        initBaseMotion(&item->lighting, 0);
+        step = request(HostPrepareHeld, (unsigned)data, (unsigned)&scene, 1);
+    }
+    switch (step) {
+    case 2: advanceModelAnimation(&item->lighting); break;
+    case 3: break;
+    case 4: releaseLegacyModel(&item->lighting); return;
+    case 5: releaseLegacyModel(&item->lighting); [[fallthrough]];
+    case 6: destroyTask(item); return;
+    default: return;
+    }
+    if (request(HostPlaceHeld, (unsigned)data, (unsigned)&scene))
+        drawModel(&item->lighting, 0x1002);
+    trail(equipment, scene.ribbon);
+    if (scene.blood) updateAttachmentBlood(equipment);
+    if (request(HostFinishHeld, (unsigned)data, (unsigned)&scene)) {
+        if (scene.flash) {
+            Vec4 light{200, 255, 240, 130};
+            Vec4 color = scene.flash == 1 ? Vec4{32, 64, 140, 0} : Vec4{220, 60, 0, 0};
+            createGEffect(scene.count, &scene.point, &light, &color);
+        }
+        if (scene.sparks) createTuba(equipment);
+    }
+}
+}
+
+void updateModelAttachment(void *data) { held(data, 0, false); }
+void updatePairedAttachment(void *data) { held(data, 1, false); }
+void updateEmptyAttachment(void *data) { held(data, 2, false); }
+void updateRemoteAttachment(void *data) { held(data, 0, true); }
+void updateRemotePair(void *data) { held(data, 1, true); }
+void updateRemoteEmpty(void *data) { held(data, 2, true); }
+
+void redrawPairedAttachment(void *data) {
+    auto *item = (AttachedBody *)data;
+    if (request(HostShowPair, (unsigned)data, renderFrame))
+        drawModel(&item->lighting, 0x1002);
+}
+
+void redrawModelAttachment(void *data) {
+    auto *item = (EquipmentAttachment *)data;
+    if (!areaIsActive(&item->owner->position, &item->area)) return;
+    Held scene(item, 0);
+    if (!request(HostRedrawHeld, (unsigned)data, (unsigned)&scene)) return;
+    advanceModelAnimation(&item->lighting);
+    if (request(HostShowPair, (unsigned)data, renderFrame)) {
+        if (drawModel(&item->lighting, 0x1002) != -1)
+            trail(item, request(HostRedrawHeld, (unsigned)data, (unsigned)&scene, 1));
+        if (bloodEffectMode() == 1) drawAttachmentBlood(item);
+    }
 }

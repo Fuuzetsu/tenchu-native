@@ -600,6 +600,8 @@ excluded = {
     "stage/flying_model.cpp",
     "stage/attack_segment.cpp",
     "stage/attachment_transform.cpp",
+    "stage/attachment_model.cpp",
+    "stage/attachment_pair.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

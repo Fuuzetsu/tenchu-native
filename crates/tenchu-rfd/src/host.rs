@@ -712,6 +712,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
+            op::BreathManager..=op::BreathFrame => {
+                return crate::effects::breath::request(self, ram, op, args);
+            }
             op::FireEffect => {
                 crate::effects::fire::control(ram, &mut self.pool, &mut self.tasks, args)?
             }

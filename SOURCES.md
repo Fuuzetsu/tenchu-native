@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness fire breath particles (2026-12-19)
+
+Follow `src/stage/{fire_breath.cpp,breath_particles.inl,
+fire_breath_draw.cpp}` and `include/fire_breath.h` in tenchu-3-decomp
+f01592ee for the five-slot manager, joint 10 emission, fire and
+smoke decay and texture selection. Both split-screen passes
+use the first camera and effect queue. Alternate draws emit
+the existing particles without consuming random values.
+
 ## Return from Darkness gunshot bodies and execution shots (2026-12-19)
 
 Port launch, tracking, swept contact, terrain response and late

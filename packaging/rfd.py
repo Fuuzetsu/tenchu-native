@@ -654,6 +654,8 @@ excluded = {
     "stage/arrow_fire.cpp",
     "stage/arrow_fire_particles.cpp",
     "stage/fire_effect.cpp",
+    "stage/fire_breath.cpp",
+    "stage/fire_breath_draw.cpp",
     "stage/fire_sprites.cpp",
     "stage/fire_sprite_draw.cpp",
     "stage/fire_trail.cpp",

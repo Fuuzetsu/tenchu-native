@@ -1,4 +1,3 @@
-// The remaining room callbacks select a region query by function pointer.
 #include "host.h"
 #include "area_lights.h"
 #include "camera_control.h"
@@ -24,22 +23,6 @@ int buildViewBoxes(float distance, int count) {
 int viewBoxIndex(int player, const Vec4 *p) {
     return request(HostViewIndex, player, (unsigned)p);
 }
-
-static int alternate(unsigned stage, Actor *a) {
-    return request(HostAlternateLight, stage, (unsigned)&a->stagePosition, a->areaLayer, missionFlags);
-}
-int stage0Lighting(Actor *a) { return alternate(0, a); }
-int stage1Lighting(Actor *a) { return alternate(1, a); }
-int stage2Lighting(Actor *a) { return alternate(2, a); }
-int stage3Lighting(Actor *a) { return alternate(3, a); }
-int stage4Lighting(Actor *a) { return alternate(4, a); }
-int stage5Lighting(Actor *a) { return alternate(5, a); }
-int stage6Lighting(Actor *a) { return alternate(6, a); }
-int stage7Lighting(Actor *a) { return alternate(7, a); }
-int stage17Lighting(Actor *a) { return alternate(17, a); }
-int stage26Lighting(Actor *a) { return alternate(26, a); }
-int alwaysAlternateLighting(Actor *) { return 1; }
-
 
 static_assert(sizeof(Light) == 48 && sizeof(LightPreset) == 32 && sizeof(ModelLights) == 172);
 ApiVector4 shadowDirection;
@@ -69,14 +52,6 @@ void disableRemainingLights(int *index) {
     if (*index < AreaLightEnd) *index = AreaLightEnd;
 }
 int inLightVolume(const Vec4 *position) { return request(HostInsideLight, (unsigned)position); }
-void selectStageLights(ModelLighting *model, int stage, int alternate) {
-    unsigned update = request(HostStageLights, stage, alternate, model->ambientIndex);
-    if (update) {
-        model->ambientIndex = update & 0xffff;
-        model->lightIndex = update >> 16;
-    }
-}
-
 void nativeRoomAmbient(int stage, int slot) { request(HostRoomAmbient, stage, slot); }
 int nativeFixedLights(int stage, int start) { return request(HostRoomFixed, stage, start); }
 void nativeBeginLights(int group) { request(HostRoomBegin, group); }

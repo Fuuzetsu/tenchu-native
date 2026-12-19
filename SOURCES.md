@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness stage lifetime, focus and lighting (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/active.cpp, stage/control.cpp
+and stage/stage_state.cpp from the supplied sources. Stage selectors and
+alternate handlers live with the Rust map state. Preserve the delayed
+shutdown, script drain, reverse mesh release, binding strides, actor
+lighting gates and camera or actor focus. The remaining engine tasks still
+share storage for flags, fog, stage IDs and camera data.
+
 ## Return from Darkness mission startup and stage placements (2026-12-20)
 
 Ported f01592ee stage/start_scene.cpp, fixed_start.cpp, start_early.cpp,

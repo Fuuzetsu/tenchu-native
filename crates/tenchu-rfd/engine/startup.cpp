@@ -143,12 +143,9 @@ int startStageScene(int stage) {
         case TRANSOM: createTransom((Vec4 *)a); break;
         case AREA_MOON: createAreaMoon((Vec4 *)a, 25, ~0u); break;
         case FIXED_MAP:
-            stageBoxQuery = nullptr;
             stageFallZone = nullptr;
             selectEnemyLayer = nullptr;
             stageActorResponse = nullptr;
-            stageZoneCheck = nullptr;
-            updateStageArea = a[0] ? drawStage12 : drawSingleArea;
             break;
         default: fail("Invalid stage startup callback", action);
         }

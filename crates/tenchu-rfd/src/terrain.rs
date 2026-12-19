@@ -10,6 +10,7 @@ mod bridge;
 mod contact;
 mod grid;
 mod ledge;
+pub(crate) mod lifecycle;
 mod push;
 pub(crate) mod scene;
 mod steps;
@@ -21,6 +22,7 @@ mod zones;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Terrain {
+    pub scene: scene::Selection,
     stream: stream::Stream,
     selector: Option<u8>,
     alternate: bool,

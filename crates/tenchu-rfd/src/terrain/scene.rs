@@ -4,51 +4,63 @@ use crate::host::{Host, Memory, op};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
 
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Selection {
+    pub room: Option<u32>,
+    pub alternate: bool,
+    pub zone: bool,
+    pub lighting: Option<u32>,
+}
+
+impl Selection {
+    fn mount(&mut self, stage: u32) {
+        self.room = Some(match stage {
+            0..=9 | 17 | 18 | 26 | 29 | 30 => stage,
+            16 | 28 => 16,
+            _ => return,
+        });
+        self.alternate = false;
+        if !matches!(stage, 1 | 6 | 8 | 9) {
+            self.zone = stage == 7;
+        }
+        self.lighting = match stage {
+            0..=7 | 17 | 26 | 29 | 30 => Some(stage),
+            16 | 28 => Some(0),
+            _ => self.lighting,
+        };
+    }
+    pub(crate) fn fixed(&mut self, lights: bool) {
+        self.room = Some(if lights { 12 } else { 10 });
+        self.zone = false;
+        self.alternate = false;
+    }
+    pub(crate) fn passage(&self) -> Option<u32> {
+        self.room.filter(|id| matches!(id, 0..=4 | 6 | 17 | 29))
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Hooks {
-    room: u32,
-    bounds: u32,
     fall: u32,
     enemy: u32,
     draw: u32,
     response: u32,
-    zone: u32,
-    lighting: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Functions {
-    rooms: [u32; 16],
-    bounds: [u32; 8],
     falls: [u32; 8],
     enemies: [u32; 2],
     draw: u32,
     response: u32,
-    zone: u32,
-    lights: [u32; 11],
 }
 
 impl Hooks {
     fn select(&mut self, stage: usize, f: Functions) {
-        self.room = f.rooms[match stage {
-            0..=9 => stage,
-            16 | 28 => 10,
-            17 => 11,
-            18 => 12,
-            26 => 13,
-            29 => 14,
-            30 => 15,
-            _ => return,
-        }];
-        self.bounds = match stage {
-            0..=4 => f.bounds[stage],
-            6 => f.bounds[5],
-            17 => f.bounds[6],
-            29 => f.bounds[7],
-            _ => 0,
-        };
+        if !matches!(stage,0..=9|16..=18|26|28..=30) {
+            return;
+        }
         self.fall = match stage {
             1 | 2 => f.falls[stage - 1],
             4 => f.falls[2],
@@ -68,21 +80,11 @@ impl Hooks {
             1 | 6 | 8 | 9 => {}
             7 => {
                 self.response = f.response;
-                self.zone = f.zone;
             }
             _ => {
                 self.response = 0;
-                self.zone = 0;
             }
         }
-        self.lighting = match stage {
-            0..=7 => f.lights[stage],
-            16 | 28 => f.lights[0],
-            17 => f.lights[8],
-            26 => f.lights[9],
-            29 | 30 => f.lights[10],
-            _ => self.lighting,
-        };
     }
 }
 
@@ -118,6 +120,7 @@ pub(crate) fn request(
 ) -> Result<u32> {
     match operation {
         op::MountScene => {
+            host.terrain.scene.mount(a);
             let mut hooks: Hooks = ram.read(b)?;
             hooks.select(a as usize, ram.read(c)?);
             ram.write(b, bytes_of(&hooks))?;
@@ -145,5 +148,33 @@ pub(crate) fn request(
         }
         op::StageReady => Ok(finished(a, b)),
         _ => unreachable!(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn alternate_maps_return_to_the_original_handler_on_remount() {
+        let mut selection = Selection::default();
+        selection.mount(2);
+        selection.alternate = true;
+        selection.mount(2);
+        assert!(!selection.alternate);
+        assert_eq!(selection.passage(), Some(2));
+        selection.mount(28);
+        assert_eq!(selection.room, Some(16));
+        assert_eq!(selection.lighting, Some(0));
+        assert_eq!(selection.passage(), None);
+    }
+    #[test]
+    fn fixed_scenes_clear_the_zone_callback_at_startup() {
+        let mut selection = Selection::default();
+        selection.mount(7);
+        selection.mount(12);
+        assert!(selection.zone);
+        selection.fixed(true);
+        assert!(!selection.zone);
+        assert_eq!(selection.room, Some(12));
     }
 }

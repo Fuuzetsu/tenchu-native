@@ -151,7 +151,7 @@ void loadItemSelection(void *data) {
         startSkyPreset(1);
         task->window = startItemWindow();
     } else if (action == 2) {
-        updateStageArea = nullptr;
+        request(HostStageFocus, 0);
         drawStageModel = nullptr;
         stageActive = 0;
         stopSky();

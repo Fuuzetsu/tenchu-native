@@ -67,10 +67,9 @@ struct Room {
     unsigned selector = 0, visible = 0, count = 0;
     unsigned args[6] = {}, draws[8] = {};
 };
-void room(unsigned stage, Vec4 *focus, unsigned alternate = 0) {
+void room(unsigned stage, Vec4 *focus) {
     Room s;
     s.stage = stage;
-    s.alternate = alternate;
     s.focus = focus;
     for (int i = 0; i < stage4GroupCount; ++i) s.lights |= stage4Groups[i].mask;
     if (stage != 18) resetAreaDraws();
@@ -105,15 +104,13 @@ void room(unsigned stage, Vec4 *focus, unsigned alternate = 0) {
             }
             startFade(a[2], FromBlack);
             break;
-        case 7: updateStageArea = updateStage0Alternate; return;
         case 8: result = nativeSwapHeights(a[0]); break;
         case 9: endStageRain(); break;
         case 10: nativeArrive(stage, a[0]); break;
         case 11: updateBamboo(); break;
         case 12: selectSky(1); break;
-        case 13: updateStageArea = updateStage2Storm; break;
         case 14: setPlayerControlLock(0); break;
-        case 15: updateStageArea = updateStage9SwapArea; startFade(0, ToBlack); break;
+        case 15: startFade(0, ToBlack); break;
         case 16: startStage9Swap(&swapReady); break;
         case 17: createStage9BossEffect(); break;
         case 18: startFade(a[0], ToBlack); break;
@@ -126,24 +123,9 @@ void room(unsigned stage, Vec4 *focus, unsigned alternate = 0) {
     }
 }
 }
-void updateStage0Area(Vec4 *focus) { room(0, focus); }
-void updateStage0Alternate(Vec4 *focus) { room(0, focus, 1); }
-void updateStage1Area(Vec4 *focus) { room(1, focus); }
-void updateStage2Area(Vec4 *focus) { room(2, focus); }
-void updateStage2Storm(Vec4 *focus) { room(2, focus, 1); }
-void updateStage3Area(Vec4 *focus) { room(3, focus); }
-void updateStage4Area(Vec4 *focus) { room(4, focus); }
-void updateStage5Area(Vec4 *focus) { room(5, focus); }
-void updateStage6Area(Vec4 *focus) { room(6, focus); }
-void updateStage7Area(Vec4 *focus) { room(7, focus); }
-void updateStage8Area(Vec4 *focus) { room(8, focus); }
-void updateStage9Area(Vec4 *focus) { room(9, focus); }
-void updateStage16Area(Vec4 *focus) { room(16, focus); }
-void updateStage17Area(Vec4 *focus) { room(17, focus); }
-void updateStage18Area(Vec4 *focus) { room(18, focus); }
-void updateStage26Area(Vec4 *focus) { room(26, focus); }
-void updateStage29Area(Vec4 *focus) { room(29, focus); }
-void updateStage30Area(Vec4 *focus) { room(30, focus); }
-void updateStage9SwapArea(Vec4 *focus) { room(9, focus, 1); }
-void drawSingleArea(Vec4 *focus) { room(10, focus); }
-void drawStage12(Vec4 *focus) { room(12, focus); }
+Vec4 stageFocus;
+void updateStage(Actor *actor) {
+    unsigned id = request(HostStageFocus, stageActive, mission && mission->player ? (unsigned)actor : 0,
+                          (unsigned)&cameras[2].eye, (unsigned)&stageFocus);
+    if (id) room(id - 1, &stageFocus);
+}

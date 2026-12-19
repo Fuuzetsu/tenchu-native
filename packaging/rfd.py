@@ -166,15 +166,6 @@ for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "L
     changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
     changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
 instrument("stage/flame_tasks", *changes)
-stage_control = Path("src/stage/control.cpp").read_text()
-instrument("stage/control",
-    (stage_control[stage_control.index("    for (i = 0; i < 16; ++i) {"):stage_control.index("    for (i = 7; i >= 0; --i) {")],
-     "    nativeReleaseMaps(0);\n"),
-    (stage_control[stage_control.index("    for (i = 7; i >= 0; --i) {\n        if (heightMaps"):stage_control.index("    stage4GroupCount = 0;")],
-     "    nativeReleaseMaps(1);\n    clearTerrainMaps();\n"),
-    ("        heightMaps[i] = 0;", ""),
-    ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
-    ("findHeightMap = 0;", "clearTerrainMaps();"))
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -1117,6 +1108,9 @@ excluded = {
     "stage/load_maps.cpp",
     "stage/map_tables.cpp",
     "stage/init_stage.cpp",
+    "stage/control.cpp",
+    "stage/active.cpp",
+    "stage/stage_state.cpp",
     "stage/relocate.cpp",
     "stage/replacements.cpp",
     "stage/area_load.cpp",

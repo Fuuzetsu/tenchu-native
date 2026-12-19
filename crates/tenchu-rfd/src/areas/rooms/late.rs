@@ -141,6 +141,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
                     self.stage9_scene()?
                 } else if f.stage == 9 && self.swap_pending()? {
                     self.put(f.slot, 0i8)?;
+                    self.host.terrain.scene.alternate = true;
                     START_SWAP
                 } else {
                     return Ok(None);

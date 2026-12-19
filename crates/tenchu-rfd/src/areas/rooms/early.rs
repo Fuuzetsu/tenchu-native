@@ -2,13 +2,11 @@
 //! a different room callback when the storm starts.
 use super::*;
 
-const ALTERNATE: u32 = 7;
 pub(super) const SWAP: u32 = 8;
 const DRY: u32 = 9;
 pub(super) const ARRIVE: u32 = 10;
 const BAMBOO: u32 = 11;
 const SKY: u32 = 12;
-const STORM: u32 = 13;
 pub(super) const CONTROL: u32 = 14;
 
 fn entrance(area: i8, facing: u8, low: bool) -> Option<(u32, u32)> {
@@ -75,7 +73,8 @@ impl<S: ReadAt> Room<'_, '_, S> {
             0 if f.alternate != 0 => return self.alternate().map(Some),
             0 if (f.layout, f.event, f.state) == (2, 4, 2) => {
                 self.put(f.slot, 0i8)?;
-                return Ok(Some(ALTERNATE));
+                self.host.terrain.scene.alternate = true;
+                return Ok(Some(DONE));
             }
             1 => {
                 self.put(f.view, 0u16)?;
@@ -176,9 +175,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
             BAMBOO => return self.early_draw(),
             SKY => {
                 self.host.request(self.ram, op::RoomFixed, [2, 1, 0, 0])?;
-                return Ok(STORM);
-            }
-            STORM => {
+                self.host.terrain.scene.alternate = true;
                 self.put(f.flags, self.get::<u16>(f.flags)? | 0x100)?;
                 self.put(f.controller, 1u16)?;
                 return Ok(CONTROL);

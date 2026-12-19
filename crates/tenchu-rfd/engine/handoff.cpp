@@ -61,9 +61,6 @@ unsigned advance(Service service, void *task = nullptr) {
 }
 
 void resetMissionScript() { advance(HostStoryReset); }
-int stageScriptReleased() {
-    return request(HostStoryReleased, currentStage, (unsigned)eventScene, (unsigned)eventCaptions);
-}
 int releaseEvent(Task *task) {
     if (!(stageSignals & EndStage) && gameMode != 12) return 0;
     if (eventCaptions) resourcePool.release((void **)&eventCaptions);

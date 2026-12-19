@@ -101,7 +101,10 @@ pub(crate) fn request<S: ReadAt>(
     ram: &mut Memory<'_>,
     [address, action, result, _]: [u32; 4],
 ) -> Result<u32> {
-    let frame: Frame = ram.read(address)?;
+    let mut frame: Frame = ram.read(address)?;
+    if action == DONE {
+        frame.alternate = host.terrain.scene.alternate as u32;
+    }
     let flags = ram.read(frame.mission)?;
     let scratch = address + std::mem::offset_of!(Frame, args) as u32;
     let mut room = Room {

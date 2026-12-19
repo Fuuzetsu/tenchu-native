@@ -117,49 +117,30 @@ float heightMapSpacing;
 namespace {
 signed char mapReady, swapReady, cameraStep;
 struct Hooks {
-    decltype(updateStageArea) room = updateStageArea;
-    decltype(stageBoxQuery) bounds = stageBoxQuery;
     decltype(stageFallZone) fall = stageFallZone;
     decltype(selectEnemyLayer) enemy = selectEnemyLayer;
     decltype(drawStageModel) draw = drawStageModel;
     decltype(stageActorResponse) response = stageActorResponse;
-    decltype(stageZoneCheck) zone = stageZoneCheck;
-    decltype(alternateLighting) light = alternateLighting;
 };
 const struct Functions {
-    decltype(updateStageArea) rooms[16];
-    decltype(stageBoxQuery) bounds[8];
     decltype(stageFallZone) falls[8];
     decltype(selectEnemyLayer) enemies[2];
     decltype(drawStageModel) draw;
     decltype(stageActorResponse) response;
-    decltype(stageZoneCheck) zone;
-    decltype(alternateLighting) lights[11];
 } functions = {
-    {updateStage0Area, updateStage1Area, updateStage2Area, updateStage3Area, updateStage4Area,
-     updateStage5Area, updateStage6Area, updateStage7Area, updateStage8Area, updateStage9Area,
-     updateStage16Area, updateStage17Area, updateStage18Area, updateStage26Area, updateStage29Area, updateStage30Area},
-    {queryStage0Box, queryStage1Box, queryStage2Box, queryStage3Box, queryStage4Box, queryStage6Box,
-     queryStage17Box, queryStage29Box},
     {stage1FallZone, stage2FallZone, stage4FallZone, stage6FallZone, stage7FallZone, stage8FallZone,
      stage9FallZone, stage30FallZone},
-    {stage2EnemyLayer, stage9EnemyLayer}, animateStageModel, stage7ActorResponse, checkStage7Zone,
-    {stage0Lighting, stage1Lighting, stage2Lighting, stage3Lighting, stage4Lighting, stage5Lighting,
-     stage6Lighting, stage7Lighting, stage17Lighting, stage26Lighting, alwaysAlternateLighting}
+    {stage2EnemyLayer, stage9EnemyLayer}, animateStageModel, stage7ActorResponse
 };
 void install() {
     Hooks hooks;
     unsigned layer[] = {stageLayout, (unsigned)&stage5AreaLayer, (unsigned)stage5DrawMasks};
     if (request(HostMountScene, currentStage, (unsigned)&hooks, (unsigned)&functions, (unsigned)layer))
         stage5DrawTable = stage5DrawMasks;
-    updateStageArea = hooks.room;
-    stageBoxQuery = hooks.bounds;
     stageFallZone = hooks.fall;
     selectEnemyLayer = hooks.enemy;
     drawStageModel = hooks.draw;
     stageActorResponse = hooks.response;
-    stageZoneCheck = hooks.zone;
-    alternateLighting = hooks.light;
 }
 }
 
@@ -188,7 +169,6 @@ int loadStage() {
     if (jobs & 128) stage9EventBindings = nullptr;
     return 1;
 }
-void nativeReleaseMaps(int heights) { request(HostReleaseMaps, heights); }
 int nativeSwapHeights(int index) {
     return request(HostReplaceHeights, currentStage, index, (unsigned)&swapReady, (unsigned)&missionFlags);
 }

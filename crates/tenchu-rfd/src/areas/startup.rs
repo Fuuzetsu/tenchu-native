@@ -403,7 +403,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
             Call(CREATE_STAGE7_LARGE_GEAR) if f.layout != 1 => {}
             Call(FIXED_MAP) => {
                 self.request(op::SetTerrain, [255, 0, 0, 0])?;
-                self.f.args[0] = matches!(f.stage, 12 | 22) as u32;
+                self.host.terrain.scene.fixed(matches!(f.stage, 12 | 22));
                 return Ok(FIXED_MAP);
             }
             Call(code) => return Ok(code),

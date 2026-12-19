@@ -41,6 +41,13 @@ impl Terrain {
         op: u32,
         [player, out, stage, context]: [u32; 4],
     ) -> Result<u32> {
+        let stage = if op == op::PlayerBox {
+            stage
+        } else if let Some(level) = self.scene.passage() {
+            level
+        } else {
+            return Ok(0);
+        };
         let p: [f32; 3] = ram.read(player)?;
         if op == op::PlayerBox {
             let bounds = Bounds::from_record(ram.read(out)?);

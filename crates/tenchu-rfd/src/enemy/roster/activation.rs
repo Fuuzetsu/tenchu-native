@@ -2,7 +2,7 @@
 //! collision body before the first normal or scripted actor update.
 use super::*;
 use crate::{
-    actors::{actions, player::commands, visibility},
+    actors::{actions, player::commands},
     bodies::Contacts,
     enemy::area,
     model::{channels, motion},
@@ -211,18 +211,9 @@ impl<S> Host<S> {
         ram.write(a + 932, &[0])?;
         ram.write(a + 1372, &[0; 3])?;
         let profile = ram.read::<u32>(a + 816)?;
-        let id = ram.read::<u16>(profile + 4)?;
         let owner = world + offset_of!(SetupFrame, owner) as u32;
         let weapon = world + offset_of!(SetupFrame, weapon) as u32;
-        let attachment = model::attachment::request(
-            ram,
-            &mut self.tasks,
-            &mut self.pool,
-            op::CreateAttachment,
-            [owner, weapon, id.into(), 5],
-        )?;
-        ram.write(a + 876, bytes_of(&attachment))?;
-        visibility(ram, a + MODEL, false, false)?;
+        self.equip_attachment(ram, a, owner, weapon)?;
         ram.write(a + FLAGS, bytes_of(&1u32))?;
         let texture = if matches!(model, 69 | 70) {
             ram.read::<u16>(a + INDEX)? % 3

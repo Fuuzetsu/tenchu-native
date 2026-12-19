@@ -13,7 +13,6 @@ unsigned controlLocks, stageSignals;
 Actor *defeatSource;
 signed char stageEventIndex;
 
-void resetActorLocks() { request(HostActorReset); }
 void assignActorSerial(CollisionBody *actor) { actor->serial = request(HostActorSerial); }
 int isPlayerActor(Actor *actor) { return actor->playerIndex <= 1; }
 int actorFacing(Actor *actor) {

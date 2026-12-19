@@ -70,7 +70,6 @@ void nativeBeginLights(int group);
 int nativeRoomLights(int stage, int set, const Vec4 *, int first);
 void snapshotSelectionLights(void *);
 void activateLightVolume(int);
-void resetActorLocks();
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
@@ -78,7 +77,6 @@ void loadAreaMap(int slot, const void *, int length);
 void loadGroundMap(int slot, const void *, int length);
 struct Actor;
 bool nativeUndetected();
-float nativePlayerMaximum();
 struct Model;
 bool nativeActiveModel(Model *);
 struct FlameTask;
@@ -206,10 +204,6 @@ for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "L
 instrument("stage/flame_tasks", *changes)
 instrument("stage/stage4_walls",
            ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
-instrument("stage/player_load",
-           ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
-           ("                eventBlockers = 0;\n                actorPauseCount = 0;",
-                                 "                resetActorLocks();"))
 # Publish new maps when the stage loader reports a completed transfer,
 # including replacements into existing buffers during stage transitions.
 instrument("stage/load_maps",
@@ -520,6 +514,8 @@ excluded = {
     "stage/actor_action.cpp",
     "stage/enemy_input.cpp",
     "stage/player.cpp",
+    "stage/player_starts.cpp",
+    "stage/player_load.cpp",
     "stage/player_frame.cpp",
     "stage/passage.cpp",
     "stage/revival_player.cpp",

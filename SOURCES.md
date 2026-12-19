@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness player loading, stage entry and equipment (2026-12-19)
+
+Port stage/player_load.cpp, stage/player_starts.cpp and the
+entry path of stage/skills.cpp from tenchu-3-decomp f01592ee.
+Read the three position tables from DEFAULT.XBE at 004d9320,
+004d9560 and 004d9690. Share collision registration, attachment
+creation, status and bag handling with the existing Rust game.
+Keep asynchronous retries, player activation, Tesshu's stage
+exceptions, split-screen setup and stage effect ordering.
+Camera creation, motion and individual effect jobs still go
+through the shared callback adapters.
+
 ## Return from Darkness player creation and mission exit (2026-12-19)
 
 Port stage/player.cpp from tenchu-3-decomp f01592ee. Preserve

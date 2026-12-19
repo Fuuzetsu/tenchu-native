@@ -71,11 +71,6 @@ impl Actors {
                 }
             }
             op::StageDefeatPending => u32::from(super::defeat_pending(ram, a, false)?),
-            op::ActorReset => {
-                self.pauses = 0;
-                self.blockers = 0;
-                0
-            }
             op::ActorBlock => {
                 self.blockers = self.blockers.wrapping_add(a as i16);
                 0

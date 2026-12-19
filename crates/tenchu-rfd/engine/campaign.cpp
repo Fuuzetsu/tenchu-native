@@ -6,7 +6,6 @@
 #include "save.h"
 
 unsigned short activeSkills[2];
-extern unsigned short onlineSkills[2];
 
 int missionStage(int character, int mission) {
     return (int)request(HostMissionStage, character, mission);
@@ -21,18 +20,6 @@ int unlockSkills(int player) {
 }
 unsigned short savedSkills(short character) {
     return request(HostLoadSkills, character, currentStage, (unsigned)&progress);
-}
-void loadSkills(short player) {
-    int character = missionStats[player].character;
-    activeSkills[player] = 0;
-    if (character == Tesshu) {
-        unlockSkills(player);
-    } else if (character <= Ayame && onlineSessionActive() &&
-               currentStage != 16 && currentStage != 17 && currentStage != 28) {
-        activeSkills[player] = onlineSkills[character];
-    } else {
-        activeSkills[player] = savedSkills(character);
-    }
 }
 void saveSkills(int player, int character) {
     request(HostSaveSkills, character, currentStage, (unsigned)&progress, activeSkills[player]);

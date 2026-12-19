@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+mod activation;
 mod boss_chain;
 mod boss_throw;
 mod bs08;

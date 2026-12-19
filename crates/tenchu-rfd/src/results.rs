@@ -59,6 +59,20 @@ struct Score {
 }
 
 impl Stats {
+    pub(crate) fn begin(
+        ram: &mut crate::host::Memory<'_>,
+        address: u32,
+    ) -> tenchu_assets::Result<()> {
+        let previous = ram.read::<Self>(address)?;
+        let current = Self {
+            character: previous.character,
+            funds: previous.funds,
+            reserved: previous.reserved,
+            ..Self::default()
+        };
+        ram.write(address, bytemuck::bytes_of(&current))
+    }
+
     fn score(self) -> Score {
         let spotted = i32::from(self.sightings);
         let bonus = (450 - (spotted * 30 + if spotted != 0 { 150 } else { 0 })).max(0);

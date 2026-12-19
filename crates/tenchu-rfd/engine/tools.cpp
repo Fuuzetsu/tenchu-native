@@ -19,7 +19,6 @@ static_assert(sizeof(EnemyPlacement) == 64);
 static_assert(__builtin_offsetof(EnemyPlacement, heading) == 6);
 static_assert(__builtin_offsetof(EnemyPlacement, waitForMission) == 46);
 
-float nativePlayerMaximum() { return request(HostPlayerMaximum); }
 struct Tweaks {
     int undetected, activeEnemies;
 };

@@ -107,6 +107,32 @@ fn read_bag(ram: &Memory<'_>, address: u32) -> Result<Bag> {
     Ok(bag)
 }
 
+pub(crate) fn loadout(base: u32, player: u32) -> u32 {
+    base + player * size_of::<Bag>() as u32
+}
+
+pub(crate) fn equip_player(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    source: u32,
+    character: u8,
+) -> Result<()> {
+    let mut bag = read_bag(ram, source)?;
+    bag.slots[CAPACITY] = Slot::zeroed();
+    if bag.find(45).is_some_and(|i| bag.slots[i].count != 0) {
+        let flags = ram.read::<u8>(actor + 914)?;
+        ram.write(actor + 914, &[flags | 64])?;
+    }
+    ram.write(actor + 1370, &[0; 2])?;
+    bag.equipped = BASE
+        + match character {
+            1 => 37,
+            2 => 40,
+            _ => 34,
+        };
+    ram.write(actor + BAG, bytes_of(&bag))
+}
+
 pub(crate) fn return_equipment(
     ram: &mut Memory<'_>,
     actor: u32,
@@ -115,7 +141,7 @@ pub(crate) fn return_equipment(
     loadouts: u32,
 ) -> Result<()> {
     let bag: Bag = ram.read(actor + BAG)?;
-    ram.write(loadouts + player * size_of::<Bag>() as u32, bytes_of(&bag))?;
+    ram.write(loadout(loadouts, player), bytes_of(&bag))?;
     let address = inventories + player * size_of::<stock::Inventory>() as u32;
     let mut inventory: stock::Inventory = ram.read(address)?;
     let id = bag.equipped.wrapping_sub(BASE);

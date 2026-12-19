@@ -1221,15 +1221,7 @@ impl<S: ReadAt> Host<S> {
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::CreatePlayer..=op::PlayerEffects => return self.player_task(ram, op, args),
-            op::PlayerMaximum => {
-                return Ok(self
-                    .tools
-                    .challenge
-                    .as_ref()
-                    .and_then(|active| active.rules.health)
-                    .unwrap_or(100)
-                    .into());
-            }
+            op::LoadPlayer => return self.load_player(ram, a, b, c),
             op::ActivateEnemy => return self.activate_enemy(ram, a, b, c),
             op::ClearCollected => crate::items::pickup::set_funds(ram, a, b, 0)?,
             op::MeasureAnchor => return self.measure_anchor(ram, a, b),

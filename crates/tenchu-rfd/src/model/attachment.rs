@@ -154,6 +154,28 @@ impl Weapons<'_, '_> {
     }
 }
 
+impl<S> crate::host::Host<S> {
+    pub(crate) fn equip_attachment(
+        &mut self,
+        ram: &mut Memory<'_>,
+        a: u32,
+        owner: u32,
+        weapon: u32,
+    ) -> Result<()> {
+        let profile = ram.read::<u32>(a + 816)?;
+        let id = ram.read::<u16>(profile + 4)?;
+        let attachment = request(
+            ram,
+            &mut self.tasks,
+            &mut self.pool,
+            op::CreateAttachment,
+            [owner, weapon, id.into(), 5],
+        )?;
+        ram.write(a + 876, bytes_of(&attachment))?;
+        crate::actors::visibility(ram, a + 160, false, false)
+    }
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     tasks: &mut Tasks,

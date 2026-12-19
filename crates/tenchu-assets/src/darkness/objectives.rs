@@ -46,7 +46,58 @@ fn shorts<const N: usize>(exe: &[u8], address: u32) -> Result<[i16; N]> {
     Ok(output)
 }
 
+// The fourth component is the initial yaw. Stages 29 and 30 extend
+// the story table, while stage 26 can select two consecutive starts.
+pub struct Starts {
+    story: [[f32; 4]; 36],
+    first: [[f32; 4]; 19],
+    second: [[f32; 4]; 18],
+}
+
+impl Starts {
+    fn read(exe: &[u8]) -> Result<Self> {
+        fn points<const N: usize>(exe: &[u8], address: u32) -> Result<[[f32; 4]; N]> {
+            let start = data_offset(address)?;
+            let mut points = [[0.; 4]; N];
+            for (i, point) in points.iter_mut().enumerate() {
+                *point = position(exe, start + i * 16)?;
+            }
+            Ok(points)
+        }
+        Ok(Self {
+            story: points(exe, 0x4d9320)?,
+            first: points(exe, 0x4d9560)?,
+            second: points(exe, 0x4d9690)?,
+        })
+    }
+    pub fn lookup(&self, stage: u32, character: u8, split: bool, player: u32) -> Result<[f32; 4]> {
+        let stage = stage as usize;
+        let start = if split {
+            let index = stage.wrapping_sub(10);
+            if player == 0 {
+                self.first.get(index)
+            } else {
+                self.second.get(index)
+            }
+        } else {
+            match stage {
+                0..=10 | 29 | 30 if character < 3 => {
+                    let row = if stage > 10 { stage - 19 } else { stage };
+                    self.story.get(3 * row + usize::from(character))
+                }
+                26 if character != 0 => self.first.get(17),
+                11..=28 => self.first.get(stage - 10),
+                _ => None,
+            }
+        };
+        start
+            .copied()
+            .ok_or_else(|| "Invalid RFD player start".into())
+    }
+}
+
 pub struct Tables {
+    pub starts: Starts,
     pub rosters: Rosters,
     pub zones: [[u8; 26]; 4],
     pub escort: [[f32; 2]; 8],
@@ -113,6 +164,7 @@ impl Tables {
             *frames = u32_le(exe, start + 4 * i)? as i32;
         }
         Ok(Self {
+            starts: Starts::read(exe)?,
             rosters: Rosters {
                 story: shorts(exe, 0x49c890)?,
                 extra: shorts(exe, 0x49c944)?,

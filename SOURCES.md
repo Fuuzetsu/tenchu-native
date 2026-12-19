@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard target watch and boss area search (2026-12-19)
+
+Port stage/guard_watch.cpp and boss_search.cpp with the turn
+input calculation from enemy_command.cpp in tenchu-3-decomp
+f01592ee. An exactly aligned approach still uses the left button.
+Preserve the guards' unsigned comparison of the previous command
+count, the delayed input after a boss movement roll, glancing
+wall stops and the separate sidestep and queued command paths.
+
 ## Return from Darkness guard and boss threat assessment (2026-12-19)
 
 Port stage/enemy_threat.cpp and the alert state transfer from

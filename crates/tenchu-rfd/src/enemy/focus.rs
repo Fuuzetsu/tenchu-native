@@ -20,7 +20,7 @@ const BLOCKED: u32 = 1330;
 const RETREAT_FRAME: u32 = 1372;
 const RETREAT_STATE: u32 = 1374;
 
-fn glancing(ram: &Memory<'_>, actor: u32) -> Result<bool> {
+pub(super) fn glancing(ram: &Memory<'_>, actor: u32) -> Result<bool> {
     let [x, _, z] = ram.read::<[f32; 3]>(actor + 744)?;
     Ok(PI - wrap((-x).atan2(-z) - ram.read::<f32>(actor + HEADING)?).abs() > 0.5)
 }
@@ -103,7 +103,12 @@ pub(super) fn rank(ram: &mut Memory<'_>, mut actor: u32, teams: u32) -> Result<b
 }
 
 impl<S: ReadAt> Host<S> {
-    fn ground_ahead(&mut self, ram: &Memory<'_>, actor: u32, distance: f32) -> Result<[f32; 3]> {
+    pub(super) fn ground_ahead(
+        &mut self,
+        ram: &Memory<'_>,
+        actor: u32,
+        distance: f32,
+    ) -> Result<[f32; 3]> {
         let mut ahead = forward(ram.read(actor + 32)?, ram.read(actor + HEADING)?, distance);
         let origin = Vec3::from(ahead) - Vec3::Y * 330.;
         ahead[1] = self

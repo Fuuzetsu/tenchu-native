@@ -1,5 +1,6 @@
 //! Assessment starts counting down on the transition tick. A full
 //! nearby list keeps the actor in phase one, retrying on each tick.
+pub(super) mod track;
 use super::{
     attention, focus, noise,
     target::{Alert, VISIBLE},
@@ -11,7 +12,7 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use std::f32::consts::FRAC_PI_2;
-use tenchu_assets::Result;
+use tenchu_assets::{ReadAt, Result};
 
 const PHASE: u32 = 1276;
 const TIMER: u32 = 1280;
@@ -29,7 +30,7 @@ struct Scene {
     pal: u32,
 }
 
-impl<S> Host<S> {
+impl<S: ReadAt> Host<S> {
     pub(super) fn set_alert(
         &mut self,
         ram: &mut Memory<'_>,
@@ -159,6 +160,8 @@ impl<S> Host<S> {
         let scene: Scene = ram.read(context)?;
         let pal = scene.pal != 0;
         match op {
+            op::GuardWatchTarget => return self.guard_watch(ram, actor, scene),
+            op::BossSearchArea => return self.boss_search(ram, actor, scene),
             op::GuardStartSearch => {
                 if ram.read::<u32>(actor + COMBAT)? & MOVING != 0 {
                     return Ok(0);

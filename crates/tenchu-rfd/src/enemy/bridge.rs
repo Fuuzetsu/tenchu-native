@@ -151,7 +151,7 @@ impl<S: ReadAt> Host<S> {
                 self.set_alert(ram, a, b as i32, c, d)?;
                 Ok(0)
             }
-            op::GuardStartSearch..=op::BossAssessThreat => self.threat(ram, op, a, b),
+            op::GuardStartSearch..=op::BossSearchArea => self.threat(ram, op, a, b),
             op::ClearFallen => {
                 self.tools.sightings.clear();
                 self.tools.guards.clear();

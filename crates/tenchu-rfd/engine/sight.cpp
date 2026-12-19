@@ -160,6 +160,7 @@ static unsigned threat(Actor *actor, Service op) {
     if (op == HostBossWatchTarget) playActorVoice(actor, 0);
     unsigned input = request(op, (unsigned)actor, (unsigned)context);
     if (input & 0x10000) playActorVoice(actor, 1);
+    if (input & 0x20000) playActorVoice(actor, 0);
     return input & 0xffff;
 }
 unsigned guardStartSearch(Actor *a) { return threat(a, HostGuardStartSearch); }
@@ -168,3 +169,8 @@ unsigned patrolBoss(Actor *a) { return threat(a, HostPatrolBoss); }
 unsigned bossStartSearch(Actor *a) { return threat(a, HostBossStartSearch); }
 unsigned bossWatchTarget(Actor *a) { return threat(a, HostBossWatchTarget); }
 unsigned bossAssessThreat(Actor *a) { return threat(a, HostBossAssessThreat); }
+static_assert(__builtin_offsetof(Actor, commandCounter) == 1320);
+static_assert(__builtin_offsetof(Actor, obstacleTimer) == 1284);
+static_assert(__builtin_offsetof(Actor, routeStep) == 1288);
+unsigned guardWatchTarget(Actor *a) { return threat(a, HostGuardWatchTarget); }
+unsigned bossSearchArea(Actor *a) { return threat(a, HostBossSearchArea); }

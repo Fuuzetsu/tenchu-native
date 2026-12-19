@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness character meshes (2026-12-19)
+
+Port `src/model/mesh.cpp`, the index copy from
+`src/model/mesh_data.cpp` and free slot selection from
+`src/model/pool.cpp` in tenchu-3-decomp f01592ee. Retain the
+four polling steps per group, the split streams, three-register
+palette stride and sparse position key mapping. Carry the unused
+material slots into the next group for the variant mask. Use the
+shared rig and cloth readers before binding the embedded DDS
+textures with the three folder choices. Bound reads by the M.CON
+member length and preserve the first-record pool occupancy checks.
+
 ## Return from Darkness surface depth (2026-12-19)
 
 Reuse the existing `tenchu-pc/src/visuals/relief.rs` texture

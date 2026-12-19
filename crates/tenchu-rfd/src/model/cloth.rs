@@ -240,6 +240,14 @@ impl Cloth {
     }
 }
 
+pub(super) const ATTACHMENT_BYTES: u32 = Cloth::FILE_SIZE;
+
+pub(super) fn load(ram: &mut Memory<'_>, address: u32, source: u32) -> Result<()> {
+    let mut part = ram.read::<Cloth>(address)?;
+    part.load(ram, source)?;
+    ram.write(address, bytes_of(&part))
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     rng: &mut crate::random::Random,
@@ -264,15 +272,13 @@ pub(crate) fn request(
         _ => {}
     }
     let mut part = ram.read::<Cloth>(address)?;
-    let mut size = 0;
     match service {
         op::ClothGrid => part.grid(b as usize, c as usize, ram.read(d)?)?,
         op::ClothInit => part.init(b)?,
-        op::ClothLoad => size = part.load(ram, b)?,
         _ => unreachable!(),
     }
     ram.write(address, bytes_of(&part))?;
-    Ok(size)
+    Ok(0)
 }
 
 #[cfg(test)]

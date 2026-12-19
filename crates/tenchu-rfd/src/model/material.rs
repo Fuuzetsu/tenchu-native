@@ -6,6 +6,22 @@ pub(super) const MATERIALS: u32 = 512;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+pub(super) struct Group {
+    pub indices: i32,
+    pub vertices: i32,
+    pub count: i32,
+    pub buffers: i32,
+    pub variants: u32,
+    pub primary: u32,
+    pub secondary: u32,
+    pub index_buffer: u32,
+    pub keys: [u32; 30],
+    pub textures: [[u32; 30]; 3],
+    pub materials: [Material; 30],
+}
+
+#[derive(Default, Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
 pub(super) struct Material {
     pub first_index: u16,
     pub primitives: u16,
@@ -34,7 +50,7 @@ pub(super) fn label(bytes: &[u8]) -> &[u8] {
 }
 
 impl Material {
-    fn matches(&self, name: &[u8]) -> bool {
+    pub(super) fn matches(&self, name: &[u8]) -> bool {
         label(&self.name) == name
     }
 

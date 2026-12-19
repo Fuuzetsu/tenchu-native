@@ -5,6 +5,8 @@
 #include "game_state.h"
 #include "ground_effects.h"
 #include "model_motion.h"
+#include "model_pool.h"
+#include "model_cache.h"
 #include "stage_collision.h"
 #include "resource.h"
 #include "screen.h"
@@ -87,8 +89,13 @@ void Model::rotateJoint(float x, float y, float z, int joint) {
             (unsigned)&modelViewTransform);
 }
 
-void nativeLoadSkeleton(Model *model, const unsigned char *data) {
-    request(HostLoadSkeleton, (unsigned)model, (unsigned)data);
+static_assert(sizeof(Model) == 0x18f0 && sizeof(ModelGroup) == 2792);
+static_assert(__builtin_offsetof(ModelPool, groups) == 667520);
+static_assert(__builtin_offsetof(Model, textures) == 0x278);
+static_assert(__builtin_offsetof(Model, meshPhase) == 0x61);
+
+int Model::loadMesh(const unsigned char *data) {
+    return request(HostLoadMesh, (unsigned)this, (unsigned)data, meshCache.size, (unsigned)&modelPool);
 }
 
 float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {

@@ -30,9 +30,6 @@ void ModelAttachment::makeGrid(int columns, int rows, float dx, float dy) {
 void ModelAttachment::init(void *graphicsDevice) {
     request(HostClothInit, (unsigned)this, (unsigned)graphicsDevice);
 }
-int ModelAttachment::load(void *, const unsigned char *data) {
-    return request(HostClothLoad, (unsigned)this, (unsigned)data);
-}
 static_assert(__builtin_offsetof(Model, floorHeight) == 0x84);
 static_assert(__builtin_offsetof(Model, clothEnabled) == 0x93);
 static_assert(__builtin_offsetof(Model, attachmentCount) == 0x94);

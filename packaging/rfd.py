@@ -84,7 +84,6 @@ float nativePlayerMaximum();
 float nativeGuardMaximum(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
-void nativeLoadSkeleton(Model *, const unsigned char *);
 void nativeForgetPlayer(Actor *);
 struct FlameTask;
 void nativeEquipmentFlames();
@@ -171,17 +170,10 @@ instrument("camera/controller",
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 
-mesh = Path("src/model/mesh.cpp").read_text()
-instrument("model/mesh",
-           ("        FileBone fileBones[35];", ""),
-           (mesh[mesh.index("            memcpy(fileBones,"):mesh.index("            attachmentCount =")],
-            "            nativeLoadSkeleton(this, data + meshOffset);\n"
-            "            meshOffset += boneCount * sizeof(FileBone);\n"),
-           ("            mapModelJoints(skeleton);", ""))
 data = Path("src/model/mesh_data.cpp").read_text()
 instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
                                     data.index("void Model::setTextureFolder")], ""),
-           (data[data.index("int ModelAttachment::load"):], ""))
+           (data[data.index("void *makeIndexBuffer"):], ""))
 instrument("title/character_lights",
            ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
             "        snapshotSelectionLights(current->snapshot);"))
@@ -450,6 +442,7 @@ excluded = {
     "system/media_index.cpp",
     "system/media_read.cpp",
     "system/texture_index.cpp",
+    "model/mesh.cpp",
     "model/frame.cpp",
     "draw/stencil.cpp",
     "model/frame_nodes.cpp",

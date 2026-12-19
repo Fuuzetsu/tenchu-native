@@ -1,23 +1,7 @@
 //! Bind the model streams once per group. A split group replaces
 //! stream zero with its first key and installs a second key in stream two.
 use super::*;
-use material::{Material, groups};
-
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Group {
-    indices: i32,
-    vertices: i32,
-    count: i32,
-    buffers: i32,
-    variants: u32,
-    primary: u32,
-    secondary: u32,
-    index_buffer: u32,
-    keys: [u32; 30],
-    textures: [[u32; 30]; 3],
-    materials: [Material; 30],
-}
+use material::{Group, Material, groups};
 
 impl Group {
     fn len(&self) -> Result<usize> {

@@ -137,6 +137,7 @@ pub struct Host<S> {
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub(crate) props: crate::model::legacy::Cache,
+    meshes: crate::model::mesh::Loader,
     pub(crate) scenery: crate::model::stage::load::Loader,
     pub(crate) submission: crate::model::submit::Submission,
     pub audio: Audio,
@@ -187,6 +188,7 @@ impl<S: ReadAt> Host<S> {
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             props: Default::default(),
+            meshes: Default::default(),
             scenery: Default::default(),
             submission: Default::default(),
             audio: Audio::default(),
@@ -266,7 +268,11 @@ impl<S: ReadAt> Host<S> {
             op::RotateJoint => {
                 crate::model::motion::rotate(ram, a, self.files.rig.bone(b), ram.read(c)?, d)?
             }
-            op::LoadSkeleton => self.files.rig.load(ram, a, b)?,
+            op::LoadMesh => {
+                return self
+                    .meshes
+                    .step(ram, &mut self.graphics, &mut self.files.rig, args);
+            }
             op::FitPose => self.files.rig.fit(ram, args)?,
             op::SampleMotion => crate::model::motion::sample(ram, args)?,
             op::Rotation => {

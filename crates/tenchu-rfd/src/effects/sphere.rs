@@ -139,9 +139,15 @@ pub(super) fn resize(ram: &mut Memory<'_>, id: u32, radius: f32) -> Result<()> {
 }
 
 pub(super) fn stop(ram: &mut Memory<'_>, id: u32) -> Result<()> {
+    stop_at(ram, id, 4)
+}
+pub(super) fn stop_fixed(ram: &mut Memory<'_>, id: u32) -> Result<()> {
+    stop_at(ram, id, 0)
+}
+fn stop_at(ram: &mut Memory<'_>, id: u32, offset: u32) -> Result<()> {
     if id != 0 {
         ram.write(
-            id + HEADER + 4 + std::mem::offset_of!(Sphere, stop) as u32,
+            id + HEADER + offset + std::mem::offset_of!(Sphere, stop) as u32,
             bytes_of(&1i16),
         )?;
     }

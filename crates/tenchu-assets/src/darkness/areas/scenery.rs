@@ -25,7 +25,17 @@ pub struct Gear {
     pub stop: f32,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct SealGate {
+    pub file: u32,
+    pub start: [f32; 4],
+    pub end: [f32; 4],
+}
+
 pub struct Scenery {
+    pub hand_zones: [[f32; 4]; 2],
+    pub seals: [[f32; 4]; 5],
+    pub seal_gates: [SealGate; 8],
     /// Contiguous stage 7 spike, cannon, blast, gas and magma tables.
     pub traps: [[f32; 4]; 69],
     pub gears: [Model; 4],
@@ -119,6 +129,15 @@ impl Scenery {
                 ..Default::default()
             };
         }
+        let mut seal_gates = [SealGate::default(); 8];
+        for (i, gate) in seal_gates.iter_mut().enumerate() {
+            let [start, end] = points(exe, 0x4bbad0 + 48 * i as u32)?;
+            *gate = SealGate {
+                file: u32_le(exe, data_offset(0x4bbaac)? + 4 * i)?,
+                start,
+                end,
+            };
+        }
         let mut shutters = [Shutter::default(); 2];
         for (i, model) in models::<2>(exe, 0x4b7e18, 0x4b7e20, 48)?
             .into_iter()
@@ -135,6 +154,9 @@ impl Scenery {
             gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,
             moving,
             large,
+            hand_zones: points(exe, 0x4f9040)?,
+            seals: points(exe, 0x480ad0)?,
+            seal_gates,
             traps: points(exe, 0x4f8ae0)?,
             lifts: points(exe, 0x4bdec8)?,
             blades: points(exe, 0x4bdee8)?,

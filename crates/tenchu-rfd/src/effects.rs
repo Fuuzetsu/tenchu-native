@@ -27,6 +27,7 @@ pub(crate) mod ofuda;
 pub(crate) mod ribbon;
 pub(crate) mod ripple;
 pub(crate) mod screen;
+pub(crate) mod seals;
 pub(crate) mod skill;
 pub(crate) mod smoke;
 pub(crate) mod sphere;

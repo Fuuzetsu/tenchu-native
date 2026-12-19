@@ -11,9 +11,11 @@ use tenchu_assets::{ReadAt, Result, darkness::areas::scenery::Model};
 include!(concat!(env!("OUT_DIR"), "/scenery.rs"));
 mod animated;
 pub(crate) mod breakage;
+pub(crate) mod hands;
 mod machinery;
 mod panels;
 mod placement;
+pub(crate) mod seals;
 pub(crate) mod traps;
 
 const PROP: u32 = 52;

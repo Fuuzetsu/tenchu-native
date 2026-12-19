@@ -9,7 +9,6 @@ void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
 void finishPackets(struct PacketCursor *) {}
 void idleActor(struct Actor *) {}
 void initBackgroundEntry(void *, void *) {}
-void prepareHandTrap() {}
 void prepareMissionMenu() {}
 void prepareResource(int) {}
 void prepareResultQuad(struct TexturedPacket *, int) {}

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness Stage 5 seals and three-hand trap (2026-12-20)
+
+Ported stage/seal_gates.cpp, seals.cpp, seal_draw.cpp, hand_trap.cpp,
+trap_hand.cpp and hand_grip.cpp from the supplied tenchu-3-decomp f01592ee.
+The player activation, seal and prop handlers use Rust for placement, contact,
+checkpoint changes, lights, smoke and all three hands. The positions, gate
+models, travel and trigger radii come from the user disc at 0x480ad0, 0x4bbaac,
+0x4bbad0 and 0x4f9040. The callback adapter passes the scene, collision
+registration, sound and camera requests to the existing stage services.
+
 ## Return from Darkness Stage 7 hazards (2026-12-20)
 
 Ported stage/trap_master.cpp, trap_zones.cpp, trap_shadows.cpp,

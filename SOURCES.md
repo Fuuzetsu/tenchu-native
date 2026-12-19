@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness arrow flight and impacts (2026-12-19)
+
+Ported f01592ee `src/stage/arrow_flight.cpp` and `flying_model.cpp`.
+Flight uses the disc preset endpoint for the stage sweep. Impacts
+can stop on the terrain, lodge in a joint, or begin a fire burst.
+The hit sound samples the start of the sweep, before the body is
+repositioned. Embedded shafts keep the joint-relative transform
+until the timeout or the fourth newer shaft.
+
 ## Return from Darkness arrow release (2026-12-19)
 
 Ported f01592ee `src/stage/arrow_start.cpp` and `arrow_velocity.inl`.

@@ -75,6 +75,10 @@ pub(crate) fn rotation_z(angle: f32) -> Matrix {
     [[c, s, 0., 0.], [-s, c, 0., 0.], IDENTITY[2], IDENTITY[3]]
 }
 
+pub(crate) fn pitch_yaw(pitch: f32, yaw: f32) -> Matrix {
+    multiply(multiply(IDENTITY, rotation_x(pitch)), rotation_y(yaw))
+}
+
 pub(crate) fn rotation(angles: glam::Vec3) -> Matrix {
     multiply(
         multiply(rotation_z(angles.z), rotation_x(angles.x)),

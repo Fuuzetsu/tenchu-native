@@ -171,6 +171,9 @@ pub(crate) fn request<S>(
         op::LaunchArrow => {
             return arrow::launch(ram, &mut host.rng, host.files.rig.tables.axes, args);
         }
+        op::DrawFlyingModel => return arrow::flight::draw(ram, args),
+        op::ReadyArrow => return arrow::flight::ready(ram, a),
+        op::ArrowFlight => return arrow::flight::update(host, ram, args),
         op::WeaponProfiles => ram.write(a, bytemuck::cast_slice(&host.files.weapons))?,
         op::StartWeapons => return start(host, ram, args),
         op::StopWeapons if a != 0 => ram.write(a, bytes_of(&b))?,

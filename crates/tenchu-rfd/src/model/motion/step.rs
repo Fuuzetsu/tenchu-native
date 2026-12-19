@@ -49,10 +49,7 @@ pub(crate) fn socket(
 
 pub(super) fn placement(ram: &Memory<'_>, model: u32, with_roll: bool) -> Result<Matrix> {
     let [pitch, yaw, roll] = ram.read::<[f32; 3]>(model + 128)?;
-    let mut transform = math::multiply(
-        math::multiply(math::IDENTITY, math::rotation_x(pitch)),
-        math::rotation_y(yaw),
-    );
+    let mut transform = math::pitch_yaw(pitch, yaw);
     // rotateXYZ omits the last multiplication only for positive zero.
     if with_roll && roll.to_bits() != 0 {
         transform = math::multiply(transform, math::rotation_z(roll));

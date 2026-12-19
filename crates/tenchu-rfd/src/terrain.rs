@@ -76,6 +76,10 @@ impl Terrain {
         (height, normal, Some(material))
     }
 
+    pub(crate) fn triangle_side(&self, point: Vec3) -> Option<u32> {
+        Some(triangle_side(point, self.cell(point)?.corners()))
+    }
+
     pub(crate) fn triangle_at(&self, p: Vec3) -> Option<[Vec3; 3]> {
         let [a, b, c, _] = self.cell(p)?.corners();
         Some([a, b, c])

@@ -122,6 +122,29 @@ impl Stage {
             .ok_or_else(|| format!("Unknown RFD collision group {offset:#x}"))
     }
 
+    pub(crate) fn arrow_hit(
+        &mut self,
+        ram: &mut Memory<'_>,
+        index: u32,
+        origin: glam::Vec3,
+        delta: glam::Vec3,
+        radius: f32,
+    ) -> Result<bool> {
+        let trace = Trace {
+            origin,
+            delta,
+            radius,
+            mask: 0x60000,
+            exclude: 0,
+            mode: Search::Both,
+            strict: false,
+            capacity: 0,
+        };
+        let hits = self.scene.trace(&trace, &mut self.projection_w);
+        hits.store(ram, 0, index, true)?;
+        Ok(hits.count != 0)
+    }
+
     fn trace(&mut self, ram: &mut Memory<'_>, [a, b, c, d]: [u32; 4]) -> Result<u32> {
         let mut q: Query = ram.read(a)?;
         let trace = Trace {

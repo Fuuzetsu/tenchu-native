@@ -1,5 +1,6 @@
 //! A bow carries its loose arrow on a joint until the release signal.
 //! Fire arrows launch on entry, including shots from stage traps.
+pub(super) mod flight;
 use super::{MODEL, OWNER, PHASE};
 use crate::{
     bodies::Contacts,

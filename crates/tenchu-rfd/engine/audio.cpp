@@ -32,11 +32,14 @@ void updateAudio() {
 }
 void GameAudio::setListener(int mode) { request(HostListenerMode, mode); }
 void GameAudio::setDistanceOnly(bool enabled) { request(HostListenerDistance, enabled); }
-void playActorSound(unsigned short id, CollisionBody *body) {
+void playActorSoundAt(unsigned short id, CollisionBody *body, const Vec4 *position) {
     recordEffect(id, (unsigned)body);
     Players players;
-    request(HostActorEffect, id, (unsigned)&body->position,
+    request(HostActorEffect, id, (unsigned)position,
             body->category <= 4 && playerActors[0] != body, (unsigned)&players);
+}
+void playActorSound(unsigned short id, CollisionBody *body) {
+    playActorSoundAt(id, body, &body->position);
 }
 void startPositionSound(unsigned short id, const Vec4 *point, bool loop) {
     Players players;

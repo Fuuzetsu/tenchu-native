@@ -351,6 +351,8 @@ impl<S: ReadAt> Host<S> {
             BLADE | AURA => begin_mission(ram, a, &s, player),
             MANAGERS => Ok(NEGATIVE),
             NEGATIVE => {
+                self.tools.wounds[player as usize]
+                    .start(self.tools.tweaks.bleeding, self.rng.0 ^ player);
                 ram.write(a + 1160, bytes_of(&[a, a]))?;
                 let slot = s.views[player as usize];
                 ram.write(a + 936, bytes_of(&slot))?;

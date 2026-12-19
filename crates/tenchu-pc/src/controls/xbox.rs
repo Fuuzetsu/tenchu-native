@@ -128,7 +128,7 @@ impl Ports {
         {
             bits |= Xbox::RIGHT_THUMB;
         }
-        pad.sample(id, u32::from(bits), focused);
+        pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
     }
 }
 
@@ -179,6 +179,14 @@ impl Controls {
             }
         });
         ui.weak("Bindings are shared with Gaisen and Tenchu 2. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
+    }
+
+    pub fn xbox_bandages(&self) -> [bool; 4] {
+        let keys = self.bandage();
+        std::array::from_fn(|port| {
+            let pad = &self.xbox.as_ref().unwrap().pads[port];
+            (port == 0 && keys) || (pad.buttons() | pad.pending) & bindings::BANDAGE != 0
+        })
     }
 
     pub fn xbox_pads(&mut self) -> [Option<Xbox>; 4] {
@@ -251,7 +259,8 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         Select => "Back",
         Walk => "Left thumb",
         Sheathe => "Right thumb",
-        Bandage | NextStyle => return None,
+        Bandage => "Use bandage (optional)",
+        NextStyle => return None,
     })
 }
 
@@ -293,6 +302,41 @@ mod tests {
         let pad = c.xbox_pads()[0].unwrap();
         assert_eq!(pad.left, [7680, 0]);
         assert_eq!(pad.buttons, Xbox::X);
+    }
+
+    #[test]
+    fn bandage_shortcuts_keep_their_player_and_do_not_press_an_xbox_button() {
+        let mut c = Controls {
+            xbox: Some(Ports::default()),
+            ..Controls::default()
+        };
+        c.key(KeyCode::KeyB, true);
+        c.key(KeyCode::KeyB, false);
+        assert_eq!(c.xbox_bandages(), [true, false, false, false]);
+        assert_eq!(c.xbox_pads()[0].unwrap().buttons, 0);
+        assert_eq!(c.xbox_bandages(), [false; 4]);
+        c.bindings
+            .bind_controller(Target::Bandage, 0, PadInput::Button(Button::RightThumb));
+        c.xbox.as_mut().unwrap().pads[0].active = Some(1);
+        for (id, down) in [(2, true), (2, false)] {
+            let mut reading = Reading::default();
+            reading.set_button(Button::RightThumb, down);
+            c.xbox.as_mut().unwrap().event(
+                &Event {
+                    id,
+                    reading,
+                    raw_reading: None,
+                    description: String::new(),
+                    change: Change::Button(Button::RightThumb, down),
+                },
+                &c.bindings,
+                None,
+                true,
+            );
+        }
+        assert_eq!(c.xbox_bandages(), [false, true, false, false]);
+        assert_eq!(c.xbox_pads()[1].unwrap().buttons, 0);
+        assert_eq!(c.xbox_bandages(), [false; 4]);
     }
 
     #[test]

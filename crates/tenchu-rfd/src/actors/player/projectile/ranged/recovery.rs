@@ -89,13 +89,21 @@ impl Player<'_, '_> {
         Ok(if gold { GOLDEN } else { RED })
     }
 
-    fn drink(&mut self, item: u32, resume: u32) -> Result<u32> {
+    fn drink(
+        &mut self,
+        item: u32,
+        resume: u32,
+        wounds: &mut [crate::wounds::Wound; 2],
+    ) -> Result<u32> {
         let held = self.read::<u32>(HELD_ITEM)? != 0;
         let queue: Queue = self.ram.read(self.scene.args[0])?;
         match item {
             3 => {
                 if resume == 0 {
                     queue.restore(self.ram, self.actor, 10000.)?;
+                    if let Some(wound) = wounds.get_mut(usize::from(self.read::<u8>(915)?)) {
+                        wound.heal(true);
+                    }
                     return Ok(HEAL);
                 }
                 if held {
@@ -128,7 +136,11 @@ impl Player<'_, '_> {
         Ok(if matches!(item, 4 | 14) { DRINK } else { 0 })
     }
 
-    pub(in crate::actors::player) fn recovery(&mut self, resume: u32) -> Result<u32> {
+    pub(in crate::actors::player) fn recovery(
+        &mut self,
+        resume: u32,
+        wounds: &mut [crate::wounds::Wound; 2],
+    ) -> Result<u32> {
         let item = self.scene.args[1];
         if matches!(item, 46 | 48) {
             return self.eat(item, resume);
@@ -142,7 +154,7 @@ impl Player<'_, '_> {
                 if self.read::<i32>(FRAME)? >= i32::from(self.read::<i16>(SHOW)?)
                     && self.read::<i32>(AIM_TIME)? == 0 =>
             {
-                let next = self.drink(item, resume)?;
+                let next = self.drink(item, resume, wounds)?;
                 if next != 0 {
                     return Ok(next);
                 }

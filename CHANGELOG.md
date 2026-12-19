@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Bleeding** adds optional blood loss and bandages.
+  Set the hit chance, damage, duration, starting stock and whether
+  healing potions stop bleeding. Cycle past the last item and use a
+  bandage, or press **B** on the keyboard. Controls can rebind the
+  shortcut. Each player has separate supplies.
+
 - **RFD → F1 → Simulation** lets you set the number of guards per
   reinforcement call, randomize it or cap the enemy population. Cowards
   retreat to call for help. With **Keep enemies active** on, guards can

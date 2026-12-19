@@ -85,6 +85,7 @@ pub struct Settings {
     pub sheathing: tenchu_core::game::sheathing::Settings,
     pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
+    pub rfd_bleeding: tenchu_core::game::bleeding::Settings,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub native_stealth_heads: [u16; 4],
     pub native_blade_heads: [u16; 5],
@@ -174,6 +175,7 @@ impl Default for Settings {
             sheathing: Default::default(),
             hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
+            rfd_bleeding: Default::default(),
             dismemberment: Default::default(),
             native_stealth_heads: [0; 4],
             native_blade_heads: [0; 5],
@@ -304,6 +306,7 @@ impl Settings {
         self.enemy_executions.decapitation = self.enemy_executions.decapitation.min(100);
         self.enemy_executions.range_percent = self.enemy_executions.range_percent.clamp(25, 500);
         self.bleeding.validate();
+        self.rfd_bleeding.validate();
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));

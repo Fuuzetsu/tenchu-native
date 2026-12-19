@@ -47,7 +47,7 @@ pub struct State {
 }
 
 impl State {
-    pub(crate) fn configure(state: &mut Option<Self>, mut settings: Settings, seed: u32) {
+    pub fn configure(state: &mut Option<Self>, mut settings: Settings, seed: u32) {
         settings.validate();
         if !settings.enabled {
             *state = None;
@@ -113,7 +113,7 @@ impl State {
         self.phase = 0;
     }
 
-    pub(crate) fn hit(&mut self) {
+    pub fn hit(&mut self) {
         if self.settings.chance == 0
             || self.random.next15() % 100 >= i32::from(self.settings.chance)
         {
@@ -133,7 +133,7 @@ impl State {
         paused: bool,
         invulnerable: bool,
     ) {
-        let requested = std::mem::take(&mut self.requested);
+        self.treat(can_treat && *health > 0 && !paused);
         if *health <= 0 {
             self.clear();
             return;
@@ -141,18 +141,28 @@ impl State {
         if paused {
             return;
         }
-        if requested && can_treat {
+        let damage = self.advance();
+        if !invulnerable && damage != 0 {
+            *health = (*health - damage as i16).max(1);
+        }
+    }
+
+    pub fn treat(&mut self, allowed: bool) {
+        if std::mem::take(&mut self.requested) && allowed {
             self.use_bandage();
         }
+    }
+
+    /// Advance by one thirtieth of a second and return the health cost.
+    pub fn advance(&mut self) -> u16 {
         if !self.active {
-            return;
+            return 0;
         }
+        let mut damage = 0;
         self.phase += 1;
         if self.phase == 30 {
             self.phase = 0;
-            if !invulnerable {
-                *health = (*health - self.settings.damage as i16).max(1);
-            }
+            damage = self.settings.damage;
         }
         if self.settings.seconds != 0 {
             self.remaining = self.remaining.saturating_sub(1);
@@ -160,6 +170,7 @@ impl State {
                 self.clear();
             }
         }
+        damage
     }
 }
 

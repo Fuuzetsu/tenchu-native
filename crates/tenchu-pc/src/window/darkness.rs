@@ -36,6 +36,7 @@ mod practice;
 mod randomizer;
 mod view;
 mod weather;
+mod wounds;
 pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
 type Game = tenchu_rfd::Game<DiscSource>;
@@ -553,6 +554,14 @@ impl Session {
             if waiting {
                 self.game.observe_death()?;
             } else {
+                if self.settings.rfd_bleeding.enabled {
+                    let held = self.controls.xbox_bandages();
+                    for (player, port) in self.game.state().player_ports.into_iter().enumerate() {
+                        let pressed = !(blocked || player == 0 && self.debug.camera.is_some())
+                            && held.get(port as usize).copied().unwrap_or(false);
+                        self.game.bandage_input(player, pressed);
+                    }
+                }
                 let mut pads = self.controls.xbox_pads();
                 let primary = self.game.state().player_ports[0] as usize;
                 for (port, pad) in pads.iter_mut().enumerate() {

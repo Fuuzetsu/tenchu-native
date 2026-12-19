@@ -615,7 +615,7 @@ pub(crate) fn step<S>(
         }
         op::ChangeEquipment => player.change_equipment(resume),
         op::EquipMotion => player.equip_motion(resume),
-        op::UseRecovery => player.recovery(resume),
+        op::UseRecovery => player.recovery(resume, &mut host.tools.wounds),
         op::UseScroll => player.scroll(resume, &host.files.disguises),
         op::SelectHandItem => player.select_hand_item(&mut host.actors, resume),
         op::TossHandItem | op::ThrowHandItem => {

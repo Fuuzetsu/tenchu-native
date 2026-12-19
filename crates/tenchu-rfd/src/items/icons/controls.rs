@@ -219,6 +219,7 @@ impl Display {
 
 pub(crate) fn control(
     ram: &mut Memory<'_>,
+    wounds: &mut [crate::wounds::Wound; 2],
     [task, actor, repeat, options]: [u32; 4],
 ) -> Result<u32> {
     if options & 0x10000 != 0 || ram.read::<u32>(actor + 800)? & 0xf0 != 0 {
@@ -228,7 +229,30 @@ pub(crate) fn control(
     let moving = ram.read::<u16>(icons.owner + MOVING)? & 1 != 0;
     let action = icons.action(moving, ram.read(actor + 824)?, ram.read(actor + 832)?);
     let mut bag = read_bag(ram, icons.bag)?;
-    let click = icons.select(&mut bag, repeat, action, options as i16);
+    // Keep the Xbox bag and the quick-item shortcut intact. A bandage
+    // occupies one extra stop as the selection wraps around the bag.
+    let mut intercepted = false;
+    let mut action = action;
+    if bag.deferred & 0xc0 == 0
+        && let Some(wound) = wounds.get_mut(icons.player as usize)
+    {
+        if wound.selected() && ram.read::<u32>(actor + 832)? & BLACK == 0 {
+            action &= !BLACK;
+        }
+        let direction = match (repeat & 15) as u16 {
+            Pad::RIGHT => Some(-1),
+            mask if mask == Pad::LEFT || action & BLACK != 0 => Some(1),
+            Pad::UP | Pad::DOWN => Some(0),
+            _ => None,
+        };
+        if let Some(direction) = direction {
+            intercepted = wound.select(bag.selected, bag.size as i8, direction) && direction != 0;
+            if intercepted {
+                icons.input_delay = 0;
+            }
+        }
+    }
+    let click = intercepted || icons.select(&mut bag, repeat, action, options as i16);
     ram.write(icons.bag, bytes_of(&bag))?;
     ram.write(task + 32, bytes_of(&icons))?;
     Ok(u32::from(click))

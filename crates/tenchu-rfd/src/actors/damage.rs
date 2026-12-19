@@ -220,6 +220,15 @@ impl Scene {
                     loss
                 };
                 health -= loss;
+                if player
+                    && health >= 1.
+                    && loss > 0.
+                    && source != actor
+                    && host.tools.tweaks.bleeding.enabled
+                    && ram.read::<u32>(actor + 796)? & 0x10000 == 0
+                {
+                    host.tools.wounds[index as usize].hit(category);
+                }
                 ram.write(actor + HEALTH, bytes_of(&health))?;
             }
         } else {
@@ -239,6 +248,9 @@ impl Scene {
             }
         }
         if player {
+            if lethal {
+                host.tools.wounds[index as usize].heal(false);
+            }
             return self.player_hit(host, ram, actor, index, lethal);
         }
         Ok(lethal)

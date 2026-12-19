@@ -346,6 +346,7 @@ impl Session {
 
     pub(super) fn show(&mut self, ctx: &egui::Context) {
         if !self.debug.photo_mode && !self.launcher {
+            self.bleeding_hud(ctx);
             self.inspection_overlay(ctx);
         }
         if self.launcher {

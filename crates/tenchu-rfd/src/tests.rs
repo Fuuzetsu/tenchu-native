@@ -1534,3 +1534,75 @@ fn bosses_wait_for_the_blend_on_different_ticks() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn player_bleeding_follows_guard_damage_and_treats_from_the_item_selector() -> Result<()> {
+    use tenchu_core::game::bleeding::Settings;
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
+    let buttons = |t| match t {
+        681 => Pad::RIGHT,
+        693..=726 => Pad::Y,
+        _ => 0,
+    };
+    game.move_player(0, [x - 220., y, z])?;
+    let mut tweaks = Tweaks {
+        bleeding: Settings {
+            enabled: true,
+            chance: 100,
+            damage: 3,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    game.set_tweaks(tweaks);
+    let bag = game.state.players[0];
+    let mut hp = 0.;
+    for t in 0..765 {
+        if t == 690 {
+            game.set_bandages(1)?;
+        }
+        if t == 500 {
+            game.use_bandage()?;
+        }
+        game.tick([
+            Some(Pad {
+                buttons: buttons(t),
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        let player = game.state.players[0];
+        let status = game.bleeding(0).unwrap();
+        assert_eq!(status.active, (487..694).contains(&t), "tick {t}");
+        assert_eq!(
+            status.bandages,
+            match t {
+                0..690 => 3,
+                690..694 => 1,
+                _ => 0,
+            }
+        );
+        assert_eq!(game.bandage_selected(0), (681..694).contains(&t));
+        if t >= 694 {
+            assert_eq!(player.action, 0, "Use item leaked through on tick {t}");
+        }
+        if t == 487 {
+            hp = player.health;
+            assert_eq!(hp, 89.47212);
+            tweaks.stealth = true;
+            game.set_tweaks(tweaks);
+        } else if t > 487 {
+            let seconds = ((t - 487) / 60).min(3);
+            assert_eq!(player.health, hp - 3. * seconds as f32, "tick {t}");
+        }
+    }
+    assert_eq!(game.state.players[0].selected, bag.selected);
+    assert_eq!(game.state.players[0].items, bag.items);
+    assert!(game.use_bandage().is_err());
+    Ok(())
+}

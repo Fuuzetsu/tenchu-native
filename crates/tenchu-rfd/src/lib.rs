@@ -53,6 +53,7 @@ mod tools;
 mod trapdoors;
 mod weather;
 mod wind;
+mod wounds;
 pub use model::motion::AnimationClock;
 pub use movie::Xmv;
 pub use tenchu_assets::darkness::layout::ACTOR_SLOTS;

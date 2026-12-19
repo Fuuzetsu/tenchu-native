@@ -210,6 +210,21 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::Bleeding => {
+                    "Melee and piercing hits can start bleeding. Further wounds refresh the timer. Each player has separate wounds and supplies. Saved separately for RFD."
+                }
+                Item::BleedingDetails => {
+                    "Show blood loss, remaining time and bandage stock. With details off, a blood drop marks an active wound."
+                }
+                Item::BandageLoadout => {
+                    "Set starting bandages per player. Cycle past the last item to select them. Bandages leave all seven Xbox bag slots available."
+                }
+                Item::UseBandage => {
+                    "Treat player one on the next gameplay tick. Each player can select bandages and press Use item, or quick-use a bandage with the Controls binding (B on keyboard). Treatment requires free movement on the ground."
+                }
+                Item::Bandages => {
+                    "Set player one’s stock for this mission. Enable Player bleeding first."
+                }
                 Item::ReinforcementsPerCall => {
                     "Let a fleeing guard call up to this many allies once per alert. Recruits need clear ground hidden from both players and cannot call others. Set to zero to disable calls."
                 }
@@ -500,6 +515,8 @@ impl Runtime {
                 | FallingLeaves | LeafDensity => None,
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
+                Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
+                | BandageLoadout | Bandages | UseBandage | MedicineBleeding => None,
                 ReinforcementsPerCall
                 | RandomReinforcements
                 | WitnessedKillReinforcements

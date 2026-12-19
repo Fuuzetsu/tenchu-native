@@ -68,6 +68,7 @@ pub struct Tweaks {
     pub multi_target_attacks: bool,
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
+    pub bleeding: tenchu_core::game::bleeding::Settings,
     pub behavior: tenchu_core::ai::profiles::Settings,
     pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub reinforcement_limit: u16,
@@ -92,6 +93,7 @@ impl Default for Tweaks {
             multi_target_attacks: false,
             independent_attacks: false,
             quick_shuriken_dodge: false,
+            bleeding: Default::default(),
             behavior: Default::default(),
             reinforcement_call: Default::default(),
             reinforcement_limit: 0,
@@ -209,6 +211,7 @@ pub(super) struct Tools {
     samples: Vec<Option<Sample>>,
     heroes: [crate::campaign::Hero; 2],
     weapons: Vec<Weapon>,
+    pub wounds: [crate::wounds::Wound; 2],
     pub guards: crate::enemy::encounters::Guards,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
@@ -403,6 +406,10 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
+        tweaks.bleeding.validate();
+        for (i, wound) in self.host.tools.wounds.iter_mut().enumerate() {
+            wound.configure(tweaks.bleeding, self.host.rng.0 ^ i as u32);
+        }
         tweaks.damage_escalation.validate();
         let previous = self.host.tools.tweaks;
         if previous.damage_escalation.enabled() && !tweaks.damage_escalation.enabled() {

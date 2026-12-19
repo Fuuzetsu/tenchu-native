@@ -26,6 +26,7 @@ impl Practice {
         debug.pending_items.fill(None);
         debug.inventory.clear();
         debug.inventory_unlimited = false;
+        debug.bandages = None;
         self.configure(game, settings, debug);
     }
 
@@ -57,6 +58,7 @@ impl Practice {
             multi_target_attacks: settings.rfd_multi_target_attacks,
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
+            bleeding: settings.rfd_bleeding,
             behavior: settings.rfd_behavior,
             reinforcement_call: settings.rfd_reinforcement_call,
             reinforcement_limit: settings.rfd_reinforcement_limit,
@@ -65,9 +67,11 @@ impl Practice {
             stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
                 .then_some(settings.rfd_stealth_heads),
         });
+        debug.bandages = game.bleeding(0).map(|s| s.bandages);
     }
 
     fn refresh(&self, game: &Game, debug: &mut Debug) {
+        debug.bandages = game.bleeding(0).map(|s| s.bandages);
         debug.inventory.clear();
         if !game.state().playing() {
             return;
@@ -151,6 +155,7 @@ impl Practice {
         settings.rfd_independent_attacks = false;
         settings.rfd_quick_shuriken_dodge = false;
         settings.rfd_behavior = Default::default();
+        settings.rfd_bleeding = Default::default();
         settings.rfd_reinforcement_call = Default::default();
         settings.rfd_reinforcement_limit = 0;
         game.clear_guard_overrides();
@@ -221,6 +226,43 @@ impl Practice {
                 } else {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
+            }
+            Bleeding => settings.rfd_bleeding.enabled = !reset && !settings.rfd_bleeding.enabled,
+            BleedingDetails => settings.bleeding_details = !reset && !settings.bleeding_details,
+            MedicineBleeding => {
+                settings.rfd_bleeding.medicine = reset || !settings.rfd_bleeding.medicine
+            }
+            BleedChance | BleedSeconds | BleedDamage | BandageLoadout => {
+                let s = &mut settings.rfd_bleeding;
+                let initial = tenchu_core::game::bleeding::Settings::default();
+                let (value, default) = match item {
+                    BleedChance => (&mut s.chance, initial.chance),
+                    BleedSeconds => (&mut s.seconds, initial.seconds),
+                    BleedDamage => (&mut s.damage, initial.damage),
+                    _ => (&mut s.bandages, initial.bandages),
+                };
+                let slider = item.slider().unwrap();
+                *value = if reset {
+                    default
+                } else {
+                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+                };
+            }
+            Bandages => {
+                let count = game
+                    .bleeding(0)
+                    .ok_or("Enable Player bleeding in a mission first.")?
+                    .bandages;
+                game.set_bandages(if reset {
+                    settings.rfd_bleeding.bandages
+                } else {
+                    (i32::from(count) + step).clamp(0, 99) as u16
+                })?;
+            }
+            UseBandage => {
+                if !reset {
+                    game.use_bandage()?;
+                }
             }
             ReinforcementsPerCall | ReinforcementLimit => {
                 use tenchu_core::roster::ReinforcementCall;
@@ -499,6 +541,47 @@ mod tests {
         fixtures::story(&mut game, true, |_| Ok(()))?;
         practice.sync(&mut game, &settings, &mut debug)?;
         let state = *game.state();
+        for (item, steps) in [
+            (Item::Bleeding, 1),
+            (Item::BandageLoadout, 4),
+            (Item::BleedChance, 2),
+            (Item::Bandages, -1),
+            (Item::MedicineBleeding, 1),
+        ] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+            assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(steps))?);
+        }
+        let rows = crate::settings::menu::rows_for(
+            Runtime::Darkness,
+            crate::settings::menu::Page::Bleeding,
+            &settings,
+            &debug,
+            false,
+        );
+        for (item, expected) in [
+            (Item::BandageLoadout, "7"),
+            (Item::Bandages, "2"),
+            (Item::BleedChance, "35%"),
+        ] {
+            assert_eq!(
+                rows.iter().find(|row| row.item == item).unwrap().value,
+                expected
+            );
+        }
+        assert!(!game.bleeding(0).unwrap().settings.medicine);
+        assert!(
+            practice
+                .change(
+                    &mut game,
+                    &mut settings,
+                    &mut debug,
+                    Item::UseBandage,
+                    Some(1)
+                )
+                .is_err()
+        );
+        assert_eq!(debug.bandages, Some(2));
+        assert_eq!(settings.bleeding, initial.bleeding);
         for (i, preset) in gameplay::PRESETS.iter().enumerate() {
             settings.rfd_strict_corpse_sight = true;
             settings.rfd_attack_assist = true;
@@ -508,6 +591,7 @@ mod tests {
             settings.rfd_damage_escalation.increment = 90;
             settings.rfd_stealth_heads = [100; 6];
             practice.preset(&mut game, &mut settings, &mut debug, i)?;
+            assert!(game.bleeding(0).is_none() && debug.bandages.is_none());
             assert_eq!(settings.rfd_stealth_heads, RFD_STEALTH_HEADS);
             assert_eq!(
                 gameplay::current_for(Runtime::Darkness, &settings, &debug),

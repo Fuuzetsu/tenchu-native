@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness optional player bleeding and bandages (2026-12-20)
+
+Reuse tenchu-core/src/game/bleeding.rs with a per-player clock for
+Xbox ticks and fractional health. The damage, recovery and item hooks
+follow tenchu-3-decomp f01592ee src/stage/actor_damage.cpp,
+item_recovery.cpp, item_dispatch.cpp and src/items/selection.cpp.
+The extra bag position, F1 controls and HUD are native extensions. They
+use the shared Gaisen and T2 wound rules and a separate RFD setting.
+
 ## Return from Darkness boss and duel tactics (2026-12-20)
 
 Port the combat choices, movement and follow-ups in tenchu-3-decomp

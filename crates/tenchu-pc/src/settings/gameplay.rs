@@ -62,7 +62,8 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
         settings.keep_enemies_active == p.active
             && match runtime {
                 Runtime::Darkness => {
-                    !settings.rfd_walking.enabled
+                    !settings.rfd_bleeding.enabled
+                        && !settings.rfd_walking.enabled
                         && !settings.rfd_strict_corpse_sight
                         && !settings.rfd_attack_assist
                         && !settings.rfd_multi_target_attacks

@@ -71,9 +71,26 @@ pub(crate) fn step(
     rig: &Rig,
     lights: &Bank,
     bodies: &crate::bodies::Contacts,
+    tools: &mut crate::tools::Tools,
     [actor, world, resume, reply]: [u32; 4],
 ) -> Result<u32> {
-    let scene = ram.read(world)?;
+    let scene: Scene = ram.read(world)?;
+    if resume == TIMERS && tools.tweaks.bleeding.enabled && scene.redraw == 0 && scene.game == 3 {
+        let player = usize::from(ram.read::<u8>(actor + 915)?);
+        if let Some(wound) = tools.wounds.get_mut(player) {
+            if scene.mode == REVIVE {
+                wound.heal(false);
+            } else if scene.mode == STAGE && ram.read::<u32>(scene.mission)? & 1 == 0 {
+                wound.advance(
+                    ram,
+                    actor,
+                    scene.meters,
+                    scene.pal != 0,
+                    tools.tweaks.god_mode,
+                )?;
+            }
+        }
+    }
     Tick {
         ram,
         actor,

@@ -456,6 +456,11 @@ pub fn rows_for(
     d: &Debug,
     paused: bool,
 ) -> Vec<Row> {
+    let bleeding = if runtime == super::runtime::Runtime::Darkness {
+        s.rfd_bleeding
+    } else {
+        s.bleeding
+    };
     let escalation = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_damage_escalation
     } else {
@@ -524,7 +529,7 @@ pub fn rows_for(
             (
                 Item::Bleeding,
                 "Player bleeding",
-                on(s.bleeding.enabled),
+                on(bleeding.enabled),
                 "Optional gameplay: enemy melee and piercing projectiles can cause blood loss. Refreshes duration instead of stacking, leaves at least 1 HP, and pauses during scripted scenes. Cosmetic blood settings are independent. Disables input-only recordings and TRIAL records.",
             ),
             (
@@ -536,35 +541,35 @@ pub fn rows_for(
             (
                 Item::BleedChance,
                 "Chance per damaging hit",
-                format!("{}%", s.bleeding.chance),
+                format!("{}%", bleeding.chance),
                 "0–100%. Blocked hits, god mode, fire, explosions and fall damage do not start bleeding. Uses a separate seeded generator.",
             ),
             (
                 Item::BleedSeconds,
                 "Bleeding duration",
-                if s.bleeding.seconds == 0 {
+                if bleeding.seconds == 0 {
                     "Until treated".into()
                 } else {
-                    format!("{} s", s.bleeding.seconds)
+                    format!("{} s", bleeding.seconds)
                 },
                 "0 means until treated; otherwise 1–120 seconds. Further wounds refresh this duration without increasing damage per second.",
             ),
             (
                 Item::BleedDamage,
                 "Blood loss per second",
-                format!("{} HP", s.bleeding.damage),
+                format!("{} HP", bleeding.damage),
                 "0–20 HP per second; never reduces health below 1. God mode prevents blood loss. Changing cosmetic blood does not change this.",
             ),
             (
                 Item::BandageLoadout,
                 "Bandages per mission",
-                s.bleeding.bandages.to_string(),
+                bleeding.bandages.to_string(),
                 "0–99 carried bandages on mission start, selectable with normal item controls. Does not replace any disc item or change campaign stock; does not refill the current mission.",
             ),
             (
                 Item::MedicineBleeding,
                 "Medicine also stops bleeding",
-                on(s.bleeding.medicine),
+                on(bleeding.medicine),
                 "Cures bleeding when the healing potion actually takes effect. Resurrection always cures bleeding.",
             ),
             (

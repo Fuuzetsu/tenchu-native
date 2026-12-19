@@ -96,6 +96,15 @@ impl<S: ReadAt> Host<S> {
         if ctx.uses >= 6 {
             return Ok(0);
         }
+        if enemy == 0
+            && let Some(wound) = self
+                .tools
+                .wounds
+                .get_mut(usize::from(ram.read::<u8>(actor + 915)?))
+            && wound.request_selected()
+        {
+            return Ok(0);
+        }
         if enemy == 2 {
             if !self
                 .tools

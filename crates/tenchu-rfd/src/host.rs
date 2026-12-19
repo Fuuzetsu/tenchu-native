@@ -667,7 +667,9 @@ impl<S: ReadAt> Host<S> {
             op::BeginItemDisplay => {
                 return crate::items::controls::begin(ram, self.tasks.gameplay_suspended(), args);
             }
-            op::ControlItems => return crate::items::controls::control(ram, args),
+            op::ControlItems => {
+                return crate::items::controls::control(ram, &mut self.tools.wounds, args);
+            }
             op::ItemCursor => {
                 return crate::items::controls::cursor(ram, &mut self.graphics.queue, args);
             }
@@ -970,6 +972,7 @@ impl<S: ReadAt> Host<S> {
                     &self.files.rig,
                     &self.lights,
                     &self.bodies,
+                    &mut self.tools,
                     args,
                 );
             }

@@ -65,7 +65,7 @@ ActorFrameEvent proneHitEvents[2], tumbleEvents[10], wallImpactEvents[4];
 ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatType67Events[5];
 ActorFrameEvent blowpipeEvents[3], fireArrowEvents[4];
 ActorFrameEvent bambooGunEvents[3], throwingEvents[4], whistleEvents[5];
-ActorFrameEvent charmEvents[3], ayamePrayerEvents[5];
+ActorFrameEvent charmEvents[3], ayamePrayerEvents[5], tesshuScrollEvents[3];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -77,7 +77,7 @@ static ActorFrameEvent *scripts[] = {
     tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
     defeat47Events, defeat48Events, defeat49Events, defeatType67Events,
     blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents,
-    charmEvents, ayamePrayerEvents
+    charmEvents, ayamePrayerEvents, tesshuScrollEvents
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -100,7 +100,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[46], *pending;
+        ActorFrameEvent *events[47], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -117,7 +117,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 324);
+    static_assert(sizeof(world) == 328);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -177,6 +177,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             attachGoldSinm(&actor->stagePosition, &actor->lighting, actor->goldTime, &actor->goldAura);
             break;
         case 75: playActorSound(51, actor); break;
+        case 76: spawnChangeEffect(&actor->lighting.position, world.args[0]); break;
+        case 77: startTimedFlash(4, 10); break;
+        case 78: setActorAppearance(&actor->lighting, world.args[0]); break;
+        case 79:
+            createKaryuContact(actor);
+            shakeCamera(-1, 1, 0, &actor->stagePosition);
+            break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -378,6 +385,10 @@ static void consumeItem(Actor *actor, int item) {
     NativeHealthQueue queue;
     throwItem(actor, item, 0, HostUseRecovery, (unsigned)&queue);
 }
+int isSecondStageEvent() { return stageEventIndex == 2; }
+void useDisguise(Actor *actor) { throwItem(actor, 20, 0, HostUseScroll, (unsigned)stageEventIndex); }
+void useCamouflageScroll(Actor *actor) { throwItem(actor, 17, 0, HostUseScroll); }
+void useKaryuScroll(Actor *actor) { throwItem(actor, 15, 0, HostUseScroll); }
 void useHealingPotion(Actor *actor) { consumeItem(actor, 3); }
 void useAntidote(Actor *actor) { consumeItem(actor, 4); }
 void useStrengthPotion(Actor *actor) { consumeItem(actor, 14); }

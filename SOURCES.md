@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness disguise, camouflage and fire scrolls (2026-12-19)
+
+Ported f01592ee `src/stage/disguise.cpp`. The appearance tables
+at 0x4cd318, 0x4d1468 and 0x4d3520 and Tesshu's sound track at
+0x4d3ea0 come from the user disc. Stage 2 restricts Rikimaru's
+disguise draw to one pair according to the current event. The motion
+uses the animation model, while selection uses the base appearance.
+
 ## Return from Darkness food and potion actions (2026-12-19)
 
 Ported f01592ee `src/stage/item_recovery.cpp`. Food restores health at

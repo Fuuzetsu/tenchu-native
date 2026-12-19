@@ -1,5 +1,6 @@
 //! Camera-directed volleys, muzzle flashes and hand throws from cover.
 mod recovery;
+mod scroll;
 mod setup;
 use super::*;
 use crate::model;

@@ -19,6 +19,23 @@ pub fn draw_priorities(exe: &[u8]) -> Result<[u16; MODEL_SLOTS]> {
     Ok(priorities)
 }
 
+/// Four model choices per stage for Rikimaru, Ayame and Tesshu.
+pub type Disguises = [[[u16; 4]; 31]; 3];
+
+pub fn disguises(exe: &[u8]) -> Result<Disguises> {
+    let mut tables = [[[0; 4]; 31]; 3];
+    for (table, address) in tables.iter_mut().zip([0x4cd318, 0x4d1468, 0x4d3520]) {
+        let start = data_offset(address)?;
+        for (i, model) in table.iter_mut().flatten().enumerate() {
+            *model = u16_le(exe, start + 2 * i)?;
+            if usize::from(*model) >= MODEL_SLOTS {
+                return Err("Invalid RFD disguise model".into());
+            }
+        }
+    }
+    Ok(tables)
+}
+
 /// Player and enemy jumps, in lift, acceleration, speed and drag order.
 pub fn jump_profiles(exe: &[u8]) -> Result<[[[f32; 4]; 6]; 2]> {
     let mut tables = [[[0.; 4]; 6]; 2];

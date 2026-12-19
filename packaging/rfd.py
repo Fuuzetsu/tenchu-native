@@ -601,6 +601,7 @@ excluded = {
     "stage/item_throw_action.cpp",
     "stage/item_set_action.cpp",
     "stage/item_recovery.cpp",
+    "stage/disguise.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

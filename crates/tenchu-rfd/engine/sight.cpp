@@ -55,15 +55,15 @@ int canSeeActor(float *distance, Actor *a, Actor *target, unsigned previous) {
         Point origin, joint;
         float height, yaw, heading, range, horizontal, vertical;
         unsigned character, category, state, combat, targetCombat, alert, stageAlert,
-                 defeat, effect, mission, previous;
+                 defeat, effect, mission, previous, player;
     } observation = {
         point(a->stagePosition), point(joint), a->height, a->rotation.y,
         target->lighting.rotation.y, type->sightRange, type->horizontalFov,
         type->verticalFov, type->character, type->category, target->stateFlags, a->combatFlags,
         target->combatFlags, a->alertState, stageActors.alertLevel, (unsigned)defeatState(target),
-        (unsigned)actorEffectLevel(target), missionFlags, previous
+        (unsigned)actorEffectLevel(target), missionFlags, previous, target->playerIndex
     };
-    static_assert(sizeof(observation) == 92);
+    static_assert(sizeof(observation) == 96);
     unsigned result = request(HostEnemySight, (unsigned)&observation, (unsigned)a,
                               (unsigned)distance, traceIndex());
     if (result & 2) a->combatFlags |= IgnoreTarget;

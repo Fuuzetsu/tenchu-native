@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Movement** adds Draw / sheathe for both local players.
+  Press H, click Right thumb or enable the double Guard shortcut. The
+  weapons disappear from both hands until drawn. An attack draws them
+  automatically. A pinwheel takes priority over the thumb shortcut.
+  While stowed, adjust movement speed, guard detection range and damage
+  taken, or enable one-hit death. Use the middle mouse button to recenter
+  the orbit camera when the thumb shortcut is enabled.
+
 - **RFD → F1 → Simulation** can record missions and in-engine scenes
   at 60 ticks per second. Ctrl+F12 rewinds or pauses. Scrub the timeline,
   play forward or press F3 to resume from the selected frame. Export

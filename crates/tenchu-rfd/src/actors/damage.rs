@@ -219,6 +219,15 @@ impl Scene {
                 } else {
                     loss
                 };
+                let loss = if player && source != actor {
+                    host.tools.stances[index as usize].damage(
+                        host.tools.tweaks.sheathing,
+                        loss,
+                        health,
+                    )
+                } else {
+                    loss
+                };
                 health -= loss;
                 if player
                     && health >= 1.

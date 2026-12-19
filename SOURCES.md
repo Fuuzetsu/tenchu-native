@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness stowing weapons (2026-12-20)
+
+The optional Movement controls follow the local Gaisen sheathing settings
+and bare guard taps in tenchu-core. The Xbox equivalent hides equipment
+during the prop draw, preserving its model, device and light state. It uses
+the supplied tenchu-3-decomp stage/actor_actions.cpp free stances and
+stage/item_explosion.cpp pinwheel priority. PC settings, saves and live
+camera bindings are specific to RFD. Attacking draws the weapon immediately.
+No authored draw animation or imported PS1 clip is used.
+
 ## Return from Darkness mission maps and recovery (2026-12-20)
 
 Reimplemented the offline map tasks, drawing and projections from the supplied

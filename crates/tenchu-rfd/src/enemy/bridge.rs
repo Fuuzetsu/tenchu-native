@@ -86,7 +86,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::EnemySight => {
                 let mut test: Observation = ram.read(a)?;
-                test.range = self.tools.tweaks.sight_range(test.range);
+                test.range = self.tools.sight_range(test.range, test.player);
                 let mut sight = test.test();
                 if sight.result == SightResult::Visible {
                     let eye = Vec3::from(sight.eye);

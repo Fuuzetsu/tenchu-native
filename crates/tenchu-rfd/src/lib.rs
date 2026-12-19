@@ -332,6 +332,9 @@ impl<S: ReadAt> Game<S> {
             .runtime
             .run(&mut self.host, Some(&input))
             .inspect_err(|_| self.failed = true)?;
+        for stance in &mut self.host.tools.stances {
+            stance.finish();
+        }
         if let Some(options) = &self.host.options {
             options.snapshot(&mut self.state);
         }

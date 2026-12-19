@@ -6,6 +6,7 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+mod stow;
 mod weapons;
 use tenchu_assets::{ReadAt, Result};
 pub use weapons::Weapon;
@@ -75,6 +76,7 @@ pub struct Tweaks {
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
     pub bleeding: tenchu_core::game::bleeding::Settings,
+    pub sheathing: tenchu_core::game::sheathing::Settings,
     pub behavior: tenchu_core::ai::profiles::Settings,
     pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub reinforcement_limit: u16,
@@ -105,6 +107,7 @@ impl Default for Tweaks {
             independent_attacks: false,
             quick_shuriken_dodge: false,
             bleeding: Default::default(),
+            sheathing: Default::default(),
             behavior: Default::default(),
             reinforcement_call: Default::default(),
             reinforcement_limit: 0,
@@ -225,6 +228,7 @@ pub(super) struct Tools {
     samples: Vec<Option<Sample>>,
     heroes: [crate::campaign::Hero; 2],
     weapons: Vec<Weapon>,
+    pub stances: [stow::Stance; 2],
     pub wounds: [crate::wounds::Wound; 2],
     pub guards: crate::enemy::encounters::Guards,
     pub sightings: Vec<Option<crate::Sighting>>,
@@ -430,6 +434,10 @@ impl<S: ReadAt> Game<S> {
 
     pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
         tweaks.bleeding.validate();
+        tweaks.sheathing.validate();
+        if !tweaks.sheathing.enabled {
+            self.host.tools.stances = Default::default();
+        }
         for (i, wound) in self.host.tools.wounds.iter_mut().enumerate() {
             wound.configure(tweaks.bleeding, self.host.rng.0 ^ i as u32);
         }

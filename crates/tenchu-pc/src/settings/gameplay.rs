@@ -63,6 +63,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
             && match runtime {
                 Runtime::Darkness => {
                     !settings.rfd_bleeding.enabled
+                        && !settings.rfd_sheathing.enabled
                         && !settings.rfd_walking.enabled
                         && !settings.rfd_back_special
                         && !settings.rfd_camera_relative

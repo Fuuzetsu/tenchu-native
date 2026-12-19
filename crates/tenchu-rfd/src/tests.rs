@@ -2037,3 +2037,96 @@ fn borrowed_moves_keep_both_start_points_and_apply_the_fighter_equipment() -> Re
     assert!(!game.allows_extra(1, 26));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn stowing_weapons_in_split_screen_respects_both_hands_and_guard_mapping() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    fixtures::split_screen(&mut game, true)?;
+    let mut settings = Tweaks {
+        circle_action: tenchu_core::input::CircleAction::Crouch,
+        guard_controls: true,
+        ..Default::default()
+    };
+    settings.sheathing.enabled = true;
+    settings.sheathing.double_guard = true;
+    game.set_tweaks(settings);
+    let hands = |g: &Game<Source>, player| {
+        g.weapons()
+            .iter()
+            .filter(|w| {
+                w.player == Some(player)
+                    && g.frame()
+                        .commands
+                        .iter()
+                        .any(|v| matches!(v,Command::Draw(d) if w.submitted(d)))
+            })
+            .count()
+    };
+    for t in 0..86 {
+        let buttons = match t {
+            9..=19 | 54 => Pad::RIGHT_THUMB,
+            36 | 42 => Pad::BLACK,
+            79 => Pad::X,
+            _ => 0,
+        };
+        game.tick([
+            Some(Pad::default()),
+            Some(Pad {
+                buttons,
+                ..Default::default()
+            }),
+            None,
+            None,
+        ])?;
+        assert!(!game.weapon_stowed(0));
+        let hidden = matches!(t,9..=41|54..=78);
+        assert_eq!(game.weapon_stowed(1), hidden, "frame {t}");
+        if matches!(t, 4 | 22 | 50 | 62) {
+            assert_eq!(hands(&game, 0), 1);
+            assert_eq!(hands(&game, 1), if hidden { 0 } else { 2 });
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn stowing_leaves_the_first_thumb_click_to_the_pinwheel() -> Result<()> {
+    let mut game = direct_mission(campaign::Mission {
+        hero: campaign::Hero::Rikimaru,
+        stage: 0,
+        layout: 0,
+        difficulty: 1,
+    })?;
+    let mut settings = Tweaks::default();
+    settings.sheathing.enabled = true;
+    game.set_tweaks(settings);
+    let mut bag = [Some(0); EQUIPMENT.len()];
+    bag[EQUIPMENT.iter().position(|&(id, _)| id == 30).unwrap()] = Some(2);
+    game.set_inventory(0, &bag)?;
+    for t in 0..200 {
+        let buttons = match t {
+            0 => Pad::RIGHT,
+            36..=60 => Pad::Y,
+            146 | 196 => Pad::RIGHT_THUMB,
+            _ => 0,
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        if t == 146 {
+            assert_eq!(game.state().players[0].items[30], 1);
+        }
+        assert_eq!(game.weapon_stowed(0), t >= 196);
+    }
+    game.set_tweaks(Tweaks::default());
+    assert!(!game.weapon_stowed(0));
+    Ok(())
+}

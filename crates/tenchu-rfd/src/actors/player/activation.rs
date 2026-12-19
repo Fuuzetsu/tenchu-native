@@ -353,6 +353,7 @@ impl<S: ReadAt> Host<S> {
             BLADE | AURA => begin_mission(ram, a, &s, player),
             MANAGERS => Ok(NEGATIVE),
             NEGATIVE => {
+                self.tools.stances[player as usize] = Default::default();
                 self.tools.wounds[player as usize]
                     .start(self.tools.tweaks.bleeding, self.rng.0 ^ player);
                 ram.write(a + 1160, bytes_of(&[a, a]))?;

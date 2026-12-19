@@ -75,6 +75,15 @@ pub(crate) fn step(
     [actor, world, resume, reply]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(world)?;
+    if resume == PAD
+        && tools.tweaks.sheathing.enabled
+        && scene.mode == STAGE
+        && scene.game == 3
+        && scene.redraw == 0
+        && ram.read::<u32>(scene.mission)? & 1 == 0
+    {
+        tools.stow_input(ram, actor, scene.pal != 0)?;
+    }
     if resume == TIMERS && tools.tweaks.bleeding.enabled && scene.redraw == 0 && scene.game == 3 {
         let player = usize::from(ram.read::<u8>(actor + 915)?);
         if let Some(wound) = tools.wounds.get_mut(player) {

@@ -174,7 +174,10 @@ impl<S: ReadAt> Host<S> {
             && acquired(
                 ram.read(target + 800)?,
                 ram.read(actor + DISTANCE)?,
-                self.tools.tweaks.sight_range(ram.read(kind + 80)?),
+                self.tools.sight_range(
+                    ram.read(kind + 80)?,
+                    u32::from(ram.read::<u8>(target + 915)?),
+                ),
                 ram.read(actor + COMBAT)?,
             ))
     }

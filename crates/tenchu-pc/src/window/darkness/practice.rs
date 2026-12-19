@@ -67,6 +67,7 @@ impl Practice {
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
             bleeding: settings.rfd_bleeding,
+            sheathing: settings.rfd_sheathing,
             behavior: settings.rfd_behavior,
             reinforcement_call: settings.rfd_reinforcement_call,
             reinforcement_limit: settings.rfd_reinforcement_limit,
@@ -170,6 +171,7 @@ impl Practice {
         settings.rfd_quick_shuriken_dodge = false;
         settings.rfd_behavior = Default::default();
         settings.rfd_bleeding = Default::default();
+        settings.rfd_sheathing = Default::default();
         settings.rfd_reinforcement_call = Default::default();
         settings.rfd_reinforcement_limit = 0;
         game.clear_guard_overrides();
@@ -237,6 +239,30 @@ impl Practice {
                 };
                 *value = if reset {
                     default
+                } else {
+                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+                };
+            }
+            Sheathing | DoubleGuard | SheathedOneHit | StaySheathed => {
+                let s = &mut settings.rfd_sheathing;
+                let enabled = match item {
+                    Sheathing => &mut s.enabled,
+                    DoubleGuard => &mut s.double_guard,
+                    SheathedOneHit => &mut s.one_hit,
+                    _ => &mut s.stay_sheathed,
+                };
+                *enabled = !reset && !*enabled;
+            }
+            SheathedSpeed | SheathedVisibility | SheathedDamage => {
+                let slider = item.slider().unwrap();
+                let s = &mut settings.rfd_sheathing;
+                let value = match item {
+                    SheathedSpeed => &mut s.speed,
+                    SheathedVisibility => &mut s.visibility,
+                    _ => &mut s.damage,
+                };
+                *value = if reset {
+                    100
                 } else {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
@@ -1062,6 +1088,44 @@ mod tests {
             assert_eq!(player.action, 5);
             Ok(player.animation)
         };
+        let sheath = settings.sheathing;
+        for (item, step, value) in [
+            (Item::Sheathing, 1, "On"),
+            (Item::DoubleGuard, 1, "On"),
+            (Item::SheathedSpeed, 4, "120%"),
+            (Item::SheathedVisibility, -4, "80%"),
+            (Item::SheathedDamage, 4, "200%"),
+            (Item::StaySheathed, 1, "On"),
+            (Item::SheathedOneHit, 1, "On"),
+        ] {
+            assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(step))?);
+            let rows = rows_for(Runtime::Darkness, Page::Movement, &settings, &debug, false);
+            assert_eq!(rows.iter().find(|r| r.item == item).unwrap().value, value);
+        }
+        assert_eq!(settings.sheathing, sheath);
+        assert_eq!(
+            gameplay::current_for(Runtime::Darkness, &settings, &debug),
+            None
+        );
+        game.tick([
+            Some(Pad {
+                buttons: Pad::RIGHT_THUMB,
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        assert!(game.weapon_stowed(0));
+        assert!(practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ResetTweaks,
+            Some(1)
+        )?);
+        assert!(!game.weapon_stowed(0));
+        assert_eq!(settings.rfd_sheathing, Default::default());
         assert_eq!(run(&mut game, 0, 21000)?, 6);
         let before = *game.state();
         assert!(practice.change(

@@ -250,19 +250,25 @@ impl Frame {
                                 ];
                                 let mesh = draw::prop(host, ram, address, self.device, context)?;
                                 if mesh != 0 {
-                                    let weapon = if (self.props.equipment
+                                    let owner = if (self.props.equipment
                                         ..self.props.equipment + 36 * legacy::STRIDE)
                                         .contains(&mesh)
-                                        && host.outfits.iter().any(|o| o.weapon != 0)
+                                        && (host.outfits.iter().any(|o| o.weapon != 0)
+                                            || host.tools.tweaks.sheathing.enabled)
                                     {
                                         let parent = ram.read::<u32>(address + 68)?;
                                         self.players
                                             .iter()
                                             .position(|p| parent != 0 && p[0] == parent)
-                                            .map_or(0, |i| host.outfits[i].weapon)
                                     } else {
-                                        0
+                                        None
                                     };
+                                    let stowed =
+                                        owner.is_some_and(|i| host.tools.stances[i].hide_model());
+                                    let weapon = owner
+                                        .filter(|_| !stowed)
+                                        .map_or(0, |i| host.outfits[i].weapon);
+                                    let first = host.graphics.frame.commands.len();
                                     legacy::prop(
                                         host,
                                         ram,
@@ -271,6 +277,10 @@ impl Frame {
                                         &self.props,
                                         weapon,
                                     )?;
+                                    if stowed {
+                                        // Keep the light and device changes for subsequent draws.
+                                        host.graphics.frame.commands.truncate(first);
+                                    }
                                 }
                             }
                             11 if self.actor.draw.demo & 1 == 0 => {

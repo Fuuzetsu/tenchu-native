@@ -9,10 +9,10 @@ pub(crate) fn trigger(
     terrain: &Terrain,
     regions: &Regions,
     [item, activity, explode, empty]: [u32; 4],
-) -> Result<()> {
+) -> Result<Option<u8>> {
     let owner = ram.read::<u32>(item + OWNER)?;
     if owner == 0 || ram.read::<u32>(item + FLAGS)? == RESERVED {
-        return Ok(());
+        return Ok(None);
     }
     let pressed = ram.read::<u32>(owner + 832)?;
     if pressed & 128 == 0
@@ -24,13 +24,14 @@ pub(crate) fn trigger(
             [item + POSITION, item + LAYER, activity, 0],
         )? == 0
     {
-        return Ok(());
+        return Ok(None);
     }
     ram.write(owner + 832, bytes_of(&(pressed & !128)))?;
     flags(ram, item + FLAGS, 0, CONSUMED | RESERVED)?;
     ram.write(item + 136, &[0])?;
     schedule(ram, item, explode)?;
-    ram.write(item + POST, bytes_of(&empty))
+    ram.write(item + POST, bytes_of(&empty))?;
+    Ok(Some(ram.read(owner + 915)?))
 }
 
 impl Flight<'_, '_> {

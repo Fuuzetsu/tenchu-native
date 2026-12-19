@@ -88,7 +88,12 @@ impl Player<'_, '_> {
         } else {
             1.
         };
-        Ok(self.read::<f32>(PACE)? * boost)
+        let speed = self.read::<f32>(PACE)? * boost;
+        Ok(if self.stride_percent == 100 {
+            speed
+        } else {
+            speed * (f32::from(self.stride_percent) * 0.01)
+        })
     }
 
     fn free_motion(&mut self, starting: bool) -> Result<()> {
@@ -295,6 +300,7 @@ mod tests {
             actor,
             world: 3000,
             custom_gait: None,
+            stride_percent: 100,
             back_special: false,
             rig: &Rig::default(),
             views: &Default::default(),

@@ -1447,12 +1447,17 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::TriggerPinwheel => crate::items::flight::device::trigger(
-                ram,
-                &self.terrain,
-                &self.files.regions,
-                args,
-            )?,
+            op::TriggerPinwheel => {
+                if let Some(id) = crate::items::flight::device::trigger(
+                    ram,
+                    &self.terrain,
+                    &self.files.regions,
+                    args,
+                )? && let Some(stance) = self.tools.stances.get_mut(usize::from(id))
+                {
+                    stance.detonate();
+                }
+            }
             op::FlashCandidate => return crate::enemy::notice::flash_candidate(ram, args),
             op::FlashVisible => return self.flash_visible(ram, args),
             op::FlashAlert => crate::enemy::notice::flash_alert(ram, a)?,

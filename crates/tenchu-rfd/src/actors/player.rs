@@ -224,6 +224,7 @@ struct Player<'a, 'm> {
     world: u32,
     actor: u32,
     custom_gait: Option<i16>,
+    stride_percent: u16,
     back_special: bool,
 }
 
@@ -328,7 +329,13 @@ pub(crate) fn step<S>(
         _ => {}
     }
     let files = &host.files;
+    let stride_percent = if matches!(service, op::PlayerMove | op::PlayerFree) {
+        host.tools.stride_percent(ram, actor)?
+    } else {
+        100
+    };
     let mut player = Player {
+        stride_percent,
         ram,
         rig: &files.rig,
         views: &files.views,

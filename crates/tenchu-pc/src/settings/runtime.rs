@@ -308,13 +308,34 @@ impl Runtime {
                     "With Shift / Circle set to Crouch, swap R1 (Xbox Black) with the current guard and grab binding. With the standard Xbox layout, Left trigger now cycles items. Other Circle settings keep the normal Black button."
                 }
                 Item::CameraRelative => {
-                    "In single-player, rotate the view with the right stick or hold the right mouse button and drag. Movement follows the view. Click the right stick or middle mouse button to recenter. Aiming, peeking and special shots use the Xbox camera."
+                    "In single-player, rotate the view with the right stick or hold the right mouse button and drag. Movement follows the view. Use the middle mouse button to recenter, or click the right stick when Draw / sheathe is off. Aiming, peeking and special shots use the Xbox camera."
                 }
                 Item::AlignAim => {
                     "When orbit controls are on, turn toward the view as you enter manual look, grapple or item aim. Turn this off to aim from the hero's current heading."
                 }
                 Item::RecenterOrbit => {
-                    "Face the same way as the player or followed actor. Click the right stick or middle mouse button to recenter during play."
+                    "Face the same way as the player or followed actor. Use the middle mouse button or, when Draw / sheathe is off, click the right stick to recenter during play."
+                }
+                Item::Sheathing => {
+                    "Press H or click Right thumb while standing, moving, guarding or crouching to hide or draw both weapons. Attack draws them automatically. A pinwheel that detonates takes priority. Use the middle mouse button to recenter the orbit camera while this is enabled."
+                }
+                Item::DoubleGuard => {
+                    "With Draw / sheathe enabled, tap Guard twice quickly with no other buttons held. Follows the current guard binding, including Black when it replaces B."
+                }
+                Item::SheathedSpeed => {
+                    "Scale walking, running and lock-on steps while weapons are stowed. Leaves jumps and attacks unchanged."
+                }
+                Item::SheathedVisibility => {
+                    "Scale how far guards see the player with weapons stowed. Applies separately to each player, after the general sight setting."
+                }
+                Item::SheathedDamage => {
+                    "Scale incoming attack damage while weapons are stowed. God mode still protects the player."
+                }
+                Item::SheathedOneHit => {
+                    "A damaging hit while weapons are stowed takes all remaining health. God mode still protects the player."
+                }
+                Item::StaySheathed => {
+                    "Leave weapons stowed after taking damage. Attack still draws them automatically."
                 }
                 Item::BackSpecial => {
                     "Hold the stick fully back relative to your hero and attack to use the Xbox reverse strike without holding Right trigger. Applies to the standard ground combos of Rikimaru, Ayame and Tesshu. Crouching, jumps and special weapons keep their normal moves."
@@ -568,6 +589,8 @@ impl Runtime {
                 BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
                 | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed | ActorCombat
                 | ActorIdle => None,
+                Sheathing | DoubleGuard | SheathedSpeed | SheathedVisibility | SheathedDamage
+                | SheathedOneHit | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
                 | RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks

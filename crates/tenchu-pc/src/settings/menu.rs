@@ -489,6 +489,7 @@ pub fn rows_for(
         (s.reinforcement_call, s.reinforcement_limit)
     };
     let xbox = runtime == super::runtime::Runtime::Darkness;
+    let sheath = if xbox { s.rfd_sheathing } else { s.sheathing };
     let walking = if xbox { s.rfd_walking } else { s.walking };
     let gameplay = || {
         let preset =
@@ -738,25 +739,25 @@ pub fn rows_for(
             (
                 Item::Sheathing,
                 "Draw / sheathe weapons",
-                on(s.sheathing.enabled),
+                on(sheath.enabled),
                 "GAMEPLAY EDIT: press the rebindable Draw / sheathe action (H by default; assign a controller button under General > Controls). Uses NinjaB/Kunoichi animations; cannot interrupt attacks, injuries or jumps. Grounded attacks draw first; stealth kills and air attacks equip automatically. Off by default; disables input recording and TRIAL records.",
             ),
             (
                 Item::DoubleGuard,
                 "Double guard draws / sheathes",
-                on(s.sheathing.double_guard),
+                on(sheath.double_guard),
                 "GAMEPLAY EDIT: in Gaisen, tap guard twice quickly with no other buttons to draw or stow weapons. Requires Draw / sheathe weapons and Circle Block / dodge or R1 guard controls. Uses the original six-tick input window from a free standing, moving or guarding stance. Held guard and directional dodges remain unchanged; crouching or unsafe presses are discarded. Off by default. Native T2 keeps its original stow-only shortcut and character restrictions.",
             ),
             (
                 Item::UnarmedAttacks,
                 "Unarmed attacks while sheathed",
-                on(s.sheathing.unarmed),
+                on(sheath.unarmed),
                 "GAMEPLAY EDIT: use the selected grounded unarmed moves while sheathed. Draw explicitly for blades; stealth kills and aerial attacks still draw. Existing armed movesets are retained. Off by default.",
             ),
             (
                 Item::UnarmedStyle,
                 "Default unarmed style",
-                s.sheathing.unarmed_style.name().into(),
+                sheath.unarmed_style.name().into(),
                 "Onikage uses your Gaisen disc. Tatsumaru and Wang Xiaohai import punches and kicks from Tenchu 2 Europe or Japan, with that edition's hit frames and striking limbs adapted to Gaisen combat. Import below first. All styles work with either hero; finish an unarmed attack before switching styles.",
             ),
             (
@@ -786,31 +787,31 @@ pub fn rows_for(
             (
                 Item::SheathedSpeed,
                 "Sheathed movement speed",
-                format!("{}%", s.sheathing.speed),
+                format!("{}%", sheath.speed),
                 "Only while weapons are sheathed: scale forward/backward locomotion, including optional walking. 100% keeps original hero speeds; jumps, dashes, attacks and collision rules are unchanged.",
             ),
             (
                 Item::SheathedVisibility,
                 "Sheathed detection range",
-                format!("{}%", s.sheathing.visibility),
+                format!("{}%", sheath.visibility),
                 "Only while sheathed: multiply guards' direct player sight range. 100% adds no benefit. Stacks with enemy sight-distance settings; shared alerts, corpse sight and line-of-sight rules are unchanged.",
             ),
             (
                 Item::SheathedDamage,
                 "Sheathed damage taken",
-                format!("{}%", s.sheathing.damage),
+                format!("{}%", sheath.damage),
                 "Only while sheathed: multiply health damage from melee and item/projectile hits. 100% adds no penalty. Does not amplify recoil, falling or ongoing poison; god mode still protects you.",
             ),
             (
                 Item::SheathedOneHit,
                 "Sheathed one-hit death",
-                on(s.sheathing.one_hit),
+                on(sheath.one_hit),
                 "Optional challenge: any damaging melee or item/projectile hit is fatal while sheathed. Replaces the damage multiplier; god mode still protects you. Off by default.",
             ),
             (
                 Item::StaySheathed,
                 "Stay sheathed after damage",
-                on(s.sheathing.stay_sheathed),
+                on(sheath.stay_sheathed),
                 "Keep a stowed weapon sheathed after recovering from a hit or knockdown, including an enemy jumping into you without causing damage. Injury animations and damage still apply. Already-drawn weapons stay drawn. Off restores automatic drawing after recovery.",
             ),
             (

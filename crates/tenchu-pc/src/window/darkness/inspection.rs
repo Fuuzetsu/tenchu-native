@@ -270,7 +270,7 @@ impl Session {
             .flatten()
             .unwrap_or_default();
         let clicked = pad.buttons & tenchu_rfd::Pad::RIGHT_THUMB != 0;
-        if !blocked && clicked && !self.inspection.thumb {
+        if !blocked && clicked && !self.inspection.thumb && !self.settings.rfd_sheathing.enabled {
             orbit.recenter(target);
         }
         self.inspection.thumb = clicked;

@@ -246,6 +246,7 @@ mod tests {
             actor,
             world: 3000,
             custom_gait: None,
+            stride_percent: 100,
             back_special: false,
             rig: &Rig::default(),
             views: &Default::default(),

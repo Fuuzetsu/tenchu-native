@@ -127,6 +127,7 @@ pub(super) struct Observation {
     pub effect: u32,
     pub mission: u32,
     pub previous: u32,
+    pub player: u32,
 }
 
 impl Observation {

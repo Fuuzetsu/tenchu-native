@@ -74,15 +74,6 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             .visible(pos, &self.host.terrain, &self.host.files.regions))
     }
 
-    fn disable(&mut self, geometry: u32, disabled: bool) -> Result<()> {
-        let flags = self.ram.read::<u8>(geometry + 2)?;
-        self.ram.write(
-            geometry + 2,
-            &[if disabled { flags | 16 } else { flags & !16 }],
-        )?;
-        self.host.collision.disable_group(geometry, disabled)
-    }
-
     fn open(&self, d: &Door, p: Opening, first: u32) -> Result<bool> {
         if self.s.area != i32::from(p.area) && self.s.area != i32::from(p.other) {
             return Ok(false);
@@ -111,7 +102,9 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             if d.stacked() {
                 d.stack(self.ram, addr, p, true)?;
             }
-            self.disable(d.geometry, true)?;
+            self.host
+                .collision
+                .set_group_disabled(self.ram, d.geometry, true)?;
             d.block = self.ram.read::<f32>(self.task + 36)? as i32;
             d.close = self.ram.read::<f32>(self.task + 40)? as i32;
             d.open = 1;
@@ -121,7 +114,9 @@ impl<S: ReadAt> Pass<'_, '_, S> {
                 self.host
                     .collision
                     .request(self.ram, op::SetSurface, [d.geometry, 4, 0, 0])?;
-                self.disable(d.geometry, false)?;
+                self.host
+                    .collision
+                    .set_group_disabled(self.ram, d.geometry, false)?;
             }
         } else if d.close != 0 {
             d.close -= 1;
@@ -157,13 +152,17 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             if p.flags & 2 == 0 {
                 return Ok(0);
             }
-            self.disable(d.geometry, false)?;
+            self.host
+                .collision
+                .set_group_disabled(self.ram, d.geometry, false)?;
             position(self.ram, first, p.first, 0., 0.)?;
             next |= MOVE_SECOND;
         } else if self.s.mission & 2 != 0 {
             position(self.ram, first, p.first, 0., 0.)?;
             self.ram.write(addr + 2, &[0])?;
-            self.disable(d.geometry, p.flags & 1 == 0)?;
+            self.host
+                .collision
+                .set_group_disabled(self.ram, d.geometry, p.flags & 1 == 0)?;
             if p.flags & 1 == 0 || !self.visible(first)? {
                 return Ok(0);
             }

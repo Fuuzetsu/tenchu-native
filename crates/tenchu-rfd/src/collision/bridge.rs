@@ -104,7 +104,21 @@ impl super::trace::Contacts<'_> {
 }
 
 impl Stage {
-    pub(crate) fn disable_group(&mut self, address: u32, disabled: bool) -> Result<()> {
+    pub(crate) fn set_group_disabled(
+        &mut self,
+        ram: &mut Memory<'_>,
+        geometry: u32,
+        disabled: bool,
+    ) -> Result<()> {
+        let flags = ram.read::<u8>(geometry + 2)?;
+        ram.write(
+            geometry + 2,
+            &[if disabled { flags | 16 } else { flags & !16 }],
+        )?;
+        self.disable_group(geometry, disabled)
+    }
+
+    fn disable_group(&mut self, address: u32, disabled: bool) -> Result<()> {
         let group = self.group(address)?;
         if group.disabled != disabled {
             group.disabled = disabled;

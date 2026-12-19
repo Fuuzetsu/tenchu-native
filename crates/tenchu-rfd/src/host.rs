@@ -756,6 +756,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::TrapResponse => return self.trap_response(ram, args),
             op::SceneTarget => return crate::doors::targets::request(self, ram, args),
+            op::PlaceScenery | op::StepScenery | op::DropScenery => {
+                return crate::scenery::request(self, ram, op, args);
+            }
             op::DoorManager..=op::DoorLock => return crate::doors::request(self, ram, op, args),
             op::CreateTrapdoor => {
                 return crate::trapdoors::create(

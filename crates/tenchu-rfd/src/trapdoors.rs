@@ -178,9 +178,7 @@ impl<S: ReadAt> Host<S> {
                 1..=3 => {
                     if phase != 3 {
                         let group = ram.read::<u32>(lid + GEOMETRY)?;
-                        let mask = ram.read::<u8>(group + 2)?;
-                        ram.write(group + 2, &[mask | 16])?;
-                        self.collision.disable_group(group, true)?;
+                        self.collision.set_group_disabled(ram, group, true)?;
                         ram.write(lid + PHASE, bytes_of(&3u16))?;
                     }
                     if time != 0 {

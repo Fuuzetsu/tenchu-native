@@ -42,6 +42,7 @@ fn main() {
         ("mission.rs", include_str!("engine/mission.def")),
         ("title.rs", include_str!("engine/title.def")),
         ("console.rs", include_str!("engine/console.def")),
+        ("scenery.rs", include_str!("engine/scenery.def")),
         ("application.rs", include_str!("engine/application.def")),
     ] {
         let mut actions = String::new();

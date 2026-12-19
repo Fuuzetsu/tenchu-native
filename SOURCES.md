@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness room shutters, stage props and gates (2026-12-20)
+
+Ported src/stage/fixtures.cpp, prop_task.cpp, scenery_files.cpp,
+scenery_tasks.cpp, event_gates.cpp, event_door.cpp, drop_doors.cpp and
+falling_panels.cpp from tenchu-3-decomp f01592ee. The Rust asset reader
+takes model indices, transforms, area masks and travel limits from the
+user's executable. Gate setup retains the repeated write to the first
+task's pause callback in stages 4 and 30. Area changes, sound playback,
+wire and dust effects still pass through the stage callbacks.
+
 ## Return from Darkness sliding doors and key encounters (2026-12-20)
 
 Ported src/stage/doors.cpp, door_data.cpp, door_slide.cpp and its inline

@@ -53,6 +53,7 @@ mod random;
 mod results;
 mod revolving;
 mod river;
+mod scenery;
 mod sky;
 mod tasks;
 mod terrain;

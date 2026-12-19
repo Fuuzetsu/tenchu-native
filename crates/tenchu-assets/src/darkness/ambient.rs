@@ -12,6 +12,7 @@ pub struct Draft {
 
 #[derive(Default)]
 pub struct Ambient {
+    pub flame_joints: [[u16; 11]; 2],
     pub smoke_regions: [[f32; 5]; 7],
     pub temple: [Draft; 10],
     pub crystals: [Draft; 3],
@@ -46,6 +47,12 @@ fn drafts(exe: &[u8], base: u32, sites: &mut [Draft]) -> Result<()> {
 impl Ambient {
     pub fn read(exe: &[u8]) -> Result<Self> {
         let mut data = Self::default();
+        for (joints, base) in data.flame_joints.iter_mut().zip([0x47fee0, 0x4828fc]) {
+            let start = data_offset(base)?;
+            for (i, joint) in joints.iter_mut().enumerate() {
+                *joint = crate::u16_le(exe, start + 2 * i)?;
+            }
+        }
         // Stage0Regions overlaps the last two wind records with the stage boxes.
         for (i, area) in data.smoke_regions.iter_mut().enumerate() {
             *area = coordinates(exe, data_offset(0x4b5fc0)? + 20 * i)?;

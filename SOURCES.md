@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness actor fire and teleport flames (2026-12-19)
+
+Port stage/burning, joint_flames and joint_flame_draw (including
+inline helpers) from tenchu-3-decomp f01592ee. Read both joint lists
+from the user's executable (config/symbols.txt, 0x47fee0, 0x4828fc).
+Retain the ten managed slots, five-tick sampling and one particle
+inheriting joint motion per sample, separate fade modes and the
+model draw gate. After a hidden model retires a task the manager
+still reads the old slot's model and life until the latter drops
+to one, including if the task pool reuses the block. Keep those
+fields visible to the manager after dropping the Rust particles.
+
 ## Return from Darkness screen transitions and indicators (2026-12-19)
 
 Port draw/fade, frame_effects, indicator, overlay and screen from

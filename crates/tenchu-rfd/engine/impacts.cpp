@@ -7,6 +7,9 @@
 #include "hit_action.h"
 #include "model_motion.h"
 #include "replay_effects.h"
+#include "joint_flames.h"
+#include "model_draw.h"
+#include "ofuda.h"
 #include "settings.h"
 
 short modelSounds[7][4];
@@ -93,3 +96,35 @@ static_assert(__builtin_offsetof(CollisionBody, category) == 132);
 static_assert(__builtin_offsetof(CollisionBody, segmentEnd) == 112);
 static_assert(__builtin_offsetof(ModelLighting, flags) == 76);
 static_assert(__builtin_offsetof(ModelLighting, viewDetail) == 380);
+
+static_assert(__builtin_offsetof(JointFlames, life) == 2834);
+static_assert(sizeof(BurningManager) == 92 && sizeof(JointFlames) == 2840);
+static_assert(__builtin_offsetof(ModelLighting, lightScale) == 160);
+
+namespace {
+void burningList(void *task) {
+    request(HostPollBurning, (unsigned)task, stageSignals & EndStage);
+}
+void jointFire(void *task, bool advance) {
+    EffectFrame frame;
+    unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
+    request(HostStepJointFire, (unsigned)task, (unsigned)&frame, flags, renderFrame);
+}
+void tickFire(void *task) { jointFire(task, true); }
+void drawFire(void *task) { jointFire(task, false); }
+const TaskCallback fireCallbacks[] = {tickFire, drawFire};
+}
+
+BurningManager *createBurningManager() {
+    return (BurningManager *)request(HostBurningManager, (unsigned)burningList);
+}
+Task *startBurning(ModelLighting *model) {
+    return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model);
+}
+Task *createKWarp(ModelLighting *model) {
+    Vec4 center;
+    auto *task = (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model,
+                                 (unsigned)&center);
+    if (task) createOfudaEnd(&center, 0);
+    return task;
+}

@@ -85,6 +85,7 @@ float nativeGuardMaximum(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
 void nativeForgetPlayer(Actor *);
+void exitEnemyAction(Actor *);
 struct FlameTask;
 void nativeEquipmentFlames();
 void nativeClearFlames(unsigned);
@@ -229,7 +230,13 @@ instrument("stage/enemy_update",
            ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
                                   """        if (nativeSpawn(actor)) goto dynamic;
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
-instrument("stage/enemy_run",
+def exit_action(indent):
+    return (f"""if (enemyExitActions[actor->type->character])
+{" " * indent}enemyExitActions[actor->type->character](actor);""", "exitEnemyAction(actor);")
+
+
+instrument("stage/enemy_defeat", exit_action(12))
+instrument("stage/enemy_run", exit_action(16),
            ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
     rememberEnemyTarget(actor);"""),
            ("if (!change && !inEffectAction(actor) && !(change & 8))",
@@ -1060,6 +1067,7 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_exit.cpp",
     "stage/enemy_floor.cpp",
     "stage/enemy_focus.cpp",
     "stage/enemy_proximity.cpp",

@@ -7,12 +7,10 @@ const STEP: u32 = TIMER + 2;
 const PASS: u32 = CLIP;
 const DAMAGE: u32 = 76;
 const IMPACT: u32 = 90;
-const EFFECT: u32 = 1388;
 const SOUND: u32 = 28;
 const SPARK: u32 = 120;
 const SHOTS: u32 = 121;
 const START_RING: u32 = 122;
-const STOP_RING: u32 = 123;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -297,8 +295,8 @@ impl Player<'_, '_> {
         if frame < 90 && frame % interval == 0 && resume == PLAY {
             return self.whirl_spark();
         }
-        if frame >= 90 && self.read::<u32>(EFFECT)? != 0 {
-            return Ok(STOP_RING);
+        if frame >= 90 {
+            crate::enemy::exit::stop_ring(self.ram, self.actor)?;
         }
         self.heavy_finish(50)
     }

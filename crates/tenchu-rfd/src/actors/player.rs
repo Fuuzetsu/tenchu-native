@@ -10,6 +10,7 @@ mod bs16;
 mod bs18;
 mod bs21;
 mod bs22;
+pub(crate) use bs22::set_capture_trail;
 pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;

@@ -138,7 +138,7 @@ void playerTick(void *data, Mode mode, bool redraw) {
         case 8: reply = checkBladeClash(actor); break;
         case 9: readDirectionInput(actor, id); break;
         case 10:
-            if (auto exit = enemyExitActions[actor->type->character]) exit(actor);
+            exitEnemyAction(actor);
             break;
         case 11:
             updatePlayerLockOn(actor);

@@ -1,6 +1,7 @@
 #pragma once
 
 struct Actor;
+void exitEnemyAction(Actor *);
 struct HealthList;
 struct HealthFrame;
 

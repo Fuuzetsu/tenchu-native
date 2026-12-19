@@ -776,7 +776,6 @@ impl<S: ReadAt> Host<S> {
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
             op::StepSpray => return crate::effects::spray::step(self, ram, args),
             op::SpiritFrame => crate::effects::spirit::frame(ram, &mut self.rng, args)?,
-            op::RetractSiki => crate::effects::spirit::retract(ram, a)?,
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
             }
@@ -794,7 +793,6 @@ impl<S: ReadAt> Host<S> {
             }
             op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
-            op::CancelBreath => crate::actors::player::cancel_breath(ram, a, b)?,
             op::CreateEnchant..=op::EnchantFrame => {
                 return crate::effects::enchant::request(self, ram, op, args);
             }

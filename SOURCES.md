@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy attack exit hooks (2026-12-19)
+
+Port stage/enemy_exit.cpp from tenchu-3-decomp f01592ee,
+including the character table and alternate playable entries.
+Use the offline stops in kim_to.cpp, poison_effect.cpp and
+gatotu.cpp, oni_aura.cpp's first matching model and the same
+capture-trail toggles as BS21/22. The affected action, model and
+area callers use a single Rust dispatch. Ignore a missing cloud
+or equipment slot on release.
+
 ## Return from Darkness enemy focus, proximity, floor and retreat (2026-12-19)
 
 Port stage/enemy_focus.cpp, enemy_proximity.cpp, enemy_floor.cpp

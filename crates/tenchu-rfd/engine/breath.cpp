@@ -28,10 +28,6 @@ void drawFireBreaths(void *data) {
 
 static_assert(__builtin_offsetof(Actor, enemyEffects[3]) == 1388);
 
-void cancelFireBreath(Actor *actor) {
-    request(HostCancelBreath, (unsigned)actor, (unsigned)fireBreaths);
-}
-
 void initAttackBody(AttackBody *body, Actor *owner, float damage, float radius,
                     float height, unsigned flags, signed char shape) {
     struct {

@@ -336,4 +336,3 @@ void updateEctoplasm(void *data) { spiritFrame(data, false, true); }
 void drawEctoplasm(void *data) { spiritFrame(data, false, false); }
 void updateSikiTrail(void *data) { spiritFrame(data, true, true); }
 void drawSikiTrail(void *data) { spiritFrame(data, true, false); }
-void retractSikiTrail(SikiTrail *effect) { request(HostRetractSiki, (unsigned)effect); }

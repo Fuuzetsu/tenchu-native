@@ -14,7 +14,6 @@ const LAST_WAVE: u32 = 113;
 const SHAKE: u32 = 114;
 const CLOUD: u32 = 115;
 const PULSE: u32 = 116;
-const STOP: u32 = 117;
 
 impl Player<'_, '_> {
     pub(super) fn start_strike(&mut self) -> Result<()> {
@@ -206,19 +205,17 @@ impl Player<'_, '_> {
             self.phase(2)?;
         }
         if self.read::<i16>(PHASE)? == 2 {
-            if resume != STOP {
-                if resume != PULSE {
-                    target::turn_toward(self.ram, self.actor, self.scene.pal != 0)?;
-                    if self.read::<i16>(TIMER)? % 16 == 0 {
-                        return Ok(PULSE);
-                    }
+            if resume != PULSE {
+                target::turn_toward(self.ram, self.actor, self.scene.pal != 0)?;
+                if self.read::<i16>(TIMER)? % 16 == 0 {
+                    return Ok(PULSE);
                 }
-                if !self.spell_ready(60, 50)? {
-                    return Ok(0);
-                }
-                self.play(121, 0)?;
-                return Ok(STOP);
             }
+            if !self.spell_ready(60, 50)? {
+                return Ok(0);
+            }
+            self.play(121, 0)?;
+            crate::enemy::exit::stop_poison(self.ram, self.actor)?;
             self.phase(3)?;
         }
         if self.read::<i16>(PHASE)? == 3 {

@@ -430,10 +430,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 120: createHitSpark(&world.point); break;
         case 121: fireBs04Shot(actor, 15); fireBs04Shot(actor, 19); break;
         case 122: actor->enemyEffects[3] = createKimTo(&actor->lighting); break;
-        case 123:
-            stopKimTo((KimTo *)actor->enemyEffects[3]);
-            actor->enemyEffects[3] = nullptr;
-            break;
         case 118: actor->interactionItem = spawnItem(actor, 2, 6); break;
         case 119:
             playActorSound(25, actor);
@@ -453,10 +449,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd83, actor);
             break;
         case 116: launchPoison(actor); break;
-        case 117:
-            stopPoison((PoisonCloud *)actor->enemyEffects[3]);
-            actor->enemyEffects[3] = nullptr;
-            break;
         case 106:
             playActorSound(0xd6a, actor);
             playActorSound(0xd5c, actor);

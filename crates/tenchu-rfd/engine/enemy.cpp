@@ -61,10 +61,7 @@ int updateEnemyArea(Actor *actor) {
     }
     actor->flags = area.flags;
     actor->combatFlags = area.combat;
-    if (action & 8) {
-        auto exit = enemyExitActions[actor->type->character];
-        if (exit) exit(actor);
-    }
+    if (action & 8) exitEnemyAction(actor);
     return area.visible;
 }
 
@@ -213,4 +210,28 @@ unsigned tryLowHealthRetreat(Actor *a) {
     unsigned result = request(HostEnemyRetreat, (unsigned)a, gameFlags & Timing50Hz, 1, missionFlags);
     if (result >> 16) playActorSound(result >> 16, a);
     return result & 0xffff;
+}
+
+#include "fire_breath.h"
+#include "gatotu.h"
+#include "kim_to.h"
+#include "oni_effect.h"
+#include "poison_effect.h"
+#include "save.h"
+
+static_assert(__builtin_offsetof(KimTo, stop) == 54);
+static_assert(__builtin_offsetof(PoisonCloud, life) == 3112);
+static_assert(__builtin_offsetof(Gatotu, phase) == 48);
+static_assert(__builtin_offsetof(OniAura, enabled) == 548);
+void exitEnemyAction(Actor *actor) {
+    struct {
+        OniAura *auras[2];
+        Gatotu *charges[2];
+        FireBreathManager *breath;
+        unsigned *locks;
+        int music;
+    } scene{{oniAuras[0], oniAuras[1]}, {gatotuSlots[0], gatotuSlots[1]}, fireBreaths,
+            &controlLocks, gameSave.data.musicVolume};
+    if (request(HostEnemyExit, (unsigned)actor, actor->type->character, (unsigned)&scene))
+        unregisterActor(&actor->attackBody);
 }

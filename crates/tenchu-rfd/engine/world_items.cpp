@@ -532,7 +532,7 @@ static void flashEnemies(WorldItem *item, unsigned index) {
         if (!updateEnemyArea(actor) || !request(HostFlashVisible, (unsigned)actor, (unsigned)item, index)) continue;
         applyHitReaction(actor, item, 0x8f0020);
         request(HostFlashAlert, (unsigned)actor);
-        if (auto exit = enemyExitActions[actor->type->character]) exit(actor);
+        exitEnemyAction(actor);
     }
 }
 

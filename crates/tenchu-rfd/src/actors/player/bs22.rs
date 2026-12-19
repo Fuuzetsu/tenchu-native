@@ -43,6 +43,27 @@ impl Hooks {
     }
 }
 
+pub(crate) fn set_capture_trail(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    enabled: bool,
+    both: bool,
+) -> Result<()> {
+    let attachment = ram.read::<u32>(actor + 876)?;
+    if attachment == 0 {
+        return Ok(());
+    }
+    let value = u32::from(enabled);
+    ram.write(attachment + 588, bytes_of(&value))?;
+    if both {
+        let secondary = ram.read::<u32>(attachment + 592)?;
+        if secondary != 0 {
+            ram.write(secondary + 588, bytes_of(&value))?;
+        }
+    }
+    Ok(())
+}
+
 impl Player<'_, '_> {
     fn bs22_back(&self, guard: bool) -> Result<bool> {
         if guard {
@@ -170,16 +191,7 @@ impl Player<'_, '_> {
     }
 
     pub(super) fn capture_trail(&mut self, enabled: bool, both: bool) -> Result<()> {
-        let attachment = self.read::<u32>(876)?;
-        let value = u32::from(enabled);
-        self.ram.write(attachment + 588, bytes_of(&value))?;
-        if both {
-            let secondary = self.ram.read::<u32>(attachment + 592)?;
-            if secondary != 0 {
-                self.ram.write(secondary + 588, bytes_of(&value))?;
-            }
-        }
-        Ok(())
+        set_capture_trail(self.ram, self.actor, enabled, both)
     }
 
     fn bs22_windup(&mut self, resume: u32) -> Result<u32> {

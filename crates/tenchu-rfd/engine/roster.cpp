@@ -10,13 +10,6 @@ EnemyBank enemyBank;
 EnemyRead enemyRead;
 static_assert(sizeof(EnemyBank) == 20 && sizeof(EnemyRead) == 16);
 
-int loadEnemyStageData(int stage) {
-    alignas(16) static unsigned char fixed[4096];
-    unsigned scene[]{(unsigned)stage, stageLayout, (unsigned)enemyLayout};
-    return request(HostLoadPatrols, (unsigned)&enemyBank, (unsigned)&enemyRead, (unsigned)scene, (unsigned)fixed);
-}
-void releaseEnemyStageData() { request(HostReleasePatrols, (unsigned)&enemyBank); }
-
 int enemyShutdown, enemyMode;
 Actor *pendingDefeatSource;
 // Stage 9 also scans the roster for the first hero's first layout.

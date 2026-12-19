@@ -1,15 +1,21 @@
-#include "host.h"
-#include "model_pool.h"
-#include "stage_resources.h"
+#include "bamboo.h"
 #include "controller.h"
+#include "enemy_data.h"
+#include "game_state.h"
+#include "host.h"
+#include "legacy_files.h"
 #include "loadout.h"
 #include "model_draw.h"
+#include "model_pool.h"
 #include "save.h"
 #include "screen.h"
+#include "screen_capture.h"
 #include "settings.h"
+#include "stage.h"
+#include "stage_props.h"
+#include "stage_resources.h"
 
 extern void *graphicsDevice;
-int playerModels[3] = {2,6,9};
 
 struct ModelSources {
     ModelAttachment *cloth=activeCloth;
@@ -24,28 +30,70 @@ struct ModelSources {
     unsigned language=gameLanguage, online=onlineSessionActive();
 };
 
-static_assert(__builtin_offsetof(StageLoad, modelPhase) == 0x32);
-static_assert(sizeof(ModelSources)==64 && sizeof(ModelLocation)==24);
 
-int loadModelAs(StageLoad *load, int source, int slot, int flags) {
-    ModelSources scene;
-    unsigned entry[]={unsigned(source), unsigned(slot), unsigned(flags)};
-    return request(HostLoadModelSlot, (unsigned)&scene, (unsigned)load, (unsigned)entry);
-}
-int loadModelSlot(StageLoad *load, int slot, int flags) {
-    return loadModelAs(load, slot, slot, flags);
-}
-int loadSelectedModel(StageLoad *load, int, int slot, int flags) {
-    return loadModelSlot(load, slot, flags);
-}
+extern unsigned stageBlockCount;
+extern void *stageBlocks[16], *stageObjectExtra, *stageEffectExtra;
+extern void updateResourceRead(void *);
+unsigned short commonResourcesReady;
+unsigned char pauseMessage[256];
+alignas(16) static unsigned char placements[4096];
 
-int loadModelRequests(StageLoad *load, const ModelRequest *list) {
-    ModelSources scene;
-    return request(HostLoadModelList, (unsigned)&scene, (unsigned)load, (unsigned)list);
+struct SceneSources {
+    ModelSources models;
+    unsigned stage=currentStage, other=secondLayout, mission=missionNumber;
+    unsigned ending[2]={progress.flags[0],progress.flags[2]};
+    unsigned *flags=&gameFlags;
+    unsigned short *ready=&commonResourcesReady;
+    unsigned char *message=pauseMessage;
+    TaskCallback fileRead=updateResourceRead;
+    unsigned layout=enemyLayout;
+    EnemyBank *enemies=&enemyBank;
+    EnemyRead *reader=&enemyRead;
+    unsigned char *fixed=placements;
+    LegacyModel *props=stageProps;
+    unsigned lists=(unsigned)legacyStageLists, paths=(unsigned)legacyFiles, normals=(unsigned)legacyNormalIds;
+    ModelAttachment *cloth=stageCloth;
+    int *count=&stageClothCount;
+    ModelLighting *bamboo=&bambooModels[0][0];
+    int *variants=&bambooFiles[0][0];
+    LegacyModel *bells=stage30Scenery;
+    unsigned blockCount=stageBlockCount;
+    void **blocks=stageBlocks;
+    unsigned char **objects=&stageObjectData;
+    void **extra=&stageObjectExtra;
+    unsigned char **effects=&stageEffectData;
+    void **extraEffects=&stageEffectExtra;
+};
+
+static_assert(sizeof(StageLoad)==0x1104 && __builtin_offsetof(StageLoad, loaded)==0x36);
+static_assert(sizeof(ModelSources)==64 && sizeof(SceneSources)==64+28*4);
+
+int stageResourceIndex() {return request(HostSceneIndex,currentStage);}
+StageLoad *startSceneLoad(unsigned short scene,signed char *ready) {
+    return (StageLoad *)request(HostStartScene,scene,(unsigned)ready,(unsigned)runSceneLoad);
 }
-int releaseModelRequests(const ModelRequest *list) {
-    return request(HostReleaseModelList, (unsigned)modelResources, (unsigned)list);
+void runSceneLoad(void *task) {
+    SceneSources scene;
+    request(HostRunScene,(unsigned)&scene,(unsigned)task);
 }
-void mergeModelRequests(ModelRequest *dest, const ModelRequest *left, const ModelRequest *right) {
-    request(HostMergeModelLists, (unsigned)dest, (unsigned)left, (unsigned)right);
+void releaseScene(int index) {
+    setCaptureSize(1280.0f,480.0f);
+    SceneSources scene;
+    request(HostReleaseScene,(unsigned)&scene,index);
 }
+void startStage9Swap(signed char *ready){
+    SceneSources scene;
+    request(HostStartSceneSwap,(unsigned)&scene,(unsigned)ready,(unsigned)updateStage9Swap);
+}
+void updateStage9Swap(void *task) {
+    SceneSources scene;
+    request(HostSwapScene,(unsigned)&scene,(unsigned)task);
+}
+void startStage21Pair(int pair,signed char *ready){
+    request(HostStartScenePair,pair,(unsigned)ready,(unsigned)updateStage21Pair);
+}
+void updateStage21Pair(void *task) {
+    SceneSources scene;
+    request(HostSwapScenePair,(unsigned)&scene,(unsigned)task);
+}
+int releaseStartupResources() { return 1; }

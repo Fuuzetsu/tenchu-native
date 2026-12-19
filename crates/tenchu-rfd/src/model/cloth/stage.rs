@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     graphics::{Device, Graphics},
-    host::{Host, op},
+    host::Host,
     lighting::model::Model as Lights,
     model::visibility,
 };
@@ -26,14 +26,17 @@ fn filename(stage: u32, file: u32) -> Option<&'static str> {
     })
 }
 
-fn load<S: ReadAt>(
+pub(in crate::model) fn load<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [stage, base, state, out]: [u32; 4],
-) -> Result<u32> {
-    let [first, file] = ram.read::<[u32; 2]>(state)?;
+    stage: u32,
+    base: u32,
+    total: u32,
+) -> Result<bool> {
+    let first = ram.read::<u32>(total)?;
+    let file = host.loading.cloth_file;
     let Some(name) = filename(stage, file) else {
-        return Ok(0);
+        return Ok(false);
     };
     let (raw, size) = host.files.legacy_file(ram, &mut host.pool, name)?;
     let count = ram.read::<u32>(raw)?;
@@ -44,6 +47,7 @@ fn load<S: ReadAt>(
     {
         return Err("Invalid RFD stage cloth file".into());
     }
+    ram.write(total, bytes_of(&(first + count)))?;
     let first = base + first * STRIDE;
     let mut cursor = raw + 4;
     for i in 0..count {
@@ -73,23 +77,36 @@ fn load<S: ReadAt>(
     if bytes > size - (data - raw) {
         return Err("Truncated RFD stage cloth texture".into());
     }
-    ram.write(out, bytes_of(&[raw, data, bytes, count]))?;
-    Ok(count)
+    let texture = host.graphics.upload(ram, data, bytes, None)?;
+    for i in 0..count {
+        ram.write(
+            first + i * STRIDE + offset_of!(Cloth, texture) as u32,
+            bytes_of(&texture),
+        )?;
+    }
+    host.pool.release(raw);
+    host.loading.cloth_file += 1;
+    Ok(true)
 }
 
-fn release(ram: &mut Memory<'_>, base: u32, count: u32, out: u32) -> Result<u32> {
-    let mut n = 0;
+pub(in crate::model) fn release<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    base: u32,
+    total: u32,
+) -> Result<()> {
+    let count = ram.read::<u32>(total)?;
     for i in 0..count {
         let p = base + i * STRIDE;
         let slot = p + offset_of!(Cloth, texture) as u32;
         let texture = ram.read::<u32>(slot)?;
         if texture != 0 && ram.read::<u8>(p + offset_of!(Cloth, texture_name) as u32)? != 0 {
-            ram.write(out + n * 4, bytes_of(&texture))?;
+            host.graphics.release(ram, texture)?;
             ram.write(slot, bytes_of(&0u32))?;
-            n += 1;
         }
     }
-    Ok(n)
+    host.loading.cloth_file = 0;
+    ram.write(total, &[0; 4])
 }
 
 impl Cloth {
@@ -149,7 +166,7 @@ pub(super) fn cloth_states(device: &mut Device) {
     device.transforms[6] = math::IDENTITY;
 }
 
-pub(in crate::model) fn frame<S>(
+pub(crate) fn frame<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     base: u32,
@@ -209,29 +226,4 @@ pub(in crate::model) fn frame<S>(
         ram.write(device, bytes_of(&state))?;
     }
     Ok(())
-}
-
-pub(crate) fn request<S: ReadAt>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    let [base, count, c, d] = args;
-    match op {
-        op::LoadStageCloth => return load(host, ram, args),
-        op::BindStageCloth => {
-            for i in 0..count {
-                ram.write(
-                    base + i * STRIDE + offset_of!(Cloth, texture) as u32,
-                    bytes_of(&c),
-                )?;
-            }
-            host.pool.release(d);
-        }
-        op::ReleaseStageCloth => return release(ram, base, count, c),
-        op::StageCloth => frame(host, ram, base, count, ram.read(c)?, d != 0)?,
-        _ => unreachable!(),
-    }
-    Ok(0)
 }

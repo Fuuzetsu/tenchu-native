@@ -173,23 +173,37 @@ pub(in crate::model) fn open<S: ReadAt>(
     Ok(1)
 }
 
-fn prop<S: ReadAt>(
+pub(in crate::model) fn release_stage<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [stage, base, context, _]: [u32; 4],
-) -> Result<u32> {
-    let [device, lists, paths, normals] = ram.read::<[u32; 4]>(context)?;
+    base: u32,
+) -> Result<()> {
+    let n = std::mem::take(&mut host.props.stage_count);
+    for i in 0..n {
+        host.props
+            .close(ram, base + i * SIZE, true, &mut host.graphics)?;
+    }
+    Ok(())
+}
+
+pub(in crate::model) fn prop<S: ReadAt>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    stage: u32,
+    base: u32,
+    [device, lists, paths, normals]: [u32; 4],
+) -> Result<bool> {
     if stage >= 35 {
         return Err("Invalid RFD stage prop list".into());
     }
     let list = ram.read::<u32>(lists + stage * 4)?;
     if list == 0 {
-        return Ok(0);
+        return Ok(false);
     }
     let n = host.props.stage_count;
     let id = ram.read::<u32>(list + 4 * n)?;
     if id == u32::MAX {
-        return Ok(0);
+        return Ok(false);
     }
     if id >= FILE_COUNT || n >= 90 {
         return Err("Invalid RFD stage prop".into());
@@ -201,7 +215,7 @@ fn prop<S: ReadAt>(
     open(host, ram, [address, device, path, mode])?;
     ram.write(address + SLOT, bytes_of(&-1i32))?;
     host.props.stage_count += 1;
-    Ok(1)
+    Ok(true)
 }
 
 pub(in crate::model) fn acquire(ram: &mut Memory<'_>, pool: u32) -> Result<u32> {
@@ -234,8 +248,6 @@ pub(crate) fn request<S: ReadAt>(
     match service {
         op::OpenLegacy => open(host, ram, args),
         op::CloseLegacy => host.props.close(ram, a, b != 0, &mut host.graphics),
-        op::NextStageProp => prop(host, ram, args),
-        op::ResetStageProps => Ok(std::mem::take(&mut host.props.stage_count)),
         op::LegacyIndex => {
             for i in 0..FILE_COUNT {
                 if ram.read::<u32>(b + 4 * i)? == a {

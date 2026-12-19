@@ -34,31 +34,7 @@ static_assert(__builtin_offsetof(ModelAttachment, unknown3214) == 0x3214);
 static_assert(__builtin_offsetof(ModelAttachment, owner) == 0x3294);
 
 unsigned deviceAddress();
-extern "C" Texture *uploadTexture(const void *, unsigned);
-
-int stageClothCount, stageClothFile;
-
-int loadStageCloth(int stage) {
-    struct {
-        unsigned char *file, *data;
-        unsigned bytes, count;
-    } texture;
-    int state[] = {stageClothCount, stageClothFile};
-    if (!request(HostLoadStageCloth, stage, (unsigned)stageCloth, (unsigned)state, (unsigned)&texture)) return 1;
-    auto *resource = uploadTexture(texture.data, texture.bytes);
-    request(HostBindStageCloth, (unsigned)&stageCloth[stageClothCount], texture.count,
-            (unsigned)resource, (unsigned)texture.file);
-    stageClothCount += texture.count;
-    ++stageClothFile;
-    return 0;
-}
-
-void releaseStageCloth() {
-    Texture *textures[20];
-    unsigned count = request(HostReleaseStageCloth, (unsigned)stageCloth, stageClothCount, (unsigned)textures);
-    for (unsigned i = 0; i < count; ++i) releaseGraphicsResource(textures[i]);
-    stageClothCount = stageClothFile = 0;
-}
+int stageClothCount;
 
 static void stageAttachments(bool draw) {
     unsigned scene[] = {deviceAddress(), (unsigned)&legacyLights,

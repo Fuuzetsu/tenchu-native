@@ -1,6 +1,7 @@
 //! Stage starts and placements from the user's game disc. See SOURCES.md.
 pub mod combat;
 pub mod mission;
+pub mod resources;
 pub const ACTOR_SLOTS: u16 = 128;
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, u16_le, u32_le};
 

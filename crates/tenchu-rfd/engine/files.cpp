@@ -22,9 +22,9 @@ int resource(Transfer transfer, signed char *ready) {
     return request(HostReadResource, (unsigned)&transfer, (unsigned)ready);
 }
 
-void update(void *task) {
-    if (request(HostUpdateFileRead, (unsigned)task)) destroyTask((Task *)task);
 }
+void updateResourceRead(void *task) {
+    if (request(HostUpdateFileRead, (unsigned)task)) destroyTask((Task *)task);
 }
 
 char mediaRoot[512] = "D:\\Media\\";
@@ -42,7 +42,7 @@ int readResourceFile(const char *path, void *buffer, int size, signed char *read
 
 FileReadTask *startFileRead(const char *path, void *buffer, int size, unsigned char *done) {
     unsigned args[] = {(unsigned)path, (unsigned)buffer, (unsigned)size, (unsigned)done};
-    return (FileReadTask *)request(HostStartFileRead, (unsigned)args, (unsigned)update);
+    return (FileReadTask *)request(HostStartFileRead, (unsigned)args, (unsigned)updateResourceRead);
 }
 
 void *allocateFileBuffer(int, unsigned size) {

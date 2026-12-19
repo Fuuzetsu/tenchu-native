@@ -12,6 +12,7 @@ use crate::{host::op, pool::Pool};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
 
+pub(super) const STRIDE: u32 = size_of::<Model>() as u32;
 const ORIGIN: [f32; 4] = [0., 0., 0., 1.];
 
 #[derive(Clone, Copy, Pod, Zeroable)]

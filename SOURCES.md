@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness scene loading and resource lifetime (2026-12-20)
+
+Port tenchu-3-decomp f01592ee stage/scene_load.cpp, startup_resources.cpp,
+common_resources.cpp, stage_resources.cpp, selection_resources.cpp,
+stage9_swap.cpp, multiplayer.cpp, preview.cpp, model_lists.cpp and
+their group selectors. Retain scheduler waits and fallthroughs, request
+merging, the two stage 9 lists, the six stage 21 replacement pairs,
+stage cloth and prop ownership, and the queued pause text read.
+Read the model and text directories from the disc executable at
+004ef8fc–004f06a0, 004f1f48, 004f2240 and 004f29d0. Omit the unused
+legacy directories from stage/archive_pages.cpp.
+
 ## Return from Darkness optional player bleeding and bandages (2026-12-20)
 
 Reuse tenchu-core/src/game/bleeding.rs with a per-player clock for

@@ -1,10 +1,12 @@
 //! Stage and menu model requests. The slot owns the animation bank,
 //! even when another character supplies the mesh.
+mod scenes;
 use super::*;
 use crate::{
     host::{Host, op},
     items,
 };
+pub(crate) use scenes::request;
 use tenchu_assets::ReadAt;
 
 const OMIT_MESH: u32 = 1;
@@ -12,21 +14,21 @@ const OMIT_MOTION: u32 = 2;
 const LEGACY: u32 = 4;
 const EXTRA_MESH: u32 = 8;
 const EXTRA_BOTH: u32 = 16;
-const END: u16 = u16::MAX;
-const PHASE: u32 = 0x32;
-const REQUEST: u32 = 0x34;
 
 #[derive(Default)]
 pub(crate) struct Loading {
     model: u32,
     item: u32,
     equipment: u32,
+    merged: Vec<[u16; 2]>,
+    props_ready: bool,
+    pub(super) cloth_file: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Scene {
-    models: cache::Scene,
+    cache: cache::Scene,
     slots: u32,
     files: u32,
     base: u32,
@@ -89,7 +91,7 @@ impl Scene {
         };
         let path = ram.read(files + 4 * index)?;
         let addr = models + legacy::STRIDE * index;
-        legacy::open(host, ram, [addr, self.models.device, path, mode])?;
+        legacy::open(host, ram, [addr, self.cache.device, path, mode])?;
         if index == last {
             return Ok(true);
         }
@@ -128,7 +130,7 @@ impl Scene {
         &self,
         host: &mut Host<S>,
         ram: &mut Memory<'_>,
-        task: u32,
+        part: &mut u16,
         [source, id, flags]: [u32; 3],
     ) -> Result<bool> {
         if id >= slots::COUNT || source >= slots::COUNT {
@@ -138,7 +140,7 @@ impl Scene {
             return self.legacy(host, ram, source);
         }
         let (mesh, motion) = self.sizes(ram, source, flags)?;
-        let phase = ram.read::<u16>(task + PHASE)?;
+        let phase = *part;
         let slot = self.slots + slots::SIZE * id;
         let pool = host.models.pool;
         if phase == 0 && mesh {
@@ -169,7 +171,7 @@ impl Scene {
                         ram.write(model + offset + name.len() as u32, &[0])?;
                     }
                 }
-                if !host.open_character(ram, model, file, self.models, false)? {
+                if !host.open_character(ram, model, file, self.cache, false)? {
                     return Ok(false);
                 }
                 ram.write(model + 0x18d8, bytes_of(&[source, id]))?;
@@ -178,7 +180,7 @@ impl Scene {
             }
         }
         if phase <= 2 {
-            ram.write(task + PHASE, bytes_of(&2u16))?;
+            *part = 2;
             let [_, file, alternate, _] = ram.read::<[u32; 4]>(self.files + 16 * id)?;
             if motion && ram.read::<u32>(slot + 8)? == 0 && file != 0 {
                 if host.loading.model == 0 {
@@ -197,7 +199,7 @@ impl Scene {
                     && ram.read::<i32>(self.base + 24 * id + 12)? != 0
                     && self.online == 0;
                 let file = if use_alt { alternate } else { file };
-                if !host.open_character(ram, model, file, self.models, true)? {
+                if !host.open_character(ram, model, file, self.cache, true)? {
                     return Ok(false);
                 }
                 ram.write(model + 0x18d8, bytes_of(&[source, id]))?;
@@ -212,102 +214,46 @@ impl Scene {
             slot + 12,
             bytes_of(&((flags | 0x100000 | slots::READY) & !slots::UNAVAILABLE)),
         )?;
-        ram.write(task + PHASE, &[0; 2])?;
+        *part = 0;
         Ok(true)
     }
 }
-fn merge(ram: &mut Memory<'_>, mut dest: u32, mut left: u32, mut right: u32) -> Result<()> {
-    // The 23rd entry is overwritten by the sentinel.
-    for _ in 0..22 {
-        let a = ram.read::<[u16; 2]>(left)?;
-        let b = ram.read::<[u16; 2]>(right)?;
-        if a[0] == END && b[0] == END {
-            break;
-        }
-        let entry = match a[0].cmp(&b[0]) {
-            std::cmp::Ordering::Equal => {
-                left += 4;
-                right += 4;
+
+fn merge(mut left: &[[u16; 2]], mut right: &[[u16; 2]]) -> Vec<[u16; 2]> {
+    // Entry 23 in the Xbox buffer is overwritten by the sentinel.
+    let mut result = Vec::new();
+    while result.len() < 22 {
+        let next = match (left.split_first(), right.split_first()) {
+            (Some((a, l)), Some((b, r))) if a[0] == b[0] => {
+                left = l;
+                right = r;
                 [a[0], a[1] & b[1]]
             }
-            std::cmp::Ordering::Less => {
-                left += 4;
-                a
+            (Some((a, l)), Some((b, _))) if a[0] < b[0] => {
+                left = l;
+                *a
             }
-            std::cmp::Ordering::Greater => {
-                right += 4;
-                b
+            (_, Some((b, r))) => {
+                right = r;
+                *b
             }
+            (Some((a, l)), None) => {
+                left = l;
+                *a
+            }
+            _ => break,
         };
-        ram.write(dest, bytes_of(&entry))?;
-        dest += 4;
+        result.push(next);
     }
-    ram.write(dest, bytes_of(&[END; 2]))
+    result
 }
 
-pub(crate) fn request<S: ReadAt>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    service: u32,
-    [a, b, c, _]: [u32; 4],
-) -> Result<u32> {
-    match service {
-        op::MergeModelLists => merge(ram, a, b, c)?,
-        op::ReleaseModelList => {
-            let mut cursor = b;
-            loop {
-                let id = ram.read::<u16>(cursor)?;
-                if id == END {
-                    break;
-                }
-                host.drop_character(ram, a, u32::from(id))?;
-                cursor += 4;
-            }
-        }
-        op::LoadModelSlot => {
-            let scene: Scene = ram.read(a)?;
-            let entry = ram.read(c)?;
-            return Ok(u32::from(scene.load(host, ram, b, entry)?));
-        }
-        op::LoadModelList => {
-            let scene: Scene = ram.read(a)?;
-            let index = ram.read::<u16>(b + REQUEST)?;
-            let [slot, flags] = ram.read::<[u16; 2]>(c + 4 * u32::from(index))?;
-            if slot == END {
-                ram.write(b + REQUEST, &[0; 2])?;
-                return Ok(1);
-            }
-            let id = u32::from(slot);
-            let source = scene.source(ram, id)?;
-            if scene.load(host, ram, b, [source, id, u32::from(flags)])? {
-                ram.write(b + REQUEST, bytes_of(&index.wrapping_add(1)))?;
-            }
-            return Ok(0);
-        }
-        _ => unreachable!(),
-    }
-    Ok(1)
-}
-
-#[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
-    use super::*;
-    #[test]
-    fn combined_requests_keep_both_kinds_of_data_and_reserve_the_sentinel() -> Result<()> {
-        let mut bytes = vec![0xa5; 768];
-        let mut ram = Memory(&mut bytes);
-        let mut left: Vec<[u16; 2]> = (0..24).step_by(2).map(|i| [i, 1]).collect();
-        left.push([END; 2]);
-        let mut right: Vec<[u16; 2]> = (1..24).map(|i| [i, 2]).collect();
-        right.push([END; 2]);
-        ram.write(16, bytemuck::cast_slice(&left))?;
-        ram.write(128, bytemuck::cast_slice(&right))?;
-        merge(&mut ram, 384, 16, 128)?;
-        assert_eq!(ram.read::<[[u16; 2]; 3]>(384)?, [[0, 1], [1, 2], [2, 0]]);
-        assert_eq!(
-            ram.read::<[[u16; 2]; 3]>(384 + 21 * 4)?,
-            [[21, 2], [END; 2], [0xa5a5; 2]]
-        );
-        Ok(())
-    }
+#[test]
+fn combined_requests_keep_both_kinds_of_data_and_reserve_the_sentinel() {
+    let left: Vec<_> = (0..24).step_by(2).map(|i| [i, 1]).collect();
+    let right: Vec<_> = (1..24).map(|i| [i, 2]).collect();
+    let result = merge(&left, &right);
+    assert_eq!(&result[..3], &[[0, 1], [1, 2], [2, 0]]);
+    assert_eq!(result.len(), 22);
+    assert_eq!(result[21], [21, 2]);
 }

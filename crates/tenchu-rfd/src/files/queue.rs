@@ -101,17 +101,19 @@ impl Queue {
         }
         *self = Self::default();
     }
+}
 
-    fn start_read(
+impl<S: ReadAt> Files<S> {
+    pub(crate) fn start_read(
         &mut self,
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        args: u32,
+        suffix: &str,
+        [buffer, size, done]: [u32; 3],
         callback: u32,
     ) -> Result<u32> {
-        let [suffix, buffer, size, done] = ram.read::<[u32; 4]>(args)?;
-        let name = resource_name(&ram.string(suffix)?)?;
+        let name = resource_name(suffix)?;
         ram.write(done, &[0])?;
         let id = tasks.schedule(
             ram,
@@ -125,7 +127,7 @@ impl Queue {
                 group: 2,
             },
         )?;
-        self.tasks.insert(
+        self.queue.tasks.insert(
             id,
             FileRead {
                 state: State::Start(Transfer::read(name, 0, buffer, size)),
@@ -134,9 +136,7 @@ impl Queue {
         );
         Ok(id)
     }
-}
 
-impl<S: ReadAt> Files<S> {
     fn prepare(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, args: u32) -> Result<Transfer> {
         let [allocate, filename, handle, mut size, offset] = ram.read::<[u32; 5]>(args)?;
         let name = resource_name(&ram.string(filename)?)?;
@@ -275,7 +275,17 @@ impl<S: ReadAt> Files<S> {
             }
             op::InitResourceReads => self.queue.resources.fill(None),
             op::PollResourceReads => self.poll_resources(ram)?,
-            op::StartFileRead => return self.queue.start_read(ram, pool, tasks, a, b),
+            op::StartFileRead => {
+                let [suffix, buffer, size, done] = ram.read::<[u32; 4]>(a)?;
+                return self.start_read(
+                    ram,
+                    pool,
+                    tasks,
+                    &ram.string(suffix)?,
+                    [buffer, size, done],
+                    b,
+                );
+            }
             op::UpdateFileRead => return self.update_read(ram, a),
             _ => unreachable!(),
         }

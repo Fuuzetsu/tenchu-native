@@ -293,7 +293,7 @@ impl<S: ReadAt> Host<S> {
             op::RotateJoint => {
                 crate::model::motion::rotate(ram, a, self.files.rig.bone(b), ram.read(c)?, d)?
             }
-            op::MergeModelLists..=op::LoadModelList => {
+            op::SceneIndex..=op::SwapScenePair => {
                 return crate::model::requests::request(self, ram, op, args);
             }
             op::DropModel => self.drop_character(ram, a, b)?,
@@ -324,8 +324,8 @@ impl<S: ReadAt> Host<S> {
                 )?;
                 ram.write(a, bytemuck::bytes_of(&matrix))?;
             }
-            op::LoadStageCloth..=op::StageCloth => {
-                return crate::model::cloth::stage::request(self, ram, op, args);
+            op::StageCloth => {
+                crate::model::cloth::stage::frame(self, ram, a, b, ram.read(c)?, d != 0)?
             }
             op::OpenLegacy..=op::LegacyIndex => {
                 return crate::model::legacy::request(self, ram, op, args);
@@ -1225,7 +1225,6 @@ impl<S: ReadAt> Host<S> {
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
-            op::LoadPatrols | op::ReleasePatrols => return self.patrols(ram, op, args),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::CharacterEffects => self.character_effects(ram, a, b, c != 0)?,
             op::ArmEffect | op::ArmSpark | op::StepArmEffect | op::StepArmSpark => {

@@ -49,7 +49,7 @@ fn facing(ram: &mut Memory<'_>, actor: u32, source: u32) -> Result<()> {
     ram.write(actor + SOURCE, bytes_of(&source))
 }
 
-fn remember_health(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+pub(super) fn remember_health(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     let current = ram.read::<f32>(actor + 72)?;
     ram.write(actor + 84, bytes_of(&current))
 }

@@ -3,6 +3,7 @@ mod barrier;
 pub(crate) mod credit;
 mod defeat;
 mod flinch;
+mod guard;
 mod lethal;
 mod prone;
 mod reaction;

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness guard and parry recovery (2026-12-19)
+
+Ported `src/stage/guard_action.cpp` at f01592ee. A deflection ends
+the strike even outside the usual combat state. Block recovery adds
+the slide twice, including on the tick returning to stance. The
+defender’s model pitch and yaw place the magic shield. The broken
+guard uses a separate linear deceleration and a 50/60 Hz delay.
+
 ## Return from Darkness guard decisions and deflections (2026-12-19)
 
 Ported f01592ee `src/stage/guard.cpp` and the action and equipment

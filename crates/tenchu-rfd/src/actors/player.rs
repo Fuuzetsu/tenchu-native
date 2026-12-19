@@ -250,6 +250,10 @@ pub(crate) fn step<S>(
             player.move_wall_impact()?;
             Ok(0)
         }
+        op::Parry => player.parry(),
+        op::Deflected => player.deflected(resume),
+        op::GuardBreak => player.guard_break(resume),
+        op::GuardHit => player.guard_hit(resume),
         op::LethalHit => player.lethal_hit(resume),
         op::StealthDefeat => player.stealth_defeat(resume),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),

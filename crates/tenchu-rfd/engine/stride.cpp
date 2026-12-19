@@ -27,6 +27,7 @@
 #include "projection.h"
 #include "enemy_behavior.h"
 #include "guard_stance.h"
+#include "guard.h"
 #include "civilian.h"
 #include "stage_ripple.h"
 #include "mission.h"
@@ -189,6 +190,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 80: actor->attachment = replaceAttachment(world.args[0], 5, actor->attachment); break;
         case 81: applyTimedEffect(actor, 17, 120, 2, nullptr); break;
         case 82: actor->updateAction(actor); return 0;
+        case 83: createMagicGuard(&actor->lighting, &world.point, 80); break;
         case 79:
             createKaryuContact(actor);
             shakeCamera(-1, 1, 0, &actor->stagePosition);
@@ -265,6 +267,13 @@ void stealthDefeatAction(Actor *actor) {
 }
 void lethalHitAction(Actor *actor) {
     run(actor, HostLethalHit, (unsigned)playerStatus, (unsigned)&stageActors.activeEnemies, gameFlags & SplitScreen);
+}
+void parryAction(Actor *actor) { run(actor, HostParry); }
+void deflectedAction(Actor *actor) { run(actor, HostDeflected); }
+void guardBreakAction(Actor *actor) { run(actor, HostGuardBreak); }
+void guardHitAction(Actor *actor) {
+    NativeHealthQueue queue;
+    run(actor, HostGuardHit, 0, (unsigned)&queue);
 }
 void wallImpactAction(Actor *actor) { run(actor, HostWallImpact); }
 void beginWallImpact(Actor *actor) { run(actor, HostBeginWallImpact); }

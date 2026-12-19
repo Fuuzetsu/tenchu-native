@@ -6,6 +6,7 @@ use super::{
     tables::{LIMITS, MENU},
 };
 mod display;
+pub(crate) use display::funds;
 mod scene;
 use crate::{Pad, campaign::Hero, menu::Keys, save};
 #[cfg(test)]

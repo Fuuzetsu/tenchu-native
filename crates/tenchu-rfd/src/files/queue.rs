@@ -225,6 +225,18 @@ impl<S: ReadAt> Files<S> {
         self.resource(ram, job, Signal::Flag(ready))
     }
 
+    pub(crate) fn read_results(
+        &mut self,
+        ram: &mut Memory<'_>,
+        suffix: &str,
+        buffer: u32,
+        [offset, size]: [u32; 2],
+        ready: u32,
+    ) -> Result<()> {
+        let job = Transfer::read(resource_name(suffix)?, offset, buffer, size);
+        self.resource(ram, job, Signal::Flag(ready))
+    }
+
     pub(crate) fn read_camera(
         &mut self,
         ram: &mut Memory<'_>,

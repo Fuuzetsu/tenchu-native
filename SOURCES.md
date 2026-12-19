@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Rust mission results and rewards (2026-12-20)
+
+Port the result display, training verdict, stage, Master and Tesshu backgrounds, prize rows and money counter from results/{start,prepare,finish,show_scores,show_rewards,digits,reward_line,money,verdict,stage_backdrop,master_backdrop,tesshu_backdrop} in tenchu-3-decomp f01592ee. Use its config/symbols.txt for result directories, sprite layouts, durations and cues. Read them from the user disc, including the physical index across groups for the bonus stages. Reuse Rust grading, inventory, payout sprites and progression. Monzen still uses its dedicated model callback.
+
 ## Return from Darkness F1 weapon models (2026-12-20)
 
 Map disc equipment slots via model/equipment_paths.inl and load_parts.cpp from the supplied tenchu-3-decomp f01592ee. Retain distinct models by WEP number. Reuse the Rust legacy material renderer, stage equipment pool and both original hand transforms. Preserve the original pass and submit replacement equipment only for held player meshes. F8 selects the original. All geometry and textures come from the user disc.

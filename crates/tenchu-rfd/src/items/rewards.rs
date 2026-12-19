@@ -32,9 +32,9 @@ const MASTER: [[i16; 3]; 12] = [
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
-struct Reward {
-    item: i16,
-    count: u8,
+pub(crate) struct Reward {
+    pub item: i16,
+    pub count: u8,
     reserved: u8,
 }
 
@@ -195,26 +195,32 @@ impl Awards<'_> {
 pub(crate) fn award(
     rng: &mut Random,
     ram: &mut Memory<'_>,
-    [bag, stock, out, context]: [u32; 4],
-) -> Result<u32> {
-    let [character, mission, rank]: [i32; 3] = ram.read(context)?;
-    let hero = *Hero::ALL
-        .get(character as usize)
-        .ok_or("Invalid results character")?;
-    if !(1..=5).contains(&rank) {
-        return Err("Invalid mission rank".into());
-    }
+    bag: u32,
+    stock: u32,
+    hero: Hero,
+    mission: usize,
+    rank: usize,
+) -> Result<(i16, [Reward; 45])> {
     let mut loadout: Bag = ram.read(bag)?;
     let mut inventory: Inventory = ram.read(stock)?;
     let mut awards = Awards {
         inventory: &mut inventory,
-        rows: ram.read(out)?,
+        rows: [Reward::zeroed(); 45],
     };
-    let master = awards.distribute(&mut loadout, hero, mission as usize, rank as usize, rng);
-    ram.write(out, bytes_of(&awards.rows))?;
+    let master = awards.distribute(&mut loadout, hero, mission, rank, rng);
+    let rows = awards.rows;
     ram.write(stock, bytes_of(&inventory))?;
     ram.write(bag, bytes_of(&loadout))?;
-    Ok(master as u32)
+    Ok((master, rows))
+}
+
+impl Reward {
+    pub(crate) fn value(self) -> i32 {
+        i32::from(LIMITS[self.item as usize].price) * i32::from(self.count)
+    }
+    pub(crate) fn icon(item: i16) -> [i8; 2] {
+        super::tables::ICONS[item as usize]
+    }
 }
 
 #[cfg(test)]

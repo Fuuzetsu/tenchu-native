@@ -159,6 +159,7 @@ pub struct Host<S> {
     pub tools: crate::tools::Tools,
     pub(crate) shop: Option<Box<crate::items::room::Scene>>,
     pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
+    pub(crate) results: Option<Box<crate::results::Screen>>,
     pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
     pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
     pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
@@ -178,6 +179,7 @@ impl<S: ReadAt> Host<S> {
             events: Default::default(),
             shop: None,
             heroes: None,
+            results: None,
             mission_map: None,
             preview: None,
             loading_screen: None,
@@ -1317,8 +1319,8 @@ impl<S: ReadAt> Host<S> {
             op::RandomInt => return Ok(self.rng.next() as u32),
             op::RandomUnit => return Ok(self.rng.unit().to_bits()),
             op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
-            op::Score | op::Grade | op::Award => {
-                return crate::results::request(&mut self.rng, ram, op, args);
+            op::Score..=op::StepReward => {
+                return crate::results::request(self, ram, op, args);
             }
             op::StartHeroes | op::StepHeroes => {
                 return crate::menu::heroes::request(self, ram, op, args);
@@ -1471,7 +1473,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::DispatchItem => return self.dispatch_item(ram, args),
             op::ResetDoorLocks => crate::items::dispatch::reset_locks(ram, a)?,
-            op::StartItemRoom..=op::DrawFunds => {
+            op::StartItemRoom..=op::StepItemRoom => {
                 return crate::items::room::request(self, ram, op, args);
             }
             op::ItemTables..=op::EditBag => {

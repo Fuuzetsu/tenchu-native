@@ -344,7 +344,10 @@ impl CharacterSelect {
     }
 }
 
+mod results;
+pub use results::Results;
 pub struct Atlas {
+    pub results: Box<Results>,
     pub characters: Box<CharacterSelect>,
     pub shop: Box<ItemRoom>,
     pub missions: Missions,
@@ -405,6 +408,7 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            results: Box::new(Results::read(executable)?),
             characters: Box::new(CharacterSelect::read(executable)?),
             shop: Box::new(ItemRoom::read(executable)?),
             missions: Missions::read(executable)?,

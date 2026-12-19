@@ -301,27 +301,11 @@ for path in Path("src/stage").iterdir():
 assert changes == 53
 
 
-# The two result callbacks share the same code before choosing artwork.
-# The original reward draw occurs later, after the score labels are ready.
-prepare = Path("src/results/prepare.inl")
-text = prepare.read_text()
-begin = text.index("        display->time = results->time;")
-end = text.index("        switch (display->rank)", begin)
-text = text[:begin] + """        saveSkills(display->player, endCharacter);
-        short nativeGrade(int, int *, bool);
-        display->rank = nativeGrade(display->player, &display->stealthPoints,
-#ifdef STAGE_28_RESULTS
-                                    true);
-#else
-                                    false);
-#endif
-
-""" + text[end:]
-text = text.replace('#include "carry.inl"', '').replace(
-    '#include "award.inl"', """        short nativeAward(int, int, Reward *);
-        display->masterItem = nativeAward(display->player, display->rank, display->supplies);""")
-prepare.chmod(0o644)
-prepare.write_text(text)
+# Result backdrop tasks still use the original structure offsets.
+for name in ("result_task.h", "result_art.h"):
+    (include / name).write_bytes((Path("src/results") / name).read_bytes())
+digits = Path("src/results/digits.cpp").read_text()
+instrument("results/digits", (digits[digits.index("void drawScore("):digits.index("void drawMenuDigit(")], ""))
 
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
@@ -341,6 +325,21 @@ excluded = {
     "title/item_menu.cpp",
     "title/item_room.cpp",
     "title/item_room_data.cpp",
+    "results/start.cpp",
+    "results/mission.cpp",
+    "results/stage28.cpp",
+    "results/master_backdrop.cpp",
+    "results/stage_backdrop.cpp",
+    "results/tesshu_backdrop.cpp",
+    "results/backdrop_art.cpp",
+    "results/result_index.cpp",
+    "results/result_art.cpp",
+    "results/money.cpp",
+    "results/verdict.cpp",
+    "results/show_rewards.cpp",
+    "results/show_scores.cpp",
+    "results/reward_line.cpp",
+    "results/reward_art.cpp",
     "results/funds.cpp",
     "audio/actor_sound.cpp",
     "audio/ambient.cpp",

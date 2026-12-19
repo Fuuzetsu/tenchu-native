@@ -126,11 +126,6 @@ void loadItemSelection(void *data) {
     }
 }
 
-void drawFunds(int x, int y, short width, short height, int amount) {
-    int args[] = {x, y, width, height, amount};
-    request(HostDrawFunds, (unsigned)args);
-}
-
 #include "actor_assets.h"
 #include "character_menu.h"
 #include "portrait_flame.h"

@@ -28,7 +28,7 @@ pub(crate) mod coop;
 mod display;
 pub(crate) mod lesson;
 mod versus;
-pub(crate) use bridge::request;
+pub(crate) use bridge::{Screen, request};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]

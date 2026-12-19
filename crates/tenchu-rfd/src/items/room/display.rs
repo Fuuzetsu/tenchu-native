@@ -26,7 +26,7 @@ fn digit(q: &mut Queue, tile: &mut Sprite, value: i32) {
     q.sprite(tile);
 }
 
-pub(super) fn funds(q: &mut Queue, [x, y, w, h, value]: [i32; 5]) -> Result<()> {
+pub(crate) fn funds(q: &mut Queue, [x, y, w, h, value]: [i32; 5]) -> Result<()> {
     let value = value.clamp(0, 99_999_999);
     q.select(3)?;
     let mut tile = sprite(0xffff00);

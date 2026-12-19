@@ -443,7 +443,7 @@ pub(crate) fn request(
             }));
             Ok(task)
         }
-        op::StepItemRoom => {
+        _ => {
             let mut scene = host.shop.take().ok_or("RFD item room is closed")?;
             let action = scene.step(host, ram, a, b)?;
             if action == 2 {
@@ -452,10 +452,6 @@ pub(crate) fn request(
                 host.shop = Some(scene);
             }
             Ok(action)
-        }
-        _ => {
-            display::funds(&mut host.graphics.queue, ram.read(a)?)?;
-            Ok(0)
         }
     }
 }

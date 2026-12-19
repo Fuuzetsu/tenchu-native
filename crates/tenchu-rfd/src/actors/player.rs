@@ -11,6 +11,7 @@ mod duel;
 mod evade;
 mod fire;
 mod hadou;
+mod wrath;
 pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
 mod input;
@@ -38,7 +39,7 @@ use tenchu_assets::{
     darkness::motions::{BackwardTurn, WallView},
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 65] = [
+pub(crate) const SCRIPTS: [(u32, usize); 70] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -104,6 +105,11 @@ pub(crate) const SCRIPTS: [(u32, usize); 65] = [
     (0x4cdb90, 6),
     (0x4cdbd8, 5),
     (0x4a3fe8, 3),
+    (0x4ce6fc, 3),
+    (0x4ce720, 10),
+    (0x4a47d0, 7),
+    (0x4a4828, 12),
+    (0x4d2260, 10),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -200,6 +206,13 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if service == op::WrathVictim
+        && resume == PLAY
+        && matches!(ram.read::<i16>(actor + PHASE)?, 3 | 4)
+        && !wrath::land(host, ram, actor, &scene)?
+    {
+        return Ok(0);
+    }
     if service == op::DuelHeld && resume == duel::LANDING {
         duel::impact(host, ram, actor, scene.args)?;
     }
@@ -313,6 +326,19 @@ pub(crate) fn step<S>(
         op::DuelHeld => player.duel_held(resume),
         op::FireBreathAction => player.fire_breath(resume),
         op::HadouAction => player.hadou(resume),
+        op::WrathPrayer..=op::AyameWrathVictim => {
+            let fx = wrath::Effects {
+                wrath: &mut host.wrath,
+                pool: &mut host.pool,
+                tasks: &mut host.tasks,
+            };
+            let cue = player.wrath(service, resume, fx)?;
+            if cue == wrath::DAMAGE {
+                wrath::damage(host, ram, actor, &scene, true)?;
+                return Ok(wrath::CUT);
+            }
+            Ok(cue)
+        }
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

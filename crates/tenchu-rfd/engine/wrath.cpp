@@ -39,6 +39,8 @@ Task *start(unsigned code, ModelLighting *model, int *action = nullptr) {
 }
 }
 
+const TaskCallback *wrathCallbacks() { return callbacks; }
+
 Task *createWrathOfHeaven(ModelLighting *model, short, int) {
     return (Task *)request(HostStartWrath, 40, (unsigned)model, gameFlags & SplitScreen, (unsigned)callbacks);
 }

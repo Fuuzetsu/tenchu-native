@@ -941,7 +941,7 @@ impl<S: ReadAt> Host<S> {
             op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile..=op::EquipMotion
-            | op::HookedActor..=op::HadouAction => {
+            | op::HookedActor..=op::AyameWrathVictim => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness Wrath of Heaven actions (2026-12-19)
+
+Port `src/stage/wrath_action.cpp` from tenchu-3-decomp f01592ee.
+Install its five animation event scripts from the player's executable
+at the addresses in `config/symbols.txt`. Retain each character's dash
+speed limit, frame and contact gates, health cost, paired camera timing,
+release and fall damage. Select Ayame’s next target by body-list order.
+Use the existing drop, health, knockdown and Wrath effect routines.
+The actor adapter passes stage tables and resumes after frame events,
+camera, sound and cut callbacks.
+
 ## Return from Darkness Wrath of Heaven strike (2026-12-19)
 
 Port `src/stage/wrath.cpp`, `wrath_{arcs,motion,draw,lightning,sprites,smoke}.cpp`,

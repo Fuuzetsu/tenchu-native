@@ -88,6 +88,7 @@ static ActorFrameEvent ayameHeld[7], bs22Throw[10];
 static ActorFrameEvent tesshuThrow[6], tesshuHeld[6];
 static ActorFrameEvent rikimaruGrab[6], rikimaruCarry[5];
 ActorFrameEvent thrownLandingEvents[3];
+static ActorFrameEvent prayer[3], dash[10], bind[7], fall[12], ayameDash[10];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -103,7 +104,8 @@ static ActorFrameEvent *scripts[] = {
     rikimaruReturn, rikimaruSwap, rikimaruAlternate,
     ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate,
     liftBody, dragBody, dropBody, ayameHeld, bs22Throw, tesshuThrow, tesshuHeld,
-    rikimaruGrab, rikimaruCarry, thrownLandingEvents
+    rikimaruGrab, rikimaruCarry, thrownLandingEvents,
+    prayer, dash, bind, fall, ayameDash
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -126,7 +128,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[65], *pending;
+        ActorFrameEvent *events[70], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -143,7 +145,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 400);
+    static_assert(sizeof(world) == 420);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -178,6 +180,14 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             if (world.args[0] != 1) playActorSound(0xf28, actor);
             break;
         case 90: playActorVoice(actor, 16); break;
+        case 91: playActorVoice(actor, 8); break;
+        case 92: {
+            Vec4 direction{0, 0, 1, 0};
+            createCutEffect(actor, &actor->lighting, 10, &direction, 1);
+            playActorSound(1, actor);
+            playActorVoice(actor, 12);
+            break;
+        }
         case 15: success = checkStageZone(); break;
         case 16: changeCameraMode(0, 0, 0, &actor->lighting.position, world.approach, 0, 1); break;
         case 17: refreshPlayerCamera(id); break;
@@ -417,6 +427,22 @@ static_assert(__builtin_offsetof(ActorType, eventLists) == 32);
 static void castAction(Actor *actor, unsigned kind) {
     run(actor, HostHadouAction, kind, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
 }
+static_assert(__builtin_offsetof(Actor, wrathTimer) == 1212);
+static_assert(__builtin_offsetof(Actor, chargeTime) == 924);
+extern const TaskCallback *wrathCallbacks();
+static void wrathAction(Actor *actor, Service service) {
+    DamageScene damage;
+    damage.flags = 16;
+    NativeHealthQueue queue;
+    unsigned args[] = {(unsigned)wrathCallbacks(), gameFlags & SplitScreen, (unsigned)soundGroups[0]};
+    run(actor, service, (unsigned)args, (unsigned)&damage, (unsigned)&queue);
+}
+void wrathPrayer(Actor *actor) { wrathAction(actor, HostWrathPrayer); }
+void wrathCharge(Actor *actor) { wrathAction(actor, HostWrathCharge); }
+void wrathVictim(Actor *actor) { wrathAction(actor, HostWrathVictim); }
+void ayameWrath(Actor *actor) { wrathAction(actor, HostAyameWrath); }
+void ayameWrathVictim(Actor *actor) { wrathAction(actor, HostAyameWrathVictim); }
+
 void em10Hadou(Actor *actor) { castAction(actor, 0); }
 void em23Hadou(Actor *actor) { castAction(actor, 1); }
 void bs19Hadou(Actor *actor) { castAction(actor, 2); }

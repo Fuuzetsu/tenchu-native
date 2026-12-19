@@ -753,6 +753,7 @@ excluded = {
     "stage/skill_draw.cpp",
     "stage/skill_dust.cpp",
     "stage/wrath.cpp",
+    "stage/wrath_action.cpp",
     "stage/wrath_arcs.cpp",
     "stage/wrath_motion.cpp",
     "stage/wrath_draw.cpp",

@@ -43,108 +43,113 @@ enum Effect {
     Symbols(Prayer, [Mark; 9]),
 }
 
-fn start<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    [code, model, action, callbacks]: [u32; 4],
-) -> Result<u32> {
-    let [tick, draw, empty] = ram.read::<[u32; 3]>(callbacks)?;
-    let mut add = |ram: &mut Memory<'_>, label, size, life, effect: Option<Effect>| {
-        let redraw = !matches!(effect, None | Some(Effect::Prayer(..)));
-        let id = host.tasks.schedule(
-            ram,
-            &mut host.pool,
-            Spec {
-                callback: if effect.is_none() { empty } else { tick },
-                alternate: if redraw { draw } else { 0 },
-                priority: 23000,
-                group: 3,
-                size,
-                label,
-            },
-        )?;
-        if let Some(effect) = effect {
-            host.wrath.casts.insert(
-                id,
-                Cast {
-                    model,
-                    life,
-                    effect,
+impl Wrath {
+    pub(crate) fn start(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut crate::pool::Pool,
+        tasks: &mut crate::tasks::Tasks,
+
+        [code, model, action, callbacks]: [u32; 4],
+    ) -> Result<u32> {
+        let [tick, draw, empty] = ram.read::<[u32; 3]>(callbacks)?;
+        let mut add = |ram: &mut Memory<'_>, label, size, life, effect: Option<Effect>| {
+            let redraw = !matches!(effect, None | Some(Effect::Prayer(..)));
+            let id = tasks.schedule(
+                ram,
+                pool,
+                Spec {
+                    callback: if effect.is_none() { empty } else { tick },
+                    alternate: if redraw { draw } else { 0 },
+                    priority: 23000,
+                    group: 3,
+                    size,
+                    label,
                 },
-            );
-        }
-        Ok::<_, String>(id)
-    };
-    match code {
-        0 => add(
-            ram,
-            *b"RFSg",
-            228,
-            60,
-            Some(Effect::Dust(dash::Dust::default())),
-        ),
-        40 => {
-            if action != 0 && host.wrath.active >= 2 {
-                return Ok(0);
+            )?;
+            if let Some(effect) = effect {
+                self.casts.insert(
+                    id,
+                    Cast {
+                        model,
+                        life,
+                        effect,
+                    },
+                );
             }
-            host.wrath.active += 1;
-            let center = Vec3::from_array(ram.read(model + 112)?);
-            let id = add(
+            Ok::<_, String>(id)
+        };
+        match code {
+            0 => add(
                 ram,
-                *b"WoHv",
-                4172,
-                50,
-                Some(Effect::Strike(Box::new(Strike::new(center)))),
-            )?;
-            add(
-                ram,
-                *b"WOHs",
-                1344,
+                *b"RFSg",
+                228,
                 60,
-                Some(Effect::Smoke(Box::new(Smoke::new(center)))),
-            )?;
-            Ok(id)
-        }
-        41 => add(
-            ram,
-            *b"RFSd",
-            388,
-            30,
-            Some(Effect::Dash(dash::Dash::default())),
-        ),
-        42 => add(
-            ram,
-            *b"RFSc",
-            568,
-            120,
-            Some(Effect::Charge(Box::default())),
-        ),
-        43 | 44 => {
-            let ayame = code == 44;
-            let prayer = Prayer {
-                action,
-                initial: ram.read(action)?,
-                ayame,
-            };
-            let label = if ayame { *b"AFSp" } else { *b"RFSp" };
-            // Rikimaru installs the empty callback. Only Ayame's task observes the action.
-            let id = add(
+                Some(Effect::Dust(dash::Dust::default())),
+            ),
+            40 => {
+                if action != 0 && self.active >= 2 {
+                    return Ok(0);
+                }
+                self.active += 1;
+                let center = Vec3::from_array(ram.read(model + 112)?);
+                let id = add(
+                    ram,
+                    *b"WoHv",
+                    4172,
+                    50,
+                    Some(Effect::Strike(Box::new(Strike::new(center)))),
+                )?;
+                add(
+                    ram,
+                    *b"WOHs",
+                    1344,
+                    60,
+                    Some(Effect::Smoke(Box::new(Smoke::new(center)))),
+                )?;
+                Ok(id)
+            }
+            41 => add(
                 ram,
-                label,
-                2004,
-                121,
-                ayame.then_some(Effect::Prayer(prayer, [Vec3::ZERO; 2])),
-            )?;
-            add(
+                *b"RFSd",
+                388,
+                30,
+                Some(Effect::Dash(dash::Dash::default())),
+            ),
+            42 => add(
                 ram,
-                label,
-                276,
-                151,
-                Some(Effect::Symbols(prayer, Default::default())),
-            )?;
-            Ok(id)
+                *b"RFSc",
+                568,
+                120,
+                Some(Effect::Charge(Box::default())),
+            ),
+            43 | 44 => {
+                let ayame = code == 44;
+                let prayer = Prayer {
+                    action,
+                    initial: ram.read(action)?,
+                    ayame,
+                };
+                let label = if ayame { *b"AFSp" } else { *b"RFSp" };
+                // Rikimaru installs the empty callback. Only Ayame's task observes the action.
+                let id = add(
+                    ram,
+                    label,
+                    2004,
+                    121,
+                    ayame.then_some(Effect::Prayer(prayer, [Vec3::ZERO; 2])),
+                )?;
+                add(
+                    ram,
+                    label,
+                    276,
+                    151,
+                    Some(Effect::Symbols(prayer, Default::default())),
+                )?;
+                Ok(id)
+            }
+            _ => Err("Unknown RFD Wrath effect".into()),
         }
-        _ => Err("Unknown RFD Wrath effect".into()),
     }
 }
 
@@ -246,7 +251,12 @@ fn step<S>(
     }
     if matches!(cast.effect, Effect::Dash(_)) {
         if advance {
-            start(host, ram, [0, model, 0, callbacks])?;
+            host.wrath.start(
+                ram,
+                &mut host.pool,
+                &mut host.tasks,
+                [0, model, 0, callbacks],
+            )?;
         }
         return Ok(2);
     }
@@ -260,7 +270,7 @@ pub(crate) fn request<S>(
     args: [u32; 4],
 ) -> Result<u32> {
     if op == op::StartWrath {
-        start(host, ram, args)
+        host.wrath.start(ram, &mut host.pool, &mut host.tasks, args)
     } else {
         step(host, ram, args)
     }

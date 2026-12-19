@@ -602,6 +602,7 @@ excluded = {
     "stage/tesshu_grab.cpp",
     "stage/rikimaru_grab.cpp",
     "stage/thrown_actor.cpp",
+    "stage/duel_grab.cpp",
     "stage/enemy_grab.cpp",
     "stage/guard_cancel.cpp",
     "stage/guard_cancel_draw.cpp",

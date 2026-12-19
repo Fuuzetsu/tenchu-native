@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness PL20 versus throw (2026-12-19)
+
+Ported `src/stage/duel_grab.cpp` at f01592ee. Preserve both
+increments after a target release, the two anchor releases in the
+exit path, landing damage before shared pose alignment and immediate
+dispatch of knockdown or hit reactions. Reuse the carried position,
+launch and landing helpers from Rikimaru's throw.
+
 ## Return from Darkness Rikimaru carry and throw (2026-12-19)
 
 Ported `src/stage/rikimaru_grab.cpp` and `thrown_actor.cpp` at

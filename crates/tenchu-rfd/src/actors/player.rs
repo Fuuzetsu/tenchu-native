@@ -7,6 +7,7 @@ pub(crate) mod cover;
 mod crouch;
 mod direction;
 mod drag;
+mod duel;
 mod evade;
 pub(crate) mod hit;
 mod input;
@@ -200,6 +201,9 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if service == op::DuelHeld && resume == duel::LANDING {
+        duel::impact(host, ram, actor, scene.args)?;
+    }
     if service == op::RikimaruHeld && resume == carry::IMPACT {
         carry::impact(host, ram, actor, scene.args)?;
     }
@@ -307,6 +311,8 @@ pub(crate) fn step<S>(
         }
         op::RikimaruGrab => player.carry(resume),
         op::RikimaruHeld => player.carried(resume, &mut host.actors),
+        op::DuelGrab => player.duel_grab(),
+        op::DuelHeld => player.duel_held(resume),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

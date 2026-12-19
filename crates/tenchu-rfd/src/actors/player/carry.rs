@@ -37,7 +37,7 @@ pub(crate) fn flight(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     ram.write(actor + 884, bytes_of(&if next < 0. { 0. } else { next }))
 }
 
-pub(crate) fn align(
+fn align(
     ram: &mut Memory<'_>,
     actor: u32,
     animation: u32,
@@ -204,26 +204,42 @@ impl Player<'_, '_> {
         self.phase(6)
     }
 
-    fn land_throw(&mut self) -> Result<()> {
-        self.change(MOTION, 1, 0)?;
-        self.change(FLAGS, 0x2060000, 0)?;
-        self.change(COMBAT, 64, 0)?;
+    pub(super) fn align_landing_pose(&mut self, clip: u32, turn: bool) -> Result<()> {
         let [x, y, z] = self.read::<[f32; 3]>(680)?;
         self.write(STAGE, x)?;
         self.write(POSITION + 4, y)?;
         self.write(STAGE + 8, z)?;
-        self.turn(PI)?;
-        self.shared(197, 0)?;
+        if turn {
+            self.turn(PI)?;
+        }
+        self.shared(clip, 0)?;
         align(
             self.ram,
             self.actor,
-            197,
+            clip,
             self.scene.bank[0],
             self.scene.projection,
         )?;
         self.stop_motion()?;
         self.change(MOTION, 0, 1)?;
         self.write(STATE, 0x1000u32)?;
+        Ok(())
+    }
+
+    pub(super) fn begin_flight(&mut self, flight: u32, next: i16) -> Result<()> {
+        self.write(888, 7.7f32)?;
+        self.write(884, 0f32)?;
+        self.write(784, flight)?;
+        self.change(FLAGS, 0x2000000, 0)?;
+        self.change(COMBAT, 64, 0)?;
+        self.phase(next)
+    }
+
+    fn land_throw(&mut self) -> Result<()> {
+        self.change(MOTION, 1, 0)?;
+        self.change(FLAGS, 0x2060000, 0)?;
+        self.change(COMBAT, 64, 0)?;
+        self.align_landing_pose(197, true)?;
         self.phase(8)?;
         actions::start(self.ram, self.actor)
     }
@@ -250,7 +266,7 @@ impl Player<'_, '_> {
         self.write(FRAMES, 0i16)
     }
 
-    fn match_carrier(&mut self, holder: u32) -> Result<()> {
+    pub(super) fn match_carrier(&mut self, holder: u32) -> Result<()> {
         self.write(POSITION, self.ram.read::<[f32; 4]>(holder + POSITION)?)
     }
 
@@ -308,12 +324,7 @@ impl Player<'_, '_> {
                     self.land_throw()?;
                 } else {
                     if phase == 6 && self.has(FLAGS, ENDED)? {
-                        self.write(888, 7.7f32)?;
-                        self.write(884, 0f32)?;
-                        self.write(784, self.ram.read::<Contact>(context)?.flight)?;
-                        self.change(FLAGS, 0x2000000, 0)?;
-                        self.change(COMBAT, 64, 0)?;
-                        self.phase(7)?;
+                        self.begin_flight(self.ram.read::<Contact>(context)?.flight, 7)?;
                     }
                     if self.has(FLAGS, 0x20000)? {
                         return Ok(IMPACT);

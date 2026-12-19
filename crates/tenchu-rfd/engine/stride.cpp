@@ -40,6 +40,7 @@
 #include "knockback.h"
 #include "knockdown.h"
 #include "grab_action.h"
+#include "duel.h"
 #include "bs22_actions.h"
 #include "attack_selection.h"
 #include "item_loss.h"
@@ -203,6 +204,11 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 80: actor->attachment = replaceAttachment(world.args[0], 5, actor->attachment); break;
         case 81: applyTimedEffect(actor, 17, 120, 2, nullptr); break;
         case 82: actor->updateAction(actor); return 0;
+        case 87:
+            shakeCamera(-1, 2, 0, &actor->stagePosition);
+            playActorSound(8, actor);
+            break;
+        case 88: reattachActor(actor); break;
         case 86:
             vibrate(Pulse::Slam, actor->playerIndex, 1, 100, 30);
             shakeCamera(-1, 1, 0, &actor->lighting.position);
@@ -301,9 +307,8 @@ static void held(Actor *actor, Service service, unsigned context = 0) {
     run(actor, service, context, (unsigned)&damage, (unsigned)&health);
 }
 void stepThrownActor(Actor *actor) { request(HostStepThrown, (unsigned)actor); }
-void alignSharedMotion(Actor *actor, int animation) {
-    request(HostAlignSharedMotion, (unsigned)actor, animation, (unsigned)modelResources, (unsigned)&projection);
-}
+void pl20Grab(Actor *actor) { run(actor, HostDuelGrab); }
+void pl20Held(Actor *actor) { held(actor, HostDuelHeld, (unsigned)stepThrownActor); }
 void rikimaruGrabAction(Actor *actor) { run(actor, HostRikimaruGrab); }
 void rikimaruHeldAction(Actor *actor) {
     struct {

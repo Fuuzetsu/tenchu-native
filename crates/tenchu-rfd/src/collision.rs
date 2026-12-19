@@ -7,6 +7,7 @@ use glam::Vec3;
 mod archive;
 mod bridge;
 mod camera;
+pub(crate) use camera::Probe;
 mod floor;
 mod ledge;
 pub(crate) use ledge::{LedgeContact, LedgeFace};

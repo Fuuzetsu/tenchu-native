@@ -31,41 +31,25 @@ struct CameraProbe {
     int stage, active;
 };
 
-static int probe(Service service, CameraController *c, const Vec4 *target, const Vec4 *eye,
-                 Vec4 *out, Vec4 *normal, unsigned option) {
-    CameraProbe p = {*eye, target ? *target : Vec4{}, c->anchor, c->baseOffset, c->position,
-                     c->radius, c->currentHeading, c->rotation.y, c->clipRadius, currentStage};
-    if (service == HostCameraShot && option && currentStage == 4) {
+int clipCameraShot(CameraController *c, const Vec4 *target, const Vec4 *eye,
+                   Vec4 *out, Vec4 *normal, int enabled) {
+    if (!enabled) { *out = *eye; return 0; }
+    CameraProbe p = {*eye, *target, c->anchor, c->baseOffset, c->position, c->radius,
+                     c->currentHeading, c->rotation.y, c->clipRadius, currentStage};
+    if (currentStage == 4) {
         const Vec4 region = {11620, -3569, -7410, 1};
         p.active = areaIsActive(&region, nullptr);
     }
-    auto *work = (CollisionWork *)spriteBuffer;
-    int result = request(service, (unsigned)&p, (unsigned)normal, option, (unsigned)&work->result);
+    int result = request(HostCameraShot, (unsigned)&p, (unsigned)normal);
     c->position = p.position;
-    c->rotation.y = p.rotation;
-    c->clipRadius = p.clip;
     *out = p.eye;
-    if (service == HostCameraFollow) *normal = p.target;
     return result;
-}
-
-int clipCameraLine(CameraController *c, const Vec4 *target, const Vec4 *eye, Vec4 *out, Vec4 *normal) {
-    return probe(HostCameraLine, c, target, eye, out, normal, 0);
-}
-int clipCameraShot(CameraController *c, const Vec4 *target, const Vec4 *eye,
-                   Vec4 *out, Vec4 *normal, int enabled) {
-    return probe(HostCameraShot, c, target, eye, out, normal, enabled);
-}
-int clipCameraRadius(CameraController *c, const Vec4 *eye, float radius, Vec4 *out) {
-    return probe(HostCameraRadius, c, nullptr, eye, out, nullptr, __builtin_bit_cast(unsigned,radius));
-}
-int clipFollowCamera(CameraController *c, Vec4 *eye, Vec4 *target,
-                     const Vec4 *inputEye, const Vec4 *inputTarget) {
-    return probe(HostCameraFollow, c, inputTarget, inputEye, eye, target, 0);
 }
 #include "controller.h"
 #include "screen.h"
 #include "stage_props.h"
+#include "character.h"
+#include "camera_data.h"
 
 PlayerCamera *playerCameras[2];
 unsigned short stageView;
@@ -85,13 +69,17 @@ struct ViewChange {
 struct Tracking {
     CameraController *control;
     Actor *actor;
-    Vec4 *position;
+    const Vec4 *position;
     float heading;
-    unsigned view, sticks;
-    float focal;
-    int mode, reset;
+    int view;
+    unsigned sticksMask;
+    float focal[2] = {cameraFocalLengths[0], cameraFocalLengths[1]};
+    int mode = 0, param = 0, reset = 0;
+    unsigned flags = gameFlags, locks = controlLocks, skills = 0;
+    unsigned stage = currentStage, zone = cameraZone;
+    CollisionResult *work = &((CollisionWork *)spriteBuffer)->result;
 };
-static_assert(sizeof(ViewChange)==72 && sizeof(Tracking)==36);
+static_assert(sizeof(ViewChange)==72 && sizeof(Tracking)==68);
 static_assert(__builtin_offsetof(CameraController, eyeHistory)==160 && sizeof(CameraController)==680);
 static_assert(__builtin_offsetof(Actor, viewType)==910 && __builtin_offsetof(Actor, passage.viewDistance)==1768);
 }
@@ -119,26 +107,62 @@ PlayerCamera *createPlayerCamera(Actor *owner) {
 }
 void refreshPlayerCamera(short player) { request(HostRefreshView, (unsigned)playerCameras, player); }
 
-void updatePlayerCamera(int player, Vec4 *subject, float heading, int viewType) {
-    auto *c = cameraControllers[player];
-    Tracking track = {c, playerActors[player], subject, heading, (unsigned)viewType, sticks[player].all, cameraFocalLengths[0]};
-    unsigned step = 0;
-    while ((step = request(HostCameraTracking, (unsigned)&track, step))) {
-        switch (step & 255) {
-        case 1: updateRegionCamera(c, subject, heading, track.reset); break;
-        case 2: resetCameraController(c, &c->anchor, c->regionHeading, 0); break;
-        case 3: changeCameraMode(player, track.mode, 0, &c->anchor, c->heading, track.view, 0); break;
-        case 4: resetCameraController(c, subject, heading, 0); break;
-        case 5: changeCameraMode(player, FollowCamera, 0, subject, heading, track.view, 0); break;
-        case 6: updateFollowCamera(c); break;
-        case 7: updateSwayCamera(c, subject, heading); break;
-        case 8: updateTremorCamera(c, subject, heading); break;
-        case 9: updateVerticalCamera(c, subject, heading); break;
-        case 10: applyCameraShake(c); break;
-        }
-    }
-}
+CameraController *cameraControllers[2];
+float cameraFocalLengths[2]={500.0f,500.0f};
+unsigned short cameraZone;
 
-void selectCameraPose(CameraController *control, int index) {
-    request(HostSelectPose, (unsigned)control, index);
+void updatePlayerCamera(int player, Vec4 *subject, float heading, int viewType) {
+    Tracking track = {cameraControllers[player], playerActors[player], subject, heading, viewType, sticks[player].all};
+    track.skills = activeSkills[player];
+    request(HostCameraTracking, (unsigned)&track);
+}
+void changeCameraMode(int player, int mode, int param, const Vec4 *subject, float heading, int, int reset) {
+    Tracking track = {cameraControllers[player], nullptr, subject, heading};
+    track.mode = mode;
+    track.param = param;
+    track.reset = reset;
+    request(HostChangeView, (unsigned)&track);
+}
+void resetCameraController(CameraController *c, const Vec4 *position, float heading, int mode) {
+    Tracking track = {c, nullptr, position, heading};
+    track.reset = mode;
+    request(HostResetController, (unsigned)&track);
+}
+void updateCameraSequence(void *task) {
+    auto *control = (CameraController *)task;
+    if (control->mode == EventCamera) updateCameraEvent(control);
+    else if (control->mode == ShotCamera) updateCameraShot(control);
+    else return;
+    applyCameraShake(control);
+}
+void createCameraController(int player, const Vec4 *position, float heading, int character) {
+    auto *view = &cameras[player+2];
+    (player ? secondaryCamera : primaryCamera) = view;
+    int viewport = player ? 2 : (gameFlags & SplitScreen) ? 1 : 0;
+    Tracking track = {nullptr, nullptr, position, heading};
+    track.mode = player;
+    track.param = character;
+    cameraControllers[player] = (CameraController *)request(HostNewController, (unsigned)&track,
+        (unsigned)updateCameraSequence, (unsigned)view, (unsigned)&viewports[viewport]);
+}
+void clearCameraControllers() {
+    cameraControllers[0] = cameraControllers[1] = nullptr;
+}
+void releaseCameraControllers() {
+    for (auto *c : cameraControllers) if (c) destroyTask(c);
+    clearCameraControllers();
+    primaryCamera = &cameras[0];
+}
+int cameraRegionChanged(int player) { return cameraControllers[player]->regionChanged; }
+void applyCameraShake(CameraController *c) { request(HostCameraShake, (unsigned)c, gameFlags); }
+void shakePlayerView(int player) { applyCameraShake(cameraControllers[player]); }
+void resetCameraShake(int player) {
+    for (int i = 0; i < 2; ++i)
+        if ((player == -1 || player == i) && cameraControllers[i])
+            request(HostStopShake, (unsigned)cameraControllers[i], gameFlags);
+}
+void shakeCamera(int player, int index, int type, const Vec4 *source) {
+    for (int i = 0; i < 2; ++i)
+        if ((player == -1 || player == i) && cameraControllers[i])
+            request(HostStartShake, (unsigned)cameraControllers[i], index, type, (unsigned)source);
 }

@@ -5,6 +5,7 @@ pub mod animals;
 pub mod archive;
 pub mod areas;
 pub mod blood;
+pub mod camera;
 pub mod characters;
 pub mod collision;
 pub mod events;

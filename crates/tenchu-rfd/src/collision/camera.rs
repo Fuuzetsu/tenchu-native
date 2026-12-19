@@ -7,30 +7,89 @@ use super::{
     trace::{Search, Trace},
     xyz,
 };
-use crate::{
-    files::Files,
-    host::{Memory, op},
-    terrain::Terrain,
-};
+use crate::{files::Files, host::Memory, terrain::Terrain};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Probe {
-    eye: Vector,
-    target: Vector,
-    anchor: Vector,
-    offset: Vector,
-    position: Vector,
-    radius: f32,
-    heading: f32,
-    rotation: f32,
-    clip: f32,
-    stage: u32,
-    active: u32,
+pub(crate) struct Probe {
+    pub(crate) eye: Vector,
+    pub(crate) target: Vector,
+    pub(crate) anchor: Vector,
+    pub(crate) offset: Vector,
+    pub(crate) position: Vector,
+    pub(crate) radius: f32,
+    pub(crate) heading: f32,
+    pub(crate) rotation: f32,
+    pub(crate) clip: f32,
+    pub(crate) stage: u32,
+    pub(crate) active: u32,
 }
 
+impl Probe {
+    pub(crate) fn check_line(
+        &mut self,
+        stage: &mut Stage,
+        terrain: &Terrain,
+        target: Vector,
+        eye: Vector,
+    ) -> u32 {
+        self.target = target;
+        self.eye = eye;
+        self.line(stage, terrain).0
+    }
+
+    pub(crate) fn level(
+        &mut self,
+        stage: &mut Stage,
+        terrain: &Terrain,
+        sample: Vector,
+        reach: f32,
+    ) -> f32 {
+        self.position = sample;
+        let origin = xyz(sample);
+        let mut level = terrain.height(origin, false).0;
+        let query = Trace {
+            origin,
+            delta: glam::Vec3::Y * (reach * 2.),
+            mask: 0xffffff,
+            exclude: 0x2050,
+            mode: Search::Nearest,
+            strict: false,
+            radius: self.radius,
+            capacity: 0,
+        };
+        if let Some(hit) = stage.scene.trace(&query, &mut stage.projection_w).line
+            && level > hit.point[1]
+        {
+            level = hit.point[1];
+        }
+        level
+    }
+
+    pub(crate) fn clip(
+        &mut self,
+        stage: &mut Stage,
+        terrain: &Terrain,
+        ram: &mut Memory<'_>,
+        work: u32,
+        radius: Option<f32>,
+    ) -> Result<bool> {
+        let (hit, push) = if let Some(radius) = radius {
+            let (hit, push) = self.radius(stage, terrain, radius);
+            (hit, Some(push))
+        } else {
+            self.follow(stage, terrain)
+        };
+        if let Some(push) = push
+            && let Some(contact) = push.last
+        {
+            write_radius(ram, work, work, contact, push.contacts)?;
+        }
+        Ok(hit)
+    }
+}
 impl Probe {
     fn line(&mut self, stage: &mut Stage, terrain: &Terrain) -> (u32, Option<Vector>) {
         let start = xyz(self.target);
@@ -157,52 +216,31 @@ impl Stage {
         probe.eye
     }
 
-    pub(crate) fn clip_camera(
+    pub(crate) fn clip_shot(
         &mut self,
         files: &Files<impl ReadAt>,
         terrain: &Terrain,
         ram: &mut Memory<'_>,
-        op: u32,
-        [address, normal, option, work]: [u32; 4],
+        address: u32,
+        normal: u32,
     ) -> Result<u32> {
         let mut camera: Probe = ram.read(address)?;
-        let (result, push) = match op {
-            op::CameraShot if option == 0 => return Ok(0),
-            op::CameraShot | op::CameraLine => {
-                let (mut response, n) = camera.line(self, terrain);
-                if let Some(n) = n {
-                    ram.write(normal, bytes_of(&n))?;
-                }
-                if op == op::CameraShot && response == 0 {
-                    let eye = xyz(camera.eye);
-                    let margin = camera.margin();
-                    let (level, hit) =
-                        self.surface(terrain, files.stage(camera.stage)?, eye, margin);
-                    if let Some((_, 13..)) = hit
-                        && eye.y > level - margin
-                    {
-                        response = 2;
-                    }
-                }
-                (response, None)
+        let (mut response, n) = camera.line(self, terrain);
+        if let Some(n) = n {
+            ram.write(normal, bytes_of(&n))?;
+        }
+        if response == 0 {
+            let eye = xyz(camera.eye);
+            let margin = camera.margin();
+            let (level, hit) = self.surface(terrain, files.stage(camera.stage)?, eye, margin);
+            if let Some((_, 13..)) = hit
+                && eye.y > level - margin
+            {
+                response = 2;
             }
-            op::CameraRadius => {
-                let (hit, push) = camera.radius(self, terrain, f32::from_bits(option));
-                (u32::from(hit), Some(push))
-            }
-            op::CameraFollow => {
-                let (hit, push) = camera.follow(self, terrain);
-                (u32::from(hit), push)
-            }
-            _ => unreachable!(),
-        };
-        if let Some(push) = push
-            && let Some(hit) = push.last
-        {
-            write_radius(ram, work, work, hit, push.contacts)?;
         }
         ram.write(address, bytes_of(&camera))?;
-        Ok(result)
+        Ok(response)
     }
 }
 

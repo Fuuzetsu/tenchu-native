@@ -162,7 +162,7 @@ pub(crate) fn request(
     host: &mut Host<impl ReadAt>,
     ram: &mut Memory<'_>,
     operation: u32,
-    [a, b, c, _]: [u32; 4],
+    [a, b, c, d]: [u32; 4],
 ) -> Result<u32> {
     match operation {
         op::NewPlayerCamera => {
@@ -213,8 +213,9 @@ pub(crate) fn request(
                 ram.write(binding + 44, bytes_of(&-1i32))?;
             }
         }
-        op::CameraTracking => return tracking::run(host, ram, a, b),
-        op::SelectPose => tracking::select(ram, a, b)?,
+        op::CameraTracking..=op::CameraShake => {
+            return tracking::run(host, ram, operation, [a, b, c, d]);
+        }
         _ => unreachable!(),
     }
     Ok(0)

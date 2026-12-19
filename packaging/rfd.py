@@ -151,9 +151,6 @@ instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
-controller = Path("src/camera/controller.cpp").read_text()
-instrument("camera/controller",
-           (controller[controller.index("int cameraState("):controller.index("void overrideCameraState(")], ""))
 # Keep startDefeatShot with the camera task for now.
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
@@ -1280,6 +1277,17 @@ excluded = {
     "stage/surfaces.cpp",
     "camera/collision.cpp",
     "camera/tracking.cpp",
+    "camera/controller.cpp",
+    "camera/player.cpp",
+    "camera/follow.cpp",
+    "camera/look.cpp",
+    "camera/modes.cpp",
+    "camera/terrain.cpp",
+    "camera/orbit.cpp",
+    "camera/regions.cpp",
+    "camera/presets.cpp",
+    "camera/zones.cpp",
+    "camera/shake.cpp",
     "stage/player_camera.cpp",
     # All active geometry, material and actor contact queries now live in Rust.
     *("collision/" + p.name for p in Path("src/collision").glob("*.cpp")),

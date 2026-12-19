@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness follow camera and authored viewpoints (2026-12-20)
+
+Port camera/controller.cpp, player.cpp, follow.cpp, look.cpp,
+modes.cpp, orbit.cpp, regions.cpp, shake.cpp and terrain.cpp in the
+supplied tenchu-3-decomp f01592ee. Preserve the separate clipped eye,
+stick ramps, PAL timing, cut conditions, contact writes, shared
+sway/tremor state and angular limits. Read the tables described in
+camera/presets.cpp, zones.cpp, terrain.cpp and shake.cpp from the
+supplied disc at run time, including the entry immediately beyond
+each zone on an unmatched search. Temporary controller dispatch in
+engine/camera.cpp still reaches the shot and event playback code.
+
 ## Return from Darkness player view and orbit controls (2026-12-20)
 
 Port player bindings, temporary shot subjects, White-button latches,

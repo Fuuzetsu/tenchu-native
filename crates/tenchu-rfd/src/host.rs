@@ -1009,7 +1009,7 @@ impl<S: ReadAt> Host<S> {
             op::BindCameraSubject => crate::actors::player::view::bind(ram, a, b, c, d)?,
             op::RestoreCameraSubject => crate::actors::player::view::restore(ram, a)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
-            op::NewPlayerCamera..=op::SelectPose => {
+            op::NewPlayerCamera..=op::CameraShake => {
                 return crate::camera::request(self, ram, op, args);
             }
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
@@ -1229,10 +1229,10 @@ impl<S: ReadAt> Host<S> {
                     self.actors.swings.as_mut(),
                 );
             }
-            op::CameraLine..=op::CameraFollow => {
+            op::CameraShot => {
                 return self
                     .collision
-                    .clip_camera(&self.files, &self.terrain, ram, op, args);
+                    .clip_shot(&self.files, &self.terrain, ram, a, b);
             }
             op::BeginCollision => {
                 let data = self.files.stage(a)?;

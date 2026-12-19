@@ -7,8 +7,13 @@ pub(super) fn start<S>(
     ram: &mut Memory<'_>,
     point: u32,
     callbacks: u32,
+    body: bool,
 ) -> Result<()> {
     let origin: Vector = ram.read(point)?;
+    host.gunfire.push(crate::Gunfire::Impact {
+        position: Vec3::from_slice(&origin),
+        body,
+    });
     let [smoke, sparks, flash] = ram.read::<[[u32; 2]; 3]>(callbacks)?;
     schedule(
         host,
@@ -78,9 +83,11 @@ impl Cloud10 {
 pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, kind, scene, mode]: [u32; 4],
+    frame: Frame,
+    id: u32,
+    kind: u32,
+    mode: u32,
 ) -> Result<u32> {
-    let frame = ram.read::<Frame>(scene)?;
     let address = id
         + match kind {
             0 => 32 + offset_of!(Cloud5, timer) as u32,

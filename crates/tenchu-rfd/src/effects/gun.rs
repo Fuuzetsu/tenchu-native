@@ -307,6 +307,10 @@ fn fire<S>(
         forward = std::array::from_fn(|i| origin[i] - joint[i]);
     }
     origin[3] = 1.;
+    host.gunfire.push(crate::Gunfire::Muzzle {
+        position: Vec3::from_slice(&origin),
+        direction: Vec3::from_slice(&forward),
+    });
     let [flash, smoke, streak, puffs, sparks] = ram.read::<[[u32; 2]; 5]>(callbacks)?;
     schedule(
         host,
@@ -435,9 +439,23 @@ pub(crate) fn request<S>(
         }
         op::StepNakSpark => burst(host, ram, args)?,
         op::JointMcGun => joint_shot(ram, args)?,
-        op::GunHit => hit::start(host, ram, a, b)?,
-        op::GunHitParticle => return hit::step(host, ram, args),
-        op::GunParticle => return step(host, ram, args),
+        op::GunHit => hit::start(host, ram, a, b, c != 0)?,
+        op::GunHitParticle | op::GunParticle => {
+            let frame: Frame = ram.read(c)?;
+            let starts = frame.cursors(ram)?;
+            let last = if op == op::GunParticle {
+                step(host, ram, frame, a, b, d)?
+            } else {
+                hit::step(host, ram, frame, a, b, d)?
+            };
+            frame.tag(
+                ram,
+                &mut host.graphics.effects,
+                starts,
+                crate::EffectLayer::Gunfire,
+            )?;
+            return Ok(last);
+        }
         _ => unreachable!(),
     }
     Ok(0)
@@ -446,9 +464,11 @@ pub(crate) fn request<S>(
 fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, kind, scene, mode]: [u32; 4],
+    frame: Frame,
+    id: u32,
+    kind: u32,
+    mode: u32,
 ) -> Result<u32> {
-    let frame: Frame = ram.read(scene)?;
     let data = id + 32;
     let (offset, visible, stop_at) = match kind {
         0 => (offset_of!(Flash, timer), 15, i16::MAX),
@@ -507,6 +527,13 @@ fn step<S>(
                     ram.write(data, bytes_of(&sparks))?;
                 }
                 if sparks.phase != 0 {
+                    for (tip, base) in sparks.point.into_iter().zip(sparks.anchor) {
+                        host.gunfire.push(crate::Gunfire::Spark {
+                            head: Vec3::from_slice(&tip),
+                            tail: Vec3::from_slice(&base),
+                            alpha: 128,
+                        });
+                    }
                     frame.draw_views(ram, |view| sparks.draw(view))?;
                     set_view = true;
                 }

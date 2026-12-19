@@ -437,6 +437,7 @@ impl Renderer {
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
                     || (self.options.replace_weather
                         && d.layer == crate::EffectLayer::Precipitation)
+                    || (self.options.replace_gunfire && d.layer == crate::EffectLayer::Gunfire)
                     || (self.options.replace_splashes
                         && d.layer == crate::EffectLayer::WaterContact)
                     || (self.options.replace_tracks && d.layer == crate::EffectLayer::Tracks)

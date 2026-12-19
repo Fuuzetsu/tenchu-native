@@ -426,12 +426,7 @@ impl Stains {
         if s.weapons {
             self.weapons.append(&self.blood, half, &mut vertices);
         }
-        let axes = projection.transpose();
-        let basis = Mat3::from_cols(
-            axes.x_axis.truncate().normalize_or_zero(),
-            -axes.y_axis.truncate().normalize_or_zero(),
-            axes.w_axis.truncate().normalize_or_zero(),
-        );
+        let basis = Scene::billboard(projection);
         if self.blood.has_drops() {
             self.blood
                 .append_facing_drops(basis, 1., tile(0), &mut vertices);

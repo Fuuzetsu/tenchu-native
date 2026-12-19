@@ -1,4 +1,5 @@
 #include "host.h"
+#include "effects.h"
 #include "audio.h"
 #include "blood_effects.h"
 #include "frame_effects.h"
@@ -41,7 +42,7 @@ struct Impact {
         if (cues & Burn) startBurning(&actor->lighting);
         if (cues & Gun) {
             jointPosition(&point, &actor->lighting, joint);
-            createGunHit(&point);
+            createGunHit(&point,true);
         }
         if (sound != -1) {
             if (cues & Global) playEffect(sound, 0);

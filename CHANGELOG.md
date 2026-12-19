@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects → Modern gunfire** adds directional muzzle
+  flashes, smoke and impact sparks. Dynamic lighting lets gunfire light
+  nearby surfaces. Modern High and Ultra enable it. Original and F8 keep
+  the Xbox effects.
+
 - **RFD → F1 → Contact effects → Water contact splashes** adds droplets,
   expanding rings and fading wet marks when characters wade or land in
   water. Modern High and Ultra enable it. Original and F8 keep the Xbox

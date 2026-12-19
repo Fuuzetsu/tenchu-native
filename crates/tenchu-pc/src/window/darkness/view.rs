@@ -129,6 +129,7 @@ impl Drawing {
             replace_weather,
             replace_tracks: replace_weather || baked,
             replace_splashes: view.is_some() && g.effects.splashes,
+            replace_gunfire: view.is_some() && g.effects.gunfire,
             collision,
             stencil_shadows: g.blob_shadows,
             camera,
@@ -493,6 +494,147 @@ mod tests {
                 .ok_or("No graphics adapter")?;
             Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn modern_gunfire_follows_tesshus_shot() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::{
+            EQUIPMENT, Gunfire, Pad,
+            campaign::{Hero, Mission},
+        };
+        assert_eq!(Runtime::Darkness.unavailable(Item::Gunfire), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Tesshu,
+                stage: 3,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let mut counts = [Some(0); EQUIPMENT.len()];
+        counts[EQUIPMENT.iter().position(|(id, _)| *id == 26).unwrap()] = Some(3);
+        game.set_inventory(0, &counts)?;
+        let original = Settings::default();
+        let mut modern = original.clone();
+        modern.graphics.effects.gunfire = true;
+        let mut retro = modern.clone();
+        retro.retro = true;
+        let mut env = weather::Environment::default();
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut events = Vec::new();
+        for tick in 0..=208 {
+            let buttons = match tick {
+                0 => Pad::RIGHT,
+                36 => Pad::Y,
+                _ => 0,
+            };
+            game.tick([
+                Some(Pad {
+                    buttons,
+                    ..Pad::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            env.impacts.advance(&game, &modern.graphics);
+            for fire in game.gunfire() {
+                match *fire {
+                    Gunfire::Muzzle {
+                        position,
+                        direction,
+                    } => {
+                        assert!(direction.is_normalized());
+                        assert!(
+                            position.distance(Vec3::from_array(game.state().players[0].position))
+                                < 150.
+                        );
+                        events.push((tick, true));
+                    }
+                    Gunfire::Impact { body, .. } => {
+                        assert!(!body);
+                        events.push((tick, false));
+                    }
+                    Gunfire::Spark { .. } => {}
+                }
+            }
+            if !matches!(tick, 92 | 93 | 96 | 103 | 111 | 115 | 160 | 208) {
+                continue;
+            }
+            let before = *game.state();
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: if matches!(tick, 111 | 115) {
+                        Vec3::new(1362., -551., -8917.)
+                    } else {
+                        Vec3::new(980., -599., -8030.)
+                    },
+                    yaw: if matches!(tick, 111 | 115) { 0. } else { 0.22 },
+                    pitch: if matches!(tick, 111 | 115) {
+                        -0.42
+                    } else {
+                        -0.25
+                    },
+                    fov: 57.,
+                },
+            );
+            let mut draw = |name: &str,
+                            settings: &Settings,
+                            environment: &weather::Environment|
+             -> Result<Vec<u8>> {
+                gpu.draw(
+                    &game,
+                    &image,
+                    environment,
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("rfd-gun-{tick}-{name}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let base = draw("original", &original, &env)?;
+            let changed = draw("modern", &modern, &env)?;
+            let lights = env.impacts.lights(&modern.graphics.effects);
+            assert_eq!(!lights.is_empty(), matches!(tick, 93 | 96));
+            if matches!(tick, 92 | 208) {
+                assert!(base == changed);
+            } else {
+                let blank = weather::Environment::default();
+                let empty = draw("suppressed", &modern, &blank)?;
+                assert!(base != changed, "tick {tick} original");
+                // Modern smoke has expired at 160. The Xbox smoke task
+                // keeps drawing until its own 110 ticks elapse.
+                assert_eq!(changed == empty, tick == 160, "tick {tick} modern");
+                assert!(base == draw("retro", &retro, &env)?);
+                env.impacts.advance(&game, &modern.graphics);
+                assert!(changed == draw("paused", &modern, &env)?);
+                if tick == 93 {
+                    let mut lit = modern.clone();
+                    lit.graphics.lighting.enabled = true;
+                    assert!(draw("lit", &lit, &env)? != draw("lit-base", &lit, &blank)?);
+                }
+            }
+            assert_eq!(game.state(), &before);
+        }
+        assert_eq!(events, [(93, true), (99, false), (111, false)]);
+        assert_eq!(game.state().players[0].items[26], 2);
+        Ok(())
     }
 
     fn guard_scene(distance: f32) -> Result<Game> {

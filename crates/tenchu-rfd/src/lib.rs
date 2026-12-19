@@ -54,7 +54,9 @@ mod weather;
 mod wind;
 pub use model::motion::AnimationClock;
 pub use movie::Xmv;
-pub use tools::{Actor, Character, EQUIPMENT, Foot, Loadout, Tweaks, WaterContact, Weapon};
+pub use tools::{
+    Actor, Character, EQUIPMENT, Foot, Gunfire, Loadout, Tweaks, WaterContact, Weapon,
+};
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
 mod runtime;
@@ -303,6 +305,7 @@ impl<S: ReadAt> Game<S> {
         self.host.graphics.begin_frame();
         self.host.blood.wounds.clear();
         self.host.impacts.clear();
+        self.host.gunfire.clear();
         self.host.water_contacts.clear();
         self.host.audio.refresh_sounds();
         self.host.audio.output.fill([0.0; 2]);

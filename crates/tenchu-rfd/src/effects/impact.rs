@@ -314,7 +314,14 @@ pub(super) fn step_gun_sparks<S>(
     if timer.is_some() && ram.read::<i16>(id + Streaks::<20, 4>::PHASE)? == 0 {
         host.lights.flash(ram.read(id + 32)?, [4., 2.4, 1.5], 100.);
     }
-    Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer, true)
+    Streaks::<20, 4>::layer(
+        ram,
+        id,
+        frame,
+        &mut host.rng,
+        timer,
+        Some(&mut host.gunfire),
+    )
 }
 
 struct Streaks<const COUNT: usize, const POINTS: usize> {
@@ -337,8 +344,9 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
         frame: Frame,
         rng: &mut Random,
         timer: Option<i16>,
-        gun: bool,
+        events: Option<&mut Vec<crate::Gunfire>>,
     ) -> Result<()> {
+        let gun = events.is_some();
         let mut lines = Self {
             points: ram.read(id + 48)?,
             velocity: ram.read(id + Self::VELOCITY)?,
@@ -353,6 +361,17 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
             ram.write(id + Self::ALPHA, bytes_of(&lines.alpha))?;
             ram.write(id + Self::LIFE, bytes_of(&lines.life))?;
             ram.write(id + Self::PHASE, bytes_of(&lines.phase))?;
+        }
+        if let Some(events) = events {
+            for i in 0..N {
+                if lines.phase[i] != 0 && lines.life[i] != 0 {
+                    events.push(crate::Gunfire::Spark {
+                        head: Vec3::from_slice(&lines.points[i][P - 1]),
+                        tail: Vec3::from_slice(&lines.points[i][0]),
+                        alpha: lines.alpha[i],
+                    });
+                }
+            }
         }
         frame.draw_views(ram, |view| lines.draw(view, gun))
     }
@@ -498,8 +517,8 @@ pub(crate) fn step<S>(
             }
             frame.draw_views(ram, |view| smoke.draw(view, Style::Item))?;
         }
-        2 => Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer, false)?,
-        3 => Streaks::<10, 2>::layer(ram, id, frame, &mut host.rng, timer, false)?,
+        2 => Streaks::<20, 4>::layer(ram, id, frame, &mut host.rng, timer, None)?,
+        3 => Streaks::<10, 2>::layer(ram, id, frame, &mut host.rng, timer, None)?,
         _ => unreachable!(),
     }
     if let Some(timer) = timer {

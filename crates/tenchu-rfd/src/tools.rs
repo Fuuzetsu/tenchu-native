@@ -10,6 +10,14 @@ mod weapons;
 use tenchu_assets::{ReadAt, Result};
 pub use weapons::Weapon;
 
+/// New gun effects and live spark segments on the latest logic tick, in Xbox stage coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gunfire {
+    Muzzle { position: Vec3, direction: Vec3 },
+    Impact { position: Vec3, body: bool },
+    Spark { head: Vec3, tail: Vec3, alpha: u8 },
+}
+
 /// Water effects that started on the latest logic tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WaterContact {
@@ -319,6 +327,10 @@ impl<S: ReadAt> Game<S> {
             .samples
             .get(self.state().players.len() + index)?;
         Some(sample.as_ref()?.clock)
+    }
+
+    pub fn gunfire(&self) -> &[Gunfire] {
+        &self.host.gunfire
     }
 
     pub fn water_contacts(&self) -> &[WaterContact] {

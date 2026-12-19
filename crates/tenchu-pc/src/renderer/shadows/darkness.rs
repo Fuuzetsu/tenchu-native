@@ -36,6 +36,15 @@ impl Scene<'_> {
     pub fn time(&self) -> f32 {
         self.tick as f32 / tenchu_rfd::TICKS_PER_SECOND as f32
     }
+    pub fn billboard(projection: Mat4) -> glam::Mat3 {
+        let axes = projection.transpose();
+        glam::Mat3::from_cols(
+            axes.x_axis.truncate().normalize_or_zero(),
+            -axes.y_axis.truncate().normalize_or_zero(),
+            axes.w_axis.truncate().normalize_or_zero(),
+        )
+    }
+
     pub fn projection(matrix: Mat4) -> Mat4 {
         matrix * Mat4::from_scale(Vec3::new(1., -1., 1.) / UNITS)
     }

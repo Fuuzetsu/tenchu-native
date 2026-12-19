@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness modern gunfire (2026-12-19)
+
+Reuse the PC gunfire envelopes, geometry and muzzle lighting for
+RFD shots. Take origins and directions from the original discharge
+tasks and spark endpoints from the live muzzle and impact trails.
+Tag the original effects in both queues so the renderer can select
+the Xbox output on the same tick. Preserve the game RNG and clocks.
+
 ## Return from Darkness gun impacts (2026-12-19)
 
 Ported `src/stage/gun_hit.cpp`, `gun_hit_draw.cpp` and the shared

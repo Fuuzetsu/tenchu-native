@@ -1,6 +1,8 @@
 #pragma once
 #include "effect_render.h"
 
+void createGunHit(Vec4 *point, bool body);
+
 struct EffectFrame {
     EffectFrame();
     Vec4 *wind;

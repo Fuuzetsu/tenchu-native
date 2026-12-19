@@ -50,12 +50,13 @@ void drawGunSmokeTrail(void *data) { gunParticle(data, 3, false); }
 void updateGunSparks(void *data) { gunParticle(data, 4, true); }
 void drawGunSparks(void *data) { gunParticle(data, 4, false); }
 
-void createGunHit(Vec4 *point) {
+void createGunHit(Vec4 *point) { createGunHit(point, false); }
+void createGunHit(Vec4 *point, bool body) {
     static const TaskCallback callbacks[] = {
         updateGunHitSmoke, drawGunHitSmoke, updateGunHitSparks, drawGunHitSparks,
         updateGunHitFlash, drawGunHitFlash,
     };
-    request(HostGunHit, (unsigned)point, (unsigned)callbacks);
+    request(HostGunHit, (unsigned)point, (unsigned)callbacks, body);
 }
 
 static void hitParticle(void *data, unsigned kind, bool update) {

@@ -1156,9 +1156,14 @@ impl<S: ReadAt> Host<S> {
                 return self.areas.request(&self.files, ram, op, args);
             }
             op::InitBody | op::BodyLists..=op::BodyPass => {
-                return self
-                    .bodies
-                    .request(&mut self.collision, &self.flames.lists, ram, op, args);
+                return self.bodies.request(
+                    &mut self.collision,
+                    &self.flames.lists,
+                    ram,
+                    op,
+                    args,
+                    self.actors.swings.as_mut(),
+                );
             }
             op::CameraLine..=op::CameraFollow => {
                 return self

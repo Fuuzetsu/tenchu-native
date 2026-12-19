@@ -203,6 +203,7 @@ impl Contacts {
         stage: &mut Stage,
         ram: &mut Memory<'_>,
         [list, workspace, demo, locks]: [u32; 4],
+        swings: Option<&mut [super::Swing; 2]>,
     ) -> Result<()> {
         if demo & 1 != 0 {
             return Ok(());
@@ -233,7 +234,19 @@ impl Contacts {
         if locks & 8 == 0 {
             let mut probe = None;
             let mut index = None;
-            self.detect(&mut bodies, |player, origin, delta| {
+            let mut active = [None, None];
+            if let Some(swings) = swings {
+                for ((swing, slot), id) in swings.iter_mut().zip(&mut active).zip(self.players) {
+                    if id != 0
+                        && bodies[&id].shape == super::SEGMENT
+                        && swing.matches(id, ram.read(id + 152)?)
+                        && ram.read::<u32>(id + 796)? & 0x1000 != 0
+                    {
+                        *slot = Some(swing);
+                    }
+                }
+            }
+            self.detect(&mut bodies, active, |player, origin, delta| {
                 let hit = stage.segment(origin, delta, 0xffffff, delta.length());
                 probe = Some((player, delta.length(), hit.map(|h| h.0)));
                 if let Some((_, i)) = hit {
@@ -267,6 +280,7 @@ impl Contacts {
         ram: &mut Memory<'_>,
         op: u32,
         args: [u32; 4],
+        swings: Option<&mut [super::Swing; 2]>,
     ) -> Result<u32> {
         let [a, b, c, d] = args;
         match op {
@@ -344,7 +358,7 @@ impl Contacts {
                     return Ok(player);
                 }
             }
-            op::BodyPass => self.pass(stage, ram, args)?,
+            op::BodyPass => self.pass(stage, ram, args, swings)?,
             _ => unreachable!(),
         }
         Ok(0)

@@ -188,8 +188,9 @@ impl Actors {
         actor: u32,
         mut strike: Strike,
     ) -> Result<()> {
+        let player = ram.read::<u8>(actor + 915)?;
         strike.scale(
-            ram.read(actor + 915)?,
+            player,
             ram.read::<i16>(actor + 1370)? > 0,
             ram.read(actor + 914)?,
         );
@@ -199,7 +200,13 @@ impl Actors {
         let collision = ram.read::<u16>(actor + 134)? | 4;
         ram.write(actor + 134, bytes_of(&collision))?;
         ram.write(actor + 90, bytes_of(&strike.impact))?;
-        ram.write(actor + 152, bytes_of(&self.serial()))
+        let serial = self.serial();
+        if let Some(swings) = &mut self.swings
+            && let Some(swing) = swings.get_mut(usize::from(player))
+        {
+            swing.start(actor, serial);
+        }
+        ram.write(actor + 152, bytes_of(&serial))
     }
 
     pub(super) fn strike(

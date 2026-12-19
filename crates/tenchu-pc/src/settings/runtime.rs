@@ -210,6 +210,9 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::MultiTargetAttacks => {
+                    "Each new melee swing can hit several enemies, once per enemy in each attack window. The first contact still controls the player’s reaction. Blocking, terrain, reach, items and enemy attacks keep their normal rules. Saved separately for RFD."
+                }
                 Item::AttackAssist => {
                     "Turn toward a nearby opponent in front during the wind-up of a forward combo. Prefer an opponent directly ahead with a clear path and keep the same opponent while in range. Reverse attacks, stealth kills, reach and damage stay unchanged. Saved separately for RFD."
                 }
@@ -229,10 +232,10 @@ impl Runtime {
                     "Set how far to tilt the stick past the Xbox dead zone to start running. Lower values start a run sooner. This keeps the original turn, slowdown, attack and grab rules."
                 }
                 Item::GameplayPreset => {
-                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox walking, melee assist, corpse visibility, detection damage and decapitation chances. They also turn off armour protection. Equipment and graphics stay unchanged."
+                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox walking, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. They also turn off armour protection. Equipment and graphics stay unchanged."
                 }
                 Item::ResetTweaks => {
-                    "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox walking, melee assist, corpse visibility, detection damage and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
+                    "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox walking, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
                 Item::Sight => {
                     "Show each guard’s horizontal sight bounds. Select a guard to see its last check in green for visible, red for blocked or grey for a rejected target. Inspect actor shows the reason."
@@ -453,8 +456,9 @@ impl Runtime {
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | AttackAssist | DetectionDamage | DetectionDamageLimit | Randomizer
-                | ContactScatter | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                | AttackAssist | MultiTargetAttacks | DetectionDamage | DetectionDamageLimit
+                | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
+                | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

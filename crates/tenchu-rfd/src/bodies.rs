@@ -93,6 +93,34 @@ impl Body {
     }
 }
 
+/// Optional player melee contacts, keyed by the attack window rather than
+/// by the animation. Each window of a combo has its own damage and serial.
+#[derive(Default)]
+pub(crate) struct Swing {
+    player: Id,
+    serial: u16,
+    modified: bool,
+    targets: Vec<Id>,
+}
+impl Swing {
+    pub(crate) fn start(&mut self, player: Id, serial: u16) {
+        self.player = player;
+        self.serial = serial;
+        self.modified = false;
+        self.targets.clear();
+    }
+    fn matches(&self, player: Id, serial: u16) -> bool {
+        self.player == player && self.serial == serial
+    }
+    // Equipment modifies the source's shared attack power in place.
+    pub(crate) fn apply_modifier(swings: &mut [Self; 2], player: Id, serial: u16) -> bool {
+        if let Some(swing) = swings.iter_mut().find(|s| s.matches(player, serial)) {
+            return !std::mem::replace(&mut swing.modified, true);
+        }
+        true
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Contacts {
     players: [Id; 2],

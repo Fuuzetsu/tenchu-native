@@ -54,6 +54,7 @@ impl Practice {
             keep_active: settings.keep_enemies_active,
             strict_corpse_sight: settings.rfd_strict_corpse_sight,
             attack_assist: settings.rfd_attack_assist,
+            multi_target_attacks: settings.rfd_multi_target_attacks,
             damage_escalation: settings.rfd_damage_escalation,
             sight_percent: debug.sight_percent,
             stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
@@ -141,6 +142,7 @@ impl Practice {
         settings.rfd_walking.enabled = false;
         settings.rfd_strict_corpse_sight = false;
         settings.rfd_attack_assist = false;
+        settings.rfd_multi_target_attacks = false;
         settings.rfd_damage_escalation = Default::default();
         settings.cutscene_speed = preset.cutscenes;
         settings.sight_percent = preset.sight;
@@ -208,6 +210,9 @@ impl Practice {
                 } else {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
+            }
+            MultiTargetAttacks => {
+                settings.rfd_multi_target_attacks = !reset && !settings.rfd_multi_target_attacks
             }
             AttackAssist => settings.rfd_attack_assist = !reset && !settings.rfd_attack_assist,
             StrictCorpseSight => {
@@ -436,6 +441,7 @@ mod tests {
         for (i, preset) in gameplay::PRESETS.iter().enumerate() {
             settings.rfd_strict_corpse_sight = true;
             settings.rfd_attack_assist = true;
+            settings.rfd_multi_target_attacks = true;
             settings.rfd_damage_escalation.increment = 90;
             settings.rfd_stealth_heads = [100; 6];
             practice.preset(&mut game, &mut settings, &mut debug, i)?;
@@ -482,6 +488,11 @@ mod tests {
         assert!(gameplay::current_for(Runtime::Darkness, &settings, &debug).is_none());
         assert_eq!(settings.damage_escalation, initial.damage_escalation);
         assert_eq!(game.detections(0), Some((0, 0)));
+        let item = Item::MultiTargetAttacks;
+        assert_eq!(Runtime::Darkness.unavailable(item), None);
+        assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(1))?);
+        assert!(settings.rfd_multi_target_attacks);
+        assert_eq!(settings.multi_target_attacks, initial.multi_target_attacks);
         let item = Item::AttackAssist;
         assert_eq!(Runtime::Darkness.unavailable(item), None);
         assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(1))?);
@@ -504,7 +515,7 @@ mod tests {
             (Runtime::Tenchu2, "Off"),
         ] {
             let rows = rows_for(runtime, Page::Simulation, &settings, &debug, false);
-            for control in [item, Item::AttackAssist] {
+            for control in [item, Item::AttackAssist, Item::MultiTargetAttacks] {
                 assert_eq!(
                     rows.iter().find(|r| r.item == control).unwrap().value,
                     value
@@ -522,6 +533,7 @@ mod tests {
         )?;
         assert!(!settings.rfd_strict_corpse_sight);
         assert!(!settings.rfd_attack_assist);
+        assert!(!settings.rfd_multi_target_attacks);
         assert_eq!(settings.rfd_damage_escalation, Default::default());
         assert_eq!(game.detections(0), None);
         assert!(debug.armor && !debug.god_mode && !debug.click_teleport);

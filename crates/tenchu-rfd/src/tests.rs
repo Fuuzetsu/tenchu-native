@@ -1293,3 +1293,49 @@ fn forward_melee_assist() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a Return from Darkness disc"]
+fn multi_target_melee() -> Result<()> {
+    fn attack(multi_target_attacks: bool) -> Result<[Actor; 2]> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = |g: &Game<Source>, slot| *g.actors().iter().find(|a| a.slot == slot).unwrap();
+        let [x, y, z] = guard(&game, 3).position;
+        let angle = game.state().players[0].heading;
+        game.set_tweaks(Tweaks {
+            multi_target_attacks,
+            ..Default::default()
+        });
+        game.move_player(0, [x + angle.sin() * 230., y, z + angle.cos() * 230.])?;
+        for tick in 0..=100 {
+            if tick == 96 {
+                game.move_actor(3, [6120., y, -19700.])?;
+                game.move_actor(6, [4040., y, -19817.])?;
+                game.move_actor(5, [4010., y, -19902.])?;
+            }
+            let pad = Pad {
+                buttons: if matches!(tick, 85 | 96) { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            if tick == 99 {
+                for slot in [5, 6] {
+                    assert_eq!(guard(&game, slot).health, 35.);
+                }
+            }
+        }
+        assert_eq!(game.state().players[0].animation, 116);
+        assert_eq!(game.player_animation(0).unwrap().frame, 15);
+        Ok([guard(&game, 5), guard(&game, 6)])
+    }
+    let [first, second] = attack(false)?;
+    assert_eq!(first.action, 71);
+    assert!(first.health < 35.);
+    assert_eq!(second.health, 35.);
+    for victim in attack(true)? {
+        assert_eq!(victim.action, 71);
+        assert!((30.0..32.0).contains(&victim.health));
+    }
+    Ok(())
+}

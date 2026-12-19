@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation → Multi-target player attacks** lets
+  new melee swings hit several enemies. Each enemy can take one
+  hit per attack window and can block independently. Off by
+  default and saved separately from the PS1 games.
 - **RFD → F1 → Simulation → Forward melee assist** helps a player
   turn toward a nearby opponent during each swing’s wind-up. A
   clear path is required. Reach, damage and the active frames of

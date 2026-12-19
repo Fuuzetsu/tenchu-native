@@ -59,6 +59,29 @@ struct Scene {
     value: u32,
 }
 
+fn apply_weapon(
+    ram: &mut Memory<'_>,
+    body: u32,
+    swings: Option<&mut [crate::bodies::Swing; 2]>,
+) -> Result<()> {
+    if ram.read::<u32>(body + 148)? & 0xf0000 != 0 {
+        return Ok(());
+    }
+    let (bit, factor) = match equipment(ram, body)? {
+        4 | 6 => (0x800, 1.75),
+        7 => (0x100, 0.6),
+        _ => return Ok(()),
+    };
+    if let Some(swings) = swings
+        && !crate::bodies::Swing::apply_modifier(swings, body, ram.read(body + 152)?)
+    {
+        return Ok(());
+    }
+    flags(ram, body + 148, 0, bit)?;
+    let amount = ram.read::<f32>(body + 76)? * factor;
+    ram.write(body + 76, bytes_of(&amount))
+}
+
 struct Collision<'a, 'm, S> {
     host: &'a mut Host<S>,
     ram: &'a mut Memory<'m>,
@@ -206,18 +229,7 @@ impl<S> Collision<'_, '_, S> {
     }
 
     fn strike(&mut self) -> Result<u32> {
-        if self.source::<u32>(148)? & 0xf0000 == 0 {
-            let modifier = match equipment(self.ram, self.body)? {
-                4 | 6 => Some((0x800, 1.75)),
-                7 => Some((0x100, 0.6)),
-                _ => None,
-            };
-            if let Some((bit, factor)) = modifier {
-                flags(self.ram, self.body + 148, 0, bit)?;
-                let amount = self.source::<f32>(76)? * factor;
-                self.ram.write(self.body + 76, bytes_of(&amount))?;
-            }
-        }
+        apply_weapon(self.ram, self.body, self.host.actors.swings.as_mut())?;
         match self.scene.guard.test(self.ram, self.actor, self.body)? {
             Some(guard::DECIDE) => Ok(DECIDE),
             Some(check) => self.guarded(check),
@@ -504,4 +516,27 @@ impl<S> Collision<'_, '_, S> {
         self.idle()?;
         Ok(HANDLED)
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn weapon_power_is_shared_by_all_victims_of_one_swing() -> Result<()> {
+    let mut bytes = [0; 2048];
+    let mut ram = Memory(&mut bytes);
+    let mut swings = Default::default();
+    let swings: &mut [crate::bodies::Swing; 2] = &mut swings;
+    let actor = 100;
+    let item = 1200u32;
+    ram.write(actor + 876, bytes_of(&item))?;
+    for (serial, gear, power) in [(49999u16, 4u16, 17.5f32), (0, 7, 6.)] {
+        swings[1].start(actor, serial);
+        ram.write(actor + 152, bytes_of(&serial))?;
+        ram.write(item + 164, bytes_of(&gear))?;
+        ram.write(actor + 76, bytes_of(&10f32))?;
+        for _ in 0..3 {
+            apply_weapon(&mut ram, actor, Some(swings))?;
+            assert_eq!(ram.read::<f32>(actor + 76)?, power);
+        }
+    }
+    Ok(())
 }

@@ -65,6 +65,7 @@ pub struct Tweaks {
     pub keep_active: bool,
     pub strict_corpse_sight: bool,
     pub attack_assist: bool,
+    pub multi_target_attacks: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
@@ -83,6 +84,7 @@ impl Default for Tweaks {
             keep_active: false,
             strict_corpse_sight: false,
             attack_assist: false,
+            multi_target_attacks: false,
             damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,
@@ -401,6 +403,9 @@ impl<S: ReadAt> Game<S> {
             }
         }
         let old = self.host.tools.tweaks;
+        if tweaks.multi_target_attacks != old.multi_target_attacks {
+            self.host.actors.swings = tweaks.multi_target_attacks.then(Default::default);
+        }
         if tweaks.sight_percent != old.sight_percent || tweaks.stealth != old.stealth {
             self.host.tools.sightings.clear();
         }

@@ -46,6 +46,7 @@ pub(crate) fn actor_damage_category(category: i16) -> bool {
 #[derive(Default)]
 pub(crate) struct Actors {
     serial: u16,
+    pub(crate) swings: Option<[crate::bodies::Swing; 2]>,
     pauses: i16,
     blockers: i16,
     deaths: Option<tasks::Deaths>,

@@ -3,9 +3,13 @@ use super::{
 };
 use glam::Vec3;
 
-fn player_segment(bodies: &mut Bodies, player: Id, target: Id) {
+fn player_hit(bodies: &Bodies, player: Id, target: Id) -> bool {
     let body = &bodies[&target];
-    if body.solid != 0 && body.flags & IGNORE_PLAYER == 0 && body.segment(&bodies[&player]) {
+    body.solid != 0 && body.flags & IGNORE_PLAYER == 0 && body.segment(&bodies[&player])
+}
+
+fn player_segment(bodies: &mut Bodies, player: Id, target: Id) {
+    if player_hit(bodies, player, target) {
         bodies.get_mut(&player).unwrap().touch(target);
         bodies.get_mut(&target).unwrap().receive(player, 1);
     }
@@ -64,6 +68,7 @@ impl Contacts {
     pub(super) fn detect(
         &self,
         bodies: &mut Bodies,
+        swings: [Option<&mut super::Swing>; 2],
         mut stage: impl FnMut(Id, Vec3, Vec3) -> bool,
     ) {
         let [one, two] = self.players;
@@ -74,7 +79,7 @@ impl Contacts {
                 }
             }
         }
-        for p in self.players {
+        for (p, swing) in self.players.into_iter().zip(swings) {
             if p == 0 {
                 continue;
             }
@@ -82,7 +87,7 @@ impl Contacts {
             if body.contact == 0 && body.shape != 0 && stage(p, body.start, body.end - body.start) {
                 bodies.get_mut(&p).unwrap().touch(self.stage);
             }
-            self.player(bodies, p);
+            self.player(bodies, p, swing);
         }
         for &actor in &self.actors {
             let b = &bodies[&actor];
@@ -154,7 +159,8 @@ impl Contacts {
         }
     }
 
-    fn player(&self, bodies: &mut Bodies, player: Id) {
+    fn player(&self, bodies: &mut Bodies, player: Id, mut swing: Option<&mut super::Swing>) {
+        let mut extend = false;
         let z = bodies[&player].position.z;
         let low = z - self.player_range;
         let high = z + self.player_range;
@@ -167,8 +173,27 @@ impl Contacts {
                 break;
             }
             let p = &bodies[&player];
-            if p.contact == 0 && p.shape != 0 {
-                player_segment(bodies, player, id);
+            if p.shape != 0 && (p.contact == 0 || extend) && player_hit(bodies, player, id) {
+                let first = p.contact == 0;
+                let t = &bodies[&id];
+                let enemy = (100..=9999).contains(&t.category);
+                let free = t.source == 0;
+                if first {
+                    bodies.get_mut(&player).unwrap().touch(id);
+                }
+                // Keep the first contact for the player's reaction. Only an
+                // actor hit allows this segment to reach more actors.
+                if let Some(swing) = swing.as_deref_mut()
+                    && enemy
+                {
+                    extend = true;
+                    if (first || free) && !swing.targets.contains(&id) {
+                        swing.targets.push(id);
+                        bodies.get_mut(&id).unwrap().receive(player, 1);
+                    }
+                } else if first {
+                    bodies.get_mut(&id).unwrap().receive(player, 1);
+                }
             }
             let p = &bodies[&player];
             let actor = &bodies[&id];
@@ -213,5 +238,63 @@ impl Contacts {
                 player_segment(bodies, player, id);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bodies::{Body, Swing};
+
+    #[test]
+    fn melee_respects_terrain_props_and_each_attack_window() {
+        let mut group = Contacts {
+            players: [1, 0],
+            actors: vec![2, 3, 4, 5, 6],
+            player_range: 300.,
+            stage: 9,
+            ..Default::default()
+        };
+        let mut bodies = Bodies::new();
+        bodies.insert(
+            1,
+            Body {
+                category: 1,
+                shape: SEGMENT,
+                end: Vec3::Z * 200.,
+                ..Default::default()
+            },
+        );
+        for id in 2..=6 {
+            bodies.insert(
+                id,
+                Body {
+                    position: Vec3::Z * (id as f32 * 30.),
+                    category: 1100,
+                    solid: 2,
+                    height: -130.,
+                    ..Default::default()
+                },
+            );
+        }
+        bodies.get_mut(&5).unwrap().category = 10010;
+        bodies.get_mut(&6).unwrap().flags = IGNORE_PLAYER;
+        let mut swing = Swing::default();
+        swing.start(1, 7);
+        let mut scan = |b: &mut Bodies, s: &mut Swing, wall| {
+            group.reset(b);
+            group.detect(b, [Some(s), None], |_, _, _| wall);
+            [1, 2, 3, 4, 5, 6].map(|i| if i == 1 { b[&i].contact } else { b[&i].source })
+        };
+        assert_eq!(scan(&mut bodies, &mut swing, true), [9, 0, 0, 0, 0, 0]);
+        bodies.get_mut(&2).unwrap().category = 10010;
+        assert_eq!(scan(&mut bodies, &mut swing, false), [2, 1, 0, 0, 0, 0]);
+        bodies.get_mut(&2).unwrap().category = 1100;
+        bodies.get_mut(&1).unwrap().end.z = 100.;
+        assert_eq!(scan(&mut bodies, &mut swing, false), [2, 1, 1, 0, 0, 0]);
+        bodies.get_mut(&1).unwrap().end.z = 200.;
+        assert_eq!(scan(&mut bodies, &mut swing, false), [2, 0, 0, 1, 0, 0]);
+        swing.start(1, 8);
+        assert_eq!(scan(&mut bodies, &mut swing, false), [2, 1, 1, 1, 0, 0]);
     }
 }

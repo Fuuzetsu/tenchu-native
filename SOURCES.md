@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness multi-target melee option (2026-12-19)
+
+Follow tenchu-core actor/combat.rs and actor/tests/multi_target.rs
+for the once-per-target rule. Use Xbox attack serials from
+tenchu-3-decomp f01592ee stage/actor_attack.cpp. Keep the first
+player, terrain or prop collision and the player’s original
+contact pointer. Only active player segments can fill additional
+actor contacts. Avoid reapplying the shared weapon modifier as
+each target processes the same swing. The feature defaults off
+and enabling it takes effect with the next attack window.
+
 ## Return from Darkness guard block decisions and special attacks (2026-12-19)
 
 Port stage/guard_special.cpp and enemy_block.cpp from tenchu-3-decomp

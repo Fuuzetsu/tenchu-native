@@ -2,7 +2,7 @@ use crate::host::Memory;
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
-pub(super) fn clear(ram: &mut Memory<'_>, actor: u32, status: u32) -> Result<()> {
+pub(crate) fn clear(ram: &mut Memory<'_>, actor: u32, status: u32) -> Result<()> {
     let player = u32::from(ram.read::<u8>(actor + 915)?);
     let mut timers = Timers {
         effects: ram.read(actor + 1366)?,
@@ -26,7 +26,7 @@ pub(super) fn clear(ram: &mut Memory<'_>, actor: u32, status: u32) -> Result<()>
 const CAMOUFLAGE: u8 = 8;
 const DISGUISE: u8 = 32;
 
-pub(super) fn level(state: u32, status: u8) -> u32 {
+pub(crate) fn level(state: u32, status: u8) -> u32 {
     if state & 0x200000 != 0 {
         3
     } else if state & 0x40000800 != 0 || status & CAMOUFLAGE != 0 {

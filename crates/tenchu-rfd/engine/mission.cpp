@@ -13,6 +13,8 @@
 #include "character.h"
 #include "clear_event.h"
 #include "continue.h"
+#include "camera_control.h"
+#include "model.h"
 #include "controller.h"
 #include "credits.h"
 #include "cut_actions.h"
@@ -53,6 +55,11 @@
 #include "waterfall.h"
 #include "weapon_effects.h"
 #include "window_lights.h"
+
+unsigned stageEffectFlags;
+void setPlayerControlLock(int locked) {
+    request(HostControlLock, (unsigned)&controlLocks, (unsigned)&stageActors.playerLockFlags, locked);
+}
 
 unsigned short gameMode, previousGameMode;
 unsigned gameFlags, missionFlags, timerFlags;
@@ -109,10 +116,19 @@ struct World {
     TaskCallback missions = selectMission, preview = showMissionPreview;
     int *ports = playerPort;
     unsigned short *layoutId = &stageLayout;
+    float *healthBefore = healthBeforeChange, *healthAfter = healthAfterChange;
+    CollisionBody **bodies = playerBodies;
+    ModelResource *resources = modelResources;
+    const ModelFiles *files = modelFiles;
+    short *events = &stageActors.playerEventFlags;
+    unsigned short *status = playerStatus;
+    unsigned char *lock = &stageActors.playerLockFlags;
+    unsigned *effectFlags = &stageEffectFlags;
+    unsigned stats = (unsigned)missionStats;
 };
 static_assert(sizeof(Mission) == 96 && __builtin_offsetof(Mission, sceneReady) == 80);
 static_assert(__builtin_offsetof(Actor, requests) == 760 && __builtin_offsetof(Actor, lighting.renderFlags) == 372);
-static_assert(sizeof(World)==62*4);
+static_assert(sizeof(World)==72*4);
 
 enum Callback {
     Stop,
@@ -214,7 +230,12 @@ void execute(Service operation, void *data) {
         case LANDSCAPE: startLandscape(); break;
         case START_TIMER: startMissionTimer(m->idleSeconds, m->limitSeconds); break;
         case CONTINUE_PROMPT: startContinue((int *)&m->menuChoice); break;
-        case REVIVE: restorePlayer(m->player); break;
+        case END_PLAYER_CAMERA: endCameraEvent(0); break;
+        case RESET_PLAYER_CAMERA: {
+            auto &model = playerActors[0]->lighting;
+            resetCameraController(cameraControllers[0], &model.position, model.rotation.y, 0);
+            break;
+        }
         case STOP_TIMER: stopMissionTimer(); stopAmbientSounds(); break;
         case FOOTPRINTS: stopFootprints(); break;
         case STOP_CLOCK: stopMissionTimer(); break;

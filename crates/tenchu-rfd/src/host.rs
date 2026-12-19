@@ -175,6 +175,7 @@ simulation! {
     pub lamps: crate::lighting::area::Selection,
     pub lights: crate::lighting::bank::Bank,
     pub views: crate::lighting::visibility::Views,
+    pub(crate) maps:crate::map::Local,
     pub(crate) credits: Option<crate::results::credits::Roll>,
     pub death: crate::failure::Death,
     pub(crate) active_objective: [u32; 2],
@@ -253,6 +254,7 @@ impl<S: ReadAt> Host<S> {
             lamps: Default::default(),
             lights: Default::default(),
             views: Default::default(),
+            maps: Default::default(),
             credits: None,
             death: Default::default(),
             active_objective: [0; 2],
@@ -1355,6 +1357,13 @@ impl<S: ReadAt> Host<S> {
             op::SetFog | op::StageEnvironment => {
                 return crate::graphics::environment::request(ram, op, args);
             }
+            op::ControlLock => {
+                return crate::campaign::process::revive::control_lock(ram, a, b, c == 1);
+            }
+            op::StartMaps..=op::RememberCheckpoint => {
+                return crate::map::request(self, ram, op, args);
+            }
+            op::PauseObjective => return crate::input::console::objective(self, ram, a),
             op::StartRoll | op::StepRoll => {
                 return crate::results::credits::request(self, ram, op, args);
             }

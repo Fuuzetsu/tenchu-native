@@ -70,7 +70,7 @@ fn place(ram: &mut Memory<'_>, actors: &mut Actors, item: u32, p: u32, placed: u
     Ok(u32::from(register))
 }
 
-fn marker(ram: &Memory<'_>, manager: u32, previous: u32) -> Result<u32> {
+pub(crate) fn marker(ram: &Memory<'_>, manager: u32, previous: u32) -> Result<u32> {
     if manager == 0 {
         return Ok(0);
     }

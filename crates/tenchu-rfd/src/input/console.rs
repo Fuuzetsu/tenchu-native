@@ -2,6 +2,7 @@
 //! increments. Run all of these once per tick even on a headless host.
 mod cheats;
 mod pause;
+pub(crate) use pause::objective;
 mod warning;
 
 use super::{Input, combined};
@@ -25,6 +26,7 @@ const START: u32 = Pad::START as u32;
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Console {
     pause: pause::Menu,
+    blink: u32,
     owner: usize,
     reset: Option<i32>,
     paused: bool,
@@ -239,12 +241,12 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             MENU_SESSION if result == 0 => return Ok(0),
             GAME_SESSION if result == 0 => return Ok(self.tasks()),
             RUN_TASKS | PAUSED_TASKS => {
-                if self.flags()? & (PAUSED | SUPPRESS) == PAUSED {
-                    return Ok(PAUSE_SCREEN);
+                let flags = self.flags()?;
+                if flags & (PAUSED | SUPPRESS) == PAUSED {
+                    self.label(flags)?;
                 }
                 return self.finish();
             }
-            PAUSE_SCREEN => return self.finish(),
             OVERLAYS => {
                 self.warning()?;
                 return Ok(PRESENT);

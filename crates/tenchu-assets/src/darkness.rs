@@ -15,6 +15,7 @@ pub mod expressions;
 pub mod hud;
 pub mod layout;
 pub mod lighting;
+pub mod map;
 pub mod motions;
 pub mod movies;
 pub mod music;

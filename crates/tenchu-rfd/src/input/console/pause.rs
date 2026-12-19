@@ -12,6 +12,74 @@ pub(super) enum Menu {
     Accepted,
 }
 use Menu::*;
+pub(crate) fn objective(
+    host: &mut Host<impl ReadAt>,
+    ram: &mut Memory<'_>,
+    input: u32,
+) -> Result<u32> {
+    let [
+        flags,
+        mode,
+        codes,
+        stage,
+        hero,
+        event,
+        language,
+        message,
+        scratch,
+    ] = ram.read::<[u32; 9]>(input)?;
+    if flags & (SUPPRESS | SPLIT) != 0 || mode != 3 || codes & 0x40 != 0 || stage == 28 {
+        return Ok(0);
+    }
+    let [lo, hi] = ram.read::<[u8; 2]>(message)?;
+    if lo == 0xff || hi == 0xfe {
+        return Ok(0);
+    }
+    let address = if stage == 4 && hero == 1 && event as i32 >= 2 {
+        let lines = &host.files.hud.maps.cavern;
+        ram.write(scratch, lines.get(language as usize).unwrap_or(&lines[1]))?;
+        scratch
+    } else {
+        message
+    };
+    let wide = language == 0;
+    host.request(ram, op::TextColor, [0x80808080, 0, 0, 0])?;
+    host.request(
+        ram,
+        if wide {
+            op::WideLines
+        } else {
+            op::MessageLines
+        },
+        [address, 0, u32::from(wide), 0],
+    )?;
+    host.request(ram, op::TextColor, [0x80808080, 0, 0, 0])
+}
+
+impl<S: ReadAt> Tick<'_, '_, S> {
+    pub(super) fn label(&mut self, flags: u32) -> Result<()> {
+        let connected = flags & 1 != 0
+            && (flags & SPLIT == 0 || self.host.input.pair(self.ram.read(self.io.ports)?));
+        let amount = 0.3f32 * if connected { 1. } else { 1.8 };
+        self.host
+            .request(self.ram, op::SetDimmer, [amount.to_bits(), 0, 0, 0])?;
+        let q = &mut self.host.graphics.queue;
+        q.blend = Blend::Translucent;
+        let blink = &mut self.host.input.console.blink;
+        if *blink & 16 != 0 {
+            q.select(14)?;
+            q.sprite(&Sprite {
+                corners: [[0x7800, 0x7b10, 0x4ffffff, 0], [0x8800, 0x7d10, 0, 0]],
+                uv: [[8, 8], [0xff8, 0x3f8]],
+                rgba: 0x80808080,
+                flags: 0x40,
+                ..Default::default()
+            });
+        }
+        *blink = blink.wrapping_add(1);
+        Ok(())
+    }
+}
 
 fn select(stage: u32, choice: u32, buttons: u32) -> Option<u32> {
     let step = if buttons & u32::from(Pad::UP) != 0 {

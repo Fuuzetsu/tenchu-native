@@ -237,7 +237,7 @@ static const char *apply(const Edit &change) {
         a->removeRequested = 1;
         return nullptr;
     case 4: {
-        if (a->health < 1 || a->alertState == 16) return "This actor is already defeated.";
+        if (a->health < 1 || (change.slot >= 0 && a->alertState == 16)) return "This actor is already defeated.";
         if (a->partner || a->removeRequested) return "Wait for this actor's action to finish.";
         auto *player = mission->player;
         // damage_dispatch.cpp, Defeat. Let the game account for the kill

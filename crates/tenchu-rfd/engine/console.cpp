@@ -161,7 +161,6 @@ int GameApplication::render() {
             drawModelFrame();
             drawFrameEffects();
             break;
-        case PAUSE_SCREEN: drawPauseScreen(); break;
         case OVERLAYS:
             queueMovie();
             submitDeferredFade();
@@ -178,4 +177,46 @@ int GameApplication::render() {
         }
     }
     return 0;
+}
+
+#include "camera_control.h"
+#include "item_manager.h"
+#include "mini_map.h"
+#include "stage_resources.h"
+
+int checkpointPending;
+void requestCheckpoint() {
+    if (!(gameFlags & SplitScreen)) checkpointPending = 1;
+}
+void saveCheckpoint() {
+    request(HostRememberCheckpoint, (unsigned)playerActors[0], (unsigned)&checkpointPending, gameFlags, controlLocks);
+}
+struct MapInput {
+    unsigned stage = currentStage, hero = stageLayout;
+    int event = stageEventIndex;
+    unsigned mode = gameMode, mission = missionFlags, frozen = freezeTasks, end = stageSignals & EndStage, split = gameFlags & SplitScreen;
+    Actor *players[2] = {playerActors[0], playerActors[1]};
+    unsigned pressed[2] = {pressedButtons[0], pressedButtons[1]};
+    float scale[3] = {viewports[0].scaleY, viewports[1].scaleY, viewports[2].scaleY};
+    ItemManager *items = itemManager;
+    int *checkpoint = &checkpointPending;
+};
+
+MiniMap *startMiniMaps() {
+    MapInput input;
+    return (MiniMap *)request(HostStartMaps, (unsigned)&input, (unsigned)updateMiniMap,
+                              (unsigned)drawMiniMap, sizeof(MiniMap));
+}
+static void mapFrame(void *task, bool redraw) {
+    MapInput input;
+    request(HostStepMap, (unsigned)&input, (unsigned)task, redraw);
+}
+void updateMiniMap(void *task) { mapFrame(task, false); }
+void drawMiniMap(void *task) { mapFrame(task, true); }
+
+void updatePauseTask(void *) {
+    unsigned char scratch[256];
+    unsigned input[] = {gameFlags, (unsigned)gameMode, inputCodes, (unsigned)currentStage, stageLayout,
+                        (unsigned)stageEventIndex, gameLanguage, (unsigned)pauseMessage, (unsigned)scratch};
+    request(HostPauseObjective, (unsigned)input);
 }

@@ -41,6 +41,7 @@ mod items;
 mod lighting;
 pub use lighting::PointLight;
 mod lightning;
+mod map;
 mod math;
 mod menu;
 mod model;

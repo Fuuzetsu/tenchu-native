@@ -152,7 +152,11 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 }
                 _ => {}
             }
-        } else if previous == REVIVE {
+        } else if matches!(previous, END_PLAYER_CAMERA | RESET_PLAYER_CAMERA) {
+            if previous == END_PLAYER_CAMERA && self.restore()? {
+                return Ok(RESET_PLAYER_CAMERA);
+            }
+            bits(self.ram, w.locks, 8, 0)?;
             let count = self.ram.read::<u16>(w.continues)?;
             self.ram
                 .write(w.continues, bytes_of(&count.wrapping_add(1)))?;
@@ -164,7 +168,8 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             let address = self.flow.player + 760;
             let value = self.ram.read::<u16>(address)? & !FAILED;
             self.ram.write(address, bytes_of(&value))?;
-            return Ok(REVIVE);
+            self.revive()?;
+            return Ok(END_PLAYER_CAMERA);
         }
         Ok(0)
     }

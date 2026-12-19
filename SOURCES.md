@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness mission maps and recovery (2026-12-20)
+
+Reimplemented the offline map tasks, drawing and projections from the supplied
+tenchu-3-decomp src/stage/mini_map.cpp, map_{area,bounds,coordinates,draw,
+markers,objectives,tiles}.cpp. The pause label and objective text follow
+src/draw/pause_screen.cpp and src/stage/pause_objective.cpp. Projection tables,
+tile records, goals, training triggers and alternate strings are read from
+the player's executable. The area crossing and easy continue use stage/checkpoint.cpp
+and stage/restore_player.cpp, including the order of reattachment, animation
+reset, cleared flags, camera reset and the pending control lock. The original
+split-screen restriction on checkpoints remains in place.
+
 ## Return from Darkness credits, results stage and environment (2026-12-20)
 
 Port results/credits.cpp, results/monzen.cpp and draw/environment.cpp and fog.cpp from the supplied tenchu-3-decomp f01592ee. Retain the actual task order, single-precision scrolling, looping song, on-disc camera track, actor and linked door models, stage overrides and cleared fog colors. The remaining task bindings supply shared model and camera addresses. Pages, textures, meshes, audio and tracks still come from the checked user disc.

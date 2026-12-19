@@ -8,7 +8,7 @@ mod attack;
 mod bridge;
 pub(crate) mod chain;
 pub(crate) mod damage;
-mod effects;
+pub(crate) mod effects;
 pub(crate) mod fall;
 pub(crate) mod frame;
 mod gauge;

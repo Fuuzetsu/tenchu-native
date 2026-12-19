@@ -849,6 +849,66 @@ fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn easy_continues_restore_the_checkpoint_and_leave_the_mission_playable() -> Result<()> {
+    let mut game = direct_mission(campaign::Mission {
+        hero: campaign::Hero::Rikimaru,
+        stage: 0,
+        layout: 0,
+        difficulty: 0,
+    })?;
+    let mut restored = None;
+    for _ in 0..2 {
+        for tick in 0..114 {
+            let left = if (65..104).contains(&tick) {
+                [12000, 32000]
+            } else {
+                [0, 0]
+            };
+            game.tick([
+                Some(Pad {
+                    left,
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+        }
+        let before = game.state().players[0].position;
+        game.defeat_player()?;
+        assert_eq!(game.state().players[0].health, 0.);
+        for tick in 0..420 {
+            let buttons = if tick % 10 == 3 && game.state().phase == 6 {
+                Pad::A
+            } else {
+                0
+            };
+            game.tick([
+                Some(Pad {
+                    buttons,
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            if game.state().mode == 3 && game.state().players[0].health > 0. {
+                break;
+            }
+        }
+        let s = game.state();
+        let hero = s.players[0];
+        assert_eq!((s.stage, s.mode, s.phase), (0, 3, 5));
+        assert_eq!(hero.health, 100.);
+        assert_ne!(before, hero.position);
+        let pose = (hero.position, hero.heading);
+        assert_eq!(*restored.get_or_insert(pose), pose);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn observing_death_preserves_the_retry_seed_through_item_selection() -> Result<()> {
     let mission = campaign::Mission {
         hero: campaign::Hero::Ayame,

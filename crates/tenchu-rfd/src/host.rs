@@ -322,6 +322,9 @@ impl<S: ReadAt> Host<S> {
             op::InitProp..=op::DropAppearance => {
                 return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }
+            op::DrawArea | op::InitStageDraw => {
+                return crate::model::stage::request(&mut self.graphics, ram, op, args);
+            }
             op::RenderActor => return crate::model::appearance::draw::actor(self, ram, args),
             op::RenderProp => return crate::model::appearance::draw::prop(self, ram, args),
             op::PlayChannel | op::BlendChannel => {

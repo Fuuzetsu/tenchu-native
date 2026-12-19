@@ -22,6 +22,7 @@ pub(crate) mod pass;
 pub(crate) mod rotation;
 pub(crate) mod skin;
 pub(crate) mod slots;
+pub(crate) mod stage;
 pub(crate) mod submit;
 pub(crate) mod visibility;
 pub(crate) mod weapons;

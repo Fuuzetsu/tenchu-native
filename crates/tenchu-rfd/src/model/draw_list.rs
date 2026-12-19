@@ -30,6 +30,22 @@ pub(super) struct List {
     last: u32,
 }
 
+pub(super) fn stage(ram: &mut Memory<'_>, address: u32, mesh: u32) -> Result<()> {
+    let mut node: Node = ram.read(address)?;
+    node.key = 0;
+    node.kind = 11;
+    node.next = 0;
+    node.previous = u32::MAX;
+    ram.write(address, bytes_of(&node))?;
+    ram.write(address + 16, bytes_of(&math::IDENTITY))?;
+    ram.write(
+        address + 80,
+        bytes_of(&[[0f32, 0., 0., 1.], [0.; 4], [0.; 4]]),
+    )?;
+    ram.write(address + 0x700, &[0; 20])?;
+    ram.write(address + 0x1a514, bytes_of(&mesh))
+}
+
 fn insert(ram: &mut Memory<'_>, id: u32, mut at: u32, marker: bool) -> Result<()> {
     let mut item: Node = ram.read(id)?;
     if !marker && item.kind & LINKED != 0 {

@@ -26,7 +26,7 @@ pub(super) struct Material {
     pub keys: u32,
 }
 
-fn label(bytes: &[u8]) -> &[u8] {
+pub(super) fn label(bytes: &[u8]) -> &[u8] {
     &bytes[..bytes
         .iter()
         .position(|&byte| byte == 0)

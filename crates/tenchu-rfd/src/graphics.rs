@@ -204,6 +204,7 @@ pub struct Graphics {
     pub(crate) queue: queue::Queue,
     pub(crate) text: text::Text,
     retired: Vec<u32>,
+    pub(crate) landscape: crate::model::stage::Animation,
     pub(crate) palette: Palette,
     capture: Option<(u32, [f32; 2])>,
     pub(crate) effects: Effects,

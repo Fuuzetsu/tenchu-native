@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness stage drawing (2026-12-19)
+
+Port stage nodes, visibility, strip submission and the bounded
+deferred queue from `src/model/{frame_nodes.cpp,stage_draw.cpp,
+stage_pass.inl,stage_visibility.cpp}` in tenchu-3-decomp f01592ee.
+The immediate pass updates visibility counters and may stop at the
+first visible transparent section. The queued pass resumes inside the
+same group, including the previous wall texture for ST03. Keep the
+two scrolling water transforms separate per pass and increment the
+two grass clocks only on their own submitted draws. Retain the padded
+group stride even when the last group extends into spare entries.
+
 ## Return from Darkness model queries and bone axes (2026-12-19)
 
 Move visibility boxes, debug joints and pass sequencing into

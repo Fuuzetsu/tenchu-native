@@ -23,16 +23,18 @@ pub(crate) struct Cache {
     loader: mesh::Loader,
 }
 
+// The comparison length comes from the requested name.
+pub(super) fn matches(stored: &str, requested: &str) -> bool {
+    stored
+        .as_bytes()
+        .get(..requested.len())
+        .is_some_and(|p| p.eq_ignore_ascii_case(requested.as_bytes()))
+}
+
 fn find(entries: &[Entry], name: &str) -> Option<u32> {
-    // The comparison length comes from the requested name.
     entries
         .iter()
-        .find(|e| {
-            e.path
-                .as_bytes()
-                .get(..name.len())
-                .is_some_and(|p| p.eq_ignore_ascii_case(name.as_bytes()))
-        })
+        .find(|e| matches(&e.path, name))
         .map(|e| e.address)
 }
 
@@ -169,9 +171,9 @@ impl<S: ReadAt> Host<S> {
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(super) struct Scene {
-    pool: u32,
-    cloth: u32,
-    device: u32,
+    pub pool: u32,
+    pub cloth: u32,
+    pub device: u32,
 }
 
 impl<S: ReadAt> Host<S> {

@@ -96,15 +96,9 @@ impl Model {
 
 impl Cache {
     fn find(&mut self, name: &str) -> Option<&mut Entry> {
-        // The original comparison takes the length of the requested
-        // name. A shorter prefix can therefore reuse an earlier mesh.
-        self.meshes.iter_mut().find(|entry| {
-            entry
-                .name
-                .as_bytes()
-                .get(..name.len())
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(name.as_bytes()))
-        })
+        self.meshes
+            .iter_mut()
+            .find(|entry| cache::matches(&entry.name, name))
     }
 
     fn close(
@@ -139,7 +133,7 @@ impl Cache {
     }
 }
 
-fn open<S: ReadAt>(
+pub(in crate::model) fn open<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     [address, device, path, mode]: [u32; 4],

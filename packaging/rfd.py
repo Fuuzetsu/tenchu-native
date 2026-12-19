@@ -170,10 +170,6 @@ instrument("camera/controller",
 position = Path("src/stage/position.cpp").read_text()
 instrument("stage/position", (position[position.index("void moveActor("):], ""))
 
-data = Path("src/model/mesh_data.cpp").read_text()
-instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
-                                    data.index("void Model::setTextureFolder")], ""),
-           (data[data.index("void *makeIndexBuffer"):], ""))
 instrument("title/character_lights",
            ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
             "        snapshotSelectionLights(current->snapshot);"))
@@ -443,6 +439,9 @@ excluded = {
     "system/media_read.cpp",
     "system/texture_index.cpp",
     "model/mesh.cpp",
+    "model/mesh_data.cpp",
+    "model/requests.cpp",
+    "model/load_parts.cpp",
     "model/pool.cpp",
     "model/cache.cpp",
     "model/cache_init.cpp",

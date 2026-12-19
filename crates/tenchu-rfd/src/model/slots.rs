@@ -5,8 +5,8 @@ use crate::host::op;
 
 pub(super) const COUNT: u32 = tenchu_assets::darkness::motions::MODEL_SLOTS as u32;
 pub(super) const SIZE: u32 = 0x110;
-const READY: u32 = 0x20000;
-const UNAVAILABLE: u32 = 0x10000;
+pub(super) const READY: u32 = 0x20000;
+pub(super) const UNAVAILABLE: u32 = 0x10000;
 const KEEP_FLAGS: u32 = 0x180000;
 
 pub(super) fn animation(ram: &Memory<'_>, slots: u32, id: u32) -> Result<u32> {

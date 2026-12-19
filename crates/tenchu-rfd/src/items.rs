@@ -113,6 +113,10 @@ pub(crate) fn refund(ram: &mut Memory<'_>, actor: u32, id: i16) -> Result<()> {
     ram.write(actor + BAG, bytes_of(&bag))
 }
 
+pub(crate) fn has_item(ram: &Memory<'_>, address: u32, id: i16) -> Result<bool> {
+    Ok(read_bag(ram, address)?.find(id).is_some())
+}
+
 pub(crate) fn take_item(ram: &mut Memory<'_>, address: u32, id: i16) -> Result<bool> {
     let mut bag = read_bag(ram, address)?;
     let used = bag.take(id);

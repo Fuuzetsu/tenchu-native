@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness stage model requests (2026-12-19)
+
+Port `src/model/requests.cpp`, `src/model/load_parts.cpp` and
+the remaining folder selection from `src/model/mesh_data.cpp` in
+tenchu-3-decomp f01592ee. Preserve the request-list cap, intersect
+the flags for common slots and skip the disabled release scan.
+Split-screen and language substitutions differ from single-player
+inventory and progress choices. Use the destination for the motion
+file and for both arguments to loadSelectedModel. Retain the two
+load phases across pending M.CON reads. The last legacy item and
+equipment file indices remain selected on completion.
+
 ## Return from Darkness character cache and model pool (2026-12-19)
 
 Port tenchu-3-decomp f01592ee `src/model/cache.cpp`,

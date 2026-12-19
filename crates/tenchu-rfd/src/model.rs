@@ -23,6 +23,7 @@ pub(crate) mod mesh;
 pub(crate) mod motion;
 pub(crate) mod pass;
 mod pool;
+pub(crate) mod requests;
 pub(crate) mod rotation;
 pub(crate) mod skin;
 pub(crate) mod slots;

@@ -137,6 +137,7 @@ pub struct Host<S> {
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub(crate) props: crate::model::legacy::Cache,
+    pub(crate) loading: crate::model::requests::Loading,
     pub(crate) models: crate::model::cache::Cache,
     pub(crate) scenery: crate::model::stage::load::Loader,
     pub(crate) submission: crate::model::submit::Submission,
@@ -188,6 +189,7 @@ impl<S: ReadAt> Host<S> {
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             props: Default::default(),
+            loading: Default::default(),
             models: Default::default(),
             scenery: Default::default(),
             submission: Default::default(),
@@ -267,6 +269,9 @@ impl<S: ReadAt> Host<S> {
             op::BoundsOutsideView => return crate::model::visibility::test(ram, args),
             op::RotateJoint => {
                 crate::model::motion::rotate(ram, a, self.files.rig.bone(b), ram.read(c)?, d)?
+            }
+            op::MergeModelLists..=op::LoadModelList => {
+                return crate::model::requests::request(self, ram, op, args);
             }
             op::AcquireModel..=op::DropModel => {
                 return crate::model::cache::request(self, ram, op, args);

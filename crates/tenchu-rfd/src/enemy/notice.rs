@@ -45,7 +45,7 @@ impl<const N: usize> Roster<N> {
         Ok(list)
     }
 
-    pub(super) fn nearby(
+    pub(crate) fn nearby(
         &self,
         ram: &mut Memory<'_>,
         [out, distances, center, radius]: [u32; 4],

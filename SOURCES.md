@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness standing grabs and drag selection (2026-12-19)
+
+Ported `src/stage/grab.cpp`, `grab_select.cpp` and the remaining
+partner release checks in `grab_action.cpp` at f01592ee. Share the guard
+reversal, sight, terrain and fallen roster code. Preserve the reversal
+draw even for ineligible enemy models, the last passing body rather
+than the nearest one for dragging, and the later camera write to the
+last candidate even if it failed a subsequent check.
+
 ## Return from Darkness guard cancel and magic guard (2026-12-19)
 
 Ported the flash, forty streaks, two waves and rotating guard rings

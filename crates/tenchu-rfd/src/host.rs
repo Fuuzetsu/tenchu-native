@@ -694,6 +694,10 @@ impl<S: ReadAt> Host<S> {
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
             }
+            op::TryGrab => return crate::actors::grab::attempt(self, ram, args),
+            op::GrabHolderReleased | op::GrabTargetReleased => {
+                return crate::actors::grab::released(ram, op, a, b);
+            }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::FireEffect => {

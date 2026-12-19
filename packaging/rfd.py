@@ -161,8 +161,6 @@ instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, 
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
-grab = Path("src/stage/grab_action.cpp").read_text()
-instrument("stage/grab_action", (grab[grab.index("void setKnockdownTime("):], ""))
 attention = Path("src/stage/enemy_attention.cpp").read_text()
 instrument("stage/enemy_attention",
            (attention[attention.index("void turnTowardTarget("):attention.index("void aimAtTarget(")], ""))
@@ -597,6 +595,9 @@ excluded = {
     "stage/attachment_ribbon.cpp",
     "stage/guard.cpp",
     "stage/guard_action.cpp",
+    "stage/grab.cpp",
+    "stage/grab_select.cpp",
+    "stage/grab_action.cpp",
     "stage/guard_cancel.cpp",
     "stage/guard_cancel_draw.cpp",
     "stage/magic_guard.cpp",

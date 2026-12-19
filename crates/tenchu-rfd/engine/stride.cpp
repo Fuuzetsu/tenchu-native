@@ -145,6 +145,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent em15DropEvents[14];
 ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6], bs02Impact[3];
 static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
@@ -160,7 +161,7 @@ static ActorFrameEvent *comboTracks[]{
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
-    bs01DirectionalEvents, bs01RushEvents, bs02Impact
+    bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents
 };
 AttackWindow chainWindows[78];
 static AttackWindow bossWindows[6];
@@ -1227,3 +1228,15 @@ void bs04Held(Actor *a) { held(a, HostBs04Held); }
 void bs03CaptureVictim(Actor *a) { held(a, HostBs03CaptureVictim); }
 void bs05CaptureVictim(Actor *a) { held(a, HostBs05CaptureVictim); }
 void bs05CaptureHit(Actor *a, unsigned *value) { held(a, HostBs05CaptureHit, *value); }
+
+void bs00Grab(Actor *a) { held(a, HostBs00Grab); }
+void bs16Grab(Actor *a) { held(a, HostBs16Grab); }
+void bs17Grab(Actor *a) { held(a, HostBs17Grab); }
+void bs17Capture(Actor *a) { held(a, HostBs17Capture); }
+void em15Grab(Actor *a) { held(a, HostEm15Grab); }
+void bs00Held(Actor *a) { held(a, HostBs00Held); }
+void bs16Held(Actor *a) { held(a, HostBs16Held); }
+void bs17Held(Actor *a) { held(a, HostBs17Held); }
+void bs17CaptureVictim(Actor *a) { held(a, HostBs17CaptureVictim); }
+void em15Held(Actor *a) { held(a, HostEm15Held, (unsigned)em15DropEvents); }
+void damageShotSubject(Actor *a, unsigned *value) { held(a, HostDamageShotSubject, *value); }

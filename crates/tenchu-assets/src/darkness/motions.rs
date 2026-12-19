@@ -537,6 +537,15 @@ fn checked_track(
         }
         previous = frame;
     }
+    // EM15 has no end command. Four zero bytes follow the final
+    // sound. Its destination leaves an extra zero record for lookahead.
+    if address == 0x492110
+        && capacity == 13
+        && previous == 129
+        && u32_le(exe, start + 13 * 12)? == 0
+    {
+        return slice(exe, start, 13 * 12);
+    }
     Err(format!("Unterminated RFD frame script {address:#x}"))
 }
 

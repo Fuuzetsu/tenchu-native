@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness BS00, BS16, BS17 and EM15 holds (2026-12-19)
+
+Port stage/bs00_grab.cpp, bs00_grab.inl, bs16_grab.cpp,
+bs17_grab.cpp and em15_grab.cpp from tenchu-3-decomp f01592ee.
+Preserve BS16 damage on alternate frames and BS17 damage every
+30 ticks of the hold. Read the thirteen EM15 events located via
+config/symbols.txt. Zero padding follows the last sound.
+Reserve a zero record for lookahead.
+
 ## Return from Darkness BS03, BS04 and BS05 grabs and captures (2026-12-19)
 
 Port stage/bs03_grab.cpp, bs03_throw.inl, bs04_grab.cpp and

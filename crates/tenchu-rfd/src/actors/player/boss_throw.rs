@@ -1,10 +1,12 @@
 //! Character-specific boss throws and capture sequences.
+mod grip;
 use super::*;
 use crate::{
     actors::{damage, grab, health, stealth},
     host::Host,
     model,
 };
+pub(super) use grip::grip_damage;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 const PARTNER: u32 = 1760;
@@ -28,6 +30,7 @@ pub(super) fn capture_hit<S>(
     ram: &mut Memory<'_>,
     actor: u32,
     scene: &Scene,
+    display: bool,
 ) -> Result<u32> {
     let [amount, damage_scene, queue] = scene.args;
     ram.write(actor + 76, bytes_of(&(amount as i32 as f32)))?;
@@ -41,7 +44,9 @@ pub(super) fn capture_hit<S>(
         op::DamageActor,
         [victim, actor, amount, damage_scene],
     )?;
-    if !target::player(ram, victim)? || scene.online != 0 && target::player(ram, actor)? {
+    if display
+        && (!target::player(ram, victim)? || scene.online != 0 && target::player(ram, actor)?)
+    {
         let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
         let list: health::Queue = ram.read(queue)?;
         list.display(ram, victim, actor, true, u32::from(effect))?;
@@ -75,18 +80,16 @@ pub(super) fn impact<S>(
 
 impl Player<'_, '_> {
     pub(super) fn break_throw(&mut self, holder: u32, queue: u32, camera: i32) -> Result<u32> {
+        self.escape_capture(holder, queue, camera, 0x8f0002)
+    }
+
+    fn escape_capture(&mut self, holder: u32, queue: u32, camera: i32, flags: u32) -> Result<u32> {
         self.write(CAMERA, camera)?;
         self.change(FLAGS, 0x2000100, 0)?;
         self.write(STATE, 0x1200u32)?;
         self.change(COMBAT, 64, 0)?;
         self.write(HEADING, wrap(self.ram.read::<f32>(holder + 52)? + PI))?;
-        hit::credit::apply(
-            self.ram,
-            self.actor,
-            holder,
-            0x8f0002,
-            self.ram.read(queue)?,
-        )?;
+        hit::credit::apply(self.ram, self.actor, holder, flags, self.ram.read(queue)?)?;
         Ok(82)
     }
 
@@ -223,12 +226,16 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    fn pair_boss(&mut self, holder: u32, clip: u32) -> Result<()> {
+    fn bind_throw(&mut self, holder: u32) -> Result<()> {
         stealth::link(self.ram, holder, self.actor)?;
         self.match_carrier(holder)?;
         let heading = self.ram.read::<f32>(holder + 52)?;
         self.write(HEADING, wrap(heading + 0.))?;
-        self.write(1188, wrap(heading + PI))?;
+        self.write(1188, wrap(heading + PI))
+    }
+
+    fn pair_boss(&mut self, holder: u32, clip: u32) -> Result<()> {
+        self.bind_throw(holder)?;
         self.change(MOTION, 0, 0x101)?;
         if clip == 196 {
             self.change(FLAGS, 0x10, 0)?;
@@ -238,14 +245,22 @@ impl Player<'_, '_> {
         self.phase(2)
     }
 
-    fn land_side(&mut self, down: i32, turn: f32, delay: i16, prone: bool) -> Result<u32> {
+    fn fallen_pose(&mut self, down: i32, delay: i16, prone: bool) -> Result<()> {
         self.write(STATE, 0x801000u32)?;
         self.write(1820, [down, down + 1])?;
         self.write(1788, [i32::from(prone), 0, 0])?;
         self.write(1212, delay)?;
-        actions::release(self.ram, self.actor, false)?;
+        actions::release(self.ram, self.actor, false)
+    }
+
+    fn land_side(&mut self, down: i32, turn: f32, delay: i16, prone: bool) -> Result<u32> {
+        self.fallen_pose(down, delay, prone)?;
         self.turn(turn)?;
         self.play(down as u32, 0)?;
+        self.after_fall()
+    }
+
+    fn after_fall(&mut self) -> Result<u32> {
         self.write(FRAMES, 0i16)?;
         self.phase(self.read::<i16>(PHASE)? + 1)?;
         self.knockdown(self.kind::<u8>(0)? < 3, 0)

@@ -225,8 +225,14 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
-    if service == op::Bs05CaptureHit {
-        return boss_throw::capture_hit(host, ram, actor, &scene);
+    if matches!(service, op::Bs05CaptureHit | op::DamageShotSubject) {
+        return boss_throw::capture_hit(host, ram, actor, &scene, service == op::Bs05CaptureHit);
+    }
+    if matches!(
+        service,
+        op::Bs17Grab | op::Bs00Held | op::Bs16Held | op::Em15Held
+    ) {
+        boss_throw::grip_damage(host, ram, actor, &scene, service, resume)?;
     }
     if matches!(service, op::Bs03Held | op::Bs04Held) && resume == boss_throw::LAND {
         boss_throw::impact(host, ram, actor, service, &scene)?;
@@ -396,6 +402,8 @@ pub(crate) fn step<S>(
         op::Bs03CaptureVictim | op::Bs05CaptureVictim => {
             player.boss_captive(service == op::Bs05CaptureVictim, resume)
         }
+        op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
+        op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),

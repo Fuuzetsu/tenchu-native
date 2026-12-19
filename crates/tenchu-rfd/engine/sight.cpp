@@ -240,3 +240,43 @@ unsigned investigateObject(Actor *actor) { return investigate(actor, FoundObject
 unsigned returnToRoutePoint(Actor *actor) { return investigate(actor, ReturnToPoint); }
 unsigned investigateFallen(Actor *actor) { return investigate(actor, FoundFallen); }
 unsigned followEnemyTarget(Actor *actor) { return investigate(actor, FollowingTarget); }
+
+static_assert(sizeof(TacticWeights) == 20 && sizeof(RangeTactics) == 60);
+static_assert(__builtin_offsetof(Actor, lostTargetFrames) == 1340);
+int rollTactic(TacticWeights *table) { return request(HostRollTactic, (unsigned)table); }
+int selectRangeTactic(Actor *a, RangeTactics *table, float nearRange, float farRange) {
+    return request(HostRangeTactic, (unsigned)a, (unsigned)table, __builtin_bit_cast(unsigned, nearRange),
+                   __builtin_bit_cast(unsigned, farRange));
+}
+void startEnemyTactic(Actor *a, int tactic, int frames) {
+    request(HostStartTactic, (unsigned)a, tactic, frames, gameFlags & Timing50Hz);
+}
+int respondToTargetAim(Actor *a, float range, short timeout, int options) {
+    unsigned context[]{gameFlags & Timing50Hz, (unsigned)heldButtons, (unsigned)options};
+    int input = request(HostReactToAim, (unsigned)a, __builtin_bit_cast(unsigned, range), timeout, (unsigned)context);
+    if (input == -1) playActorVoice(a, 2);
+    return input;
+}
+static unsigned reaction(Actor *a, unsigned reason) {
+    unsigned context[]{stageActors.alertLevel, gameFlags & Timing50Hz, (unsigned)itemManager,
+                       (unsigned)modelResources, (unsigned)modelFiles};
+    return request(HostEnemyReaction, (unsigned)a, reason, (unsigned)context);
+}
+unsigned reactToItemEffect(Actor *a) { return reaction(a, ReactingToItem); }
+unsigned reactToLight(Actor *a) { return reaction(a, ReactingToLight); }
+
+static unsigned pursue(Actor *a, bool boss, int allowJump, float range) {
+    unsigned context[]{boss, (unsigned)allowJump, gameFlags & Timing50Hz};
+    unsigned input = request(HostEnemyPursuit, (unsigned)a, __builtin_bit_cast(unsigned, range), (unsigned)context);
+    if (input == 0x10000) {
+        useEnemyItem(a);
+        return request(HostEnemyPursuit, (unsigned)a, 0, 0, 1);
+    }
+    if (input == 0x20000) {
+        bool visible = canSeeActor(&a->targetDistance, a, a->enemyTarget, 0);
+        return request(HostEnemyPursuit, (unsigned)a, 0, 0, 2 + visible);
+    }
+    return input;
+}
+unsigned pursueAsBoss(Actor *a, int jump, float range) { return pursue(a, true, jump, range); }
+unsigned pursueAsGuard(Actor *a, int jump, float range) { return pursue(a, false, jump, range); }

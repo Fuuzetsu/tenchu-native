@@ -1,6 +1,9 @@
 //! Investigation and return movement share steering and obstruction
 //! timers. Their exit flags and response to contact differ.
 use super::*;
+mod reaction;
+const LIGHT: u32 = 4;
+const ITEM: u32 = 16;
 use crate::actors::target;
 use tenchu_assets::ReadAt;
 
@@ -27,6 +30,18 @@ struct Search {
 }
 
 impl Search {
+    fn read(ram: &Memory<'_>, actor: u32, reason: u32, pal: u32) -> Result<Self> {
+        Ok(Search {
+            reason,
+            combat: ram.read(actor + COMBAT)?,
+            phase: ram.read(actor + PHASE)?,
+            blocked: ram.read(actor + 1330)?,
+            recovery: ram.read(actor + 1332)?,
+            alert: ram.read(actor + ALERT)?,
+            timer: ram.read(actor + TIMER)?,
+            pal: pal != 0,
+        })
+    }
     fn wall_time(&self) -> i16 {
         if self.pal { 75 } else { 90 }
     }
@@ -60,7 +75,9 @@ impl Search {
         level: u32,
         buttons: u32,
     ) -> Result<u32> {
-        if self.reason == FOLLOW || (self.reason != FALLEN && self.combat & 0x20000 != 0) {
+        if self.reason == FOLLOW
+            || (!matches!(self.reason, FALLEN | LIGHT) && self.combat & 0x20000 != 0)
+        {
             return Ok(buttons);
         }
         // Returning to a point clears the fallen flag on contact, but
@@ -75,13 +92,21 @@ impl Search {
                 return Ok(buttons);
             }
             self.alert = 8;
-            self.combat &= !(SEARCH_POINT | FALLEN);
+            match self.reason {
+                // The light contact path keeps only the light bit.
+                LIGHT => self.combat &= LIGHT,
+                ITEM => self.combat &= !(SEARCH_POINT | ITEM),
+                _ => self.combat &= !(SEARCH_POINT | FALLEN),
+            }
             return Ok(RAISE);
         }
-        let clear = if self.reason == FALLEN {
-            FALLEN
-        } else {
+        if self.reason == ITEM {
+            return Ok(buttons);
+        }
+        let clear = if self.reason == RETURN {
             OBJECT
+        } else {
+            self.reason
         };
         if level == 8 && ram.read::<f32>(actor + 1264)? < 2000. {
             if self.combat & VISIBLE != 0 {
@@ -199,16 +224,7 @@ impl<S: ReadAt> Host<S> {
         context: u32,
     ) -> Result<u32> {
         let [level, frame, trace, pal] = ram.read::<[u32; 4]>(context)?;
-        let mut state = Search {
-            reason,
-            combat: ram.read(actor + COMBAT)?,
-            phase: ram.read(actor + PHASE)?,
-            blocked: ram.read(actor + 1330)?,
-            recovery: ram.read(actor + 1332)?,
-            alert: ram.read(actor + ALERT)?,
-            timer: ram.read(actor + TIMER)?,
-            pal: pal != 0,
-        };
+        let mut state = Search::read(ram, actor, reason, pal)?;
         let mut buttons = 0;
         if reason == OBJECT {
             if state.on_restricted_floor() {

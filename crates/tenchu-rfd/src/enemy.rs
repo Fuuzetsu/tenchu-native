@@ -16,6 +16,7 @@ pub(crate) mod noise;
 pub(crate) mod notice;
 mod route;
 pub(crate) mod sight;
+mod tactics;
 mod target;
 mod threat;
 

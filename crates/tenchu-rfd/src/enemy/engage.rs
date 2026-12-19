@@ -89,7 +89,7 @@ fn ranged_item(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<bool> {
     Ok(false)
 }
 
-fn hold(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
+pub(super) fn hold(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
     let mode = (ram.read::<u32>(actor + 1232)? >> 2) & 3;
     let stay = match mode {
         0 => true,

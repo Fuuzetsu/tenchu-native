@@ -237,7 +237,7 @@ pub(super) fn rest_blend(ram: &Memory<'_>, actor: u32, blend: Option<u8>) -> Res
     rest(ram, actor, normal.into(), alternate.into())
 }
 
-pub(super) fn rest(ram: &Memory<'_>, actor: u32, rate: u32, alt: u32) -> Result<[u32; 3]> {
+pub(crate) fn rest(ram: &Memory<'_>, actor: u32, rate: u32, alt: u32) -> Result<[u32; 3]> {
     Ok(if ram.read::<u32>(actor + 1228)? & 0x8000 != 0 {
         [0, alt, 0]
     } else {

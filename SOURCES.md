@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy combat tactics and reactions (2026-12-19)
+
+Port stage/enemy_tactics.cpp, enemy_aim.cpp, enemy_reactions.cpp
+and both enemy_pursuit.inl paths from tenchu-3-decomp f01592ee.
+Preserve signed weights, missing roll coverage, option priority,
+guard and boss height tests and the light reaction's unusual
+contact mask. The retreat state is a signed byte immediately
+before the effect phase. Keep item use and full sight checks
+in order when resuming blocked movement.
+
 ## Return from Darkness guard archery (2026-12-19)
 
 Port stage/guard_bow.cpp from tenchu-3-decomp f01592ee.

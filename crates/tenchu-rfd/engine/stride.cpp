@@ -13,6 +13,7 @@
 #include "player_frame.h"
 #include "actor_events.h"
 #include "item_actions.h"
+#include "sinm.h"
 #include "revival.h"
 #include "screen.h"
 #include "wall_cling.h"
@@ -164,6 +165,18 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 68: unregisterActor((CollisionBody *)world.args[0]); break;
         case 69: createGunHit(&world.point); break;
         case 70: createKekkaiContact(actor); break;
+        case 71:
+            createSinm(&actor->stagePosition);
+            playActorSound(51, actor);
+            break;
+        case 72: createVioletSinm(&actor->stagePosition); break;
+        case 73:
+            attachSinm(&actor->stagePosition, &actor->lighting, actor->strengthTime, &actor->strengthAura);
+            break;
+        case 74:
+            attachGoldSinm(&actor->stagePosition, &actor->lighting, actor->goldTime, &actor->goldAura);
+            break;
+        case 75: playActorSound(51, actor); break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -341,7 +354,7 @@ void fireLowDart(Actor *actor);
 void fireArrow(Actor *actor);
 void fireLowArrow(Actor *actor);
 
-static void throwItem(Actor *actor, int item, unsigned stance = 0, Service action = HostUseProjectile) {
+static void throwItem(Actor *actor, int item, unsigned stance = 0, Service action = HostUseProjectile, unsigned context = 0) {
     unsigned id = actor->playerIndex;
     struct {
         NativeItemFactory factory;
@@ -356,9 +369,21 @@ static void throwItem(Actor *actor, int item, unsigned stance = 0, Service actio
     } actions{{}, turnAimNegative, turnAimPositive, projectileActions,
               missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr,
               {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance, updateSpreadGroup, updateRangedShot};
-    run(actor, action, 0, item, (unsigned)&actions);
+    run(actor, action, context, item, (unsigned)&actions);
 }
 
+static_assert(__builtin_offsetof(Actor, strengthTime) == 904);
+static_assert(__builtin_offsetof(Actor, goldTime) == 1242);
+static void consumeItem(Actor *actor, int item) {
+    NativeHealthQueue queue;
+    throwItem(actor, item, 0, HostUseRecovery, (unsigned)&queue);
+}
+void useHealingPotion(Actor *actor) { consumeItem(actor, 3); }
+void useAntidote(Actor *actor) { consumeItem(actor, 4); }
+void useStrengthPotion(Actor *actor) { consumeItem(actor, 14); }
+void useLongevityPotion(Actor *actor) { consumeItem(actor, 58); }
+void useEgg(Actor *actor) { consumeItem(actor, 46); }
+void useRiceBall(Actor *actor) { consumeItem(actor, 48); }
 void useCaltrop(Actor *actor) { throwItem(actor, 8, 0, HostSelectHandItem); }
 void useGrenade(Actor *actor) { throwItem(actor, 9, 0, HostSelectHandItem); }
 void useMine(Actor *actor) { throwItem(actor, 10, 0, HostSelectHandItem); }

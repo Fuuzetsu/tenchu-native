@@ -247,6 +247,7 @@ pub(crate) fn step<S>(
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }
+        op::UseRecovery => player.recovery(resume),
         op::SelectHandItem => player.select_hand_item(&mut host.actors, resume),
         op::TossHandItem | op::ThrowHandItem => {
             player.hand_item(service == op::TossHandItem, resume)

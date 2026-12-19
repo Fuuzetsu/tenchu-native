@@ -1,5 +1,19 @@
 #pragma once
 
+struct Actor;
+struct HealthList;
+struct HealthFrame;
+
+struct NativeHealthQueue {
+    HealthList *pending, *lists;
+    HealthFrame *record, *playback;
+    Actor **players, **actors;
+    unsigned online, host;
+    float *before, *after;
+    unsigned short *status;
+    NativeHealthQueue();
+};
+
 struct NativeItemFactory {
     unsigned values[12];
     NativeItemFactory();

@@ -48,6 +48,9 @@ pub(crate) struct Queue {
     actors: u32,
     pub(super) online: u32,
     host: u32,
+    before: u32,
+    after: u32,
+    pub(super) status: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -137,6 +140,51 @@ impl List {
 }
 
 impl Queue {
+    pub(super) fn change(&self, ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+        let player = u32::from(ram.read::<u8>(actor + 915)?);
+        if player < 2 {
+            ram.write(
+                self.after + player * 4,
+                bytes_of(&ram.read::<f32>(actor + 72)?),
+            )?;
+            ram.write(
+                self.before + player * 4,
+                bytes_of(&ram.read::<f32>(actor + 84)?),
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn restore(&self, ram: &mut Memory<'_>, actor: u32, amount: f32) -> Result<()> {
+        let [health, _, maximum] = ram.read::<[f32; 3]>(actor + 72)?;
+        ram.write(actor + 84, bytes_of(&health))?;
+        let mut total = health + amount;
+        if total > maximum {
+            total = maximum;
+        }
+        ram.write(actor + 72, bytes_of(&total))?;
+        let mut player = i32::from(ram.read::<u8>(actor + 915)?);
+        if player < 2 {
+            self.change(ram, actor)?;
+            if self.online == 0 {
+                return Ok(());
+            }
+            player = 1 - player;
+        }
+        let mut list: List = ram.read(self.pending)?;
+        self.enqueue(
+            ram,
+            &mut list,
+            Damage {
+                actor,
+                player,
+                extended: true,
+                flags: u32::from(ram.read::<u8>(actor + 1366)? & 3 != 0),
+            },
+        )?;
+        ram.write(self.pending, bytes_of(&list))
+    }
+
     pub(super) fn display(
         &self,
         ram: &mut Memory<'_>,

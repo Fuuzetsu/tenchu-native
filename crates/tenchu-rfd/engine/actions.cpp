@@ -107,12 +107,11 @@ HealthList pendingHealth, healthLists[2];
 HealthFrame healthFrames[PlaybackFrames];
 static_assert(sizeof(HealthFrame) == 9 && sizeof(HealthList) == 204);
 
-struct NativeHealthQueue {
-    HealthList *pending = &pendingHealth, *lists = healthLists;
-    HealthFrame *record = healthFrames + recordingFrame, *playback = healthFrames + viewPlaybackFrame;
-    Actor **players = playerActors, **actors = stageActors.actors;
-    unsigned online = onlineSessionActive(), host = online && isSessionHost();
-};
+NativeHealthQueue::NativeHealthQueue()
+    : pending(&pendingHealth), lists(healthLists), record(healthFrames + recordingFrame),
+      playback(healthFrames + viewPlaybackFrame), players(playerActors), actors(stageActors.actors),
+      online(onlineSessionActive()), host(online && isSessionHost()),
+      before(healthBeforeChange), after(healthAfterChange), status(playerStatus) {}
 
 float relativeHitAngle(float x, float z, float heading) {
     auto angle = request(HostRelativeHitAngle, __builtin_bit_cast(unsigned, x),

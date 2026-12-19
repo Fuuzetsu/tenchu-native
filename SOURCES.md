@@ -1,5 +1,12 @@
 # Source provenance
 
+## Return from Darkness food and potion actions (2026-12-19)
+
+Ported f01592ee `src/stage/item_recovery.cpp`. Food restores health at
+the bite. The four potions apply their effects and release the bottle
+on separate frame checks. The existing health queue updates previously
+displayed health, including the opposite-player rule and nonplayer healing.
+
 ## Return from Darkness throw, placement and charm actions (2026-12-19)
 
 Ported f01592ee `src/stage/item_throw_action.cpp` and

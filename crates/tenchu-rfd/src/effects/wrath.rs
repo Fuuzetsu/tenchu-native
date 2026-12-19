@@ -2,6 +2,8 @@
 //! The dash samples ten joints but stretches every strip by the same delta.
 mod bridge;
 mod dash;
+mod paths;
+mod strike;
 use super::{Material, Point, Vertex, View, arc, directed, skill};
 use crate::{host::Memory, math, model, random::Random};
 pub(crate) use bridge::{Wrath, request};
@@ -59,19 +61,33 @@ impl Spark {
 
     fn draw(&self, view: &mut View) {
         // Charge is queued even behind the camera.
-        let mut world = view.facing(self.p);
-        world[3][3] = 1.;
-        let center = math::transform(&world, [0., 0., 0., 1.]);
-        let depth = math::transform(&view.camera, center)[2];
         let color = u32::from(self.alpha) << 24 | 0x404080;
         let vertices = square(self.size, [0.5, 128.5, 31.5, 159.5].map(|n| n / 256.));
-        let points = vertices.map(|v| Point {
-            position: [v.x, v.y, 0.],
-            uv: [v.u, v.v],
-            color,
-        });
-        view.enqueue(depth, Material::Add(6), world, points);
+        card(view, self.p, vertices, color, Material::Add(6), true);
     }
+}
+
+fn card(
+    view: &mut View,
+    p: Vec3,
+    vertices: [Vertex; 4],
+    color: u32,
+    material: Material,
+    sort: bool,
+) {
+    let mut world = view.facing(p);
+    world[3][3] = 1.;
+    let depth = if sort {
+        math::transform(&view.camera, world[3])[2]
+    } else {
+        0.
+    };
+    let points = vertices.map(|v| Point {
+        position: [v.x, v.y, 0.],
+        uv: [v.u, v.v],
+        color,
+    });
+    view.enqueue(depth, material, world, points);
 }
 
 #[derive(Default)]

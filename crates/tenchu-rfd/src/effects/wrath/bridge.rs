@@ -1,4 +1,16 @@
-use super::{Mark, Prayer, Spark, dash};
+use super::{
+    Mark, Prayer, Spark, dash,
+    strike::{Smoke, Strike},
+};
+use bytemuck::{Pod, Zeroable};
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Scene {
+    frame: Frame,
+    scale: [f32; 2],
+    last: u32,
+}
 use crate::{
     effects::Frame,
     host::{Host, Memory, op},
@@ -10,7 +22,10 @@ use std::collections::HashMap;
 use tenchu_assets::Result;
 
 #[derive(Default)]
-pub(crate) struct Wrath(HashMap<u32, Cast>);
+pub(crate) struct Wrath {
+    casts: HashMap<u32, Cast>,
+    active: i16,
+}
 
 struct Cast {
     model: u32,
@@ -19,6 +34,8 @@ struct Cast {
 }
 
 enum Effect {
+    Strike(Box<Strike>),
+    Smoke(Box<Smoke>),
     Charge(Box<[Spark; 10]>),
     Dash(dash::Dash),
     Dust(dash::Dust),
@@ -47,7 +64,7 @@ fn start<S>(
             },
         )?;
         if let Some(effect) = effect {
-            host.wrath.0.insert(
+            host.wrath.casts.insert(
                 id,
                 Cast {
                     model,
@@ -66,6 +83,28 @@ fn start<S>(
             60,
             Some(Effect::Dust(dash::Dust::default())),
         ),
+        40 => {
+            if action != 0 && host.wrath.active >= 2 {
+                return Ok(0);
+            }
+            host.wrath.active += 1;
+            let center = Vec3::from_array(ram.read(model + 112)?);
+            let id = add(
+                ram,
+                *b"WoHv",
+                4172,
+                50,
+                Some(Effect::Strike(Box::new(Strike::new(center)))),
+            )?;
+            add(
+                ram,
+                *b"WOHs",
+                1344,
+                60,
+                Some(Effect::Smoke(Box::new(Smoke::new(center)))),
+            )?;
+            Ok(id)
+        }
         41 => add(
             ram,
             *b"RFSd",
@@ -114,11 +153,11 @@ fn step<S>(
     ram: &mut Memory<'_>,
     [id, addr, flags, callbacks]: [u32; 4],
 ) -> Result<u32> {
-    let Some(cast) = host.wrath.0.get_mut(&id) else {
+    let Some(cast) = host.wrath.casts.get_mut(&id) else {
         return Ok(1);
     };
     let advance = flags & 1 != 0;
-    let frame: Frame = ram.read(addr)?;
+    let Scene { frame, scale, last } = ram.read(addr)?;
     let model = cast.model;
     if advance {
         if flags & 2 != 0
@@ -130,10 +169,21 @@ fn step<S>(
                 _ => false,
             }
         {
-            host.wrath.0.remove(&id);
+            if matches!(cast.effect, Effect::Strike(_)) && host.wrath.active != 0 {
+                host.wrath.active -= 1;
+            }
+            host.wrath.casts.remove(&id);
             return Ok(1);
         }
         match &mut cast.effect {
+            Effect::Strike(strike) => {
+                cast.life -= 1;
+                strike.advance(cast.life, &mut host.rng, &mut host.lights);
+            }
+            Effect::Smoke(smoke) => {
+                smoke.advance(cast.life, &mut host.rng);
+                cast.life -= 1;
+            }
             Effect::Charge(sparks) => {
                 let mut p = model::joint_point(ram, model, 4)?;
                 for spark in sparks.iter_mut() {
@@ -157,9 +207,24 @@ fn step<S>(
             }
         }
     }
+    if let Effect::Smoke(smoke) = &cast.effect {
+        // Both cameras submit to the last global effect viewport.
+        if last > 1 {
+            return Err("Invalid RFD smoke viewport".into());
+        }
+        let mut queue = frame.view(ram, last as usize)?;
+        for (half, &scale) in scale.iter().enumerate().take(1 + frame.split as usize) {
+            queue.world = frame.view(ram, half)?.world;
+            smoke.draw(&mut queue, scale);
+        }
+        frame.append(ram, &queue)?;
+        return Ok(0);
+    }
     for half in 0..=usize::from(frame.split != 0) {
         let mut view = frame.view(ram, half)?;
         match &cast.effect {
+            Effect::Strike(strike) => strike.draw(&mut view, cast.life),
+            Effect::Smoke(_) => unreachable!(),
             Effect::Charge(sparks) => {
                 for spark in sparks.iter() {
                     spark.draw(&mut view);
@@ -175,6 +240,9 @@ fn step<S>(
             }
         }
         frame.append(ram, &view)?;
+    }
+    if matches!(cast.effect, Effect::Strike(_)) && cast.life != 50 {
+        return Ok(2);
     }
     if matches!(cast.effect, Effect::Dash(_)) {
         if advance {

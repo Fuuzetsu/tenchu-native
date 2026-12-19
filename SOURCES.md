@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness Wrath of Heaven strike (2026-12-19)
+
+Port `src/stage/wrath.cpp`, `wrath_{arcs,motion,draw,lightning,sprites,smoke}.cpp`,
+`wrath_{faces,strip,halo}.inl` and `wrath_color.h` from tenchu-3-decomp
+f01592ee. Use the stage light bank, keep expired bolt motion and hidden
+sparks and planes, and submit each camera’s smoke to the last global
+effect viewport. Enforce the split-screen limit for simultaneous strikes.
+
 ## Return from Darkness Wrath charge and dash (2026-12-19)
 
 Port `src/stage/skill_{cast,motion,glyphs,dust,draw}.cpp` and

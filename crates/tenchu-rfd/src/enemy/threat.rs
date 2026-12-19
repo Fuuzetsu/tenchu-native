@@ -1,5 +1,6 @@
 //! Assessment starts counting down on the transition tick. A full
 //! nearby list keeps the actor in phase one, retrying on each tick.
+mod sweep;
 pub(super) mod track;
 use super::{
     attention, focus, noise,
@@ -28,6 +29,23 @@ struct Scene {
     mission: u32,
     spotted: u32,
     pal: u32,
+    manager: u32,
+    bank: [u32; 2],
+    voice: u32,
+}
+
+impl Scene {
+    fn say(self, ram: &mut Memory<'_>, id: i32) -> Result<()> {
+        ram.write(self.voice, bytes_of(&id))
+    }
+}
+
+fn can_jump(enemy: u32, combat: u32, delta: f32) -> bool {
+    if enemy & 1 == 0 {
+        (50.0..=110.).contains(&delta)
+    } else {
+        combat & 0x1000 == 0 && (50.0..=340.).contains(&delta)
+    }
 }
 
 impl<S: ReadAt> Host<S> {
@@ -102,7 +120,7 @@ impl<S: ReadAt> Host<S> {
                         if !boss {
                             flags(ram, actor + COMBAT, POINT, 0)?;
                         }
-                        result = VOICE;
+                        scene.say(ram, 1)?;
                     } else if !boss {
                         ram.write(actor + 1224, bytes_of(&2u16))?;
                     }
@@ -160,6 +178,7 @@ impl<S: ReadAt> Host<S> {
         let scene: Scene = ram.read(context)?;
         let pal = scene.pal != 0;
         match op {
+            op::GuardSearchArea => return self.guard_search(ram, actor, scene),
             op::GuardWatchTarget => return self.guard_watch(ram, actor, scene),
             op::BossSearchArea => return self.boss_search(ram, actor, scene),
             op::GuardStartSearch => {
@@ -195,5 +214,3 @@ impl<S: ReadAt> Host<S> {
         Ok(0)
     }
 }
-
-const VOICE: u32 = 1 << 16;

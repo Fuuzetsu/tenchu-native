@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard searches and dialogue recovery (2026-12-19)
+
+Port stage/guard_search.cpp from tenchu-3-decomp f01592ee.
+Keep the separate order of the floor and restriction checks,
+backward probe during local movement, distinct postdecrements,
+jump and turn paths, full gesture input and the command 14
+animation recovery. Share the two blocked-jump height tests
+with pursuit.
+
 ## Return from Darkness guard target watch and boss area search (2026-12-19)
 
 Port stage/guard_watch.cpp and boss_search.cpp with the turn

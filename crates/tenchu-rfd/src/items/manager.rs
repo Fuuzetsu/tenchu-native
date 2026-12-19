@@ -49,6 +49,12 @@ struct Manager {
     flags: u16,
 }
 
+pub(crate) fn alert_active(ram: &Memory<'_>, manager: u32) -> Result<bool> {
+    Ok(manager != 0
+        && ram.read::<u16>(manager + HEADER + std::mem::offset_of!(Manager, flags) as u32)? & ALERT
+            != 0)
+}
+
 pub(crate) fn effect_active(ram: &Memory<'_>, manager: u32) -> Result<bool> {
     Ok(manager != 0
         && ram.read::<i16>(manager + HEADER + std::mem::offset_of!(Manager, time) as u32)? != 0)

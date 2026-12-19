@@ -17,7 +17,6 @@ const RIGHT: u32 = Pad::RIGHT as u32;
 const JUMP: u32 = Pad::A as u32;
 const SPRINT: u32 = 0x1000;
 const THUMB: u32 = Pad::LEFT_THUMB as u32;
-const VOICE_ZERO: u32 = 2 << 16;
 
 pub(in crate::enemy) fn turn_input(mut delta: f32) -> u32 {
     if delta > PI {
@@ -40,7 +39,7 @@ pub(super) fn approach(ram: &Memory<'_>, actor: u32, point: u32) -> Result<u32> 
     Ok(UP | if turn == RIGHT { RIGHT } else { LEFT })
 }
 
-fn increment(ram: &mut Memory<'_>, actor: u32, field: u32) -> Result<i16> {
+pub(super) fn increment(ram: &mut Memory<'_>, actor: u32, field: u32) -> Result<i16> {
     let before = ram.read::<i16>(actor + field)?;
     ram.write(actor + field, bytes_of(&before.wrapping_add(1)))?;
     Ok(before)
@@ -77,12 +76,7 @@ impl<S: ReadAt> Host<S> {
             ram.write(actor + BLOCKED, bytes_of(&0i16))?;
         } else if increment(ram, actor, BLOCKED)? > 60 {
             let delta = y - self.ground_ahead(ram, actor, 120.)?[1];
-            let can_jump = if enemy & 1 == 0 {
-                (50.0..=110.).contains(&delta)
-            } else {
-                combat & 0x1000 == 0 && (50.0..=340.).contains(&delta)
-            };
-            if can_jump {
+            if can_jump(enemy, combat, delta) {
                 buttons |= JUMP;
             }
         }
@@ -128,7 +122,8 @@ impl<S: ReadAt> Host<S> {
                         ram.write(actor + 696, bytes_of(&p))?;
                         flags(ram, actor + COMBAT, 0, POINT)?;
                     }
-                    return Ok(THUMB | VOICE_ZERO);
+                    scene.say(ram, 0)?;
+                    return Ok(THUMB);
                 }
                 if combat & 0x80 != 0 {
                     target::turn_toward(ram, actor, pal)?;
@@ -224,7 +219,8 @@ impl<S: ReadAt> Host<S> {
             self.set_alert(ram, actor, 8, scene.mission, scene.spotted)?;
             flags(ram, actor + COMBAT, POINT, 0)?;
             ram.write(actor + PHASE, bytes_of(&0u16))?;
-            return Ok(VOICE);
+            scene.say(ram, 1)?;
+            return Ok(0);
         }
         let mut buttons = if combat & POINT != 0 {
             approach(ram, actor, actor + 696)?

@@ -154,14 +154,17 @@ int checkPatrolInterrupts(Actor *actor) {
 static_assert(__builtin_offsetof(StageActors, playerEventFlags) == 0x2ca);
 static_assert(__builtin_offsetof(StageActors, alertLevel) == 0x29a);
 static_assert(__builtin_offsetof(Actor, alertRange) == 1260);
+#include "model.h"
 static unsigned threat(Actor *actor, Service op) {
+    int voice = -1;
     unsigned context[]{(unsigned)&stageActors, missionFlags,
-                       (unsigned)&missionStats[0].timesSpotted, gameFlags & Timing50Hz};
+                       (unsigned)&missionStats[0].timesSpotted, gameFlags & Timing50Hz,
+                       (unsigned)itemManager, (unsigned)modelResources, (unsigned)modelFiles,
+                       (unsigned)&voice};
     if (op == HostBossWatchTarget) playActorVoice(actor, 0);
     unsigned input = request(op, (unsigned)actor, (unsigned)context);
-    if (input & 0x10000) playActorVoice(actor, 1);
-    if (input & 0x20000) playActorVoice(actor, 0);
-    return input & 0xffff;
+    if (voice >= 0) playActorVoice(actor, voice);
+    return input;
 }
 unsigned guardStartSearch(Actor *a) { return threat(a, HostGuardStartSearch); }
 unsigned guardAssessThreat(Actor *a) { return threat(a, HostGuardAssessThreat); }
@@ -174,3 +177,4 @@ static_assert(__builtin_offsetof(Actor, obstacleTimer) == 1284);
 static_assert(__builtin_offsetof(Actor, routeStep) == 1288);
 unsigned guardWatchTarget(Actor *a) { return threat(a, HostGuardWatchTarget); }
 unsigned bossSearchArea(Actor *a) { return threat(a, HostBossSearchArea); }
+unsigned guardSearchArea(Actor *a) { return threat(a, HostGuardSearchArea); }

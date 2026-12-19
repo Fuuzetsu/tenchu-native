@@ -1,4 +1,5 @@
 //! Character-specific boss throws and capture sequences.
+mod bs11;
 mod grip;
 use super::*;
 use crate::{
@@ -6,6 +7,7 @@ use crate::{
     host::Host,
     model,
 };
+pub(super) use bs11::SHAKE;
 pub(super) use grip::grip_damage;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
@@ -32,13 +34,23 @@ pub(super) fn capture_hit<S>(
     scene: &Scene,
     service: u32,
 ) -> Result<u32> {
-    let [amount, damage_scene, queue] = scene.args;
-    ram.write(actor + 76, bytes_of(&(amount as i32 as f32)))?;
-    ram.write(actor + 148, &[0; 4])?;
-    let victim = if service == op::DamageScenePlayer {
-        host.bodies.roster().0[0]
+    let [value, damage_scene, queue] = scene.args;
+    let (amount, flags) = if service == op::Bs11Grab {
+        let hit = if ram.read::<i32>(actor + FRAME)? == 46 {
+            10.
+        } else {
+            20.
+        };
+        (hit, 0x10000u32)
     } else {
-        ram.read::<u32>(actor + SUBJECT)?
+        (value as i32 as f32, 0)
+    };
+    ram.write(actor + 76, bytes_of(&amount))?;
+    ram.write(actor + 148, bytes_of(&flags))?;
+    let victim = match service {
+        op::DamageScenePlayer => host.bodies.roster().0[0],
+        op::Bs11Grab => ram.read(actor + TARGET)?,
+        _ => ram.read(actor + SUBJECT)?,
     };
     let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
     ram.write(victim + 1780, &[0])?;
@@ -66,12 +78,12 @@ pub(super) fn impact<S>(
     scene: &Scene,
 ) -> Result<()> {
     if ram.read::<i16>(actor + PHASE)? == 3 {
-        let source = ram.read(actor + PARTNER)?;
-        let amount = if service == op::Bs04Held {
-            15f32
-        } else {
-            20f32
+        let (slot, amount) = match service {
+            op::Bs04Held => (PARTNER, 15f32),
+            op::Bs11Thrown => (TARGET, 30f32),
+            _ => (PARTNER, 20f32),
         };
+        let source = ram.read(actor + slot)?;
         damage::request(
             host,
             ram,
@@ -232,6 +244,10 @@ impl Player<'_, '_> {
 
     fn bind_throw(&mut self, holder: u32) -> Result<()> {
         stealth::link(self.ram, holder, self.actor)?;
+        self.align_throw(holder)
+    }
+
+    fn align_throw(&mut self, holder: u32) -> Result<()> {
         self.match_carrier(holder)?;
         let heading = self.ram.read::<f32>(holder + 52)?;
         self.write(HEADING, wrap(heading + 0.))?;
@@ -358,20 +374,24 @@ impl Player<'_, '_> {
             if resume == VOICE && !extra && target::player(self.ram, self.actor)? {
                 return Ok(PULSE);
             }
-            self.change(MOTION, 0, 1)?;
-            actions::release(self.ram, self.actor, extra)?;
-            let [x, _, z, _] = model::joint_point(self.ram, self.actor + MODEL, 1)?;
-            self.write(POSITION, x)?;
-            self.write(POSITION + 8, z)?;
-            if extra {
-                actions::anchor(self.ram, self.actor, self.scene.projection)?;
-            }
-            self.shared(191, 0)?;
-            self.write(POSITION + 4, self.read::<f32>(684)?)?;
-            self.write(STATE, 0x801200u32)?;
-            self.phase(4)?;
+            self.throw_landing(extra, 191, 0x801200)?;
         }
         Ok(0)
+    }
+
+    fn throw_landing(&mut self, extra: bool, clip: u32, state: u32) -> Result<()> {
+        self.change(MOTION, 0, 1)?;
+        actions::release(self.ram, self.actor, extra)?;
+        let [x, _, z, _] = model::joint_point(self.ram, self.actor + MODEL, 1)?;
+        self.write(POSITION, x)?;
+        self.write(POSITION + 8, z)?;
+        if extra {
+            actions::anchor(self.ram, self.actor, self.scene.projection)?;
+        }
+        self.shared(clip, 0)?;
+        self.write(POSITION + 4, self.read::<f32>(684)?)?;
+        self.write(STATE, state)?;
+        self.phase(4)
     }
 
     pub(super) fn boss_held(&mut self, extra: bool, resume: u32) -> Result<u32> {

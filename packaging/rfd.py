@@ -119,7 +119,6 @@ void vibrate(Pulse source, int player,"""))
 for file, tags in {
     "bs02_capture.cpp": ["Grab"],
     "bs02_grab.cpp": ["Slam", "Grab"],
-    "bs11_grab.cpp": ["Grab", "Grab"],
     "ceiling_cling.cpp": ["HardLanding", "Ceiling", "Ceiling"],
 }.items():
     path = Path("src/stage") / file
@@ -633,6 +632,7 @@ excluded = {
     "stage/bs08_actions.cpp",
     "stage/bs10_actions.cpp",
     "stage/bs11_actions.cpp",
+    "stage/bs11_grab.cpp",
     "stage/bs05_capture.cpp",
     "stage/bs03_actions.cpp",
     "stage/bs04_actions.cpp",

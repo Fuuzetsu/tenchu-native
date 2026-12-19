@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness BS11 grabs and airborne throws (2026-12-19)
+
+Port stage/bs11_grab.cpp from tenchu-3-decomp f01592ee.
+The two grab hits damage the shot target because this grab links
+the victim first. Keep both vibration pulses, the interrupted grab
+reaction, the lethal drop and the one-tick delay between the end
+of clip 88 and knockdown processing.
+
 ## Return from Darkness BS11 attack strings and blood pulses (2026-12-19)
 
 Port stage/bs11_actions.cpp from tenchu-3-decomp f01592ee.

@@ -332,6 +332,9 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 138: shakeCamera(-1, world.args[0], 0, &actor->stagePosition); break;
+        case 139: vibrate(Pulse::Grab, world.args[0], 1, 60, 5); break;
+        case 140: vibrate(Pulse::Grab, world.args[0], 1, 110, 15); break;
         case 136: createBoBlood(&actor->lighting); playActorSound(1, actor); break;
         case 137: createBloodPulse(actor); break;
         case 132: createGatotu(actor, id); break;
@@ -1358,6 +1361,10 @@ void bs10Gatotu(Actor *a) {
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
 void bs10Bow(Actor *a) { run(a, HostBs10Bow, 0, (unsigned)restoreBs10Bow); }
 
+void bs11Throw(Actor *a) { held(a, HostBs11Throw); }
+void bs11Thrown(Actor *a) { held(a, HostBs11Thrown); }
+void bs11Grab(Actor *a) { held(a, HostBs11Grab); }
+void bs11Held(Actor *a) { held(a, HostBs11Held); }
 void bs11Combo(Actor *a) { run(a, HostBs11Combo); }
 void bs11DirectionalAttack(Actor *a) { run(a, HostBs11DirectionalAttack); }
 void bs11Attack58(Actor *a) { run(a, HostBs11Attack58); }

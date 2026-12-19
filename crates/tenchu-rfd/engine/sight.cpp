@@ -204,3 +204,29 @@ static unsigned patrolInput(Actor *actor, Service service, bool civilian) {
 unsigned playEnemyScript(Actor *actor) { return patrolInput(actor, HostEnemyScript, false); }
 unsigned patrolGuard(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, false); }
 unsigned wanderCivilian(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, true); }
+
+#include "stage_props.h"
+static_assert(__builtin_offsetof(Actor, group) == 26);
+static_assert(__builtin_offsetof(Actor, enemyVariant) == 1300);
+static_assert(__builtin_offsetof(Actor, hitFlags) == 1336);
+static_assert(__builtin_offsetof(Actor, conversation.gesture) == 1770);
+static_assert(__builtin_offsetof(Actor, conversation.pause) == 1784);
+static_assert(__builtin_offsetof(Actor, conversation.frame) == 1806);
+static_assert(__builtin_offsetof(Actor, conversation.visibleFrames) == 1824);
+static_assert(__builtin_offsetof(StageActors, hitFlags) == 0x290);
+static_assert(__builtin_offsetof(StageActors, dialogueStarted) == 0x2c8);
+
+static unsigned dialogue(Actor *actor, Service service, bool interrupt) {
+    unsigned context[]{(unsigned)currentStage, stageLayout, (unsigned)stageEventIndex,
+                       (unsigned)&stageActors, renderFrame, traceIndex(), gameFlags & Timing50Hz,
+                       (unsigned)modelResources, (unsigned)modelFiles};
+    unsigned sound = request(service, (unsigned)actor, (unsigned)context, interrupt);
+    if (sound) playActorSound(sound, actor);
+    return 0;
+}
+unsigned playGuardDialogue(Actor *a) { return dialogue(a, HostGuardDialogue, false); }
+unsigned interruptGuardDialogue(Actor *a) { return dialogue(a, HostGuardDialogue, true); }
+unsigned playSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue, false); }
+unsigned interruptSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue, true); }
+unsigned idleStageGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, false); }
+unsigned interruptIdleGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, true); }

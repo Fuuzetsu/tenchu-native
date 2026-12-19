@@ -20,7 +20,12 @@ const VISIBLE: u32 = 0x80000000;
 const ROUTE: u32 = 696;
 const TRY_ITEM: u32 = 2;
 
-fn behavior(ram: &mut Memory<'_>, actor: u32, mut id: u16, training: bool) -> Result<()> {
+pub(super) fn behavior(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    mut id: u16,
+    training: bool,
+) -> Result<()> {
     if training {
         let kind = ram.read::<u32>(actor + 816)?;
         id = if ram.read::<u8>(kind)? == 55 { 32 } else { 33 };

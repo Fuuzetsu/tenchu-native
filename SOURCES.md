@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness guard conversations and idle pairs (2026-12-19)
+
+Port stage/guard_dialogue.cpp, guard_conversation.cpp,
+guard_scenery.cpp and idle_guard.cpp from tenchu-3-decomp
+f01592ee. Keep the stage and layout selection, per-clip PAL
+rounding, unscaled scenery delays, partner order, idle group
+and expression changes, and separate interruption paths.
+The dialogue table holds scheduling and sound IDs only. All
+voice data remains on the user's disc.
+
 ## Return from Darkness free guard and civilian patrols (2026-12-19)
 
 Port stage/guard_patrol.cpp and civilian_patrol.cpp from

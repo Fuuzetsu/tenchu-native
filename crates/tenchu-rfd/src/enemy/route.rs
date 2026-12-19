@@ -1,5 +1,6 @@
 //! Patrol programs share writable command lists. Resolve immediate
 //! switches and jumps before handing the current command to playback.
+mod dialogue;
 mod patrol;
 mod playback;
 use super::target::{Command, nearest_point};

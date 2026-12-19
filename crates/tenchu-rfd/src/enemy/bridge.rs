@@ -135,6 +135,7 @@ impl<S: ReadAt> Host<S> {
             op::NoticeItem => self.notice_item(ram, a, b, c),
             op::NoticeFallen => self.notice_fallen(ram, a, b, c),
             op::EnemyForward => self.forward_path(ram, a, f32::from_bits(b), c),
+            op::GuardDialogue..=op::IdleStageGuard => self.guard_dialogue(ram, op, a, b, c != 0),
             op::EnemyPatrol => self.free_patrol(ram, a, b, c != 0),
             op::EnemyWaypoint => Ok(u32::from(super::route::nearest(ram, a)?)),
             op::EnemyTurnInput => Ok(super::route::turn_input(

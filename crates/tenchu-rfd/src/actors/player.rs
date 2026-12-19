@@ -3,6 +3,7 @@
 pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;
+mod counter;
 pub(crate) mod cover;
 mod crouch;
 mod direction;
@@ -325,6 +326,7 @@ pub(crate) fn step<S>(
         op::DuelGrab => player.duel_grab(),
         op::DuelHeld => player.duel_held(resume),
         op::FireBreathAction => player.fire_breath(resume),
+        op::CharmCounterAction => player.charm_counter(resume),
         op::HadouAction => player.hadou(resume),
         op::WrathPrayer..=op::AyameWrathVictim => {
             let fx = wrath::Effects {

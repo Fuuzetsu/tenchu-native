@@ -610,6 +610,7 @@ excluded = {
     "stage/gun_hit.cpp",
     "stage/gun_hit_draw.cpp",
     "stage/gunshot.cpp",
+    "stage/charm_counter.cpp",
     "stage/charm_shots.cpp",
     "stage/bs04_shot.cpp",
     "stage/em08_shot.cpp",

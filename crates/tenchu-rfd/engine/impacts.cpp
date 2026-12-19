@@ -10,6 +10,9 @@
 #include "joint_flames.h"
 #include "model_draw.h"
 #include "ofuda_flight.h"
+#include "charm_shots.h"
+#include "body_list.h"
+#include "projection.h"
 #include "stage_collision.h"
 #include "settings.h"
 
@@ -157,4 +160,29 @@ Task *createOfuda(Vec4 *point, Vec4 *direction, short mode) {
 }
 void advanceOfuda(FlyingOfuda **effect) {
     if (request(HostAdvanceOfuda, (unsigned)*effect)) *effect = nullptr;
+}
+
+static_assert(sizeof(CharmCircle) == 228 && sizeof(CharmCounter) == 176);
+static_assert(__builtin_offsetof(CharmCircle, positions) == 48 && __builtin_offsetof(CharmCounter, registered) == 169);
+void updateCharmCircle(void *task) {
+    request(HostStepCounterCircle, (unsigned)task, (unsigned)&projection, !!(stageSignals & EndStage), 1);
+}
+void positionCharmCircle(void *task) {
+    request(HostStepCounterCircle, (unsigned)task, (unsigned)&projection, !!(stageSignals & EndStage));
+}
+static void counterBody(void *data, bool advance) {
+    auto *body = (CharmCounter *)data;
+    unsigned result = request(HostStepCounterBody, (unsigned)data, advance, !!(stageSignals & EndStage));
+    if (result & 1) registerActor(body);
+    if (result & 2) unregisterActor(body);
+    if (result & 4) destroyTask(body);
+}
+void pauseCharmCounter(void *task) { counterBody(task, false); }
+void updateCharmCounter(void *task) { counterBody(task, true); }
+static const TaskCallback guardCallbacks[] = {updateCharmCircle, positionCharmCircle, updateCharmCounter, pauseCharmCounter};
+CharmCircle *createCharmCircle(Actor *actor) {
+    return (CharmCircle *)request(HostCounterCircle, (unsigned)actor, (unsigned)guardCallbacks, (unsigned)ofudaCallbacks);
+}
+CharmCounter *createCharmCounter(Actor *actor) {
+    return (CharmCounter *)request(HostCounterBody, (unsigned)actor, (unsigned)guardCallbacks, (unsigned)ofudaCallbacks);
 }

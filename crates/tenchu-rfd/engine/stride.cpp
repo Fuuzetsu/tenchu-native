@@ -1,4 +1,6 @@
 #include "em10_actions.h"
+#include "charm_shots.h"
+#include "replay_effects.h"
 #include "em23_actions.h"
 #include "bs13_actions.h"
 #include "attack_target.h"
@@ -181,6 +183,11 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 90: playActorVoice(actor, 16); break;
         case 91: playActorVoice(actor, 8); break;
+        case 93:
+            playActorSound(0xd5c, actor);
+            createKWarp(&actor->lighting);
+            createCharmCounter(actor);
+            break;
         case 92: {
             Vec4 direction{0, 0, 1, 0};
             createCutEffect(actor, &actor->lighting, 10, &direction, 1);
@@ -750,3 +757,6 @@ static_assert(__builtin_offsetof(Actor, grabGrace) == 1410);
 static_assert(__builtin_offsetof(ActorType, walkSpeed) == 56);
 static_assert(__builtin_offsetof(ActorType, strafeSpeed) == 76);
 static_assert(__builtin_offsetof(PlayerCamera, flags) == 40);
+
+static_assert(__builtin_offsetof(Actor, trapTime) == 1212);
+void bs06Counter(Actor *actor) { run(actor, HostCharmCounterAction); }

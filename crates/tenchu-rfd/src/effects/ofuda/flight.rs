@@ -163,10 +163,13 @@ impl Seal {
     }
 }
 
-fn start<S>(
+pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [callbacks, source, direction, mode]: [u32; 4],
+    callbacks: u32,
+    source: u32,
+    direction: Vec3,
+    mode: i16,
 ) -> Result<u32> {
     let [callback, alternate] = ram.read::<[u32; 2]>(callbacks + 8)?;
     let task = host.tasks.schedule(
@@ -181,12 +184,11 @@ fn start<S>(
             label: *b"Ohud",
         },
     )?;
-    let mode = mode as i16;
     let seal = Seal {
         callbacks,
         source,
         mode,
-        direction: normalize(Vec3::from_array(ram.read(direction)?)),
+        direction: normalize(direction),
         previous: Vec3::from_array(ram.read(source)?),
         delay: if mode == 1 { 40 } else { 0 },
         life: 190,
@@ -230,7 +232,17 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     let [task, frame, flags, _] = args;
     match op {
-        op::FlyingOfuda => return start(host, ram, args),
+        op::FlyingOfuda => {
+            let [callbacks, source, direction, mode] = args;
+            return start(
+                host,
+                ram,
+                callbacks,
+                source,
+                Vec3::from_array(ram.read(direction)?),
+                mode as i16,
+            );
+        }
         op::AdvanceOfuda => return advance(host, ram, task),
         op::StepOfudaSphere => return sphere::step(host, ram, task, frame, flags),
         op::StepFlight => {}

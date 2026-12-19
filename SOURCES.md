@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness BS06 seal counterattack (2026-12-19)
+
+Port stage/charm_counter from tenchu-3-decomp f01592ee, using
+the existing actor animation, drop, anchor and action handlers.
+Retain the independent damage timer and circle lifetime, the
+frame 26–99 contact gate, half-step angular separation, alternate
+callback rotation and delayed fall. Use the original projection
+order and shared task slots so seals follow their live sources.
+
 ## Return from Darkness charm projectiles (2026-12-19)
 
 Port stage/charm_shots from tenchu-3-decomp f01592ee using the

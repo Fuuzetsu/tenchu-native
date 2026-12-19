@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness equipment ribbons (2026-12-19)
+
+Ported f01592ee `src/stage/attachment_ribbon.cpp`, `ribbon_draw.cpp`
+and their history, sample and projection includes. Spline weights
+follow `src/math/spline.cpp`. The view samples each reflective edge
+one vertex behind, except for the first pair. Keep the special tint,
+blend and width choices per weapon.
+
 ## Return from Darkness held weapons and hand attachments (2026-12-19)
 
 Ported f01592ee `src/stage/attachment_model.cpp` and

@@ -681,6 +681,7 @@ impl<S: ReadAt> Host<S> {
             op::StartFireEffect => {
                 return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
             }
+            op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
             op::FireEffect => {
                 crate::effects::fire::control(ram, &mut self.pool, &mut self.tasks, args)?
             }

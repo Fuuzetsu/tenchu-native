@@ -602,6 +602,8 @@ excluded = {
     "stage/attachment_transform.cpp",
     "stage/attachment_model.cpp",
     "stage/attachment_pair.cpp",
+    "stage/attachment_ribbon.cpp",
+    "stage/ribbon_draw.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

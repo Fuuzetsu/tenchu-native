@@ -4,6 +4,7 @@
 #include "body_list.h"
 #include "camera_control.h"
 #include "enemy.h"
+#include "effects.h"
 #include "fire_effect.h"
 #include "model.h"
 #include "model_draw.h"
@@ -18,6 +19,7 @@
 #include "stage_collision.h"
 #include "weapon_effects.h"
 
+extern int effectViewIndex;
 WeaponMaster *weaponMaster;
 void playActorSoundAt(unsigned short id, CollisionBody *body, const Vec4 *position);
 extern ApiMatrix boundsTransform;
@@ -154,12 +156,10 @@ struct Held {
 };
 
 void trail(EquipmentAttachment *item, unsigned command) {
-    switch (command) {
-    case 1: updateSolidTrail(item); break;
-    case 2: updateCaptureTrail(item); break;
-    case 3: drawSolidTrail(item); break;
-    case 4: drawCaptureTrail(item); break;
-    }
+    if (!command) return;
+    EffectFrame frame;
+    if (request(HostBladeRibbon, (unsigned)item, command, (unsigned)&frame, stageSignals & 1))
+        effectViewIndex = frame.split;
 }
 
 void held(void *data, unsigned type, bool remote) {

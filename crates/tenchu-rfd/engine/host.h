@@ -19,6 +19,18 @@ struct NativeGauge {
     NativeGauge();
 };
 
+struct DamageScene {
+    NativeGauge gauge;
+    Actor *players[2];
+    float *before, *after;
+    unsigned short *status;
+    signed char *revive;
+    struct ModelAttachment *cloth;
+    int difficulty, alert;
+    unsigned flags;
+    DamageScene();
+};
+
 struct NativeItemFactory {
     unsigned values[12];
     NativeItemFactory();

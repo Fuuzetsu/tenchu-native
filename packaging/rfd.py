@@ -599,6 +599,8 @@ excluded = {
     "stage/grab_select.cpp",
     "stage/grab_action.cpp",
     "stage/drag_body.cpp",
+    "stage/ayame_grab.cpp",
+    "stage/bs22_grab.cpp",
     "stage/guard_cancel.cpp",
     "stage/guard_cancel_draw.cpp",
     "stage/magic_guard.cpp",

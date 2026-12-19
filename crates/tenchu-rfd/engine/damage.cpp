@@ -11,16 +11,10 @@
 #include "save.h"
 #include "screen.h"
 
-struct DamageScene {
-    NativeGauge gauge;
-    Actor *players[2]{playerActors[0], playerActors[1]};
-    float *before = healthBeforeChange, *after = healthAfterChange;
-    unsigned short *status = playerStatus;
-    signed char *revive = autoRevive;
-    ModelAttachment *cloth = activeCloth;
-    int difficulty = gameSave.data.difficulty, alert = stageActors.alertLevel;
-    unsigned flags;
-};
+DamageScene::DamageScene()
+    : players{playerActors[0], playerActors[1]}, before(healthBeforeChange), after(healthAfterChange),
+      status(playerStatus), revive(autoRevive), cloth(activeCloth),
+      difficulty(gameSave.data.difficulty), alert(stageActors.alertLevel), flags(0) {}
 
 static int damage(Service service, Actor *actor, float amount, CollisionBody *source, unsigned flags) {
     DamageScene scene;

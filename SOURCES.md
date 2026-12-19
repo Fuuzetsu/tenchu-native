@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness Ayame and BS22 throws (2026-12-19)
+
+Ported the paired actions from `src/stage/ayame_grab.cpp`,
+`ayame_held.inl` and `bs22_grab.cpp` at f01592ee. Read the event
+tracks at 0x4d21d0 and 0x4727d0 from the supplied XBE using
+`config/symbols.txt`. Preserve the two conversions of the 50 Hz
+knockdown timer, shared animation selection, release paths,
+weapon-dependent BS22 fallback and differing camera and damage frames.
+
 ## Return from Darkness dragging fallen bodies (2026-12-19)
 
 Ported `src/stage/drag_body.cpp` at f01592ee with the three event

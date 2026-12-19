@@ -73,7 +73,7 @@ fn flame(ram: &mut Memory<'_>, a: u32, source: u32) -> Result<()> {
     Ok(())
 }
 
-fn knockdown_time(ram: &mut Memory<'_>, a: u32, frames: i32, pal: bool) -> Result<()> {
+pub(super) fn knockdown_time(ram: &mut Memory<'_>, a: u32, frames: i32, pal: bool) -> Result<()> {
     let frames = if pal {
         frames.wrapping_mul(50) / 60
     } else {

@@ -14,6 +14,7 @@ mod passage;
 pub(crate) mod projectile;
 mod standing;
 mod stride;
+mod throws;
 pub(crate) mod view;
 use standing::Stance;
 pub(crate) mod update;
@@ -34,7 +35,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 58] = [
+pub(crate) const SCRIPTS: [(u32, usize); 60] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -93,6 +94,8 @@ pub(crate) const SCRIPTS: [(u32, usize); 58] = [
     (0x474868, 2),
     (0x474880, 5),
     (0x4748bc, 3),
+    (0x4d21d0, 7),
+    (0x4727d0, 10),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -189,7 +192,13 @@ pub(crate) fn step<S>(
     service: u32,
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
-    let scene = ram.read(address)?;
+    let scene: Scene = ram.read(address)?;
+    if matches!(service, op::AyameHeld | op::Bs22Held)
+        && resume == 0
+        && throws::impact(host, ram, actor, service == op::Bs22Held, scene.args)?
+    {
+        return Ok(throws::SHAKE);
+    }
     let files = &host.files;
     let mut player = Player {
         ram,
@@ -264,6 +273,8 @@ pub(crate) fn step<S>(
         op::DraggedBody => {
             player.dragged_body(resume, &mut host.fallen, &host.terrain, &files.regions)
         }
+        op::AyameGrab | op::Bs22Grab => player.throw_partner(resume, service == op::Bs22Grab),
+        op::AyameHeld | op::Bs22Held => player.thrown(resume, service == op::Bs22Held),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {
@@ -378,6 +389,18 @@ impl Player<'_, '_> {
             self.actor,
             clip,
             frames,
+        )
+    }
+
+    fn shared(&mut self, clip: u32, blend: u32) -> Result<()> {
+        motion::play_clip(
+            self.ram,
+            self.rig,
+            self.scene.bank,
+            self.actor,
+            clip,
+            blend,
+            true,
         )
     }
 

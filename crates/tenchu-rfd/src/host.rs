@@ -694,6 +694,7 @@ impl<S: ReadAt> Host<S> {
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
             }
+            op::SelectBs22Held => crate::actors::grab::select_bs22(ram, a, b, c)?,
             op::TryGrab => return crate::actors::grab::attempt(self, ram, args),
             op::GrabHolderReleased | op::GrabTargetReleased => {
                 return crate::actors::grab::released(ram, op, a, b);
@@ -870,7 +871,7 @@ impl<S: ReadAt> Host<S> {
             op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile..=op::EquipMotion
-            | op::HookedActor..=op::DraggedBody => {
+            | op::HookedActor..=op::Bs22Held => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

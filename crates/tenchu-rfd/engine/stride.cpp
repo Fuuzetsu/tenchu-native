@@ -37,6 +37,8 @@
 #include "knockback.h"
 #include "knockdown.h"
 #include "grab_action.h"
+#include "bs22_actions.h"
+#include "attack_selection.h"
 #include "item_loss.h"
 #include "equipment.h"
 #include "attachment.h"
@@ -73,6 +75,7 @@ ActorFrameEvent rikimaruReturn[3], rikimaruSwap[3], rikimaruAlternate[3];
 ActorFrameEvent ayameReturn[3], ayameSwap[3], ayameAlternate[3];
 ActorFrameEvent tesshuReturn[3], tesshuAlternate[3];
 static ActorFrameEvent liftBody[2], dragBody[5], dropBody[3];
+static ActorFrameEvent ayameHeld[7], bs22Throw[10];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -87,7 +90,7 @@ static ActorFrameEvent *scripts[] = {
     charmEvents, ayamePrayerEvents, tesshuScrollEvents,
     rikimaruReturn, rikimaruSwap, rikimaruAlternate,
     ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate,
-    liftBody, dragBody, dropBody
+    liftBody, dragBody, dropBody, ayameHeld, bs22Throw
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -110,7 +113,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[58], *pending;
+        ActorFrameEvent *events[60], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -127,7 +130,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 372);
+    static_assert(sizeof(world) == 380);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -271,6 +274,21 @@ void dragBodyAction(Actor *actor) {
 void draggedBodyAction(Actor *body) {
     run(body, HostDraggedBody, (unsigned)&modelViewTransform, enemyLayerMap(), fallMap());
 }
+void ayameGrabAction(Actor *actor) { run(actor, HostAyameGrab); }
+void bs22Grab(Actor *actor) { run(actor, HostBs22Grab); }
+
+static void held(Actor *actor, Service service) {
+    DamageScene damage;
+    NativeHealthQueue health;
+    run(actor, service, (unsigned)&damage, (unsigned)&health);
+}
+void ayameHeldAction(Actor *actor) { held(actor, HostAyameHeld); }
+void bs22Held(Actor *actor) { held(actor, HostBs22Held); }
+void selectBs22Held(Actor *actor) {
+    request(HostSelectBs22Held, (unsigned)actor, (unsigned)bs22Held, (unsigned)standardEnemyHeld);
+    actor->updateAction(actor);
+}
+
 void stepDefeat(Actor *actor) {
     NativeItemFactory factory;
     run(actor, HostStepDefeat, (unsigned)&factory, (unsigned)playerActors, gameFlags & SplitScreen);

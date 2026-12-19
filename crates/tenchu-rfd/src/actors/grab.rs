@@ -296,3 +296,19 @@ pub(crate) fn released(ram: &mut Memory<'_>, op: u32, actor: u32, partner: u32) 
     ram.write(actor + 1788, &[0; 12])?;
     Ok(1)
 }
+
+pub(crate) fn select_bs22(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    special: u32,
+    standard: u32,
+) -> Result<()> {
+    let holder = ram.read::<u32>(actor + TARGET)?;
+    let blade = ram.read::<u32>(holder + 876)?;
+    let action = if matches!(ram.read::<u16>(blade + 164)?, 17 | 21) {
+        standard
+    } else {
+        special
+    };
+    ram.write(actor + 780, bytes_of(&action))
+}

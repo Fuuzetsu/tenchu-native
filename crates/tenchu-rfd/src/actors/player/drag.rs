@@ -134,18 +134,6 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    fn shared(&mut self, clip: u32, blend: u32) -> Result<()> {
-        motion::play_clip(
-            self.ram,
-            self.rig,
-            self.scene.bank,
-            self.actor,
-            clip,
-            blend,
-            true,
-        )
-    }
-
     fn follow_hand(&mut self, holder: u32) -> Result<()> {
         let mut point = crate::model::joint_point(self.ram, holder + MODEL, 6)?;
         point[1] = self.ram.read(holder + POSITION + 4)?;

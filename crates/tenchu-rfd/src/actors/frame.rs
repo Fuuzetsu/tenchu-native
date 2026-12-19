@@ -32,6 +32,46 @@ impl Tracks {
     }
 }
 
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Destinations {
+    records: u32,
+    capacity: u32,
+    tables: [u32; 49],
+    direct: [u32; 4],
+    handlers: [u32; 7],
+}
+
+pub(crate) fn bind_cues(
+    ram: &mut Memory<'_>,
+    address: u32,
+    cues: &tenchu_assets::darkness::motions::cues::Cues,
+) -> Result<()> {
+    let out: Destinations = ram.read(address)?;
+    let size = cues.direct[0].start;
+    if size > out.capacity as usize {
+        return Err("RFD character events exceed storage".into());
+    }
+    let mut records = cues.records.clone();
+    for &(offset, handler) in &cues.hits {
+        records[offset..offset + 4].copy_from_slice(&out.handlers[handler].to_le_bytes());
+    }
+    ram.write(out.records, &records[..size])?;
+    for (dest, range) in out.direct.into_iter().zip(&cues.direct) {
+        ram.write(dest, &records[range.clone()])?;
+    }
+    for (table, slots) in out.tables.into_iter().zip(&cues.tables) {
+        let mut entries = [0u32; 19];
+        for (entry, offset) in entries.iter_mut().zip(slots) {
+            if let Some(offset) = offset {
+                *entry = out.records + offset;
+            }
+        }
+        ram.write(table, bytemuck::cast_slice(&entries[..slots.len()]))?;
+    }
+    Ok(())
+}
+
 const INDEX: u32 = 1214;
 const FLAGS: u32 = 796;
 const STATE: u32 = 800;

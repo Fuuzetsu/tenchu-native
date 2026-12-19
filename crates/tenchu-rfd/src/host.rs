@@ -924,24 +924,8 @@ impl<S: ReadAt> Host<S> {
             op::StrideEvents => {
                 self.files.strides.bind(ram, a)?;
                 ram.write(b, &self.files.projectiles)?;
-                let events = &self.files.boss_events;
-                ram.write(c, &events.windows)?;
-                let [records, capacity] = ram.read::<[u32; 2]>(d)?;
-                let tables = ram.read::<[u32; 8]>(d + 8)?;
-                let handlers = ram.read::<[u32; 3]>(d + 40)?;
-                if events.records.len() > capacity as usize {
-                    return Err("RFD boss events exceed storage".into());
-                }
-                ram.write(records, &events.records)?;
-                for &(offset, handler) in &events.hits {
-                    ram.write(records + offset, &handlers[handler].to_le_bytes())?;
-                }
-                for (table, offsets) in tables.into_iter().zip(events.offsets) {
-                    ram.write(
-                        table,
-                        bytemuck::bytes_of(&offsets.map(|offset| records + offset)),
-                    )?;
-                }
+                ram.write(c, &self.files.cues.windows)?;
+                crate::actors::frame::bind_cues(ram, d, &self.files.cues)?;
             }
             op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
             op::ActorShape => crate::actors::shape::update(ram, a)?,

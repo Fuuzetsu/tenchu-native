@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness character animation and paired-scene events (2026-12-19)
+
+Port the data lookup for stage/actor_cues.cpp, bs03_events.cpp
+and paired_events.cpp in tenchu-3-decomp f01592ee, using addresses
+and sizes in config/symbols.txt. Compact 49 profile tables from
+the disc with shared tails, null slots and four directly played
+scripts. Check allowed callbacks and their signatures per script.
+The paired scene hit damages player one even when the shot subject
+is a different actor.
+
 ## Return from Darkness BS00, BS16, BS17 and EM15 holds (2026-12-19)
 
 Port stage/bs00_grab.cpp, bs00_grab.inl, bs16_grab.cpp,

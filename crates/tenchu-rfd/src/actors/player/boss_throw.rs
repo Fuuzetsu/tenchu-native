@@ -30,12 +30,16 @@ pub(super) fn capture_hit<S>(
     ram: &mut Memory<'_>,
     actor: u32,
     scene: &Scene,
-    display: bool,
+    service: u32,
 ) -> Result<u32> {
     let [amount, damage_scene, queue] = scene.args;
     ram.write(actor + 76, bytes_of(&(amount as i32 as f32)))?;
     ram.write(actor + 148, &[0; 4])?;
-    let victim = ram.read::<u32>(actor + SUBJECT)?;
+    let victim = if service == op::DamageScenePlayer {
+        host.bodies.roster().0[0]
+    } else {
+        ram.read::<u32>(actor + SUBJECT)?
+    };
     let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
     ram.write(victim + 1780, &[0])?;
     damage::request(
@@ -44,7 +48,7 @@ pub(super) fn capture_hit<S>(
         op::DamageActor,
         [victim, actor, amount, damage_scene],
     )?;
-    if display
+    if service == op::Bs05CaptureHit
         && (!target::player(ram, victim)? || scene.online != 0 && target::player(ram, actor)?)
     {
         let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;

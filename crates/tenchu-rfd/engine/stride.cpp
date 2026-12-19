@@ -12,6 +12,11 @@
 #include "replay_effects.h"
 #include "bs01_actions.h"
 #include "bs03_actions.h"
+#include "actor_cues.h"
+#include "em04_actions.h"
+#include "em12_actions.h"
+#include "gunshot.h"
+#include "scene_actor.h"
 #include "bs04_actions.h"
 #include "ground_effects.h"
 #include "kim_to.h"
@@ -165,18 +170,87 @@ static ActorFrameEvent *comboTracks[]{
 };
 AttackWindow chainWindows[78];
 static AttackWindow bossWindows[6];
-ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
-ActorFrameEvent *bs01Events[18], *bs02Events[18], *bs04Events[18], *bs05Events[18], *bs05AlternateEvents[18];
+ActorFrameEvent *bs00Events[18];
+ActorFrameEvent *bs16Events[18];
+ActorFrameEvent *bs17Events[18];
+ActorFrameEvent *bs01Events[18];
+ActorFrameEvent *bs02Events[18];
+ActorFrameEvent *bs04Events[18];
+ActorFrameEvent *bs05Events[18];
+ActorFrameEvent *bs05AlternateEvents[18];
+ActorFrameEvent *bs03Events[18];
+ActorFrameEvent *bs06Type31Events[18];
+ActorFrameEvent *bs18Type32Events[18];
+ActorFrameEvent *bs08Type33Events[19];
+ActorFrameEvent *bs08Type34Events[19];
+ActorFrameEvent *bs10Type36Events[18];
+ActorFrameEvent *bs11Type37Events[18];
+ActorFrameEvent *pl20Type83Events[18];
+ActorFrameEvent *pl01Type84Events[18];
+ActorFrameEvent *pl02Type85Events[18];
+ActorFrameEvent *bs13Type39Events[18];
+ActorFrameEvent *bs19Type45Events[18];
+ActorFrameEvent *bs21Type104Events[18];
+ActorFrameEvent *bs22Type105Events[18];
+ActorFrameEvent *em00Type46Events[18];
+ActorFrameEvent *em00Type47Events[18];
+ActorFrameEvent *em00Type48Events[18];
+ActorFrameEvent *bs09Type35Events[18];
+ActorFrameEvent *em02Type53Events[18];
+ActorFrameEvent *em03Type54Events[18];
+ActorFrameEvent *em04Type55Events[18];
+ActorFrameEvent *em04Type56Events[18];
+ActorFrameEvent *em05Type57Events[18];
+ActorFrameEvent *em06Type60Events[18];
+ActorFrameEvent *em08Type62Events[18];
+ActorFrameEvent *em09Type63Events[18];
+ActorFrameEvent *em10Type64Events[18];
+ActorFrameEvent *npc07Type10Events[18];
+ActorFrameEvent *em28Type71Events[18];
+ActorFrameEvent *em18Type73Events[18];
+ActorFrameEvent *em18Type74Events[18];
+ActorFrameEvent *em18Type75Events[18];
+ActorFrameEvent *em24Type81Events[18];
+ActorFrameEvent *em29Type108Events[18];
+ActorFrameEvent *em30Type111Events[18];
+ActorFrameEvent *npc00Type3Events[8];
+ActorFrameEvent *npc01Type4Events[8];
+ActorFrameEvent *npc06Type9Events[8];
+ActorFrameEvent *rikimaruFrameEvents[18];
+ActorFrameEvent *ayameFrameEvents[18];
+ActorFrameEvent *tesshuFrameEvents[18];
+ActorFrameEvent bs03Attack58Events[10], bs03CaptureEvents[39];
+ActorFrameEvent em15PairedEvents[52], bs05PairedEvents[6];
+
 void initializeStrideEvents() {
     request(HostComboTracks, (unsigned)comboTracks, (unsigned)chainWindows);
-    alignas(4) static unsigned char records[0x1dc8];
-    unsigned tracks[]{
-        (unsigned)records, sizeof(records),
-        (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)bs01Events,
-        (unsigned)bs02Events, (unsigned)bs04Events, (unsigned)bs05Events, (unsigned)bs05AlternateEvents,
-        (unsigned)damageShotSubject, (unsigned)bs01CaptureHit, (unsigned)bs05CaptureHit
+    alignas(4) static unsigned char records[0x8700];
+    struct {
+        unsigned char *buffer;
+        unsigned capacity;
+        ActorFrameEvent **tables[49], *direct[4];
+        unsigned handlers[7];
+    } tracks{
+        records, sizeof(records),
+        {bs00Events, bs16Events, bs17Events, bs01Events,
+         bs02Events, bs04Events, bs05Events, bs05AlternateEvents,
+         bs03Events, bs06Type31Events, bs18Type32Events, bs08Type33Events,
+         bs08Type34Events, bs10Type36Events, bs11Type37Events, pl20Type83Events,
+         pl01Type84Events, pl02Type85Events, bs13Type39Events, bs19Type45Events,
+         bs21Type104Events, bs22Type105Events, em00Type46Events, em00Type47Events,
+         em00Type48Events, bs09Type35Events, em02Type53Events, em03Type54Events,
+         em04Type55Events, em04Type56Events, em05Type57Events, em06Type60Events,
+         em08Type62Events, em09Type63Events, em10Type64Events, npc07Type10Events,
+         em28Type71Events, em18Type73Events, em18Type74Events, em18Type75Events,
+         em24Type81Events, em29Type108Events, em30Type111Events, npc00Type3Events,
+         npc01Type4Events, npc06Type9Events, rikimaruFrameEvents, ayameFrameEvents,
+         tesshuFrameEvents},
+        {bs03Attack58Events, bs03CaptureEvents, em15PairedEvents, bs05PairedEvents},
+        {(unsigned)damageShotSubject, (unsigned)bs01CaptureHit, (unsigned)bs05CaptureHit,
+         (unsigned)shootHeldActor, (unsigned)em04CaptureHit, (unsigned)em12GrabHit,
+         (unsigned)damageScenePlayer}
     };
-    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)tracks);
+    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)&tracks);
 }
 
 struct Reaction {
@@ -1239,4 +1313,5 @@ void bs16Held(Actor *a) { held(a, HostBs16Held); }
 void bs17Held(Actor *a) { held(a, HostBs17Held); }
 void bs17CaptureVictim(Actor *a) { held(a, HostBs17CaptureVictim); }
 void em15Held(Actor *a) { held(a, HostEm15Held, (unsigned)em15DropEvents); }
+void damageScenePlayer(Actor *a, unsigned *value) { held(a, HostDamageScenePlayer, *value); }
 void damageShotSubject(Actor *a, unsigned *value) { held(a, HostDamageShotSubject, *value); }

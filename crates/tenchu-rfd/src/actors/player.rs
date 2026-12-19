@@ -225,8 +225,11 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
-    if matches!(service, op::Bs05CaptureHit | op::DamageShotSubject) {
-        return boss_throw::capture_hit(host, ram, actor, &scene, service == op::Bs05CaptureHit);
+    if matches!(
+        service,
+        op::Bs05CaptureHit | op::DamageShotSubject | op::DamageScenePlayer
+    ) {
+        return boss_throw::capture_hit(host, ram, actor, &scene, service);
     }
     if matches!(
         service,

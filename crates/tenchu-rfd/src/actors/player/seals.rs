@@ -34,7 +34,7 @@ const COMBAT: u32 = 1228;
 const BUTTONS: u32 = 824;
 const STAGE_POSITION: u32 = 600;
 const BEHAVIOR_PHASE: u32 = 1276;
-const NEXT_WINDOW: u32 = 1808;
+use super::sequence::NEXT_WINDOW;
 const HIT_PLAYER: u32 = 1824;
 const WARP_POINT: u32 = 1796;
 const DEPART: u32 = 94;

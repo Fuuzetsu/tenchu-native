@@ -191,8 +191,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
-        case 96: stepAttackChain(actor); return 0;
-        case 97: stepGuardChain(actor); return 0;
+        case 96: actor->attack.readInput(actor); break;
         case 98: clipActorStep(actor, &actor->warp.destination, &world.point); break;
         case 99: correctActorCeiling(actor, &actor->lighting.position, 1); break;
         case 100:
@@ -812,3 +811,16 @@ void bs06DelayedShot(Actor *actor) { run(actor, HostSealDelay); }
 void bs06Special(Actor *actor) { sealAction(actor, HostSealSpecial); }
 void bs06AirAttack(Actor *actor) { sealAction(actor, HostSealAir); }
 void bs06Warp(Actor *actor) { run(actor, HostSealMove); }
+
+static_assert(__builtin_offsetof(Actor, attack.attackPhase) == 1826);
+static_assert(__builtin_offsetof(Actor, attack.exitTurn) == 1816);
+static void attackChain(Actor *actor, Service service) {
+    run(actor, service, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
+}
+void stepPlayerChain(Actor *actor) { attackChain(actor, HostPlayerChain); }
+void stepEnemyChain(Actor *actor) { attackChain(actor, HostEnemyChain); }
+void stepGuardChain(Actor *actor) { attackChain(actor, HostGuardChain); }
+void stepAttackChain(Actor *actor) { attackChain(actor, HostAttackChain); }
+void stepPlayerCombo(Actor *actor) { run(actor, HostPlayerCombo); }
+void stepEnemyCombo(Actor *actor) { run(actor, HostEnemyCombo); }
+void stepCombo(Actor *actor) { run(actor, HostAttackCombo); }

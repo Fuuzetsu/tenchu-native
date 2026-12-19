@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness attack windows, combo recovery and grab protection (2026-12-19)
+
+Port stage/attack_chain.cpp and .inl, guard_chain.cpp, chain_grace.inl
+and both combo_step files from tenchu-3-decomp f01592ee. Keep the
+pending input reader distinct from the current one and blend using the
+old window. Keep the early movement and command exits, the conditional
+two-frame grab protection, player drop before horizontal release, guard
+visibility, and the reverse offset from animation zero.
+
 ## Return from Darkness BS06 combos, seal attacks and controlled warp (2026-12-19)
 
 Port stage/bs06_actions from tenchu-3-decomp f01592ee. Bind

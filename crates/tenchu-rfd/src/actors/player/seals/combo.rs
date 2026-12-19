@@ -1,16 +1,11 @@
 use super::*;
 use crate::actors::chain;
 
-const CLIP: u32 = WORK + 8;
-const READER: u32 = WORK + 16;
-const NEXT_READER: u32 = WORK + 20;
+use super::super::sequence::{
+    AIM, BLEND, CLIP, CONTINUE, FOLLOWUP, NEXT_PHASE, NEXT_READER, READER,
+};
 const DELAY: u32 = WORK + 24;
-const NEXT_PHASE: u32 = WORK + 26;
-const AIM: u32 = WORK + 28;
-const BLEND: u32 = WORK + 32;
 const COUNTERS: u32 = WORK + 48;
-const FOLLOWUP: u32 = WORK + 61;
-const CONTINUE: u8 = 1;
 
 impl Player<'_, '_> {
     pub(in crate::actors::player) fn seal_select(&mut self) -> Result<u32> {
@@ -52,8 +47,14 @@ impl Player<'_, '_> {
 
     pub(in crate::actors::player) fn seal_combo(&mut self, resume: u32) -> Result<u32> {
         let player = target::player(self.ram, self.actor)?;
-        if resume == PLAY {
-            return Ok(if player { 96 } else { 97 });
+        if resume != 0 {
+            let hooks = self.seal_hooks()?;
+            let service = if player {
+                op::PlayerChain
+            } else {
+                op::GuardChain
+            };
+            return self.attack_chain(service, resume, [hooks.negative, hooks.positive]);
         }
         let index = match self.read::<i16>(PHASE)? {
             0 => {

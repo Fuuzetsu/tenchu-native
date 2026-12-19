@@ -13,6 +13,7 @@ mod evade;
 mod fire;
 mod hadou;
 mod seals;
+mod sequence;
 mod wrath;
 pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
@@ -327,6 +328,10 @@ pub(crate) fn step<S>(
         op::DuelGrab => player.duel_grab(),
         op::DuelHeld => player.duel_held(resume),
         op::FireBreathAction => player.fire_breath(resume),
+        op::AttackChain..=op::GuardChain => {
+            player.attack_chain(service, resume, [scene.args[0], scene.args[1]])
+        }
+        op::AttackCombo..=op::EnemyCombo => player.attack_combo(service, resume),
         op::SealSelect => player.seal_select(),
         op::SealCombo => player.seal_combo(resume),
         op::SealNext | op::SealGuardNext => player.seal_next(service == op::SealGuardNext),

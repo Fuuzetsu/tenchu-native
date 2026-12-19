@@ -10,6 +10,7 @@ mod effects;
 pub(crate) mod fall;
 pub(crate) mod frame;
 mod gauge;
+pub(crate) mod guard;
 pub(crate) mod health;
 pub(crate) mod kick;
 pub(crate) mod movement;

@@ -603,6 +603,7 @@ excluded = {
     "stage/attachment_model.cpp",
     "stage/attachment_pair.cpp",
     "stage/attachment_ribbon.cpp",
+    "stage/guard.cpp",
     "stage/item_light.cpp",
     "stage/item_light_draw.cpp",
     "stage/ribbon_draw.cpp",

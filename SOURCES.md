@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness guard decisions and deflections (2026-12-19)
+
+Ported f01592ee `src/stage/guard.cpp` and the action and equipment
+tests in `grabCanBeReversed` from `grab.cpp`. Preserve the behavior
+callback between eligibility and the button check, the short guard
+timer, the armor roll on a missed input and the distinct reactions to
+a parry for grounded, airborne and model-specific attackers.
+
 ## Return from Darkness modern contact sparks (2026-12-19)
 
 The F1 effect reuses the native contact simulation and spark lights.

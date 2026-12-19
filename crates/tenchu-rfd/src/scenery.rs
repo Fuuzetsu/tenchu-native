@@ -12,6 +12,7 @@ include!(concat!(env!("OUT_DIR"), "/scenery.rs"));
 mod animated;
 pub(crate) mod breakage;
 pub(crate) mod hands;
+pub(crate) mod hazards;
 mod machinery;
 mod panels;
 mod placement;

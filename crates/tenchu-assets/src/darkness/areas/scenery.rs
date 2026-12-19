@@ -33,6 +33,9 @@ pub struct SealGate {
 }
 
 pub struct Scenery {
+    pub wall_strips: [[f32; 12]; 5],
+    pub posts: [[f32; 4]; 2],
+    pub ceiling: [f32; 4],
     pub hand_zones: [[f32; 4]; 2],
     pub seals: [[f32; 4]; 5],
     pub seal_gates: [SealGate; 8],
@@ -154,6 +157,9 @@ impl Scenery {
             gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,
             moving,
             large,
+            wall_strips: points(exe, 0x4f8f30)?,
+            posts: points(exe, 0x4f9020)?,
+            ceiling: points::<1, 4>(exe, 0x4be630)?[0],
             hand_zones: points(exe, 0x4f9040)?,
             seals: points(exe, 0x480ad0)?,
             seal_gates,

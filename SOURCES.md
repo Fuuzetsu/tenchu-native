@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness hot spring and wall and ceiling traps (2026-12-20)
+
+Ported stage/hot_spring.cpp, wall_hazard.cpp and ceiling_trap.cpp from
+the supplied tenchu-3-decomp f01592ee. This retains the original heal call
+that clears an effect relative to the spring task, the wall hit volumes,
+the twelve drops and the different failure and exit paths on Easy.
+The user disc supplies the strips (0x4f8f30 and 0x4f8f90), the fixed posts
+(0x4f9020) and the initial ceiling position (0x4be630).
+
 ## Return from Darkness Stage 5 seals and three-hand trap (2026-12-20)
 
 Ported stage/seal_gates.cpp, seals.cpp, seal_draw.cpp, hand_trap.cpp,

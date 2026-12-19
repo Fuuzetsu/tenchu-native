@@ -11,6 +11,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::Result;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Blade {
     item: u32,
     flags: u32,

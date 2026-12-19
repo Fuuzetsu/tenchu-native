@@ -2,7 +2,7 @@ use super::View;
 use crate::{effects::Material, random::Random};
 use glam::Vec3;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Kind {
     Pool,
     Fall,
@@ -11,7 +11,7 @@ pub(super) enum Kind {
     FallRipple,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Ring {
     active: bool,
     p: Vec3,
@@ -21,6 +21,7 @@ struct Ring {
     tile: u8,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Rings {
     pub kind: Kind,
     rings: [Ring; 3],

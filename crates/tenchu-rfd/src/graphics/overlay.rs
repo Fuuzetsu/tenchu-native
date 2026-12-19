@@ -16,7 +16,7 @@ pub(crate) const FROM_HALF_BLACK: u32 = 5;
 const SPLIT: u32 = 0x04000000;
 const PAUSED: u32 = 0x80000000;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Fade {
     frames: i32,
     step: f32,
@@ -73,7 +73,7 @@ impl Fade {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Overlay {
     pub(crate) fade: Fade,
     dimmer: f32,

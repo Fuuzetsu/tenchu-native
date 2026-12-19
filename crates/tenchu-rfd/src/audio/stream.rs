@@ -10,11 +10,13 @@ const BYTES: usize = 8192;
 pub(super) const STORAGE: usize = PACKETS * BYTES;
 const END: u64 = (BYTES as u64 / 4) * 48000;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Packet {
     index: usize,
     last: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Track {
     decoder: Decoder,
     data: Vec<u8>,
@@ -93,7 +95,8 @@ impl Track {
         while loaded < BYTES {
             let n = self
                 .decoder
-                .read(&mut self.data[start + loaded..start + BYTES])? as usize;
+                .read(files, &mut self.data[start + loaded..start + BYTES])?
+                as usize;
             if n == 0 && rewound {
                 return Err("Empty RFD music track".into());
             }

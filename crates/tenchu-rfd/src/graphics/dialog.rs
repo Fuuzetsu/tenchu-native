@@ -88,6 +88,7 @@ struct Bounds {
     depth: i32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Axis {
     low: i32,
     high: i32,
@@ -119,12 +120,13 @@ impl Axis {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Expanding,
     Open,
     Closing,
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Prompt {
     task: u32,
     ready: u32,

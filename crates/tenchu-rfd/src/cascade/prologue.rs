@@ -18,7 +18,7 @@ pub(super) use stream::Stream;
 pub(super) const SOURCE: Vec3 = Vec3::new(7501., -44., -8344.7);
 pub(super) const POOL: Vec3 = Vec3::new(7501.6, 14083.3, -5892.9);
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Droplet {
     p: Vec3,
     v: Vec3,
@@ -71,6 +71,7 @@ impl Droplet {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray(Vec<Droplet>);
 
 impl Default for Spray {

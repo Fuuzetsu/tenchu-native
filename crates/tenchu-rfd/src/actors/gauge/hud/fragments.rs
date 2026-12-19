@@ -2,7 +2,7 @@ use super::*;
 use crate::math::wrap;
 use std::f32::consts::PI;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Piece {
     position: [f32; 2],
     velocity: [f32; 2],
@@ -77,7 +77,7 @@ impl Piece {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Fragments([Piece; 30]);
 
 impl Fragments {

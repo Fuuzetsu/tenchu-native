@@ -1,4 +1,5 @@
 //! VC7.1 rand() and math/random.cpp, one seed per running game.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Random(pub u32);
 
 impl Random {

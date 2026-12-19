@@ -16,7 +16,7 @@ pub(super) fn launch(angle: f32, direction: Vec3, scale: f32, attachment: &Matri
     Vec3::from_slice(&transform(attachment, launch.to_array()))
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Drop {
     position: Vec3,
     velocity: Vec3,
@@ -27,6 +27,7 @@ struct Drop {
     launched: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray {
     pub model: u32,
     pub joint: u32,

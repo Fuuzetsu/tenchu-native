@@ -3,7 +3,7 @@ use super::*;
 const INNER: usize = 20;
 pub(super) const OUTER: usize = 44;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Panel {
     top: f32,
     scale: f32,

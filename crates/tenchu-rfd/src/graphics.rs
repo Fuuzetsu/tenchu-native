@@ -15,7 +15,7 @@ use bytemuck::{Pod, Zeroable};
 use std::{collections::BTreeMap, sync::Arc};
 use tenchu_assets::{Result, darkness::texture};
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Texture {
     /// Basename in T.CON for shared texture groups. Standalone images and render targets have none.
     pub name: Option<String>,
@@ -43,10 +43,13 @@ impl Texture {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Device {
+    #[serde(with = "serde_big_array::BigArray")]
     pub render: [u32; 168],
     pub stage: [[u32; 32]; 4],
     pub transforms: [[[f32; 4]; 4]; 7],
+    #[serde(with = "serde_big_array::BigArray")]
     pub constants: [[f32; 4]; 256],
     pub viewport: [u32; 4],
     pub depth: [f32; 2],
@@ -69,7 +72,7 @@ struct Submission {
     streams: [[u32; 2]; 3],
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EffectLayer {
     Outfit,
     OriginalBody,
@@ -89,6 +92,7 @@ pub enum EffectLayer {
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Draw {
     pub device: Device,
     pub primitive: u32,
@@ -198,6 +202,7 @@ impl Draw {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Command {
     Draw(Box<Draw>),
     Clear {
@@ -212,17 +217,19 @@ pub enum Command {
     },
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
     pub commands: Vec<Command>,
+    #[serde(with = "crate::checkpoint::gamma")]
     pub gamma: Option<Box<[u8; 768]>>,
     pub(crate) sky_start: Option<usize>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Graphics {
     heap: buffers::Heap,
     serial: u32,
+    #[serde(skip)]
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     pub(crate) overlay: overlay::Overlay,
@@ -366,6 +373,9 @@ impl Graphics {
     }
 
     // A surface can be released after submission but before presentation.
+    pub(crate) fn used_memory(&self) -> u32 {
+        self.heap.top
+    }
     pub fn begin_frame(&mut self) {
         self.frame.commands.clear();
         self.effects.clear();

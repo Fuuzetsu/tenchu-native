@@ -3,7 +3,7 @@ mod bridge;
 use crate::random::Random;
 use glam::Vec3;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Air {
     pub velocity: Vec3,
     change: Vec3,
@@ -15,7 +15,7 @@ pub(crate) struct Air {
     gusts: [Gust; 8],
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Gust {
     center: Vec3,
     radius: f32,

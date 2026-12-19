@@ -1,6 +1,6 @@
 //! A single damage cylinder cycles through a reserved list. Room changes
 //! overwrite the points, but leave the length and cursor alone.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Flame {
     count: i16,
     index: i16,

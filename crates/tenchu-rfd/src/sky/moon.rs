@@ -13,7 +13,7 @@ struct Scene {
     event: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Billboard {
     pub origin: [f32; 3],
     pub extent: f32,

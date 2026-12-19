@@ -8,8 +8,11 @@ use crate::{
 };
 use bytemuck::cast_slice;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Path<const N: usize> {
+    #[serde(with = "serde_big_array::BigArray")]
     points: [Vec3; N],
+    #[serde(with = "serde_big_array::BigArray")]
     widths: [f32; N],
     life: Option<u8>,
     delay: u8,

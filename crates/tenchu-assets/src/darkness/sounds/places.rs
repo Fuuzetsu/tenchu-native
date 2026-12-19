@@ -3,7 +3,7 @@ use crate::{Result, slice, u16_le, u32_le};
 
 type Point = [f32; 3];
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct River {
     pub start: Point,
     pub end: Point,

@@ -12,13 +12,14 @@ use tenchu_assets::{ReadAt, Result};
 
 const FADE: u32 = 90;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Death {
     waiting: bool,
     observing: bool,
     retry: Option<Retry>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Retry {
     After(u32),
     Black(Random),

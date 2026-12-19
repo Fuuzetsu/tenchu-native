@@ -59,7 +59,11 @@ impl Controller {
         self.decoder.mix(output);
     }
 
-    fn close(&mut self, pool: &mut Pool) {
+    pub(crate) fn idle(&self) -> bool {
+        !self.active && matches!(self.opening, Opening::Begin) && self.header.is_none()
+    }
+
+    pub(crate) fn close(&mut self, pool: &mut Pool) {
         if self.active {
             self.decoder.close();
             self.active = false;

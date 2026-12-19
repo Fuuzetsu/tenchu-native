@@ -7,13 +7,14 @@ use crate::{
 };
 use std::f32::consts::FRAC_PI_4;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) enum Emission {
     Spray(Spray),
     Ground(Box<Marks>),
     Mist(Box<Mist>),
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Drop {
     position: Vec3,
     velocity: Vec3,
@@ -24,12 +25,13 @@ struct Drop {
     active: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Tail {
     path: [Vec3; 20],
     length: usize,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray {
     pub model: u32,
     pub life: u8,
@@ -195,6 +197,7 @@ fn landing(contact: spray::Contact, rng: &mut Random) -> Vec<Emission> {
     effects
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Marks {
     pub life: u8,
     normal: Vec3,
@@ -260,6 +263,7 @@ impl Marks {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Mist {
     pub life: u8,
     center: Vec3,

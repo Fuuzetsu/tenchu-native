@@ -10,12 +10,13 @@ use crate::{
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Lightning {
     tasks: HashMap<u32, Bolt>,
     active: Option<u32>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Bolt {
     Storm(Storm),
     Strike(Strike),

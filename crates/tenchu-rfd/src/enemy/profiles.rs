@@ -10,6 +10,7 @@ use crate::{
 use tenchu_assets::{ReadAt, Result};
 use tenchu_core::ai::profiles::{Combat, Idle, Overrides, SHURIKEN_BUDGET, Settings};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Profile {
     kind: u8,
     response: u8,

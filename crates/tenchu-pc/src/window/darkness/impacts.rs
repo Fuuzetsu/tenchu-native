@@ -21,10 +21,11 @@ use crate::{
 use glam::{Mat4, Vec3};
 use tenchu_rfd::{WaterContact, gpu::Particle};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Impacts {
     stage: Option<i32>,
     time: u32,
+    #[serde(skip)]
     ground: Contacts,
     particles: Contact,
     foliage: u32,

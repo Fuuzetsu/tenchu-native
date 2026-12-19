@@ -125,7 +125,11 @@ impl Capture for Recorder {
         Ok(())
     }
 
-    fn shared_arc<T: Serialize + 'static>(&mut self, value: &Arc<T>, stable: bool) -> Result<()> {
+    fn shared_arc<T: Serialize + ?Sized + 'static>(
+        &mut self,
+        value: &Arc<T>,
+        stable: bool,
+    ) -> Result<()> {
         let matches = |entry: &Cached| {
             entry
                 .value

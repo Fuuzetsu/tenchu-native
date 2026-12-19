@@ -51,7 +51,7 @@ impl Pulse {
     ];
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Input {
     pub pulses: [Pulse; 4],
     pub pads: [Option<Pad>; 4],
@@ -63,6 +63,7 @@ pub(crate) struct Input {
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Frame {
     held: u32,
     pressed: u32,
@@ -79,7 +80,7 @@ struct Frame {
     right_moved: i16,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Reader {
     frame: Frame,
     travel: u16,
@@ -92,7 +93,7 @@ struct Reader {
     vibration: Vibration,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Vibration {
     pulse: Pulse,
     start: Option<u8>,

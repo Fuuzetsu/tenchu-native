@@ -35,7 +35,7 @@ impl Players {
     }
 }
 
-#[derive(Default, Copy, Clone, PartialEq, Debug)]
+#[derive(Default, Copy, Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 enum Room {
     #[default]
     Dry,
@@ -43,7 +43,7 @@ enum Room {
     Default,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Listener {
     pub mode: u32,
     pub distance_only: bool,

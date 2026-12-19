@@ -21,18 +21,20 @@ use glam::Vec3;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Wrath {
     casts: HashMap<u32, Cast>,
     active: i16,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Cast {
     model: u32,
     life: u8,
     effect: Effect,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Strike(Box<Strike>),
     Smoke(Box<Smoke>),

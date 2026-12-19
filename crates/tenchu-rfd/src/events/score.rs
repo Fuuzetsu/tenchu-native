@@ -8,7 +8,7 @@ use crate::{
 use tenchu_assets::{ReadAt, Result};
 
 #[repr(u8)]
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Request {
     #[default]
     None,
@@ -17,7 +17,7 @@ enum Request {
     Close,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Music {
     action: Request,
     step: u8,

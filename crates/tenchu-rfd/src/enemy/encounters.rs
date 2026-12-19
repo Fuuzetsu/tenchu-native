@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use tenchu_assets::Result;
 use tenchu_core::ai::escalation::{Encounters, Settings};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Guard {
     actor: u32,
     visible: u32,
@@ -31,7 +31,7 @@ impl Guard {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Guards(BTreeMap<u16, Guard>);
 
 impl Guards {

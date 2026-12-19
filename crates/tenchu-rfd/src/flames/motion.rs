@@ -12,7 +12,7 @@ pub(super) enum Layer {
     TorchSmoke,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Particle {
     pub position: Vec3,
     velocity: Vec3,
@@ -134,7 +134,7 @@ impl Particle {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct CandleCore {
     pub position: Vec3,
     pub size: f32,
@@ -161,7 +161,7 @@ impl CandleCore {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Glow {
     pub alpha: u8,
     level: u8,
@@ -183,7 +183,7 @@ impl Glow {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Mote {
     pub particle: Particle,
     radius: f32,

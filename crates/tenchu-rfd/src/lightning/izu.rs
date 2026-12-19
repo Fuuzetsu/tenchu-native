@@ -4,6 +4,7 @@ use crate::{
     math::{IDENTITY, transform},
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Strike {
     points: [Vec3; 30],
     spread: f32,

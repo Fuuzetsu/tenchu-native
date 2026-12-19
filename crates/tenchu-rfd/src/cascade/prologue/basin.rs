@@ -7,7 +7,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Cloud {
     droplet: Droplet,
     radius: f32,
@@ -22,6 +22,7 @@ enum Kind {
     Foam,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(in crate::cascade) struct Basin {
     mist: Vec<Cloud>,
     haze: Vec<Cloud>,

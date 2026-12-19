@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Puff {
     y: f32,
     radius: f32,

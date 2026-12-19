@@ -5,7 +5,7 @@ use bytemuck::bytes_of;
 use tenchu_assets::{ReadAt, Result};
 use tenchu_core::game::bleeding::{Settings, State};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Wound {
     // Direction used to enter the extra position between the first and last slots.
     cursor: i8,

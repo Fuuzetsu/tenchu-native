@@ -2,6 +2,7 @@ use super::{Source, View};
 use crate::{effects::Material, random::Random};
 use glam::Vec3;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Sheet {
     source: Source,
     rows: Vec<[Vec3; 3]>,

@@ -53,6 +53,10 @@ pub fn read(path: &std::path::Path) -> Result<Vec<u8>> {
 
 pub fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
     let payload = postcard::to_allocvec(value).map_err(|e| e.to_string())?;
+    encode_payload(&payload)
+}
+
+pub(crate) fn encode_payload(payload: &[u8]) -> Result<Vec<u8>> {
     if payload.len() > LIMIT {
         return Err("Savestate exceeds the 512 MiB limit".into());
     }
@@ -62,9 +66,9 @@ pub fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
     bytes.push(version.len() as u8);
     bytes.extend(version);
     bytes.extend((payload.len() as u64).to_le_bytes());
-    bytes.extend(Sha256::digest(&payload));
+    bytes.extend(Sha256::digest(payload));
     let mut encoder = GzEncoder::new(bytes, Compression::fast());
-    encoder.write_all(&payload).map_err(|e| e.to_string())?;
+    encoder.write_all(payload).map_err(|e| e.to_string())?;
     let bytes = encoder.finish().map_err(|e| e.to_string())?;
     if bytes.len() > FILE_LIMIT {
         return Err("Compressed savestate exceeds the 128 MiB limit".into());

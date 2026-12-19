@@ -22,6 +22,7 @@ pub(super) struct Group {
 
 #[derive(Default, Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Material {
     pub first_index: u16,
     pub primitives: u16,

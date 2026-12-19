@@ -8,9 +8,10 @@ use super::{
 const CHANNELS: usize = 48;
 const VOICES: usize = 62;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Effects {
     pub voices: Vec<Effect>,
+    #[serde(skip)]
     pub library: Option<tenchu_audio::library::Shared>,
     next: usize,
     pub level: i32,

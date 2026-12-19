@@ -1,7 +1,7 @@
 use super::*;
 use crate::graphics::packet::TexturedPacket;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Flash {
     alpha: u8,
     frames: i16,
@@ -66,7 +66,7 @@ impl Flash {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Backdrop {
     alpha: u8,
     active: bool,

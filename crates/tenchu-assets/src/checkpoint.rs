@@ -10,7 +10,7 @@ pub trait Capture {
         value: &T,
     ) -> Result<(), Self::Error>;
     fn words(&mut self, value: &[u16]) -> Result<(), Self::Error>;
-    fn shared_arc<T: Serialize + 'static>(
+    fn shared_arc<T: Serialize + ?Sized + 'static>(
         &mut self,
         value: &Arc<T>,
         stable: bool,

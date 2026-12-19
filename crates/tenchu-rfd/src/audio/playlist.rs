@@ -13,6 +13,7 @@ use tenchu_assets::{ReadAt, Result};
 
 #[derive(Clone, Copy, Default, PartialEq)]
 #[repr(i32)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) enum State {
     #[default]
     Idle = 1,
@@ -25,6 +26,7 @@ pub(crate) enum State {
 
 #[derive(Clone, Copy, Default, PartialEq)]
 #[repr(i32)]
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Pending {
     Extract,
     Open,
@@ -42,7 +44,7 @@ enum Action {
     Close,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Cache(VecDeque<(u16, u16)>);
 
 impl Cache {
@@ -65,7 +67,7 @@ impl Cache {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Player {
     pub stream: Option<Track>,
     retired: Option<Vec<u8>>,

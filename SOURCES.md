@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness mission checkpoints and save slots (2026-12-20)
+
+Adapt the existing Gaisen and Tenchu 2 checkpoint recorder, savestate container, campaign state directory and F1 controls to the live Rust RFD simulation. Keep a disc open and retain the selected mission, camera, pending IO, mapped skeleton, animation base, renderer state, player ports and sound position. Reopen the WMA decoder from the same cached track on demand. Include the live resource and task memory while the temporary ABI is present, keyed to its exact build. Game data in local state files belongs to the user. No disc files or states shipped.
+
 ## Return from Darkness Rust local multiplayer selection (2026-12-20)
 
 Use the supplied tenchu-3-decomp f01592ee title/multiplayer_load.cpp, roster.inl, multiplayer_stage.cpp, multiplayer_art.cpp, math/angles.cpp and config/symbols.txt for the shared local co-op and versus screens. Read the actual grid, panel timing, layouts, alternate faces and stage order from the user disc. Keep per-player input order, co-op character exclusivity, hidden cells, stage gaps, time selection, exit and re-entry timing. Use the existing Rust task, dialog and audio implementations. Legacy effects, mode switch and controller services use the temporary bridge. Xbox Live sessions are outside these local paths.

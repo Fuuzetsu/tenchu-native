@@ -24,7 +24,7 @@ struct World {
     end: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Submission {
     pub(super) highlight: i32,
     pub(super) deferred: super::stage::Queue,

@@ -20,7 +20,7 @@ fn square(size: f32, [left, top, right, bottom]: [f32; 4]) -> [Vertex; 4] {
     })
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Spark {
     p: Vec3,
     radius: f32,
@@ -90,14 +90,14 @@ fn card(
     view.enqueue(depth, material, world, points);
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Mark {
     p: Vec3,
     remaining: u8,
     alpha: u8,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Prayer {
     action: u32,
     initial: i32,

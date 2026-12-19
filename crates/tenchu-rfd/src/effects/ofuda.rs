@@ -15,14 +15,14 @@ use glam::Vec3;
 use std::{collections::HashMap, f32::consts::TAU};
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Charms {
     falling: HashMap<u32, Box<Falling>>,
     flying: HashMap<u32, Box<flight::Seal>>,
     spheres: HashMap<u32, Box<sphere::Sphere>>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Falling {
     point: Vec3,
     velocity: Vec3,
@@ -35,7 +35,7 @@ struct Falling {
     smoke: [Mote; 32],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Mote {
     point: Vec3,
     velocity: Vec3,

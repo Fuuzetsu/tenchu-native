@@ -8,7 +8,7 @@ use glam::Mat3;
 use std::collections::BTreeSet;
 use tenchu_rfd::Command;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Bodies {
     visible: [BTreeMap<Part, PartPose>; 2],
     armed: BTreeSet<usize>,

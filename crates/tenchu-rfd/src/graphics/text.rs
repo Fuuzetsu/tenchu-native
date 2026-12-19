@@ -8,6 +8,7 @@ use crate::host::{Memory, op};
 use bytemuck::{Pod, Zeroable};
 use tenchu_assets::{Result, darkness::hud::Font};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Text {
     pub(crate) page: u32,
     color: u32,

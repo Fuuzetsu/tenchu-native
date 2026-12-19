@@ -7,6 +7,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::Result;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray {
     pub model: u32,
     cut: i16,
@@ -105,6 +106,7 @@ impl Spray {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Emitter {
     pub model: u32,
     pub callbacks: [u32; 2],

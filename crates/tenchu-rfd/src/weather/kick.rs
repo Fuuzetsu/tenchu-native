@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Particle {
     p: Vec3,
     velocity: Vec3,
@@ -10,12 +10,14 @@ struct Particle {
     life: u8,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) enum Kind {
     Fine,
     Spread,
     Normal,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray {
     center: Vec3,
     kind: Kind,
@@ -95,6 +97,7 @@ impl Spray {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Dust {
     center: Vec3,
     drops: [Particle; 6],

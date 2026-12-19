@@ -65,6 +65,7 @@ fn scatter(rng: &mut Random, width: f32) -> [f32; 4] {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Point {
     pub position: [f32; 3],
     pub color: u32,

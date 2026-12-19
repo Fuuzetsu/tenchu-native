@@ -3,7 +3,7 @@
 use crate::{Result, slice, u32_le};
 use std::ops::Range;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sample {
     pub rate: u32,
     pub resident: Range<usize>,

@@ -41,12 +41,15 @@ fn options(blood: &settings::Blood) -> gpu::BloodOptions {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Stains {
+    #[serde(skip)]
     motion: Option<Arc<tenchu_rfd::Deformations>>,
     stage: Option<i32>,
     time: u32,
+    #[serde(skip)]
     contacts: weather::Contacts,
+    #[serde(with = "crate::savestate::json")]
     settings: settings::Blood,
     blood: Blood,
     weapons: weapons::Weapons,

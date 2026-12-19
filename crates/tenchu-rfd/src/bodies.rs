@@ -95,7 +95,7 @@ impl Body {
 
 /// Optional player melee contacts, keyed by the attack window rather than
 /// by the animation. Each window of a combo has its own damage and serial.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Swing {
     player: Id,
     serial: u16,
@@ -121,7 +121,7 @@ impl Swing {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Contacts {
     players: [Id; 2],
     actors: Vec<Id>,

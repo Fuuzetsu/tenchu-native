@@ -5,7 +5,7 @@ use crate::effects::{
 };
 use std::f32::consts::TAU;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Sphere {
     pub closing: bool,
     center: [f32; 4],
@@ -17,7 +17,7 @@ pub(super) struct Sphere {
     arcs: [Arc; 4],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Arc {
     points: [Vec3; 10],
     widths: [f32; 10],

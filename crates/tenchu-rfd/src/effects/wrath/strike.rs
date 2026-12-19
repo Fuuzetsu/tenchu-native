@@ -4,7 +4,7 @@ use super::{Material, Point, Random, Vec3, Vertex, View, card, math, paths, squa
 use crate::{effects::scatter, lighting::bank::Bank, math::wrap};
 use std::f32::consts::{PI, TAU};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Ember {
     p: Vec3,
     velocity: Vec3,
@@ -46,6 +46,7 @@ impl Ember {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Face {
     corners: [Vec3; 4],
     angles: [f32; 4],
@@ -99,7 +100,7 @@ impl Face {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Strike {
     center: Vec3,
     radius: f32,
@@ -190,7 +191,7 @@ impl Strike {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Puff {
     p: Vec3,
     velocity: Vec3,
@@ -200,6 +201,7 @@ struct Puff {
     remaining: Option<u8>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Smoke {
     center: Vec3,
     puffs: [Puff; 30],

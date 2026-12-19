@@ -2,11 +2,13 @@
 //! run newest first, so it sees the previous position of the leading drop.
 use super::Id;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Contact {
     pub emitter: Id,
     phase: Phase,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Phase {
     New,
     Registered,

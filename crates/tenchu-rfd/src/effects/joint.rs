@@ -9,7 +9,7 @@ use crate::{host::Memory, math::wrap, random::Random, tasks::Tasks};
 use std::{collections::HashMap, f32::consts::TAU};
 use tenchu_assets::Result;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Particle {
     x: f32,
     y: f32,
@@ -91,6 +91,7 @@ impl Particle {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Mist {
     particles: Box<[Particle]>,
     scroll: i32,
@@ -140,7 +141,7 @@ impl Mist {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Overlays(HashMap<u32, Mist>);
 
 impl Overlays {

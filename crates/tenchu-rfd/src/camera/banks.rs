@@ -4,7 +4,7 @@
 use super::*;
 use crate::pool::Pool;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Banks {
     pub(crate) view: Option<PlayerView>,
     event: u32,
@@ -12,7 +12,7 @@ pub(crate) struct Banks {
     pub(super) shots: [Shots; 3],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Shots {
     pub entries: Vec<Sequence>,
     pub phases: Vec<Phase>,
@@ -22,14 +22,14 @@ pub(super) struct Shots {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct Sequence {
     pub count: u8,
     reserved: u8,
     pub first: u16,
 }
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct Phase {
     pub end: i16,
     pub count: u8,
@@ -37,7 +37,7 @@ pub(super) struct Phase {
     pub first: u16,
 }
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct View {
     pub weight: u8,
     pub motion: u8,
@@ -49,7 +49,7 @@ pub(super) struct View {
     reserved: u16,
 }
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct Path {
     pub duration: i16,
     pub motion: u8,
@@ -58,7 +58,7 @@ pub(super) struct Path {
     pub rate: f32,
 }
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct Orbit {
     pub duration: i16,
     pub mode: u8,

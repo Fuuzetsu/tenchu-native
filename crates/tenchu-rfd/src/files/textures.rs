@@ -22,18 +22,21 @@ use tenchu_assets::{
 const SLOTS: usize = 512;
 const TEXTURES: Container = Container::Textures;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Cache {
     names: Vec<String>,
     slots: Vec<Option<Slot>>,
     batch: Option<Batch>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Slot {
     name: String,
     references: u32,
     address: u32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Batch {
     data: u32,
     first: usize,
@@ -43,6 +46,7 @@ struct Batch {
     phase: Phase,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Phase {
     Plan,
     Read,

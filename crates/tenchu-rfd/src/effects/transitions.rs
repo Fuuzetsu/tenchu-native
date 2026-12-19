@@ -10,9 +10,10 @@ use glam::Vec3;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Transitions(HashMap<u32, Effect>);
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Cloud(Box<change::Cloud>),
     Timed(flash::Timed),

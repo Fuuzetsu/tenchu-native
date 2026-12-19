@@ -167,7 +167,7 @@ impl SaveData {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Slot {
     pub bytes: Option<Vec<u8>>,
     pub changed: bool,

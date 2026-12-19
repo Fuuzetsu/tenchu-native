@@ -5,7 +5,7 @@ use crate::graphics::Graphics;
 use material::{Group, Material, label};
 use pool::Pool;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Loader {
     offset: u32,
     group: u32,

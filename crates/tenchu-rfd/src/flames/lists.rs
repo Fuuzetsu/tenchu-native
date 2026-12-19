@@ -6,7 +6,7 @@ use tenchu_assets::Result;
 
 pub(super) const CANDLES: usize = 2;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct List {
     pub positions: [Vec3; 32],
     pub lights: [i16; 32],
@@ -43,7 +43,7 @@ impl List {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Lists {
     pub groups: [List; 3],
     pub contacts: List,

@@ -14,13 +14,14 @@ use glam::Vec3;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Trails {
     tasks: HashMap<u32, Trail>,
     point: Option<[f32; 4]>,
     previous: [f32; 4],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Trail {
     Emitter(Emitter),
     Spray(Spray),

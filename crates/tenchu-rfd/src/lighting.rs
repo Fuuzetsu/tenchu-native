@@ -12,7 +12,7 @@ mod scene;
 pub(crate) mod visibility;
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
+#[derive(Clone, Copy, Pod, Zeroable, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Volume {
     pub position: [f32; 4],
     pub radius: f32,

@@ -25,7 +25,7 @@ fn xyz(v: Vector) -> Vec3 {
     Vec3::from_slice(&v)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Bounds {
     min: Vec3,
     max: Vec3,
@@ -38,6 +38,7 @@ impl Bounds {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Triangle {
     a: Vector,
     b: Vector,
@@ -68,6 +69,7 @@ impl Triangle {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Group {
     offset: u32,
     disabled: bool,
@@ -76,13 +78,13 @@ struct Group {
     triangles: Vec<Triangle>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Scene {
     groups: Vec<Group>,
     tree: Option<archive::Node>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Stage {
     pub revision: u32,
     scene: Scene,

@@ -30,20 +30,24 @@ pub(crate) struct World<'a> {
     pub rng: &'a mut Random,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Weather {
     tasks: HashMap<u32, Layer>,
     previous: tracks::Pose,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Layer {
     SmokeWind(smoke::Wind),
     SceneSmoke(Box<smoke::SceneSmoke>),
-    Mist(Vec3, Box<[cloud::Vapor; 48]>),
+    Mist(
+        Vec3,
+        #[serde(with = "crate::checkpoint::boxed")] Box<[cloud::Vapor; 48]>,
+    ),
     Haze(Vec3, Box<[cloud::Vapor; 32]>),
     Snow(Vec3, Box<snow::Snowfall>),
     Tracks(Box<tracks::Tracks>),
-    Steam(Box<[cloud::Vapor; 200]>),
+    Steam(#[serde(with = "crate::checkpoint::boxed")] Box<[cloud::Vapor; 200]>),
     Spray(kick::Spray),
     Dust(kick::Dust),
     Petals(Box<season::Leaves>),

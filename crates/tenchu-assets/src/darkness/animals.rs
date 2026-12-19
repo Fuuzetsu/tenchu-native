@@ -4,6 +4,7 @@ use crate::{Result, slice, u16_le, u32_le};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u16)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Cat,
     Frog,
@@ -11,7 +12,7 @@ pub enum Kind {
     Beetle,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum Command {
     Place([i32; 3]),
     Rotate([i32; 3]),
@@ -22,7 +23,7 @@ pub enum Command {
     Repeat(usize),
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Spawn {
     pub model: u8,
     pub kind: Kind,

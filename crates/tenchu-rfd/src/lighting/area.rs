@@ -10,13 +10,13 @@ use tenchu_assets::{
 };
 
 const LIMIT: usize = 21;
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Candidate {
     pub preset: Light,
     pub distance: f32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Selection {
     pub(super) entries: [Candidate; LIMIT],
     pub(crate) count: usize,

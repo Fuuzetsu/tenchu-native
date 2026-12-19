@@ -10,11 +10,12 @@ use glam::Vec3;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Smoke {
     active: HashMap<u32, Emitter>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Emitter {
     owner: u32,
     source: u32,
@@ -22,12 +23,13 @@ struct Emitter {
     effect: Effect,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
-    Ball(Box<[Puff; 40]>),
+    Ball(#[serde(with = "crate::checkpoint::boxed")] Box<[Puff; 40]>),
     Shadow(Shadow),
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Puff {
     position: Vec3,
     velocity: Vec3,
@@ -97,7 +99,7 @@ impl Puff {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Shadow {
     position: Vec3,
     radius: f32,

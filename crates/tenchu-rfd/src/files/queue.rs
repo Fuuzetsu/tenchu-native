@@ -9,7 +9,7 @@ use crate::{
 use std::collections::{HashMap, VecDeque};
 use tenchu_assets::{ReadAt, Result};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Queue {
     occupied: u32,
     head: Option<(u32, u32)>,
@@ -18,17 +18,19 @@ pub(super) struct Queue {
     tasks: HashMap<u32, FileRead>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Signal {
     Flag(u32),
     Task(u32),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct FileRead {
     state: State,
     done: u32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum State {
     Start(Transfer),
     Loading,
@@ -41,6 +43,7 @@ pub(crate) enum MapRead {
     Height,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Transfer {
     name: String,
     offset: u32,

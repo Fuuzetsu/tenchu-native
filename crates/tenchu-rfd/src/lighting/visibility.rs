@@ -2,7 +2,7 @@
 use crate::terrain::normalize;
 use glam::Vec3;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Bounds {
     min: Vec3,
     max: Vec3,
@@ -14,7 +14,7 @@ impl Bounds {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Views {
     boxes: [[Bounds; 2]; 6],
     count: usize,

@@ -4,7 +4,7 @@ use super::{Effect, Vec3};
 use crate::Game;
 use tenchu_assets::ReadAt;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BloodPatch {
     pub id: u32,
     pub age: u16,
@@ -14,7 +14,7 @@ pub struct BloodPatch {
 }
 
 /// The first emission of a cut, in game coordinates.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Wound {
     pub model: usize,
     pub position: Vec3,

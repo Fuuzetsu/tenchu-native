@@ -12,7 +12,7 @@ pub(super) struct Archive {
     pub files: Vec<Member>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Member {
     pub name: String,
     pub offset: u32,

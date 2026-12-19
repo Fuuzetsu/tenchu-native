@@ -60,7 +60,7 @@ const STRIDE: usize = 20 * 12;
 
 pub(crate) struct Scripts {
     scripts: Vec<u8>,
-    base: Option<u32>,
+    pub(crate) base: Option<u32>,
 }
 
 impl Scripts {

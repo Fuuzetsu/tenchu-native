@@ -29,7 +29,7 @@ const WAIT: u32 = 0x800;
 const SHOW_TEXT: u32 = 2;
 const START_HELD: u32 = 8;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Film {
     captions: captions::Captions,
     positions: [[i32; 2]; 2],
@@ -99,7 +99,7 @@ struct SceneHeader {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 struct Caption {
     x: i16,
     y: i16,

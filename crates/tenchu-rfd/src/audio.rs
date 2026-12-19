@@ -15,8 +15,14 @@ use glam::Vec3;
 use stream::Track;
 use tenchu_assets::{ReadAt, Result, darkness::music::Music};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Decoder {
     path: String,
+    offset: usize,
+    #[serde(skip)]
+    current: Option<Source>,
+}
+struct Source {
     music: Music,
     samples: Vec<[i16; 2]>,
     byte: usize,
@@ -24,15 +30,40 @@ struct Decoder {
 
 impl Decoder {
     fn open(path: String, files: &Files<impl ReadAt>) -> Result<Self> {
-        let music = Music::from_wma(files.cached(&path)?.to_vec())?;
+        let current = Some(Source::open(files.cached(&path)?)?);
         Ok(Self {
             path,
-            music,
+            current,
+            offset: 0,
+        })
+    }
+    fn read(&mut self, files: &Files<impl ReadAt>, dest: &mut [u8]) -> Result<u32> {
+        if self.current.is_none() {
+            let mut source = Source::open(files.cached(&self.path)?)?;
+            let mut skip = self.offset;
+            let mut scratch = [0; 8192];
+            while skip > 0 {
+                let bytes = skip.min(scratch.len());
+                if source.read(&mut scratch[..bytes])? as usize != bytes {
+                    return Err("Invalid RFD music position".into());
+                }
+                skip -= bytes;
+            }
+            self.current = Some(source);
+        }
+        let n = self.current.as_mut().unwrap().read(dest)?;
+        self.offset += n as usize;
+        Ok(n)
+    }
+}
+impl Source {
+    fn open(bytes: &[u8]) -> Result<Self> {
+        Ok(Self {
+            music: Music::from_wma(bytes.to_vec())?,
             samples: Vec::new(),
             byte: 0,
         })
     }
-
     fn read(&mut self, mut dest: &mut [u8]) -> Result<u32> {
         let size = dest.len();
         while !dest.is_empty() {
@@ -61,7 +92,7 @@ fn decibels(gain: f32) -> i32 {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Voice {
     channels: u32,
     rate: u32,
@@ -136,9 +167,12 @@ impl Voice {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Audio {
     pub replace_thunder: bool,
+    #[serde(with = "serde_big_array::BigArray")]
     pub output: [[f32; 2]; 800],
+    #[serde(with = "crate::checkpoint::boxed")]
     pub music: Box<[[f32; 2]; 800]>,
     player: playlist::Player,
     effects: effects::Effects,
@@ -349,5 +383,11 @@ impl Audio {
             _ => return Err(format!("Invalid RFD audio service {op}")),
         }
         Ok(1)
+    }
+}
+
+impl Audio {
+    pub(crate) fn carry_library(&mut self, old: &mut Self) {
+        self.effects.library = old.effects.library.take();
     }
 }

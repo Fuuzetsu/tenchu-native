@@ -3,7 +3,7 @@ use tenchu_assets::{
     darkness::events::{Events, Scenes},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 enum Phase {
     #[default]
     Begin,
@@ -14,7 +14,7 @@ enum Phase {
     WaitForScene,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Director {
     pub(super) stage: usize,
     pub(super) layout: usize,

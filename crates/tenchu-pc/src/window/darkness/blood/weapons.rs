@@ -5,7 +5,7 @@ use glam::Mat3;
 use std::collections::BTreeSet;
 use tenchu_rfd::{Command, Draw, Weapon};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Weapons {
     coated: BTreeSet<Part>,
     visible: [BTreeMap<Part, PartPose>; 2],

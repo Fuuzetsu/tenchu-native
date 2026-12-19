@@ -18,18 +18,20 @@ pub(super) const STAGE: usize = 3;
 const SCENE: usize = 4;
 const PLAYER: usize = 5;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Banks {
     slots: [Option<Bank>; 5],
     voices: [Option<VoiceBank>; 2],
     player: usize,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct VoiceBank {
     id: usize,
     clips: [Vec<Arc<Clip>>; 2],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Step {
     Extract,
     Preload,
@@ -39,6 +41,7 @@ enum Step {
     Ready,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Bank {
     path: String,
     cache: String,
@@ -48,10 +51,11 @@ struct Bank {
     resident: u32,
     map: u32,
     mapping: Vec<u16>,
+    #[serde(skip)]
     recordings: RefCell<HashMap<usize, (Weak<Clip>, String)>>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Samples {
     pub rows: Vec<Sample>,
     pub resident: Vec<u8>,

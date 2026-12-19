@@ -4,13 +4,13 @@ use super::*;
 use crate::graphics::text::{self, Style};
 use tenchu_assets::darkness::events::{CaptionGroup, Subtitles};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Cue {
     id: usize,
     original: Caption,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Captions {
     group: u32,
     lines: u32,

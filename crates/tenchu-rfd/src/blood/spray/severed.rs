@@ -3,7 +3,7 @@
 use super::*;
 use crate::host::Memory;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Separation {
     pub actor: usize,
     ends: [(Vec3, Matrix); 2],
@@ -43,6 +43,7 @@ impl Separation {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct SeveredSpray {
     sprays: [Spray; 2],
     rng: Random,

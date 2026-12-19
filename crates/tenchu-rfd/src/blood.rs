@@ -22,7 +22,7 @@ use glam::Vec3;
 pub use spray::{CutDroplet, Separation, SeveredSpray};
 use tenchu_assets::darkness::blood::Tiles;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Blood {
     marks: Option<Box<Marks>>,
     pub wounds: Vec<Wound>,
@@ -35,6 +35,7 @@ fn patch_id(serial: u32, corner: usize) -> u32 {
     serial.wrapping_mul(16) + corner as u32
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Venom(Emission),
     Pool(Box<pools::Pool>),
@@ -47,14 +48,14 @@ enum Effect {
     Steam(Box<boss::Steam>),
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Marks {
     id: u32,
     latest: usize,
     marks: [Mark; 32],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Mark {
     serial: u32,
     position: Vec3,
@@ -69,7 +70,7 @@ struct Mark {
     life: u16,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Stain {
     corners: [Vec3; 4],
     delay: u8,

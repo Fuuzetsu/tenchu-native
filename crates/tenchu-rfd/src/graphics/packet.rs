@@ -74,6 +74,7 @@ struct Solid {
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Sprite {
     pub corners: [Position; 2],
     pub uv: [[i16; 2]; 2],

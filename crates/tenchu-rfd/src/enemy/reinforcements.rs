@@ -14,7 +14,7 @@ use tenchu_core::{
 
 const CALL_DISTANCE: f32 = 1650.;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Call {
     state: Recruitment,
     alive: bool,

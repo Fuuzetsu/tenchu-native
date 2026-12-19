@@ -5,7 +5,7 @@ use crate::{
 };
 use tenchu_rfd::{EQUIPMENT, Tweaks};
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Practice {
     loaded: bool,
     applied: bool,
@@ -78,7 +78,7 @@ impl Practice {
         debug.bandages = game.bleeding(0).map(|s| s.bandages);
     }
 
-    fn refresh(&self, game: &Game, debug: &mut Debug) {
+    pub(super) fn refresh(&self, game: &Game, debug: &mut Debug) {
         debug.bandages = game.bleeding(0).map(|s| s.bandages);
         debug.inventory.clear();
         if !game.state().playing() {

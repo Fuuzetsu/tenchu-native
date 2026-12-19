@@ -2,7 +2,7 @@ use super::{draw::Fan, *};
 use crate::effects::View;
 use tenchu_assets::{Result, darkness::rain::Rain};
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Drop {
     p: Vec3,
     size: f32,

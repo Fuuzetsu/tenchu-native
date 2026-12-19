@@ -222,7 +222,7 @@ impl Award {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Overlay {
     fragments: HashMap<u32, Fragments>,
 }

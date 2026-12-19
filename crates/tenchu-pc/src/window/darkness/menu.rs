@@ -103,6 +103,21 @@ impl Session {
             return;
         }
         self.panel.notice.clear();
+        match edit {
+            Edit::Change(Item::StateSlot, step) => {
+                self.debug.state_slot =
+                    (i32::from(self.debug.state_slot) + step.signum()).rem_euclid(5) as u8;
+                return;
+            }
+            Edit::Reset(Item::StateSlot) => {
+                self.debug.state_slot = 0;
+                return;
+            }
+            Edit::Change(item @ (Item::SaveState | Item::LoadState), _) => {
+                return self.state_action(item == Item::SaveState);
+            }
+            _ => {}
+        }
         if matches!(edit, Edit::Change(Item::ReloadAssets, _)) {
             self.reload_artwork();
             return;

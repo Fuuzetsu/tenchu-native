@@ -22,7 +22,7 @@ const LOADING: u32 = 0x0100_0000;
 const RESTART: u32 = 0x0080_0000;
 const START: u32 = Pad::START as u32;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Console {
     pause: pause::Menu,
     owner: usize,

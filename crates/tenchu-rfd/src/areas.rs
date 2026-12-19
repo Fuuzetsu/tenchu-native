@@ -12,7 +12,7 @@ mod loader;
 const READY: u8 = 0x80;
 const EMPTY: u8 = 99;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Areas {
     change: change::Change,
     loaded: [u8; 8],

@@ -9,13 +9,14 @@ const SIZE: u32 = size_of::<Model>() as u32;
 const FILE_COUNT: u32 = 543;
 const SLOT: u32 = offset_of!(Model, slot) as u32;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Entry {
     name: String,
     source: u32,
     references: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Cache {
     meshes: Vec<Entry>,
     stage_count: u32,

@@ -4,7 +4,7 @@ use crate::{
     math::{rotation_x, rotation_y, rotation_z},
 };
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Print {
     corners: [Vec3; 4],
     normal: Vec3,
@@ -13,13 +13,15 @@ struct Print {
     grounded: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Tracks {
     pub actor: u32,
     scale: f32,
+    #[serde(with = "serde_big_array::BigArray")]
     slots: [Print; 128],
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pose {
     pub p: Vec3,
     pub angles: Vec3,

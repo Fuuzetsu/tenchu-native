@@ -8,8 +8,10 @@ pub(crate) use bridge::Lightning;
 use glam::Vec3;
 use std::f32::consts::TAU;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Storm {
     source: u32,
+    #[serde(with = "serde_big_array::BigArray")]
     points: [Vec3; 40],
     odd: bool,
     intensity: i16,

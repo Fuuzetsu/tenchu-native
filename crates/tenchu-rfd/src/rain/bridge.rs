@@ -10,12 +10,13 @@ use crate::{
 use std::collections::HashMap;
 use tenchu_assets::{Result, darkness::rain::Rain};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Storms {
     tasks: HashMap<u32, Task>,
     stop: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Task {
     Stage(Box<Storm>),
     Model {

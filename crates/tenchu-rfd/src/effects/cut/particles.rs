@@ -6,7 +6,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Sprite {
     point: Vec3,
     velocity: Vec3,

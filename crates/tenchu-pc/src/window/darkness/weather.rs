@@ -16,8 +16,9 @@ use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 use tenchu_rfd::gpu::Particle;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Environment {
+    #[serde(skip)]
     pub poses: super::interpolation::History,
     pub sky: Clock,
     pub blood: super::blood::Stains,
@@ -26,9 +27,10 @@ pub(super) struct Environment {
     pub weather: Atmosphere,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Atmosphere {
     stage: Option<i32>,
+    #[serde(skip)]
     ground: Contacts,
     clouds: [Weather; 2],
     prints: Footprints,

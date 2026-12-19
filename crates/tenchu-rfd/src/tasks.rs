@@ -11,13 +11,13 @@ pub(crate) struct Spec {
     pub group: u8,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Entry {
     id: u32,
     priority: i16,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Tasks {
     order: Vec<Entry>,
     cursor: usize,

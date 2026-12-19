@@ -2,7 +2,7 @@ use super::*;
 
 // Mist, haze and steam share a four-tile billboard, with different
 // lifetimes and different rules for when a particle can be seen.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Vapor {
     p: Vec3,
     velocity: Vec3,

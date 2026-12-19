@@ -1,7 +1,7 @@
 use super::*;
 use crate::graphics::{packet::Sprite, queue::Blend};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) enum Menu {
     #[default]
     Closed,

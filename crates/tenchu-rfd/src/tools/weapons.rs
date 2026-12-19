@@ -4,7 +4,7 @@ use crate::{Draw, host::Memory};
 use glam::Mat4;
 use tenchu_assets::Result;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Weapon {
     pub actor: usize,
     pub player: Option<usize>,

@@ -3,7 +3,7 @@
 use super::{Material, Random, Vec3, Vertex, View};
 use tenchu_assets::darkness::ambient::Draft;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Wisp {
     position: Vec3,
     size: f32,
@@ -52,7 +52,7 @@ impl Wisp {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Wind([Wisp; 16]);
 
 impl Wind {

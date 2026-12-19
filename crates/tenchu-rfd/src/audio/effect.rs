@@ -2,19 +2,21 @@ use super::{Voice, banks::Samples};
 use std::{collections::VecDeque, ops::Range};
 use tenchu_assets::{Result, darkness::sounds::Sample};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Slot {
     pub index: usize,
     pub channel: Option<u16>,
     pub id: u16,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Packet {
     stream: bool,
     span: Range<usize>,
     last: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Effect {
     pub slot: Option<Slot>,
     pub group: usize,

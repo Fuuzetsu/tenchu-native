@@ -15,7 +15,7 @@ use tenchu_assets::{
     },
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Stream {
     phase: Phase,
     index: usize,
@@ -25,7 +25,7 @@ pub(super) struct Stream {
     replacing: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 enum Phase {
     #[default]
     Start,

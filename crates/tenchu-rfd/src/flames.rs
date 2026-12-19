@@ -11,7 +11,7 @@ use motion::{CandleCore, Glow, Layer, Mote, Particle};
 use std::collections::BTreeMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Flames {
     tasks: BTreeMap<u32, Task>,
     fixed: Vec<Vec<Vec3>>,
@@ -19,27 +19,29 @@ pub(crate) struct Flames {
     pub lists: Lists,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Task {
     source: Source,
     flags: u16,
     layers: Layers,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Source {
     Fixed(usize),
     List(usize, bool),
     Campfire(Vec3),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Layers {
     Candle(Vec<Fire<CandleCore>>),
     Torch(Vec<Fire<[Particle; 8]>>),
     Lantern(Vec<Lantern>),
-    Campfire(Box<[Particle; 64]>),
+    Campfire(#[serde(with = "crate::checkpoint::boxed")] Box<[Particle; 64]>),
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Fire<T> {
     fire: [Particle; 8],
     core: T,
@@ -47,7 +49,7 @@ struct Fire<T> {
     smoke: [Particle; 8],
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Lantern {
     glow: Glow,
     motes: [Mote; 16],

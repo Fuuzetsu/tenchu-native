@@ -8,7 +8,7 @@ use bytemuck::bytes_of;
 use glam::{Mat4, Vec3, Vec4};
 use tenchu_assets::Result;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Palette {
     pub(crate) model: usize,
     pub(crate) world: Matrix,

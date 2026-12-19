@@ -1,7 +1,7 @@
 use super::*;
 use crate::effects::screen::Tile;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Light {
     size: f32,
     alpha: u8,

@@ -19,22 +19,24 @@ pub const GUARDS:&[(u8,u8,u8)]=&[
     (82,62,54), (108,104,73), (109,104,74), (110,104,75), (111,105,76),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Patrol {
     pub choice: u32,
     pub facing: Option<u16>,
     pub health_percent: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Challenge {
     pub seed: u32,
     pub health: Option<u16>,
     /// Counts in EQUIPMENT order. A stack of 255 has unlimited uses.
     pub items: [u8; EQUIPMENT.len()],
     /// Zero keeps the original pickup at this placement index.
+    #[serde(with = "serde_big_array::BigArray")]
     pub pickups: [u8; 64],
     pub profiles: Vec<u8>,
+    #[serde(with = "serde_big_array::BigArray")]
     pub patrols: [Patrol; 128],
 }
 
@@ -113,13 +115,14 @@ impl<S: ReadAt> Game<S> {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Active {
     mission: Mission,
     pub rules: Challenge,
     overrides: Vec<Option<Replacement>>,
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Replacement {
     profile: [u8; 2],
     heading: i16,

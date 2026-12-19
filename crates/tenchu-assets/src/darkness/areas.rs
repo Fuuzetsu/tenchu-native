@@ -130,7 +130,7 @@ impl Regions {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Geometry {
     pub slot: usize,
     pub offset: u32,

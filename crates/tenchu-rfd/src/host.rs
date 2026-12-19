@@ -99,13 +99,48 @@ impl Memory<'_> {
     }
 }
 
-pub struct Host<S> {
+macro_rules! simulation {
+    ($($vis:vis $field:ident: $ty:ty,)*) => {
+        pub struct Host<S> {
+            pub files: Files<S>,
+            pub playback: crate::movie::Controller,
+            pub(crate) shop: Option<Box<crate::items::room::Scene>>,
+            pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
+            pub(crate) multiplayer: Option<Box<crate::menu::multiplayer::Menu>>,
+            pub(crate) options: Option<Box<crate::menu::options::Menu>>,
+            pub(crate) tutorial: Option<Box<crate::menu::tutorial::Tutorial>>,
+            pub(crate) paper: Option<crate::menu::paper::Background>,
+            pub(crate) results: Option<Box<crate::results::Screen>>,
+            pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
+            pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
+            pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
+            pub exit: bool,
+            $($vis $field: $ty,)*
+        }
+
+        #[derive(serde::Deserialize)]
+        pub(crate) struct Simulation {
+            $(pub(super) $field: $ty,)*
+        }
+
+        impl<S> Host<S> {
+            pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(&self, out: &mut C) -> std::result::Result<(),C::Error>{
+                $(out.value(&self.$field)?;)*
+                Ok(())
+            }
+            pub(crate) fn resume(&mut self,state:Simulation){
+                $(self.$field=state.$field;)*
+            }
+        }
+    };
+}
+
+simulation! {
     pub input: crate::input::Input,
     areas: crate::areas::Areas,
     pub(crate) pool: crate::pool::Pool,
     pub(crate) tasks: crate::tasks::Tasks,
     pub(crate) events: crate::events::Director,
-    pub files: Files<S>,
     pub collision: crate::collision::Stage,
     pub(crate) actors: crate::actors::Actors,
     animals: crate::animals::Animals,
@@ -153,24 +188,12 @@ pub struct Host<S> {
     pub(crate) submission: crate::model::submit::Submission,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
-    pub playback: crate::movie::Controller,
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
-    pub(crate) shop: Option<Box<crate::items::room::Scene>>,
-    pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
-    pub(crate) multiplayer: Option<Box<crate::menu::multiplayer::Menu>>,
-    pub(crate) options: Option<Box<crate::menu::options::Menu>>,
-    pub(crate) tutorial: Option<Box<crate::menu::tutorial::Tutorial>>,
-    pub(crate) paper: Option<crate::menu::paper::Background>,
-    pub(crate) results: Option<Box<crate::results::Screen>>,
-    pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
-    pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
-    pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
     pub(crate) outfits: [crate::model::outfit::Outfit; 2],
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
-    pub exit: bool,
 }
 
 impl<S: ReadAt> Host<S> {

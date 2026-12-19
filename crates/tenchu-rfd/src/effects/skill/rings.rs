@@ -1,7 +1,7 @@
 use super::*;
 use std::f32::consts::PI;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Disc {
     radius: f32,
     growth: u8,
@@ -39,7 +39,7 @@ impl Disc {
 
 const SEGMENTS: usize = 32;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Ring {
     wave: [f32; SEGMENTS],
     radius: f32,

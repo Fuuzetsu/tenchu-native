@@ -15,7 +15,7 @@ const LEGACY: u32 = 4;
 const EXTRA_MESH: u32 = 8;
 const EXTRA_BOTH: u32 = 16;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Loading {
     model: u32,
     item: u32,
@@ -26,7 +26,7 @@ pub(crate) struct Loading {
     pub(super) cloth_file: u32,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Swap {
     pub original: u8,
     pub fighter: u8,

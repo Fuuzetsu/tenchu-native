@@ -3,6 +3,7 @@ use crate::terrain::normalize;
 use std::f32::consts::{PI, TAU};
 use tenchu_assets::darkness::animals::Command;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) enum Motion {
     Next,
     Ground,

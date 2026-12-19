@@ -10,6 +10,7 @@ type Vector = [f32; 4];
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Light {
     pub position: Vector,
     pub color: Vector,
@@ -53,7 +54,7 @@ impl From<Preset> for Light {
 // The seventeenth dynamic light overlaps the update flag and the first
 // two volumes on Xbox. Use the same bytes without indexing past lights.
 #[repr(C)]
-#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Default, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub(super) struct Volumes {
     pub update: i32,
     padding: u32,
@@ -69,8 +70,11 @@ impl Volumes {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Bank {
+    #[serde(with = "serde_big_array::BigArray")]
     pub(super) lights: [Light; 64],
+    #[serde(with = "serde_big_array::BigArray")]
     pub(crate) ambient: [Vector; 64],
     pub(super) volumes: Volumes,
     pub(super) dynamic: usize,

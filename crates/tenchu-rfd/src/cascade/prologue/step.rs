@@ -4,6 +4,7 @@ use crate::{
 };
 use glam::Vec3;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Step {
     p: Vec3,
     v: Vec3,

@@ -4,7 +4,7 @@ use super::{Point, View, tag};
 use crate::{math, random::Random};
 use glam::Vec3;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Puff {
     position: Vec3,
     velocity: Vec3,
@@ -15,6 +15,7 @@ struct Puff {
     active: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Cloud {
     center: Vec3,
     puffs: [Puff; 30],

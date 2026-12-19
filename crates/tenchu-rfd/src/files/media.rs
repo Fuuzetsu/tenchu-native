@@ -13,7 +13,7 @@ use tenchu_assets::{
 const DIRECTORY_READ: u32 = 0x81400;
 pub(super) const CHUNK: u32 = 2 * 1024 * 1024;
 
-#[derive(Clone, Copy, Hash, Eq, PartialEq, Debug)]
+#[derive(Clone, Copy, Hash, Eq, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Container {
     Geometry,
     Textures,
@@ -36,6 +36,7 @@ impl Container {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Archive {
     storage: u32,
     pub files: Vec<Member>,
@@ -43,12 +44,13 @@ pub(super) struct Archive {
     extraction: Option<Extraction>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Read {
     id: u32,
     data: u32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Extraction {
     offset: u32,
     total: u32,

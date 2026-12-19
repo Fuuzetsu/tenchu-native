@@ -3,7 +3,7 @@
 use super::{SaveData, Slot};
 use crate::Pad;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Kind {
     Automatic,
     Load,
@@ -14,6 +14,7 @@ pub(super) enum Kind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(i32)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) enum Message {
     Hidden = -1,
     Unreadable = 0,
@@ -31,6 +32,7 @@ pub(super) enum Message {
 }
 use Message::*;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Transfer {
     pub kind: Kind,
     pub phase: i32,

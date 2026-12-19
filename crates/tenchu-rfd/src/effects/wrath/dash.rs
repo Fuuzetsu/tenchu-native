@@ -1,7 +1,7 @@
 use super::{Material, Memory, Random, Result, Vec3, View, model, square};
 use crate::{effects::tag, weather::scatter};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Dash {
     heads: [Vec3; 10],
     tails: [Vec3; 10],
@@ -50,7 +50,7 @@ impl Dash {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Puff {
     p: Vec3,
     velocity: Vec3,
@@ -59,7 +59,7 @@ struct Puff {
     alpha: u8,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Dust {
     feet: [Vec3; 2],
     puffs: [Puff; 4],

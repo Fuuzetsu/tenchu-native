@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Flake {
     p: Vec3,
     tile: i32,
@@ -9,7 +9,7 @@ struct Flake {
     active: bool,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Ground {
     p: Vec3,
     velocity: Vec3,
@@ -19,8 +19,11 @@ struct Ground {
     active: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Snowfall {
+    #[serde(with = "serde_big_array::BigArray")]
     flakes: [Flake; 120],
+    #[serde(with = "serde_big_array::BigArray")]
     points: [Ground; 70],
     mist: [Ground; 20],
 }

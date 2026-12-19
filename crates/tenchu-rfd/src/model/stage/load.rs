@@ -4,7 +4,7 @@ use super::*;
 use crate::{files::Container, host::Host};
 use tenchu_assets::ReadAt;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 enum Phase {
     #[default]
     Start,
@@ -19,7 +19,7 @@ enum Phase {
     Finish,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Loader {
     phase: Phase,
     group: u32,

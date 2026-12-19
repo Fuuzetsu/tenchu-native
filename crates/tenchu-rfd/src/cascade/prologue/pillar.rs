@@ -6,7 +6,7 @@ use crate::{
 use glam::Vec3;
 use std::f32::consts::TAU;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Jet {
     drop: Droplet,
     base: Vec3,
@@ -57,6 +57,7 @@ impl Jet {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(in crate::cascade) struct Pillar {
     pub life: u8,
     jets: Vec<Jet>,

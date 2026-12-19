@@ -5,8 +5,8 @@ use super::*;
 #[derive(Default)]
 pub(crate) struct Rig {
     pub tables: tenchu_assets::darkness::motions::Proportions,
-    joints: [u8; 31],
-    mapped: bool,
+    pub(crate) joints: [u8; 31],
+    pub(crate) mapped: bool,
 }
 
 fn digits(a: u8, b: u8) -> Option<u8> {

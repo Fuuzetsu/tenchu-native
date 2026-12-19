@@ -7,7 +7,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::darkness::ambient::Ambient;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Wind {
     frames: i16,
     target: Vec3,
@@ -78,6 +78,7 @@ fn region(p: Vec3) -> Option<usize> {
         .position(|[x0, x1, z0, z1]| p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1)
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Particle {
     p: Vec3,
     life: i16,
@@ -148,6 +149,7 @@ impl Particle {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct SceneSmoke {
     pub wind: u32,
     pub anchor: u32,

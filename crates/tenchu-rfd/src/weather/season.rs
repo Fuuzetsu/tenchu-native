@@ -6,7 +6,7 @@ use crate::{
     math::{IDENTITY, rotation, wrap},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Leaf {
     position: Vec3,
     rotation: Vec3,
@@ -14,7 +14,7 @@ struct Leaf {
     tile: Option<u8>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Leaves {
     particles: [Leaf; 20],
 }

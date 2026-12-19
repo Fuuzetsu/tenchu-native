@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation** has five save-state slots per campaign.
+  F11 saves during a mission or in-engine cutscene, including both
+  players in local games. F12 restores the selected slot and pauses.
+  F3 resumes. Use the same game build and Xbox disc when loading.
+
 - **RFD → F1 → Player model** lets each player borrow Rikimaru’s,
   Ayame’s or Tesshu’s moveset on the next mission load. The story,
   starting point and progress stay with the original hero. Body, weapon

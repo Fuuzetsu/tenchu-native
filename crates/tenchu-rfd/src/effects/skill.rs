@@ -101,6 +101,7 @@ fn gauge_uv(index: usize, glyph: bool) -> [f32; 4] {
     gauge_region(index, glyph).map(|value| f32::from(value) / 4096.)
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Flash(overlay::Flash),
     Backdrop(overlay::Backdrop),
@@ -116,7 +117,7 @@ enum Effect {
     },
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Skills {
     effects: HashMap<u32, (u32, Effect)>,
 }

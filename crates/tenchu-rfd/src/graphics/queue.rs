@@ -14,7 +14,7 @@ use tenchu_assets::Result;
 
 const CAPACITY: usize = 1024;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Blend {
     Opaque,
     #[default]
@@ -37,6 +37,7 @@ impl Blend {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) enum Geometry {
     Solid([ColorVertex; 4]),
     Textured([Tile; 4]),
@@ -53,6 +54,7 @@ impl Geometry {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Item {
     geometry: Geometry,
     slot: i32,
@@ -60,13 +62,15 @@ struct Item {
     smooth: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Slot {
     id: u32,
     size: [u32; 2],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Queue {
+    #[serde(with = "serde_big_array::BigArray")]
     slots: [Slot; 266],
     items: Vec<Item>,
     pub(super) fan: Vec<Tile>,

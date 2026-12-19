@@ -117,6 +117,12 @@ fn main() {
         ])
         .arg(&module));
 
+    use sha2::Digest;
+    fs::write(
+        out.join("layout.bin"),
+        sha2::Sha256::digest(fs::read(&module).unwrap()),
+    )
+    .unwrap();
     if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32" {
         return;
     }

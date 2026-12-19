@@ -49,6 +49,10 @@ impl Randomizer {
         })
     }
 
+    pub(super) fn run(&self) -> Option<&Run> {
+        self.active.as_ref().map(|(run, _)| run)
+    }
+
     pub fn open(&self) -> bool {
         self.editor.open
     }
@@ -104,7 +108,7 @@ impl Session {
         }
     }
 
-    fn start_roll(&mut self, run: Run) -> Result<()> {
+    pub(super) fn start_roll(&mut self, run: Run) -> Result<()> {
         let (plan, mission, rules) = run.darkness(&self.randomizer.catalog)?;
         let mut game = self.title_game(None)?;
         game.start_challenge(mission, rules)?;

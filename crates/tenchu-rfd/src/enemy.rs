@@ -66,8 +66,10 @@ impl Clash {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Roster<const N: usize> {
     count: i32,
+    #[serde(with = "serde_big_array::BigArray")]
     actors: [u32; N],
 }
 

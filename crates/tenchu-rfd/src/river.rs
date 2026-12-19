@@ -7,7 +7,7 @@ use particles::{Smoke, Splash};
 use crate::effects::{Point, View, flare::Flash, tag};
 use std::collections::HashMap;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Kind {
     Fall,
     River,
@@ -15,11 +15,12 @@ enum Kind {
     Lip,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Rivers {
     tasks: HashMap<u32, Effect>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Mesh(River),
     Smoke(Box<Smoke>),
@@ -28,6 +29,7 @@ enum Effect {
     Flash(Flash),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct River {
     kind: Kind,
     cut: i16,

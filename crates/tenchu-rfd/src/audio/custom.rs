@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tenchu_assets::{ReadAt, Result};
 use tenchu_audio::library::{Library, Original, Recent, Replacement, Shared, stream_id};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Playback {
     key: String,
     choice: Option<Replacement>,

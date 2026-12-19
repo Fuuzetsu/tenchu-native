@@ -16,6 +16,7 @@ pub use camera::{OrbitView, PlayerView};
 pub mod campaign;
 mod cascade;
 pub mod challenge;
+pub mod checkpoint;
 mod collision;
 mod effects;
 mod enemy;
@@ -79,7 +80,7 @@ use tenchu_assets::{ReadAt, Result, disc::Disc};
 
 pub const TICKS_PER_SECOND: u32 = 60;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pad {
     pub buttons: u16,
     /// X increases rightwards and Y increases upwards.

@@ -14,7 +14,7 @@ use crate::{
 };
 use tenchu_assets::{Result, darkness::sky::Skies};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Motion {
     degrees: u16,
     ticks: u16,
@@ -34,7 +34,7 @@ impl Motion {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Sky {
     task: Option<u32>,
     preset: Option<usize>,

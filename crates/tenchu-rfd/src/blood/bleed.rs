@@ -6,7 +6,7 @@ use crate::{
     math::{Matrix, transform},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Strip {
     offset: Vec3,
     velocity: Vec3,
@@ -17,7 +17,7 @@ struct Strip {
     visible: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Drop {
     position: Vec3,
     velocity: Vec3,
@@ -27,7 +27,7 @@ struct Drop {
     launched: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Bleed {
     pub model: u32,
     pub joint: u32,

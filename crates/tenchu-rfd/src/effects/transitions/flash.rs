@@ -2,6 +2,7 @@ use super::{Point, View};
 use crate::graphics::queue::{Blend, Queue};
 use glam::Vec3;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Timed {
     hold: i16,
     fade: i16,
@@ -10,6 +11,7 @@ pub(super) struct Timed {
     phase: Phase,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Phase {
     Start,
     Hold,
@@ -72,6 +74,7 @@ impl Timed {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Cut {
     source: Vec3,
     duration: i16,

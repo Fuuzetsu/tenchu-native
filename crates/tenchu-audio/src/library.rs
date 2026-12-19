@@ -95,7 +95,7 @@ pub struct Recent {
     pub original: Original,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Replacement {
     pub clip: Option<Arc<Clip>>,
     pub gain: f32,

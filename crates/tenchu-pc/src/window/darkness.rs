@@ -36,6 +36,7 @@ mod menu;
 mod motion;
 mod practice;
 mod randomizer;
+mod state;
 mod view;
 mod weather;
 mod wounds;
@@ -430,6 +431,7 @@ impl Session {
                 self.save_settings();
             }
             KeyCode::F9 => self.screenshot = true,
+            KeyCode::F11 | KeyCode::F12 => self.state_action(key == KeyCode::F11),
             KeyCode::F10 => {
                 self.debug.photo_mode = !self.debug.photo_mode;
             }

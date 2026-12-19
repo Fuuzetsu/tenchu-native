@@ -316,3 +316,43 @@ impl<S: ReadAt> Files<S> {
         Ok(())
     }
 }
+
+#[derive(serde::Deserialize)]
+pub(crate) struct Resources {
+    joints: [u8; 31],
+    mapped: bool,
+    stealth: Option<u32>,
+    queue: queue::Queue,
+    archives: HashMap<Container, media::Archive>,
+    textures: textures::Cache,
+    cache: HashMap<String, Arc<Vec<u8>>>,
+}
+
+impl<S> Files<S> {
+    pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> std::result::Result<(), C::Error> {
+        out.value(&(self.rig.joints, self.rig.mapped, self.stealth.base))?;
+        out.value(&self.queue)?;
+        out.value(&self.archives)?;
+        out.value(&self.textures)?;
+        out.value(&self.cache.len())?;
+        let mut entries: Vec<_> = self.cache.iter().collect();
+        entries.sort_unstable_by_key(|(key, _)| key.as_str());
+        for (name, data) in entries {
+            out.value(name)?;
+            out.shared_arc(data, true)?;
+        }
+        Ok(())
+    }
+    pub(crate) fn resume(&mut self, state: Resources) {
+        self.rig.joints = state.joints;
+        self.rig.mapped = state.mapped;
+        self.stealth.base = state.stealth;
+        self.queue = state.queue;
+        self.archives = state.archives;
+        self.textures = state.textures;
+        self.cache = state.cache;
+    }
+}

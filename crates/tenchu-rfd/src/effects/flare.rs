@@ -79,7 +79,7 @@ impl View {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Flash(pub i32);
 
 impl Flash {

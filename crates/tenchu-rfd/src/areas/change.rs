@@ -13,7 +13,7 @@ const FADE: u32 = 0x1000;
 const BUSY: u32 = 0x2000;
 const REPLACE: u32 = 0x8000;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) enum Change {
     #[default]
     Drain,

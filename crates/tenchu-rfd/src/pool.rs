@@ -3,13 +3,13 @@
 use crate::host::{Memory, op};
 use tenchu_assets::Result;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Span {
     first: u32,
     count: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Pool {
     base: u32,
     unit: u32,

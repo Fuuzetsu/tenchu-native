@@ -376,6 +376,7 @@ impl Subtitles {
 
 /// A TCD block has a directory of scenes. Each scene has a second
 /// directory relative to its own start. Glyph indices are single bytes.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct CaptionGroup {
     data: Vec<u8>,
     lines: Vec<std::ops::Range<usize>>,

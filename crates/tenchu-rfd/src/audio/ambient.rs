@@ -13,7 +13,7 @@ mod region;
 
 type Point = [f32; 3];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SoundKind {
     River,
     Hive,
@@ -22,7 +22,7 @@ pub enum SoundKind {
     Voice,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SoundTrigger {
     pub kind: SoundKind,
     pub start: Point,
@@ -35,12 +35,12 @@ pub struct SoundTrigger {
     pub engaged: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Ambience {
     tasks: Vec<Emitter>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Kind {
     River(River),
     Hive,
@@ -50,6 +50,7 @@ enum Kind {
     Voice,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Emitter {
     task: u32,
     kind: Kind,

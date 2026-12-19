@@ -12,14 +12,16 @@ use particles::Sprite;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Sprites(HashMap<u32, Emitter>);
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Emitter {
     source: Source,
     particles: Box<[Sprite]>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Source {
     Moth { model: u32, bone: u32, cut: i16 },
     Aura { model: u32, time: i16 },

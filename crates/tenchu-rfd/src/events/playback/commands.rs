@@ -3,7 +3,7 @@
 use super::*;
 use crate::lighting::bank::Light;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Image {
     count: u16,
     index: u16,

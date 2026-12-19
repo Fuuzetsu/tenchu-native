@@ -6,6 +6,7 @@ use glam::{Mat4, Vec3};
 use tenchu_core::effects::GunPart;
 use tenchu_rfd::Gunfire;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Flash {
     tick: u32,
     center: Vec3,
@@ -19,7 +20,7 @@ impl Flash {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Shots {
     flashes: Vec<Flash>,
     sparks: Vec<(Vec3, Vec3, u8)>,

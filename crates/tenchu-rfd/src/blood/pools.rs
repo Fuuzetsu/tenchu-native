@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pool {
     pub serial: u32,
     pub origin: Vec3,
@@ -10,7 +10,7 @@ pub(super) struct Pool {
     expanding: u8,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Drop {
     center: Vec3,
     normal: Vec3,

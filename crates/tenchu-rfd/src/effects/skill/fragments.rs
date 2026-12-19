@@ -3,7 +3,7 @@ use crate::effects::flare::Camera;
 
 const BATCH: usize = 150;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Piece {
     position: Vec3,
     velocity: Vec3,

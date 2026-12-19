@@ -11,6 +11,13 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::StateSlot => "Select one of five RFD state slots for this campaign.",
+                Item::SaveState => {
+                    "F11 saves the current RFD mission or in-engine cutscene, including both local players. Overwrites the selected slot."
+                }
+                Item::LoadState => {
+                    "F12 restores a state from the same RFD build and pauses. Press F3 to resume. Keeps current graphics and leaves the campaign file alone."
+                }
                 Item::SubtitleLanguage => {
                     "Set dialogue subtitles during in-engine scenes. Changes take effect on the next game tick. Voices, prompts and movies keep their original language. Missing translations use the original line. Saved separately for RFD."
                 }
@@ -540,6 +547,7 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
+                StateSlot | SaveState | LoadState => None,
                 SubtitleLanguage | HairMotion | ClothMotion | EquipmentMotion | BodyMotion
                 | MotionStrength | MotionResponse | MotionWind | FoliageDetail
                 | VegetationVariation | FallingLeaves | LeafDensity => None,

@@ -7,6 +7,7 @@ use crate::{
 use glam::Vec3;
 use std::f32::consts::TAU;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(in crate::cascade) struct Stream {
     pub buffers: [u32; 2],
     path: Vec<(Vec3, f32)>,

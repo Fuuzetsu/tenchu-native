@@ -1,6 +1,6 @@
 use super::Actors;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Deaths {
     actors: [u32; 16],
     next: usize,
@@ -25,7 +25,7 @@ impl Deaths {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Negative {
     pub action: i32,
     pub frames: i32,

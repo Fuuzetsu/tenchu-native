@@ -66,3 +66,9 @@ const char *rfd_run(struct w2c_env *env, void *context, const uint32_t *pads,
     env->context = NULL;
     return NULL;
 }
+
+uint8_t *rfd_memory(struct w2c_env *env, uint32_t *size) {
+    wasm_rt_memory_t *memory = w2c_rfd_memory(&env->game);
+    *size = memory->size;
+    return memory->data;
+}

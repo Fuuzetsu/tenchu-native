@@ -2,7 +2,7 @@
 use super::{BloodPatch, Material, Random, Vec3, View, normalize};
 use crate::effects::Vertex;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Drop {
     position: Vec3,
     velocity: Vec3,
@@ -11,6 +11,7 @@ struct Drop {
     phase: u8,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Spray {
     pub life: u8,
     drops: [Drop; 30],
@@ -65,6 +66,7 @@ impl Spray {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Marks {
     pub cut: i16,
     serial: u32,

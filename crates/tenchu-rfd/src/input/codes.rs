@@ -2,7 +2,7 @@
 //! require all 32 bits held on a 16-button pad and cannot be entered.
 use crate::Pad;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Codes([usize; 31]);
 
 enum Context {

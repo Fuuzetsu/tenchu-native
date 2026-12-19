@@ -26,7 +26,7 @@ struct Part {
     high: [f32; 3],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Queue {
     meshes: [u32; 10],
     groups: [u32; 10],
@@ -46,7 +46,7 @@ impl Queue {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Grass {
     uv: [f32; 2],
     frame: u8,
@@ -66,7 +66,7 @@ impl Grass {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Animation {
     water: [[f32; 2]; 2],
     grass: [Grass; 2],

@@ -82,7 +82,7 @@ pub(super) fn projection(game: &Game, camera: Camera) -> Option<Mat4> {
 #[derive(Default)]
 pub(super) struct Inspection {
     orbit: Orbit,
-    play_orbit: Orbit,
+    pub(super) play_orbit: Orbit,
     pub cinematic: super::cinematic::Cinematic,
     thumb: bool,
     cursor: Option<[f32; 2]>,

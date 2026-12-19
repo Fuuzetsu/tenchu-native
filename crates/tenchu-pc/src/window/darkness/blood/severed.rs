@@ -2,6 +2,7 @@ use super::*;
 use crate::visuals::surfaces::Surfaces;
 use tenchu_rfd::{SeveredSpray, TICKS_PER_SECOND};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Pair {
     started: u32,
     spray: SeveredSpray,
@@ -9,7 +10,7 @@ struct Pair {
 
 // Keep the finished entry until the game removes the actor or resets
 // the detached pose. Repainting a paused frame must not restart a burst.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Bursts(BTreeMap<usize, Option<Pair>>);
 
 impl Bursts {

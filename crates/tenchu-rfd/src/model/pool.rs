@@ -9,7 +9,7 @@ const GROUPS: u32 = SKELETONS + 20 * BONES;
 const BATCH: u32 = 5 * material::GROUP_SIZE;
 const ATTACHMENTS: u32 = GROUPS + 20 * BATCH;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pool(pub u32);
 
 impl Pool {

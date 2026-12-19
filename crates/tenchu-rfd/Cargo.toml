@@ -13,6 +13,7 @@ wgpu = {workspace = true, optional = true}
 wmv-decoder = { version = "=0.2.0", default-features = false }
 sha2.workspace = true
 serde.workspace = true
+serde-big-array.workspace = true
 glam.workspace = true
 bytemuck = { workspace = true, features = ["derive", "min_const_generics"] }
 
@@ -22,6 +23,7 @@ js-sys = "=0.3.98"
 wasm-bindgen-futures = "=0.4.71"
 
 [build-dependencies]
+sha2.workspace = true
 cc = { version = "1", features = ["parallel"] }
 
 [features]

@@ -18,6 +18,7 @@ unsafe extern "C" {
         state: *mut State,
         size: u32,
     ) -> *const c_char;
+    fn rfd_memory(instance: *mut c_void, size: *mut u32) -> *mut u8;
     fn rfd_free(instance: *mut c_void);
 }
 
@@ -58,6 +59,14 @@ impl<S: ReadAt> Runtime<S> {
         let instance = NonNull::new(unsafe { rfd_new(request::<S>) })
             .ok_or("Could not allocate RFD runtime")?;
         Ok(Self(instance, std::marker::PhantomData))
+    }
+
+    pub(crate) fn memory(&mut self) -> Memory<'_> {
+        let mut size = 0;
+        // The exclusive runtime borrow excludes both ticks and callbacks.
+        // Its fixed store lives until the instance is dropped.
+        let p = unsafe { rfd_memory(self.0.as_ptr(), &mut size) };
+        Memory(unsafe { std::slice::from_raw_parts_mut(p, size as usize) })
     }
 
     pub fn run(&mut self, host: &mut Host<S>, pads: Option<&[[u32; 3]; 4]>) -> Result<State> {

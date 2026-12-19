@@ -97,11 +97,12 @@ impl Deformation for Surface {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Springs {
     stage: Option<i32>,
     custom: bool,
     simulation: Motion,
+    #[serde(skip)]
     pub frame: Option<Arc<Deformations>>,
 }
 

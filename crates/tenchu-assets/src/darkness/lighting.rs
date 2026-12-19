@@ -66,7 +66,7 @@ fn xyz(data: &[u8], at: usize) -> Result<[f32; 3]> {
     Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     pub position: [f32; 3],
     pub radius: f32,

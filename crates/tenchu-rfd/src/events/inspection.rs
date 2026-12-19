@@ -9,7 +9,7 @@ use tenchu_assets::{
 };
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable, serde::Serialize, serde::Deserialize)]
 pub struct EventState {
     pub layout: u16,
     pub state: u16,

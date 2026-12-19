@@ -5,7 +5,7 @@ use super::{
 use crate::terrain::normalize;
 use std::f32::consts::{PI, TAU};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Seal {
     callbacks: u32,
     source: u32,
@@ -23,13 +23,13 @@ pub(super) struct Seal {
     ring: Option<Box<Ring>>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Ring {
     radius: f32,
     sheets: [Sheet; 5],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Sheet {
     angle: f32,
     corners: [Vec3; 4],

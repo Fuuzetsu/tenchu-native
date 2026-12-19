@@ -10,6 +10,7 @@ use tenchu_assets::{ReadAt, Result};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Hero {
     #[default]
     Rikimaru,
@@ -78,7 +79,7 @@ pub fn stage_name(stage: u8) -> &'static str {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Mission {
     pub hero: Hero,
     pub stage: u8,

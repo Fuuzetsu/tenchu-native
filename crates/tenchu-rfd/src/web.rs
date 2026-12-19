@@ -43,6 +43,10 @@ impl<S: ReadAt> Runtime<S> {
         })
     }
 
+    pub(crate) fn memory(&mut self) -> Memory<'_> {
+        Memory(&self.ram)
+    }
+
     pub fn run(&mut self, host: &mut Host<S>, pads: Option<&[[u32; 3]; 4]>) -> Result<State> {
         let edit = host.tools.edit.is_some();
         let mut ram = Memory(&self.ram);

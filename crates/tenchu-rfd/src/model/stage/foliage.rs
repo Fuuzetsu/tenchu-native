@@ -6,18 +6,19 @@ use glam::Vec3;
 use std::collections::BTreeMap;
 use tenchu_assets::{ReadAt, Result};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Foliage {
     revision: u32,
     groups: BTreeMap<(u32, u32), Branches>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Branches {
     pub blossom: bool,
     cells: BTreeMap<[i32; 2], Patch>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Patch {
     min: Vec3,
     max: Vec3,

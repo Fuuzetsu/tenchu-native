@@ -9,11 +9,12 @@ use route::Motion;
 use std::collections::HashMap;
 use tenchu_assets::darkness::animals::{Kind, Spawn};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Animals {
     tasks: HashMap<u32, Animal>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Animal {
     spawn: Spawn,
     loading: bool,

@@ -11,16 +11,19 @@ fn read<T: Pod>(data: &[u8], at: usize) -> Result<T> {
     ))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Node {
     left: Branch,
     right: Branch,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Branch {
     bounds: Bounds,
     child: Child,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Child {
     Leaf(Vec<usize>),
     Split(Box<Node>),
@@ -157,7 +160,7 @@ impl Node {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) enum Loading {
     #[default]
     Ready,

@@ -11,7 +11,7 @@ use tenchu_assets::{ReadAt, Result};
 pub use weapons::Weapon;
 
 /// New gun effects and live spark segments on the latest logic tick, in Xbox stage coordinates.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Gunfire {
     Muzzle { position: Vec3, direction: Vec3 },
     Impact { position: Vec3, body: bool },
@@ -19,7 +19,7 @@ pub enum Gunfire {
 }
 
 /// Water effects that started on the latest logic tick.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum WaterContact {
     Ripple { position: Vec3, wide: bool },
     Spray { position: Vec3, spread: bool },
@@ -28,7 +28,7 @@ pub enum WaterContact {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     pub slot: i32,
     pub id: i32,
@@ -57,7 +57,7 @@ pub struct Actor {
     pub target: [f32; 3],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tweaks {
     /// Read at the next stage load, independently of costume and voice.
     pub movesets: [Option<crate::campaign::Hero>; 2],
@@ -173,7 +173,7 @@ pub struct Character {
     pub health: f32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Foot {
     pub actor: usize,
     pub joint: usize,
@@ -207,13 +207,14 @@ impl Foot {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Sample {
     model: usize,
     serial: i32,
     clock: AnimationClock,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tools {
     pub(crate) challenge: Option<Box<crate::challenge::Active>>,
     pub(crate) tweaks: Tweaks,
@@ -229,6 +230,7 @@ pub(super) struct Tools {
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
+    #[serde(skip)]
     pub edit: Option<Edit>,
     pub error: Option<String>,
     hit: Option<[f32; 3]>,

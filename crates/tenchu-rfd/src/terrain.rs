@@ -19,7 +19,7 @@ mod wall;
 mod water;
 mod zones;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Terrain {
     stream: stream::Stream,
     selector: Option<u8>,

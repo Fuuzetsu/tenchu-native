@@ -4,7 +4,7 @@ use super::*;
 use crate::{Game, math::wrap};
 use std::f32::consts::PI;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct OrbitView {
     /// World viewing direction in radians, measured from positive Z.
     pub yaw: f32,
@@ -23,7 +23,7 @@ impl OrbitView {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Navigation {
     pub(super) view: Option<OrbitView>,
     pub(super) follow: bool,

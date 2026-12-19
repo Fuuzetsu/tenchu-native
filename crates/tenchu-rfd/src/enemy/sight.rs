@@ -9,7 +9,7 @@ use std::f32::consts::PI;
 const LIGHT_VOLUME: u32 = 0x200;
 const WALL: u32 = 0x200000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SightResult {
     Visible,
     Defeated,
@@ -21,7 +21,7 @@ pub enum SightResult {
     Object,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sighting {
     pub eye: [f32; 3],
     pub target: [f32; 3],
@@ -106,6 +106,7 @@ impl Actor {
 
 #[derive(Clone, Copy, Pod, Zeroable, Default, Debug)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Observation {
     pub position: [f32; 3],
     pub joint: [f32; 3],

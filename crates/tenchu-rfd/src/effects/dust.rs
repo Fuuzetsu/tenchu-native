@@ -8,12 +8,13 @@ pub(crate) use bridge::request;
 use glam::Vec3;
 use std::collections::HashMap;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Dust {
     clouds: HashMap<u32, Cloud>,
     blades: HashMap<u32, blade::Blade>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Cloud {
     Ground(Drift<10>),
     Weapon {
@@ -25,7 +26,7 @@ enum Cloud {
     Colored(Box<Burst>),
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Puff {
     p: Vec3,
     velocity: Vec3,
@@ -39,8 +40,10 @@ fn tile(tile: u8, top: f32) -> [f32; 4] {
     [left, top, left + 31., top + 31.].map(|x| x / 256.)
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Drift<const N: usize> {
     origin: Vec3,
+    #[serde(with = "serde_big_array::BigArray")]
     particles: [Puff; N],
     life: u8,
     scattered: bool,
@@ -103,7 +106,7 @@ impl<const N: usize> Drift<N> {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Swirl {
     puff: Puff,
     angle: f32,
@@ -111,6 +114,7 @@ struct Swirl {
     remaining: Option<u8>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Burst {
     origin: Vec3,
     color: u32,

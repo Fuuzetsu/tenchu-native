@@ -3,6 +3,7 @@
 use super::{BloodPatch, Material, Random, Tiles, Vec3, View, spray};
 use crate::{collision::Stage, effects::Vertex, terrain::Terrain};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Burst {
     pub model: u32,
     pub life: u8,
@@ -11,14 +12,14 @@ pub(super) struct Burst {
     streams: [Stream; 5],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Stream {
     particle: Particle,
     positions: [Vec3; 20],
     length: usize,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Particle {
     position: Vec3,
     velocity: Vec3,
@@ -175,12 +176,13 @@ fn color(alpha: u8) -> u32 {
     (u32::from(alpha) << 24) | 0x400000
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Spot {
     state: Particle,
     corners: [Vec3; 4],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Marks {
     pub life: u8,
     serial: u32,
@@ -261,6 +263,7 @@ pub(super) fn uv(tiles: &Tiles, tile: u8) -> [[f32; 2]; 4] {
     })
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Steam {
     pub life: u8,
     center: Vec3,

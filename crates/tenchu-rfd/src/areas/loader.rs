@@ -1,5 +1,6 @@
 use super::{Areas, EMPTY, Geometry, READY, Result, Stage};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Load {
     geometry: Geometry,
     phase: Phase,
@@ -8,7 +9,7 @@ pub(super) struct Load {
     index: usize,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Start = 0,
     Open = 1,

@@ -6,6 +6,7 @@ use glam::Vec3;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Tile {
     pub position: [f32; 4],
     pub color: u32,
@@ -14,6 +15,7 @@ pub(crate) struct Tile {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct ColorVertex {
     pub position: [f32; 4],
     pub color: u32,

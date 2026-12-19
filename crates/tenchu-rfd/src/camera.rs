@@ -227,7 +227,7 @@ pub(crate) fn request(
     Ok(0)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct PlayerView {
     pub eye: [f32; 3],
     pub target: [f32; 3],

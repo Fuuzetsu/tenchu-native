@@ -12,7 +12,7 @@ use glam::Vec3;
 use std::collections::HashMap;
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Manager {
     slots: [u32; 10],
     effects: HashMap<u32, Fire>,
@@ -23,6 +23,7 @@ pub(crate) struct Manager {
 // including when the block has since been reused.
 const LIFE: u32 = 2834;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Fire {
     model: u32,
     warp: bool,
@@ -30,14 +31,14 @@ struct Fire {
     joints: Box<[Joint]>,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Joint {
     center: Vec3,
     previous: Vec3,
     particles: [Particle; 6],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Particle {
     point: Vec3,
     velocity: Vec3,

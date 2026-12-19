@@ -7,7 +7,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Particle {
     p: Vec3,
     speed: f32,
@@ -15,7 +15,7 @@ struct Particle {
     tile: u8,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Dust {
     puffs: [Particle; 4],
     points: [Particle; 4],

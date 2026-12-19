@@ -5,9 +5,9 @@ use std::ops::Range;
 
 const ALIGN: u32 = 16;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Heap {
-    top: u32,
+    pub(super) top: u32,
     limit: u32,
     free: Vec<Range<u32>>,
     used: BTreeMap<u32, u32>,

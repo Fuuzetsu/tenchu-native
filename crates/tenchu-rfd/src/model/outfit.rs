@@ -4,7 +4,7 @@ use super::*;
 use crate::{Game, graphics::Graphics, random::Random};
 use tenchu_assets::{ReadAt, darkness::characters};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Outfit {
     pub(super) weapon: usize,
     name: String,

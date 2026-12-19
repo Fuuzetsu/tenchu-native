@@ -5,7 +5,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Particle {
     active: bool,
     p: Vec3,

@@ -2,13 +2,13 @@ use super::*;
 use crate::math::Matrix;
 use std::f32::consts::FRAC_PI_6;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Wheel {
     glyphs: [Glyph; 9],
     radius: f32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Glyph {
     previous: [Vec3; 4],
     y: f32,

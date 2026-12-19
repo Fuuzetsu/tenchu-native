@@ -14,7 +14,7 @@ use rings::{Kind, Rings};
 use sheet::Sheet;
 use std::collections::HashMap;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Source {
     origin: Vec3,
     flow: Vec3,
@@ -48,16 +48,18 @@ impl Source {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Cascades {
     tasks: HashMap<u32, Water>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Water {
     origin: Vec3,
     effect: Effect,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {
     Mist(Box<[Particle; 10]>),
     Spray(Box<[Particle; 15]>),

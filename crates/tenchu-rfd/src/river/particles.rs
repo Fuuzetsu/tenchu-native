@@ -4,22 +4,24 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Mist {
     p: Vec3,
     life: u8,
     tile: u8,
 }
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Foam {
     p: Vec3,
     life: u8,
     size: f32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Smoke {
     delay: u8,
     mist: [Mist; 32],
+    #[serde(with = "serde_big_array::BigArray")]
     foam: [Foam; 48],
 }
 
@@ -91,13 +93,14 @@ impl Smoke {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Drop {
     life: u8,
     p: Vec3,
     v: Vec3,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Splash {
     origin: Vec3,
     delay: u8,

@@ -6,12 +6,13 @@ use crate::{files::Container, host::Host};
 use pool::Pool;
 use tenchu_assets::ReadAt;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Entry {
     path: String,
     address: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Cache {
     pub(super) pool: Pool,
     initialized: bool,

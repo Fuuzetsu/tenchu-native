@@ -60,34 +60,34 @@ fn sheltered(p: Vec3) -> bool {
     (p.x < 3400. && p.z > -6850. && p.z < -4750.) || covered(p)
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Streak {
     head: Vec3,
     tail: Vec3,
     active: bool,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Mist {
     p: Vec3,
     active: bool,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Leaf {
     p: Vec3,
     angles: Vec3,
     alpha: u8,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Splash {
     p: Vec3,
     size: f32,
     alpha: u8,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Storm {
     center: Vec3,
     streaks: [Streak; 32],

@@ -20,6 +20,7 @@ mod direction;
 mod drag;
 mod duel;
 mod em08;
+mod em09;
 mod evade;
 mod fire;
 mod flight;
@@ -476,6 +477,8 @@ pub(crate) fn step<S>(
         op::Em08Slide => player.armed_slide(resume, 8., 8..=60),
         op::Em08Hit => player.em08_hit(),
         op::Em08Combo | op::SelectEm08Attack => player.em08_combo(service, resume),
+        op::Em09Cast => player.em09_cast(resume, &mut host.actors, &mut host.tasks, &mut host.pool),
+        op::Em09Trail => player.em09_trail(resume, &mut host.actors),
         op::Em09Captured => player.em09_captured(),
         op::Em22Grab => player.em22_grab(resume),
         op::Em09Capture | op::Em22Held => {

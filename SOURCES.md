@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness EM09 casting, trail attacks and cloud contact (2026-12-19)
+
+Port stage/em09_actions.cpp from tenchu-3-decomp f01592ee.
+Track the eight moving points by the low three timer bits, including
+the serial changes while active and the final unregister. Retain
+the two timing modes and separate pulse and visual lifetimes.
+Skip a missing trail instead of reading a null point.
+
 ## Return from Darkness EM09 and EM22 restraints (2026-12-19)
 
 Port stage/em09_capture.cpp and em22_grab.cpp from

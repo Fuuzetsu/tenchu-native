@@ -17,6 +17,8 @@
 #include "guard_defeat.h"
 #include "em06_actions.h"
 #include "loadout.h"
+#include "ectoplasm.h"
+#include "siki_trail.h"
 #include "em09_actions.h"
 #include "em11_actions.h"
 #include "em15_actions.h"
@@ -377,6 +379,14 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
             break;
+        case 165:
+            actor->enemyEffects[3] = createSikiTrail(&actor->lighting, 4, &actor->attack.trailGoal);
+            break;
+        case 166:
+            retractSikiTrail((SikiTrail *)actor->enemyEffects[3]);
+            actor->enemyEffects[3] = nullptr;
+            unregisterActor(&actor->attackBody);
+            break;
         case 164:
             createCutEffect(actor->enemyTarget, &actor->enemyTarget->lighting, 10, &world.point, 0);
             break;
@@ -592,7 +602,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 59: stepDefeat(actor); return 0;
         case 60: lowerGauge(-1, 0); break;
         case 61: startDeathEffect(&world.point); break;
-        case 62: registerActor((WorldItem *)world.args[0]); break;
+        case 62: registerActor((CollisionBody *)world.args[0]); break;
         case 63:
             createVanish(&actor->lighting);
             playActorSound(0xd89, actor);
@@ -1663,4 +1673,18 @@ void em22Held(Actor *a) {
     DamageScene damage;
     unsigned context[]{(unsigned)&damage, (unsigned)moveLaunchedActor};
     run(a, HostEm22Held, (unsigned)thrownLandingEvents, stickPress(a), (unsigned)context);
+}
+
+static_assert(__builtin_offsetof(SikiTrail, point) == 72);
+void em09Cast(Actor *a) { run(a, HostEm09Cast, (unsigned)updateEm09Cloud); }
+void em09Trail(Actor *a) { run(a, HostEm09Trail); }
+void updateEm09Cloud(void *data) {
+    auto *cloud = (AttackPulse *)data;
+    auto action = request(HostStepEm09Cloud, (unsigned)cloud, stageSignals & EndStage, gameFlags & Timing50Hz);
+    if (action > 2) {
+        createEctoplasm(&cloud->position, nullptr, (short)action);
+        action = request(HostStepEm09Cloud, (unsigned)cloud, 0, gameFlags & Timing50Hz, 1);
+    }
+    if (action) unregisterActor(cloud);
+    if (action == 2) destroyTask(cloud);
 }

@@ -16,6 +16,7 @@
 #include "em04_actions.h"
 #include "guard_defeat.h"
 #include "em06_actions.h"
+#include "loadout.h"
 #include "em08_actions.h"
 #include "em12_actions.h"
 #include "gunshot.h"
@@ -187,7 +188,7 @@ static ActorFrameEvent *comboTracks[]{
     selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
     itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents
 };
-AttackWindow chainWindows[86];
+AttackWindow chainWindows[89];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18];
 ActorFrameEvent *bs16Events[18];
@@ -1595,3 +1596,22 @@ void em08Flight(Actor *a) { run(a, HostEm08Flight, (unsigned)landingEvents); }
 void em08Idle(Actor *a) { run(a, HostEm08Idle); }
 void em08Grab(Actor *a) { held(a, HostEm08Grab); }
 void em08Held(Actor *a) { run(a, HostEm08Held); }
+
+void em08Whirl(Actor *a) { strikeAction(a, HostEm08Whirl); }
+void em08Volley(Actor *a) { run(a, HostEm08Volley); }
+void em08Throw(Actor *a) {
+    NativeItemFactory factory;
+    run(a, HostEm08Throw, 0, (unsigned)&factory);
+}
+void em08Pickup(Actor *a) { run(a, HostEm08Pickup, 0, (unsigned)extraItems, (unsigned)missionStats); }
+void em08Slide(Actor *a) { run(a, HostEm08Slide); }
+void em08Third(Actor *a) { run(a, HostEm08Hit, (unsigned)&chainWindows[88], (unsigned)idleActor, 3); }
+void em08Second(Actor *a) { run(a, HostEm08Hit, (unsigned)&chainWindows[87], (unsigned)em08Third, 2); }
+
+static void em08Attack(Actor *a, Service service) {
+    unsigned hooks[]{(unsigned)&chainWindows[86], (unsigned)em08Second, (unsigned)em08Combo,
+                     (unsigned)em08Volley, releaseLanguage == Japanese};
+    run(a, service, (unsigned)hooks, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
+}
+void em08Combo(Actor *a) { em08Attack(a, HostEm08Combo); }
+void selectEm08Attack(Actor *a) { em08Attack(a, HostSelectEm08Attack); }

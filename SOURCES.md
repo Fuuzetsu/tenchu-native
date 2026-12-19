@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness EM08 attacks and pickup (2026-12-19)
+
+Port stage/em08_actions.cpp from tenchu-3-decomp f01592ee.
+Read the three timing windows at 0x48d6d0 from the disc, per
+config/symbols.txt. Preserve attack power and impact reuse on
+each eighth whirl tick, PAL turning in enemy_focus.cpp, the
+two-joint volley, item joint 10, recovery intervals, crouching
+pickup and three identical attack clips with distinct input
+callbacks. The throw skips releasing an absent item on allocation
+failure. Share the decelerating slide with EM05, retaining each
+profile's initial speed and frame interval.
+
 ## Return from Darkness EM08 flight, idle and grab (2026-12-19)
 
 Port stage/em08_flight.cpp and em08_grab.cpp from

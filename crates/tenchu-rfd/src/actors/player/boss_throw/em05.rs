@@ -1,7 +1,7 @@
 //! EM04's capture and EM05's looping grab. Both actors in the latter
 //! count their own repetitions. Only a living victim can break out.
 use super::*;
-use crate::actors::player::sequence::{CLIP, HOLD, START_BLEND};
+use crate::actors::player::sequence::HOLD;
 
 pub(in crate::actors::player) const CUT: u32 = 154;
 
@@ -127,35 +127,6 @@ impl Player<'_, '_> {
             _ => {}
         }
         Ok(0)
-    }
-
-    pub(in crate::actors::player) fn em05_slide(&mut self, resume: u32) -> Result<u32> {
-        if resume == 0 {
-            match self.read::<i16>(PHASE)? {
-                0 => {
-                    self.change(FLAGS, 0, 16)?;
-                    self.play(0, 0)?;
-                    strikes::anchors(self.ram, self.actor)?;
-                    self.write(892, 6f32)?;
-                    self.write(CLIP, 115i32)?;
-                    self.write(START_BLEND, 0i32)?;
-                    self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 28)?)?;
-                    self.write(LANDING, 53u8)?;
-                }
-                1 if (47..=70).contains(&self.read::<i32>(FRAME)?) => {
-                    let speed = (self.read::<f32>(892)? - 0.1).max(0.);
-                    self.write(892, speed)?;
-                    self.slide_forward(speed)?;
-                }
-                _ => {}
-            }
-        }
-        let next = self.attack_combo(op::AttackCombo, resume)?;
-        if next == 0 && self.read::<u32>(ANIMATION)? == 0 {
-            self.change(FLAGS, 0x50, 0)?;
-            actions::release(self.ram, self.actor, false)?;
-        }
-        Ok(next)
     }
 
     fn em05_repeat(&mut self, phase: i16) -> Result<bool> {

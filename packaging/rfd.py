@@ -635,6 +635,7 @@ excluded = {
     "stage/em06_input.cpp",
     "stage/em06_motion.cpp",
     "stage/em06_stance.cpp",
+    "stage/em08_actions.cpp",
     "stage/em08_flight.cpp",
     "stage/em08_grab.cpp",
     "stage/em12_bait.cpp",

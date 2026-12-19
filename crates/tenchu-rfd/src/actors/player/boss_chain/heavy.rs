@@ -143,15 +143,6 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    fn heavy_turn(&mut self, speed: f32) -> Result<()> {
-        let rate = if self.scene.pal != 0 {
-            speed * 6. / 5.
-        } else {
-            speed
-        };
-        target::turn_at_rate(self.ram, self.actor, rate)
-    }
-
     fn heavy_spark(&mut self, point: [f32; 4], index: u32) -> Result<u32> {
         self.ram.write(
             self.world + std::mem::offset_of!(Scene, point) as u32,
@@ -212,7 +203,7 @@ impl Player<'_, '_> {
                 return self.heavy_spark(point, joint);
             }
         }
-        self.heavy_turn(0.03)?;
+        self.turn_at_speed(0.03)?;
         self.heavy_contact(h, actors, 0x21080)?;
         self.slide_forward(self.read(SLIDE)?)?;
         let blocked = if self.has(FLAGS, 0x8000)? {
@@ -271,7 +262,7 @@ impl Player<'_, '_> {
         }
         let timer = self.read::<i16>(TIMER)?;
         if resume != SHOTS {
-            self.heavy_turn(0.1)?;
+            self.turn_at_speed(0.1)?;
             if timer % 10 == 0 {
                 return Ok(SHOTS);
             }

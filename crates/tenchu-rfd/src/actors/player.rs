@@ -19,6 +19,7 @@ mod crouch;
 mod direction;
 mod drag;
 mod duel;
+mod em08;
 mod evade;
 mod fire;
 mod flight;
@@ -466,7 +467,14 @@ pub(crate) fn step<S>(
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
         op::Em04Capture => player.em04_capture(resume),
         op::Em04CaptureVictim => player.em04_captive(resume),
-        op::Em05Slide => player.em05_slide(resume),
+        op::Em05Slide => player.armed_slide(resume, 6., 47..=70),
+        op::Em08Whirl => player.em08_whirl(resume, &mut host.actors),
+        op::Em08Volley => player.em08_volley(resume),
+        op::Em08Throw => player.em08_throw(resume),
+        op::Em08Pickup => player.em08_pickup(resume),
+        op::Em08Slide => player.armed_slide(resume, 8., 8..=60),
+        op::Em08Hit => player.em08_hit(),
+        op::Em08Combo | op::SelectEm08Attack => player.em08_combo(service, resume),
         op::Em08Idle => player.em08_idle(resume, success),
         op::Em08Flight => player.em08_flight(resume),
         op::Em08Grab | op::Em08Held => player.em08_drop(service == op::Em08Held, resume),
@@ -750,6 +758,15 @@ impl Player<'_, '_> {
 
     fn stop_motion(&mut self) -> Result<()> {
         target::idle(self.ram, self.actor, self.scene.idle)
+    }
+
+    fn turn_at_speed(&mut self, speed: f32) -> Result<()> {
+        let rate = if self.scene.pal != 0 {
+            speed * 6. / 5.
+        } else {
+            speed
+        };
+        target::turn_at_rate(self.ram, self.actor, rate)
     }
 
     fn face_enemy(&mut self) -> Result<()> {

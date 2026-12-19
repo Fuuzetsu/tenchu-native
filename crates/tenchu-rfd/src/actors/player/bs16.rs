@@ -17,7 +17,7 @@ const PULSE: u32 = 116;
 const STOP: u32 = 117;
 
 impl Player<'_, '_> {
-    fn start_strike(&mut self) -> Result<()> {
+    pub(super) fn start_strike(&mut self) -> Result<()> {
         self.change(STATE, 0, 0x100)?;
         self.change(FLAGS, 0, 32)?;
         self.change(COMBAT, 0, 0x10000)

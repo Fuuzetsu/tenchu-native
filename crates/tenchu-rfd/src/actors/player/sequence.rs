@@ -404,6 +404,40 @@ impl Player<'_, '_> {
         self.finish(self.read(LANDING)?)
     }
 
+    pub(super) fn armed_slide(
+        &mut self,
+        resume: u32,
+        speed: f32,
+        frames: std::ops::RangeInclusive<i32>,
+    ) -> Result<u32> {
+        if resume == 0 {
+            match self.read::<i16>(PHASE)? {
+                0 => {
+                    self.change(FLAGS, 0, 16)?;
+                    self.play(0, 0)?;
+                    strikes::anchors(self.ram, self.actor)?;
+                    self.write(892, speed)?;
+                    self.write(CLIP, 115i32)?;
+                    self.write(START_BLEND, 0i32)?;
+                    self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 28)?)?;
+                    self.write(LANDING, 53u8)?;
+                }
+                1 if frames.contains(&self.read::<i32>(MODEL + 96)?) => {
+                    let speed = (self.read::<f32>(892)? - 0.1).max(0.);
+                    self.write(892, speed)?;
+                    self.slide_forward(speed)?;
+                }
+                _ => {}
+            }
+        }
+        let next = self.attack_combo(op::AttackCombo, resume)?;
+        if next == 0 && self.read::<u32>(ANIMATION)? == 0 {
+            self.change(FLAGS, 0x50, 0)?;
+            actions::release(self.ram, self.actor, false)?;
+        }
+        Ok(next)
+    }
+
     pub(super) fn attack_combo(&mut self, service: u32, resume: u32) -> Result<u32> {
         let player = service == op::PlayerCombo
             || (service == op::AttackCombo && target::player(self.ram, self.actor)?);

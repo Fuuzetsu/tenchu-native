@@ -10,6 +10,9 @@
 #include "enemy_combo.h"
 #include "settings.h"
 #include "replay_effects.h"
+#include "bs01_actions.h"
+#include "bs02_actions.h"
+#include "bs05_actions.h"
 #include "em23_actions.h"
 #include "bs13_actions.h"
 #include "attack_target.h"
@@ -137,7 +140,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
-ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6];
+ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6], bs02Impact[3];
 static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
@@ -152,15 +155,21 @@ static ActorFrameEvent *comboTracks[]{
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
-    bs01DirectionalEvents, bs01RushEvents
+    bs01DirectionalEvents, bs01RushEvents, bs02Impact
 };
 AttackWindow chainWindows[78];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
+ActorFrameEvent *bs01Events[18], *bs02Events[18], *bs04Events[18], *bs05Events[18], *bs05AlternateEvents[18];
 void initializeStrideEvents() {
     request(HostComboTracks, (unsigned)comboTracks, (unsigned)chainWindows);
-    alignas(4) static unsigned char records[0x7d0];
-    unsigned tracks[]{(unsigned)records, (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)damageShotSubject};
+    alignas(4) static unsigned char records[0x1dc8];
+    unsigned tracks[]{
+        (unsigned)records, sizeof(records),
+        (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)bs01Events,
+        (unsigned)bs02Events, (unsigned)bs04Events, (unsigned)bs05Events, (unsigned)bs05AlternateEvents,
+        (unsigned)damageShotSubject, (unsigned)bs01CaptureHit, (unsigned)bs05CaptureHit
+    };
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)tracks);
 }
 
@@ -1103,7 +1112,6 @@ void em23Special(Actor *a) {
 void em23Attack58(Actor *a) { run(a, HostGuardRisingRush); }
 void em23Attack59(Actor *a) { run(a, HostGuardSlide); }
 
-#include "bs02_actions.h"
 
 static void bossChain(Actor *, Service);
 void chooseBs02Chain(Actor *a) { bossChain(a, HostChooseBs02Chain); }
@@ -1144,7 +1152,7 @@ static void bossChain(Actor *a, Service service) {
     static const struct {
         ActorAction turns[2], pollAction, readers[19];
         AttackWindow *windows;
-        ActorFrameEvent *scripts[7];
+        ActorFrameEvent **bs02, *bs01[2];
     } hooks{
         {turnAttackNegative, turnAttackPositive}, pollChainAction,
         {bs01Second, bs01Third, bs01Fourth, bs01Fifth,
@@ -1153,8 +1161,7 @@ static void bossChain(Actor *a, Service service) {
          bs02AfterForward, bs02RepeatForward, bs02AfterOpening, bs02SlideFinish,
          bs02RepeatSlide, readBs05GuardChain, readBs05Chain},
         chainWindows + 70,
-        {bs02Opening, bs02Forward, bs02Slide, bs02Finish, bs02SpecialEvents,
-         bs01DirectionalEvents, bs01RushEvents}
+        bs02Events, {bs01DirectionalEvents, bs01RushEvents}
     };
     run(a, service, 0, (unsigned)&hooks, releaseLanguage == Japanese);
 }

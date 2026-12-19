@@ -926,12 +926,17 @@ impl<S: ReadAt> Host<S> {
                 ram.write(b, &self.files.projectiles)?;
                 let events = &self.files.boss_events;
                 ram.write(c, &events.windows)?;
-                let [records, first, second, third, hit] = ram.read::<[u32; 5]>(d)?;
-                ram.write(records, &events.records)?;
-                for offset in &events.hits {
-                    ram.write(records + offset, &hit.to_le_bytes())?;
+                let [records, capacity] = ram.read::<[u32; 2]>(d)?;
+                let tables = ram.read::<[u32; 8]>(d + 8)?;
+                let handlers = ram.read::<[u32; 3]>(d + 40)?;
+                if events.records.len() > capacity as usize {
+                    return Err("RFD boss events exceed storage".into());
                 }
-                for (table, offsets) in [first, second, third].into_iter().zip(events.offsets) {
+                ram.write(records, &events.records)?;
+                for &(offset, handler) in &events.hits {
+                    ram.write(records + offset, &handlers[handler].to_le_bytes())?;
+                }
+                for (table, offsets) in tables.into_iter().zip(events.offsets) {
                     ram.write(
                         table,
                         bytemuck::bytes_of(&offsets.map(|offset| records + offset)),

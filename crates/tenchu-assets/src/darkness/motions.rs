@@ -56,13 +56,13 @@ pub fn combo_windows(exe: &[u8]) -> Result<[u8; 78 * 6]> {
     Ok(windows)
 }
 
-/// Disc-relative offsets keep shared scripts and entrances partway through
-/// a grab intact when binding the BS00, BS16 and BS17 event lists.
+/// Preserve shared entries and entrances partway through a script. Only
+/// the three known grab handlers may replace addresses in an event list.
 pub struct BossEvents {
     pub windows: [u8; 36],
     pub records: Box<[u8]>,
-    pub offsets: [[u32; 18]; 3],
-    pub hits: Vec<u32>,
+    pub offsets: [[u32; 18]; 8],
+    pub hits: Vec<(u32, usize)>,
 }
 
 impl BossEvents {
@@ -72,38 +72,56 @@ impl BossEvents {
         for (index, window) in windows[12..].chunks_exact_mut(6).enumerate() {
             window.copy_from_slice(slice(exe, data_offset(0x472df0)? + index * 8, 6)?);
         }
-        const START: u32 = 0x45cf50;
-        const END: u32 = 0x45d720;
-        let records = slice(exe, data_offset(START)?, (END - START) as usize)?;
-        let tables = data_offset(END)?;
-        let mut offsets = [[0; 18]; 3];
+        let mut records = Vec::new();
+        let mut offsets = [[0; 18]; 8];
         let mut hits = Vec::new();
-        for (i, offset) in offsets.iter_mut().flatten().enumerate() {
-            let addr = u32_le(exe, tables + i * 4)?;
-            if !(START..END).contains(&addr) || !addr.is_multiple_of(4) {
-                return Err("Invalid RFD boss event address".into());
-            }
-            *offset = addr - START;
-            // Only the capture list calls damageShotSubject. Bind a
-            // local function at each use, never an executable address.
-            let callback = if addr == 0x45d648 {
-                Some((19, 0x6f700))
-            } else {
-                None
-            };
-            let track = checked_track(exe, addr, ((END - addr) / 12) as usize, callback)?;
-            for (index, event) in track.chunks_exact(12).enumerate() {
-                if u16_le(event, 2)? == 19 {
-                    hits.push(*offset + index as u32 * 12 + 4);
+        let mut counts = [0; 3];
+        for (start, end, tables, range) in [
+            (0x45cf50, 0x45d720, 0x45d720, 0..3), // BS00, BS16 and BS17
+            (0x45eae8, 0x45f348, 0x45f348, 3..4), // BS01
+            (0x460d04, 0x46137c, 0x461420, 4..5), // BS02
+            (0x463558, 0x463888, 0x463888, 5..6), // BS04
+            (0x464f48, 0x465338, 0x465380, 6..8), // BS05 and alternate
+        ] {
+            let base = records.len();
+            records.resize(base + (end - start) as usize, 0);
+            let table = data_offset(tables)?;
+            for (i, offset) in offsets[range].iter_mut().flatten().enumerate() {
+                let addr = u32_le(exe, table + i * 4)?;
+                if !(start..end).contains(&addr) || !addr.is_multiple_of(4) {
+                    return Err("Invalid RFD boss event address".into());
+                }
+                *offset = base as u32 + addr - start;
+                let callback = match addr {
+                    0x45d648 => Some((19, 0x6f700, 0)),
+                    0x45efa8 => Some((18, 0x71ad0, 1)),
+                    0x465268 => Some((19, 0x7d560, 2)),
+                    _ => None,
+                };
+                let track = checked_track(
+                    exe,
+                    addr,
+                    ((end - addr) / 12) as usize,
+                    callback.map(|(kind, address, _)| (kind, address)),
+                )?;
+                let index = *offset as usize;
+                records[index..index + track.len()].copy_from_slice(track);
+                if let Some((kind, _, handler)) = callback {
+                    for (j, event) in track.chunks_exact(12).enumerate() {
+                        if u16_le(event, 2)? == kind {
+                            hits.push((*offset + j as u32 * 12 + 4, handler));
+                            counts[handler] += 1;
+                        }
+                    }
                 }
             }
         }
-        if hits.len() != 4 {
-            return Err("Invalid BS17 capture event count".into());
+        if counts != [4, 21, 1] {
+            return Err("Invalid RFD boss capture event count".into());
         }
         Ok(Self {
             windows,
-            records: records.into(),
+            records: records.into_boxed_slice(),
             offsets,
             hits,
         })
@@ -503,10 +521,14 @@ fn checked_track(
         // runs into the adjacent charm track, which starts at frame 10.
         // BS17 enters the grab hold from the start or directly at
         // the frame-29 unpair command following the frame-34 sounds.
-        // Preserve the stored order in each case.
+        // BS01 also enters the throw at the frame-45 voice after the
+        // frame-204 sound. Preserve the stored order in each case.
         let shared_tail = matches!(
             (address, i, previous, frame, kind),
-            (0x4a3a7c, 3, 253, 235, 6) | (0x4d2224, 2, 20, 10, 1) | (0x45d5cc, 3, 34, 29, 22)
+            (0x4a3a7c, 3, 253, 235, 6)
+                | (0x4d2224, 2, 20, 10, 1)
+                | (0x45d5cc, 3, 34, 29, 22)
+                | (0x45f230, 16, 204, 45, 5)
         );
         let supported =
             matches!(kind,1..=17|20..=47) || callback == Some((kind, u32_le(command, 4)?));

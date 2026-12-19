@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness boss frame event tables (2026-12-19)
+
+Read stage/bs01_events.cpp, bs02_events.cpp, bs04_events.cpp and
+bs05_events.cpp from the disc using the table ranges and local
+callback names in tenchu-3-decomp f01592ee config/symbols.txt.
+Validate each referenced track before copying it into shared
+storage. BS01 enters one throw at its opening and again at
+the frame-45 voice after frame 204. Accept only the observed
+out-of-order entry. Bind the 21 BS01 direct capture calls, one
+BS05 parameterized hit and four previous BS17 calls locally.
+
 ## Return from Darkness BS01, BS02 and BS05 attacks (2026-12-19)
 
 Port stage/bs01_actions.cpp, bs02_actions.cpp, bs02_chain.inl,

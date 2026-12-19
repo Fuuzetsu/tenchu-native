@@ -21,10 +21,16 @@ struct Hooks {
     poll_action: u32,
     readers: [u32; 19],
     windows: u32,
-    scripts: [u32; 7],
+    bs02: u32,
+    bs01: [u32; 2],
 }
 
 impl Hooks {
+    fn track(&self, ram: &Memory<'_>, index: usize) -> Result<u32> {
+        let slot = [9, 8, 11, 13, 10][index];
+        ram.read(self.bs02 + 4 * slot)
+    }
+
     fn input(&self, service: u32) -> u32 {
         self.readers[(service - op::Bs01Second) as usize]
     }
@@ -177,7 +183,7 @@ impl Player<'_, '_> {
         self.write(DELAY, 0u16)?;
         self.write(AIM, 1u16)?;
         self.write(COUNTERS, [0u32; 3])?;
-        Ok(h.scripts[index])
+        h.track(self.ram, index)
     }
 
     fn boss_string(&mut self, h: &Hooks, service: u32, resume: u32, japanese: bool) -> Result<u32> {
@@ -230,13 +236,13 @@ impl Player<'_, '_> {
             ),
             (_, 0) => Some(self.open_bs02(h, service, japanese)?),
             (op::Bs02GuardCombo | op::Bs02Combo | op::Bs02Attack58, 2..=5) => match clip {
-                117 => Some(h.scripts[0]),
-                116 => Some(h.scripts[1]),
+                117 => Some(h.track(self.ram, 0)?),
+                116 => Some(h.track(self.ram, 1)?),
                 121 => {
                     self.slide_hit(i32::MIN, 16, 0.94)?;
-                    Some(h.scripts[2])
+                    Some(h.track(self.ram, 2)?)
                 }
-                119 => Some(h.scripts[3]),
+                119 => Some(h.track(self.ram, 3)?),
                 _ => None,
             },
             _ => None,
@@ -251,7 +257,7 @@ impl Player<'_, '_> {
         if resume == 0 && self.read::<i16>(PHASE)? == 0 {
             self.write(CAMERA, 0i32)?;
             self.strike_clip(118, 8, 54)?;
-            self.write(EVENTS, h.scripts[4])?;
+            self.write(EVENTS, h.track(self.ram, 4)?)?;
             self.write(FRAMES, 0i16)?;
             actions::anchor(self.ram, self.actor, self.scene.projection)?;
             let [negative, positive] = h.turns;
@@ -309,12 +315,12 @@ impl Player<'_, '_> {
             }
             (op::Bs01DirectionalAttack, 2) => {
                 if resume != PLAY {
-                    return self.events(h.scripts[5]);
+                    return self.events(h.bs01[0]);
                 }
             }
             (op::Bs01Rush, 1) => {
                 if resume == 0 {
-                    return self.events(h.scripts[6]);
+                    return self.events(h.bs01[1]);
                 }
                 self.slide_hit(6, 23, 0.94)?;
                 if !self.has(FLAGS, ENDED)? {

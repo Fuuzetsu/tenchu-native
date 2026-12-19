@@ -42,13 +42,8 @@ extern "C" {
 unsigned XGetLaunchInfo(unsigned *type, LaunchData *) { *type = 4; return 0; }
 unsigned XGetLanguage() { return 1; }
 unsigned XLaunchNewImage(const char *, LaunchData *) { return request(HostExit); }
-unsigned XInputSetState(void *port, ControllerFeedback *feedback) {
-    return request(HostRumble, (ControllerPort *)port - controllerPorts, feedback->left, feedback->right);
-}
 }
 
-// Both the application (movies) and the game (packed controller reads)
-// consume these same physical pads. Keep unassigned ports available to join.
 static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx, int ry) {
     pad.handle = &pad;
     pad.previous = pad.buttons;
@@ -71,7 +66,6 @@ static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx
 }
 
 static GameApplication *app;
-void initializeDevice();
 void initializeItems();
 void initializeModelSounds();
 void initializeLighting();
@@ -113,7 +107,6 @@ void boot() {
     if (request(HostRead, (unsigned)"D:\\default.xbe", 0x434d28 - 0xfba0,
                 (unsigned)warningDDS, sizeof(warningDDS)) != sizeof(warningDDS))
         fail("Missing Xbox warning texture");
-    initializeDevice();
     initializeItems();
     initializeModelSounds();
     initializeLighting();
@@ -137,14 +130,6 @@ void pad(unsigned index, unsigned buttons, unsigned left, unsigned right) {
 }
 
 void tick() {
-    unsigned buttons = 0;
-    for (auto &port : controllerPorts) {
-        if (!port.handle) continue;
-        buttons |= port.buttons;
-        for (int i = 0; i < 8; ++i)
-            if (port.analog[i]) buttons |= (0x100 << i);
-    }
-    setPad(app->combined, buttons, 0, 0, 0, 0);
     // render() owns runTasks, input edges, timers and the game draw queue.
     // Run it on every logic tick. The host presents the resulting packets.
     readTweaks();

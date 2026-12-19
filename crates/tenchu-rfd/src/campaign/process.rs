@@ -25,12 +25,12 @@ const LOAD_MASK: u32 = 0x1800000;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Clock {
-    mode: u32,
+pub(crate) struct Clock {
+    pub(crate) mode: u32,
     previous: u32,
-    flags: u32,
+    pub(crate) flags: u32,
     timer: u32,
-    frames: u32,
+    pub(crate) frames: u32,
 }
 
 fn bits(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> {
@@ -39,7 +39,7 @@ fn bits(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> 
 }
 
 impl Clock {
-    fn change(&self, ram: &mut Memory<'_>, next: u16) -> Result<u16> {
+    pub(crate) fn change(&self, ram: &mut Memory<'_>, next: u16) -> Result<u16> {
         let old = ram.read::<u16>(self.mode)?;
         if !matches!(old, 12 | 13) {
             ram.write(self.previous, bytes_of(&old))?;
@@ -59,7 +59,7 @@ impl Clock {
         }
         Ok(())
     }
-    fn tick(&self, ram: &mut Memory<'_>) -> Result<()> {
+    pub(crate) fn tick(&self, ram: &mut Memory<'_>) -> Result<()> {
         let mut frames = ram.read::<[u32; 4]>(self.frames)?;
         frames[0] = frames[0].wrapping_add(1);
         frames[1] = frames[1].wrapping_add(1);

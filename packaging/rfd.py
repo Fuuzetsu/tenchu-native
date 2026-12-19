@@ -151,8 +151,6 @@ instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
-instrument("system/initialize", ("deferredStage.reset();", ""), ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
-           ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
            (player_camera[player_camera.index("void bindCameraSubject("):player_camera.index("unsigned short playerCameraFlags(")], ""))
@@ -407,6 +405,13 @@ excluded = {
     "system/disc_error.cpp",
     "system/font_startup.cpp",
     "system/main.cpp",
+    "system/warnings.cpp",
+    "draw/dialog.cpp",
+    "draw/message_window.cpp",
+    "system/application.cpp",
+    "system/dashboard.cpp",
+    "system/initialize.cpp",
+    "system/frame_update.cpp",
     "system/archive.cpp",
     "system/media_archive.cpp",
     "system/media_index.cpp",
@@ -459,6 +464,12 @@ excluded = {
     "system/poll_input.cpp",
     "system/shared_input.cpp",
     "system/input_codes.cpp",
+    "system/frame_render.cpp",
+    "system/controller.cpp",
+    "system/pause.cpp",
+    "system/update_input.cpp",
+    "system/input_state.cpp",
+    "system/menu_input.cpp",
     # Rust owns the save payload and transfer tasks.
     "save/progress.cpp",
     "save/storage.cpp",

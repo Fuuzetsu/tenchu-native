@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness game tick, input and pause (2026-12-20)
+
+The native scheduler now runs the application loop, title and mission controller
+polls, pause menus, warning and exit dialogs, input codes and device setup
+from tenchu-3-decomp f01592ee system/ and draw/{dialog,message_window}.cpp.
+The last tick of a closing prompt still submits a border. The four player
+ports are fed by the host pads, including the independent movie button latch.
+The pause, cursor, prompt and warning records come from 688 bytes of the
+player's disc. No console resources are included. Dashboard exit returns
+to the host as in the offline build. Startup and task dispatch still use
+temporary adapters during conversion.
+
 ## Return from Darkness F1 movement controls (2026-12-20)
 
 Use the RFD stick sector and three reverse openings in

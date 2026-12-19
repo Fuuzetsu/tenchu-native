@@ -38,16 +38,22 @@ fn main() {
     }
     fs::write(out.join("item_actions.rs"), format!("{slots:?}")).unwrap();
 
-    let mut actions = String::new();
-    for (index, line) in include_str!("engine/mission.def").lines().enumerate() {
-        let name = line
-            .strip_prefix("ACTION(")
-            .unwrap()
-            .strip_suffix(')')
-            .unwrap();
-        actions.push_str(&format!("const {name}: u32 = {};\n", index + 1));
+    for (file, commands) in [
+        ("mission.rs", include_str!("engine/mission.def")),
+        ("console.rs", include_str!("engine/console.def")),
+        ("application.rs", include_str!("engine/application.def")),
+    ] {
+        let mut actions = String::new();
+        for (index, line) in commands.lines().enumerate() {
+            let name = line
+                .strip_prefix("ACTION(")
+                .unwrap()
+                .strip_suffix(')')
+                .unwrap();
+            actions.push_str(&format!("const {name}: u32 = {};\n", index + 1));
+        }
+        fs::write(out.join(file), actions).unwrap();
     }
-    fs::write(out.join("mission.rs"), actions).unwrap();
 
     let mut flight = String::new();
     for line in include_str!("engine/flight.def").lines() {

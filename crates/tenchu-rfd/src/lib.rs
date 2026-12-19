@@ -3,6 +3,7 @@
 
 mod actors;
 mod animals;
+mod application;
 mod areas;
 mod audio;
 mod blood;

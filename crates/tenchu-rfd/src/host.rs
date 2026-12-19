@@ -155,6 +155,7 @@ pub struct Host<S> {
     pub ambience: crate::audio::ambient::Ambience,
     pub playback: crate::movie::Controller,
     pub motors: [[u16; 2]; 4],
+    pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
     pub exit: bool,
 }
@@ -217,6 +218,7 @@ impl<S: ReadAt> Host<S> {
             ambience: Default::default(),
             playback: crate::movie::Controller::new(movies),
             motors: Default::default(),
+            movie_keys: 0,
             tools: Default::default(),
             exit: false,
         })
@@ -1417,7 +1419,13 @@ impl<S: ReadAt> Host<S> {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }
             op::MissionStage..=op::SaveSkills => return crate::campaign::request(ram, op, args),
-            op::PollPad..=op::InputCodes => return self.input.request(ram, op, args),
+            op::WarningLayouts..=op::ClosePrompt => {
+                return crate::graphics::dialog::request(self, ram, op, args);
+            }
+            op::HasPair..=op::ConsoleTick => {
+                return crate::input::console::step(self, ram, op, args);
+            }
+            op::Vibrate..=op::StopVibration => return self.input.request(ram, op, args),
             op::Tweaks..=op::Intersection => {
                 return self
                     .tools
@@ -1444,11 +1452,8 @@ impl<S: ReadAt> Host<S> {
                 return self.graphics.request(ram, op, [start, b, c, d]);
             }
             op::HeapAllocate..=op::Gamma => return self.graphics.request(ram, op, args),
-            op::Rumble => {
-                *self
-                    .motors
-                    .get_mut(a as usize)
-                    .ok_or("Invalid RFD motor index")? = [b as u16, c as u16]
+            op::BootVideo..=op::FrameUpdate => {
+                return crate::application::request(self, ram, op, args);
             }
             op::Exit => self.exit = true,
             op::MoviePaths..=op::MovieClose => {

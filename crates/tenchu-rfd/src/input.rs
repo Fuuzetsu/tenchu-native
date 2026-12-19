@@ -6,6 +6,7 @@ use std::f32::consts::TAU;
 
 mod bridge;
 mod codes;
+pub(crate) mod console;
 
 /// Xbox vibration sources, in the order used by the input adapter.
 #[derive(
@@ -57,6 +58,7 @@ pub(crate) struct Input {
     players: [Reader; 2],
     shared: Reader,
     codes: codes::Codes,
+    console: console::Console,
 }
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]

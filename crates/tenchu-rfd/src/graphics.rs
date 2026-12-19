@@ -1,4 +1,5 @@
 mod buffers;
+pub(crate) mod dialog;
 mod effects;
 pub(crate) mod overlay;
 pub(crate) use effects::Pass as EffectPass;
@@ -226,6 +227,7 @@ pub struct Graphics {
     pub frame: Frame,
     pub(crate) overlay: overlay::Overlay,
     pub(crate) queue: queue::Queue,
+    pub(crate) prompt: Option<dialog::Prompt>,
     pub(crate) text: text::Text,
     retired: Vec<u32>,
     pub(crate) landscape: crate::model::stage::Animation,

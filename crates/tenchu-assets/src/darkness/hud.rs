@@ -42,7 +42,7 @@ pub struct SpriteLayout {
 }
 
 impl SpriteLayout {
-    pub(super) fn read(exe: &[u8], offset: usize) -> Result<Self> {
+    pub fn read(exe: &[u8], offset: usize) -> Result<Self> {
         let bytes = slice(exe, offset, 32)?;
         Ok(Self {
             x: u32_le(bytes, 0)? as i32,
@@ -92,7 +92,11 @@ impl Banners {
 }
 
 pub struct Atlas {
+    pub warnings: [u8; 320],
+    pub prompts: [SpriteLayout; 6],
     pub banners: Banners,
+    pub pause: [SpriteLayout; 5],
+    pub pause_positions: [[i16; 2]; 4],
     pub continue_message: SpriteLayout,
     pub game_over: [[[SpriteLayout; 7]; 3]; 2],
     pub font: Font,
@@ -137,8 +141,19 @@ impl Atlas {
         for (i, layout) in game_over.iter_mut().flatten().flatten().enumerate() {
             *layout = SpriteLayout::read(executable, start + 32 * i)?;
         }
+        let mut pause_positions = [[0; 2]; 4];
+        let start = data_offset(0x45a1c0)?;
+        for (i, n) in pause_positions.iter_mut().flatten().enumerate() {
+            *n = i16_le(executable, start + 2 * i)?;
+        }
         Ok(Self {
+            pause: layouts(executable, 0x45a120)?,
+            pause_positions,
             banners: Banners::read(executable)?,
+            warnings: slice(executable, data_offset(0x454da8)?, 320)?
+                .try_into()
+                .unwrap(),
+            prompts: layouts(executable, 0x45a1d0)?,
             continue_message: SpriteLayout::read(executable, data_offset(0x45a100)?)?,
             game_over,
             font: Font::read(executable)?,

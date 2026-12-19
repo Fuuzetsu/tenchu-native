@@ -57,23 +57,6 @@ int lock(void *buffer, unsigned start, unsigned size, void **out) {
 unsigned deviceAddress() { return (unsigned)&device; }
 unsigned textureId(Texture *texture) { return texture ? ((Resource *)texture)->id : 0; }
 
-void initializeDevice() {
-    device.viewport = {0, 0, 640, 480, 0, 1};
-    device.render[DepthWriteEnable] = 1;
-    device.render[DepthFunction] = CompareLessEqual;
-    device.render[ColorWriteEnable] = WriteAllColors;
-    device.render[BlendOperation] = Add;
-    device.render[CullMode] = CullCounterClockwise;
-    for (auto &s : device.stage) {
-        s[AddressU] = s[AddressV] = Wrap;
-        s[ColorOp] = s[AlphaOp] = DisableStage;
-    }
-    device.stage[0][AlphaOp] = SelectArg1;
-    device.stage[0][AlphaArg1] = UseTexture;
-    for (auto &m : device.transforms)
-        for (int i = 0; i < 4; ++i) m.elements[i][i] = 1;
-}
-
 unsigned GraphicsBuffer::Release() { return releaseGraphicsResource(this); }
 
 extern "C" {

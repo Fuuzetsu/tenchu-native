@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness stage loading and room changes (2026-12-20)
+
+Port tenchu-3-decomp f01592ee stage/load.cpp, load_maps.cpp, init_stage.cpp,
+the fixed scene startup in fixed_scenes.cpp, replacements.cpp, map_tables.cpp
+and relocate.cpp. Read BGH and SMP directories, block sizes, slot capacities,
+room replacements, arrival positions and the stage 5 mask data from the
+verified user XBE. Use the regular queue for map, camera and binding reads.
+The stage scripts still pass their list indices to the Rust loader. Keep the
+published collision maps separate from pending buffers until the read completes.
+
 ## Return from Darkness view projections and screen depth (2026-12-20)
 
 Translate tenchu-3-decomp f01592ee camera/state.cpp, setup.cpp, aim.cpp,

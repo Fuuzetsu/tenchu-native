@@ -35,6 +35,12 @@ enum State {
     Ready,
 }
 
+pub(crate) enum MapRead {
+    Area,
+    Bindings,
+    Height,
+}
+
 pub(super) struct Transfer {
     name: String,
     offset: u32,
@@ -196,6 +202,27 @@ impl<S: ReadAt> Files<S> {
             ram.write(flag, &[0])?;
         }
         Ok(())
+    }
+
+    pub(crate) fn read_map(
+        &mut self,
+        ram: &mut Memory<'_>,
+        stage: u32,
+        kind: MapRead,
+        [offset, size]: [u32; 2],
+        buffer: u32,
+        ready: u32,
+    ) -> Result<()> {
+        let maps = &self.areas(stage)?.maps;
+        let name = resource_name(match kind {
+            MapRead::Height => &maps.ground_file,
+            MapRead::Bindings | MapRead::Area => &maps.area_file,
+        })?;
+        let job = match kind {
+            MapRead::Area => Transfer::allocated(name, offset, buffer, size),
+            _ => Transfer::read(name, offset, buffer, size),
+        };
+        self.resource(ram, job, Signal::Flag(ready))
     }
 
     pub(crate) fn read_camera(

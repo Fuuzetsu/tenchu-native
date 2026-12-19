@@ -230,14 +230,7 @@ impl<S: ReadAt> Host<S> {
 
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, d] = args;
-        if matches!(
-            op,
-            op::ClearMaps
-                | op::LoadArea
-                | op::LoadGround
-                | op::LoadCollision
-                | op::ReleaseCollision
-        ) {
+        if matches!(op, op::ClearMaps | op::LoadCollision | op::ReleaseCollision) {
             self.collision.revision = self.collision.revision.wrapping_add(1);
         }
         match op {
@@ -1217,6 +1210,25 @@ impl<S: ReadAt> Host<S> {
             }
             op::EventStart..=op::DoorInside => {
                 return self.events.request(&self.files.events, ram, op, args);
+            }
+            op::ReadBindings..=op::LoadStage => {
+                return crate::terrain::stream::request(self, ram, op, args);
+            }
+            op::MountScene..=op::StageReady => {
+                return crate::terrain::scene::request(self, ram, op, args);
+            }
+            op::SwitchAreas => {
+                let list = self
+                    .files
+                    .areas(a)?
+                    .maps
+                    .changes
+                    .get(b as usize)
+                    .ok_or("Missing RFD room change")?;
+                return self.areas.change(ram, list, c, d);
+            }
+            op::EndTransition..=op::Relocate => {
+                return crate::areas::change::request(&self.files, ram, op, args);
             }
             op::AreaDirectory..=op::AreaEmpty => {
                 return self.areas.request(&self.files, ram, op, args);

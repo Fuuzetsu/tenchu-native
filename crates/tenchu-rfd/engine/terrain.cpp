@@ -8,7 +8,6 @@
 #include "stage_resources.h"
 #include "native_tools.h"
 
-AreaMap *areaMaps[16];
 Mission *mission;
 
 int testPlayerBox(const StageBox *box, int inside) {
@@ -31,12 +30,6 @@ int queryStage29Box(Vec4 *point) { return stageBox(29, point); }
 void setTerrainMap(int selector) { request(HostSetTerrain, selector); }
 void setAlternateGround(bool enabled) { request(HostSetAlternate, enabled); }
 void clearTerrainMaps() { request(HostClearMaps); }
-void loadAreaMap(int slot, const void *data, int length) {
-    request(HostLoadArea, slot, (unsigned)data, length);
-}
-void loadGroundMap(int slot, const void *data, int length) {
-    request(HostLoadGround, slot, (unsigned)data, length);
-}
 signed char lookupArea(const Vec4 *point, signed char map) {
     return request(HostLookupArea, (unsigned)point, map);
 }

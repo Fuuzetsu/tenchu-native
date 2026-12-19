@@ -3,6 +3,7 @@ mod queue;
 mod textures;
 
 pub(crate) use media::Container;
+pub(crate) use queue::MapRead;
 
 use crate::host::Memory;
 use sha2::{Digest, Sha256};

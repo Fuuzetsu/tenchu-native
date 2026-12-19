@@ -73,8 +73,10 @@ void activateLightVolume(int);
 void setTerrainMap(int);
 void setAlternateGround(bool);
 void clearTerrainMaps();
-void loadAreaMap(int slot, const void *, int length);
-void loadGroundMap(int slot, const void *, int length);
+void nativeReleaseMaps(int);
+int nativeSwapHeights(int);
+int nativeChangeArea(int, int);
+void nativeArrive(int, int);
 struct Actor;
 bool nativeUndetected();
 struct Model;
@@ -168,10 +170,7 @@ for stage in (2, 17):
 instrument("stage/start_missions", *changes)
 scenes = Path("src/stage/fixed_scenes.cpp").read_text()
 instrument("stage/fixed_scenes",
-           (scenes[scenes.index("DATA_SECTION Vec4 stage10Candles"):scenes.index("#define LOAD_FIXED_AREA")], ""),
-           ("placeCandles(stage10Candles, 3);", "nativePlaceFlames(10);"),
-           ("placeCandles(stage12Candles, 6);\n    placeTorches(stage12Torches, 15, 10);",
-            "nativePlaceFlames(12);"))
+           (scenes[scenes.index("DATA_SECTION Vec4 stage10Candles"):scenes.index("void resetAreaDraws()")], ""))
 early = Path("src/stage/early_areas.cpp").read_text()
 first = early.index("    if (activeAreaMask & 0x40200) {\n        fixedFlameCounts")
 last = early.index("    drawMask = stage2DrawMasks", first)
@@ -203,29 +202,30 @@ for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "L
 instrument("stage/flame_tasks", *changes)
 instrument("stage/stage4_walls",
            ("lightVolumes[light->slot].mask |= 0x80000000;", "activateLightVolume(light->slot);"))
-# Publish new maps when the stage loader reports a completed transfer,
-# including replacements into existing buffers during stage transitions.
-instrument("stage/load_maps",
-    ("        ++stageMapIndex;\n        if (stageMapIndex < heightMapCounts", """
-        loadGroundMap(stageMapIndex, heightMaps[stageMapIndex], selectedHeightBlocks[stageMapIndex].bytes);
-        ++stageMapIndex;
-        if (stageMapIndex < heightMapCounts"""),
-    ("        ++stageMapIndex;\n        if (stageMapIndex < areaMapCounts", """
-        if (areaMaps[stageMapIndex])
-            loadAreaMap(stageMapIndex, areaMaps[stageMapIndex], stageAreaBlocks[currentStage][stageMapIndex].bytes);
-        ++stageMapIndex;
-        if (stageMapIndex < areaMapCounts"""))
-instrument("stage/relocate", ("        ++replacementHeight;", """
-        loadGroundMap(change->replacements[replacementHeight].slot,
-                      heightMaps[change->replacements[replacementHeight].slot],
-                      change->replacements[replacementHeight].bytes);
-        ++replacementHeight;"""))
+stage_control = Path("src/stage/control.cpp").read_text()
 instrument("stage/control",
-    ("    for (i = 0; i < 16; ++i) {\n        if (areaMaps[i])", """    clearTerrainMaps();
-    for (i = 0; i < 16; ++i) {
-        if (areaMaps[i])"""),
+    (stage_control[stage_control.index("    for (i = 0; i < 16; ++i) {"):stage_control.index("    for (i = 7; i >= 0; --i) {")],
+     "    nativeReleaseMaps(0);\n"),
+    (stage_control[stage_control.index("    for (i = 7; i >= 0; --i) {\n        if (heightMaps"):stage_control.index("    stage4GroupCount = 0;")],
+     "    nativeReleaseMaps(1);\n    clearTerrainMaps();\n"),
+    ("        heightMaps[i] = 0;", ""),
+    ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
     ("findHeightMap = 0;", "clearTerrainMaps();"))
-for name in ("init_stage", "stage0_areas", "fixed_start"):
+# Area scripts now select a disc-backed list by stage and index.
+for unit in ("stage0_areas", "early_areas", "stage3_areas", "garden_areas", "stage6_areas",
+             "stage7_areas", "late_areas", "extra_areas", "bonus_areas"):
+    path = Path("src/stage") / (unit + ".cpp")
+    text = path.read_text()
+    text = re.sub(r"replaceStageAreas\(&stage(\d+)AreaChanges\[(\w+)\]\)", r"nativeChangeArea(\1, \2)", text)
+    text = text.replace("replaceStageAreas(stage0AlternateAreaChanges)", "nativeChangeArea(0, 4)")
+    text = text.replace("replaceStageHeights(&stage0HeightChanges[areaChangeIndex])",
+                        "nativeSwapHeights(areaChangeIndex)")
+    text = re.sub(r"relocatePlayer\(&stage(\d+)Arrivals\[(.*?)\], [01], 1\)", r"nativeArrive(\1, \2)", text)
+    assert "replaceStageAreas(" not in text and "relocatePlayer(" not in text
+    path.chmod(0o644)
+    path.write_text('#include "native_tools.h"\n' + text)
+
+for name in ("stage0_areas", "fixed_start"):
     path = Path("src/stage") / (name + ".cpp")
     text = path.read_text()
     for slot in [0, 1, 3, 9, 17, 30]:
@@ -1188,6 +1188,12 @@ excluded = {
     "stage/area_transition.cpp",
     "stage/area_files.cpp",
     "stage/area_tables.cpp",
+    "stage/load.cpp",
+    "stage/load_maps.cpp",
+    "stage/map_tables.cpp",
+    "stage/init_stage.cpp",
+    "stage/relocate.cpp",
+    "stage/replacements.cpp",
     "stage/area_load.cpp",
     "stage/area_queue.cpp",
     "stage/area_reads.cpp",

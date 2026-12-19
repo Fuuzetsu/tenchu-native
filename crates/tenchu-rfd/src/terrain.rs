@@ -11,7 +11,9 @@ mod contact;
 mod grid;
 mod ledge;
 mod push;
+pub(crate) mod scene;
 mod steps;
+pub(crate) mod stream;
 pub(crate) use push::{OPPOSING, Push};
 mod wall;
 mod water;
@@ -19,6 +21,7 @@ mod zones;
 
 #[derive(Default)]
 pub(crate) struct Terrain {
+    stream: stream::Stream,
     selector: Option<u8>,
     alternate: bool,
     support_material: u8,

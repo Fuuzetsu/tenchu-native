@@ -116,12 +116,6 @@ void resetCameraController(CameraController *c, const Vec4 *position, float head
 }
 void clearCameraData() { request(HostClearCameras); }
 void releaseCameraData() { request(HostReleaseCameras); }
-int loadCameraData() {
-    unsigned actors[] = {missionStats[0].character, missionStats[1].character, gameFlags & SplitScreen};
-    return request(HostLoadCameras, (unsigned)&resourceLoadStep, (unsigned)&resourceReady,
-                   currentStage, (unsigned)actors);
-}
-
 static void sequence(CameraController *c, Service operation, unsigned a=0, unsigned b=0, unsigned d=0) {
     Tracking track = {c};
     track.joint = stageActors.jointSceneActive;

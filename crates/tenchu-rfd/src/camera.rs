@@ -2,7 +2,7 @@
 //! the actor. A borrowed shot follows the subject's original action
 //! until that action changes, even if the owner has moved on.
 mod banks;
-pub(crate) use banks::Banks;
+pub(crate) use banks::{Banks, load};
 mod orbit;
 mod projection;
 mod tracking;
@@ -217,9 +217,8 @@ pub(crate) fn request(
             }
         }
         op::InitViews..=op::ScreenProjection => return projection::run(ram, operation, a, b),
-        op::LoadCameras..=op::ClearCameras => {
-            return banks::request(host, ram, operation, [a, b, c, d]);
-        }
+        op::ReleaseCameras => host.camera_banks.release(&mut host.pool),
+        op::ClearCameras => host.camera_banks = Banks::default(),
         op::CameraTracking..=op::RunCameraSequence => {
             return tracking::run(host, ram, operation, [a, b, c, d]);
         }

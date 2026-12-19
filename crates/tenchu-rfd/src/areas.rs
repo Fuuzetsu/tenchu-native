@@ -6,6 +6,7 @@ use tenchu_assets::{
 };
 
 mod bridge;
+pub(crate) mod change;
 mod loader;
 
 const READY: u8 = 0x80;
@@ -13,6 +14,7 @@ const EMPTY: u8 = 99;
 
 #[derive(Default)]
 pub(crate) struct Areas {
+    change: change::Change,
     loaded: [u8; 8],
     modes: [u16; 8],
     queue: VecDeque<(usize, i8)>,

@@ -126,7 +126,7 @@ impl Banks {
         let count = u32::from(ram.read::<u16>(base)?);
         Ok((base + 4, count, base + ((4 + count * 4 + 15) & !15)))
     }
-    fn release(&mut self, pool: &mut Pool) {
+    pub(super) fn release(&mut self, pool: &mut Pool) {
         for buffer in [
             self.event,
             self.players[0],
@@ -141,24 +141,15 @@ impl Banks {
     }
 }
 
-pub(super) fn request(
+pub(crate) fn load(
     host: &mut Host<impl ReadAt>,
     ram: &mut Memory<'_>,
-    operation: u32,
-    [step, ready, stage, actors]: [u32; 4],
+    step: u32,
+    ready: u32,
+    stage: u32,
+    actors: u32,
 ) -> Result<u32> {
     let banks = &mut host.camera_banks;
-    match operation {
-        op::ClearCameras => {
-            *banks = Banks::default();
-            return Ok(0);
-        }
-        op::ReleaseCameras => {
-            banks.release(&mut host.pool);
-            return Ok(0);
-        }
-        _ => {}
-    }
     let current = ram.read::<u8>(step)?;
     let [first, second, split]: [u32; 3] = ram.read(actors)?;
     let hero = |i: u32| if i < 3 { i as usize } else { 0 };

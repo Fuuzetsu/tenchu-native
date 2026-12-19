@@ -1,7 +1,7 @@
-use super::{Area, Terrain, Vec3, plane_side, triangle_side};
+use super::{Terrain, Vec3, plane_side, triangle_side};
 use crate::host::{Memory, op};
 use bytemuck::bytes_of;
-use tenchu_assets::{Result, darkness::collision::ground};
+use tenchu_assets::Result;
 
 fn xyz(ram: &Memory<'_>, address: u32) -> Result<Vec3> {
     Ok(Vec3::from_array(ram.read(address)?))
@@ -18,22 +18,6 @@ impl Terrain {
             op::SetTerrain => self.selector = Some(a as u8),
             op::SetAlternate => self.alternate = a != 0,
             op::ClearMaps => *self = Self::default(),
-            op::LoadArea => {
-                let area = Area::parse(ram.bytes(b, c as usize)?.into_owned())
-                    .map_err(|e| format!("Area map {a}: {e}"))?;
-                *self
-                    .areas
-                    .get_mut(a as usize)
-                    .ok_or("Invalid RFD area slot")? = Some(area);
-            }
-            op::LoadGround => {
-                let map = ground(&ram.bytes(b, c as usize)?)
-                    .map_err(|e| format!("Height map {a}: {e}"))?;
-                *self
-                    .maps
-                    .get_mut(a as usize)
-                    .ok_or("Invalid RFD height slot")? = Some(map);
-            }
             op::LookupArea => {
                 let point = ram.read::<[f32; 3]>(a)?;
                 let area = self.area(point, b as usize);

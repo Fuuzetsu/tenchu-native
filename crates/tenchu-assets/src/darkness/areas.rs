@@ -1,4 +1,5 @@
 //! Per-stage tables in the Xbox executable's data section.
+pub mod maps;
 use super::{data_offset, events::Bounds, float};
 use crate::{Result, u16_le, u32_le};
 
@@ -28,6 +29,7 @@ pub struct Regions {
     pub revolving: [RevolvingWall; 10],
     pub pairs: [[[f32; 4]; 2]; 5],
     pub alignment: [Vec<Bounds>; 30],
+    pub garden_draw: [u32; 18],
     pub garden: [u32; 19],
     pub passages: [[f32; 6]; 2],
     pub shallows: [[f32; 4]; 2],
@@ -41,6 +43,10 @@ impl Regions {
         let masks = data_offset(0x4bbc98)?;
         for (index, value) in garden.iter_mut().enumerate() {
             *value = u32_le(executable, masks - 4 + 4 * index)?;
+        }
+        let mut garden_draw = [0; 18];
+        for (i, v) in garden_draw.iter_mut().enumerate() {
+            *v = u32_le(executable, data_offset(0x4bbc50)? + 4 * i)?;
         }
         let mut passages = [[0.; 6]; 2];
         let boxes = data_offset(0x4be288)?;
@@ -117,6 +123,7 @@ impl Regions {
             pairs,
             alignment,
             garden,
+            garden_draw,
             passages,
             shallows,
         })
@@ -142,6 +149,7 @@ pub struct Layout {
 }
 
 pub struct Stage {
+    pub maps: maps::Maps,
     pub directory: String,
     pub files: Vec<String>,
     pub geometry: Vec<Geometry>,
@@ -273,6 +281,7 @@ impl Stage {
             .try_into()
             .map_err(|_| "Invalid extra area count")?;
         Ok(Some(Stage {
+            maps: maps::Maps::read(exe, i)?,
             directory,
             files,
             layouts,

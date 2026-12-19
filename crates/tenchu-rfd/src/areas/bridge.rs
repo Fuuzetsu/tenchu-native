@@ -1,7 +1,7 @@
 //! The model loader supplies the mesh and initializes each draw node.
 //! Stage scripts can replace the active slots between calls.
 use super::{
-    Areas, EMPTY, Geometry, Result, Stage,
+    Areas, EMPTY, Result, Stage,
     loader::{Action, Load},
 };
 use crate::{
@@ -45,18 +45,6 @@ fn read_binding(ram: &Memory<'_>, slots: u32, slot: usize, index: usize) -> Resu
     }
     let address = ram.read::<u32>(slots + slot as u32 * 8 + 4)?;
     ram.read(address + index as u32 * 8)
-}
-
-fn replacement(ram: &Memory<'_>, address: u32) -> Result<Geometry> {
-    let [slot, offset, _, mesh] = ram.read::<[u32; 4]>(address)?;
-    if slot >= 8 || mesh > u8::MAX as u32 {
-        return Err("Invalid RFD area replacement".into());
-    }
-    Ok(Geometry {
-        slot: slot as usize,
-        offset,
-        mesh: mesh as u8,
-    })
 }
 
 impl Areas {
@@ -117,7 +105,7 @@ impl Areas {
         stage: &Stage,
         ram: &Memory<'_>,
         op: u32,
-        [_, b, c, d]: [u32; 4],
+        [_, b, _, _]: [u32; 4],
         io: &mut Transfer,
     ) -> Result<u32> {
         match op {
@@ -133,11 +121,7 @@ impl Areas {
                     return Ok(WAIT);
                 }
             }
-            op::ReplaceArea => {
-                if d == 0 {
-                    self.load = Some(Load::new(replacement(ram, c)?));
-                }
-            }
+            op::ReplaceArea => {}
             op::AreaRequest | op::AreaUpdate => {
                 if op == op::AreaRequest {
                     self.schedule(stage, b as i8)?;

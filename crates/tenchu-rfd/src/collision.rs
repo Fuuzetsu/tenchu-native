@@ -14,7 +14,7 @@ pub(crate) mod path;
 mod radius;
 mod surface;
 pub(crate) use floor::FloorHit;
-pub(crate) use surface::surface_view;
+pub(crate) use surface::{player_flags, surface_view};
 mod trace;
 mod wall;
 

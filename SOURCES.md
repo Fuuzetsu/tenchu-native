@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness surface footsteps and noise (2026-12-19)
+
+Port stage/footsteps.cpp in tenchu-3-decomp f01592ee. Read
+each stage's surface-sound bank from its pointer at 0x4a6080
+in the user's Xbox executable. Keep the left/right toggle on
+steps 0, 2 and 4, surface flags, the overwritten model 54
+selection, offline playback route and ring of timed noises.
+
 ## Return from Darkness idle and alert guard stances (2026-12-19)
 
 Port stage/guard_stance.cpp, stance_frames.cpp and the shared

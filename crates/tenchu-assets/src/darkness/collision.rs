@@ -38,15 +38,24 @@ pub struct StageData {
     // Faces supply three bits. Actor and effect queries index the same
     // row with a full byte, including the adjacent executable data.
     materials: [u8; 256],
+    steps: [[u16; 10]; 8],
 }
 
 impl StageData {
+    pub fn footstep(&self, surface: u8, step: u32) -> Result<u16> {
+        self.steps
+            .get(usize::from(surface))
+            .and_then(|row| row.get(step as usize))
+            .copied()
+            .ok_or_else(|| format!("Invalid RFD footstep {step} on surface {surface}"))
+    }
+
     pub fn material(&self, surface: u8) -> u8 {
         self.materials[usize::from(surface)]
     }
 }
 
-/// BOH spans and the surface translation table in the retail Xbox executable.
+/// BOH spans, surface translation and step sounds from the retail Xbox executable.
 pub fn stage_data(executable: &[u8], id: u8) -> Result<StageData> {
     if id >= 31 {
         return Err("Invalid RFD stage".into());
@@ -60,7 +69,13 @@ pub fn stage_data(executable: &[u8], id: u8) -> Result<StageData> {
     let offset = word(0x4a9030)?;
     let size = word(0x4a90b0)?;
     let materials = super::data_offset(word(0x4a6168)?)?;
+    let sounds = super::data_offset(word(0x4a6080)?)?;
+    let mut steps = [[0; 10]; 8];
+    for (i, sound) in steps.iter_mut().flatten().enumerate() {
+        *sound = u16_le(executable, sounds + i * 2)?;
+    }
     Ok(StageData {
+        steps,
         offset,
         size,
         materials: slice(executable, materials, 256)?.try_into().unwrap(),

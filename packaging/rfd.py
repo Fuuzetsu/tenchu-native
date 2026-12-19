@@ -1122,6 +1122,7 @@ excluded = {
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",
+    "stage/footsteps.cpp",
     "stage/surfaces.cpp",
     "camera/collision.cpp",
     # All active geometry, material and actor contact queries now live in Rust.

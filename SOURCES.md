@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness skull and head auras (2026-12-19)
+
+Port stage/skull.cpp, skull_draw.cpp, head_aura.cpp, head_draw.cpp,
+aura_layer.inl and aura_layer_draw.inl from tenchu-3-decomp
+f01592ee. Read the eleven skull joint indices at DEFAULT.XBE
+00482a3c. Both head layers submit to the first view, using
+each half's detail separately. Skull refraction consumes all
+sample jitter even for particles rejected by the camera.
+
 ## Return from Darkness lightning damage and cutscene discharges (2026-12-19)
 
 Port stage/special_damage.cpp, special_damage_draw.cpp and

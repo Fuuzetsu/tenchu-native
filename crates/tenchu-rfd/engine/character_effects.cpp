@@ -238,3 +238,28 @@ static void drawDamage(void *data, bool advance) {
 }
 void updateSpecialDamage(void *data) { drawDamage(data, true); }
 void drawSpecialDamage(void *data) { drawDamage(data, false); }
+
+#include "model_draw.h"
+#include "sphere_glow.h"
+
+static_assert(sizeof(SkullAura) == 2024 && sizeof(HeadOrigin) + sizeof(HeadLayers) == 772);
+static_assert(__builtin_offsetof(ModelLighting, submittedFrame) == 376);
+static_assert(__builtin_offsetof(ModelLighting, viewDetail) == 380);
+
+Task *createSkullAura(ModelLighting *model, float *health) {
+    return (Task *)request(HostSkullAura, (unsigned)model, (unsigned)health,
+                           (unsigned)updateSkullAura, (unsigned)drawSkullAura);
+}
+Task *createHeadEffect(ModelLighting *model, float *health) {
+    unsigned callbacks[]{(unsigned)updateHeadEffect, (unsigned)drawHeadEffect,
+                         (unsigned)updateSphereGlow, (unsigned)drawSphereGlow};
+    return (Task *)request(HostHeadEffect, (unsigned)model, (unsigned)health, (unsigned)callbacks);
+}
+static void auraFrame(Service service, void *data, bool advance) {
+    EffectFrame frame;
+    request(service, (unsigned)data, (unsigned)&frame, renderFrame, advance | (stageSignals & EndStage ? 2u : 0u));
+}
+void updateSkullAura(void *data) { auraFrame(HostStepSkullAura, data, true); }
+void drawSkullAura(void *data) { auraFrame(HostStepSkullAura, data, false); }
+void updateHeadEffect(void *data) { auraFrame(HostStepHeadEffect, data, true); }
+void drawHeadEffect(void *data) { auraFrame(HostStepHeadEffect, data, false); }

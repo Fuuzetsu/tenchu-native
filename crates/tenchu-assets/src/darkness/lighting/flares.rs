@@ -1,4 +1,4 @@
-//! Lens flare cards, healing joints and wand offsets in the executable.
+//! Lens flare cards, effect joints and wand offsets in the executable.
 use super::{data_offset, float};
 use crate::{Result, i16_le, slice, u32_le};
 
@@ -15,6 +15,7 @@ pub struct Flares {
     pub sun: Vec<Layer>,
     pub river: Vec<Layer>,
     pub healing: [u16; 8],
+    pub skull: [u16; 11],
     pub corners: [[f32; 4]; 4],
     pub velocity: [[f32; 4]; 4],
 }
@@ -48,6 +49,15 @@ fn layers(data: &[u8], address: u32, count: usize, stride: usize) -> Result<Vec<
         .collect()
 }
 
+fn joints<const N: usize>(data: &[u8], address: u32) -> Result<[u16; N]> {
+    let mut joints = [0; N];
+    let start = data_offset(address)?;
+    for (i, joint) in joints.iter_mut().enumerate() {
+        *joint = i16_le(data, start + i * 2)? as u16;
+    }
+    Ok(joints)
+}
+
 impl Flares {
     pub fn read(data: &[u8]) -> Result<Self> {
         let table = data_offset(0x482360)?;
@@ -55,11 +65,6 @@ impl Flares {
             .chunks_exact(8)
             .map(|row| layers(data, u32_le(row, 0)?, u32_le(row, 4)? as usize, 20))
             .collect::<Result<_>>()?;
-        let mut healing = [0; 8];
-        let start = data_offset(0x4818b8)?;
-        for (i, joint) in healing.iter_mut().enumerate() {
-            *joint = i16_le(data, start + i * 2)? as u16;
-        }
         let vectors = |address| -> Result<[[f32; 4]; 4]> {
             let start = data_offset(address)?;
             let mut values = [[0.; 4]; 4];
@@ -69,7 +74,8 @@ impl Flares {
             Ok(values)
         };
         Ok(Self {
-            healing,
+            healing: joints(data, 0x4818b8)?,
+            skull: joints(data, 0x482a3c)?,
             corners: vectors(0x4818c8)?,
             velocity: vectors(0x481908)?,
             patterns,

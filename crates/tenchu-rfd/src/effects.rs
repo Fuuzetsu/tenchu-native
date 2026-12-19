@@ -2,6 +2,7 @@
 mod arc;
 pub(crate) mod arm;
 pub(crate) mod arrow;
+pub(crate) mod aura;
 pub(crate) mod breath;
 mod bridge;
 pub(crate) mod burning;

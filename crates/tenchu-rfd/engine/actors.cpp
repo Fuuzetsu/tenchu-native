@@ -82,21 +82,8 @@ static_assert(__builtin_offsetof(Actor, effectFlags) == 1366);
 static_assert(__builtin_offsetof(Actor, effectTimer) == 900);
 static_assert(__builtin_offsetof(Actor, effectSource) == 920);
 
-static unsigned condition(Actor *a, Service op) {
-    struct {
-        unsigned state, combat;
-        int action;
-        float health;
-        unsigned paired, revival;
-    } c = {a->stateFlags, a->combatFlags, a->action, a->health, a->partner != nullptr, 0};
-    if (op != HostActorBusy && !(c.combat & 0x10000000) &&
-        (op == HostActorDefeat ? !!(c.state & 0x8000) : c.health < 1.0f))
-        c.revival = carriedCount(ItemCodeBase + 22, &a->bag);
-    return request(op, (unsigned)&c, missionFlags);
-}
-
-int actorBusy(Actor *actor) { return actor ? condition(actor, HostActorBusy) : 2; }
-int eventEligibility(Actor *actor) { return actor ? condition(actor, HostActorEligibility) : 0; }
+int actorBusy(Actor *actor) { return actor ? request(HostActorBusy, (unsigned)actor) : 2; }
+int eventEligibility(Actor *actor) { return actor ? request(HostActorEligibility, (unsigned)actor) : 0; }
 int beginActorEvent(Actor *actor) {
     if (eventEligibility(actor) != 1) return 0;
     actor->flags |= ActorInEvent;
@@ -106,17 +93,11 @@ int beginActorEvent(Actor *actor) {
 }
 
 int defeatState(Actor *actor) {
-    if (!actor) return 0;
-    unsigned result = condition(actor, HostActorDefeat);
-    switch (result >> 8) {
-    case 1: defeatSource = nullptr; break;
-    case 2: defeatSource = actor->lastAttacker == actor ? nullptr : actor->lastAttacker; break;
-    }
-    return result & 255;
+    return request(HostActorDefeat, (unsigned)actor, (unsigned)&defeatSource);
 }
 
 int beginAreaTransition(int frames, unsigned short index, unsigned short flags) {
-    if (!playerActors[0] || !condition(playerActors[0], HostActorAreaTransition)) return 0;
+    if (!playerActors[0] || !request(HostActorAreaTransition, (unsigned)playerActors[0], missionFlags)) return 0;
     startFade(frames, ToBlack);
     missionFlags |= ReplaceStageAreas;
     areaFadeFrames = frames;

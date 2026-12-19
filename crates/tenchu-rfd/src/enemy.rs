@@ -13,6 +13,7 @@ pub(crate) mod encounters;
 mod engage;
 pub(crate) mod exit;
 mod focus;
+mod master;
 pub(crate) mod noise;
 pub(crate) mod notice;
 mod route;

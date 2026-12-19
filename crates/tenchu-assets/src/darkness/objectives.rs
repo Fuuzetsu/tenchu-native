@@ -21,6 +21,7 @@ pub struct Tables {
     pub wave: Wave,
     pub training: Training,
     pub limits: [i32; 4],
+    pub defeat_sounds: [i16; 107],
 }
 
 fn position(exe: &[u8], at: usize) -> Result<[f32; 4]> {
@@ -78,7 +79,13 @@ impl Tables {
         for (i, frames) in limits.iter_mut().enumerate() {
             *frames = u32_le(exe, start + 4 * i)? as i32;
         }
+        let mut defeat_sounds = [0; 107];
+        let start = data_offset(0x4a65c8)?;
+        for (i, sound) in defeat_sounds.iter_mut().enumerate() {
+            *sound = i16_le(exe, start + i * 2)?;
+        }
         Ok(Self {
+            defeat_sounds,
             zones,
             escort,
             rounds,

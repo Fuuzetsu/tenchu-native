@@ -1083,6 +1083,7 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_master.cpp",
     "stage/enemy_defeat.cpp",
     "stage/enemy_exit.cpp",
     "stage/enemy_floor.cpp",

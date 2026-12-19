@@ -22,6 +22,7 @@ void draw(void *task) { step(task, false); }
 const TaskCallback callbacks[] = {tick, draw};
 }
 
+unsigned changeCallbacks() { return (unsigned)callbacks; }
 Task *spawnChangeEffect(const Vec4 *position, int) {
     return (Task *)request(HostChangeCloud, (unsigned)callbacks, (unsigned)position);
 }

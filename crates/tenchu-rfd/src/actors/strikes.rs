@@ -1,10 +1,11 @@
 //! Attack windows, movement and model masks from stage/actor_attack.
-use super::{Actors, Pod, Zeroable};
+use super::Actors;
 use crate::{
     host::{Memory, op},
     math, model,
 };
 use bytemuck::bytes_of;
+use bytemuck::{Pod, Zeroable};
 use tenchu_assets::Result;
 
 const ACTIVE: u32 = 0x1000;

@@ -1,5 +1,5 @@
 //! Actor status, event eligibility and mission-local scheduling.
-use bytemuck::{Pod, Zeroable};
+pub(crate) use bridge::defeat_state;
 
 pub(crate) mod actions;
 pub(crate) use actions::{set as set_action, start_item};
@@ -62,8 +62,7 @@ impl Actors {
     }
 }
 
-#[derive(Clone, Copy, Default, Pod, Zeroable)]
-#[repr(C)]
+#[derive(Clone, Copy)]
 struct Condition {
     state: u32,
     combat: u32,

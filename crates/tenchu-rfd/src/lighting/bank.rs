@@ -149,6 +149,10 @@ impl Bank {
         self.dynamic = 0;
     }
 
+    pub(crate) fn enemy_light(&mut self, eye: [f32; 3]) {
+        self.set(30, Light::new(eye, [0.8, 0.8, 0.82], 800., true, 1));
+    }
+
     pub(crate) fn flash(&mut self, position: [f32; 3], color: [f32; 3], radius: f32) {
         self.add(Light::new(position, color, radius, true, 0));
     }

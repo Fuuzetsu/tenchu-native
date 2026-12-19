@@ -137,7 +137,7 @@ impl Contacts {
     pub(crate) fn roster(&self) -> ([u32; 2], &[u32]) {
         (self.players, &self.actors)
     }
-    fn ranges(&mut self, players: f32, actors: f32) {
+    pub(crate) fn ranges(&mut self, players: f32, actors: f32) {
         self.player_range = if players <= 50. { 300. } else { players };
         self.actor_range = if actors <= 50. { 200. } else { actors };
     }

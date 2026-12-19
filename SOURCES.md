@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy manager and shared alerts (2026-12-19)
+
+Port stage/enemy_master.cpp from tenchu-3-decomp f01592ee.
+Read the defeat sound lookup from the supplied DEFAULT.XBE
+using config/symbols.txt. Use the same actor condition,
+inventory, lighting, cloud and body code as the player and HUD.
+Reproduce stage 24 shared alerts, separate proximity ranges
+and the original recording field layout. Keep registration,
+mode and playback pointers at the remaining task boundary.
+
 ## Return from Darkness enemy defeat and revival (2026-12-19)
 
 Port stage/enemy_defeat.cpp from tenchu-3-decomp f01592ee.

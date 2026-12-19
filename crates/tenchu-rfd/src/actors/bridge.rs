@@ -1,5 +1,5 @@
 use super::{
-    Actors, Condition,
+    Actors, Condition, Source,
     effects::{self, Timers},
     facing,
     tasks::{Deaths, Negative, Ramp, Suspension},
@@ -59,15 +59,12 @@ impl Actors {
                 ram.write(a, bytes_of(&timers))?;
                 actions
             }
-            op::ActorBusy | op::ActorEligibility | op::ActorDefeat | op::ActorAreaTransition => {
-                let status: Condition = ram.read(a)?;
+            op::ActorDefeat => defeat_state(ram, a, b)?,
+            op::ActorBusy | op::ActorEligibility | op::ActorAreaTransition => {
+                let status = Condition::read(ram, a, op)?;
                 match op {
                     op::ActorBusy => u32::from(status.busy()),
                     op::ActorEligibility => status.eligibility(self),
-                    op::ActorDefeat => {
-                        let (state, source) = status.defeat();
-                        state | ((source as u32) << 8)
-                    }
                     _ => u32::from(
                         status.eligibility(self) == 1 && !status.busy() && b & 0x8000 == 0,
                     ),
@@ -117,4 +114,49 @@ impl Actors {
             _ => unreachable!(),
         })
     }
+}
+
+impl Condition {
+    fn read(ram: &Memory<'_>, actor: u32, service: u32) -> Result<Self> {
+        let state = ram.read::<u32>(actor + 800)?;
+        let combat = ram.read::<u32>(actor + 1228)?;
+        let health = ram.read::<f32>(actor + 72)?;
+        let check = match service {
+            op::ActorBusy => false,
+            op::ActorDefeat => state & 0x8000 != 0,
+            _ => health < 1.,
+        };
+        let revival = if check && combat & 0x10000000 == 0 {
+            crate::items::placements::carried(ram, actor + 1840, 22)?.into()
+        } else {
+            0
+        };
+        Ok(Self {
+            state,
+            combat,
+            health,
+            revival,
+            paired: ram.read(actor + 1180)?,
+            action: ram.read(actor + 808)?,
+        })
+    }
+}
+
+pub(crate) fn defeat_state(ram: &mut Memory<'_>, actor: u32, source: u32) -> Result<u32> {
+    if actor == 0 {
+        return Ok(0);
+    }
+    let (state, change) = Condition::read(ram, actor, op::ActorDefeat)?.defeat();
+    match change {
+        Source::Keep => {}
+        Source::Clear => ram.write(source, &[0; 4])?,
+        Source::Attacker => {
+            let attacker = ram.read::<u32>(actor + 1168)?;
+            ram.write(
+                source,
+                bytes_of(&if attacker == actor { 0 } else { attacker }),
+            )?;
+        }
+    }
+    Ok(state)
 }

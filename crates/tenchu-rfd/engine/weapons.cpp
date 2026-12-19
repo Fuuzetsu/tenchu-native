@@ -125,3 +125,15 @@ WeaponEffect *allocateWeaponEffect(int preset, unsigned short joint, ModelLighti
     } bindings{modelResources, initFlyingEffect, updateLooseEffect, updateFireEffect, owner, parent};
     return (WeaponEffect *)request(HostAllocateWeapon, (unsigned)weaponMaster, preset, joint, (unsigned)&bindings);
 }
+
+void highlightModel(ModelLighting *model) { model->highlighted = 1; }
+
+static_assert(__builtin_offsetof(ActorAttachment, sweep) == 596);
+static_assert(__builtin_offsetof(EquipmentAttachment, trail) == 664);
+
+void updateAttackSegment(ActorAttachment *item) {
+    request(HostAttackSegment, (unsigned)item, renderFrame, 0);
+}
+void updateTwinSegment(EquipmentAttachment *item) {
+    request(HostAttackSegment, (unsigned)item, renderFrame, 1);
+}

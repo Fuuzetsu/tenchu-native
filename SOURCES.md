@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness melee attack segments (2026-12-19)
+
+Ported f01592ee `src/stage/attack_segment.cpp` and its include plus
+`attachment_transform.cpp`. Both hands and the twin weapon path use
+the same ordered four-component bounds across current and previous
+endpoints. Preserve joint reach, forced motion resets, alternate
+bindings, and the default power applied even to a hand that did
+not publish the segment.
+
 ## Return from Darkness arrow flight and impacts (2026-12-19)
 
 Ported f01592ee `src/stage/arrow_flight.cpp` and `flying_model.cpp`.

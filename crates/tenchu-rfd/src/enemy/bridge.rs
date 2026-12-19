@@ -138,6 +138,7 @@ impl<S: ReadAt> Host<S> {
             op::GuardDialogue..=op::IdleStageGuard => self.guard_dialogue(ram, op, a, b, c != 0),
             op::CivilianStart..=op::CivilianFlee => self.civilian(ram, op, args),
             op::EnemyReaction => self.interruption(ram, a, b, c),
+            op::GuardFight => self.guard_fight(ram, args),
             op::RollTactic..=op::EnemyPursuit => self.tactics(ram, op, args),
             op::EnemyInvestigate => self.investigate(ram, a, b, c),
             op::EnemyPatrol => self.free_patrol(ram, a, b, c != 0),

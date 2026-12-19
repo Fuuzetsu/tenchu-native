@@ -137,6 +137,13 @@ audio.write_text(text[:text.index("struct GameAudio {")] + """struct GameAudio {
 
 """ + text[text.index("extern GameAudio *gameAudio;"):])
 # The offline voice service has no Xbox device or effects image.
+# Guard decisions now dispatch by placement ID in Rust.
+responses = Path("src/stage/enemy_responses.cpp")
+text, count = re.subn(r"\bfightEm\w+\b", "fightGuard", responses.read_text())
+assert count == 44
+responses.chmod(0o644)
+responses.write_text("struct Actor;\nunsigned fightGuard(Actor *);\n" + text)
+
 voice = Path("src/stage/voice_start.cpp").read_text()
 instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
@@ -1167,6 +1174,15 @@ excluded = {
     "stage/enemy_pursuit.cpp",
     "stage/enemy_aim.cpp",
     "stage/enemy_tactics.cpp",
+    "stage/guard_tactics.cpp",
+    "stage/fight_contact.cpp",
+    "stage/fight_counter.cpp",
+    "stage/fight_em00.cpp",
+    "stage/fight_em02.cpp",
+    "stage/fight_em09.cpp",
+    "stage/fight_ranged.cpp",
+    "stage/fight_special.cpp",
+    "stage/fight_variants.cpp",
     "stage/enemy_investigation.cpp",
     "stage/guard_dialogue.cpp",
     "stage/guard_conversation.cpp",

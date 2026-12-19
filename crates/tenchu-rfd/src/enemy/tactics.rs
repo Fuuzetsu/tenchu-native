@@ -25,13 +25,13 @@ const UP: u32 = Pad::UP as u32;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Weights {
+pub(super) struct Weights {
     count: i16,
     weights: [i8; 18],
 }
 
 impl Weights {
-    fn choose(self, roll: i32) -> Result<i32> {
+    pub(super) fn choose(self, roll: i32) -> Result<i32> {
         let count = self.count.max(0) as usize;
         let entries = self
             .weights
@@ -50,7 +50,7 @@ impl Weights {
     }
 }
 
-fn ticks(frames: i32, pal: bool) -> i32 {
+pub(super) fn ticks(frames: i32, pal: bool) -> i32 {
     if pal {
         frames.wrapping_mul(50) / 60
     } else {
@@ -58,7 +58,7 @@ fn ticks(frames: i32, pal: bool) -> i32 {
     }
 }
 
-fn sidestep(rng: &mut Random) -> u32 {
+pub(super) fn sidestep(rng: &mut Random) -> u32 {
     u32::from(
         Pad::BLACK
             | if rng.next() & 1 != 0 {
@@ -77,15 +77,8 @@ fn dodge(rng: &mut Random) -> u32 {
     }
 }
 
-fn start(
-    ram: &mut Memory<'_>,
-    actor: u32,
-    rng: &mut Random,
-    tactic: i32,
-    frames: i32,
-    pal: bool,
-) -> Result<()> {
-    let (input, phase, queued) = match tactic {
+pub(super) fn movement(rng: &mut Random, tactic: i32) -> (Option<u32>, Option<u16>, Option<u32>) {
+    match tactic {
         0 => (Some(0), Some(20u16), None),
         1 => (Some(UP), Some(30), None),
         2 => (Some(Pad::DOWN.into()), Some(30), None),
@@ -100,7 +93,18 @@ fn start(
         11 => (Some(0), Some(40), None),
         12 => (Some(0), Some(10), None),
         _ => (None, None, None),
-    };
+    }
+}
+
+fn start(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    rng: &mut Random,
+    tactic: i32,
+    frames: i32,
+    pal: bool,
+) -> Result<()> {
+    let (input, phase, queued) = movement(rng, tactic);
     if let Some(n) = input {
         ram.write(actor + INPUT, bytes_of(&n))?;
     }
@@ -150,7 +154,7 @@ fn evade_shuriken(
     Ok(true)
 }
 
-fn react_to_aim(
+pub(super) fn react_to_aim(
     ram: &mut Memory<'_>,
     actor: u32,
     rng: &mut Random,

@@ -1339,3 +1339,31 @@ fn multi_target_melee() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn combat_follow_up_replaces_or_retains_the_backstep_by_guard_type() -> Result<()> {
+    use crate::host::{Memory, op};
+    use bytemuck::bytes_of;
+    let mut host = Host::new(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut ram = Memory(&mut [0u8; 4608]);
+    let actor = 128;
+    let target = 2304u32;
+    let context = 16;
+    ram.write(actor + 1268, bytes_of(&target))?;
+    ram.write(actor + 1264, bytes_of(&200f32))?;
+    ram.write(target + 40, bytes_of(&-200f32))?;
+    for (id, buttons, queued, variant) in [(25, Pad::X, 0u32, 150i16), (42, Pad::DOWN, 2, 0)] {
+        ram.write(actor + 1228, bytes_of(&0x80000000u32))?;
+        ram.write(actor + 1276, bytes_of(&41u16))?;
+        ram.write(actor + 1280, bytes_of(&40i32))?;
+        ram.write(actor + 766, bytes_of(&0i16))?;
+        let pressed = host.enemy(&mut ram, op::GuardFight, [actor, id, context, 1])?;
+        assert_eq!(pressed, u32::from(buttons));
+        assert_eq!(ram.read::<u16>(actor + 1276)?, 35);
+        assert_eq!(ram.read::<i32>(actor + 1280)?, 90);
+        assert_eq!(ram.read::<u32>(actor + 1196)?, queued);
+        assert_eq!(ram.read::<i16>(actor + 766)?, variant);
+    }
+    Ok(())
+}

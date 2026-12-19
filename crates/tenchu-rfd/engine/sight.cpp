@@ -281,6 +281,24 @@ static unsigned pursue(Actor *a, bool boss, int allowJump, float range) {
     }
     return input;
 }
+unsigned fightGuard(Actor *actor) {
+    struct {
+        unsigned pal, held, options, frame, scene, standby, mission, events;
+        unsigned sound, voice;
+        float pursuit;
+        unsigned jump, boss;
+    } call{gameFlags & Timing50Hz, (unsigned)heldButtons, 3,
+           (unsigned)frameTimers[UnpausedFrames], missionFlags & SceneRunning,
+           (unsigned)standByAction, missionFlags, (unsigned)stageActors.playerEventFlags};
+    unsigned id = actor->enemyId;
+    if (id == 45 && request(HostGuardFight, (unsigned)actor, id, (unsigned)&call, 2)) return 0;
+    unsigned buttons = request(HostGuardFight, (unsigned)actor, id, (unsigned)&call, canEngageTarget(actor));
+    if (call.sound) playActorSound(call.sound, actor);
+    if (call.voice) playActorVoice(actor, call.voice);
+    if (call.pursuit) return pursue(actor, call.boss, call.jump, call.pursuit);
+    return buttons;
+}
+
 unsigned pursueAsBoss(Actor *a, int jump, float range) { return pursue(a, true, jump, range); }
 unsigned pursueAsGuard(Actor *a, int jump, float range) { return pursue(a, false, jump, range); }
 

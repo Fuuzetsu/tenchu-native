@@ -31,7 +31,7 @@ fn forward(mut point: [f32; 3], heading: f32, distance: f32) -> [f32; 3] {
     point
 }
 
-fn attack_mask(ram: &Memory<'_>, actor: u32) -> Result<u32> {
+pub(super) fn attack_mask(ram: &Memory<'_>, actor: u32) -> Result<u32> {
     let target = ram.read::<u32>(actor + TARGET)?;
     if target == 0 {
         return Ok(0);
@@ -140,7 +140,7 @@ impl<S: ReadAt> Host<S> {
             .terrain
             .in_fall_zone(&self.files.regions, zones, p, layer))
     }
-    fn retreat(&mut self, ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
+    pub(super) fn retreat(&mut self, ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
         target::turn_away(ram, actor, pal)?;
         let mut buttons = Pad::UP;
         if ram.read::<u32>(actor + 796)? & 0x8000 == 0 {
@@ -165,7 +165,7 @@ impl<S: ReadAt> Host<S> {
         Ok(u32::from(buttons))
     }
 
-    fn low_health(
+    pub(super) fn low_health(
         &mut self,
         ram: &mut Memory<'_>,
         actor: u32,

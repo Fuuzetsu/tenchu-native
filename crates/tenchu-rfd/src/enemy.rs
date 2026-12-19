@@ -12,6 +12,7 @@ mod defeat;
 pub(crate) mod encounters;
 mod engage;
 pub(crate) mod exit;
+mod fight;
 mod focus;
 mod master;
 pub(crate) mod noise;

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness guard combat decisions (2026-12-19)
+
+Use tenchu-3-decomp f01592ee stage/enemy_responses.cpp,
+guard_tactics.cpp, combat_decisions.h, the guard_*.inl variants and
+fight_{contact,counter,em00,em02,em09,ranged,special,variants}.cpp.
+Read signed weights from the player's DEFAULT.XBE. Preserve the placement
+response ID independently of model, the timing of random draws, range
+limits, and per-guard overwrites and switch fallthroughs. Item dispatch,
+voice and pursuit reuse the existing runtime entry points.
+
 ## Return from Darkness actor profiles, actions and motion data (2026-12-19)
 
 Use stage/actor_types.cpp, actor_actions.cpp, actor_behaviors.cpp,

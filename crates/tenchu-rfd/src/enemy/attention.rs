@@ -20,7 +20,14 @@ const VISIBLE: u32 = 0x80000000;
 const ROUTE: u32 = 696;
 
 pub(super) fn remember(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
-    if ram.read::<u16>(actor + ALERT)? & 8 != 0 && ram.read::<u32>(actor + COMBAT)? & VISIBLE != 0 {
+    if ram.read::<u16>(actor + ALERT)? & 8 != 0 {
+        save_visible(ram, actor)?;
+    }
+    Ok(())
+}
+
+pub(super) fn save_visible(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    if ram.read::<u32>(actor + COMBAT)? & VISIBLE != 0 {
         let target = ram.read::<u32>(actor + TARGET)?;
         if target != 0 {
             let p = ram.read::<[f32; 4]>(target + 32)?;

@@ -44,6 +44,7 @@ use serde::{Deserialize, Serialize};
 mod store;
 pub use store::Store;
 
+pub const RFD_MOVESETS: [&str; 4] = ["Original", "Rikimaru", "Ayame", "Tesshu"];
 pub const RFD_STEALTH_HEADS: [u16; 6] = [15, 15, 15, 20, 30, 30];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -117,6 +118,7 @@ pub struct Settings {
     pub bleeding_details: bool,
     pub subtitle_language: Option<tenchu_assets::script::Language>,
     pub rfd_bodies: [String; 2],
+    pub rfd_movesets: [usize; 2],
     pub rfd_weapons: [usize; 2],
     pub rfd_voices: [usize; 2],
     pub rfd_subtitles: tenchu_assets::darkness::events::Subtitles,
@@ -216,6 +218,7 @@ impl Default for Settings {
             bleeding_details: false,
             subtitle_language: None,
             rfd_bodies: Default::default(),
+            rfd_movesets: [0; 2],
             rfd_weapons: [0; 2],
             rfd_voices: [0; 2],
             rfd_subtitles: Default::default(),
@@ -328,6 +331,11 @@ impl Settings {
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
+        for id in &mut self.rfd_movesets {
+            if *id >= RFD_MOVESETS.len() {
+                *id = 0;
+            }
+        }
         for id in &mut self.rfd_weapons {
             if *id >= tenchu_assets::darkness::characters::WEAPON_CHOICES {
                 *id = 0;

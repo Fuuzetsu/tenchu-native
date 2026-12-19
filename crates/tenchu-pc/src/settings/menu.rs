@@ -19,6 +19,7 @@ pub enum Item {
     NativeStealthHead(usize),
     RfdStealthHead(usize),
     RfdBody(usize),
+    RfdMoveset(usize),
     RfdWeapon(usize),
     RfdVoice(usize),
     SeverDive,
@@ -1846,9 +1847,16 @@ pub fn rows_for(
         ],
         Page::PlayerModel if xbox => {
             let body = "Choose a body from your RFD disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
+            let moveset = "Use another hero’s moves, weapon and body from the next mission load. The story, start point and save stay with the selected character. Cosmetic overrides still apply. F8 keeps these moves.";
             let weapon = "Choose a weapon model from your disc or hide the weapon. Both hands use the selected model. Reach, damage, timing and effects follow the original weapon. Retro shows the original equipment.";
             let voice = "Play another character’s voice cues in the current voice language. Missing cues keep the original sound. Individual sound replacements take priority. Narration and cutscenes are unchanged.";
             vec![
+                (
+                    Item::RfdMoveset(0),
+                    "Player 1 moveset",
+                    super::RFD_MOVESETS[s.rfd_movesets[0]].into(),
+                    moveset,
+                ),
                 (
                     Item::RfdBody(0),
                     "Player 1 body",
@@ -1866,6 +1874,12 @@ pub fn rows_for(
                     "Player 1 voice",
                     rfd_voice(s.rfd_voices[0]),
                     voice,
+                ),
+                (
+                    Item::RfdMoveset(1),
+                    "Player 2 moveset",
+                    super::RFD_MOVESETS[s.rfd_movesets[1]].into(),
+                    moveset,
                 ),
                 (
                     Item::RfdBody(1),

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Player model** lets each player borrow Rikimaru’s,
+  Ayame’s or Tesshu’s moveset on the next mission load. The story,
+  starting point and progress stay with the original hero. Body, weapon
+  and voice overrides still work independently.
+
 - **RFD → F1 → Player model** lets each local player choose a body,
   weapon and voice independently from the Xbox disc. Pick from 26 weapon
   models or hide held weapons. Moves, reach and damage stay unchanged.

@@ -8,7 +8,7 @@ Actor *playerActors[2];
 float healthBeforeChange[2], healthAfterChange[2];
 
 Actor *createPlayer(unsigned char player, short type) {
-    return (Actor *)request(HostCreatePlayer, player, (unsigned)actorTypes[type], (unsigned)loadPlayer);
+    return (Actor *)request(HostCreatePlayer, player, (unsigned)actorTypes[type], (unsigned)loadPlayer, (unsigned)actorTypes);
 }
 int activateActor(Actor *actor) {
     return request(HostActivateActor, (unsigned)actor);

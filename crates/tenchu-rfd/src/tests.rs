@@ -1961,3 +1961,19 @@ fn voice_overrides_only_replace_the_selected_local_players_audio() -> Result<()>
     assert_eq!(changes[2], 0, "{changes:?}");
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn borrowed_moves_keep_both_start_points_and_apply_the_fighter_equipment() -> Result<()> {
+    use campaign::Hero;
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.set_tweaks(Tweaks {
+        movesets: [Some(Hero::Tesshu), Some(Hero::Rikimaru)],
+        ..Default::default()
+    });
+    fixtures::split_screen(&mut game, true)?;
+    assert_eq!(game.state().players.map(|p| p.model), [9, 2]);
+    assert!(game.allows_extra(0, 26));
+    assert!(!game.allows_extra(1, 26));
+    Ok(())
+}

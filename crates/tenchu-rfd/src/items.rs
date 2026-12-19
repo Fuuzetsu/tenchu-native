@@ -124,12 +124,36 @@ pub(crate) fn equip_player(
         ram.write(actor + 914, &[flags | 64])?;
     }
     ram.write(actor + 1370, &[0; 2])?;
-    bag.equipped = BASE
-        + match character {
-            1 => 37,
-            2 => 40,
-            _ => 34,
-        };
+    bag.equipped = BASE + i32::from(weapon(character));
+    ram.write(actor + BAG, bytes_of(&bag))
+}
+
+fn weapon(character: u8) -> i16 {
+    match character {
+        1 => 37,
+        2 => 40,
+        _ => 34,
+    }
+}
+
+// Exchanging equipment moves the borrowed weapon into the bag.
+pub(crate) fn restore_weapon(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    swap: crate::model::requests::Swap,
+) -> Result<()> {
+    let mut bag: Bag = ram.read(actor + BAG)?;
+    let borrowed = weapon(swap.fighter);
+    let original = weapon(swap.original);
+    if bag.equipped == BASE + i32::from(borrowed) {
+        bag.equipped = BASE + i32::from(original);
+    } else {
+        for slot in &mut bag.slots {
+            if slot.item == borrowed {
+                slot.item = original;
+            }
+        }
+    }
     ram.write(actor + BAG, bytes_of(&bag))
 }
 

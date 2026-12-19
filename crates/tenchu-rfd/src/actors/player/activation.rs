@@ -291,13 +291,15 @@ impl<S: ReadAt> Host<S> {
         let player = u32::from(ram.read::<u8>(a + 915)?);
         let profile = ram.read::<u32>(a + 816)?;
         let character = ram.read::<u8>(profile)?;
+        let original =
+            self.loading.movesets[player as usize].map_or(character, |swap| swap.original);
         match resume {
             ANCHOR => {
                 let at =
                     self.files
                         .objectives
                         .starts
-                        .lookup(s.stage, character, s.split(), player)?;
+                        .lookup(s.stage, original, s.split(), player)?;
                 set_start(ram, a, at)?;
                 self.finish_body(ram, a, world, &s, 4)?;
                 Ok(0)
@@ -337,7 +339,7 @@ impl<S: ReadAt> Host<S> {
                 visibility(ram, a + MODEL, true, false)?;
                 Ok(HUD)
             }
-            HUD if s.stage == 4 && character == 2 => Ok(SCATTER),
+            HUD if s.stage == 4 && original == 2 => Ok(SCATTER),
             HUD | SCATTER => {
                 items::equip_player(ram, a, items::loadout(s.loadouts, player), character)?;
                 if character == 2 {
@@ -372,7 +374,7 @@ impl<S: ReadAt> Host<S> {
                 self.actors.blockers = 0;
                 Ok(PLAY)
             }
-            PLAY => Ok(s.effects(character)),
+            PLAY => Ok(s.effects(original)),
             HAZARDS => Ok(HIVES),
             HAND | TRAPS => Ok(MIST),
             DRIPS | HAZE => Ok(SPRAY),

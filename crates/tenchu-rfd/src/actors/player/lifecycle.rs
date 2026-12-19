@@ -70,6 +70,9 @@ impl<S: ReadAt> Host<S> {
         let player = u32::from(ram.read::<u8>(actor + PLAYER)?);
         match ram.read::<i16>(actor + PHASE)? {
             0 => {
+                if let Some(swap) = self.loading.movesets[player as usize] {
+                    items::restore_weapon(ram, actor, swap)?;
+                }
                 items::return_equipment(ram, actor, player, inventory, loadouts)?;
                 ram.write(actor + PHASE, bytes_of(&1i16))?;
             }
@@ -96,7 +99,13 @@ impl<S: ReadAt> Host<S> {
         [a, b, c, d]: [u32; 4],
     ) -> Result<u32> {
         match service {
-            op::CreatePlayer => return self.create_player(ram, a, b, c),
+            op::CreatePlayer => {
+                let profile = match self.loading.movesets[a as usize] {
+                    Some(swap) => ram.read(d + u32::from(swap.fighter) * 4)?,
+                    None => b,
+                };
+                return self.create_player(ram, a, profile, c);
+            }
             op::ActivateActor => return activate(ram, a),
             op::RemovePlayer => {
                 ram.write(a, bytes_of(&[b, b]))?;

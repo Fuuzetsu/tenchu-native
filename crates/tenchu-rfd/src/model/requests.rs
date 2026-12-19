@@ -21,8 +21,25 @@ pub(crate) struct Loading {
     item: u32,
     equipment: u32,
     merged: Vec<[u16; 2]>,
+    pub(crate) movesets: [Option<Swap>; 2],
     props_ready: bool,
     pub(super) cloth_file: u32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Swap {
+    pub original: u8,
+    pub fighter: u8,
+}
+
+impl Swap {
+    fn new(original: u32, selection: Option<crate::campaign::Hero>) -> Option<Self> {
+        let fighter = selection? as u8;
+        (original < 3 && original != u32::from(fighter)).then_some(Self {
+            original: original as u8,
+            fighter,
+        })
+    }
 }
 
 #[repr(C)]

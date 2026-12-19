@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness F1 movesets (2026-12-20)
+
+Use the three player entries of the actor directory from stage/actor_types.cpp in tenchu-3-decomp f01592ee and their disc-backed motion and model lists. Borrow a playable profile during stage load. Keep campaign statistics, roster and hero-specific spawn positions separate from the profile. Restore the story weapon on exit and keep the bamboo gun restricted to a moveset with its clips.
+
 ## Return from Darkness Rust mission results and rewards (2026-12-20)
 
 Port the result display, training verdict, stage, Master and Tesshu backgrounds, prize rows and money counter from results/{start,prepare,finish,show_scores,show_rewards,digits,reward_line,money,verdict,stage_backdrop,master_backdrop,tesshu_backdrop} in tenchu-3-decomp f01592ee. Use its config/symbols.txt for result directories, sprite layouts, durations and cues. Read them from the user disc, including the physical index across groups for the bonus stages. Reuse Rust grading, inventory, payout sprites and progression. Monzen still uses its dedicated model callback.

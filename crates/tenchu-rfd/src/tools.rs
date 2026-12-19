@@ -59,6 +59,8 @@ pub struct Actor {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tweaks {
+    /// Read at the next stage load, independently of costume and voice.
+    pub movesets: [Option<crate::campaign::Hero>; 2],
     pub god_mode: bool,
     pub armor: Option<bool>,
     pub stealth: bool,
@@ -88,6 +90,7 @@ pub struct Tweaks {
 impl Default for Tweaks {
     fn default() -> Self {
         Self {
+            movesets: [None; 2],
             god_mode: false,
             armor: None,
             stealth: false,

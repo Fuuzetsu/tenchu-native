@@ -160,10 +160,14 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             4 | 5 => {
                 if self.load.phase == 4 {
                     let data = &self.host.files.resources;
-                    let players = merge(
-                        data.fighter(self.src.models.layout),
-                        data.fighter(self.src.other),
-                    );
+                    let players = [self.src.models.layout, self.src.other];
+                    self.host.loading.movesets = std::array::from_fn(|i| {
+                        Swap::new(players[i], self.host.tools.tweaks.movesets[i])
+                    });
+                    let [first, second] = std::array::from_fn(|i| {
+                        self.host.loading.movesets[i].map_or(players[i], |m| u32::from(m.fighter))
+                    });
+                    let players = merge(data.fighter(first), data.fighter(second));
                     self.host.loading.merged = merge(data.multiplayer(stage)?, &players);
                     self.reset_list(5);
                 }
@@ -210,6 +214,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             self.host.release_group(self.ram, "multi_moji_E.con")?;
         }
         // Cooperative release deliberately retains the joint stealth texture.
+        self.host.loading.movesets = [None; 2];
         let merged = std::mem::take(&mut self.host.loading.merged);
         self.drop_list(merged)
     }

@@ -204,7 +204,14 @@ impl<S: ReadAt> Loader<'_, '_, S> {
     fn story_models(&mut self) -> Result<()> {
         let data = &self.host.files.resources;
         let models = data.models(self.src.stage, self.src.models.layout)?;
-        self.list(models.get(self.load.index as usize).copied())
+        let active = &mut self.host.loading;
+        let list = if active.movesets[0].is_some() {
+            &active.merged
+        } else {
+            models
+        };
+        let request = list.get(self.load.index as usize).copied();
+        self.list(request)
     }
 
     fn bamboo(&mut self, index: u32) -> Result<()> {
@@ -250,6 +257,28 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         let stage = stage_id(u32::from(self.load.scene));
         let l = &mut self.load;
         if l.phase == 0 {
+            let active = &mut self.host.loading;
+            active.movesets = [None; 2];
+            if matches!(self.src.stage, 0..=9 | 17 | 29 | 30) {
+                active.movesets[0] =
+                    Swap::new(self.src.models.layout, self.host.tools.tweaks.movesets[0]);
+            }
+            if let Some(swap) = active.movesets[0] {
+                // A story scene may already request just the guest mesh for a
+                // cutscene. Preserve its slot order and request its motion too.
+                let data = &self.host.files.resources;
+                active
+                    .merged
+                    .clone_from(data.models(self.src.stage, self.src.models.layout)?);
+                for &[slot, flags] in data.fighter(swap.fighter.into()) {
+                    if let Some(entry) = active.merged.iter_mut().find(|v| v[0] == slot) {
+                        entry[1] &= flags | !(OMIT_MESH | OMIT_MOTION) as u16;
+                    } else {
+                        active.merged.push([slot, flags]);
+                    }
+                }
+            }
+
             l.loaded = 1;
             l.phase = 1;
             if matches!(stage, 2 | 4..=6 | 26) {
@@ -348,13 +377,17 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         if first {
             self.host.release_group(self.ram, &map)?;
         }
-        self.drop_list(
+        let list = if self.host.loading.movesets[0].is_some() {
+            std::mem::take(&mut self.host.loading.merged)
+        } else {
             self.host
                 .files
                 .resources
                 .models(s.stage, s.models.layout)?
-                .clone(),
-        )?;
+                .clone()
+        };
+        self.host.loading.movesets = [None; 2];
+        self.drop_list(list)?;
         match stage {
             1 => {
                 for i in 0..30 {

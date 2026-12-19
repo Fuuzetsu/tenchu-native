@@ -133,6 +133,12 @@ impl<S: ReadAt> Host<S> {
             let Some(item) = bag.usable(state) else {
                 return start_item(ram, actor, -1);
             };
+            if item == 26
+                && self.loading.movesets[usize::from(ram.read::<u8>(actor + 915)?)]
+                    .is_some_and(|swap| swap.fighter != Hero::Tesshu as u8)
+            {
+                return start_item(ram, actor, -1);
+            }
             let rule = ctx.stage_result(self, ram, bag.stage, item)?;
             bag.use_selected(rule, ctx.player == actor && self.tools.keep_item(item))
         };

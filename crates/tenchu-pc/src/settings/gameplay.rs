@@ -67,6 +67,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                         && !settings.rfd_back_special
                         && !settings.rfd_camera_relative
                         && settings.rfd_circle_action == Default::default()
+                        && settings.rfd_movesets == [0; 2]
                         && !settings.rfd_guard_controls
                         && !settings.rfd_strict_corpse_sight
                         && !settings.rfd_attack_assist

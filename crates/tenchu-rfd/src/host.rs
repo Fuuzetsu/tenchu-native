@@ -125,6 +125,7 @@ pub struct Host<S> {
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
     skills: crate::effects::skill::Skills,
+    pub(crate) wrath: crate::effects::wrath::Wrath,
     hud: crate::actors::hud::Overlay,
     joint_effects: crate::effects::joint::Overlays,
     cascades: crate::cascade::Cascades,
@@ -178,6 +179,7 @@ impl<S: ReadAt> Host<S> {
             terrain: Default::default(),
             rivers: Default::default(),
             skills: Default::default(),
+            wrath: Default::default(),
             hud: Default::default(),
             joint_effects: Default::default(),
             cascades: Default::default(),
@@ -727,6 +729,9 @@ impl<S: ReadAt> Host<S> {
             op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
             op::RippleEmitter..=op::StepRipple => {
                 return crate::effects::ripple::request(self, ram, op, args);
+            }
+            op::StartWrath | op::StepWrath => {
+                return crate::effects::wrath::request(self, ram, op, args);
             }
             op::StartDust..=op::StepBladeDust => {
                 return crate::effects::dust::request(self, ram, op, args);

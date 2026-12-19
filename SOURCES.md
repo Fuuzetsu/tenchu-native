@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness Wrath charge and dash (2026-12-19)
+
+Port `src/stage/skill_{cast,motion,glyphs,dust,draw}.cpp` and
+`skill_{cast,glyphs,sprite}.inl` from tenchu-3-decomp f01592ee.
+Retain the empty prayer callback for Rikimaru, delayed glyph placement
+and fade by character. Use joint 11 for the common stretch after the
+initial model position. Sample feet before spawning each dust cloud.
+Share the existing gauge UVs with the skill demonstration. Xbox Live
+effect recording remains outside this offline runtime.
+
 ## Return from Darkness dust and blade contacts (2026-12-19)
 
 Port `src/stage/{ground_dust,colored_dust,dust_draw,attachment_dust,weapon_dust}.cpp`

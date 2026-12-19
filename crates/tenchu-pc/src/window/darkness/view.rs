@@ -130,6 +130,12 @@ impl Drawing {
             replace_tracks: replace_weather || baked,
             replace_splashes: view.is_some() && g.effects.splashes,
             replace_gunfire: view.is_some() && g.effects.gunfire,
+            models: tenchu_rfd::gpu::ModelOptions {
+                smooth: g.smooth_models,
+                contours: g.model_detail,
+                surfaces: g.models.characters,
+                heroes: g.models.heroes,
+            },
             collision,
             stencil_shadows: g.blob_shadows,
             camera,
@@ -634,6 +640,124 @@ mod tests {
         }
         assert_eq!(events, [(93, true), (99, false), (111, false)]);
         assert_eq!(game.state().players[0].items[26], 2);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn character_refinement_preserves_the_animation_and_original_draws() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        for item in [
+            Item::HeroModels,
+            Item::CharacterRefinement,
+            Item::SmoothModels,
+            Item::ModelDetail,
+        ] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+        }
+        let mut game = guard_scene(100.)?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        let mut surfaces = original.clone();
+        surfaces.graphics.models.characters = 1;
+        let mut fine = surfaces.clone();
+        fine.graphics.models.characters = 2;
+        let mut hero = original.clone();
+        hero.graphics.models.heroes = true;
+        let mut smooth = original.clone();
+        smooth.graphics.smooth_models = true;
+        let mut curved = original.clone();
+        curved.graphics.model_detail = 2;
+        let mut retro = hero.clone();
+        retro.retro = true;
+        let mut lit = original.clone();
+        lit.graphics.lighting.enabled = true;
+        lit.graphics.lighting.shadows = false;
+        let mut detailed = lit.clone();
+        detailed.graphics.models.heroes = true;
+        for tick in 0..=104 {
+            game.tick([
+                Some(Pad {
+                    buttons: if tick % 20 == 4 { Pad::X } else { 0 },
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            if tick < 60 {
+                continue;
+            }
+            let before = *game.state();
+            let player = before.players[0];
+            let yaw = player.heading + std::f32::consts::PI + 0.48;
+            let distance = if tick < 80 { 162. } else { 210. };
+            let mut eye = Vec3::from_array(player.position)
+                - Vec3::new(yaw.sin() * distance, 126., yaw.cos() * distance);
+            if tick >= 80 {
+                eye -= Vec3::new(yaw.cos(), 0., -yaw.sin()) * 52.;
+            }
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: eye,
+                    yaw,
+                    pitch: -0.1,
+                    fov: 48.,
+                },
+            );
+            // Keep the Xbox capture history current through the attack.
+            if !matches!(tick, 64 | 104) {
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    &original,
+                    &Debug::default(),
+                    camera,
+                )?;
+                continue;
+            }
+            let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-model-{tick}-{name}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let baseline = draw("original", &original)?;
+            let high = draw("hero", &hero)?;
+            assert!(high != baseline);
+            assert!(draw("paused", &hero)? == high);
+            assert!(draw("retro", &retro)? == baseline);
+            assert!(draw("smooth", &smooth)? != baseline);
+            assert!(draw("rounded", &curved)? != baseline);
+            let refined = draw("refined", &surfaces)?;
+            assert!(refined != baseline);
+            assert!(draw("fine", &fine)? != refined);
+            assert!(draw("lit", &lit)? != draw("lit-hero", &detailed)?);
+            assert!(draw("restored", &original)? == baseline);
+            assert_eq!(game.state().total, before.total);
+            assert_eq!(game.state().players[0].frame, player.frame);
+        }
         Ok(())
     }
 

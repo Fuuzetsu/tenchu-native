@@ -6,6 +6,8 @@ mod display;
 mod lighting;
 pub use lighting::{Lighting, ShadowFace};
 mod mips;
+mod models;
+pub use models::ModelOptions;
 mod options;
 mod pipeline;
 mod resources;
@@ -249,6 +251,9 @@ impl Renderer {
             }
         }
         self.batch.clear();
+        self.batch
+            .models
+            .begin(self.options.models, game.characters());
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for (index, cmd) in game.frame().commands.iter().enumerate() {
             let Command::Draw(draw) = cmd else { continue };

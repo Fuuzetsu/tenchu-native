@@ -185,6 +185,7 @@ impl Record {
 
 #[derive(Default)]
 pub(super) struct Batch {
+    pub models: models::Cache,
     pub vertices: Vec<u8>,
     pub indices: Vec<u16>,
     pub uniforms: Vec<u8>,
@@ -218,28 +219,23 @@ impl Batch {
             }
             _ => (&[][..], &[][..]),
         };
+        let model = self.models.get(draw);
         let src = &draw.indices;
-        match draw.primitive {
+        match (model, draw.primitive) {
+            (Some(mesh), _) => indices.extend_from_slice(&mesh.indices),
             _ if !triangles.is_empty() => indices.extend(0..triangles.len() as u16),
-            4 => {
+            (_, 4) => {
                 for edge in src.windows(2) {
                     indices.extend_from_slice(edge);
                 }
             }
-            6 => {
-                for (i, tri) in src.windows(3).enumerate() {
-                    if tri[0] == tri[1] || tri[1] == tri[2] || tri[0] == tri[2] {
-                        continue;
-                    }
-                    indices.extend([tri[i & 1], tri[(i + 1) & 1], tri[2]]);
-                }
-            }
-            7 => {
+            (_, 6) => indices.extend(draw.triangle_indices().flatten()),
+            (_, 7) => {
                 for edge in src[1..].windows(2) {
                     indices.extend([src[0], edge[0], edge[1]]);
                 }
             }
-            8 => {
+            (_, 8) => {
                 for q in src.chunks_exact(4) {
                     indices.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
                 }
@@ -248,7 +244,9 @@ impl Batch {
         }
         let streams = std::array::from_fn(|i| {
             let start = self.vertices.len() as u64;
-            if i == 0 && !triangles.is_empty() {
+            if let Some(mesh) = model {
+                self.vertices.extend_from_slice(&mesh.streams[i]);
+            } else if i == 0 && !triangles.is_empty() {
                 self.vertices
                     .extend_from_slice(bytemuck::cast_slice(triangles));
             } else {

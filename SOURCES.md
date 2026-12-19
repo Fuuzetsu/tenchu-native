@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness character surface refinement (2026-12-19)
+
+Adapt the shared desktop character surface and normal controls
+(`crates/tenchu-pc/src/visuals/{refine,smooth}.rs`) to the two position
+keys, texture coordinates, normals and palette weights read by
+`src/model/shaders/{actor,pose,key_blend,camouflage,distant}.vsh` in
+tenchu-3-decomp f01592ee. Keep the original vertex indices, open seams
+and skin boundaries fixed. Match both positions and skinning across
+UV splits. The optional subdivision uses both keys, including when the
+mesh is submitted for shadows. The presentation cache checks the live
+index and stream bytes before reuse. No replacement meshes are stored.
+
 ## Return from Darkness prop and equipment meshes (2026-12-19)
 
 Port the two packed material layouts, mesh and texture bindings,

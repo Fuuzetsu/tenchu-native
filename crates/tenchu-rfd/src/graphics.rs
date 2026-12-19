@@ -79,6 +79,23 @@ pub struct Draw {
 }
 
 impl Draw {
+    #[cfg(feature = "gpu")]
+    pub(crate) fn triangle_indices(&self) -> impl Iterator<Item = [u16; 3]> + '_ {
+        let step = if self.primitive == 6 { 1 } else { 3 };
+        self.indices
+            .windows(3)
+            .step_by(step)
+            .enumerate()
+            .filter_map(move |(i, t)| {
+                let swap = if step == 1 { i & 1 } else { 0 };
+                (t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).then_some([
+                    t[swap],
+                    t[1 - swap],
+                    t[2],
+                ])
+            })
+    }
+
     fn read(
         ram: &Memory<'_>,
         device: Device,

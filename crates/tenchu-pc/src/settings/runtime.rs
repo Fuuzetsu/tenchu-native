@@ -11,6 +11,18 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::HeroModels => {
+                    "Use two passes of curved subdivision on the player characters in both views. Keeps the original joint weights, textures and hitboxes. Overrides Character surfaces and Character contours for players."
+                }
+                Item::CharacterRefinement => {
+                    "Add detail to visible characters with one or two passes of subdivision. Keeps open seams and changes in joint weights fixed."
+                }
+                Item::ModelDetail => {
+                    "Curve character silhouettes using the surrounding surface angles. High-detail heroes takes priority on the player models."
+                }
+                Item::SmoothModels => {
+                    "Blend character normals across smooth surfaces while keeping sharp edges. Applies to Xbox lighting and dynamic lights."
+                }
                 Item::Randomizer => {
                     "Start a separate seeded RFD mission. F7 opens the same editor. Ending the run resumes the previous session."
                 }
@@ -366,6 +378,7 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
+                HeroModels | CharacterRefinement | SmoothModels | ModelDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | Randomizer | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit

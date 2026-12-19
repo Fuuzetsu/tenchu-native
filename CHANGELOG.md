@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Model refinement** adds High-detail heroes and Character
+  surfaces for player characters and enemies. **Visual assets** adds
+  Smooth model lighting and Character contours. Modern High and Ultra
+  refine character meshes. F8 restores the original models.
+
 - **RFD → F1 inventory and randomizer** reserve the bamboo gun for
   Tesshu. Giving it to either ninja could leave the character stuck
   drawing the gun. Saved counts return when you play Tesshu again.

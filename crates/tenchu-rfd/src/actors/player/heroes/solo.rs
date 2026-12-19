@@ -51,7 +51,7 @@ impl Player<'_, '_> {
         self.write(LANDING, landing)
     }
 
-    fn free_weapon(&mut self) -> Result<()> {
+    pub(in crate::actors::player) fn free_weapon(&mut self) -> Result<()> {
         strikes::end(self.ram, self.actor)?;
         strikes::visibility(self.ram, self.actor + MODEL, true, false)
     }

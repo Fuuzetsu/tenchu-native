@@ -9,51 +9,6 @@ use crate::actors::chain;
 
 mod solo;
 
-pub(crate) const TRACKS: [(u32, usize); 42] = [
-    (0x4cde00, 15), // rikimaruReverse
-    (0x4cdeb8, 11), // rikimaruFirst
-    (0x4cdf40, 11), // rikimaruSecond
-    (0x4cdfc8, 12), // rikimaruThird
-    (0x4ce058, 16), // rikimaruAltFinish
-    (0x4ce118, 16), // rikimaruFinish
-    (0x4ce1d8, 14), // rikimaruAltLunge
-    (0x4ce280, 14), // rikimaruLunge
-    (0x4ce440, 17), // rikimaruOpening
-    (0x4ce510, 11), // weapon5First
-    (0x4ce598, 11), // weapon5Second
-    (0x4ce620, 11), // weapon5Third
-    (0x4ce6a8, 7),  // alternateFirst
-    (0x484dc8, 7),  // alternateSecond
-    (0x4d1700, 11), // ayameFirst
-    (0x4d1788, 11), // ayameSecond
-    (0x4d1810, 13), // ayameEarlyFinish
-    (0x4d18b0, 11), // ayameThird
-    (0x4d1938, 14), // ayameLateFinish
-    (0x4d19e0, 13), // ayameFourth
-    (0x4d1a80, 8),  // ayameOpening
-    (0x4d1ae0, 12), // ayameReverse
-    (0x4d3630, 12), // tesshuReverse
-    (0x4d36c0, 9),  // tesshuFirst
-    (0x4d3730, 10), // tesshuSecond
-    (0x4ce9d8, 10), // enemyAttack57Events
-    (0x4ce888, 14), // rikimaruRise
-    (0x4ce930, 14), // rikimaruHookRise
-    (0x4d1fc0, 11), // ayameHookRise
-    (0x4d2048, 11), // ayameRise
-    (0x4ceb80, 14), // rikimaruSlide
-    (0x4cec28, 14), // weapon5Slide
-    (0x4ced60, 12), // weapon5Special
-    (0x4cecd0, 12), // rikimaruSpecial
-    (0x4d1dd0, 12), // ayameSpecial
-    (0x4d3a10, 9),  // tesshuSpecial
-    (0x4cedf0, 10), // rikimaruProne
-    (0x4d1d40, 12), // ayameProne
-    (0x4d3c18, 4),  // tesshuProne
-    (0x484e20, 7),  // alternateSingleHit
-    (0x484e78, 11), // alternateDoubleHit
-    (0x4d3c48, 17), // upperStraightEvents
-];
-
 const PRESSED: u32 = 832;
 const FRAME: u32 = MODEL + 96;
 const SLIDE: u32 = 892;

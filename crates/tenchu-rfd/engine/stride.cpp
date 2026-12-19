@@ -6,6 +6,8 @@
 #include "cut_actions.h"
 #include "magic_spark.h"
 #include "combo.h"
+#include "three_hit.h"
+#include "enemy_combo.h"
 #include "settings.h"
 #include "replay_effects.h"
 #include "em23_actions.h"
@@ -133,7 +135,8 @@ ActorFrameEvent weapon5Slide[14], weapon5Special[12], rikimaruSpecial[12];
 ActorFrameEvent ayameSpecial[12], tesshuSpecial[9], rikimaruProne[10];
 ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
-static ActorFrameEvent *heroTracks[]{
+static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
+static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
     rikimaruOpening, weapon5First, weapon5Second, weapon5Third,
@@ -145,13 +148,13 @@ static ActorFrameEvent *heroTracks[]{
     ayameRise, rikimaruSlide, weapon5Slide, weapon5Special,
     rikimaruSpecial, ayameSpecial, tesshuSpecial, rikimaruProne,
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
-    upperStraightEvents
+    upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit
 };
-AttackWindow chainWindows[23];
+AttackWindow chainWindows[70];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
 void initializeStrideEvents() {
-    request(HostHeroTracks, (unsigned)heroTracks, (unsigned)chainWindows);
+    request(HostComboTracks, (unsigned)comboTracks, (unsigned)chainWindows);
     alignas(4) static unsigned char records[0x7d0];
     unsigned tracks[]{(unsigned)records, (unsigned)bs00Events, (unsigned)bs16Events, (unsigned)bs17Events, (unsigned)damageShotSubject};
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)bossWindows, (unsigned)tracks);
@@ -971,7 +974,109 @@ static void heroAction(Actor *actor, Service service) {
         {readRikimaruSecond, readRikimaruThird, readRikimaruFinish}, readAlternateSecond,
         {readWeapon5Second, readWeapon5Third},
         {readAyameSecond, readAyameThird, readAyameFourth, readAyameFinish},
-        {readTesshuSecond, readTesshuFinish}, chainWindows, heroTracks, &stageLayout, &stageEventIndex, grappleFollowup
+        {readTesshuSecond, readTesshuFinish}, chainWindows, comboTracks, &stageLayout, &stageEventIndex, grappleFollowup
     };
     run(actor, service, (unsigned)&hooks, releaseLanguage == Japanese, progress.flags[1]);
+}
+
+static void guardString(Actor *, Service, unsigned);
+void bs08GuardCombo(Actor *a) { guardString(a, HostBs08GuardCombo, 0); }
+void bs08GuardSecond(Actor *a) { guardString(a, HostBs08GuardCombo, 2); }
+void bs08GuardThird(Actor *a) { guardString(a, HostBs08GuardCombo, 3); }
+void basicGuardCombo(Actor *a) { guardString(a, HostBasicGuardCombo, 0); }
+void guardSecond(Actor *a) { guardString(a, HostBasicGuardCombo, 2); }
+void guardThird(Actor *a) { guardString(a, HostBasicGuardCombo, 3); }
+void bs08Combo(Actor *a) { guardString(a, HostBs08Combo, 0); }
+void bs08Second(Actor *a) { guardString(a, HostBs08Combo, 2); }
+void bs08Third(Actor *a) { guardString(a, HostBs08Combo, 3); }
+void bs21GuardCombo(Actor *a) { guardString(a, HostBs21GuardCombo, 0); }
+void bs21GuardSecond(Actor *a) { guardString(a, HostBs21GuardCombo, 2); }
+void bs21GuardThird(Actor *a) { guardString(a, HostBs21GuardCombo, 3); }
+void bs21Combo(Actor *a) { guardString(a, HostBs21Combo, 0); }
+void bs21Second(Actor *a) { guardString(a, HostBs21Combo, 2); }
+void bs21Third(Actor *a) { guardString(a, HostBs21Combo, 3); }
+void em02Type52Combo(Actor *a) { guardString(a, HostEm02Type52Combo, 0); }
+void chooseEm02Type52Combo(Actor *a) { guardString(a, HostEm02Type52Combo, 1); }
+void em02Type52Second(Actor *a) { guardString(a, HostEm02Type52Combo, 2); }
+void em02Type52Third(Actor *a) { guardString(a, HostEm02Type52Combo, 3); }
+void em02Type53Combo(Actor *a) { guardString(a, HostEm02Type53Combo, 0); }
+void chooseEm02Type53Combo(Actor *a) { guardString(a, HostEm02Type53Combo, 1); }
+void em02Type53Second(Actor *a) { guardString(a, HostEm02Type53Combo, 2); }
+void em02Type53Third(Actor *a) { guardString(a, HostEm02Type53Combo, 3); }
+void em04Type98Combo(Actor *a) { guardString(a, HostEm04Type98Combo, 0); }
+void chooseEm04Type98Combo(Actor *a) { guardString(a, HostEm04Type98Combo, 1); }
+void em04Type98Second(Actor *a) { guardString(a, HostEm04Type98Combo, 2); }
+void em04Type98Third(Actor *a) { guardString(a, HostEm04Type98Combo, 3); }
+void em04Type99Combo(Actor *a) { guardString(a, HostEm04Type99Combo, 0); }
+void chooseEm04Type99Combo(Actor *a) { guardString(a, HostEm04Type99Combo, 1); }
+void em04Type99Second(Actor *a) { guardString(a, HostEm04Type99Combo, 2); }
+void em04Type99Third(Actor *a) { guardString(a, HostEm04Type99Combo, 3); }
+void em07Combo(Actor *a) { guardString(a, HostEm07Combo, 0); }
+void chooseEm07Combo(Actor *a) { guardString(a, HostEm07Combo, 1); }
+void em07Second(Actor *a) { guardString(a, HostEm07Combo, 2); }
+void em07Third(Actor *a) { guardString(a, HostEm07Combo, 3); }
+void em29Combo(Actor *a) { guardString(a, HostEm29Combo, 0); }
+void chooseEm29Combo(Actor *a) { guardString(a, HostEm29Combo, 1); }
+void em29Second(Actor *a) { guardString(a, HostEm29Combo, 2); }
+void em29Third(Actor *a) { guardString(a, HostEm29Combo, 3); }
+void em30Combo(Actor *a) { guardString(a, HostEm30Combo, 0); }
+void em30Second(Actor *a) { guardString(a, HostEm30Combo, 2); }
+void em30Third(Actor *a) { guardString(a, HostEm30Combo, 3); }
+void em03Combo(Actor *a) { guardString(a, HostEm03Combo, 0); }
+void chooseEm03Combo(Actor *a) { guardString(a, HostEm03Combo, 1); }
+void em03Second(Actor *a) { guardString(a, HostEm03Combo, 2); }
+void em03Third(Actor *a) { guardString(a, HostEm03Combo, 3); }
+void em28Combo(Actor *a) { guardString(a, HostEm28Combo, 0); }
+void chooseEm28Combo(Actor *a) { guardString(a, HostEm28Combo, 1); }
+void em28Second(Actor *a) { guardString(a, HostEm28Combo, 2); }
+void em28Third(Actor *a) { guardString(a, HostEm28Combo, 3); }
+void em28PlayerSecond(Actor *a) { guardString(a, HostEm28Combo, 5); }
+void em28PlayerThird(Actor *a) { guardString(a, HostEm28Combo, 6); }
+void em10Combo(Actor *a) { guardString(a, HostEm10Combo, 0); }
+void chooseEm10Combo(Actor *a) { guardString(a, HostEm10Combo, 1); }
+void em10SecondStrike(Actor *a) { guardString(a, HostEm10Combo, 2); }
+void em10ThirdStrike(Actor *a) { guardString(a, HostEm10Combo, 3); }
+void em10LungeEnd(Actor *a) { guardString(a, HostEm10Combo, 4); }
+void em23GuardCombo(Actor *a) { guardString(a, HostEm23GuardCombo, 0); }
+void em23GuardSecondStrike(Actor *a) { guardString(a, HostEm23GuardCombo, 2); }
+void em23GuardThirdStrike(Actor *a) { guardString(a, HostEm23GuardCombo, 3); }
+void em23GuardLungeEnd(Actor *a) { guardString(a, HostEm23GuardCombo, 4); }
+void em23Combo(Actor *a) { guardString(a, HostEm23Combo, 0); }
+void chooseEm23Combo(Actor *a) { guardString(a, HostEm23Combo, 1); }
+void em23SecondStrike(Actor *a) { guardString(a, HostEm23Combo, 2); }
+void em23ThirdStrike(Actor *a) { guardString(a, HostEm23Combo, 3); }
+void em23LungeEnd(Actor *a) { guardString(a, HostEm23Combo, 4); }
+
+static void guardString(Actor *actor, Service style, unsigned step) {
+    static const ActorAction readers[][3]{
+        {bs08GuardSecond, bs08GuardThird},
+        {guardSecond, guardThird},
+        {bs08Second, bs08Third},
+        {bs21GuardSecond, bs21GuardThird},
+        {bs21Second, bs21Third},
+        {em02Type52Second, em02Type52Third},
+        {em02Type53Second, em02Type53Third},
+        {em04Type98Second, em04Type98Third},
+        {em04Type99Second, em04Type99Third},
+        {em07Second, em07Third},
+        {em29Second, em29Third},
+        {em30Second, em30Third},
+        {em03Second, em03Third},
+        {em28Second, em28Third},
+        {em10SecondStrike, em10ThirdStrike, em10LungeEnd},
+        {em23GuardSecondStrike, em23GuardThirdStrike, em23GuardLungeEnd},
+        {em23SecondStrike, em23ThirdStrike, em23LungeEnd},
+    };
+    static_assert(sizeof(readers) / sizeof(*readers) == HostEm23Combo - HostBs08GuardCombo + 1);
+    static const struct {
+        ActorAction turns[2], pollButtons, readButtons, pollAction, readQueued, readPlayer, player28[2];
+        AttackWindow *windows;
+        ActorFrameEvent **tracks;
+        const ActorAction (*inputs)[3];
+    } hooks{
+        {turnAttackNegative, turnAttackPositive}, pollChainButtons, readChainButtons,
+        pollChainAction, readQueuedChain, readPlayerChainAction, {em28PlayerSecond, em28PlayerThird},
+        chainWindows + 23, comboTracks + 42, readers
+    };
+    run(actor, style, step, (unsigned)&hooks, releaseLanguage == Japanese);
 }

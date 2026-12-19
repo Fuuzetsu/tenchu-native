@@ -917,9 +917,9 @@ impl<S: ReadAt> Host<S> {
                 return crate::actors::stealth::joint::playback::action(ram, &self.files.rig, args);
             }
             op::AirEvents => self.files.air.tracks.bind(ram, a)?,
-            op::HeroTracks => {
-                self.files.hero_tracks.bind(ram, a)?;
-                ram.write(b, &self.files.hero_windows)?;
+            op::ComboTracks => {
+                self.files.combo_tracks.bind(ram, a)?;
+                ram.write(b, &self.files.combo_windows)?;
             }
             op::StrideEvents => {
                 self.files.strides.bind(ram, a)?;

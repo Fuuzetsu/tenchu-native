@@ -108,6 +108,9 @@ pub(crate) fn request(
     [actor, b, c, _]: [u32; 4],
 ) -> Result<u32> {
     let accepted = match service {
+        op::PlayerChainAction => {
+            super::target::player(ram, actor)? && accept(ram, actor, op::ChainAction, b)?
+        }
         op::SelectStrike => select(ram, actor, b, c != 0)?,
         op::AttackStick => beyond(ram, actor, f32::from_bits(b))?,
         op::DirectionalAttack => directional(ram, actor, b != 0)?,

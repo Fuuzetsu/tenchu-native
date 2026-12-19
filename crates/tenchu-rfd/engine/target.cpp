@@ -1,6 +1,7 @@
 #include "host.h"
 #include "combo.h"
 #include "attack_selection.h"
+#include "three_hit.h"
 #include "weapon_wave.h"
 #include "settings.h"
 #include "actor_fall.h"
@@ -165,3 +166,6 @@ void selectBs08Combo(Actor *a) { chooseStrike(a, bs08Combo, alternateCombo, null
 void selectBs01Attack58(Actor *a) { chooseStrike(a, nullptr, alternateDoubleStrike); }
 void selectRikimaruCombo(Actor *a) { chooseStrike(a, rikimaruCombo, alternateCombo, rikimaruComboWithWeapon5); }
 void selectPlayerAttack59(Actor *a) { chooseStrike(a, slidingStrike, alternateSingleStrike, slidingStrikeWithWeapon5); }
+
+int tryPlayerChainAction(Actor *actor) { return chainInput(HostPlayerChainAction, actor); }
+void readPlayerChainAction(Actor *actor) { tryPlayerChainAction(actor); }

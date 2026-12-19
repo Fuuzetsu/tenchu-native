@@ -12,11 +12,12 @@ mod drag;
 mod duel;
 mod evade;
 mod fire;
+mod guard_chain;
 mod hadou;
-pub(crate) mod heroes;
+mod heroes;
 mod magic;
 mod seals;
-mod sequence;
+pub(crate) mod sequence;
 mod warp;
 mod wrath;
 pub(crate) use fire::cancel_breath;
@@ -362,6 +363,7 @@ pub(crate) fn step<S>(
             player.hero_combo(service, resume)
         }
         op::EnemyStrike57..=op::TesshuSlide => player.solo_attack(service, resume),
+        op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),
         op::Bs16Combo | op::Bs17Combo => player.boss_combo(resume, service == op::Bs17Combo),

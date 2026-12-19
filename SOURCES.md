@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness guard attack choices and combo input (2026-12-19)
+
+Port stage/enemy_combo.cpp, three_hit.cpp, guard_strikes.cpp and
+lunge_combo.cpp including the two shared inlines from
+tenchu-3-decomp f01592ee. Match the per-variant hit chances and
+consume the roll even for a guaranteed button press. Keep the
+EM29 live window, EM07 half-clip input and initial facing, and
+the separate guard and playable lunge continuations. Read 47
+window records and three frame tracks from the disc according
+to config/symbols.txt. Only local callbacks run.
+
 ## Return from Darkness weapon selection, rising strikes, hook follow-up and slides (2026-12-19)
 
 Port stage/attack_selection.cpp, combo_select.h, player_strikes.cpp

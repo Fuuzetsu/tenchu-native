@@ -7,17 +7,39 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
-/// First frame, last frame and blend for each player combo window.
-/// The alternate weapon group includes a frame-255 sentinel.
-pub fn hero_windows(exe: &[u8]) -> Result<[u8; 23 * 6]> {
-    let mut windows = [0; 23 * 6];
+/// Compact the Xbox attack windows in order, retaining frame-255
+/// sentinels and skipping the padding between single records.
+pub fn combo_windows(exe: &[u8]) -> Result<[u8; 70 * 6]> {
+    let mut windows = [0; 70 * 6];
     let mut offset = 0;
     for (address, count) in [
-        (0x4cd410, 6),
-        (0x4cd434, 4),
-        (0x4cd44c, 3),
-        (0x4d1560, 7),
-        (0x4d3618, 3),
+        (0x4cd410, 6), // Rikimaru
+        (0x4cd434, 4), // alternate
+        (0x4cd44c, 3), // weapon 5
+        (0x4d1560, 7), // Ayame
+        (0x4d3618, 3), // Tesshu
+        (0x473acc, 1), // bs08GuardFirst
+        (0x473ad4, 1), // bs08GuardLater
+        (0x499d24, 1), // guardFirst
+        (0x499d2c, 1), // guardLater
+        (0x473b94, 4), // bs08Windows
+        (0x474114, 3), // bs21Windows
+        (0x486488, 3), // em02Type52Windows
+        (0x48649c, 3), // em02Type53Windows
+        (0x488e54, 3), // em04Type98Windows
+        (0x488e68, 3), // em04Type99Windows
+        (0x48ca10, 3), // em07Windows
+        (0x49bbfc, 3), // em29Windows
+        (0x49bcc4, 3), // em30Windows
+        (0x49a5bc, 4), // em03Windows
+        (0x49b494, 4), // em28Windows
+        (0x49aef4, 1), // em10First
+        (0x49aefc, 1), // em10Second
+        (0x49af04, 1), // em10Lunge
+        (0x49b844, 1), // em23First
+        (0x49b84c, 1), // em23Second
+        (0x49b854, 1), // em23Lunge
+        (0x49b85c, 1), // em23Finish
     ] {
         let end = offset + 6 * count;
         windows[offset..end].copy_from_slice(slice(exe, data_offset(address)?, 6 * count)?);

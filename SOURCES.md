@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness charm projectiles (2026-12-19)
+
+Port stage/charm_shots from tenchu-3-decomp f01592ee using the
+same attack pulse layout as the other boss projectiles. Retain
+zero-displacement traces and range increments on the delayed shot,
+the separate near-target and split-screen button triggers, and the
+diving shot's additional registration followed by two removals.
+The adapter exposes the actor list, effect task and sound callbacks.
+
 ## Return from Darkness secondary motion (2026-12-19)
 
 Extend the existing tenchu-pc Gaisen/T2 bounded displacement

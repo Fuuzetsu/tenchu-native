@@ -197,7 +197,7 @@ fn start<S>(
     Ok(task)
 }
 
-fn advance<S>(host: &mut Host<S>, ram: &mut Memory<'_>, task: u32) -> Result<u32> {
+pub(crate) fn advance<S>(host: &mut Host<S>, ram: &mut Memory<'_>, task: u32) -> Result<u32> {
     let Some(seal) = host.charms.flying.get_mut(&task) else {
         return Ok(0);
     };

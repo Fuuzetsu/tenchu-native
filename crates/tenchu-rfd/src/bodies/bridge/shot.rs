@@ -1,5 +1,6 @@
 //! Enemy gun and boss projectile bodies. The joint discharge keeps
 //! moving after its range limit, then unregisters in a separate callback.
+mod charm;
 mod hadou;
 use super::Record;
 use crate::{
@@ -256,10 +257,21 @@ impl Pulse {
         exclude: u32,
         gun: bool,
     ) -> Option<Vec3> {
-        let start = Vec3::from_slice(&body.position);
         if !gun && self.hit != 0 {
-            return Some(start);
+            return Some(Vec3::from_slice(&body.position));
         }
+        self.move_until_hit(host, body, step, exclude, gun)
+    }
+
+    fn move_until_hit<S>(
+        &mut self,
+        host: &mut Host<S>,
+        body: &mut Record,
+        step: Vector,
+        exclude: u32,
+        gun: bool,
+    ) -> Option<Vec3> {
+        let start = Vec3::from_slice(&body.position);
         let delta = Vec3::from_slice(&step);
         if let Some(hit) = host.collision.shot_hit(start, delta, body.radius, exclude) {
             return Some(hit);
@@ -406,6 +418,8 @@ pub(crate) fn request<S>(
             ram.write(id + PULSE + 16, bytes_of(&owner))?;
             Ok(0)
         }
+        op::CastCharm => charm::cast(host, ram, args),
+        op::StepCharmShot => charm::step(host, ram, args),
         op::CreateHadou => hadou::create(host, ram, args),
         op::FlyHadou => hadou::fly(host, ram, args),
         op::FireShot => launch(host, ram, args),

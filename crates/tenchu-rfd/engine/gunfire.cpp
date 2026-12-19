@@ -10,6 +10,8 @@
 #include "em23_actions.h"
 #include "bs13_actions.h"
 #include "hadou.h"
+#include "charm_shots.h"
+#include "ofuda_flight.h"
 #include "enchantment.h"
 #include "em08_actions.h"
 #include "em11_actions.h"
@@ -232,3 +234,31 @@ void drawHadou(void *data) {
     EffectFrame frame;
     request(HostHadouFrame, (unsigned)data, (unsigned)&frame);
 }
+
+static_assert(sizeof(CharmShot) == 204 && __builtin_offsetof(Actor, buttons) == 824);
+static const TaskCallback charmShots[] = {updateSpreadCharm, updateDelayedCharm, updateDivingCharm};
+static void castCharm(Actor *actor, int kind, unsigned point, unsigned direction) {
+    unsigned scene[] = {(unsigned)charmShots[kind], !!(gameFlags & SplitScreen),
+                        !!(gameFlags & Timing50Hz), point, direction};
+    auto *shot = (CharmShot *)request(HostCastCharm, (unsigned)actor, kind, (unsigned)scene);
+    if (kind) registerActor(shot);
+    shot->effect = (FlyingOfuda *)createOfuda(&shot->position, &shot->direction, kind);
+}
+void shootCharm(Actor *actor, int kind, float heading) {
+    castCharm(actor, kind, 0, __builtin_bit_cast(unsigned,heading));
+}
+void launchCharm(Actor *actor, int kind, Vec4 *origin, Vec4 *direction) {
+    castCharm(actor, kind, (unsigned)origin, (unsigned)direction);
+}
+static void stepCharm(void *data, unsigned kind) {
+    auto *p = (CharmShot *)data;
+    unsigned result = request(HostStepCharmShot, (unsigned)p, kind,
+                              !!(gameFlags & SplitScreen), !!(stageSignals & EndStage));
+    if (result & 1) registerActor(p);
+    if (result & 2) playActorSound(0xc38, p);
+    if (result & 4) unregisterActor(p);
+    if (result & 8) destroyTask(p);
+}
+void updateSpreadCharm(void *task) { stepCharm(task, CharmSpread); }
+void updateDelayedCharm(void *task) { stepCharm(task, CharmDelayed); }
+void updateDivingCharm(void *task) { stepCharm(task, CharmDive); }

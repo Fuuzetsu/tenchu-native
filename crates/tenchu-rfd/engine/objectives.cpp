@@ -19,6 +19,9 @@
 #include "player_frame.h"
 #include "save.h"
 #include "stage_transition.h"
+#include "body_list.h"
+#include "enemy_data.h"
+#include "model_draw.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -133,6 +136,10 @@ struct MissionContext {
     unsigned stats = (unsigned)missionStats, frames = getTimer(MissionFrames);
     unsigned mode = getGameMode(), limit = timeLimitFlags;
     int difficulty = gameSave.data.difficulty, index = stageEventIndex;
+    int alternate = progress.flags[0], placement = enemyLayout;
+    unsigned frame = renderFrame, areaFade = (unsigned)&areaFadeFrames;
+    unsigned resources = (unsigned)modelResources, files = (unsigned)modelFiles;
+    unsigned resume = 0;
     unsigned display[4] = {gameFlags & Timing50Hz, 1, gameLanguage == Japanese, (unsigned)debugText};
 };
 
@@ -145,8 +152,26 @@ int enterClearEvent(Actor *actor) {
 
 static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
     MissionContext context;
-    unsigned cue = request(HostSoloClear, (unsigned)event, stage, layout, (unsigned)&context);
-    if (cue == 1) startTimeUp(&event->messageDone);
+    for (;;) {
+        switch (request(HostSoloClear, (unsigned)event, stage, layout, (unsigned)&context)) {
+        case 1: startTimeUp(&event->messageDone); return;
+        case 2: detachActor(event->actor); return;
+        case 3: unregisterActor(event->second); break;
+        case 4: restoreStageMusic(); return;
+        case 5:
+            for (int i = 14; i < 30; ++i) spawnPlacedEnemy(i);
+            return;
+        case 6:
+            if (!beginActorEvent(playerActors[0])) return;
+            context.resume = 1;
+            break;
+        case 7:
+            reviveEnemy(event->actor);
+            context.resume = 2;
+            break;
+        default: return;
+        }
+    }
 }
 void clearStage1Layout0(ClearEvent *e) { solo(e, 1, 0); }
 void clearStage1Layout1(ClearEvent *e) { solo(e, 1, 1); }
@@ -171,3 +196,12 @@ void clearStage29Layout2(ClearEvent *e) { solo(e, 29, 2); }
 void clearStage30Layout0(ClearEvent *e) { solo(e, 30, 0); }
 void clearStage30Layout1(ClearEvent *e) { solo(e, 30, 1); }
 void clearStage30Layout2(ClearEvent *e) { solo(e, 30, 2); }
+void clearStage0Layout1(ClearEvent *e) { solo(e, 0, 1); }
+void clearStage0Layout2(ClearEvent *e) { solo(e, 0, 2); }
+void clearStage2Layout0(ClearEvent *e) { solo(e, 2, 0); }
+void clearStage3Layout0(ClearEvent *e) { solo(e, 3, 0); }
+void clearStage3Layout1(ClearEvent *e) { solo(e, 3, 1); }
+void clearStage4Layout0(ClearEvent *e) { solo(e, 4, 0); }
+void clearStage6Layout0(ClearEvent *e) { solo(e, 6, 0); }
+void clearStage9Layout0(ClearEvent *e) { solo(e, 9, 0); }
+void clearStage9Layout1(ClearEvent *e) { solo(e, 9, 1); }

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness story mission sequences (2026-12-19)
+
+Port stage/clear_sequences.cpp from tenchu-3-decomp f01592ee.
+Keep the same-tick handoffs, target scans by index, character,
+enemy ID and model, render frame healing, event mask changes and
+alternate final revival. Use existing adapters for detachment,
+unregistration, placed spawns, music, event admission and revival.
+Use Rust pose playback and the game fade for the second defeat.
+
 ## Return from Darkness extra mission endings (2026-12-19)
 
 Port stage/clear_extra.cpp and reuse the stage 2 test from

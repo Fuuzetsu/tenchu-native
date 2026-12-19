@@ -2,6 +2,27 @@
 //! before it requests their transition to an event. Those signals can
 //! be separated by many frames, including a complete defeat animation.
 mod extra;
+mod story;
+#[repr(u32)]
+enum Cue {
+    None,
+    TimeUp,
+    Detach,
+    Unregister,
+    Music,
+    Reinforcements,
+    Begin,
+    Revive,
+}
+fn retire(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
+    for i in slots {
+        let actor = ram.read::<u32>(stage + 4 * i)?;
+        if actor != 0 {
+            ram.write(actor + 1347, &[1])?;
+        }
+    }
+    Ok(())
+}
 use super::Objective;
 use crate::{
     actors::{flags, set_action},
@@ -40,6 +61,12 @@ struct Mission {
     limit: u32,
     difficulty: i32,
     index: i32,
+    alternate: i32,
+    placement: i32,
+    frame: u32,
+    area_fade: u32,
+    models: [u32; 2],
+    resume: u32,
     display: [u32; 4],
 }
 
@@ -114,6 +141,22 @@ fn retreat(health: f32, max: f32) -> bool {
 }
 
 impl Event {
+    fn check_casualties(
+        &mut self,
+        ram: &mut Memory<'_>,
+        scene: Mission,
+        extra: bool,
+    ) -> Result<()> {
+        if crate::actors::defeat_pending(ram, scene.actors, extra)? {
+            scene.action(ram, 1)?;
+            if scene.difficulty <= 0 {
+                scene.action(ram, 0x400)?;
+            }
+            self.status.phase = 99;
+        }
+        Ok(())
+    }
+
     fn acquire(&mut self, ram: &mut Memory<'_>, scene: Mission, model: u32) -> Result<()> {
         if ram.read::<u32>(scene.mission)? & 2 != 0 {
             self.actor = find(ram, scene.actors, model)?;
@@ -271,28 +314,34 @@ impl Event {
         scene: Mission,
         stage: u32,
         layout: u32,
-    ) -> Result<u32> {
+    ) -> Result<Cue> {
         if scene.player == 0 {
-            return Ok(0);
+            return Ok(Cue::None);
         }
         if stage == 26 {
             match self.status.phase {
                 0 if scene.limit & 0x80 != 0 => {
                     self.status.phase = 1;
-                    return Ok(1);
+                    return Ok(Cue::TimeUp);
                 }
                 1 if self.status.done != 0 => scene.action(ram, 0x82)?,
                 _ => {}
             }
         } else if alive(ram, scene.player)? {
             match (stage, layout) {
+                (0, 1 | 2) => return self.opening(ram, scene, layout),
+                (2, 0) => return self.reinforcements(ram, scene),
+                (3, 0 | 1) => return self.group(ram, scene, layout),
+                (4, 0) => self.successive(ram, scene)?,
+                (6, 0) => return self.partners(ram, scene),
+                (9, 0 | 1) => return self.finale(host, ram, scene, layout),
                 (4 | 5, 2) => self.exit(ram, scene, stage == 4)?,
                 (7, 1) => self.timer(host, ram, scene)?,
                 (29 | 30, _) => self.extra(host, ram, scene, stage, layout)?,
                 _ => self.target(ram, scene, stage, layout)?,
             }
         }
-        Ok(0)
+        Ok(Cue::None)
     }
 }
 
@@ -311,7 +360,7 @@ pub(crate) fn request<S>(
             let scene = ram.read(d)?;
             let cue = event.solo(host, ram, scene, b, c)?;
             ram.write(a + 36, bytes_of(&event))?;
-            Ok(cue)
+            Ok(cue as u32)
         }
         _ => unreachable!(),
     }

@@ -1,15 +1,9 @@
 //! Extra missions retire layout-specific groups before locating the boss.
 //! Several switches fall through without advancing the stored phase.
 use super::*;
-use crate::actors::defeat_pending;
 
 fn remove(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
-    for i in slots {
-        let actor = ram.read::<u32>(stage + 4 * i)?;
-        if actor != 0 {
-            ram.write(actor + 1347, &[1])?;
-        }
-    }
+    retire(ram, stage, slots)?;
     ram.write(stage + 512, &[0; 12])
 }
 
@@ -36,13 +30,7 @@ impl Event {
         let shift = i16::from(layout == 2);
         if layout == 2 && self.status.phase == 0 {
             if scene.index != 1 {
-                if defeat_pending(ram, scene.actors, true)? {
-                    scene.action(ram, 1)?;
-                    if scene.difficulty <= 0 {
-                        scene.action(ram, 0x400)?;
-                    }
-                    self.status.phase = 99;
-                }
+                self.check_casualties(ram, scene, true)?;
                 return Ok(());
             }
             self.status.phase = 1;

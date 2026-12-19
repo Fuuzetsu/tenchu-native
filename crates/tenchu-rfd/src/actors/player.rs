@@ -241,6 +241,11 @@ pub(crate) fn step<S>(
     ) {
         boss_throw::grip_damage(host, ram, actor, &scene, service, resume)?;
     }
+    if matches!(service, op::Bs02Held | op::Bs02Thrown | op::Bs02Capture)
+        && boss_throw::bs02::before(host, ram, actor, service, &scene, resume)?
+    {
+        return Ok(0);
+    }
     if service == op::Bs11Grab && resume == boss_throw::SHAKE {
         boss_throw::capture_hit(host, ram, actor, &scene, service)?;
     }
@@ -263,7 +268,9 @@ pub(crate) fn step<S>(
         {
             return Ok(throws::SHAKE);
         }
-        op::EnemyHeld if resume == slam::SLAM && slam::hurt(host, ram, actor, scene.args)? => {
+        op::EnemyHeld
+            if resume == slam::SLAM && slam::hurt(host, ram, actor, scene.args, false)? =>
+        {
             return Ok(0);
         }
         op::TesshuHeld
@@ -362,7 +369,7 @@ pub(crate) fn step<S>(
         op::EnemyHeld => {
             let next = player.enemy_held(resume)?;
             if next == slam::SLAM {
-                slam::prepare(host, ram, actor, address)?;
+                slam::prepare(host, ram, actor, address, ram.read(actor + 1760)?, 15.)?;
             }
             Ok(next)
         }
@@ -417,6 +424,29 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs02Grab | op::Bs02Throw => player.bs02_grab(service == op::Bs02Throw, resume),
+        op::Bs02HeavyAttack => player.bs02_heavy(resume),
+        op::Bs02Held => {
+            let next = player.bs02_held(resume)?;
+            if next == slam::SLAM {
+                let points = if ram.read::<i16>(actor + PHASE)? == 8 {
+                    10.
+                } else {
+                    3.
+                };
+                slam::prepare(host, ram, actor, address, ram.read(actor + 1164)?, points)?;
+            }
+            Ok(next)
+        }
+        op::Bs02Thrown => player.bs02_thrown(resume),
+        op::Bs02Capture | op::Bs02CaptureVictim => {
+            let next = if service == op::Bs02Capture {
+                player.bs02_capture(resume, &mut host.collision, &host.terrain)?
+            } else {
+                player.bs02_victim()?
+            };
+            boss_throw::bs02::after(host, ram, actor, &scene, next)
+        }
         op::Bs13Grab | op::Bs19Grab => player.bs13_grab(resume),
         op::Bs13Held | op::Bs19Held => player.bs13_held(service == op::Bs19Held, resume),
         op::Bs19ArmCapture => player.arm_capture(resume),

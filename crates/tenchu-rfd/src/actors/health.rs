@@ -171,6 +171,10 @@ impl Queue {
             }
             player = 1 - player;
         }
+        self.queue(ram, actor, player)
+    }
+
+    pub(super) fn queue(&self, ram: &mut Memory<'_>, actor: u32, player: i32) -> Result<()> {
         let mut list: List = ram.read(self.pending)?;
         self.enqueue(
             ram,

@@ -1,4 +1,5 @@
 //! Character-specific boss throws and capture sequences.
+pub(super) mod bs02;
 mod bs11;
 mod bs13;
 pub(super) use bs13::DROP_SHAKE;
@@ -47,21 +48,12 @@ pub(super) fn capture_hit<S>(
     } else {
         (value as i32 as f32, 0)
     };
-    ram.write(actor + 76, bytes_of(&amount))?;
-    ram.write(actor + 148, bytes_of(&flags))?;
     let victim = match service {
         op::DamageScenePlayer => host.bodies.roster().0[0],
         op::Bs11Grab => ram.read(actor + TARGET)?,
         _ => ram.read(actor + SUBJECT)?,
     };
-    let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
-    ram.write(victim + 1780, &[0])?;
-    damage::request(
-        host,
-        ram,
-        op::DamageActor,
-        [victim, actor, amount, damage_scene],
-    )?;
+    damage_captive(host, ram, actor, victim, amount, flags, damage_scene)?;
     if service == op::Bs05CaptureHit
         && (!target::player(ram, victim)? || scene.online != 0 && target::player(ram, actor)?)
     {
@@ -70,6 +62,28 @@ pub(super) fn capture_hit<S>(
         list.display(ram, victim, actor, true, u32::from(effect))?;
     }
     Ok(0)
+}
+
+fn damage_captive<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    actor: u32,
+    victim: u32,
+    amount: f32,
+    flags: u32,
+    damage_scene: u32,
+) -> Result<()> {
+    ram.write(actor + 76, bytes_of(&amount))?;
+    ram.write(actor + 148, bytes_of(&flags))?;
+    let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
+    ram.write(victim + 1780, &[0])?;
+    damage::request(
+        host,
+        ram,
+        op::DamageActor,
+        [victim, actor, amount, damage_scene],
+    )?;
+    Ok(())
 }
 
 pub(super) fn impact<S>(

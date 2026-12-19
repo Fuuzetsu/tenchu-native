@@ -4,6 +4,8 @@ struct Actor;
 struct HealthList;
 struct HealthFrame;
 
+bool vibrationEnabled(int player);
+
 struct NativeHealthQueue {
     HealthList *pending, *lists;
     HealthFrame *record, *playback;

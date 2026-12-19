@@ -75,7 +75,7 @@ void forceVibration(int player, short, short large, int frames) {
     if ((unsigned)player < 2) request(HostVibrate, player, large, frames, (unsigned)Pulse::Options);
 }
 
-static bool vibrationEnabled(int player) {
+bool vibrationEnabled(int player) {
     return (unsigned)player < 2 && (unsigned)playerPort[player] < 4 &&
         gameSave.data.vibration[playerPort[player]];
 }

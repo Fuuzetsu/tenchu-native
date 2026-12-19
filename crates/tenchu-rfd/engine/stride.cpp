@@ -335,6 +335,15 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 143: playFrameEvents(actor->grabPartner, actor->grabPartner->type->eventLists[15]); break;
+        case 144: {
+            Actor *victim = actor->shotSubject;
+            Vec4 direction{0, 0, 1, 1};
+            createCutEffect(victim, &victim->lighting, 16, &direction, 2);
+            subtractVector(&direction, &victim->position, &actor->position);
+            createCutEffect(victim, &victim->lighting, 16, &direction, 2);
+            break;
+        }
         case 142: createArmSpark(&actor->lighting, &actor->shotSubject->lighting); break;
         case 138: shakeCamera(-1, world.args[0], 0, &actor->stagePosition); break;
         case 139: vibrate(Pulse::Grab, world.args[0], 1, 60, 5); break;
@@ -1401,3 +1410,19 @@ void bs13Held(Actor *a) { held(a, HostBs13Held); }
 void bs19Held(Actor *a) { held(a, HostBs19Held); }
 void bs19ArmCapture(Actor *a) { held(a, HostBs19ArmCapture); }
 void bs19ArmVictim(Actor *a) { held(a, HostBs19ArmVictim); }
+
+static void bs02Action(Actor *actor, Service service) {
+    DamageScene damage;
+    NativeHealthQueue health;
+    unsigned context[]{(unsigned)&damage, (unsigned)landFrontHit, (unsigned)bs02Impact,
+                       vibrationEnabled(0), vibrationEnabled(1),
+                       (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index};
+    run(actor, service, 0, (unsigned)context, (unsigned)&health);
+}
+void bs02Grab(Actor *a) { bs02Action(a, HostBs02Grab); }
+void bs02Held(Actor *a) { bs02Action(a, HostBs02Held); }
+void bs02Throw(Actor *a) { bs02Action(a, HostBs02Throw); }
+void bs02Thrown(Actor *a) { bs02Action(a, HostBs02Thrown); }
+void bs02HeavyAttack(Actor *a) { bs02Action(a, HostBs02HeavyAttack); }
+void bs02Capture(Actor *a) { bs02Action(a, HostBs02Capture); }
+void bs02CaptureVictim(Actor *a) { bs02Action(a, HostBs02CaptureVictim); }

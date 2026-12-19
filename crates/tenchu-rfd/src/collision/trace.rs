@@ -259,6 +259,12 @@ impl super::Stage {
             .map(|hit| (hit.point, hit.triangle.face_normal()))
     }
 
+    pub(crate) fn capture_floor(&mut self, origin: Vec3) -> Option<(f32, u32)> {
+        self.vertical(origin, 15., 0., true)
+            .line
+            .map(|hit| (hit.point[1], hit.index as u32))
+    }
+
     pub(super) fn vertical(
         &mut self,
         origin: Vec3,

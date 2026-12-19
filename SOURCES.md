@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness BS02 grabs, capture, throws and health transfer (2026-12-19)
+
+Port stage/bs02_grab.cpp and bs02_capture.cpp from tenchu-3-decomp
+f01592ee. Keep the separate hit source, HUD subject and recipient of
+restored health, the raw knockdown timers, and each lethal hit before
+release. All callers pass zero for the optional cut. Use zero for the
+uninitialized body radius in the capture floor probe. Instrumented
+reference checks read zero or a tiny value (3.72e-38) with the same
+bounds at the tested positions. Record the hit triangle in shared
+collision scratch space as testBodyContacts does.
+
 ## Return from Darkness BS13 and BS19 grabs and arm capture (2026-12-19)
 
 Port stage/bs13_grab.cpp and bs13_grab.inl from tenchu-3-decomp

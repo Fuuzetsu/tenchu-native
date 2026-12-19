@@ -20,10 +20,11 @@ pub(super) fn prepare<S>(
     ram: &mut Memory<'_>,
     actor: u32,
     world: u32,
+    source: u32,
+    points: f32,
 ) -> Result<()> {
-    let source = ram.read::<u32>(actor + PARTNER)?;
     ram.write(source + 148, &[0; 4])?;
-    ram.write(source + 76, bytes_of(&15f32))?;
+    ram.write(source + 76, bytes_of(&points))?;
     let amount = damage::request(host, ram, op::ProtectedDamage, [actor, source, 0, 0])?;
     ram.write(
         world + std::mem::offset_of!(Scene, args) as u32,
@@ -36,15 +37,27 @@ pub(super) fn hurt<S>(
     ram: &mut Memory<'_>,
     actor: u32,
     [amount, scene, queue]: [u32; 3],
+    boss: bool,
 ) -> Result<bool> {
-    let source = ram.read::<u32>(actor + PARTNER)?;
+    let source = ram.read::<u32>(actor + if boss { TARGET } else { PARTNER })?;
     if damage::request(host, ram, op::DamageActor, [actor, source, amount, scene])? != 0 {
         flags(ram, actor + FLAGS, 0, 0x400000)?;
         actions::set(ram, actor, 23)?;
         return Ok(true);
     }
-    crate::actors::health::show_nonplayer(ram, actor, source, queue)?;
-    ram.write(actor + PHASE, bytes_of(&5i16))?;
+    if boss {
+        let partner = ram.read::<u32>(actor + PARTNER)?;
+        let hud: crate::actors::health::Queue = ram.read(queue)?;
+        if !target::player(ram, actor)?
+            || hud.online != 0 && partner != 0 && target::player(ram, partner)?
+        {
+            let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
+            hud.display(ram, actor, partner, true, u32::from(effect))?;
+        }
+    } else {
+        crate::actors::health::show_nonplayer(ram, actor, source, queue)?;
+        ram.write(actor + PHASE, bytes_of(&5i16))?;
+    }
     Ok(false)
 }
 

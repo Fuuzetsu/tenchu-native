@@ -117,8 +117,6 @@ path.write_text(text.replace(original, """enum class Pulse {
 void vibrate(Pulse source, int player,"""))
 
 for file, tags in {
-    "bs02_capture.cpp": ["Grab"],
-    "bs02_grab.cpp": ["Slam", "Grab"],
     "ceiling_cling.cpp": ["HardLanding", "Ceiling", "Ceiling"],
 }.items():
     path = Path("src/stage") / file
@@ -633,6 +631,8 @@ excluded = {
     "stage/bs10_actions.cpp",
     "stage/bs11_actions.cpp",
     "stage/bs13_actions.cpp",
+    "stage/bs02_grab.cpp",
+    "stage/bs02_capture.cpp",
     "stage/bs13_grab.cpp",
     "stage/bs11_grab.cpp",
     "stage/bs05_capture.cpp",

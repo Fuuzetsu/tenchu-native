@@ -77,6 +77,7 @@ pub struct Tweaks {
     pub multi_target_attacks: bool,
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
+    pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub sheathing: tenchu_core::game::sheathing::Settings,
     pub behavior: tenchu_core::ai::profiles::Settings,
@@ -110,6 +111,7 @@ impl Default for Tweaks {
             multi_target_attacks: false,
             independent_attacks: false,
             quick_shuriken_dodge: false,
+            dismemberment: Default::default(),
             bleeding: Default::default(),
             sheathing: Default::default(),
             behavior: Default::default(),
@@ -437,6 +439,7 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
+        tweaks.dismemberment.validate();
         tweaks.bleeding.validate();
         tweaks.sheathing.validate();
         if !tweaks.sheathing.enabled {

@@ -12,6 +12,7 @@ use tenchu_assets::Result;
 pub(crate) struct Palette {
     pub(crate) model: usize,
     pub(crate) world: Matrix,
+    pub(crate) arm: u8,
     #[cfg(feature = "gpu")]
     pub(crate) joints: [u8; 2],
     pub(super) material: [u8; 16],
@@ -49,6 +50,7 @@ impl Palette {
         }
         Ok(Self {
             model: mesh as usize,
+            arm: ram.read(mesh + 0x5e)?,
             #[cfg(feature = "gpu")]
             joints: [base as u8, count as u8],
             world,
@@ -100,6 +102,39 @@ pub struct Skin<'a> {
 }
 
 impl Draw {
+    /// The Xbox neck shader handles the head seam. For a forearm, keep
+    /// the normal weights everywhere except across the cut at the elbow.
+    pub(crate) fn cut_arm(&mut self, joint: u8) {
+        let first = 18 + 3 * i16::from(joint - 8);
+        let moving = |row: i16| (first..first + 6).contains(&row);
+        let mut detached = Vec::new();
+        for weights in self.streams[1].chunks_exact_mut(20) {
+            let JointWeights {
+                rows: [x, y],
+                weights: [a, b],
+            } = JointWeights::read(weights);
+            if moving(x) != moving(y) {
+                let row = if b > a { y } else { x };
+                weights[..4].copy_from_slice(bytes_of(&[row, row]));
+                weights[8..16].copy_from_slice(bytes_of(&[1f32, 0.]));
+                detached.push(moving(row));
+            } else {
+                detached.push(moving(x));
+            }
+        }
+        let mut faces = Vec::new();
+        for face in self.triangle_indices() {
+            let [x, y, z] = face.map(|i| detached[usize::from(i)]);
+            if x == y && x == z {
+                faces.extend_from_slice(&face);
+            }
+        }
+        if faces.is_empty() {
+            faces.extend_from_slice(&[0; 3]);
+        }
+        self.primitive = 5;
+        self.indices = faces;
+    }
     pub fn skin(&self) -> Option<Skin<'_>> {
         // Shadow volumes and depth-only passes share the pose but have
         // no visible surface for attached marks or material overrides.
@@ -287,4 +322,30 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         draw.skin().unwrap().point(0, None),
         Some(Vec3::new(2., 0., 3.))
     );
+}
+
+#[test]
+fn elbow_cut_keeps_each_side_of_a_triangle_strip_and_drops_only_the_span() {
+    use bytemuck::Zeroable;
+    let mut weights = vec![];
+    for a in [1f32, 1., 0.75, 0.25, 0., 0.] {
+        weights.extend_from_slice(bytes_of(&[33i16, 36, 0, 33]));
+        weights.extend_from_slice(bytes_of(&[a, 1. - a, 0.]));
+    }
+    let mut draw = Draw {
+        device: Device::zeroed(),
+        primitive: 6,
+        indices: (0..6).collect(),
+        strides: [32, 20, 0],
+        streams: [vec![], weights, vec![]],
+        queue_slot: None,
+        letterbox: false,
+        background: false,
+        layer: Default::default(),
+        skin: None,
+    };
+    draw.cut_arm(14);
+    assert_eq!(draw.indices, [0, 1, 2, 4, 3, 5]);
+    assert_eq!(JointWeights::read(&draw.streams[1][40..]).weight(33), 1.);
+    assert_eq!(JointWeights::read(&draw.streams[1][60..]).weight(36), 1.);
 }

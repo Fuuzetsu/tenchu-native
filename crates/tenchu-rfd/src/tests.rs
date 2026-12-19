@@ -2189,3 +2189,42 @@ fn stowing_leaves_the_first_thumb_click_to_the_pinwheel() -> Result<()> {
     assert!(!game.weapon_stowed(0));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn a_fallen_guards_forearm_keeps_the_wrist_on_its_side_of_the_cut() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let guard = *game.actors().iter().find(|a| a.id == 23).unwrap();
+    let [x, y, z] = guard.position;
+    game.move_player(0, [x - 220., y, z])?;
+    let mut tweaks = Tweaks::default();
+    tweaks.dismemberment.enabled = true;
+    tweaks.dismemberment.arms = 100;
+    tweaks.dismemberment.right_arm = 100;
+    game.set_tweaks(tweaks);
+    let pads = [Some(Pad::default()), None, None, None];
+    for _ in 0..135 {
+        game.tick(pads)?;
+    }
+    game.kill_actor(guard.slot)?;
+    let mut distance = 0f32;
+    let mut seen = false;
+    for _ in 0..95 {
+        game.tick(pads)?;
+        if let Some(cut) = game.separations().first() {
+            let [wound, arm] = cut.positions();
+            distance = distance.max(wound.distance(arm));
+        }
+        for cmd in &game.frame().commands {
+            if let Command::Draw(draw) = cmd
+                && draw.skin.is_some_and(|(skin, _)| skin.arm == 14)
+            {
+                seen = true;
+            }
+        }
+    }
+    assert!(distance > 100. && seen);
+    assert_eq!(game.state().players[0].health, 100.);
+    Ok(())
+}

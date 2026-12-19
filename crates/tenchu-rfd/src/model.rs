@@ -231,11 +231,12 @@ fn update(
     }
     local_pose(ram, model, mesh, rig)?;
     let mut dust = 0;
-    if ram.read::<u32>(model + 212)? & 0x800 != 0 {
+    let cut = detached::Cut::read(ram, model)?;
+    if ram.read::<u32>(model + 212)? & 0x800 != 0 && !cut.restore(ram, model)? {
         let scatter = ram.read::<u16>(model + 216)? == 54;
         dust = detached::adjust(ram, stage, terrain, model, rig, scene.index, scatter)?;
         if !scatter {
-            ram.write(mesh + 0x5e, &[1])?;
+            ram.write(mesh + 0x5e, &[if cut.arm() { cut.root } else { 1 }])?;
         }
     } else {
         ram.write(mesh + 0x5e, &[0])?;

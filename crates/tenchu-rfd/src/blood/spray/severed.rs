@@ -31,9 +31,14 @@ impl Separation {
                 crate::model::attachment(ram, model, joint, 0, basis)?,
             ))
         };
+        let (a, b) = crate::model::detached::Cut::read(ram, model)?.stump();
+        let mut wound = end(a)?;
+        if b != 11 {
+            wound.0 = crate::model::detached::elbow(ram, model, b)?;
+        }
         out.push(Self {
             actor: actor as usize,
-            ends: [end(10)?, end(11)?],
+            ends: [wound, end(b)?],
         });
         Ok(())
     }

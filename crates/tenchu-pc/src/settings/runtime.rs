@@ -66,6 +66,30 @@ impl Runtime {
                 Item::VibrationIntensity => {
                     "Scale every pulse from 0 to 200%. The action levels below are saved separately for RFD. At 100% the game uses the original motor strength."
                 }
+                Item::Dismemberment => {
+                    "On a fatal hit, ordinary human enemies can lose a forearm or lose their head to a diving attack. Uses gameplay randomness. Scripted stealth kills use the separate chances above."
+                }
+                Item::SeverDive => {
+                    "Chance of a head cut on a fatal diving attack. If the head stays attached, the game checks the forearm chance."
+                }
+                Item::SeverArms => {
+                    "Chance of a forearm cut on a fatal combat hit. Requires enemy dismemberment."
+                }
+                Item::SeverSide | Item::PlayerSeverSide => {
+                    "When a forearm separates, 0% always picks the left and 100% always picks the right."
+                }
+                Item::PlayerDismemberment => {
+                    "Allow a fatal combat hit to remove the player’s head or forearm. Applies to both players and leaves health and damage unchanged."
+                }
+                Item::PlayerSeverHead => {
+                    "Chance of losing the head on a fatal combat hit, checked before the forearm chance."
+                }
+                Item::PlayerSeverArms => {
+                    "Chance of losing a forearm on a fatal combat hit if the head stays attached."
+                }
+                Item::HeadRest => {
+                    "Select the resting angle after the last bounce for optional combat head cuts. Tumbled pose keeps the Xbox orientation."
+                }
                 Item::SeveredStyle => {
                     "Choose the look of the extra sprays on both ends of a cut. Original uses the Xbox texture. Original HD smooths its edges. Modern uses soft droplets."
                 }
@@ -606,6 +630,8 @@ impl Runtime {
                 | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
                 | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
                 | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                Dismemberment | SeverDive | SeverArms | SeverSide | PlayerDismemberment
+                | PlayerSeverHead | PlayerSeverArms | PlayerSeverSide | HeadRest => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

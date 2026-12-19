@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness Optional dismemberment on fatal combat hits (2026-12-20)
+
+Extended the RFD joint release, wall collision, gravity, bounce and skin
+palette from the supplied tenchu-3-decomp f01592ee. The arm cuts and
+optional head rest poses are native F1 extensions. Reused
+tenchu-core/src/game/dismemberment.rs for the enemy and player settings
+and verified shoulder, elbow and wrist joints against the disc skeleton
+and weapon sockets. The mesh drops triangles straddling the elbow and
+keeps the original texture coordinates on both sides.
+
 ## Return from Darkness Castle machinery (2026-12-20)
 
 Ported stage/gear_traps.cpp, gears.cpp and guillotines.cpp from tenchu-3-decomp f01592ee. Read gear file IDs, axes, masks, paths and lift and blade limits from the Xbox executable. Stage 7 mechanisms share the mission signals and scenery body lists. The blade timers keep running away from floor 6 while their hit segments remain in place. The lift takes a second geometry group in load order.

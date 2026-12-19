@@ -83,7 +83,7 @@ fn mesh<S>(
     let level = group::detail(ram, model, world, state.transforms[0], scratch)?;
     let shader = if level >= 2 && ram.read::<u8>(model + 0x68)? == 0 {
         0x1000
-    } else if ram.read::<u8>(model + 0x5e)? != 0 {
+    } else if ram.read::<u8>(model + 0x5e)? == 1 {
         0x1004
     } else {
         0x1001

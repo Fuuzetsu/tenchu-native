@@ -68,6 +68,7 @@ impl Practice {
             multi_target_attacks: settings.rfd_multi_target_attacks,
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
+            dismemberment: settings.rfd_dismemberment,
             bleeding: settings.rfd_bleeding,
             sheathing: settings.rfd_sheathing,
             behavior: settings.rfd_behavior,
@@ -159,6 +160,7 @@ impl Practice {
     ) {
         settings.keep_enemies_active = preset.active;
         settings.rfd_movesets = [0; 2];
+        settings.rfd_dismemberment = Default::default();
         settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
         settings.rfd_walking.enabled = false;
         settings.rfd_circle_action = Default::default();
@@ -224,6 +226,40 @@ impl Practice {
             ResetTweaks => {
                 self.apply(game, settings, debug, &gameplay::PRESETS[0]);
                 return Ok(true);
+            }
+            Dismemberment | PlayerDismemberment | SeverDive | SeverArms | SeverSide
+            | PlayerSeverHead | PlayerSeverArms | PlayerSeverSide | HeadRest => {
+                use tenchu_core::game::dismemberment::{HeadRest as Rest, Settings as Cuts};
+                let s = &mut settings.rfd_dismemberment;
+                let default = Cuts::default();
+                match item {
+                    Dismemberment => s.enabled = !reset && !s.enabled,
+                    PlayerDismemberment => s.player = !reset && !s.player,
+                    HeadRest => {
+                        let i = Rest::ALL.iter().position(|v| *v == s.head_rest).unwrap();
+                        s.head_rest = if reset {
+                            default.head_rest
+                        } else {
+                            Rest::ALL[(i as i32 + step).rem_euclid(Rest::ALL.len() as i32) as usize]
+                        };
+                    }
+                    _ => {
+                        let (v, orig) = match item {
+                            SeverDive => (&mut s.dive_head, default.dive_head),
+                            SeverArms => (&mut s.arms, default.arms),
+                            SeverSide => (&mut s.right_arm, default.right_arm),
+                            PlayerSeverHead => (&mut s.player_head, default.player_head),
+                            PlayerSeverArms => (&mut s.player_arms, default.player_arms),
+                            PlayerSeverSide => (&mut s.player_right_arm, default.player_right_arm),
+                            _ => unreachable!(),
+                        };
+                        *v = if reset {
+                            orig
+                        } else {
+                            (i32::from(*v) + step).clamp(0, 100) as u16
+                        };
+                    }
+                }
             }
             RfdStealthHead(_) | RememberExperiment | RememberItems | ReduceItemCounts => {
                 if reset {
@@ -663,6 +699,11 @@ mod tests {
         practice.sync(&mut game, &settings, &mut debug)?;
         let state = *game.state();
         for (item, steps) in [
+            (Item::Dismemberment, 1),
+            (Item::PlayerDismemberment, 1),
+            (Item::PlayerSeverHead, 16),
+            (Item::SeverSide, -50),
+            (Item::HeadRest, 1),
             (Item::Bleeding, 1),
             (Item::BandageLoadout, 4),
             (Item::BleedChance, 2),
@@ -672,6 +713,24 @@ mod tests {
             assert_eq!(Runtime::Darkness.unavailable(item), None);
             assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(steps))?);
         }
+        let cuts = crate::settings::menu::rows_for(
+            Runtime::Darkness,
+            crate::settings::menu::Page::PersistentEffects,
+            &settings,
+            &debug,
+            false,
+        );
+        for (item, expected) in [
+            (Item::PlayerSeverHead, "20%"),
+            (Item::SeverSide, "0%"),
+            (Item::HeadRest, "Tumbled pose"),
+        ] {
+            assert_eq!(
+                cuts.iter().find(|row| row.item == item).unwrap().value,
+                expected
+            );
+        }
+        assert_eq!(settings.dismemberment, initial.dismemberment);
         let rows = crate::settings::menu::rows_for(
             Runtime::Darkness,
             crate::settings::menu::Page::Bleeding,

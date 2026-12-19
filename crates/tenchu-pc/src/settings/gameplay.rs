@@ -79,6 +79,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                         && settings.rfd_reinforcement_limit == 0
                         && settings.rfd_reinforcement_call == Default::default()
                         && !settings.rfd_damage_escalation.enabled()
+                        && !settings.rfd_dismemberment.active()
                         && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
                 }
                 _ => original_ps1_rules(settings, p.active),

@@ -111,7 +111,6 @@ pub struct Draw {
 }
 
 impl Draw {
-    #[cfg(feature = "gpu")]
     pub fn triangle_indices(&self) -> impl Iterator<Item = [u16; 3]> + '_ {
         let step = if self.primitive == 6 { 1 } else { 3 };
         self.indices
@@ -183,7 +182,7 @@ impl Draw {
                 .bytes(start, (usize::from(last - first) + 1) * stride as usize)?
                 .into_owned();
         }
-        Ok(Box::new(Self {
+        let mut draw = Box::new(Self {
             skin: (active > 1
                 && device.target == 0
                 && matches!(s.primitive, 5 | 6)
@@ -202,7 +201,15 @@ impl Draw {
                 .rev()
                 .find(|(range, _)| range.contains(&s.streams[0][0]))
                 .map_or(EffectLayer::None, |(_, layer)| *layer),
-        }))
+        });
+        if matches!(palette.arm, 14 | 18)
+            && active > 1
+            && draw.strides[1] == 20
+            && matches!(s.primitive, 5 | 6)
+        {
+            draw.cut_arm(palette.arm);
+        }
+        Ok(draw)
     }
 }
 

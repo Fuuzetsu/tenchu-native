@@ -32,7 +32,7 @@ pub(crate) struct Model {
     alternate: u32,
     highlight: u32,
     far: f32,
-    reserved: u32,
+    separation: super::detached::Cut,
     parent: u32,
     reserved_48: u32,
     flags: u32,
@@ -111,7 +111,7 @@ impl Model {
         self.nearest = [0, 0, 1, 0];
         self.ambient_index = 0;
         self.light_scale = [128.; 4];
-        self.reserved = 0;
+        self.separation = Default::default();
         self.parent = 0;
         self.joint = 0;
         self.attachment = 0;

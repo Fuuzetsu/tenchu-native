@@ -458,9 +458,18 @@ impl<S: ReadAt> Host<S> {
             | op::HitImpact
             | op::ImpactAttacker
             | op::BreakApart => {
-                return self
+                let reply = self
                     .blood
-                    .impact(ram, &self.files.impacts, &mut self.rng, op, args);
+                    .impact(ram, &self.files.impacts, &mut self.rng, op, args)?;
+                if op == op::HitImpact {
+                    crate::model::detached::combat(
+                        ram,
+                        &mut self.rng,
+                        self.tools.tweaks.dismemberment,
+                        args,
+                    )?;
+                }
+                return Ok(reply);
             }
             op::StartCutsceneSpray => {
                 return self

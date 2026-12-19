@@ -489,6 +489,11 @@ pub fn rows_for(
         (s.reinforcement_call, s.reinforcement_limit)
     };
     let xbox = runtime == super::runtime::Runtime::Darkness;
+    let cuts = if xbox {
+        s.rfd_dismemberment
+    } else {
+        s.dismemberment
+    };
     let sheath = if xbox { s.rfd_sheathing } else { s.sheathing };
     let walking = if xbox { s.rfd_walking } else { s.walking };
     let gameplay = || {
@@ -1513,14 +1518,18 @@ pub fn rows_for(
         Page::PersistentEffects => vec![
             (
                 Item::Dismemberment,
-                "Stealth Assassins dismemberment",
-                on(s.dismemberment.enabled),
+                if xbox {
+                    "Enemy dismemberment"
+                } else {
+                    "Stealth Assassins dismemberment"
+                },
+                on(cuts.enabled),
                 "Optional USA Rev 1 rules using Gaisen models: rear stealth kills / dive attacks can remove heads, ordinary deaths can remove a forearm. Includes final humanoid boss death replays and Kataoka's execution. Player and animal deaths are excluded. Changes gameplay RNG. Off by default.",
             ),
             (
                 Item::SeverStealth,
                 "Rear stealth kill: head",
-                format!("{}%", s.dismemberment.stealth_head),
+                format!("{}%", cuts.stealth_head),
                 "Chance at the original SA animation frame. Default 4%; other stealth-kill directions never sever limbs.",
             ),
             (
@@ -1580,55 +1589,59 @@ pub fn rows_for(
             (
                 Item::SeverDive,
                 "Dive attack kill: head",
-                format!("{}%", s.dismemberment.dive_head),
+                format!("{}%", cuts.dive_head),
                 "Default 4%. A failed head roll can still sever an arm.",
             ),
             (
                 Item::SeverArms,
                 "Ordinary kill: forearm",
-                format!("{}%", s.dismemberment.arms),
+                format!("{}%", cuts.arms),
                 "Default 50%, after any unsuccessful dive-attack head roll. No arm roll during stealth kills.",
             ),
             (
                 Item::SeverSide,
                 "Right arm preference",
-                format!("{}%", s.dismemberment.right_arm),
+                format!("{}%", cuts.right_arm),
                 "Conditional on severing an arm: default 50% chooses either side equally; 0 always left, 100 always right.",
             ),
             (
                 Item::PlayerDismemberment,
                 "Player dismemberment",
-                on(s.dismemberment.player),
+                on(cuts.player),
                 "Allow the player to lose a head or forearm on a combat death. Separate from enemy SA rules; off by default. Does not change damage or cause death early.",
             ),
             (
                 Item::PlayerSeverHead,
-                "Combat death: head (any enemy)",
-                format!("{}%", s.dismemberment.player_head),
+                if xbox {
+                    "Player death · head"
+                } else {
+                    "Combat death: head (any enemy)"
+                },
+                format!("{}%", cuts.player_head),
                 "Chance on ordinary combat death from any armed enemy, including halberd guards, before the arm roll. Disable Player dismemberment or set this to 0% to prevent it. Independent of Enemy execution decapitation; defaults to 4%.",
             ),
             (
                 Item::PlayerSeverArms,
                 "Player death: forearm",
-                format!("{}%", s.dismemberment.player_arms),
+                format!("{}%", cuts.player_arms),
                 "Chance after a failed head roll. Default 50%; 100 always removes an arm when the head stays attached.",
             ),
             (
                 Item::PlayerSeverSide,
                 "Player right arm preference",
-                format!("{}%", s.dismemberment.player_right_arm),
+                format!("{}%", cuts.player_right_arm),
                 "Default 50% chooses either arm equally; 0 always left, 100 always right.",
             ),
             (
                 Item::HeadRest,
                 "Severed head resting pose",
-                s.dismemberment.head_rest.name().into(),
+                cuts.head_rest.name().into(),
                 "After landing: face up, either side, a mixture of those three, or the original tumble orientation. Both player and enemies; leaves severing chances and gameplay RNG alone. Applies to the next landing.",
             ),
             (
                 Item::SaExecutionScene,
                 "Uncensored execution scenes",
-                on(s.dismemberment.execution_scene),
+                on(cuts.execution_scene),
                 "Restore Stealth Assassins' Rikimaru/Kataoka execution in T1 Mission 5 with Gaisen dialogue and audio. In native T2, use the connected European disc's complete Kagami/Toda execution, including English audio and original scene timing; without that disc the Japanese scene remains. Enable before the scene starts; off by default and independent of severing chances.",
             ),
             (

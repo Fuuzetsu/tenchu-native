@@ -1,4 +1,5 @@
 //! Released joints retain their own motion while the live skeleton advances.
+mod cuts;
 use super::{Memory, Pose, Result, pose};
 use crate::{
     collision::Stage,
@@ -7,6 +8,7 @@ use crate::{
     terrain::{Terrain, normalize},
 };
 use bytemuck::bytes_of;
+pub(crate) use cuts::{Cut, combat, elbow};
 use glam::Vec3;
 
 const BOUNCED: u16 = 2;
@@ -129,10 +131,19 @@ impl<'a> Skeleton<'a> {
         })
     }
 
-    fn place(&self, ram: &mut Memory<'_>, part: &mut Pose, index: u32) -> Result<()> {
+    fn place(
+        &self,
+        ram: &mut Memory<'_>,
+        part: &mut Pose,
+        index: u32,
+        orientation: Option<Matrix>,
+    ) -> Result<()> {
         let bone = self.rig.bone(index) as i32;
         let meta = self.bones.wrapping_add_signed(224 * bone);
-        let mut local = ram.read::<Matrix>((self.mesh + 0x940).wrapping_add_signed(112 * bone))?;
+        let mut local = match orientation {
+            Some(m) => m,
+            None => ram.read::<Matrix>((self.mesh + 0x940).wrapping_add_signed(112 * bone))?,
+        };
         let [x, y, z, _] = part.position;
         let [x, y, z, w] = transform(&self.inverse, [x, 0. - y, z, 1.]);
         local[3][..3].copy_from_slice(&[x / w, y / w, z / w]);
@@ -161,7 +172,9 @@ pub(super) fn adjust(
     let mesh = Skeleton::read(ram, model, rig)?;
     let mut dust = 0;
     let mut last = None;
-    for index in if scatter { 8..=30 } else { 11..=11 } {
+    let cut = Cut::read(ram, model)?;
+    let root = if cut.arm() { u32::from(cut.root) } else { 11 };
+    for index in if scatter { 8..=30 } else { root..=root } {
         let address = pose(ram, model, index)?;
         let mut part: Pose = ram.read(address)?;
         let (hit, landed) = part.fly(stage, terrain, index, scatter);
@@ -169,7 +182,11 @@ pub(super) fn adjust(
             dust |= 1 << index;
         }
         last = hit.or(last);
-        mesh.place(ram, &mut part, index)?;
+        let rest = cut.resting(&mesh, &part);
+        mesh.place(ram, &mut part, index, rest)?;
+        if cut.arm() && !scatter {
+            cuts::wrist(ram, &mesh, address, &part, index)?;
+        }
         ram.write(address, bytes_of(&part))?;
     }
     if let Some(hit) = last {

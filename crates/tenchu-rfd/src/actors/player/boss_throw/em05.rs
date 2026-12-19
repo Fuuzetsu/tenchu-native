@@ -26,13 +26,7 @@ pub(in crate::actors::player) fn hit<S>(
     }
     let victim = ram.read(actor + SUBJECT)?;
     damage_captive(host, ram, actor, victim, 10., 0, scene.args[1])?;
-    let a = ram.read::<[f32; 4]>(actor + 32)?;
-    let b = ram.read::<[f32; 4]>(ram.read::<u32>(actor + SUBJECT)? + 32)?;
-    let cut: [f32; 4] = std::array::from_fn(|i| a[i] - b[i]);
-    ram.write(
-        world + std::mem::offset_of!(Scene, point) as u32,
-        bytes_of(&cut),
-    )?;
+    cut_vector(ram, actor, world)?;
     Ok(true)
 }
 

@@ -236,7 +236,11 @@ pub(crate) fn step<S>(
     }
     if matches!(
         service,
-        op::Em04CaptureHit | op::Bs05CaptureHit | op::DamageShotSubject | op::DamageScenePlayer
+        op::Em12GrabHit
+            | op::Em04CaptureHit
+            | op::Bs05CaptureHit
+            | op::DamageShotSubject
+            | op::DamageScenePlayer
     ) {
         return boss_throw::capture_hit(host, ram, actor, &scene, service);
     }
@@ -250,6 +254,12 @@ pub(crate) fn step<S>(
         && boss_throw::bs02::before(host, ram, actor, service, &scene, resume)?
     {
         return Ok(0);
+    }
+    if service == op::Em12Type68Grab
+        && resume == 0
+        && boss_throw::em12::bite(host, ram, actor, &scene, address)?
+    {
+        return Ok(boss_throw::em12::CUT);
     }
     if service == op::Em05Grab
         && resume == 0
@@ -450,6 +460,14 @@ pub(crate) fn step<S>(
         op::Em04Capture => player.em04_capture(resume),
         op::Em04CaptureVictim => player.em04_captive(resume),
         op::Em05Slide => player.em05_slide(resume),
+        op::Em12Leap => player.em12_leap(&mut host.actors, resume),
+        op::Em12EatBait => player.em12_bait(&files.bites, resume),
+        op::Em12Grab | op::Em12Type68Grab => {
+            player.em12_grab(service == op::Em12Type68Grab, resume)
+        }
+        op::Em12Held | op::Em12Type68Held => {
+            player.em12_held(service == op::Em12Type68Held, &files.bites, resume)
+        }
         op::Em05Grab => player.em05_grab(),
         op::Em05Held => player.em05_held(resume),
         op::Em04Rush => player.em04_rush(resume),
@@ -606,7 +624,22 @@ pub(crate) fn step<S>(
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct StrikeContext {
+    final_phase: i32,
+    codes: u32,
+    gauge: [u16; 2],
+}
+
 impl Player<'_, '_> {
+    fn reset_anchors(&mut self) -> Result<()> {
+        if self.has(FLAGS, 16)? {
+            actions::release(self.ram, self.actor, false)?;
+        }
+        actions::anchor(self.ram, self.actor, self.scene.projection)
+    }
+
     fn read<T: Pod>(&self, offset: u32) -> Result<T> {
         self.ram.read(self.actor + offset)
     }

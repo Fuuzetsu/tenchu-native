@@ -8,6 +8,39 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
+/// EM12 reads beyond its seven listed rows after six failed attempts.
+/// Since the press count only increases, even the last possible path
+/// escapes by row 26 (row 22 for type 68) in the Xbox data layout.
+pub struct Bites {
+    pub bait: [[i32; 2]; 2],
+    chances: [[[i16; 4]; 27]; 2],
+}
+
+impl Bites {
+    pub fn read(exe: &[u8]) -> Result<Self> {
+        let mut chances = [[[0; 4]; 27]; 2];
+        for (table, address) in chances.iter_mut().zip([0x49b134, 0x49b234]) {
+            let offset = data_offset(address)?;
+            for (i, chance) in table.iter_mut().flatten().enumerate() {
+                *chance = i16_le(exe, offset + 2 * i)?;
+            }
+        }
+        let mut bait = [[0; 2]; 2];
+        let offset = data_offset(0x49b16c)?;
+        for (i, frame) in bait.iter_mut().flatten().enumerate() {
+            *frame = u32_le(exe, offset + 4 * i)? as i32;
+        }
+        Ok(Self { bait, chances })
+    }
+
+    pub fn escape(&self, special: bool, attempt: i16) -> Result<[i16; 4]> {
+        self.chances[usize::from(special)]
+            .get(attempt as usize)
+            .copied()
+            .ok_or_else(|| format!("Invalid RFD bite attempt {attempt}"))
+    }
+}
+
 /// Compact the Xbox attack windows in order, retaining frame-255
 /// sentinels and skipping the padding between single records.
 pub fn combo_windows(exe: &[u8]) -> Result<[u8; 86 * 6]> {

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness EM12 leap, bite and bait (2026-12-19)
+
+Port stage/em12_leap.cpp, em12_leap.inl, em12_grab.cpp,
+em12_grab.inl and em12_bait.cpp from tenchu-3-decomp f01592ee.
+Keep type 68's direct bites after frames 29 and 58 separate from
+frame events, with cumulative button presses and an escape roll
+every second cycle. Load the chance tables and bait frames from
+the user's disc (config/symbols.txt 0x49b134, 0x49b234, 0x49b16c).
+Use the Xbox data following each table when the index exceeds six.
+The last reachable row is bounded by the nondecreasing input group,
+checked on both tables using the most unfavorable roll.
+
 ## Return from Darkness EM06 and EM12 locomotion and stance changes (2026-12-19)
 
 Port stage/em06_input.cpp, em06_stance.cpp, em06_motion.cpp,

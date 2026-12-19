@@ -364,6 +364,11 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(3, actor);
             break;
         case 155: playActorVoice(actor, 4); break;
+        case 156: playActorVoice(actor, 15); playActorSound(65, actor); break;
+        case 157: applyTimedEffect(actor, world.args[0], 0, 1, actor->baitOwner); break;
+        case 158:
+            createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 4, &world.point, 0);
+            break;
         case 150: drawScreenQuad(0xffffff, 0xff808080, 1, 1); break;
         case 149: fireBlank(actor); break;
         case 145: playActorVoice(actor->shotSubject, world.args[0]); break;
@@ -1398,14 +1403,15 @@ void bs08ItemStance(Actor *a) {
 }
 
 static_assert(__builtin_offsetof(Actor, attackBody) == 952 && __builtin_offsetof(Actor, behaviorTimer) == 1280);
-void bs10Gatotu(Actor *a) {
+static void strikeAction(Actor *a, Service service) {
     struct {
         int final;
         unsigned codes;
         unsigned short gauge[2];
     } hooks{inStage9FinalPhase(a), inputCodes, {missionStats[0].stealthGauge, missionStats[1].stealthGauge}};
-    run(a, HostBs10Gatotu, 0, (unsigned)&hooks);
+    run(a, service, 0, (unsigned)&hooks);
 }
+void bs10Gatotu(Actor *a) { strikeAction(a, HostBs10Gatotu); }
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
 void bs10Bow(Actor *a) { run(a, HostBs10Bow, 0, (unsigned)restoreBs10Bow); }
 
@@ -1566,3 +1572,14 @@ void em12TurnLeft(Actor *a) { run(a, HostEm12TurnLeft); }
 void em12TurnRight(Actor *a) { run(a, HostEm12TurnRight); }
 void em12Walk(Actor *a) { run(a, HostEm12Walk); }
 void em12Run(Actor *a) { run(a, HostEm12Run); }
+
+static_assert(__builtin_offsetof(Actor, impact.holdCycles) == 1782);
+static_assert(__builtin_offsetof(Actor, impact.escapePresses) == 1804);
+void em12Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
+void em12Type68Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
+void em12EatBait(Actor *a) { run(a, HostEm12EatBait, (unsigned)itemDefinitions); }
+void em12Grab(Actor *a) { run(a, HostEm12Grab); }
+void em12Held(Actor *a) { run(a, HostEm12Held); }
+void em12Type68Grab(Actor *a) { held(a, HostEm12Type68Grab); }
+void em12Type68Held(Actor *a) { run(a, HostEm12Type68Held); }
+void em12GrabHit(Actor *a) { held(a, HostEm12GrabHit, 5); }

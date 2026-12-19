@@ -26,21 +26,7 @@ const RELEASE: u32 = 133;
 const REGISTER: u32 = 134;
 const EXPIRE: u32 = 135;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Context {
-    final_phase: i32,
-    codes: u32,
-    gauge: [u16; 2],
-}
-
 impl Player<'_, '_> {
-    fn bs10_anchor(&mut self) -> Result<()> {
-        if self.has(FLAGS, 16)? {
-            actions::release(self.ram, self.actor, false)?;
-        }
-        actions::anchor(self.ram, self.actor, self.scene.projection)
-    }
     fn thrust_charge(&mut self) -> Result<bool> {
         let held = if target::player(self.ram, self.actor)? {
             self.read::<u32>(HELD)? & (A | B) == A | B
@@ -62,7 +48,7 @@ impl Player<'_, '_> {
     }
 
     fn thrust_hit(&mut self, actors: &mut Actors, full: bool) -> Result<u32> {
-        let context: Context = self.ram.read(self.scene.args[1])?;
+        let context: StrikeContext = self.ram.read(self.scene.args[1])?;
         let impact = if full { 30i16 } else { 20 };
         self.write(76, f32::from(impact))?;
         self.write(90, impact)?;
@@ -139,7 +125,7 @@ impl Player<'_, '_> {
                         && self.scene.enemies != 2
                         && self.rng.below(100) > 65;
                     self.write(AI_TIME, if hold { 120i32 } else { 0 })?;
-                    self.bs10_anchor()?;
+                    self.reset_anchors()?;
                     self.play(122, 5)?;
                     self.write(SLIDE, 18f32)?;
                     return self.call_out(VOICE, 21);
@@ -187,7 +173,7 @@ impl Player<'_, '_> {
         match self.read::<i16>(PHASE)? {
             0 => {
                 self.set_attack_state(32)?;
-                self.bs10_anchor()?;
+                self.reset_anchors()?;
                 self.play(128, 8)?;
                 self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 28)?)?;
                 self.write(LANDING, 53u8)?;

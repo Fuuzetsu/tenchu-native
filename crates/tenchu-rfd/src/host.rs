@@ -1131,6 +1131,20 @@ impl<S: ReadAt> Host<S> {
             op::DropLost | op::DropInventory => {
                 return crate::items::loss::release(ram, &mut self.rng, &mut self.actors, op, args);
             }
+            op::CreateKaryuContact => return crate::items::contacts::ring(ram, args),
+            op::CreateKekkaiContact => return crate::items::contacts::barrier(ram, args),
+            op::UpdateKaryuContact..=op::UpdateRangedShot => {
+                return crate::items::contacts::update(ram, &mut self.actors, op, args);
+            }
+            op::MoveRangedShot => {
+                let mut motion = crate::items::motion::Motion {
+                    stage: &mut self.collision,
+                    terrain: &self.terrain,
+                    index: b,
+                    spacing: f32::from_bits(c),
+                };
+                return crate::items::contacts::sweep(ram, &mut motion, a, d != 0);
+            }
             op::CreateSpread => return crate::items::flight::spread::create(ram, args),
             op::UpdateSpread => crate::items::flight::spread::group(ram, &mut self.rng, args)?,
             op::HookOut | op::HookIn | op::HookWave => {

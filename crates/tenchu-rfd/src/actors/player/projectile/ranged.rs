@@ -2,8 +2,7 @@
 use super::*;
 use crate::model;
 
-const MUZZLE: u32 = 69;
-const FLASH: u32 = 70;
+const FLASH: u32 = 69;
 const ITEM: u32 = WORK + 68;
 const SIDE: u32 = WORK + 70;
 const CLIP: u32 = WORK + 80;
@@ -32,18 +31,13 @@ impl Player<'_, '_> {
         flags(self.ram, held + world::FLAGS, clear, set)
     }
 
-    fn muzzle(&mut self, event: u32) -> Result<u32> {
-        let mut position = model::joint_point(self.ram, self.actor + MODEL, 4)?;
-        if event == MUZZLE {
-            let [x, _, z] = self.read::<[f32; 3]>(600)?;
-            position[0] = x;
-            position[2] = z;
-        }
+    fn muzzle_flash(&mut self) -> Result<u32> {
+        let position = model::joint_point(self.ram, self.actor + MODEL, 4)?;
         self.ram.write(
             self.world + std::mem::offset_of!(Scene, point) as u32,
             bytes_of(&position),
         )?;
-        Ok(event)
+        Ok(FLASH)
     }
 
     pub(super) fn bamboo(&mut self, action: &Throw, resume: u32) -> Result<u32> {
@@ -84,15 +78,21 @@ impl Player<'_, '_> {
             3..=5 => {
                 let frame = self.read::<i32>(FRAME)?;
                 if phase == 3 && frame >= 2 {
-                    if resume == 0 {
-                        return self.muzzle(MUZZLE);
-                    }
+                    let [x, _, z] = self.read::<[f32; 3]>(600)?;
+                    let [_, y, _, w] = model::joint_point(self.ram, self.actor + MODEL, 4)?;
+                    items::contacts::shoot(
+                        self.ram,
+                        action.factory.manager,
+                        self.actor,
+                        action.shot,
+                        [x, y, z, w],
+                    )?;
                     self.held_flags(0, world::CONSUMED)?;
                     self.phase(4)?;
                 }
                 if phase <= 4 && frame >= 8 {
                     if resume != FLASH {
-                        return self.muzzle(FLASH);
+                        return self.muzzle_flash();
                     }
                     self.held_flags(0, world::RETIRE)?;
                     self.phase(5)?;

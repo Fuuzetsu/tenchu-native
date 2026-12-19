@@ -160,8 +160,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 67: actor->attachment = replaceAttachment(18, 4, actor->attachment); break;
         case 68: unregisterActor((CollisionBody *)world.args[0]); break;
-        case 69: createRangedShot(actor, &world.point); break;
-        case 70: createGunHit(&world.point); break;
+        case 69: createGunHit(&world.point); break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -350,10 +349,10 @@ static void throwItem(Actor *actor, int item, unsigned stance = 0, Service actio
         ActorAction fire[2][2];
         TaskCallback restore;
         unsigned stance;
-        TaskCallback spread;
+        TaskCallback spread, shot;
     } actions{{}, turnAimNegative, turnAimPositive, projectileActions,
               missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr,
-              {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance, updateSpreadGroup};
+              {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance, updateSpreadGroup, updateRangedShot};
     run(actor, action, 0, item, (unsigned)&actions);
 }
 

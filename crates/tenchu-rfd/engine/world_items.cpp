@@ -1,5 +1,7 @@
 // Callbacks still referenced by mission, weapon and effect tasks.
 #include "host.h"
+#include "item_actions.h"
+#include "karyu.h"
 #include "actor_events.h"
 #include "model_motion.h"
 #include "item_hook.h"
@@ -130,6 +132,49 @@ NativeItemFactory::NativeItemFactory()
 
 static_assert(__builtin_offsetof(ActorAttachment, parentModel) == 580);
 static_assert(__builtin_offsetof(WorldItem, equipment) == 680);
+static_assert(__builtin_offsetof(Karyu, radius) == 176 && __builtin_offsetof(Karyu, life) == 220);
+static_assert(__builtin_offsetof(WorldItem, areaEffect.remaining) == 196);
+static_assert(__builtin_offsetof(WorldItem, shot.direction) == 208);
+
+WorldItem *createKaryuContact(Actor *actor) {
+    auto *effect = createKaryu(&actor->position);
+    auto *item = (WorldItem *)request(HostCreateKaryuContact, (unsigned)itemManager,
+        (unsigned)actor, (unsigned)effect, (unsigned)updateKaryuContact);
+    if (item) playActorSound(0xc74, item);
+    return item;
+}
+WorldItem *createKekkaiContact(Actor *actor) {
+    unsigned actions[] = {(unsigned)updateKekkaiContact, (unsigned)emptyTask, 0};
+    auto *item = (WorldItem *)request(HostCreateKekkaiContact, (unsigned)itemManager,
+        (unsigned)actor, (unsigned)actions, gameFlags & Timing50Hz);
+    if (item) playActorSound(0xc74, item);
+    createKekkai(&actor->position, actions[2]);
+    return item;
+}
+static void contact(Service op, WorldItem *item) {
+    unsigned result = request(op, (unsigned)item, (unsigned)itemManager,
+        stageSignals & EndStage, (unsigned)cameraControllers);
+    if (result & 1) registerActor(item);
+    if (result & 2) unregisterActor(item);
+    if (result & 4) releaseWorldItem(item);
+    if (result & 8) {
+        createGunFire(&item->owner->lighting, &item->shot.direction);
+        playActorSound(0xc35, item);
+        recordNoise(&item->position, 6250000.0f);
+    }
+    if (result & 16) {
+        auto *work = (CollisionWork *)spriteBuffer;
+        if (request(HostMoveRangedShot, (unsigned)item, (unsigned)&work->best[0].index,
+                    __builtin_bit_cast(unsigned, heightMapSpacing), gameFlags & Timing50Hz)) {
+            createGunHit(&item->position);
+            playActorSound(0xc36, item);
+        }
+    }
+}
+void updateKaryuContact(void *data) { contact(HostUpdateKaryuContact, (WorldItem *)data); }
+void updateKekkaiContact(void *data) { contact(HostUpdateKekkaiContact, (WorldItem *)data); }
+void updateRangedShot(void *data) { contact(HostUpdateRangedShot, (WorldItem *)data); }
+
 void updateEquipment(void *item) {
     if (request(HostUpdateEquipment, (unsigned)itemManager, (unsigned)item, stageSignals & EndStage))
         unregisterActor((WorldItem *)item);

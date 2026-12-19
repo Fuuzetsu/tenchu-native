@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness ring, barrier and gun shot contacts (2026-12-19)
+
+Ported f01592ee `src/stage/item_effect_contacts.cpp`. The rotating
+ring visits one point each update and changes collision serials at the
+outer radius and every twenty ticks after that. The barrier uses the
+item contact counter and remains allocated for a short delay after
+unregistering. The gun shot sweeps one final time even when the
+height check schedules its removal.
+
 ## Return from Darkness bamboo gun, spread shots and hand throws (2026-12-19)
 
 Ported f01592ee `src/stage/ranged_actions.cpp` and `item_release.cpp`.

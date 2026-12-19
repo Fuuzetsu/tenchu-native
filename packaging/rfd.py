@@ -596,6 +596,7 @@ excluded = {
     "stage/aimed_shot.cpp",
     "stage/bow.cpp",
     "stage/ranged_actions.cpp",
+    "stage/item_effect_contacts.cpp",
     "stage/item_release.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",

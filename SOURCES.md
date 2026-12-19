@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard block decisions and special attacks (2026-12-19)
+
+Port stage/guard_special.cpp and enemy_block.cpp from tenchu-3-decomp
+f01592ee. Preserve the equipment, combat flag and enemy mode
+branches for retaining or clearing input, including the EM00
+attachment 24 exception. Keep the last held step of EM23 attack
+58 and the decelerating slide on the same tick. Load three more
+frame event lists via config/symbols.txt from the user's XBE.
+
 ## Return from Darkness guard attack choices and combo input (2026-12-19)
 
 Port stage/enemy_combo.cpp, three_hit.cpp, guard_strikes.cpp and

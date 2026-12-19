@@ -179,7 +179,7 @@ impl Player<'_, '_> {
         })
     }
 
-    fn hero_slide(&mut self, first: i32, last: i32, decay: f32) -> Result<()> {
+    pub(super) fn hero_slide(&mut self, first: i32, last: i32, decay: f32) -> Result<()> {
         if (first..=last).contains(&self.read::<i32>(FRAME)?) {
             let speed = self.read::<f32>(SLIDE)?;
             self.scaled_slide(speed, 0.2)?;

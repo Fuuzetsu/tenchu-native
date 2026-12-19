@@ -45,7 +45,12 @@ impl Player<'_, '_> {
         self.write(EVENTS, self.ram.read::<u32>(h.scripts + 4 * track as u32)?)
     }
 
-    fn strike_clip(&mut self, clip: i32, blend: i32, landing: u8) -> Result<()> {
+    pub(in crate::actors::player) fn strike_clip(
+        &mut self,
+        clip: i32,
+        blend: i32,
+        landing: u8,
+    ) -> Result<()> {
         self.write(CLIP, clip)?;
         self.write(START_BLEND, blend)?;
         self.write(LANDING, landing)

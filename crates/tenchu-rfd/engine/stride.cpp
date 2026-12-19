@@ -136,6 +136,7 @@ ActorFrameEvent ayameSpecial[12], tesshuSpecial[9], rikimaruProne[10];
 ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
+ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
 static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
@@ -148,7 +149,8 @@ static ActorFrameEvent *comboTracks[]{
     ayameRise, rikimaruSlide, weapon5Slide, weapon5Special,
     rikimaruSpecial, ayameSpecial, tesshuSpecial, rikimaruProne,
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
-    upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit
+    upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
+    em02SpecialEvents, em04SpecialEvents, em23SpecialEvents
 };
 AttackWindow chainWindows[70];
 static AttackWindow bossWindows[6];
@@ -1080,3 +1082,21 @@ static void guardString(Actor *actor, Service style, unsigned step) {
     };
     run(actor, style, step, (unsigned)&hooks, releaseLanguage == Japanese);
 }
+
+void chooseEm02Block(Actor *a) { run(a, HostEm02Block); }
+void chooseEm10Block(Actor *a) { run(a, HostEm10Block); }
+void chooseEm23Block(Actor *a) { run(a, HostEm23Block); }
+void chooseEm11Block(Actor *a) { run(a, HostEm11Block); }
+void chooseEm00Block(Actor *a) { run(a, HostEm00Block); }
+void chooseEm05Block(Actor *a) { run(a, HostEm05Block); }
+void chooseEm18Block(Actor *a) { run(a, HostEm18Block); }
+
+void guardWallJump(Actor *a) { run(a, HostGuardWallJump, (unsigned)wallJumpEvents); }
+void em02Special(Actor *a) { run(a, HostGuardSpecial, (unsigned)em02SpecialEvents); }
+void em04Special(Actor *a) { run(a, HostGuardSpecial, (unsigned)em04SpecialEvents); }
+void em23Special(Actor *a) {
+    run(a, HostEm23Special, (unsigned)em23SpecialEvents,
+        (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
+}
+void em23Attack58(Actor *a) { run(a, HostGuardRisingRush); }
+void em23Attack59(Actor *a) { run(a, HostGuardSlide); }

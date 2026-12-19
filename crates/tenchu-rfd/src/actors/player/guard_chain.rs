@@ -1,6 +1,8 @@
 //! NPC and playable multi-hit attacks. The decision updates held
 //! buttons. Individual input readers can check the recent or pressed
 //! edge of X and queue a different window for the next swing.
+mod special;
+
 use super::sequence::{
     AIM, BLEND, CLIP, CONTINUE, COUNTERS, DELAY, FOLLOWUP, HIT_PLAYER, NEXT_PHASE, NEXT_READER,
     NEXT_WINDOW, READER, WINDOW,

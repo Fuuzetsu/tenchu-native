@@ -363,6 +363,13 @@ pub(crate) fn step<S>(
             player.hero_combo(service, resume)
         }
         op::EnemyStrike57..=op::TesshuSlide => player.solo_attack(service, resume),
+        op::Em02Block..=op::Em18Block => player.block_choice(service),
+        op::GuardWallJump => player.guard_wall_jump(resume),
+        op::GuardSpecial | op::Em23Special => {
+            player.guard_special(service == op::Em23Special, resume)
+        }
+        op::GuardRisingRush => player.guard_rising_rush(resume),
+        op::GuardSlide => player.em23_slide(resume),
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),

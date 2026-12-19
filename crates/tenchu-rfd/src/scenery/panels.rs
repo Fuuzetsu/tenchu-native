@@ -1,7 +1,6 @@
 //! Stage 3 screens and transom. The timers advance only while the event
 //! is playing, including a random delay before each screen starts to fall.
 use super::*;
-use glam::Vec4;
 
 const PANEL: u32 = 32;
 const FLOOR: u32 = 440;
@@ -40,23 +39,17 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         Ok(())
     }
-    fn read_vector(&self, addr: u32) -> Result<Vec4> {
-        Ok(Vec4::from_array(self.ram.read(addr)?))
-    }
-    fn vector(&mut self, addr: u32, v: Vec4) -> Result<()> {
-        self.ram.write(addr, bytes_of(&v.to_array()))
-    }
     fn fall(&mut self, t: u32, kind: u32, clock: i16) -> Result<()> {
         let at = t + PANEL + POSITION;
         let rot = t + PANEL + ROTATION;
-        let mut position = self.read_vector(at)?;
-        let mut rotation = self.read_vector(rot)?;
+        let mut position = self.vec(at)?;
+        let mut rotation = self.vec(rot)?;
         match self.ram.read::<u16>(t + PHASE)? {
             0 if kind == TRANSOM => {
                 self.ram.write(t + FLOOR, bytes_of(&(position.y + 200.)))?;
-                self.vector(t + VELOCITY, Vec4::ZERO)?;
+                self.put(t + VELOCITY, Vec4::ZERO)?;
                 let z = (self.host.rng.unit() - 0.5) * 3.3;
-                self.vector(t + SPIN, Vec4::new(0., 0., z, 0.))?;
+                self.put(t + SPIN, Vec4::new(0., 0., z, 0.))?;
                 self.phase(t + PHASE, 1)?;
             }
             0 if clock <= 100 => {
@@ -65,14 +58,14 @@ impl<S: ReadAt> Props<'_, '_, S> {
                 self.ram.write(t + FLOOR, bytes_of(&position.y))?;
                 self.ram.write(t + YAW, bytes_of(&yaw))?;
                 self.ram.write(rot + 4, bytes_of(&yaw))?;
-                self.vector(t + VELOCITY, Vec4::new(0., -5., -20., 0.))?;
-                self.vector(t + SPIN, Vec4::new(-0.02, -yaw * 0.1, 0., 0.))?;
+                self.put(t + VELOCITY, Vec4::new(0., -5., -20., 0.))?;
+                self.put(t + SPIN, Vec4::new(-0.02, -yaw * 0.1, 0., 0.))?;
                 self.phase(t + PHASE, 1)?;
             }
             1 => {
                 let floor = self.ram.read::<f32>(t + FLOOR)?;
-                let mut v = self.read_vector(t + VELOCITY)?;
-                let mut spin = self.read_vector(t + SPIN)?;
+                let mut v = self.vec(t + VELOCITY)?;
+                let mut spin = self.vec(t + SPIN)?;
                 if kind == TRANSOM {
                     v.y += 0.1;
                     position += v;
@@ -101,10 +94,10 @@ impl<S: ReadAt> Props<'_, '_, S> {
                         rotation.y = 0.;
                     }
                 }
-                self.vector(t + VELOCITY, v)?;
-                self.vector(at, position)?;
-                self.vector(t + SPIN, spin)?;
-                self.vector(rot, rotation)?;
+                self.put(t + VELOCITY, v)?;
+                self.put(at, position)?;
+                self.put(t + SPIN, spin)?;
+                self.put(rot, rotation)?;
             }
             _ => {}
         }
@@ -133,16 +126,16 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         let left = clock - 1;
         self.ram.write(t + TIMER, bytes_of(&left))?;
-        let p = self.read_vector(model + POSITION)?;
+        let p = self.vec(model + POSITION)?;
         let points = self.s.effects;
         if kind == TRANSOM && left >= 40 && left % 10 == 0 {
-            self.vector(points, p - Vec4::X * 450.)?;
-            self.vector(points + 16, p + Vec4::X * 450.)?;
+            self.put(points, p - Vec4::X * 450.)?;
+            self.put(points + 16, p + Vec4::X * 450.)?;
             return Ok(if left == 40 { 8 } else { 7 });
         }
         if kind == SLIDING && left == 80 {
-            self.vector(points, p + Vec4::new(0., 40., -100., 0.))?;
-            self.vector(points + 16, Vec4::Y)?;
+            self.put(points, p + Vec4::new(0., 40., -100., 0.))?;
+            self.put(points + 16, Vec4::Y)?;
             return Ok(6);
         }
         Ok(0)

@@ -16,6 +16,11 @@ ModelLighting bambooModels[10][3];
 void drawShardShadow(const Vec4 *, float, int);
 void submitPropDust(const PropDust *, int);
 void submitPropChips(PropChips *);
+void updateCastleGate(void *);
+void updateStage7Lift(void *);
+void drawStage7Lift(void *);
+void updateMovingGear(void *);
+void drawMovingGear(void *);
 void updateStage4Wall(void *);
 void updateStage4Switch(void *);
 void updateStage4Breakable(void *);
@@ -56,6 +61,10 @@ struct Objects {
     TaskCallback show = drawShard, remove = releaseShard;
     TaskCallback wall = updateStage4Wall, hit = updateStage4Switch;
     TaskCallback breach = updateStage4Breakable, empty = releaseStageMechanism;
+    TaskCallback gate = updateCastleGate, lift = updateStage7Lift, showLift = drawStage7Lift;
+    TaskCallback crusher = updateMovingGear, showCrusher = drawMovingGear;
+    StageMechanism **previous = &elevator;
+    StageMechanism *elevator = nullptr;
 };
 
 void step(ObjectKind kind, void *task=nullptr) {
@@ -77,7 +86,8 @@ void step(ObjectKind kind, void *task=nullptr) {
         case 2: handleProp2(group,group->variant); break;
         case 3: registerDoor(group); break;
         case 4: handleProp5(group,group->variant); break;
-        case 5: handleProp7(group); break;
+        case 5: createTrapdoor(group); break;
+        case 14: createRevolvingWall(group); break;
         case 6: handleProp9(group); break;
         case 7: createStage29Prop(group); break;
         case 8: playActorSound(out[2],body); break;

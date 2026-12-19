@@ -2,7 +2,6 @@
 //! Each hit only becomes visible to the prop on its next scheduled tick.
 use super::*;
 use crate::bodies::Contacts;
-use glam::Vec4;
 use tenchu_assets::darkness::areas::breakage::Material;
 include!(concat!(env!("OUT_DIR"), "/breakage.rs"));
 mod bamboo;
@@ -61,6 +60,12 @@ struct World {
     hit: u32,
     breach: u32,
     empty: u32,
+    gate: u32,
+    lift: u32,
+    show_lift: u32,
+    crusher: u32,
+    show_crusher: u32,
+    previous: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -80,6 +85,7 @@ enum Command {
     Door(u32),
     Seal(u32),
     Trap(u32),
+    Revolving(u32),
     Fortress(u32),
     Mansion(u32),
     Sound(u32, u32),
@@ -124,6 +130,7 @@ pub(crate) fn request<S: ReadAt>(
         Door(p) => (3, p, 0),
         Seal(p) => (4, p, 0),
         Trap(p) => (5, p, 0),
+        Revolving(p) => (14, p, 0),
         Fortress(p) => (6, p, 0),
         Mansion(p) => (7, p, 0),
         Sound(p, id) => (8, p, id),
@@ -143,17 +150,6 @@ pub(crate) fn request<S: ReadAt>(
 impl<S: ReadAt> Props<'_, '_, S> {
     fn material(&self, w: &World) -> Result<&Material> {
         self.host.files.regions.breakables.material(w.stage)
-    }
-    fn vec(&self, addr: u32) -> Result<Vec4> {
-        Ok(Vec4::from_array(self.ram.read(addr)?))
-    }
-    fn put(&mut self, addr: u32, v: Vec4) -> Result<()> {
-        self.ram.write(addr, bytes_of(&v.to_array()))
-    }
-    fn disable(&mut self, g: u32, disabled: bool) -> Result<()> {
-        self.host
-            .collision
-            .set_group_disabled(self.ram, g, disabled)
     }
     fn cylinder(&mut self, t: u32, g: u32, proportion: f32) -> Result<Command> {
         let min = self.vec(g + 16)?;
@@ -199,7 +195,21 @@ impl<S: ReadAt> Props<'_, '_, S> {
                     }
                     5 if variant <= 8 => return Ok(Seal(g)),
                     6 => {}
-                    7 => return Ok(Trap(g)),
+                    7 => match index {
+                        0..=15 => return Ok(Trap(g)),
+                        16..=25 => return Ok(Revolving(g)),
+                        26 | 27 => self.castle_gate(g, w.gate, index - 26)?,
+                        28 => {
+                            let t = self.create_lift(g, w.lift, w.show_lift)?;
+                            self.ram.write(w.previous, bytes_of(&t))?;
+                        }
+                        29 | 30 => self.crushers(g, w.crusher, w.show_crusher, index == 30)?,
+                        31 => {
+                            let t = self.ram.read::<u32>(w.previous)?;
+                            self.ram.write(t + GEOMETRY + 4, bytes_of(&g))?;
+                        }
+                        _ => {}
+                    },
                     9 => return Ok(Fortress(g)),
                     29 if index == 3 => return Ok(Mansion(g)),
                     _ => {

@@ -6,11 +6,12 @@ use crate::{
     terrain::Activity,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use tenchu_assets::{ReadAt, Result, darkness::areas::scenery::Model};
 include!(concat!(env!("OUT_DIR"), "/scenery.rs"));
 mod animated;
 pub(crate) mod breakage;
+mod machinery;
 mod panels;
 mod placement;
 
@@ -50,6 +51,11 @@ struct Scene {
     cloth: u32,
     effects: u32,
     cameras: [u32; 2],
+    signals: u32,
+    state: u32,
+    difficulty: i32,
+    sector: i32,
+    leader: u32,
 }
 struct Props<'a, 'm, S> {
     host: &'a mut Host<S>,
@@ -69,12 +75,18 @@ pub(crate) fn request<S: ReadAt>(
     let s = ram.read(scene)?;
     let mut props = Props { host, ram, s };
     if service == op::PlaceScenery {
+        if matches!(kind, BLADE | GEAR_PAIR | BIG_GEAR) {
+            return props.install(kind, arg);
+        }
         if matches!(kind, SLIDING | TRANSOM) {
             return props.create_panel(kind, task);
         }
         props.place(kind, task, arg)?;
         Ok(0)
     } else {
+        if (BLADE..=CASTLE_GATE).contains(&kind) {
+            return props.machine(kind, task, arg);
+        }
         props.advance(kind, task, arg)
     }
 }
@@ -87,6 +99,7 @@ fn retire(
     cloth: u32,
 ) -> Result<u32> {
     let (phase, model, count) = match kind {
+        RELEASE_BIG => (32, GROUP, 1),
         RELEASE_TREE => (32, 40, 1),
         RELEASE_PROP => (32, PROP, 1),
         RELEASE_ACTOR => (762, 160, 1),
@@ -117,6 +130,17 @@ fn retire(
 }
 
 impl<S: ReadAt> Props<'_, '_, S> {
+    fn vec(&self, addr: u32) -> Result<Vec4> {
+        Ok(Vec4::from_array(self.ram.read(addr)?))
+    }
+    fn put(&mut self, addr: u32, v: Vec4) -> Result<()> {
+        self.ram.write(addr, bytes_of(&v.to_array()))
+    }
+    fn disable(&mut self, g: u32, disabled: bool) -> Result<()> {
+        self.host
+            .collision
+            .set_group_disabled(self.ram, g, disabled)
+    }
     fn draw(&mut self, model: u32) -> Result<()> {
         self.draw_mode(model, 2)
     }

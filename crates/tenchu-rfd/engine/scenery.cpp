@@ -47,8 +47,31 @@ void run(void *task, Fixture kind, TaskCallback drop = releaseStageProp, unsigne
             createGroundDust(points+1);
             if (command==8) shakeCamera(-1,1,0,&((FallingPanel *)task)->model.position);
             return;
+        case 9: unregisterActor((StageMechanism *)task); return;
+        case 10: case 11: case 12: {
+            auto *machine=(StageMechanism *)task;
+            if (command==10) setPlayerControlLock(1);
+            startCameraEvent(0, command+2, &machine->cameraFinished, &stage7CameraEye, 0);
+            if (command!=10) {
+                playerActors[0]->flags |= ActorRemoved;
+                setPlayerControlLock(1);
+            }
+            break;
+        }
+        case 13:
+            shakeCamera(-1,1,0,&((StageMechanism *)task)->model.position);
+            playPositionSound(0xca2,&((StageMechanism *)task)->model.position);
+            break;
+        case 14: setPlayerControlLock(0); break;
+        case 15: endCameraEvent(0); break;
+        case 16: case 17:
+            playPositionSound(0xc73,&((StageMechanism *)task)->model.position);
+            if (command==17) shakeCamera(-1,0,0,&((StageMechanism *)task)->model.position);
+            break;
+        case 18: playPositionSound(0xcb8,&((StageMechanism *)task)->model.position); break;
         default: fail("Invalid scenery command", command);
         }
+        if (command>=9) resume = command;
     }
 }
 void drop(void *task, Fixture kind) {
@@ -112,3 +135,25 @@ void drawStage16BellTower(void *task) { run(task, SHOW_TOWER); }
 void updateSceneryProp(void *task) { run(task, ANIMATED); }
 void drawSceneryProp(void *task) { run(task, SHOW_PROP); }
 void updateStage5Bird(void *task) { run(task, BIRD); }
+
+static_assert(sizeof(LargeGear)==448 && __builtin_offsetof(LargeGear,model)==40);
+void updateGearPair(void *t){run(t,GEAR_PAIR,releasePropGroup);}
+void drawGearPair(void *t){run(t,SHOW_PAIR);}
+void updateLargeGear(void *t){run(t,BIG_GEAR,releaseLargeGear);}
+void drawLargeGear(void *t){run(t,SHOW_BIG);}
+void releaseLargeGear(void *t){drop(t,RELEASE_BIG);}
+void drawGuillotine(void *t){run(t,SHOW_BLADE);}
+void updateGuillotine(void *t){run(t,BLADE,releaseStageMechanism);}
+void updateCastleGate(void *t){run(t,CASTLE_GATE,releaseStageMechanism);}
+void updateStage7Lift(void *t){run(t,LIFT,releaseStageMechanism);}
+void drawStage7Lift(void *t){run(t,SHOW_LIFT);}
+void updateMovingGear(void *t){run(t,CRUSHER,releaseStageMechanism);}
+void drawMovingGear(void *t){run(t,SHOW_CRUSHER);}
+void createStage7Traps(){
+    for (int i=0; i<2; ++i) {
+        auto *body=(StageMechanism *)place(BLADE,updateGuillotine,drawGuillotine,nullptr,i);
+        if (body) registerActor(body);
+    }
+}
+void createStage7Gears(){place(GEAR_PAIR,updateGearPair,drawGearPair);}
+void createStage7LargeGear(){place(BIG_GEAR,updateLargeGear,drawLargeGear);}

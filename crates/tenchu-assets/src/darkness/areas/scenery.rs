@@ -16,7 +16,21 @@ pub struct Shutter {
     pub floor: f32,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Gear {
+    pub model: Model,
+    pub axis: usize,
+    pub reverse: bool,
+    pub speed: f32,
+    pub stop: f32,
+}
+
 pub struct Scenery {
+    pub gears: [Model; 4],
+    pub moving: [Gear; 5],
+    pub large: [Gear; 10],
+    pub lifts: [[f32; 4]; 2],
+    pub blades: [[f32; 4]; 2],
     pub port: [Model; 4],
     pub castle: [Model; 2],
     pub ornaments: [Model; 2],
@@ -32,8 +46,11 @@ pub struct Scenery {
 
 impl Scenery {
     pub(super) fn read(exe: &[u8]) -> Result<Self> {
-        fn points<const N: usize>(exe: &[u8], address: u32) -> Result<[[f32; 3]; N]> {
-            let mut out = [[0.; 3]; N];
+        fn points<const N: usize, const D: usize>(
+            exe: &[u8],
+            address: u32,
+        ) -> Result<[[f32; D]; N]> {
+            let mut out = [[0.; D]; N];
             let start = data_offset(address)?;
             for (i, f) in out.iter_mut().flatten().enumerate() {
                 *f = float(exe, start + 4 * i)?;
@@ -64,6 +81,42 @@ impl Scenery {
             }
             Ok(row)
         }
+        let mut moving = [Gear::default(); 5];
+        for (i, model) in models::<5>(exe, 0x4bdcf0, 0x4bdd58, 36)?
+            .into_iter()
+            .enumerate()
+        {
+            let path = data_offset(0x4bdd58)? + 36 * i;
+            let dir = u32_le(exe, path + 32)?;
+            if dir > 3 {
+                return Err("Invalid RFD gear direction".into());
+            }
+            moving[i] = Gear {
+                model,
+                axis: if dir < 2 { 0 } else { 2 },
+                reverse: dir & 1 != 0,
+                speed: float(exe, path + 24)? + float(exe, path + 28)?,
+                stop: float(exe, path + 20)?,
+            };
+        }
+        let mut large = [Gear::default(); 10];
+        for (i, mut model) in models::<10>(exe, 0x4be2f8, 0x4be320, 28)?
+            .into_iter()
+            .enumerate()
+        {
+            let p = data_offset(0x4be320)? + 28 * i;
+            let axis = usize::from(exe[p + 20]);
+            if axis > 2 {
+                return Err("Invalid RFD gear axis".into());
+            }
+            model.mask = u32_le(exe, p + 24)?;
+            large[i] = Gear {
+                model,
+                axis,
+                reverse: exe[p + 21] != 0,
+                ..Default::default()
+            };
+        }
         let mut shutters = [Shutter::default(); 2];
         for (i, model) in models::<2>(exe, 0x4b7e18, 0x4b7e20, 48)?
             .into_iter()
@@ -77,6 +130,11 @@ impl Scenery {
             };
         }
         Ok(Self {
+            gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,
+            moving,
+            large,
+            lifts: points(exe, 0x4bdec8)?,
+            blades: points(exe, 0x4bdee8)?,
             port: models(exe, 0x4b6ab8, 0x4b6ac8, 20)?,
             castle: models(exe, 0x4b7de8, 0x4b7df0, 20)?,
             ornaments: models(exe, 0x4b8280, 0x4b828c, 20)?,

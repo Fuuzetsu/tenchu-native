@@ -3,6 +3,9 @@
 #include "actor_assets.h"
 #include "activity.h"
 #include "audio.h"
+#include "continue.h"
+#include "stage_control.h"
+#include "save.h"
 #include "camera_control.h"
 #include "ground_effects.h"
 #include "replay_effects.h"
@@ -29,4 +32,8 @@ struct SceneryFrame {
     ModelAttachment *cloth = activeCloth;
     Vec4 *effects = nullptr;
     CameraController *cameras[2] = {cameraControllers[0],cameraControllers[1]};
+    unsigned *signals = &stageEffectFlags;
+    unsigned state = stageSignals;
+    int difficulty = gameSave.data.difficulty, sector = stage7CurrentArea;
+    Actor *leader = ::mission ? ::mission->player : nullptr;
 };

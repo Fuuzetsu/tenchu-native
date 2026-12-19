@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Castle machinery (2026-12-20)
+
+Ported stage/gear_traps.cpp, gears.cpp and guillotines.cpp from tenchu-3-decomp f01592ee. Read gear file IDs, axes, masks, paths and lift and blade limits from the Xbox executable. Stage 7 mechanisms share the mission signals and scenery body lists. The blade timers keep running away from floor 6 while their hit segments remain in place. The lift takes a second geometry group in load order.
+
 ## Return from Darkness Breakable scenery and the cave switch (2026-12-20)
 
 Ported stage/bamboo.cpp, breakable.cpp, props.cpp, prop_handlers.cpp, prop_hit.cpp, stage4_walls.cpp, prop_particles.cpp, shard.cpp, shard_data.cpp and shard_slots.cpp from tenchu-3-decomp f01592ee. Read durability, file indices, fragment offsets, bamboo rows and cave positions from the user's Xbox executable. The original fragment-zero table indexing, bamboo contact-category check, delayed launches and initialization-time chip destruction are intentional. The cave wall uses an identity orientation for unused scratch rotation. The remaining prop packet emitters and special stage handlers still use the shared task bridge.

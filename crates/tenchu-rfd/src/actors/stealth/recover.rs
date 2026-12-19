@@ -350,7 +350,7 @@ impl Attack<'_, '_> {
                 unpair(self.ram, a)?;
                 flags(self.ram, a + STATE, 64, 0)?;
                 flags(self.ram, a + FLAGS, 0x80, 0)?;
-                let speed = if entries::hero(self.ram, a)? == 2 {
+                let speed = if crate::actors::hero(self.ram, a)? == 2 {
                     8f32
                 } else {
                     0.
@@ -390,7 +390,7 @@ impl Attack<'_, '_> {
             self.ram.write(a + POSITION + 4, bytes_of(&y))?;
             self.play(
                 a,
-                if entries::hero(self.ram, a)? == 2 {
+                if crate::actors::hero(self.ram, a)? == 2 {
                     106
                 } else {
                     70
@@ -518,7 +518,7 @@ pub(crate) fn run(
             attack.begin(kind, victim)?;
         }
         if kind == op::StepStealth {
-            let hero = entries::hero(attack.ram, actor)?;
+            let hero = crate::actors::hero(attack.ram, actor)?;
             if hero == 2 {
                 if resume != NEEDLE {
                     return Ok(NEEDLE);

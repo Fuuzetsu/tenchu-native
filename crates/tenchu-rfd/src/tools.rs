@@ -190,6 +190,7 @@ pub(super) struct Tools {
     feet: Vec<Foot>,
     separations: Vec<crate::Separation>,
     samples: Vec<Option<Sample>>,
+    heroes: [crate::campaign::Hero; 2],
     weapons: Vec<Weapon>,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
@@ -249,7 +250,10 @@ impl Tools {
                     });
                     crate::Separation::collect(&mut self.separations, ram, actor, axes)
                 };
-                for actor in ram.read::<[u32; 2]>(address)? {
+                for (hero, actor) in self.heroes.iter_mut().zip(ram.read::<[u32; 2]>(address)?) {
+                    if actor != 0 {
+                        *hero = crate::campaign::Hero::ALL[crate::actors::hero(ram, actor)?];
+                    }
                     sample(actor)?;
                     Foot::collect(&mut self.feet, ram, actor, c)?;
                     Weapon::collect(&mut self.weapons, ram, actor)?;
@@ -270,6 +274,7 @@ impl Tools {
                 self.feet.clear();
                 self.separations.clear();
                 self.samples.clear();
+                self.heroes = Default::default();
                 self.weapons.clear();
                 let mut present = 0u128;
                 for record in data.chunks_exact(c as usize) {
@@ -419,6 +424,14 @@ impl<S: ReadAt> Game<S> {
         Ok(())
     }
 
+    pub fn allows_extra(&self, player: usize, code: usize) -> bool {
+        self.host
+            .tools
+            .heroes
+            .get(player)
+            .is_some_and(|hero| hero.allows_extra(code))
+    }
+
     /// Apply all changes together. None leaves an item untouched. Zero removes it.
     pub fn set_inventory(&mut self, player: usize, counts: &Loadout) -> Result<()> {
         let mut edit = Edit {
@@ -431,6 +444,9 @@ impl<S: ReadAt> Game<S> {
             if let Some(count) = count {
                 if count > 25 {
                     return Err("RFD stacks hold up to 25 items.".into());
+                }
+                if count != 0 && !self.allows_extra(player, *code) {
+                    return Err("Only Tesshu can use the bamboo gun.".into());
                 }
                 edit.items[*code] = count;
             }

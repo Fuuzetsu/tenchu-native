@@ -90,6 +90,17 @@ impl Challenge {
 impl<S: ReadAt> Game<S> {
     pub fn start_challenge(&mut self, mission: Mission, rules: Challenge) -> Result<()> {
         rules.validate()?;
+        if EQUIPMENT
+            .iter()
+            .zip(rules.items)
+            .any(|(&(id, _), n)| n != 0 && !mission.hero.allows_extra(id))
+            || rules
+                .pickups
+                .iter()
+                .any(|&id| !mission.hero.allows_extra(usize::from(id)))
+        {
+            return Err("Only Tesshu can use the bamboo gun.".into());
+        }
         self.start_mission(mission)?;
         self.host.rng.0 = rules.seed;
         self.host.tools.challenge = Some(Box::new(Active {

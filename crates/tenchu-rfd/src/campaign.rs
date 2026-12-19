@@ -25,6 +25,12 @@ impl Hero {
             Self::Tesshu => "Tesshu",
         }
     }
+    /// Only Tesshu has the bamboo gun's draw and discharge clips.
+    /// This filters optional grants. Disc inventory uses the original rules.
+    pub fn allows_extra(self, code: usize) -> bool {
+        code != 26 || self == Self::Tesshu
+    }
+
     pub const fn story(self) -> &'static [u8] {
         match self {
             Self::Rikimaru => &[3, 2, 4, 30, 0, 7, 5, 29, 1, 6, 8, 9],

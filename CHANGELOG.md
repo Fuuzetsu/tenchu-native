@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 inventory and randomizer** reserve the bamboo gun for
+  Tesshu. Giving it to either ninja could leave the character stuck
+  drawing the gun. Saved counts return when you play Tesshu again.
+
 - **RFD → F1 → Contact effects → Modern gunfire** adds directional muzzle
   flashes, smoke and impact sparks. Dynamic lighting lets gunfire light
   nearby surfaces. Modern High and Ultra enable it. Original and F8 keep

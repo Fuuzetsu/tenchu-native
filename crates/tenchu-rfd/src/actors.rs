@@ -29,6 +29,15 @@ pub(crate) use strikes::flags;
 pub(crate) mod target;
 mod tasks;
 
+pub(crate) fn hero(ram: &crate::host::Memory<'_>, actor: u32) -> tenchu_assets::Result<usize> {
+    let kind = ram.read::<u32>(actor + 816)?;
+    Ok(match ram.read::<u8>(kind)? {
+        1 => 1,
+        2 => 2,
+        _ => 0,
+    })
+}
+
 pub(crate) fn actor_damage_category(category: i16) -> bool {
     matches!(category, 1..=4 | 100..=9999)
 }

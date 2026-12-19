@@ -110,6 +110,8 @@ impl Run {
                 .filter(|i| !rules.blocked_items.contains(i) && (*i != 0 || !rules.keep_grapple))
                 .collect();
             random("item-choice").shuffle(&mut choices);
+            // Keep the seed's ordering for every compatible item.
+            choices.retain(|&id| source.allows_extra(character, id));
             let count =
                 usize::from(rules.item_types.sample(&mut random("item-types"))).min(choices.len());
             for &item in choices.iter().take(count) {

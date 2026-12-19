@@ -14,15 +14,6 @@ const LEFT: usize = 2;
 const RIGHT: usize = 3;
 pub(super) const ABOVE: usize = 4;
 
-pub(super) fn hero(ram: &Memory<'_>, actor: u32) -> Result<usize> {
-    let kind = ram.read::<u32>(actor + 816)?;
-    Ok(match ram.read::<u8>(kind)? {
-        1 => 1,
-        2 => 2,
-        _ => 0,
-    })
-}
-
 impl Scripts {
     pub fn begin(
         &mut self,
@@ -47,7 +38,7 @@ impl Scripts {
             });
         }
         self.bind(ram, base)?;
-        let hero = hero(ram, actor)?;
+        let hero = crate::actors::hero(ram, actor)?;
         let clip = [85u32, 87, 89, 91, 93][side];
         let shot = [0u32, 1, 3, 2, 4][side];
         let blend = [13, 12, 14, 15, 16][side];

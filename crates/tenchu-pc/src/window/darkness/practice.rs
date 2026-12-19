@@ -29,6 +29,16 @@ impl Practice {
         self.configure(game, settings, debug);
     }
 
+    fn saved_items(game: &Game, settings: &Settings) -> Option<tenchu_rfd::Loadout> {
+        let mut items = settings.experiment.darkness_items()?;
+        for (count, (code, _)) in items.iter_mut().zip(EQUIPMENT) {
+            if !game.allows_extra(0, code) {
+                *count = None;
+            }
+        }
+        Some(items)
+    }
+
     fn configure(&self, game: &mut Game, settings: &Settings, debug: &mut Debug) {
         debug.armor = self.armor.unwrap_or(game.state().players[0].armor != 0);
         game.set_tweaks(Tweaks {
@@ -37,9 +47,7 @@ impl Practice {
                 .rfd_walking
                 .enabled
                 .then_some(settings.rfd_walking.threshold),
-            fixed_items: settings
-                .experiment
-                .darkness_items()
+            fixed_items: Self::saved_items(game, settings)
                 .filter(|_| !settings.experiment.reduce_item_counts),
             god_mode: debug.god_mode,
             stealth: debug.stealth,
@@ -57,18 +65,17 @@ impl Practice {
             return;
         }
         let player = &game.state().players[0];
-        debug
-            .inventory
-            .extend(
-                EQUIPMENT
-                    .iter()
-                    .enumerate()
-                    .map(|(id, &(code, name))| InventorySlot {
-                        id,
-                        name,
-                        count: player.items[code],
-                    }),
-            );
+        debug.inventory.extend(
+            EQUIPMENT
+                .iter()
+                .enumerate()
+                .filter(|(_, (code, _))| game.allows_extra(0, *code))
+                .map(|(id, &(code, name))| InventorySlot {
+                    id,
+                    name,
+                    count: player.items[code],
+                }),
+        );
     }
 
     pub fn sync(&mut self, game: &mut Game, settings: &Settings, debug: &mut Debug) -> Result<()> {
@@ -86,7 +93,7 @@ impl Practice {
         if game.state().playing() {
             let first = !self.applied;
             self.applied = true;
-            if let Some(counts) = settings.experiment.darkness_items()
+            if let Some(counts) = Self::saved_items(game, settings)
                 && (first || !settings.experiment.reduce_item_counts)
                 && counts.iter().zip(EQUIPMENT).any(|(&count, (code, _))| {
                     count.is_some_and(|n| n != game.state().players[0].items[code])
@@ -230,7 +237,11 @@ impl Practice {
                 if !reset {
                     let mut counts = [None; EQUIPMENT.len()];
                     if let Inventory(id) = item {
-                        let slot = debug.inventory.get(id).ok_or("Unknown inventory slot.")?;
+                        let slot = debug
+                            .inventory
+                            .iter()
+                            .find(|slot| slot.id == id)
+                            .ok_or("Unknown inventory slot.")?;
                         counts[id] = Some((i32::from(slot.count) + step).clamp(0, 25) as u8);
                     } else {
                         for (i, (code, _)) in EQUIPMENT.iter().enumerate() {
@@ -458,6 +469,73 @@ mod tests {
         assert!(debug.armor && !debug.god_mode && !debug.click_teleport);
         assert_eq!(debug.speed, 100);
         assert_eq!(*game.state(), state);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn saved_bamboo_gun_stays_with_tesshu() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let gun = EQUIPMENT.iter().position(|(id, _)| *id == 26).unwrap();
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut settings = Settings::default();
+        settings.experiment.remember_items = true;
+        settings.experiment.reduce_item_counts = false;
+        for hero in [Hero::Tesshu, Hero::Ayame, Hero::Rikimaru, Hero::Tesshu] {
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero,
+                    stage: 3,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+            let mut debug = Debug::default();
+            let mut tools = Practice::default();
+            tools.reset(&mut game, &settings, &mut debug);
+            tools.sync(&mut game, &settings, &mut debug)?;
+            if hero == Hero::Tesshu {
+                assert!(debug.inventory.iter().any(|s| s.id == gun));
+                if game.state().players[0].items[26] == 0 {
+                    assert_eq!(settings.experiment.darkness_items().unwrap()[gun], None);
+                    tools.change(
+                        &mut game,
+                        &mut settings,
+                        &mut debug,
+                        Item::Inventory(gun),
+                        Some(1),
+                    )?;
+                }
+                assert_eq!(game.state().players[0].items[26], 1);
+            } else {
+                assert!(!debug.inventory.iter().any(|s| s.id == gun));
+                assert_eq!(game.state().players[0].items[26], 0);
+                let counts = settings.experiment.darkness_items().unwrap();
+                assert_eq!(counts[gun], Some(1));
+                assert!(game.set_inventory(0, &counts).is_err());
+                tools.change(
+                    &mut game,
+                    &mut settings,
+                    &mut debug,
+                    Item::Inventory(gun + 1),
+                    Some(1),
+                )?;
+                assert_eq!(game.state().players[0].items[27], 1);
+                tools.change(
+                    &mut game,
+                    &mut settings,
+                    &mut debug,
+                    Item::Inventory(gun + 1),
+                    Some(-1),
+                )?;
+            }
+        }
         Ok(())
     }
 

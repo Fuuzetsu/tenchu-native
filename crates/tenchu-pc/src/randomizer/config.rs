@@ -377,27 +377,40 @@ impl Document {
         let (types, quantity) = source.limits();
         r.item_types.validate("Item types", 0, types)?;
         r.item_count.validate("Item quantity", 1, quantity)?;
-        if r.equipment
-            && r.item_types.min as usize
-                > source
-                    .items()
-                    .map(|(id, _)| id)
-                    .filter(|i| !r.blocked_items.contains(i) && (*i != 0 || !r.keep_grapple))
-                    .count()
-        {
-            return Err("Not enough allowed items for the minimum loadout size".into());
-        }
         if r.keep_grapple && r.blocked_items.contains(&0) {
             return Err("Allow the grappling hook or turn off Guaranteed grapple".into());
         }
-        if r.pickups
-            && source
+        for hero in 0..source.heroes().len() as i16 {
+            if source.darkness()
+                && !catalog.stages.iter().any(|&(stage, _)| {
+                    (r.stages != Stages::Chosen || stage == r.mission)
+                        && r.allows_stage(source, stage)
+                        && (r.player != Player::Chosen || hero == r.character)
+                        && r.heroes(source, stage).any(|h| h == hero)
+                })
+            {
+                continue;
+            }
+            let allowed = source
                 .items()
                 .map(|(id, _)| id)
-                .filter(|&i| source.consumable(i))
-                .all(|i| r.blocked_items.contains(&i))
-        {
-            return Err("Allow at least one consumable for randomized pickups".into());
+                .filter(|&id| !r.blocked_items.contains(&id) && source.allows_extra(hero, id))
+                .collect::<Vec<_>>();
+            if r.equipment
+                && usize::from(r.item_types.min)
+                    > allowed
+                        .iter()
+                        .filter(|&&id| id != 0 || !r.keep_grapple)
+                        .count()
+            {
+                return Err("Not enough allowed items for the minimum loadout size".into());
+            }
+            if r.pickups && !allowed.iter().any(|&id| source.consumable(id)) {
+                return Err("Allow at least one consumable for randomized pickups".into());
+            }
+            if !source.darkness() {
+                break;
+            }
         }
         Ok(())
     }

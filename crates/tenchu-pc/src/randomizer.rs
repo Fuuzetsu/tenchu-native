@@ -46,6 +46,16 @@ impl Source {
         true
     }
 
+    fn allows_extra(self, hero: i16, code: usize) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.darkness() {
+            return tenchu_rfd::campaign::Hero::ALL[hero as usize].allows_extra(code);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (hero, code);
+        true
+    }
+
     fn limits(self) -> (u16, u16) {
         if self.darkness() { (6, 25) } else { (20, 99) }
     }

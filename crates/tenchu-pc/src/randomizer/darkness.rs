@@ -85,6 +85,11 @@ impl Run {
             .map(|(id, _)| id)
             .filter(|&id| catalog.source.consumable(id) && !rules.blocked_items.contains(&id))
             .collect();
+        let replacements: Vec<_> = pool
+            .iter()
+            .copied()
+            .filter(|&id| mission.hero.allows_extra(id))
+            .collect();
         let challenge = Challenge {
             seed: plan.seed,
             health: plan.health,
@@ -92,7 +97,13 @@ impl Run {
             profiles,
             pickups: std::array::from_fn(|i| {
                 if rules.pickups {
-                    pool[random("pickup", i).index(pool.len())] as u8
+                    let item = pool[random("pickup", i).index(pool.len())];
+                    if mission.hero.allows_extra(item) {
+                        item as u8
+                    } else {
+                        replacements[random("pickup-replacement", i).index(replacements.len())]
+                            as u8
+                    }
                 } else {
                     0
                 }
@@ -122,6 +133,39 @@ mod tests {
     use super::*;
     use crate::randomizer::{Document, Player, Range, Stages};
     use std::collections::BTreeSet;
+
+    #[test]
+    fn only_tesshu_rolls_the_bamboo_gun() -> Result<()> {
+        let catalog = Catalog::darkness();
+        let mut run = Run::new(Document::for_source(catalog.source));
+        let r = &mut run.document.rules;
+        r.stages = Stages::Chosen;
+        r.mission = 3;
+        r.player = Player::Chosen;
+        r.character = 2;
+        r.blocked_stages.clear();
+        r.blocked_items = catalog
+            .source
+            .items()
+            .filter(|(id, _)| !matches!(id, 0 | 26))
+            .map(|(id, _)| id)
+            .collect();
+        r.item_types = Range::new(1, 1);
+        let (plan, _, challenge) = run.darkness(&catalog)?;
+        assert!(plan.inventory[26] > 0);
+        assert!(challenge.pickups.iter().all(|&id| id == 26));
+        for hero in 0..=1 {
+            run.document.rules.character = hero;
+            run.document.rules.blocked_items.insert(5);
+            assert!(run.darkness(&catalog).is_err());
+            run.document.rules.blocked_items.remove(&5);
+            let (plan, _, challenge) = run.darkness(&catalog)?;
+            assert!(plan.inventory[5] > 0);
+            assert_eq!(plan.inventory[26], 0);
+            assert!(challenge.pickups.iter().all(|&id| id == 5));
+        }
+        Ok(())
+    }
 
     #[test]
     fn tour_respects_hero_availability_blacklists_and_single_layouts() -> Result<()> {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness optional bamboo gun grants (2026-12-19)
+
+Use the hero equipment menus and master rewards (item 26), and
+`src/stage/ranged_actions.cpp` in tenchu-3-decomp f01592ee, to
+restrict optional bamboo gun grants to Tesshu. Forced use with either
+ninja stays on frame zero of motion 219, action 90. Check the active
+hero for live edits and each chosen hero for challenge equipment and
+randomized pickups. Keep original item IDs across the filtered menus.
+
 ## Return from Darkness modern gunfire (2026-12-19)
 
 Reuse the PC gunfire envelopes, geometry and muzzle lighting for

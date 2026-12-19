@@ -124,7 +124,6 @@ for file, tags in {
     "bs03_throw.inl": ["Slam"],
     "bs11_grab.cpp": ["Grab", "Grab"],
     "ceiling_cling.cpp": ["HardLanding", "Ceiling", "Ceiling"],
-    "rikimaru_grab.cpp": ["Slam"],
 }.items():
     path = Path("src/stage") / file
     parts = path.read_text().split("vibrate(")
@@ -601,6 +600,8 @@ excluded = {
     "stage/ayame_grab.cpp",
     "stage/bs22_grab.cpp",
     "stage/tesshu_grab.cpp",
+    "stage/rikimaru_grab.cpp",
+    "stage/thrown_actor.cpp",
     "stage/enemy_grab.cpp",
     "stage/guard_cancel.cpp",
     "stage/guard_cancel_draw.cpp",

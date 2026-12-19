@@ -437,6 +437,18 @@ pub(crate) fn actor_point(
     motion_point(ram, bank, offset.into(), frame)
 }
 
+pub(crate) fn shared_origin(
+    ram: &Memory<'_>,
+    actor: u32,
+    animation: u32,
+    resources: u32,
+) -> Result<[f32; 4]> {
+    let [offset, bank, _] = actor::clip(ram, actor, true, animation)?;
+    let bank = slots::animation(ram, resources, bank.into())?;
+    motion_point(ram, bank, offset.into(), 0)?
+        .ok_or_else(|| "Missing RFD shared motion offset".into())
+}
+
 pub(crate) fn opposite(
     ram: &mut Memory<'_>,
     actor: u32,

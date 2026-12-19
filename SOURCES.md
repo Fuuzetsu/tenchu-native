@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness Rikimaru carry and throw (2026-12-19)
+
+Ported `src/stage/rikimaru_grab.cpp` and `thrown_actor.cpp` at
+f01592ee. Read the three event tracks at 0x4cdb90, 0x4cdbd8 and
+0x4a3fe8 from the user's XBE per `config/symbols.txt`. Preserve
+the initial turn, grab timer, carried movement, forced flight,
+shared clip alignment on landing and subsequent recovery. Share
+the lift and release logic with dragging and the nonplayer health
+display with the other throws.
+
 ## Return from Darkness Tesshu and enemy throws (2026-12-19)
 
 Ported `src/stage/tesshu_grab.cpp` and `enemy_grab.cpp` at f01592ee,

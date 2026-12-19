@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;
 pub(crate) mod cover;
@@ -36,7 +37,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 62] = [
+pub(crate) const SCRIPTS: [(u32, usize); 65] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -99,6 +100,9 @@ pub(crate) const SCRIPTS: [(u32, usize); 62] = [
     (0x4727d0, 10),
     (0x4d3d38, 6),
     (0x4d3d80, 6),
+    (0x4cdb90, 6),
+    (0x4cdbd8, 5),
+    (0x4a3fe8, 3),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -196,6 +200,9 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if service == op::RikimaruHeld && resume == carry::IMPACT {
+        carry::impact(host, ram, actor, scene.args)?;
+    }
     match service {
         op::AyameHeld | op::Bs22Held
             if resume == 0
@@ -298,6 +305,8 @@ pub(crate) fn step<S>(
             }
             Ok(next)
         }
+        op::RikimaruGrab => player.carry(resume),
+        op::RikimaruHeld => player.carried(resume, &mut host.actors),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

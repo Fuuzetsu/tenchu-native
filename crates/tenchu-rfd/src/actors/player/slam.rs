@@ -2,7 +2,7 @@
 //! for his partner's animation to end before chaining into the reaction.
 use super::*;
 use crate::{
-    actors::{damage, grab, health, stealth},
+    actors::{damage, grab, stealth},
     host::Host,
 };
 use std::f32::consts::PI;
@@ -43,11 +43,7 @@ pub(super) fn hurt<S>(
         actions::set(ram, actor, 23)?;
         return Ok(true);
     }
-    if ram.read::<u8>(actor + 915)? > 1 {
-        let health: health::Queue = ram.read(queue)?;
-        let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
-        health.display(ram, actor, source, true, u32::from(effect))?;
-    }
+    throws::show_health(ram, actor, source, queue)?;
     ram.write(actor + PHASE, bytes_of(&5i16))?;
     Ok(false)
 }

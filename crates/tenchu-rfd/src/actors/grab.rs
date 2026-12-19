@@ -292,9 +292,13 @@ pub(crate) fn released(ram: &mut Memory<'_>, op: u32, actor: u32, partner: u32) 
     if action == 76 {
         return Ok(0);
     }
-    ram.write(actor + 1812, bytes_of(&[27i32, 28, 41, 42]))?;
-    ram.write(actor + 1788, &[0; 12])?;
+    release_pose(ram, actor)?;
     Ok(1)
+}
+
+pub(super) fn release_pose(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+    ram.write(actor + 1812, bytes_of(&[27i32, 28, 41, 42]))?;
+    ram.write(actor + 1788, &[0; 12])
 }
 
 pub(crate) fn select_bs22(

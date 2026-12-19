@@ -6,6 +6,8 @@
 #include "actor_movement.h"
 #include "camera_control.h"
 #include "controller.h"
+#include "results.h"
+#include "input.h"
 #include "character.h"
 #include "enemy.h"
 #include "item_use.h"
@@ -78,6 +80,8 @@ ActorFrameEvent tesshuReturn[3], tesshuAlternate[3];
 static ActorFrameEvent liftBody[2], dragBody[5], dropBody[3];
 static ActorFrameEvent ayameHeld[7], bs22Throw[10];
 static ActorFrameEvent tesshuThrow[6], tesshuHeld[6];
+static ActorFrameEvent rikimaruGrab[6], rikimaruCarry[5];
+ActorFrameEvent thrownLandingEvents[3];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -92,7 +96,8 @@ static ActorFrameEvent *scripts[] = {
     charmEvents, ayamePrayerEvents, tesshuScrollEvents,
     rikimaruReturn, rikimaruSwap, rikimaruAlternate,
     ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate,
-    liftBody, dragBody, dropBody, ayameHeld, bs22Throw, tesshuThrow, tesshuHeld
+    liftBody, dragBody, dropBody, ayameHeld, bs22Throw, tesshuThrow, tesshuHeld,
+    rikimaruGrab, rikimaruCarry, thrownLandingEvents
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -115,7 +120,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[62], *pending;
+        ActorFrameEvent *events[65], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -132,7 +137,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 388);
+    static_assert(sizeof(world) == 400);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -198,6 +203,12 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 80: actor->attachment = replaceAttachment(world.args[0], 5, actor->attachment); break;
         case 81: applyTimedEffect(actor, 17, 120, 2, nullptr); break;
         case 82: actor->updateAction(actor); return 0;
+        case 86:
+            vibrate(Pulse::Slam, actor->playerIndex, 1, 100, 30);
+            shakeCamera(-1, 1, 0, &actor->lighting.position);
+            playActorSound(8, actor);
+            playActorVoice(actor, 10);
+            break;
         case 84: shakeCamera(-1, 1, 0, &actor->stagePosition); break;
         case 85:
             shakeCamera(-1, 1, 0, &actor->lighting.position);
@@ -284,10 +295,25 @@ void draggedBodyAction(Actor *body) {
 void ayameGrabAction(Actor *actor) { run(actor, HostAyameGrab); }
 void bs22Grab(Actor *actor) { run(actor, HostBs22Grab); }
 
-static void held(Actor *actor, Service service) {
+static void held(Actor *actor, Service service, unsigned context = 0) {
     DamageScene damage;
     NativeHealthQueue health;
-    run(actor, service, 0, (unsigned)&damage, (unsigned)&health);
+    run(actor, service, context, (unsigned)&damage, (unsigned)&health);
+}
+void stepThrownActor(Actor *actor) { request(HostStepThrown, (unsigned)actor); }
+void alignSharedMotion(Actor *actor, int animation) {
+    request(HostAlignSharedMotion, (unsigned)actor, animation, (unsigned)modelResources, (unsigned)&projection);
+}
+void rikimaruGrabAction(Actor *actor) { run(actor, HostRikimaruGrab); }
+void rikimaruHeldAction(Actor *actor) {
+    struct {
+        ActorAction flight;
+        int final;
+        unsigned codes;
+        unsigned short gauge[2];
+    } context{stepThrownActor, inStage9FinalPhase(actor), inputCodes,
+              {missionStats[0].stealthGauge, missionStats[1].stealthGauge}};
+    held(actor, HostRikimaruHeld, (unsigned)&context);
 }
 void tesshuGrabAction(Actor *actor) { run(actor, HostTesshuGrab); }
 void tesshuHeldAction(Actor *actor) { held(actor, HostTesshuHeld); }

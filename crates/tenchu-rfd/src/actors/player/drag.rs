@@ -46,6 +46,38 @@ fn approach_turn(mut goal: f32, input: i8) -> f32 {
 }
 
 impl Player<'_, '_> {
+    pub(super) fn lift(&mut self, animation: u32) -> Result<()> {
+        actions::behavior(self.ram, self.actor, 6)?;
+        self.write(STATE, 0x4000000u32)?;
+        if self.has(FLAGS, 16)? {
+            actions::release(self.ram, self.actor, false)?;
+        }
+        strikes::end(self.ram, self.actor)?;
+        self.change(FLAGS, 0, 32)?;
+        actions::anchor(self.ram, self.actor, self.scene.projection)?;
+        self.play(animation, 4)?;
+        self.phase(1)?;
+        Ok(())
+    }
+
+    pub(super) fn release_lift(&mut self, phase: i16, resume: u32) -> Result<u32> {
+        if phase == 5 && self.read::<i32>(MODEL + 96)? >= 33 {
+            if resume == 0 {
+                return self.call_out(standing::SOUND, 48);
+            }
+            stealth::unpair(self.ram, self.actor)?;
+            self.change(COMBAT, 64, 0)?;
+            self.phase(6)?;
+        }
+        if phase != 7 && !self.has(FLAGS, ENDED)? {
+            return Ok(0);
+        }
+        self.phase(7)?;
+        self.change(COMBAT, 64, 0)?;
+        actions::release(self.ram, self.actor, false)?;
+        self.finish(59)?;
+        Ok(0)
+    }
     fn dragging(&self) -> Result<bool> {
         Ok(self.read::<i16>(STICK_SPEED)? != 0 && self.read::<i8>(843)? <= 6)
     }
@@ -59,16 +91,7 @@ impl Player<'_, '_> {
         let phase = self.read::<i16>(PHASE)?;
         match phase {
             0 => {
-                actions::behavior(self.ram, self.actor, 6)?;
-                self.write(STATE, 0x4000000u32)?;
-                if self.has(FLAGS, 16)? {
-                    actions::release(self.ram, self.actor, false)?;
-                }
-                strikes::end(self.ram, self.actor)?;
-                self.change(FLAGS, 0, 32)?;
-                actions::anchor(self.ram, self.actor, self.scene.projection)?;
-                self.play(225, 4)?;
-                self.phase(1)?;
+                self.lift(225)?;
                 return Ok(0);
             }
             1 => {
@@ -100,24 +123,7 @@ impl Player<'_, '_> {
                     self.phase(2)?;
                 }
             }
-            5..=7 => {
-                if phase == 5 && self.read::<i32>(MODEL + 96)? >= 33 {
-                    if resume == 0 {
-                        return self.call_out(standing::SOUND, 48);
-                    }
-                    stealth::unpair(self.ram, self.actor)?;
-                    self.change(COMBAT, 64, 0)?;
-                    self.phase(6)?;
-                }
-                if phase != 7 && !self.has(FLAGS, ENDED)? {
-                    return Ok(0);
-                }
-                self.phase(7)?;
-                self.change(COMBAT, 64, 0)?;
-                actions::release(self.ram, self.actor, false)?;
-                self.finish(59)?;
-                return Ok(0);
-            }
+            5..=7 => return self.release_lift(phase, resume),
             _ => {}
         }
         self.change(HELD, 0, RIGHT)?;

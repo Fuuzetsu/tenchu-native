@@ -5,6 +5,7 @@ mod bs11;
 mod bs13;
 pub(super) mod bs18;
 mod bs21;
+pub(super) mod em05;
 pub(super) use bs13::DROP_SHAKE;
 mod grip;
 use super::*;
@@ -56,12 +57,36 @@ pub(super) fn capture_hit<S>(
         op::Bs11Grab => ram.read(actor + TARGET)?,
         _ => ram.read(actor + SUBJECT)?,
     };
-    damage_captive(host, ram, actor, victim, amount, flags, damage_scene)?;
-    if service == op::Bs05CaptureHit {
+    let mut amount = captive_amount(host, ram, actor, victim, amount, flags)?;
+    if service == op::Em04CaptureHit && target::player(ram, actor)? {
+        amount = (f32::from_bits(amount) * 0.5).to_bits();
+    }
+    damage::request(
+        host,
+        ram,
+        op::DamageActor,
+        [victim, actor, amount, damage_scene],
+    )?;
+    if matches!(service, op::Bs05CaptureHit | op::Em04CaptureHit) {
         let list: health::Queue = ram.read(queue)?;
         list.grapple(ram, victim, actor, actor)?;
     }
     Ok(0)
+}
+
+fn captive_amount<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    actor: u32,
+    victim: u32,
+    amount: f32,
+    flags: u32,
+) -> Result<u32> {
+    ram.write(actor + 76, bytes_of(&amount))?;
+    ram.write(actor + 148, bytes_of(&flags))?;
+    let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
+    ram.write(victim + 1780, &[0])?;
+    Ok(amount)
 }
 
 fn damage_captive<S>(
@@ -73,10 +98,7 @@ fn damage_captive<S>(
     flags: u32,
     damage_scene: u32,
 ) -> Result<()> {
-    ram.write(actor + 76, bytes_of(&amount))?;
-    ram.write(actor + 148, bytes_of(&flags))?;
-    let amount = damage::request(host, ram, op::ProtectedDamage, [victim, actor, 0, 0])?;
-    ram.write(victim + 1780, &[0])?;
+    let amount = captive_amount(host, ram, actor, victim, amount, flags)?;
     damage::request(
         host,
         ram,

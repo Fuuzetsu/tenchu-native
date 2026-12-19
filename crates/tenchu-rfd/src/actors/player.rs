@@ -22,6 +22,7 @@ mod duel;
 mod evade;
 mod fire;
 mod guard_chain;
+mod guard_defeat;
 mod hadou;
 mod heroes;
 mod magic;
@@ -234,7 +235,7 @@ pub(crate) fn step<S>(
     }
     if matches!(
         service,
-        op::Bs05CaptureHit | op::DamageShotSubject | op::DamageScenePlayer
+        op::Em04CaptureHit | op::Bs05CaptureHit | op::DamageShotSubject | op::DamageScenePlayer
     ) {
         return boss_throw::capture_hit(host, ram, actor, &scene, service);
     }
@@ -248,6 +249,15 @@ pub(crate) fn step<S>(
         && boss_throw::bs02::before(host, ram, actor, service, &scene, resume)?
     {
         return Ok(0);
+    }
+    if service == op::Em05Grab
+        && resume == 0
+        && boss_throw::em05::hit(host, ram, actor, &scene, address)?
+    {
+        return Ok(boss_throw::em05::CUT);
+    }
+    if matches!(service, op::GuardSelfHit | op::GuardItemDefeat) && resume == 0 {
+        guard_defeat::prepare(host, ram, actor, service, &scene)?;
     }
     if service == op::Bs18Held && resume == 0 {
         boss_throw::bs18::impact(host, ram, actor, &scene)?;
@@ -436,6 +446,21 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Em04Capture => player.em04_capture(resume),
+        op::Em04CaptureVictim => player.em04_captive(resume),
+        op::Em05Slide => player.em05_slide(resume),
+        op::Em05Grab => player.em05_grab(),
+        op::Em05Held => player.em05_held(resume),
+        op::Em04Rush => player.em04_rush(resume),
+        op::Em04BlastRush => player.blast_rush(resume),
+        op::GuardSelfHit..=op::GuardBlastDefeat => {
+            let next = player.guard_defeat(service, resume)?;
+            if next == guard_defeat::BLAST {
+                guard_defeat::hurt(host, ram, actor, &scene, false)?;
+                actions::finish(ram, actor)?;
+            }
+            Ok(next)
+        }
         op::ChooseBs21Chain | op::ChooseBs22Chain => {
             player.bs21_decide(service == op::ChooseBs22Chain)
         }

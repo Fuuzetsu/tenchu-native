@@ -14,6 +14,7 @@
 #include "bs03_actions.h"
 #include "actor_cues.h"
 #include "em04_actions.h"
+#include "guard_defeat.h"
 #include "em12_actions.h"
 #include "gunshot.h"
 #include "scene_actor.h"
@@ -155,6 +156,8 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+static ActorFrameEvent selfHitDefault[11], selfHit24[11], selfHit17Or21[11], selfHitUnarmed[10];
+static ActorFrameEvent itemDefeatEvents[4], blastDefeatEvents[4], blastDefeat43Events[3];
 ActorFrameEvent bs21Attack58Events[8];
 ActorFrameEvent bs22Windup[5], bs22Release[10];
 ActorFrameEvent bs18WireEvents[4], bs18BlankSound[2];
@@ -177,7 +180,9 @@ static ActorFrameEvent *comboTracks[]{
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
     bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents,
     bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound,
-    bs22Windup, bs22Release, bs21Attack58Events
+    bs22Windup, bs22Release, bs21Attack58Events,
+    selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
+    itemDefeatEvents, blastDefeatEvents, blastDefeat43Events
 };
 AttackWindow chainWindows[86];
 static AttackWindow bossWindows[6];
@@ -345,6 +350,16 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 148:
             createGunFire(&actor->grabPartner->lighting, &world.point);
             shakeCamera(-1, 1, 0, &actor->stagePosition);
+            break;
+        case 151:
+            createCutEffect(actor, &actor->lighting, actor->phaseFrame, &world.point, 2);
+            playActorSound(1, actor);
+            break;
+        case 152: createLargeGuardBlast(actor); break;
+        case 153: createGuardBlast(actor); return 0;
+        case 154:
+            createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
+            playActorSound(3, actor);
             break;
         case 150: drawScreenQuad(0xffffff, 0xff808080, 1, 1); break;
         case 149: fireBlank(actor); break;
@@ -1515,3 +1530,21 @@ void bs21Capture(Actor *a) { run(a, HostBs21Capture); }
 void bs21CaptureVictim(Actor *a) { held(a, HostBs21CaptureVictim); }
 void chooseBs21Chain(Actor *a) { run(a, HostChooseBs21Chain); }
 void chooseBs22Chain(Actor *a) { run(a, HostChooseBs22Chain); }
+
+void em04CaptureHit(Actor *actor, unsigned *value) { held(actor, HostEm04CaptureHit, *value); }
+void em04Capture(Actor *actor) { run(actor, HostEm04Capture); }
+void em04CaptureVictim(Actor *actor) { run(actor, HostEm04CaptureVictim); }
+void em05Slide(Actor *actor) { run(actor, HostEm05Slide); }
+void em05Grab(Actor *actor) { held(actor, HostEm05Grab); }
+void em05Held(Actor *actor) { run(actor, HostEm05Held); }
+void em04Rush(Actor *actor) { run(actor, HostEm04Rush); }
+
+static void guardDefeat(Actor *actor, Service service) {
+    NativeItemFactory factory;
+    unsigned context[]{(unsigned)&factory, (unsigned)(comboTracks + 59)};
+    held(actor, service, (unsigned)context);
+}
+void em04BlastRush(Actor *actor) { guardDefeat(actor, HostEm04BlastRush); }
+void guardSelfHit(Actor *actor) { guardDefeat(actor, HostGuardSelfHit); }
+void guardItemDefeat(Actor *actor) { guardDefeat(actor, HostGuardItemDefeat); }
+void guardBlastDefeat(Actor *actor) { guardDefeat(actor, HostGuardBlastDefeat); }

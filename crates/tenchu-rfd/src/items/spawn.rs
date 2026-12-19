@@ -52,6 +52,15 @@ impl Factory {
         Ok(item)
     }
 
+    pub(crate) fn drop_held(
+        &self,
+        ram: &mut Memory<'_>,
+        rng: &mut crate::random::Random,
+        item: u32,
+    ) -> Result<()> {
+        attachment::drop_item(ram, rng, item, self.drop)
+    }
+
     pub(crate) fn spawn(
         &self,
         ram: &mut Memory<'_>,

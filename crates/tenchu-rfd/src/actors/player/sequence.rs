@@ -3,7 +3,7 @@
 use super::*;
 use std::f32::consts::PI;
 
-pub(crate) const TRACKS: [(u32, usize); 59] = [
+pub(crate) const TRACKS: [(u32, usize); 66] = [
     (0x4cde00, 15), // rikimaruReverse
     (0x4cdeb8, 11), // rikimaruFirst
     (0x4cdf40, 11), // rikimaruSecond
@@ -63,6 +63,13 @@ pub(crate) const TRACKS: [(u32, usize); 59] = [
     (0x472854, 5),  // bs22Windup
     (0x472890, 10), // bs22Release
     (0x4714c8, 8),  // bs21Attack58Events
+    (0x499d38, 11), // selfHitDefault
+    (0x499dc0, 11), // selfHit24
+    (0x499e48, 11), // selfHit17Or21
+    (0x499ed0, 10), // selfHitUnarmed
+    (0x49a5d4, 4),  // itemDefeatEvents
+    (0x49a8e4, 4),  // blastDefeatEvents
+    (0x49a914, 3),  // blastDefeat43Events
 ];
 
 pub(super) const CLIP: u32 = WORK + 8;

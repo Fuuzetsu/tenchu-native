@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness EM04 capture and rushes, EM05 grab and guard defeats (2026-12-19)
+
+Port stage/em04_capture.cpp, em04_rush.cpp, em05_grab.cpp and
+guard_defeat.cpp from tenchu-3-decomp f01592ee. Read all seven guard
+tracks from the user's disc per config/symbols.txt. Keep EM04's
+player damage reduction after protection, EM05's independent hold
+counters and the contact, blockage and expiry branches of the twin
+blast rush. The second item receives joint 5 when allocated. Skip
+the write on allocation failure instead of the source's null write.
+Guards credit their enemy for action 94 while providing the damage
+record themselves.
+
 ## Return from Darkness BS21 charge, capture and BS21/22 combo decisions (2026-12-19)
 
 Port stage/bs21_actions.cpp, bs21_decisions.cpp and bs21_grab.cpp

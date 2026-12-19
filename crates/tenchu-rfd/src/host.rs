@@ -254,7 +254,7 @@ impl<S: ReadAt> Host<S> {
             op::JointBounds => crate::model::bounds(ram, a)?,
             op::BoundsOutsideView => return crate::model::visibility::test(ram, args),
             op::RotateJoint => {
-                crate::model::motion::rotate(ram, [a, self.files.rig.bone(b), c, d])?
+                crate::model::motion::rotate(ram, a, self.files.rig.bone(b), ram.read(c)?, d)?
             }
             op::LoadSkeleton => self.files.rig.load(ram, a, b)?,
             op::FitPose => self.files.rig.fit(ram, args)?,
@@ -870,7 +870,7 @@ impl<S: ReadAt> Host<S> {
             op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile..=op::EquipMotion
-            | op::HookedActor..=op::StepDefeat => {
+            | op::HookedActor..=op::DraggedBody => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

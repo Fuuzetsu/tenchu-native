@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness dragging fallen bodies (2026-12-19)
+
+Ported `src/stage/drag_body.cpp` at f01592ee with the three event
+tracks from the user's XBE, addresses 0x474868, 0x474880 and 0x4748bc
+from `config/symbols.txt`. Preserve the separate phases, trigger latch,
+hand joint and heading sources, signed stick adjustment on joint 20,
+disabled interruption branches and return to the fallen roster.
+
 ## Return from Darkness standing grabs and drag selection (2026-12-19)
 
 Ported `src/stage/grab.cpp`, `grab_select.cpp` and the remaining

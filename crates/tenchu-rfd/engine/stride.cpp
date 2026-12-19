@@ -9,6 +9,7 @@
 #include "enemy.h"
 #include "item_use.h"
 #include "model.h"
+#include "model_motion.h"
 #include "player_camera.h"
 #include "player_motion.h"
 #include "player_frame.h"
@@ -71,6 +72,7 @@ ActorFrameEvent charmEvents[3], ayamePrayerEvents[5], tesshuScrollEvents[3];
 ActorFrameEvent rikimaruReturn[3], rikimaruSwap[3], rikimaruAlternate[3];
 ActorFrameEvent ayameReturn[3], ayameSwap[3], ayameAlternate[3];
 ActorFrameEvent tesshuReturn[3], tesshuAlternate[3];
+static ActorFrameEvent liftBody[2], dragBody[5], dropBody[3];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -84,7 +86,8 @@ static ActorFrameEvent *scripts[] = {
     blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents,
     charmEvents, ayamePrayerEvents, tesshuScrollEvents,
     rikimaruReturn, rikimaruSwap, rikimaruAlternate,
-    ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate
+    ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate,
+    liftBody, dragBody, dropBody
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -107,7 +110,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[55], *pending;
+        ActorFrameEvent *events[58], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -124,7 +127,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 360);
+    static_assert(sizeof(world) == 372);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -258,6 +261,16 @@ void playSimpleFlinch(Actor *actor) { run(actor, HostFlinchClip, 1); }
 void playFlinch(Actor *actor) { run(actor, HostFlinchClip); }
 void flinchAction(Actor *actor) { run(actor, HostFlinch); }
 static_assert(__builtin_offsetof(WorldItem, areaEffect.remaining) == 196);
+unsigned enemyLayerMap();
+unsigned fallMap();
+
+void dragBodyAction(Actor *actor) {
+    auto *work = (CollisionWork *)spriteBuffer;
+    run(actor, HostDragBody, (unsigned)&work->best[0].index);
+}
+void draggedBodyAction(Actor *body) {
+    run(body, HostDraggedBody, (unsigned)&modelViewTransform, enemyLayerMap(), fallMap());
+}
 void stepDefeat(Actor *actor) {
     NativeItemFactory factory;
     run(actor, HostStepDefeat, (unsigned)&factory, (unsigned)playerActors, gameFlags & SplitScreen);

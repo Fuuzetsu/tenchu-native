@@ -5,6 +5,7 @@ pub(crate) mod controls;
 pub(crate) mod cover;
 mod crouch;
 mod direction;
+mod drag;
 mod evade;
 pub(crate) mod hit;
 mod input;
@@ -33,7 +34,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 55] = [
+pub(crate) const SCRIPTS: [(u32, usize); 58] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -89,6 +90,9 @@ pub(crate) const SCRIPTS: [(u32, usize); 55] = [
     (0x4d2320, 3),
     (0x4d3e1c, 3),
     (0x4d3e40, 3),
+    (0x474868, 2),
+    (0x474880, 5),
+    (0x4748bc, 3),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -256,6 +260,10 @@ pub(crate) fn step<S>(
         op::GuardHit => player.guard_hit(resume),
         op::LethalHit => player.lethal_hit(resume),
         op::StealthDefeat => player.stealth_defeat(resume),
+        op::DragBody => player.drag_body(resume, &mut host.collision, &host.terrain),
+        op::DraggedBody => {
+            player.dragged_body(resume, &mut host.fallen, &host.terrain, &files.regions)
+        }
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

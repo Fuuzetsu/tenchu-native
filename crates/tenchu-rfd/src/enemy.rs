@@ -71,7 +71,7 @@ impl<const N: usize> Roster<N> {
         true
     }
 
-    fn unregister(&mut self, actor: u32) {
+    pub(crate) fn unregister(&mut self, actor: u32) {
         // The original scans the full array and doesn't clear the final
         // element after shifting. Even a reset changes only the count.
         for i in 0..self.actors.len() {

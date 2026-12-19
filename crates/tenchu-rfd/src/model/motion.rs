@@ -493,8 +493,13 @@ pub(crate) fn play_clip(
     actor::play(ram, scene, rig, shared, actor + 160, animation, 0)
 }
 
-pub(crate) fn rotate(ram: &mut Memory<'_>, [mesh, index, angles, scratch]: [u32; 4]) -> Result<()> {
-    let [x, y, z] = ram.read::<[f32; 3]>(angles)?;
+pub(crate) fn rotate(
+    ram: &mut Memory<'_>,
+    mesh: u32,
+    index: u32,
+    [x, y, z]: [f32; 3],
+    scratch: u32,
+) -> Result<()> {
     let xy = math::multiply(math::rotation_x(x), math::rotation_y(y));
     let roll = math::rotation_z(z);
     ram.write(scratch, bytes_of(&roll))?;

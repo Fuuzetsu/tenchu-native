@@ -124,6 +124,7 @@ pub struct Renderer {
     pipelines: HashMap<Key, wgpu::RenderPipeline>,
     images: HashMap<u32, Image>,
     artwork: Option<Arc<Artwork>>,
+    motion: Option<Arc<crate::Deformations>>,
     batch: Batch,
     vegetation: Vegetation,
     breeze: [f32; 4],
@@ -180,6 +181,7 @@ impl Renderer {
             shader,
             display,
             artwork: None,
+            motion: None,
             drawn: None,
             filtered: None,
             options: Options::default(),
@@ -207,6 +209,16 @@ impl Renderer {
         self.drawn = None;
         self.images
             .retain(|&id, t| id == WHITE || t.depth.is_some());
+    }
+
+    pub fn set_motion(&mut self, motion: Option<&Arc<crate::Deformations>>) {
+        match (&self.motion, motion) {
+            (None, None) => return,
+            (Some(old), Some(next)) if Arc::ptr_eq(old, next) => return,
+            _ => {}
+        }
+        self.motion = motion.cloned();
+        self.drawn = None;
     }
 
     pub fn set_artwork(&mut self, artwork: Option<&Arc<Artwork>>) {
@@ -421,6 +433,7 @@ impl Renderer {
                     water,
                     vegetation: vegetation.map(AsRef::as_ref),
                     breeze: self.breeze,
+                    motion: self.motion.as_deref(),
                 },
             );
         }

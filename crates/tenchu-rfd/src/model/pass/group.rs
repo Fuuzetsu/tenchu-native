@@ -89,6 +89,8 @@ fn primitives(
         1 => 6,
         _ => return Err("Invalid RFD model primitive".into()),
     };
+    graphics.palette.material = m.name;
+    graphics.palette.texture = m.texture;
     graphics.indexed(ram, state, kind, m.first_index.into(), m.primitives.into())
 }
 

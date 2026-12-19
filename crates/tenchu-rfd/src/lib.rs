@@ -7,7 +7,7 @@ mod areas;
 mod audio;
 mod blood;
 pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
-pub use model::skin::Skin;
+pub use model::skin::{Deformation, Deformations, JointWeights, Skin};
 mod bodies;
 pub mod campaign;
 mod cascade;

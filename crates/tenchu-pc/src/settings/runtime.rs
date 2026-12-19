@@ -86,8 +86,26 @@ impl Runtime {
                 Item::ContactSplashes => {
                     "Replace water sprites with droplets and expanding rings when someone wades or lands in water. Splashes leave fading marks on nearby ground."
                 }
+                Item::HairMotion => {
+                    "Let Rikimaru’s and Ayame’s hair react to head movement and breeze. Faces and aiming stay fixed."
+                }
+                Item::ClothMotion => {
+                    "Add movement to the ties behind Rikimaru’s head, Ayame’s sash and Tesshu’s sleeves."
+                }
+                Item::EquipmentMotion => {
+                    "Add a little movement to Rikimaru’s back gear and Ayame’s pouch. Weapon contacts stay fixed."
+                }
+                Item::BodyMotion => {
+                    "Enable small local deformations defined by an RFD artwork pack. Requires a body region in pack.json and Replacement artwork. Disc models have no body regions by default."
+                }
+                Item::MotionStrength => {
+                    "Scale how far the enabled regions can move. Zero restores the original surfaces."
+                }
+                Item::MotionResponse => {
+                    "Raise the spring stiffness for a quicker return to the animated pose."
+                }
                 Item::MotionWind => {
-                    "Bend vegetation in the breeze. Also directs falling leaves and petals when it isn't raining or snowing."
+                    "Bend vegetation and add a gentle force to enabled hair, cloth and equipment. Also directs falling leaves and petals when it isn't raining or snowing."
                 }
                 Item::FoliageDetail => {
                     "Give foliage and grass depth on stage models. Botanical modes add folded leaves sampled from the original textures."
@@ -420,9 +438,9 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                MotionWind | FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => {
-                    None
-                }
+                HairMotion | ClothMotion | EquipmentMotion | BodyMotion | MotionStrength
+                | MotionResponse | MotionWind | FoliageDetail | VegetationVariation
+                | FallingLeaves | LeafDensity => None,
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight

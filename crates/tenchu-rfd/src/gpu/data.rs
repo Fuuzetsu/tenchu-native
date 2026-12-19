@@ -204,6 +204,7 @@ pub(super) struct Batch {
 }
 
 pub(super) struct Scenery<'a> {
+    pub motion: Option<&'a crate::Deformations>,
     pub water: Option<&'a water::Surface>,
     pub vegetation: Option<&'a [PlantVertex]>,
     pub breeze: [f32; 4],
@@ -260,6 +261,7 @@ impl Batch {
             }
             _ => indices.extend_from_slice(src),
         }
+        let motion = scenery.motion.and_then(|m| m.get(&draw.skin()?.key()));
         let streams = std::array::from_fn(|i| {
             let start = self.vertices.len() as u64;
             if let Some(mesh) = model {
@@ -273,6 +275,17 @@ impl Batch {
                     .extend_from_slice(bytemuck::cast_slice(triangles));
             } else {
                 self.vertices.extend_from_slice(&draw.streams[i]);
+            }
+            if matches!(i, 0 | 2)
+                && draw.strides[i] == 32
+                && let Some(motion) = motion
+            {
+                let weights = model.map_or(&draw.streams[1], |m| &m.streams[1]);
+                models::deform(
+                    &mut self.vertices[start as usize..],
+                    weights,
+                    motion.as_ref(),
+                );
             }
             if i == 0 && !spray.is_empty() {
                 let first = (self.vertices.len() - start as usize) / size_of::<water::Vertex>();

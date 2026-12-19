@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Secondary motion** adds hair, cloth and equipment
+  movement for Rikimaru and Ayame and sleeve movement for Tesshu.
+  Adjust strength, stiffness and breeze independently. Artwork
+  packs can [define custom motion regions](docs/rfd-artwork.md#secondary-motion),
+  including optional body motion.
+
 - **RFD → F1 → General → Wait after death** holds the scene just
   before the game-over fade. Press Enter, menu confirm or Start to
   proceed. **Keep world running after death** lets the stage and

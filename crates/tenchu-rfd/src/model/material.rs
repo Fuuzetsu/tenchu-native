@@ -36,7 +36,7 @@ pub(super) struct Material {
     pub variant: i8,
     reserved2: u8,
     pub strip: i8,
-    name: [u8; 16],
+    pub(super) name: [u8; 16],
     pub texture: [u8; 32],
     reserved3: u8,
     pub keys: u32,

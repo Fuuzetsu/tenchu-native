@@ -21,7 +21,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn enabled(self, options: &settings::Motion) -> bool {
+    pub(crate) fn enabled(self, options: &settings::Motion) -> bool {
         match self {
             Self::Hair => options.hair,
             Self::Cloth => options.cloth,
@@ -94,7 +94,7 @@ impl Rule {
         Ok(())
     }
 
-    fn influence(&self, position: Vec3) -> (f32, Vec3) {
+    pub(crate) fn influence(&self, position: Vec3) -> (f32, Vec3) {
         if let Some(region) = &self.region {
             let radii = Vec3::from(region.radii);
             let relative = (position - Vec3::from(region.center)) / radii;
@@ -206,11 +206,11 @@ impl<'a> Deformation<'a> {
 }
 
 pub(crate) struct Input {
-    key: (Part, usize),
-    geometry: usize,
-    anchor: Vec3,
-    limit: f32,
-    wind: bool,
+    pub(crate) key: (Part, usize),
+    pub(crate) geometry: usize,
+    pub(crate) anchor: Vec3,
+    pub(crate) limit: f32,
+    pub(crate) wind: bool,
 }
 
 impl Input {
@@ -264,20 +264,21 @@ impl Spring {
         }
     }
 
-    fn step(&mut self, input: &Input, response: u16, wind: Vec3) {
+    fn step(&mut self, input: &Input, response: u16, wind: Vec3, rate: u32) {
         if self.geometry != input.geometry || self.anchor.distance(input.anchor) > 2000.0 {
             *self = Self::new(input);
             return;
         }
-        let drive = (input.anchor - self.anchor) * 30.0;
-        let acceleration = (drive - self.drive) * 30.0;
+        let drive = (input.anchor - self.anchor) * rate as f32;
+        let acceleration = (drive - self.drive) * rate as f32;
         self.drive = drive;
         self.anchor = input.anchor;
         self.offset = self.offset.clamp_length_max(input.limit);
         self.previous = self.offset;
         let omega = 6.0 + f32::from(response) * 0.08;
         let forcing = -acceleration.clamp_length_max(100000.0) * 0.08 + wind * omega * omega;
-        for _ in 0..4 {
+        // Keep the same 120 Hz integration on both the PS1 and Xbox clocks.
+        for _ in 0..120 / rate {
             self.velocity +=
                 (forcing - self.offset * omega * omega - self.velocity * omega * 1.4) / 120.0;
             self.offset += self.velocity / 120.0;
@@ -380,6 +381,17 @@ impl Motion {
     }
 
     pub(crate) fn update(&mut self, tick: u64, inputs: &[Input], options: &settings::Motion) {
+        self.update_at_rate(tick, inputs, options, 30);
+    }
+
+    pub(crate) fn update_at_rate(
+        &mut self,
+        tick: u64,
+        inputs: &[Input],
+        options: &settings::Motion,
+        rate: u32,
+    ) {
+        debug_assert!(matches!(rate, 30 | 60));
         self.options = Some(options.clone());
         let inputs = &inputs[..inputs.len().min(256)];
         let active: BTreeSet<_> = inputs.iter().map(|input| input.key).collect();
@@ -391,7 +403,7 @@ impl Motion {
             self.springs.clear();
         }
         self.tick = Some(tick);
-        let time = tick as f64 / 30.0;
+        let time = tick as f64 / f64::from(rate);
         for input in inputs {
             let phase = (input.anchor.x + input.anchor.z) * 0.001;
             let wind = Vec3::new(
@@ -403,7 +415,7 @@ impl Motion {
             self.springs
                 .entry(input.key)
                 .or_insert_with(|| Spring::new(input))
-                .step(input, options.response, wind);
+                .step(input, options.response, wind, rate);
         }
     }
 

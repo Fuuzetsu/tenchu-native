@@ -9,7 +9,7 @@ use crate::{
     visuals::blood::{Blood, SurfacePool},
 };
 use glam::{Mat3, Mat4, Vec3};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 use tenchu_assets::texture::Image;
 use tenchu_rfd::{
     BloodPatch,
@@ -43,6 +43,7 @@ fn options(blood: &settings::Blood) -> gpu::BloodOptions {
 
 #[derive(Default)]
 pub(super) struct Stains {
+    motion: Option<Arc<tenchu_rfd::Deformations>>,
     stage: Option<i32>,
     time: u32,
     contacts: weather::Contacts,
@@ -78,7 +79,17 @@ impl Stains {
         }
     }
 
+    #[cfg(test)]
     pub fn advance(&mut self, game: &Game, s: &settings::Blood) {
+        self.advance_with_motion(game, s, None);
+    }
+
+    pub fn advance_with_motion(
+        &mut self,
+        game: &Game,
+        s: &settings::Blood,
+        motion: Option<&Arc<tenchu_rfd::Deformations>>,
+    ) {
         let state = game.state();
         let weapons = s.weapons && s.amount != 0;
         let enabled = matches!(state.mode, 3 | 5) && s.active();
@@ -87,7 +98,22 @@ impl Stains {
         {
             *self = Self::default();
         }
-        if !enabled || (self.active(s) && self.time == state.unpaused) {
+        if !enabled {
+            return;
+        }
+        let moved = match (&self.motion, motion) {
+            (None, None) => false,
+            (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+            _ => true,
+        };
+        if moved {
+            self.motion = motion.cloned();
+        }
+        if self.active(s) && self.time == state.unpaused {
+            if moved && (s.wounds() || s.gush(false)) {
+                self.bodies
+                    .advance(game, &mut self.blood, s, false, self.motion.as_deref());
+            }
             return;
         }
         let fresh = self.stage.is_none() || self.time != state.unpaused;
@@ -199,7 +225,8 @@ impl Stains {
             self.weapons = weapons::Weapons::default();
         }
         if s.wounds() || s.gush(false) {
-            self.bodies.advance(game, &mut self.blood, s, fresh);
+            self.bodies
+                .advance(game, &mut self.blood, s, fresh, self.motion.as_deref());
         } else {
             self.bodies = bodies::Bodies::default();
         }

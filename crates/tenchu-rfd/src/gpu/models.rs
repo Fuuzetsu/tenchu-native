@@ -129,6 +129,25 @@ struct Vertex {
     uv: [f32; 2],
 }
 
+// Only deform the copied upload, after refinement. Two instances can
+// share the same cached surface while their joints move independently.
+pub(super) fn deform(stream: &mut [u8], joints: &[u8], motion: &dyn crate::Deformation) {
+    for (bytes, blend) in stream
+        .chunks_exact_mut(size_of::<Vertex>())
+        .zip(joints.chunks_exact(20))
+    {
+        let mut v: Vertex = bytemuck::pod_read_unaligned(bytes);
+        let (p, n) = motion.vertex(
+            v.position.into(),
+            v.normal.into(),
+            crate::JointWeights::read(blend),
+        );
+        v.position = p.into();
+        v.normal = n.into();
+        bytes.copy_from_slice(bytemuck::bytes_of(&v));
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Point {
     keys: [Vertex; 2],

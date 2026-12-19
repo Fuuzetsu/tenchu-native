@@ -69,7 +69,14 @@ impl Bodies {
         }
     }
 
-    pub fn advance(&mut self, game: &Game, blood: &mut Blood, s: &settings::Blood, fresh: bool) {
+    pub fn advance(
+        &mut self,
+        game: &Game,
+        blood: &mut Blood,
+        s: &settings::Blood,
+        fresh: bool,
+        motion: Option<&tenchu_rfd::Deformations>,
+    ) {
         for half in &mut self.visible {
             half.clear();
         }
@@ -110,7 +117,7 @@ impl Bodies {
             if wounds.contains_key(&root) {
                 let (view, parts) = bodies.entry(root).or_insert_with(|| (half, Vec::new()));
                 for face in mesh.faces() {
-                    let Some(triangle) = mesh.triangle(face) else {
+                    let Some(triangle) = mesh.deformed_triangle(face, motion) else {
                         continue;
                     };
                     let triangle = triangle.map(|p| p * UNITS);
@@ -130,7 +137,7 @@ impl Bodies {
                 }
             } else if let Some(faces) = tracked.get(&root) {
                 for &face in faces {
-                    if let Some(triangle) = mesh.triangle(face)
+                    if let Some(triangle) = mesh.deformed_triangle(face, motion)
                         && let Some(pose) = pose(triangle.map(|p| p * UNITS))
                     {
                         visible.insert(part(root, face), pose);

@@ -31,6 +31,7 @@ mod inspection;
 mod launcher;
 mod lighting;
 mod menu;
+mod motion;
 mod practice;
 mod randomizer;
 mod view;
@@ -232,9 +233,25 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
+        let custom = if self.settings.graphics.asset_pack {
+            self.artwork.motion.as_ref()
+        } else {
+            None
+        };
         self.environment
-            .blood
-            .advance(&self.game, &self.settings.graphics.blood);
+            .motion
+            .advance(&self.game, &self.settings.graphics.motion, custom);
+        let motion = self
+            .environment
+            .motion
+            .frame
+            .as_ref()
+            .filter(|_| !self.settings.retro);
+        self.environment.blood.advance_with_motion(
+            &self.game,
+            &self.settings.graphics.blood,
+            motion,
+        );
         self.environment.sky.tick_at_rate(
             u64::from(self.game.state().unpaused),
             tenchu_rfd::TICKS_PER_SECOND,

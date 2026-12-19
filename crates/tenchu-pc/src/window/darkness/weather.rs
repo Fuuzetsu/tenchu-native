@@ -20,6 +20,7 @@ use tenchu_rfd::gpu::Particle;
 pub(super) struct Environment {
     pub sky: Clock,
     pub blood: super::blood::Stains,
+    pub motion: super::motion::Springs,
     pub impacts: super::impacts::Impacts,
     pub weather: Atmosphere,
 }

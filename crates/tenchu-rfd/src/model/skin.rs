@@ -5,13 +5,15 @@ use crate::{
     math::{self, Matrix},
 };
 use bytemuck::bytes_of;
-use glam::{Vec3, Vec4};
+use glam::{Mat4, Vec3, Vec4};
 use tenchu_assets::Result;
 
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Palette {
     model: usize,
     world: Matrix,
+    pub(super) material: [u8; 16],
+    pub(super) texture: [u8; 32],
 }
 
 pub(super) fn transpose(matrix: Matrix) -> Matrix {
@@ -46,15 +48,48 @@ impl Palette {
         Ok(Self {
             model: mesh as usize,
             world,
+            ..Default::default()
         })
     }
 }
+
+/// Blend weights of a bind vertex for a pair of shader palette rows.
+#[derive(Clone, Copy)]
+pub struct JointWeights {
+    rows: [i16; 2],
+    weights: [f32; 2],
+}
+
+impl JointWeights {
+    pub(crate) fn read(data: &[u8]) -> Self {
+        Self {
+            rows: bytemuck::pod_read_unaligned(&data[..4]),
+            weights: bytemuck::pod_read_unaligned(&data[8..16]),
+        }
+    }
+    pub fn weight(self, row: usize) -> f32 {
+        self.rows
+            .into_iter()
+            .zip(self.weights)
+            .filter_map(|(i, w)| (i as usize == row).then_some(w))
+            .sum::<f32>()
+            .clamp(0., 1.)
+    }
+}
+
+/// A displacement in the mesh's bind space, shared by the GPU upload
+/// and the triangles that carry attached marks.
+pub trait Deformation: Send + Sync {
+    fn vertex(&self, position: Vec3, normal: Vec3, joints: JointWeights) -> (Vec3, Vec3);
+}
+
+pub type Deformations = std::collections::HashMap<(usize, usize), Box<dyn Deformation>>;
 
 /// One submitted material. A face keeps its identity across animations and
 /// between views even when its draw order changes.
 pub struct Skin<'a> {
     pub model: usize,
-    world: &'a Matrix,
+    palette: &'a Palette,
     draw: &'a Draw,
     first: usize,
     step: usize,
@@ -65,7 +100,7 @@ impl Draw {
         let (palette, first) = self.skin.as_ref()?;
         Some(Skin {
             model: palette.model,
-            world: &palette.world,
+            palette,
             draw: self,
             first: *first as usize,
             step: if self.primitive == 5 { 3 } else { 1 },
@@ -74,6 +109,24 @@ impl Draw {
 }
 
 impl Skin<'_> {
+    pub fn key(&self) -> (usize, usize) {
+        (self.model, self.first)
+    }
+
+    pub fn material(&self) -> &str {
+        std::str::from_utf8(super::material::label(&self.palette.material)).unwrap_or_default()
+    }
+    pub fn texture(&self) -> &str {
+        std::str::from_utf8(super::material::label(&self.palette.texture)).unwrap_or_default()
+    }
+
+    /// Bind space to the displayed Y-up world via one shader palette entry.
+    pub fn transform(&self, row: usize) -> Option<Mat4> {
+        let c = self.draw.device.constants.get(row..)?.get(..3)?;
+        let local = Mat4::from_cols_array_2d(&[c[0], c[1], c[2], [0., 0., 0., 1.]]).transpose();
+        Some(Mat4::from_cols_array_2d(&self.palette.world) * local)
+    }
+
     pub fn faces(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.draw.indices.len().saturating_sub(2))
             .step_by(self.step)
@@ -82,6 +135,14 @@ impl Skin<'_> {
 
     /// World positions in the game's Y-down basis. Strip winding alternates.
     pub fn triangle(&self, face: usize) -> Option<[Vec3; 3]> {
+        self.deformed_triangle(face, None)
+    }
+
+    pub fn deformed_triangle(
+        &self,
+        face: usize,
+        motion: Option<&Deformations>,
+    ) -> Option<[Vec3; 3]> {
         let offset = face.checked_sub(self.first)?;
         if !offset.is_multiple_of(self.step * 2) {
             return None;
@@ -96,21 +157,31 @@ impl Skin<'_> {
         if a == b || b == c || a == c {
             return None;
         }
-        Some([self.point(a)?, self.point(b)?, self.point(c)?])
+        let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
+        Some([
+            self.point(a, deformation)?,
+            self.point(b, deformation)?,
+            self.point(c, deformation)?,
+        ])
     }
 
     // Match the position half of actor, distant, pose, key_blend and camouflage.
-    fn point(&self, index: u16) -> Option<Vec3> {
+    fn point(&self, index: u16, motion: Option<&dyn Deformation>) -> Option<Vec3> {
         let d = self.draw;
         let c = &d.device.constants;
         let data = |stream: usize, bytes: usize| {
             let start = usize::from(index) * d.strides[stream] as usize;
             d.streams[stream].get(start..start + bytes)
         };
-        let position = |stream| -> Option<Vec4> {
-            Some(Vec3::from_array(bytemuck::pod_read_unaligned(data(stream, 12)?)).extend(1.))
-        };
         let joints = data(1, 20)?;
+        let position = |stream| -> Option<Vec4> {
+            let p = Vec3::from_array(bytemuck::pod_read_unaligned(data(stream, 12)?));
+            Some(
+                motion
+                    .map_or(p, |m| m.vertex(p, Vec3::ZERO, JointWeights::read(joints)).0)
+                    .extend(1.),
+            )
+        };
         let [mut x, mut y, _, w] = bytemuck::pod_read_unaligned::<[i16; 4]>(&joints[..8]);
         let [mut a, mut b, _] = bytemuck::pod_read_unaligned::<[f32; 3]>(&joints[8..]);
         let mut p = position(0)?;
@@ -135,7 +206,7 @@ impl Skin<'_> {
             let row = Vec4::from_array(first[i]) * a + Vec4::from_array(second[i]) * b;
             p.dot(row)
         });
-        let [x, y, z, _] = math::transform(self.world, [xyz[0], xyz[1], xyz[2], 1.]);
+        let [x, y, z, _] = math::transform(&self.palette.world, [xyz[0], xyz[1], xyz[2], 1.]);
         Some(Vec3::new(x, -y, z))
     }
 }
@@ -179,6 +250,7 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
             Palette {
                 model: 7,
                 world: math::IDENTITY,
+                ..Default::default()
             },
             32,
         )),
@@ -194,9 +266,12 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         ])
     );
     draw.device.shader = 0x1004;
-    assert_eq!(draw.skin().unwrap().point(0), Some(Vec3::X * 26.));
+    assert_eq!(draw.skin().unwrap().point(0, None), Some(Vec3::X * 26.));
     draw.device.constants[16][0] = 28.;
-    assert_eq!(draw.skin().unwrap().point(0), Some(Vec3::X * 4.));
+    assert_eq!(draw.skin().unwrap().point(0, None), Some(Vec3::X * 4.));
     draw.device.shader = 0x1003;
-    assert_eq!(draw.skin().unwrap().point(0), Some(Vec3::new(2., 0., 3.)));
+    assert_eq!(
+        draw.skin().unwrap().point(0, None),
+        Some(Vec3::new(2., 0., 3.))
+    );
 }

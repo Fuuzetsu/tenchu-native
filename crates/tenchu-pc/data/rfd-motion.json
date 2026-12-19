@@ -1,0 +1,90 @@
+{
+  "rfd/face2/27": [
+    {
+      "kind": "hair",
+      "materials": ["Head"],
+      "axis": [0, -0.6, 0.8],
+      "start": -868,
+      "end": -685,
+      "anchor": [0, 1580, 116],
+      "limit": 38
+    }
+  ],
+  "rfd/m_04/54": [
+    {
+      "kind": "cloth",
+      "materials": ["Main"],
+      "axis": [0, 0, 1],
+      "start": 105,
+      "end": 171,
+      "anchor": [0, 1000, 110],
+      "limit": 15
+    }
+  ],
+  "rfd/m_02/54": [
+    {
+      "kind": "equipment",
+      "materials": ["Main"],
+      "axis": [-1, 0, 0],
+      "start": 158,
+      "end": 216,
+      "anchor": [-160, 997, 11],
+      "limit": 11
+    }
+  ],
+  "rfd/nise0/27": [
+    {
+      "kind": "hair",
+      "materials": ["Head"],
+      "axis": [0, 1, 0],
+      "start": 1700,
+      "end": 1790,
+      "anchor": [0, 1710, -20],
+      "limit": 13
+    }
+  ],
+  "rfd/nise2/27": [
+    {
+      "kind": "cloth",
+      "materials": ["Main"],
+      "axis": [0, 0, 1],
+      "start": 72,
+      "end": 175,
+      "anchor": [0, 1590, 70],
+      "limit": 24
+    }
+  ],
+  "rfd/nise2/21": [
+    {
+      "kind": "equipment",
+      "materials": ["Main"],
+      "axis": [0, -1, 0],
+      "start": -1200,
+      "end": -830,
+      "anchor": [0, 1190, 160],
+      "limit": 10
+    }
+  ],
+  "rfd/koshi/36": [
+    {
+      "kind": "cloth",
+      "materials": ["Main"],
+      "axis": [0, -1, 0],
+      "start": -1430,
+      "end": -1300,
+      "anchor": [-465, 1420, 0],
+      "limit": 14
+    }
+  ],
+  "rfd/koshi/48": [
+    {
+      "kind": "cloth",
+      "materials": ["Main"],
+      "axis": [0, -1, 0],
+      "start": -1430,
+      "end": -1300,
+      "anchor": [465, 1420, 0],
+      "limit": 14
+    }
+  ]
+}

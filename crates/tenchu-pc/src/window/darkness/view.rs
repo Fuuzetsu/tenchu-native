@@ -170,6 +170,13 @@ impl Drawing {
             },
         };
         self.renderer.configure(&self.device, resolution, options);
+        self.renderer.set_motion(
+            environment
+                .motion
+                .frame
+                .as_ref()
+                .filter(|_| g.motion.actors()),
+        );
         self.renderer.set_vegetation(
             self.vegetation.prepare(
                 game,
@@ -663,6 +670,178 @@ mod tests {
         }
         assert_eq!(events, [(93, true), (99, false), (111, false)]);
         assert_eq!(game.state().players[0].items[26], 2);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn secondary_motion_preserves_original_skinning() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::{
+            Pad,
+            campaign::{Hero, Mission},
+        };
+        for item in [
+            Item::HairMotion,
+            Item::EquipmentMotion,
+            Item::ClothMotion,
+            Item::MotionWind,
+            Item::MotionResponse,
+            Item::MotionStrength,
+            Item::BodyMotion,
+        ] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+        }
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        for hero in Hero::ALL {
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero,
+                    stage: 3,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+            let mut gpu = drawing()?;
+            let image = gpu.texture([640, 480]);
+            let original = Settings {
+                show_hud: false,
+                ..Default::default()
+            };
+            let custom = motion::Rules::new(
+                serde_json::from_value(serde_json::json!({
+                    "rfd/m_02/21":[{
+                        "kind":"body", "materials":["Main"],"axis":[0,1,0],
+                        "start":1150,"end":1400,"anchor":[0,1300,96],"limit":6,
+                        "region":{"center":[0,1300,96],"radii":[130,120,60]}
+                    }]
+                }))
+                .unwrap(),
+            )?;
+            let mut variants: Vec<_> = [
+                "body",
+                "disc-body",
+                "hair",
+                "cloth",
+                "equipment",
+                "all",
+                "breeze",
+                "response",
+                "strength",
+                "off",
+            ]
+            .into_iter()
+            .map(|name| {
+                let mut variant = original.clone();
+                let all = !matches!(name, "body" | "disc-body" | "hair" | "cloth" | "equipment");
+                let m = &mut variant.graphics.motion;
+                m.body = matches!(name, "body" | "disc-body");
+                m.hair = all || name == "hair";
+                m.cloth = all || name == "cloth";
+                m.equipment = all || name == "equipment";
+                if name == "breeze" {
+                    m.wind = 100;
+                }
+                if name == "response" {
+                    m.response = 100;
+                }
+                if name == "strength" {
+                    m.strength = 50;
+                }
+                if name == "off" {
+                    m.strength = 0;
+                }
+                (name, variant, weather::Environment::default())
+            })
+            .collect();
+            for tick in 0..74 {
+                game.tick([
+                    Some(Pad {
+                        left: if (5..62).contains(&tick) {
+                            [0, 26500]
+                        } else {
+                            [0, 0]
+                        },
+                        ..Default::default()
+                    }),
+                    None,
+                    None,
+                    None,
+                ])?;
+                for (name, s, env) in &mut variants {
+                    env.motion.advance(
+                        &game,
+                        &s.graphics.motion,
+                        (*name == "body").then_some(&custom),
+                    );
+                }
+            }
+            let before = *game.state();
+            let player = before.players[0];
+            let yaw = player.heading
+                + std::f32::consts::PI
+                + if hero == Hero::Tesshu { 0.37 } else { -1.35 };
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: Vec3::from_array(player.position)
+                        - Vec3::new(yaw.sin() * 158., 123., yaw.cos() * 158.),
+                    yaw,
+                    pitch: -0.04,
+                    fov: 48.,
+                },
+            );
+            let mut draw =
+                |name: &str, s: &Settings, env: &weather::Environment| -> Result<Vec<u8>> {
+                    gpu.draw(&game, &image, env, s, &Debug::default(), camera)?;
+                    if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                        crate::capture::read_image(
+                            &gpu.device,
+                            &gpu.queue,
+                            &image,
+                            &PathBuf::from(dir).join(format!("rfd-motion-{hero:?}-{name}.png")),
+                        )?;
+                    }
+                    crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                };
+            let blank = weather::Environment::default();
+            let base = draw("original", &original, &blank)?;
+            let mut combined = Vec::new();
+            for (name, settings, env) in &mut variants {
+                let pixels = draw(name, settings, env)?;
+                let moving = !matches!(*name, "off" | "disc-body")
+                    && (*name != "body" || hero == Hero::Ayame)
+                    && !(hero == Hero::Tesshu && matches!(*name, "hair" | "equipment"));
+                assert_eq!(pixels != base, moving, "{hero:?} {name}");
+                if *name == "breeze" {
+                    assert!(pixels != draw("breeze-base", settings, &blank)?);
+                }
+                if *name == "all" {
+                    combined = pixels.clone();
+                    env.motion.advance(&game, &settings.graphics.motion, None);
+                    assert!(draw("paused", settings, env)? == combined);
+                    let mut retro = settings.clone();
+                    retro.retro = true;
+                    assert!(draw("retro", &retro, env)? == base);
+                    let mut lit = settings.clone();
+                    lit.graphics.models.heroes = true;
+                    lit.graphics.lighting.enabled = true;
+                    lit.graphics.lighting.shadows = false;
+                    assert!(draw("lit", &lit, env)? != draw("lit-base", &lit, &blank)?);
+                } else if matches!(*name, "strength" | "response") {
+                    assert!(pixels != combined);
+                }
+            }
+            assert!(draw("restored", &original, &blank)? == base);
+            assert_eq!(game.state(), &before);
+        }
         Ok(())
     }
 

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness secondary motion (2026-12-19)
+
+Extend the existing tenchu-pc Gaisen/T2 bounded displacement
+solver to the 60 Hz Xbox clock, preserving 120 Hz integration. The
+new authored regions in crates/tenchu-pc/data/rfd-motion.json use
+S4 material labels, joint indices, binding weights and dimensions
+inspected locally on the supplied disc for Rikimaru, Ayame and
+Tesshu. See tenchu-3-decomp f01592ee model/passes.cpp and the
+existing Rust S4 group and palette readers. Apply the visual
+offset in bind space to uploaded meshes and to attachment points
+used by the blood renderer. No mesh or texture data is included.
+
 ## Return from Darkness seal flight, rings and spheres (2026-12-19)
 
 Port stage/ofuda_flight, ofuda_flight_draw, ofuda_ring, ofuda_sphere,

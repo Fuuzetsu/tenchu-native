@@ -169,45 +169,43 @@ impl Channel {
     }
 }
 
-pub(crate) fn request(
+pub(super) fn apply(
     ram: &mut Memory<'_>,
     expressions: &Expressions,
-    service: u32,
-    [a, b, c, d]: [u32; 4],
-) -> Result<u32> {
-    let address = if matches!(service, op::BlendChannel | op::PlayChannel) {
-        let pointer = ram.read::<u32>(a + 176 + 4 * b)?;
-        if pointer == 0 {
-            return Ok(0);
-        }
-        pointer
-    } else {
-        a
-    };
+    address: u32,
+    mesh: u32,
+    paused: bool,
+) -> Result<()> {
+    let mut channel = ram.read::<Channel>(address)?;
+    if !paused {
+        channel.update(expressions)?;
+    }
+    channel.value = 0;
+    material::blend(
+        ram,
+        mesh,
+        channel.name()?,
+        channel.from.into(),
+        channel.to.into(),
+        channel.weight,
+    )?;
+    ram.write(address, bytes_of(&channel))
+}
+
+pub(crate) fn request(ram: &mut Memory<'_>, service: u32, [a, b, c, d]: [u32; 4]) -> Result<u32> {
+    let address = ram.read::<u32>(a + 176 + 4 * b)?;
+    if address == 0 {
+        return Ok(0);
+    }
     let mut channel = ram.read::<Channel>(address)?;
     let mut result = 0;
     match service {
-        op::ApplyChannel => {
-            channel.value = 0;
-            if d & 0x8000 != 0 || ram.read::<u8>((b + 380).wrapping_add(c))? & 3 <= 1 {
-                let mesh = ram.read::<u32>(b + 384)?;
-                material::blend(
-                    ram,
-                    mesh,
-                    channel.name()?,
-                    channel.from.into(),
-                    channel.to.into(),
-                    channel.weight,
-                )?;
-            }
-        }
         op::BlendChannel => {
             channel.flags &= !PLAYING;
             channel.blend(channel.to, c as i16, f32::from_bits(d));
             result = 1;
         }
         op::PlayChannel => channel.play(c, d != 0),
-        op::UpdateChannel => result = u32::from(channel.update(expressions)?),
         _ => return Err("Invalid RFD expression operation".into()),
     }
     ram.write(address, bytes_of(&channel))?;

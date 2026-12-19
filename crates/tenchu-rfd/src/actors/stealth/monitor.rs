@@ -128,12 +128,7 @@ impl Effect {
         } else {
             return Ok(());
         }
-        channels::request(
-            ram,
-            &files.expressions,
-            op::BlendChannel,
-            [victim + 160, 2, 0, 1f32.to_bits()],
-        )?;
+        channels::request(ram, op::BlendChannel, [victim + 160, 2, 0, 1f32.to_bits()])?;
         self.phase = 2;
         Ok(())
     }

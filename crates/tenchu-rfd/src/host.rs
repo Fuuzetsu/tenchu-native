@@ -228,7 +228,9 @@ impl<S: ReadAt> Host<S> {
             op::WeaponProfiles..=op::RedrawHeld => {
                 return crate::model::weapons::request(self, ram, op, args);
             }
-            op::WindStage..=op::WindCloth => return self.air.request(ram, &mut self.rng, op, args),
+            op::WindStage..=op::CreateGust => {
+                return self.air.request(ram, &mut self.rng, op, args);
+            }
             op::StartWaterTrail | op::WaterTrail => {
                 return self.trails.request(
                     ram,
@@ -305,7 +307,7 @@ impl<S: ReadAt> Host<S> {
             op::DrawAttachments..=op::DrawCamouflage => {
                 return crate::model::cloth::draw::request(&mut self.graphics, ram, op, args);
             }
-            op::ClothGrid..=op::ClothAttachments => {
+            op::ClothGrid..=op::ClothEnable => {
                 return crate::model::cloth::request(ram, &mut self.rng, op, args);
             }
             op::CreateAttachment..=op::RetireAttachment => {
@@ -320,9 +322,10 @@ impl<S: ReadAt> Host<S> {
             op::InitProp..=op::DropAppearance => {
                 return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }
-            op::MaterialOption => return crate::model::material::set_option(ram, args),
-            op::PlayChannel | op::BlendChannel | op::UpdateChannel | op::ApplyChannel => {
-                return crate::model::channels::request(ram, &self.files.expressions, op, args);
+            op::RenderActor => return crate::model::appearance::draw::actor(self, ram, args),
+            op::RenderProp => return crate::model::appearance::draw::prop(self, ram, args),
+            op::PlayChannel | op::BlendChannel => {
+                return crate::model::channels::request(ram, op, args);
             }
             op::ModelSlots
             | op::AnimationBank
@@ -1016,16 +1019,11 @@ impl<S: ReadAt> Host<S> {
             }
             op::StealthClass => return crate::actors::stealth::selection::class(ram, a, b),
             op::PrepareVictim => {
-                return crate::actors::stealth::attempt::prepare(
-                    ram,
-                    &self.files.expressions,
-                    args,
-                );
+                return crate::actors::stealth::attempt::prepare(ram, args);
             }
             op::SelectVictim => {
                 return crate::actors::stealth::attempt::choose(
                     ram,
-                    &self.files.expressions,
                     &mut self.collision,
                     &self.terrain,
                     args,
@@ -1045,7 +1043,6 @@ impl<S: ReadAt> Host<S> {
                 return crate::actors::stealth::recover::run(
                     ram,
                     &self.files.rig,
-                    &self.files.expressions,
                     &mut self.files.stealth,
                     (&mut self.collision, &self.terrain),
                     op,
@@ -1061,7 +1058,6 @@ impl<S: ReadAt> Host<S> {
                     ram,
                     &mut self.rng,
                     &self.files.impacts,
-                    &self.files.expressions,
                     self.files
                         .stealth
                         .threshold(b, self.tools.tweaks.stealth_heads),

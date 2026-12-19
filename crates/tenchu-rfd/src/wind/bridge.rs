@@ -76,10 +76,6 @@ impl Air {
                 f32::from_bits(c),
                 f32::from_bits(d),
             ),
-            op::WindCloth => {
-                let p = Vec3::from(ram.read::<[f32; 3]>(a)?);
-                ram.write(b, bytes_of(&self.cloth(p, c != 0, d != 0).to_array()))?;
-            }
             _ => unreachable!(),
         }
         Ok(0)

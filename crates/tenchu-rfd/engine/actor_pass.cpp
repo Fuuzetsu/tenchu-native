@@ -16,10 +16,6 @@ static_assert(__builtin_offsetof(Model, rootPosition) == 0x18b0);
 static_assert(__builtin_offsetof(Model, paletteCount) == 0x32a);
 static_assert(__builtin_offsetof(Model, palette) == 0x330);
 
-void Model::enableDetail(signed char enabled) { useDetail = enabled; }
-void Model::forceDetail(signed char level) { detail = level; detailOverride = 1; }
-void Model::setTextureSet(int set) { textureSet = set; }
-
 void Model::drawMesh() {
     unsigned scene[] = {(unsigned)&actorLights, gameMode};
     if (!request(HostDrawActorMesh, (unsigned)this, deviceAddress(),

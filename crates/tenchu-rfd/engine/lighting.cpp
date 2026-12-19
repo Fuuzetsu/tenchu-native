@@ -79,15 +79,6 @@ void selectStageLights(ModelLighting *model, int stage, int alternate) {
 }
 
 void snapshotSelectionLights(void *out) { request(HostSnapshotLights, (unsigned)out); }
-const Vec4 *nativeAmbient(int id) {
-    static Vec4 color;
-    request(HostReadAmbient, id, (unsigned)&color);
-    return &color;
-}
-void nearestLights(ModelLighting *model, float *strength, const Vec4 *position) {
-    request(HostNearestLights, (unsigned)position, (unsigned)model->nearest, (unsigned)strength);
-}
-
 void nativeRoomAmbient(int stage, int slot) { request(HostRoomAmbient, stage, slot); }
 int nativeFixedLights(int stage, int start) { return request(HostRoomFixed, stage, start); }
 void nativeBeginLights(int group) { request(HostRoomBegin, group); }

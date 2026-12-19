@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness lighting and model preparation (2026-12-19)
+
+Port character and prop submission from `src/model/lighting.cpp`
+and `src/model/render_actor.cpp` in tenchu-3-decomp f01592ee. Keep
+the camera-dependent distance and detail changes, nearest-light
+selection and the four-component ambient interpolation. Apply
+channel blends before testing bounds, add wind even when paused,
+and preserve the distinct visibility tests for shadows and meshes.
+Use zero for uninitialized light fields. In particular the C++ local
+shading structure leaves the first color W unwritten for actors. The
+actor, pose and key-blend programs use its RGB components only.
+
 ## Return from Darkness character surface refinement (2026-12-19)
 
 Adapt the shared desktop character surface and normal controls

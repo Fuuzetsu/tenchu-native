@@ -8,10 +8,7 @@ use crate::{
     random::Random,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{
-    Result,
-    darkness::{blood::Impacts, expressions::Expressions},
-};
+use tenchu_assets::{Result, darkness::blood::Impacts};
 
 pub(crate) struct Tracks(Vec<Vec<u8>>);
 
@@ -169,7 +166,6 @@ pub(crate) fn play(
     ram: &mut Memory<'_>,
     rng: &mut Random,
     sounds: &Impacts,
-    expressions: &Expressions,
     threshold: Option<u32>,
     [actor, events, out, poem]: [u32; 4],
 ) -> Result<u32> {
@@ -217,7 +213,6 @@ pub(crate) fn play(
             PLAY_EYES..=PLAY_MOUTH => {
                 model::channels::request(
                     ram,
-                    expressions,
                     op::PlayChannel,
                     [model, u32::from(kind - PLAY_EYES), value, param],
                 )?;
@@ -225,7 +220,6 @@ pub(crate) fn play(
             BLEND_EYES | BLEND_MOUTH | BLEND_RIGHT | BLEND_LEFT => {
                 model::channels::request(
                     ram,
-                    expressions,
                     op::BlendChannel,
                     [
                         model,
@@ -347,14 +341,7 @@ mod tests {
     }
 
     fn next(ram: &mut Memory<'_>, rng: &mut Random) -> Result<u32> {
-        play(
-            ram,
-            rng,
-            &Impacts::default(),
-            &Expressions::default(),
-            None,
-            [ACTOR, TABLE, OUT, 0],
-        )
+        play(ram, rng, &Impacts::default(), None, [ACTOR, TABLE, OUT, 0])
     }
 
     #[test]

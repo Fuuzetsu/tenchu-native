@@ -436,7 +436,6 @@ impl<S> Collision<'_, '_, S> {
         for (slot, index) in [(1, 2), (0, 0)] {
             channels::request(
                 self.ram,
-                &self.host.files.expressions,
                 op::PlayChannel,
                 [self.actor + MODEL, slot, index, 0],
             )?;

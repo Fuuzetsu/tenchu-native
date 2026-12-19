@@ -61,13 +61,25 @@ pub(super) fn attachment_count(ram: &Memory<'_>, model: u32) -> Result<u32> {
     Ok(count.max(0) as u32)
 }
 
-pub(super) fn attachments(
+pub(in crate::model) fn character_wind(
     ram: &mut Memory<'_>,
     rng: &mut Random,
     model: u32,
     scratch: u32,
+    wind: Vec3,
+    paused: bool,
 ) -> Result<()> {
     let count = attachment_count(ram, model)?;
+    for i in 0..count {
+        let address = ram.read::<u32>(model + 0x98 + i * 4)?;
+        let at = address + std::mem::offset_of!(Cloth, movement) as u32;
+        let movement = Vec3::from_array(ram.read(at)?) + wind;
+        ram.write(at, bytes_of(&movement.to_array()))?;
+    }
+    if paused {
+        return Ok(());
+    }
+
     let world: Matrix = ram.read(model + 16)?;
     let floor = ram.read::<f32>(model + 0x84)?;
     for i in 0..count {

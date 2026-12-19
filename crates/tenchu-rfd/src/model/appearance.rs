@@ -1,5 +1,6 @@
 //! Appearance changes reuse the running animation and joints. Only a
 //! first load constructs a pose and resets the model's local transform.
+pub(crate) mod draw;
 use super::{
     Matrix, Memory, NO_MOTION, Pose, channels, math,
     motion::{NEW, OLD},

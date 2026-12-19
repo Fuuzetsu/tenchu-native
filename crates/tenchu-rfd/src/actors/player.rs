@@ -35,10 +35,7 @@ use crate::{
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{
     Result,
-    darkness::{
-        expressions::Expressions,
-        motions::{BackwardTurn, WallView},
-    },
+    darkness::motions::{BackwardTurn, WallView},
 };
 
 pub(crate) const SCRIPTS: [(u32, usize); 65] = [
@@ -189,7 +186,6 @@ struct Player<'a, 'm> {
     rng: &'a mut crate::random::Random,
     backward: &'a [BackwardTurn; 2],
     bodies: &'a Contacts,
-    expressions: &'a Expressions,
     scene: Scene,
     world: u32,
     actor: u32,
@@ -234,7 +230,6 @@ pub(crate) fn step<S>(
         views: &files.views,
         rng: &mut host.rng,
         bodies: &host.bodies,
-        expressions: &files.expressions,
         backward: &files.backward,
         scene,
         actor,

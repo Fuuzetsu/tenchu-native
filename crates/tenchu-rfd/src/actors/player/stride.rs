@@ -294,7 +294,6 @@ mod tests {
             rng: &mut crate::random::Random(0),
             backward: &Default::default(),
             bodies: &Contacts::default(),
-            expressions: &Expressions::default(),
             scene: Scene {
                 advance: 72,
                 ..Scene::zeroed()

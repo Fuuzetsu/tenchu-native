@@ -71,7 +71,7 @@ impl Volumes {
 
 pub(crate) struct Bank {
     pub(super) lights: [Light; 64],
-    pub(super) ambient: [Vector; 64],
+    pub(crate) ambient: [Vector; 64],
     pub(super) volumes: Volumes,
     pub(super) dynamic: usize,
 }

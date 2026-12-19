@@ -59,7 +59,3 @@ void createGust(const Vec4 *center, float strength, float radius, float step) {
         request(HostCreateGust, (unsigned)center, __builtin_bit_cast(unsigned, strength),
                 __builtin_bit_cast(unsigned, radius), __builtin_bit_cast(unsigned, step));
 }
-
-void sampleClothWind(const Vec4 *position, Vec4 *result) {
-    request(HostWindCloth, (unsigned)position, (unsigned)result, stageWind != nullptr, weaponMaster != nullptr);
-}

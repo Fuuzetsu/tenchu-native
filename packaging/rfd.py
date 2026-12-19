@@ -68,7 +68,6 @@ void nativeRoomAmbient(int stage, int slot);
 int nativeFixedLights(int stage, int start);
 void nativeBeginLights(int group);
 int nativeRoomLights(int stage, int set, const Vec4 *, int first);
-const Vec4 *nativeAmbient(int);
 void snapshotSelectionLights(void *);
 void activateLightVolume(int);
 void resetActorLocks();
@@ -183,8 +182,6 @@ data = Path("src/model/mesh_data.cpp").read_text()
 instrument("model/mesh_data", (data[data.index("DATA_SECTION const char *paletteNames"):
                                     data.index("void Model::setTextureFolder")], ""),
            (data[data.index("int ModelAttachment::load"):], ""))
-for unit in ("model/lighting", "model/render_actor"):
-    instrument(unit, ("&ambientColors[model->ambientIndex]", "nativeAmbient(model->ambientIndex)"))
 instrument("title/character_lights",
            ("        for (i = 0; i < 17; ++i)\n            current->snapshot[i] = lights[i];",
             "        snapshotSelectionLights(current->snapshot);"))
@@ -911,6 +908,8 @@ excluded = {
     "lighting/lights.cpp",
     "lighting/nearest.cpp",
     "lighting/stage.cpp",
+    "model/lighting.cpp",
+    "model/render_actor.cpp",
     "model/local_lights.cpp",
     "lighting/areas.cpp",
     "lighting/patch.cpp",

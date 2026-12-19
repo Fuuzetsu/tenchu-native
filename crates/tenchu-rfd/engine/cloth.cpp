@@ -23,10 +23,6 @@ void clearActiveAttachments() { request(HostClothReset, (unsigned)activeCloth); 
 void Model::setCloth(int enabled) {
     request(HostClothEnable, (unsigned)activeCloth, (unsigned)this, enabled);
 }
-void Model::updateAttachments() {
-    request(HostClothAttachments, (unsigned)this, (unsigned)&modelViewTransform);
-}
-
 void ModelAttachment::makeGrid(int columns, int rows, float dx, float dy) {
     float spacing[]{dx, dy};
     request(HostClothGrid, (unsigned)this, columns, rows, (unsigned)spacing);

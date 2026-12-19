@@ -7,7 +7,6 @@ use crate::{
     terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable};
-use tenchu_assets::darkness::expressions::Expressions;
 
 const MODEL: u32 = 160;
 const POSITION: u32 = MODEL + 112;
@@ -40,7 +39,6 @@ struct Attack<'a, 'm> {
     stage: Stage,
     actor: u32,
     rig: &'a Rig,
-    expressions: &'a Expressions,
 }
 
 fn position(ram: &mut Memory<'_>, to: u32, from: u32) -> Result<()> {
@@ -80,7 +78,6 @@ impl Attack<'_, '_> {
     fn hand(&mut self, pose: u32, frames: f32) -> Result<()> {
         model::channels::request(
             self.ram,
-            self.expressions,
             op::BlendChannel,
             [self.actor + MODEL, 2, pose, frames.to_bits()],
         )?;
@@ -487,7 +484,6 @@ impl Attack<'_, '_> {
 pub(crate) fn run(
     ram: &mut Memory<'_>,
     rig: &Rig,
-    expressions: &Expressions,
     scripts: &mut Scripts,
     (collision, terrain): (&mut collision::Stage, &Terrain),
     kind: u32,
@@ -499,7 +495,6 @@ pub(crate) fn run(
         stage,
         actor,
         rig,
-        expressions,
     };
     let mut phase = attack.ram.read::<i16>(actor + PHASE)?;
     if kind == op::StealthRecovery {
@@ -552,7 +547,6 @@ mod tests {
     #[test]
     fn air_attack_can_play_the_next_clip_on_approach_or_on_the_landing_tick() -> Result<()> {
         let rig = Rig::new(Default::default());
-        let expressions = Expressions::default();
         let actor = 32;
         let victim = 2100u32;
         for (height, landed) in [(3f32, false), (2., true)] {
@@ -572,7 +566,6 @@ mod tests {
                 run(
                     ram,
                     &rig,
-                    &expressions,
                     &mut scripts,
                     (&mut collision::Stage::default(), &Terrain::default()),
                     op::AirStealth,
@@ -607,7 +600,6 @@ mod tests {
             actor,
             stage: Stage::zeroed(),
             rig: &rig,
-            expressions: &Expressions::default(),
         };
         assert!(!attack.interrupted()?);
         attack.ram.write(actor + 832, bytes_of(&0x200u32))?;

@@ -1,7 +1,7 @@
 //! Model and scene callbacks still pass vectors and matrices by address.
 use super::{active, bank::Light, select};
 use crate::host::{Host, Memory, op};
-use bytemuck::{bytes_of, cast_slice};
+use bytemuck::cast_slice;
 use glam::Vec3;
 use tenchu_assets::{ReadAt, Result, darkness::lighting::Light as Preset};
 
@@ -42,10 +42,6 @@ impl<S: ReadAt> Host<S> {
                 let light = Preset::read(&ram.bytes(b, 32)?, 0)?;
                 return Ok(bank.set(slot, Light::from(light)).into());
             }
-            op::ReadAmbient => ram.write(
-                b,
-                bytes_of(bank.ambient.get(slot).ok_or("Invalid RFD ambient slot")?),
-            )?,
             op::SnapshotLights => ram.write(a, cast_slice(&bank.lights[..17]))?,
             op::ActivateVolume => {
                 bank.volumes
@@ -73,11 +69,6 @@ impl<S: ReadAt> Host<S> {
                 return Ok(select(a as i32, b != 0, c).map_or(0, |(ambient, light)| {
                     u32::from(ambient) | u32::from(light) << 16
                 }));
-            }
-            op::NearestLights => {
-                let (ids, strength) = bank.nearest(Vec3::from(ram.read::<[f32; 3]>(a)?));
-                ram.write(b, bytes_of(&ids))?;
-                ram.write(c, bytes_of(&strength))?;
             }
             op::RoomAmbient => {
                 let room = self

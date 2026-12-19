@@ -9,7 +9,6 @@ impl Player<'_, '_> {
     pub(super) fn channel(&mut self, slot: u32, index: u32, option: u32) -> Result<()> {
         channels::request(
             self.ram,
-            self.expressions,
             op::PlayChannel,
             [self.actor + MODEL, slot, index, option],
         )?;

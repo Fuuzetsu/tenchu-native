@@ -119,8 +119,7 @@ pub(super) fn blend(
     Ok(())
 }
 
-pub(crate) fn set_option(ram: &mut Memory<'_>, [mesh, address, value, _]: [u32; 4]) -> Result<u32> {
-    let name = ram.read::<[u8; 16]>(address)?;
+pub(super) fn option(ram: &mut Memory<'_>, mesh: u32, name: &[u8], value: u8) -> Result<()> {
     for (_, group) in groups(ram, mesh)? {
         let count = ram.read::<i32>(group + 8)?;
         if count > 30 {
@@ -128,12 +127,12 @@ pub(crate) fn set_option(ram: &mut Memory<'_>, [mesh, address, value, _]: [u32; 
         }
         for j in 0..count {
             let at = group + MATERIALS + j as u32 * size_of::<Material>() as u32;
-            if ram.read::<Material>(at)?.matches(label(&name)) {
-                ram.write(at + 13, &[value as u8])?;
+            if ram.read::<Material>(at)?.matches(name) {
+                ram.write(at + 13, &[value])?;
             }
         }
     }
-    Ok(0)
+    Ok(())
 }
 
 #[test]

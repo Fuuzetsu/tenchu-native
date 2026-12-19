@@ -5,6 +5,7 @@ mod light;
 mod position;
 pub(crate) mod stage;
 use super::*;
+pub(super) use position::character_wind;
 pub(crate) use position::enable;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -247,10 +248,6 @@ pub(crate) fn request(
 ) -> Result<u32> {
     use crate::host::op;
     match service {
-        op::ClothAttachments => {
-            position::attachments(ram, rng, address, b)?;
-            return Ok(0);
-        }
         op::ClothEnable => {
             position::enable(ram, rng, address, b, c)?;
             return Ok(0);

@@ -239,7 +239,6 @@ mod tests {
             rng: &mut crate::random::Random(0),
             backward: &Default::default(),
             bodies: &Contacts::default(),
-            expressions: &Expressions::default(),
             scene: Scene::zeroed(),
         };
         player.idle_input(false, 0, false)?;

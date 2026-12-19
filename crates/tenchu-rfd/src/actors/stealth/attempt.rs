@@ -13,7 +13,6 @@ use crate::{
     terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable};
-use tenchu_assets::darkness::expressions::Expressions;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -47,7 +46,6 @@ fn eligible(ram: &Memory<'_>, actor: u32, victim: u32) -> Result<bool> {
 
 pub(crate) fn prepare(
     ram: &mut Memory<'_>,
-    expressions: &Expressions,
     [victim, action, actor, status]: [u32; 4],
 ) -> Result<u32> {
     let model = victim + 160;
@@ -57,8 +55,8 @@ pub(crate) fn prepare(
     ram.write(victim + 84, bytes_of(&health))?;
     ram.write(victim + 72, &[0; 4])?;
     flags(ram, victim + FLAGS, 0, 32)?;
-    channels::request(ram, expressions, op::PlayChannel, [model, 1, 2, 0])?;
-    channels::request(ram, expressions, op::PlayChannel, [model, 0, 0, 0])?;
+    channels::request(ram, op::PlayChannel, [model, 1, 2, 0])?;
+    channels::request(ram, op::PlayChannel, [model, 0, 0, 0])?;
     let kind = ram.read::<u32>(actor + 816)?;
     let bank = ram.read::<u32>(kind + 28)?;
     ram.write(victim + 820, bytes_of(&bank))?;
@@ -76,11 +74,10 @@ pub(crate) fn prepare(
     Ok(1)
 }
 
-fn reset_hands(ram: &mut Memory<'_>, expressions: &Expressions, actor: u32) -> Result<()> {
+fn reset_hands(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     for channel in [2, 3] {
         channels::request(
             ram,
-            expressions,
             op::BlendChannel,
             [actor + 160, channel, 0, 1f32.to_bits()],
         )?;
@@ -92,7 +89,6 @@ fn reset_hands(ram: &mut Memory<'_>, expressions: &Expressions, actor: u32) -> R
 
 pub(crate) fn choose(
     ram: &mut Memory<'_>,
-    expressions: &Expressions,
     stage: &mut Stage,
     terrain: &Terrain,
     [actor, targets, count, context]: [u32; 4],
@@ -122,13 +118,9 @@ pub(crate) fn choose(
         }
         ram.write(actor + OTHER, bytes_of(&victim))?;
         flags(ram, actor + 800, 0, 64)?;
-        reset_hands(ram, expressions, actor)?;
-        prepare(
-            ram,
-            expressions,
-            [victim, setup.action + 1, actor, setup.status],
-        )?;
-        reset_hands(ram, expressions, victim)?;
+        reset_hands(ram, actor)?;
+        prepare(ram, [victim, setup.action + 1, actor, setup.status])?;
+        reset_hands(ram, victim)?;
         ram.write(context, bytes_of(&setup))?;
         return Ok(victim);
     }

@@ -1,0 +1,249 @@
+//! The model list applies expressions, ambient interpolation and wind
+//! as it visits each view. These changes must precede the mesh passes.
+use super::*;
+use crate::{
+    graphics::Device,
+    host::Host,
+    lighting::{bank::Bank, model::Model as Lights},
+    model::{cloth, flip_y, material, visibility},
+};
+use glam::Vec3;
+use std::mem::offset_of;
+
+const PAUSED: u32 = 0x80000000;
+const SPLIT: u32 = 0x04000000;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Scene {
+    resources: u32,
+    lights: u32,
+    bounds: u32,
+    scratch: u32,
+    stage: u32,
+    view: u32,
+    mode: u32,
+    flags: u32,
+    mission: u32,
+    demo: u32,
+    fade: i32,
+    player: u32,
+    white: u32,
+    host: u32,
+    wind: u32,
+    weapon: u32,
+}
+
+impl Model {
+    fn ambient_light(&mut self, bank: &Bank) -> Result<[f32; 4]> {
+        let mut scale = self.light_scale;
+        for v in &mut scale[..3] {
+            *v *= 1. / 128.;
+        }
+        let base = bank
+            .ambient
+            .get(self.ambient_index as usize)
+            .ok_or("Invalid RFD ambient slot")?;
+        for (i, v) in self.ambient.iter_mut().enumerate() {
+            *v = *v * 0.8 + (base[i] * scale[i]) * 0.2;
+        }
+        scale[3] /= 127.;
+        Ok(scale)
+    }
+
+    fn shading(&mut self, bank: &Bank, mode: u32, legacy: bool) -> Lights {
+        let fixed = matches!(mode, 6 | 7 | 11);
+        if !fixed {
+            let (ids, _) = bank.nearest(Vec3::from_slice(&self.origin));
+            self.nearest[..2].copy_from_slice(&ids);
+        }
+        let mut ambient = self.ambient;
+        ambient[3] /= 127.;
+        Lights {
+            ambient,
+            nearest: self.nearest.map(i32::from),
+            radius_scale: match (legacy, fixed) {
+                (false, _) => 3.,
+                (true, true) => 3.5,
+                (true, false) => 2.5,
+            },
+            light_scale: 2.,
+            specular: 0.05,
+            ..Lights::default()
+        }
+    }
+
+    fn detail(&self, view: u32) -> Result<u8> {
+        self.detail
+            .get(view as usize)
+            .map(|v| v & 3)
+            .ok_or_else(|| "Invalid RFD model view".into())
+    }
+
+    fn prepare<S>(
+        &mut self,
+        host: &mut Host<S>,
+        ram: &mut Memory<'_>,
+        scene: &Scene,
+        camera: [Matrix; 2],
+    ) -> Result<bool> {
+        let mesh = self.instance;
+        let blend = if self.flags & 0x10000 != 0 {
+            1
+        } else if self.flags & 0x8000 != 0 {
+            2
+        } else {
+            0
+        };
+        ram.write(mesh + 0x90, &[blend])?;
+        let paused = scene.flags & PAUSED != 0;
+        if self.detail(scene.view)? <= 1 && self.flags & 16 == 0 {
+            for (i, channel) in self.channels.into_iter().enumerate() {
+                if self.render & (1 << i) != 0 && channel != 0 {
+                    channels::apply(ram, &host.files.expressions, channel, mesh, paused)?;
+                }
+            }
+        }
+        let [[x0, y0, z0, _], [x1, y1, z1, _]] = self.world;
+        if scene.host != 0 {
+            let outside = visibility::outside(
+                camera,
+                [x0 - 200., -y1 - 200., z0 - 200.],
+                [x1 + 200., -y0 + 200., z1 + 200.],
+            );
+            ram.write(mesh + 0x92, &[outside as u8])?;
+        }
+        if scene.stage != 26 && visibility::outside(camera, [x0, -y1, z0], [x1, -y0 + 20., z1]) {
+            return Ok(false);
+        }
+        if ram.read::<i8>(mesh + 0x94)? != 0 {
+            let wind = host.air.cloth(
+                Vec3::from_slice(&self.origin),
+                scene.wind != 0,
+                scene.weapon != 0,
+            );
+            cloth::character_wind(ram, &mut host.rng, mesh, scene.scratch, wind, paused)?;
+        }
+        material::option(ram, mesh, b"Option", u8::from(self.render & 0x1000 != 0))?;
+        Ok(true)
+    }
+
+    fn passes(
+        &mut self,
+        bank: &Bank,
+        ram: &mut Memory<'_>,
+        scene: &Scene,
+        camera: [Matrix; 2],
+    ) -> Result<u32> {
+        let mesh = self.instance;
+        let mut lights = self.shading(bank, scene.mode, false);
+        if scene.mission & 1 == 0 {
+            lights.light_scale = 5.;
+        }
+        let lit = !lights.ambient.iter().any(|&x| x < 0.03);
+        ram.write(mesh + 0x60, &[lit as u8])?;
+        if self.flags & 0x40000 != 0 {
+            lights.ambient[3] = (256 - scene.fade) as f32 / 256.;
+        }
+        ram.write(scene.lights, bytes_of(&lights))?;
+        ram.write(mesh + 0x64, &[u8::from(scene.white == 0)])?;
+        if self.render & 0x800 != 0 && self.id == 54 {
+            ram.write(mesh + 0x65, &[1, 3])?;
+        }
+        ram.write(mesh + 0x329, &[self.texture as u8])?;
+
+        // The retail query result is discarded. Only active camouflage
+        // can suppress this submission, and only outside scripted modes.
+        let mut passes = if scene.player == 0 { 8 } else { 0 };
+        let hidden = ram.read::<u8>(mesh + 0x93)? != 0;
+        if hidden && scene.mission & 1 == 0 && !matches!(scene.mode, 7 | 11) {
+            ram.write(mesh + 0x57, &[0])?;
+            return Ok(passes);
+        }
+        let [[x0, _, z0, _], [x1, y, z1, _]] = self.world;
+        if scene.demo & 1 == 0
+            && self.flags & 0x80 == 0
+            && (!visibility::outside(camera, [x0, -y + 20., z0], [x1, -y, z1])
+                || scene.white != 0
+                || scene.player == 2
+                || scene.flags & (PAUSED | SPLIT) != 0)
+        {
+            passes |= 1;
+        }
+        if self.flags & 0x20000 == 0 {
+            passes |= 2;
+        } else if !hidden {
+            passes |= 4;
+        }
+        Ok(passes)
+    }
+}
+
+pub(crate) fn actor<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    [address, device, mode, context]: [u32; 4],
+) -> Result<u32> {
+    let scene: Scene = ram.read(context)?;
+    let mut model: Model = ram.read(address)?;
+    if model.resource != ram.read::<u32>(scene.resources + u32::from(model.id) * slots::SIZE)? {
+        return Ok(0);
+    }
+    if mode != 0 {
+        ram.write(scene.bounds, bytes_of(&model.transform))?;
+        model.ambient_light(&host.lights)?;
+    }
+    let camera = visibility::camera(ram, device)?;
+    let passes = if model.prepare(host, ram, &scene, camera)? {
+        model.passes(&host.lights, ram, &scene, camera)?
+    } else {
+        0
+    };
+    ram.write(address, bytes_of(&model))?;
+    Ok(passes)
+}
+
+pub(crate) fn prop<S>(
+    host: &Host<S>,
+    ram: &mut Memory<'_>,
+    [address, device, context, _]: [u32; 4],
+) -> Result<u32> {
+    let [resources, light, camera, view, mode, previous, index] = ram.read::<[u32; 7]>(context)?;
+    let mut model: Model = ram.read(address)?;
+    if model.kind != 2 {
+        model.distance = if model.parent != 0 {
+            10000.
+        } else {
+            let eye = Vec3::from_array(ram.read(camera)?);
+            if model.motion_flags & NO_MOTION != 0 {
+                eye.distance_squared(Vec3::from_slice(&model.position))
+            } else {
+                eye.distance_squared(Vec3::from_slice(&model.origin))
+                    / (ram.read::<f32>(camera + 80)? * 0.00125)
+            }
+        };
+    }
+    let id = u32::from(model.id);
+    if model.render & 0x100 != 0 {
+        let level = model.detail(view)?;
+        model.parts[3] = if level <= 1 {
+            ram.read(resources + id * slots::SIZE + 32 + 4 * u32::from(level))?
+        } else {
+            -1
+        };
+    }
+    if (id != previous || id == 0x800) && !matches!(id, 93 | 94) {
+        let next = ram.read::<u32>(index)?.wrapping_add(1) & 1;
+        ram.write(index, bytes_of(&next))?;
+    }
+    let world = device + offset_of!(Device, transforms) as u32 + 6 * size_of::<Matrix>() as u32;
+    ram.write(world, bytes_of(&flip_y(model.transform)))?;
+    if model.instance != 0 {
+        let color = model.ambient_light(&host.lights)?;
+        let mut lights = model.shading(&host.lights, mode, true);
+        lights.colors[0] = color;
+        ram.write(light, bytes_of(&lights))?;
+    }
+    ram.write(address, bytes_of(&model))?;
+    Ok(u32::from(model.instance != 0))
+}

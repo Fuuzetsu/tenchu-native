@@ -15,6 +15,7 @@ pub(crate) mod hadou;
 pub(crate) mod impact;
 pub(crate) mod joint;
 pub(crate) mod motes;
+pub(crate) mod ofuda;
 pub(crate) mod ribbon;
 pub(crate) mod ripple;
 pub(crate) mod screen;

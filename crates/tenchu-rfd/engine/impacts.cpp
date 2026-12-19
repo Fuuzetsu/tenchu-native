@@ -10,6 +10,7 @@
 #include "joint_flames.h"
 #include "model_draw.h"
 #include "ofuda.h"
+#include "stage_collision.h"
 #include "settings.h"
 
 short modelSounds[7][4];
@@ -121,10 +122,27 @@ BurningManager *createBurningManager() {
 Task *startBurning(ModelLighting *model) {
     return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model);
 }
+
+static_assert(sizeof(FallingOfuda) == 1868);
+extern int effectViewIndex;
+
+namespace {
+void ofuda(void *task, bool advance) {
+    EffectFrame frame;
+    unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
+    auto *work = (CollisionWork *)spriteBuffer;
+    if (request(HostStepOfuda, (unsigned)task, (unsigned)&frame, flags, (unsigned)&work->best[0].index))
+        effectViewIndex = frame.split;
+}
+void tickOfuda(void *task) { ofuda(task, true); }
+void drawOfuda(void *task) { ofuda(task, false); }
+const TaskCallback ofudaCallbacks[] = {tickOfuda, drawOfuda};
+}
+
+Task *createOfudaEnd(Vec4 *point, short mode) {
+    return (Task *)request(HostFallingOfuda, (unsigned)ofudaCallbacks, (unsigned)point, mode);
+}
 Task *createKWarp(ModelLighting *model) {
-    Vec4 center;
-    auto *task = (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model,
-                                 (unsigned)&center);
-    if (task) createOfudaEnd(&center, 0);
-    return task;
+    return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model,
+                           (unsigned)ofudaCallbacks);
 }

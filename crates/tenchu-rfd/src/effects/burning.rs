@@ -141,9 +141,9 @@ impl Fire {
 fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [callbacks, model, center, _]: [u32; 4],
+    [callbacks, model, paper, _]: [u32; 4],
 ) -> Result<u32> {
-    let warp = center != 0;
+    let warp = paper != 0;
     let manager = &mut host.burning;
     let slot = if warp {
         None
@@ -192,7 +192,8 @@ fn start<S>(
         *slot = task;
         shade(ram, model, 32.)?;
     } else {
-        ram.write(center, bytes_of(&model::joint_point(ram, model, 9)?))?;
+        let point = model::joint(ram, model, 9)?;
+        super::ofuda::fall(host, ram, paper, point, 0)?;
     }
     Ok(task)
 }

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness falling paper seals (2026-12-19)
+
+Port stage/ofuda_fall, ofuda_draw, ofuda_smoke, ofuda_corners.inl
+and ofuda_smoke_draw.inl from tenchu-3-decomp f01592ee. Reuse
+the effect floor query and slope orientation. Preserve the final
+velocity step on floor contact, the 32 smoke particles, their
+recycling cutoff, mode-specific shading, stepped alpha and view
+selection. Teleport flames can spawn a seal directly in Rust.
+
 ## Return from Darkness actor fire and teleport flames (2026-12-19)
 
 Port stage/burning, joint_flames and joint_flame_draw (including

@@ -112,6 +112,7 @@ pub struct Host<S> {
     pub(crate) sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    pub(crate) charms: crate::effects::ofuda::Charms,
     pub(crate) burning: crate::effects::burning::Manager,
     pub(crate) cut_sprites: crate::effects::cut::Sprites,
     pub(crate) transitions: crate::effects::transitions::Transitions,
@@ -171,6 +172,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            charms: Default::default(),
             burning: Default::default(),
             cut_sprites: Default::default(),
             transitions: Default::default(),
@@ -745,6 +747,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartWrath | op::StepWrath => {
                 return crate::effects::wrath::request(self, ram, op, args);
+            }
+            op::FallingOfuda | op::StepOfuda => {
+                return crate::effects::ofuda::request(self, ram, op, args);
             }
             op::BurningManager..=op::StepJointFire => {
                 return crate::effects::burning::request(self, ram, op, args);

@@ -3,16 +3,6 @@
 use super::*;
 use crate::{actors::actions::behavior, random::Random};
 
-const CHARACTERS: [i32; 9] = [57, 57, 58, 57, 61, 57, 61, 58, 61];
-const POINTS: [[f32; 4]; 6] = [
-    [6120., -1195., -4500., 1.],
-    [5300., -1197., -4400., 1.],
-    [5230., -1198., -3740., 1.],
-    [6020., -1197., -3780., 1.],
-    [5700., -1196., -4600., 1.],
-    [5600., -1198., -3670., 1.],
-];
-
 fn point(last: &mut i16, random: i32) -> usize {
     let candidate = (random & 5) as i16;
     if candidate == *last && candidate > 0 {
@@ -55,6 +45,7 @@ impl Event {
         ram: &mut Memory<'_>,
         scene: Mission,
         rng: &mut Random,
+        table: &tenchu_assets::darkness::objectives::Wave,
     ) -> Result<Cue> {
         let wave = &mut self.status;
         match wave.phase {
@@ -82,11 +73,12 @@ impl Event {
                 match wave.first {
                     1 => {
                         let index = point(&mut wave.flash, rng.next());
-                        let character = CHARACTERS
+                        let character = table
+                            .characters
                             .get(wave.time as usize)
                             .ok_or("Invalid stage 5 wave index")?;
                         ram.write(scene.output, bytes_of(character))?;
-                        ram.write(scene.output + 4, bytes_of(&POINTS[index]))?;
+                        ram.write(scene.output + 4, bytes_of(&table.points[index]))?;
                         return Ok(Cue::SpawnWave);
                     }
                     2 if ram.read::<u32>(self.second + 796)? & 1 != 0 => wave.first = 3,

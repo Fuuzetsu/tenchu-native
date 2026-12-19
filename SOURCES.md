@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness training lesson pages and disc objective data (2026-12-19)
+
+Port stage/stage_lesson.cpp from tenchu-3-decomp f01592ee
+using the Rust scheduler, controller edges, original action and
+pose paths, HUD queue and fade with the existing camera reset.
+Read the training tables, objective zones, escort waypoints,
+stage 5 waves, stage 21 pairs and versus limits from DEFAULT.XBE
+at the addresses in config/symbols.txt, using the existing data
+section mapping. Player placements embedded as instructions in
+the lesson routine follow the source constants.
+
 ## Return from Darkness objective task dispatch and pause display (2026-12-19)
 
 Port stage/clear_setup.cpp and the retirement path of

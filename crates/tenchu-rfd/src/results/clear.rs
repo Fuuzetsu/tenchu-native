@@ -349,7 +349,7 @@ impl Event {
                 (3, 0 | 1) => return self.group(ram, scene, layout),
                 (4, 0) => self.successive(ram, scene)?,
                 (16 | 28, _) => return self.special(host, ram, scene, stage),
-                (5, 0) => return self.wave(ram, scene, &mut host.rng),
+                (5, 0) => return self.wave(ram, scene, &mut host.rng, &host.files.objectives.wave),
                 (6, 0) => return self.partners(ram, scene),
                 (9, 0 | 1) => return self.finale(host, ram, scene, layout),
                 (4 | 5, 2) => self.exit(ram, scene, stage == 4)?,

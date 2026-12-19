@@ -42,7 +42,7 @@ pub struct SpriteLayout {
 }
 
 impl SpriteLayout {
-    fn read(exe: &[u8], offset: usize) -> Result<Self> {
+    pub(super) fn read(exe: &[u8], offset: usize) -> Result<Self> {
         let bytes = slice(exe, offset, 32)?;
         Ok(Self {
             x: u32_le(bytes, 0)? as i32,

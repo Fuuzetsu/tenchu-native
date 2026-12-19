@@ -25,6 +25,7 @@ mod bridge;
 pub(crate) mod clear;
 pub(crate) mod coop;
 mod display;
+pub(crate) mod lesson;
 mod versus;
 pub(crate) use bridge::request;
 

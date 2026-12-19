@@ -14,20 +14,8 @@ use crate::{
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
-const ROUTE: [[f32; 2]; 8] = [
-    [6230., -2740.],
-    [4720., -2740.],
-    [4720., -2170.],
-    [1360., -2170.],
-    [1360., -3300.],
-    [3300., -3300.],
-    [3300., -4840.],
-    [1300., -4840.],
-];
-
-fn waypoint(ram: &Memory<'_>, actor: u32, index: usize) -> Result<(bool, [f32; 2])> {
+fn waypoint(ram: &Memory<'_>, actor: u32, [px, pz]: [f32; 2]) -> Result<(bool, [f32; 2])> {
     let [x, _, z] = ram.read::<[f32; 3]>(actor + 32)?;
-    let &[px, pz] = ROUTE.get(index).ok_or("RFD escort waypoint out of range")?;
     let (dx, dz) = (x - px, z - pz);
     Ok((dx * dx + dz * dz < 2025., [dx, dz]))
 }
@@ -35,6 +23,7 @@ fn waypoint(ram: &Memory<'_>, actor: u32, index: usize) -> Result<(bool, [f32; 2
 pub(crate) fn escort(
     ram: &mut Memory<'_>,
     rig: &Rig,
+    route: &[[f32; 2]],
     [actor, resources, files, _]: [u32; 4],
 ) -> Result<u32> {
     if ram.read::<u32>(actor + 1228)? & 0x10000 != 0 {
@@ -48,10 +37,16 @@ pub(crate) fn escort(
                 ram.write(actor + 1276, bytes_of(&1u16))?;
             }
             let step = ram.read::<u16>(actor + 1240)?;
-            let (arrived, [x, z]) = waypoint(ram, actor, step.into())?;
+            let (arrived, [x, z]) = waypoint(
+                ram,
+                actor,
+                *route
+                    .get(step as usize)
+                    .ok_or("RFD escort waypoint out of range")?,
+            )?;
             if arrived {
                 ram.write(actor + 1240, bytes_of(&(step + 1)))?;
-                if usize::from(step + 1) == ROUTE.len() {
+                if usize::from(step + 1) == route.len() {
                     ram.write(actor + 1276, bytes_of(&100u16))?;
                 }
             } else {
@@ -263,6 +258,7 @@ impl Objective {
         scene: Scene,
         stage: u32,
         resume: u32,
+        destination: [f32; 2],
     ) -> Result<Cue> {
         if scene.guest != 0 {
             return Ok(match resume {
@@ -289,7 +285,7 @@ impl Objective {
             if scene.defeated(ram)? || ram.read::<f32>(actor + 72)? < 1. {
                 return Ok(self.verdict(scene, false, 3));
             }
-            if waypoint(ram, actor, ROUTE.len() - 1)?.0 {
+            if waypoint(ram, actor, destination)?.0 {
                 let result = self.verdict(scene, true, 3);
                 if scene.online == 0 {
                     flags(ram, actor + 796, 0, 0x2000)?;
@@ -350,7 +346,14 @@ impl Objective {
         })
     }
 
-    fn step(&mut self, ram: &mut Memory<'_>, scene: Scene, stage: u32, resume: u32) -> Result<Cue> {
+    fn step(
+        &mut self,
+        ram: &mut Memory<'_>,
+        scene: Scene,
+        stage: u32,
+        resume: u32,
+        destination: [f32; 2],
+    ) -> Result<Cue> {
         let guest = scene.guest != 0;
         let next = if !guest && matches!(stage, 24 | 25) {
             4
@@ -384,7 +387,7 @@ impl Objective {
                 }
                 self.phase = 2;
             }
-            2 => return self.active(ram, scene, stage, resume),
+            2 => return self.active(ram, scene, stage, resume, destination),
             3 if next == 4 || (!guest && stage == 22) => self.phase = next,
             3 if self.done != 0 => {
                 self.phase = 100;
@@ -410,6 +413,7 @@ pub(crate) fn objective(
     ram: &mut Memory<'_>,
     [event, stage, context, resume]: [u32; 4],
     rounds: &mut [u8; 2],
+    table: &tenchu_assets::darkness::objectives::Tables,
 ) -> Result<u32> {
     let scene = ram.read::<Scene>(context)?;
     if scene.players.contains(&0) && (stage != 21 || ram.read::<i16>(event + 68)? == 0) {
@@ -418,10 +422,10 @@ pub(crate) fn objective(
     let mut objective = ram.read::<Objective>(event + 60)?;
     let action = if stage == 21 {
         let round = &mut rounds[usize::from(scene.guest != 0)];
-        let cue = objective.round(ram, scene, event, round, resume)?;
+        let cue = objective.round(ram, scene, event, round, resume, &table.rounds)?;
         cue as u32 | u32::from(*round) << 8 | (if scene.pal != 0 { 25 } else { 30 }) << 16
     } else {
-        objective.step(ram, scene, stage, resume)? as u32
+        objective.step(ram, scene, stage, resume, table.escort[7])? as u32
     };
     ram.write(event + 60, bytes_of(&objective))?;
     Ok(action)
@@ -442,10 +446,19 @@ mod tests {
             second: 2,
             ..Objective::default()
         };
-        assert!(matches!(game.step(&mut ram, scene, 23, 1)?, Cue::TimeUp));
-        assert!(matches!(game.step(&mut ram, scene, 23, 0)?, Cue::None));
+        assert!(matches!(
+            game.step(&mut ram, scene, 23, 1, [0.; 2])?,
+            Cue::TimeUp
+        ));
+        assert!(matches!(
+            game.step(&mut ram, scene, 23, 0, [0.; 2])?,
+            Cue::None
+        ));
         game.done = 1;
-        assert!(matches!(game.step(&mut ram, scene, 23, 0)?, Cue::Loss));
+        assert!(matches!(
+            game.step(&mut ram, scene, 23, 0, [0.; 2])?,
+            Cue::Loss
+        ));
         assert_eq!(game.phase, 100);
         Ok(())
     }

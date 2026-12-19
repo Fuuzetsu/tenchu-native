@@ -767,6 +767,9 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
+            op::StartLesson..=op::StepLesson => {
+                return crate::results::lesson::request(self, ram, op, args);
+            }
             op::StartObjective..=op::SoloClear => {
                 return crate::results::clear::request(self, ram, op, args);
             }
@@ -777,9 +780,17 @@ impl<S: ReadAt> Host<S> {
                     ram,
                     [a, self.active_objective[0], c, d],
                     &mut self.coop_rounds,
+                    &self.files.objectives,
                 );
             }
-            op::EscortRoute => return crate::results::coop::escort(ram, &self.files.rig, args),
+            op::EscortRoute => {
+                return crate::results::coop::escort(
+                    ram,
+                    &self.files.rig,
+                    &self.files.objectives.escort,
+                    args,
+                );
+            }
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);

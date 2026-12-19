@@ -28,6 +28,8 @@
 #include "lobby_results.h"
 #include "multiplayer_menu.h"
 #include "stage_props.h"
+#include "camera_control.h"
+#include "input.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -249,4 +251,25 @@ ClearEvent *createClearEvent() {
     clearEvent = (ClearEvent *)request(HostStartObjective, currentStage, stageLayout, remote, (unsigned)config);
     clearEventFinished = 0;
     return clearEvent;
+}
+
+static_assert(__builtin_offsetof(Actor, normalUpdate) == 0x780);
+static_assert(__builtin_offsetof(StageLesson, image) == 88);
+static_assert(sizeof(StageLesson) == 216);
+
+StageLesson *startStageLesson(int *done, short lesson) {
+    return (StageLesson *)request(HostStartLesson, (unsigned)done, lesson,
+                                   (unsigned)updateStageLesson, (unsigned)idleTask);
+}
+
+void updateStageLesson(void *data) {
+    auto *actor = playerActors[0];
+    unsigned context[]{(unsigned)actor, (unsigned)&stageActors, (unsigned)&missionFlags,
+                       (unsigned)&timerFlags, (unsigned)&controlLocks, (unsigned)&stageEventIndex,
+                       (unsigned)&forceControllerCheck, pressedButtons[0], gameFlags & Timing50Hz,
+                       getGameMode(), (unsigned)modelResources, (unsigned)modelFiles};
+    if (request(HostStepLesson, (unsigned)data, (unsigned)context)) {
+        resetCameraController(cameraControllers[0], &actor->lighting.position, actor->lighting.rotation.y, 0);
+        request(HostStepLesson, (unsigned)data, (unsigned)context, 1);
+    }
 }

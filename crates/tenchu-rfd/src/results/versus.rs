@@ -59,8 +59,8 @@ impl Score {
     }
 }
 
-fn duration(choice: u32, pal: bool) -> Result<i32> {
-    let frames = *[18000, 36000, 54000, 356400]
+fn duration(limits: [i32; 4], choice: u32, pal: bool) -> Result<i32> {
+    let frames = *limits
         .get(choice as usize)
         .ok_or("Invalid RFD versus duration")?;
     Ok(if pal {
@@ -92,7 +92,11 @@ impl Match {
         match event.phase {
             0 if b != 0 && ram.read::<u32>(b + 796)? & 2 != 0 => {
                 event.done = 0;
-                event.time = duration(self.choice, self.display[0] != 0)?;
+                event.time = duration(
+                    host.files.objectives.limits,
+                    self.choice,
+                    self.display[0] != 0,
+                )?;
                 event.phase = 1;
                 return Ok(Cue::Intro);
             }
@@ -169,9 +173,10 @@ mod tests {
 
     #[test]
     fn pal_limits_truncate_after_the_single_precision_division() -> Result<()> {
-        assert_eq!(duration(0, true)?, 14999);
-        assert_eq!(duration(1, true)?, 29999);
-        assert_eq!(duration(2, true)?, 45000);
+        let limits = [18000, 36000, 54000, 356400];
+        assert_eq!(duration(limits, 0, true)?, 14999);
+        assert_eq!(duration(limits, 1, true)?, 29999);
+        assert_eq!(duration(limits, 2, true)?, 45000);
         Ok(())
     }
 

@@ -2,7 +2,6 @@
 //! the placed actors, which are located by character after each transfer.
 use super::*;
 
-const PAIRS: [[u8; 2]; 5] = [[33, 44], [30, 41], [29, 83], [25, 27], [42, 43]];
 const DOWN: u32 = 0x8000;
 
 fn heal(ram: &mut Memory<'_>, scene: Scene) -> Result<()> {
@@ -23,8 +22,14 @@ fn heal(ram: &mut Memory<'_>, scene: Scene) -> Result<()> {
     Ok(())
 }
 
-fn find_pair(ram: &mut Memory<'_>, actors: u32, event: u32, round: u8) -> Result<()> {
-    let pair = PAIRS
+fn find_pair(
+    ram: &mut Memory<'_>,
+    actors: u32,
+    event: u32,
+    round: u8,
+    pairs: &[[u8; 2]],
+) -> Result<()> {
+    let pair = pairs
         .get(usize::from(round))
         .ok_or("RFD co-op round out of range")?;
     let mut found = [0; 2];
@@ -62,6 +67,7 @@ impl Objective {
         event: u32,
         round: &mut u8,
         resume: u32,
+        pairs: &[[u8; 2]],
     ) -> Result<Cue> {
         let guest = scene.guest != 0;
         if self.phase == 0 {
@@ -116,7 +122,7 @@ impl Objective {
         }
         if self.phase == 6 {
             if !guest {
-                find_pair(ram, scene.actors, event, *round)?;
+                find_pair(ram, scene.actors, event, *round, pairs)?;
             }
             self.phase = 7;
         }
@@ -148,7 +154,7 @@ impl Objective {
             }
             8 => {
                 *round = round.wrapping_add(1);
-                if usize::from(*round) < PAIRS.len() {
+                if usize::from(*round) < pairs.len() {
                     self.phase = 9;
                     return Ok(Cue::FadeOut);
                 }

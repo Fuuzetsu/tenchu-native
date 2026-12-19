@@ -15,6 +15,7 @@ pub mod lighting;
 pub mod motions;
 pub mod movies;
 pub mod music;
+pub mod objectives;
 pub mod rain;
 pub mod scene;
 pub mod sky;

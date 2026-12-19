@@ -21,19 +21,6 @@ struct Hooks {
     locks: u32,
 }
 
-fn zone(ram: &mut Memory<'_>, address: u32, stage: u32, layout: u32) -> Result<u32> {
-    let (bounds, action): ([f32; 6], i16) = match (stage, layout) {
-        (0, 0) => ([13300., 13800., 0., 0., -7500., -7300.], 2),
-        (3, 0) => ([15805., 15865., -494., -484., -2974., -2718.], 0),
-        (4, 2) => ([12700., 12900., -4322., -4010., -6628., -6170.], 2),
-        (5, 2) => ([5355., 5855., -1695., -1195., -4100., -2200.], 0),
-        _ => return Ok(0),
-    };
-    ram.write(address, bytes_of(&bounds))?;
-    ram.write(address + 24, bytes_of(&action))?;
-    Ok(address)
-}
-
 pub(super) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -73,7 +60,17 @@ pub(super) fn start<S>(
     ram.write(h.limit, &[0; 4])?;
     let mut event = Event::zeroed();
     event.status.done = ram.read(task + 60)?;
-    event.zone = zone(ram, h.zone, stage, layout)?;
+    let zone = match (stage, layout) {
+        (0, 0) => Some(0),
+        (3, 0) => Some(1),
+        (4, 2) => Some(2),
+        (5, 2) => Some(3),
+        _ => None,
+    };
+    if let Some(index) = zone {
+        ram.write(h.zone, &host.files.objectives.zones[index])?;
+        event.zone = h.zone;
+    }
     ram.write(task + 32, bytes_of(&callback))?;
     ram.write(task + 36, bytes_of(&event))?;
     if versus {

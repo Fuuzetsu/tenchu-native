@@ -5,7 +5,7 @@ mod group;
 use super::*;
 use crate::{
     graphics::{Device, Graphics},
-    host::{Host, op},
+    host::Host,
     lighting::model::Model as Lights,
     model::skin::{Palette, transpose},
 };
@@ -270,30 +270,34 @@ impl View {
     }
 }
 
+pub(super) fn axes(
+    graphics: &mut Graphics,
+    ram: &mut Memory<'_>,
+    device: u32,
+    model: u32,
+    scratch: u32,
+) -> Result<()> {
+    let mut state: Device = ram.read(device)?;
+    scoped(&mut state, |s| {
+        bounds::axes(graphics, ram, s, model, scratch)
+    })?;
+    ram.write(device, bytes_of(&state))
+}
 pub(crate) fn request<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    service: u32,
     [model, device, context, _]: [u32; 4],
 ) -> Result<u32> {
-    if service == op::DrawActorMesh {
-        let view: View = ram.read(context)?;
-        view.submit(
-            host,
-            ram,
-            device,
-            model,
-            Passes {
-                mesh: true,
-                ..Passes::default()
-            },
-        )?;
-    } else {
-        let mut state: Device = ram.read(device)?;
-        scoped(&mut state, |s| {
-            bounds::axes(&mut host.graphics, ram, s, model, context)
-        })?;
-        ram.write(device, bytes_of(&state))?;
-    }
+    let view: View = ram.read(context)?;
+    view.submit(
+        host,
+        ram,
+        device,
+        model,
+        Passes {
+            mesh: true,
+            ..Passes::default()
+        },
+    )?;
     Ok(0)
 }

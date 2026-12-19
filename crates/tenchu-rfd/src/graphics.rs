@@ -1,5 +1,6 @@
 mod buffers;
 mod effects;
+pub(crate) use effects::Pass as EffectPass;
 pub(crate) mod hud;
 pub(crate) mod packet;
 pub(crate) mod queue;
@@ -383,7 +384,6 @@ impl Graphics {
             op::Texture => return self.upload(ram, a, b, None),
             op::Release => return self.release(ram, a),
             op::PacketRegister..=op::PacketFlush => self.queue_request(ram, op, [a, b, c, d])?,
-            op::DrawEffects => self.draw_effects(ram, a)?,
             op::Draw => self.frame.commands.push(Command::Draw(Draw::read(
                 ram,
                 ram.read(a)?,

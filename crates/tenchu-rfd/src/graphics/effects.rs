@@ -17,14 +17,14 @@ const QUAD_LIST: u32 = 8;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Pass {
-    device: u32,
-    words: u32,
-    offsets: u32,
-    count: u32,
-    capture: u32,
-    projection: u32,
-    ortho: u32,
+pub(crate) struct Pass {
+    pub(crate) device: u32,
+    pub(crate) words: u32,
+    pub(crate) offsets: u32,
+    pub(crate) count: u32,
+    pub(crate) capture: u32,
+    pub(crate) projection: u32,
+    pub(crate) ortho: u32,
 }
 
 fn geometry(tag: u32, last: u32) -> Result<(u32, u32)> {
@@ -170,8 +170,7 @@ impl Pass {
 }
 
 impl Graphics {
-    pub(super) fn draw_effects(&mut self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
-        let pass: Pass = ram.read(address)?;
+    pub(crate) fn draw_effects(&mut self, ram: &mut Memory<'_>, pass: Pass) -> Result<()> {
         let mut device: Device = ram.read(pass.device)?;
         let render = device.render;
         let stage = device.stage[0];
@@ -229,7 +228,6 @@ mod tests {
             words: 7000,
             ..Pass::zeroed()
         };
-        ram.write(6400, bytes_of(&pass))?;
         let mut state = Device::zeroed();
         state.render[64] = 1;
         state.render[67] = 1;
@@ -243,7 +241,7 @@ mod tests {
 
         let mut graphics = Graphics::default();
         graphics.queue.register(6, 77, [256; 2])?;
-        graphics.draw_effects(&mut ram, 6400)?;
+        graphics.draw_effects(&mut ram, pass)?;
         let [Command::Draw(first), Command::Draw(second)] = &graphics.frame.commands[..] else {
             panic!("Expected both skill batches");
         };

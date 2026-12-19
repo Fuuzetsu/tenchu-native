@@ -13,17 +13,17 @@ use tenchu_assets::darkness::sky::{Landscape, Preset, Skies};
 #[repr(C)]
 pub(crate) struct View {
     pub primary: [f32; 4],
-    eye: [f32; 4],
-    target: [f32; 4],
-    center: [f32; 2],
-    near: f32,
-    far: f32,
+    pub eye: [f32; 4],
+    pub target: [f32; 4],
+    pub center: [f32; 2],
+    pub near: f32,
+    pub far: f32,
     pub stage: u32,
-    layout: u32,
-    viewport: u32,
-    connected: u32,
+    pub layout: u32,
+    pub viewport: u32,
+    pub connected: u32,
     pub suspended: u32,
-    moon: u32,
+    pub moon: u32,
 }
 
 impl View {

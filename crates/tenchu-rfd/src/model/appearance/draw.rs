@@ -10,27 +10,27 @@ use crate::{
 use glam::Vec3;
 use std::mem::offset_of;
 
-const PAUSED: u32 = 0x80000000;
-const SPLIT: u32 = 0x04000000;
+pub(in crate::model) const PAUSED: u32 = 0x80000000;
+pub(in crate::model) const SPLIT: u32 = 0x04000000;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Scene {
-    draw: pass::View,
-    resources: u32,
-    bounds: u32,
-    stage: u32,
-    view: u32,
-    flags: u32,
-    mission: u32,
-    fade: i32,
-    player: u32,
-    white: u32,
-    host: u32,
-    wind: u32,
-    weapon: u32,
-    direction: u32,
-    capture: [u32; 3],
+pub(in crate::model) struct Scene {
+    pub(in crate::model) draw: pass::View,
+    pub(in crate::model) resources: u32,
+    pub(in crate::model) bounds: u32,
+    pub(in crate::model) stage: u32,
+    pub(in crate::model) view: u32,
+    pub(in crate::model) flags: u32,
+    pub(in crate::model) mission: u32,
+    pub(in crate::model) fade: i32,
+    pub(in crate::model) player: u32,
+    pub(in crate::model) white: u32,
+    pub(in crate::model) host: u32,
+    pub(in crate::model) wind: u32,
+    pub(in crate::model) weapon: u32,
+    pub(in crate::model) direction: u32,
+    pub(in crate::model) capture: [u32; 3],
 }
 
 impl Model {
@@ -181,12 +181,24 @@ impl Model {
     }
 }
 
-pub(crate) fn actor<S>(
+pub(in crate::model) fn axes<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [address, device, mode, context]: [u32; 4],
+    address: u32,
+    device: u32,
+    scratch: u32,
+) -> Result<()> {
+    let model: Model = ram.read(address)?;
+    pass::axes(&mut host.graphics, ram, device, model.instance, scratch)
+}
+pub(in crate::model) fn actor<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    address: u32,
+    device: u32,
+    mode: u32,
+    scene: &Scene,
 ) -> Result<u32> {
-    let scene: Scene = ram.read(context)?;
     let mut model: Model = ram.read(address)?;
     if model.resource != ram.read::<u32>(scene.resources + u32::from(model.id) * slots::SIZE)? {
         return Ok(0);
@@ -196,8 +208,8 @@ pub(crate) fn actor<S>(
         model.ambient_light(&host.lights)?;
     }
     let camera = visibility::camera(ram, device)?;
-    if model.prepare(host, ram, &scene, camera)? {
-        let passes = model.passes(&host.lights, ram, &scene, camera)?;
+    if model.prepare(host, ram, scene, camera)? {
+        let passes = model.passes(&host.lights, ram, scene, camera)?;
         scene
             .draw
             .submit(host, ram, device, model.instance, passes)?;
@@ -209,9 +221,10 @@ pub(crate) fn actor<S>(
 pub(crate) fn prop<S>(
     host: &Host<S>,
     ram: &mut Memory<'_>,
-    [address, device, context, _]: [u32; 4],
+    address: u32,
+    device: u32,
+    [resources, light, camera, view, mode, previous, index]: [u32; 7],
 ) -> Result<u32> {
-    let [resources, light, camera, view, mode, previous, index] = ram.read::<[u32; 7]>(context)?;
     let mut model: Model = ram.read(address)?;
     if model.kind != 2 {
         model.distance = if model.parent != 0 {
@@ -248,5 +261,5 @@ pub(crate) fn prop<S>(
         ram.write(light, bytes_of(&lights))?;
     }
     ram.write(address, bytes_of(&model))?;
-    Ok(u32::from(model.instance != 0))
+    Ok(model.instance)
 }

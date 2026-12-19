@@ -153,7 +153,7 @@ instrument("stage/voice_start",
            (voice[voice.index("void *AudioMixer::effectImage()"):voice.index("int voiceState()")], ""),
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
-instrument("system/initialize", ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
+instrument("system/initialize", ("deferredStage.reset();", ""), ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
@@ -450,6 +450,8 @@ excluded = {
     "system/media_index.cpp",
     "system/media_read.cpp",
     "system/texture_index.cpp",
+    "model/frame.cpp",
+    "draw/stencil.cpp",
     "model/frame_nodes.cpp",
     "model/stage_draw.cpp",
     "model/stage_mesh.cpp",

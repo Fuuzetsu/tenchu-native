@@ -9,7 +9,6 @@
 #include "stage_moon.h"
 #include "stage_resources.h"
 
-unsigned deviceAddress();
 int effectViewIndex;
 int moonActive;
 
@@ -56,30 +55,3 @@ void updateStage3Moon(void *task) { moon(task, 3); }
 void updateStage13Moon(void *task) { moon(task, 13); }
 void updateStage29Moon(void *task) { moon(task, 29); }
 void updateStage30Moon(void *task) { moon(task, 30); }
-
-void drawSky(int viewport) {
-    if (demoFlags & 1) return;
-    struct {
-        Vec4 primary, eye, target;
-        float centerX, centerY, nearPlane, farPlane;
-        unsigned stage, layout, viewport, connected, suspended, moon;
-    } view = {};
-    Camera *camera = viewport < 2 ? primaryCamera : secondaryCamera;
-    if (primaryCamera) view.primary = primaryCamera->eye;
-    if (camera) {
-        view.eye = camera->eye;
-        view.target = camera->target;
-    }
-    const auto &port = viewports[viewport];
-    view.centerX = port.centerX;
-    view.centerY = port.centerY;
-    view.nearPlane = port.nearPlane;
-    view.farPlane = port.farPlane;
-    view.stage = currentStage;
-    view.layout = stageLayout;
-    view.viewport = viewport;
-    view.connected = isSessionConnected();
-    view.suspended = gameplaySuspended();
-    view.moon = moonActive;
-    if (request(HostDrawSky, (unsigned)&view, deviceAddress())) effectViewIndex = viewport >= 2;
-}

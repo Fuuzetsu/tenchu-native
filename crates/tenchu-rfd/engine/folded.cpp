@@ -7,7 +7,6 @@ void beginResultTextures() {}
 void closeBackgroundEntry(void *) {}
 void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
 void finishPackets(struct PacketCursor *) {}
-void flushModelPass() {}
 void idleActor(struct Actor *) {}
 void ignoreWindRegion(struct SmokeWind *) {}
 void initBackgroundEntry(void *, void *) {}

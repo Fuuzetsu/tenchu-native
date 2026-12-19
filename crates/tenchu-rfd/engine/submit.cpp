@@ -1,7 +1,7 @@
 #include "host.h"
 #include "fade.h"
 #include "model.h"
-#include "model_draw.h"
+#include "draw_list.h"
 #include "model_motion.h"
 #include "stealth.h"
 #include "projection.h"
@@ -16,16 +16,8 @@ short lastModelId;
 ApiMatrix boundsTransform;
 
 namespace {
-struct List {
-    ModelDrawNode *head = &drawHead, *tail = &drawTail;
-    ModelDrawNode *markers = layerMarkers, *ends = layerEnds;
-    Vec4 *vectors = layerVectors;
-    int *requests = &modelDrawRequests, *skipped = &skippedModels;
-    short *last = &lastModelId;
-};
-
 struct World {
-    List list;
+    FrameList list;
     ModelResource *resources = modelResources;
     ApiMatrix *projectionMatrix = &projection, *bounds = &boundsTransform;
     unsigned frame = renderFrame;
@@ -47,15 +39,11 @@ int submit(ModelLighting *model, int mode, bool actor) {
 }
 
 void initModelDrawList() {
-    List list;
+    FrameList list;
     request(HostInitModelList, (unsigned)&list);
 }
-void insertModelMarker(ModelDrawNode *node) {
-    List list;
-    request(HostInsertModelMarker, (unsigned)&list, (unsigned)node);
-}
 int submitModelNode(ModelDrawNode *node, int mode) {
-    List list;
+    FrameList list;
     return request(HostSubmitModelNode, (unsigned)&list, (unsigned)node, mode);
 }
 void saveModelProjection() {

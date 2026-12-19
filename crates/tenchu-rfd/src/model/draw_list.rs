@@ -9,18 +9,18 @@ const SIZE: u32 = size_of::<Node>() as u32;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Node {
-    key: u32,
-    kind: u16,
-    mode: u16,
-    next: u32,
-    previous: u32,
+pub(super) struct Node {
+    pub(super) key: u32,
+    pub(super) kind: u16,
+    pub(super) mode: u16,
+    pub(super) next: u32,
+    pub(super) previous: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(super) struct List {
-    head: u32,
+    pub(super) head: u32,
     tail: u32,
     markers: u32,
     ends: u32,
@@ -30,7 +30,7 @@ pub(super) struct List {
     last: u32,
 }
 
-pub(super) fn stage(ram: &mut Memory<'_>, address: u32, mesh: u32) -> Result<()> {
+pub(crate) fn stage(ram: &mut Memory<'_>, address: u32, mesh: u32) -> Result<()> {
     let mut node: Node = ram.read(address)?;
     node.key = 0;
     node.kind = 11;
@@ -68,6 +68,16 @@ fn insert(ram: &mut Memory<'_>, id: u32, mut at: u32, marker: bool) -> Result<()
 }
 
 impl List {
+    pub(super) fn reset(&self, ram: &mut Memory<'_>) -> Result<()> {
+        ram.write(self.head + 12, bytes_of(&self.tail))?;
+        ram.write(self.tail + 8, bytes_of(&self.head))?;
+        for i in 0..LAYERS {
+            insert(ram, self.markers + SIZE * i, self.head, true)?;
+            insert(ram, self.ends + SIZE * i, self.head, true)?;
+        }
+        ram.write(self.requests, &[0; 4])?;
+        ram.write(self.skipped, &[0; 4])
+    }
     fn init(&self, ram: &mut Memory<'_>) -> Result<()> {
         ram.write(
             self.head,
@@ -150,7 +160,6 @@ pub(super) fn request(
     let list: List = ram.read(list)?;
     match service {
         op::InitModelList => list.init(ram)?,
-        op::InsertModelMarker => insert(ram, id, list.head, true)?,
         op::SubmitModelNode => {
             list.count(ram, false)?;
             list.queue(ram, id, mode, 0)?;

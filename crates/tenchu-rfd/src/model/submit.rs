@@ -26,6 +26,8 @@ struct World {
 
 #[derive(Default)]
 pub(crate) struct Submission {
+    pub(super) highlight: i32,
+    pub(super) deferred: super::stage::Queue,
     views: [Matrix; 2],
 }
 

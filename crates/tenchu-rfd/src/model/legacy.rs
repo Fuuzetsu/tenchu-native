@@ -58,15 +58,15 @@ struct Model {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Scene {
-    legacy: u32,
-    actor: u32,
-    scratch: u32,
-    mode: u32,
-    highlight: i32,
-    level: i32,
-    items: u32,
-    equipment: u32,
+pub(super) struct Scene {
+    pub(super) legacy: u32,
+    pub(super) actor: u32,
+    pub(super) scratch: u32,
+    pub(super) mode: u32,
+    pub(super) highlight: i32,
+    pub(super) level: i32,
+    pub(super) items: u32,
+    pub(super) equipment: u32,
 }
 
 fn item_lights(bank: &Bank, world: &Matrix) -> Lights {
@@ -190,26 +190,49 @@ impl Model {
 pub(crate) fn draw<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    service: u32,
     [id, device, context, _]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(context)?;
     let mut state: Device = ram.read(device)?;
-    let (address, mut lights) = if service == op::DrawLegacyItem {
-        let stride = size_of::<Model>() as u32;
-        let address = match id {
-            0..71 => scene.items + id * stride,
-            71..=106 => scene.equipment + (id - 71) * stride,
-            _ => return Ok(0),
-        };
-        (address, item_lights(&host.lights, &state.transforms[6]))
-    } else {
-        (id, ram.read(scene.legacy)?)
+    let stride = size_of::<Model>() as u32;
+    let address = match id {
+        0..71 => scene.items + id * stride,
+        71..=106 => scene.equipment + (id - 71) * stride,
+        _ => return Ok(0),
     };
-    let model: Model = ram.read(address)?;
-    model.setup(ram, &host.lights, &mut state, &scene, &mut lights)?;
-    ram.write(scene.legacy, bytes_of(&lights))?;
-    model.draw(&mut host.graphics, ram, &mut state, scene.highlight != 0)?;
+    let lights = item_lights(&host.lights, &state.transforms[6]);
+    paint(host, ram, address, &scene, &mut state, lights)?;
     ram.write(device, bytes_of(&state))?;
     Ok(0)
+}
+pub(super) fn prop<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    device: u32,
+    address: u32,
+    scene: &Scene,
+) -> Result<()> {
+    let mut state: Device = ram.read(device)?;
+    paint(
+        host,
+        ram,
+        address,
+        scene,
+        &mut state,
+        ram.read(scene.legacy)?,
+    )?;
+    ram.write(device, bytes_of(&state))
+}
+fn paint<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    address: u32,
+    scene: &Scene,
+    state: &mut Device,
+    mut lights: Lights,
+) -> Result<()> {
+    let model: Model = ram.read(address)?;
+    model.setup(ram, &host.lights, state, scene, &mut lights)?;
+    ram.write(scene.legacy, bytes_of(&lights))?;
+    model.draw(&mut host.graphics, ram, state, scene.highlight != 0)
 }

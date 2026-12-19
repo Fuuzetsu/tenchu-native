@@ -149,15 +149,14 @@ pub(super) fn cloth_states(device: &mut Device) {
     device.transforms[6] = math::IDENTITY;
 }
 
-fn frame<S>(
+pub(in crate::model) fn frame<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     base: u32,
     count: u32,
-    scene: u32,
+    [device, light, preceding, mode, wind, weapon]: [u32; 6],
     draw: bool,
 ) -> Result<()> {
-    let [device, light, preceding, mode, wind, weapon] = ram.read::<[u32; 6]>(scene)?;
     let camera = visibility::camera(ram, device)?;
     let outside = |p: Vec3| {
         visibility::outside(
@@ -231,7 +230,7 @@ pub(crate) fn request<S: ReadAt>(
             host.pool.release(d);
         }
         op::ReleaseStageCloth => return release(ram, base, count, c),
-        op::StageCloth => frame(host, ram, base, count, c, d != 0)?,
+        op::StageCloth => frame(host, ram, base, count, ram.read(c)?, d != 0)?,
         _ => unreachable!(),
     }
     Ok(0)

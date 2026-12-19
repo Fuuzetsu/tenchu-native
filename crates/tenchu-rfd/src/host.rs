@@ -109,7 +109,7 @@ pub struct Host<S> {
     pub collision: crate::collision::Stage,
     pub(crate) actors: crate::actors::Actors,
     animals: crate::animals::Animals,
-    sky: crate::sky::Sky,
+    pub(crate) sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
     pub(crate) blood: crate::blood::Blood,
@@ -138,7 +138,7 @@ pub struct Host<S> {
     pub graphics: Graphics,
     pub(crate) props: crate::model::legacy::Cache,
     pub(crate) scenery: crate::model::stage::load::Loader,
-    submission: crate::model::submit::Submission,
+    pub(crate) submission: crate::model::submit::Submission,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
     pub playback: crate::movie::Controller,
@@ -300,11 +300,11 @@ impl<S: ReadAt> Host<S> {
             op::OpenLegacy..=op::AcquireLegacy => {
                 return crate::model::legacy::request(self, ram, op, args);
             }
-            op::DrawLegacyMesh | op::DrawLegacyItem => {
-                return crate::model::legacy::draw(self, ram, op, args);
+            op::DrawLegacyItem => {
+                return crate::model::legacy::draw(self, ram, args);
             }
-            op::DrawActorMesh | op::DrawJointAxes => {
-                return crate::model::pass::request(self, ram, op, args);
+            op::DrawActorMesh => {
+                return crate::model::pass::request(self, ram, args);
             }
             op::PrepareCamouflage | op::DrawCamouflage => {
                 return crate::model::cloth::draw::request(&mut self.graphics, ram, op, args);
@@ -324,11 +324,10 @@ impl<S: ReadAt> Host<S> {
             op::InitProp..=op::DropAppearance => {
                 return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }
-            op::DrawArea | op::InitStageDraw => {
-                return crate::model::stage::request(&mut self.graphics, ram, op, args);
+            op::InitStageDraw => crate::model::draw_list::stage(ram, a, b)?,
+            op::ModelViewport..=op::FinishModelFrame => {
+                return crate::model::frame::request(self, ram, op, args);
             }
-            op::RenderActor => return crate::model::appearance::draw::actor(self, ram, args),
-            op::RenderProp => return crate::model::appearance::draw::prop(self, ram, args),
             op::PlayChannel | op::BlendChannel => {
                 return crate::model::channels::request(ram, op, args);
             }
@@ -558,18 +557,6 @@ impl<S: ReadAt> Host<S> {
                     op,
                     args,
                 );
-            }
-            op::DrawSky => {
-                let mut device = ram.read(b)?;
-                let stars = self.sky.draw(
-                    &self.files.skies,
-                    ram.read(a)?,
-                    &mut device,
-                    &mut self.graphics.frame,
-                    &self.graphics.queue,
-                );
-                ram.write(b, bytemuck::bytes_of(&device))?;
-                return Ok(u32::from(stars));
             }
             op::StartAnimals => {
                 return self.animals.start(

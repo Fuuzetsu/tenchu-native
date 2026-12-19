@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness frame rendering (2026-12-19)
+
+Port the offline model pass from tenchu-3-decomp f01592ee
+`src/model/frame.cpp`, `src/model/frame_nodes.cpp`,
+`src/draw/stencil.cpp` and `src/draw/effect_pass.cpp`. Preserve
+the order of the shared queue across split views and keep the
+logical model view separate from the device viewport. Use the
+stage queue for the first applicable view. Render the skies,
+actor and prop passes, stencil shade, effects and deferred draws
+with the original state transitions. Keep the call site for remote
+effects in the adapter. Xbox Live is unavailable.
+
 ## Return from Darkness stage mesh loading (2026-12-19)
 
 Port `src/model/stage_geometry.cpp` and `src/model/stage_mesh.cpp`

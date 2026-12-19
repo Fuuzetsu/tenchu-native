@@ -2,10 +2,7 @@
 //! section defers the rest of the mesh, including subsequent groups.
 pub(crate) mod load;
 use super::*;
-use crate::{
-    graphics::{Device, Graphics},
-    host::op,
-};
+use crate::graphics::{Device, Graphics};
 use material::label;
 
 const STRIDE: u32 = 300;
@@ -27,9 +24,8 @@ struct Part {
     high: [f32; 3],
 }
 
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Queue {
+#[derive(Default)]
+pub(super) struct Queue {
     meshes: [u32; 10],
     groups: [u32; 10],
     parts: [u32; 10],
@@ -76,11 +72,11 @@ pub(crate) struct Animation {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Scene {
-    stage: u32,
-    mode: u32,
-    flags: u32,
-    screen: u32,
+pub(super) struct Scene {
+    pub(super) stage: u32,
+    pub(super) mode: u32,
+    pub(super) flags: u32,
+    pub(super) screen: u32,
 }
 
 fn outside(clip: &Matrix, stage: u32, low: [f32; 3], high: [f32; 3]) -> bool {
@@ -272,42 +268,35 @@ impl Pass<'_> {
     }
 }
 
-pub(crate) fn request(
-    graphics: &mut Graphics,
-    ram: &mut Memory<'_>,
-    service: u32,
-    [mesh, device, address, context]: [u32; 4],
-) -> Result<u32> {
-    if service == op::InitStageDraw {
-        draw_list::stage(ram, mesh, device)?;
-        return Ok(0);
-    }
-    let mut state: Device = ram.read(device)?;
-    let mut queue: Queue = ram.read(address)?;
-    if queue.count > 10 {
-        return Err("Invalid RFD deferred stage count".into());
-    }
-    let mut pass = Pass {
-        scene: ram.read(context)?,
-        graphics,
-        state: &mut state,
-        queue: &mut queue,
-    };
-    if mesh != 0 {
-        pass.draw(ram, mesh, None)?;
-    } else {
-        for i in 0..pass.queue.count as usize {
-            let mesh = pass.queue.meshes[i];
-            if mesh != 0 && ram.read::<u32>(mesh + 4)? != 0 {
-                pass.draw(ram, mesh, Some((pass.queue.groups[i], pass.queue.parts[i])))?;
+impl Queue {
+    pub(super) fn render(
+        &mut self,
+        graphics: &mut Graphics,
+        ram: &mut Memory<'_>,
+        device: u32,
+        mesh: u32,
+        scene: Scene,
+    ) -> Result<()> {
+        let mut state: Device = ram.read(device)?;
+        let mut pass = Pass {
+            scene,
+            graphics,
+            state: &mut state,
+            queue: self,
+        };
+        if mesh != 0 {
+            pass.draw(ram, mesh, None)?;
+        } else {
+            for i in 0..pass.queue.count as usize {
+                let mesh = pass.queue.meshes[i];
+                if mesh != 0 && ram.read::<u32>(mesh + 4)? != 0 {
+                    pass.draw(ram, mesh, Some((pass.queue.groups[i], pass.queue.parts[i])))?;
+                }
             }
+            self.count = 0;
         }
-        queue.meshes.fill(0);
-        queue.count = 0;
+        ram.write(device, bytes_of(&state))
     }
-    ram.write(device, bytes_of(&state))?;
-    ram.write(address, bytes_of(&queue))?;
-    Ok(0)
 }
 
 #[test]

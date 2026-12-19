@@ -1,5 +1,6 @@
 mod buffers;
 mod effects;
+pub(crate) mod overlay;
 pub(crate) use effects::Pass as EffectPass;
 pub(crate) mod hud;
 pub(crate) mod packet;
@@ -223,6 +224,7 @@ pub struct Graphics {
     serial: u32,
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
+    pub(crate) overlay: overlay::Overlay,
     pub(crate) queue: queue::Queue,
     pub(crate) text: text::Text,
     retired: Vec<u32>,
@@ -430,6 +432,9 @@ impl Graphics {
                 source: a,
                 target: b,
             }),
+            op::StartFade..=op::SubmitIndicator => {
+                return self.overlay.request(&mut self.queue, op, [a, b, c, d]);
+            }
             op::Gamma => self.frame.gamma = Some(Box::new(ram.read(a)?)),
             _ => return Err("Invalid RFD graphics service".into()),
         }

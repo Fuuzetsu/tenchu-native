@@ -176,7 +176,10 @@ pub(crate) fn step<S: ReadAt>(
                     host.death.waiting = false;
                     flow.frames = FADE;
                     flow.phase = 20;
-                    action = 3;
+                    host.graphics
+                        .overlay
+                        .fade
+                        .start(FADE as i32, crate::graphics::overlay::TO_BLACK);
                 }
             }
             20 => {

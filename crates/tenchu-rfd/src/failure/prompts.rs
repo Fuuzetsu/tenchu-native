@@ -75,9 +75,13 @@ impl Prompt {
         ram: &mut Memory<'_>,
         [task, player, flags, mode]: [u32; 4],
     ) -> Result<u32> {
-        let faded = flags & 1 != 0;
+        let faded = host.graphics.overlay.fade.complete();
         match self.phase {
             -1 => {
+                host.graphics
+                    .overlay
+                    .fade
+                    .start(30, crate::graphics::overlay::TO_HALF_BLACK);
                 self.message = Sprite::from_layout(&host.files.hud.continue_message);
                 self.message.rgba &= 0xffffff;
                 self.phase = 0;

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness screen transitions and indicators (2026-12-19)
+
+Port draw/fade, frame_effects, indicator, overlay and screen from
+tenchu-3-decomp f01592ee. Preserve the extra completion tick, opacity
+bit tests including signed zero, half-mode masking, both independent
+indicator clocks and last-write deferred overlays. Retain the original
+letterbox extents, split divider exception, ramp mask and history
+alpha. The adapter still exposes the shared flags, applies gamma
+and switches the render targets for history.
+
 ## Return from Darkness continue and game-over prompts (2026-12-19)
 
 Use results/continue.cpp and results/game_over.cpp from

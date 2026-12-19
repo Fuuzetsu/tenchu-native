@@ -35,9 +35,6 @@ void runGameOver(void *data) {
         case 2:
             cameras[2].farMargin = cameras[2].nearMargin = 1;
             return;
-        case 3:
-            startFade(flow->frames, ToBlack);
-            return;
         case 20:
             gameFlags |= 0x1000000;
             screenEffects &= ~BlendModeMask;
@@ -125,7 +122,7 @@ static_assert(sizeof(ContinuePrompt) == 216 && __builtin_offsetof(ContinuePrompt
 
 namespace {
 void prompt(void *task) {
-    unsigned flags = fadeComplete() ? 1 : 0;
+    unsigned flags = 0;
     if (pressedButtons[0] & confirmButton) flags |= 2;
     if (pressedButtons[0] & cancelButton) flags |= 4;
     if (gameFlags & Timing50Hz) flags |= 8;
@@ -133,7 +130,6 @@ void prompt(void *task) {
     case 1:
         timerFlags |= 1;
         controlLocks |= 7;
-        startFade(30, ToHalfBlack);
         break;
     case 2:
         timerFlags &= ~1;

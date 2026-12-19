@@ -9,7 +9,7 @@ use tenchu_assets::Result;
 
 pub(super) const SMOOTH: u32 = 8;
 pub(super) const BLEND: u32 = 0x40;
-const FIXED: u32 = 0x100;
+pub(super) const FIXED: u32 = 0x100;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -182,6 +182,14 @@ impl ScreenPoint {
 }
 
 impl Queue {
+    pub(super) fn rectangle(&mut self, corners: [Position; 2], rgba: u32, flags: u32) {
+        let quad = bounds(corners).map(|position| ColorVertex {
+            position,
+            color: argb(rgba),
+        });
+        self.push(Geometry::Solid(quad), flags);
+    }
+
     pub(crate) fn screen_rectangle(&mut self, [x0, y0, x1, y1]: [f32; 4], depth: f32, color: u32) {
         let quad = std::array::from_fn(|i| {
             ScreenPoint {
@@ -289,11 +297,7 @@ impl Queue {
             }
             op::PacketRect => {
                 let packet: Rectangle = ram.read(at)?;
-                let quad = bounds(packet.corners).map(|position| ColorVertex {
-                    position,
-                    color: argb(packet.rgba),
-                });
-                self.push(Geometry::Solid(quad), packet.flags);
+                self.rectangle(packet.corners, packet.rgba, packet.flags);
             }
             op::PacketScreen => {
                 let quad = ram.read::<[ScreenPoint; 4]>(at)?.map(ScreenPoint::vertex);

@@ -8,14 +8,16 @@ use crate::{
 };
 use std::mem::offset_of;
 
-pub(crate) fn attachments(
+pub(in crate::model) fn attachments(
     graphics: &mut Graphics,
     ram: &mut Memory<'_>,
-    [model, device, light, scratch]: [u32; 4],
-) -> Result<u32> {
-    let mut state: Device = ram.read(device)?;
+    state: &mut Device,
+    model: u32,
+    light: u32,
+    scratch: u32,
+) -> Result<()> {
     state.textures[0] = material::cloth_texture(ram, model)?;
-    stage::cloth_states(&mut state);
+    stage::cloth_states(state);
     ram.write(scratch, bytes_of(&math::IDENTITY))?;
     let world: Matrix = ram.read(model + 16)?;
     let origin = Vec3::from_slice(&world[3]);
@@ -43,11 +45,10 @@ pub(crate) fn attachments(
                 part.flip()?;
             }
             ram.write(address, bytes_of(&part))?;
-            part.draw(graphics, ram, address, &mut state)?;
+            part.draw(graphics, ram, address, state)?;
         }
     }
-    ram.write(device, bytes_of(&state))?;
-    Ok(0)
+    Ok(())
 }
 
 impl Cloth {
@@ -159,6 +160,7 @@ fn capture(
     [address, device, texture, size]: [u32; 4],
 ) -> Result<u32> {
     let mut state: Device = ram.read(device)?;
+    let saved = crate::model::pass::Saved::new(&state);
     let mut part: Cloth = ram.read(address)?;
     let projection = math::multiply(state.transforms[0], state.transforms[1]);
     part.project(&projection, ram.read(size)?)?;
@@ -173,6 +175,7 @@ fn capture(
     part.draw(graphics, ram, address, &mut state)?;
     state.stage[0][..2].fill(1);
     state.textures[0] = 0;
+    saved.restore(&mut state);
     ram.write(device, bytes_of(&state))?;
     Ok(0)
 }
@@ -184,7 +187,6 @@ pub(crate) fn request(
     args: [u32; 4],
 ) -> Result<u32> {
     match service {
-        op::DrawAttachments => attachments(graphics, ram, args),
         op::PrepareCamouflage => prepare(ram, args),
         op::DrawCamouflage => capture(graphics, ram, args),
         _ => unreachable!(),

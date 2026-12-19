@@ -5,7 +5,7 @@ use crate::{
     graphics::Device,
     host::Host,
     lighting::{bank::Bank, model::Model as Lights},
-    model::{cloth, flip_y, material, visibility},
+    model::{cloth, flip_y, material, pass, visibility},
 };
 use glam::Vec3;
 use std::mem::offset_of;
@@ -16,22 +16,21 @@ const SPLIT: u32 = 0x04000000;
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 struct Scene {
+    draw: pass::View,
     resources: u32,
-    lights: u32,
     bounds: u32,
-    scratch: u32,
     stage: u32,
     view: u32,
-    mode: u32,
     flags: u32,
     mission: u32,
-    demo: u32,
     fade: i32,
     player: u32,
     white: u32,
     host: u32,
     wind: u32,
     weapon: u32,
+    direction: u32,
+    capture: [u32; 3],
 }
 
 impl Model {
@@ -122,7 +121,7 @@ impl Model {
                 scene.wind != 0,
                 scene.weapon != 0,
             );
-            cloth::character_wind(ram, &mut host.rng, mesh, scene.scratch, wind, paused)?;
+            cloth::character_wind(ram, &mut host.rng, mesh, scene.draw.scratch, wind, paused)?;
         }
         material::option(ram, mesh, b"Option", u8::from(self.render & 0x1000 != 0))?;
         Ok(true)
@@ -134,9 +133,9 @@ impl Model {
         ram: &mut Memory<'_>,
         scene: &Scene,
         camera: [Matrix; 2],
-    ) -> Result<u32> {
+    ) -> Result<pass::Passes> {
         let mesh = self.instance;
-        let mut lights = self.shading(bank, scene.mode, false);
+        let mut lights = self.shading(bank, scene.draw.mode, false);
         if scene.mission & 1 == 0 {
             lights.light_scale = 5.;
         }
@@ -145,7 +144,7 @@ impl Model {
         if self.flags & 0x40000 != 0 {
             lights.ambient[3] = (256 - scene.fade) as f32 / 256.;
         }
-        ram.write(scene.lights, bytes_of(&lights))?;
+        ram.write(scene.draw.lights, bytes_of(&lights))?;
         ram.write(mesh + 0x64, &[u8::from(scene.white == 0)])?;
         if self.render & 0x800 != 0 && self.id == 54 {
             ram.write(mesh + 0x65, &[1, 3])?;
@@ -154,26 +153,29 @@ impl Model {
 
         // The retail query result is discarded. Only active camouflage
         // can suppress this submission, and only outside scripted modes.
-        let mut passes = if scene.player == 0 { 8 } else { 0 };
+        let mut passes = pass::Passes {
+            query: scene.player == 0,
+            ..pass::Passes::default()
+        };
         let hidden = ram.read::<u8>(mesh + 0x93)? != 0;
-        if hidden && scene.mission & 1 == 0 && !matches!(scene.mode, 7 | 11) {
+        if hidden && scene.mission & 1 == 0 && !matches!(scene.draw.mode, 7 | 11) {
             ram.write(mesh + 0x57, &[0])?;
             return Ok(passes);
         }
         let [[x0, _, z0, _], [x1, y, z1, _]] = self.world;
-        if scene.demo & 1 == 0
+        if scene.draw.demo & 1 == 0
             && self.flags & 0x80 == 0
             && (!visibility::outside(camera, [x0, -y + 20., z0], [x1, -y, z1])
                 || scene.white != 0
                 || scene.player == 2
                 || scene.flags & (PAUSED | SPLIT) != 0)
         {
-            passes |= 1;
+            passes.shadow = Some(scene.direction);
         }
         if self.flags & 0x20000 == 0 {
-            passes |= 2;
+            passes.mesh = true;
         } else if !hidden {
-            passes |= 4;
+            passes.capture = Some(scene.capture);
         }
         Ok(passes)
     }
@@ -194,13 +196,14 @@ pub(crate) fn actor<S>(
         model.ambient_light(&host.lights)?;
     }
     let camera = visibility::camera(ram, device)?;
-    let passes = if model.prepare(host, ram, &scene, camera)? {
-        model.passes(&host.lights, ram, &scene, camera)?
-    } else {
-        0
-    };
+    if model.prepare(host, ram, &scene, camera)? {
+        let passes = model.passes(&host.lights, ram, &scene, camera)?;
+        scene
+            .draw
+            .submit(host, ram, device, model.instance, passes)?;
+    }
     ram.write(address, bytes_of(&model))?;
-    Ok(passes)
+    Ok(0)
 }
 
 pub(crate) fn prop<S>(

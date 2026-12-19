@@ -1,5 +1,6 @@
 //! Character color, stencil and screen-capture passes share the palette.
 //! Each pass restores only the nine render states saved by the model code.
+mod bounds;
 mod group;
 use super::*;
 use crate::{
@@ -47,10 +48,14 @@ fn mesh<S>(
     ram: &mut Memory<'_>,
     state: &mut Device,
     model: u32,
-    scratch: u32,
-    scene: u32,
+    view: &View,
 ) -> Result<()> {
-    let [address, mode] = ram.read::<[u32; 2]>(scene)?;
+    let View {
+        lights: address,
+        scratch,
+        mode,
+        ..
+    } = *view;
     let mut lights: Lights = ram.read(address)?;
     let [blend, depth] = ram.read::<[i8; 2]>(model + 0x90)?;
     state.render[143] = 1;
@@ -118,12 +123,12 @@ fn shadow<S>(
     state: &mut Device,
     model: u32,
     scratch: u32,
-    scene: u32,
+    address: u32,
+    out: u32,
 ) -> Result<()> {
     if ram.read::<i8>(model + 0x66)? != 0 {
         return Ok(());
     }
-    let [address, out] = ram.read::<[u32; 2]>(scene)?;
     let lights: Lights = ram.read(address)?;
     let world: Matrix = ram.read(model + 16)?;
     let direction = host.lights.shadow(
@@ -149,9 +154,8 @@ fn camouflage(
     state: &mut Device,
     model: u32,
     scratch: u32,
-    scene: u32,
+    [texture, width, height]: [u32; 3],
 ) -> Result<()> {
-    let [texture, width, height] = ram.read::<[u32; 3]>(scene)?;
     state.render[143] = 1;
     state.render[64] = 1;
     state.render[59] = 0;
@@ -174,28 +178,122 @@ fn camouflage(
     Ok(())
 }
 
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct View {
+    pub(super) lights: u32,
+    pub(super) scratch: u32,
+    pub(super) mode: u32,
+    pub(super) demo: u32,
+}
+
+#[derive(Default)]
+pub(super) struct Passes {
+    pub(super) query: bool,
+    pub(super) shadow: Option<u32>,
+    pub(super) mesh: bool,
+    pub(super) capture: Option<[u32; 3]>,
+}
+
+pub(super) struct Saved([u32; 9]);
+
+impl Saved {
+    pub(super) fn new(state: &Device) -> Self {
+        Self(SAVED.map(|i| state.render[i]))
+    }
+    pub(super) fn restore(self, state: &mut Device) {
+        for (i, value) in SAVED.into_iter().zip(self.0) {
+            state.render[i] = value;
+        }
+    }
+}
+
+fn scoped(state: &mut Device, draw: impl FnOnce(&mut Device) -> Result<()>) -> Result<()> {
+    let saved = Saved::new(state);
+    draw(state)?;
+    saved.restore(state);
+    Ok(())
+}
+
+impl View {
+    pub(super) fn submit<S>(
+        &self,
+        host: &mut Host<S>,
+        ram: &mut Memory<'_>,
+        device: u32,
+        model: u32,
+        passes: Passes,
+    ) -> Result<()> {
+        let mut state: Device = ram.read(device)?;
+        let scratch = self.scratch;
+        if passes.query {
+            // The renderer completes every request. Its sample count is discarded.
+            ram.write(model + 0x56, &[0])?;
+        }
+        if ram.read::<u8>(model + 0x5a)? != 0 {
+            if let Some(direction) = passes.shadow {
+                scoped(&mut state, |s| {
+                    shadow(host, ram, s, model, scratch, self.lights, direction)
+                })?;
+            }
+            if passes.mesh {
+                scoped(&mut state, |s| mesh(host, ram, s, model, self))?;
+                if ram.read::<u8>(model + 0x59)? != 0 {
+                    scoped(&mut state, |s| {
+                        bounds::axes(&mut host.graphics, ram, s, model, scratch)
+                    })?;
+                }
+                if self.demo & 1 == 0 {
+                    scoped(&mut state, |s| {
+                        cloth::draw::attachments(
+                            &mut host.graphics,
+                            ram,
+                            s,
+                            model,
+                            self.lights,
+                            scratch,
+                        )
+                    })?;
+                }
+            } else if let Some(capture) = passes.capture {
+                scoped(&mut state, |s| {
+                    camouflage(&mut host.graphics, ram, s, model, scratch, capture)
+                })?;
+            }
+        }
+        if passes.query {
+            scoped(&mut state, |s| {
+                bounds::query(&mut host.graphics, ram, s, model, scratch)
+            })?;
+        }
+        ram.write(device, bytes_of(&state))
+    }
+}
+
 pub(crate) fn request<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     service: u32,
-    [model, device, scratch, scene]: [u32; 4],
+    [model, device, context, _]: [u32; 4],
 ) -> Result<u32> {
-    if ram.read::<u8>(model + 0x5a)? == 0 {
-        return Ok(0);
+    if service == op::DrawActorMesh {
+        let view: View = ram.read(context)?;
+        view.submit(
+            host,
+            ram,
+            device,
+            model,
+            Passes {
+                mesh: true,
+                ..Passes::default()
+            },
+        )?;
+    } else {
+        let mut state: Device = ram.read(device)?;
+        scoped(&mut state, |s| {
+            bounds::axes(&mut host.graphics, ram, s, model, context)
+        })?;
+        ram.write(device, bytes_of(&state))?;
     }
-    let mut state: Device = ram.read(device)?;
-    let saved = SAVED.map(|i| state.render[i]);
-    match service {
-        op::DrawActorMesh => mesh(host, ram, &mut state, model, scratch, scene)?,
-        op::DrawActorShadow => shadow(host, ram, &mut state, model, scratch, scene)?,
-        op::DrawActorCapture => {
-            camouflage(&mut host.graphics, ram, &mut state, model, scratch, scene)?
-        }
-        _ => unreachable!(),
-    }
-    for (i, value) in SAVED.into_iter().zip(saved) {
-        state.render[i] = value;
-    }
-    ram.write(device, bytes_of(&state))?;
-    Ok(1)
+    Ok(0)
 }

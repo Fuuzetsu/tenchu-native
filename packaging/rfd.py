@@ -793,6 +793,8 @@ excluded = {
     "model/channels.cpp",
     "model/materials.cpp",
     "model/detail.cpp",
+    "model/axes.cpp",
+    "model/occlusion.cpp",
     "model/passes.cpp",
     "model/legacy_cache.cpp",
     "model/legacy_cache_init.cpp",

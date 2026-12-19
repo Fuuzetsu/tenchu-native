@@ -301,10 +301,10 @@ impl<S: ReadAt> Host<S> {
             op::DrawLegacyMesh | op::DrawLegacyItem => {
                 return crate::model::legacy::draw(self, ram, op, args);
             }
-            op::DrawActorMesh..=op::DrawActorCapture => {
+            op::DrawActorMesh | op::DrawJointAxes => {
                 return crate::model::pass::request(self, ram, op, args);
             }
-            op::DrawAttachments..=op::DrawCamouflage => {
+            op::PrepareCamouflage | op::DrawCamouflage => {
                 return crate::model::cloth::draw::request(&mut self.graphics, ram, op, args);
             }
             op::ClothGrid..=op::ClothEnable => {

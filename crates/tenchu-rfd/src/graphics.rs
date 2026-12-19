@@ -210,6 +210,7 @@ pub struct Graphics {
 }
 
 pub(crate) enum Layer {
+    World,
     Sky,
     Movie,
     Hud(i32, bool),
@@ -223,6 +224,17 @@ impl Frame {
         vertices: &[T],
         layer: Layer,
     ) {
+        self.inline_indexed(device, primitive, vertices, 0..vertices.len() as u16, layer);
+    }
+
+    pub(crate) fn inline_indexed<T: Pod>(
+        &mut self,
+        device: &Device,
+        primitive: u32,
+        vertices: &[T],
+        indices: impl Iterator<Item = u16>,
+        layer: Layer,
+    ) {
         if device.render[67] == 0 && device.render[144] == 0 {
             return;
         }
@@ -233,7 +245,7 @@ impl Frame {
         self.commands.push(Command::Draw(Box::new(Draw {
             device: *device,
             primitive,
-            indices: (0..vertices.len() as u16).collect(),
+            indices: indices.collect(),
             streams: [
                 bytemuck::cast_slice(vertices).to_vec(),
                 Vec::new(),

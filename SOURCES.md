@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness model queries and bone axes (2026-12-19)
+
+Move visibility boxes, debug joints and pass sequencing into
+`model/pass` from `src/model/{occlusion,axes,lighting,passes,cloth_draw,
+camouflage}.cpp` in tenchu-3-decomp f01592ee. Keep the nine saved
+states separate from persistent changes to texture, shader, color
+mask, shade mode and transforms. Retain query flags and stencil draws
+even though the game discards the returned sample count. The debug
+axis code requests two lines with only one pair of endpoints. The
+second is degenerate to avoid reading unrelated stack contents.
+
 ## Return from Darkness lighting and model preparation (2026-12-19)
 
 Port character and prop submission from `src/model/lighting.cpp`

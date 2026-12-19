@@ -80,14 +80,6 @@ static_assert(__builtin_offsetof(ModelGroup, textures) == 152);
 static_assert(__builtin_offsetof(Model, textureSet) == 0x329);
 static_assert(__builtin_offsetof(Model, bones) == 0x940 && sizeof(ModelBone) == 112);
 
-void Model::drawAttachments() {
-    if (demoFlags & 1) return;
-    saveModelStates(device);
-    request(HostDrawAttachments, (unsigned)this, deviceAddress(),
-            (unsigned)&actorLights, (unsigned)&modelViewTransform);
-    restoreModelStates(device);
-}
-
 void drawCamouflageCloth() {
     unsigned active = request(HostPrepareCamouflage, (unsigned)activeCloth,
                               (unsigned)&modelViewTransform, (unsigned)&actorLights.radiusScale,
@@ -101,11 +93,9 @@ void drawCamouflageCloth() {
             part.viewCount = split ? 2 : 0;
             part.rightView = view;
             part.owner->drawMesh();
-            saveModelStates(part.device);
             float size[] = {captureWidth, captureHeight};
             request(HostDrawCamouflage, (unsigned)&part, deviceAddress(),
                     textureId(captureTexture), (unsigned)size);
-            restoreModelStates(part.device);
             if (split) setModelViewport(-1);
         }
     }

@@ -362,7 +362,8 @@ impl Session {
                     lights: lighting::active(
                         &self.game,
                         &self.debug,
-                        &self.settings.graphics.lighting,
+                        &self.settings.graphics,
+                        &self.environment.impacts,
                     )
                     .len(),
                     samples: &self.samples,

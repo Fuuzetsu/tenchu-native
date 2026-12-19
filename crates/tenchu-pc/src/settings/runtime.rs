@@ -50,6 +50,12 @@ impl Runtime {
                 Item::BloodWeapons => {
                     "Follow the game's blood effects on player and enemy weapons. Wet blades shed drops during swings. Clear blood removes the coatings."
                 }
+                Item::ContactSparks => {
+                    "Add a flash and moving sparks to blocked strikes and projectile impacts. Dynamic lighting lets the sparks illuminate nearby surfaces."
+                }
+                Item::SparkDensity => {
+                    "Adjust the number of extra sparks from 0 to 300%. Zero keeps the original Xbox effect."
+                }
                 Item::WeaponReflections => {
                     "Reflect the sky and nearby lights on metal blade materials. Adjust from 0 to 200%. With dynamic lighting, shadows block highlights."
                 }
@@ -355,7 +361,7 @@ impl Runtime {
         if self == Self::Darkness {
             return match item {
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | Randomizer => None,
+                | Randomizer | ContactSparks | SparkDensity => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

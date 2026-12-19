@@ -1,5 +1,12 @@
 # Source provenance
 
+## Return from Darkness modern contact sparks (2026-12-19)
+
+The F1 effect reuses the native contact simulation and spark lights.
+The game supplies the world position of a blocked strike or an item
+impact. Both ticks of each 60 Hz pair can emit within one 30 Hz
+particle step. Neither view advances the effect while drawing.
+
 ## Return from Darkness projectile impact lights (2026-12-19)
 
 Ported f01592ee `src/stage/item_light.cpp` and `item_light_draw.cpp`,

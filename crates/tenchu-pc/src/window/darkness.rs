@@ -25,6 +25,7 @@ use winit::{
 };
 
 mod blood;
+mod impacts;
 mod inspection;
 mod launcher;
 mod lighting;
@@ -226,6 +227,9 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
+        self.environment
+            .impacts
+            .advance(&self.game, &self.settings.graphics);
         self.environment
             .blood
             .advance(&self.game, &self.settings.graphics.blood);

@@ -157,7 +157,7 @@ impl Drawing {
         self.renderer.configure(&self.device, resolution, options);
         use crate::renderer::darkness::{Scene, Stage};
         let lights: Vec<_> = if g.lighting.enabled && view.is_some() {
-            lighting::active(game, debug, &g.lighting)
+            lighting::active(game, debug, g, &environment.impacts)
                 .into_iter()
                 .map(|s| s.light)
                 .collect()
@@ -182,6 +182,9 @@ impl Drawing {
                 environment
                     .blood
                     .append(game, &g.blood, matrix, half, &mut vertices);
+                environment
+                    .impacts
+                    .append(&g.effects, matrix, &mut vertices);
                 if replace_weather || baked {
                     vertices.extend(environment.weather.vertices(&g.weather, matrix, half));
                 }
@@ -511,6 +514,77 @@ mod tests {
         let [x, y, z] = game.actors().iter().find(|a| a.id == 23).unwrap().position;
         game.move_player(0, [x - distance, y, z])?;
         Ok(game)
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn modern_sparks_follow_the_block_and_leave_original_frames_intact() -> Result<()> {
+        use tenchu_rfd::Pad;
+        let mut game = guard_scene(220.)?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings::default();
+        let mut modern = original.clone();
+        modern.graphics.effects.sparks = true;
+        let mut dense = modern.clone();
+        dense.graphics.effects.spark_density = 300;
+        let mut zero = modern.clone();
+        zero.graphics.effects.spark_density = 0;
+        let mut retro = modern.clone();
+        retro.retro = true;
+        let mut normal = weather::Environment::default();
+        let mut extra = weather::Environment::default();
+        for tick in 0..=325 {
+            let pad = Pad {
+                buttons: if tick >= 116 { Pad::B } else { 0 },
+                ..Pad::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            let before = *game.state();
+            normal.impacts.advance(&game, &modern.graphics);
+            extra.impacts.advance(&game, &dense.graphics);
+            if !matches!(tick, 276 | 277 | 282 | 325) {
+                continue;
+            }
+            let mut draw =
+                |name: &str, settings: &Settings, env: &weather::Environment| -> Result<Vec<u8>> {
+                    gpu.draw(&game, &image, env, settings, &Debug::default(), None)?;
+                    if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                        let file = PathBuf::from(dir).join(format!("rfd-sparks-{tick}-{name}.png"));
+                        crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                    }
+                    crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                };
+            let base = draw("original", &original, &normal)?;
+            let modern_frame = draw("modern", &modern, &normal)?;
+            let lights = normal.impacts.lights(&modern.graphics.effects);
+            if tick == 276 || tick == 325 {
+                assert!(lights.is_empty());
+                assert!(base == modern_frame);
+            } else {
+                assert!(!lights.is_empty());
+                assert!(base != modern_frame);
+                assert!(base == draw("zero", &zero, &normal)?);
+                assert!(base == draw("retro", &retro, &normal)?);
+                assert!(normal.impacts.lights(&zero.graphics.effects).is_empty());
+                normal.impacts.advance(&game, &modern.graphics);
+                assert!(modern_frame == draw("paused", &modern, &normal)?);
+                if tick == 277 {
+                    assert_eq!(game.impact_points().len(), 1);
+                    assert_eq!(game.state().players[0].action, 29);
+                    assert_eq!(game.state().players[0].health, 100.);
+                } else {
+                    assert!(game.impact_points().is_empty());
+                    assert!(modern_frame != draw("dense", &dense, &extra)?);
+                    let mut lit = modern.clone();
+                    lit.graphics.lighting.enabled = true;
+                    let no_sparks = weather::Environment::default();
+                    assert!(draw("lit", &lit, &normal)? != draw("lit-base", &lit, &no_sparks)?);
+                }
+            }
+            assert_eq!(game.state(), &before);
+        }
+        Ok(())
     }
 
     #[test]

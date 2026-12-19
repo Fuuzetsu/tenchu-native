@@ -33,7 +33,23 @@ fn sources(game: &Game) -> Sources {
     sources
 }
 
-pub(super) fn active(game: &Game, debug: &Debug, settings: &Lighting) -> Vec<Source> {
+pub(super) fn active(
+    game: &Game,
+    debug: &Debug,
+    graphics: &crate::settings::Graphics,
+    impacts: &super::impacts::Impacts,
+) -> Vec<Source> {
+    let settings = &graphics.lighting;
+    if !settings.enabled || settings.count == 0 {
+        return Vec::new();
+    }
+    let mut active = impacts.lights(&graphics.effects);
+    active.extend(stage_lights(game, debug, settings));
+    active.truncate(lighting::MAX_SCENE_LIGHTS);
+    active
+}
+
+fn stage_lights(game: &Game, debug: &Debug, settings: &Lighting) -> Vec<Source> {
     let eye = debug.inspection_eye(game).unwrap_or(Vec3::ZERO);
     lighting::select(
         settings,
@@ -93,11 +109,11 @@ pub(super) fn focus(game: &Game, debug: &mut Debug, settings: &Lighting) -> Resu
 
 pub(super) fn markers(game: &Game, debug: &Debug, settings: &Lighting) -> Vec<Source> {
     if settings.enabled {
-        return active(game, debug, settings);
+        return stage_lights(game, debug, settings);
     }
     let inspection = Lighting {
         enabled: true,
         ..Lighting::default()
     };
-    active(game, debug, &inspection)
+    stage_lights(game, debug, &inspection)
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Contact effects** adds Modern sparks and Spark amount
+  for blocked strikes and projectile impacts. With dynamic lighting,
+  the sparks light nearby surfaces. Original and F8 keep the Xbox effects.
+
 - **RFD → F1 → Persistent effects → Metal weapon reflections** adjusts
   how strongly blade materials reflect the sky and nearby lights.
   Modern High uses 65% and Ultra uses 100%. Original and F8 keep the

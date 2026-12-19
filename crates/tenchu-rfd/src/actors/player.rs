@@ -1,5 +1,6 @@
 //! Ground movement, idle, block, dash and evasion. A stride can change
 //! between free and locked movement without restarting the actor action.
+mod boss_chain;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -370,6 +371,7 @@ pub(crate) fn step<S>(
         }
         op::GuardRisingRush => player.guard_rising_rush(resume),
         op::GuardSlide => player.em23_slide(resume),
+        op::ChooseBs02Chain..=op::Bs02Special => player.boss_chain(service, resume),
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),
         op::FollowGrapple => player.follow_grapple(resume),
         op::RikimaruSecond..=op::TesshuFinish => player.hero_input(service),

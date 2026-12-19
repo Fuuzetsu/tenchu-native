@@ -137,6 +137,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6];
 static ActorFrameEvent *comboTracks[]{
     rikimaruReverse, rikimaruFirst, rikimaruSecond, rikimaruThird,
     rikimaruAltFinish, rikimaruFinish, rikimaruAltLunge, rikimaruLunge,
@@ -150,9 +151,10 @@ static ActorFrameEvent *comboTracks[]{
     rikimaruSpecial, ayameSpecial, tesshuSpecial, rikimaruProne,
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
-    em02SpecialEvents, em04SpecialEvents, em23SpecialEvents
+    em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
+    bs01DirectionalEvents, bs01RushEvents
 };
-AttackWindow chainWindows[70];
+AttackWindow chainWindows[78];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18], *bs16Events[18], *bs17Events[18];
 void initializeStrideEvents() {
@@ -1100,3 +1102,59 @@ void em23Special(Actor *a) {
 }
 void em23Attack58(Actor *a) { run(a, HostGuardRisingRush); }
 void em23Attack59(Actor *a) { run(a, HostGuardSlide); }
+
+#include "bs02_actions.h"
+
+static void bossChain(Actor *, Service);
+void chooseBs02Chain(Actor *a) { bossChain(a, HostChooseBs02Chain); }
+void readBs02Guard(Actor *a) { bossChain(a, HostReadBs02Guard); }
+void bs01Second(Actor *a) { bossChain(a, HostBs01Second); }
+void bs01Third(Actor *a) { bossChain(a, HostBs01Third); }
+void bs01Fourth(Actor *a) { bossChain(a, HostBs01Fourth); }
+void bs01Fifth(Actor *a) { bossChain(a, HostBs01Fifth); }
+void bs01Sixth(Actor *a) { bossChain(a, HostBs01Sixth); }
+void bs02GuardFinish(Actor *a) { bossChain(a, HostBs02GuardFinish); }
+void bs02GuardSlide(Actor *a) { bossChain(a, HostBs02GuardSlide); }
+void bs02GuardThird(Actor *a) { bossChain(a, HostBs02GuardThird); }
+void bs02GuardSecond(Actor *a) { bossChain(a, HostBs02GuardSecond); }
+void bs02Third(Actor *a) { bossChain(a, HostBs02Third); }
+void bs02FinishChain(Actor *a) { bossChain(a, HostBs02FinishChain); }
+void bs02SlideChain(Actor *a) { bossChain(a, HostBs02SlideChain); }
+void bs02AfterForward(Actor *a) { bossChain(a, HostBs02AfterForward); }
+void bs02RepeatForward(Actor *a) { bossChain(a, HostBs02RepeatForward); }
+void bs02AfterOpening(Actor *a) { bossChain(a, HostBs02AfterOpening); }
+void bs02SlideFinish(Actor *a) { bossChain(a, HostBs02SlideFinish); }
+void bs02RepeatSlide(Actor *a) { bossChain(a, HostBs02RepeatSlide); }
+void readBs05GuardChain(Actor *a) { bossChain(a, HostReadBs05GuardChain); }
+void readBs05Chain(Actor *a) { bossChain(a, HostReadBs05Chain); }
+void bs01Combo(Actor *a) { bossChain(a, HostBs01Combo); }
+void bs02Combo(Actor *a) { bossChain(a, HostBs02Combo); }
+void bs02GuardCombo(Actor *a) { bossChain(a, HostBs02GuardCombo); }
+void bs02Attack58(Actor *a) { bossChain(a, HostBs02Attack58); }
+void bs05Combo(Actor *a) { bossChain(a, HostBs05Combo); }
+void bs05GuardCombo(Actor *a) { bossChain(a, HostBs05GuardCombo); }
+void bs01DirectionalAttack(Actor *a) { bossChain(a, HostBs01DirectionalAttack); }
+void bs01Rush(Actor *a) { bossChain(a, HostBs01Rush); }
+void bs05Strike(Actor *a) { bossChain(a, HostBs05Strike); }
+void bs05Rush(Actor *a) { bossChain(a, HostBs05Rush); }
+void bs05AlternateAttack(Actor *a) { bossChain(a, HostBs05AlternateAttack); }
+void bs02Special(Actor *a) { bossChain(a, HostBs02Special); }
+
+static void bossChain(Actor *a, Service service) {
+    static const struct {
+        ActorAction turns[2], pollAction, readers[19];
+        AttackWindow *windows;
+        ActorFrameEvent *scripts[7];
+    } hooks{
+        {turnAttackNegative, turnAttackPositive}, pollChainAction,
+        {bs01Second, bs01Third, bs01Fourth, bs01Fifth,
+         bs01Sixth, bs02GuardFinish, bs02GuardSlide, bs02GuardThird,
+         bs02GuardSecond, bs02Third, bs02FinishChain, bs02SlideChain,
+         bs02AfterForward, bs02RepeatForward, bs02AfterOpening, bs02SlideFinish,
+         bs02RepeatSlide, readBs05GuardChain, readBs05Chain},
+        chainWindows + 70,
+        {bs02Opening, bs02Forward, bs02Slide, bs02Finish, bs02SpecialEvents,
+         bs01DirectionalEvents, bs01RushEvents}
+    };
+    run(a, service, 0, (unsigned)&hooks, releaseLanguage == Japanese);
+}

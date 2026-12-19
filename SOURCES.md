@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS01, BS02 and BS05 attacks (2026-12-19)
+
+Port stage/bs01_actions.cpp, bs02_actions.cpp, bs02_chain.inl,
+bs05_actions.cpp and bs05_combo.inl from tenchu-3-decomp
+f01592ee. Use the XBE records identified by config/symbols.txt
+for the two BS01 event lists and eight attack windows. Preserve
+the shared opener and fourth animation of BS01, the BS02 slide
+window on the guard finisher and the separate player window,
+direction rules, input polling order and attack-specific slides.
+
 ## Return from Darkness multi-target melee option (2026-12-19)
 
 Follow tenchu-core actor/combat.rs and actor/tests/multi_target.rs

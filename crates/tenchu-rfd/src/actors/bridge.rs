@@ -1,5 +1,5 @@
 use super::{
-    Actors, Condition, Opponent,
+    Actors, Condition,
     effects::{self, Timers},
     facing,
     tasks::{Deaths, Negative, Ramp, Suspension},
@@ -73,9 +73,7 @@ impl Actors {
                     ),
                 }
             }
-            op::StageDefeatPending => {
-                u32::from(ram.read::<[Opponent; 6]>(a)?.iter().any(Opponent::pending))
-            }
+            op::StageDefeatPending => u32::from(super::defeat_pending(ram, a, false)?),
             op::ActorReset => {
                 self.pauses = 0;
                 self.blockers = 0;

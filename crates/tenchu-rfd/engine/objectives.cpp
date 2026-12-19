@@ -132,7 +132,7 @@ struct MissionContext {
     unsigned items = (unsigned)itemManager, locks = (unsigned)&controlLocks;
     unsigned stats = (unsigned)missionStats, frames = getTimer(MissionFrames);
     unsigned mode = getGameMode(), limit = timeLimitFlags;
-    int difficulty = gameSave.data.difficulty;
+    int difficulty = gameSave.data.difficulty, index = stageEventIndex;
     unsigned display[4] = {gameFlags & Timing50Hz, 1, gameLanguage == Japanese, (unsigned)debugText};
 };
 
@@ -165,3 +165,9 @@ void clearStage8Layout0(ClearEvent *e) { solo(e, 8, 0); }
 void clearStage8Layout1(ClearEvent *e) { solo(e, 8, 1); }
 void clearStage17(ClearEvent *e) { solo(e, 17); }
 void clearStage26(ClearEvent *e) { solo(e, 26); }
+void clearStage29Layout0(ClearEvent *e) { solo(e, 29, 0); }
+void clearStage29Layout1(ClearEvent *e) { solo(e, 29, 1); }
+void clearStage29Layout2(ClearEvent *e) { solo(e, 29, 2); }
+void clearStage30Layout0(ClearEvent *e) { solo(e, 30, 0); }
+void clearStage30Layout1(ClearEvent *e) { solo(e, 30, 1); }
+void clearStage30Layout2(ClearEvent *e) { solo(e, 30, 2); }

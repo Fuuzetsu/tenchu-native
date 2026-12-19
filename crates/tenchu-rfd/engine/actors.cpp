@@ -128,24 +128,4 @@ int beginAreaTransition(int frames, unsigned short index, unsigned short flags) 
     return 1;
 }
 
-int stage2DefeatPending() {
-    struct {
-        unsigned flags;
-        float health;
-        unsigned attacked;
-        int category, model;
-    } group[6] = {};
-    for (int i = 0; i < 6; ++i) {
-        auto *actor = stageActors.actors[8 + i];
-        if (!actor) continue;
-        group[i].flags = actor->flags;
-        group[i].health = actor->health;
-        if (actor->flags && actor->health < 1.0f && actor->lastAttacker) {
-            auto *source = actor->lastAttacker;
-            group[i].attacked = 1;
-            group[i].category = source->category;
-            group[i].model = source->lighting.modelId;
-        }
-    }
-    return request(HostStageDefeatPending, (unsigned)group);
-}
+int stage2DefeatPending() { return request(HostStageDefeatPending, (unsigned)&stageActors); }

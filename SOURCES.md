@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness extra mission endings (2026-12-19)
+
+Port stage/clear_extra.cpp and reuse the stage 2 test from
+tenchu-3-decomp f01592ee. Preserve the nonzero flag check, distinct
+slot ranges, excluded characters and additional attacker category in
+stage 29. Preserve phase fallthrough, nearby list reset, group counts,
+fade and time recording in all six layouts.
+
 ## Return from Darkness solo mission targets, exits and clocks (2026-12-19)
 
 Port stage/clear_conditions.cpp and clear_timer.cpp from

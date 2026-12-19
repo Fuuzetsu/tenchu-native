@@ -1,6 +1,7 @@
 //! Solo mission completion callbacks. The mission exposes its actors
 //! before it requests their transition to an event. Those signals can
 //! be separated by many frames, including a complete defeat animation.
+mod extra;
 use super::Objective;
 use crate::{
     actors::{flags, set_action},
@@ -38,6 +39,7 @@ struct Mission {
     mode: u32,
     limit: u32,
     difficulty: i32,
+    index: i32,
     display: [u32; 4],
 }
 
@@ -286,6 +288,7 @@ impl Event {
             match (stage, layout) {
                 (4 | 5, 2) => self.exit(ram, scene, stage == 4)?,
                 (7, 1) => self.timer(host, ram, scene)?,
+                (29 | 30, _) => self.extra(host, ram, scene, stage, layout)?,
                 _ => self.target(ram, scene, stage, layout)?,
             }
         }

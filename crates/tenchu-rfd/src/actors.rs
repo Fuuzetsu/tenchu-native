@@ -54,6 +54,9 @@ pub(crate) struct Actors {
 }
 
 impl Actors {
+    pub(crate) fn events_blocked(&self) -> bool {
+        self.blockers != 0
+    }
     pub(crate) fn allow_events(&mut self) {
         self.blockers = self.blockers.wrapping_sub(1);
     }
@@ -76,7 +79,7 @@ impl Condition {
     }
 
     fn eligibility(self, actors: &Actors) -> u32 {
-        if actors.blockers != 0 {
+        if actors.events_blocked() {
             return 7;
         }
         if self.state & 0x80040 != 0 {
@@ -144,23 +147,33 @@ pub(crate) fn facing(yaw: f32) -> u8 {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
-struct Opponent {
-    flags: u32,
-    health: f32,
-    has_attacker: u32,
-    attacker_category: i32,
-    attacker_model: i32,
-}
-
-impl Opponent {
-    fn pending(&self) -> bool {
-        // The source applies ! to flags before masking with ActorReady.
-        self.flags != 0
-            && self.health < 1.
-            && (self.has_attacker == 0
-                || (1..=4).contains(&self.attacker_category)
-                || self.attacker_model == 71)
+pub(crate) fn defeat_pending(
+    ram: &crate::host::Memory<'_>,
+    actors: u32,
+    extra: bool,
+) -> tenchu_assets::Result<bool> {
+    for slot in if extra { 3..17 } else { 8..14 } {
+        let actor = ram.read::<u32>(actors + slot * 4)?;
+        // The original tests !flags before masking with ActorReady.
+        if actor == 0 || ram.read::<u32>(actor + 796)? == 0 {
+            continue;
+        }
+        if extra && ram.read::<u8>(ram.read(actor + 816)?)? == 111 {
+            continue;
+        }
+        if ram.read::<f32>(actor + 72)? < 1.0 {
+            let attacker = ram.read::<u32>(actor + 1168)?;
+            if attacker == 0 {
+                return Ok(true);
+            }
+            let category = ram.read::<i16>(attacker + 132)?;
+            if (1..=4).contains(&category)
+                || extra && category == 10001
+                || ram.read::<u16>(attacker + 376)? == 71
+            {
+                return Ok(true);
+            }
+        }
     }
+    Ok(false)
 }

@@ -246,6 +246,7 @@ pub(crate) fn step<S>(
     }
     if matches!(service, op::Bs03Held | op::Bs04Held) && resume == boss_throw::LAND
         || service == op::Bs11Thrown && resume == boss_throw::SHAKE
+        || matches!(service, op::Bs13Held | op::Bs19Held) && resume == boss_throw::DROP_SHAKE
     {
         boss_throw::impact(host, ram, actor, service, &scene)?;
     }
@@ -416,6 +417,10 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs13Grab | op::Bs19Grab => player.bs13_grab(resume),
+        op::Bs13Held | op::Bs19Held => player.bs13_held(service == op::Bs19Held, resume),
+        op::Bs19ArmCapture => player.arm_capture(resume),
+        op::Bs19ArmVictim => player.arm_victim(),
         op::Bs11Throw..=op::Bs11Held => player.bs11_pair(service, resume),
         op::ReadBs19Guard..=op::Bs19Combo => player.bs13_attack(service, resume),
         op::Bs11Combo..=op::Bs11BloodAttack => player.bs11_attack(service, resume),

@@ -633,6 +633,7 @@ excluded = {
     "stage/bs10_actions.cpp",
     "stage/bs11_actions.cpp",
     "stage/bs13_actions.cpp",
+    "stage/bs13_grab.cpp",
     "stage/bs11_grab.cpp",
     "stage/bs05_capture.cpp",
     "stage/bs03_actions.cpp",

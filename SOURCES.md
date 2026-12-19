@@ -1,5 +1,12 @@
 # Source provenance
 
+## Return from Darkness BS13 and BS19 grabs and arm capture (2026-12-19)
+
+Port stage/bs13_grab.cpp and bs13_grab.inl from tenchu-3-decomp
+f01592ee. Read both grab tracks at the addresses in config/symbols.txt.
+Preserve BS19's position tracking and landing height, BS13's material
+effect and lower damage, and the transition into arm recovery.
+
 ## Return from Darkness BS13 and BS19 slides, strikes and combo (2026-12-19)
 
 Port stage/bs13_actions.cpp and bs13_strike.inl from

@@ -1,5 +1,7 @@
 //! Character-specific boss throws and capture sequences.
 mod bs11;
+mod bs13;
+pub(super) use bs13::DROP_SHAKE;
 mod grip;
 use super::*;
 use crate::{
@@ -79,7 +81,7 @@ pub(super) fn impact<S>(
 ) -> Result<()> {
     if ram.read::<i16>(actor + PHASE)? == 3 {
         let (slot, amount) = match service {
-            op::Bs04Held => (PARTNER, 15f32),
+            op::Bs04Held | op::Bs13Held => (PARTNER, 15f32),
             op::Bs11Thrown => (TARGET, 30f32),
             _ => (PARTNER, 20f32),
         };
@@ -90,6 +92,17 @@ pub(super) fn impact<S>(
             op::DamageActor,
             [actor, source, amount.to_bits(), scene.args[1]],
         )?;
+        if matches!(service, op::Bs13Held | op::Bs19Held) {
+            let versus = service == op::Bs19Held
+                && scene.online != 0
+                && source != 0
+                && target::player(ram, source)?;
+            if !target::player(ram, actor)? || versus {
+                let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
+                let queue: health::Queue = ram.read(scene.args[2])?;
+                queue.display(ram, actor, source, true, u32::from(effect))?;
+            }
+        }
     }
     Ok(())
 }
@@ -379,12 +392,16 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
+    fn move_to_hip(&mut self) -> Result<()> {
+        let [x, _, z, _] = model::joint_point(self.ram, self.actor + MODEL, 1)?;
+        self.write(POSITION, x)?;
+        self.write(POSITION + 8, z)
+    }
+
     fn throw_landing(&mut self, extra: bool, clip: u32, state: u32) -> Result<()> {
         self.change(MOTION, 0, 1)?;
         actions::release(self.ram, self.actor, extra)?;
-        let [x, _, z, _] = model::joint_point(self.ram, self.actor + MODEL, 1)?;
-        self.write(POSITION, x)?;
-        self.write(POSITION + 8, z)?;
+        self.move_to_hip()?;
         if extra {
             actions::anchor(self.ram, self.actor, self.scene.projection)?;
         }

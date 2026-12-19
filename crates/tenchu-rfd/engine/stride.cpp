@@ -154,6 +154,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent bs13GrabEvents[13], bs19GrabEvents[12];
 ActorFrameEvent em15DropEvents[14];
 ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6], bs02Impact[3];
 static ActorFrameEvent *comboTracks[]{
@@ -170,7 +171,8 @@ static ActorFrameEvent *comboTracks[]{
     ayameProne, tesshuProne, alternateSingleHit, alternateDoubleHit,
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
-    bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents
+    bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents,
+    bs13GrabEvents, bs19GrabEvents
 };
 AttackWindow chainWindows[79];
 static AttackWindow bossWindows[6];
@@ -333,6 +335,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 142: createArmSpark(&actor->lighting, &actor->shotSubject->lighting); break;
         case 138: shakeCamera(-1, world.args[0], 0, &actor->stagePosition); break;
         case 139: vibrate(Pulse::Grab, world.args[0], 1, 60, 5); break;
         case 140: vibrate(Pulse::Grab, world.args[0], 1, 110, 15); break;
@@ -1391,3 +1394,10 @@ void bs19Combo(Actor *a) {
     unsigned hooks[]{(unsigned)pollChainButtons, (unsigned)&chainWindows[78]};
     run(a, HostBs19Combo, (unsigned)hooks, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
 }
+
+void bs13Grab(Actor *a) { held(a, HostBs13Grab, (unsigned)bs13GrabEvents); }
+void bs19Grab(Actor *a) { held(a, HostBs19Grab, (unsigned)bs19GrabEvents); }
+void bs13Held(Actor *a) { held(a, HostBs13Held); }
+void bs19Held(Actor *a) { held(a, HostBs19Held); }
+void bs19ArmCapture(Actor *a) { held(a, HostBs19ArmCapture); }
+void bs19ArmVictim(Actor *a) { held(a, HostBs19ArmVictim); }

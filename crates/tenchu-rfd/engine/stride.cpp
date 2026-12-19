@@ -172,7 +172,7 @@ static ActorFrameEvent *comboTracks[]{
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
     bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents
 };
-AttackWindow chainWindows[78];
+AttackWindow chainWindows[79];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18];
 ActorFrameEvent *bs16Events[18];
@@ -298,6 +298,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         switch (resume) {
         case 0:
         case 1: return resume;
+        case 141:
         case 2: playFrameEvents(actor, world.pending); break;
         case 3: success = tryRunningGrab(actor, 0); break;
         case 4: success = tryRunningGrab(actor, actor->queuedInput & 0x30000); break;
@@ -1378,4 +1379,15 @@ void updateBloodPulse(void *data) {
     unsigned action = request(HostStepBloodPulse, (unsigned)data, stageSignals & EndStage, gameFlags & Timing50Hz);
     if (action) unregisterActor((AttackPulse *)data);
     if (action == 2) destroyTask((Task *)data);
+}
+
+void readBs19Guard(Actor *a) { run(a, HostReadBs19Guard); }
+void bs13Special(Actor *a) { run(a, HostBs13Special); }
+void bs13Combo(Actor *a) { run(a, HostBs13Combo); }
+void bs19Slide(Actor *a) { run(a, HostBs19Slide); }
+void bs19Attack58(Actor *a) { run(a, HostBs19Attack58, 0, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive); }
+void bs19Attack59(Actor *a) { run(a, HostBs19Attack59); }
+void bs19Combo(Actor *a) {
+    unsigned hooks[]{(unsigned)pollChainButtons, (unsigned)&chainWindows[78]};
+    run(a, HostBs19Combo, (unsigned)hooks, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
 }

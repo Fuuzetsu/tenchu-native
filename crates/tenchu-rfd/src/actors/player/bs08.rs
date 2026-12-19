@@ -11,7 +11,6 @@ const INHIBIT: u32 = 0x10000;
 const COMBAT: u32 = 1228;
 const ITEM: u32 = 804;
 const ENEMY_ID: u32 = 1222;
-const TARGET: u32 = 1268;
 const DISTANCE: u32 = 1264;
 const PRESSED: u32 = 832;
 const STANCE: u32 = 1212;
@@ -230,9 +229,7 @@ impl Player<'_, '_> {
     fn bs08_wait(&mut self, c: &Context, resume: u32) -> Result<u32> {
         if self.read::<f32>(DISTANCE)? < 250. {
             if !target::player(self.ram, self.actor)? {
-                let target = self.read::<u32>(TARGET)?;
-                let [x, z] = target::delta(self.ram, target + 32, self.actor + 32)?;
-                self.write(HEADING, wrap(wrap(x.atan2(z))))?;
+                self.face_enemy()?;
             }
             self.play(124, 4)?;
             self.channel(0, 4, 1)?;

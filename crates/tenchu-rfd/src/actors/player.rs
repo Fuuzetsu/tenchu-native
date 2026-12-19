@@ -5,6 +5,7 @@ mod boss_throw;
 mod bs08;
 mod bs10;
 mod bs11;
+mod bs13;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -416,6 +417,7 @@ pub(crate) fn step<S>(
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
         op::Bs11Throw..=op::Bs11Held => player.bs11_pair(service, resume),
+        op::ReadBs19Guard..=op::Bs19Combo => player.bs13_attack(service, resume),
         op::Bs11Combo..=op::Bs11BloodAttack => player.bs11_attack(service, resume),
         op::Bs10Gatotu => player.gatotu(resume, &mut host.actors),
         op::Bs10Attack59 => player.bs10_slide(resume),
@@ -614,6 +616,12 @@ impl Player<'_, '_> {
 
     fn stop_motion(&mut self) -> Result<()> {
         target::idle(self.ram, self.actor, self.scene.idle)
+    }
+
+    fn face_enemy(&mut self) -> Result<()> {
+        let target = self.read::<u32>(1268)?;
+        let [x, z] = target::delta(self.ram, target + 32, self.actor + 32)?;
+        self.write(HEADING, wrap(wrap(x.atan2(z))))
     }
 
     fn face(&mut self, rate: f32) -> Result<u32> {

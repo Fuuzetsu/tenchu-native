@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness BS13 and BS19 slides, strikes and combo (2026-12-19)
+
+Port stage/bs13_actions.cpp and bs13_strike.inl from
+tenchu-3-decomp f01592ee with the BS19 attack window located
+through config/symbols.txt. Preserve the differing order of slide
+movement and events, the two passes over the BS19 attack list
+and the input direction of a playable BS19.
+
 ## Return from Darkness BS11 grabs and airborne throws (2026-12-19)
 
 Port stage/bs11_grab.cpp from tenchu-3-decomp f01592ee.

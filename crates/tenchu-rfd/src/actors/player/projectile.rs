@@ -1,6 +1,7 @@
 //! Hold Y to aim. A quick throw can skip the camera change. A hook
 //! keeps its view through the release and waits for contact before recovery.
 pub(crate) mod bow;
+mod ranged;
 use super::{standing::SOUND, *};
 use crate::{
     items::{self, grapple, spawn, world},
@@ -27,6 +28,7 @@ struct Throw {
     fire: [[u32; 2]; 2],
     restore: u32,
     stance: u32,
+    spread: u32,
 }
 
 #[repr(C)]
@@ -94,6 +96,12 @@ impl Player<'_, '_> {
         let action: Throw = self.ram.read(context)?;
         if matches!(id, 7 | 18 | 33) {
             return self.weapon_shot(&action, tools, resume, tasks, pool);
+        }
+        if id == 26 {
+            return self.bamboo(&action, resume);
+        }
+        if id == 23 {
+            return self.spread(&action, resume);
         }
         if id == 1 || id == 2 {
             return self.throw_hook(&action, tools, id, resume);

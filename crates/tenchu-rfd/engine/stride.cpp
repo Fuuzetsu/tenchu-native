@@ -38,6 +38,7 @@
 #include "attachment.h"
 #include "body_list.h"
 #include "weapon_effects.h"
+#include "item_actions.h"
 #include "arrow_fire.h"
 #include "timed_flash.h"
 #include "vanish.h"
@@ -62,6 +63,7 @@ ActorFrameEvent wallStepA[5], wallStepB[5], rikimaruHide[4], ayameHide[4], rikim
 ActorFrameEvent proneHitEvents[2], tumbleEvents[10], wallImpactEvents[4];
 ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatType67Events[5];
 ActorFrameEvent blowpipeEvents[3], fireArrowEvents[4];
+ActorFrameEvent bambooGunEvents[3], throwingEvents[4], whistleEvents[5];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -72,7 +74,7 @@ static ActorFrameEvent *scripts[] = {
     ayameRoll, ayameReverseRoll, ayameUkemi,
     tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
     defeat47Events, defeat48Events, defeat49Events, defeatType67Events,
-    blowpipeEvents, fireArrowEvents
+    blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -95,7 +97,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[41], *pending;
+        ActorFrameEvent *events[44], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -112,7 +114,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 304);
+    static_assert(sizeof(world) == 316);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -158,6 +160,8 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 67: actor->attachment = replaceAttachment(18, 4, actor->attachment); break;
         case 68: unregisterActor((CollisionBody *)world.args[0]); break;
+        case 69: createRangedShot(actor, &world.point); break;
+        case 70: createGunHit(&world.point); break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -335,7 +339,7 @@ void fireLowDart(Actor *actor);
 void fireArrow(Actor *actor);
 void fireLowArrow(Actor *actor);
 
-static void throwItem(Actor *actor, int item, unsigned stance = 0) {
+static void throwItem(Actor *actor, int item, unsigned stance = 0, Service action = HostUseProjectile) {
     unsigned id = actor->playerIndex;
     struct {
         NativeItemFactory factory;
@@ -346,12 +350,17 @@ static void throwItem(Actor *actor, int item, unsigned stance = 0) {
         ActorAction fire[2][2];
         TaskCallback restore;
         unsigned stance;
+        TaskCallback spread;
     } actions{{}, turnAimNegative, turnAimPositive, projectileActions,
               missionLoaded() ? mission->player : nullptr, id < 2 ? cameraControllers[id] : nullptr,
-              {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance};
-    run(actor, HostUseProjectile, 0, item, (unsigned)&actions);
+              {{fireDart, fireLowDart}, {fireArrow, fireLowArrow}}, restoreBowEquipment, stance, updateSpreadGroup};
+    run(actor, action, 0, item, (unsigned)&actions);
 }
 
+void useBambooGun(Actor *actor) { throwItem(actor, 26); }
+void useSpreadShot(Actor *actor) { throwItem(actor, 23); }
+void tossHandItem(Actor *actor) { throwItem(actor, 0, 0, HostTossHandItem); }
+void throwHandItem(Actor *actor) { throwItem(actor, 0, 0, HostThrowHandItem); }
 void useBlowpipe(Actor *actor) { throwItem(actor, 7); }
 void useFireArrow(Actor *actor) { throwItem(actor, 18); }
 void fireDart(Actor *actor) { throwItem(actor, 7, 1); }

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness bamboo gun, spread shots and hand throws (2026-12-19)
+
+Ported f01592ee `src/stage/ranged_actions.cpp` and `item_release.cpp`.
+Gun, hand throw and whistle events come from the three tracks at
+0x4d3ec4, 0x4cf0ac and 0x4cf0dc on the user disc. The shot takes
+its horizontal origin from the actor. The flash uses joint 4 on
+all axes. Wall and ceiling releases return to the stored animation
+and state with different blends.
+
 ## Return from Darkness bow, blowpipe and fire arrow aiming (2026-12-19)
 
 Ported f01592ee `src/stage/aimed_shot.cpp`, `bow.cpp`,

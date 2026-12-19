@@ -112,6 +112,7 @@ pub struct Host<S> {
     pub(crate) sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    pub(crate) transitions: crate::effects::transitions::Transitions,
     pub(crate) smoke: crate::effects::smoke::Smoke,
     pub(crate) dust: crate::effects::dust::Dust,
     pub(crate) blood: crate::blood::Blood,
@@ -167,6 +168,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            transitions: Default::default(),
             smoke: Default::default(),
             dust: Default::default(),
             blood: Default::default(),
@@ -225,6 +227,7 @@ impl<S: ReadAt> Host<S> {
                 if op == op::InitTasks {
                     self.skills = Default::default();
                     self.smoke = Default::default();
+                    self.transitions = Default::default();
                     self.hud = Default::default();
                     self.joint_effects = Default::default();
                 } else if op == op::BeginTasks {
@@ -735,6 +738,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartWrath | op::StepWrath => {
                 return crate::effects::wrath::request(self, ram, op, args);
+            }
+            op::ChangeCloud..=op::StepTransition => {
+                return crate::effects::transitions::request(self, ram, op, args);
             }
             op::StartSmokeBall | op::StepSmokeBall => {
                 return crate::effects::smoke::request(self, ram, op, args);

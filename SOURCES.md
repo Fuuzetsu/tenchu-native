@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness transformation clouds and flashes (2026-12-19)
+
+Port stage/change_cloud, change_cloud_draw, timed_flash and cut_flash
+from tenchu-3-decomp f01592ee. Keep the 60-tick particle expansion,
+shared depth including inactive slots and sounds on multiples of 13
+including zero. Preserve 50 Hz duration conversion and same-tick fade
+transitions, the immediate primary draw and the sorted additive
+cinematic quad. The adapter still connects effect tasks and flags.
+
 ## Return from Darkness smoke balls, shadows and scene smoke (2026-12-19)
 
 Use tenchu-3-decomp f01592ee stage/smoke_ball, smoke_ball_draw,

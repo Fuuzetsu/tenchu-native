@@ -21,6 +21,7 @@ pub(crate) mod smoke;
 pub(crate) mod sphere;
 pub(crate) mod spray;
 pub(crate) mod trail;
+pub(crate) mod transitions;
 pub(crate) mod wrath;
 pub(crate) mod tag {
     include!(concat!(env!("OUT_DIR"), "/effects.rs"));

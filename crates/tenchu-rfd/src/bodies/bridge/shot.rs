@@ -1,5 +1,6 @@
 //! Enemy gun and boss projectile bodies. The joint discharge keeps
 //! moving after its range limit, then unregisters in a separate callback.
+mod blood;
 mod charm;
 mod counter;
 mod hadou;
@@ -465,6 +466,8 @@ pub(crate) fn request<S>(
         op::StepCharmShot => charm::step(host, ram, args),
         op::CreateHadou => hadou::create(host, ram, args),
         op::FlyHadou => hadou::fly(host, ram, args),
+        op::StartBloodPulse => blood::create(host, ram, args),
+        op::StepBloodPulse => blood::step(ram, args),
         op::FireShot => launch(host, ram, args),
         op::FlyShot => fly(host, ram, args),
         op::ReleaseShot => release(ram, args[0]),

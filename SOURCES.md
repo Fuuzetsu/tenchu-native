@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness BS11 attack strings and blood pulses (2026-12-19)
+
+Port stage/bs11_actions.cpp from tenchu-3-decomp f01592ee.
+Keep the silent middle clip between two immediate event tracks,
+the separate eight and sixteen frame intervals, and the early
+removal of a blood pulse on contact. Follow math/matrix.cpp's
+combineMatrices argument order for the rotated attachment.
+
 ## Return from Darkness BS10 charged thrust, slide and bow (2026-12-19)
 
 Port stage/bs10_actions.cpp in tenchu-3-decomp f01592ee.

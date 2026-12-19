@@ -4,6 +4,7 @@ mod boss_chain;
 mod boss_throw;
 mod bs08;
 mod bs10;
+mod bs11;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -409,6 +410,7 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs11Combo..=op::Bs11BloodAttack => player.bs11_attack(service, resume),
         op::Bs10Gatotu => player.gatotu(resume, &mut host.actors),
         op::Bs10Attack59 => player.bs10_slide(resume),
         op::Bs10Bow => player.bs10_bow(resume, &mut host.tasks, &mut host.pool),
@@ -524,6 +526,12 @@ impl Player<'_, '_> {
 
     fn kind<T: Pod>(&self, offset: u32) -> Result<T> {
         self.ram.read(self.read::<u32>(816)? + offset)
+    }
+
+    fn set_attack_state(&mut self, flags: u32) -> Result<()> {
+        self.write(STATE, 0x100u32)?;
+        self.change(FLAGS, 0, flags)?;
+        self.change(1228, 0, 0x10000)
     }
 
     fn hit_player_body(&self) -> Result<bool> {

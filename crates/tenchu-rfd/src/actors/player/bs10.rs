@@ -35,11 +35,6 @@ struct Context {
 }
 
 impl Player<'_, '_> {
-    fn bs10_start(&mut self, flags: u32) -> Result<()> {
-        self.write(STATE, 0x100u32)?;
-        self.change(FLAGS, 0, flags)?;
-        self.change(COMBAT, 0, INHIBIT)
-    }
     fn bs10_anchor(&mut self) -> Result<()> {
         if self.has(FLAGS, 16)? {
             actions::release(self.ram, self.actor, false)?;
@@ -138,7 +133,7 @@ impl Player<'_, '_> {
         match phase {
             0 => {
                 if resume == 0 {
-                    self.bs10_start(0x2020)?;
+                    self.set_attack_state(0x2020)?;
                     self.write(TIME, 0i16)?;
                     let hold = !target::player(self.ram, self.actor)?
                         && self.scene.enemies != 2
@@ -191,7 +186,7 @@ impl Player<'_, '_> {
     pub(super) fn bs10_slide(&mut self, resume: u32) -> Result<u32> {
         match self.read::<i16>(PHASE)? {
             0 => {
-                self.bs10_start(32)?;
+                self.set_attack_state(32)?;
                 self.bs10_anchor()?;
                 self.play(128, 8)?;
                 self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 28)?)?;

@@ -24,6 +24,8 @@
 #include "bs02_actions.h"
 #include "bs05_actions.h"
 #include "bs10_actions.h"
+#include "bs11_actions.h"
+#include "bo_blood.h"
 #include "gatotu.h"
 #include "em23_actions.h"
 #include "bs13_actions.h"
@@ -330,6 +332,8 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 136: createBoBlood(&actor->lighting); playActorSound(1, actor); break;
+        case 137: createBloodPulse(actor); break;
         case 132: createGatotu(actor, id); break;
         case 133: releaseGatotu(id); break;
         case 134: registerActor(&actor->attackBody); break;
@@ -1353,3 +1357,18 @@ void bs10Gatotu(Actor *a) {
 }
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
 void bs10Bow(Actor *a) { run(a, HostBs10Bow, 0, (unsigned)restoreBs10Bow); }
+
+void bs11Combo(Actor *a) { run(a, HostBs11Combo); }
+void bs11DirectionalAttack(Actor *a) { run(a, HostBs11DirectionalAttack); }
+void bs11Attack58(Actor *a) { run(a, HostBs11Attack58); }
+void bs11BloodAttack(Actor *a) { run(a, HostBs11BloodAttack); }
+void createBloodPulse(Actor *a) {
+    auto *pulse = (AttackPulse *)request(HostStartBloodPulse, (unsigned)a, (unsigned)updateBloodPulse,
+                                        displayFlags, (unsigned)modelResources);
+    if (pulse) registerActor(pulse);
+}
+void updateBloodPulse(void *data) {
+    unsigned action = request(HostStepBloodPulse, (unsigned)data, stageSignals & EndStage, gameFlags & Timing50Hz);
+    if (action) unregisterActor((AttackPulse *)data);
+    if (action == 2) destroyTask((Task *)data);
+}

@@ -45,12 +45,6 @@ fn track(clip: u32) -> Option<u32> {
 }
 
 impl Player<'_, '_> {
-    fn bs08_start(&mut self, flags: u32) -> Result<()> {
-        self.write(STATE, 0x100u32)?;
-        self.change(FLAGS, 0, flags)?;
-        self.change(COMBAT, 0, INHIBIT)
-    }
-
     fn bs08_end(&mut self, blend: u8, state: u32, flags: u32) -> Result<()> {
         self.channel(0, 1, 1)?;
         self.channel(1, 2, 1)?;
@@ -63,7 +57,7 @@ impl Player<'_, '_> {
 
     fn bs08_directional(&mut self, resume: u32) -> Result<u32> {
         if self.read::<i16>(PHASE)? == 0 {
-            self.bs08_start(0x30)?;
+            self.set_attack_state(0x30)?;
             self.play(0, 0)?;
             strikes::anchors(self.ram, self.actor)?;
             self.write(CLIP, 121u32)?;
@@ -89,7 +83,7 @@ impl Player<'_, '_> {
     fn bs08_fire(&mut self, phase: i16, resume: u32) -> Result<u32> {
         match phase {
             0 => {
-                self.bs08_start(0x30)?;
+                self.set_attack_state(0x30)?;
                 self.play(122, 0)?;
                 strikes::anchors(self.ram, self.actor)?;
                 self.write(EVENTS, self.ram.read::<u32>(self.kind::<u32>(32)? + 48)?)?;
@@ -136,7 +130,7 @@ impl Player<'_, '_> {
     fn bs08_special(&mut self, phase: i16) -> Result<u32> {
         match phase {
             0 => {
-                self.bs08_start(32)?;
+                self.set_attack_state(32)?;
                 if self.has(FLAGS, 16)? {
                     actions::release(self.ram, self.actor, false)?;
                 }
@@ -210,7 +204,7 @@ impl Player<'_, '_> {
     }
 
     fn bs08_enter(&mut self, c: &Context, audio: &mut Audio) -> Result<()> {
-        self.bs08_start(32)?;
+        self.set_attack_state(32)?;
         self.write(HOLD, 0i16)?;
         self.write(LIMITED, 0i16)?;
         if self.read::<u16>(ENEMY_ID)? != 18 {

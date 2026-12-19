@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS06 chain selection and fixed warp (2026-12-19)
+
+Port stage/bs06_enemy and the BS06 branch of fixed_warp.inl
+from tenchu-3-decomp f01592ee. Read the two used groups of eight
+destinations from the user's Xbox executable (bs06WarpPoints,
+config/symbols.txt 0x473710). Preserve hit-dependent chain odds,
+guard RNG, the first-strictly-farther search order, the position
+adjustments from eat_bait::alignActorToBody and the arrival yaw
+from math/angles::headingTo.
+
 ## Return from Darkness BS06 seal counterattack (2026-12-19)
 
 Port stage/charm_counter from tenchu-3-decomp f01592ee, using

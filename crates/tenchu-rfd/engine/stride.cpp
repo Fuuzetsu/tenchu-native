@@ -183,6 +183,15 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             break;
         case 90: playActorVoice(actor, 16); break;
         case 91: playActorVoice(actor, 8); break;
+        case 94:
+            playActorVoice(actor, 24);
+            playActorSound(0xd5c, actor);
+            createKWarp(&actor->lighting);
+            break;
+        case 95:
+            playActorSound(0xd33, actor);
+            playActorSound(0xd5d, actor);
+            break;
         case 93:
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
@@ -760,3 +769,9 @@ static_assert(__builtin_offsetof(PlayerCamera, flags) == 40);
 
 static_assert(__builtin_offsetof(Actor, trapTime) == 1212);
 void bs06Counter(Actor *actor) { run(actor, HostCharmCounterAction); }
+
+static_assert(__builtin_offsetof(Actor, warp.point) == 1796);
+static_assert(__builtin_offsetof(Actor, attack.nextWindow) == 1808 && __builtin_offsetof(Actor, attack.hitPlayer) == 1824);
+void chooseBs06Chain(Actor *actor) { run(actor, HostSealChainChoice); }
+void readBs06Guard(Actor *actor) { run(actor, HostSealGuardChoice); }
+void bs06EnemyWarp(Actor *actor) { run(actor, HostSealWarp); }

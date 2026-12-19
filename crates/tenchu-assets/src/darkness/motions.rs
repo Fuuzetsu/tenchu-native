@@ -7,6 +7,17 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
+/// Fixed encounter positions in comparison order. The warp search stops
+/// at the first location farther away than its random starting point.
+pub fn warp_points(exe: &[u8]) -> Result<[[[f32; 4]; 8]; 2]> {
+    let base = data_offset(0x473710)?;
+    let mut groups = [[[0.; 4]; 8]; 2];
+    for (i, value) in groups.iter_mut().flatten().flatten().enumerate() {
+        *value = float(exe, base + i * 4)?;
+    }
+    Ok(groups)
+}
+
 /// Layer order for the character models in the Xbox executable.
 pub fn draw_priorities(exe: &[u8]) -> Result<[u16; MODEL_SLOTS]> {
     // The Xbox indexes past the 104 listed entries for the final three

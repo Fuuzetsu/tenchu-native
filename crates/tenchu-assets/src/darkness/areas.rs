@@ -35,6 +35,8 @@ pub struct Regions {
     pub revolving: [RevolvingWall; 10],
     pub pairs: [[[f32; 4]; 2]; 5],
     pub alignment: [Vec<Bounds>; 30],
+    pub stage3_draw: [u32; 9],
+    pub stage3_shifts: [u32; 3],
     pub garden_draw: [u32; 18],
     pub garden: [u32; 19],
     pub passages: [[f32; 6]; 2],
@@ -45,6 +47,17 @@ impl Regions {
     pub fn read(executable: &[u8]) -> Result<Self> {
         // The signed map value -1 selects the last word of the preceding
         // stage 5 draw mask table.
+        let mut stage3_draw = [0; 9];
+        for (i, v) in stage3_draw.iter_mut().enumerate() {
+            *v = u32_le(executable, data_offset(0x4b96c8)? + 4 * i)?;
+        }
+        let mut stage3_shifts = [0; 3];
+        for (i, v) in stage3_shifts.iter_mut().enumerate() {
+            *v = u32_le(executable, data_offset(0x4b8548)? + 36 * i)?;
+            if !(1..=8).contains(v) {
+                return Err("Invalid RFD binding shift".into());
+            }
+        }
         let mut garden = [0; 19];
         let masks = data_offset(0x4bbc98)?;
         for (index, value) in garden.iter_mut().enumerate() {
@@ -131,6 +144,8 @@ impl Regions {
             revolving,
             pairs,
             alignment,
+            stage3_draw,
+            stage3_shifts,
             garden,
             garden_draw,
             passages,

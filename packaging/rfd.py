@@ -202,8 +202,7 @@ instrument("stage/control",
     ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
     ("findHeightMap = 0;", "clearTerrainMaps();"))
 # Area scripts now select a disc-backed list by stage and index.
-for unit in ("stage0_areas", "early_areas", "stage3_areas", "garden_areas", "stage6_areas",
-             "stage7_areas", "late_areas", "extra_areas", "bonus_areas"):
+for unit in ("stage0_areas", "early_areas", "late_areas", "extra_areas", "bonus_areas"):
     path = Path("src/stage") / (unit + ".cpp")
     text = path.read_text()
     text = re.sub(r"replaceStageAreas\(&stage(\d+)AreaChanges\[(\w+)\]\)", r"nativeChangeArea(\1, \2)", text)
@@ -250,8 +249,7 @@ instrument("stage/late_areas", (
     "areaLights.count = 1;\n        areaLights.entries[0].preset = &stage9BossLight;",
     "nativeBeginLights(3);"))
 
-for unit in ("stage0_areas", "early_areas", "stage3_areas", "garden_areas",
-             "stage6_areas", "stage7_areas", "late_areas", "extra_areas", "bonus_areas"):
+for unit in ("stage0_areas", "early_areas", "late_areas", "extra_areas", "bonus_areas"):
     path = Path("src/stage") / (unit + ".cpp")
     text = path.read_text().replace("areaLights.count = 0;", "nativeBeginLights(0);")
     text = re.sub(
@@ -276,9 +274,6 @@ instrument("stage/bonus_areas", (
 signed char stage30AreaAt(const Vec4 *, signed char);
 
 """))
-instrument("stage/garden_areas",
-    ("extern unsigned stage5AreaMasks[18];", "unsigned nativeGardenMask(int);"),
-    ("stage5AreaMasks[stage5Room]", "nativeGardenMask(stage5Room)"))
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -1196,6 +1191,10 @@ excluded = {
     "stage/area.cpp",
     "stage/area_active.cpp",
     "stage/area_layers.cpp",
+    "stage/stage3_areas.cpp",
+    "stage/garden_areas.cpp",
+    "stage/stage6_areas.cpp",
+    "stage/stage7_areas.cpp",
     "stage/area_change.cpp",
     "stage/area_transition.cpp",
     "stage/area_files.cpp",

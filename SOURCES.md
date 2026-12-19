@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness stage 3 to 7 room transitions (2026-12-20)
+
+Ported the supplied tenchu-3-decomp f01592ee src/stage/stage3_areas.cpp,
+garden_areas.cpp, stage6_areas.cpp and stage7_areas.cpp. Rust reads room
+masks, scripted draw slots, binding counts and arrivals from the disc
+using config/symbols.txt. It selects the room, camera zones, streaming and
+transition requests, light sets and ordered draw slots. The existing task,
+streaming, model submission and camera callbacks remain at the engine boundary.
+
 ## Return from Darkness stage hives and bee behavior (2026-12-20)
 
 Ported stage/hive_sites.cpp, hive_load.cpp, hive.cpp, hive_draw.cpp,

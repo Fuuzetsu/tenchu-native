@@ -21,6 +21,7 @@ pub struct Swap {
 }
 
 pub struct Maps {
+    pub room_masks: Vec<[u32; 2]>,
     pub area_file: String,
     pub ground_file: String,
     pub areas: Vec<Block>,
@@ -137,6 +138,9 @@ impl Maps {
         let (table, len) = match stage {
             0 => (0x4b5f40, 8),
             2 => (0x4b7e80, 2),
+            3 => (0x4b8758, 10),
+            6 => (0x4bce70, 4),
+            7 => (0x4be2b8, 2),
             9 => (0x4bf05c, 1),
             17 => (0x4bf3e8, 1),
             _ => (0, 0),
@@ -145,7 +149,22 @@ impl Maps {
         for (i, value) in arrivals.iter_mut().flatten().enumerate() {
             *value = float(exe, data_offset(table)? + i * 4)?;
         }
+        let (draw, active, count) = match stage {
+            3 => (0x4b9658, 0x4b96f0, 28),
+            4 => (0x4ba0b8, 0x4ba0f8, 16),
+            6 => (0x4bcdc0, 0x4bce18, 21),
+            7 => (0x4bd908, 0x4bd960, 22),
+            _ => (0, 0, 0),
+        };
+        let mut room_masks = Vec::with_capacity(count);
+        for i in 0..count {
+            room_masks.push([
+                u32_le(exe, data_offset(draw)? + 4 * i)?,
+                u32_le(exe, data_offset(active)? + 4 * i)?,
+            ]);
+        }
         Ok(Self {
+            room_masks,
             area_file,
             ground_file,
             areas,

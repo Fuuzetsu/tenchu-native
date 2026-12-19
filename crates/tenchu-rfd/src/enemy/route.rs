@@ -1,5 +1,6 @@
 //! Patrol programs share writable command lists. Resolve immediate
 //! switches and jumps before handing the current command to playback.
+mod patrol;
 mod playback;
 use super::target::{Command, nearest_point};
 use crate::{
@@ -8,9 +9,37 @@ use crate::{
     host::{Host, Memory},
     math::wrap,
 };
-use bytemuck::bytes_of;
+use bytemuck::{Pod, Zeroable, bytes_of};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use tenchu_assets::Result;
+
+const PHASE: u32 = 1276;
+const TIMER: u32 = 1280;
+const COMBAT: u32 = 1228;
+const ALERT: u32 = 1224;
+const VISIBLE: u32 = 0x80000000;
+const SEARCH_POINT: u32 = 0x100;
+const MODEL: u32 = 160;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Scene {
+    map: u32,
+    volumes: u32,
+    items: u32,
+    frame: u32,
+    trace: u32,
+    stage: u32,
+    pal: u32,
+    bank: [u32; 2],
+    sound: u32,
+    layer: u32,
+    zones: u32,
+}
+
+fn phase(ram: &mut Memory<'_>, actor: u32, value: u16) -> Result<()> {
+    ram.write(actor + PHASE, bytes_of(&value))
+}
 
 const SCRIPTS: u32 = 1236;
 const INDEX: u32 = 1240;

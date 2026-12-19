@@ -13,6 +13,32 @@ use glam::Vec3;
 use tenchu_assets::{ReadAt, Result};
 
 impl<S: ReadAt> Host<S> {
+    pub(super) fn forward_path(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        distance: f32,
+        out: u32,
+    ) -> Result<u32> {
+        let [x, y, z, w] = ram.read::<[f32; 4]>(actor + 32)?;
+        let height = ram.read::<f32>(actor + 68)?;
+        // The ray uses body rotation. Floor probes use the model's heading.
+        let yaw = ram.read::<f32>(actor + 52)?;
+        let eye = Vec3::new(x, height * 0.9 + y, z);
+        let delta = Vec3::new(-yaw.sin() * distance, 0., -yaw.cos() * distance);
+        if let Some(hit) = self
+            .collision
+            .obstruction(&self.terrain, eye, delta, Query::Forward(w))
+        {
+            if out != 0 {
+                ram.write(out, bytes_of(&hit.point))?;
+            }
+            crate::actors::flags(ram, actor + 1228, 0, 0x20000000)?;
+            return Ok(if hit.index.is_some() { 2 } else { 1 });
+        }
+        Ok(0)
+    }
+
     pub(crate) fn enemy(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, d] = args;
         match op {
@@ -108,22 +134,8 @@ impl<S: ReadAt> Host<S> {
             op::FacingObject => super::notice::facing_object(ram, a, b, f32::from_bits(c)),
             op::NoticeItem => self.notice_item(ram, a, b, c),
             op::NoticeFallen => self.notice_fallen(ram, a, b, c),
-            op::EnemyForward => {
-                let [x, y, z, w, height, yaw] = ram.read::<[f32; 6]>(a)?;
-                let distance = f32::from_bits(b);
-                let eye = Vec3::new(x, height * 0.9 + y, z);
-                let delta = Vec3::new(-yaw.sin() * distance, 0., -yaw.cos() * distance);
-                if let Some(hit) =
-                    self.collision
-                        .obstruction(&self.terrain, eye, delta, Query::Forward(w))
-                {
-                    if c != 0 {
-                        ram.write(c, bytes_of(&hit.point))?;
-                    }
-                    return Ok(if hit.index.is_some() { 2 } else { 1 });
-                }
-                Ok(0)
-            }
+            op::EnemyForward => self.forward_path(ram, a, f32::from_bits(b), c),
+            op::EnemyPatrol => self.free_patrol(ram, a, b, c != 0),
             op::EnemyWaypoint => Ok(u32::from(super::route::nearest(ram, a)?)),
             op::EnemyTurnInput => Ok(super::route::turn_input(
                 f32::from_bits(b) - ram.read::<f32>(a + 292)?,

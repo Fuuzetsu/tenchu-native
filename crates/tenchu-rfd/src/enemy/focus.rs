@@ -118,6 +118,20 @@ impl<S: ReadAt> Host<S> {
         Ok(ahead)
     }
 
+    pub(super) fn fall_ahead(
+        &mut self,
+        ram: &Memory<'_>,
+        actor: u32,
+        distance: f32,
+        map: u32,
+        zones: u32,
+    ) -> Result<bool> {
+        let p = self.ground_ahead(ram, actor, distance)?;
+        let layer = area::layer(map, p, ram.read(actor + 1348)?, |m| self.terrain.area(p, m));
+        Ok(self
+            .terrain
+            .in_fall_zone(&self.files.regions, zones, p, layer))
+    }
     fn retreat(&mut self, ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<u32> {
         target::turn_away(ram, actor, pal)?;
         let mut buttons = Pad::UP;
@@ -203,16 +217,13 @@ impl<S: ReadAt> Host<S> {
             op::EnemyGlance => Ok(u32::from(glancing(ram, a)?)),
             op::EnemyRank => Ok(u32::from(rank(ram, a, b)?)),
             op::EnemyHeight => Ok(self.ground_ahead(ram, a, f32::from_bits(b))?[1].to_bits()),
-            op::EnemyPit => {
-                let p = self.ground_ahead(ram, a, f32::from_bits(b))?;
-                let layer = area::layer(c, p, ram.read(a + 1348)?, |map| self.terrain.area(p, map));
-                Ok(u32::from(self.terrain.in_fall_zone(
-                    &self.files.regions,
-                    d,
-                    p,
-                    layer,
-                )))
-            }
+            op::EnemyPit => Ok(u32::from(self.fall_ahead(
+                ram,
+                a,
+                f32::from_bits(b),
+                c,
+                d,
+            )?)),
             op::EnemyRetreat if c != 0 => self.low_health(ram, a, b != 0, d),
             op::EnemyRetreat => self.retreat(ram, a, b != 0),
             _ => unreachable!(),

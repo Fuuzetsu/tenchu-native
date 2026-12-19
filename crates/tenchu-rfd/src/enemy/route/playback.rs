@@ -7,36 +7,10 @@ use crate::{
     items::manager,
     model::{channels, motion},
 };
-use bytemuck::{Pod, Zeroable};
 use tenchu_assets::ReadAt;
 
-const PHASE: u32 = 1276;
-const TIMER: u32 = 1280;
-const COMBAT: u32 = 1228;
-const ALERT: u32 = 1224;
-const VISIBLE: u32 = 0x80000000;
-const SEARCH_POINT: u32 = 0x100;
-const MODEL: u32 = 160;
 const MOTION: u32 = 240;
 const BLOCKED: u32 = 1330;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Scene {
-    map: u32,
-    volumes: u32,
-    items: u32,
-    frame: u32,
-    trace: u32,
-    stage: u32,
-    pal: u32,
-    bank: [u32; 2],
-    sound: u32,
-}
-
-fn phase(ram: &mut Memory<'_>, actor: u32, value: u16) -> Result<()> {
-    ram.write(actor + PHASE, bytes_of(&value))
-}
 
 fn advance(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     next(ram, actor)?;

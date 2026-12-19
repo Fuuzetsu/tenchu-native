@@ -80,11 +80,8 @@ int canSeeObject(Actor *actor, CollisionBody *object) {
 int canSeePoint(Actor *actor, const Vec4 *target) { return visible(actor, target, true); }
 
 int checkForwardPath(Actor *actor, float distance, Vec4 *hit) {
-    struct { Vec4 position; float height, yaw; } body = {actor->position, actor->height, actor->rotation.y};
-    int result = request(HostEnemyForward, (unsigned)&body,
-                         __builtin_bit_cast(unsigned, distance), (unsigned)hit);
-    if (result) actor->combatFlags |= ForwardPathBlocked;
-    return result;
+    return request(HostEnemyForward, (unsigned)actor,
+                   __builtin_bit_cast(unsigned, distance), (unsigned)hit);
 }
 
 int nearestScriptPoint(Actor *actor) {
@@ -189,12 +186,21 @@ void startEnemyCommand(Actor *actor) {
 }
 
 static_assert(__builtin_offsetof(StageActors, scriptSignal) == 0x294);
-unsigned playEnemyScript(Actor *actor) {
+unsigned enemyLayerMap();
+unsigned fallMap();
+static unsigned patrolInput(Actor *actor, Service service, bool civilian) {
     unsigned sound = 0;
     unsigned context[]{(unsigned)currentStage, activeEnemyVolumes, (unsigned)itemManager, renderFrame,
                        traceIndex(), (unsigned)&stageActors, gameFlags & Timing50Hz,
-                       (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&sound};
-    unsigned input = request(HostEnemyScript, (unsigned)actor, (unsigned)context);
-    if (sound) playActorSound(sound, actor);
+                       (unsigned)modelResources, (unsigned)modelFiles, (unsigned)&sound,
+                       enemyLayerMap(), fallMap()};
+    unsigned input = request(service, (unsigned)actor, (unsigned)context, civilian);
+    if (sound) {
+        if (civilian) playActorVoice(actor, 0);
+        else playActorSound(sound, actor);
+    }
     return input;
 }
+unsigned playEnemyScript(Actor *actor) { return patrolInput(actor, HostEnemyScript, false); }
+unsigned patrolGuard(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, false); }
+unsigned wanderCivilian(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, true); }

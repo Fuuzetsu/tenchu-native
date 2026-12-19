@@ -198,7 +198,12 @@ impl<S: ReadAt> Host<S> {
         Ok(seen)
     }
 
-    fn interrupt(&mut self, ram: &mut Memory<'_>, actor: u32, context: u32) -> Result<bool> {
+    pub(super) fn interrupt(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        context: u32,
+    ) -> Result<bool> {
         let [stage, active, items, frame, trace] = ram.read::<[u32; 5]>(context)?;
         if self.acquired(ram, actor)? {
             flags(ram, actor + COMBAT, 0, 32)?;

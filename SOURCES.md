@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness free guard and civilian patrols (2026-12-19)
+
+Port stage/guard_patrol.cpp and civilian_patrol.cpp from
+tenchu-3-decomp f01592ee. Preserve the separate model and body
+headings used by floor probes and obstacle rays. Civilians
+check the blocked flag even on an expired walk, keep most
+durations unscaled, and can stay in phase zero after rolling
+a new walk duration. Share turn, recovery and contact handling
+while keeping the distinct sight and fall checks.
+
 ## Return from Darkness patrol commands and script playback (2026-12-19)
 
 Port stage/enemy_command.cpp and enemy_script.cpp from

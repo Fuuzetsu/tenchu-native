@@ -27,6 +27,45 @@ static MenuKeys keys() {
 #include "settings.h"
 #include "stage_resources.h"
 
+#include "tutorial.h"
+#include "controller.h"
+
+static void playPreview(unsigned movie, bool lesson) {
+    if (movie & 1) closeMovie();
+    if (movie & 2) {
+        unsigned index=movie>>8;
+        openMovie(lesson ? tutorialMovies[index / 9][index % 9] : mapPreviewMovies[index], 1);
+        setMovieRate(!lesson && (gameFlags & Timing50Hz) ? 25 : 30);
+        movieFullScreen = 0;
+    }
+    if (movie & 4) advanceMovie();
+}
+
+static void drawMenuBackdrop(void *task) {
+    request(HostStepPaper, (unsigned)task);
+}
+
+TutorialMenu *openTutorialMenu(int *result) {
+    return (TutorialMenu *)request(HostStartTutorial, (unsigned)runTutorial, (unsigned)result, sizeof(TutorialMenu));
+}
+
+void runTutorial(void *task) {
+    struct {
+        MenuKeys pad;
+        unsigned *flags;
+        int *ports;
+        short *stage;
+        MovieRect *rectangle;
+        unsigned mode, language;
+        TaskCallback backdrop;
+        unsigned size;
+    } input{{inputCodes, (unsigned short)sharedMenuButtons, (unsigned short)sharedPressed,
+             (unsigned short)confirmButton, (unsigned short)cancelButton},
+            &gameFlags, playerPort, &currentStage, &movieRect, gameMode,
+            gameLanguage, drawMenuBackdrop, sizeof(TutorialBackground)};
+    playPreview(request(HostStepTutorial, (unsigned)task, (unsigned)&input), true);
+}
+
 MissionSelection *openMissionSelection(unsigned *choice) {
     return (MissionSelection *)request(HostStartMissionMap, (unsigned)updateMissionSelection,
                                        (unsigned)choice, sizeof(MissionSelection));
@@ -43,13 +82,7 @@ void updateMissionSelection(void *task) {
             &currentStage, &enemyLayout, &movieRect};
     unsigned movie = request(HostSelectMission, (unsigned)task, (unsigned)&input);
     inputCodes = input.pad.codes;
-    if (movie & 1) closeMovie();
-    if (movie & 2) {
-        openMovie(mapPreviewMovies[movie >> 8], 1);
-        setMovieRate(gameFlags & Timing50Hz ? 25 : 30);
-        movieFullScreen = 0;
-    }
-    if (movie & 4) advanceMovie();
+    playPreview(movie, false);
 }
 
 MissionPreview *openMissionPreview(unsigned *choice, int) {
@@ -181,3 +214,51 @@ static void characterPart(void *data, bool redraw) {
 }
 void loadCharacterMenu(void *data) { characterPart(data, false); }
 static void drawCharacterPart(void *data) { characterPart(data, true); }
+
+#include "options.h"
+#include "save_task.h"
+
+static void optionSound(void *task) {
+    request(HostStepOptionSound, (unsigned)task, sharedButtons | sharedStickButtons);
+}
+
+OptionsTask *openOptions(int *result) {
+    return (OptionsTask *)request(HostStartOptions, (unsigned)runLocalizedOptions,
+                                  (unsigned)result, sizeof(OptionsTask));
+}
+
+void runLocalizedOptions(void *task) {
+    struct {
+        MenuKeys shared, primary;
+        unsigned held, edge, stick;
+        unsigned *flags;
+        int *ports;
+        SaveData *save;
+        GameProgress *progress;
+        unsigned mode, language, region, saving;
+        TaskCallback background;
+        unsigned backgroundSize;
+        TaskCallback repeat;
+        unsigned repeatSize;
+    } input{{inputCodes, (unsigned short)sharedMenuButtons, (unsigned short)sharedPressed,
+            (unsigned short)confirmButton, (unsigned short)cancelButton}, keys(),
+            sharedButtons | sharedStickButtons, sharedPressed | sharedStickPressed,
+            pressedButtons[0] | stickPressed[0], &gameFlags, playerPort, &gameSave.data,
+            &progress, gameMode, gameLanguage, releaseLanguage, activeSaveTask != nullptr,
+            drawMenuBackdrop, sizeof(OptionsBackground), optionSound, sizeof(OptionSound)};
+    unsigned action = request(HostStepOptions, (unsigned)task, (unsigned)&input);
+    if (action & 1) beginSave(0);
+    if (action & 2) beginLoad(0);
+    if (action & 4) applySettings();
+    if (action & 8) applyRegionalEffects();
+    if (action & 16) {
+        gameAudio->closeSceneBank();
+        gameAudio->closePlayerBanks();
+        gameAudio->closeStageBank();
+        gameAudio->clearBankCache();
+    }
+    if (action & 32) {
+        stopVibration(0);
+        stopVibration(1);
+    }
+}

@@ -5,9 +5,7 @@
 #include "movie.h"
 #include "results.h"
 #include "title.h"
-#include "tutorial.h"
 #include "save_task.h"
-#include "options.h"
 static_assert(sizeof(SaveData) == 0x434);
 #include "session_frames.h"
 #include "session_transport.h"
@@ -174,19 +172,6 @@ const State *inspect() {
             auto *title = (TitleTask *)task;
             state.titlePhase = title->phase;
             state.titleCursor = title->cursor;
-        } else if (task->update == runTutorial || task->update == showTutorialClip) {
-            auto *tutorial = (TutorialMenu *)task;
-            state.tutorialPhase = tutorial->phase;
-            state.tutorialCategory = tutorial->category;
-            state.tutorialLesson = tutorial->lesson;
-            state.tutorialClip = task->update == showTutorialClip;
-        } else if (task->update == runLocalizedOptions || task->update == runJapaneseOptions ||
-                   task->update == runSaveOptions || task->update == runOptionTransfer) {
-            auto *options = (OptionsTask *)task;
-            state.optionPage = options->page;
-            state.optionPhase = options->phase;
-            state.optionCursor = options->cursor;
-            state.optionRow = options->row;
         }
     }
     return &state;

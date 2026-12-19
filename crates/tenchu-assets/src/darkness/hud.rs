@@ -344,9 +344,15 @@ impl CharacterSelect {
     }
 }
 
+mod options;
+pub use options::{OptionPage, Options};
+mod tutorial;
+pub use tutorial::Tutorial;
 mod results;
 pub use results::Results;
 pub struct Atlas {
+    pub options: Box<Options>,
+    pub tutorial: Box<Tutorial>,
     pub results: Box<Results>,
     pub characters: Box<CharacterSelect>,
     pub shop: Box<ItemRoom>,
@@ -408,6 +414,8 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            options: Box::new(Options::read(executable)?),
+            tutorial: Box::new(Tutorial::read(executable)?),
             results: Box::new(Results::read(executable)?),
             characters: Box::new(CharacterSelect::read(executable)?),
             shop: Box::new(ItemRoom::read(executable)?),

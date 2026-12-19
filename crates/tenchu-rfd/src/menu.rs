@@ -3,9 +3,17 @@
 pub(crate) mod heroes;
 pub(crate) mod loading;
 pub(crate) mod mission;
+pub(crate) mod options;
+pub(crate) mod paper;
 pub(crate) mod title;
+pub(crate) mod tutorial;
 use crate::{Pad, campaign::Hero, save::Record};
 use bytemuck::{Pod, Zeroable};
+
+const PAL: u32 = 0x8000000;
+const CLOSE: u32 = 1;
+const OPEN: u32 = 2;
+const ADVANCE: u32 = 4;
 
 const ALL_MISSIONS: u32 = 0x4000;
 const ALL_LAYOUTS: u32 = 0x8000;

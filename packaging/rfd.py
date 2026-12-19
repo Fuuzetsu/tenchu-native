@@ -304,12 +304,26 @@ assert changes == 53
 # Result backdrop tasks still use the original structure offsets.
 for name in ("result_task.h", "result_art.h"):
     (include / name).write_bytes((Path("src/results") / name).read_bytes())
-digits = Path("src/results/digits.cpp").read_text()
-instrument("results/digits", (digits[digits.index("void drawScore("):digits.index("void drawMenuDigit(")], ""))
 
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
 excluded = {
+    "results/digits.cpp",
+    "title/options_art.cpp",
+    "title/options_load.cpp",
+    "title/options_menu.cpp",
+    "title/options_transition.cpp",
+    "title/options_controls.cpp",
+    "title/options_prompts.cpp",
+    "title/options_records.cpp",
+    "title/options_save.cpp",
+    "title/options_skills.cpp",
+    "title/options_sound.cpp",
+    "title/options_volume.cpp",
+    "title/tutorial_art.cpp",
+    "title/tutorial_load.cpp",
+    "title/tutorial_menu.cpp",
+    "title/tutorial_clip.cpp",
     "title/character_art.cpp",
     "title/character_equipment.cpp",
     "title/character_figure.cpp",

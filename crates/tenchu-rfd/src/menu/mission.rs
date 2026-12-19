@@ -22,10 +22,7 @@ use tenchu_assets::{ReadAt, Result, darkness::hud::Missions};
 
 const ARCHIVE: &str = "select_mission_E.con";
 const LOADING: u32 = 0x1000000;
-const PAL: u32 = 0x8000000;
-const CLOSE: u32 = 1;
-const OPEN: u32 = 2;
-const ADVANCE: u32 = 4;
+use super::{ADVANCE, CLOSE, OPEN, PAL};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]

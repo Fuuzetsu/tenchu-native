@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Rust tutorial and options (2026-12-20)
+
+Port the tutorial and all playable options screens in title/tutorial_*, title/options_*, title/menu_background.inl and results/digits.cpp from the supplied tenchu-3-decomp f01592ee. Read lesson counts, clip diagrams, layouts, page transition moves and mission order from DEFAULT.XBE on the user disc via config/symbols.txt. Keep the shared port selection, frame order, button bindings, controller vibration, record scrolling, unlock checks and preview timing. Xbox omits the unused output mode row. Movie surfaces, save task startup and applying settings still cross the temporary bridge.
+
 ## Return from Darkness F1 movesets (2026-12-20)
 
 Use the three player entries of the actor directory from stage/actor_types.cpp in tenchu-3-decomp f01592ee and their disc-backed motion and model lists. Borrow a playable profile during stage load. Keep campaign statistics, roster and hero-specific spawn positions separate from the profile. Restore the story weapon on exit and keep the bamboo gun restricted to a moveset with its clips.

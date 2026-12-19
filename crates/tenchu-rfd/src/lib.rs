@@ -330,6 +330,12 @@ impl<S: ReadAt> Game<S> {
             .runtime
             .run(&mut self.host, Some(&input))
             .inspect_err(|_| self.failed = true)?;
+        if let Some(options) = &self.host.options {
+            options.snapshot(&mut self.state);
+        }
+        if let Some(tutorial) = &self.host.tutorial {
+            tutorial.snapshot(&mut self.state);
+        }
         if prior != self.state.unpaused {
             self.update_calls()?;
         }

@@ -159,6 +159,9 @@ pub struct Host<S> {
     pub tools: crate::tools::Tools,
     pub(crate) shop: Option<Box<crate::items::room::Scene>>,
     pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
+    pub(crate) options: Option<Box<crate::menu::options::Menu>>,
+    pub(crate) tutorial: Option<Box<crate::menu::tutorial::Tutorial>>,
+    pub(crate) paper: Option<crate::menu::paper::Background>,
     pub(crate) results: Option<Box<crate::results::Screen>>,
     pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
     pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
@@ -179,6 +182,9 @@ impl<S: ReadAt> Host<S> {
             events: Default::default(),
             shop: None,
             heroes: None,
+            options: None,
+            tutorial: None,
+            paper: None,
             results: None,
             mission_map: None,
             preview: None,
@@ -1322,6 +1328,13 @@ impl<S: ReadAt> Host<S> {
             op::Score..=op::StepReward => {
                 return crate::results::request(self, ram, op, args);
             }
+            op::StartOptions | op::StepOptions | op::StepOptionSound => {
+                return crate::menu::options::request(self, ram, op, args);
+            }
+            op::StartTutorial | op::StepTutorial => {
+                return crate::menu::tutorial::request(self, ram, op, args);
+            }
+            op::StepPaper => return crate::menu::paper::step(self, ram, args[0]),
             op::StartHeroes | op::StepHeroes => {
                 return crate::menu::heroes::request(self, ram, op, args);
             }

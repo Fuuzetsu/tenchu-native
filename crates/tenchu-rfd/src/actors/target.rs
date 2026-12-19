@@ -37,7 +37,7 @@ pub(super) fn heading(x: f32, z: f32) -> f32 {
     wrap(angle(x, z) + 0.)
 }
 
-pub(super) fn delta(ram: &Memory<'_>, from: u32, to: u32) -> Result<[f32; 2]> {
+pub(crate) fn delta(ram: &Memory<'_>, from: u32, to: u32) -> Result<[f32; 2]> {
     let [x, _, z] = ram.read::<[f32; 3]>(from)?;
     let [tx, _, tz] = ram.read::<[f32; 3]>(to)?;
     Ok([tx - x, tz - z])

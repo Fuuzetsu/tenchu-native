@@ -154,9 +154,6 @@ instrument("system/initialize", ("deferredStage.reset();", ""), ("resourceBitmap
 enemy_init = Path("src/stage/enemy_init.cpp").read_text()
 instrument("stage/enemy_init",
            (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
-attention = Path("src/stage/enemy_attention.cpp").read_text()
-instrument("stage/enemy_attention",
-           (attention[attention.index("void turnTowardTarget("):attention.index("void aimAtTarget(")], ""))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
            (player_camera[player_camera.index("void bindCameraSubject("):player_camera.index("unsigned short playerCameraFlags(")], ""))
@@ -1122,6 +1119,8 @@ excluded = {
     "stage/map_select.cpp",
     "stage/terrain_contact.cpp",
     "stage/terrain_edges.cpp",
+    "stage/actor_voice.cpp",
+    "stage/enemy_attention.cpp",
     "stage/footsteps.cpp",
     "stage/surfaces.cpp",
     "camera/collision.cpp",

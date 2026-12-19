@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 
 mod area;
 pub(crate) use area::layer;
+mod attention;
 mod bridge;
 mod decision;
 pub(crate) mod encounters;

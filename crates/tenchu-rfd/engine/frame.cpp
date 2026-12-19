@@ -65,9 +65,16 @@ void recordNoise(const Vec4 *point, float squared) {
     request(HostRecordNoise, (unsigned)&stageActors, gameFlags & Timing50Hz,
             (unsigned)point, __builtin_bit_cast(unsigned, squared));
 }
+static void playActorCue(Actor *actor, unsigned sound) {
+    if (sound & 0x10000) playEffect((unsigned short)sound, 0);
+    else playActorSound((unsigned short)sound, actor);
+}
+void playActorVoice(Actor *actor, int voice) {
+    unsigned sound = request(HostActorVoice, (unsigned)actor, voice, (unsigned)stageActors.voiceCooldowns);
+    if (sound != 0xffff) playActorCue(actor, sound);
+}
 void playFootstep(Actor *actor, int step) {
     unsigned sound = request(HostStepSound, (unsigned)actor, step, (unsigned)&stageActors,
                              currentStage | (gameFlags & Timing50Hz ? 0x100 : 0));
-    if (sound & 0x10000) playEffect((unsigned short)sound, 0);
-    else playActorSound((unsigned short)sound, actor);
+    playActorCue(actor, sound);
 }

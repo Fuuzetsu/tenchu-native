@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness enemy attention and voices (2026-12-19)
+
+Port stage/enemy_attention.cpp and actor_voice.cpp in
+tenchu-3-decomp f01592ee. Keep the horizontal hearing tests in
+slot order, different command 14 response, PAL search duration,
+look clamps and per-voice cooldowns. Use the original voice
+tables, preserving the target category variant selection and
+silent entries. Use category zero if a voice has no target.
+
 ## Return from Darkness surface footsteps and noise (2026-12-19)
 
 Port stage/footsteps.cpp in tenchu-3-decomp f01592ee. Read

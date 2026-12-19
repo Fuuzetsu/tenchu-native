@@ -1126,6 +1126,7 @@ impl<S: ReadAt> Host<S> {
             op::StepVictim => return crate::actors::stealth::step(ram, a, b != 0),
             op::RecordNoise => crate::enemy::noise::record(ram, a, b != 0, c, f32::from_bits(d))?,
             op::StepSound => return self.footstep(ram, args),
+            op::ActorVoice => return self.voice(ram, args),
             op::ActorFrame => {
                 return crate::actors::frame::play(
                     ram,

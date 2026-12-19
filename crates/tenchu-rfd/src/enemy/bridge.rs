@@ -22,6 +22,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::EnemyContact..=op::EnemyRetreat => self.focus(ram, op, args),
             op::EnemyExit => self.exit_action(ram, a, b, c),
+            op::RememberTarget..=op::EnemyAmbient => self.attention(ram, op, args),
             op::EnemyRange => Ok(u32::from(area::in_range(
                 ram.read(a)?,
                 f32::from_bits(b),

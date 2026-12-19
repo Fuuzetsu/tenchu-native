@@ -57,9 +57,81 @@ impl<S: ReadAt> Host<S> {
                 3175 + u32::from(self.rng.below(10) >= 5)
             };
         }
-        if (9000..=9200).contains(&ram.read::<i16>(actor + 132)?) {
-            sound |= 0x10000;
+        playback(ram, actor, sound)
+    }
+}
+
+pub(super) fn audible(ram: &Memory<'_>, stage: u32, actor: u32) -> Result<Option<[f32; 4]>> {
+    let [x, _, z] = ram.read::<[f32; 3]>(actor + 32)?;
+    for i in 0..4 {
+        if ram.read::<i16>(stage + 0x2a8 + 2 * i)? == 0 {
+            continue;
         }
-        Ok(sound)
+        let origin = ram.read::<[f32; 4]>(stage + 0x240 + 16 * i)?;
+        let dx = x - origin[0];
+        let dz = z - origin[2];
+        if (dx * dx + dz * dz).abs() <= ram.read::<f32>(stage + 0x280 + 4 * i)? {
+            return Ok(Some(origin));
+        }
+    }
+    Ok(None)
+}
+
+fn playback(ram: &Memory<'_>, actor: u32, sound: u32) -> Result<u32> {
+    Ok(if (9000..=9200).contains(&ram.read::<i16>(actor + 132)?) {
+        sound | 0x10000
+    } else {
+        sound
+    })
+}
+
+impl<S> Host<S> {
+    pub(crate) fn voice(
+        &mut self,
+        ram: &mut Memory<'_>,
+        [actor, voice, cooldowns, _]: [u32; 4],
+    ) -> Result<u32> {
+        let kind = ram.read::<u32>(actor + 816)?;
+        let voices = ram.read::<u32>(kind + 12)?;
+        if voices == 0 {
+            return Ok(0xffff);
+        }
+        if voice < 8 {
+            let at = cooldowns + voice * 2;
+            if ram.read::<i16>(at)? > 0 {
+                return Ok(0xffff);
+            }
+            let delay = (self.rng.below(90) + 90) as i16;
+            ram.write(at, bytes_of(&delay))?;
+        }
+        let category = || -> Result<i16> {
+            let target = ram.read::<u32>(actor + 1268)?;
+            if target == 0 {
+                Ok(0)
+            } else {
+                ram.read(target + 132)
+            }
+        };
+        let variant = match voice {
+            0 | 1 if matches!(ram.read::<u8>(kind)?,46..=53|108..=110) => {
+                if category()? == 4 {
+                    (self.rng.next() & 1) + 1
+                } else {
+                    match self.rng.below(100) {
+                        71.. => 0,
+                        31.. => 1,
+                        _ => 2,
+                    }
+                }
+            }
+            3 | 20 => (self.rng.next() & 1) + if category()? == 3 { 2 } else { 0 },
+            _ => self.rng.next() & 3,
+        };
+        let index = voice.wrapping_mul(4).wrapping_add(variant as u32);
+        let sound = ram.read::<u16>(voices.wrapping_add(index.wrapping_mul(2)))?;
+        if sound == 0xffff {
+            return Ok(0xffff);
+        }
+        playback(ram, actor, u32::from(sound))
     }
 }

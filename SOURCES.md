@@ -1,5 +1,18 @@
 # Source provenance
 
+## Return from Darkness local and playback enemy ticks (2026-12-19)
+
+Port stage/enemy_run.cpp, stage/enemy_remote.cpp and
+stage/enemy_attachment.inl from tenchu-3-decomp f01592ee.
+Keep stage reactions ahead of damage, effects, items and
+behavior. Preserve the original 16-tick sight stagger, contact
+radii, attachment exceptions and alternate drawing. Use the
+same stealth and Keep Active controls without patching the
+reference update. Model and registered action callbacks,
+terrain, sight and remaining status services stay connected
+to the task loop. Playback here describes the actor path
+only. Xbox Live remains offline.
+
 ## Return from Darkness enemy manager and shared alerts (2026-12-19)
 
 Port stage/enemy_master.cpp from tenchu-3-decomp f01592ee.

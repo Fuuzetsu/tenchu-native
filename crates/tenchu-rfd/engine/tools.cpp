@@ -73,16 +73,6 @@ void readTweaks() {
 
 bool nativeUndetected() { return tweaks.undetected; }
 
-void nativeForgetPlayer(Actor *actor) {
-    if (actor->alertState >= 16 || (actor->flags & ActorInEvent)) return;
-    actor->combatFlags &= ~(TargetVisible | HasSearchPoint | PlayerContact);
-    if (actor->alertState) {
-        actor->alertState = 0;
-        actor->behaviorPhase = 0;
-        actor->behaviorTimer = 0;
-    }
-}
-
 struct ActorInfo {
     int slot, id, category, model;
     float x, y, z, heading, radius, height, health, maximum;

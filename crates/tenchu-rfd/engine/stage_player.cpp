@@ -62,23 +62,10 @@ static_assert(__builtin_offsetof(Actor, buttonBWindow) == 846);
 static_assert(__builtin_offsetof(Actor, ceilingStamina) == 1358);
 static_assert(__builtin_offsetof(ActorType, impactDuration) == 94);
 
-void rechargeActor(Actor *actor) {
-    request(HostActorRecharge, (unsigned)actor, gameFlags & Timing50Hz);
-}
-void updateButtonB(Actor *actor) {
-    request(HostButtonWindow, (unsigned)actor, gameFlags & Timing50Hz);
-}
-void updateEffectAction(Actor *actor) {
-    request(HostActorEffectAction, (unsigned)actor, gameFlags & Timing50Hz);
-}
-int applyEnemyInput(Actor *actor) { return request(HostEnemyCommand, (unsigned)actor); }
 void drainEquipmentHealth(Actor *actor) {
     unsigned meters[] = {(unsigned)playerStatus, (unsigned)healthBeforeChange, (unsigned)healthAfterChange};
     request(HostEquipmentDrain, (unsigned)actor, gameFlags & Timing50Hz, (unsigned)meters);
 }
-int checkActorItem(Actor *actor) { return checkItemContact(actor); }
-int clearMovement(Actor *actor) { actor->movement = {}; return 0; }
-int inEffectAction(Actor *actor) { return actor->action == 76 || actor->action == 77; }
 void setActorTimer(Actor *actor, short frames) { actor->grabGrace = frames; }
 void setDamageGrace(Actor *actor, short frames) { actor->damageGrace = frames; }
 void resetGrabGrace(Actor *actor, short frames) {
@@ -92,6 +79,13 @@ void requestMode12Action(Actor *actor) {
 
 static_assert(__builtin_offsetof(Actor, eventPhase) == 1904);
 static_assert(__builtin_offsetof(Actor, viewHeight) == 872);
+
+void runActorActions(Actor *actor) {
+    actor->preAction(actor);
+    actor->updateAction(actor);
+    actor->postAction(actor);
+    updateActorAnimation(actor);
+}
 
 namespace {
 enum Mode { Stage, Passage, Revive };
@@ -144,10 +138,7 @@ void playerTick(void *data, Mode mode, bool redraw) {
             updatePlayerLockOn(actor);
             [[fallthrough]];
         case 12:
-            actor->preAction(actor);
-            actor->updateAction(actor);
-            actor->postAction(actor);
-            updateActorAnimation(actor);
+            runActorActions(actor);
             break;
         case 13:
             actor->updateAction(actor);

@@ -3,7 +3,7 @@
 use crate::{
     actors::{flags, target},
     enemy::noise,
-    host::{Host, Memory, op},
+    host::{Host, Memory},
     math::wrap,
 };
 use bytemuck::bytes_of;
@@ -19,7 +19,7 @@ const ALERT: u32 = 1224;
 const VISIBLE: u32 = 0x80000000;
 const ROUTE: u32 = 696;
 
-fn remember(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
+pub(super) fn remember(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     if ram.read::<u16>(actor + ALERT)? & 8 != 0 && ram.read::<u32>(actor + COMBAT)? & VISIBLE != 0 {
         let target = ram.read::<u32>(actor + TARGET)?;
         if target != 0 {
@@ -40,7 +40,7 @@ pub(crate) fn facing(ram: &Memory<'_>, actor: u32, limit: f32) -> Result<bool> {
     Ok(wrap(wrap(x.atan2(z)) - ram.read::<f32>(actor + HEADING)?).abs() < limit)
 }
 
-fn aim(ram: &mut Memory<'_>, actor: u32, point: u32, mode: u32) -> Result<()> {
+pub(super) fn aim(ram: &mut Memory<'_>, actor: u32, point: u32, mode: u32) -> Result<()> {
     let heading = ram.read::<f32>(actor + HEADING)?;
     let (angle, pitch) = if facing(ram, actor, FRAC_PI_2)?
         && ram.read::<u16>(actor + ALERT)? == 8
@@ -70,7 +70,7 @@ fn aim(ram: &mut Memory<'_>, actor: u32, point: u32, mode: u32) -> Result<()> {
     ram.write(actor + 264, bytes_of(&next))
 }
 
-fn ambient(model: u16, frame: u32) -> u32 {
+pub(super) fn ambient(model: u16, frame: u32) -> u32 {
     match model {
         19 | 43 if frame.is_multiple_of(100) => 3202,
         44 if frame.is_multiple_of(120) => 3228,
@@ -79,7 +79,13 @@ fn ambient(model: u16, frame: u32) -> u32 {
 }
 
 impl<S> Host<S> {
-    fn hear(&mut self, ram: &mut Memory<'_>, actor: u32, stage: u32, pal: bool) -> Result<u32> {
+    pub(super) fn hear(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        stage: u32,
+        pal: bool,
+    ) -> Result<u32> {
         let alert = ram.read::<u16>(actor + ALERT)?;
         if matches!(alert, 16 | 8) || ram.read::<u32>(actor + 800)? & 0x24489bc4 != 0 {
             return Ok(0);
@@ -116,22 +122,5 @@ impl<S> Host<S> {
             ram.write(actor + PHASE, bytes_of(&if talking { 200u16 } else { 0 }))?;
         }
         Ok(1)
-    }
-
-    pub(super) fn attention(
-        &mut self,
-        ram: &mut Memory<'_>,
-        op: u32,
-        [a, b, c, _]: [u32; 4],
-    ) -> Result<u32> {
-        match op {
-            op::RememberTarget => remember(ram, a)?,
-            op::EnemyAim => aim(ram, a, b, c)?,
-            op::EnemyFacing => return Ok(u32::from(facing(ram, a, f32::from_bits(b))?)),
-            op::EnemyHear => return self.hear(ram, a, b, c != 0),
-            op::EnemyAmbient => return Ok(ambient(ram.read(a + 376)?, b)),
-            _ => unreachable!(),
-        }
-        Ok(0)
     }
 }

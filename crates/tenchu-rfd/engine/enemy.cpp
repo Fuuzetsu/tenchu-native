@@ -38,12 +38,6 @@ int findFallenActors(Actor ***actors, float **distances, Actor *center, float sq
     return count;
 }
 
-int enemyInRange(Actor *actor, float limit, int includeAlert) {
-    unsigned flags = (actor->enemyMode ? 1 : 0) | (actor->alertState ? 2 : 0);
-    return request(HostEnemyRange, (unsigned)actor->playerDistance, __builtin_bit_cast(unsigned, limit),
-                   flags, includeAlert);
-}
-
 int updateEnemyArea(Actor *actor) {
     int active = areaIsActive(&actor->stagePosition, &actor->areaLayer);
     struct {
@@ -63,13 +57,6 @@ int updateEnemyArea(Actor *actor) {
     actor->combatFlags = area.combat;
     if (action & 8) exitEnemyAction(actor);
     return area.visible;
-}
-
-void drawEnemy(void *task) {
-    auto *actor = (Actor *)task;
-    if (!updateEnemyArea(actor)) return;
-    if (currentStage != 3 && gameplaySuspended()) return;
-    if (enemyInRange(actor, 3500.0f, 0)) drawActorModel(&actor->lighting, 3);
 }
 
 unsigned chooseEnemyInput(Actor *actor) {
@@ -187,13 +174,6 @@ static_assert(__builtin_offsetof(Actor, blockedFrames) == 1330);
 static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);
 
 int hitPlayerBody(Actor *a) { return request(HostEnemyContact, (unsigned)a); }
-void movePointForward(Vec4 *point, float heading, float distance) {
-    request(HostEnemyAdvancePoint, (unsigned)point, __builtin_bit_cast(unsigned, heading),
-            __builtin_bit_cast(unsigned, distance));
-}
-void turnTowardTargetAtRate(Actor *a, float rate) {
-    request(HostEnemyTrackSpeed, (unsigned)a, __builtin_bit_cast(unsigned, rate), gameFlags & Timing50Hz);
-}
 unsigned targetAttackMask(Actor *a) { return request(HostEnemyMask, (unsigned)a); }
 int waitOnRestrictedGround(Actor *a) { return request(HostEnemyWait, (unsigned)a, gameFlags & Timing50Hz); }
 void turnAwayFromTarget(Actor *a) { request(HostEnemyTurnAway, (unsigned)a, gameFlags & Timing50Hz); }
@@ -241,23 +221,13 @@ static_assert(__builtin_offsetof(Actor, commandId) == 1244);
 static_assert(__builtin_offsetof(Actor, enemyMode) == 1302);
 static_assert(__builtin_offsetof(StageActors, groupActive) == 0x2d4);
 
-void rememberEnemyTarget(Actor *actor) { request(HostRememberTarget, (unsigned)actor); }
 void playEnemyAmbient(Actor *actor) {
     unsigned sound = request(HostEnemyAmbient, (unsigned)actor, renderFrame);
     if (sound) playActorSound(sound, actor);
 }
-int checkEnemyNoise(Actor *actor) {
-    unsigned result = request(HostEnemyHear, (unsigned)actor, (unsigned)&stageActors, gameFlags & Timing50Hz);
-    if (result == 2) playActorVoice(actor, 0);
-    return result != 0;
-}
 int facingTarget(Actor *actor, float limit) {
     return request(HostEnemyFacing, (unsigned)actor, __builtin_bit_cast(unsigned, limit));
 }
-void aimAtTarget(Actor *actor, const Vec4 *point) {
-    request(HostEnemyAim, (unsigned)actor, (unsigned)point, enemyMode);
-}
-
 #include "stage_props.h"
 static_assert(__builtin_offsetof(Actor, behaviorInput) == 1292);
 static_assert(__builtin_offsetof(Actor, homePosition) == 712);

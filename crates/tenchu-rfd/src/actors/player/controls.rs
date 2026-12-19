@@ -126,7 +126,7 @@ impl PadState {
     }
 }
 
-pub(super) fn recharge(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+pub(crate) fn recharge(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     let kind = ram.read::<u32>(a + 816)?;
     let state = ram.read::<u32>(a + 800)?;
     let recover_impact = ram.read::<i32>(a + 808)? != 29;
@@ -166,7 +166,7 @@ fn button_b([mut window, mut delay]: [i8; 2], pressed: bool, pal: bool) -> [i8; 
     [window, delay]
 }
 
-pub(super) fn effect(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+pub(crate) fn effect(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     let phase = ram.read::<u8>(a + 1375)?;
     let active = ram.read::<u32>(a + 800)? & 0x100 != 0;
     if phase == 1 {
@@ -180,7 +180,7 @@ pub(super) fn effect(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     Ok(())
 }
 
-fn enemy(ram: &mut Memory<'_>, a: u32) -> Result<u32> {
+pub(crate) fn enemy(ram: &mut Memory<'_>, a: u32) -> Result<u32> {
     if ram.read::<u32>(a + 796)? & 32 != 0 || ram.read::<u32>(a + 800)? & 0x200 != 0 {
         return Ok(0);
     }
@@ -233,7 +233,7 @@ pub(super) fn drain(
     Ok(())
 }
 
-pub(super) fn advance_b(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
+pub(crate) fn advance_b(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     let pressed = ram.read::<u32>(a + 832)? & 0x200 != 0;
     let next = button_b(ram.read(a + 846)?, pressed, pal);
     ram.write(a + 846, bytes_of(&next))
@@ -242,10 +242,6 @@ pub(super) fn advance_b(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
 pub(crate) fn step(ram: &mut Memory<'_>, service: u32, [a, b, c, _]: [u32; 4]) -> Result<u32> {
     match service {
         op::StagePad => return Ok(u32::from(ram.read::<PadState>(b)?.apply(ram, a, c != 0)?)),
-        op::ActorRecharge => recharge(ram, a, b != 0)?,
-        op::ButtonWindow => advance_b(ram, a, b != 0)?,
-        op::ActorEffectAction => effect(ram, a, b != 0)?,
-        op::EnemyCommand => return enemy(ram, a),
         op::EquipmentDrain => drain(ram, a, b != 0, ram.read(c)?)?,
         _ => unreachable!(),
     }

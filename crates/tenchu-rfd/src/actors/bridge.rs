@@ -96,14 +96,7 @@ impl Actors {
                 }
                 0
             }
-            op::DeathActive => u32::from(
-                b & 0x40000000 != 0
-                    && (c & 0x200 != 0
-                        || self
-                            .deaths
-                            .as_ref()
-                            .is_some_and(|slots| slots.current() == a)),
-            ),
+            op::DeathActive => u32::from(self.death_active(a, b, c)),
             op::NegativeReset => {
                 self.negative[player] = Negative::default();
                 0
@@ -159,4 +152,15 @@ pub(crate) fn defeat_state(ram: &mut Memory<'_>, actor: u32, source: u32) -> Res
         }
     }
     Ok(state)
+}
+
+impl Actors {
+    pub(crate) fn death_active(&self, actor: u32, flags: u32, state: u32) -> bool {
+        flags & 0x40000000 != 0
+            && (state & 0x200 != 0
+                || self
+                    .deaths
+                    .as_ref()
+                    .is_some_and(|slots| slots.current() == actor))
+    }
 }

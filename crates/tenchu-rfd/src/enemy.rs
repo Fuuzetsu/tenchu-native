@@ -22,6 +22,7 @@ pub(crate) mod sight;
 mod tactics;
 mod target;
 mod threat;
+mod tick;
 
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]

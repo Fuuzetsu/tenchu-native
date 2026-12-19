@@ -50,15 +50,13 @@ impl<S: ReadAt> Host<S> {
             op::ResetDefeatSource..=op::DefeatResponse => self.defeat(ram, op, args),
             op::EnemyMaster | op::EnemyAlerts => self.master(ram, op, a, b),
             op::EnemyExit => self.exit_action(ram, a, b, c),
-            op::RememberTarget..=op::EnemyAmbient => self.attention(ram, op, args),
-            op::EnemyRange => Ok(u32::from(area::in_range(
-                ram.read(a)?,
+            op::EnemyTick => self.enemy_tick(ram, args),
+            op::EnemyFacing => Ok(u32::from(super::attention::facing(
+                ram,
+                a,
                 f32::from_bits(b),
-                c & 1 != 0,
-                c & 2 != 0,
-                d != 0,
-                self.tools.tweaks.keep_active,
-            ))),
+            )?)),
+            op::EnemyAmbient => Ok(super::attention::ambient(ram.read(a + 376)?, b)),
             op::EnemyArea => {
                 let mut state: Activity = ram.read(a)?;
                 let (registration, exit) = state.advance(b != 0 || self.tools.tweaks.keep_active);

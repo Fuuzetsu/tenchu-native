@@ -84,8 +84,6 @@ float nativePlayerMaximum();
 float nativeGuardMaximum(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
-void nativeForgetPlayer(Actor *);
-void exitEnemyAction(Actor *);
 struct FlameTask;
 void nativeEquipmentFlames();
 void nativeClearFlames(unsigned);
@@ -227,16 +225,6 @@ instrument("stage/enemy_update",
            ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
                                   """        if (nativeSpawn(actor)) goto dynamic;
         if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
-def exit_action(indent):
-    return (f"""if (enemyExitActions[actor->type->character])
-{" " * indent}enemyExitActions[actor->type->character](actor);""", "exitEnemyAction(actor);")
-
-
-instrument("stage/enemy_run", exit_action(16),
-           ("    rememberEnemyTarget(actor);", """    if (nativeUndetected()) nativeForgetPlayer(actor);
-    rememberEnemyTarget(actor);"""),
-           ("if (!change && !inEffectAction(actor) && !(change & 8))",
-            "if (!change && !inEffectAction(actor) && !(change & 8) && !nativeUndetected())"))
 
 # Publish new maps when the stage loader reports a completed transfer,
 # including replacements into existing buffers during stage transitions.
@@ -1083,6 +1071,8 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_run.cpp",
+    "stage/enemy_remote.cpp",
     "stage/enemy_master.cpp",
     "stage/enemy_defeat.cpp",
     "stage/enemy_exit.cpp",

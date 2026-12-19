@@ -199,15 +199,6 @@ impl<S: ReadAt> Host<S> {
     ) -> Result<u32> {
         match op {
             op::EnemyContact => Ok(u32::from(target::hit_player_body(ram, a)?)),
-            op::EnemyAdvancePoint => {
-                let point = forward(ram.read(a)?, f32::from_bits(b), f32::from_bits(c));
-                ram.write(a, bytes_of(&point))?;
-                Ok(0)
-            }
-            op::EnemyTrackSpeed => {
-                target::turn_at_speed(ram, a, f32::from_bits(b), c != 0)?;
-                Ok(0)
-            }
             op::EnemyMask => attack_mask(ram, a),
             op::EnemyWait => Ok(u32::from(restricted(ram, a, b != 0)?)),
             op::EnemyTurnAway => {

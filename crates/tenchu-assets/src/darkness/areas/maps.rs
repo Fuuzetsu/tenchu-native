@@ -28,6 +28,7 @@ pub struct Maps {
     pub grounds: [Vec<Block>; 3],
     pub changes: Vec<Vec<Geometry>>,
     pub swaps: Vec<Vec<Swap>>,
+    pub pursuers: Vec<[f32; 4]>,
     pub arrivals: Vec<[f32; 4]>,
 }
 
@@ -137,6 +138,7 @@ impl Maps {
         }
         let (table, len) = match stage {
             0 => (0x4b5f40, 8),
+            1 => (0x4b6614, 1),
             2 => (0x4b7e80, 2),
             3 => (0x4b8758, 10),
             6 => (0x4bce70, 4),
@@ -145,11 +147,23 @@ impl Maps {
             17 => (0x4bf3e8, 1),
             _ => (0, 0),
         };
-        let mut arrivals = vec![[0.; 4]; len];
-        for (i, value) in arrivals.iter_mut().flatten().enumerate() {
-            *value = float(exe, data_offset(table)? + i * 4)?;
-        }
+        let points = |table, len| -> Result<_> {
+            let mut positions = vec![[0.; 4]; len];
+            for (i, value) in positions.iter_mut().flatten().enumerate() {
+                *value = float(exe, data_offset(table)? + i * 4)?;
+            }
+            Ok(positions)
+        };
+        let arrivals = points(table, len)?;
+        let pursuers = match stage {
+            1 => points(0x4b6b18, 9)?,
+            2 => points(0x4b7ea0, 9)?,
+            _ => Vec::new(),
+        };
         let (draw, active, count) = match stage {
+            0 => (0x4b5c58, 0, 5),
+            1 => (0x4b6558, 0x4b65b8, 23),
+            2 => (0x4b78e0, 0x4b7940, 24),
             3 => (0x4b9658, 0x4b96f0, 28),
             4 => (0x4ba0b8, 0x4ba0f8, 16),
             6 => (0x4bcdc0, 0x4bce18, 21),
@@ -160,7 +174,11 @@ impl Maps {
         for i in 0..count {
             room_masks.push([
                 u32_le(exe, data_offset(draw)? + 4 * i)?,
-                u32_le(exe, data_offset(active)? + 4 * i)?,
+                if stage == 0 {
+                    1 << i
+                } else {
+                    u32_le(exe, data_offset(active)? + 4 * i)?
+                },
             ]);
         }
         Ok(Self {
@@ -171,6 +189,7 @@ impl Maps {
             grounds,
             changes,
             swaps,
+            pursuers,
             arrivals,
         })
     }

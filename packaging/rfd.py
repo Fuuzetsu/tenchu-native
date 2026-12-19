@@ -166,15 +166,6 @@ instrument("stage/start_missions", *changes)
 scenes = Path("src/stage/fixed_scenes.cpp").read_text()
 instrument("stage/fixed_scenes",
            (scenes[scenes.index("DATA_SECTION Vec4 stage10Candles"):scenes.index("void resetAreaDraws()")], ""))
-early = Path("src/stage/early_areas.cpp").read_text()
-first = early.index("    if (activeAreaMask & 0x40200) {\n        fixedFlameCounts")
-last = early.index("    drawMask = stage2DrawMasks", first)
-storm = "        fixedFlameCounts[0] = 0;\n        fixedFlameCounts[1] = 0;\n        fixedFlameCounts[2] = 8;"
-assert early.count(storm) == 2
-storm_body = early[early.index(storm):early.rindex(storm) + len(storm)]
-instrument("stage/early_areas",
-           (early[first:last], "    nativeVisibleFlames(2, 0);\n"),
-           (storm_body, storm_body.replace(storm, "        nativeVisibleFlames(2, 1);")))
 extra = Path("src/stage/extra_areas.cpp").read_text()
 first = extra.index("    if (lightSet == 5) {\n        fixedFlameCounts")
 last = extra.index("    for (i = 0; i < stage17LightSets", first)
@@ -202,26 +193,21 @@ instrument("stage/control",
     ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
     ("findHeightMap = 0;", "clearTerrainMaps();"))
 # Area scripts now select a disc-backed list by stage and index.
-for unit in ("stage0_areas", "early_areas", "late_areas", "extra_areas", "bonus_areas"):
+for unit in ("late_areas", "extra_areas", "bonus_areas"):
     path = Path("src/stage") / (unit + ".cpp")
     text = path.read_text()
     text = re.sub(r"replaceStageAreas\(&stage(\d+)AreaChanges\[(\w+)\]\)", r"nativeChangeArea(\1, \2)", text)
-    text = text.replace("replaceStageAreas(stage0AlternateAreaChanges)", "nativeChangeArea(0, 4)")
-    text = text.replace("replaceStageHeights(&stage0HeightChanges[areaChangeIndex])",
-                        "nativeSwapHeights(areaChangeIndex)")
     text = re.sub(r"relocatePlayer\(&stage(\d+)Arrivals\[(.*?)\], [01], 1\)", r"nativeArrive(\1, \2)", text)
     assert "replaceStageAreas(" not in text and "relocatePlayer(" not in text
     path.chmod(0o644)
     path.write_text('#include "native_tools.h"\n' + text)
 
-for name in ("stage0_areas", "fixed_start"):
+for name in ("fixed_start",):
     path = Path("src/stage") / (name + ".cpp")
     text = path.read_text()
     for slot in [0, 1, 3, 9, 17, 30]:
         text = text.replace(f"findHeightMap = stage{slot}HeightMap;", f"setTerrainMap({slot});")
     text = text.replace("findHeightMap = firstHeightMap;", "setTerrainMap(255);")
-    text = text.replace("alternateHeightMap = 0;", "setAlternateGround(false);")
-    text = text.replace("alternateHeightMap = heightMaps[3];", "setAlternateGround(true);")
     assert "findHeightMap" not in text and "alternateHeightMap" not in text
     path.chmod(0o644)
     path.write_text('#include "native_tools.h"\n' + text)
@@ -238,18 +224,13 @@ for unit in ("start_early", "start_gardens", "start_missions", "start_scenery"):
     instrument("stage/" + unit, *changes)
 instrument("stage/start_gardens", ("loadAreaLights(stage5Group1, &current, 4);",
                                   "current += nativeFixedLights(5, current);"))
-instrument("stage/early_areas", ("loadLight(1, stage2Group1);", "nativeFixedLights(2, 1);"))
 instrument("stage/fixed_scenes", ("for (int i = 10; i < 25; ++i)\n        loadLight(i, &stage12Lights[i]);",
                                   "nativeFixedLights(12, 10);"))
-stage0 = Path("src/stage/stage0_areas.cpp").read_text()
-instrument("stage/stage0_areas", (
-    stage0[stage0.index("void setStage0Lights"):stage0.index("void updateStage0Area(")],
-    "void setStage0Lights(int mesh) { nativeBeginLights(mesh ? 2 : 1); }\n\n"))
 instrument("stage/late_areas", (
     "areaLights.count = 1;\n        areaLights.entries[0].preset = &stage9BossLight;",
     "nativeBeginLights(3);"))
 
-for unit in ("stage0_areas", "early_areas", "late_areas", "extra_areas", "bonus_areas"):
+for unit in ("late_areas", "extra_areas", "bonus_areas"):
     path = Path("src/stage") / (unit + ".cpp")
     text = path.read_text().replace("areaLights.count = 0;", "nativeBeginLights(0);")
     text = re.sub(
@@ -1191,6 +1172,8 @@ excluded = {
     "stage/area.cpp",
     "stage/area_active.cpp",
     "stage/area_layers.cpp",
+    "stage/stage0_areas.cpp",
+    "stage/early_areas.cpp",
     "stage/stage3_areas.cpp",
     "stage/garden_areas.cpp",
     "stage/stage6_areas.cpp",

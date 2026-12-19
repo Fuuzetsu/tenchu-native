@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness opening mission areas (2026-12-20)
+
+Source reference tenchu-3-decomp f01592ee src/stage/stage0_areas.cpp and
+early_areas.cpp, inTowerView in extra_areas.cpp, and the gated transition
+test in bonus_areas.cpp. Use the disc's room masks, draw volume, original
+arrival lists and overlapping Stage 0 camera region (config/symbols.txt).
+Keep the guard order, two-way random pick from each group of three, and
+unconditional mesh draws during lightning. Existing engine task hooks
+still provide streaming, sky, cameras, control locks and model submission.
+
 ## Return from Darkness stage 3 to 7 room transitions (2026-12-20)
 
 Ported the supplied tenchu-3-decomp f01592ee src/stage/stage3_areas.cpp,

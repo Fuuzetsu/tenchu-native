@@ -1,6 +1,11 @@
 // Stage callbacks share the streaming queue and the camera lock with events.
 #include "host.h"
 #include "screen.h"
+#include "bamboo.h"
+#include "controller.h"
+#include "mission_event.h"
+#include "sky.h"
+#include "stage_rain.h"
 #include "area_update.h"
 #include "camera_control.h"
 #include "camera_data.h"
@@ -34,12 +39,17 @@ struct Room {
     StageMesh **meshes = areaDrawMeshes;
     AreaSlot *slots = areaSlots;
     unsigned suspended = gameplaySuspended(), pal = gameFlags & Timing50Hz;
+    signed char *slot = &stageSlotIndex;
+    unsigned state = eventState, alternate = 0;
+    unsigned short *controller = &controllerFlags;
+    Actor **nearby = stageActors.nearbyEnemies[0];
     unsigned selector = 0, visible = 0, count = 0;
     unsigned args[6] = {}, draws[8] = {};
 };
-void room(unsigned stage, Vec4 *focus) {
+void room(unsigned stage, Vec4 *focus, unsigned alternate = 0) {
     Room s;
     s.stage = stage;
+    s.alternate = alternate;
     s.focus = focus;
     for (int i = 0; i < stage4GroupCount; ++i) s.lights |= stage4Groups[i].mask;
     resetAreaDraws();
@@ -73,11 +83,24 @@ void room(unsigned stage, Vec4 *focus) {
             }
             startFade(a[2], FromBlack);
             break;
+        case 7: updateStageArea = updateStage0Alternate; return;
+        case 8: result = nativeSwapHeights(a[0]); break;
+        case 9: endStageRain(); break;
+        case 10: nativeArrive(stage, a[0]); break;
+        case 11: updateBamboo(); break;
+        case 12: selectSky(1); break;
+        case 13: updateStageArea = updateStage2Storm; break;
+        case 14: setPlayerControlLock(0); break;
         default: fail("Unexpected room callback", action);
         }
     }
 }
 }
+void updateStage0Area(Vec4 *focus) { room(0, focus); }
+void updateStage0Alternate(Vec4 *focus) { room(0, focus, 1); }
+void updateStage1Area(Vec4 *focus) { room(1, focus); }
+void updateStage2Area(Vec4 *focus) { room(2, focus); }
+void updateStage2Storm(Vec4 *focus) { room(2, focus, 1); }
 void updateStage3Area(Vec4 *focus) { room(3, focus); }
 void updateStage4Area(Vec4 *focus) { room(4, focus); }
 void updateStage5Area(Vec4 *focus) { room(5, focus); }

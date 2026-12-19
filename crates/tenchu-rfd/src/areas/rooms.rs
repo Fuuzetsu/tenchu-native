@@ -2,6 +2,7 @@
 //! A streaming request can immediately replace a slot. Test readiness only
 //! once the loader has returned.
 use super::READY;
+mod early;
 mod stage3;
 use crate::{
     actors,
@@ -55,6 +56,11 @@ struct Frame {
     bindings: u32,
     suspended: u32,
     pal: u32,
+    slot: u32,
+    state: u32,
+    alternate: u32,
+    controller: u32,
+    nearby: u32,
     selector: u32,
     visible: u32,
     count: u32,
@@ -150,10 +156,13 @@ impl<S: ReadAt> Room<'_, '_, S> {
         self.ram.write(s.mask, bytes_of(&active))
     }
     fn slots(&mut self, mask: u32, slots: &[(u32, u32)]) -> Result<()> {
+        self.draw_slots(mask, slots, true)
+    }
+    fn draw_slots(&mut self, mask: u32, slots: &[(u32, u32)], require_ready: bool) -> Result<()> {
         let f = &mut self.frame;
         for &(i, mode) in slots {
             if mask & (1 << i) != 0
-                && self.ram.read::<u8>(f.loaded + i)? & READY != 0
+                && (!require_ready || self.ram.read::<u8>(f.loaded + i)? & READY != 0)
                 && self.ram.read::<u32>(f.meshes + 4 * i)? != 0
             {
                 *f.draws
@@ -176,11 +185,20 @@ impl<S: ReadAt> Room<'_, '_, S> {
         STREAM
     }
     fn light(&mut self, apply: bool) -> Result<()> {
+        self.lamps(0, apply.then_some(self.frame.selector), false)
+    }
+    fn lamps(&mut self, group: u32, set: Option<u32>, first: bool) -> Result<()> {
         let f = &self.frame;
-        self.host.request(self.ram, op::RoomBegin, [0; 4])?;
-        if apply {
-            self.host
-                .request(self.ram, op::RoomSelect, [f.stage, f.selector, f.focus, 0])?;
+        self.host
+            .request(self.ram, op::RoomBegin, [group, 0, 0, 0])?;
+        if let Some(set) = set {
+            self.host.request(
+                self.ram,
+                op::RoomSelect,
+                [f.stage, set, f.focus, first as u32],
+            )?;
+        }
+        if group != 0 || set.is_some() {
             self.host
                 .request(self.ram, op::RoomApply, [f.lights, 0, 0, 0])?;
         }
@@ -194,7 +212,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
             f.layout,
             self.flags,
             f.event as u32,
-            0,
+            f.alternate,
         ];
         self.put(self.scratch, scene)?;
         self.host
@@ -210,7 +228,11 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 return Ok(DONE);
             }
             DONE => {
-                if f.stage != 6 {
+                if f.stage <= 2 {
+                    if let Some(next) = self.early_start()? {
+                        return Ok(next);
+                    }
+                } else if f.stage != 6 {
                     self.put(f.mode, 0u16)?;
                 }
                 if f.stage == 7 {
@@ -224,8 +246,8 @@ impl<S: ReadAt> Room<'_, '_, S> {
                     return self.scene();
                 }
                 let replacing = match f.stage {
-                    5 => self.flags & AREA != 0,
-                    3 | 6 | 7 => self.flags & (HEIGHT | AREA) != 0,
+                    2 | 5 => self.flags & AREA != 0,
+                    0 | 1 | 3 | 6 | 7 => self.flags & (HEIGHT | AREA) != 0,
                     _ => false,
                 };
                 if replacing {
@@ -240,6 +262,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
                         } else {
                             u32::from(self.get::<u16>(f.index)?)
                         };
+                        if f.stage == 0 && self.flags & HEIGHT != 0 {
+                            return Ok(early::SWAP);
+                        }
                         if f.stage == 3 && self.flags & HEIGHT == 0 {
                             return self.shift_bindings(self.frame.args[0]);
                         }
@@ -248,6 +273,10 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 }
             }
             REPLACE => return if result == 0 { Ok(DONE) } else { self.arrive() },
+            BEGIN | STREAM if f.stage <= 2 => {
+                return self.early_stream(action == BEGIN && result == 0);
+            }
+            early::SWAP..=early::CONTROL => return self.early_resume(action, result),
             BEGIN if result == 0 => {
                 let area = self.get::<i8>(f.area)?;
                 return Ok(self.stream(Some(area), Some(area.wrapping_sub(1))));
@@ -304,6 +333,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
     }
     fn arrive(&mut self) -> Result<u32> {
         let f = self.frame;
+        if f.stage <= 2 {
+            return self.early_arrive();
+        }
         if f.stage == 3 {
             return self.stage3_arrive();
         }
@@ -319,6 +351,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
     }
     fn select(&mut self) -> Result<u32> {
         let f = self.frame;
+        if f.stage <= 2 {
+            return self.early_select();
+        }
         if f.stage == 3 {
             return self.stage3_select();
         }

@@ -44,15 +44,23 @@ pub(crate) fn cloud(
     Ok(id)
 }
 
-pub(super) fn step(ram: &mut Memory<'_>, [id, end, pal, started]: [u32; 4]) -> Result<u32> {
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    [id, end, pal, effects]: [u32; 4],
+) -> Result<u32> {
     let mut p: Pulse = ram.read(id + PULSE)?;
     if end != 0 || p.phase >= 4 {
         return Ok(2);
     }
     if p.phase == 0 {
-        if started == 0 {
-            return Ok(if pal != 0 { 70 } else { 80 });
-        }
+        crate::effects::spirit::cloud(
+            host,
+            ram,
+            id + BODY,
+            if pal != 0 { 70 } else { 80 },
+            ram.read(effects)?,
+        )?;
         p.phase = 1;
     }
     if p.phase == 1 {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness EM09 trail and ectoplasm effects (2026-12-19)
+
+Port stage/siki_trail.cpp, siki_draw.cpp, ectoplasm.cpp,
+ectoplasm_draw.cpp, ectoplasm_layer.inl and the relevant
+capture_samples.inl, capture_quad.inl and cut_quad.h paths
+from tenchu-3-decomp f01592ee. Keep the moving attack sample,
+retraction, mist and orbit lifetime updates, draw-time jitter,
+the first view's two split strips and their submission order.
+
 ## Return from Darkness EM09 casting, trail attacks and cloud contact (2026-12-19)
 
 Port stage/em09_actions.cpp from tenchu-3-decomp f01592ee.

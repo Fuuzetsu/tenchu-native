@@ -24,7 +24,7 @@ const VOICE: u32 = 27;
 const CHARGE: u32 = 132;
 const RELEASE: u32 = 133;
 pub(super) const REGISTER: u32 = 134;
-const EXPIRE: u32 = 135;
+pub(super) const EXPIRE: u32 = 135;
 
 impl Player<'_, '_> {
     fn thrust_charge(&mut self) -> Result<bool> {

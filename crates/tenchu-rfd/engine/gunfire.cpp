@@ -322,3 +322,18 @@ void updateRockStrike(void *p) { spell(Rock, nullptr, (AttackPulse *)p, 0); }
 void updateCurvingRocks(void *p) { spell(Curve, nullptr, (AttackPulse *)p, 0); }
 void updateQuakePulse(void *p) { spell(Quake, nullptr, (AttackPulse *)p, 0); }
 void updatePoisonPulse(void *p) { spell(Poison, nullptr, (AttackPulse *)p, 0); }
+
+#include "ectoplasm.h"
+#include "siki_trail.h"
+static_assert(sizeof(SikiTrail) == 2304 && sizeof(Ectoplasm) == 2524);
+
+static void spiritFrame(void *data, bool trail, bool update) {
+    EffectFrame frame;
+    request(HostSpiritFrame, (unsigned)data, (unsigned)&frame, trail,
+            update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0);
+}
+void updateEctoplasm(void *data) { spiritFrame(data, false, true); }
+void drawEctoplasm(void *data) { spiritFrame(data, false, false); }
+void updateSikiTrail(void *data) { spiritFrame(data, true, true); }
+void drawSikiTrail(void *data) { spiritFrame(data, true, false); }
+void retractSikiTrail(SikiTrail *effect) { request(HostRetractSiki, (unsigned)effect); }

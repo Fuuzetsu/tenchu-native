@@ -379,14 +379,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
             break;
-        case 165:
-            actor->enemyEffects[3] = createSikiTrail(&actor->lighting, 4, &actor->attack.trailGoal);
-            break;
-        case 166:
-            retractSikiTrail((SikiTrail *)actor->enemyEffects[3]);
-            actor->enemyEffects[3] = nullptr;
-            unregisterActor(&actor->attackBody);
-            break;
         case 164:
             createCutEffect(actor->enemyTarget, &actor->enemyTarget->lighting, 10, &world.point, 0);
             break;
@@ -1677,14 +1669,12 @@ void em22Held(Actor *a) {
 
 static_assert(__builtin_offsetof(SikiTrail, point) == 72);
 void em09Cast(Actor *a) { run(a, HostEm09Cast, (unsigned)updateEm09Cloud); }
-void em09Trail(Actor *a) { run(a, HostEm09Trail); }
+void em09Trail(Actor *a) { run(a, HostEm09Trail, (unsigned)updateSikiTrail, (unsigned)drawSikiTrail); }
 void updateEm09Cloud(void *data) {
     auto *cloud = (AttackPulse *)data;
-    auto action = request(HostStepEm09Cloud, (unsigned)cloud, stageSignals & EndStage, gameFlags & Timing50Hz);
-    if (action > 2) {
-        createEctoplasm(&cloud->position, nullptr, (short)action);
-        action = request(HostStepEm09Cloud, (unsigned)cloud, 0, gameFlags & Timing50Hz, 1);
-    }
+    TaskCallback effects[]{updateEctoplasm, drawEctoplasm};
+    auto action = request(HostStepEm09Cloud, (unsigned)cloud, stageSignals & EndStage,
+                          gameFlags & Timing50Hz, (unsigned)effects);
     if (action) unregisterActor(cloud);
     if (action == 2) destroyTask(cloud);
 }

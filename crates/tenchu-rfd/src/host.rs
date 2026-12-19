@@ -775,6 +775,8 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
             op::StepSpray => return crate::effects::spray::step(self, ram, args),
+            op::SpiritFrame => crate::effects::spirit::frame(ram, &mut self.rng, args)?,
+            op::RetractSiki => crate::effects::spirit::retract(ram, a)?,
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
             }

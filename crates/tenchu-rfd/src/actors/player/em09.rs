@@ -6,8 +6,7 @@ use crate::{actors::Actors, bodies::shot::spirit, pool::Pool, tasks::Tasks};
 const BODY: u32 = 952;
 const TRAIL: u32 = 1388;
 const TIMER: u32 = WORK + 52;
-const CREATE: u32 = 165;
-const RETRACT: u32 = 166;
+use crate::effects::spirit as mist;
 const REGISTER: u32 = 62;
 
 impl Player<'_, '_> {
@@ -67,7 +66,13 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    pub(super) fn em09_trail(&mut self, resume: u32, actors: &mut Actors) -> Result<u32> {
+    pub(super) fn em09_trail(
+        &mut self,
+        resume: u32,
+        actors: &mut Actors,
+        tasks: &mut Tasks,
+        pool: &mut Pool,
+    ) -> Result<u32> {
         let phase = self.read::<i16>(PHASE)?;
         match phase {
             0 => {
@@ -78,8 +83,20 @@ impl Player<'_, '_> {
                 self.phase(1)?;
                 return Ok(0);
             }
-            1 if resume == 0 => return Ok(if self.has(FLAGS, ENDED)? { CREATE } else { 0 }),
             1 => {
+                if !self.has(FLAGS, ENDED)? {
+                    return Ok(0);
+                }
+                let [update, draw, _] = self.scene.args;
+                let trail = mist::trail(
+                    self.ram,
+                    tasks,
+                    pool,
+                    self.actor + MODEL,
+                    self.read(WORK)?,
+                    [update, draw],
+                )?;
+                self.write(TRAIL, trail)?;
                 self.play(117, 8)?;
                 self.phase(2)?;
                 return Ok(bs10::REGISTER);
@@ -89,12 +106,11 @@ impl Player<'_, '_> {
             _ => return Ok(0),
         }
         if phase <= 3 {
-            if resume != RETRACT {
+            if resume != bs10::EXPIRE {
                 let trail = self.read::<u32>(TRAIL)?;
                 let timer = self.read::<i16>(TIMER)?;
                 if trail != 0 {
-                    let point = trail + 72 + 16 * (timer as u32 & 7);
-                    self.write(BODY + 32, self.ram.read::<[f32; 4]>(point)?)?;
+                    self.write(BODY + 32, mist::point(self.ram, trail, timer)?)?;
                 }
                 let timer = timer.wrapping_add(1);
                 self.write(TIMER, timer)?;
@@ -102,7 +118,9 @@ impl Player<'_, '_> {
                     return Ok(0);
                 }
                 if trail != 0 {
-                    return Ok(RETRACT);
+                    mist::retract(self.ram, trail)?;
+                    self.write(TRAIL, 0u32)?;
+                    return Ok(bs10::EXPIRE);
                 }
             }
             self.play(118, 8)?;

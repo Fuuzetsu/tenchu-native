@@ -471,7 +471,7 @@ pub(crate) fn request<S>(
         op::StepBloodPulse => blood::step(ram, args),
         op::FireShot => launch(host, ram, args),
         op::FlyShot => fly(host, ram, args),
-        op::StepEm09Cloud => spirit::step(ram, args),
+        op::StepEm09Cloud => spirit::step(host, ram, args),
         op::ReleaseShot => release(ram, args[0]),
         op::ShootHeld => shoot_held(host, ram, args[0], args[1]),
         op::HeldImpact => {

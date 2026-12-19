@@ -7,6 +7,11 @@ pub(super) mod ps2;
 
 pub const MODEL_SLOTS: usize = 107;
 
+/// The two BS06 attack windows, each with first frame, last frame and blend.
+pub fn seal_windows(exe: &[u8]) -> Result<[u8; 12]> {
+    Ok(slice(exe, data_offset(0x473890)?, 12)?.try_into().unwrap())
+}
+
 /// Fixed encounter positions in comparison order. The warp search stops
 /// at the first location farther away than its random starting point.
 pub fn warp_points(exe: &[u8]) -> Result<[[[f32; 4]; 8]; 2]> {

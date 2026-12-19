@@ -51,7 +51,7 @@ fn character(ram: &Memory<'_>, actor: u32) -> Result<u8> {
     ram.read(ram.read::<u32>(actor + 816)?)
 }
 
-fn player(ram: &Memory<'_>, actor: u32) -> Result<bool> {
+pub(super) fn player(ram: &Memory<'_>, actor: u32) -> Result<bool> {
     Ok(ram.read::<u8>(actor + 915)? < 2)
 }
 

@@ -920,6 +920,7 @@ impl<S: ReadAt> Host<S> {
             op::StrideEvents => {
                 self.files.strides.bind(ram, a)?;
                 ram.write(b, &self.files.projectiles)?;
+                ram.write(c, &self.files.seal_windows)?;
             }
             op::ActorBase => return Ok(crate::actors::shape::base(ram, a)?.to_bits()),
             op::ActorShape => crate::actors::shape::update(ram, a)?,

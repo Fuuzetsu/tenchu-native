@@ -1,8 +1,35 @@
-//! BS06 chain choices and fixed encounter warp.
+//! BS06 encounter AI and playable attacks.
+mod cast;
+mod combo;
+mod movement;
 use super::*;
 use crate::Pad;
 
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Hooks {
+    combo: u32,
+    alternate: u32,
+    delayed: u32,
+    read: u32,
+    guard: u32,
+    poll: u32,
+    next: u32,
+    negative: u32,
+    positive: u32,
+    landing: u32,
+    fall: u32,
+    windows: u32,
+    japanese: u32,
+}
+
 type Point = [f32; 4];
+const PRESSED: u32 = 832;
+const MOTION_FRAME: u32 = MODEL + 84;
+const FRAME: u32 = MODEL + 96;
+const POSITION: u32 = MODEL + 112;
+const ANCHORED: u32 = 0x10;
+const SOUND: u32 = 28;
 const COMBAT: u32 = 1228;
 const BUTTONS: u32 = 824;
 const STAGE_POSITION: u32 = 600;
@@ -29,6 +56,17 @@ fn choose(points: &[Point; 8], p: Point, start: usize) -> Point {
 }
 
 impl Player<'_, '_> {
+    fn seal_hooks(&self) -> Result<Hooks> {
+        self.ram.read(self.scene.args[2])
+    }
+
+    fn unanchor(&mut self) -> Result<()> {
+        if self.has(FLAGS, ANCHORED)? {
+            actions::release(self.ram, self.actor, false)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn seal_guard(&mut self) -> Result<u32> {
         if self.scene.enemies == 0 {
             let button = if self.rng.below(100) < 80 { Pad::B } else { 0 };

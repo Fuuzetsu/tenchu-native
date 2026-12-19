@@ -1,5 +1,7 @@
 #include "em10_actions.h"
 #include "charm_shots.h"
+#include "combo.h"
+#include "settings.h"
 #include "replay_effects.h"
 #include "em23_actions.h"
 #include "bs13_actions.h"
@@ -109,8 +111,9 @@ static ActorFrameEvent *scripts[] = {
     rikimaruGrab, rikimaruCarry, thrownLandingEvents,
     prayer, dash, bind, fall, ayameDash
 };
+static AttackWindow sealWindows[2];
 void initializeStrideEvents() {
-    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
+    request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions, (unsigned)sealWindows);
 }
 
 struct Reaction {
@@ -188,6 +191,16 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 96: stepAttackChain(actor); return 0;
+        case 97: stepGuardChain(actor); return 0;
+        case 98: clipActorStep(actor, &actor->warp.destination, &world.point); break;
+        case 99: correctActorCeiling(actor, &actor->lighting.position, 1); break;
+        case 100:
+        case 101: launchCharm(actor, CharmDive, &world.point, (Vec4 *)world.args[1]); break;
+        case 102:
+        case 103:
+        case 104: shootCharm(actor, CharmSpread, __builtin_bit_cast(float, world.args[0])); break;
+        case 105: shootCharm(actor, CharmDelayed, __builtin_bit_cast(float, world.args[0])); break;
         case 95:
             playActorSound(0xd33, actor);
             playActorSound(0xd5d, actor);
@@ -775,3 +788,27 @@ static_assert(__builtin_offsetof(Actor, attack.nextWindow) == 1808 && __builtin_
 void chooseBs06Chain(Actor *actor) { run(actor, HostSealChainChoice); }
 void readBs06Guard(Actor *actor) { run(actor, HostSealGuardChoice); }
 void bs06EnemyWarp(Actor *actor) { run(actor, HostSealWarp); }
+
+static_assert(sizeof(AttackWindow) == 6 && __builtin_offsetof(Actor, attack.readInput) == 1760);
+static_assert(__builtin_offsetof(Actor, warp.facing) == 1792);
+static void sealAction(Actor *actor, Service service) {
+    Vec4 direction;
+    struct {
+        ActorAction combo, alternate, delayed, read, guard, poll, next, negative, positive;
+        ActorFrameEvent *landing, *fall;
+        AttackWindow *windows;
+        unsigned japanese;
+    } hooks{bs06Combo, alternateCombo, bs06DelayedShot, readBs06Chain, readBs06GuardChain,
+            pollChainButtons, readChainButtons, turnAttackNegative, turnAttackPositive,
+            landingEvents, longFallEvents, sealWindows, releaseLanguage == Japanese};
+    run(actor, service, 0, (unsigned)&direction, (unsigned)&hooks);
+}
+void selectBs06Combo(Actor *actor) { sealAction(actor, HostSealSelect); }
+void bs06Combo(Actor *actor) { sealAction(actor, HostSealCombo); }
+void readBs06Chain(Actor *actor) { sealAction(actor, HostSealNext); }
+void readBs06GuardChain(Actor *actor) { sealAction(actor, HostSealGuardNext); }
+void bs06Attack58(Actor *actor) { run(actor, HostSealSpread); }
+void bs06DelayedShot(Actor *actor) { run(actor, HostSealDelay); }
+void bs06Special(Actor *actor) { sealAction(actor, HostSealSpecial); }
+void bs06AirAttack(Actor *actor) { sealAction(actor, HostSealAir); }
+void bs06Warp(Actor *actor) { run(actor, HostSealMove); }

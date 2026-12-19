@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS06 combos, seal attacks and controlled warp (2026-12-19)
+
+Port stage/bs06_actions from tenchu-3-decomp f01592ee. Bind
+the two attack windows from the disc executable (0x473890 per
+config/symbols.txt). Keep separate player and guard input windows,
+the frame-50 volley and delayed shot, the two dive heights and
+the falling attack landing check. The projected lock origin during
+warp is body position plus previous displacement. Clip the step
+against the stage destination before accumulating either position.
+
 ## Return from Darkness chain inputs and attack directions (2026-12-19)
 
 Port stage/chain_input and attack_direction from tenchu-3-decomp

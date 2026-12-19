@@ -1174,6 +1174,9 @@ impl<S: ReadAt> Host<S> {
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
             op::PlanPatrols | op::PlayerMaximum | op::GuardMaximum => {
+                if op == op::GuardMaximum {
+                    self.tools.guards.spawn(a as u16);
+                }
                 if let Some(active) = &mut self.tools.challenge {
                     return active.request(ram, op, args);
                 }

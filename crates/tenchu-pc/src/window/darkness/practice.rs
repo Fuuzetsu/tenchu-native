@@ -53,6 +53,7 @@ impl Practice {
             stealth: debug.stealth,
             keep_active: settings.keep_enemies_active,
             strict_corpse_sight: settings.rfd_strict_corpse_sight,
+            damage_escalation: settings.rfd_damage_escalation,
             sight_percent: debug.sight_percent,
             stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
                 .then_some(settings.rfd_stealth_heads),
@@ -138,6 +139,7 @@ impl Practice {
         settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
         settings.rfd_walking.enabled = false;
         settings.rfd_strict_corpse_sight = false;
+        settings.rfd_damage_escalation = Default::default();
         settings.cutscene_speed = preset.cutscenes;
         settings.sight_percent = preset.sight;
         debug.sight_percent = preset.sight;
@@ -189,6 +191,21 @@ impl Practice {
                 } else {
                     item.change_setting(settings, step);
                 }
+            }
+            DetectionDamage | DetectionDamageLimit => {
+                let slider = item.slider().unwrap();
+                let escalation = &mut settings.rfd_damage_escalation;
+                let defaults = tenchu_core::ai::escalation::Settings::default();
+                let (value, default) = if item == DetectionDamage {
+                    (&mut escalation.increment, defaults.increment)
+                } else {
+                    (&mut escalation.maximum, defaults.maximum)
+                };
+                *value = if reset {
+                    default
+                } else {
+                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+                };
             }
             StrictCorpseSight => {
                 settings.rfd_strict_corpse_sight = !reset && !settings.rfd_strict_corpse_sight
@@ -415,6 +432,7 @@ mod tests {
         let state = *game.state();
         for (i, preset) in gameplay::PRESETS.iter().enumerate() {
             settings.rfd_strict_corpse_sight = true;
+            settings.rfd_damage_escalation.increment = 90;
             settings.rfd_stealth_heads = [100; 6];
             practice.preset(&mut game, &mut settings, &mut debug, i)?;
             assert_eq!(settings.rfd_stealth_heads, RFD_STEALTH_HEADS);
@@ -438,6 +456,28 @@ mod tests {
             gameplay::current_for(Runtime::Darkness, &settings, &debug),
             Some(0)
         );
+        use crate::settings::menu::{Page, rows_for};
+        for (item, steps, value) in [
+            (Item::DetectionDamage, 5, "+50%"),
+            (Item::DetectionDamageLimit, 2, "+150%"),
+        ] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+            assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(steps))?);
+            let rows = rows_for(
+                Runtime::Darkness,
+                Page::Simulation,
+                &settings,
+                &debug,
+                false,
+            );
+            assert_eq!(
+                rows.iter().find(|row| row.item == item).unwrap().value,
+                value
+            );
+        }
+        assert!(gameplay::current_for(Runtime::Darkness, &settings, &debug).is_none());
+        assert_eq!(settings.damage_escalation, initial.damage_escalation);
+        assert_eq!(game.detections(0), Some((0, 0)));
         let item = Item::StrictCorpseSight;
         assert_eq!(Runtime::Darkness.unavailable(item), None);
         assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(1))?);
@@ -447,12 +487,13 @@ mod tests {
         );
         let saved = serde_json::to_vec(&settings).unwrap();
         let mut settings: Settings = serde_json::from_slice(&saved).unwrap();
+        assert_eq!(settings.rfd_damage_escalation.maximum, 150);
+        assert_eq!(settings.rfd_damage_escalation.increment, 50);
         for (runtime, value) in [
             (Runtime::Darkness, "On"),
             (Runtime::Gaisen, "Off"),
             (Runtime::Tenchu2, "Off"),
         ] {
-            use crate::settings::menu::{Page, rows_for};
             let rows = rows_for(runtime, Page::Simulation, &settings, &debug, false);
             assert_eq!(rows.iter().find(|r| r.item == item).unwrap().value, value);
         }
@@ -466,6 +507,8 @@ mod tests {
             Some(1),
         )?;
         assert!(!settings.rfd_strict_corpse_sight);
+        assert_eq!(settings.rfd_damage_escalation, Default::default());
+        assert_eq!(game.detections(0), None);
         assert!(debug.armor && !debug.god_mode && !debug.click_teleport);
         assert_eq!(debug.speed, 100);
         assert_eq!(*game.state(), state);

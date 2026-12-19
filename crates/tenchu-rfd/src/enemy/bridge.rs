@@ -66,12 +66,23 @@ impl<S: ReadAt> Host<S> {
                         sight.impact = Some(Vec3::from_slice(&hit.point).to_array());
                     }
                 }
-                if b < 128 {
-                    let log = &mut self.tools.sightings;
-                    if log.len() <= b as usize {
-                        log.resize(b as usize + 1, None);
+                let slot = ram.read::<u16>(b + 1220)?;
+                if slot < 128 {
+                    if self.tools.tweaks.damage_escalation.enabled() {
+                        self.tools.guards.observe(
+                            ram,
+                            b,
+                            slot,
+                            &test,
+                            sight.result == SightResult::Visible,
+                        )?;
                     }
-                    log[b as usize] = Some(sight);
+                    let index = usize::from(slot);
+                    let log = &mut self.tools.sightings;
+                    if log.len() <= index {
+                        log.resize(index + 1, None);
+                    }
+                    log[index] = Some(sight);
                 }
                 ram.write(c, bytes_of(&sight.distance))?;
                 Ok(u32::from(sight.result == SightResult::Visible)
@@ -139,11 +150,19 @@ impl<S: ReadAt> Host<S> {
             op::EnemyAlert => {
                 let mut alert = ram.read::<Alert>(a)?;
                 let change = alert.update(b, self.tools.tweaks.stealth);
+                if change
+                    && alert.level == 8
+                    && alert.combat & target::VISIBLE != 0
+                    && self.tools.tweaks.damage_escalation.enabled()
+                {
+                    self.tools.guards.alert(ram, c)?;
+                }
                 ram.write(a, bytes_of(&alert))?;
                 Ok(u32::from(change))
             }
             op::ClearFallen => {
                 self.tools.sightings.clear();
+                self.tools.guards.clear();
                 self.fallen.count = 0;
                 Ok(0)
             }

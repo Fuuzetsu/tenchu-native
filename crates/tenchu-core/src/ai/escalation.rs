@@ -43,7 +43,8 @@ impl Default for Encounters {
 }
 
 impl Encounters {
-    pub(crate) fn prepare(&mut self, enabled: bool, calm: bool) {
+    /// Rearm a guard after both the local search and the stage alert have cleared.
+    pub fn prepare(&mut self, enabled: bool, calm: bool) {
         if !enabled {
             *self = Self::default();
         } else if calm {
@@ -51,7 +52,8 @@ impl Encounters {
         }
     }
 
-    pub(crate) fn see_player(&mut self) {
+    /// Confirm a direct sighting. Repeated checks during one alert count once.
+    pub fn see_player(&mut self) {
         if self.ready {
             self.detections = self.detections.saturating_add(1);
             self.ready = false;

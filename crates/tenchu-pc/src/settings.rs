@@ -67,6 +67,7 @@ pub struct Settings {
     pub quick_shuriken_dodge: bool,
     pub strict_corpse_sight: bool,
     pub rfd_strict_corpse_sight: bool,
+    pub rfd_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub guard_controls: bool,
     pub guard_draw: bool,
     pub unarmed_guard: bool,
@@ -148,6 +149,7 @@ impl Default for Settings {
             quick_shuriken_dodge: false,
             strict_corpse_sight: false,
             rfd_strict_corpse_sight: false,
+            rfd_damage_escalation: Default::default(),
             guard_controls: false,
             guard_draw: false,
             unarmed_guard: false,
@@ -304,6 +306,7 @@ impl Settings {
         self.navigation.validate();
         self.sight_percent = self.sight_percent.min(400);
         self.damage_escalation.validate();
+        self.rfd_damage_escalation.validate();
         self.reinforcement_limit = self.reinforcement_limit.min(1000);
         self.reinforcement_call.count = self
             .reinforcement_call

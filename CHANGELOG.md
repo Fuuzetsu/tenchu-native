@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation → Damage per repeat detection** increases
+  a guard’s damage each time they spot a player again after the alert
+  clears. Set a maximum bonus and check each guard’s count and bonus
+  in Inspect actor. Off by default and saved separately for RFD.
 - **RFD → F1 → Secondary motion** adds hair, cloth and equipment
   movement for Rikimaru and Ayame and sleeve movement for Tesshu.
   Adjust strength, stiffness and breeze independently. Artwork

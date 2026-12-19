@@ -62,7 +62,7 @@ int canSeeActor(float *distance, Actor *a, Actor *target, unsigned previous) {
         (unsigned)actorEffectLevel(target), missionFlags, previous
     };
     static_assert(sizeof(observation) == 92);
-    unsigned result = request(HostEnemySight, (unsigned)&observation, a->actorIndex,
+    unsigned result = request(HostEnemySight, (unsigned)&observation, (unsigned)a,
                               (unsigned)distance, traceIndex());
     if (result & 2) a->combatFlags |= IgnoreTarget;
     else a->combatFlags &= ~IgnoreTarget;
@@ -144,7 +144,7 @@ void setEnemyAlert(Actor *a, int level) {
     } state = {level, a->category, a->combatFlags, 25, missionStats[0].timesSpotted};
     if (level == 8 && (a->combatFlags & (TargetVisible | 1)) == TargetVisible && a->animations)
         state.reaction = a->animations[223].offset;
-    if (request(HostEnemyAlert, (unsigned)&state, missionFlags)) {
+    if (request(HostEnemyAlert, (unsigned)&state, missionFlags, (unsigned)a)) {
         a->alertState = state.level;
         a->combatFlags = state.combat;
         missionStats[0].timesSpotted = state.count;

@@ -3406,6 +3406,7 @@ dependencies = [
  "sha2 0.10.9",
  "tenchu-assets",
  "tenchu-audio",
+ "tenchu-core",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wgpu",

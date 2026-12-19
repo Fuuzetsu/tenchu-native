@@ -302,7 +302,7 @@ impl Session {
             }
             if d.inspect_actor && d.selected_actor == a.id {
                 let text = if let Some(e) = npc {
-                    format!(
+                    let mut text = format!(
                         "AI {}  Alert {}  Behavior {}\nAction {}.{}  Timer {}\n{}\nFlags {:08X}  State {:08X}\nCombat {:08X}{}",
                         e.id,
                         e.alert,
@@ -315,7 +315,11 @@ impl Session {
                         e.state,
                         e.combat,
                         self.game.sighting(e.slot).map(report).unwrap_or_default()
-                    )
+                    );
+                    if let Some((count, bonus)) = self.game.detections(e.slot) {
+                        text.push_str(&format!("\nDetections {count}  Damage +{bonus}%"));
+                    }
+                    text
                 } else {
                     let p = self.game.state().players[a.id];
                     format!(

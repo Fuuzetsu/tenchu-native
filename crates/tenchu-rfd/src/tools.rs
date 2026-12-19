@@ -64,6 +64,7 @@ pub struct Tweaks {
     pub stealth: bool,
     pub keep_active: bool,
     pub strict_corpse_sight: bool,
+    pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
     pub walk_threshold: Option<u16>,
@@ -80,6 +81,7 @@ impl Default for Tweaks {
             stealth: false,
             keep_active: false,
             strict_corpse_sight: false,
+            damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,
             stealth_heads: None,
@@ -192,6 +194,7 @@ pub(super) struct Tools {
     samples: Vec<Option<Sample>>,
     heroes: [crate::campaign::Hero; 2],
     weapons: Vec<Weapon>,
+    pub guards: crate::enemy::encounters::Guards,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
@@ -283,6 +286,7 @@ impl Tools {
                     present |= 1u128 << actor.slot;
                     self.actors.push(actor);
                 }
+                self.guards.retain(present);
                 for (slot, observation) in self.sightings.iter_mut().enumerate() {
                     if present & (1u128 << slot) == 0 {
                         *observation = None;
@@ -372,7 +376,20 @@ impl<S: ReadAt> Game<S> {
             .flatten()
     }
 
-    pub fn set_tweaks(&mut self, tweaks: Tweaks) {
+    /// Direct detections and extra health damage in percent for the current actor.
+    pub fn detections(&self, slot: i32) -> Option<(u16, u16)> {
+        let tools = &self.host.tools;
+        let settings = tools.tweaks.damage_escalation;
+        settings
+            .enabled()
+            .then(|| tools.guards.info(slot, settings))
+    }
+
+    pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
+        tweaks.damage_escalation.validate();
+        if !tweaks.damage_escalation.enabled() {
+            self.host.tools.guards.clear();
+        }
         let mut fixed = 0;
         if let Some(counts) = tweaks.fixed_items {
             for ((code, _), count) in EQUIPMENT.into_iter().zip(counts) {

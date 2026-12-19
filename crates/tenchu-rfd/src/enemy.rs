@@ -6,6 +6,7 @@ mod area;
 pub(crate) use area::layer;
 mod bridge;
 mod decision;
+pub(crate) mod encounters;
 pub(crate) mod notice;
 pub(crate) mod sight;
 mod target;

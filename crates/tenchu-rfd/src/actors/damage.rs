@@ -213,6 +213,12 @@ impl Scene {
             ram.write(actor + PREVIOUS, bytes_of(&health))?;
             let loss = (host.rng.unit() * 0.3 + 0.7) * amount;
             if !(player && host.tools.tweaks.god_mode) {
+                let escalation = host.tools.tweaks.damage_escalation;
+                let loss = if player && loss > 0. && escalation.enabled() {
+                    host.tools.guards.scale(credit.actor, loss, escalation)
+                } else {
+                    loss
+                };
                 health -= loss;
                 ram.write(actor + HEALTH, bytes_of(&health))?;
             }

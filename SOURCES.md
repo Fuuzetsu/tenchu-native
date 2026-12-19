@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness optional repeat-detection damage (2026-12-19)
+
+Reuse tenchu-core::ai::escalation counters from Gaisen and Tenchu 2
+with the sight, target and alert transitions from tenchu-3-decomp
+f01592ee stage/enemy_run, enemy_sight and enemy_master. Alarm
+levels zero and one count as calm. The last direct sight test must
+identify the player being targeted. The roster entry is reset at
+enemy_update spawn. The collision serial from actor_attack changes
+on every attack and cannot identify an encounter. Scale player
+health loss after the Xbox damage draw, using the existing owner
+credit from the original hit.
+
 ## Return from Darkness attack windows, combo recovery and grab protection (2026-12-19)
 
 Port stage/attack_chain.cpp and .inl, guard_chain.cpp, chain_grace.inl

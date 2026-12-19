@@ -456,6 +456,11 @@ pub fn rows_for(
     d: &Debug,
     paused: bool,
 ) -> Vec<Row> {
+    let escalation = if runtime == super::runtime::Runtime::Darkness {
+        s.rfd_damage_escalation
+    } else {
+        s.damage_escalation
+    };
     let walking = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_walking
     } else {
@@ -2668,17 +2673,17 @@ pub fn rows_for(
             (
                 Item::DetectionDamage,
                 "Damage per repeat detection",
-                if s.damage_escalation.increment == 0 {
+                if escalation.increment == 0 {
                     "Off".into()
                 } else {
-                    format!("+{}%", s.damage_escalation.increment)
+                    format!("+{}%", escalation.increment)
                 },
                 "GAMEPLAY EDIT: first sighting does normal damage. Each time this guard sees you again after fully calming down, increase its damage to you. Shared alarms and brief sight loss do not count. Turning off or starting a mission resets encounters. Disables input recording and TRIAL records.",
             ),
             (
                 Item::DetectionDamageLimit,
                 "Maximum detection damage bonus",
-                format!("+{}%", s.damage_escalation.maximum),
+                format!("+{}%", escalation.maximum),
                 "Cap the extra health damage from repeat detections. +100% doubles damage; 0 disables escalation. Attack speed, knockback and hit reactions stay unchanged.",
             ),
             (

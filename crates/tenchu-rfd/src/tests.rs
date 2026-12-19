@@ -1167,3 +1167,70 @@ fn custom_sounds_resume_at_the_current_disc_sample() -> Result<()> {
     assert!(effect_changed);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn repeat_detection_damage() -> Result<()> {
+    fn encounter(increment: u16) -> Result<State> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let guard = |g: &Game<Source>| *g.actors().iter().find(|a| a.id == 23).unwrap();
+        let slot = guard(&game).slot;
+        let back = game.state().players[0].position;
+        let mut tweaks = Tweaks {
+            damage_escalation: tenchu_core::ai::escalation::Settings {
+                increment,
+                maximum: 40,
+            },
+            ..Default::default()
+        };
+        let approach = |g: &mut Game<Source>| {
+            let [x, y, z] = guard(g).position;
+            g.move_player(0, [x - 220., y, z])
+        };
+        let pads = [Some(Pad::default()), None, None, None];
+        game.set_tweaks(tweaks);
+        approach(&mut game)?;
+        for _ in 0..155 {
+            game.tick(pads)?;
+        }
+        assert_eq!(guard(&game).alert, 8);
+        assert_eq!(game.detections(slot), (increment != 0).then_some((1, 0)));
+
+        // Break pursuit with the existing practice option, leaving the
+        // same guard in the roster for the next detection.
+        tweaks.stealth = true;
+        game.set_tweaks(tweaks);
+        game.move_player(0, back)?;
+        for _ in 0..90 {
+            game.tick(pads)?;
+        }
+        assert_eq!(guard(&game).alert, 0);
+        tweaks.stealth = false;
+        game.set_tweaks(tweaks);
+        approach(&mut game)?;
+        for _ in 0..1100 {
+            game.tick(pads)?;
+            if game.state().players[0].health < 100. {
+                break;
+            }
+        }
+        assert_eq!(game.detections(slot), (increment != 0).then_some((2, 40)));
+        tweaks.damage_escalation.increment = 0;
+        game.set_tweaks(tweaks);
+        assert_eq!(game.detections(slot), None);
+        tweaks.damage_escalation.increment = 50;
+        game.set_tweaks(tweaks);
+        assert_eq!(game.detections(slot), Some((0, 0)));
+        Ok(*game.state())
+    }
+    let base = encounter(0)?;
+    let raised = encounter(50)?;
+    let (a, b) = (base.players[0], raised.players[0]);
+    assert!(a.health < 100.);
+    assert!(((100. - a.health) * 1.4 - (100. - b.health)).abs() < 0.00002);
+    assert_eq!(base.rng, raised.rng);
+    assert_eq!(base.mission_time, raised.mission_time);
+    assert_eq!((a.action, a.position), (b.action, b.position));
+    Ok(())
+}

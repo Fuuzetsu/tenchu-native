@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness stage mesh loading (2026-12-19)
+
+Port `src/model/stage_geometry.cpp` and `src/model/stage_mesh.cpp`
+in tenchu-3-decomp f01592ee. Load the texture group before polling
+the numbered files from G.CON. Retain the shared load phases, the
+first vertex batch on the allocation tick, the 8,192 vertex limit
+per update and the separate final release and completion steps.
+Validate the group, part and byte counts before copying. Bind animated
+surfaces using the stage texture name. Release the texture group
+before disposing of each pair of geometry buffers.
+
 ## Return from Darkness device resources and shared textures (2026-12-19)
 
 Move allocation and coalescing from the local runtime adapter,

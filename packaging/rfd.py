@@ -452,6 +452,8 @@ excluded = {
     "system/texture_index.cpp",
     "model/frame_nodes.cpp",
     "model/stage_draw.cpp",
+    "model/stage_mesh.cpp",
+    "model/stage_geometry.cpp",
     "model/stage_visibility.cpp",
     "model/stage_archive.cpp",
     "model/legacy_archive.cpp",

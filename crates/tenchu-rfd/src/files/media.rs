@@ -172,32 +172,6 @@ impl<S: ReadAt> Files<S> {
         Ok(None)
     }
 
-    fn stage_part(
-        &mut self,
-        ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        name: &str,
-        output: u32,
-    ) -> Result<u32> {
-        let kind = Container::Geometry;
-        let Some(file) = self.archives[&kind].find(&normalize(name)) else {
-            return Ok(0);
-        };
-        let length = file.size;
-        if let Some(read) = self.archives[&kind].pending {
-            if self.poll(ram, read.id)? != 0 {
-                decode(ram, read.data, length, length)?;
-                self.archives.get_mut(&kind).unwrap().pending = None;
-                return Ok(1);
-            }
-        } else {
-            let read = self.begin_read(ram, pool, kind, file.offset, length)?;
-            ram.write(output, &read.data.to_le_bytes())?;
-            self.archives.get_mut(&kind).unwrap().pending = Some(read);
-        }
-        Ok(0)
-    }
-
     pub(crate) fn legacy_file(
         &mut self,
         ram: &mut Memory<'_>,
@@ -304,7 +278,6 @@ impl<S: ReadAt> Files<S> {
                 Ok(1)
             }
             op::UnpackEntry => unpack(ram, pool, a, b),
-            op::ReadStagePart => self.stage_part(ram, pool, &ram.string(a)?, b),
             op::ReadModel => {
                 let Some((data, size)) =
                     self.poll_entry(ram, pool, Container::Models, &ram.string(a)?)?

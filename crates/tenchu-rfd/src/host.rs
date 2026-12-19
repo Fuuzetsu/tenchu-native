@@ -137,6 +137,7 @@ pub struct Host<S> {
     pub save: crate::save::Slot,
     pub graphics: Graphics,
     pub(crate) props: crate::model::legacy::Cache,
+    pub(crate) scenery: crate::model::stage::load::Loader,
     submission: crate::model::submit::Submission,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
@@ -186,6 +187,7 @@ impl<S: ReadAt> Host<S> {
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
             props: Default::default(),
+            scenery: Default::default(),
             submission: Default::default(),
             audio: Audio::default(),
             ambience: Default::default(),
@@ -1294,7 +1296,8 @@ impl<S: ReadAt> Host<S> {
                 return Ok(u32::from(self.load_group(ram, &ram.string(a)?, b != 0)?));
             }
             op::ReleaseTextures => self.release_group(ram, &ram.string(a)?)?,
-            op::FindTexture => return Ok(self.files.texture(&ram.string(a)?)),
+            op::OpenArea => return crate::model::stage::load::open(self, ram, args),
+            op::CloseArea => return crate::model::stage::load::close(self, ram, a),
             op::HeapInit..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self

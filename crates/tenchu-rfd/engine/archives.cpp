@@ -21,20 +21,12 @@ int ArchiveIndex::loadIndex(const char *path, BlockPool *) {
     return ::request(HostOpenArchive, (unsigned)path);
 }
 
-int ArchiveIndex::pollRead(const char *name, void **output) {
-    return ::request(HostReadStagePart, (unsigned)name, (unsigned)output);
-}
-
 int MediaArchive::open(const char *path) {
     return ::request(HostOpenArchive, (unsigned)path);
 }
 
 void *MediaArchive::readEntry(const char *name, unsigned *size) {
     return (void *)::request(HostReadModel, (unsigned)name, (unsigned)size);
-}
-
-Texture *TextureCache::lookup(const char *name) {
-    return (Texture *)::request(HostFindTexture, (unsigned)name);
 }
 
 void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned height) {

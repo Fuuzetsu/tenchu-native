@@ -5,7 +5,7 @@ use super::*;
 const ALTERNATE: u32 = 7;
 pub(super) const SWAP: u32 = 8;
 const DRY: u32 = 9;
-const ARRIVE: u32 = 10;
+pub(super) const ARRIVE: u32 = 10;
 const BAMBOO: u32 = 11;
 const SKY: u32 = 12;
 const STORM: u32 = 13;
@@ -286,10 +286,8 @@ impl<S: ReadAt> Room<'_, '_, S> {
         Ok(DONE)
     }
 
-    fn stage0_draw(&mut self) -> Result<u32> {
+    pub(super) fn tower_view(&mut self) -> Result<bool> {
         let f = self.frame;
-        let mesh = u32::from(self.get::<u8>(f.loaded)? & !READY);
-        self.masks(mesh)?;
         let view = if matches!(self.get::<i8>(f.area)?, 54 | 69) {
             self.put(f.zone, 4u16)?;
             let [x, y, z] = self.get::<[f32; 3]>(f.leader + 32)?;
@@ -299,6 +297,14 @@ impl<S: ReadAt> Room<'_, '_, S> {
             false
         };
         self.put(f.view, view as u16)?;
+        Ok(view)
+    }
+
+    fn stage0_draw(&mut self) -> Result<u32> {
+        let f = self.frame;
+        let mesh = u32::from(self.get::<u8>(f.loaded)? & !READY);
+        self.masks(mesh)?;
+        let view = self.tower_view()?;
         let scene = self.flags & 1 != 0;
         let extra = scene && f.layout != 0 && f.event == 0;
         self.put(f.mode, if scene { extra as u16 } else { view as u16 })?;

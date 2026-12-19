@@ -764,6 +764,7 @@ impl<S: ReadAt> Host<S> {
                     .into());
             }
             op::TrapResponse => return self.trap_response(ram, args),
+            op::ResetRoomDraws => return crate::areas::rooms::reset_draws(ram, a, b),
             op::StepRoom => return crate::areas::rooms::request(self, ram, args),
             op::Hives => return crate::scenery::hive::request(self, ram, args),
             op::StageHazards => return crate::scenery::hazards::request(self, ram, args),

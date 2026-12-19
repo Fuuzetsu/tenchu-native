@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness late story, prologue, bonus and fixed rooms (2026-12-20)
+
+Ported src/stage/late_areas.cpp, extra_areas.cpp, bonus_areas.cpp,
+stage30.cpp (selectStage30View) and fixed_scenes.cpp in the supplied
+tenchu-3-decomp f01592ee. Preserves paused Stage 9 swaps, first-layout
+dismissal limits, route-specific scene masks, two-step bonus returns,
+fixed room lighting and the prologue exit. Source data comes from the
+user's XBE at config/symbols.txt addresses. The existing Rust event
+regions supply the ordered bonus checks. Tesshu's scene still calls the
+shared Rust mesh reset through the engine callback.
+
 ## Return from Darkness opening mission areas (2026-12-20)
 
 Source reference tenchu-3-decomp f01592ee src/stage/stage0_areas.cpp and

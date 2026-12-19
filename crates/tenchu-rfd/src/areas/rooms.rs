@@ -3,6 +3,7 @@
 //! once the loader has returned.
 use super::READY;
 mod early;
+mod late;
 mod stage3;
 use crate::{
     actors,
@@ -61,6 +62,20 @@ struct Frame {
     alternate: u32,
     controller: u32,
     nearby: u32,
+    game: u32,
+    route: u32,
+    swaps: u32,
+    ready: u32,
+    actors: u32,
+    capacity: i32,
+    cut: i32,
+    overlay: u32,
+    progress: u32,
+    locks: u32,
+    player_lock: u32,
+    environment: u32,
+    stats: u32,
+    frames: u32,
     selector: u32,
     visible: u32,
     count: u32,
@@ -74,6 +89,12 @@ struct Room<'a, 'm, S> {
     frame: Frame,
     flags: u32,
     scratch: u32,
+}
+pub(crate) fn reset_draws(ram: &mut Memory<'_>, meshes: u32, stride: u32) -> Result<u32> {
+    for i in 0..8 {
+        ram.write(meshes + i * stride + 8, &[0; 4])?;
+    }
+    Ok(0)
 }
 pub(crate) fn request<S: ReadAt>(
     host: &mut Host<S>,
@@ -212,7 +233,11 @@ impl<S: ReadAt> Room<'_, '_, S> {
             f.layout,
             self.flags,
             f.event as u32,
-            f.alternate,
+            if f.stage == 17 {
+                f.selector
+            } else {
+                f.alternate
+            },
         ];
         self.put(self.scratch, scene)?;
         self.host
@@ -228,12 +253,20 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 return Ok(DONE);
             }
             DONE => {
+                if f.stage == 18 {
+                    return Ok(late::DIRECT);
+                }
                 if f.stage <= 2 {
                     if let Some(next) = self.early_start()? {
                         return Ok(next);
                     }
                 } else if f.stage != 6 {
                     self.put(f.mode, 0u16)?;
+                }
+                if f.stage >= 8
+                    && let Some(next) = self.late_start()?
+                {
+                    return Ok(next);
                 }
                 if f.stage == 7 {
                     self.put(f.view, 1u16)?;
@@ -246,8 +279,8 @@ impl<S: ReadAt> Room<'_, '_, S> {
                     return self.scene();
                 }
                 let replacing = match f.stage {
-                    2 | 5 => self.flags & AREA != 0,
-                    0 | 1 | 3 | 6 | 7 => self.flags & (HEIGHT | AREA) != 0,
+                    2 | 5 | 8 | 9 => self.flags & AREA != 0,
+                    0 | 1 | 3 | 6 | 7 | 17 | 29 => self.flags & (HEIGHT | AREA) != 0,
                     _ => false,
                 };
                 if replacing {
@@ -262,6 +295,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
                         } else {
                             u32::from(self.get::<u16>(f.index)?)
                         };
+                        if f.stage == 29 && self.flags & HEIGHT != 0 {
+                            return self.bonus_arrive();
+                        }
                         if f.stage == 0 && self.flags & HEIGHT != 0 {
                             return Ok(early::SWAP);
                         }
@@ -276,6 +312,11 @@ impl<S: ReadAt> Room<'_, '_, S> {
             BEGIN | STREAM if f.stage <= 2 => {
                 return self.early_stream(action == BEGIN && result == 0);
             }
+            BEGIN | STREAM if f.stage >= 8 => {
+                return self.late_stream(action == BEGIN && result == 0);
+            }
+            early::ARRIVE if f.stage >= 8 => return self.late_arrived(),
+            late::START_SWAP..=late::DIRECT => return self.late_resume(action, result),
             early::SWAP..=early::CONTROL => return self.early_resume(action, result),
             BEGIN if result == 0 => {
                 let area = self.get::<i8>(f.area)?;
@@ -320,7 +361,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
             .ok_or("Missing RFD room arrival")?;
         let mut pos = self.get::<[f32; 4]>(f.leader + 600)?;
         pos[..3].copy_from_slice(&point[..3]);
-        if f.stage == 3 {
+        if matches!(f.stage, 3 | 29) {
             pos[3] = 1.;
         }
         self.put(f.leader + 768, 48i32)?;
@@ -335,6 +376,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
         let f = self.frame;
         if f.stage <= 2 {
             return self.early_arrive();
+        }
+        if f.stage >= 8 {
+            return self.late_arrive();
         }
         if f.stage == 3 {
             return self.stage3_arrive();
@@ -353,6 +397,9 @@ impl<S: ReadAt> Room<'_, '_, S> {
         let f = self.frame;
         if f.stage <= 2 {
             return self.early_select();
+        }
+        if f.stage >= 8 {
+            return self.late_select();
         }
         if f.stage == 3 {
             return self.stage3_select();

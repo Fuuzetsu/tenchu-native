@@ -143,8 +143,10 @@ impl Maps {
             3 => (0x4b8758, 10),
             6 => (0x4bce70, 4),
             7 => (0x4be2b8, 2),
+            8 => (0x4beb00, 1),
             9 => (0x4bf05c, 1),
             17 => (0x4bf3e8, 1),
+            29 => (0x4bfe48, 6),
             _ => (0, 0),
         };
         let points = |table, len| -> Result<_> {
@@ -168,6 +170,8 @@ impl Maps {
             4 => (0x4ba0b8, 0x4ba0f8, 16),
             6 => (0x4bcdc0, 0x4bce18, 21),
             7 => (0x4bd908, 0x4bd960, 22),
+            8 => (0x4beaa0, 0x4bead0, 12),
+            9 => (0x4bf06c, 0x4bf0ac, 10),
             _ => (0, 0, 0),
         };
         let mut room_masks = Vec::with_capacity(count);

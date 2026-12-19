@@ -35,6 +35,10 @@ pub struct Regions {
     pub revolving: [RevolvingWall; 10],
     pub pairs: [[[f32; 4]; 2]; 5],
     pub alignment: [Vec<Bounds>; 30],
+    pub stage9_scenes: [u32; 6],
+    pub stage9_remove: [[i32; 7]; 2],
+    pub stage17_draw: [u32; 6],
+    pub stage26_exit: Bounds,
     pub stage1_draw_box: Bounds,
     pub stage3_draw: [u32; 9],
     pub stage3_shifts: [u32; 3],
@@ -46,8 +50,17 @@ pub struct Regions {
 
 impl Regions {
     pub fn read(executable: &[u8]) -> Result<Self> {
-        // The signed map value -1 selects the last word of the preceding
-        // stage 5 draw mask table.
+        let mut stage9_remove = [[0; 7]; 2];
+        for (i, v) in stage9_remove.iter_mut().flatten().enumerate() {
+            *v = u32_le(executable, data_offset(0x4746b0)? + 4 * i)? as i32;
+        }
+        let mask_table = |table| -> Result<[u32; 6]> {
+            let mut masks = [0; 6];
+            for (i, v) in masks.iter_mut().enumerate() {
+                *v = u32_le(executable, data_offset(table)? + 4 * i)?;
+            }
+            Ok(masks)
+        };
         let mut stage3_draw = [0; 9];
         for (i, v) in stage3_draw.iter_mut().enumerate() {
             *v = u32_le(executable, data_offset(0x4b96c8)? + 4 * i)?;
@@ -59,6 +72,8 @@ impl Regions {
                 return Err("Invalid RFD binding shift".into());
             }
         }
+        // The signed map value -1 selects the last word of the preceding
+        // stage 5 draw mask table.
         let mut garden = [0; 19];
         let masks = data_offset(0x4bbc98)?;
         for (index, value) in garden.iter_mut().enumerate() {
@@ -145,6 +160,10 @@ impl Regions {
             revolving,
             pairs,
             alignment,
+            stage9_scenes: mask_table(0x4bf094)?,
+            stage9_remove,
+            stage17_draw: mask_table(0x4bf3d0)?,
+            stage26_exit: Bounds::read(executable, 0x4bf9f8)?,
             stage1_draw_box: Bounds::read(executable, 0x4b7630)?,
             stage3_draw,
             stage3_shifts,

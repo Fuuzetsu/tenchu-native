@@ -181,9 +181,7 @@ impl Scene {
             ram.write(b.camera + 64, bytes_of(&target))?;
         }
         if !first {
-            for i in 0..8 {
-                ram.write(b.mesh + i * b.stride + 8, &[0; 4])?;
-            }
+            crate::areas::rooms::reset_draws(ram, b.mesh, b.stride)?;
             host.request(ram, op::SubmitModelNode, [b.world, b.node, 0, 0])?;
         }
         for id in [b.actor, b.doors[0], b.doors[1]] {

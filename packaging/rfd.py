@@ -163,15 +163,6 @@ for stage in (2, 17):
     end = missions.index("\n", missions.index("&fixedFlameCounts[2]", first))
     changes.append((missions[begin:end], f"    nativePlaceFlames({stage});"))
 instrument("stage/start_missions", *changes)
-scenes = Path("src/stage/fixed_scenes.cpp").read_text()
-instrument("stage/fixed_scenes",
-           (scenes[scenes.index("DATA_SECTION Vec4 stage10Candles"):scenes.index("void resetAreaDraws()")], ""))
-extra = Path("src/stage/extra_areas.cpp").read_text()
-first = extra.index("    if (lightSet == 5) {\n        fixedFlameCounts")
-last = extra.index("    for (i = 0; i < stage17LightSets", first)
-instrument("stage/extra_areas", (extra[first:last],
-                                 "    nativeVisibleFlames(17, lightSet);\n    lightSet = lightSet == 5;\n"))
-instrument("stage/extra_areas", ("flames[1].count = 0;", "nativeClearFlames(2);"))
 # Preserve resource pool allocation order until the shared task pool is retired.
 path = Path("src/stage/flame_tasks.cpp")
 text = path.read_text()
@@ -192,16 +183,6 @@ instrument("stage/control",
     ("        heightMaps[i] = 0;", ""),
     ("    for (i = 0; i < 16; ++i)\n        areaMaps[i] = 0;", ""),
     ("findHeightMap = 0;", "clearTerrainMaps();"))
-# Area scripts now select a disc-backed list by stage and index.
-for unit in ("late_areas", "extra_areas", "bonus_areas"):
-    path = Path("src/stage") / (unit + ".cpp")
-    text = path.read_text()
-    text = re.sub(r"replaceStageAreas\(&stage(\d+)AreaChanges\[(\w+)\]\)", r"nativeChangeArea(\1, \2)", text)
-    text = re.sub(r"relocatePlayer\(&stage(\d+)Arrivals\[(.*?)\], [01], 1\)", r"nativeArrive(\1, \2)", text)
-    assert "replaceStageAreas(" not in text and "relocatePlayer(" not in text
-    path.chmod(0o644)
-    path.write_text('#include "native_tools.h"\n' + text)
-
 for name in ("fixed_start",):
     path = Path("src/stage") / (name + ".cpp")
     text = path.read_text()
@@ -224,37 +205,6 @@ for unit in ("start_early", "start_gardens", "start_missions", "start_scenery"):
     instrument("stage/" + unit, *changes)
 instrument("stage/start_gardens", ("loadAreaLights(stage5Group1, &current, 4);",
                                   "current += nativeFixedLights(5, current);"))
-instrument("stage/fixed_scenes", ("for (int i = 10; i < 25; ++i)\n        loadLight(i, &stage12Lights[i]);",
-                                  "nativeFixedLights(12, 10);"))
-instrument("stage/late_areas", (
-    "areaLights.count = 1;\n        areaLights.entries[0].preset = &stage9BossLight;",
-    "nativeBeginLights(3);"))
-
-for unit in ("late_areas", "extra_areas", "bonus_areas"):
-    path = Path("src/stage") / (unit + ".cpp")
-    text = path.read_text().replace("areaLights.count = 0;", "nativeBeginLights(0);")
-    text = re.sub(
-        r"for \((\w+) = 0; \1 < stage(\d+)LightSets\[(\w+)\].count; \+\+\1\)\s*"
-        r"selectAreaLights\(&areaLights, focus, &stage\2LightGroups\[stage\2LightSets\[\3\].groups\[\1\]\]\);",
-        r"\1 = nativeRoomLights(\2, \3, focus, 0);", text)
-    text = re.sub(
-        r"selectAreaLights\(&areaLights, focus, &stage(\d+)LightGroups\[stage\1LightSets\[(\w+)\].groups\[0\]\]\);",
-        r"nativeRoomLights(\1, \2, focus, 1);", text)
-    text = text.replace("selectAreaLights(&areaLights, focus, &stage16LightGroup);",
-                        "nativeRoomLights(16, 0, focus, 1);")
-    assert "areaLights" not in text and "nativeRoomLights(" in text, unit
-    path.chmod(0o644)
-    path.write_text('#include "native_tools.h"\n' + text)
-
-# Static geometry and the search tree are read in Rust before addresses
-# are relocated. The prop tasks still refer to their original group headers.
-bonus = Path("src/stage/bonus_areas.cpp").read_text()
-instrument("stage/bonus_areas", (
-    bonus[bonus.index("// Stage 29 checks"):bonus.index("void selectStage29View")],
-    """signed char stage29AreaAt(const Vec4 *, signed char);
-signed char stage30AreaAt(const Vec4 *, signed char);
-
-"""))
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -1172,6 +1122,11 @@ excluded = {
     "stage/area.cpp",
     "stage/area_active.cpp",
     "stage/area_layers.cpp",
+    "stage/late_areas.cpp",
+    "stage/extra_areas.cpp",
+    "stage/bonus_areas.cpp",
+    "stage/fixed_scenes.cpp",
+    "stage/stage0_regions.cpp",
     "stage/stage0_areas.cpp",
     "stage/early_areas.cpp",
     "stage/stage3_areas.cpp",

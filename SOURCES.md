@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy aura layers, blood and breath (2026-12-19)
+
+Port stage/aura.cpp, aura_motion.cpp, aura_draw.cpp, aura_lines.cpp,
+second_aura.cpp, second_aura_draw.cpp, aura_breath.cpp and
+aura_smoke.cpp from tenchu-3-decomp f01592ee. Read the fourteen
+joint indices and breath vector at 004828d0 and 004828ec from
+DEFAULT.XBE. Share the wind and particle motion with head
+lights and the bleed scheduler with regular injury effects.
+Preserve the first-screen refraction and live smoke source.
+
 ## Return from Darkness skull and head auras (2026-12-19)
 
 Port stage/skull.cpp, skull_draw.cpp, head_aura.cpp, head_draw.cpp,

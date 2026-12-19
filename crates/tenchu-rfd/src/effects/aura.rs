@@ -1,5 +1,8 @@
 //! Enemy auras. Visibility and level of detail are sampled separately:
 //! an unsubmitted model can still show particles when detail is zero.
+mod body;
+mod heat;
+
 use super::{
     Frame, Material, Vertex, View,
     arc::difference,
@@ -160,6 +163,29 @@ struct Motion {
     head: bool,
 }
 
+impl Motion {
+    fn spawn(self, rng: &mut Random, mist: bool) -> (Vector, Vector) {
+        let offset = [
+            (rng.unit() - 0.5) * 30.,
+            (rng.unit() - if self.head { 0.3 } else { 0.2 }) * 30.,
+            (rng.unit() - 0.5) * 30.,
+            0.,
+        ];
+        let point = add(self.center, offset);
+        let y = if mist { -rng.unit() } else { -rng.unit() - 0.7 };
+        (point, [0., y, 0., 0.])
+    }
+    fn drift(self, p: &mut Vector, velocity: Vector, t: i16) {
+        *p = add(*p, velocity);
+        if let Some(wind) = self.wind {
+            p[0] += wind.x * 0.2;
+            p[2] += wind.z * 0.2;
+        }
+        if t > if self.head { 20 } else { 15 } {
+            *p = add(*p, self.delta);
+        }
+    }
+}
 impl Layer {
     fn advance(&mut self, rng: &mut Random, m: Motion, mist: bool) {
         let fade = if mist { 6 } else { 2 };
@@ -168,29 +194,14 @@ impl Layer {
             let t = &mut self.timer[i];
             let alpha = &mut self.alpha[i];
             if self.phase[i] == 0 {
-                let offset = [
-                    (rng.unit() - 0.5) * 30.,
-                    (rng.unit() - if m.head { 0.3 } else { 0.2 }) * 30.,
-                    (rng.unit() - 0.5) * 30.,
-                    0.,
-                ];
-                *p = add(m.center, offset);
-                let y = if mist { -rng.unit() } else { -rng.unit() - 0.7 };
-                self.velocity[i] = [0., y, 0., 0.];
+                (*p, self.velocity[i]) = m.spawn(rng, mist);
                 self.tile[i] = rng.below(4) as i16;
                 self.size[i] = rng.unit() * 16. + 24.;
                 *alpha = 0;
                 *t = rng.below(40) as i16;
                 self.phase[i] = 1;
             } else {
-                *p = add(*p, self.velocity[i]);
-                if let Some(wind) = m.wind {
-                    p[0] += wind.x * 0.2;
-                    p[2] += wind.z * 0.2;
-                }
-                if *t > if m.head { 20 } else { 15 } {
-                    *p = add(*p, m.delta);
-                }
+                m.drift(p, self.velocity[i], *t);
                 self.size[i] -= 0.5;
                 let target = (*t * fade) as u8;
                 *alpha = if *alpha < target {
@@ -215,7 +226,12 @@ impl Layer {
             let u = f32::from(self.tile[i]) * 32. + 0.5;
             let v = if mist { 160.5 } else { 0.5 };
             let tile = Vertex::square(self.size[i], [u, v, u + 31., v + 31.].map(|c| c / 256.));
-            let color = (u32::from(self.alpha[i]) << 24) | rgb;
+            let alpha = if mist && rgb == 0x101010 {
+                self.alpha[i] >> 1
+            } else {
+                self.alpha[i]
+            };
+            let color = (u32::from(alpha) << 24) | rgb;
             view.billboard(
                 Vec3::from_slice(&self.position[i]),
                 tile,
@@ -296,6 +312,8 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     let [a, b, c, d] = args;
     match service {
+        op::SecondAura..=op::StepAuraBreath => return heat::request(host, ram, service, args),
+        op::BodyAura | op::StepBodyAura => return body::request(host, ram, service, args),
         op::SkullAura => {
             let task = host.tasks.schedule(
                 ram,

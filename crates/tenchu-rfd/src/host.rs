@@ -1239,7 +1239,7 @@ impl<S: ReadAt> Host<S> {
             op::DamageEffect..=op::StepCutLightning => {
                 return crate::effects::damage::request(self, ram, op, args);
             }
-            op::SkullAura..=op::StepHeadEffect => {
+            op::SecondAura..=op::StepHeadEffect => {
                 return crate::effects::aura::request(self, ram, op, args);
             }
             op::CreateEyes | op::StepEyes => {

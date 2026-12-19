@@ -74,6 +74,8 @@ Task *createCutStreams(ModelLighting *model, unsigned short joint, const Vec4 *d
     return cut(model, joint, direction, flags, true);
 }
 
+extern const TaskCallback bleedCallbacks[] = {update, draw};
+
 Task *createBleed(ModelLighting *model, short joint, const Vec4 *offset, const Vec4 *direction, short flags) {
     unsigned input[] = {(unsigned)model, (unsigned)(unsigned short)joint, (unsigned)offset, (unsigned)direction,
                         (unsigned)(unsigned short)flags, regionalEffectMode, (unsigned)eventCut};

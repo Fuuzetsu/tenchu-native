@@ -16,6 +16,8 @@ pub struct Flares {
     pub river: Vec<Layer>,
     pub healing: [u16; 8],
     pub skull: [u16; 11],
+    pub aura: [u16; 14],
+    pub breath: [f32; 4],
     pub corners: [[f32; 4]; 4],
     pub velocity: [[f32; 4]; 4],
 }
@@ -58,6 +60,15 @@ fn joints<const N: usize>(data: &[u8], address: u32) -> Result<[u16; N]> {
     Ok(joints)
 }
 
+fn vectors<const N: usize>(data: &[u8], address: u32) -> Result<[[f32; 4]; N]> {
+    let start = data_offset(address)?;
+    let mut values = [[0.; 4]; N];
+    for (i, v) in values.iter_mut().flatten().enumerate() {
+        *v = float(data, start + i * 4)?;
+    }
+    Ok(values)
+}
+
 impl Flares {
     pub fn read(data: &[u8]) -> Result<Self> {
         let table = data_offset(0x482360)?;
@@ -65,19 +76,13 @@ impl Flares {
             .chunks_exact(8)
             .map(|row| layers(data, u32_le(row, 0)?, u32_le(row, 4)? as usize, 20))
             .collect::<Result<_>>()?;
-        let vectors = |address| -> Result<[[f32; 4]; 4]> {
-            let start = data_offset(address)?;
-            let mut values = [[0.; 4]; 4];
-            for (i, v) in values.iter_mut().flatten().enumerate() {
-                *v = float(data, start + i * 4)?;
-            }
-            Ok(values)
-        };
         Ok(Self {
             healing: joints(data, 0x4818b8)?,
             skull: joints(data, 0x482a3c)?,
-            corners: vectors(0x4818c8)?,
-            velocity: vectors(0x481908)?,
+            aura: joints(data, 0x4828d0)?,
+            breath: vectors::<1>(data, 0x4828ec)?[0],
+            corners: vectors(data, 0x4818c8)?,
+            velocity: vectors(data, 0x481908)?,
             patterns,
             sun: layers(data, 0x4823b8, 11, 16)?,
             river: layers(data, 0x4fa9d0, 3, 12)?,

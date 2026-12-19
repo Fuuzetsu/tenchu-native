@@ -263,3 +263,51 @@ void updateSkullAura(void *data) { auraFrame(HostStepSkullAura, data, true); }
 void drawSkullAura(void *data) { auraFrame(HostStepSkullAura, data, false); }
 void updateHeadEffect(void *data) { auraFrame(HostStepHeadEffect, data, true); }
 void drawHeadEffect(void *data) { auraFrame(HostStepHeadEffect, data, false); }
+
+static_assert(sizeof(Aura) == 11840);
+Task *createAura(ModelLighting *model, float *health, unsigned color) {
+    unsigned callbacks[]{(unsigned)updateAura, (unsigned)drawAura};
+    return (Task *)request(HostBodyAura, (unsigned)model, (unsigned)health, color, (unsigned)callbacks);
+}
+static void bodyAura(void *data, bool advance) {
+    EffectFrame frame;
+    unsigned scene[]{renderFrame, missionFlags, (unsigned)eventCut};
+    if (request(HostStepBodyAura, (unsigned)data, (unsigned)&frame, (unsigned)scene,
+                advance | (stageSignals & EndStage ? 2u : 0u)))
+        effectViewIndex = frame.split;
+}
+void updateAura(void *data) { bodyAura(data, true); }
+void drawAura(void *data) { bodyAura(data, false); }
+
+#include "settings.h"
+
+extern const TaskCallback bleedCallbacks[];
+static_assert(sizeof(SecondAura) == 5088 && sizeof(AuraBreath) == 488 && sizeof(AuraSmoke) == 400);
+
+Task *createSecondAura(ModelLighting *model, float *health) {
+    return (Task *)request(HostSecondAura, (unsigned)model, (unsigned)health,
+                           (unsigned)updateSecondAura, (unsigned)drawSecondAura);
+}
+Task *createAuraBreath(ModelLighting *model, float *health, unsigned color) {
+    unsigned callbacks[]{(unsigned)updateAuraBreath, (unsigned)drawAuraBreath};
+    return (Task *)request(HostAuraBreath, (unsigned)model, (unsigned)health, color, (unsigned)callbacks);
+}
+static void heat(void *data, bool advance) {
+    EffectFrame frame;
+    unsigned scene[]{renderFrame, regionalEffectMode, (unsigned)eventCut, (unsigned)bleedCallbacks[0],
+                     (unsigned)bleedCallbacks[1], (unsigned)updateAuraSmoke, (unsigned)drawAuraSmoke};
+    request(HostStepSecondAura, (unsigned)data, (unsigned)&frame, (unsigned)scene,
+            advance | (stageSignals & EndStage ? 2u : 0u));
+}
+static void breathAura(void *data, bool advance) {
+    EffectFrame frame;
+    unsigned scene[]{renderFrame, missionFlags, (unsigned)eventCut, displayFlags};
+    request(HostStepAuraBreath, (unsigned)data, (unsigned)&frame, (unsigned)scene,
+            advance | (stageSignals & EndStage ? 2u : 0u));
+}
+void updateSecondAura(void *data) { heat(data, true); }
+void drawSecondAura(void *data) { heat(data, false); }
+void updateAuraSmoke(void *data) { auraFrame(HostStepAuraSmoke, data, true); }
+void drawAuraSmoke(void *data) { auraFrame(HostStepAuraSmoke, data, false); }
+void updateAuraBreath(void *data) { breathAura(data, true); }
+void drawAuraBreath(void *data) { breathAura(data, false); }

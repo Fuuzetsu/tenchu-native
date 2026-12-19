@@ -549,6 +549,18 @@ impl Blood {
         } else {
             (Vec3::from_array(ram.read(offset)?), ram.read(direction)?)
         };
+        let effect = bleed::Bleed::new(model, joint, offset, direction, flags as u16, cut as i16);
+        self.schedule_bleed(ram, pool, tasks, [callback, alternate], effect)
+    }
+
+    pub(crate) fn schedule_bleed(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate]: [u32; 2],
+        effect: Bleed,
+    ) -> Result<u32> {
         let id = tasks.schedule(
             ram,
             pool,
@@ -558,10 +570,9 @@ impl Blood {
                 priority: 23000,
                 size: 860,
                 label: *b"Blee",
-                group: if flags & 8 != 0 { 3 } else { 17 },
+                group: if effect.flags & 8 != 0 { 3 } else { 17 },
             },
         )?;
-        let effect = bleed::Bleed::new(model, joint, offset, direction, flags as u16, cut as i16);
         self.effects.insert(id, Effect::Bleed(Box::new(effect)));
         Ok(id)
     }

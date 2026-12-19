@@ -1,6 +1,7 @@
 //! The stage owns one ring of splash marks and independent expanding pools.
 pub(crate) mod blade;
 mod bleed;
+pub(crate) use bleed::Bleed;
 mod boss;
 mod bridge;
 mod hya;

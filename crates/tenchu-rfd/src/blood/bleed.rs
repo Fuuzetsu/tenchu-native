@@ -28,12 +28,12 @@ struct Drop {
 }
 
 #[derive(Default)]
-pub(super) struct Bleed {
+pub(crate) struct Bleed {
     pub model: u32,
     pub joint: u32,
     offset: Vec3,
     local: [f32; 4],
-    flags: u16,
+    pub(super) flags: u16,
     cut: i16,
     life: u8,
     direction: Vec3,

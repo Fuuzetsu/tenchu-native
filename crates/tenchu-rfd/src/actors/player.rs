@@ -10,6 +10,7 @@ mod drag;
 mod duel;
 mod evade;
 mod fire;
+mod hadou;
 pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
 mod input;
@@ -316,6 +317,7 @@ pub(crate) fn step<S>(
         op::DuelGrab => player.duel_grab(),
         op::DuelHeld => player.duel_held(resume),
         op::FireBreathAction => player.fire_breath(resume),
+        op::HadouAction => player.hadou(resume),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

@@ -1,3 +1,7 @@
+#include "em10_actions.h"
+#include "em23_actions.h"
+#include "bs13_actions.h"
+#include "attack_target.h"
 #include "host.h"
 #include "fire_breath.h"
 #include "actor_contact.h"
@@ -167,6 +171,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         }
         case 27: playActorVoice(actor, world.args[0]); break;
         case 28: playActorSound(world.args[0], actor); break;
+        case 89:
+            if (world.args[0] == 2) createHadouPulse(actor, 30);
+            else if (world.args[0] == 1) createEm23Hadou(actor);
+            else createEm10Hadou(actor);
+            if (world.args[0] != 1) playActorSound(0xf28, actor);
+            break;
+        case 90: playActorVoice(actor, 16); break;
         case 15: success = checkStageZone(); break;
         case 16: changeCameraMode(0, 0, 0, &actor->lighting.position, world.approach, 0, 1); break;
         case 17: refreshPlayerCamera(id); break;
@@ -399,6 +410,19 @@ void landRearHit(Actor *actor) { run(actor, HostLandRear, (unsigned)moveFirstHit
 void landRepeatHit(Actor *actor) { run(actor, HostLandRepeat); }
 void playerKnockdown(Actor *actor) { run(actor, HostPlayerKnockdown); }
 void enemyKnockdown(Actor *actor) { run(actor, HostEnemyKnockdown); }
+static_assert(__builtin_offsetof(Actor, slideSpeed) == 892);
+static_assert(__builtin_offsetof(Actor, attack.holdTime) == 1806);
+static_assert(__builtin_offsetof(ActorType, eventLists) == 32);
+
+static void castAction(Actor *actor, unsigned kind) {
+    run(actor, HostHadouAction, kind, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
+}
+void em10Hadou(Actor *actor) { castAction(actor, 0); }
+void em23Hadou(Actor *actor) { castAction(actor, 1); }
+void bs19Hadou(Actor *actor) { castAction(actor, 2); }
+void em10Slide(Actor *actor) { castAction(actor, 3); }
+void em10Rush(Actor *actor) { castAction(actor, 4); }
+
 void fireBreathAction(Actor *actor) {
     if (run(actor, HostFireBreathAction, 0xc76, (unsigned)fireBreaths)) emitFirePulse(actor);
 }

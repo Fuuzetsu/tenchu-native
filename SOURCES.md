@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness hadou attacks and EM10 movement (2026-12-19)
+
+Use `src/stage/{em10_actions,em10_hadou,em23_hadou,bs19_hadou}.cpp`
+from tenchu-3-decomp f01592ee for the slide, rush and casting
+states, steering, delayed launch, owner cancellation and impact
+handling. Preserve pitch addition and yaw subtraction, double
+timer increments on launch, and both release callbacks at timeout.
+Dispatch model events, sounds and the attached particle tasks
+through the remaining stage entry points.
+
 ## Return from Darkness breath action, guard blasts and EM11 (2026-12-19)
 
 Port `src/stage/{fire_action,guard_blast,em11_shot}.cpp` in

@@ -1,5 +1,6 @@
 //! Enemy gun and boss projectile bodies. The joint discharge keeps
 //! moving after its range limit, then unregisters in a separate callback.
+mod hadou;
 use super::Record;
 use crate::{
     actors::{damage, health},
@@ -246,6 +247,31 @@ const IMPACT: u32 = 4;
 const BOSS_IMPACT: u32 = 8;
 const FIRE_SOUND: u32 = 16;
 
+impl Pulse {
+    fn trace<S>(
+        &mut self,
+        host: &mut Host<S>,
+        body: &mut Record,
+        step: Vector,
+        exclude: u32,
+        gun: bool,
+    ) -> Option<Vec3> {
+        let start = Vec3::from_slice(&body.position);
+        if !gun && self.hit != 0 {
+            return Some(start);
+        }
+        let delta = Vec3::from_slice(&step);
+        if let Some(hit) = host.collision.shot_hit(start, delta, body.radius, exclude) {
+            return Some(hit);
+        }
+        let next = start + delta;
+        body.position = next.extend(step[3]).to_array();
+        self.distance += self.speed;
+        let landed = next.y >= host.terrain.height(next, false).0;
+        landed.then(|| if gun { next - delta } else { next })
+    }
+}
+
 fn fly<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -308,33 +334,17 @@ fn fly<S>(
         ram.write(id + PULSE, bytes_of(&pulse))?;
         return Ok(0);
     }
-    let point = if !gun && pulse.hit != 0 {
-        start
-    } else if let Some(hit) = host.collision.shot_hit(
-        start,
-        delta,
-        body.radius,
-        if kind == EM25 { 0x800010 } else { 0x800000 },
-    ) {
-        if kind == BS04 {
-            pulse.hit = 1;
-        }
-        hit
-    } else {
-        let next = start + delta;
-        body.position = next.extend(pulse.direction[3]).to_array();
-        pulse.distance += pulse.speed;
-        ram.write(id + BODY, bytes_of(&body))?;
-        let landed = next.y >= host.terrain.height(next, false).0;
-        if !landed {
-            ram.write(id + PULSE, bytes_of(&pulse))?;
-            return Ok(0);
-        }
-        if kind == BS04 {
-            pulse.hit = 1;
-        }
-        if gun { next - delta } else { next }
+    let exclude = if kind == EM25 { 0x800010 } else { 0x800000 };
+    let step = delta.extend(pulse.direction[3]).to_array();
+    let hit = pulse.trace(host, &mut body, step, exclude, gun);
+    ram.write(id + BODY, bytes_of(&body))?;
+    let Some(point) = hit else {
+        ram.write(id + PULSE, bytes_of(&pulse))?;
+        return Ok(0);
     };
+    if kind == BS04 && pulse.hit == 0 {
+        pulse.hit = 1;
+    }
     if gun {
         host.stop_gun_trails = true;
     }
@@ -396,6 +406,8 @@ pub(crate) fn request<S>(
             ram.write(id + PULSE + 16, bytes_of(&owner))?;
             Ok(0)
         }
+        op::CreateHadou => hadou::create(host, ram, args),
+        op::FlyHadou => hadou::fly(host, ram, args),
         op::FireShot => launch(host, ram, args),
         op::FlyShot => fly(host, ram, args),
         op::ReleaseShot => release(ram, args[0]),

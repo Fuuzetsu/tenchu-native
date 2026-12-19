@@ -6,6 +6,11 @@
 #include "fire_breath.h"
 #include "actor_events.h"
 #include "bs04_actions.h"
+#include "em10_actions.h"
+#include "em23_actions.h"
+#include "bs13_actions.h"
+#include "hadou.h"
+#include "enchantment.h"
 #include "em08_actions.h"
 #include "em11_actions.h"
 #include "guard_defeat.h"
@@ -176,3 +181,37 @@ void shootHeldActor(Actor *actor) {
     NativeHealthQueue queue;
     request(HostHeldImpact, (unsigned)actor, (unsigned)enemy, (unsigned)&queue, (unsigned)gunImpacts);
 }
+
+static constexpr unsigned EM10 = 0, EM23 = 1, BS19 = 2;
+
+static void cast(Actor *actor, unsigned kind, TaskCallback update, float parameter = 0) {
+    unsigned mode = kind | (gameFlags & Timing50Hz ? 4 : 0);
+    auto *body = (AttackPulse *)request(HostCreateHadou, (unsigned)actor, mode,
+                                       __builtin_bit_cast(unsigned, parameter), (unsigned)update);
+    if (kind == BS19) body->enchantment = (Enchantment *)createEnchant(&body->position);
+    else body->hadou = (Hadou *)createHadou(&body->position);
+    registerActor(body);
+}
+void createEm10Hadou(Actor *actor) { cast(actor, EM10, updateEm10Hadou); }
+void createEm23Hadou(Actor *actor) { cast(actor, EM23, updateEm23Hadou); }
+void createHadouPulse(Actor *actor, float parameter) { cast(actor, BS19, updateHadouPulse, parameter); }
+
+static void flyHadou(void *data, unsigned kind) {
+    auto *body = (AttackPulse *)data;
+    unsigned mode = kind | (gameFlags & Timing50Hz ? 4 : 0) | (stageSignals & EndStage ? 8 : 0);
+    Vec4 point;
+    unsigned result = request(HostFlyHadou, (unsigned)data, mode, (unsigned)gunImpacts, (unsigned)&point);
+    if (result & 8) {
+        if (kind == BS19) endEnchant(&point);
+        playActorSound(0xc38, body);
+    }
+    if (result & 1) unregisterActor(body);
+    if (result & 32) {
+        if (kind == BS19) changeEnchant(body->enchantment, EnchantFading);
+        else releaseHadou(body->hadou);
+    }
+    if (result & 2) destroyTask(body);
+}
+void updateEm10Hadou(void *data) { flyHadou(data, EM10); }
+void updateEm23Hadou(void *data) { flyHadou(data, EM23); }
+void updateHadouPulse(void *data) { flyHadou(data, BS19); }

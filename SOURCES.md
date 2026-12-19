@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness BS10 charged thrust, slide and bow (2026-12-19)
+
+Port stage/bs10_actions.cpp in tenchu-3-decomp f01592ee.
+The embedded hitbox takes the portable build's defined Y and W
+for its offset. Preserve delayed registration at frame 10 and
+separate expiration and action-end removal. The slide stores slot
+seven on the actor but plays the separate bs10SlideEvents list
+shared with BS03. The bow restores the alternate profile weapon
+only after leaving the recorded action.
+
 ## Return from Darkness BS08 attacks, item drops and shot changes (2026-12-19)
 
 Port stage/bs08_actions.cpp, the body category test in enemy_focus.cpp,

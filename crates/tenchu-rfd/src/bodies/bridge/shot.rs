@@ -76,6 +76,45 @@ fn heading(yaw: f32) -> Vec3 {
     Vec3::new(-yaw.sin(), 0., -yaw.cos())
 }
 
+// The charged thrust uses the actor's embedded body. Retail leaves
+// two lanes of its offset uninitialized. Use the portable Y=0, W=1.
+pub(crate) fn thrust(
+    ram: &mut Memory<'_>,
+    address: u32,
+    actor: u32,
+    serial: u16,
+    pal: bool,
+) -> Result<()> {
+    let mut body: Record = ram.read(address + BODY)?;
+    body.rotation = ram.read(actor + MODEL_ROTATION)?;
+    body.position = model::joint_point(ram, actor + MODEL, 4)?;
+    let direction = heading(body.rotation[1]);
+    body.position[0] += direction.x * 100.;
+    body.position[1] += 0.;
+    body.position[2] += direction.z * 100.;
+    body.position[3] = 1.;
+    body.init(30., 0., 13000);
+    body.attack(Attack::sphere(20., 30., 0., 0));
+    body.serial = serial;
+    let mut pulse: Pulse = ram.read(address + PULSE)?;
+    pulse.owner = actor;
+    pulse.direction = direction.extend(1.).to_array();
+    pulse.speed = if pal { 18. } else { 15. };
+    ram.write(address + 26, &[16])?;
+    ram.write(address + BODY, bytes_of(&body))?;
+    ram.write(address + PULSE, bytes_of(&pulse))
+}
+
+pub(crate) fn advance_thrust(ram: &mut Memory<'_>, address: u32) -> Result<()> {
+    let pulse: Pulse = ram.read(address + PULSE)?;
+    let mut position: Vector = ram.read(address + BODY)?;
+    for (value, axis) in position[..3].iter_mut().zip(pulse.direction) {
+        *value += axis * pulse.speed;
+    }
+    position[3] = pulse.direction[3];
+    ram.write(address + BODY, bytes_of(&position))
+}
+
 fn direction(
     ram: &mut Memory<'_>,
     actor: u32,

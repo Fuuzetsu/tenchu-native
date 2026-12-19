@@ -2,6 +2,7 @@
 #include "combo.h"
 #include "attack_selection.h"
 #include "three_hit.h"
+#include "bs10_actions.h"
 #include "weapon_wave.h"
 #include "settings.h"
 #include "actor_fall.h"
@@ -109,9 +110,9 @@ int useDirectionalAttack(Actor *actor) {
 int useReverseAttack(Actor *actor) { return request(HostReverseAttack, (unsigned)actor); }
 
 static void chooseStrike(Actor *actor, ActorAction normal, ActorAction alternate,
-                         ActorAction fifth = nullptr, ActorAction directional = nullptr) {
+                         ActorAction fifth = nullptr, ActorAction directional = nullptr, bool first = false) {
     const ActorAction actions[]{normal, alternate, fifth, directional};
-    if (request(HostSelectStrike, (unsigned)actor, (unsigned)actions, releaseLanguage == Japanese))
+    if (request(HostSelectStrike, (unsigned)actor, (unsigned)actions, releaseLanguage == Japanese, first))
         actor->updateAction(actor);
 }
 void selectBs02Special(Actor *a) { chooseStrike(a, bs02Special, alternateCombo); }
@@ -162,6 +163,7 @@ void tesshuAttack58(Actor *a) { chooseStrike(a, upperStraightCombo, alternateDou
 void tesshuAttack59(Actor *a) { chooseStrike(a, tesshuSlidingStrike, alternateSingleStrike); }
 void selectBs01Combo(Actor *a) { chooseStrike(a, bs01Combo, alternateCombo, nullptr, bs01DirectionalAttack); }
 void selectBs05Combo(Actor *a) { chooseStrike(a, bs05Combo, alternateCombo, nullptr, weaponWaveAction); }
+void selectBs10Attack(Actor *a) { chooseStrike(a, bs08Combo, alternateCombo, nullptr, bs10Bow, true); }
 void selectBs08Combo(Actor *a) { chooseStrike(a, bs08Combo, alternateCombo, nullptr, bs08DirectionalAttack); }
 void selectBs01Attack58(Actor *a) { chooseStrike(a, nullptr, alternateDoubleStrike); }
 void selectRikimaruCombo(Actor *a) { chooseStrike(a, rikimaruCombo, alternateCombo, rikimaruComboWithWeapon5); }

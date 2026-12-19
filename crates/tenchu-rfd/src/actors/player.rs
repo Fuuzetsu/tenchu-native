@@ -3,6 +3,7 @@
 mod boss_chain;
 mod boss_throw;
 mod bs08;
+mod bs10;
 mod bs16;
 pub(crate) mod carry;
 pub(crate) mod commands;
@@ -408,6 +409,9 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::Bs10Gatotu => player.gatotu(resume, &mut host.actors),
+        op::Bs10Attack59 => player.bs10_slide(resume),
+        op::Bs10Bow => player.bs10_bow(resume, &mut host.tasks, &mut host.pool),
         op::Bs08Grab..=op::Bs08Special => player.bs08_attack(service, resume),
         op::Bs08ItemStance => player.bs08_item(resume, &mut host.audio),
         op::Bs08GuardCombo..=op::Em23Combo => player.guard_string(service, resume),

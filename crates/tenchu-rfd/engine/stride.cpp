@@ -23,6 +23,8 @@
 #include "weapon_effects.h"
 #include "bs02_actions.h"
 #include "bs05_actions.h"
+#include "bs10_actions.h"
+#include "gatotu.h"
 #include "em23_actions.h"
 #include "bs13_actions.h"
 #include "attack_target.h"
@@ -328,6 +330,10 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 132: createGatotu(actor, id); break;
+        case 133: releaseGatotu(id); break;
+        case 134: registerActor(&actor->attackBody); break;
+        case 135: unregisterActor(&actor->attackBody); break;
         case 129: startArrowFire(&actor->lighting, 3, 1); break;
         case 130: actor->interactionItem = spawnItem(actor, world.args[0], 0); break;
         case 131: placeWorldItem(actor->interactionItem, &world.point); break;
@@ -716,14 +722,16 @@ static_assert(__builtin_offsetof(WeaponEffect, target) == 620);
 void cancelWeaponEffect(void *data) {
     if (request(HostCancelWeapon, (unsigned)data)) unregisterActor((WeaponEffect *)data);
 }
-void restoreBowEquipment(void *data) {
-    unsigned change = request(HostRestoreBow, (unsigned)data, stageSignals & 1);
+static void restoreWeapon(void *data, unsigned profile) {
+    unsigned change = request(HostRestoreBow, (unsigned)data, stageSignals & EndStage, profile);
     if (change) {
         auto *actor = *(Actor **)((Task *)data + 1);
         actor->attachment = replaceAttachment(change - 1, 5, actor->attachment);
-        request(HostRestoredBow, (unsigned)data, (unsigned)actor);
+        request(HostRestoredBow, (unsigned)data, (unsigned)actor, profile);
     }
 }
+void restoreBowEquipment(void *data) { restoreWeapon(data, 0); }
+void restoreBs10Bow(void *data) { restoreWeapon(data, (unsigned)bs10Type94Animations); }
 void fireDart(Actor *actor);
 void fireLowDart(Actor *actor);
 void fireArrow(Actor *actor);
@@ -1333,3 +1341,15 @@ void bs08ItemStance(Actor *a) {
             int(gameFlags & SplitScreen), stageLayout, gameSave.data.musicVolume};
     run(a, HostBs08ItemStance, 0, (unsigned)&scene);
 }
+
+static_assert(__builtin_offsetof(Actor, attackBody) == 952 && __builtin_offsetof(Actor, behaviorTimer) == 1280);
+void bs10Gatotu(Actor *a) {
+    struct {
+        int final;
+        unsigned codes;
+        unsigned short gauge[2];
+    } hooks{inStage9FinalPhase(a), inputCodes, {missionStats[0].stealthGauge, missionStats[1].stealthGauge}};
+    run(a, HostBs10Gatotu, 0, (unsigned)&hooks);
+}
+void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
+void bs10Bow(Actor *a) { run(a, HostBs10Bow, 0, (unsigned)restoreBs10Bow); }

@@ -981,9 +981,9 @@ impl<S: ReadAt> Host<S> {
                 return Ok(crate::actors::player::projectile::bow::cancel(ram, a)?.into());
             }
             op::RestoreBow => {
-                return crate::actors::player::projectile::bow::restore(ram, a, b != 0);
+                return crate::actors::player::projectile::bow::restore(ram, a, b != 0, c);
             }
-            op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
+            op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b, c != 0)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile..=op::EquipMotion
             | op::HookedActor..=op::AyameWrathVictim => {

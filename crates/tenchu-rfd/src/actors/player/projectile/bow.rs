@@ -13,18 +13,31 @@ const SHOT: u32 = WORK + 76;
 const RENDER: u32 = MODEL + 212;
 const ARROW_FLAGS: u32 = 588;
 const ARROW_TARGET: u32 = 620;
-pub(super) const ALLOCATE: u32 = 66;
-const EQUIP: u32 = 67;
-const UNREGISTER: u32 = 68;
+pub(in crate::actors::player) const ALLOCATE: u32 = 66;
+pub(in crate::actors::player) const EQUIP: u32 = 67;
+pub(in crate::actors::player) const UNREGISTER: u32 = 68;
 
-pub(crate) fn restore(ram: &mut Memory<'_>, task: u32, ending: bool) -> Result<u32> {
+pub(crate) fn restore(ram: &mut Memory<'_>, task: u32, ending: bool, profile: u32) -> Result<u32> {
     if ending {
         Tasks::destroy(ram, task)?;
         return Ok(0);
     }
     let actor = ram.read::<u32>(task + 32)?;
-    if ram.read::<u32>(actor + 808)? == 84 {
+    let action = if profile == 0 {
+        84
+    } else {
+        ram.read::<u32>(task + 36)?
+    };
+    if ram.read::<u32>(actor + 808)? == action {
         return Ok(0);
+    }
+    if profile != 0 {
+        let model = if ram.read::<u32>(actor + 1172)? != profile {
+            17
+        } else {
+            ram.read::<u16>(ram.read::<u32>(actor + 816)? + 4)?
+        };
+        return Ok(u32::from(model) + 1);
     }
     let model = match ram.read::<i32>(actor + 1856)? {
         10032 => 17,
@@ -40,7 +53,10 @@ pub(crate) fn restore(ram: &mut Memory<'_>, task: u32, ending: bool) -> Result<u
     Ok(u32::from(model) + 1)
 }
 
-pub(crate) fn restored(ram: &mut Memory<'_>, task: u32, actor: u32) -> Result<()> {
+pub(crate) fn restored(ram: &mut Memory<'_>, task: u32, actor: u32, visible: bool) -> Result<()> {
+    if visible {
+        strikes::visibility(ram, actor + MODEL, true, false)?;
+    }
     flags(ram, actor + RENDER, 0, 0x40000000)?;
     Tasks::destroy(ram, task)
 }
@@ -232,7 +248,11 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    pub(super) fn allocate_arrow(&mut self, preset: u32, joint: u32) -> Result<u32> {
+    pub(in crate::actors::player) fn allocate_arrow(
+        &mut self,
+        preset: u32,
+        joint: u32,
+    ) -> Result<u32> {
         self.call_out(ALLOCATE, (preset << 16) | joint)
     }
 

@@ -1011,7 +1011,7 @@ impl<S: ReadAt> Host<S> {
             op::BindCameraSubject => crate::actors::player::view::bind(ram, a, b, c, d)?,
             op::RestoreCameraSubject => crate::actors::player::view::restore(ram, a)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
-            op::NewPlayerCamera..=op::ClearCameras => {
+            op::NewPlayerCamera..=op::ScreenProjection => {
                 return crate::camera::request(self, ram, op, args);
             }
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),

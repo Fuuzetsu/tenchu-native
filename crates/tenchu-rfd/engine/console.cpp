@@ -116,9 +116,7 @@ enum Callback {
 int GameApplication::render() {
     modelPacketBank = 0;
     resetText();
-    aimCamera(primaryCamera);
     updatePrimaryView(primaryCamera);
-    aimCamera(secondaryCamera);
     updateSecondaryView(secondaryCamera);
     saveModelProjection();
 

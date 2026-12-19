@@ -185,3 +185,48 @@ void shakeCamera(int player, int index, int type, const Vec4 *source) {
         if ((player == -1 || player == i) && cameraControllers[i])
             request(HostStartShake, (unsigned)cameraControllers[i], index, type, (unsigned)source);
 }
+
+#include "projection.h"
+#include "environment.h"
+
+static_assert(sizeof(Camera)==432 && sizeof(ViewState)==256 && sizeof(ProjectionSettings)==164);
+Camera cameras[4], *primaryCamera, *secondaryCamera;
+ViewState primaryView, secondaryView, *activeView;
+ProjectionSettings viewports[3];
+Matrix4 identity;
+float projectionDepthMax;
+int stageValue1d8;
+
+static void projectView(Camera *camera, ViewState *state, int index) {
+    struct {
+        Camera *camera;
+        ViewState *state;
+        ProjectionSettings *viewport;
+        Matrix4 *output;
+        const Matrix4 *primary;
+        float maxDepth;
+        int index;
+    } view = {camera, state, &viewports[index], &projection,
+              &primaryView.viewProjection, projectionDepthMax, index};
+    request(HostProjectView, (unsigned)&view);
+}
+void updatePrimaryView(Camera *camera) {
+    projectView(camera, &primaryView, (gameFlags & SplitScreen) ? 1 : 0);
+}
+void updateSecondaryView(Camera *camera) {
+    projectView(camera, &secondaryView, 2);
+}
+void initCameras() {
+    primaryCamera = &cameras[0];
+    secondaryCamera = &cameras[3];
+    stageValue1d8 = 0;
+    projectionDepthMax = 230000000.0f;
+    request(HostInitViews, (unsigned)cameras, (unsigned)viewports);
+    updatePrimaryView(primaryCamera);
+    selectClipBounds(0);
+}
+void makeScreenProjection(Matrix4 *out, float focal, float sx, float sy, float x, float y,
+                          float minimum, float maximum, float nearPlane, float farPlane) {
+    float params[] = {focal, sx, sy, x, y, minimum, maximum, nearPlane, farPlane};
+    request(HostScreenProjection, (unsigned)out, (unsigned)params);
+}

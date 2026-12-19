@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness view projections and screen depth (2026-12-20)
+
+Translate tenchu-3-decomp f01592ee camera/state.cpp, setup.cpp, aim.cpp,
+angles.cpp, projection.cpp, views.cpp, depth.cpp and math/inverse.cpp.
+Keep the scalar adapter's look-at rounding and the reduced row operations,
+including the pivot search limit. Both players use the first screen's
+projection for depth. The service boundary retains the camera, screen
+and active-view addresses for stage, effect and model readers.
+
 ## Return from Darkness authored cameras and stealth transitions (2026-12-20)
 
 Port the authored shots, stage events, anchor tracking, motion paths,

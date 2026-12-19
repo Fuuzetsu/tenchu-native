@@ -4,6 +4,7 @@
 mod banks;
 pub(crate) use banks::Banks;
 mod orbit;
+mod projection;
 mod tracking;
 use crate::{
     host::{Host, Memory, op},
@@ -215,6 +216,7 @@ pub(crate) fn request(
                 ram.write(binding + 44, bytes_of(&-1i32))?;
             }
         }
+        op::InitViews..=op::ScreenProjection => return projection::run(ram, operation, a, b),
         op::LoadCameras..=op::ClearCameras => {
             return banks::request(host, ram, operation, [a, b, c, d]);
         }

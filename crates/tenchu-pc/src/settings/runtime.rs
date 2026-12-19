@@ -389,6 +389,9 @@ impl Runtime {
                 Item::KeepEnemiesActive => {
                     "Run distant guards' movement and behavior outside the usual area and range limits. Scripted deactivation still applies."
                 }
+                Item::StealthCamera => {
+                    "In solo missions, pan into and out of stealth kills over twelve ticks. Uses the game's chosen shots. Modern presets enable this. Original and Retro keep the Xbox cuts."
+                }
                 Item::HideCinematicBars => {
                     "Hide the two Xbox letterbox rectangles during in-engine cinematics. Movies, fades, subtitles and camera framing are unchanged."
                 }
@@ -596,6 +599,7 @@ impl Runtime {
                 | SurfaceStrength
                 | Antialiasing
                 | Hud
+                | StealthCamera
                 | HideCinematicBars
                 | FogTint
                 | Haze

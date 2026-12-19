@@ -15,11 +15,13 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::darkness::camera::{Cameras, Profile};
 
+mod event;
 mod follow;
 mod look;
 mod modes;
 mod regions;
 mod shake;
+mod shots;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -40,6 +42,9 @@ struct Tracking {
     stage: u32,
     zone: u32,
     work: u32,
+    released: u32,
+    joint: i32,
+    activity: u32,
 }
 
 struct Frame<'a, 'm> {
@@ -52,6 +57,8 @@ struct Frame<'a, 'm> {
     navigation: &'a mut Navigation,
     rng: &'a mut Random,
     probe: Probe,
+    banks: &'a Banks,
+    stage_data: Option<&'a tenchu_assets::darkness::collision::StageData>,
 }
 
 impl Frame<'_, '_> {
@@ -142,7 +149,7 @@ struct Control {
     presets: u32,
 }
 
-const _: () = assert!(size_of::<Control>() == 520 && size_of::<Tracking>() == 68);
+const _: () = assert!(size_of::<Control>() == 520 && size_of::<Tracking>() == 80);
 
 fn add(mut point: Point, delta: Point) -> Point {
     for i in 0..3 {
@@ -304,6 +311,9 @@ pub(super) fn run(
         ram.write(a + 160, bytes_of(&control))?;
         return Ok(0);
     }
+    if operation == op::DisableShotCollision {
+        return ram.write(a + 644 + 23, &[2]).map(|_| 0);
+    }
     let mut t: Tracking = ram.read(a)?;
     if operation == op::NewController {
         t.control = host.tasks.schedule(
@@ -339,13 +349,27 @@ pub(super) fn run(
         .profiles
         .get(control.character as usize)
         .ok_or("Unknown RFD camera character")?;
+    let active = if t.activity != 0 {
+        let activity: crate::terrain::Activity = ram.read(t.activity)?;
+        activity.visible(
+            Vec3::new(11620., -3569., -7410.),
+            &host.terrain,
+            &host.files.regions,
+        )
+    } else {
+        false
+    };
     let probe = Probe {
+        active: active.into(),
+        stage: t.stage,
         position: ram.read(address + 32)?,
         rotation: ram.read(address + 52)?,
         radius: ram.read(address + 64)?,
         ..Probe::zeroed()
     };
     let mut frame = Frame {
+        banks: &host.camera_banks,
+        stage_data: host.files.stage(t.stage).ok(),
         t,
         cameras,
         profile,
@@ -358,6 +382,17 @@ pub(super) fn run(
     };
     match operation {
         op::CameraTracking => control.update(&mut frame)?,
+        op::StartShot => control.begin_shot(&mut frame, b, c as u8)?,
+        op::StartCameraEvent => control.begin_event(&mut frame, b, c, d)?,
+        op::EndCameraEvent => control.end_event(&mut frame)?,
+        op::RunCameraSequence => {
+            match control.mode {
+                SHOT => control.advance_shot(&mut frame)?,
+                EVENT => control.advance_event(&mut frame)?,
+                _ => return Ok(0),
+            }
+            control.shake(frame.ram, cameras, t.flags)?;
+        }
         op::NewController | op::ResetController => {
             let position = frame.ram.read(t.position)?;
             control.reset(&mut frame, position, t.heading, t.reset)?;
@@ -385,6 +420,20 @@ pub(super) fn run(
         .ram
         .write(address + 52, bytes_of(&frame.probe.rotation))?;
     frame.ram.write(address + 160, bytes_of(&control))?;
+    if control.player == 0 {
+        let eye: Point = frame.ram.read(control.camera)?;
+        let target: Point = frame.ram.read(control.camera + 64)?;
+        host.camera_banks.view =
+            if control.mode == EVENT || control.mode == SHOT && control.shot_id() > 5 {
+                None
+            } else {
+                Some(PlayerView {
+                    eye: xyz(eye).to_array(),
+                    target: xyz(target).to_array(),
+                    stealth: control.mode == SHOT,
+                })
+            };
+    }
     Ok(address)
 }
 

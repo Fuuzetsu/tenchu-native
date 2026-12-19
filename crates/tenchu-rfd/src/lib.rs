@@ -11,7 +11,7 @@ pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
 pub use model::skin::{Deformation, Deformations, JointWeights, Skin};
 mod bodies;
 mod camera;
-pub use camera::OrbitView;
+pub use camera::{OrbitView, PlayerView};
 pub mod campaign;
 mod cascade;
 pub mod challenge;

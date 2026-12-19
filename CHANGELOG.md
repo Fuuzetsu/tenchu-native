@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Graphics** can ease the camera into and out of solo
+  stealth kills. Modern presets enable this option. Original and
+  Retro keep the Xbox cuts.
+
 - **RFD → F1 → Movement** adds optional orbit controls for single-player.
   Rotate the camera with the right stick or hold the right mouse button
   and drag. Click the stick or middle mouse button to recenter. Choose

@@ -35,6 +35,9 @@ pub struct Cameras {
     pub pitch: [Point; 3],
     zones: Vec<Vec<Vec<Region>>>,
     pub shakes: [[u8; 8]; 15],
+    pub events: [i32; 31],
+    pub shots: [i32; 4],
+    pub fallback: [[u8; 28]; 2],
 }
 
 fn point(exe: &[u8], at: usize) -> Result<Point> {
@@ -123,6 +126,21 @@ impl Cameras {
             }
             zones.push(stage);
         }
+        // The final stage index reads through the end of the 30-entry
+        // event directory into the first shot offset. Stage 17's offset
+        // also differs from the archive boundary by one byte.
+        let mut events = [0; 31];
+        for (i, offset) in events.iter_mut().enumerate() {
+            *offset = u32_le(exe, data_offset(0x4db248)? + 4 * i)? as i32;
+        }
+        let mut shots = [0; 4];
+        for (i, offset) in shots.iter_mut().enumerate() {
+            *offset = u32_le(exe, data_offset(0x4db2c4)? + 4 * i)? as i32;
+        }
+        let mut fallback = [[0; 28]; 2];
+        for (i, record) in fallback.iter_mut().enumerate() {
+            record.copy_from_slice(slice(exe, data_offset(0x4db354)? + 28 * i, 28)?);
+        }
         let mut shakes = [[0; 8]; 15];
         for (i, record) in shakes.iter_mut().enumerate() {
             record.copy_from_slice(slice(exe, data_offset(0x4db2d4)? + 8 * i, 8)?);
@@ -140,6 +158,9 @@ impl Cameras {
             ],
             zones,
             shakes,
+            events,
+            shots,
+            fallback,
         })
     }
     pub fn regions(&self, stage: usize, zone: usize) -> Result<(&[Region], &Region)> {

@@ -198,6 +198,18 @@ impl<S: ReadAt> Files<S> {
         Ok(())
     }
 
+    pub(crate) fn read_camera(
+        &mut self,
+        ram: &mut Memory<'_>,
+        offset: u32,
+        buffer: u32,
+        size: u32,
+        ready: u32,
+    ) -> Result<()> {
+        let job = Transfer::read("d:/media/k2/bin/cam.bin".into(), offset, buffer, size);
+        self.resource(ram, job, Signal::Flag(ready))
+    }
+
     pub(crate) fn read_enemies(
         &mut self,
         ram: &mut Memory<'_>,

@@ -83,6 +83,7 @@ pub(super) fn projection(game: &Game, camera: Camera) -> Option<Mat4> {
 pub(super) struct Inspection {
     orbit: Orbit,
     play_orbit: Orbit,
+    pub cinematic: super::cinematic::Cinematic,
     thumb: bool,
     cursor: Option<[f32; 2]>,
     active: bool,
@@ -287,7 +288,11 @@ impl Session {
     }
 
     pub(super) fn camera_matrix(&self) -> Option<Mat4> {
-        projection(&self.game, self.debug.camera.or(self.debug.follow_camera)?)
+        if let Some(camera) = self.debug.camera.or(self.debug.follow_camera) {
+            projection(&self.game, camera)
+        } else {
+            self.inspection.cinematic.sample(&self.settings)
+        }
     }
 
     pub(super) fn cancel_tool(&mut self) -> bool {

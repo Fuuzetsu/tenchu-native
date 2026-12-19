@@ -1288,6 +1288,12 @@ excluded = {
     "camera/presets.cpp",
     "camera/zones.cpp",
     "camera/shake.cpp",
+    "camera/anchors.cpp",
+    "camera/event.cpp",
+    "camera/shots.cpp",
+    "camera/data.cpp",
+    "camera/load.cpp",
+    "camera/motion.cpp",
     "stage/player_camera.cpp",
     # All active geometry, material and actor contact queries now live in Rust.
     *("collision/" + p.name for p in Path("src/collision").glob("*.cpp")),

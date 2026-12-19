@@ -35,27 +35,37 @@ impl Shot {
         if alpha >= 1.0 {
             return other;
         }
-        let a = self.eye - self.focus;
-        let b = other.eye - other.focus;
-        let ra = a.length().max(1.0);
-        let rb = b.length().max(1.0);
-        let yaw = a.x.atan2(a.z);
-        let turn = (b.x.atan2(b.z) - yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-            - std::f32::consts::PI;
-        let yaw = yaw + turn * alpha;
-        let pa = (a.y / ra).clamp(-1.0, 1.0).asin();
-        let pb = (b.y / rb).clamp(-1.0, 1.0).asin();
-        let pitch = (pa + (pb - pa) * alpha).clamp(-1.56, 1.56);
-        let radius = ra + (rb - ra) * alpha;
-        let focus = self.focus.lerp(other.focus, alpha);
-        let eye = focus
-            + Vec3::new(
-                yaw.sin() * pitch.cos(),
-                pitch.sin(),
-                yaw.cos() * pitch.cos(),
-            ) * radius;
+        let (eye, focus) = blend_orbit(self.eye, self.focus, other.eye, other.focus, alpha);
         Self::looking_at(eye, focus)
     }
+}
+pub(crate) fn blend_orbit(
+    eye: Vec3,
+    focus: Vec3,
+    end_eye: Vec3,
+    end_focus: Vec3,
+    alpha: f32,
+) -> (Vec3, Vec3) {
+    let a = eye - focus;
+    let b = end_eye - end_focus;
+    let ra = a.length().max(1.0);
+    let rb = b.length().max(1.0);
+    let yaw = a.x.atan2(a.z);
+    let turn = (b.x.atan2(b.z) - yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    let yaw = yaw + turn * alpha;
+    let pa = (a.y / ra).clamp(-1.0, 1.0).asin();
+    let pb = (b.y / rb).clamp(-1.0, 1.0).asin();
+    let pitch = (pa + (pb - pa) * alpha).clamp(-1.56, 1.56);
+    let radius = ra + (rb - ra) * alpha;
+    let focus = focus.lerp(end_focus, alpha);
+    let eye = focus
+        + Vec3::new(
+            yaw.sin() * pitch.cos(),
+            pitch.sin(),
+            yaw.cos() * pitch.cos(),
+        ) * radius;
+    (eye, focus)
 }
 
 #[derive(Default)]

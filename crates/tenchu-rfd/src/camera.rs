@@ -1,6 +1,8 @@
 //! Player bindings and tracking. The camera is a separate task from
 //! the actor. A borrowed shot follows the subject's original action
 //! until that action changes, even if the owner has moved on.
+mod banks;
+pub(crate) use banks::Banks;
 mod orbit;
 mod tracking;
 use crate::{
@@ -213,10 +215,41 @@ pub(crate) fn request(
                 ram.write(binding + 44, bytes_of(&-1i32))?;
             }
         }
-        op::CameraTracking..=op::CameraShake => {
+        op::LoadCameras..=op::ClearCameras => {
+            return banks::request(host, ram, operation, [a, b, c, d]);
+        }
+        op::CameraTracking..=op::RunCameraSequence => {
             return tracking::run(host, ram, operation, [a, b, c, d]);
         }
         _ => unreachable!(),
     }
     Ok(0)
+}
+
+#[derive(Clone, Copy)]
+pub struct PlayerView {
+    pub eye: [f32; 3],
+    pub target: [f32; 3],
+    pub stealth: bool,
+}
+
+impl<S: ReadAt> crate::Game<S> {
+    /// Display coordinates after shot selection, clipping and orbit controls.
+    pub fn player_view(&self) -> Option<PlayerView> {
+        let view = self.host.camera_banks.view?;
+        if !self.state.playing()
+            || self.state.flags & 0x0400_0000 != 0
+            || self.state.mission_flags & 1 != 0
+            || view.stealth && !matches!(self.state.players[0].action, 38 | 40 | 42 | 44 | 46 | 48)
+        {
+            return None;
+        }
+        Some(view)
+    }
+    /// Clip a presentation-only camera without updating simulation scratch.
+    pub fn clip_view(&self, eye: [f32; 3], target: [f32; 3]) -> [f32; 3] {
+        self.host
+            .collision
+            .display_eye(&self.host.terrain, eye, target)
+    }
 }

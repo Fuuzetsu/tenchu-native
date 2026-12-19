@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness authored cameras and stealth transitions (2026-12-20)
+
+Port the authored shots, stage events, anchor tracking, motion paths,
+timers, collision and weighted selection from tenchu-3-decomp f01592ee
+camera/anchors.cpp, data.cpp, load.cpp, shots.cpp, motion.cpp and event.cpp.
+Load offsets from the verified user executable and queue CAM.BIN through
+the resource system. The F1 option uses the existing native stealth
+camera interpolation on presentation poses. Queries for a safe eye use
+a local copy of the collision scratch.
+
 ## Return from Darkness follow camera and authored viewpoints (2026-12-20)
 
 Port camera/controller.cpp, player.cpp, follow.cpp, look.cpp,

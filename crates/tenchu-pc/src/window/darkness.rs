@@ -26,6 +26,7 @@ use winit::{
 
 mod artwork;
 mod blood;
+mod cinematic;
 mod impacts;
 mod inspection;
 mod launcher;
@@ -234,6 +235,9 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
+        self.inspection
+            .cinematic
+            .advance(&self.game, &self.settings);
         let custom = if self.settings.graphics.asset_pack {
             self.artwork.motion.as_ref()
         } else {

@@ -1720,6 +1720,70 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn stealth_camera_blends_both_cuts_without_changing_play() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use tenchu_rfd::Pad;
+        assert_eq!(Runtime::Darkness.unavailable(Item::StealthCamera), None);
+        let mut game = guard_scene(100.)?;
+        let mut camera = super::super::cinematic::Cinematic::default();
+        let mut options = Settings::default();
+        for preset in [MODERN_HIGH, MODERN_ULTRA] {
+            options.graphics.set_preset(preset);
+            assert!(options.graphics.stealth_camera);
+        }
+        let original = Settings::default();
+        let mut smooth = original.clone();
+        smooth.graphics.stealth_camera = true;
+        let mut retro = smooth.clone();
+        retro.retro = true;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let env = weather::Environment::default();
+        let mut transitions = [0; 2];
+        for tick in 0..480 {
+            let pad = Pad {
+                buttons: if tick == 64 { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), None, None, None])?;
+            let before = *game.state();
+            camera.advance(&game, &smooth);
+            let sample = camera.sample(&smooth);
+            camera.advance(&game, &smooth);
+            assert_eq!(sample, camera.sample(&smooth));
+            assert!(camera.sample(&original).is_none());
+            assert!(camera.sample(&retro).is_none());
+            if let Some(m) = sample {
+                assert!(m.is_finite());
+                let direction = usize::from(!game.player_view().unwrap().stealth);
+                transitions[direction] += 1;
+                if matches!(transitions[direction], 1 | 6 | 11) {
+                    let mut draw = |name: &str, s: &Settings| -> Result<Vec<u8>> {
+                        gpu.draw(&game, &image, &env, s, &Debug::default(), camera.sample(s))?;
+                        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                            let file =
+                                PathBuf::from(dir).join(format!("rfd-shot-{tick:03}-{name}.png"));
+                            crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                        }
+                        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+                    };
+                    let base = draw("original", &original)?;
+                    assert!(base == draw("retro", &retro)?);
+                    assert!(base != draw("smooth", &smooth)?);
+                    assert_eq!(game.state(), &before);
+                    continue;
+                }
+            }
+            // Advance the Xbox capture history even between the selected frames.
+            gpu.draw(&game, &image, &env, &smooth, &Debug::default(), sample)?;
+            assert_eq!(game.state(), &before);
+        }
+        assert_eq!(transitions, [11, 11]);
+        Ok(())
+    }
+
     fn guard_scene(distance: f32) -> Result<Game> {
         use tenchu_rfd::campaign::{Hero, Mission};
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());

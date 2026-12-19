@@ -157,6 +157,7 @@ pub struct Host<S> {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
+    pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
     pub exit: bool,
 }
@@ -169,6 +170,7 @@ impl<S: ReadAt> Host<S> {
             pool: Default::default(),
             tasks: Default::default(),
             events: Default::default(),
+            camera_banks: Default::default(),
             navigation: Default::default(),
             files: Files::open(disc)?,
             collision: Default::default(),
@@ -1009,7 +1011,7 @@ impl<S: ReadAt> Host<S> {
             op::BindCameraSubject => crate::actors::player::view::bind(ram, a, b, c, d)?,
             op::RestoreCameraSubject => crate::actors::player::view::restore(ram, a)?,
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
-            op::NewPlayerCamera..=op::CameraShake => {
+            op::NewPlayerCamera..=op::ClearCameras => {
                 return crate::camera::request(self, ram, op, args);
             }
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
@@ -1228,11 +1230,6 @@ impl<S: ReadAt> Host<S> {
                     args,
                     self.actors.swings.as_mut(),
                 );
-            }
-            op::CameraShot => {
-                return self
-                    .collision
-                    .clip_shot(&self.files, &self.terrain, ram, a, b);
             }
             op::BeginCollision => {
                 let data = self.files.stage(a)?;

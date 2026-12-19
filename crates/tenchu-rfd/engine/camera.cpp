@@ -25,31 +25,14 @@ void lockPlayerView(short player) { lockView(player, true); }
 #include "stage.h"
 #include "stage_collision.h"
 
-struct CameraProbe {
-    Vec4 eye, target, anchor, offset, position;
-    float radius, heading, rotation, clip;
-    int stage, active;
-};
-
-int clipCameraShot(CameraController *c, const Vec4 *target, const Vec4 *eye,
-                   Vec4 *out, Vec4 *normal, int enabled) {
-    if (!enabled) { *out = *eye; return 0; }
-    CameraProbe p = {*eye, *target, c->anchor, c->baseOffset, c->position, c->radius,
-                     c->currentHeading, c->rotation.y, c->clipRadius, currentStage};
-    if (currentStage == 4) {
-        const Vec4 region = {11620, -3569, -7410, 1};
-        p.active = areaIsActive(&region, nullptr);
-    }
-    int result = request(HostCameraShot, (unsigned)&p, (unsigned)normal);
-    c->position = p.position;
-    *out = p.eye;
-    return result;
-}
 #include "controller.h"
 #include "screen.h"
 #include "stage_props.h"
 #include "character.h"
 #include "camera_data.h"
+#include "activity.h"
+#include "resource.h"
+#include "results.h"
 
 PlayerCamera *playerCameras[2];
 unsigned short stageView;
@@ -78,8 +61,11 @@ struct Tracking {
     unsigned flags = gameFlags, locks = controlLocks, skills = 0;
     unsigned stage = currentStage, zone = cameraZone;
     CollisionResult *work = &((CollisionWork *)spriteBuffer)->result;
+    unsigned released = 0;
+    int joint = 0;
+    const AreaActivity *activity = nullptr;
 };
-static_assert(sizeof(ViewChange)==72 && sizeof(Tracking)==68);
+static_assert(sizeof(ViewChange)==72 && sizeof(Tracking)==80);
 static_assert(__builtin_offsetof(CameraController, eyeHistory)==160 && sizeof(CameraController)==680);
 static_assert(__builtin_offsetof(Actor, viewType)==910 && __builtin_offsetof(Actor, passage.viewDistance)==1768);
 }
@@ -128,13 +114,46 @@ void resetCameraController(CameraController *c, const Vec4 *position, float head
     track.reset = mode;
     request(HostResetController, (unsigned)&track);
 }
-void updateCameraSequence(void *task) {
-    auto *control = (CameraController *)task;
-    if (control->mode == EventCamera) updateCameraEvent(control);
-    else if (control->mode == ShotCamera) updateCameraShot(control);
-    else return;
-    applyCameraShake(control);
+void clearCameraData() { request(HostClearCameras); }
+void releaseCameraData() { request(HostReleaseCameras); }
+int loadCameraData() {
+    unsigned actors[] = {missionStats[0].character, missionStats[1].character, gameFlags & SplitScreen};
+    return request(HostLoadCameras, (unsigned)&resourceLoadStep, (unsigned)&resourceReady,
+                   currentStage, (unsigned)actors);
 }
+
+static void sequence(CameraController *c, Service operation, unsigned a=0, unsigned b=0, unsigned d=0) {
+    Tracking track = {c};
+    track.joint = stageActors.jointSceneActive;
+    track.released = releasedButtons[c->player];
+    if (currentStage == 4) {
+        AreaActivity activity;
+        track.activity = &activity;
+        request(operation, (unsigned)&track, a, b, d);
+    } else {
+        request(operation, (unsigned)&track, a, b, d);
+    }
+}
+void updateCameraSequence(void *task) {
+    auto *c = (CameraController *)task;
+    if (c->mode == EventCamera || c->mode == ShotCamera) sequence(c, HostRunCameraSequence);
+}
+void startCameraShot(int player, int id, int, const Vec4 *first, const Vec4 *second,
+                     const float *firstHeading, const float *secondHeading, const Vec4 *alternate) {
+    const void *anchors[] = {first, second, firstHeading, secondHeading, alternate};
+    sequence(cameraControllers[player], HostStartShot, (unsigned)anchors, id);
+}
+void disableShotCollision(int player) {
+    request(HostDisableShotCollision, (unsigned)cameraControllers[player]);
+}
+void startCameraEvent(int player, int id, unsigned char *finished, Vec4 *eye, unsigned char skip) {
+    void *out[] = {finished, eye};
+    sequence(cameraControllers[player], HostStartCameraEvent, id, (unsigned)out, skip);
+}
+void endCameraEvent(int player) {
+    sequence(cameraControllers[player], HostEndCameraEvent);
+}
+
 void createCameraController(int player, const Vec4 *position, float heading, int character) {
     auto *view = &cameras[player+2];
     (player ? secondaryCamera : primaryCamera) = view;

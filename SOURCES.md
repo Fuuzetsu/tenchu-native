@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness fuses and cutscene fade (2026-12-19)
+
+Port stage/fuse.cpp, fuse_draw.cpp, cut_fuse.cpp and cut_fade.cpp
+from tenchu-3-decomp f01592ee. Follow the live position until
+the owner disappears, age existing spark trails during shutdown
+and extinguish a cinematic fuse on cut change. Retain the
+16-bit fade addition before clamping and split-screen line tests.
+
 ## Return from Darkness healing, bell, jewel and wand lights (2026-12-19)
 
 Port stage/cut_lights.cpp and stage/wand_light.cpp from

@@ -13,6 +13,7 @@ pub(crate) mod eyes;
 pub(crate) mod fire;
 pub(crate) mod flare;
 pub(crate) mod frost;
+pub(crate) mod fuse;
 pub(crate) mod guard;
 pub(crate) mod gun;
 pub(crate) mod hadou;

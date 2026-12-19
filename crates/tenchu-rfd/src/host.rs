@@ -1233,6 +1233,9 @@ impl<S: ReadAt> Host<S> {
             op::MakeJointLight | op::TrackJointLight | op::WandLight | op::StepWandLight => {
                 return crate::effects::lights::request(self, ram, op, args);
             }
+            op::Fuse..=op::StepCutFade => {
+                return crate::effects::fuse::request(self, ram, op, args);
+            }
             op::CreateEyes | op::StepEyes => {
                 return crate::effects::eyes::request(self, ram, op, args);
             }

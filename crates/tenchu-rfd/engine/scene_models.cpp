@@ -28,9 +28,6 @@ extern ApiMatrix boundsTransform;
 ModelLights actorLights, legacyLights;
 int modelFade;
 
-void clearModelFade() { modelFade = 0; }
-void setModelFade(int value) { modelFade = value < 0 ? 0 : value > 256 ? 256 : value; }
-
 struct ActorView {
     unsigned lights, scratch, mode, demo;
 };

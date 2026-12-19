@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness BS18 gun attacks, holds and wire throw (2026-12-19)
+
+Port stage/bs18_actions.cpp and bs18_grab.cpp from tenchu-3-decomp
+f01592ee, sharing the weapon selector with BS22. Source the two
+attack windows, blank shot and wire tracks from the disc using
+config/symbols.txt. Keep the volley RNG, player shot queue,
+direction of the muzzle flash, two distinct drop speeds and the
+contact normal passed to the wire effect.
+
 ## Return from Darkness BS01 captures, throws and grabs (2026-12-19)
 
 Port stage/bs01_grab.cpp from tenchu-3-decomp f01592ee.

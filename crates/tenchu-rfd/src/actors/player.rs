@@ -7,6 +7,7 @@ mod bs10;
 mod bs11;
 mod bs13;
 mod bs16;
+mod bs18;
 pub(crate) mod carry;
 pub(crate) mod commands;
 pub(crate) mod controls;
@@ -246,6 +247,9 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
+    if service == op::Bs18Held && resume == 0 {
+        boss_throw::bs18::impact(host, ram, actor, &scene)?;
+    }
     if service == op::Bs01CaptureHit {
         return boss_throw::bs01::capture_hit(host, ram, actor, &scene, address, resume);
     }
@@ -430,6 +434,11 @@ pub(crate) fn step<S>(
         }
         op::Bs00Grab..=op::Em15Grab => player.grip(service, resume),
         op::Bs00Held..=op::Em15Held => player.gripped(service, resume),
+        op::ReadBs18Guard..=op::Bs18Attack59 => player.bs18_attack(service, resume),
+        op::Bs18Grab => player.bs18_grab(resume),
+        op::Bs18Held => player.bs18_held(resume),
+        op::Bs18WireThrow => player.wire_throw(resume),
+        op::Bs18WireVictim => player.wire_victim(resume),
         op::Bs01Grab..=op::Bs01Capture => player.bs01_throw(service, resume),
         op::Bs01Held..=op::Bs01CaptureVictim => player.bs01_held(service, resume),
         op::Bs02Grab | op::Bs02Throw => player.bs02_grab(service == op::Bs02Throw, resume),

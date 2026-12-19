@@ -301,7 +301,7 @@ pub(super) fn release_pose(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     ram.write(actor + 1788, &[0; 12])
 }
 
-pub(crate) fn select_bs22(
+pub(crate) fn select_armed_hold(
     ram: &mut Memory<'_>,
     actor: u32,
     special: u32,

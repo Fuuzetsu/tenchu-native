@@ -10,8 +10,8 @@ pub const MODEL_SLOTS: usize = 107;
 
 /// Compact the Xbox attack windows in order, retaining frame-255
 /// sentinels and skipping the padding between single records.
-pub fn combo_windows(exe: &[u8]) -> Result<[u8; 79 * 6]> {
-    let mut windows = [0; 79 * 6];
+pub fn combo_windows(exe: &[u8]) -> Result<[u8; 81 * 6]> {
+    let mut windows = [0; 81 * 6];
     let mut offset = 0;
     for (address, count) in [
         (0x4cd410, 6), // Rikimaru
@@ -50,6 +50,7 @@ pub fn combo_windows(exe: &[u8]) -> Result<[u8; 79 * 6]> {
         (0x47311c, 1), // bs02FinishWindow
         (0x473594, 1), // bs05Window
         (0x474054, 1), // bs19ComboWindow
+        (0x473954, 2), // bs18Windows
     ] {
         let end = offset + 6 * count;
         windows[offset..end].copy_from_slice(slice(exe, data_offset(address)?, 6 * count)?);

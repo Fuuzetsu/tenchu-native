@@ -3,6 +3,7 @@ pub(super) mod bs01;
 pub(super) mod bs02;
 mod bs11;
 mod bs13;
+pub(super) mod bs18;
 pub(super) use bs13::DROP_SHAKE;
 mod grip;
 use super::*;

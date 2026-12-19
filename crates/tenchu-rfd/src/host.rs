@@ -778,7 +778,7 @@ impl<S: ReadAt> Host<S> {
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
             }
-            op::SelectBs22Held => crate::actors::grab::select_bs22(ram, a, b, c)?,
+            op::SelectArmedHold => crate::actors::grab::select_armed_hold(ram, a, b, c)?,
             op::StepThrown => crate::actors::player::carry::flight(ram, a)?,
             op::TryGrab => return crate::actors::grab::attempt(self, ram, args),
             op::GrabHolderReleased | op::GrabTargetReleased => {

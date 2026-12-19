@@ -154,6 +154,7 @@ ActorFrameEvent ayameProne[12], tesshuProne[4], alternateSingleHit[7];
 ActorFrameEvent alternateDoubleHit[11], upperStraightEvents[17];
 static ActorFrameEvent em07FirstHit[6], em07SecondHit[6], em07ThirdHit[6];
 ActorFrameEvent em02SpecialEvents[11], em04SpecialEvents[11], em23SpecialEvents[11];
+ActorFrameEvent bs18WireEvents[4], bs18BlankSound[2];
 ActorFrameEvent bs13GrabEvents[13], bs19GrabEvents[12];
 ActorFrameEvent em15DropEvents[14];
 ActorFrameEvent bs01DirectionalEvents[5], bs01RushEvents[6], bs02Impact[3];
@@ -172,9 +173,9 @@ static ActorFrameEvent *comboTracks[]{
     upperStraightEvents, em07FirstHit, em07SecondHit, em07ThirdHit,
     em02SpecialEvents, em04SpecialEvents, em23SpecialEvents,
     bs01DirectionalEvents, bs01RushEvents, bs02Impact, em15DropEvents,
-    bs13GrabEvents, bs19GrabEvents
+    bs13GrabEvents, bs19GrabEvents, bs18WireEvents, bs18BlankSound
 };
-AttackWindow chainWindows[79];
+AttackWindow chainWindows[81];
 static AttackWindow bossWindows[6];
 ActorFrameEvent *bs00Events[18];
 ActorFrameEvent *bs16Events[18];
@@ -335,6 +336,13 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
             break;
+        case 146: createNakSpark(&actor->lighting); break;
+        case 147: createWireEffect(&actor->stagePosition, &actor->contactNormal, &actor->lighting); break;
+        case 148:
+            createGunFire(&actor->grabPartner->lighting, &world.point);
+            shakeCamera(-1, 1, 0, &actor->stagePosition);
+            break;
+        case 149: fireBlank(actor); break;
         case 145: playActorVoice(actor->shotSubject, world.args[0]); break;
         case 143: playFrameEvents(actor->grabPartner, actor->grabPartner->type->eventLists[15]); break;
         case 144: {
@@ -598,10 +606,12 @@ void standardEnemyGrab(Actor *actor) { run(actor, HostEnemyGrab); }
 void standardEnemyHeld(Actor *actor) { held(actor, HostEnemyHeld); }
 void ayameHeldAction(Actor *actor) { held(actor, HostAyameHeld); }
 void bs22Held(Actor *actor) { held(actor, HostBs22Held); }
-void selectBs22Held(Actor *actor) {
-    request(HostSelectBs22Held, (unsigned)actor, (unsigned)bs22Held, (unsigned)standardEnemyHeld);
+static void selectArmedHold(Actor *actor, ActorAction action) {
+    request(HostSelectArmedHold, (unsigned)actor, (unsigned)action, (unsigned)standardEnemyHeld);
     actor->updateAction(actor);
 }
+void selectBs22Held(Actor *actor) { selectArmedHold(actor, bs22Held); }
+void selectBs18Held(Actor *actor) { selectArmedHold(actor, bs18Held); }
 
 void stepDefeat(Actor *actor) {
     NativeItemFactory factory;
@@ -1435,3 +1445,19 @@ void bs01Held(Actor *a) { held(a, HostBs01Held); }
 void bs01Thrown(Actor *a) { held(a, HostBs01Thrown); }
 void bs01CaptureVictim(Actor *a) { held(a, HostBs01CaptureVictim); }
 void bs01CaptureHit(Actor *a) { held(a, HostBs01CaptureHit); }
+
+static void bs18Chain(Actor *actor, Service service, ActorAction input, AttackWindow *window) {
+    unsigned chain[]{(unsigned)input, (unsigned)window};
+    run(actor, service, (unsigned)chain, (unsigned)turnAttackNegative, (unsigned)turnAttackPositive);
+}
+void bs18Combo(Actor *a) { bs18Chain(a, HostBs18Combo, pollChainButtons, &chainWindows[79]); }
+void bs18Attack59(Actor *a) { bs18Chain(a, HostBs18Attack59, readChainButtons, &chainWindows[80]); }
+void readBs18Guard(Actor *a) { run(a, HostReadBs18Guard); }
+void bs18Special(Actor *a) { run(a, HostBs18Special, (unsigned)bs18BlankSound); }
+void bs18Volley(Actor *a) { run(a, HostBs18Volley, (unsigned)bs18BlankSound); }
+void bs18Attack58(Actor *a) { run(a, HostBs18Attack58, (unsigned)bs18BlankSound); }
+void bs18SingleShot(Actor *a) { run(a, HostBs18SingleShot, (unsigned)bs18BlankSound); }
+void bs18WireThrow(Actor *a) { run(a, HostBs18WireThrow); }
+void bs18WireVictim(Actor *a) { run(a, HostBs18WireVictim, (unsigned)bs18WireEvents); }
+void bs18Grab(Actor *a) { run(a, HostBs18Grab); }
+void bs18Held(Actor *a) { held(a, HostBs18Held); }

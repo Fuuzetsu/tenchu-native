@@ -15,11 +15,7 @@ pub fn slot_names(exe: &[u8]) -> Result<Vec<String>> {
         .collect()
 }
 
-#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Image {
-    pub size: [u32; 2],
-    pub rgba: Vec<u8>,
-}
+pub use crate::pixels::Image;
 
 pub fn stage(data: &[u8]) -> Result<Image> {
     let header = slice(data, 0, 0x480)?;
@@ -59,6 +55,21 @@ fn rgb(value: u16) -> [u8; 4] {
 
 fn mix(a: u8, b: u8, i: u16, n: u16) -> u8 {
     ((u16::from(a) * (n - i) + u16::from(b) * i) / n) as u8
+}
+
+/// Walk the verified disc's texture archive one image at a time, including
+/// different groups that use the same basename.
+pub fn for_each_dds(
+    disc: &crate::disc::Disc<impl crate::ReadAt>,
+    mut visit: impl FnMut(&str, Image) -> Result<()>,
+) -> Result<()> {
+    let archive = super::archive::Archive::open(disc, "MEDIA/T.CON")?;
+    for member in &archive.files {
+        let bytes = archive.prefix(disc, member, member.size as usize)?;
+        let image = dds(&bytes).map_err(|e| format!("{} — {e}", member.name))?;
+        visit(&member.name, image)?;
+    }
+    Ok(())
 }
 
 pub fn dds(data: &[u8]) -> Result<Image> {

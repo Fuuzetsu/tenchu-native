@@ -68,6 +68,8 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
+For Return from Darkness, see [local Xbox artwork packs](rfd-artwork.md).
+
 The game download and HD pack are separate. A graphics preset cannot supply a
 missing pack.
 

@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Visual assets** loads local PNG replacements from
+  `assets/hd-rfd` or `TENCHU_RFD_ASSET_PACK`. Reload edits while
+  paused or press F8 to compare with the disc. A failed reload
+  keeps the last working pack. Use `export-rfd-artwork GAME.iso DIRECTORY`
+  to [create a local catalog and starter pack](docs/rfd-artwork.md).
+
 - **RFD → F1 → Visual assets → Texture reconstruction** adds Scale2x
   and Scale4x for static textures from the disc. The setting works
   while paused and keeps movies and camera captures at their usual

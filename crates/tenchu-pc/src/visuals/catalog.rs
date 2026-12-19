@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+pub use tenchu_assets::pixels::image_id;
 use tenchu_assets::{
     model::{Geometry, Texture},
     stage::MissionAssets,
@@ -159,15 +159,6 @@ fn face_texture(face: &tenchu_assets::model::Face) -> Option<FaceTexture> {
         }
     }
     Some((texture.page, texture.palette, bounds))
-}
-
-pub fn image_id(size: [u16; 2], pixels: &[u8]) -> String {
-    let mut hash = Sha256::new();
-    for value in size {
-        hash.update(value.to_le_bytes());
-    }
-    hash.update(pixels);
-    format!("{:x}", hash.finalize())[..32].to_owned()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

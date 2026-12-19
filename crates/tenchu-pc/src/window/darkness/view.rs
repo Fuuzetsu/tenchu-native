@@ -413,6 +413,9 @@ impl View {
         time.draw.wait += ms(start);
         let size = [size.width, size.height];
         let start = Instant::now();
+        self.gpu
+            .renderer
+            .set_artwork(session.artwork.active(&session.settings));
         self.gpu.draw(
             &session.game,
             &frame.texture,
@@ -902,12 +905,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
-    fn texture_reconstruction_on_paused_frame() -> Result<()> {
-        use crate::settings::{menu::Item, runtime::Runtime};
+    fn mission_wall() -> Result<(Game, Option<glam::Mat4>)> {
         use tenchu_rfd::campaign::{Hero, Mission};
-        assert_eq!(Runtime::Darkness.unavailable(Item::Upscale), None);
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let mut game = Game::open(
             crate::source::open_disc(&path)?,
@@ -923,6 +922,135 @@ mod tests {
                 difficulty: 1,
             },
         )?;
+        let camera = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: glam::Vec3::new(15760., -298., -9195.),
+                yaw: -2.55,
+                pitch: -0.21,
+                fov: 57.,
+            },
+        );
+        Ok((game, camera))
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn rfd_artwork_on_paused_frame() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use std::{
+            collections::{BTreeMap, BTreeSet},
+            fs,
+        };
+        use tenchu_rfd::{Command, EffectLayer};
+        for item in [Item::AssetPack, Item::ReloadAssets] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+        }
+        let (game, camera) = mission_wall()?;
+        let tick = game.state().total;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut pack = artwork::Textures::default();
+        let root = std::env::temp_dir().join(format!("rfd-artwork-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let stage: BTreeSet<_> = game
+            .frame()
+            .commands
+            .iter()
+            .filter_map(|cmd| match cmd {
+                Command::Draw(d) if d.layer == EffectLayer::OpaqueStage => {
+                    Some(d.device.textures[0])
+                }
+                _ => None,
+            })
+            .collect();
+        let textures: BTreeMap<_, _> = game
+            .textures()
+            .filter(|(id, _)| stage.contains(id))
+            .filter_map(|(_, t)| Some((t.artwork_id()?, "tile.png")))
+            .collect();
+        assert!(!textures.is_empty());
+        let manifest = serde_json::json!({"version":1,"textures":textures});
+        fs::write(root.join("pack.json"), manifest.to_string()).unwrap();
+        let tile = root.join("tile.png");
+        let replace = |rgba: [u8; 4]| {
+            let mut png = png::Encoder::new(fs::File::create(&tile).unwrap(), 35, 33);
+            png.set_color(png::ColorType::Rgba);
+            let pixels: Vec<u8> = (0..35 * 33)
+                .flat_map(|i| {
+                    if (i % 35 / 5 + i / 35 / 3) % 2 == 0 {
+                        rgba
+                    } else {
+                        [222, 222, 222, 255]
+                    }
+                })
+                .collect();
+            png.write_header()
+                .unwrap()
+                .write_image_data(&pixels)
+                .unwrap();
+        };
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        let mut off = original.clone();
+        off.graphics.asset_pack = false;
+        let mut retro = original.clone();
+        retro.retro = true;
+        let mut raised = original.clone();
+        raised.graphics.set_filtering(2);
+        raised.graphics.surface_detail = 2;
+        raised.graphics.surface_strength = 100;
+        let mut draw =
+            |name: &str, settings: &Settings, pack: &artwork::Textures| -> Result<Vec<u8>> {
+                gpu.renderer.set_artwork(pack.active(settings));
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-artwork-{name}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+        let baseline = draw("original", &original, &pack)?;
+        replace([230, 41, 20, 255]);
+        pack.reload(Some(&root))?;
+        let red = draw("red", &original, &pack)?;
+        assert!(red != baseline);
+        assert!(draw("paused", &original, &pack)? == red);
+        fs::write(&tile, "Invalid PNG").unwrap();
+        assert!(pack.reload(Some(&root)).is_err());
+        assert!(draw("retained", &original, &pack)? == red);
+        replace([10, 75, 250, 255]);
+        pack.reload(Some(&root))?;
+        let blue = draw("blue", &original, &pack)?;
+        assert!(blue != red && blue != baseline);
+        assert!(draw("raised", &raised, &pack)? != blue);
+        assert!(draw("retro", &retro, &pack)? == baseline);
+        assert!(draw("restored", &original, &pack)? == blue);
+        assert!(draw("off", &off, &pack)? == baseline);
+        assert_eq!(game.state().total, tick);
+        fs::remove_dir_all(&root).unwrap();
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn texture_reconstruction_on_paused_frame() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        assert_eq!(Runtime::Darkness.unavailable(Item::Upscale), None);
+        let (game, camera) = mission_wall()?;
         let mut gpu = drawing()?;
         let image = gpu.texture([640, 480]);
         let original = Settings {
@@ -938,15 +1066,6 @@ mod tests {
         let mut raised = four.clone();
         raised.graphics.surface_detail = 2;
         raised.graphics.surface_strength = 100;
-        let camera = inspection::projection(
-            &game,
-            crate::debug::camera::Camera {
-                position: glam::Vec3::new(15760., -298., -9195.),
-                yaw: -2.55,
-                pitch: -0.21,
-                fov: 57.,
-            },
-        );
         let tick = game.state().total;
         let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
             gpu.draw(

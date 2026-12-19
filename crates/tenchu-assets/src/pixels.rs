@@ -1,3 +1,14 @@
+use sha2::{Digest, Sha256};
+
+pub fn image_id(size: [u16; 2], pixels: &[u8]) -> String {
+    let mut hash = Sha256::new();
+    for value in size {
+        hash.update(value.to_le_bytes());
+    }
+    hash.update(pixels);
+    format!("{:x}", hash.finalize())[..32].to_owned()
+}
+
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Image {
     pub size: [u32; 2],
@@ -11,7 +22,7 @@ pub struct Mip {
 
 impl Image {
     pub fn upscale(&self, scale: u16) -> Self {
-        let (size, rgba) = tenchu_assets::texture::reconstruct(self.size, &self.rgba, scale);
+        let (size, rgba) = crate::texture::reconstruct(self.size, &self.rgba, scale);
         Self {
             size,
             rgba: rgba.into_owned(),

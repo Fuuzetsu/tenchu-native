@@ -14,7 +14,7 @@ mod archive;
 #[cfg(not(target_arch = "wasm32"))]
 mod location;
 #[cfg(not(target_arch = "wasm32"))]
-pub use location::{configured_root, configured_tenchu2_root};
+pub use location::{configured_rfd_root, configured_root, configured_tenchu2_root};
 
 const MAX_PIXELS: usize = 16 * 1024 * 1024;
 const MAX_INTERFACE_PIXELS: usize = 32 * 1024 * 1024;

@@ -10,7 +10,8 @@ pub(super) struct Image {
     pub multisampled: Option<wgpu::TextureView>,
     pub depth: Option<Depth>,
     pub scale: [f32; 2],
-    pub revision: u32,
+    revision: u32,
+    replacement: Option<Arc<tenchu_assets::pixels::Image>>,
     pub bindings: HashMap<u8, wgpu::BindGroup>,
     history: Option<(u32, wgpu::Texture)>,
 }
@@ -111,6 +112,7 @@ impl Image {
             multisampled: None,
             scale,
             revision: u32::MAX,
+            replacement: None,
             bindings: HashMap::new(),
             relief: Default::default(),
             history: None,
@@ -142,6 +144,62 @@ impl Image {
         encoder.copy_texture_to_texture(src.as_image_copy(), dst.as_image_copy(), src.size());
     }
 
+    pub fn from_texture(
+        device: &wgpu::Device,
+        t: &crate::Texture,
+        resolution: [u32; 2],
+        options: &Options,
+        artwork: Option<&Artwork>,
+    ) -> Self {
+        let texel = [1. / t.width as f32, 1. / t.height as f32];
+        if t.format == 0x12 {
+            return Self::target(device, resolution, texel, 1);
+        }
+        if t.format == 0x24 {
+            return Self::create(device, [t.width, t.height], false, texel);
+        }
+        let limit = device.limits().max_texture_dimension_2d;
+        // Match once on creation, even for standalone images without a name.
+        if let Some(pack) = artwork
+            && let Some(id) = t.artwork_id()
+            && let Some(image) = pack.get(&id)
+            && image.size.iter().all(|&n| (1..=limit).contains(&n))
+            && image.rgba.len() == image.size[0] as usize * image.size[1] as usize * 4
+        {
+            let mut out = Self::create(device, image.size, options.mipmaps(), [1.; 2]);
+            out.replacement = Some(image.clone());
+            return out;
+        }
+        let dim = t.width.max(t.height);
+        let factor = match options.upscale {
+            _ if t.pixels.is_none() => 1,
+            4 if dim <= limit / 4 => 4,
+            2 | 4 if dim <= limit / 2 => 2,
+            _ => 1,
+        };
+        Self::create(
+            device,
+            [t.width * factor, t.height * factor],
+            options.mipmaps(),
+            [1.; 2],
+        )
+    }
+
+    pub fn update(&mut self, queue: &wgpu::Queue, t: &crate::Texture) {
+        if self.revision == t.revision {
+            return;
+        }
+        if let Some(image) = self.replacement.clone() {
+            self.upload(queue, &image.rgba);
+        } else if let Some(pixels) = &t.pixels {
+            let scale = (self.texture.width() / t.width) as u16;
+            let (_, pixels) =
+                tenchu_assets::texture::reconstruct([t.width, t.height], pixels, scale);
+            self.upload(queue, &pixels);
+        }
+        self.revision = t.revision;
+    }
+
     pub fn upload(&mut self, queue: &wgpu::Queue, pixels: &[u8]) {
         if self.relief.take().is_some() {
             self.bindings.retain(|key, _| key & HEIGHT == 0);
@@ -170,13 +228,15 @@ impl Image {
     ) -> Option<u8> {
         self.relief
             .get_or_init(|| {
-                // Derive surface slopes at disc resolution independently of reconstruction.
-                let pixels = source.pixels.as_deref()?;
-                let size = [source.width, source.height];
+                // Derive slopes from the chosen artwork before any reconstruction.
+                let (size, pixels) = match &self.replacement {
+                    Some(image) => (image.size, image.rgba.as_slice()),
+                    None => ([source.width, source.height], source.pixels.as_deref()?),
+                };
                 let count = self
                     .texture
                     .mip_level_count()
-                    .min(source.width.max(source.height).ilog2() + 1);
+                    .min(size[0].max(size[1]).ilog2() + 1);
                 let levels: Vec<_> = (0..count).map(|n| size.map(|d| (d >> n).max(1))).collect();
                 let maps = tenchu_assets::relief::mips(size, pixels, None, &levels);
                 if maps.is_empty() {

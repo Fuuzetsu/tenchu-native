@@ -24,6 +24,21 @@ pub struct Texture {
     pub revision: u32,
 }
 
+impl Texture {
+    /// Static disc images have the same identity in the exporter and GPU.
+    /// The game can rewrite capture and movie surfaces between draws.
+    pub fn artwork_id(&self) -> Option<String> {
+        if matches!(self.format, 0x12 | 0x24) {
+            return None;
+        }
+        let rgba = self.pixels.as_deref()?;
+        Some(tenchu_assets::pixels::image_id(
+            [self.width as u16, self.height as u16],
+            rgba,
+        ))
+    }
+}
+
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub struct Device {

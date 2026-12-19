@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness artwork packs and export (2026-12-19)
+
+Use the existing T.CON reader, Xbox DDS decoder, and the PC
+artwork catalog’s image ID (little-endian width and height followed
+by decoded RGBA). Share tenchu-pc’s pixel type and ID function in
+tenchu-assets. Read overrides with the existing version 1 pack and
+archive loaders. Keep original texture pixels and sampler coordinates
+in game state. Only the GPU upload and derived surface maps use the
+selected override. The exporter verifies the player’s disc and lists
+each group name under the corresponding ID. No media is included.
+
 ## Return from Darkness texture reconstruction (2026-12-19)
 
 Move the Scale2x algorithm from tenchu-pc’s visuals/pixels.rs into

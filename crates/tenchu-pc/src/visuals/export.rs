@@ -35,8 +35,7 @@ struct Manifest {
     models: Vec<Model>,
 }
 
-pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
-    let manifest_path = directory.join("catalog.json");
+fn prepare(directory: &Path) -> Result<()> {
     if directory.exists()
         && fs::read_dir(directory)
             .map_err(|e| e.to_string())?
@@ -49,6 +48,57 @@ pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
         ));
     }
     fs::create_dir_all(directory.join("textures")).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn write_texture(directory: &Path, id: &str, [width, height]: [u32; 2], rgba: &[u8]) -> Result<()> {
+    let file = fs::File::create_new(directory.join("textures").join(format!("{id}.png")))
+        .map_err(|e| e.to_string())?;
+    let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(rgba).map_err(|e| e.to_string())?;
+    writer.finish().map_err(|e| e.to_string())
+}
+
+pub fn export_rfd(
+    disc: &tenchu_assets::disc::Disc<impl tenchu_assets::ReadAt>,
+    directory: &Path,
+) -> Result<()> {
+    tenchu_rfd::verify(disc)?;
+    prepare(directory)?;
+    let mut textures = BTreeMap::<String, Vec<String>>::new();
+    tenchu_assets::darkness::texture::for_each_dds(disc, |name, image| {
+        let id = catalog::image_id(image.size.map(|n| n as u16), &image.rgba);
+        let names = textures.entry(id.clone()).or_default();
+        if names.is_empty() {
+            write_texture(directory, &id, image.size, &image.rgba)?;
+        }
+        names.push(name.to_owned());
+        Ok(())
+    })?;
+    let catalog = serde_json::to_vec_pretty(&serde_json::json!({"version":1,"textures":textures}))
+        .map_err(|e| e.to_string())?;
+    fs::write(directory.join("catalog.json"), catalog).map_err(|e| e.to_string())?;
+    // Keep the starter pack empty so the entire Xbox disc doesn't get
+    // decoded at launch. Add only the overrides that have been edited.
+    fs::write(
+        directory.join("pack.json"),
+        r#"{"version":1,"textures":{}}"#,
+    )
+    .map_err(|e| e.to_string())?;
+    println!(
+        "Exported {} distinct RFD textures to {}",
+        textures.len(),
+        directory.display()
+    );
+    Ok(())
+}
+
+pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
+    let manifest_path = directory.join("catalog.json");
+    prepare(directory)?;
     let mut regions = catalog::regions(mission);
     for &image in &mission.images {
         let region = catalog::Region::sprite(&mission.vram, image);
@@ -64,20 +114,12 @@ pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
         if !textures.insert(id.clone()) {
             continue;
         }
-        let file = fs::File::create(directory.join("textures").join(format!("{id}.png")))
-            .map_err(|e| e.to_string())?;
-        let mut encoder = png::Encoder::new(
-            BufWriter::new(file),
-            u32::from(region.rect[2]),
-            u32::from(region.rect[3]),
-        );
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder
-            .write_header()
-            .map_err(|e| e.to_string())?
-            .write_image_data(&region.original_pixels(&mission.vram))
-            .map_err(|e| e.to_string())?;
+        write_texture(
+            directory,
+            id,
+            [region.rect[2].into(), region.rect[3].into()],
+            &region.original_pixels(&mission.vram),
+        )?;
     }
     let mut definitions = BTreeMap::new();
     let mut models = Vec::new();

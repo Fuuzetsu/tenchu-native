@@ -11,6 +11,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::AssetPack => {
+                    "Use PNG overrides for world, character, HUD and menu artwork. Each missing image falls back to the Xbox disc."
+                }
+                Item::ReloadAssets => {
+                    "Reload assets/hd-rfd or TENCHU_RFD_ASSET_PACK. A failed reload keeps the last good images."
+                }
                 Item::Upscale => {
                     "Use Scale2x or Scale4x on static textures from the disc. Movies and camera captures keep their original sampling. Larger textures use more video memory."
                 }
@@ -411,8 +417,8 @@ impl Runtime {
                 MotionWind | FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => {
                     None
                 }
-                Upscale | HeroModels | CharacterRefinement | SmoothModels | ModelDetail
-                | GrappleDetail => None,
+                AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
+                | SmoothModels | ModelDetail | GrappleDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
                 | Gunfire => None,

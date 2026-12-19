@@ -24,6 +24,7 @@ use winit::{
     window::{Fullscreen, WindowId},
 };
 
+mod artwork;
 mod blood;
 mod impacts;
 mod inspection;
@@ -78,6 +79,7 @@ struct Session {
     clock: GameClock,
     music_clock: GameClock,
     environment: weather::Environment,
+    artwork: artwork::Textures,
     last: Instant,
     fps: f32,
     frames: u32,
@@ -129,13 +131,14 @@ impl Session {
         let controls = Controls::xbox(settings.rfd_keyboard_first);
         let presets = Manager::new(UserFile::Presets.path()?);
         crate::online::updates::UPDATES.start(settings.check_for_updates);
-        Ok(Self {
+        let mut session = Self {
             path,
             game,
             save_path,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
             environment: Default::default(),
+            artwork: Default::default(),
             last: Instant::now(),
             fps: 0.,
             frames: 0,
@@ -162,7 +165,9 @@ impl Session {
             performance: Default::default(),
             message: None,
             quit: false,
-        })
+        };
+        session.reload_artwork();
+        Ok(session)
     }
 
     fn restart(&mut self, selection: Option<tenchu_rfd::campaign::Mission>) -> Result<()> {

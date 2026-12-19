@@ -1,28 +1,26 @@
 use std::path::{Path, PathBuf};
 
+use crate::online::artwork::Artwork;
+
+const GAISEN: (&str, &str) = ("hd", "tenchu-hd.tar.zst");
+const TENCHU2: (&str, &str) = ("hd-tenchu2", "tenchu2-hd.tar.zst");
+const RFD: (&str, &str) = ("hd-rfd", "tenchu-rfd-hd.tar.zst");
+
 pub fn configured_root() -> Option<PathBuf> {
-    configured(false)
+    configured("TENCHU_ASSET_PACK", GAISEN, Some(Artwork::Gaisen))
 }
-
 pub fn configured_tenchu2_root() -> Option<PathBuf> {
-    configured(true)
+    configured("TENCHU2_ASSET_PACK", TENCHU2, Some(Artwork::Tenchu2))
+}
+pub fn configured_rfd_root() -> Option<PathBuf> {
+    configured("TENCHU_RFD_ASSET_PACK", RFD, None)
 }
 
-fn configured(tenchu2: bool) -> Option<PathBuf> {
-    let variable = if tenchu2 {
-        "TENCHU2_ASSET_PACK"
-    } else {
-        "TENCHU_ASSET_PACK"
-    };
+fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> Option<PathBuf> {
     if let Some(path) = std::env::var_os(variable) {
         return (!path.is_empty()).then(|| PathBuf::from(path));
     }
-    let artwork = if tenchu2 {
-        crate::online::artwork::Artwork::Tenchu2
-    } else {
-        crate::online::artwork::Artwork::Gaisen
-    };
-    if let Some(path) = artwork.installed() {
+    if let Some(path) = artwork.and_then(|a| a.installed()) {
         return Some(path);
     }
     let executable = std::env::current_exe().ok();
@@ -30,15 +28,14 @@ fn configured(tenchu2: bool) -> Option<PathBuf> {
     let directory = std::env::current_dir().ok();
     #[cfg(target_os = "android")]
     let directory = crate::android::data_dir().ok().map(Path::to_owned);
-    discover(executable.as_deref(), directory.as_deref(), tenchu2)
+    discover(executable.as_deref(), directory.as_deref(), names)
 }
 
-fn discover(executable: Option<&Path>, directory: Option<&Path>, tenchu2: bool) -> Option<PathBuf> {
-    let (folder, archive) = if tenchu2 {
-        ("hd-tenchu2", "tenchu2-hd.tar.zst")
-    } else {
-        ("hd", "tenchu-hd.tar.zst")
-    };
+fn discover(
+    executable: Option<&Path>,
+    directory: Option<&Path>,
+    (folder, archive): (&str, &str),
+) -> Option<PathBuf> {
     executable
         .and_then(Path::parent)
         .into_iter()
@@ -100,16 +97,16 @@ mod tests {
             fs::create_dir_all(&path).unwrap();
             fs::write(path.join("pack.json"), "{}").unwrap();
             assert_eq!(
-                discover(Some(&root.join(executable)), Some(&cwd), false),
+                discover(Some(&root.join(executable)), Some(&cwd), GAISEN),
                 Some(path)
             );
         }
         assert_eq!(
-            discover(None, Some(&cwd), false),
+            discover(None, Some(&cwd), GAISEN),
             Some(cwd.join("assets/hd"))
         );
-        assert_eq!(discover(None, Some(&cwd), true), None);
-        assert_eq!(discover(None, Some(&root), false), None);
+        assert_eq!(discover(None, Some(&cwd), TENCHU2), None);
+        assert_eq!(discover(None, Some(&root), GAISEN), None);
         let archive = root.join("download/tenchu-hd.tar.zst");
         fs::create_dir(archive.parent().unwrap()).unwrap();
         fs::write(&archive, []).unwrap();
@@ -117,17 +114,33 @@ mod tests {
             discover(
                 Some(&root.join("download/libexec/tenchu-pc")),
                 Some(&cwd),
-                false
+                GAISEN
             ),
             Some(archive.clone())
         );
         assert_eq!(
-            discover(None, archive.parent(), false),
+            discover(None, archive.parent(), GAISEN),
             Some(archive.clone())
         );
         let t2 = root.join("download/tenchu2-hd.tar.zst");
         fs::write(&t2, []).unwrap();
-        assert_eq!(discover(None, archive.parent(), true), Some(t2));
+        assert_eq!(discover(None, archive.parent(), TENCHU2), Some(t2));
+        assert_eq!(discover(None, archive.parent(), RFD), None);
+        let rfd = root.join("download/tenchu-rfd-hd.tar.zst");
+        fs::write(&rfd, []).unwrap();
+        assert_eq!(discover(None, archive.parent(), RFD), Some(rfd.clone()));
+        let folder = cwd.join("assets/hd-rfd");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("pack.json"), "{}").unwrap();
+        assert_eq!(discover(None, Some(&cwd), RFD), Some(folder));
+        assert_eq!(
+            discover(
+                Some(&root.join("download/libexec/tenchu-native")),
+                Some(&cwd),
+                RFD
+            ),
+            Some(rfd)
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }

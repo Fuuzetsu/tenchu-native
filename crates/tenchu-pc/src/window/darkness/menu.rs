@@ -31,6 +31,10 @@ impl Session {
             return;
         }
         self.panel.notice.clear();
+        if matches!(edit, Edit::Change(Item::ReloadAssets, _)) {
+            self.reload_artwork();
+            return;
+        }
         if let Edit::Change(item, _) | Edit::Reset(item) = edit {
             let delta = if let Edit::Change(_, step) = edit {
                 Some(step)

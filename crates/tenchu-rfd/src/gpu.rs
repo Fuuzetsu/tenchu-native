@@ -33,7 +33,11 @@ use display::Display;
 pub use options::{CollisionView, Options, sample_counts};
 use pipeline::Key;
 use resources::{Buffers, Depth, Image};
-use std::collections::{HashMap, hash_map::Entry};
+use std::{
+    collections::{BTreeMap, HashMap, hash_map::Entry},
+    sync::Arc,
+};
+pub type Artwork = BTreeMap<String, Arc<tenchu_assets::pixels::Image>>;
 use tenchu_assets::{ReadAt, Result};
 
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -119,6 +123,7 @@ pub struct Renderer {
     layout: wgpu::PipelineLayout,
     pipelines: HashMap<Key, wgpu::RenderPipeline>,
     images: HashMap<u32, Image>,
+    artwork: Option<Arc<Artwork>>,
     batch: Batch,
     vegetation: Vegetation,
     breeze: [f32; 4],
@@ -174,6 +179,7 @@ impl Renderer {
             layout,
             shader,
             display,
+            artwork: None,
             drawn: None,
             filtered: None,
             options: Options::default(),
@@ -197,14 +203,29 @@ impl Renderer {
         self.configure(device, size, self.options);
     }
 
+    fn invalidate_textures(&mut self) {
+        self.drawn = None;
+        self.images
+            .retain(|&id, t| id == WHITE || t.depth.is_some());
+    }
+
+    pub fn set_artwork(&mut self, artwork: Option<&Arc<Artwork>>) {
+        match (&self.artwork, artwork) {
+            (None, None) => return,
+            (Some(active), Some(new)) if Arc::ptr_eq(active, new) => return,
+            _ => {}
+        }
+        self.artwork = artwork.cloned();
+        self.invalidate_textures();
+    }
+
     pub fn configure(&mut self, device: &wgpu::Device, size: [u32; 2], options: Options) {
         if self.options != options {
             self.drawn = None;
             if self.options.mipmaps() != options.mipmaps()
                 || self.options.upscale != options.upscale
             {
-                self.images
-                    .retain(|&id, t| id == WHITE || t.depth.is_some());
+                self.invalidate_textures();
             }
         }
         if self.size != size {
@@ -261,54 +282,11 @@ impl Renderer {
         let resources = &game.host.graphics.textures;
         self.images
             .retain(|k, _| *k == WHITE || *k == 0 || resources.contains_key(k));
-        let limit = device.limits().max_texture_dimension_2d;
         for (&id, t) in resources {
-            // Reconstruction only changes static DDS storage. Movie surfaces
-            // and in-game captures still use the original texel coordinates.
-            let factor = if matches!(t.format, 0x12 | 0x24) || t.pixels.is_none() {
-                1
-            } else {
-                let dim = t.width.max(t.height);
-                match self.options.upscale {
-                    4 if dim <= limit / 4 => 4,
-                    2 | 4 if dim <= limit / 2 => 2,
-                    _ => 1,
-                }
-            };
             let image = self.images.entry(id).or_insert_with(|| {
-                let target = t.format == 0x12;
-                let size = if target {
-                    self.size
-                } else {
-                    [t.width * factor, t.height * factor]
-                };
-                let scale = if target || t.format == 0x24 {
-                    [1. / t.width as f32, 1. / t.height as f32]
-                } else {
-                    [1.; 2]
-                };
-                if target {
-                    Image::target(device, size, scale, 1)
-                } else {
-                    Image::create(
-                        device,
-                        size,
-                        t.format != 0x24 && self.options.mipmaps(),
-                        scale,
-                    )
-                }
+                Image::from_texture(device, t, self.size, &self.options, self.artwork.as_deref())
             });
-            if image.revision != t.revision {
-                if let Some(pixels) = &t.pixels {
-                    let (_, pixels) = tenchu_assets::texture::reconstruct(
-                        [t.width, t.height],
-                        pixels,
-                        factor as u16,
-                    );
-                    image.upload(queue, &pixels);
-                }
-                image.revision = t.revision;
-            }
+            image.update(queue, t);
         }
         self.batch.clear();
         self.batch

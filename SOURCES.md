@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness scene sprite cues (2026-12-19)
+
+Port stage/cut_aura, cut_curse, cut_dust, cut_moth, cut_sprites_draw
+and cut_billboards.h from tenchu-3-decomp f01592ee. Resolve actor
+joints and the prior signed weapon-trail index through the model
+code. Keep all 32 aura slots active while drawing half, draw every
+flame slot, expire the moth at the cut change and apply the delayed
+dust lifetime alpha after the distance ramp. Use the stage clearance
+test and wind for dust. The adapter supplies scene flags and task
+callbacks.
+
 ## Return from Darkness transformation clouds and flashes (2026-12-19)
 
 Port stage/change_cloud, change_cloud_draw, timed_flash and cut_flash

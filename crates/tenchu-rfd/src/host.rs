@@ -112,6 +112,7 @@ pub struct Host<S> {
     pub(crate) sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    pub(crate) cut_sprites: crate::effects::cut::Sprites,
     pub(crate) transitions: crate::effects::transitions::Transitions,
     pub(crate) smoke: crate::effects::smoke::Smoke,
     pub(crate) dust: crate::effects::dust::Dust,
@@ -168,6 +169,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            cut_sprites: Default::default(),
             transitions: Default::default(),
             smoke: Default::default(),
             dust: Default::default(),
@@ -228,6 +230,7 @@ impl<S: ReadAt> Host<S> {
                     self.skills = Default::default();
                     self.smoke = Default::default();
                     self.transitions = Default::default();
+                    self.cut_sprites = Default::default();
                     self.hud = Default::default();
                     self.joint_effects = Default::default();
                 } else if op == op::BeginTasks {
@@ -738,6 +741,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartWrath | op::StepWrath => {
                 return crate::effects::wrath::request(self, ram, op, args);
+            }
+            op::StartCutSprites | op::StepCutSprites => {
+                return crate::effects::cut::request(self, ram, op, args);
             }
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);

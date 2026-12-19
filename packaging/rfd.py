@@ -641,6 +641,7 @@ excluded = {
     "stage/change_cloud.cpp",
     "stage/change_cloud_draw.cpp",
     "stage/timed_flash.cpp",
+    "stage/mission_failure.cpp",
     "stage/cut_flash.cpp",
     "stage/cut_aura.cpp",
     "stage/cut_curse.cpp",

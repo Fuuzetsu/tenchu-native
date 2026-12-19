@@ -47,6 +47,7 @@ pub struct Files<S> {
     pub flares: darkness::lighting::flares::Flares,
     pub rooms: Vec<darkness::lighting::rooms::Room>,
     pub lights: Vec<darkness::lighting::Stage>,
+    pub game_over: [u16; 3],
     music: Vec<String>,
     pub movie_names: Vec<[u8; 64]>,
     pub sounds: darkness::sounds::Catalog,
@@ -136,6 +137,7 @@ impl<S: ReadAt> Files<S> {
             sounds: darkness::sounds::Catalog::read(&exe)?,
             places: darkness::sounds::places::Locations::read(&exe)?,
             movie_names: darkness::movies::paths(&exe)?,
+            game_over: darkness::music::game_over(&exe)?,
             music: darkness::music::names(&exe)?
                 .into_iter()
                 .map(|name| format!("z:\\BGM\\{name}"))

@@ -5,7 +5,7 @@ mod effect;
 mod effects;
 mod listener;
 mod playlist;
-pub(crate) use playlist::setting as volume_setting;
+pub(crate) use playlist::{State as Song, setting as volume_setting};
 mod stream;
 use crate::{
     files::Files,
@@ -165,6 +165,10 @@ impl Default for Audio {
 }
 
 impl Audio {
+    pub(crate) fn song(&self) -> Song {
+        self.player.state
+    }
+
     pub fn refresh_sounds(&mut self) {
         let Some(library) = &self.effects.library else {
             return;

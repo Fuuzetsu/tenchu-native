@@ -26,6 +26,20 @@ pub fn names(exe: &[u8]) -> Result<Vec<String>> {
         .collect()
 }
 
+/// The defeat screen picks a song by stage layout, even when the player
+/// has selected a different character.
+pub fn game_over(exe: &[u8]) -> Result<[u16; 3]> {
+    let start = super::data_offset(0x4db390)?;
+    let mut ids = [0; 3];
+    for (i, id) in ids.iter_mut().enumerate() {
+        *id = u16_le(exe, start + 2 * i)?;
+        if *id >= TRACK_COUNT {
+            return Err(format!("Invalid RFD game-over track {id}"));
+        }
+    }
+    Ok(ids)
+}
+
 const ARCHIVE: &str = "MEDIA/S.CON";
 const HEADER: usize = 2415;
 const PACKET: usize = 8223;

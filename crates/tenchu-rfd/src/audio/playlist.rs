@@ -13,7 +13,7 @@ use tenchu_assets::{ReadAt, Result};
 
 #[derive(Clone, Copy, Default, PartialEq)]
 #[repr(i32)]
-enum State {
+pub(crate) enum State {
     #[default]
     Idle = 1,
     Loading = 2,
@@ -74,7 +74,7 @@ pub(super) struct Player {
     pub track: Option<u16>,
     cache: Cache,
     pending: Pending,
-    state: State,
+    pub(super) state: State,
     repeat: bool,
     level: i32,
     fading: bool,

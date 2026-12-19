@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness mission failure and retry routing (2026-12-19)
+
+Use stage/mission_failure.cpp in tenchu-3-decomp f01592ee for
+the post-death delays, fade and music handshake, stage teardown,
+character scene, inventory recovery, retry and save/title paths.
+Read the three layout song IDs at 0x4db390 from the user’s executable
+(config/symbols.txt). Keep the unsigned post-decrement and same-tick
+callbacks, including the first release poll. The stage adapter still
+connects the camera, fade, scene, save and title routines.
+
 ## Return from Darkness scene sprite cues (2026-12-19)
 
 Port stage/cut_aura, cut_curse, cut_dust, cut_moth, cut_sprites_draw

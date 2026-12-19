@@ -745,6 +745,7 @@ impl<S: ReadAt> Host<S> {
             op::StartCutSprites | op::StepCutSprites => {
                 return crate::effects::cut::request(self, ram, op, args);
             }
+            op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);
             }

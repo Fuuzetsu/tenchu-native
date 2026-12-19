@@ -35,8 +35,9 @@ void *MediaArchive::readEntry(const char *name, unsigned *size) {
     return (void *)::request(HostReadModel, (unsigned)name, (unsigned)size);
 }
 
-unsigned char *readLegacyFile(const char *name) {
-    return (unsigned char *)::request(HostReadLegacy, (unsigned)name);
+Texture *TextureCache::lookup(const char *name) {
+    int index = find(name);
+    return index < 0 ? nullptr : slots[index].texture;
 }
 
 void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned height) {

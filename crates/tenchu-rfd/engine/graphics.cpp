@@ -85,6 +85,12 @@ void initializeDevice() {
 unsigned GraphicsBuffer::Release() { return releaseGraphicsResource(this); }
 
 extern "C" {
+void *uploadGraphicsBuffer(const void *data, unsigned size) {
+    auto *buffer = allocate(size);
+    memcpy(buffer + 1, data, size);
+    return buffer;
+}
+
 int SetRenderState(RenderState state, unsigned value) {
     if ((unsigned)state >= 168) fail("Invalid render state", state);
     device.render[state] = value;

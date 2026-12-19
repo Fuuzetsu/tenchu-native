@@ -1,7 +1,18 @@
 //! Items, equipment and static props use a single vertex stream.
 //! Textures persist across materials when the next binding is empty.
-use super::*;
+mod load;
+use super::{
+    pass::{COUNTERCLOCKWISE, light_constants},
+    skin::transpose,
+    *,
+};
 use crate::lighting::bank::Bank;
+use crate::{
+    graphics::{Device, Graphics},
+    host::{Host, op},
+    lighting::model::Model as Lights,
+};
+pub(crate) use load::{Cache, request};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -176,7 +187,7 @@ impl Model {
     }
 }
 
-pub(super) fn draw<S>(
+pub(crate) fn draw<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     service: u32,

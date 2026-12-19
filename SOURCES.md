@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness prop and equipment meshes (2026-12-19)
+
+Port the two packed material layouts, mesh and texture bindings,
+stage prop loading, instance slots and cache from `src/model/{legacy_mesh,
+legacy_cache,legacy_slots,legacy_files,cache}.cpp` in tenchu-3-decomp
+f01592ee. The legacy mesh cache uses a case-insensitive prefix match
+for the requested filename. Copies borrow the vertex and index buffers
+and retain their destination slot. Releasing the owner or forcing a
+close has different behavior from releasing a copy. Read all payloads
+from the disc and validate section sizes before uploading buffers.
+
 ## Return from Darkness items, equipment and prop rendering (2026-12-19)
 
 Port `src/model/{legacy_draw,legacy_item}.cpp` in tenchu-3-decomp

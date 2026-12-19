@@ -136,6 +136,7 @@ pub struct Host<S> {
     pub rng: crate::random::Random,
     pub save: crate::save::Slot,
     pub graphics: Graphics,
+    pub(crate) props: crate::model::legacy::Cache,
     submission: crate::model::submit::Submission,
     pub audio: Audio,
     pub ambience: crate::audio::ambient::Ambience,
@@ -184,6 +185,7 @@ impl<S: ReadAt> Host<S> {
             rng: crate::random::Random(1),
             save: crate::save::Slot::new(save),
             graphics: Graphics::default(),
+            props: Default::default(),
             submission: Default::default(),
             audio: Audio::default(),
             ambience: Default::default(),
@@ -291,7 +293,13 @@ impl<S: ReadAt> Host<S> {
             op::LoadStageCloth..=op::StageCloth => {
                 return crate::model::cloth::stage::request(self, ram, op, args);
             }
-            op::DrawActorMesh..=op::DrawLegacyItem => {
+            op::OpenLegacy..=op::AcquireLegacy => {
+                return crate::model::legacy::request(self, ram, op, args);
+            }
+            op::DrawLegacyMesh | op::DrawLegacyItem => {
+                return crate::model::legacy::draw(self, ram, op, args);
+            }
+            op::DrawActorMesh..=op::DrawActorCapture => {
                 return crate::model::pass::request(self, ram, op, args);
             }
             op::DrawAttachments..=op::DrawCamouflage => {

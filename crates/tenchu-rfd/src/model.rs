@@ -15,6 +15,7 @@ pub(crate) mod channels;
 pub(crate) mod cloth;
 pub(crate) mod detached;
 mod draw_list;
+pub(crate) mod legacy;
 pub(crate) mod material;
 pub(crate) mod motion;
 pub(crate) mod pass;

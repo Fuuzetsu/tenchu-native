@@ -219,6 +219,10 @@ impl Batch {
 }
 
 impl<S: ReadAt> Files<S> {
+    pub(crate) fn texture_slot(&self, name: &str) -> Option<u32> {
+        self.textures.find(name).map(|i| i as u32)
+    }
+
     pub(crate) fn texture_name(&self, slot: u32) -> Result<&str> {
         self.textures
             .slots

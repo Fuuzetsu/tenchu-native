@@ -316,15 +316,9 @@ impl<S: ReadAt> Files<S> {
                 }
                 Ok(data)
             }
-            op::ReadLegacy => self
-                .legacy_file(ram, pool, &ram.string(a)?)
-                .map(|(data, _)| data),
             op::LoadTextures => self.load_textures(ram, pool, &ram.string(a)?, b != 0, c),
             op::ReleaseTextures => self.release_textures(ram, &ram.string(a)?, b),
-            op::FindTexture => Ok(self
-                .textures
-                .find(&ram.string(a)?)
-                .map_or(u32::MAX, |slot| slot as u32)),
+            op::FindTexture => Ok(self.texture_slot(&ram.string(a)?).unwrap_or(u32::MAX)),
             _ => unreachable!(),
         }
     }

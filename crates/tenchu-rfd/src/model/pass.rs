@@ -1,7 +1,6 @@
 //! Character color, stencil and screen-capture passes share the palette.
 //! Each pass restores only the nine render states saved by the model code.
 mod group;
-mod legacy;
 use super::*;
 use crate::{
     graphics::{Device, Graphics},
@@ -11,10 +10,10 @@ use crate::{
 };
 
 const CLOCKWISE: u32 = 0x900;
-const COUNTERCLOCKWISE: u32 = 0x901;
+pub(super) const COUNTERCLOCKWISE: u32 = 0x901;
 const SAVED: [usize; 9] = [143, 64, 60, 61, 59, 62, 63, 147, 102];
 
-fn light_constants(
+pub(super) fn light_constants(
     ram: &mut Memory<'_>,
     state: &mut Device,
     world: Matrix,
@@ -181,9 +180,6 @@ pub(crate) fn request<S>(
     service: u32,
     [model, device, scratch, scene]: [u32; 4],
 ) -> Result<u32> {
-    if matches!(service, op::DrawLegacyMesh | op::DrawLegacyItem) {
-        return legacy::draw(host, ram, service, [model, device, scratch, scene]);
-    }
     if ram.read::<u8>(model + 0x5a)? == 0 {
         return Ok(0);
     }

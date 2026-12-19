@@ -12,10 +12,6 @@
 #include "continue.h"
 #include "controller.h"
 #include "actor_events.h"
-#include "actor_contact.h"
-#include "character.h"
-#include "guard.h"
-#include "input.h"
 
 void dispatchItemAction(Actor *actor) {
     static const ActorAction handlers[] = {
@@ -125,30 +121,6 @@ NativeHealthQueue::NativeHealthQueue()
       playback(healthFrames + viewPlaybackFrame), players(playerActors), actors(stageActors.actors),
       online(onlineSessionActive()), host(online && isSessionHost()),
       before(healthBeforeChange), after(healthAfterChange), status(playerStatus) {}
-
-static int guard(Actor *actor, CollisionBody *source, bool player) {
-    struct {
-        ActorAction standby;
-        unsigned short *skills;
-        unsigned codes, player;
-    } setup{standByAction, activeSkills, inputCodes, player};
-    int result = request(HostCheckGuard, (unsigned)actor, (unsigned)source, (unsigned)&setup);
-    if (result == -1) {
-        actor->type->behaviors[7](actor);
-        result = request(HostCheckGuard, (unsigned)actor, (unsigned)source, (unsigned)&setup, 1);
-    }
-    return result;
-}
-int checkPlayerGuard(Actor *actor, CollisionBody *source) { return guard(actor, source, true); }
-int checkEnemyGuard(Actor *actor, CollisionBody *source) { return guard(actor, source, false); }
-
-void deflectAttack(Actor *attacker, Actor *defender) {
-    if (unsigned flags = request(HostDeflectAttack, (unsigned)attacker, (unsigned)defender)) {
-        applyHitReaction(attacker, defender, flags);
-        playActorSound(27, attacker);
-    }
-    setActorBehavior(attacker, 6);
-}
 
 float relativeHitAngle(float x, float z, float heading) {
     auto angle = request(HostRelativeHitAngle, __builtin_bit_cast(unsigned, x),

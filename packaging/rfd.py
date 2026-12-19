@@ -604,6 +604,7 @@ excluded = {
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",
     "stage/damage_credit.cpp",
+    "stage/damage_dispatch.cpp",
     "stage/actor_damage.cpp",
     "stage/damage_reaction.cpp",
     "stage/player_damage.cpp",

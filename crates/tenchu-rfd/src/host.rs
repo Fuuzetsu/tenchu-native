@@ -826,8 +826,6 @@ impl<S: ReadAt> Host<S> {
             op::PlayerViewLock => crate::actors::player::view::lock(ram, a, b, c != 0)?,
             op::CameraState => return Ok(crate::actors::player::view::state(ram, a)? as u32),
             op::TurnToward => crate::actors::target::turn_toward(ram, a, b != 0)?,
-            op::CheckGuard => return crate::actors::guard::check(ram, &mut self.rng, args),
-            op::DeflectAttack => return crate::actors::guard::deflect(ram, a, b),
             op::RelativeHitAngle => {
                 return Ok(crate::actors::target::relative(
                     f32::from_bits(a),

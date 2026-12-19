@@ -23,7 +23,7 @@ const RISING: u32 = 0x10000000;
 const KNOCKED_BACK: u32 = 0x2000000;
 const PAIRED: u32 = 0x200;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bytemuck::CheckedBitPattern)]
 #[repr(i32)]
 pub(super) enum Hit {
     // These blocks resume after the sound and contact effects.
@@ -54,9 +54,9 @@ use Hit::*;
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(super) struct Context {
-    damage: Scene,
-    health: Queue,
-    idle: u32,
+    pub(super) damage: Scene,
+    pub(super) health: Queue,
+    pub(super) idle: u32,
     recoil: u32,
     index: u32,
 }

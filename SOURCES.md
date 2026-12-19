@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness combat damage dispatch (2026-12-19)
+
+Ported f01592ee `src/stage/damage_dispatch.cpp` with its guard
+and reaction calls inside the Rust collision handler. Keep the stage
+nine exception, model 103 rear deflection, weapon multipliers, serial
+check and behavior callbacks. Paired victims borrow the action table
+and clips from the other fighter. Defeat stores the low byte of a
+masked bit 8, which clears the reaction even if that bit was set.
+
 ## Return from Darkness damage reactions (2026-12-19)
 
 Ported f01592ee `src/stage/actor_damage.cpp`, `damage_reaction.cpp`,

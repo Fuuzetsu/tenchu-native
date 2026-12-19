@@ -1,5 +1,6 @@
 //! Damage and kill credit use the original contact. A weapon may award
 //! a kill to its owner, but only a direct hit can heal the attacker.
+mod dispatch;
 mod reaction;
 use super::{
     actions, flags, gauge,
@@ -260,10 +261,7 @@ pub(crate) fn request<S>(
                 .into())
         }
         op::ProtectedDamage => Ok(reaction::protected(host, ram, actor, source)?.to_bits()),
-        op::SelectDamage => Ok(reaction::select(host, ram, actor, source, ram.read(c)?)? as u32),
-        op::GuardFeedback => {
-            Ok(reaction::feedback(ram, actor, source, ram.read(c)?, d as i32)? as u32)
-        }
+        op::DispatchDamage => dispatch::process(host, ram, [actor, source, c, d]),
         op::HitRecoil => {
             reaction::recoil(ram, actor, source)?;
             Ok(0)

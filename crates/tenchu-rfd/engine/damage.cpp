@@ -57,13 +57,54 @@ struct ReactionScene {
     unsigned hit = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
 };
 
-int selectDamageReaction(Actor *actor, CollisionBody *source) {
-    ReactionScene scene;
-    int hit = request(HostSelectDamage, (unsigned)actor, (unsigned)source, (unsigned)&scene);
-    if (hit < NoReaction) {
-        playHitEffects(actor, source, 1);
-        updateAttackerEffect(actor, source);
-        hit = request(HostGuardFeedback, (unsigned)actor, (unsigned)source, (unsigned)&scene, hit);
+#include "actor_contact.h"
+#include "item_use.h"
+#include "character.h"
+#include "equipment.h"
+#include "fire_breath.h"
+#include "guard.h"
+#include "model.h"
+#include "replay_effects.h"
+#include "timed_flash.h"
+
+int checkActorDamage(Actor *actor) {
+    struct {
+        ReactionScene reaction;
+        ActorAction standby;
+        unsigned short *skills;
+        unsigned codes, player;
+        CollisionBody *body;
+        short *paired, *puppet;
+        unsigned mission, final;
+        unsigned subject, value;
+    } scene{{}, standByAction, activeSkills, inputCodes, (unsigned)isPlayerActor(actor),
+            actor->source, &stageActors.pairedAttackDelay, &stageActors.puppetActive,
+            missionFlags, (unsigned)inStage9FinalPhase(actor)};
+    unsigned event = 0, reply = 0;
+    for (;;) {
+        event = request(HostDispatchDamage, (unsigned)actor, (unsigned)&scene, event, reply);
+        switch (event) {
+        case 0: case 2: return event;
+        case 1: reply = checkSpecialContact(actor, scene.body); break;
+        case 3: actor->type->behaviors[7](actor); break;
+        case 4: playActorSound(27, (Actor *)scene.subject); break;
+        case 5: createGuardCancel((ActorAttachment *)scene.subject, (ModelLighting *)scene.value, 6, 0); break;
+        case 6:
+            playHitEffects(actor, scene.body, 1);
+            updateAttackerEffect(actor, scene.body);
+            break;
+        case 7: {
+            Vec4 handle;
+            createPuppet(&actor->lighting, &actor->health, scene.value);
+            jointPosition(&handle, &((Actor *)scene.body)->lighting, 19);
+            createHandle(&handle);
+            break;
+        }
+        case 8: startPairedScene((Actor *)scene.subject, actor); return 2;
+        case 9: startTimedFlash(2, 6); break;
+        case 10: startBreathHitEffect(&actor->lighting, scene.value); return 2;
+        case 11: applyTimedEffect(actor, 20, 0, 2, (Actor *)scene.subject); break;
+        default: fail("RFD damage event", event);
+        }
     }
-    return hit;
 }

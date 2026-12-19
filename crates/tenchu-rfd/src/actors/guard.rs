@@ -10,12 +10,12 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::Result;
 
-const MISSED: u32 = 0;
-const BLOCKED: u32 = 1;
-const BROKEN: u32 = 2;
-const PARRIED: u32 = 3;
-const PARRYING: u32 = 4;
-const DECIDE: u32 = u32::MAX;
+pub(super) const MISSED: u32 = 0;
+pub(super) const BLOCKED: u32 = 1;
+pub(super) const BROKEN: u32 = 2;
+pub(super) const PARRIED: u32 = 3;
+pub(super) const PARRYING: u32 = 4;
+pub(super) const DECIDE: u32 = u32::MAX;
 const BUTTON_B: u32 = 0x200;
 const BOOST_DAMAGE: u32 = 0x2000000;
 const DURATION: u32 = 88;
@@ -26,7 +26,7 @@ const TYPE: u32 = 816;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Setup {
+pub(super) struct Setup {
     standby: u32,
     skills: u32,
     codes: u32,
@@ -49,7 +49,7 @@ fn facing(ram: &Memory<'_>, actor: u32, source: u32) -> Result<bool> {
 }
 
 impl Setup {
-    fn test(self, ram: &Memory<'_>, actor: u32, source: u32) -> Result<Option<u32>> {
+    pub(super) fn test(self, ram: &Memory<'_>, actor: u32, source: u32) -> Result<Option<u32>> {
         let player = self.player != 0;
         if player && !actions::available(ram, actor, 29, self.standby)? {
             return Ok(Some(MISSED));
@@ -88,7 +88,7 @@ impl Setup {
         Ok(None)
     }
 
-    fn resolve(
+    pub(super) fn resolve(
         self,
         ram: &mut Memory<'_>,
         rng: &mut Random,
@@ -122,21 +122,7 @@ impl Setup {
     }
 }
 
-pub(crate) fn check(
-    ram: &mut Memory<'_>,
-    rng: &mut Random,
-    [actor, source, context, resume]: [u32; 4],
-) -> Result<u32> {
-    let setup: Setup = ram.read(context)?;
-    if resume == 0
-        && let Some(result) = setup.test(ram, actor, source)?
-    {
-        return Ok(result);
-    }
-    setup.resolve(ram, rng, actor, source)
-}
-
-pub(crate) fn deflect(ram: &mut Memory<'_>, actor: u32, defender: u32) -> Result<u32> {
+pub(super) fn deflect(ram: &mut Memory<'_>, actor: u32, defender: u32) -> Result<u32> {
     ram.write(actor + 1160, bytes_of(&[actor, defender, defender]))?;
     ram.write(actor + 1760, bytes_of(&defender))?;
     let reaction = match ram.read::<u16>(actor + 376)? {

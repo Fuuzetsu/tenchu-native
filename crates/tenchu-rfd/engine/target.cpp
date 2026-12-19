@@ -1,4 +1,7 @@
 #include "host.h"
+#include "combo.h"
+#include "attack_selection.h"
+#include "settings.h"
 #include "actor_fall.h"
 #include "attack_target.h"
 #include "body_list.h"
@@ -80,3 +83,25 @@ static_assert(__builtin_offsetof(Actor, lockTarget) == 1156);
 static_assert(__builtin_offsetof(Actor, stickHeading) == 836);
 static_assert(__builtin_offsetof(Actor, contact) == 140);
 static_assert(__builtin_offsetof(Actor, postAction) == 784);
+
+static_assert(__builtin_offsetof(Actor, queuedInput) == 1196 && __builtin_offsetof(Actor, attack.followup) == 1805);
+static_assert(__builtin_offsetof(Actor, lastStickHeading) == 928);
+static int chainInput(Service op, Actor *actor) {
+    return request(op, (unsigned)actor, (unsigned)idleActor);
+}
+int tryChainMovement(Actor *actor) { return chainInput(HostChainMovement, actor); }
+int tryChainAction(Actor *actor) { return chainInput(HostChainAction, actor); }
+int tryChainButtons(Actor *actor) { return chainInput(HostChainButtons, actor); }
+int tryQueuedChain(Actor *actor) { return chainInput(HostChainQueued, actor); }
+void readQueuedChain(Actor *actor) { chainInput(HostReadQueuedChain, actor); }
+void readChainButtons(Actor *actor) { chainInput(HostReadChainButtons, actor); }
+void pollChainButtons(Actor *actor) { tryChainButtons(actor); }
+void pollChainAction(Actor *actor) { tryChainAction(actor); }
+
+int attackStickBeyond(Actor *actor, float angle) {
+    return request(HostAttackStick, (unsigned)actor, bits(angle));
+}
+int useDirectionalAttack(Actor *actor) {
+    return request(HostDirectionalAttack, (unsigned)actor, releaseLanguage == Japanese);
+}
+int useReverseAttack(Actor *actor) { return request(HostReverseAttack, (unsigned)actor); }

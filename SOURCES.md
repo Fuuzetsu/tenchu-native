@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness chain inputs and attack directions (2026-12-19)
+
+Port stage/chain_input and attack_direction from tenchu-3-decomp
+f01592ee. Preserve the two separate queued-input masks, button and
+motion priority, simultaneous replacement of the current and next
+readers, both wraps relative to the camera, and the language-specific
+directional cutoff. The callback wrappers remain addressable by
+the action tables.
+
 ## Return from Darkness BS06 chain selection and fixed warp (2026-12-19)
 
 Port stage/bs06_enemy and the BS06 branch of fixed_warp.inl

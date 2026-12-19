@@ -494,6 +494,8 @@ excluded = {
     "stage/skills.cpp",
     "stage/actor_status.cpp",
     "stage/aim_turn.cpp",
+    "stage/attack_direction.cpp",
+    "stage/chain_input.cpp",
     "stage/attack_target.cpp",
     "stage/lock_target.cpp",
     "stage/get_up_target.cpp",

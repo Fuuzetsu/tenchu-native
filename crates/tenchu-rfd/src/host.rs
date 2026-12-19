@@ -1074,6 +1074,9 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::ChainMovement..=op::ReverseAttack => {
+                return crate::actors::chain::request(ram, op, args);
+            }
             op::OffsetHeading..=op::StickTurn => {
                 return crate::actors::target::request(ram, &self.bodies, op, args);
             }

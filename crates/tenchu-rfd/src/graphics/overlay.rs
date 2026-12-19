@@ -41,7 +41,7 @@ impl Fade {
         }
     }
 
-    fn finish(&mut self, mode: u32) {
+    pub(crate) fn finish(&mut self, mode: u32) {
         self.frames = 0;
         self.mode = mode & 3;
     }

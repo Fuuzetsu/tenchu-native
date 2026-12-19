@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness match introductions and result panels (2026-12-19)
+
+Port stage/match_banner.cpp, stage/match_results.cpp and
+stage/match_prompt.inl from tenchu-3-decomp f01592ee. Read the
+sprite layouts in DEFAULT.XBE according to config/symbols.txt.
+Keep the original countdown boundaries, both result prompt
+animations and alternate draws. Stage, mode and message
+callbacks still cross the bridge. Session-specific result
+scripts continue to use a copy of two disc tables while the
+game runs offline.
+
 ## Return from Darkness training lesson pages and disc objective data (2026-12-19)
 
 Port stage/stage_lesson.cpp from tenchu-3-decomp f01592ee

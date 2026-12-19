@@ -21,6 +21,7 @@ struct Objective {
     total: i16,
 }
 
+pub(crate) mod banner;
 mod bridge;
 pub(crate) mod clear;
 pub(crate) mod coop;

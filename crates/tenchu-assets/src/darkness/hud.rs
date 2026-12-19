@@ -59,7 +59,40 @@ impl SpriteLayout {
     }
 }
 
+pub struct Banners {
+    pub versus: [SpriteLayout; 8],
+    pub mission: [SpriteLayout; 7],
+    pub round: [SpriteLayout; 6],
+    pub online_win: [SpriteLayout; 2],
+    // The remaining session result callbacks read the two adjacent arrays.
+    pub online: [u8; 18 * 32],
+}
+
+fn layouts<const N: usize>(exe: &[u8], address: u32) -> Result<[SpriteLayout; N]> {
+    let mut out = [SpriteLayout::default(); N];
+    let at = data_offset(address)?;
+    for (i, layout) in out.iter_mut().enumerate() {
+        *layout = SpriteLayout::read(exe, at + 32 * i)?;
+    }
+    Ok(out)
+}
+
+impl Banners {
+    fn read(exe: &[u8]) -> Result<Self> {
+        let mut online = [0; 18 * 32];
+        online.copy_from_slice(slice(exe, data_offset(0x4cbc58)?, 18 * 32)?);
+        Ok(Self {
+            versus: layouts(exe, 0x4cb998)?,
+            mission: layouts(exe, 0x4cba98)?,
+            round: layouts(exe, 0x4cbb78)?,
+            online_win: layouts(exe, 0x4cbc58)?,
+            online,
+        })
+    }
+}
+
 pub struct Atlas {
+    pub banners: Banners,
     pub continue_message: SpriteLayout,
     pub game_over: [[[SpriteLayout; 7]; 3]; 2],
     pub font: Font,
@@ -105,6 +138,7 @@ impl Atlas {
             *layout = SpriteLayout::read(executable, start + 32 * i)?;
         }
         Ok(Self {
+            banners: Banners::read(executable)?,
             continue_message: SpriteLayout::read(executable, data_offset(0x45a100)?)?,
             game_over,
             font: Font::read(executable)?,

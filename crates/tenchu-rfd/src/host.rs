@@ -767,6 +767,9 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
+            op::StartBanner | op::MatchBanner => {
+                return crate::results::banner::request(self, ram, op, args);
+            }
             op::StartLesson..=op::StepLesson => {
                 return crate::results::lesson::request(self, ram, op, args);
             }

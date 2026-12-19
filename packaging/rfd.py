@@ -737,6 +737,8 @@ excluded = {
     "stage/change_cloud.cpp",
     "stage/change_cloud_draw.cpp",
     "stage/timed_flash.cpp",
+    "stage/match_banner.cpp",
+    "stage/match_results.cpp",
     "stage/stage_lesson.cpp",
     "stage/clear_setup.cpp",
     "stage/clear_event.cpp",

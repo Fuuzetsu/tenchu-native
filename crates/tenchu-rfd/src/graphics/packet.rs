@@ -118,10 +118,10 @@ impl Sprite {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Rectangle {
-    corners: [Position; 2],
-    rgba: u32,
-    flags: u32,
+pub(crate) struct Rectangle {
+    pub(crate) corners: [Position; 2],
+    pub(crate) rgba: u32,
+    pub(crate) flags: u32,
     reserved: [u32; 2],
 }
 
@@ -182,7 +182,7 @@ impl ScreenPoint {
 }
 
 impl Queue {
-    pub(super) fn rectangle(&mut self, corners: [Position; 2], rgba: u32, flags: u32) {
+    pub(crate) fn rectangle(&mut self, corners: [Position; 2], rgba: u32, flags: u32) {
         let quad = bounds(corners).map(|position| ColorVertex {
             position,
             color: argb(rgba),

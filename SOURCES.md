@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness ice, rock and thunder actions and magic warp (2026-12-19)
+
+Port stage/bs00_actions.cpp and the other branch of fixed_warp.inl
+from tenchu-3-decomp f01592ee. The spell timers fall through
+immediately when a preparation clip ends. Preserve the fan angle
+conversion and the per-visit check at multiples of five. Load the
+eight stage 9 destinations (0x472c70 per config/symbols.txt) from
+the Xbox disc. Share the distance scan and alignment with BS06,
+retaining its distinct stages, clips, voice and effects.
+
 ## Return from Darkness optional repeat-detection damage (2026-12-19)
 
 Reuse tenchu-core::ai::escalation counters from Gaisen and Tenchu 2

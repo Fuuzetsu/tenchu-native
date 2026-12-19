@@ -14,13 +14,26 @@ pub fn seal_windows(exe: &[u8]) -> Result<[u8; 12]> {
 
 /// Fixed encounter positions in comparison order. The warp search stops
 /// at the first location farther away than its random starting point.
-pub fn warp_points(exe: &[u8]) -> Result<[[[f32; 4]; 8]; 2]> {
-    let base = data_offset(0x473710)?;
-    let mut groups = [[[0.; 4]; 8]; 2];
-    for (i, value) in groups.iter_mut().flatten().flatten().enumerate() {
-        *value = float(exe, base + i * 4)?;
+pub struct Warps {
+    pub seals: [[[f32; 4]; 8]; 2],
+    pub magic: [[f32; 4]; 8],
+}
+
+impl Warps {
+    pub fn read(exe: &[u8]) -> Result<Self> {
+        let group = |address| -> Result<[[f32; 4]; 8]> {
+            let base = data_offset(address)?;
+            let mut points = [[0.; 4]; 8];
+            for (i, v) in points.iter_mut().flatten().enumerate() {
+                *v = float(exe, base + i * 4)?;
+            }
+            Ok(points)
+        };
+        Ok(Self {
+            seals: [group(0x473710)?, group(0x473790)?],
+            magic: group(0x472c70)?,
+        })
     }
-    Ok(groups)
 }
 
 /// Layer order for the character models in the Xbox executable.

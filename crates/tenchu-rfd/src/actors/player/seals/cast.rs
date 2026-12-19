@@ -21,11 +21,7 @@ impl Player<'_, '_> {
             0 => {
                 let phase = self.read::<i16>(PHASE)?;
                 if phase == 0 {
-                    self.change(STATE, 0, 0x100)?;
-                    self.change(FLAGS, 0, 0x20)?;
-                    self.change(COMBAT, 0, 0x10000)?;
-                    self.write(WORK + 52, [0i16; 2])?;
-                    self.write(FRAMES, 0i16)?;
+                    self.prepare_spell(0x20)?;
                     if !delayed {
                         self.unanchor()?;
                     }
@@ -50,13 +46,7 @@ impl Player<'_, '_> {
             }
             _ => {}
         }
-        if self.has(FLAGS, ENDED)? {
-            self.change(STATE, 0x100, 0)?;
-            self.change(FLAGS, 0x20, 0)?;
-            self.change(COMBAT, 0x10000, 0)?;
-            self.finish(52)?;
-        }
-        Ok(0)
+        self.finish_spell()
     }
 
     fn dive(&mut self, event: u32, air: bool) -> Result<u32> {

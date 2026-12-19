@@ -1,5 +1,7 @@
 #include "em10_actions.h"
 #include "charm_shots.h"
+#include "bs00_actions.h"
+#include "magic_spark.h"
 #include "combo.h"
 #include "settings.h"
 #include "replay_effects.h"
@@ -190,6 +192,23 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorVoice(actor, 24);
             playActorSound(0xd5c, actor);
             createKWarp(&actor->lighting);
+            break;
+        case 106:
+            playActorSound(0xd6a, actor);
+            playActorSound(0xd5c, actor);
+            startMagicWarp(&actor->lighting);
+            break;
+        case 107: castBs00Spell(actor, IceShot, __builtin_bit_cast(float, world.args[0])); break;
+        case 108:
+            castBs00Spell(actor, RockWave, actor->lighting.rotation.y);
+            playActorSound(0xd67, actor);
+            break;
+        case 109:
+            castBs00Spell(actor, ThunderStrike, actor->lighting.rotation.y);
+            createMagicSpark(&actor->lighting);
+            createThunderRing(actor);
+            playActorSound(0xd69, actor);
+            playActorSound(75, actor);
             break;
         case 96: actor->attack.readInput(actor); break;
         case 98: clipActorStep(actor, &actor->warp.destination, &world.point); break;
@@ -824,3 +843,8 @@ void stepAttackChain(Actor *actor) { attackChain(actor, HostAttackChain); }
 void stepPlayerCombo(Actor *actor) { run(actor, HostPlayerCombo); }
 void stepEnemyCombo(Actor *actor) { run(actor, HostEnemyCombo); }
 void stepCombo(Actor *actor) { run(actor, HostAttackCombo); }
+
+void bs00Warp(Actor *actor) { run(actor, HostMagicWarpAction); }
+void bs00IceFan(Actor *actor) { run(actor, HostIceFanAction); }
+void bs00Rocks(Actor *actor) { run(actor, HostRocksAction); }
+void bs00Thunder(Actor *actor) { run(actor, HostThunderAction); }

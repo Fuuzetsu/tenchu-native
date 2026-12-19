@@ -12,8 +12,10 @@ mod duel;
 mod evade;
 mod fire;
 mod hadou;
+mod magic;
 mod seals;
 mod sequence;
+mod warp;
 mod wrath;
 pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
@@ -341,7 +343,12 @@ pub(crate) fn step<S>(
         op::SealMove => player.seal_move(resume),
         op::SealChainChoice => player.seal_chain(),
         op::SealGuardChoice => player.seal_guard(),
-        op::SealWarp => player.seal_warp(resume, &files.warps),
+        op::SealWarp | op::MagicWarpAction => {
+            player.fixed_warp(resume, &files.warps, service == op::MagicWarpAction)
+        }
+        op::IceFanAction => player.ice_fan(resume),
+        op::RocksAction => player.rocks(resume),
+        op::ThunderAction => player.thunder(resume),
         op::CharmCounterAction => player.charm_counter(resume),
         op::HadouAction => player.hadou(resume),
         op::WrathPrayer..=op::AyameWrathVictim => {

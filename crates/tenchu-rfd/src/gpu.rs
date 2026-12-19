@@ -127,6 +127,7 @@ pub struct Renderer {
     images: HashMap<u32, Image>,
     artwork: Option<Arc<Artwork>>,
     motion: Option<Arc<crate::Deformations>>,
+    original_bodies: bool,
     pose: Option<DisplayPose>,
     batch: Batch,
     vegetation: Vegetation,
@@ -185,6 +186,7 @@ impl Renderer {
             display,
             artwork: None,
             motion: None,
+            original_bodies: false,
             pose: None,
             drawn: None,
             filtered: None,
@@ -213,6 +215,13 @@ impl Renderer {
         self.drawn = None;
         self.images
             .retain(|&id, t| id == WHITE || t.depth.is_some());
+    }
+
+    pub fn show_original_bodies(&mut self, original: bool) {
+        if self.original_bodies != original {
+            self.original_bodies = original;
+            self.drawn = None;
+        }
     }
 
     pub fn set_pose(&mut self, pose: Option<DisplayPose>) {
@@ -545,6 +554,8 @@ impl Renderer {
                 let record = records.next().unwrap();
                 remaining = &remaining[1..];
                 if skip_shade
+                    || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
+                    || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
                     || (self.options.replace_weather
                         && d.layer == crate::EffectLayer::Precipitation)

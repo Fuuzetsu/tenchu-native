@@ -1837,3 +1837,102 @@ fn camera_orbit_hands_control_to_grapple_and_manual_look() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn alternate_player_bodies_preserve_combat_rng_and_the_original_passes() -> Result<()> {
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 1,
+        layout: 0,
+        difficulty: 1,
+    };
+    let mut original = direct_mission(mission)?;
+    let mut dressed = direct_mission(mission)?;
+    let mut frames = 0;
+    for tick in 0..240 {
+        match tick {
+            0 => dressed.set_player_body(0, "pl00")?,
+            50 => dressed.set_player_body(0, "bs02")?,
+            100 => dressed.set_player_body(0, "pl11")?,
+            155 => dressed.set_player_body(0, "em03")?,
+            205 => dressed.set_player_body(0, "")?,
+            _ => {}
+        }
+        let pad = Pad {
+            left: if tick < 60 { [0, 30000] } else { [0; 2] },
+            buttons: if tick % 25 == 10 { Pad::X } else { 0 },
+            ..Default::default()
+        };
+        for game in [&mut original, &mut dressed] {
+            game.tick([Some(pad), None, None, None])?;
+        }
+        assert_eq!(dressed.state(), original.state(), "tick {tick}");
+        assert_eq!(dressed.samples(), original.samples());
+        let cmds = &dressed.frame().commands;
+        let outfit = cmds
+            .iter()
+            .any(|d| matches!(d,Command::Draw(v) if v.layer==EffectLayer::Outfit));
+        assert_eq!(outfit, tick < 205);
+        let mut saved = cmds
+            .iter()
+            .filter(|d| !matches!(d,Command::Draw(v)if v.layer==EffectLayer::Outfit));
+        for reference in &original.frame().commands {
+            let draw = saved.next().unwrap();
+            if let Command::Draw(a) = reference {
+                let Command::Draw(b) = draw else {
+                    panic!("missing draw at tick {tick}")
+                };
+                assert!(
+                    a.indices == b.indices && a.streams == b.streams,
+                    "geometry changed at tick {tick}"
+                );
+                if b.layer == EffectLayer::OriginalBody {
+                    frames += 1;
+                }
+            }
+        }
+        assert!(saved.next().is_none());
+    }
+    assert!(frames > 205);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn voice_overrides_only_replace_the_selected_local_players_audio() -> Result<()> {
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Ayame,
+        stage: 1,
+        layout: 0,
+        difficulty: 1,
+    };
+    let mut game = direct_mission(mission)?;
+    let mut reference = direct_mission(mission)?;
+    game.set_player_voice(1, 1)?;
+    let mut changes = [0; 3];
+    for (i, count) in changes.iter_mut().enumerate() {
+        if i == 1 {
+            game.set_player_voice(0, 1)?;
+        }
+        if i == 2 {
+            game.set_player_voice(0, 0)?;
+        }
+        for g in [&mut game, &mut reference] {
+            g.host.audio.stereo(1001, Some(1), false, [0x3fff; 2]);
+        }
+        for _ in 0..90 {
+            for g in [&mut game, &mut reference] {
+                g.tick([Some(Pad::default()), None, None, None])?;
+            }
+            assert_eq!(game.state(), reference.state());
+            if game.samples() != reference.samples() {
+                *count += 1;
+            }
+        }
+    }
+    assert_eq!(changes[0], 0);
+    assert!(changes[1] > 0, "{changes:?}");
+    assert_eq!(changes[2], 0, "{changes:?}");
+    Ok(())
+}

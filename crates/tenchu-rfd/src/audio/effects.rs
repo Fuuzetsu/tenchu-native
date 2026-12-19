@@ -72,9 +72,8 @@ impl Effects {
             ..Voice::default()
         };
         let mut effect = Effect::new(slot, group, sample, voice, repeat, self.sequence());
-        if let Some(library) = &self.library {
-            effect.replacement = super::custom::Playback::effect(library, banks, id, group, sample);
-        }
+        effect.replacement =
+            super::custom::Playback::effect(self.library.as_ref(), banks, id, group, sample);
         effect.mixer_level(self.level);
         self.voices.push(effect);
         self.voices.last_mut()

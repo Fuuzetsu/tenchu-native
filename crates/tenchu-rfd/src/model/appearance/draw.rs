@@ -205,6 +205,7 @@ pub(in crate::model) fn actor<S>(
     device: u32,
     mode: u32,
     scene: &Scene,
+    player: Option<usize>,
 ) -> Result<u32> {
     let mut model: Model = ram.read(address)?;
     if model.resource != ram.read::<u32>(scene.resources + u32::from(model.id) * slots::SIZE)? {
@@ -217,9 +218,51 @@ pub(in crate::model) fn actor<S>(
     let camera = visibility::camera(ram, device)?;
     if model.prepare(host, ram, scene, camera)? {
         let passes = model.passes(&host.lights, ram, scene, camera)?;
+        let mesh = if let Some(i) = player
+            && host.outfits[i].active()
+        {
+            let wind = host.air.cloth(
+                Vec3::from_slice(&model.origin),
+                scene.wind != 0,
+                scene.weapon != 0,
+            );
+            host.outfits[i].wear(
+                ram,
+                model.instance,
+                scene.draw.scratch,
+                wind,
+                scene.flags & PAUSED != 0,
+            )?
+        } else {
+            model.instance
+        };
+        let start = host.graphics.frame.commands.len();
+        if mesh != model.instance {
+            let state: Device = ram.read(device)?;
+            material::option(ram, mesh, b"Option", u8::from(model.render & 0x1000 != 0))?;
+            scene.draw.submit(host, ram, device, mesh, passes)?;
+            ram.write(device, bytes_of(&state))?;
+            // Surface effects and interpolation still track the same actor.
+            for command in &mut host.graphics.frame.commands[start..] {
+                if let crate::graphics::Command::Draw(draw) = command {
+                    draw.layer = crate::EffectLayer::Outfit;
+                    if let Some((p, _)) = &mut draw.skin
+                        && p.model == mesh as usize
+                    {
+                        p.model = model.instance as usize;
+                    }
+                }
+            }
+        }
+        let first = host.graphics.frame.commands.len();
         scene
             .draw
             .submit(host, ram, device, model.instance, passes)?;
+        if first > start {
+            host.graphics
+                .frame
+                .tag(first, crate::EffectLayer::OriginalBody);
+        }
     }
     ram.write(address, bytes_of(&model))?;
     Ok(0)

@@ -9,6 +9,7 @@ use tenchu_audio::library::{Library, Original, Recent, Replacement, Shared, stre
 pub(super) struct Playback {
     key: String,
     choice: Option<Replacement>,
+    voice: Option<Replacement>,
     phase: u64,
 }
 
@@ -20,24 +21,37 @@ impl Playback {
         Self {
             key,
             choice,
+            voice: None,
             phase: 0,
         }
     }
 
     pub fn effect(
-        shared: &Shared,
+        shared: Option<&Shared>,
         banks: &Banks,
         id: u16,
         group: usize,
         index: usize,
     ) -> Option<Self> {
-        let (clip, key) = banks.recording(group, index)?;
-        Some(Self::select(
-            shared,
-            key,
-            sound_name(id),
-            Original::Effect(clip),
-        ))
+        let voice = banks.voice(group, index);
+        let mut sound = if let Some(shared) = shared {
+            let (clip, key) = banks.recording(group, index)?;
+            Self::select(shared, key, sound_name(id), Original::Effect(clip))
+        } else {
+            voice.as_ref()?;
+            Self {
+                key: String::new(),
+                choice: None,
+                voice: None,
+                phase: 0,
+            }
+        };
+        sound.voice = voice.map(|clip| Replacement {
+            clip: Some(clip),
+            gain: 1.,
+            original: false,
+        });
+        Some(sound)
     }
 
     pub fn song(shared: &Shared, id: u16, path: &str) -> Self {
@@ -66,12 +80,14 @@ impl Playback {
         repeat: bool,
         mut output: &mut [[f32; 2]],
     ) -> Result<bool> {
-        let Some(choice) = &self.choice else {
+        let Some(choice) = self
+            .choice
+            .as_ref()
+            .filter(|c| !c.original)
+            .or(self.voice.as_ref())
+        else {
             return Ok(false);
         };
-        if choice.original {
-            return Ok(false);
-        }
         let Some(clip) = &choice.clip else {
             return Ok(true);
         };

@@ -307,6 +307,32 @@ fn bounds(bones: &[Bone], world: Matrix) -> [Position; 2] {
     })
 }
 
+/// Reuse the animated joint transforms with the new mesh's own inverse bind.
+/// Neither file order nor the raw palette slot is a joint identity.
+pub(super) fn dress(ram: &mut Memory<'_>, source: u32, mesh: u32) -> Result<bool> {
+    let mut joints = [None; 31];
+    let from = ram.read::<u32>(source + 0x938)?;
+    let to = ram.read::<u32>(mesh + 0x938)?;
+    for i in 0..u32::from(ram.read::<u8>(source + 0x1890)?) {
+        let d: Description = ram.read(from + i * 224)?;
+        if let Some(j) = joints.get_mut(d.joint as usize) {
+            *j = Some(ram.read::<Matrix>(source + 0x940 + i * 112)?);
+        }
+    }
+    for i in 0..u32::from(ram.read::<u8>(mesh + 0x1890)?) {
+        let d: Description = ram.read(to + i * 224)?;
+        let Some(Some(joint)) = joints.get(d.joint as usize) else {
+            return Ok(false);
+        };
+        ram.write(mesh + 0x940 + i * 112, bytes_of(joint))?;
+        if d.palette >= 0 {
+            let palette = math::multiply(d.inverse_bind, *joint);
+            ram.write(mesh + 0x330 + d.palette as u32 * 64, bytes_of(&palette))?;
+        }
+    }
+    Ok(true)
+}
+
 fn evaluate(
     ram: &mut Memory<'_>,
     mesh: u32,

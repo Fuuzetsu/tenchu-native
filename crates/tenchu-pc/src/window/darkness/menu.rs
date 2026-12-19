@@ -9,7 +9,71 @@ use crate::{
     },
 };
 
+pub(super) fn bodies(game: &Game) -> Result<Vec<(String, String)>> {
+    use crate::darkness::catalog;
+    let mut choices: Vec<_> = game
+        .body_names()?
+        .into_iter()
+        .filter(|id| catalog::humanoid(id))
+        .map(|id| {
+            let name = catalog::name(&id);
+            (id, name)
+        })
+        .collect();
+    choices.sort_by(|a, b| a.1.cmp(&b.1));
+    choices.insert(0, (String::new(), "Original".into()));
+    Ok(choices)
+}
+
 impl Session {
+    pub(super) fn apply_players(&mut self) {
+        for i in 0..2 {
+            if !self
+                .panel
+                .player_models
+                .iter()
+                .any(|(id, _)| *id == self.settings.rfd_bodies[i])
+            {
+                self.settings.rfd_bodies[i].clear();
+            }
+            if let Err(e) = self.game.set_player_body(i, &self.settings.rfd_bodies[i]) {
+                self.notice(e);
+            }
+            if let Err(e) = self.game.set_player_voice(i, self.settings.rfd_voices[i]) {
+                self.notice(e);
+            }
+        }
+    }
+
+    fn edit_player(&mut self, item: Item, delta: Option<i32>) -> Result<()> {
+        let step = |index: usize, size: usize| {
+            delta.map_or(0, |n| (index as i32 + n).rem_euclid(size as i32) as usize)
+        };
+        match item {
+            Item::RfdBody(i) => {
+                let choices = &self.panel.player_models;
+                let index = choices
+                    .iter()
+                    .position(|(id, _)| *id == self.settings.rfd_bodies[i])
+                    .unwrap_or(0);
+                let id = &choices[step(index, choices.len())].0;
+                self.game.set_player_body(i, id)?;
+                self.settings.rfd_bodies[i].clone_from(id);
+                self.environment.poses = Default::default();
+            }
+            Item::RfdVoice(i) => {
+                let id = step(
+                    self.settings.rfd_voices[i],
+                    tenchu_assets::darkness::sounds::bank_count(true),
+                );
+                self.game.set_player_voice(i, id)?;
+                self.settings.rfd_voices[i] = id;
+            }
+            _ => unreachable!(),
+        }
+        Ok(())
+    }
+
     fn prepare_audio(&mut self) {
         self.panel
             .combat_sounds
@@ -41,6 +105,12 @@ impl Session {
             } else {
                 None
             };
+            if matches!(item, Item::RfdBody(0..2) | Item::RfdVoice(0..2)) {
+                return match self.edit_player(item, delta) {
+                    Ok(()) => self.save_settings(),
+                    Err(e) => self.notice(e),
+                };
+            }
             match self.practice.change(
                 &mut self.game,
                 &mut self.settings,

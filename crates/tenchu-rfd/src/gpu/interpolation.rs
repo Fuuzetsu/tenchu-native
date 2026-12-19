@@ -14,6 +14,9 @@ struct Rig {
 
 impl Rig {
     fn read(d: &Draw) -> Option<(Self, Mat4)> {
+        if d.layer == crate::EffectLayer::OriginalBody {
+            return None;
+        }
         let (p, _) = d.skin.as_ref()?;
         let [base, count] = p.joints;
         Some((

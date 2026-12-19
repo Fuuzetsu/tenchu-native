@@ -170,6 +170,8 @@ impl Session {
             message: None,
             quit: false,
         };
+        session.panel.player_models = menu::bodies(&session.game)?;
+        session.apply_players();
         session.reload_artwork();
         Ok(session)
     }
@@ -222,6 +224,7 @@ impl Session {
     }
 
     fn reset_game(&mut self, practice: bool) {
+        self.apply_players();
         self.quick.practicing = practice;
         self.practice
             .reset(&mut self.game, &self.settings, &mut self.debug);

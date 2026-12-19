@@ -531,7 +531,7 @@ impl Runtime {
         use Item::*;
         use tenchu_core::effects::RumbleAction;
         #[cfg(not(target_arch = "wasm32"))]
-        if matches!(item, RfdVibration(_)) {
+        if matches!(item, RfdVibration(_) | RfdBody(0..2) | RfdVoice(0..2)) {
             return (self != Self::Darkness)
                 .then_some("Available during Return from Darkness play.");
         }

@@ -18,6 +18,8 @@ pub enum Item {
     SeverStealth,
     NativeStealthHead(usize),
     RfdStealthHead(usize),
+    RfdBody(usize),
+    RfdVoice(usize),
     SeverDive,
     SeverArms,
     SeverSide,
@@ -447,6 +449,14 @@ fn on(value: bool) -> String {
 
 pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
     rows_for(super::runtime::Runtime::Gaisen, page, s, d, paused)
+}
+
+pub(super) fn rfd_voice(index: usize) -> String {
+    if index == 0 {
+        "Original".into()
+    } else {
+        tenchu_assets::darkness::sounds::label(index, true)
+    }
 }
 
 pub fn rows_for(
@@ -1833,6 +1843,36 @@ pub fn rows_for(
                 "Remove cosmetic stains and stop current bleeding without changing health.",
             ),
         ],
+        Page::PlayerModel if xbox => {
+            let body = "Choose a body from your RFD disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
+            let voice = "Play another character’s voice cues in the current voice language. Missing cues keep the original sound. Individual sound replacements take priority. Narration and cutscenes are unchanged.";
+            vec![
+                (
+                    Item::RfdBody(0),
+                    "Player 1 body",
+                    s.rfd_bodies[0].clone(),
+                    body,
+                ),
+                (
+                    Item::RfdVoice(0),
+                    "Player 1 voice",
+                    rfd_voice(s.rfd_voices[0]),
+                    voice,
+                ),
+                (
+                    Item::RfdBody(1),
+                    "Player 2 body",
+                    s.rfd_bodies[1].clone(),
+                    body,
+                ),
+                (
+                    Item::RfdVoice(1),
+                    "Player 2 voice",
+                    rfd_voice(s.rfd_voices[1]),
+                    voice,
+                ),
+            ]
+        }
         Page::PlayerModel => vec![
             (
                 Item::KagamiCape,

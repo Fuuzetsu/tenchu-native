@@ -21,7 +21,13 @@ const PLAYER: usize = 5;
 #[derive(Default)]
 pub(super) struct Banks {
     slots: [Option<Bank>; 5],
+    voices: [Option<VoiceBank>; 2],
     player: usize,
+}
+
+struct VoiceBank {
+    id: usize,
+    clips: [Vec<Arc<Clip>>; 2],
 }
 
 enum Step {
@@ -185,6 +191,15 @@ impl Bank {
 }
 
 impl Banks {
+    pub(super) fn voice(&self, group: usize, index: usize) -> Option<Arc<Clip>> {
+        let selected = self.voices.get(group.checked_sub(1)?)?.as_ref()?;
+        let japanese = self.slots[group].as_ref()?.japanese;
+        selected.clips[usize::from(japanese)]
+            .get(index)
+            .filter(|clip| !clip.frames.is_empty())
+            .cloned()
+    }
+
     pub fn sample(&self, id: u16) -> Option<(usize, usize, &Sample)> {
         let group = usize::from(id / 1000);
         let bank = self.slots.get(group)?.as_ref()?;
@@ -312,6 +327,32 @@ impl Audio {
 }
 
 impl<S: ReadAt> crate::Game<S> {
+    /// Select another player's cue table for the next voice. The original
+    /// channel still owns its duration, position, gain and stop conditions.
+    pub fn set_player_voice(&mut self, player: usize, id: usize) -> Result<()> {
+        let dest = self
+            .host
+            .audio
+            .banks
+            .voices
+            .get_mut(player)
+            .ok_or("Invalid RFD voice player")?;
+        if id == 0 {
+            *dest = None;
+        } else if dest.as_ref().is_none_or(|bank| bank.id != id) {
+            let load = |japanese| -> Result<_> {
+                let clips =
+                    tenchu_assets::darkness::sounds::load(self.host.files.disc(), id, japanese)?;
+                Ok(clips.into_iter().map(Arc::new).collect())
+            };
+            *dest = Some(VoiceBank {
+                id,
+                clips: [load(false)?, load(true)?],
+            });
+        }
+        Ok(())
+    }
+
     /// Decode a marker independently of mixer slots and the mission clock.
     pub fn sound_clip(&self, id: u16) -> Result<tenchu_assets::audio::stream::Clip> {
         let banks = &self.host.audio.banks;

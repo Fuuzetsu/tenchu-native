@@ -116,6 +116,8 @@ pub struct Settings {
     pub sharp_text: bool,
     pub bleeding_details: bool,
     pub subtitle_language: Option<tenchu_assets::script::Language>,
+    pub rfd_bodies: [String; 2],
+    pub rfd_voices: [usize; 2],
     pub rfd_subtitles: tenchu_assets::darkness::events::Subtitles,
     pub english_shuriken: bool,
     pub volume: u16,
@@ -212,6 +214,8 @@ impl Default for Settings {
             sharp_text: false,
             bleeding_details: false,
             subtitle_language: None,
+            rfd_bodies: Default::default(),
+            rfd_voices: [0; 2],
             rfd_subtitles: Default::default(),
             english_shuriken: false,
             volume: 100,
@@ -322,6 +326,11 @@ impl Settings {
         self.dismemberment.validate();
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
+        for id in &mut self.rfd_voices {
+            if *id >= tenchu_assets::darkness::sounds::bank_count(true) {
+                *id = 0;
+            }
+        }
         self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.rfd_walking.validate();
@@ -367,6 +376,7 @@ impl Settings {
         };
         original.sharp_text = false;
         original.player_model.clear();
+        original.rfd_bodies = Default::default();
         original.alternate_death_chance = 0;
         std::borrow::Cow::Owned(original)
     }

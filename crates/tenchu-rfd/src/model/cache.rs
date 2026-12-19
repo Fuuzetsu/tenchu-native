@@ -36,7 +36,7 @@ fn find(entries: &[Entry], name: &str) -> Option<u32> {
         .map(|e| e.address)
 }
 
-fn setup(ram: &mut Memory<'_>, mesh: u32, device: u32) -> Result<()> {
+pub(super) fn setup(ram: &mut Memory<'_>, mesh: u32, device: u32) -> Result<()> {
     ram.write(mesh, bytes_of(&device))?;
     ram.write(mesh + 0x32b, &[18])?;
     ram.write(mesh + 0x5a, &[1])?;

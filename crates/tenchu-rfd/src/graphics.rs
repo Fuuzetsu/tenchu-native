@@ -71,6 +71,8 @@ struct Submission {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EffectLayer {
+    Outfit,
+    OriginalBody,
     #[default]
     None,
     Precipitation,

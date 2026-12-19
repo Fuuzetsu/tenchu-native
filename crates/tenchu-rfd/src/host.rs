@@ -160,6 +160,7 @@ pub struct Host<S> {
     pub(crate) mission_map: Option<Box<crate::menu::mission::Map>>,
     pub(crate) preview: Option<Box<crate::menu::mission::Preview>>,
     pub(crate) loading_screen: Option<Box<crate::menu::loading::Loading>>,
+    pub(crate) outfits: [crate::model::outfit::Outfit; 2],
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
     pub exit: bool,
@@ -176,6 +177,7 @@ impl<S: ReadAt> Host<S> {
             mission_map: None,
             preview: None,
             loading_screen: None,
+            outfits: Default::default(),
             camera_banks: Default::default(),
             navigation: Default::default(),
             files: Files::open(disc)?,
@@ -249,6 +251,9 @@ impl<S: ReadAt> Host<S> {
                     self.hud = Default::default();
                     self.joint_effects = Default::default();
                 } else if op == op::BeginTasks {
+                    for outfit in &mut self.outfits {
+                        outfit.prepare(ram, &mut self.graphics)?;
+                    }
                     self.trails.begin(self.animals.beetle());
                 }
                 return self.tasks.request(ram, &mut self.pool, op, args);

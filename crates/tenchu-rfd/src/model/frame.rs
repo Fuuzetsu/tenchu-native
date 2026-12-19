@@ -272,11 +272,8 @@ impl Frame {
                                 )?;
                             }
                             13 if !self.single() || self.mask & 8 == 0 => {
-                                self.actor.player = self
-                                    .players
-                                    .into_iter()
-                                    .find(|p| p[0] == address)
-                                    .map_or(0, |p| p[1]);
+                                let player = self.players.iter().position(|p| p[0] == address);
+                                self.actor.player = player.map_or(0, |i| self.players[i][1]);
                                 draw::actor(
                                     host,
                                     ram,
@@ -284,6 +281,7 @@ impl Frame {
                                     self.device,
                                     u32::from(node.mode & 3),
                                     &self.actor,
+                                    player,
                                 )?;
                             }
                             _ => {}

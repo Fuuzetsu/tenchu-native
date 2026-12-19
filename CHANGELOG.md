@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Player model** lets each local player choose a body and
+  voice independently from the Xbox disc. Moves and weapons stay with
+  the player. F8 shows the original body even while paused.
+
 - **RFD → F1 → Graphics → Smooth model motion** interpolates character
   poses, weapons and gameplay cameras between 60 Hz ticks on both screens.
   Pausing and frame stepping show the current tick.

@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness F1 player bodies and voices (2026-12-20)
+
+Use the existing tenchu-assets M.CON directory and S.CON and E.CON sound catalogs. Reuse the S4, joint palette, model and cloth routines translated from tenchu-3-decomp f01592ee model/ and the original cue schedule from audio/. Bind a replacement mesh by joint identity. Use separate cloth RNG and keep both original and replacement draws for presentation. Individual sound replacements have priority over voice substitutions. Read meshes and sounds from the user disc.
+
 ## Return from Darkness mission selection and briefing (2026-12-20)
 
 Translate title/mission_load.cpp, mission_select.cpp, mission_overlay.inl,

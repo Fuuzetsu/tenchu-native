@@ -30,6 +30,34 @@ pub struct Triangle {
     pub texture: usize,
 }
 
+/// Names the standalone S4 files without decoding the meshes or textures.
+pub fn bodies(disc: &Disc<impl ReadAt>) -> Result<Vec<String>> {
+    let archive = Archive::open(disc, "MEDIA/M.CON")?;
+    let mut names: Vec<_> = archive
+        .files
+        .iter()
+        .filter_map(|member| body_name(&member.name).map(str::to_owned))
+        .collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+fn body_name(path: &str) -> Option<&str> {
+    path.rsplit('/').next()?.strip_suffix(".s4")
+}
+
+/// Resolve a catalog entry only within the disc's character archive.
+pub fn body(disc: &Disc<impl ReadAt>, id: &str) -> Result<Vec<u8>> {
+    let archive = Archive::open(disc, "MEDIA/M.CON")?;
+    let entry = archive
+        .files
+        .iter()
+        .find(|f| body_name(&f.name) == Some(id))
+        .ok_or("Unknown RFD body")?;
+    archive.read(disc, &entry.name)
+}
+
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Character>> {
     super::executable(disc)?;
     if !disc.is_xbox() {
@@ -38,10 +66,9 @@ pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Character>> {
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
     let mut out = Vec::new();
     for member in &archive.files {
-        let Some(stem) = member.name.strip_suffix(".s4") else {
+        let Some(id) = body_name(&member.name) else {
             continue;
         };
-        let id = stem.rsplit('/').next().unwrap();
         let data = archive.prefix(disc, member, member.size as usize)?;
         parse(id, &data, &mut out).map_err(|e| format!("{}: {e}", member.name))?;
     }

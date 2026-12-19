@@ -103,7 +103,10 @@ impl Draw {
     pub fn skin(&self) -> Option<Skin<'_>> {
         // Shadow volumes and depth-only passes share the pose but have
         // no visible surface for attached marks or material overrides.
-        if self.device.shader == 0x1002 || self.device.render[67] == 0 {
+        if self.layer == crate::EffectLayer::OriginalBody
+            || self.device.shader == 0x1002
+            || self.device.render[67] == 0
+        {
             return None;
         }
         let (palette, first) = self.skin.as_ref()?;

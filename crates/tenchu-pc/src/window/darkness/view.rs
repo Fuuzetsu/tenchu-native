@@ -124,6 +124,7 @@ impl Drawing {
         let pose = environment.poses.sample(game, settings);
         let camera = camera.or_else(|| pose.as_ref()?.camera(0));
         let second = pose.as_ref().and_then(|p| p.camera(1));
+        self.renderer.show_original_bodies(settings.retro);
         self.renderer.set_pose(pose);
         let daylight = view.and_then(|_| environment.sky.sample(&g.sky, 1.));
         let replace_weather = view.is_some() && g.weather.mode != settings::WeatherMode::Original;
@@ -1785,6 +1786,90 @@ mod tests {
             assert_eq!(game.state(), &before);
         }
         assert_eq!(transitions, [11, 11]);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn both_players_can_change_bodies_and_retro_restores_the_same_tick() -> Result<()> {
+        use crate::settings::{
+            menu::{Item, Page},
+            runtime::Runtime,
+        };
+        use tenchu_rfd::Pad;
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let open = || -> Result<Box<Game>> {
+            let mut game = Box::new(Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?);
+            fixtures::split_screen(&mut *game, true)?;
+            Ok(game)
+        };
+        let mut game = open()?;
+        let mut original = open()?;
+        let choices = menu::bodies(&game)?;
+        let settings = Settings {
+            rfd_bodies: ["bs02".into(), "pl10".into()],
+            ..Default::default()
+        };
+        let rows = crate::settings::menu::rows_for(
+            Runtime::Darkness,
+            Page::PlayerModel,
+            &settings,
+            &Debug::default(),
+            false,
+        );
+        for (i, id) in settings.rfd_bodies.iter().enumerate() {
+            assert!(choices.iter().any(|(key, _)| key == id));
+            assert!(
+                rows.iter()
+                    .any(|r| r.item == Item::RfdBody(i) && r.value == *id)
+            );
+            assert_eq!(Runtime::Darkness.unavailable(Item::RfdVoice(i)), None);
+            game.set_player_body(i, id)?;
+        }
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let env = weather::Environment::default();
+        for _ in 0..64 {
+            let pad = Pad {
+                left: [0, 28000],
+                ..Pad::default()
+            };
+            for g in [&mut original, &mut game] {
+                g.tick([Some(pad), Some(pad), None, None])?;
+            }
+        }
+        let draw = |gpu: &mut Drawing, name: &str, g: &Game, s: &Settings| -> Result<Vec<u8>> {
+            gpu.draw(g, &image, &env, s, &Debug::default(), None)?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-bodies-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let before = draw(&mut gpu, "original", &original, &Settings::default())?;
+        gpu.reset();
+        let mut show = |name: &str, s: &Settings| draw(&mut gpu, name, &game, s);
+        let after = show("custom", &settings)?;
+        let retro = Settings {
+            retro: true,
+            ..settings.clone()
+        };
+        assert!(before == show("retro", &retro)?);
+        assert!(after == show("resume", &settings)?);
+        assert_eq!(original.state(), game.state());
+        for x in [0, 320] {
+            let changed = before
+                .chunks_exact(4)
+                .zip(after.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| (x..x + 320).contains(&(i % 640)) && a != b)
+                .count();
+            assert!(changed > 100, "view {x}: {changed} changed pixels");
+        }
         Ok(())
     }
 

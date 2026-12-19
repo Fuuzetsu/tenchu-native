@@ -546,10 +546,15 @@ fn widget(
     let item = row.item;
     if matches!(
         item,
-        Item::MovesetModel | Item::CombatStyle(_) | Item::WeaponModel | Item::VoiceModel
+        Item::MovesetModel
+            | Item::CombatStyle(_)
+            | Item::WeaponModel
+            | Item::VoiceModel
+            | Item::RfdBody(_)
     ) {
         let styles = super::styles::choices(&menu.moveset_models);
         let (choices, search, fallback) = match item {
+            Item::RfdBody(_) => (&menu.player_models, &mut menu.moveset_search, "Original"),
             Item::CombatStyle(_) => (&styles, &mut menu.moveset_search, "Unavailable style"),
             Item::WeaponModel => (
                 &menu.weapon_models,
@@ -583,13 +588,20 @@ fn widget(
                         .desired_width(220.0),
                 );
                 let query = search.to_lowercase();
-                for (id, name) in choices {
+                for (position, (id, name)) in choices.iter().enumerate() {
                     if query
                         .split_whitespace()
                         .all(|word| name.to_lowercase().contains(word) || id.contains(word))
                         && ui.selectable_label(id == &row.value, name).clicked()
                     {
                         edits.push(match item {
+                            Item::RfdBody(_) => {
+                                let current = choices
+                                    .iter()
+                                    .position(|(id, _)| *id == row.value)
+                                    .unwrap_or(0);
+                                Edit::Change(item, position as i32 - current as i32)
+                            }
                             Item::CombatStyle(slot) => Edit::Preference(Preference::CombatStyle(
                                 slot,
                                 (id != super::styles::UNUSED).then(|| id.clone()),
@@ -784,6 +796,9 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::RfdVoice(_) => (0..tenchu_assets::darkness::sounds::bank_count(true))
+            .map(super::menu::rfd_voice)
+            .collect(),
         Item::SubtitleLanguage if runtime == Runtime::Darkness => {
             tenchu_assets::darkness::events::Subtitles::ALL
                 .into_iter()

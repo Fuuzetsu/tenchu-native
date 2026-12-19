@@ -21,6 +21,7 @@ pub(crate) mod legacy;
 pub(crate) mod material;
 pub(crate) mod mesh;
 pub(crate) mod motion;
+pub(crate) mod outfit;
 pub(crate) mod pass;
 mod pool;
 pub(crate) mod requests;

@@ -187,7 +187,7 @@ pub(super) struct View {
     pub(super) demo: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub(super) struct Passes {
     pub(super) query: bool,
     pub(super) shadow: Option<u32>,

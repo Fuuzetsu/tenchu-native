@@ -148,7 +148,7 @@ pub(super) fn release_buffers(
     ram.write(mesh + 0x67, &[0])
 }
 
-const PROPS: u32 = ATTACHMENTS + 80 * 0x32c0;
+pub(super) const PROPS: u32 = ATTACHMENTS + 80 * 0x32c0;
 
 impl Pool {
     pub(super) fn props(self) -> u32 {

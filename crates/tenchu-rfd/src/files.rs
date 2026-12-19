@@ -110,6 +110,10 @@ fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
 }
 
 impl<S: ReadAt> Files<S> {
+    pub(crate) fn disc(&self) -> &Disc<S> {
+        &self.disc
+    }
+
     pub fn open(disc: Disc<S>) -> Result<Self> {
         let exe = verified_executable(&disc)?;
         let stages = (0..31)

@@ -78,6 +78,8 @@ void loadAreaMap(int slot, const void *, int length);
 void loadGroundMap(int slot, const void *, int length);
 struct Actor;
 bool nativeUndetected();
+struct EnemyPlacement;
+bool nativeInitialEnemy(Actor *, EnemyPlacement *);
 bool nativeSpawn(Actor *);
 float nativePlayerMaximum();
 float nativeGuardMaximum(Actor *);
@@ -215,7 +217,10 @@ instrument("stage/player_load",
            ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
            ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
+enemy_update = Path("src/stage/enemy_update.cpp").read_text()
 instrument("stage/enemy_update",
+           (enemy_update[enemy_update.index("        if (layout) {"):enemy_update.index("        ++actor->phase;")],
+            "        if (!nativeInitialEnemy(actor, layout)) break;\n"),
            ("actor->previousHealth = actor->type->health;", "actor->previousHealth = nativeGuardMaximum(actor);"),
            ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
                                   """        if (nativeSpawn(actor)) goto dynamic;
@@ -1066,6 +1071,7 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_spawn.cpp",
     "stage/enemy_roster.cpp",
     "stage/enemy_run.cpp",
     "stage/enemy_remote.cpp",

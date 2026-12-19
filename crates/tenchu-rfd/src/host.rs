@@ -1219,7 +1219,7 @@ impl<S: ReadAt> Host<S> {
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
-            op::EnemyRoster..=op::DestroyEnemy => return self.roster(ram, op, a, b),
+            op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::PlayerMaximum | op::GuardMaximum => {
                 if op == op::GuardMaximum {
                     self.tools.guards.spawn(a as u16);
@@ -1363,7 +1363,7 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::FinishWorldItem => self.finish_world_item(ram, args)?,
-            op::StartStageItems..=op::GiveFunds => {
+            op::StartStageItems..=op::DropLoadout => {
                 return crate::items::placements::request(
                     ram,
                     &mut self.actors,

@@ -1,0 +1,175 @@
+//! Initial patrols apply the difficulty mask. Reinforcements enter at
+//! the model wait step and keep the placement's unwrapped heading.
+use super::*;
+use crate::math::wrap;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Scene {
+    stage: u32,
+    actors: u32,
+    types: u32,
+    update: u32,
+    normal: u32,
+    alternate: u32,
+    debug: u32,
+    difficulty: u32,
+    layout: u32,
+    index: u32,
+    position: u32,
+    id: u32,
+    heading: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Placement {
+    profile: u8,
+    id: u8,
+    variant: i16,
+    mode: i16,
+    heading: i16,
+    flags: u32,
+    radius: f32,
+    position: [f32; 4],
+    difficulty: u32,
+    items: [u16; 4],
+    group: i16,
+    wait: u16,
+    home: [i16; 2],
+    scripts: u32,
+    reserved: [u8; 8],
+}
+
+fn origin(ram: &mut Memory<'_>, actor: u32, mut position: [f32; 4]) -> Result<()> {
+    position[3] = 1.;
+    ram.write(actor + 600, bytes_of(&position))?;
+    ram.write(actor + 648, bytes_of(&[position; 2]))
+}
+
+fn profile(ram: &mut Memory<'_>, actor: u32, kind: u32) -> Result<()> {
+    let animation = ram.read::<u32>(kind + 28)?;
+    let blends = ram.read::<u32>(kind + 16)?;
+    ram.write(actor + 1172, bytes_of(&[animation, blends]))
+}
+
+fn reject(ram: &mut Memory<'_>, actors: u32, actor: u32, index: u32) -> Result<()> {
+    ram.write(actors + index * 4, &[0; 4])?;
+    let active = ram.read::<i16>(actors + ACTIVE)?;
+    ram.write(actors + ACTIVE, bytes_of(&active.wrapping_sub(1)))?;
+    Tasks::destroy(ram, actor)
+}
+
+impl Placement {
+    fn enemy_flags(&self) -> u32 {
+        (self.flags & 63) | ((self.flags >> 22) & 7) << 6 | ((self.flags >> 6) & 0xffff) << 16
+    }
+
+    fn setup(&self, ram: &mut Memory<'_>, actor: u32, s: Scene, initial: bool) -> Result<bool> {
+        if self.id == 0 {
+            return Ok(false);
+        }
+        let kind = ram.read::<u32>(s.types + u32::from(self.profile) * 4)?;
+        ram.write(actor + 1228, &[0; 4])?;
+        ram.write(actor + 816, bytes_of(&kind))?;
+        if initial && self.difficulty & (1 << s.difficulty.min(2)) == 0 {
+            return Ok(false);
+        }
+        profile(ram, actor, kind)?;
+        ram.write(actor + 1222, bytes_of(&u16::from(self.id)))?;
+        ram.write(actor + 1300, bytes_of(&[self.variant, self.mode]))?;
+        let angle = f32::from(self.heading) * 0.017453292;
+        let heading = if initial { wrap(angle) } else { angle };
+        ram.write(actor + 1188, bytes_of(&heading))?;
+        ram.write(actor + 1246, &[0; 2])?;
+        ram.write(actor + 1256, bytes_of(&(self.radius * self.radius)))?;
+        let home = [
+            f32::from(self.home[0]) * 10.,
+            self.position[1],
+            f32::from(self.home[1]) * 10.,
+            1.,
+        ];
+        ram.write(actor + 712, bytes_of(&home))?;
+        origin(ram, actor, self.position)?;
+        ram.write(actor + 1232, bytes_of(&[self.enemy_flags(), self.scripts]))?;
+        if self.scripts != 0 && ram.read::<u32>(self.scripts)? != 0 && self.mode == 0 {
+            flags(ram, actor + 1228, 0, 0x40000)?;
+        }
+        Ok(true)
+    }
+}
+
+impl<S> Host<S> {
+    fn event_spawn(&mut self, ram: &mut Memory<'_>, actor: u32, s: Scene) -> Result<()> {
+        let kind = ram.read::<u32>(s.types + s.index * 4)?;
+        ram.write(actor + 816, bytes_of(&kind))?;
+        profile(ram, actor, kind)?;
+        ram.write(actor + 1222, bytes_of(&(s.id as u16)))?;
+        ram.write(actor + 1300, &[0; 4])?;
+        origin(ram, actor, ram.read(s.position)?)?;
+        ram.write(actor + 1188, bytes_of(&s.heading))?;
+        ram.write(actor + MODEL + 132, bytes_of(&s.heading))?;
+        ram.write(actor + 940, &[0; 8])?;
+        ram.write(actor + 1232, &[0; 8])?;
+        items::placements::equip_enemy(ram, &mut self.rng, actor, [0; 4], false)?;
+        ram.write(actor + 1902, &[0; 2])
+    }
+
+    pub(super) fn place_enemy(
+        &mut self,
+        ram: &mut Memory<'_>,
+        current: u32,
+        scene: u32,
+    ) -> Result<u32> {
+        let s = ram.read::<Scene>(scene)?;
+        let initial = current != 0;
+        let count = ram.read::<i16>(s.actors + COUNT)?;
+        let (actor, index) = if initial {
+            if s.layout == 0 {
+                return Ok(1);
+            }
+            (current, s.index)
+        } else {
+            if count >= 128 {
+                return Ok(0);
+            }
+            let index = u32::try_from(count).map_err(|_| "Negative RFD roster size")?;
+            let actor = self.allocate_enemy(ram, s.update, index, s.debug)?;
+            ram.write(actor + PHASE, bytes_of(&[1i16, 0]))?;
+            ram.write(actor + 1228, &[0; 4])?;
+            ram.write(actor + 1224, &[0; 2])?;
+            ram.write(actor + 1336, &[0; 4])?;
+            ram.write(actor + MODEL + 128, &[0; 16])?;
+            (actor, index)
+        };
+        if s.position != 0 {
+            self.event_spawn(ram, actor, s)?;
+        } else {
+            if !initial && !matches!(s.stage,0..=9|12..=16|21..=25) {
+                return Err("Invalid RFD reinforcement stage".into());
+            }
+            let offset = s
+                .index
+                .checked_mul(64)
+                .and_then(|i| s.layout.checked_add(i))
+                .ok_or("Invalid RFD placement index")?;
+            let p = ram.read::<Placement>(offset)?;
+            if !p.setup(ram, actor, s, initial)? {
+                reject(ram, s.actors, actor, index)?;
+                return Ok(u32::from(!initial));
+            }
+            items::placements::equip_enemy(ram, &mut self.rng, actor, p.items, initial)?;
+            ram.write(actor + 1902, bytes_of(&p.group))?;
+        }
+        ram.write(actor + 0x780, bytes_of(&[s.normal, s.alternate]))?;
+        if !initial {
+            ram.write(s.actors + 4 * index, bytes_of(&actor))?;
+            let active = ram.read::<i16>(s.actors + ACTIVE)?;
+            ram.write(
+                s.actors + COUNT,
+                bytes_of(&[count + 1, active.wrapping_add(1)]),
+            )?;
+        }
+        Ok(1)
+    }
+}

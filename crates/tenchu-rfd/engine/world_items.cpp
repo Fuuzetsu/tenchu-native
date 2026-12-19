@@ -93,9 +93,6 @@ static_assert(__builtin_offsetof(WorldItem, scattered) == 192);
 static_assert(__builtin_offsetof(WorldItem, contents) == 714);
 static_assert(sizeof(StageBundle) == 16 && sizeof(StagePickup) == 16);
 
-void giveActorFunds(Actor *actor, int code) {
-    request(HostGiveFunds, (unsigned)&actor->funds, code);
-}
 
 WorldItem *startStageItems() {
     return (WorldItem *)request(HostStartStageItems, (unsigned)itemManager, (unsigned)loadStageItems,

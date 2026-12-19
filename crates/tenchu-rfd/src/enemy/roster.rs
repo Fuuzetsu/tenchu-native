@@ -1,5 +1,6 @@
 //! The initial roster excludes reinforcements. Removing a guard
 //! leaves a hole, with the final model release two callbacks later.
+mod placement;
 use crate::{
     actors::flags,
     host::{Host, Memory, op},
@@ -193,6 +194,9 @@ impl<S: ReadAt> Host<S> {
         actor: u32,
         scene: u32,
     ) -> Result<u32> {
+        if op == op::PlaceEnemy {
+            return self.place_enemy(ram, actor, scene);
+        }
         if op == op::EnemyRoster {
             self.init_roster(ram, ram.read(scene)?)?;
             return Ok(0);

@@ -226,6 +226,31 @@ impl Stage {
     }
 }
 
+pub(crate) fn equip_enemy(
+    ram: &mut Memory<'_>,
+    rng: &mut Random,
+    actor: u32,
+    items: [u16; 4],
+    initial: bool,
+) -> Result<()> {
+    let mut bag = super::Bag::zeroed();
+    let mut total = 0i32;
+    for code in items {
+        match code {
+            10056 | 10057 => total = total.wrapping_add(funds(rng, code)),
+            10000..=10033 | 10051 => {
+                bag.add((i32::from(code) - BASE) as i16, 1);
+            }
+            10048 if initial => {
+                bag.add(48, 1);
+            }
+            _ => {}
+        }
+    }
+    ram.write(actor + 1404, bytes_of(&total))?;
+    ram.write(actor + 1840, bytes_of(&bag))
+}
+
 fn funds(rng: &mut Random, code: u16) -> i32 {
     match (code, rng.below(100)) {
         (10056, 40..70) => 5,
@@ -328,10 +353,6 @@ pub(crate) fn request(
     [a, b, c, _]: [u32; 4],
 ) -> Result<u32> {
     match op {
-        op::GiveFunds => {
-            let total = ram.read::<i32>(a)?.wrapping_add(funds(rng, b as u16));
-            ram.write(a, bytes_of(&total))?;
-        }
         op::SetupPickup => return setup(ram, actors, rng, a, b, ram.read(c)?),
         op::StartStageItems => {
             if c != 0 {

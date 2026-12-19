@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness initial placements and reinforcements (2026-12-19)
+
+Port stage/enemy_spawn.cpp, the first phase of
+stage/enemy_update.cpp and stage/enemy_setup.inl from
+tenchu-3-decomp f01592ee. Use the same inventory, funds RNG
+and scheduler as initial load. Preserve difficulty skips,
+the special stage 16 reinforcement layout, unwrapped event
+headings, failed placement accounting and slot limits.
+
 ## Return from Darkness enemy roster lifecycle (2026-12-19)
 
 Port stage/enemy_roster.cpp from tenchu-3-decomp f01592ee.

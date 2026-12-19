@@ -8,6 +8,7 @@ mod bs21;
 pub(super) mod em05;
 pub(super) mod em08;
 pub(super) mod em12;
+pub(super) mod restraint;
 pub(super) use bs13::DROP_SHAKE;
 mod grip;
 use super::*;
@@ -77,8 +78,12 @@ pub(super) fn capture_hit<S>(
 }
 
 fn cut_vector(ram: &mut Memory<'_>, actor: u32, world: u32) -> Result<()> {
+    cut_between(ram, actor, ram.read(actor + SUBJECT)?, world)
+}
+
+fn cut_between(ram: &mut Memory<'_>, actor: u32, victim: u32, world: u32) -> Result<()> {
     let a = ram.read::<[f32; 4]>(actor + 32)?;
-    let b = ram.read::<[f32; 4]>(ram.read::<u32>(actor + SUBJECT)? + 32)?;
+    let b = ram.read::<[f32; 4]>(victim + 32)?;
     let cut: [f32; 4] = std::array::from_fn(|i| a[i] - b[i]);
     ram.write(
         world + std::mem::offset_of!(Scene, point) as u32,

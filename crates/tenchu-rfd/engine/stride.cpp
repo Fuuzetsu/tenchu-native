@@ -17,6 +17,7 @@
 #include "guard_defeat.h"
 #include "em06_actions.h"
 #include "loadout.h"
+#include "em09_actions.h"
 #include "em11_actions.h"
 #include "em15_actions.h"
 #include "em22_actions.h"
@@ -375,6 +376,9 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 154:
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
+            break;
+        case 164:
+            createCutEffect(actor->enemyTarget, &actor->enemyTarget->lighting, 10, &world.point, 0);
             break;
         case 162: fireEm11Shot(actor, 10); break;
         case 163: fireEm25Shot(actor, 4); break;
@@ -1423,13 +1427,13 @@ void bs08ItemStance(Actor *a) {
 }
 
 static_assert(__builtin_offsetof(Actor, attackBody) == 952 && __builtin_offsetof(Actor, behaviorTimer) == 1280);
-static void strikeAction(Actor *a, Service service) {
+static void strikeAction(Actor *a, Service service, unsigned context = 0) {
     struct {
         int final;
         unsigned codes;
         unsigned short gauge[2];
     } hooks{inStage9FinalPhase(a), inputCodes, {missionStats[0].stealthGauge, missionStats[1].stealthGauge}};
-    run(a, service, 0, (unsigned)&hooks);
+    run(a, service, 0, (unsigned)&hooks, context);
 }
 void bs10Gatotu(Actor *a) { strikeAction(a, HostBs10Gatotu); }
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
@@ -1645,3 +1649,18 @@ void em22Strike(Actor *a) { run(a, HostEm22Strike, 0, (unsigned)em22StrikeEvents
 void em25SingleShot(Actor *a) { run(a, HostEm25SingleShot); }
 void em25Burst(Actor *a) { run(a, HostEm25Burst); }
 void em25Strike(Actor *a) { run(a, HostEm25Strike, 0, (unsigned)em25StrikeEvents); }
+
+static_assert(__builtin_offsetof(Actor, holdTicks) == 1330);
+static unsigned stickPress(Actor *a) { return a->playerIndex < 2 ? stickPressed[a->playerIndex] : 0; }
+void em09Capture(Actor *a) {
+    DamageScene damage;
+    unsigned context[]{(unsigned)&damage, (unsigned)&stageActors.pairedAttackDelay};
+    strikeAction(a, HostEm09Capture, (unsigned)context);
+}
+void em09Captured(Actor *a) { run(a, HostEm09Captured, (unsigned)&stageActors.pairedAttackDelay, stickPress(a)); }
+void em22Grab(Actor *a) { run(a, HostEm22Grab); }
+void em22Held(Actor *a) {
+    DamageScene damage;
+    unsigned context[]{(unsigned)&damage, (unsigned)moveLaunchedActor};
+    run(a, HostEm22Held, (unsigned)thrownLandingEvents, stickPress(a), (unsigned)context);
+}

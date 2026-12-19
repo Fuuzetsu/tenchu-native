@@ -476,6 +476,22 @@ pub(crate) fn step<S>(
         op::Em08Slide => player.armed_slide(resume, 8., 8..=60),
         op::Em08Hit => player.em08_hit(),
         op::Em08Combo | op::SelectEm08Attack => player.em08_combo(service, resume),
+        op::Em09Captured => player.em09_captured(),
+        op::Em22Grab => player.em22_grab(resume),
+        op::Em09Capture | op::Em22Held => {
+            let event = if service == op::Em09Capture {
+                player.em09_capture(&mut host.actors, resume)?
+            } else {
+                player.em22_held(resume)?
+            };
+            if matches!(
+                event,
+                boss_throw::restraint::CUT | boss_throw::restraint::DRAIN
+            ) {
+                boss_throw::restraint::hit(host, ram, actor, address, scene.args[2], event)?;
+            }
+            Ok(event)
+        }
         op::Em11Melee => player.em11_melee(resume),
         op::Em11Volley | op::Em11SingleShot | op::Em11Strike => player.em11_attack(service, resume),
         op::Em15Lunge..=op::Em15Charge => player.em15_lunge(service, resume),

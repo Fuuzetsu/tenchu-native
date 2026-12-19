@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness EM09 and EM22 restraints (2026-12-19)
+
+Port stage/em09_capture.cpp and em22_grab.cpp from
+tenchu-3-decomp f01592ee. EM09 has a shared stage delay and
+preserves the pulse at zero when the victim leaves action 39.
+EM22 calls its hit on the captive itself, uses the paired subject
+and launches after the release clip. Both consume four escape
+inputs at a time, adjusting the delay before the postdecrement.
+Use zero for a nonplayer's absent stick input.
+
 ## Return from Darkness EM11, EM15, EM22 and EM25 ground attacks (2026-12-19)
 
 Port stage/em11_actions.cpp, em15_actions.cpp, em15_lunge.inl,

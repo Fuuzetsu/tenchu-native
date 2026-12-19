@@ -638,6 +638,8 @@ excluded = {
     "stage/em08_actions.cpp",
     "stage/em08_flight.cpp",
     "stage/em08_grab.cpp",
+    "stage/em09_capture.cpp",
+    "stage/em22_grab.cpp",
     "stage/em11_actions.cpp",
     "stage/em15_actions.cpp",
     "stage/em22_actions.cpp",

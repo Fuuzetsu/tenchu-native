@@ -210,6 +210,12 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::IndependentAttacks => {
+                    "Let more than three enemies engage each player at once. Each attacker keeps their own timing and range. Saved separately for RFD."
+                }
+                Item::QuickShurikenDodge => {
+                    "When you aim a shuriken, a guard with a clear view and a free sidestep can dodge immediately. Each guard gets one quick dodge per second. Regular reactions still apply. Saved separately for RFD."
+                }
                 Item::MultiTargetAttacks => {
                     "Each new melee swing can hit several enemies, once per enemy in each attack window. The first contact still controls the player’s reaction. Blocking, terrain, reach, items and enemy attacks keep their normal rules. Saved separately for RFD."
                 }
@@ -456,9 +462,9 @@ impl Runtime {
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
                 RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | AttackAssist | MultiTargetAttacks | DetectionDamage | DetectionDamageLimit
-                | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
-                | Gunfire => None,
+                | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
+                | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
+                | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

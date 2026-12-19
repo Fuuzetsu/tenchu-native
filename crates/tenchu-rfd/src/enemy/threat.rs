@@ -110,7 +110,14 @@ impl<S: ReadAt> Host<S> {
             ram.write(actor + TIMER, bytes_of(&time.wrapping_sub(1)))?;
             if time <= 0 {
                 let visible = combat & VISIBLE != 0;
-                if visible && !focus::rank(ram, actor, scene.stage + 512)? {
+                if visible
+                    && !focus::rank(
+                        ram,
+                        actor,
+                        scene.stage + 512,
+                        self.tools.tweaks.independent_attacks,
+                    )?
+                {
                     if boss {
                         result = 0x1000 | u32::from(Pad::UP)
                     }

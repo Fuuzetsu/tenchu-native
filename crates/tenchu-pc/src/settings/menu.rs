@@ -2633,7 +2633,11 @@ pub fn rows_for(
             (
                 Item::IndependentAttacks,
                 "Independent enemy attacks",
-                on(s.independent_attacks),
+                on(if runtime == super::runtime::Runtime::Darkness {
+                    s.rfd_independent_attacks
+                } else {
+                    s.independent_attacks
+                }),
                 "GAMEPLAY EDIT: each enemy uses its own attack cooldown instead of sharing a timer. More enemies can attack together; individual attack speed is unchanged. Ends recording.",
             ),
             (
@@ -2675,7 +2679,11 @@ pub fn rows_for(
             (
                 Item::QuickShurikenDodge,
                 "Quick shuriken evasion",
-                on(s.quick_shuriken_dodge),
+                on(if runtime == super::runtime::Runtime::Darkness {
+                    s.rfd_quick_shuriken_dodge
+                } else {
+                    s.quick_shuriken_dodge
+                }),
                 "Alert armed enemies immediately sidestep when you aim shuriken at them, at most once a second. Requires clear sight and their own dodge motion; attacks, injuries and scripted scenes are not interrupted. Changes gameplay; off by default.",
             ),
             (

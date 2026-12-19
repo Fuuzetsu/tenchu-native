@@ -66,6 +66,8 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                         && !settings.rfd_strict_corpse_sight
                         && !settings.rfd_attack_assist
                         && !settings.rfd_multi_target_attacks
+                        && !settings.rfd_independent_attacks
+                        && !settings.rfd_quick_shuriken_dodge
                         && !settings.rfd_damage_escalation.enabled()
                         && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
                 }

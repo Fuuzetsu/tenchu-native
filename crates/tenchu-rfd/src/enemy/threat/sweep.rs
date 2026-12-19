@@ -157,7 +157,12 @@ impl<S: ReadAt> Host<S> {
             }));
         }
         if combat & (VISIBLE | PLAYER_CONTACT) != 0 {
-            if focus::rank(ram, actor, scene.stage + 512)? {
+            if focus::rank(
+                ram,
+                actor,
+                scene.stage + 512,
+                self.tools.tweaks.independent_attacks,
+            )? {
                 scene.say(ram, 1)?;
                 self.set_alert(ram, actor, 8, scene.mission, scene.spotted)?;
                 ram.write(actor + PHASE, bytes_of(&0u16))?;

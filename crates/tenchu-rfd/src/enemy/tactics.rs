@@ -113,6 +113,43 @@ fn start(
     ram.write(actor + TIMER, bytes_of(&ticks(frames, pal)))
 }
 
+fn evade_shuriken(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    other: u32,
+    rng: &mut Random,
+    guards: &mut super::encounters::Guards,
+    context: u32,
+    pal: bool,
+) -> Result<bool> {
+    let [tick, scene, standby] = ram.read::<[u32; 3]>(context + 12)?;
+    if scene != 0
+        || !target::player(ram, other)?
+        || ram.read::<i32>(actor + 808)? > 10
+        || ram.read::<u32>(actor + 796)? & 32 != 0
+        || ram.read::<u32>(actor + 800)? & 0x200 != 0
+        || ram.read::<u32>(actor + QUEUE)? != 0
+        || ram.read::<f32>(actor + 72)? < 1.
+    {
+        return Ok(false);
+    }
+    let item = ram.read::<u32>(other + 804)?;
+    if item == 0 || ram.read::<i16>(item + 132)? != 10005 {
+        return Ok(false);
+    }
+    for step in [21, 22] {
+        if !crate::actors::actions::available(ram, actor, step, standby)? {
+            return Ok(false);
+        }
+    }
+    let slot = ram.read(actor + 1220)?;
+    if !guards.evade(actor, slot, tick, if pal { 50 } else { 60 }) {
+        return Ok(false);
+    }
+    ram.write(actor + QUEUE, bytes_of(&dodge(rng)))?;
+    Ok(true)
+}
+
 fn react_to_aim(
     ram: &mut Memory<'_>,
     actor: u32,
@@ -120,6 +157,7 @@ fn react_to_aim(
     range: f32,
     timeout: i16,
     context: u32,
+    evasion: Option<&mut super::encounters::Guards>,
 ) -> Result<u32> {
     let [pal, held, options] = ram.read::<[u32; 3]>(context)?;
     let pal = pal != 0;
@@ -153,6 +191,15 @@ fn react_to_aim(
     }
     let [x, z] = target::delta(ram, actor + 32, other + 32)?;
     let aim = wrap(x.atan2(z) - ram.read::<f32>(other + 52)?);
+    if let Some(guards) = evasion
+        && options & 6 != 0
+        && aim.abs() <= 1.4835299
+        && (aim.sin() * distance).abs() <= ram.read::<f32>(actor + 64)?
+        && evade_shuriken(ram, actor, other, rng, guards, context, pal)?
+    {
+        // The caller leaves the queued action alone on a nonzero response.
+        return Ok(1);
+    }
     if aim.abs() > 1.4835299 {
         ram.write(actor + PHASE, bytes_of(&40u16))?;
     } else if distance < 170. {
@@ -292,7 +339,20 @@ impl<S: ReadAt> Host<S> {
                 return Ok(0);
             }
             op::ReactToAim => {
-                return react_to_aim(ram, a, &mut self.rng, f32::from_bits(b), c as i16, d);
+                let guards = self
+                    .tools
+                    .tweaks
+                    .quick_shuriken_dodge
+                    .then_some(&mut self.tools.guards);
+                return react_to_aim(
+                    ram,
+                    a,
+                    &mut self.rng,
+                    f32::from_bits(b),
+                    c as i16,
+                    d,
+                    guards,
+                );
             }
             op::EnemyPursuit => return self.pursue(ram, a, f32::from_bits(b), c, d),
             _ => unreachable!(),
@@ -314,11 +374,68 @@ fn retreat_ignores_the_adjacent_effect_phase_when_tracking_an_aimed_item() -> Re
     ram.write(other + 32, bytes_of(&100f32))?;
     ram.write(actor + 1374, &[1, 3])?;
     ram.write(actor + LOST, bytes_of(&8i16))?;
-    react_to_aim(&mut ram, actor, &mut rng, 500., 2, 16)?;
+    react_to_aim(&mut ram, actor, &mut rng, 500., 2, 16, None)?;
     assert_eq!(ram.read::<i16>(actor + LOST)?, 0);
     assert_eq!(ram.read::<f32>(actor + 292)?, 0.);
     ram.write(actor + 1374, &[0])?;
-    react_to_aim(&mut ram, actor, &mut rng, 500., 2, 16)?;
+    react_to_aim(&mut ram, actor, &mut rng, 500., 2, 16, None)?;
     assert!(ram.read::<f32>(actor + 292)? < 0.);
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn shuriken_evasion_obeys_aim_busy_state_and_each_guards_clock() -> Result<()> {
+    use super::encounters::Guards;
+    let mut ram = Memory(&mut [0; 8192]);
+    let (a, b, hero, item, kind, actions) = (256u32, 2304u32, 4352u32, 6400u32, 6800u32, 7000u32);
+    let mut rng = Random(42);
+    let mut guards = Guards::default();
+    ram.write(16, bytes_of(&[0u32, 64, 3, 10, 0, 23]))?;
+    ram.write(64, bytes_of(&u32::from(Pad::Y)))?;
+    ram.write(hero + 32, bytes_of(&[0., 0., 100f32, 1.]))?;
+    ram.write(hero + 768, bytes_of(&37i32))?;
+    ram.write(hero + 804, bytes_of(&item))?;
+    ram.write(item + 132, bytes_of(&10005i16))?;
+    ram.write(kind + 20, bytes_of(&actions))?;
+    ram.write(actions + 4 * 21, bytes_of(&[21u32, 22]))?;
+    for (slot, id) in [a, b].into_iter().enumerate() {
+        ram.write(id + 64, bytes_of(&[30f32, 120., 100.]))?;
+        ram.write(id + 816, bytes_of(&kind))?;
+        ram.write(id + COMBAT, bytes_of(&VISIBLE))?;
+        ram.write(id + TARGET, bytes_of(&hero))?;
+        ram.write(id + DISTANCE, bytes_of(&100f32))?;
+        ram.write(id + 1220, bytes_of(&(slot as u16)))?;
+    }
+    let attempt =
+        |ram: &mut Memory<'_>, id, tick, guards: &mut Guards, rng: &mut Random| -> Result<bool> {
+            ram.write(28, bytes_of(&tick))?;
+            ram.write(id + QUEUE, bytes_of(&0u32))?;
+            evade_shuriken(ram, id, hero, rng, guards, 16, false)
+        };
+    ram.write(a + 808, bytes_of(&57u32))?;
+    assert!(!attempt(&mut ram, a, 10u32, &mut guards, &mut rng)?);
+    ram.write(a + 808, bytes_of(&3u32))?;
+    ram.write(32, bytes_of(&1u32))?;
+    assert!(!attempt(&mut ram, a, 10, &mut guards, &mut rng)?);
+    ram.write(32, bytes_of(&0u32))?;
+    ram.write(item + 132, bytes_of(&10007i16))?;
+    assert!(!attempt(&mut ram, a, 10, &mut guards, &mut rng)?);
+    ram.write(item + 132, bytes_of(&10005i16))?;
+    ram.write(actions + 84, bytes_of(&23u32))?;
+    assert!(!attempt(&mut ram, a, 10, &mut guards, &mut rng)?);
+    ram.write(actions + 84, bytes_of(&21u32))?;
+    assert_eq!(rng.0, 42);
+    assert_eq!(
+        react_to_aim(&mut ram, a, &mut rng, 500., 60, 16, Some(&mut guards))?,
+        1
+    );
+    assert!(matches!(ram.read::<u32>(a + QUEUE)?, 0x40000 | 0x80000));
+    guards.clear_detections();
+    assert!(!attempt(&mut ram, a, 69, &mut guards, &mut rng)?);
+    assert!(attempt(&mut ram, b, 69, &mut guards, &mut rng)?);
+    assert!(attempt(&mut ram, a, 70, &mut guards, &mut rng)?);
+    guards.spawn(0);
+    assert!(attempt(&mut ram, a, 71, &mut guards, &mut rng)?);
     Ok(())
 }

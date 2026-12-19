@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation** adds Independent enemy attacks and Quick
+  shuriken evasion. More than three enemies can engage each player at
+  once. Guards can sidestep an aimed shuriken once per second. Both
+  options default to off and save separately from Gaisen and Tenchu 2.
+
 - **RFD** keeps the escape timer in the upper right when you pause
   in Amagai Castle, leaving the mission instructions visible.
 - **RFD** keeps a defeated character in the death animation after

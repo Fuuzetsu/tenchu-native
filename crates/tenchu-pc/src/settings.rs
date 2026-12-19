@@ -69,6 +69,8 @@ pub struct Settings {
     pub rfd_strict_corpse_sight: bool,
     pub rfd_attack_assist: bool,
     pub rfd_multi_target_attacks: bool,
+    pub rfd_independent_attacks: bool,
+    pub rfd_quick_shuriken_dodge: bool,
     pub rfd_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub guard_controls: bool,
     pub guard_draw: bool,
@@ -153,6 +155,8 @@ impl Default for Settings {
             rfd_strict_corpse_sight: false,
             rfd_attack_assist: false,
             rfd_multi_target_attacks: false,
+            rfd_independent_attacks: false,
+            rfd_quick_shuriken_dodge: false,
             rfd_damage_escalation: Default::default(),
             guard_controls: false,
             guard_draw: false,
@@ -618,6 +622,8 @@ mod tests {
             rfd_strict_corpse_sight: true,
             rfd_attack_assist: true,
             rfd_multi_target_attacks: true,
+            rfd_independent_attacks: true,
+            rfd_quick_shuriken_dodge: true,
             rfd_stealth_heads: [0, 10, 20, 30, 40, 100],
             rfd_walking: Walking {
                 enabled: true,
@@ -678,6 +684,7 @@ mod tests {
         assert!(original.rfd_strict_corpse_sight);
         assert!(original.rfd_attack_assist);
         assert!(original.rfd_multi_target_attacks);
+        assert!(original.rfd_independent_attacks && original.rfd_quick_shuriken_dodge);
         assert_eq!(original.rfd_walking, selected.rfd_walking);
         assert_eq!(
             original.native_stealth_terrain,
@@ -701,6 +708,7 @@ mod tests {
         assert!(settings.rfd_strict_corpse_sight);
         assert!(settings.rfd_attack_assist);
         assert!(settings.rfd_multi_target_attacks);
+        assert!(settings.rfd_independent_attacks && settings.rfd_quick_shuriken_dodge);
         assert_eq!(settings.rfd_walking, selected.rfd_walking);
         assert_eq!(
             settings.native_stealth_terrain,

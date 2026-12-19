@@ -11,6 +11,7 @@ struct Guard {
     actor: u32,
     visible: u32,
     encounters: Encounters,
+    last_dodge: Option<u32>,
 }
 
 impl Guard {
@@ -44,6 +45,42 @@ impl Guards {
         self.0.retain(|&slot, _| present & (1u128 << slot) != 0);
     }
 
+    fn guard(&mut self, actor: u32, slot: u16) -> &mut Guard {
+        let guard = self.0.entry(slot).or_default();
+        if guard.actor != actor {
+            *guard = Guard {
+                actor,
+                ..Default::default()
+            };
+        }
+        guard
+    }
+
+    pub(crate) fn clear_detections(&mut self) {
+        for guard in self.0.values_mut() {
+            guard.visible = 0;
+            guard.encounters = Default::default();
+        }
+    }
+
+    pub(crate) fn clear_evasions(&mut self) {
+        for guard in self.0.values_mut() {
+            guard.last_dodge = None;
+        }
+    }
+
+    pub(super) fn evade(&mut self, actor: u32, slot: u16, tick: u32, interval: u32) -> bool {
+        let guard = self.guard(actor, slot);
+        if guard
+            .last_dodge
+            .is_some_and(|last| tick.wrapping_sub(last) < interval)
+        {
+            return false;
+        }
+        guard.last_dodge = Some(tick);
+        true
+    }
+
     pub(super) fn observe(
         &mut self,
         ram: &Memory<'_>,
@@ -52,13 +89,7 @@ impl Guards {
         test: &Observation,
         visible: bool,
     ) -> Result<()> {
-        let guard = self.0.entry(slot).or_default();
-        if guard.actor != actor {
-            *guard = Guard {
-                actor,
-                ..Default::default()
-            };
-        }
+        let guard = self.guard(actor, slot);
         let target = ram.read::<u32>(actor + 1268)?;
         let player = if visible && target != 0 && crate::actors::target::player(ram, target)? {
             target

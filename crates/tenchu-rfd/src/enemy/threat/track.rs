@@ -200,7 +200,14 @@ impl<S: ReadAt> Host<S> {
             }
         }
         target::turn_toward(ram, actor, pal)?;
-        if combat & (VISIBLE | PLAYER_CONTACT) != 0 && focus::rank(ram, actor, scene.stage + 512)? {
+        if combat & (VISIBLE | PLAYER_CONTACT) != 0
+            && focus::rank(
+                ram,
+                actor,
+                scene.stage + 512,
+                self.tools.tweaks.independent_attacks,
+            )?
+        {
             self.set_alert(ram, actor, 8, scene.mission, scene.spotted)?;
             flags(ram, actor + COMBAT, POINT, 0)?;
             ram.write(actor + PHASE, bytes_of(&0u16))?;

@@ -117,9 +117,15 @@ fn search(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     ram.write(actor + TIMER, bytes_of(&0i32))
 }
 
-fn engage(ram: &mut Memory<'_>, actor: u32, pal: bool, teams: u32) -> Result<u32> {
+fn engage(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    pal: bool,
+    teams: u32,
+    independent: bool,
+) -> Result<u32> {
     if teams != 0 {
-        if !focus::rank(ram, actor, teams)? {
+        if !focus::rank(ram, actor, teams, independent)? {
             search(ram, actor)?;
             return Ok(0);
         }
@@ -278,7 +284,7 @@ impl<S: ReadAt> Host<S> {
                 0
             }),
             op::EnemyHold => hold(ram, actor, b != 0),
-            op::EnemyEngage => engage(ram, actor, b != 0, c),
+            op::EnemyEngage => engage(ram, actor, b != 0, c, self.tools.tweaks.independent_attacks),
             _ => unreachable!(),
         }
     }

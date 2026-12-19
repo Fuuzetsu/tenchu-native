@@ -1,6 +1,8 @@
 // The model and task adapters supply joint positions and live actor identities.
 #include "host.h"
 #include "enemy_behavior.h"
+#include "item_use.h"
+#include "mission_event.h"
 #include "body_list.h"
 #include "item_manager.h"
 #include "fade.h"
@@ -252,7 +254,8 @@ void startEnemyTactic(Actor *a, int tactic, int frames) {
     request(HostStartTactic, (unsigned)a, tactic, frames, gameFlags & Timing50Hz);
 }
 int respondToTargetAim(Actor *a, float range, short timeout, int options) {
-    unsigned context[]{gameFlags & Timing50Hz, (unsigned)heldButtons, (unsigned)options};
+    unsigned context[]{gameFlags & Timing50Hz, (unsigned)heldButtons, (unsigned)options,
+                       (unsigned)frameTimers[UnpausedFrames], missionFlags & SceneRunning, (unsigned)standByAction};
     int input = request(HostReactToAim, (unsigned)a, __builtin_bit_cast(unsigned, range), timeout, (unsigned)context);
     if (input == -1) playActorVoice(a, 2);
     return input;

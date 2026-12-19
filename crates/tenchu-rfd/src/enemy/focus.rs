@@ -58,7 +58,12 @@ pub(super) fn restricted(ram: &mut Memory<'_>, actor: u32, pal: bool) -> Result<
     Ok(true)
 }
 
-pub(super) fn rank(ram: &mut Memory<'_>, mut actor: u32, teams: u32) -> Result<bool> {
+pub(super) fn rank(
+    ram: &mut Memory<'_>,
+    mut actor: u32,
+    teams: u32,
+    independent: bool,
+) -> Result<bool> {
     if ram.read::<u8>(actor + 156)? != 0 {
         return Ok(true);
     }
@@ -69,6 +74,9 @@ pub(super) fn rank(ram: &mut Memory<'_>, mut actor: u32, teams: u32) -> Result<b
     let side = ram.read::<u8>(target + 915)?;
     if side >= 2 {
         return Ok(false);
+    }
+    if independent {
+        return Ok(true);
     }
     let row = teams + u32::from(side) * 12;
     let mut slots = ram.read::<[u32; 3]>(row)?;
@@ -206,7 +214,12 @@ impl<S: ReadAt> Host<S> {
                 Ok(0)
             }
             op::EnemyGlance => Ok(u32::from(glancing(ram, a)?)),
-            op::EnemyRank => Ok(u32::from(rank(ram, a, b)?)),
+            op::EnemyRank => Ok(u32::from(rank(
+                ram,
+                a,
+                b,
+                self.tools.tweaks.independent_attacks,
+            )?)),
             op::EnemyHeight => Ok(self.ground_ahead(ram, a, f32::from_bits(b))?[1].to_bits()),
             op::EnemyPit => Ok(u32::from(self.fall_ahead(
                 ram,
@@ -236,14 +249,20 @@ fn displaced_attacker_goes_behind_an_equal_distance_and_stays_on_its_side() -> R
         ram.write(id + TARGET, bytes_of(&player))?;
     }
     ram.write(teams, bytes_of(&[first, 0, 0, first, second, third]))?;
-    assert!(rank(&mut ram, arriving, teams)?);
+    assert!(rank(&mut ram, arriving, teams, false)?);
     assert_eq!(
         ram.read::<[u32; 6]>(teams)?,
         [first, 0, 0, arriving, second, first]
     );
     assert_eq!(ram.read::<f32>(third + DISTANCE)?, 100000.);
+    assert!(!rank(&mut ram, third, teams, false)?);
+    assert!(rank(&mut ram, third, teams, true)?);
+    assert_eq!(ram.read::<[u32; 3]>(teams + 12)?, [arriving, second, first]);
+    ram.write(player + 915, &[2])?;
+    assert!(!rank(&mut ram, third, teams, true)?);
+    ram.write(player + 915, &[1])?;
     ram.write(third + 1220, bytes_of(&1u16))?;
-    assert!(rank(&mut ram, third, teams)?);
+    assert!(rank(&mut ram, third, teams, false)?);
     assert_eq!(ram.read::<[u32; 3]>(teams + 12)?, [arriving, second, first]);
     Ok(())
 }

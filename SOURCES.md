@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness F1 independent attacks and shuriken evasion (2026-12-19)
+
+Use stage/enemy_tactics.cpp, combat_decisions.h and enemy_input.cpp
+from tenchu-3-decomp f01592ee for the optional shuriken sidestep. Reuse the
+queued input and action lookup for both dodge motions. Count the cooldown
+in unpaused ticks separately per guard. Keep the target and player-side
+checks when bypassing the three attacker slots.
+
 ## Return from Darkness patrol and pickup banks (2026-12-19)
 
 Port stage/enemy_data.cpp, enemy_placements.cpp and

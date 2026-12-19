@@ -183,7 +183,12 @@ impl<S: ReadAt> Host<S> {
                     c.alert = 2;
                     m.time = 0;
                     m.phase = 0;
-                } else if focus::rank(ram, actor, c.stage + 0x200)? {
+                } else if focus::rank(
+                    ram,
+                    actor,
+                    c.stage + 0x200,
+                    self.tools.tweaks.independent_attacks,
+                )? {
                     c.alert = 8;
                     c.sounds[0] = self.voice(ram, [actor, 1, c.stage + 0x2b0, 0])?;
                     m.phase = 0;

@@ -66,6 +66,8 @@ pub struct Tweaks {
     pub strict_corpse_sight: bool,
     pub attack_assist: bool,
     pub multi_target_attacks: bool,
+    pub independent_attacks: bool,
+    pub quick_shuriken_dodge: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
@@ -85,6 +87,8 @@ impl Default for Tweaks {
             strict_corpse_sight: false,
             attack_assist: false,
             multi_target_attacks: false,
+            independent_attacks: false,
+            quick_shuriken_dodge: false,
             damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,
@@ -391,8 +395,12 @@ impl<S: ReadAt> Game<S> {
 
     pub fn set_tweaks(&mut self, mut tweaks: Tweaks) {
         tweaks.damage_escalation.validate();
-        if !tweaks.damage_escalation.enabled() {
-            self.host.tools.guards.clear();
+        let previous = self.host.tools.tweaks;
+        if previous.damage_escalation.enabled() && !tweaks.damage_escalation.enabled() {
+            self.host.tools.guards.clear_detections();
+        }
+        if previous.quick_shuriken_dodge && !tweaks.quick_shuriken_dodge {
+            self.host.tools.guards.clear_evasions();
         }
         let mut fixed = 0;
         if let Some(counts) = tweaks.fixed_items {
@@ -402,11 +410,10 @@ impl<S: ReadAt> Game<S> {
                 }
             }
         }
-        let old = self.host.tools.tweaks;
-        if tweaks.multi_target_attacks != old.multi_target_attacks {
+        if tweaks.multi_target_attacks != previous.multi_target_attacks {
             self.host.actors.swings = tweaks.multi_target_attacks.then(Default::default);
         }
-        if tweaks.sight_percent != old.sight_percent || tweaks.stealth != old.stealth {
+        if tweaks.sight_percent != previous.sight_percent || tweaks.stealth != previous.stealth {
             self.host.tools.sightings.clear();
         }
         self.host.tools.fixed = fixed;

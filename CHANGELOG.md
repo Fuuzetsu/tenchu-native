@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Simulation** lets you set the number of guards per
+  reinforcement call, randomize it or cap the enemy population. Cowards
+  retreat to call for help. With **Keep enemies active** on, guards can
+  also call when they see a patrol guard die in combat. Recruits need
+  cover from both players and cannot call in more guards.
+
 - **RFD → F1 → Enemy behavior** adds combat and patrol profiles,
   seeded assignments, mission progression and individual guard overrides.
   Watchmen can carry three extra shuriken. Profiles default to off, save

@@ -1410,3 +1410,95 @@ fn watchman_finishes_the_throw_after_disabling_profiles() -> Result<()> {
     }
     panic!("Watchman did not complete his throw");
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn patrols_call_from_cover_after_retreat_or_a_witnessed_defeat() -> Result<()> {
+    use tenchu_core::{
+        ai::profiles::{Combat, Idle, Overrides, Settings},
+        roster::ReinforcementCall,
+    };
+    for witness in [false, true] {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        fixtures::story(&mut game, true, |_| Ok(()))?;
+        let slots = game.state.actors;
+        let start = game.state.players[0].position;
+        let mut tweaks = Tweaks {
+            behavior: Settings {
+                enabled: true,
+                combat: Combat::Original,
+                idle: Idle::Lookout,
+                ..Default::default()
+            },
+            god_mode: true,
+            keep_active: true,
+            reinforcement_limit: slots as u16 + 2,
+            reinforcement_call: ReinforcementCall {
+                count: 4,
+                random: false,
+                witnessed_kills: witness,
+            },
+            ..Default::default()
+        };
+        game.set_tweaks(tweaks);
+        let mut guards = game
+            .actors()
+            .iter()
+            .filter(|a| a.id == 23 && game.guard_behavior(a.slot).is_some());
+        let guard = *guards.next().unwrap();
+        let victim = guards.next().unwrap().slot;
+        let [x, y, z] = guard.position;
+        if !witness {
+            game.set_guard_behavior(
+                guard.slot,
+                Overrides {
+                    combat: Some(Combat::Coward),
+                    idle: Some(Idle::Lookout),
+                },
+            )?;
+        }
+        game.move_player(0, [x - 650., y, z])?;
+        if witness {
+            game.move_actor(victim, [x - 300., y, z])?;
+        }
+        for frame in 0..330 {
+            if witness && frame == 248 {
+                assert_eq!(
+                    game.actors()
+                        .iter()
+                        .find(|a| a.slot == victim)
+                        .unwrap()
+                        .alert,
+                    8
+                );
+                game.kill_actor(victim)?;
+            }
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        assert_eq!(game.state.actors, slots);
+        let caller = *game.actors().iter().find(|a| a.slot == guard.slot).unwrap();
+        assert!(caller.position[0] > x);
+        game.move_player(0, start)?;
+        // An otherwise concealed position remains visible to the second player.
+        let second = game.state.players[1];
+        game.state.players[1] = game.state.players[0];
+        game.state.players[1].position = guard.position;
+        game.update_calls()?;
+        assert_eq!(game.state.actors, slots);
+        game.state.players[1] = second;
+        game.tick([Some(Pad::default()), None, None, None])?;
+        assert_eq!(game.state.actors, slots + 2);
+        tweaks.reinforcement_limit = 0;
+        game.set_tweaks(tweaks);
+        for _ in 0..35 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        assert_eq!(game.state.actors, slots + 2);
+        for slot in slots..slots + 2 {
+            let recruit = game.actors().iter().find(|a| a.slot == slot).unwrap();
+            assert_eq!((recruit.id, recruit.alert), (guard.id, 2));
+            assert!(game.guard_behavior(slot).is_none());
+        }
+    }
+    Ok(())
+}

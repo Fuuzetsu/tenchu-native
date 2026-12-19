@@ -466,6 +466,11 @@ pub fn rows_for(
     } else {
         s.behavior_profiles
     };
+    let (call, limit) = if runtime == super::runtime::Runtime::Darkness {
+        (s.rfd_reinforcement_call, s.rfd_reinforcement_limit)
+    } else {
+        (s.reinforcement_call, s.reinforcement_limit)
+    };
     let walking = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_walking
     } else {
@@ -2710,28 +2715,28 @@ pub fn rows_for(
             (
                 Item::ReinforcementsPerCall,
                 "Guards per reinforcement call",
-                s.reinforcement_call.count.to_string(),
+                call.count.to_string(),
                 "For all-active mode or behavior profiles: each placed guard can call up to this many guards once per alert, limited by nearby clear, covered ground and population capacity. Resets after returning to calm with no alert. Recruits never call. 0 disables extra guards; civilian replacements still work. Ends recording.",
             ),
             (
                 Item::RandomReinforcements,
                 "Random reinforcement count",
-                on(s.reinforcement_call.random),
+                on(call.random),
                 "All-active mode only: randomly choose 1 through Guards per reinforcement call, instead of a fixed count. 0 still disables extra guards. Ends recording.",
             ),
             (
                 Item::WitnessedKillReinforcements,
                 "Call aid after witnessed kills",
-                on(s.reinforcement_call.witnessed_kills),
+                on(call.witnessed_kills),
                 "All-active mode only: the nearest guard who sees a non-stealth guard kill retreats to seek reinforcements. Requires range, facing and terrain line of sight; respects call counts and population limits. Recruits never call. Off by default.",
             ),
             (
                 Item::ReinforcementLimit,
                 "Reinforcement population limit",
-                if s.reinforcement_limit == 0 {
+                if limit == 0 {
                     "Unlimited".into()
                 } else {
-                    s.reinforcement_limit.to_string()
+                    limit.to_string()
                 },
                 "All-active mode only: stop calling extra guards at this total actor count, including the player and corpses. 0 = Unlimited. Existing actors and civilian replacements are kept. Ends recording.",
             ),

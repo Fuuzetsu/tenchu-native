@@ -73,6 +73,8 @@ pub struct Settings {
     pub rfd_independent_attacks: bool,
     pub rfd_quick_shuriken_dodge: bool,
     pub rfd_behavior: tenchu_core::ai::profiles::Settings,
+    pub rfd_reinforcement_limit: u16,
+    pub rfd_reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub rfd_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub guard_controls: bool,
     pub guard_draw: bool,
@@ -160,6 +162,8 @@ impl Default for Settings {
             rfd_independent_attacks: false,
             rfd_quick_shuriken_dodge: false,
             rfd_behavior: Default::default(),
+            rfd_reinforcement_limit: 0,
+            rfd_reinforcement_call: Default::default(),
             rfd_damage_escalation: Default::default(),
             guard_controls: false,
             guard_draw: false,
@@ -318,6 +322,13 @@ impl Settings {
         self.sight_percent = self.sight_percent.min(400);
         self.damage_escalation.validate();
         self.rfd_damage_escalation.validate();
+        self.rfd_reinforcement_limit = self
+            .rfd_reinforcement_limit
+            .min(tenchu_assets::darkness::layout::ACTOR_SLOTS);
+        self.rfd_reinforcement_call.count = self
+            .rfd_reinforcement_call
+            .count
+            .min(tenchu_core::roster::ReinforcementCall::MAX_COUNT);
         self.reinforcement_limit = self.reinforcement_limit.min(1000);
         self.reinforcement_call.count = self
             .reinforcement_call

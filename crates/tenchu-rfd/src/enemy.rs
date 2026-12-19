@@ -18,6 +18,7 @@ mod master;
 pub(crate) mod noise;
 pub(crate) mod notice;
 pub(crate) mod profiles;
+mod reinforcements;
 mod roster;
 pub(crate) use roster::Placement;
 mod route;

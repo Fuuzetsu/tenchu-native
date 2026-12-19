@@ -229,6 +229,11 @@ impl<S> Host<S> {
         if model == 71 {
             ram.write(a + 1224, bytes_of(&8u16))?;
             flags(ram, a + 1228, 0, 0x8000)?;
+        } else if let Some([x, y, z]) = self.tools.arrivals.remove(&ram.read::<u16>(a + INDEX)?) {
+            // Enter the original search routine with the last known position.
+            ram.write(a + 1224, bytes_of(&2u16))?;
+            flags(ram, a + 1228, 0, 0x100)?;
+            ram.write(a + 696, bytes_of(&[x, y, z, 1.]))?;
         }
         ram.write(a + 776, bytes_of(&s.idle))?;
         ram.write(a + 784, bytes_of(&s.idle))?;

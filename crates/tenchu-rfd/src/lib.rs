@@ -55,6 +55,7 @@ mod weather;
 mod wind;
 pub use model::motion::AnimationClock;
 pub use movie::Xmv;
+pub use tenchu_assets::darkness::layout::ACTOR_SLOTS;
 pub use tools::{
     Actor, Character, EQUIPMENT, Foot, Gunfire, Loadout, Tweaks, WaterContact, Weapon,
 };
@@ -316,12 +317,16 @@ impl<S: ReadAt> Game<S> {
                 *motor = [0; 2];
             }
         }
+        let prior = self.state.unpaused;
         self.host.input.pads = pads;
         let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
         self.state = self
             .runtime
             .run(&mut self.host, Some(&input))
             .inspect_err(|_| self.failed = true)?;
+        if prior != self.state.unpaused {
+            self.update_calls()?;
+        }
         self.host.playback.mix(&mut self.host.audio.output);
         Ok(())
     }

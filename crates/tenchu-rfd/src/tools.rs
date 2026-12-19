@@ -69,6 +69,8 @@ pub struct Tweaks {
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
     pub behavior: tenchu_core::ai::profiles::Settings,
+    pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
+    pub reinforcement_limit: u16,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub sight_percent: u16,
     /// Optional run threshold as a percentage of the Xbox stick travel outside the dead zone.
@@ -91,6 +93,8 @@ impl Default for Tweaks {
             independent_attacks: false,
             quick_shuriken_dodge: false,
             behavior: Default::default(),
+            reinforcement_call: Default::default(),
+            reinforcement_limit: 0,
             damage_escalation: Default::default(),
             sight_percent: 100,
             walk_threshold: None,
@@ -198,7 +202,8 @@ struct Sample {
 pub(super) struct Tools {
     pub(crate) challenge: Option<Box<crate::challenge::Active>>,
     pub(crate) tweaks: Tweaks,
-    actors: Vec<Actor>,
+    pub(crate) actors: Vec<Actor>,
+    pub(crate) arrivals: std::collections::BTreeMap<u16, [f32; 3]>,
     feet: Vec<Foot>,
     separations: Vec<crate::Separation>,
     samples: Vec<Option<Sample>>,
@@ -280,7 +285,9 @@ impl Tools {
                     }
                 }
             }
-            op::Actors if b <= 128 && c as usize == size_of::<Actor>() => {
+            op::Actors
+                if b <= u32::from(crate::ACTOR_SLOTS) && c as usize == size_of::<Actor>() =>
+            {
                 self.event = ram.read(d)?;
                 let data = ram.bytes(address, (b * c) as usize)?;
                 self.actors.clear();
@@ -567,7 +574,7 @@ impl<S: ReadAt> Game<S> {
 }
 
 fn enemy_slot(slot: i32) -> Result<i32> {
-    (0..128)
+    (0..i32::from(crate::ACTOR_SLOTS))
         .contains(&slot)
         .then_some(slot)
         .ok_or_else(|| "Invalid RFD actor.".into())

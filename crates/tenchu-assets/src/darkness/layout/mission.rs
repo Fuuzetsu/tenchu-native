@@ -206,7 +206,7 @@ impl Patrols {
         let scripts = usize::from(u16_le(bank, 2)?);
         let bindings = 4 + 964 * scripts;
         let placements = (bindings + 4 * count).next_multiple_of(16);
-        if count > 128 || placements + 64 * count != bank.len() {
+        if count > usize::from(super::ACTOR_SLOTS) || placements + 64 * count != bank.len() {
             return Err("Invalid stage placement table".into());
         }
         Ok(Self {

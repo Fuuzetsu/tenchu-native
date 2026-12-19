@@ -17,6 +17,7 @@ pub(crate) struct Profile {
     overrides: Overrides,
     remaining: u8,
     last_throw: Option<u32>,
+    pub(super) call: super::reinforcements::Call,
 }
 
 #[derive(Clone, Copy)]
@@ -43,10 +44,15 @@ impl Profile {
             overrides: Overrides::default(),
             remaining: SHURIKEN_BUDGET,
             last_throw: None,
+            call: Default::default(),
         }
     }
 
-    fn role(&self, id: u16, settings: Settings) -> Option<Role> {
+    pub(super) fn matches(&self, id: i32) -> bool {
+        id == i32::from(self.response)
+    }
+
+    pub(super) fn role(&self, id: u16, settings: Settings) -> Option<Role> {
         if !settings.enabled || (settings.progression && !self.later) {
             return None;
         }
@@ -118,7 +124,7 @@ impl<S: ReadAt> Game<S> {
         let profile = tools.guards.profile(id)?;
         self.actors()
             .iter()
-            .find(|a| a.slot == slot && a.health > 0. && a.id == i32::from(profile.response))?;
+            .find(|a| a.slot == slot && a.health > 0. && profile.matches(a.id))?;
         Some((
             profile.overrides,
             profile

@@ -41,7 +41,12 @@ impl<S: ReadAt> Fight<'_, '_, S> {
             }
         }
         match combat {
-            Combat::Coward => self.retreat()?,
+            Combat::Coward => {
+                if self.game.tools.tweaks.reinforcement_call.count != 0 {
+                    self.game.tools.guards.request_help(role.slot);
+                }
+                self.retreat()?;
+            }
             Combat::Cautious if attacking || phase >= cycle / 3 => {
                 self.turn()?;
                 if self.distance < self.ranges.near + 50. {

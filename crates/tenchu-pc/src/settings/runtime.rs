@@ -210,11 +210,23 @@ impl Runtime {
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
                 }
+                Item::ReinforcementsPerCall => {
+                    "Let a fleeing guard call up to this many allies once per alert. Recruits need clear ground hidden from both players and cannot call others. Set to zero to disable calls."
+                }
+                Item::RandomReinforcements => {
+                    "Pick between one and the selected maximum for each call. Zero still disables calls."
+                }
+                Item::WitnessedKillReinforcements => {
+                    "With Keep enemies active on, the nearest patrol guard who sees another guard die in combat retreats to call for help. Stealth kills do not trigger calls."
+                }
+                Item::ReinforcementLimit => {
+                    "Stop reinforcements at this many occupied enemy slots, including fallen enemies. Unlimited uses all 128 Xbox slots. Existing actors stay in the mission."
+                }
                 Item::BehaviorProfiles => {
                     "Use optional combat and patrol decisions for ordinary guards. Bosses, civilians, scripted spawns and story scenes keep their original behavior. Saved separately for RFD."
                 }
                 Item::BehaviorCombat => {
-                    "Coward retreats. Reckless closes in and attacks. Cautious waits for openings. Flanker circles before attacking. Watchman adapts to health, incoming attacks and distance. Seeded mix assigns one style per guard."
+                    "Coward retreats to call for help. Reckless closes in and attacks. Cautious waits for openings. Flanker circles before attacking. Watchman adapts to health, incoming attacks and distance. Seeded mix assigns one style per guard."
                 }
                 Item::BehaviorIdle => {
                     "Original keeps each guard’s assigned behavior. Follow patrol uses the guard’s route when available. Guards without a route stand watch. Trace player periodically turns a guard toward you."
@@ -488,6 +500,10 @@ impl Runtime {
                 | FallingLeaves | LeafDensity => None,
                 AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
                 | SmoothModels | ModelDetail | GrappleDetail => None,
+                ReinforcementsPerCall
+                | RandomReinforcements
+                | WitnessedKillReinforcements
+                | ReinforcementLimit => None,
                 BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
                 | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed | ActorCombat
                 | ActorIdle => None,

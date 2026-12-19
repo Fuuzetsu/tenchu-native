@@ -65,6 +65,15 @@ impl<S: ReadAt> Host<S> {
             }
             op::EnemyChoice => {
                 let mut state: Decision = ram.read(a)?;
+                if b != 0
+                    && state.mission & 9 == 0
+                    && state.combat & 0x10000 == 0
+                    && state.queued == 0
+                    && !self.tools.tweaks.stealth
+                    && self.tools.guards.seeking_cover(ram, b)?
+                {
+                    return Ok(14);
+                }
                 let response = state.choose();
                 ram.write(a, bytes_of(&state))?;
                 Ok(response as u32)
@@ -175,6 +184,7 @@ impl<S: ReadAt> Host<S> {
             op::ClearFallen => {
                 self.tools.sightings.clear();
                 self.tools.guards.clear();
+                self.tools.arrivals.clear();
                 self.fallen.count = 0;
                 Ok(0)
             }

@@ -47,6 +47,38 @@ impl Stage {
             .obstruction(terrain, origin, delta, query, &mut self.projection_w)
     }
 
+    pub(crate) fn guard_position(
+        &mut self,
+        terrain: &Terrain,
+        point: Vec3,
+        radius: f32,
+        height: f32,
+    ) -> Option<Vec3> {
+        let origin = point - Vec3::Y * 330.;
+        let scratch = self.projection_w;
+        let floor = self.enemy_floor(origin);
+        self.projection_w = scratch;
+        let y = floor.or_else(|| {
+            let (y, material) = terrain.height(origin, true);
+            material.map(|_| y)
+        })?;
+        if (y - point.y).abs() > 50. {
+            return None;
+        }
+        let base = Vec3::new(point.x, y, point.z);
+        let head = Vec3::Y * height;
+        if !self.clear_path(terrain, base + head * 0.1, base + head, Query::Object) {
+            return None;
+        }
+        let center = base + head * 0.5;
+        for offset in [Vec3::X, Vec3::Z, -Vec3::X, -Vec3::Z] {
+            if !self.clear_path(terrain, center, center + offset * radius, Query::Object) {
+                return None;
+            }
+        }
+        Some(base)
+    }
+
     /// The extra visibility check must leave the game's projection scratch intact.
     pub(crate) fn clear_path(
         &self,

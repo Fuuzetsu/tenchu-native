@@ -691,6 +691,9 @@ fn widget(
     if let Some(mut slider) = item.slider() {
         if runtime == Runtime::Darkness && matches!(item, Item::Inventory(_)) {
             slider.max = 25;
+        } else if runtime == Runtime::Darkness && item == Item::ReinforcementLimit {
+            slider.max = i32::from(tenchu_assets::darkness::layout::ACTOR_SLOTS);
+            slider.step = 1;
         }
         let (min, max, step, scale) = (
             f64::from(slider.min),

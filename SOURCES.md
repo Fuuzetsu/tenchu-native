@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness guard reinforcements (2026-12-20)
+
+Adapt the optional recruitment and witness rules from
+tenchu-core/src/tenchu2/world/reinforcements.rs to Xbox actor slots,
+units and patrol eligibility. Follow tenchu-3-decomp f01592ee
+include/stage.h, stage/enemy_retreat.cpp, stage/stealth.cpp and the
+regular enemy spawn, sight and search routines. Require a concealed
+standing position using the existing terrain and collision traces for
+both players. The Xbox mission roster holds 128 enemy slots.
+
 ## Return from Darkness F1 guard behavior profiles (2026-12-19)
 
 Use tenchu_core::ai::profiles for the assignment seed, modes, overrides

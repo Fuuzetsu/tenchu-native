@@ -96,6 +96,7 @@ impl<S> Host<S> {
         index: u32,
         debug: u32,
     ) -> Result<u32> {
+        self.tools.arrivals.remove(&(index as u16));
         let digits = b"0123456789abcdef";
         let mut name = *b"ENE00\0";
         name[3] = digits[(index >> 4) as usize];

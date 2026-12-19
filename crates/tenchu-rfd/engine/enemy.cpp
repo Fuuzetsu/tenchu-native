@@ -84,7 +84,7 @@ unsigned chooseEnemyInput(Actor *actor) {
                            eventEligibility(playerActors[1]) != 2;
         }
     }
-    int choice = request(HostEnemyChoice, (unsigned)&state);
+    int choice = request(HostEnemyChoice, (unsigned)&state, (unsigned)actor);
     actor->combatFlags = state.combat;
     actor->enemyFlags = state.enemy;
     actor->scriptFlags = state.script;
@@ -110,6 +110,7 @@ unsigned chooseEnemyInput(Actor *actor) {
     case 11: return reactToItemEffect(actor);
     case 12: return reactToLight(actor);
     case 13: return playEnemyScript(actor);
+    case 14: return retreatFromTarget(actor);
     default: return choice;
     }
 }

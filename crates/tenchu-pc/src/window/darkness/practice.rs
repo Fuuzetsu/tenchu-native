@@ -58,6 +58,8 @@ impl Practice {
             independent_attacks: settings.rfd_independent_attacks,
             quick_shuriken_dodge: settings.rfd_quick_shuriken_dodge,
             behavior: settings.rfd_behavior,
+            reinforcement_call: settings.rfd_reinforcement_call,
+            reinforcement_limit: settings.rfd_reinforcement_limit,
             damage_escalation: settings.rfd_damage_escalation,
             sight_percent: debug.sight_percent,
             stealth_heads: (settings.rfd_stealth_heads != RFD_STEALTH_HEADS)
@@ -149,6 +151,8 @@ impl Practice {
         settings.rfd_independent_attacks = false;
         settings.rfd_quick_shuriken_dodge = false;
         settings.rfd_behavior = Default::default();
+        settings.rfd_reinforcement_call = Default::default();
+        settings.rfd_reinforcement_limit = 0;
         game.clear_guard_overrides();
         settings.rfd_damage_escalation = Default::default();
         settings.cutscene_speed = preset.cutscenes;
@@ -217,6 +221,35 @@ impl Practice {
                 } else {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
+            }
+            ReinforcementsPerCall | ReinforcementLimit => {
+                use tenchu_core::roster::ReinforcementCall;
+                let (value, default, max) = if item == ReinforcementLimit {
+                    (
+                        &mut settings.rfd_reinforcement_limit,
+                        0,
+                        tenchu_rfd::ACTOR_SLOTS,
+                    )
+                } else {
+                    (
+                        &mut settings.rfd_reinforcement_call.count,
+                        ReinforcementCall::default().count,
+                        ReinforcementCall::MAX_COUNT,
+                    )
+                };
+                *value = if reset {
+                    default
+                } else {
+                    (i32::from(*value) + step).clamp(0, i32::from(max)) as u16
+                };
+            }
+            RandomReinforcements => {
+                settings.rfd_reinforcement_call.random =
+                    !reset && !settings.rfd_reinforcement_call.random
+            }
+            WitnessedKillReinforcements => {
+                settings.rfd_reinforcement_call.witnessed_kills =
+                    !reset && !settings.rfd_reinforcement_call.witnessed_kills
             }
             BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
             | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {
@@ -877,9 +910,39 @@ mod tests {
             Item::BehaviorIdle,
             Item::BehaviorQuickTurns,
             Item::BehaviorSeed,
+            Item::ReinforcementsPerCall,
+            Item::RandomReinforcements,
+            Item::WitnessedKillReinforcements,
         ] {
             change(&mut game, &mut settings, &mut debug, item, Some(1))?;
         }
+        change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::ReinforcementLimit,
+            Some(150),
+        )?;
+        assert_eq!(settings.reinforcement_call, Default::default());
+        assert_eq!(settings.reinforcement_limit, 0);
+        let rows = rows_for(
+            Runtime::Darkness,
+            Page::Simulation,
+            &settings,
+            &debug,
+            false,
+        );
+        let display = |item| {
+            rows.iter()
+                .find(|row| row.item == item)
+                .unwrap()
+                .value
+                .as_str()
+        };
+        assert_eq!(display(Item::ReinforcementsPerCall), "2");
+        assert_eq!(display(Item::ReinforcementLimit), "128");
+        assert_eq!(display(Item::RandomReinforcements), "On");
+        assert_eq!(display(Item::WitnessedKillReinforcements), "On");
         assert_eq!(settings.behavior_profiles, Default::default());
         assert!(settings.rfd_behavior.enabled && settings.rfd_behavior.watchman_shuriken);
         let scripted = game.actors().iter().find(|a| a.id == 70).unwrap().slot;
@@ -966,6 +1029,8 @@ mod tests {
             Some((Overrides::default(), None))
         );
         assert_eq!(settings.rfd_behavior, Default::default());
+        assert_eq!(settings.rfd_reinforcement_call, Default::default());
+        assert_eq!(settings.rfd_reinforcement_limit, 0);
         Ok(())
     }
 }

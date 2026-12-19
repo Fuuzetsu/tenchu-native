@@ -6,6 +6,17 @@
 #include "model_pool.h"
 #include "stage_resources.h"
 
+EnemyBank enemyBank;
+EnemyRead enemyRead;
+static_assert(sizeof(EnemyBank) == 20 && sizeof(EnemyRead) == 16);
+
+int loadEnemyStageData(int stage) {
+    alignas(16) static unsigned char fixed[4096];
+    unsigned scene[]{(unsigned)stage, stageLayout, (unsigned)enemyLayout};
+    return request(HostLoadPatrols, (unsigned)&enemyBank, (unsigned)&enemyRead, (unsigned)scene, (unsigned)fixed);
+}
+void releaseEnemyStageData() { request(HostReleasePatrols, (unsigned)&enemyBank); }
+
 int enemyShutdown, enemyMode;
 Actor *pendingDefeatSource;
 // Stage 9 also scans the roster for the first hero's first layout.
@@ -15,7 +26,7 @@ static_assert(sizeof(Actor) == 2008 && sizeof(EnemyMaster) == 36 && sizeof(Stage
 
 void initEnemies(int) {
     unsigned scene[]{(unsigned)&stageActors, (unsigned)currentStage, stageLayout, (unsigned)enemyLayout,
-                     (unsigned)stageEnemyPlacements(), (unsigned)stageEnemyCounts, (unsigned)updateEnemyMaster,
+                     (unsigned)enemyBank.placements, (unsigned)stageEnemyCounts, (unsigned)updateEnemyMaster,
                      (unsigned)idleTask, (unsigned)updateEnemy, (unsigned)&pendingDefeatSource,
                      (unsigned)debugText};
     request(HostEnemyRoster, 0, (unsigned)scene);
@@ -48,7 +59,7 @@ struct Placement {
 
 int spawnPlacedEnemy(int index) {
     Placement scene;
-    scene.layout = (unsigned)(currentStage == 16 ? stage16Enemies : stageEnemyPlacements());
+    scene.layout = (unsigned)enemyBank.placements;
     scene.index = index;
     return request(HostPlaceEnemy, 0, (unsigned)&scene);
 }
@@ -84,7 +95,7 @@ void updateEnemy(void *task) {
         WeaponBindings weapon;
         unsigned owner[2], clip[2];
     } scene;
-    scene.placement.layout = (unsigned)stageEnemyPlacements();
+    scene.placement.layout = (unsigned)enemyBank.placements;
     scene.placement.index = actor->actorIndex;
     scene.owner[0] = (unsigned)actor;
     scene.owner[1] = (unsigned)&actor->lighting;

@@ -7,7 +7,7 @@ use crate::{
     random::Random,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::Result;
+use tenchu_assets::{Result, darkness::layout::mission::Missions};
 
 const CONTENTS: u32 = 714;
 const QUANTITY: u32 = 716;
@@ -25,9 +25,6 @@ struct Stage {
     split: u32,
     stock: u32,
     bag: u32,
-    pickups: u32,
-    bundles: u32,
-    choices: [[u32; 3]; 2],
     setup: u32,
     empty: u32,
 }
@@ -92,6 +89,7 @@ impl Stage {
         &self,
         ram: &mut Memory<'_>,
         rng: &mut Random,
+        missions: &Missions,
         position: [f32; 4],
         mut code: u16,
         mut count: u16,
@@ -106,8 +104,8 @@ impl Stage {
                 } else {
                     self.hero as usize
                 };
-                let choices = self.choices[usize::from(late)][hero];
-                code = ram.read(choices + 2 * (5 * stage + rng.below(5) as u32))?;
+                let choices = missions.bundle(hero, stage, late)?;
+                code = choices[rng.below(5) as usize];
                 count = count.wrapping_add(rng.below(2) as u16);
             }
             ram.write(item + CONTENTS, bytes_of(&[code, count]))?;
@@ -129,6 +127,7 @@ impl Stage {
         ram: &mut Memory<'_>,
         rng: &mut Random,
         item: u32,
+        missions: &Missions,
         challenge: Option<&crate::challenge::Active>,
     ) -> Result<()> {
         let mut phase = ram.read::<i16>(item + PHASE)?;
@@ -136,33 +135,36 @@ impl Stage {
             return manager::release(ram, self.manager, item);
         }
         let mut p = ram.read::<Placement>(item + MODEL)?;
-        let offset = list(self.stage, self.hero, self.layout) * 8;
+        let layout = list(self.stage, self.hero, self.layout);
         if phase == 2 {
-            p.bundles = self.bundles + offset;
+            p.bundles = layout;
             p.index = 0;
             phase = 3;
         }
         match phase {
             0 => {
-                p.fixed = self.pickups + offset;
+                p.fixed = layout;
                 p.index = 0;
                 phase = 1;
             }
             1 | 3 => {
                 let table = if phase == 1 { p.fixed } else { p.bundles };
-                let count: i32 = ram.read(table)?;
-                if p.index < count {
-                    let entry = ram.read::<u32>(table + 4)? + p.index as u32 * 16;
-                    if entry != 0 {
-                        let code = ram.read::<u16>(entry)?;
-                        let [x, y, z] = ram.read::<[f32; 3]>(entry + 4)?;
-                        let position = [x, y, z, 1.];
-                        if phase == 1 {
-                            let code = challenge.map_or(code, |a| a.rules.pickup(p.index, code));
-                            self.spawn(ram, position, code)?;
-                        } else if !self.owned(ram, code)? {
-                            self.bundle(ram, rng, position, code, ram.read(entry + 2)?)?;
-                        }
+                let items = missions
+                    .items
+                    .get(table as usize)
+                    .ok_or("Invalid RFD item layout")?;
+                let rows = if phase == 1 {
+                    &items.pickups
+                } else {
+                    &items.bundles
+                };
+                if let Some(entry) = rows.get(p.index as usize) {
+                    if phase == 1 {
+                        let code =
+                            challenge.map_or(entry.code, |a| a.rules.pickup(p.index, entry.code));
+                        self.spawn(ram, entry.position, code)?;
+                    } else if !self.owned(ram, entry.code)? {
+                        self.bundle(ram, rng, missions, entry.position, entry.code, entry.count)?;
                     }
                     p.index += 1;
                 } else {
@@ -205,7 +207,13 @@ impl Stage {
         Ok(item)
     }
 
-    fn drop_next(&self, ram: &mut Memory<'_>, rng: &mut Random, item: u32) -> Result<()> {
+    fn drop_next(
+        &self,
+        ram: &mut Memory<'_>,
+        rng: &mut Random,
+        item: u32,
+        missions: &Missions,
+    ) -> Result<()> {
         let mut group: Scattered = ram.read(item + MODEL)?;
         if self.end != 0 || group.size <= group.index {
             return manager::release(ram, self.manager, item);
@@ -214,6 +222,7 @@ impl Stage {
         let bundle = self.bundle(
             ram,
             rng,
+            missions,
             LOCATIONS[i],
             group.codes[i] as u16,
             group.counts[i] as u16,
@@ -346,6 +355,7 @@ fn setup(
 
 pub(crate) fn request(
     ram: &mut Memory<'_>,
+    missions: &Missions,
     actors: &mut Actors,
     rng: &mut Random,
     challenge: Option<&crate::challenge::Active>,
@@ -367,10 +377,10 @@ pub(crate) fn request(
         _ => {
             let stage: Stage = ram.read(a)?;
             match op {
-                op::LoadStageItems => stage.load(ram, rng, b, challenge)?,
+                op::LoadStageItems => stage.load(ram, rng, b, missions, challenge)?,
                 op::SpawnPickup => return stage.spawn(ram, ram.read(b)?, c as u16),
                 op::ScatterLoadout => return stage.scatter(ram, b, c),
-                op::DropLoadout => stage.drop_next(ram, rng, b)?,
+                op::DropLoadout => stage.drop_next(ram, rng, b, missions)?,
                 _ => unreachable!(),
             }
         }

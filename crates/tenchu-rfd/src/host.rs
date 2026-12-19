@@ -1222,6 +1222,7 @@ impl<S: ReadAt> Host<S> {
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
+            op::LoadPatrols | op::ReleasePatrols => return self.patrols(ram, op, args),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::CharacterEffects => self.character_effects(ram, a, b, c != 0)?,
             op::ArmEffect | op::ArmSpark | op::StepArmEffect | op::StepArmSpark => {
@@ -1388,6 +1389,7 @@ impl<S: ReadAt> Host<S> {
             op::StartStageItems..=op::DropLoadout => {
                 return crate::items::placements::request(
                     ram,
+                    &self.files.missions,
                     &mut self.actors,
                     &mut self.rng,
                     self.tools.challenge.as_deref(),

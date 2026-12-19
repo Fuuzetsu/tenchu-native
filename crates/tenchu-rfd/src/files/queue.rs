@@ -198,6 +198,18 @@ impl<S: ReadAt> Files<S> {
         Ok(())
     }
 
+    pub(crate) fn read_enemies(
+        &mut self,
+        ram: &mut Memory<'_>,
+        offset: u32,
+        buffer: u32,
+        size: u32,
+        ready: u32,
+    ) -> Result<()> {
+        let job = Transfer::read("d:/media/k2/arc/en_sdata.bin".into(), offset, buffer, size);
+        self.resource(ram, job, Signal::Flag(ready))
+    }
+
     fn poll_resources(&mut self, ram: &mut Memory<'_>) -> Result<()> {
         // A later slot can become ready during this sweep. Do not revisit
         // a lower slot that was blocked by the previous head.

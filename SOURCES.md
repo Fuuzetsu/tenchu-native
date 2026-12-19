@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness patrol and pickup banks (2026-12-19)
+
+Port stage/enemy_data.cpp, enemy_placements.cpp and
+item_locations.cpp from tenchu-3-decomp f01592ee. Reuse the disc
+layout reader for EN_SDATA offsets, fixed guards and patrol bindings.
+Read item lists, bundles and randomized choices from DEFAULT.XBE
+004d68c8, 004d83b0 and 004d87a8–004d89ea. Preserve the empty list
+with a non-null pointer, packed campaign indices, sector alignment
+and two script slots per patrol. Bind through the same resource pool
+and asynchronous read queue used by other stage data.
+
 ## Return from Darkness enemy aura layers, blood and breath (2026-12-19)
 
 Port stage/aura.cpp, aura_motion.cpp, aura_draw.cpp, aura_lines.cpp,

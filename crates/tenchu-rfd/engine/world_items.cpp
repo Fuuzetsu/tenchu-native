@@ -102,9 +102,7 @@ WorldItem *startStageItems() {
 static unsigned placement(Service op, const void *data, unsigned arg = 0) {
     unsigned stage[] = {(unsigned)itemManager, (unsigned)currentStage, (unsigned)stageLayout,
         (unsigned)enemyLayout, (unsigned)(stageSignals & EndStage), (unsigned)(gameFlags & SplitScreen),
-        (unsigned)&inventoryStorage.players[0], (unsigned)loadouts, (unsigned)pickupLists, (unsigned)bundleLists,
-        (unsigned)bundleChoices, (unsigned)secondChoices, (unsigned)thirdChoices,
-        (unsigned)lateBundleChoices, (unsigned)lateSecondChoices, (unsigned)lateThirdChoices,
+        (unsigned)&inventoryStorage.players[0], (unsigned)loadouts,
         (unsigned)setupStagePickup, (unsigned)emptyTask};
     return request(op, (unsigned)stage, (unsigned)data, arg);
 }

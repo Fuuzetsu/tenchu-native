@@ -1,4 +1,5 @@
 //! Stage starts and placements from the user's game disc. See SOURCES.md.
+pub mod mission;
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, u16_le, u32_le};
 
 #[derive(Clone, Copy, Debug)]
@@ -132,15 +133,17 @@ impl Tables<'_> {
         self.read(xbox, ps2, count * 64)
     }
 
-    fn bank(&self, disc: &Disc<impl ReadAt>, choice: Selection) -> Result<Vec<u8>> {
-        let row = choice.route * 3 + choice.layout;
-        let stage = usize::from(choice.stage);
-        let span = if stage >= 29 {
-            self.read(0x4a6518 + (row * 2 + stage - 29) * 8, 0, 8)?
+    fn enemy_block(&self, stage: usize, row: usize) -> Result<&[u8]> {
+        if stage >= 29 {
+            self.read(0x4a6518 + (row * 2 + stage - 29) * 8, 0, 8)
         } else {
             let offset = (row * 10 + stage) * 8;
-            self.read(0x4a6248 + offset, 0x3afa50 + offset, 8)?
-        };
+            self.read(0x4a6248 + offset, 0x3afa50 + offset, 8)
+        }
+    }
+
+    fn bank(&self, disc: &Disc<impl ReadAt>, choice: Selection) -> Result<Vec<u8>> {
+        let span = self.enemy_block(usize::from(choice.stage), choice.route * 3 + choice.layout)?;
         let path = if self.xbox {
             "MEDIA/K2/ARC/EN_SDATA.BIN"
         } else {
@@ -168,14 +171,8 @@ fn spawn(record: &[u8], yaw: f32) -> Result<Spawn> {
 }
 
 fn records(bank: &[u8]) -> Result<&[u8]> {
-    let actors = usize::from(u16_le(bank, 0)?);
-    let scripts = usize::from(u16_le(bank, 2)?);
-    // The command arrays are fixed size even when the end marker is early.
-    let offset = (4 + 964 * scripts + 4 * actors).next_multiple_of(16);
-    if actors > 128 || offset + actors * 64 != bank.len() {
-        return Err("Invalid stage placement table".into());
-    }
-    Ok(&bank[offset..])
+    let patrols = mission::Patrols::read(bank)?;
+    Ok(&bank[patrols.placements..])
 }
 
 fn guard(record: &[u8], mask: u32) -> Result<Option<Spawn>> {

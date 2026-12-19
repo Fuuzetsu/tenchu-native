@@ -1,6 +1,7 @@
 //! The initial roster excludes reinforcements. Removing a guard
 //! leaves a hole, with the final model release two callbacks later.
 mod activation;
+mod patrols;
 mod placement;
 use crate::{
     actors::flags,

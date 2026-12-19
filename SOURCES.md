@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness alternate combat death poses (2026-12-20)
+
+The optional F1 setting uses the player animation table for death actions
+47 through 49 from the supplied game. Checked shot selection against
+the f01592ee combat defeat logic and the Xbox image on all three heroes.
+The draw pass samples one of the other two clips from the same bank and
+restores the original bone matrices and palette for Retro. Selection uses a
+separate random stream, and the event clock stays on the original clip.
+Prone deaths, paired executions and detached joints keep their own motion.
+
 ## Return from Darkness hot spring and wall and ceiling traps (2026-12-20)
 
 Ported stage/hot_spring.cpp, wall_hazard.cpp and ceiling_trap.cpp from

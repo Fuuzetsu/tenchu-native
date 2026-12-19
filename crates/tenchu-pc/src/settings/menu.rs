@@ -18,6 +18,7 @@ pub enum Item {
     SeverStealth,
     NativeStealthHead(usize),
     RfdStealthHead(usize),
+    RfdDeathChance,
     RfdBody(usize),
     RfdMoveset(usize),
     RfdWeapon(usize),
@@ -1929,6 +1930,12 @@ pub fn rows_for(
                     "Player 2 voice",
                     rfd_voice(s.rfd_voices[1]),
                     voice,
+                ),
+                (
+                    Item::RfdDeathChance,
+                    "Alternate player deaths",
+                    format!("{}%", s.rfd_death_chance),
+                    "Chance to show a different standing death animation from your RFD disc on the next fatal combat hit. Both local players use this setting. Grounded deaths, executions and dismemberment keep their own poses. Timing and damage stay unchanged. Retro shows the original pose.",
                 ),
             ]
         }

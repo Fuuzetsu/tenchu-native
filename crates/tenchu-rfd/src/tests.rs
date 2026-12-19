@@ -2295,3 +2295,55 @@ fn guards_can_only_execute_from_behind_and_use_the_selected_pair() -> Result<()>
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn alternate_death_keeps_the_original_pose_clock_and_retry_seed() -> Result<()> {
+    let mission = campaign::Mission {
+        hero: campaign::Hero::Tesshu,
+        stage: 5,
+        layout: 0,
+        difficulty: 2,
+    };
+    let mut reference = direct_mission(mission)?;
+    let mut shown = direct_mission(mission)?;
+    shown.set_tweaks(Tweaks {
+        alternate_death_chance: 100,
+        ..Default::default()
+    });
+    let idle = [Some(Pad::default()), None, None, None];
+    let mut changed = 0;
+    for tick in 0..320 {
+        for game in [&mut reference, &mut shown] {
+            if tick == 12 {
+                game.defeat_player()?;
+            }
+            game.tick(idle)?;
+        }
+        assert_eq!(shown.state(), reference.state(), "tick {tick}");
+        assert_eq!(shown.host.rng.0, reference.host.rng.0);
+        assert_eq!(shown.death_waiting(), reference.death_waiting());
+        if tick == 90 {
+            shown.set_tweaks(Tweaks::default());
+        }
+        let layer = |layer| {
+            shown.frame().commands.iter().find_map(|cmd| match cmd {
+                Command::Draw(d) if d.layer == layer => Some(d),
+                _ => None,
+            })
+        };
+        if let Some(alt) = layer(EffectLayer::Outfit) {
+            assert!(tick >= 12);
+            let original = layer(EffectLayer::OriginalBody).unwrap();
+            assert!(reference.frame().commands.iter().any(|cmd|matches!(cmd,
+                Command::Draw(d) if d.indices==original.indices && d.device.constants==original.device.constants)));
+            changed += usize::from(alt.device.constants != original.device.constants);
+        }
+        if shown.death_waiting() {
+            break;
+        }
+    }
+    assert!(changed > 130);
+    assert!(shown.death_waiting());
+    Ok(())
+}

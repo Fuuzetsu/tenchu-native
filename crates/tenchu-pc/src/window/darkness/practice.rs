@@ -73,6 +73,7 @@ impl Practice {
                 .rfd_execution_animations
                 .checked_sub(1)
                 .and_then(|n| tenchu_rfd::campaign::Hero::ALL.get(n).copied()),
+            alternate_death_chance: settings.rfd_death_chance,
             dismemberment: settings.rfd_dismemberment,
             bleeding: settings.rfd_bleeding,
             sheathing: settings.rfd_sheathing,
@@ -313,7 +314,8 @@ impl Practice {
                     _ => unreachable!(),
                 }
             }
-            RfdStealthHead(_) | RememberExperiment | RememberItems | ReduceItemCounts => {
+            RfdDeathChance | RfdStealthHead(_) | RememberExperiment | RememberItems
+            | ReduceItemCounts => {
                 if reset {
                     item.reset_setting(settings);
                 } else {
@@ -610,6 +612,33 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn rfd_death_pose_chance_is_independent_of_ps1_preferences() {
+        use crate::settings::menu::{Page, rows_for};
+        let mut settings = Settings {
+            alternate_death_chance: 65,
+            ..Settings::default()
+        };
+        let item = Item::RfdDeathChance;
+        assert!(item.change_setting(&mut settings, 7));
+        for runtime in [Runtime::Gaisen, Runtime::Tenchu2, Runtime::Darkness] {
+            let rows = rows_for(
+                runtime,
+                Page::PlayerModel,
+                &settings,
+                &Debug::default(),
+                true,
+            );
+            let value = rows
+                .iter()
+                .find(|row| row.item == item)
+                .map(|row| row.value.as_str());
+            assert_eq!(value, (runtime == Runtime::Darkness).then_some("35%"));
+        }
+        assert!(item.reset_setting(&mut settings));
+        assert_eq!(settings.rfd_death_chance, 0);
+        assert_eq!(settings.alternate_death_chance, 65);
+    }
     #[test]
     fn side_chances_appear_only_in_rfd_and_use_the_gameplay_defaults() {
         use crate::settings::menu::{Page, rows_for};

@@ -238,6 +238,16 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if service == op::LethalHit
+        && resume == 0
+        && ram.read::<u16>(actor + PHASE)? == 0
+        && let Some(choice) = host
+            .tools
+            .death_poses
+            .get_mut(usize::from(ram.read::<u8>(actor + 915)?))
+    {
+        choice.roll(host.tools.tweaks.alternate_death_chance, host.rng.0, actor);
+    }
     if service == op::WrathVictim
         && resume == PLAY
         && matches!(ram.read::<i16>(actor + PHASE)?, 3 | 4)

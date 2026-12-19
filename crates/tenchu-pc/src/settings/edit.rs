@@ -97,7 +97,7 @@ impl Item {
             Item::BehaviorSeed => (0, 65535, 1, 1),
             Item::RewindHistory => (0, 30, 5, 1),
             Item::RewindSpeed => (25, 800, 25, 1),
-            Item::AlternateDeathChance => (0, 100, 5, 1),
+            Item::RfdDeathChance | Item::AlternateDeathChance => (0, 100, 5, 1),
             Item::MouseSensitivity | Item::StickSensitivity => (10, 300, 5, 1),
             Item::WalkThreshold => (25, 95, 5, 1),
             Item::SheathedSpeed => (25, 200, 5, 1),
@@ -381,6 +381,7 @@ impl Item {
             Self::GushSeconds => &mut settings.graphics.blood.gush_seconds,
             Self::WeaponBloodCoverage => &mut settings.graphics.blood.weapon_coverage,
             Self::WeaponBloodFlow => &mut settings.graphics.blood.weapon_flow,
+            Self::RfdDeathChance => &mut settings.rfd_death_chance,
             Self::AlternateDeathChance => &mut settings.alternate_death_chance,
 
             Self::Bloom => &mut settings.graphics.post.bloom,

@@ -6,6 +6,7 @@ use super::{
 };
 mod actor;
 mod bank;
+pub(crate) mod death;
 mod rig;
 pub use actor::AnimationClock;
 pub(crate) use actor::clip;

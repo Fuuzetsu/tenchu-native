@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Player model** adds an alternate player death chance.
+  Both local players can use the other standing combat deaths on their
+  disc. The animation follows the original timing, and F8 Retro shows
+  the original pose. The option starts off.
+
 - **RFD → F1 → Enemy Behavior** adds optional executions when guards
   attack from behind. Choose the chance, reach, guard types, animation
   set and rear head cut chance. Paired animations load from your Xbox

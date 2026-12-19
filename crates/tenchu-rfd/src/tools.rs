@@ -79,6 +79,7 @@ pub struct Tweaks {
     pub multi_target_attacks: bool,
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
+    pub alternate_death_chance: u16,
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub sheathing: tenchu_core::game::sheathing::Settings,
@@ -115,6 +116,7 @@ impl Default for Tweaks {
             multi_target_attacks: false,
             independent_attacks: false,
             quick_shuriken_dodge: false,
+            alternate_death_chance: 0,
             dismemberment: Default::default(),
             bleeding: Default::default(),
             sheathing: Default::default(),
@@ -238,6 +240,7 @@ pub(super) struct Tools {
     samples: Vec<Option<Sample>>,
     heroes: [crate::campaign::Hero; 2],
     weapons: Vec<Weapon>,
+    pub death_poses: [crate::model::motion::death::Choice; 2],
     pub stances: [stow::Stance; 2],
     pub wounds: [crate::wounds::Wound; 2],
     pub guards: crate::enemy::encounters::Guards,
@@ -446,6 +449,7 @@ impl<S: ReadAt> Game<S> {
         tweaks.executions.chance = tweaks.executions.chance.min(100);
         tweaks.executions.range_percent = tweaks.executions.range_percent.clamp(25, 500);
         tweaks.executions.decapitation = tweaks.executions.decapitation.min(100);
+        tweaks.alternate_death_chance = tweaks.alternate_death_chance.min(100);
         tweaks.dismemberment.validate();
         tweaks.bleeding.validate();
         tweaks.sheathing.validate();

@@ -72,6 +72,7 @@ fn restore_settings(current: &mut Settings, saved: Settings) {
     current.rfd_dismemberment = saved.rfd_dismemberment;
     current.rfd_bleeding = saved.rfd_bleeding;
     current.rfd_sheathing = saved.rfd_sheathing;
+    current.rfd_death_chance = saved.rfd_death_chance;
     current.rfd_stealth_heads = saved.rfd_stealth_heads;
     current.rfd_bodies = saved.rfd_bodies;
     current.rfd_movesets = saved.rfd_movesets;

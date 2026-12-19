@@ -218,6 +218,13 @@ pub(in crate::model) fn actor<S>(
     let camera = visibility::camera(ram, device)?;
     if model.prepare(host, ram, scene, camera)? {
         let passes = model.passes(&host.lights, ram, scene, camera)?;
+        let original = if let Some(i) = player
+            && model.render & 0x800 == 0
+        {
+            host.tools.death_poses[i].apply(ram, address, model.instance)?
+        } else {
+            None
+        };
         let mesh = if let Some(i) = player
             && host.outfits[i].active()
         {
@@ -237,7 +244,7 @@ pub(in crate::model) fn actor<S>(
             model.instance
         };
         let start = host.graphics.frame.commands.len();
-        if mesh != model.instance {
+        if mesh != model.instance || original.is_some() {
             let state: Device = ram.read(device)?;
             material::option(ram, mesh, b"Option", u8::from(model.render & 0x1000 != 0))?;
             scene.draw.submit(host, ram, device, mesh, passes)?;
@@ -253,6 +260,9 @@ pub(in crate::model) fn actor<S>(
                     }
                 }
             }
+        }
+        if let Some(original) = original {
+            original.restore(ram, model.instance)?;
         }
         let first = host.graphics.frame.commands.len();
         scene

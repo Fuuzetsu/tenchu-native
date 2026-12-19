@@ -102,6 +102,7 @@ pub struct Settings {
     pub dismemberment: tenchu_core::game::dismemberment::Settings,
     pub native_stealth_heads: [u16; 4],
     pub native_blade_heads: [u16; 5],
+    pub rfd_death_chance: u16,
     pub rfd_stealth_heads: [u16; 6],
     pub native_stealth_terrain: bool,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
@@ -208,6 +209,7 @@ impl Default for Settings {
             dismemberment: Default::default(),
             native_stealth_heads: [0; 4],
             native_blade_heads: [0; 5],
+            rfd_death_chance: 0,
             rfd_stealth_heads: RFD_STEALTH_HEADS,
             native_stealth_terrain: false,
             damage_escalation: Default::default(),
@@ -366,6 +368,7 @@ impl Settings {
                 *id = 0;
             }
         }
+        self.rfd_death_chance = self.rfd_death_chance.min(100);
         self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.rfd_walking.validate();

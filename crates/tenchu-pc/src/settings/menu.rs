@@ -850,13 +850,17 @@ pub fn rows_for(
             (
                 Item::GuardDraw,
                 "Guard stance draws weapon",
-                on(s.guard_draw),
+                on(if xbox { s.rfd_guard_draw } else { s.guard_draw }),
                 "With optional T1 R1 guard controls, automatically draw a sheathed weapon. Off keeps it sheathed; enable Allow unarmed blocking to block without drawing. The Circle block/dodge scheme keeps the selected moveset's stance without automatically drawing.",
             ),
             (
                 Item::UnarmedGuard,
                 "Allow unarmed blocking",
-                on(s.unarmed_guard),
+                on(if xbox {
+                    s.rfd_unarmed_guard
+                } else {
+                    s.unarmed_guard
+                }),
                 "GAMEPLAY EDIT: block frontal melee hits in the guard stance with weapons stowed. Uses the active moveset's block reaction and recoil; does not draw weapons or protect against rear hits or projectiles. Works with T2 Block / dodge controls and T1's optional R1 guard. Independent of Unarmed attacks and Draw / sheathe weapons. Off preserves retail behavior; disables T1 input recording and TRIAL records.",
             ),
             (

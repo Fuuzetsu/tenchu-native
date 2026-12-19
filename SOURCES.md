@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Tesshu skills and optional unarmed attacks (2026-12-20)
+
+Ported stage/tesshu_skills.cpp and stage/tesshu_charge.cpp from tenchu-3-decomp f01592ee, using the four original event tracks in the user's XBE. The F1 option borrows Tesshu’s animation bank, attack tracks and charge action through the existing shared motion channel for grounded punches without changing either player's equipment. The guard options act on remapped stage buttons. Xbox Live effect replication remains offline.
+
 ## Return from Darkness room shutters, stage props and gates (2026-12-20)
 
 Ported src/stage/fixtures.cpp, prop_task.cpp, scenery_files.cpp,

@@ -72,6 +72,7 @@ pub(crate) fn step(
     lights: &Bank,
     bodies: &crate::bodies::Contacts,
     tools: &mut crate::tools::Tools,
+    unarmed: bool,
     [actor, world, resume, reply]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(world)?;
@@ -82,7 +83,18 @@ pub(crate) fn step(
         && scene.redraw == 0
         && ram.read::<u32>(scene.mission)? & 1 == 0
     {
-        tools.stow_input(ram, actor, scene.pal != 0)?;
+        tools.stow_input(ram, actor, scene.pal != 0, unarmed)?;
+    }
+    if resume == FALL
+        && unarmed
+        && tools.tweaks.sheathing.enabled
+        && ram.read::<u32>(actor + 832)? & super::X != 0
+        && !matches!(ram.read::<u32>(actor + 808)?, 57 | 58 | 60)
+        && let Some(stance) = tools
+            .stances
+            .get_mut(usize::from(ram.read::<u8>(actor + 915)?))
+    {
+        stance.draw();
     }
     if resume == TIMERS && tools.tweaks.bleeding.enabled && scene.redraw == 0 && scene.game == 3 {
         let player = usize::from(ram.read::<u8>(actor + 915)?);

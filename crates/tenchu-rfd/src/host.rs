@@ -1036,6 +1036,7 @@ impl<S: ReadAt> Host<S> {
                     &self.lights,
                     &self.bodies,
                     &mut self.tools,
+                    self.loading.unarmed,
                     args,
                 );
             }

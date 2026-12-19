@@ -238,6 +238,19 @@ impl<S> Collision<'_, '_, S> {
     }
 
     fn resolve_guard(&mut self) -> Result<u32> {
+        // A guard held without a weapon may still move and dodge. Keep the
+        // original facing, attack category and automatic armor checks.
+        if !self.host.tools.tweaks.unarmed_guard
+            && self.read::<u32>(824)? & u32::from(crate::Pad::B) != 0
+            && self
+                .host
+                .tools
+                .stances
+                .get(usize::from(self.read::<u8>(PLAYER)?))
+                .is_some_and(|s| s.stowed())
+        {
+            return self.damage();
+        }
         let check =
             self.scene
                 .guard

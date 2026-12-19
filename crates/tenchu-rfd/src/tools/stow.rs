@@ -27,7 +27,7 @@ impl Stance {
         self.pending = false;
     }
 
-    fn draw(&mut self) {
+    pub(crate) fn draw(&mut self) {
         *self = Self::default();
     }
 
@@ -35,7 +35,9 @@ impl Stance {
         use crate::Pad;
         let guard = u32::from(Pad::B);
         if pressed & u32::from(Pad::X) != 0 {
-            self.draw();
+            if !settings.unarmed || !matches!(action, 0 | 1 | 5 | 12 | 16 | 57 | 58 | 60) {
+                self.draw();
+            }
             return;
         }
         if !matches!(action, 0 | 1 | 5 | 12 | 16) {
@@ -79,7 +81,13 @@ impl Stance {
 }
 
 impl Tools {
-    pub(crate) fn stow_input(&mut self, ram: &Memory<'_>, actor: u32, pal: bool) -> Result<()> {
+    pub(crate) fn stow_input(
+        &mut self,
+        ram: &Memory<'_>,
+        actor: u32,
+        pal: bool,
+        unarmed: bool,
+    ) -> Result<()> {
         let player = usize::from(ram.read::<u8>(actor + 915)?);
         let Some(stance) = self.stances.get_mut(player) else {
             return Ok(());
@@ -87,13 +95,19 @@ impl Tools {
         if ram.read::<f32>(actor + 72)? < 1. {
             stance.draw();
         } else if ram.read::<u32>(actor + 796)? & 0x2000 == 0 {
-            stance.input(
-                self.tweaks.sheathing,
-                ram.read(actor + 824)?,
-                ram.read(actor + 832)?,
-                ram.read(actor + 808)?,
-                pal,
-            );
+            let pressed = ram.read::<u32>(actor + 832)?;
+            let action = ram.read::<u32>(actor + 808)?;
+            if self.tweaks.guard_draw
+                && stance.stowed
+                && pressed & u32::from(crate::Pad::B) != 0
+                && matches!(action, 0 | 1 | 5 | 12 | 16)
+            {
+                stance.draw();
+                return Ok(());
+            }
+            let mut settings = self.tweaks.sheathing;
+            settings.unarmed &= unarmed && crate::actors::target::character(ram, actor)? <= 2;
+            stance.input(settings, ram.read(actor + 824)?, pressed, action, pal);
         } else {
             stance.guard_window = 0;
         }

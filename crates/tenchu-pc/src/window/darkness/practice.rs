@@ -50,6 +50,8 @@ impl Practice {
             armor: self.armor,
             circle_action: settings.rfd_circle_action,
             guard_controls: settings.rfd_guard_controls,
+            guard_draw: settings.rfd_guard_draw,
+            unarmed_guard: settings.rfd_unarmed_guard,
             back_special: settings.rfd_back_special,
             subtitles: settings.rfd_subtitles,
             walk_threshold: settings
@@ -161,6 +163,8 @@ impl Practice {
         settings.rfd_walking.enabled = false;
         settings.rfd_circle_action = Default::default();
         settings.rfd_guard_controls = false;
+        settings.rfd_guard_draw = false;
+        settings.rfd_unarmed_guard = true;
         settings.rfd_back_special = false;
         settings.rfd_camera_relative = false;
         settings.rfd_align_aim = true;
@@ -243,11 +247,12 @@ impl Practice {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
             }
-            Sheathing | DoubleGuard | SheathedOneHit | StaySheathed => {
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
                 let s = &mut settings.rfd_sheathing;
                 let enabled = match item {
                     Sheathing => &mut s.enabled,
                     DoubleGuard => &mut s.double_guard,
+                    UnarmedAttacks => &mut s.unarmed,
                     SheathedOneHit => &mut s.one_hit,
                     _ => &mut s.stay_sheathed,
                 };
@@ -376,6 +381,8 @@ impl Practice {
                         as usize
                 };
             }
+            GuardDraw => settings.rfd_guard_draw = !reset && !settings.rfd_guard_draw,
+            UnarmedGuard => settings.rfd_unarmed_guard = reset || !settings.rfd_unarmed_guard,
             GuardControls => settings.rfd_guard_controls = !reset && !settings.rfd_guard_controls,
             SubtitleLanguage => {
                 settings.rfd_subtitles = if reset {
@@ -1092,6 +1099,9 @@ mod tests {
         for (item, step, value) in [
             (Item::Sheathing, 1, "On"),
             (Item::DoubleGuard, 1, "On"),
+            (Item::UnarmedAttacks, 1, "On"),
+            (Item::GuardDraw, 1, "On"),
+            (Item::UnarmedGuard, 1, "Off"),
             (Item::SheathedSpeed, 4, "120%"),
             (Item::SheathedVisibility, -4, "80%"),
             (Item::SheathedDamage, 4, "200%"),
@@ -1126,6 +1136,7 @@ mod tests {
         )?);
         assert!(!game.weapon_stowed(0));
         assert_eq!(settings.rfd_sheathing, Default::default());
+        assert!(!settings.rfd_guard_draw && settings.rfd_unarmed_guard);
         assert_eq!(run(&mut game, 0, 21000)?, 6);
         let before = *game.state();
         assert!(practice.change(

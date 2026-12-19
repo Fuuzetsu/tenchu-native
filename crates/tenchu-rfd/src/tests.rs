@@ -2040,6 +2040,65 @@ fn borrowed_moves_keep_both_start_points_and_apply_the_fighter_equipment() -> Re
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn stowing_uses_tesshus_charge_only_for_the_unarmed_player() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut settings = Tweaks::default();
+    settings.sheathing.enabled = true;
+    settings.sheathing.unarmed = true;
+    game.set_tweaks(settings);
+    fixtures::split_screen(&mut game, false)?;
+    let models = game.state().players.map(|p| p.model);
+    let mut shared = false;
+    let mut armed = false;
+    let mut charge = false;
+    let mut released = false;
+    let mut restored = false;
+    for i in 0..508 {
+        let buttons = match i {
+            10..=56 | 430..=501 if i % 4 == 2 => Pad::X,
+            57..=196 => Pad::X,
+            _ => 0,
+        };
+        let second = if i == 5 || i == 410 {
+            Pad::RIGHT_THUMB
+        } else {
+            buttons
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Default::default()
+            }),
+            Some(Pad {
+                buttons: second,
+                ..Default::default()
+            }),
+            None,
+            None,
+        ])?;
+        let [a, b] = game.state().players;
+        assert_eq!([a.model, b.model], models);
+        assert!(!game.weapon_stowed(0));
+        if i < 300 {
+            armed |= a.action == 60 && a.animation == 118;
+            shared |= b.action == 60
+                && b.animation == 117
+                && game.player_animation(1).is_some_and(|clock| clock.shared);
+            charge |= b.action == 57 && b.animation == 119 && game.weapon_stowed(1);
+            released |= b.action == 57 && b.animation == 121 && game.weapon_stowed(1);
+        } else if i > 410 {
+            restored |= b.action == 60 && b.animation == 118 && !game.weapon_stowed(1);
+        }
+    }
+    assert!(
+        armed && shared && charge && released && restored,
+        "armed {armed}, borrowed {shared}, charge {charge}, release {released}, draw {restored}"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn stowing_weapons_in_split_screen_respects_both_hands_and_guard_mapping() -> Result<()> {
     let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
     fixtures::split_screen(&mut game, true)?;

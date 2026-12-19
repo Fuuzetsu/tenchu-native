@@ -34,6 +34,7 @@ mod heroes;
 mod magic;
 mod seals;
 pub(crate) mod sequence;
+mod tesshu;
 mod warp;
 mod wrath;
 pub(crate) use fire::cancel_breath;
@@ -226,6 +227,7 @@ struct Player<'a, 'm> {
     custom_gait: Option<i16>,
     stride_percent: u16,
     back_special: bool,
+    fists: bool,
 }
 
 pub(crate) fn step<S>(
@@ -347,8 +349,40 @@ pub(crate) fn step<S>(
         actor,
         custom_gait,
         back_special: host.tools.tweaks.back_special,
+        fists: false,
         world: address,
     };
+    let mut service = service;
+    if host.loading.unarmed
+        && matches!(
+            service,
+            op::RikimaruCombo
+                ..=op::TesshuCombo
+                    | op::PlayerRise
+                    | op::AlternateDouble
+                    | op::UpperStraight
+                    | op::TesshuCharge
+        )
+        && player.kind::<u8>(0)? < 2
+    {
+        if matches!(
+            service,
+            op::TesshuCombo | op::TesshuCharge | op::UpperStraight
+        ) {
+            player.fists = true;
+        } else if resume == 0
+            && player.read::<i16>(PHASE)? == 0
+            && host.tools.tweaks.sheathing.unarmed
+            && matches!(player.read::<u32>(808)?, 58 | 60)
+            && host
+                .tools
+                .stances
+                .get(usize::from(player.read::<u8>(915)?))
+                .is_some_and(|s| s.stowed())
+        {
+            service = player.borrow_strike(service)?;
+        }
+    }
     // A fatal landing has already switched to action 24. Resuming the
     // old throw at phase zero would start it again.
     if resume == PRONE_DEATH_VOICE {
@@ -449,6 +483,9 @@ pub(crate) fn step<S>(
         op::SealWarp | op::MagicWarpAction => {
             player.fixed_warp(resume, &files.warps, service == op::MagicWarpAction)
         }
+        op::TesshuCharge => player.tesshu_charge(resume),
+        op::TesshuCall => player.tesshu_call(resume),
+        op::Enrage => player.enrage(resume),
         op::RikimaruCombo..=op::TesshuCombo => {
             if host.tools.tweaks.attack_assist {
                 player.assist = Some(target::Assist {
@@ -767,6 +804,9 @@ impl Player<'_, '_> {
     }
 
     fn play(&mut self, clip: u32, frames: u32) -> Result<()> {
+        if self.fists && matches!(clip, 114 | 116..=122) {
+            return self.shared(clip, frames);
+        }
         motion::play_action(
             self.ram,
             self.rig,

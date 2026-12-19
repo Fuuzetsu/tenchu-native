@@ -3,7 +3,7 @@
 use super::*;
 use std::f32::consts::PI;
 
-pub(crate) const TRACKS: [(u32, usize); 73] = [
+pub(crate) const TRACKS: [(u32, usize); 77] = [
     (0x4cde00, 15), // rikimaruReverse
     (0x4cdeb8, 11), // rikimaruFirst
     (0x4cdf40, 11), // rikimaruSecond
@@ -77,6 +77,10 @@ pub(crate) const TRACKS: [(u32, usize); 73] = [
     (0x495968, 5),  // em22StrikeEvents
     (0x4959a8, 9),  // em22DoubleEvents
     (0x498170, 5),  // em25StrikeEvents
+    (0x4d37a8, 13), // tesshuQuickStrike
+    (0x4d3848, 14), // tesshuChargedStrike
+    (0x4d38f0, 14), // tesshuFullStrike
+    (0x4d3d14, 3),  // enrageEvents
 ];
 
 pub(super) const CLIP: u32 = WORK + 8;
@@ -375,7 +379,7 @@ impl Player<'_, '_> {
         self.protect_chain(kind, false)
     }
 
-    fn swing_drop(&mut self) -> Result<u32> {
+    pub(super) fn swing_drop(&mut self) -> Result<u32> {
         actions::step(
             self.ram,
             self.actor,

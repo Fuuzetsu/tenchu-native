@@ -1236,6 +1236,8 @@ excluded = {
     "stage/event_triggers.cpp",
     "stage/event_bosses.cpp",
     "stage/events.cpp",
+    "stage/tesshu_charge.cpp",
+    "stage/tesshu_skills.cpp",
     "stage/scenery_tasks.cpp",
     "stage/falling_panels.cpp",
     "stage/prop_task.cpp",

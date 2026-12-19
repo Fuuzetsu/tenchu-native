@@ -30,6 +30,10 @@ struct Hooks {
     layout: u32,
     event: u32,
     grapple: u32,
+    fists: u32,
+    combo: u32,
+    charge: u32,
+    upper: u32,
 }
 
 impl Hooks {
@@ -126,6 +130,19 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
+    pub(super) fn borrow_strike(&mut self, service: u32) -> Result<u32> {
+        // Use the shared animation channel for the whole attack. The equipped
+        // weapon's normal and alternate clip tables remain untouched.
+        let h: Hooks = self.ram.read(self.scene.args[0])?;
+        self.write(820, h.fists)?;
+        let (callback, service) = match service {
+            op::PlayerRise | op::AlternateDouble => (h.upper, op::UpperStraight),
+            _ => (h.combo, op::TesshuCombo),
+        };
+        self.write(780, callback)?;
+        self.fists = true;
+        Ok(service)
+    }
     fn hero_start(&mut self, service: u32, h: &Hooks) -> Result<u32> {
         self.write(COUNTERS, [0u32; 3])?;
         self.write(DELAY, 0u16)?;
@@ -208,7 +225,11 @@ impl Player<'_, '_> {
                     self.assist = None;
                 }
             }
-            return self.attack_chain(op::AttackChain, resume, h.turns);
+            let result = self.attack_chain(op::AttackChain, resume, h.turns)?;
+            if self.fists && self.read::<u32>(808)? == 57 && self.read::<i16>(PHASE)? == 0 {
+                self.write(780, h.charge)?;
+            }
+            return Ok(result);
         }
         let script = match (service, self.read::<i16>(PHASE)?) {
             (_, 0) => Some(self.hero_start(service, &h)?),

@@ -48,7 +48,7 @@ pub(super) fn bearing(ram: &Memory<'_>, from: u32, to: u32) -> Result<f32> {
     Ok(heading(x, z))
 }
 
-pub(super) fn character(ram: &Memory<'_>, actor: u32) -> Result<u8> {
+pub(crate) fn character(ram: &Memory<'_>, actor: u32) -> Result<u8> {
     ram.read(ram.read::<u32>(actor + 816)?)
 }
 

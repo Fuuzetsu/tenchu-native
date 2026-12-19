@@ -302,6 +302,7 @@ mod tests {
             custom_gait: None,
             stride_percent: 100,
             back_special: false,
+            fists: false,
             rig: &Rig::default(),
             views: &Default::default(),
             rng: &mut crate::random::Random(0),

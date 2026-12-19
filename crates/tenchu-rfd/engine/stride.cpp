@@ -6,6 +6,8 @@
 #include "cut_actions.h"
 #include "magic_spark.h"
 #include "combo.h"
+#include "charge.h"
+#include "skill_actions.h"
 #include "three_hit.h"
 #include "enemy_combo.h"
 #include "settings.h"
@@ -173,6 +175,7 @@ static ActorFrameEvent em15ChargeEvents[6];
 static ActorFrameEvent em22StrikeEvents[5];
 static ActorFrameEvent em22DoubleEvents[9];
 static ActorFrameEvent em25StrikeEvents[5];
+ActorFrameEvent tesshuQuickStrike[13], tesshuChargedStrike[14], tesshuFullStrike[14], enrageEvents[3];
 static ActorFrameEvent selfHitDefault[11], selfHit24[11], selfHit17Or21[11], selfHitUnarmed[10];
 static ActorFrameEvent itemDefeatEvents[4], blastDefeatEvents[4], blastDefeat43Events[3];
 ActorFrameEvent bs21Attack58Events[8];
@@ -200,7 +203,8 @@ static ActorFrameEvent *comboTracks[]{
     bs22Windup, bs22Release, bs21Attack58Events,
     selfHitDefault, selfHit24, selfHit17Or21, selfHitUnarmed,
     itemDefeatEvents, blastDefeatEvents, blastDefeat43Events, em06AttackEvents,
-    em11StrikeEvents, em15LungeEvents, em15ChargeEvents, em22StrikeEvents, em22DoubleEvents, em25StrikeEvents
+    em11StrikeEvents, em15LungeEvents, em15ChargeEvents, em22StrikeEvents, em22DoubleEvents, em25StrikeEvents,
+    tesshuQuickStrike, tesshuChargedStrike, tesshuFullStrike, enrageEvents
 };
 AttackWindow chainWindows[89];
 static AttackWindow bossWindows[6];
@@ -381,6 +385,8 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
             break;
+        case 165: createCharge(id); break;
+        case 166: releaseCharge(id); break;
         case 164:
             createCutEffect(actor->enemyTarget, &actor->enemyTarget->lighting, 10, &world.point, 0);
             break;
@@ -1139,6 +1145,13 @@ static const ActorAction pairTurns[]{turnAttackNegative, turnAttackPositive};
 void bs16Combo(Actor *actor) { run(actor, HostBs16Combo, (unsigned)&bossWindows[2], (unsigned)bs16Second, (unsigned)pairTurns); }
 void bs17Combo(Actor *actor) { run(actor, HostBs17Combo, (unsigned)&bossWindows[4], (unsigned)bs17Second, (unsigned)pairTurns); }
 
+static_assert(__builtin_offsetof(Actor, attack.impactTime) == 1820);
+static_assert(__builtin_offsetof(Actor, impactTime) == 90);
+void tesshuChargeAction(Actor *a) { run(a, HostTesshuCharge, (unsigned)(comboTracks+73),
+    (unsigned)turnAttackNegative, (unsigned)turnAttackPositive); }
+void tesshuAnimalCall(Actor *a) { run(a, HostTesshuCall); }
+void enrageAction(Actor *a) { run(a, HostEnrage, (unsigned)(comboTracks+73)); }
+
 static void heroAction(Actor *, Service);
 void grappleFollowup(Actor *actor) {
     run(actor, HostFollowGrapple, 0, (unsigned)turnAimNegative, (unsigned)turnAimPositive);
@@ -1181,12 +1194,15 @@ static void heroAction(Actor *actor, Service service) {
         unsigned short *layout;
         signed char *event;
         ActorAction grapple;
+        ActorAnimation *fists;
+        ActorAction combo, charge, upper;
     } hooks{
         {turnAttackNegative, turnAttackPositive}, pollChainAction, readQueuedChain,
         {readRikimaruSecond, readRikimaruThird, readRikimaruFinish}, readAlternateSecond,
         {readWeapon5Second, readWeapon5Third},
         {readAyameSecond, readAyameThird, readAyameFourth, readAyameFinish},
-        {readTesshuSecond, readTesshuFinish}, chainWindows, comboTracks, &stageLayout, &stageEventIndex, grappleFollowup
+        {readTesshuSecond, readTesshuFinish}, chainWindows, comboTracks, &stageLayout, &stageEventIndex, grappleFollowup,
+        tesshuAnimations, tesshuCombo, tesshuChargeAction, upperStraightCombo
     };
     run(actor, service, (unsigned)&hooks, releaseLanguage == Japanese, progress.flags[1]);
 }

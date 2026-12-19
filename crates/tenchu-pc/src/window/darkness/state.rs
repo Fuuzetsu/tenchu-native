@@ -65,6 +65,8 @@ fn restore_settings(current: &mut Settings, saved: Settings) {
     current.rfd_align_aim = saved.rfd_align_aim;
     current.rfd_circle_action = saved.rfd_circle_action;
     current.rfd_guard_controls = saved.rfd_guard_controls;
+    current.rfd_guard_draw = saved.rfd_guard_draw;
+    current.rfd_unarmed_guard = saved.rfd_unarmed_guard;
     current.rfd_bleeding = saved.rfd_bleeding;
     current.rfd_sheathing = saved.rfd_sheathing;
     current.rfd_stealth_heads = saved.rfd_stealth_heads;

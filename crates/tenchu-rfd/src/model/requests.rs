@@ -22,8 +22,21 @@ pub(crate) struct Loading {
     equipment: u32,
     merged: Vec<[u16; 2]>,
     pub(crate) movesets: [Option<Swap>; 2],
+    pub(crate) unarmed: bool,
     props_ready: bool,
     pub(super) cloth_file: u32,
+}
+
+impl Loading {
+    fn add_fists(&mut self) {
+        // Slot 9 supplies Tesshu's joints and animation bank. A guest appearance
+        // in a story scene may already have requested only the mesh.
+        if let Some(entry) = self.merged.iter_mut().find(|v| v[0] == 9) {
+            entry[1] &= !(OMIT_MOTION | OMIT_MESH) as u16;
+        } else {
+            self.merged.push([9, 0]);
+        }
+    }
 }
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]

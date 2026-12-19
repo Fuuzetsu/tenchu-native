@@ -317,7 +317,16 @@ impl Runtime {
                     "Face the same way as the player or followed actor. Use the middle mouse button or, when Draw / sheathe is off, click the right stick to recenter during play."
                 }
                 Item::Sheathing => {
-                    "Press H or click Right thumb while standing, moving, guarding or crouching to hide or draw both weapons. Attack draws them automatically. A pinwheel that detonates takes priority. Use the middle mouse button to recenter the orbit camera while this is enabled."
+                    "Press H or click Right thumb while standing, moving, guarding or crouching to hide or draw both weapons. Ground attacks draw them unless Unarmed attacks is active. A pinwheel that detonates takes priority. Use the middle mouse button to recenter the orbit camera while this is enabled."
+                }
+                Item::UnarmedAttacks => {
+                    "Enable Draw / sheathe and this option before loading a mission or local match. Stow weapons and tap X repeatedly to use Tesshu’s punches. Hold the last press to charge. Draw to return to the selected moveset. Aerial and stealth attacks still draw."
+                }
+                Item::GuardDraw => {
+                    "Press Guard while standing, moving or crouching to draw stowed weapons. Follows the current Guard binding. When this is off, Allow unarmed blocking controls defense while stowed."
+                }
+                Item::UnarmedGuard => {
+                    "Keep the normal frontal guard check when weapons are stowed. Turn this off to dodge without blocking. The normal checks for attack type, guard strength and counters still apply."
                 }
                 Item::DoubleGuard => {
                     "With Draw / sheathe enabled, tap Guard twice quickly with no other buttons held. Follows the current guard binding, including Black when it replaces B."
@@ -335,7 +344,7 @@ impl Runtime {
                     "A damaging hit while weapons are stowed takes all remaining health. God mode still protects the player."
                 }
                 Item::StaySheathed => {
-                    "Leave weapons stowed after taking damage. Attack still draws them automatically."
+                    "Leave weapons stowed after taking damage. Use the separate Unarmed attacks option to fight without drawing."
                 }
                 Item::BackSpecial => {
                     "Hold the stick fully back relative to your hero and attack to use the Xbox reverse strike without holding Right trigger. Applies to the standard ground combos of Rikimaru, Ayame and Tesshu. Crouching, jumps and special weapons keep their normal moves."
@@ -589,8 +598,9 @@ impl Runtime {
                 BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
                 | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed | ActorCombat
                 | ActorIdle => None,
-                Sheathing | DoubleGuard | SheathedSpeed | SheathedVisibility | SheathedDamage
-                | SheathedOneHit | StaySheathed => None,
+                Sheathing | DoubleGuard | UnarmedAttacks | GuardDraw | UnarmedGuard
+                | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
+                | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
                 | RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
                 | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks

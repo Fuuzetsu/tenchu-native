@@ -7,8 +7,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - **RFD → F1 → Movement** adds Draw / sheathe for both local players.
   Press H, click Right thumb or enable the double Guard shortcut. The
-  weapons disappear from both hands until drawn. An attack draws them
-  automatically. A pinwheel takes priority over the thumb shortcut.
+  weapons disappear from both hands until drawn. Attacking draws them
+  automatically by default. A pinwheel takes priority over the thumb
+  shortcut. Enable Unarmed attacks before loading a mission or local
+  match to use Tesshu’s punches while stowed. Tap X in sequence and
+  hold the final press to charge. Guard can draw weapons automatically,
+  and you can disable blocking while stowed.
   While stowed, adjust movement speed, guard detection range and damage
   taken, or enable one-hit death. Use the middle mouse button to recenter
   the orbit camera when the thumb shortcut is enabled.

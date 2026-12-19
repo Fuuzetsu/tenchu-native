@@ -205,7 +205,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         let data = &self.host.files.resources;
         let models = data.models(self.src.stage, self.src.models.layout)?;
         let active = &mut self.host.loading;
-        let list = if active.movesets[0].is_some() {
+        let list = if active.movesets[0].is_some() || active.unarmed {
             &active.merged
         } else {
             models
@@ -263,19 +263,28 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 active.movesets[0] =
                     Swap::new(self.src.models.layout, self.host.tools.tweaks.movesets[0]);
             }
-            if let Some(swap) = active.movesets[0] {
+            let settings = &self.host.tools.tweaks.sheathing;
+            active.unarmed = settings.enabled
+                && settings.unarmed
+                && matches!(self.src.stage,0..=9|17|26|28..=30);
+            if active.movesets[0].is_some() || active.unarmed {
                 // A story scene may already request just the guest mesh for a
                 // cutscene. Preserve its slot order and request its motion too.
                 let data = &self.host.files.resources;
                 active
                     .merged
                     .clone_from(data.models(self.src.stage, self.src.models.layout)?);
-                for &[slot, flags] in data.fighter(swap.fighter.into()) {
-                    if let Some(entry) = active.merged.iter_mut().find(|v| v[0] == slot) {
-                        entry[1] &= flags | !(OMIT_MESH | OMIT_MOTION) as u16;
-                    } else {
-                        active.merged.push([slot, flags]);
+                if let Some(swap) = active.movesets[0] {
+                    for &[slot, flags] in data.fighter(swap.fighter.into()) {
+                        if let Some(entry) = active.merged.iter_mut().find(|v| v[0] == slot) {
+                            entry[1] &= flags | !(OMIT_MESH | OMIT_MOTION) as u16;
+                        } else {
+                            active.merged.push([slot, flags]);
+                        }
                     }
+                }
+                if active.unarmed {
+                    active.add_fists();
                 }
             }
 
@@ -377,7 +386,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         if first {
             self.host.release_group(self.ram, &map)?;
         }
-        let list = if self.host.loading.movesets[0].is_some() {
+        let list = if self.host.loading.movesets[0].is_some() || self.host.loading.unarmed {
             std::mem::take(&mut self.host.loading.merged)
         } else {
             self.host
@@ -387,6 +396,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 .clone()
         };
         self.host.loading.movesets = [None; 2];
+        self.host.loading.unarmed = false;
         self.drop_list(list)?;
         match stage {
             1 => {

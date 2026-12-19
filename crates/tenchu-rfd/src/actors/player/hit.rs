@@ -2,6 +2,7 @@
 mod barrier;
 pub(crate) mod credit;
 mod defeat;
+pub(super) mod feign;
 mod flinch;
 mod guard;
 mod lethal;

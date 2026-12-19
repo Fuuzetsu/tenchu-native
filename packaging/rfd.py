@@ -110,18 +110,6 @@ path.write_text(text.replace(original, """enum class Pulse {
 };
 void vibrate(Pulse source, int player,"""))
 
-for file, tags in {
-    "ceiling_cling.cpp": ["HardLanding", "Ceiling", "Ceiling"],
-}.items():
-    path = Path("src/stage") / file
-    parts = path.read_text().split("vibrate(")
-    assert len(parts) == len(tags) + 1, file
-    path.chmod(0o644)
-    path.write_text(parts[0] + "".join(
-        f"vibrate(Pulse::{tag}, {rest}" for tag, rest in zip(tags, parts[1:])
-    ))
-
-
 # Only the listener and bank commands are still invoked as methods by
 # untranslated game tasks. The Rust mixer owns all object storage.
 audio = include / "audio.h"
@@ -434,6 +422,8 @@ excluded = {
     "stage/stage_defeat.cpp",
     "stage/timed_damage.cpp",
     "stage/eat_bait.cpp",
+    "stage/feign_death.cpp",
+    "stage/ceiling_cling.cpp",
     "stage/fall_zones.cpp",
     "stage/actor_fall.cpp",
     "stage/health_queue.cpp",

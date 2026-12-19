@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness Feign Death and ceiling cling (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/feign_death.cpp and
+stage/ceiling_cling.cpp. Read the two fall and two strike event lists
+from the XBE. Feign Death uses the actual protected self-hit followed by
+a separate drain while prone. The ceiling action preserves the saved
+drop height, pre-snap and post-snap landing checks, stick overrides,
+item and animal call handling, and the two original motor pulse sources.
+
 ## Return from Darkness actor effects, bait and trap defeat (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/timed_damage.cpp,

@@ -133,6 +133,7 @@ static ActorFrameEvent tesshuThrow[6], tesshuHeld[6];
 static ActorFrameEvent rikimaruGrab[6], rikimaruCarry[5];
 ActorFrameEvent thrownLandingEvents[3];
 static ActorFrameEvent prayer[3], dash[10], bind[7], fall[12], ayameDash[10];
+static ActorFrameEvent feign[11], ayameFeign[9], feignStrike[12], ayameFeignStrike[12];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -149,7 +150,8 @@ static ActorFrameEvent *scripts[] = {
     ayameReturn, ayameSwap, ayameAlternate, tesshuReturn, tesshuAlternate,
     liftBody, dragBody, dropBody, ayameHeld, bs22Throw, tesshuThrow, tesshuHeld,
     rikimaruGrab, rikimaruCarry, thrownLandingEvents,
-    prayer, dash, bind, fall, ayameDash
+    prayer, dash, bind, fall, ayameDash,
+    feign, ayameFeign, feignStrike, ayameFeignStrike
 };
 ActorFrameEvent rikimaruReverse[15], rikimaruFirst[11], rikimaruSecond[11];
 ActorFrameEvent rikimaruThird[12], rikimaruAltFinish[16], rikimaruFinish[16];
@@ -310,7 +312,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[70], *pending;
+        ActorFrameEvent *events[74], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -327,7 +329,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 420);
+    static_assert(sizeof(world) == 436);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -384,6 +386,12 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 154:
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
+            break;
+        case 167: success = tryWallKick(actor); break;
+        case 168: recordNoise(&actor->lighting.position, 4000000); break;
+        case 169:
+            createCutEffect(actor, &actor->lighting, 9, &world.point, 2);
+            playActorSound(1, actor);
             break;
         case 165: createCharge(id); break;
         case 166: releaseCharge(id); break;
@@ -1626,6 +1634,16 @@ static_assert(__builtin_offsetof(Actor, impact.holdCycles) == 1782);
 static_assert(__builtin_offsetof(Actor, impact.escapePresses) == 1804);
 void em12Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
 void em12Type68Leap(Actor *a) { strikeAction(a, HostEm12Leap); }
+static_assert(__builtin_offsetof(Actor, ceilingDropHeight)==1800 && __builtin_offsetof(Actor, warningPhase)==1806);
+static_assert(__builtin_offsetof(Actor, stickAxes)==840 && __builtin_offsetof(Actor, ceilingCost)==1212);
+void ceilingCling(Actor *actor) {
+    unsigned context[] = {vibrationEnabled(actor->playerIndex), (unsigned)gameSave.data.difficulty, (unsigned)advanceFall};
+    run(actor, HostCeilingCling, (unsigned)landingEvents, (unsigned)longFallEvents, (unsigned)context);
+}
+void feignDeath(Actor *actor) {
+    DamageScene damage;
+    run(actor, HostFeignDeath, (unsigned)&damage, (unsigned)healthBeforeChange, (unsigned)healthAfterChange);
+}
 void eatBaitAction(Actor *actor) { run(actor, HostActorEatBait, (unsigned)itemDefinitions); }
 static_assert(__builtin_offsetof(Actor, baitTiming)==1744);
 static_assert(__builtin_offsetof(Actor, effectDelay)==902);

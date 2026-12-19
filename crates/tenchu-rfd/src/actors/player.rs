@@ -14,6 +14,7 @@ mod bs21;
 mod bs22;
 pub(crate) use bs22::set_capture_trail;
 pub(crate) mod carry;
+mod ceiling;
 pub(crate) mod commands;
 pub(crate) mod controls;
 mod counter;
@@ -67,7 +68,7 @@ use tenchu_assets::{
     darkness::motions::{BackwardTurn, WallView},
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 70] = [
+pub(crate) const SCRIPTS: [(u32, usize); 74] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -138,6 +139,10 @@ pub(crate) const SCRIPTS: [(u32, usize); 70] = [
     (0x4a47d0, 7),
     (0x4a4828, 12),
     (0x4d2260, 10),
+    (0x4ceee0, 11),
+    (0x4d20d0, 9),
+    (0x4cef68, 12),
+    (0x4d2140, 12),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -239,6 +244,13 @@ pub(crate) fn step<S>(
     [actor, address, resume, success]: [u32; 4],
 ) -> Result<u32> {
     let scene: Scene = ram.read(address)?;
+    if service == op::FeignDeath
+        && resume == 0
+        && ram.read::<i16>(actor + PHASE)? == 1
+        && ram.read::<i32>(actor + MODEL + 96)? >= 42
+    {
+        return hit::feign::self_hit(host, ram, actor, scene.args[0], address);
+    }
     let effect_killed = matches!(service, op::TimedDamage | op::SourcedDamage)
         && resume == 0
         && ram.read::<i16>(actor + PHASE)? == 0
@@ -426,6 +438,8 @@ pub(crate) fn step<S>(
     };
     let success = success != 0;
     match service {
+        op::FeignDeath => player.feign_death(resume),
+        op::CeilingCling => player.ceiling(&mut host.input, resume, success),
         op::HookedActor => player.hooked(resume),
         op::LandHooked => player.land_hook(resume),
         op::Knockback..=op::RisingHit => player.knockback(service, resume),

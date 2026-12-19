@@ -64,6 +64,7 @@ ActorFrameEvent proneHitEvents[2], tumbleEvents[10], wallImpactEvents[4];
 ActorFrameEvent defeat47Events[5], defeat48Events[5], defeat49Events[5], defeatType67Events[5];
 ActorFrameEvent blowpipeEvents[3], fireArrowEvents[4];
 ActorFrameEvent bambooGunEvents[3], throwingEvents[4], whistleEvents[5];
+ActorFrameEvent charmEvents[3], ayamePrayerEvents[5];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -74,7 +75,8 @@ static ActorFrameEvent *scripts[] = {
     ayameRoll, ayameReverseRoll, ayameUkemi,
     tesshuRoll, tesshuReverseRoll, tesshuUkemi, proneHitEvents, tumbleEvents, wallImpactEvents,
     defeat47Events, defeat48Events, defeat49Events, defeatType67Events,
-    blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents
+    blowpipeEvents, fireArrowEvents, bambooGunEvents, throwingEvents, whistleEvents,
+    charmEvents, ayamePrayerEvents
 };
 void initializeStrideEvents() {
     request(HostStrideEvents, (unsigned)scripts, (unsigned)projectileActions);
@@ -97,7 +99,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[44], *pending;
+        ActorFrameEvent *events[46], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -114,7 +116,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 316);
+    static_assert(sizeof(world) == 324);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -161,6 +163,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 67: actor->attachment = replaceAttachment(18, 4, actor->attachment); break;
         case 68: unregisterActor((CollisionBody *)world.args[0]); break;
         case 69: createGunHit(&world.point); break;
+        case 70: createKekkaiContact(actor); break;
         case 30:
             playActorVoice(actor, 8);
             playHitEffects(actor, actor->impact.source, 0);
@@ -356,6 +359,19 @@ static void throwItem(Actor *actor, int item, unsigned stance = 0, Service actio
     run(actor, action, 0, item, (unsigned)&actions);
 }
 
+void useCaltrop(Actor *actor) { throwItem(actor, 8, 0, HostSelectHandItem); }
+void useGrenade(Actor *actor) { throwItem(actor, 9, 0, HostSelectHandItem); }
+void useMine(Actor *actor) { throwItem(actor, 10, 0, HostSelectHandItem); }
+void useSmokeBomb(Actor *actor) { throwItem(actor, 11, 0, HostSelectHandItem); }
+void usePoisonedRice(Actor *actor) { throwItem(actor, 12, 0, HostSelectHandItem); }
+void useColoredRice(Actor *actor) { throwItem(actor, 13, 0, HostSelectHandItem); }
+void useDogWhistle(Actor *actor) { throwItem(actor, 24, 0, HostSelectHandItem); }
+void useTrap(Actor *actor) { throwItem(actor, 41, 0, HostSelectHandItem); }
+void useFireworks(Actor *actor) { throwItem(actor, 42, 0, HostSelectHandItem); }
+void useCharm(Actor *actor) { throwItem(actor, 43, 0, HostSelectHandItem); }
+void usePowderBox(Actor *actor) { throwItem(actor, 50, 0, HostSelectHandItem); }
+void useScroll51(Actor *actor) { throwItem(actor, 51, 0, HostSelectHandItem); }
+void useFlashBomb(Actor *actor) { throwItem(actor, 59, 0, HostSelectHandItem); }
 void useBambooGun(Actor *actor) { throwItem(actor, 26); }
 void useSpreadShot(Actor *actor) { throwItem(actor, 23); }
 void tossHandItem(Actor *actor) { throwItem(actor, 0, 0, HostTossHandItem); }

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness throw, placement and charm actions (2026-12-19)
+
+Ported f01592ee `src/stage/item_throw_action.cpp` and
+`item_set_action.cpp`. The game overrides the initial grenade timing
+for model 9. Wall throws keep their selected animation and side.
+Ayame's prayer and charm at 0x4d2224 share a terminator on the disc.
+The charm starts with the third command. The reader preserves the
+frame 20 to frame 10 transition at that exact position.
+
 ## Return from Darkness ring, barrier and gun shot contacts (2026-12-19)
 
 Ported f01592ee `src/stage/item_effect_contacts.cpp`. The rotating

@@ -822,7 +822,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
-            | op::UseProjectile..=op::ThrowHandItem
+            | op::UseProjectile..=op::SelectHandItem
             | op::HookedActor..=op::StepDefeat => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input

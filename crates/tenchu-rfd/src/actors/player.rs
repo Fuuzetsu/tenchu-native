@@ -32,7 +32,7 @@ use tenchu_assets::{
     },
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 44] = [
+pub(crate) const SCRIPTS: [(u32, usize); 46] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -77,6 +77,8 @@ pub(crate) const SCRIPTS: [(u32, usize); 44] = [
     (0x4d3ec4, 3),
     (0x4cf0ac, 4),
     (0x4cf0dc, 5),
+    (0x4cdddc, 3),
+    (0x4d2224, 5),
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -245,6 +247,7 @@ pub(crate) fn step<S>(
         op::PlayerKnockdown | op::EnemyKnockdown => {
             player.knockdown(service == op::PlayerKnockdown, resume)
         }
+        op::SelectHandItem => player.select_hand_item(&mut host.actors, resume),
         op::TossHandItem | op::ThrowHandItem => {
             player.hand_item(service == op::TossHandItem, resume)
         }

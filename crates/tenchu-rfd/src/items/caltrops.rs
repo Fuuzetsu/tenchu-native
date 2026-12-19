@@ -38,7 +38,7 @@ struct Group {
 }
 
 impl Factory {
-    pub(super) fn caltrops(
+    pub(crate) fn caltrops(
         &self,
         ram: &mut Memory<'_>,
         actors: &mut Actors,
@@ -189,6 +189,13 @@ impl Group {
         ram.write(id + PHASE, bytes_of(&phase))?;
         Ok(result)
     }
+}
+
+pub(crate) fn release_group(ram: &mut Memory<'_>, group: u32) -> Result<()> {
+    ram.write(
+        group + PARTS + std::mem::offset_of!(Group, released) as u32,
+        bytes_of(&1i32),
+    )
 }
 
 pub(crate) fn request(

@@ -598,6 +598,8 @@ excluded = {
     "stage/ranged_actions.cpp",
     "stage/item_effect_contacts.cpp",
     "stage/item_release.cpp",
+    "stage/item_throw_action.cpp",
+    "stage/item_set_action.cpp",
     "stage/hook_action.cpp",
     "stage/hook_hit.cpp",
     "stage/actor_hit.cpp",

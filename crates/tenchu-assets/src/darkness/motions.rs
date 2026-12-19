@@ -331,10 +331,14 @@ pub fn frame_events(exe: &[u8], address: u32, capacity: usize) -> Result<&[u8]> 
         if frame == -1 && kind == 0xffff {
             return slice(exe, start, (i + 1) * 12);
         }
-        // In defeat48Events the effect follows a later footstep. The
-        // cursor never reaches the effect during normal forward playback.
-        let late_effect = (address, i, previous, frame, kind) == (0x4a3a7c, 3, 253, 235, 6);
-        if frame < 0 || (frame < previous && !late_effect) || !matches!(kind,1..=17 | 20..=47) {
+        // Defeat 48 has a late effect behind a footstep. Ayame's prayer
+        // runs into the adjacent charm track, which starts at frame 10.
+        // Preserve the stored order in both cases.
+        let shared_tail = matches!(
+            (address, i, previous, frame, kind),
+            (0x4a3a7c, 3, 253, 235, 6) | (0x4d2224, 2, 20, 10, 1)
+        );
+        if frame < 0 || (frame < previous && !shared_tail) || !matches!(kind,1..=17 | 20..=47) {
             return Err(format!("Invalid RFD frame event in script {address:#x}"));
         }
         previous = frame;

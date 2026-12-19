@@ -763,6 +763,8 @@ impl<S: ReadAt> Host<S> {
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
             }
+            op::CoopObjective => return crate::results::coop::objective(ram, args),
+            op::EscortRoute => return crate::results::coop::escort(ram, &self.files.rig, args),
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);

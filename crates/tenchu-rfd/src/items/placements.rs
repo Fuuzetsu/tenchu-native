@@ -71,7 +71,7 @@ fn list(stage: u32, hero: u32, layout: u32) -> u32 {
     31 + 12 * (hero * 3 + layout - 1) + if stage >= 29 { stage - 19 } else { stage }
 }
 
-fn carried(ram: &Memory<'_>, address: u32, id: i16) -> Result<u8> {
+pub(crate) fn carried(ram: &Memory<'_>, address: u32, id: i16) -> Result<u8> {
     let bag = read_bag(ram, address)?;
     Ok(bag.find(id).map_or(0, |i| bag.slots[i].count))
 }

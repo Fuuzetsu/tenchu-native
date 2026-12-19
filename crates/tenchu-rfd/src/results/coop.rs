@@ -1,0 +1,463 @@
+//! Split-screen mission objectives. The status display runs before the
+//! countdown. A timeout takes priority over a simultaneous completion.
+use super::Stats;
+use crate::{
+    Pad,
+    actors::flags,
+    enemy,
+    host::Memory,
+    items::placements,
+    math::wrap,
+    model::{Rig, motion},
+};
+use bytemuck::{Pod, Zeroable, bytes_of};
+use tenchu_assets::Result;
+
+const ROUTE: [[f32; 2]; 8] = [
+    [6230., -2740.],
+    [4720., -2740.],
+    [4720., -2170.],
+    [1360., -2170.],
+    [1360., -3300.],
+    [3300., -3300.],
+    [3300., -4840.],
+    [1300., -4840.],
+];
+
+fn waypoint(ram: &Memory<'_>, actor: u32, index: usize) -> Result<(bool, [f32; 2])> {
+    let [x, _, z] = ram.read::<[f32; 3]>(actor + 32)?;
+    let &[px, pz] = ROUTE.get(index).ok_or("RFD escort waypoint out of range")?;
+    let (dx, dz) = (x - px, z - pz);
+    Ok((dx * dx + dz * dz < 2025., [dx, dz]))
+}
+
+pub(crate) fn escort(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    [actor, resources, files, _]: [u32; 4],
+) -> Result<u32> {
+    if ram.read::<u32>(actor + 1228)? & 0x10000 != 0 {
+        return Ok(0);
+    }
+    let phase = ram.read::<u16>(actor + 1276)?;
+    match phase {
+        0 | 1 => {
+            if phase == 0 {
+                ram.write(actor + 1280, bytes_of(&0i32))?;
+                ram.write(actor + 1276, bytes_of(&1u16))?;
+            }
+            let step = ram.read::<u16>(actor + 1240)?;
+            let (arrived, [x, z]) = waypoint(ram, actor, step.into())?;
+            if arrived {
+                ram.write(actor + 1240, bytes_of(&(step + 1)))?;
+                if usize::from(step + 1) == ROUTE.len() {
+                    ram.write(actor + 1276, bytes_of(&100u16))?;
+                }
+            } else {
+                let delta = wrap(x.atan2(z)) - ram.read::<f32>(actor + 292)?;
+                return Ok(u32::from(Pad::UP) | enemy::route_turn(delta));
+            }
+        }
+        10 if ram.read::<u32>(actor + 796)? & 8 != 0 => {
+            motion::play_action(ram, rig, [resources, files], actor, 12, 10)?;
+            ram.write(actor + 1276, bytes_of(&1u16))?;
+        }
+        _ => {}
+    }
+    Ok(0)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Scene {
+    players: [u32; 2],
+    actors: u32,
+    stats: u32,
+    locks: u32,
+    pal: u32,
+    online: u32,
+    signals: u32,
+    guest: u32,
+}
+
+// The four shorts at 0x46, 0x4a, 0x4c and 0x4e have different uses in
+// each mode. Stage 20 uses all four to remember the previous counters.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+struct Objective {
+    done: i32,
+    time: i32,
+    phase: i16,
+    first: i16,
+    enabled: i16,
+    second: i16,
+    flash: i16,
+    total: i16,
+}
+
+#[repr(u32)]
+#[derive(Clone, Copy)]
+enum Cue {
+    None,
+    Intro,
+    Win,
+    Loss,
+    TimeUp,
+    SendWin,
+    SendLoss,
+    SendTimeUp,
+    PeerWin,
+    PeerLoss,
+    GuestWin,
+    GuestLoss,
+    Draw,
+    Record,
+    Playback,
+}
+
+fn sum(stats: [Stats; 2], field: impl Fn(Stats) -> u16) -> i32 {
+    i32::from(field(stats[0])) + i32::from(field(stats[1]))
+}
+
+// Joint stealth kills share the field used for continues in solo play.
+fn points(stats: [Stats; 2]) -> i32 {
+    sum(stats, |s| s.continues) * 15 + sum(stats, |s| s.stealth_kills) * 15
+        - sum(stats, |s| s.kills) * 10
+}
+
+impl Scene {
+    fn defeated(self, ram: &Memory<'_>) -> Result<bool> {
+        Ok(ram.read::<u16>(self.players[0] + 760)? & 4 != 0
+            || ram.read::<u16>(self.players[1] + 760)? & 4 != 0)
+    }
+
+    fn active(self, ram: &Memory<'_>) -> Result<bool> {
+        Ok(ram.read::<i16>(self.actors + 706)? > 0)
+    }
+
+    fn all_down(self, ram: &Memory<'_>) -> Result<bool> {
+        let count = ram.read::<i16>(self.actors + 704)?;
+        for i in 0..count {
+            let actor = ram.read::<u32>(self.actors + i as u32 * 4)?;
+            if actor == 0 || ram.read::<u16>(actor + 1224)? & 16 == 0 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn escort(self, ram: &mut Memory<'_>) -> Result<u32> {
+        let escort = ram.read::<u32>(self.actors)?;
+        let count = ram.read::<i16>(self.actors + 704)?;
+        let mut active = 0i16;
+        for i in 1..count.max(2) {
+            let enemy = ram.read::<u32>(self.actors + i as u32 * 4)?;
+            if enemy == 0 || ram.read::<u32>(enemy + 800)? & 0x8000 != 0 {
+                continue;
+            }
+            let targets_escort = ram.read::<u32>(enemy + 1268)? == escort;
+            ram.write(enemy + 156, &[u8::from(targets_escort)])?;
+            ram.write(enemy + 1362, bytes_of(&i16::from(targets_escort)))?;
+            if targets_escort {
+                active = 1;
+            }
+        }
+        ram.write(self.actors + 0x2ce, bytes_of(&active))?;
+        Ok(escort)
+    }
+}
+
+impl Objective {
+    fn adjust_time(&mut self, stats: [Stats; 2]) {
+        // Each changed counter awards its bonus once, even for a double kill.
+        for (last, current, bonus) in [
+            (&mut self.second, sum(stats, |s| s.kills), 300),
+            (&mut self.flash, sum(stats, |s| s.stealth_kills), 900),
+            (&mut self.total, sum(stats, |s| s.continues), 2400),
+        ] {
+            if i32::from(*last) != current {
+                self.time = self.time.wrapping_add(bonus).max(0);
+                *last = current as i16;
+            }
+        }
+        let spotted = sum(stats, |s| s.sightings);
+        if i32::from(self.first) != spotted {
+            // The comparison increments the clock after subtracting 600.
+            let previous = self.time.wrapping_sub(600);
+            self.time = if previous >= 359940 {
+                359940
+            } else {
+                previous.wrapping_add(1)
+            };
+            self.first = spotted as i16;
+        }
+    }
+
+    fn score(&mut self, stats: [Stats; 2]) {
+        let points = points(stats);
+        if i32::from(self.second) != points {
+            self.second = points as i16;
+            self.flash = 64;
+        }
+        self.second = self.second.max(0);
+    }
+
+    fn inventory(&mut self, ram: &Memory<'_>, scene: Scene) -> Result<()> {
+        let [a, b] = scene.players;
+        self.first = placements::carried(ram, a + 1840, 51)?.into();
+        self.second = placements::carried(ram, b + 1840, 51)?.into();
+        let count = self.first + self.second;
+        if self.total != count {
+            self.total = count;
+            self.flash = 32;
+        }
+        Ok(())
+    }
+
+    fn verdict(&mut self, scene: Scene, success: bool, phase: i16) -> Cue {
+        if scene.online != 0 {
+            if success {
+                self.phase = 2000;
+                Cue::SendWin
+            } else {
+                self.phase = 1000;
+                Cue::SendLoss
+            }
+        } else {
+            self.phase = phase;
+            if success { Cue::Win } else { Cue::Loss }
+        }
+    }
+
+    fn timeout(&mut self, scene: Scene) -> Option<Cue> {
+        if self.time > 0 {
+            self.time -= 1;
+            return None;
+        }
+        self.done = 0;
+        self.time = 0;
+        self.phase = 3;
+        Some(if scene.online == 0 {
+            Cue::TimeUp
+        } else {
+            Cue::SendTimeUp
+        })
+    }
+
+    fn choose(&mut self, ram: &mut Memory<'_>, scene: Scene) -> Result<()> {
+        let request = match self.done {
+            1 => 10,
+            2 => 18,
+            3 => 34,
+            _ => return Ok(()),
+        };
+        let address = scene.players[0] + 760;
+        let pending = ram.read::<u16>(address)?;
+        ram.write(address, bytes_of(&(pending | request)))?;
+        self.phase += 1;
+        Ok(())
+    }
+
+    fn active(
+        &mut self,
+        ram: &mut Memory<'_>,
+        scene: Scene,
+        stage: u32,
+        resume: u32,
+    ) -> Result<Cue> {
+        if scene.guest != 0 {
+            return Ok(match resume {
+                0 => Cue::Playback,
+                2 => {
+                    self.phase = 100;
+                    Cue::GuestWin
+                }
+                3 => {
+                    self.phase = 100;
+                    Cue::GuestLoss
+                }
+                4 => {
+                    self.done = 0;
+                    self.time = 0;
+                    self.phase = 3;
+                    Cue::TimeUp
+                }
+                _ => Cue::None,
+            });
+        }
+        if stage == 24 {
+            let actor = scene.escort(ram)?;
+            if scene.defeated(ram)? || ram.read::<f32>(actor + 72)? < 1. {
+                return Ok(self.verdict(scene, false, 3));
+            }
+            if waypoint(ram, actor, ROUTE.len() - 1)?.0 {
+                let result = self.verdict(scene, true, 3);
+                if scene.online == 0 {
+                    flags(ram, actor + 796, 0, 0x2000)?;
+                }
+                return Ok(result);
+            }
+            return Ok(Cue::None);
+        }
+        if stage == 25 {
+            if scene.defeated(ram)? {
+                return Ok(self.verdict(scene, false, 3));
+            }
+            if !scene.active(ram)? {
+                return Ok(self.verdict(scene, true, 3));
+            }
+            if ram.read::<u16>(scene.actors + 0x29a)? == 8 {
+                return Ok(self.verdict(scene, false, 3));
+            }
+            return Ok(Cue::None);
+        }
+        if resume == 0 {
+            if scene.defeated(ram)? {
+                return Ok(self.verdict(scene, false, 100));
+            }
+            match stage {
+                22 => {
+                    self.score(ram.read(scene.stats)?);
+                }
+                23 => self.inventory(ram, scene)?,
+                _ => {}
+            }
+            return Ok(if scene.online == 0 {
+                Cue::Draw
+            } else {
+                Cue::Record
+            });
+        }
+        if stage == 22 {
+            if scene.active(ram)? {
+                return Ok(Cue::None);
+            }
+            let won = points(ram.read(scene.stats)?) >= 240;
+            return Ok(self.verdict(scene, won, if won { 100 } else { 3 }));
+        }
+        if let Some(timeout) = self.timeout(scene) {
+            return Ok(timeout);
+        }
+        let complete = if stage == 20 {
+            self.adjust_time(ram.read(scene.stats)?);
+            !scene.active(ram)? && scene.all_down(ram)?
+        } else {
+            self.first + self.second >= 6
+        };
+        Ok(if complete {
+            self.verdict(scene, true, 100)
+        } else {
+            Cue::None
+        })
+    }
+
+    fn step(&mut self, ram: &mut Memory<'_>, scene: Scene, stage: u32, resume: u32) -> Result<Cue> {
+        let guest = scene.guest != 0;
+        let next = if !guest && matches!(stage, 24 | 25) {
+            4
+        } else {
+            100
+        };
+        if stage == 22
+            && resume == 0
+            && (self.phase == 100 || (!guest && matches!(self.phase, 3 | 1000 | 2000)))
+        {
+            return Ok(Cue::Draw);
+        }
+        match self.phase {
+            0 if ram.read::<u32>(scene.players[1] + 796)? & 2 != 0 => {
+                self.done = 0;
+                self.phase = 1;
+                flags(ram, scene.locks, 0, 7)?;
+                return Ok(Cue::Intro);
+            }
+            1 if self.done != 0 => {
+                flags(ram, scene.locks, 7, 0)?;
+                match stage {
+                    _ if guest => self.time = 0,
+                    20 => {
+                        self.second = 0;
+                        self.time = 18000;
+                    }
+                    22 => self.time = 0,
+                    23 => self.time = if scene.pal != 0 { 30000 } else { 36000 },
+                    _ => {}
+                }
+                self.phase = 2;
+            }
+            2 => return self.active(ram, scene, stage, resume),
+            3 if next == 4 || (!guest && stage == 22) => self.phase = next,
+            3 if self.done != 0 => {
+                self.phase = 100;
+                return Ok(if guest {
+                    Cue::GuestLoss
+                } else {
+                    self.verdict(scene, false, 100)
+                });
+            }
+            1000 | 2000 if !guest && scene.signals & 4 != 0 => {
+                let won = self.phase == 2000;
+                self.phase = next;
+                return Ok(if won { Cue::PeerWin } else { Cue::PeerLoss });
+            }
+            phase if phase == next => self.choose(ram, scene)?,
+            _ => {}
+        }
+        Ok(Cue::None)
+    }
+}
+
+pub(crate) fn objective(
+    ram: &mut Memory<'_>,
+    [event, stage, context, resume]: [u32; 4],
+) -> Result<u32> {
+    let scene = ram.read::<Scene>(context)?;
+    if scene.players.contains(&0) {
+        return Ok(0);
+    }
+    let mut objective = ram.read::<Objective>(event + 60)?;
+    let cue = objective.step(ram, scene, stage, resume)?;
+    ram.write(event + 60, bytes_of(&objective))?;
+    Ok(cue as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn collection_on_the_final_tick_still_waits_for_the_timeout_banner() -> Result<()> {
+        let mut ram = Memory(&mut [0; 128]);
+        let scene = Scene::zeroed();
+        let mut game = Objective {
+            phase: 2,
+            first: 4,
+            second: 2,
+            ..Objective::default()
+        };
+        assert!(matches!(game.step(&mut ram, scene, 23, 1)?, Cue::TimeUp));
+        assert!(matches!(game.step(&mut ram, scene, 23, 0)?, Cue::None));
+        game.done = 1;
+        assert!(matches!(game.step(&mut ram, scene, 23, 0)?, Cue::Loss));
+        assert_eq!(game.phase, 100);
+        Ok(())
+    }
+
+    #[test]
+    fn joint_kills_count_once_for_time_and_twice_for_team_score() {
+        let mut game = Objective::default();
+        let mut players = [Stats {
+            continues: 1,
+            ..Stats::default()
+        }; 2];
+        game.adjust_time(players);
+        assert_eq!(game.time, 2400);
+        assert_eq!(points(players), 30);
+        players[0].sightings = 2;
+        game.adjust_time(players);
+        assert_eq!(game.time, 1801);
+        game.adjust_time(players);
+        assert_eq!(game.time, 1801);
+    }
+}

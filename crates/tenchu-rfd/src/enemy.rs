@@ -15,6 +15,7 @@ mod focus;
 pub(crate) mod noise;
 pub(crate) mod notice;
 mod route;
+pub(crate) use route::steer as route_turn;
 pub(crate) mod sight;
 mod tactics;
 mod target;

@@ -72,7 +72,7 @@ pub(super) fn turn_input(mut delta: f32) -> u32 {
     }
 }
 
-fn steer(delta: f32) -> u32 {
+pub(crate) fn steer(delta: f32) -> u32 {
     if delta.abs() > 0.08726647 {
         if turn_input(delta) & 8 != 0 { 8 } else { 4 }
     } else {

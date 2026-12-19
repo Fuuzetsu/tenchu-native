@@ -7,6 +7,7 @@ use crate::{
 use bytemuck::{Pod, Zeroable};
 
 mod bridge;
+pub(crate) mod coop;
 pub(crate) use bridge::request;
 
 #[repr(C)]

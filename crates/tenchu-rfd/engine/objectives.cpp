@@ -1,0 +1,74 @@
+// Keep the local split-screen objectives on the same update path as
+// the mission banners, status draws and session signal callbacks.
+#include "host.h"
+#include "clear_conditions.h"
+#include "civilian.h"
+#include "controller.h"
+#include "hud_frames.h"
+#include "match_banner.h"
+#include "model.h"
+#include "results.h"
+#include "screen.h"
+#include "session_packet.h"
+#include "stage.h"
+
+static_assert(__builtin_offsetof(Actor, puppetTimer) == 1362);
+static_assert(__builtin_offsetof(Actor, flags9c) == 156);
+static_assert(__builtin_offsetof(StageActors, puppetActive) == 0x2ce);
+static_assert(__builtin_offsetof(ClearEvent, messageDone) == 60);
+static_assert(__builtin_offsetof(ClearEvent, lastTotal) == 78);
+static_assert(sizeof(ClearEvent) == 80);
+
+unsigned followCivilianRoute(Actor *actor) {
+    if (!playerActors[0] && !playerActors[1]) return 0;
+    return request(HostEscortRoute, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles);
+}
+
+static void objective(ClearEvent *event, unsigned stage, TaskCallback draw = nullptr, bool guest = false) {
+    unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&stageActors,
+                       (unsigned)missionStats, (unsigned)&controlLocks, gameFlags & Timing50Hz,
+                       (unsigned)onlineSessionActive(), sessionSignals(), guest};
+    unsigned resume = 0;
+    for (;;) {
+        unsigned action = request(HostCoopObjective, (unsigned)event, stage, (unsigned)context, resume);
+        switch (action) {
+        case 1: startMissionIntro(&event->messageDone); return;
+        case 2: startMissionVerdict(&event->messageDone, 1); return;
+        case 3: startMissionVerdict(&event->messageDone, -1); return;
+        case 4: startTimeUp(&event->messageDone); return;
+        case 5: sendObjectiveSignal(1); return;
+        case 6: sendObjectiveSignal(2); return;
+        case 7: sendObjectiveSignal(3); startTimeUp(&event->messageDone); return;
+        case 8:
+        case 9:
+            startMissionVerdict(&event->messageDone, action == 8 ? 1 : -1);
+            clearSessionSignal(4);
+            return;
+        case 10:
+        case 11:
+            startMissionVerdict(&event->messageDone, action == 10 ? 1 : -1);
+            queueSessionSignal(4);
+            return;
+        case 12:
+        case 13:
+            draw(event);
+            if (action == 13) recordObjective(event);
+            resume = 1;
+            break;
+        case 14:
+            playObjective(event);
+            if (draw) draw(event);
+            resume = 1 + readObjectiveSignal();
+            break;
+        default: return;
+        }
+    }
+}
+void clearStage20(ClearEvent *event) { objective(event, 20, drawStage20Status); }
+void clearStage22(ClearEvent *event) { objective(event, 22, drawStage22Status); }
+void clearStage23(ClearEvent *event) { objective(event, 23, drawStage23Status); }
+void clearStage24(ClearEvent *event) { objective(event, 24); }
+void clearStage25(ClearEvent *event) { objective(event, 25); }
+void clearGuest(ClearEvent *event) {
+    objective(event, currentStage, guestConditions[currentStage - 20].draw, true);
+}

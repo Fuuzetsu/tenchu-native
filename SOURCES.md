@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness co-op objectives and escort route (2026-12-19)
+
+Port stage/clear_coop.cpp, coop_flow.inl and civilian_route.cpp
+from tenchu-3-decomp f01592ee. Share the last route point and
+strict 45-unit finish test with the escort mission. Stage 20
+awards time per changed counter and increments the clock during
+the sightings cap check. Preserve the signed HUD counts, order
+of drawing, timeout and success, local and guest signal phases,
+and stage 25 victory before alarm failure. Session transport
+remains offline.
+
 ## Return from Darkness civilian motion and gestures (2026-12-19)
 
 Port stage/civilian_gestures.cpp, civilian_turn.cpp and both

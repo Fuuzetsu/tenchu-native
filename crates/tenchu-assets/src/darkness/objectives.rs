@@ -14,7 +14,40 @@ pub struct Wave {
     pub points: [[f32; 4]; 6],
 }
 
+pub struct Rosters {
+    pub story: [i16; 90],
+    extra: [i16; 18],
+    other: [i16; 19],
+}
+
+impl Rosters {
+    pub fn count(&self, stage: u32, hero: u16, layout: u16) -> Result<u32> {
+        let campaign = hero as usize * 3 + layout as usize;
+        let stage = stage as usize;
+        let n = match stage {
+            0..=9 if hero < 3 && layout < 3 => self.story[campaign * 10 + stage],
+            10..=28 => self.other[stage - 10],
+            29..=30 if hero < 3 && layout < 3 => self.extra[campaign * 2 + stage - 29],
+            _ => return Err("Invalid RFD stage roster".into()),
+        };
+        if !(0..=128).contains(&n) {
+            return Err("Invalid RFD roster count".into());
+        }
+        Ok(n as u32)
+    }
+}
+
+fn shorts<const N: usize>(exe: &[u8], address: u32) -> Result<[i16; N]> {
+    let mut output = [0; N];
+    let start = data_offset(address)?;
+    for (i, n) in output.iter_mut().enumerate() {
+        *n = i16_le(exe, start + 2 * i)?;
+    }
+    Ok(output)
+}
+
 pub struct Tables {
+    pub rosters: Rosters,
     pub zones: [[u8; 26]; 4],
     pub escort: [[f32; 2]; 8],
     pub rounds: [[u8; 2]; 5],
@@ -79,13 +112,13 @@ impl Tables {
         for (i, frames) in limits.iter_mut().enumerate() {
             *frames = u32_le(exe, start + 4 * i)? as i32;
         }
-        let mut defeat_sounds = [0; 107];
-        let start = data_offset(0x4a65c8)?;
-        for (i, sound) in defeat_sounds.iter_mut().enumerate() {
-            *sound = i16_le(exe, start + i * 2)?;
-        }
         Ok(Self {
-            defeat_sounds,
+            rosters: Rosters {
+                story: shorts(exe, 0x49c890)?,
+                extra: shorts(exe, 0x49c944)?,
+                other: shorts(exe, 0x49c968)?,
+            },
+            defeat_sounds: shorts(exe, 0x4a65c8)?,
             zones,
             escort,
             rounds,

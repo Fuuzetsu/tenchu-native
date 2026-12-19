@@ -273,6 +273,20 @@ impl Contacts {
         Ok(())
     }
 
+    pub(crate) fn unregister_actor(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: Id,
+        list: u32,
+    ) -> Result<u32> {
+        if let Some(i) = self.actors.iter().position(|&id| id == actor) {
+            self.actors.remove(i);
+        }
+        self.flames.remove(&actor);
+        publish(ram, list, &self.actors)?;
+        Ok(self.actors.len() as u32)
+    }
+
     pub(crate) fn request(
         &mut self,
         stage: &mut Stage,
@@ -319,28 +333,23 @@ impl Contacts {
             }
             op::BodyRanges => self.ranges(f32::from_bits(a), f32::from_bits(b)),
             op::BodyPlayer => self.players[a as usize] = b,
-            op::BodyActor | op::BodySecondary => {
-                let list = if op == op::BodyActor {
-                    &mut self.actors
-                } else {
-                    &mut self.secondary
-                };
+            op::BodyActor if b == 0 => return self.unregister_actor(ram, a, c),
+            op::BodyActor => {
+                self.actors.push(a);
+                publish(ram, c, &self.actors)?;
+                return Ok(self.actors.len() as u32);
+            }
+            op::BodySecondary => {
+                let list = &mut self.secondary;
                 if b != 0 {
                     list.push(a);
-                } else if let Some(i) = list.iter().position(|&id| id == a) {
-                    list.remove(i);
-                }
-                if op == op::BodyActor {
-                    if b == 0 {
-                        self.flames.remove(&a);
-                    }
-                    publish(ram, c, list)?;
-                } else if b != 0 {
                     let mut z = BTreeMap::new();
                     for &id in list.iter() {
                         z.insert(id, ram.read::<f32>(id + 0x28)?);
                     }
                     order(list, |key| z[&key]);
+                } else if let Some(i) = list.iter().position(|&id| id == a) {
+                    list.remove(i);
                 }
                 return Ok(list.len() as u32);
             }

@@ -195,7 +195,13 @@ impl Active {
         Ok(())
     }
 
-    fn apply(&mut self, ram: &mut Memory<'_>, layout: u32, count: u32, stage: u32) -> Result<()> {
+    pub(crate) fn apply(
+        &mut self,
+        ram: &mut Memory<'_>,
+        layout: u32,
+        count: u32,
+        stage: u32,
+    ) -> Result<()> {
         if count > 128 || layout == 0 || stage != u32::from(self.mission.stage) {
             return Ok(());
         }
@@ -217,10 +223,9 @@ impl Active {
         &mut self,
         ram: &mut Memory<'_>,
         op: u32,
-        [a, b, c, _]: [u32; 4],
+        [a, b, _, _]: [u32; 4],
     ) -> Result<u32> {
         match op {
-            op::PlanPatrols => self.apply(ram, a, b, c)?,
             op::PlayerMaximum => return Ok(u32::from(self.rules.health.unwrap_or(100))),
             op::GuardMaximum => {
                 if let Some(Some(change)) = self.overrides.get(a as usize) {

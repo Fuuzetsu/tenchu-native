@@ -79,7 +79,6 @@ void loadGroundMap(int slot, const void *, int length);
 struct Actor;
 bool nativeUndetected();
 bool nativeSpawn(Actor *);
-void nativePatrols(unsigned);
 float nativePlayerMaximum();
 float nativeGuardMaximum(Actor *);
 struct Model;
@@ -216,10 +215,6 @@ instrument("stage/player_load",
            ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
            ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
-# Built-in maps unconditionally read placement data during activation.
-# A manually added actor has no associated placement, even on those maps.
-instrument("stage/enemy_roster", ("    for (i = 0; i < limit; ++i) {",
-                                  "    nativePatrols(limit);\n    for (i = 0; i < limit; ++i) {"))
 instrument("stage/enemy_update",
            ("actor->previousHealth = actor->type->health;", "actor->previousHealth = nativeGuardMaximum(actor);"),
            ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
@@ -1071,6 +1066,7 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_roster.cpp",
     "stage/enemy_run.cpp",
     "stage/enemy_remote.cpp",
     "stage/enemy_master.cpp",

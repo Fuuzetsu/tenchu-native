@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness enemy roster lifecycle (2026-12-19)
+
+Port stage/enemy_roster.cpp from tenchu-3-decomp f01592ee.
+Read the three roster count tables from the supported
+DEFAULT.XBE per config/symbols.txt. Keep initial enemy
+creation separate from reinforcements, including per-slot
+delay rolls, the challenge placement pass and the stage 9
+roster query. Preserve detachment and two-step release timing
+using existing body, equipment and model services.
+
 ## Return from Darkness local and playback enemy ticks (2026-12-19)
 
 Port stage/enemy_run.cpp, stage/enemy_remote.cpp and

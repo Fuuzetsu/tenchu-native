@@ -1219,7 +1219,8 @@ impl<S: ReadAt> Host<S> {
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
-            op::PlanPatrols | op::PlayerMaximum | op::GuardMaximum => {
+            op::EnemyRoster..=op::DestroyEnemy => return self.roster(ram, op, a, b),
+            op::PlayerMaximum | op::GuardMaximum => {
                 if op == op::GuardMaximum {
                     self.tools.guards.spawn(a as u16);
                 }

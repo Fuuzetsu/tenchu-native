@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness EM08 flight, idle and grab (2026-12-19)
+
+Port stage/em08_flight.cpp and em08_grab.cpp from
+tenchu-3-decomp f01592ee. Preserve the free fuel interval before
+first thrust, altitude change before thrust, airborne burst timer,
+steering after turning, idle input fallthrough and landing events.
+Pair the captive immediately when its holder has already started.
+Keep the frame 80/108/120 strikes, health source and separate turns
+and horizontal anchor releases on landing.
+
 ## Return from Darkness EM12 leap, bite and bait (2026-12-19)
 
 Port stage/em12_leap.cpp, em12_leap.inl, em12_grab.cpp,

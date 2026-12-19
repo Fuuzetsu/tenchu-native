@@ -6,6 +6,7 @@ mod bs13;
 pub(super) mod bs18;
 mod bs21;
 pub(super) mod em05;
+pub(super) mod em08;
 pub(super) mod em12;
 pub(super) use bs13::DROP_SHAKE;
 mod grip;
@@ -326,9 +327,14 @@ impl Player<'_, '_> {
     }
 
     fn set_fallen(&mut self, down: i32, delay: i16, prone: bool) -> Result<()> {
+        self.down_pose(down, delay, prone)?;
+        self.write(1796, 0i32)
+    }
+
+    fn down_pose(&mut self, down: i32, delay: i16, prone: bool) -> Result<()> {
         self.write(STATE, 0x801000u32)?;
         self.write(1820, [down, down + 1])?;
-        self.write(1788, [i32::from(prone), 0, 0])?;
+        self.write(1788, [i32::from(prone), 0])?;
         self.write(1212, delay)
     }
 

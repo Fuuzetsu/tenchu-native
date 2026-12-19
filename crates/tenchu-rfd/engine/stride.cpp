@@ -16,6 +16,7 @@
 #include "em04_actions.h"
 #include "guard_defeat.h"
 #include "em06_actions.h"
+#include "em08_actions.h"
 #include "em12_actions.h"
 #include "gunshot.h"
 #include "scene_actor.h"
@@ -362,6 +363,11 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 154:
             createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             playActorSound(3, actor);
+            break;
+        case 159: fireEm08Shot(actor, 15); fireEm08Shot(actor, 19); break;
+        case 160: playItemSound(actor, 7, 2, 18); break;
+        case 161:
+            createCutEffect(actor->shotSubject, &actor->shotSubject->lighting, 10, &world.point, 0);
             break;
         case 155: playActorVoice(actor, 4); break;
         case 156: playActorVoice(actor, 15); playActorSound(65, actor); break;
@@ -1583,3 +1589,9 @@ void em12Held(Actor *a) { run(a, HostEm12Held); }
 void em12Type68Grab(Actor *a) { held(a, HostEm12Type68Grab); }
 void em12Type68Held(Actor *a) { run(a, HostEm12Type68Held); }
 void em12GrabHit(Actor *a) { held(a, HostEm12GrabHit, 5); }
+
+static_assert(__builtin_offsetof(Actor, jump.firePhase) == 1808);
+void em08Flight(Actor *a) { run(a, HostEm08Flight, (unsigned)landingEvents); }
+void em08Idle(Actor *a) { run(a, HostEm08Idle); }
+void em08Grab(Actor *a) { held(a, HostEm08Grab); }
+void em08Held(Actor *a) { run(a, HostEm08Held); }

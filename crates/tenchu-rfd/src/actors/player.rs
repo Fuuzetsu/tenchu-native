@@ -21,6 +21,7 @@ mod drag;
 mod duel;
 mod evade;
 mod fire;
+mod flight;
 mod guard_chain;
 mod guard_defeat;
 mod hadou;
@@ -255,6 +256,12 @@ pub(crate) fn step<S>(
     {
         return Ok(0);
     }
+    if service == op::Em08Grab
+        && resume == PLAY
+        && boss_throw::em08::hit(host, ram, actor, &scene, address)?
+    {
+        return Ok(boss_throw::em08::CUT);
+    }
     if service == op::Em12Type68Grab
         && resume == 0
         && boss_throw::em12::bite(host, ram, actor, &scene, address)?
@@ -460,6 +467,9 @@ pub(crate) fn step<S>(
         op::Em04Capture => player.em04_capture(resume),
         op::Em04CaptureVictim => player.em04_captive(resume),
         op::Em05Slide => player.em05_slide(resume),
+        op::Em08Idle => player.em08_idle(resume, success),
+        op::Em08Flight => player.em08_flight(resume),
+        op::Em08Grab | op::Em08Held => player.em08_drop(service == op::Em08Held, resume),
         op::Em12Leap => player.em12_leap(&mut host.actors, resume),
         op::Em12EatBait => player.em12_bait(&files.bites, resume),
         op::Em12Grab | op::Em12Type68Grab => {

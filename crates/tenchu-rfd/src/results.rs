@@ -6,8 +6,25 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 
+// The four shorts at 0x46, 0x4a, 0x4c and 0x4e have different uses in
+// each mode. Stage 20 uses all four to remember the previous counters.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+struct Objective {
+    done: i32,
+    time: i32,
+    phase: i16,
+    first: i16,
+    enabled: i16,
+    second: i16,
+    flash: i16,
+    total: i16,
+}
+
 mod bridge;
+pub(crate) mod clear;
 pub(crate) mod coop;
+mod display;
 pub(crate) use bridge::request;
 
 #[repr(C)]

@@ -1,6 +1,7 @@
 //! Objective counters and split-screen clocks. Only formatted numbers
 //! overwrite the shared text buffer, including their trailing zero.
-use super::*;
+use super::Objective;
+use crate::host::Memory;
 use crate::{
     graphics::{
         packet::Sprite,
@@ -9,6 +10,8 @@ use crate::{
     },
     host::Host,
 };
+use bytemuck::Zeroable;
+use tenchu_assets::Result;
 use tenchu_assets::darkness::hud::Font;
 
 struct Display<'a, 'b> {
@@ -79,7 +82,7 @@ impl Display<'_, '_> {
             return self.draw(x + 54, y, "/", 0);
         }
         let frames = event.time;
-        if frames <= 0 {
+        if stage != 7 && frames <= 0 {
             return Ok(());
         }
         let stopwatch = stage == 20;
@@ -92,10 +95,10 @@ impl Display<'_, '_> {
         };
         let minutes = frames / 60 / fps;
         let seconds = frames / fps % 60;
-        let warn = if stopwatch {
-            minutes < 1 && seconds < 30
-        } else {
-            minutes >= 10
+        let warn = match stage {
+            7 => minutes < 1,
+            20 => minutes < 1 && seconds < 30,
+            _ => minutes >= 10,
         };
         let color = if warn { 0x80000080 } else { 0x80808080 };
         self.text.page = 0;
@@ -106,10 +109,10 @@ impl Display<'_, '_> {
             self.number(x + 108, y, &format!("{centis:02}"), color)?;
         }
         self.draw(x + 36, y, ":", color)?;
-        if stopwatch {
-            self.draw(x + 90, y, ".", color)
-        } else {
-            self.items(x, y, i32::from(event.first) + i32::from(event.second))
+        match stage {
+            20 => self.draw(x + 90, y, ".", color),
+            23 => self.items(x, y, i32::from(event.first) + i32::from(event.second)),
+            _ => Ok(()),
         }
     }
 }
@@ -122,8 +125,19 @@ impl<S> Host<S> {
         stage: u32,
         config: u32,
     ) -> Result<u32> {
-        let [pal, connected, japanese, buffer]: [u32; 4] = ram.read(config)?;
         let event = ram.read(event + 60)?;
+        let config = ram.read(config)?;
+        self.draw_objective(ram, event, stage, config)?;
+        Ok(0)
+    }
+
+    pub(super) fn draw_objective(
+        &mut self,
+        ram: &mut Memory<'_>,
+        event: Objective,
+        stage: u32,
+        [pal, connected, japanese, buffer]: [u32; 4],
+    ) -> Result<()> {
         Display {
             text: &mut self.graphics.text,
             queue: &mut self.graphics.queue,
@@ -132,7 +146,6 @@ impl<S> Host<S> {
             ram,
             buffer,
         }
-        .status(stage, event, if pal != 0 { 50 } else { 60 }, connected != 0)?;
-        Ok(0)
+        .status(stage, event, if pal != 0 { 50 } else { 60 }, connected != 0)
     }
 }

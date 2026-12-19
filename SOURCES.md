@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness solo mission targets, exits and clocks (2026-12-19)
+
+Port stage/clear_conditions.cpp and clear_timer.cpp from
+tenchu-3-decomp f01592ee. Reuse the existing actor action and
+item cleanup paths. Preserve per-layout defeat signals, the
+post-decrement of the stage 7 timer, the double precision stage 2
+retreat comparison, strict zone bounds and task and mission
+handoff order. Share the clock drawing and objective record
+with co-op, keeping separate color and zero-display rules.
+
 ## Return from Darkness co-op objective displays (2026-12-19)
 
 Port stage/coop_status.cpp from tenchu-3-decomp f01592ee using

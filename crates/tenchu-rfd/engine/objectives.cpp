@@ -13,6 +13,12 @@
 #include "results.h"
 #include "screen.h"
 #include "settings.h"
+#include "item_manager.h"
+#include "mission.h"
+#include "mission_event.h"
+#include "player_frame.h"
+#include "save.h"
+#include "stage_transition.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -113,3 +119,49 @@ static void display(void *data, unsigned stage) {
 void drawStage20Status(void *data) { display(data, 20); }
 void drawStage22Status(void *data) { display(data, 22); }
 void drawStage23Status(void *data) { display(data, 23); }
+
+static_assert(__builtin_offsetof(ClearEvent, zone) == 36);
+static_assert(__builtin_offsetof(Actor, maxHealth) == 80);
+
+void drawStage7Timer(void *data) { if (!(missionFlags & 2)) display(data, 7); }
+
+struct MissionContext {
+    unsigned player = (unsigned)playerActors[0], actors = (unsigned)&stageActors;
+    unsigned mission = (unsigned)&missionFlags, events = (unsigned)&stageEventFlags;
+    unsigned requests = eventRequests, update = (unsigned)updateEventPlayer;
+    unsigned items = (unsigned)itemManager, locks = (unsigned)&controlLocks;
+    unsigned stats = (unsigned)missionStats, frames = getTimer(MissionFrames);
+    unsigned mode = getGameMode(), limit = timeLimitFlags;
+    int difficulty = gameSave.data.difficulty;
+    unsigned display[4] = {gameFlags & Timing50Hz, 1, gameLanguage == Japanese, (unsigned)debugText};
+};
+
+int clearPlayerAlive() { return request(HostClearPlayerAlive, (unsigned)playerActors[0]); }
+Actor *findClearActor(int model) { return (Actor *)request(HostClearActor, (unsigned)&stageActors, model); }
+int enterClearEvent(Actor *actor) {
+    MissionContext context;
+    return request(HostEnterClear, (unsigned)actor, (unsigned)&context);
+}
+
+static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
+    MissionContext context;
+    unsigned cue = request(HostSoloClear, (unsigned)event, stage, layout, (unsigned)&context);
+    if (cue == 1) startTimeUp(&event->messageDone);
+}
+void clearStage1Layout0(ClearEvent *e) { solo(e, 1, 0); }
+void clearStage1Layout1(ClearEvent *e) { solo(e, 1, 1); }
+void clearStage2Layout1(ClearEvent *e) { solo(e, 2, 1); }
+void clearStage2Layout2(ClearEvent *e) { solo(e, 2, 2); }
+void clearStage3Layout2(ClearEvent *e) { solo(e, 3, 2); }
+void clearStage4Layout1(ClearEvent *e) { solo(e, 4, 1); }
+void clearStage4Layout2(ClearEvent *e) { solo(e, 4, 2); }
+void clearStage5Layout1(ClearEvent *e) { solo(e, 5, 1); }
+void clearStage5Layout2(ClearEvent *e) { solo(e, 5, 2); }
+void clearStage6Layout1(ClearEvent *e) { solo(e, 6, 1); }
+void clearStage6Layout2(ClearEvent *e) { solo(e, 6, 2); }
+void clearStage7Layout0(ClearEvent *e) { solo(e, 7, 0); }
+void clearStage7Layout1(ClearEvent *e) { solo(e, 7, 1); }
+void clearStage8Layout0(ClearEvent *e) { solo(e, 8, 0); }
+void clearStage8Layout1(ClearEvent *e) { solo(e, 8, 1); }
+void clearStage17(ClearEvent *e) { solo(e, 17); }
+void clearStage26(ClearEvent *e) { solo(e, 26); }

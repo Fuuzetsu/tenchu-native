@@ -1,8 +1,7 @@
 //! Split-screen mission objectives. The status display runs before the
 //! countdown. A timeout takes priority over a simultaneous completion.
-mod display;
 mod rounds;
-use super::Stats;
+use super::{Objective, Stats};
 use crate::{
     Pad,
     actors::flags,
@@ -84,21 +83,6 @@ struct Scene {
     before: u32,
     after: u32,
     faded: u32,
-}
-
-// The four shorts at 0x46, 0x4a, 0x4c and 0x4e have different uses in
-// each mode. Stage 20 uses all four to remember the previous counters.
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
-struct Objective {
-    done: i32,
-    time: i32,
-    phase: i16,
-    first: i16,
-    enabled: i16,
-    second: i16,
-    flash: i16,
-    total: i16,
 }
 
 #[repr(u32)]

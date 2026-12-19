@@ -96,6 +96,30 @@ fn bound(code: i16) -> bool {
     matches!(code,10000..=10007|10009..=10014|10025|10026|10030|10041|10042|10046|10048|10058|10059)
 }
 
+pub(crate) fn remove_attached(
+    ram: &mut Memory<'_>,
+    manager: u32,
+    target: u32,
+    by_model: bool,
+) -> Result<()> {
+    let mut item = manager::last(ram, manager)?;
+    while item != 0 {
+        if bound(ram.read(item + CATEGORY)?) {
+            let parent = ram.read::<u32>(item + PARENT)?;
+            let matches = if by_model {
+                parent != 0 && u32::from(ram.read::<u16>(parent + MODEL_ID)?) == target
+            } else {
+                parent == target
+            };
+            if matches {
+                retire(ram, item)?;
+            }
+        }
+        item = ram.read(item + manager::PREV)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     actors: &mut Actors,
@@ -106,27 +130,19 @@ pub(crate) fn request(
     match op {
         op::ItemMarker => return marker(ram, a, b),
         op::DropBait if b == 0 => {}
-        op::DropBait | op::RemoveAttached | op::RemoveModelItems => {
+        op::DropBait => {
             let mut item = manager::last(ram, a)?;
             while item != 0 {
-                let code = ram.read::<i16>(item + CATEGORY)?;
-                let parent = ram.read::<u32>(item + PARENT)?;
-                if op == op::DropBait {
-                    if code == 10012 && parent == b {
-                        drop_item(ram, rng, item, c)?;
-                    }
-                } else if bound(code) {
-                    let matches = if op == op::RemoveAttached {
-                        parent == b
-                    } else {
-                        parent != 0 && u32::from(ram.read::<u16>(parent + MODEL_ID)?) == b
-                    };
-                    if matches {
-                        retire(ram, item)?;
-                    }
+                if ram.read::<i16>(item + CATEGORY)? == 10012
+                    && ram.read::<u32>(item + PARENT)? == b
+                {
+                    drop_item(ram, rng, item, c)?;
                 }
                 item = ram.read(item + manager::PREV)?;
             }
+        }
+        op::RemoveAttached | op::RemoveModelItems => {
+            remove_attached(ram, a, b, op == op::RemoveModelItems)?
         }
         op::RemoveItemCode => manager::remove_code(ram, a, b as i32)?,
         op::DetachItem => detach(ram, a, b)?,

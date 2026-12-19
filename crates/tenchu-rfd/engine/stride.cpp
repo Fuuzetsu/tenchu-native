@@ -1,4 +1,5 @@
 #include "host.h"
+#include "fire_breath.h"
 #include "actor_contact.h"
 #include "actor_commands.h"
 #include "actor_profiles.h"
@@ -398,6 +399,9 @@ void landRearHit(Actor *actor) { run(actor, HostLandRear, (unsigned)moveFirstHit
 void landRepeatHit(Actor *actor) { run(actor, HostLandRepeat); }
 void playerKnockdown(Actor *actor) { run(actor, HostPlayerKnockdown); }
 void enemyKnockdown(Actor *actor) { run(actor, HostEnemyKnockdown); }
+void fireBreathAction(Actor *actor) {
+    if (run(actor, HostFireBreathAction, 0xc76, (unsigned)fireBreaths)) emitFirePulse(actor);
+}
 void turnTowardTarget(Actor *actor) {
     request(HostTurnToward, (unsigned)actor, gameFlags & Timing50Hz);
 }

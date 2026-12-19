@@ -26,10 +26,18 @@ void drawFireBreaths(void *data) {
     request(HostBreathFrame, (unsigned)data, (unsigned)&frame);
 }
 
-FireBreath *createFireBreath(ModelLighting *model, int duration) {
-    return (FireBreath *)request(HostStartBreath, (unsigned)fireBreaths, (unsigned)model, duration);
+static_assert(__builtin_offsetof(Actor, enemyEffects[3]) == 1388);
+
+void cancelFireBreath(Actor *actor) {
+    request(HostCancelBreath, (unsigned)actor, (unsigned)fireBreaths);
 }
 
-void stopFireBreath(FireBreath *flame) {
-    request(HostStopBreath, (unsigned)fireBreaths, (unsigned)flame);
+void initAttackBody(AttackBody *body, Actor *owner, float damage, float radius,
+                    float height, unsigned flags, signed char shape) {
+    struct {
+        float damage, radius, height;
+        unsigned flags;
+        int shape;
+    } attack{damage, radius, height, flags, shape};
+    request(HostAttackBody, (unsigned)body, (unsigned)owner, (unsigned)&attack);
 }

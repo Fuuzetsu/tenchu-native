@@ -704,15 +704,16 @@ impl<S: ReadAt> Host<S> {
             op::GrabHolderReleased | op::GrabTargetReleased => {
                 return crate::actors::grab::released(ram, op, a, b);
             }
-            op::FireShot..=op::HeldImpact => {
+            op::AttackBody..=op::HeldImpact => {
                 return crate::bodies::shot::request(self, ram, op, args);
             }
             op::GunFire..=op::GunHitParticle => {
                 return crate::effects::gun::request(self, ram, op, args);
             }
-            op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
+            op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
-            op::BreathManager..=op::BreathFrame => {
+            op::CancelBreath => crate::actors::player::cancel_breath(ram, a, b)?,
+            op::BreathManager | op::BreathFrame => {
                 return crate::effects::breath::request(self, ram, op, args);
             }
             op::FireEffect => {
@@ -885,7 +886,7 @@ impl<S: ReadAt> Host<S> {
             op::RestoredBow => crate::actors::player::projectile::bow::restored(ram, a, b)?,
             op::ResetAction..=op::QueuedCommand
             | op::UseProjectile..=op::EquipMotion
-            | op::HookedActor..=op::DuelHeld => {
+            | op::HookedActor..=op::FireBreathAction => {
                 let gait = if matches!(op, op::PlayerMove | op::PlayerFree) {
                     self.input
                         .gait(ram.read(a + 915)?, self.tools.tweaks.walk_threshold)

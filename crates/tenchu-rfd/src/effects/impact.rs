@@ -51,10 +51,9 @@ const LAYERS: [Layer; 4] = [
 pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    position: u32,
+    origin: Vector,
     callbacks: u32,
 ) -> Result<()> {
-    let origin: Vector = ram.read(position)?;
     host.impacts.push(Vec3::from_slice(&origin));
     let steps = ram.read::<[[u32; 2]; 4]>(callbacks)?;
     for (layer, [callback, alternate]) in LAYERS.iter().zip(steps) {

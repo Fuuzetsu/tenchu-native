@@ -213,10 +213,10 @@ static_assert(sizeof(ItemFlash) == 60 && sizeof(ItemSmoke) == 268);
 static_assert(sizeof(ItemSparks) == 1752 && sizeof(ItemFragments) == 600);
 static_assert(__builtin_offsetof(ItemFragments, phase) == 560);
 
-void createItemLight(Vec4 *position) {
-    static const TaskCallback layers[] = {updateItemFlash, drawItemFlash, updateItemSmoke, drawItemSmoke,
+extern const TaskCallback itemImpacts[] = {updateItemFlash, drawItemFlash, updateItemSmoke, drawItemSmoke,
                                           updateItemSparks, drawItemSparks, updateItemFragments, drawItemFragments};
-    request(HostItemLight, (unsigned)position, (unsigned)layers);
+void createItemLight(Vec4 *position) {
+    request(HostItemLight, (unsigned)position, (unsigned)itemImpacts);
 }
 
 static void itemParticle(void *data, unsigned kind, bool update) {

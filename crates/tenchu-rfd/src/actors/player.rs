@@ -9,6 +9,8 @@ mod direction;
 mod drag;
 mod duel;
 mod evade;
+mod fire;
+pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
 mod input;
 mod loadout;
@@ -313,6 +315,7 @@ pub(crate) fn step<S>(
         op::RikimaruHeld => player.carried(resume, &mut host.actors),
         op::DuelGrab => player.duel_grab(),
         op::DuelHeld => player.duel_held(resume),
+        op::FireBreathAction => player.fire_breath(resume),
         op::StepDefeat => player.step_defeat(resume, &mut host.actors, &mut host.fallen),
         op::Ukemi => player.ukemi(scene.args[0] != 0, resume),
         op::PlayerKnockdown | op::EnemyKnockdown => {

@@ -207,8 +207,6 @@ pub(crate) fn request<S>(
                 },
             );
         }
-        op::StartBreath => return start(ram, a, b, c as i16),
-        op::StopBreath => stop(ram, a, b)?,
         op::BreathFrame if b == 0 => Tasks::destroy(ram, a)?,
         op::BreathFrame => step(ram, &mut host.rng, a, ram.read(b)?, c != 0)?,
         _ => unreachable!(),

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness breath action, guard blasts and EM11 (2026-12-19)
+
+Port `src/stage/{fire_action,guard_blast,em11_shot}.cpp` in
+tenchu-3-decomp f01592ee. Share attack body initialization,
+timed expansion, terrain and collision handling with the other
+projectiles. Preserve the last expanding step at distance 200
+and EM11's mixed aim (target elevation with the shooter's XZ).
+Start explosions, wind, sound and registration through the remaining
+stage adapters. The item light reuses the Rust impact layers.
+
 ## Return from Darkness fire breath particles (2026-12-19)
 
 Follow `src/stage/{fire_breath.cpp,breath_particles.inl,

@@ -3,9 +3,15 @@
 #include "gun_effect.h"
 #include "stage.h"
 #include "gunshot.h"
+#include "fire_breath.h"
 #include "actor_events.h"
 #include "bs04_actions.h"
 #include "em08_actions.h"
+#include "em11_actions.h"
+#include "guard_defeat.h"
+#include "explosion.h"
+#include "wind.h"
+#include "replay_effects.h"
 #include "em25_actions.h"
 #include "body_list.h"
 #include "projection.h"
@@ -14,6 +20,7 @@
 #include "screen.h"
 
 extern int effectViewIndex;
+extern const TaskCallback itemImpacts[];
 
 static const TaskCallback muzzle[] = {
     updateGunFlash, drawGunFlash, updateGunSmoke, drawGunSmoke,
@@ -84,8 +91,9 @@ void drawGunHitFlash(void *data) { hitParticle(data, 2, false); }
 static_assert(sizeof(AttackPulse) == 204 && __builtin_offsetof(AttackPulse, direction) == 160);
 static_assert(__builtin_offsetof(AttackPulse, hit) == 184 && __builtin_offsetof(AttackPulse, phase) == 200);
 
-static constexpr unsigned EM08 = 0, EM25 = 1, BS04 = 2, DISCHARGE = 3;
-static const TaskCallback shooting[] = {updateEm08Shot, updateEm25Shot, updateBs04Shot, updateGunShot};
+static constexpr unsigned EM08 = 0, EM25 = 1, BS04 = 2, DISCHARGE = 3, FIRE = 4, EM11 = 5, BLAST = 6, LARGE = 7;
+static const TaskCallback shooting[] = {updateEm08Shot, updateEm25Shot, updateBs04Shot, updateGunShot,
+                                      updateFirePulse, updateEm11Shot, updateGuardBlast, updateGuardBlast};
 
 static AttackPulse *launch(Actor *actor, unsigned kind, unsigned parameter, const Vec4 *position = nullptr,
                            const Vec4 *direction = nullptr) {
@@ -96,6 +104,17 @@ static AttackPulse *launch(Actor *actor, unsigned kind, unsigned parameter, cons
     return shot;
 }
 
+static void guardBlast(Actor *actor, unsigned kind) {
+    auto *p = launch(actor, kind, 0);
+    createFireBurst(&p->position);
+    startExplosion(&p->position);
+    createGust(&p->position, 10, 60, 10);
+    playActorSound(28, p);
+}
+void createGuardBlast(Actor *actor) { guardBlast(actor, BLAST); }
+void createLargeGuardBlast(Actor *actor) { guardBlast(actor, LARGE); }
+void fireEm11Shot(Actor *actor, int joint) { launch(actor, EM11, joint); }
+void emitFirePulse(Actor *actor) { launch(actor, FIRE, 10); }
 void fireEm08Shot(Actor *actor, int joint) {
     auto *p = launch(actor, EM08, joint);
     playActorSound(0xc84, actor);
@@ -124,8 +143,8 @@ void fireBlank(Actor *actor) {
 static void fly(void *data, unsigned kind) {
     auto *shot = (AttackPulse *)data;
     for (;;) {
-        unsigned result = request(HostFlyShot, (unsigned)data, kind | (stageSignals & EndStage ? 4 : 0),
-                                  (unsigned)releaseGunShot, (unsigned)gunImpacts);
+        unsigned result = request(HostFlyShot, (unsigned)data, kind | (stageSignals & EndStage ? 8 : 0),
+                                  (unsigned)releaseGunShot, (unsigned)(kind == EM11 ? itemImpacts : gunImpacts));
         if (result & 16) {
             playActorSound(0xc84, shot);
             continue;
@@ -137,6 +156,9 @@ static void fly(void *data, unsigned kind) {
         return;
     }
 }
+void updateGuardBlast(void *task) { fly(task, BLAST); }
+void updateEm11Shot(void *task) { fly(task, EM11); }
+void updateFirePulse(void *task) { fly(task, FIRE); }
 void updateGunShot(void *task) { fly(task, DISCHARGE); }
 void updateEm08Shot(void *task) { fly(task, EM08); }
 void updateEm25Shot(void *task) { fly(task, EM25); }

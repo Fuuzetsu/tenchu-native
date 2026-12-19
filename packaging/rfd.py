@@ -519,6 +519,7 @@ excluded = {
     "stage/actor_attack.cpp",
     "stage/actor_action.cpp",
     "stage/enemy_input.cpp",
+    "stage/player.cpp",
     "stage/player_frame.cpp",
     "stage/passage.cpp",
     "stage/revival_player.cpp",

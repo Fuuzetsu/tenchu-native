@@ -30,7 +30,7 @@ static void updateDeaths(void *task) {
 Task *createDeathManager() {
     // Preserve the scheduler pool allocation for the old 16-entry list.
     Task *task = createTask(updateDeaths, 150, 100, "DeadM");
-    request(HostDeathReset, task != nullptr);
+    request(HostDeathReset, (unsigned)task);
     if (task) task->alternate = endDeaths;
     return task;
 }

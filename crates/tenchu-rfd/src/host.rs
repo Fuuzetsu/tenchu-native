@@ -1220,6 +1220,7 @@ impl<S: ReadAt> Host<S> {
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
+            op::CreatePlayer..=op::PlayerEffects => return self.player_task(ram, op, args),
             op::PlayerMaximum => {
                 return Ok(self
                     .tools

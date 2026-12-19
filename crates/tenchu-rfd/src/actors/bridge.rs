@@ -86,6 +86,7 @@ impl Actors {
                 _ => self.pauses as u32,
             },
             op::DeathReset => {
+                self.death_manager = a;
                 self.deaths = (a != 0).then(Deaths::default);
                 0
             }

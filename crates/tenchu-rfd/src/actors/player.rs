@@ -38,6 +38,7 @@ mod wrath;
 pub(crate) use fire::cancel_breath;
 pub(crate) mod hit;
 mod input;
+mod lifecycle;
 mod loadout;
 mod passage;
 mod patrol;

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness player creation and mission exit (2026-12-19)
+
+Port stage/player.cpp from tenchu-3-decomp f01592ee. Preserve
+the two release ticks and differences between unlocked stock,
+equipped weapons and carried item 21. Use the scheduler,
+contact lists and model release path shared with the guard
+roster. Match the health routine's extra slot using the death
+manager address from config/symbols.txt. Effect jobs remain
+callbacks.
+
 ## Return from Darkness enemy activation, pose and collision setup (2026-12-19)
 
 Port stage/enemy_update.cpp and stage/enemy_init.cpp from

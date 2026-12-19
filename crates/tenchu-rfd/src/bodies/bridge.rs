@@ -114,6 +114,10 @@ pub(crate) fn stagger(
 }
 
 impl Contacts {
+    pub(crate) fn set_player(&mut self, player: u32, actor: u32) {
+        self.players[player as usize] = actor;
+    }
+
     pub(crate) fn init_body(
         ram: &mut Memory<'_>,
         address: u32,
@@ -332,7 +336,7 @@ impl Contacts {
                 self.ranges(0., 0.);
             }
             op::BodyRanges => self.ranges(f32::from_bits(a), f32::from_bits(b)),
-            op::BodyPlayer => self.players[a as usize] = b,
+            op::BodyPlayer => self.set_player(a, b),
             op::BodyActor if b == 0 => return self.unregister_actor(ram, a, c),
             op::BodyActor => {
                 self.actors.push(a);

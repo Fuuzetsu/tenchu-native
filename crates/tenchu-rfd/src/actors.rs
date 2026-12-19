@@ -50,6 +50,7 @@ pub(crate) struct Actors {
     pauses: i16,
     blockers: i16,
     deaths: Option<tasks::Deaths>,
+    death_manager: u32,
     negative: [tasks::Negative; 2],
 }
 

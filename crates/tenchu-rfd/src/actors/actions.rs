@@ -114,7 +114,7 @@ pub(crate) fn start_item(ram: &mut Memory<'_>, actor: u32, code: i32) -> Result<
     Ok(action)
 }
 
-fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result<u32> {
+pub(crate) fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result<u32> {
     let old = ram.read::<u32>(actor + FLAGS)?;
     if (old & DETACHED == 0) == attached {
         return Ok(0);

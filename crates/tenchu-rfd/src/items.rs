@@ -107,6 +107,27 @@ fn read_bag(ram: &Memory<'_>, address: u32) -> Result<Bag> {
     Ok(bag)
 }
 
+pub(crate) fn return_equipment(
+    ram: &mut Memory<'_>,
+    actor: u32,
+    player: u32,
+    inventories: u32,
+    loadouts: u32,
+) -> Result<()> {
+    let bag: Bag = ram.read(actor + BAG)?;
+    ram.write(loadouts + player * size_of::<Bag>() as u32, bytes_of(&bag))?;
+    let address = inventories + player * size_of::<stock::Inventory>() as u32;
+    let mut inventory: stock::Inventory = ram.read(address)?;
+    let id = bag.equipped.wrapping_sub(BASE);
+    if matches!(id, 32 | 34..=40 | 47) && inventory.entries[id as usize].count == 0 {
+        inventory.add(id as i16, 1);
+    }
+    if ram.read::<u8>(actor + 914)? & 1 != 0 {
+        inventory.add(21, 1);
+    }
+    ram.write(address, bytes_of(&inventory))
+}
+
 pub(crate) fn refund(ram: &mut Memory<'_>, actor: u32, id: i16) -> Result<()> {
     let mut bag = read_bag(ram, actor + BAG)?;
     bag.restore(id);

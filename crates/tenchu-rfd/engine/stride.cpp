@@ -1671,6 +1671,8 @@ void updateEm09Cloud(void *data) {
     if (action == 2) destroyTask(cloud);
 }
 
-int playStanceAnimation(Actor *a, int alert, int idle) {
-    return run(a, HostGuardStanceClip, alert, idle) ? 1 : 2;
-}
+void guardForwardStrike(Actor *a) { run(a, HostGuardForwardStrike); }
+void guardTurnLeft(Actor *a) { run(a, HostGuardTurnLeft); }
+void guardTurnRight(Actor *a) { run(a, HostGuardTurnRight); }
+void guardWalk(Actor *a) { run(a, HostGuardWalk); }
+void guardRun(Actor *a) { run(a, HostGuardRun); }

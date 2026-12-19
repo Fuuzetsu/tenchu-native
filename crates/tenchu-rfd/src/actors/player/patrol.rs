@@ -1,5 +1,6 @@
-//! EM06 and EM12 choose a gait from digital buttons. EM06 brakes
+//! Guards, EM06 and EM12 choose a gait from digital buttons. EM06 brakes
 //! over ten movement ticks and checks both turn buttons on a run.
+mod guard;
 mod stance;
 use super::*;
 use crate::Pad;
@@ -32,7 +33,7 @@ impl Player<'_, '_> {
         Ok(true)
     }
 
-    fn patrol_steer(&mut self, turn: f32, both: bool) -> Result<()> {
+    pub(super) fn patrol_steer(&mut self, turn: f32, both: bool) -> Result<()> {
         if self.has(HELD, WEST)? {
             self.turn(-turn)?;
             if !both {
@@ -126,18 +127,33 @@ impl Player<'_, '_> {
     }
 
     fn begin_patrol_walk(&mut self, dog: bool, alert: bool) -> Result<()> {
-        self.play(if dog || alert { 2 } else { 13 }, 8)?;
         if dog {
+            self.play(2, 8)?;
             let speed = self.kind::<f32>(56)?;
             self.write(SPEED, if alert { speed } else { speed * 0.8 })?;
             self.write(TURN, if alert { 0.02617994f32 } else { 0.020943953 })?;
         } else {
-            self.write(SPEED, self.kind::<f32>(if alert { 60 } else { 56 })?)?;
-            self.write(TURN, self.kind::<f32>(72)? * 1.33)?;
-            self.write(BRAKE, 10i32)?;
+            self.begin_guard_walk(alert)?;
+            return self.write(BRAKE, 10i32);
         }
         self.change(FLAGS, 16, 0)?;
         self.phase(1)
+    }
+
+    fn begin_guard_walk(&mut self, alert: bool) -> Result<()> {
+        self.play(if alert { 2 } else { 13 }, 8)?;
+        self.write(SPEED, self.kind::<f32>(if alert { 60 } else { 56 })?)?;
+        self.write(TURN, self.kind::<f32>(72)? * 1.33)?;
+        self.change(FLAGS, 16, 0)?;
+        self.phase(1)
+    }
+
+    fn guard_sprint(&mut self, alert: bool) -> Result<bool> {
+        if (46..=48).contains(&self.kind::<u8>(0)?) && !alert && self.has(HELD, BLACK)? {
+            self.action(5)?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     fn patrol_walk(&mut self, dog: bool, resume: u32) -> Result<u32> {
@@ -154,8 +170,7 @@ impl Player<'_, '_> {
             1 => {}
             _ => return Ok(0),
         }
-        if !dog && (46..=48).contains(&self.kind::<u8>(0)?) && !alert && self.has(HELD, BLACK)? {
-            self.action(5)?;
+        if !dog && self.guard_sprint(alert)? {
             return Ok(0);
         }
         self.change(COMBAT, CHANGING, 0)?;
@@ -174,16 +189,20 @@ impl Player<'_, '_> {
             }
             return Ok(0);
         }
+        self.walk_forward(!dog)
+    }
+
+    fn walk_forward(&mut self, alternate: bool) -> Result<u32> {
         self.slide_forward(self.read(SPEED)?)?;
         self.patrol_steer(self.read(TURN)?, false)?;
-        self.motion_events(if !dog && self.read::<u32>(808)? == 2 {
+        self.motion_events(if alternate && self.read::<u32>(808)? == 2 {
             2
         } else {
             0
         })
     }
 
-    pub(super) fn guard_clip(&mut self, alert_clip: u32, idle_clip: u32) -> Result<u32> {
+    fn guard_clip(&mut self, alert_clip: u32, idle_clip: u32) -> Result<()> {
         let alert = self.has(COMBAT, ALERT)?;
         self.play(
             if alert { alert_clip } else { idle_clip },
@@ -191,7 +210,7 @@ impl Player<'_, '_> {
         )?;
         self.channel(0, u32::from(alert), 1)?;
         self.channel(1, 2, 1)?;
-        Ok(u32::from(alert))
+        self.phase(if alert { 1 } else { 2 })
     }
 
     fn patrol_turn(&mut self, dog: bool, left: bool, resume: u32) -> Result<u32> {
@@ -210,7 +229,6 @@ impl Player<'_, '_> {
                 self.phase(1)?;
             } else {
                 self.guard_clip(clip, clip)?;
-                self.phase(if alert { 1 } else { 2 })?;
             }
         } else if phase == 1 || !dog && phase == 2 {
             self.change(COMBAT, CHANGING, 0)?;

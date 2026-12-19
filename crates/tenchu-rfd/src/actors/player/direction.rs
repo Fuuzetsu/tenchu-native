@@ -42,13 +42,14 @@ impl Player<'_, '_> {
         Ok(0)
     }
 
-    pub(super) fn run(&mut self, resume: u32, success: bool) -> Result<u32> {
-        if !matches!(resume, ITEM | PLAY) {
+    pub(super) fn run(&mut self, resume: u32, success: bool, guard: bool) -> Result<u32> {
+        let item = if guard { ENEMY_ITEM } else { ITEM };
+        if resume != item && resume != PLAY {
             let input = self.directional_input(false, resume, success)?;
             if input != 0 {
                 return Ok(input);
             }
-            if self.has(HELD, LEFT)? {
+            if !guard && self.has(HELD, LEFT)? {
                 if self.has(FLAGS, 64)? {
                     fall::offset(self.ram, self.actor, self.actor + MODEL + 112)?;
                     self.change(FLAGS, 64, 0)?;
@@ -57,9 +58,9 @@ impl Player<'_, '_> {
                 return Ok(0);
             }
             if self.has(RECENT, Y)? {
-                return Ok(ITEM);
+                return Ok(item);
             }
-        } else if resume == ITEM && success {
+        } else if resume == item && success {
             return Ok(0);
         }
         match self.read::<i16>(PHASE)? {
@@ -69,13 +70,26 @@ impl Player<'_, '_> {
                 self.write(784, self.scene.advance)?;
                 self.change(FLAGS, 16, 0)?;
                 self.write(CAMERA, 2u32)?;
-                self.play(6, 8)?;
+                let clip = if !guard {
+                    6
+                } else if !self.has(1228, 0x8000)? {
+                    7
+                } else if self.read::<i8>(1374)? == 1 {
+                    199
+                } else {
+                    6
+                };
+                self.play(clip, 8)?;
                 self.phase(1)?;
                 self.write(FRAMES, 0i16)?;
             }
             1 => {
                 if resume != PLAY {
-                    return self.events(actions::handler(self.ram, self.actor, 32, 1)?);
+                    return self.motion_events(if guard && !self.has(1228, 0x8000)? {
+                        17
+                    } else {
+                        1
+                    });
                 }
                 if !self.has(HELD, 1)? {
                     self.finish(29)?;
@@ -83,13 +97,7 @@ impl Player<'_, '_> {
                     self.change(FLAGS, 64, 0)?;
                 } else {
                     strikes::movement(self.ram, self.actor, self.read(HEADING)?, self.kind(64)?)?;
-                    let rate = self.kind::<f32>(72)?;
-                    if self.has(HELD, 4)? {
-                        self.turn(-rate)?;
-                    }
-                    if self.has(HELD, 8)? {
-                        self.turn(rate)?;
-                    }
+                    self.patrol_steer(self.kind(72)?, true)?;
                 }
             }
             _ => {}

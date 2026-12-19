@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard movement and forward strikes (2026-12-19)
+
+Port stage/guard_movement.cpp from tenchu-3-decomp f01592ee.
+Share run offsets, directional controls, event dispatch and pivot
+movement with the existing player and EM06 actions. A turn can
+still pivot after a gesture starts, while a jump or releasing the
+direction skips the pivot. Keep both steering checks during running
+and the retreat clip for alert guards.
+
 ## Return from Darkness enemy attack exit hooks (2026-12-19)
 
 Port stage/enemy_exit.cpp from tenchu-3-decomp f01592ee,

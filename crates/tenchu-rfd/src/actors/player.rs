@@ -654,13 +654,14 @@ pub(crate) fn step<S>(
         op::CrouchFlip => player.flip(resume),
         op::StepForward..=op::StepLeft => player.step_direction(service, resume, success),
         op::DirectionalInput => player.directional_input(false, resume, success),
-        op::DirectionalRun => player.run(resume, success),
+        op::DirectionalRun | op::GuardRun => player.run(resume, success, service == op::GuardRun),
         op::TurnBack | op::TurnLow => player.backward_turn(service == op::TurnLow, resume, success),
         op::WalkBack | op::Em06Back => player.retreat(resume, success, service == op::WalkBack),
-        op::GuardStanceClip => {
-            let [alert, idle, _] = player.scene.args;
-            player.guard_clip(alert, idle)
+        op::GuardForwardStrike => player.guard_forward(resume),
+        op::GuardTurnLeft | op::GuardTurnRight => {
+            player.guard_turn(service == op::GuardTurnLeft, resume)
         }
+        op::GuardWalk => player.guard_walk(resume),
         op::Em06Attack => player.em06_attack(resume),
         op::Em06AlertStance..=op::Em12Run => player.patrol(service, resume, success),
         op::AnimalCall => Ok(u32::from(player.animal_call()?)),

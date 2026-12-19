@@ -2,11 +2,6 @@
 //! Several switches fall through without advancing the stored phase.
 use super::*;
 
-fn remove(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
-    retire(ram, stage, slots)?;
-    ram.write(stage + 512, &[0; 12])
-}
-
 impl Event {
     pub(super) fn extra<S>(
         &mut self,

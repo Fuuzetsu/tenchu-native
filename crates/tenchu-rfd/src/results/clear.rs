@@ -2,6 +2,7 @@
 //! before it requests their transition to an event. Those signals can
 //! be separated by many frames, including a complete defeat animation.
 mod extra;
+mod special;
 mod story;
 mod wave;
 #[repr(u32)]
@@ -17,7 +18,13 @@ enum Cue {
     WatchPair,
     SpawnWave,
     WatchSpawn,
+    Lesson,
 }
+fn remove(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
+    retire(ram, stage, slots)?;
+    ram.write(stage + 512, &[0; 12])
+}
+
 fn retire(ram: &mut Memory<'_>, stage: u32, slots: std::ops::Range<u32>) -> Result<()> {
     for i in slots {
         let actor = ram.read::<u32>(stage + 4 * i)?;
@@ -72,6 +79,8 @@ struct Mission {
     models: [u32; 2],
     resume: u32,
     output: u32,
+    camera: u32,
+    event_index: u32,
     display: [u32; 4],
 }
 
@@ -312,7 +321,7 @@ impl Event {
         Ok(())
     }
 
-    fn solo<S>(
+    fn solo<S: tenchu_assets::ReadAt>(
         &mut self,
         host: &mut Host<S>,
         ram: &mut Memory<'_>,
@@ -338,6 +347,7 @@ impl Event {
                 (2, 0) => return self.reinforcements(ram, scene),
                 (3, 0 | 1) => return self.group(ram, scene, layout),
                 (4, 0) => self.successive(ram, scene)?,
+                (16 | 28, _) => return self.special(host, ram, scene, stage),
                 (5, 0) => return self.wave(ram, scene, &mut host.rng),
                 (6, 0) => return self.partners(ram, scene),
                 (9, 0 | 1) => return self.finale(host, ram, scene, layout),
@@ -351,7 +361,7 @@ impl Event {
     }
 }
 
-pub(crate) fn request<S>(
+pub(crate) fn request<S: tenchu_assets::ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     op: u32,
@@ -359,9 +369,6 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     match op {
         op::WaveLight => wave::light(ram, [a, b, c, d]),
-        op::ClearPlayerAlive => Ok(u32::from(alive(ram, a)?)),
-        op::ClearActor => find(ram, a, b),
-        op::EnterClear => Ok(u32::from(ram.read::<Mission>(b)?.enter(ram, a)?)),
         op::SoloClear => {
             let mut event = ram.read::<Event>(a + 36)?;
             let scene = ram.read(d)?;

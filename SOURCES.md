@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness timed fights and training triggers (2026-12-19)
+
+Port stage/clear_special.cpp from tenchu-3-decomp f01592ee.
+Keep the exact lesson rectangles, separate event and fade waits,
+the stage 16 and 28 defeat checks, four-enemy gate, camera
+handoff, song 63 load/play and timeout priority. Use the original
+stage lesson script through the task adapter.
+
 ## Return from Darkness stage 5 enemy waves (2026-12-19)
 
 Port stage/clear_waves.cpp from tenchu-3-decomp f01592ee.

@@ -23,6 +23,8 @@
 #include "enemy_data.h"
 #include "model_draw.h"
 #include "vanish.h"
+#include "player_camera.h"
+#include "stage_lesson.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -141,15 +143,9 @@ struct MissionContext {
     unsigned frame = renderFrame, areaFade = (unsigned)&areaFadeFrames;
     unsigned resources = (unsigned)modelResources, files = (unsigned)modelFiles;
     unsigned resume = 0, output = 0;
+    unsigned camera = (unsigned)playerCameras[0], eventIndex = (unsigned)&stageEventIndex;
     unsigned display[4] = {gameFlags & Timing50Hz, 1, gameLanguage == Japanese, (unsigned)debugText};
 };
-
-int clearPlayerAlive() { return request(HostClearPlayerAlive, (unsigned)playerActors[0]); }
-Actor *findClearActor(int model) { return (Actor *)request(HostClearActor, (unsigned)&stageActors, model); }
-int enterClearEvent(Actor *actor) {
-    MissionContext context;
-    return request(HostEnterClear, (unsigned)actor, (unsigned)&context);
-}
 
 static_assert(__builtin_offsetof(Actor, enemyFlags) == 1232);
 void updateWaveLight(void *data) {
@@ -200,6 +196,7 @@ static void solo(ClearEvent *event, unsigned stage, unsigned layout = 0) {
             watch(event, event->second);
             createDarkSpout(&event->second->position);
             return;
+        case 11: startStageLesson(&event->messageDone, stageEventIndex); return;
         default: return;
         }
     }
@@ -220,6 +217,8 @@ void clearStage7Layout0(ClearEvent *e) { solo(e, 7, 0); }
 void clearStage7Layout1(ClearEvent *e) { solo(e, 7, 1); }
 void clearStage8Layout0(ClearEvent *e) { solo(e, 8, 0); }
 void clearStage8Layout1(ClearEvent *e) { solo(e, 8, 1); }
+void clearStage16(ClearEvent *e) { solo(e, 16); }
+void clearStage28(ClearEvent *e) { solo(e, 28); }
 void clearStage17(ClearEvent *e) { solo(e, 17); }
 void clearStage26(ClearEvent *e) { solo(e, 26); }
 void clearStage29Layout0(ClearEvent *e) { solo(e, 29, 0); }

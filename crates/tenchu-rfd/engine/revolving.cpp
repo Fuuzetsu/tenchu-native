@@ -155,3 +155,134 @@ void createTrapdoor(CollisionGroup *geometry) {
     memcpy(&lid->model.position, &item.position, 12);
     lid->model.rotation.y = item.position.w;
 }
+
+#include "doors.h"
+#include "model_pool.h"
+#include "stage_transition.h"
+#include "mission_event.h"
+
+DoorManager *doorManager;
+int (*drawStageModel)(ModelLighting *, int);
+
+int animateStageModel(ModelLighting *model, int mode) {
+    advanceModelAnimation(model);
+    updateModelBounds(model);
+    return drawModel(model, mode);
+}
+
+namespace {
+struct DoorScene {
+    unsigned args[4] = {};
+    unsigned stage = currentStage, layout = stageLayout, pal = gameFlags & Timing50Hz;
+    unsigned end = stageSignals & EndStage, active = (unsigned)stageActive;
+    unsigned missionBits = missionFlags, events = stageEventFlags;
+    int area = currentArea;
+    Actor *player = mission->player, *hero = playerActors[0];
+    TaskCallback lock = updateDoorLock, release = releaseDoors, drop = releaseStageProp;
+    ModelAttachment *cloth = activeCloth;
+    AreaActivity view;
+};
+static_assert(sizeof(DoorManager) == 48 + 844 * 48 + 4);
+static_assert(sizeof(DoorLock) == 460 && __builtin_offsetof(DoorLock, model) == 52);
+static_assert(__builtin_offsetof(DoorScene, view) == 72);
+static_assert(__builtin_offsetof(CollisionGroup, origin) == 64);
+
+void doorCall(Service op, void *task, CollisionGroup *group = nullptr) {
+    DoorScene scene;
+    unsigned reply = 0;
+    for (;;) {
+        reply = request(op, (unsigned)&scene, (unsigned)task, (unsigned)group, reply);
+        auto *model = (ModelLighting *)scene.args[0];
+        switch (reply) {
+        case 0: return;
+        case 1:
+        case 2:
+        case 3:
+            initLegacyItem(model, (int *)((reply == 3 ? stageEffectData : stageObjectData) + scene.args[1]), 0, (int)scene.args[2], 1);
+            break;
+        case 4:
+            advanceModelAnimation(model);
+            updateModelBounds(model);
+            drawStageModel(model, 0);
+            break;
+        case 5: drawStageModel(model, 0); break;
+        case 6: {
+            Vec4 p = *(Vec4 *)scene.args[0];
+            p.w = 1.0f;
+            playPositionSound(scene.args[1], &p);
+            break;
+        }
+        case 7: animateStageModel(model, 0); return;
+        case 8: playEffect(scene.args[0], 0); return;
+        default: fail("Invalid door action", reply);
+        }
+    }
+}
+}
+
+void createDoors() {
+    auto *manager = (DoorManager *)request(HostDoorManager,(unsigned)updateDoors,(unsigned)drawDoors,
+        gameFlags & Timing50Hz);
+    if (manager) keyDoors = doorManager = manager;
+}
+void registerDoor(CollisionGroup *group) { doorCall(HostRegisterDoor, doorManager, group); }
+void updateDoors(void *manager) { doorCall(HostUpdateDoors, manager); }
+void drawDoors(void *manager) { doorCall(HostDrawDoors, manager); }
+void releaseDoors(void *manager) { doorCall(HostReleaseDoors, manager); }
+void updateDoorLock(void *lock) { doorCall(HostDoorLock, lock); }
+
+#include "blood_effects.h"
+#include "body_list.h"
+#include "enemy.h"
+#include "stage_items.h"
+
+void updateStage0Boss(void *);
+void updateStage2Boss(void *);
+namespace {
+struct Encounter {
+    Actor *actor;
+    int model, clip, bank;
+    Vec4 blood, pickup;
+    unsigned end = stageSignals & EndStage, active = (unsigned)stageActive;
+    unsigned mode = missionFlags, paused = gameFlags & GamePaused;
+    int event = stageEventIndex;
+    unsigned loaded = loadedAreas[0];
+    Actor *player = mission->player, *hero = playerActors[0];
+    unsigned short *flags = &stageEventFlags;
+    float *nearest = nearestEnemyDistance;
+    ActorType **types = actorTypes;
+    TaskCallback release = releaseSceneryActor;
+    AreaActivity view;
+};
+void encounter(Actor *actor, TaskCallback callback, bool castle) {
+    Encounter scene{actor};
+    unsigned reply = 0;
+    for (;;) {
+        reply = request(HostSceneTarget, (unsigned)&scene, (unsigned)callback, castle, reply);
+        actor = scene.actor;
+        switch (reply) {
+        case 0: return;
+        case 1:
+            loadActorModel(&actor->lighting, scene.model, 0);
+            initModelAnimation(&actor->lighting, scene.bank, scene.clip);
+            break;
+        case 2: registerActor(actor); break;
+        case 3: unregisterActor(actor); break;
+        case 4: initModelAnimation(&actor->lighting, scene.bank, scene.clip); break;
+        case 5: {
+            Vec4 direction = {0, -1, 0, 0};
+            addBloodMark(&scene.blood, &direction, 0, 3);
+            spawnStagePickup(&scene.pickup, ItemCodeBase + ItemId::DoorKey);
+            break;
+        }
+        case 6: advanceModelAnimation(&actor->lighting); break;
+        case 7: drawActorModel(&actor->lighting, 2); return;
+        default: fail("Invalid scene target action", reply);
+        }
+    }
+}
+}
+void createStage0Boss() { encounter(nullptr, updateStage0Boss, false); }
+void createStage2Boss() { encounter(nullptr, updateStage2Boss, true); }
+void updateStage0Boss(void *task) { encounter((Actor *)task, nullptr, false); }
+void updateStage2Boss(void *task) { encounter((Actor *)task, nullptr, true); }

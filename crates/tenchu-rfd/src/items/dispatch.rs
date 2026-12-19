@@ -12,8 +12,8 @@ use tenchu_assets::{ReadAt, Result};
 const STATE: u32 = 800;
 const STATUS: u32 = 914;
 const ENEMY_CODE: u32 = 934;
-const DOORS: u32 = 48;
-const DOOR_SIZE: u32 = 844;
+use crate::doors::{BASE as DOORS, STRIDE as DOOR_SIZE};
+use tenchu_assets::darkness::areas::doors::Opening;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -43,11 +43,10 @@ pub(crate) fn reset_locks(ram: &mut Memory<'_>, manager: u32) -> Result<()> {
 }
 
 impl Context {
-    fn unlock(&self, ram: &mut Memory<'_>) -> Result<bool> {
-        let defs = ram.read::<u32>(self.doors + 44)?;
+    fn unlock(&self, ram: &mut Memory<'_>, defs: &[Opening]) -> Result<bool> {
         for door in doors(ram, self.doors)? {
-            let def = u32::from(ram.read::<u8>(door + 1)?);
-            let area = ram.read::<u8>(defs + 56 * def + 36)?;
+            let def = usize::from(ram.read::<u8>(door + 1)?);
+            let area = defs.get(def).ok_or("Invalid RFD key door")?.area;
             if i32::from(area) == self.area && ram.read::<u8>(door + 6)? != 0 {
                 ram.write(door + 6, &[0])?;
                 return Ok(true);
@@ -81,7 +80,8 @@ impl Context {
         let p = ram.read(self.player + 32)?;
         // On success the icon shrinks before the key leaves the bag.
         Ok(i32::from(
-            host.files.regions.keys[zone].contains(p) && self.unlock(ram)?,
+            host.files.regions.keys[zone].contains(p)
+                && self.unlock(ram, host.files.regions.doors.for_stage(stage))?,
         ))
     }
 }
@@ -160,9 +160,10 @@ mod tests {
             ..Context::zeroed()
         };
         ram.write(ctx.doors + 34, &[3])?;
-        ram.write(ctx.doors + 44, bytes_of(&32u32))?;
-        ram.write(32 + 36, &[78])?;
-        ram.write(32 + 56 + 36, &[93])?;
+        let defs = [78, 93].map(|area| Opening {
+            area,
+            ..Default::default()
+        });
         let first = ctx.doors + DOORS;
         let second = first + DOOR_SIZE;
         let third = second + DOOR_SIZE;
@@ -170,12 +171,12 @@ mod tests {
         ram.write(first + 6, &[1, 1])?;
         ram.write(second + 6, &[1, 2])?;
         ram.write(third + 6, &[1, 1])?;
-        assert!(ctx.unlock(&mut ram)?);
+        assert!(ctx.unlock(&mut ram, &defs)?);
         assert_eq!(ram.read::<u8>(first + 6)?, 1);
         assert_eq!(ram.read::<u8>(second + 6)?, 0);
         assert_eq!(ram.read::<u8>(third + 6)?, 1);
-        assert!(ctx.unlock(&mut ram)?);
-        assert!(!ctx.unlock(&mut ram)?);
+        assert!(ctx.unlock(&mut ram, &defs)?);
+        assert!(!ctx.unlock(&mut ram, &defs)?);
         reset_locks(&mut ram, ctx.doors)?;
         assert_eq!(ram.read::<u8>(second + 6)?, 0);
         assert_eq!(ram.read::<u8>(third + 6)?, 1);

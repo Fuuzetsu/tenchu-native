@@ -40,6 +40,7 @@ pub use input::Pulse;
 mod items;
 mod lighting;
 pub use lighting::PointLight;
+mod doors;
 mod lightning;
 mod map;
 mod math;

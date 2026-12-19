@@ -4,13 +4,13 @@
 #include "area_loading.h"
 #include "block_pool.h"
 #include "clear_event.h"
-#include "doors.h"
 #include "fade.h"
 #include "mission_event.h"
 #include "resource.h"
 #include "screen.h"
 #include "stage.h"
 #include "stage_control.h"
+#include "stage_resources.h"
 #include "stage_transition.h"
 
 unsigned short previousEventMode;
@@ -148,19 +148,6 @@ void waitForEventFade(void *task) {
 int stage5EventGate(int gate) {
     return request(HostEventGate, stageEventFlags, gate);
 }
-static int door(Service service, const Vec4 *point, const DoorZone *zone) {
-    if (!zone) return 1;
-    auto *actor = playerActors[0];
-    return request(service, (unsigned)zone, (unsigned)point,
-                   (unsigned)&actor->lighting.rotation.y, actor->stateFlags & StateOnWall);
-}
-int approachDoor(const Vec4 *point, const DoorZone *zone) {
-    return door(HostDoorApproach, point, zone);
-}
-int insideDoorZone(const Vec4 *point, const DoorZone *zone) {
-    return door(HostDoorInside, point, zone);
-}
-
 signed char stage29AreaAt(const Vec4 *point, signed char) {
     return request(HostBonusRoom, 29, stageLayout, stageEventIndex, (unsigned)point);
 }

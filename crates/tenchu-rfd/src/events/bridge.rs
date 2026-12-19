@@ -1,10 +1,7 @@
-use super::{Context, Director, door, loader::Action, triggers};
+use super::{Context, Director, loader::Action, triggers};
 use crate::host::{Memory, op};
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::{
-    Result,
-    darkness::events::{Door, Events},
-};
+use tenchu_assets::{Result, darkness::events::Events};
 
 #[derive(Copy, Clone, Pod, Zeroable)]
 #[repr(C)]
@@ -98,23 +95,6 @@ impl Director {
                 Ok(super::bonus::area(a as u16, b as u16, c as i8, ram.read(d)?) as u32)
             }
             op::EventGate => Ok(u32::from(triggers::gate(a as u16, b as i32))),
-            op::DoorApproach | op::DoorInside => {
-                let [axis, max_x, min_z, min_x, max_z, margin] = ram.read::<[u32; 6]>(a)?;
-                let zone = Door {
-                    axis,
-                    max_x: f32::from_bits(max_x),
-                    min_z: f32::from_bits(min_z),
-                    min_x: f32::from_bits(min_x),
-                    max_z: f32::from_bits(max_z),
-                    margin: f32::from_bits(margin),
-                };
-                let p = ram.read(b)?;
-                Ok(u32::from(if op == op::DoorApproach {
-                    door::approach(zone, p, ram.read(c)?, d != 0)
-                } else {
-                    door::inside(zone, p, d != 0)
-                }))
-            }
             _ => unreachable!(),
         }
     }

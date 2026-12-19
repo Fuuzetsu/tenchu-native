@@ -1,7 +1,7 @@
 use crate::actors::facing;
 use tenchu_assets::darkness::events::Door;
 
-pub(super) fn inside(zone: Door, [x, _, z]: [f32; 3], wall: bool) -> bool {
+pub(crate) fn inside(zone: Door, [x, _, z]: [f32; 3], wall: bool) -> bool {
     let mx = if wall && zone.axis != 0 {
         zone.margin
     } else {
@@ -15,7 +15,7 @@ pub(super) fn inside(zone: Door, [x, _, z]: [f32; 3], wall: bool) -> bool {
     x >= zone.min_x - mx && x <= zone.max_x + mx && z >= zone.min_z - mz && z <= zone.max_z + mz
 }
 
-pub(super) fn approach(zone: Door, [x, _, z]: [f32; 3], yaw: f32, wall: bool) -> bool {
+pub(crate) fn approach(zone: Door, [x, _, z]: [f32; 3], yaw: f32, wall: bool) -> bool {
     let direction = facing(yaw);
     let (facing, along, min, max) = if zone.axis == 0 {
         if direction & 1 == 0 {

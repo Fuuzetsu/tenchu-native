@@ -755,6 +755,8 @@ impl<S: ReadAt> Host<S> {
                     .into());
             }
             op::TrapResponse => return self.trap_response(ram, args),
+            op::SceneTarget => return crate::doors::targets::request(self, ram, args),
+            op::DoorManager..=op::DoorLock => return crate::doors::request(self, ram, op, args),
             op::CreateTrapdoor => {
                 return crate::trapdoors::create(
                     ram,
@@ -1262,7 +1264,7 @@ impl<S: ReadAt> Host<S> {
             op::StoryBlackout..=op::PlayScene => {
                 return crate::events::playback::request(self, ram, op, args);
             }
-            op::EventStart..=op::DoorInside => {
+            op::EventStart..=op::EventGate => {
                 return self.events.request(&self.files.events, ram, op, args);
             }
             op::ReadBindings..=op::LoadStage => {

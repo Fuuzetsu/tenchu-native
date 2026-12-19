@@ -102,7 +102,7 @@ pub struct Door {
 }
 
 impl Door {
-    fn read(data: &[u8], address: u32) -> Result<Self> {
+    pub(crate) fn read(data: &[u8], address: u32) -> Result<Self> {
         let at = data_offset(address)?;
         Ok(Self {
             axis: u32_le(data, at)?,

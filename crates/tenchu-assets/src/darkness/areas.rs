@@ -1,4 +1,5 @@
 //! Per-stage tables in the Xbox executable's data section.
+pub mod doors;
 pub mod maps;
 use super::{data_offset, events::Bounds, float};
 use crate::{Result, u16_le, u32_le};
@@ -23,6 +24,7 @@ pub struct Trapdoor {
 }
 
 pub struct Regions {
+    pub doors: doors::Doors,
     pub keys: [Bounds; 3],
     pub trapdoors: [Trapdoor; 16],
     pub gears: [Bounds; 2],
@@ -118,6 +120,7 @@ impl Regions {
                 Bounds::read(executable, 0x4b8990 + 24)?,
             ],
             trapdoors,
+            doors: doors::Doors::read(executable)?,
             gears,
             revolving,
             pairs,

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness sliding doors and key encounters (2026-12-20)
+
+Ported src/stage/doors.cpp, door_data.cpp, door_slide.cpp and its inline
+body, register_door.cpp, door_lock.cpp and event_bosses.cpp from the supplied
+tenchu-3-decomp. Rust reads model selections, placement, approach zones and
+lock tables from the user's executable. The motion code reuses the existing
+door-facing and collision queries. Event actors share that geometry with keys
+and scripted targets. The stage draw hook still advances the model a second
+time after the normal panel update.
+
 ## Return from Darkness stowing weapons (2026-12-20)
 
 The optional Movement controls follow the local Gaisen sheathing settings

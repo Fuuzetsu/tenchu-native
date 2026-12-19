@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness versus completion and clocks (2026-12-19)
+
+Port stage/clear_versus.cpp from tenchu-3-decomp f01592ee.
+The timed match includes zero and tests timeout before knockout.
+Keep the float conversion for PAL, byte-sized totals and streaks,
+draw handling and local rematch/result controls. The network
+branches still run against the offline session adapter.
+
 ## Return from Darkness timed fights and training triggers (2026-12-19)
 
 Port stage/clear_special.cpp from tenchu-3-decomp f01592ee.

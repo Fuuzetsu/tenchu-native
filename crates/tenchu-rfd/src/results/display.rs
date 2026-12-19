@@ -82,7 +82,7 @@ impl Display<'_, '_> {
             return self.draw(x + 54, y, "/", 0);
         }
         let frames = event.time;
-        if stage != 7 && frames <= 0 {
+        if matches!(stage, 20 | 23) && frames <= 0 {
             return Ok(());
         }
         let stopwatch = stage == 20;
@@ -97,7 +97,7 @@ impl Display<'_, '_> {
         let seconds = frames / fps % 60;
         let warn = match stage {
             7 => minutes < 1,
-            20 => minutes < 1 && seconds < 30,
+            10 | 20 => minutes < 1 && seconds < 30,
             _ => minutes >= 10,
         };
         let color = if warn { 0x80000080 } else { 0x80808080 };

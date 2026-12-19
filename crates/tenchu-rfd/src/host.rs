@@ -768,6 +768,7 @@ impl<S: ReadAt> Host<S> {
             op::WaveLight..=op::SoloClear => {
                 return crate::results::clear::request(self, ram, op, args);
             }
+            op::VersusClear => return self.versus(ram, a, b),
             op::ObjectiveDisplay => return self.objective_display(ram, a, b, c),
             op::CoopObjective => {
                 return crate::results::coop::objective(ram, args, &mut self.coop_rounds);

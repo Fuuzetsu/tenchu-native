@@ -25,6 +25,8 @@
 #include "vanish.h"
 #include "player_camera.h"
 #include "stage_lesson.h"
+#include "lobby_results.h"
+#include "multiplayer_menu.h"
 #include "session_packet.h"
 #include "stage.h"
 
@@ -236,3 +238,26 @@ void clearStage4Layout0(ClearEvent *e) { solo(e, 4, 0); }
 void clearStage6Layout0(ClearEvent *e) { solo(e, 6, 0); }
 void clearStage9Layout0(ClearEvent *e) { solo(e, 9, 0); }
 void clearStage9Layout1(ClearEvent *e) { solo(e, 9, 1); }
+
+static_assert(__builtin_offsetof(VersusRecord, firstWins) == 13);
+static_assert(__builtin_offsetof(VersusRecord, winner) == 16);
+
+void drawVersusTimer(void *data) { if (versusTimeChoice != 3) display(data, 10); }
+
+void clearVersus(ClearEvent *event) {
+    unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&controlLocks,
+                       (unsigned)&versusRecord.firstWins, (unsigned)versusTimeChoice,
+                       (unsigned)onlineSessionActive(), sessionSignals(), gameFlags & Timing50Hz,
+                       (unsigned)isSessionConnected(), gameLanguage == Japanese, (unsigned)debugText};
+    switch (request(HostVersusClear, (unsigned)event, (unsigned)context)) {
+    case 1: startVersusIntro(&event->messageDone); break;
+    case 2: startTimeUp(&event->messageDone); break;
+    case 3: startVersusVerdict(&event->messageDone); break;
+    case 4:
+        updateLobbyStreaks(versusRecord.winner);
+        queueSessionSignal(4);
+        break;
+    case 5: startVersusResults(&event->messageDone); break;
+    case 6: startVersusResults(&event->messageDone); clearSessionSignal(4); break;
+    }
+}

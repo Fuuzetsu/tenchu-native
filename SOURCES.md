@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard cancel and magic guard (2026-12-19)
+
+Ported the flash, forty streaks, two waves and rotating guard rings
+from `src/stage/guard_cancel.cpp`, `guard_cancel_draw.cpp` and
+`magic_guard.cpp` at f01592ee. Keep the four updates of local light,
+the unscaled fourth component of the attachment delta and submission
+order in both views. Average spark positions by multiplication by the
+rounded reciprocal as in `ApiVector4::operator/=`.
+
 ## Return from Darkness modern water contacts (2026-12-19)
 
 Reuse the shared PC contact effects for RFD water entries and steps.

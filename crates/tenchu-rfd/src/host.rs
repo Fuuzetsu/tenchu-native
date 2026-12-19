@@ -691,6 +691,9 @@ impl<S: ReadAt> Host<S> {
             }
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
             op::StepSpray => return crate::effects::spray::step(self, ram, args),
+            op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
+                return crate::effects::guard::request(self, ram, op, args);
+            }
             op::ItemLight => crate::effects::impact::start(self, ram, a, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::FireEffect => {

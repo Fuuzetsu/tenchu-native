@@ -57,31 +57,6 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         let flags = self.ram.read::<u16>(self.s.status)?;
         self.ram.write(self.s.status, bytes_of(&(flags | bits)))
     }
-    fn queue_song(&mut self, opcode: u32, id: u16) -> Result<()> {
-        let s = self.s;
-        let action = match opcode {
-            0x37 => 1,
-            0x39 => 3,
-            _ => 2,
-        };
-        let once = u8::from(opcode == 0x38);
-        if self.ram.read::<u8>(s.action)? == 0 {
-            self.ram.write(s.action, &[action])?;
-            self.ram.write(s.music_step, &[0])?;
-            self.ram.write(s.queued, &[0])?;
-            if action == 2 {
-                self.ram.write(s.once, &[once])?;
-                self.ram.write(s.song, bytes_of(&id))?;
-            }
-        } else {
-            self.ram.write(s.queued, &[action])?;
-            if action == 2 {
-                self.ram.write(s.queued_once, &[once])?;
-                self.ram.write(s.queued_id, &[id as u8])?;
-            }
-        }
-        Ok(())
-    }
     fn stop_voice(&mut self) -> Result<()> {
         self.host
             .request(self.ram, op::StopChannel, [17, 0, 0, 0])?;
@@ -240,7 +215,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                     self.ram.write(s.effects, bytes_of(&flags))?;
                 }
                 0x52 => return Ok(1),
-                0x36..=0x39 => self.queue_song(opcode, id)?,
+                0x36..=0x39 => self.host.events.music.queue(opcode, id),
                 0x45 => self.prop(id, index)?,
                 0x46 | 0x47 => {
                     let slot = self

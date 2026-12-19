@@ -10,6 +10,7 @@
 #include "resource.h"
 #include "screen.h"
 #include "stage.h"
+#include "stage_control.h"
 #include "stage_transition.h"
 
 unsigned short previousEventMode;
@@ -18,7 +19,7 @@ unsigned char sceneFlags;
 unsigned captionCount;
 
 void startEvents() {
-    initEventMusic();
+    resetMissionScript();
     if (!request(HostEventStart, currentStage, stageLayout, eventRoute[stageLayout],
                  eventVoice | (eventText << 16))) return;
     auto *manager = (EventManager *)createTask(loadEvent, 60, sizeof(EventManager), "EMng");

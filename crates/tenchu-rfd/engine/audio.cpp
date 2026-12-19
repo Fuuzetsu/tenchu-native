@@ -132,7 +132,6 @@ void updateAmbient(void *data) {
 }
 
 void startAmbientSounds() {
-    ambienceDepth = 0;
     request(HostStartAmbient, currentStage, playerActors[0]->category, getTimer(SessionFrames),
             (unsigned)updateAmbient);
 }

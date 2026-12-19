@@ -1190,6 +1190,9 @@ impl<S: ReadAt> Host<S> {
                 return self.illumination(ram, op, args);
             }
             op::EnemyLayer..=op::EnemyAlert => return self.enemy(ram, op, args),
+            op::StoryReset..=op::StoryExit => {
+                return crate::events::handoff::request(self, ram, op, args);
+            }
             op::StoryBlackout..=op::PlayScene => {
                 return crate::events::playback::request(self, ram, op, args);
             }

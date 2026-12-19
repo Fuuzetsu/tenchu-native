@@ -30,11 +30,11 @@ pub(crate) struct Clock {
     pub(crate) mode: u32,
     previous: u32,
     pub(crate) flags: u32,
-    timer: u32,
+    pub(crate) timer: u32,
     pub(crate) frames: u32,
 }
 
-fn bits(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> {
+pub(crate) fn bits(ram: &mut Memory<'_>, address: u32, clear: u32, set: u32) -> Result<()> {
     let word = ram.read::<u32>(address)?;
     ram.write(address, bytes_of(&((word & !clear) | set)))
 }

@@ -19,6 +19,7 @@ pub(crate) struct Director {
     pub(super) stage: usize,
     pub(super) layout: usize,
     pub(super) route: u8,
+    pub(super) music: super::score::Music,
     pub(super) film: super::playback::Film,
     voice: usize,
     pub(super) text: usize,
@@ -76,6 +77,7 @@ impl Director {
             stage,
             layout,
             route,
+            music: std::mem::take(&mut self.music),
             voice: languages[0].into(),
             text: languages[1].into(),
             ..Default::default()

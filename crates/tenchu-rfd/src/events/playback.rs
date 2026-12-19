@@ -77,13 +77,6 @@ struct Scene {
     player: u32,
     time: u32,
     elapsed: u32,
-    action: u32,
-    music_step: u32,
-    once: u32,
-    queued: u32,
-    queued_once: u32,
-    queued_id: u32,
-    song: u32,
     props: u32,
     prop: u32,
     prop_size: u32,
@@ -160,7 +153,7 @@ struct Manager {
     ready: u32,
 }
 
-const _: () = assert!(size_of::<Scene>() == 49 * 4 && size_of::<Manager>() + 32 == 0x134);
+const _: () = assert!(size_of::<Scene>() == 42 * 4 && size_of::<Manager>() + 32 == 0x134);
 
 struct Tick<'a, 'b, S> {
     ram: &'a mut Memory<'b>,

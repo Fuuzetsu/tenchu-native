@@ -8,9 +8,11 @@ use tenchu_assets::{
 mod bonus;
 mod bridge;
 mod door;
+pub(crate) mod handoff;
 mod inspection;
 mod loader;
 pub(crate) mod playback;
+mod score;
 pub use inspection::{EventRegion, EventState};
 mod triggers;
 
@@ -84,6 +86,31 @@ impl Director {
 #[cfg(test)]
 mod tests {
     use super::{loader::Action, *};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn voice_banks_follow_the_story_branch_and_restore_stage_variants() -> Result<()> {
+        let files = crate::tests::files_from_disc()?;
+        let events = &files.events;
+        for (stage, layout) in [(8, 0), (8, 1), (9, 0), (9, 1)] {
+            let mut branches = Vec::new();
+            for route in [1, 2] {
+                let scenes = events.scenes(stage, layout, Some(route))?;
+                let mut banks = Vec::new();
+                for scene in &scenes.files {
+                    let bank = scene.voice_bank.unwrap();
+                    files.sounds.scene(layout, stage, bank.into())?;
+                    banks.push(bank);
+                }
+                branches.push(banks);
+            }
+            assert_ne!(branches[0], branches[1]);
+        }
+        assert_eq!(events.resume_bank(0, 1, 3), Some(2));
+        assert_eq!(events.resume_bank(0, 1, 4), Some(0));
+        assert_eq!(events.resume_bank(30, 1, 1), None);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

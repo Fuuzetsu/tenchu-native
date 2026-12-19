@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness story audio and mission handoff (2026-12-20)
+
+Port the scene loading and exit phases, score queue and voice selection
+from tenchu-3-decomp f01592ee stage/event_{setup,finish,state,banks,
+music}.cpp. Keep the separate clocks for loading voices, fading music,
+restarting the stage sounds, chaining scenes and returning to play. Read
+the branching voice lists at 0x478700 and 0x478720 and the level variant
+indices at 0x478918 from DEFAULT.XBE on the user's disc. The callbacks
+in engine/handoff.cpp still share the stage, actor and file pool records.
+The unused write-only ambience counter has no role in the mixer.
+
 ## Return from Darkness story playback and subtitles (2026-12-20)
 
 Port the scene commands, branch selection, light and camera cues, skip

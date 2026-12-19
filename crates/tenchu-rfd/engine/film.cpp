@@ -39,15 +39,12 @@ struct Scene {
     Actor *player = playerActors[0];
     unsigned *time = player ? &missionStats[player->playerIndex].time : nullptr;
     unsigned elapsed = frameTimers[MissionFrames];
-    signed char *action = &eventMusicAction, *musicStep = &eventMusicStep, *once = &eventOneShot;
-    signed char *queued = &queuedMusicAction, *queuedOnce = &queuedOneShot, *queuedId = &queuedTrack;
-    unsigned short *song = &eventTrack;
     EventPropType *props = eventPropTypes[currentStage][stageLayout];
     TaskCallback prop = drawSceneProp;
     unsigned propSize = sizeof(EventProp);
     TaskCallback finish = finishEvent, exit = exitEvent;
 };
-static_assert(sizeof(Scene)==49*4 && sizeof(EventManager)==0x134);
+static_assert(sizeof(Scene)==42*4 && sizeof(EventManager)==0x134);
 static_assert(__builtin_offsetof(EventManager, commands)==0x5c);
 static_assert(__builtin_offsetof(EventProp, placement)==56);
 static_assert(__builtin_offsetof(Camera, nearMargin)==108);

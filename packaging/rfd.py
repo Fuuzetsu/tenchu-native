@@ -193,8 +193,6 @@ last = extra.index("    for (i = 0; i < stage17LightSets", first)
 instrument("stage/extra_areas", (extra[first:last],
                                  "    nativeVisibleFlames(17, lightSet);\n    lightSet = lightSet == 5;\n"))
 instrument("stage/extra_areas", ("flames[1].count = 0;", "nativeClearFlames(2);"))
-instrument("stage/event_setup", ("candles.count = 0;\n        flames[0].count = 0;\n        flames[1].count = 0;",
-                                 "nativeClearFlames(7);"))
 item = Path("src/title/item_load.cpp").read_text()
 instrument("title/item_load", (item[item.index("        flames[0].count = 1;"):item.index("        startSkyPreset(1);")],
                                "        nativeEquipmentFlames();\n"))
@@ -1210,6 +1208,11 @@ excluded = {
     "stage/event_commands.cpp",
     "stage/event_choice.cpp",
     "stage/event_camera.cpp",
+    "stage/event_state.cpp",
+    "stage/event_setup.cpp",
+    "stage/event_finish.cpp",
+    "stage/event_music.cpp",
+    "stage/event_banks.cpp",
     "stage/event_triggers.cpp",
     "stage/events.cpp",
     "stage/door_zone.cpp",

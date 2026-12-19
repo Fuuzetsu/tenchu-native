@@ -4,6 +4,7 @@ use super::{data_offset, float};
 use crate::{Result, slice, text, u16_le, u32_le};
 
 pub struct Scene {
+    pub voice_bank: Option<u8>,
     pub flags: u32,
     pub name: String,
     pub bytes: [u32; 6],
@@ -15,7 +16,7 @@ pub struct Scenes {
 }
 
 impl Scenes {
-    fn read(data: &[u8], address: u32) -> Result<Self> {
+    fn read(data: &[u8], address: u32, bank: u32) -> Result<Self> {
         let at = data_offset(address)?;
         let count = match address {
             // The unused Ayame and Tesshu entries for stage 16 report five
@@ -29,6 +30,10 @@ impl Scenes {
         let directory = u16_le(data, at + 2)?;
         let mut files = Vec::with_capacity(count);
         if count > 0 {
+            let voices = match u32_le(data, data_offset(bank)?)? {
+                0 => &[][..],
+                p => slice(data, data_offset(p)?, count)?,
+            };
             let pointers = data_offset(u32_le(data, at + 4)?)?;
             for i in 0..count {
                 let file = data_offset(u32_le(data, pointers + i * 4)?)?;
@@ -41,6 +46,7 @@ impl Scenes {
                     *size = u32_le(data, file + 12 + 4 * i)?;
                 }
                 files.push(Scene {
+                    voice_bank: voices.get(i).copied(),
                     flags: u32_le(data, file)?,
                     name,
                     bytes,
@@ -118,6 +124,7 @@ pub struct Triggers {
 }
 
 pub struct Events {
+    resume: Vec<Option<Vec<u8>>>,
     pub triggers: Triggers,
     lists: Vec<Scenes>,
     captions: Vec<[[Captions; 3]; 17]>,
@@ -126,15 +133,43 @@ pub struct Events {
 impl Events {
     pub fn read(data: &[u8]) -> Result<Self> {
         let mut lists = Vec::new();
-        for base in [0x475d50, 0x4763c8, 0x476768] {
+        for (layout, base) in [0x475d50, 0x4763c8, 0x476768].into_iter().enumerate() {
             for stage in 0..31 {
-                lists.push(Scenes::read(data, base + stage * 8)?);
+                lists.push(Scenes::read(
+                    data,
+                    base + stage * 8,
+                    0x478720 + 12 * stage + 4 * layout as u32,
+                )?);
             }
         }
-        for address in [
-            0x475bdc, 0x475c10, 0x475d28, 0x475d44, 0x4762a8, 0x4762dc, 0x476384, 0x4763bc,
+        // The alternate list directories are grouped by character,
+        // but their bank pointers are grouped by route, then stage.
+        for (address, slot) in [
+            (0x475bdc, 0),
+            (0x475c10, 4),
+            (0x475d28, 2),
+            (0x475d44, 6),
+            (0x4762a8, 1),
+            (0x4762dc, 5),
+            (0x476384, 3),
+            (0x4763bc, 7),
         ] {
-            lists.push(Scenes::read(data, address)?);
+            lists.push(Scenes::read(data, address, 0x478700 + 4 * slot)?);
+        }
+        let mut resume = Vec::new();
+        let at = data_offset(0x478918)?;
+        for i in 0..15 * 3 {
+            let p = u32_le(data, at + i * 4)?;
+            resume.push(if p == 0 {
+                None
+            } else {
+                let slots = slice(data, data_offset(p)?, 6)?;
+                let end = slots
+                    .iter()
+                    .position(|&v| v == 0xff)
+                    .ok_or("Invalid RFD stage bank list")?;
+                Some(slots[..end].to_vec())
+            });
         }
         let mut captions = Vec::new();
         let languages = data_offset(0x4755f8)?;
@@ -149,6 +184,7 @@ impl Events {
         }
         Ok(Self {
             lists,
+            resume,
             captions,
             triggers: Triggers {
                 stage3: Bounds::read(data, 0x4b8978)?,
@@ -172,6 +208,29 @@ impl Events {
             _ => 31 * layout + stage,
         };
         Ok(&self.lists[index])
+    }
+
+    /// A null list keeps the current bank. A list terminator or a
+    /// jump back to the first clip loads the level's default sounds.
+    pub fn resume_bank(&self, stage: usize, layout: usize, next: usize) -> Option<u8> {
+        let row = match stage {
+            0..=9 => stage,
+            16 => 10,
+            17 => 11,
+            26 => 12,
+            29 => 13,
+            30 => 14,
+            _ => return None,
+        };
+        if layout >= 3 {
+            return None;
+        }
+        let variants = self.resume[row * 3 + layout].as_ref()?;
+        Some(
+            next.checked_sub(1)
+                .and_then(|i| variants.get(i).copied())
+                .unwrap_or(0),
+        )
     }
 
     pub fn captions(&self, language: usize, row: usize, layout: usize) -> Result<Captions> {

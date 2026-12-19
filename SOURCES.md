@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness mission and menu transitions (2026-12-20)
+
+Port the game modes, clocks, campaign process, mission preload and
+activation sequence, defeat and retry, title return, selection menus,
+endings, autosave and results transitions from tenchu-3-decomp f01592ee
+system/game_state.cpp, stage/mission{,_load,_run,_menu,_end,_results}.cpp
+and stage/coop_results.cpp to Rust. Preserve immediate polls, task order,
+mode locks, player requests and the distinct split-screen return paths.
+Read the 31 by 3 sound preload flags from the user’s DEFAULT.XBE.
+engine/mission.cpp forwards task and scene callbacks while those other
+subsystems still share the original address space. Xbox Live stays offline.
+
 ## Return from Darkness scene loading and resource lifetime (2026-12-20)
 
 Port tenchu-3-decomp f01592ee stage/scene_load.cpp, startup_resources.cpp,

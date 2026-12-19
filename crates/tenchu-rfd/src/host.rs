@@ -796,6 +796,9 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
+            op::AdvanceTimers..=op::CoopRoute => {
+                return crate::campaign::process::step(self, ram, op, args);
+            }
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);

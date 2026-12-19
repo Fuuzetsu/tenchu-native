@@ -169,6 +169,11 @@ impl Audio {
         self.player.limit(value, percent);
     }
 
+    pub(crate) fn mission_listener(&mut self, mode: u32) {
+        self.listener.distance_only = mode == 2;
+        self.listener.mode = mode;
+    }
+
     pub(crate) fn song(&self) -> Song {
         self.player.state
     }

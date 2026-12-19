@@ -1,5 +1,6 @@
 //! Campaign mission order and skill rewards. The save is indexed by
 //! mission number, but rewards and resources are indexed by stage.
+pub(crate) mod process;
 use crate::{
     Game,
     host::{Memory, op},

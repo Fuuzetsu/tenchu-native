@@ -12,6 +12,7 @@ pub struct Resources {
     pub swap: [[List; 2]; 2],
     pub pairs: [[i16; 2]; 6],
     pause: Vec<u32>,
+    sounds: [u8; 93],
 }
 
 fn list(data: &[u8], address: u32) -> Result<List> {
@@ -33,6 +34,19 @@ fn list(data: &[u8], address: u32) -> Result<List> {
 }
 
 impl Resources {
+    pub fn preload(&self, stage: u32, layout: u32) -> Result<bool> {
+        let route = if layout > 2 { 0 } else { layout };
+        let offset = stage
+            .checked_mul(3)
+            .and_then(|i| i.checked_add(route))
+            .ok_or("Invalid RFD sound stage")?;
+        Ok(*self
+            .sounds
+            .get(offset as usize)
+            .ok_or("Invalid RFD sound index")?
+            != 0)
+    }
+
     pub fn read(data: &[u8]) -> Result<Self> {
         let mut pairs = [[0; 2]; 6];
         for (i, row) in pairs.iter_mut().flatten().enumerate() {
@@ -69,6 +83,7 @@ impl Resources {
         .into_iter()
         .map(|address| list(data, address))
         .collect::<Result<_>>()?;
+        let sounds = slice(data, data_offset(0x4db398)?, 93)?.try_into().unwrap();
         Ok(Self {
             story: lists(0x4f0400, 31 * 3)?,
             training: [list(data, 0x4f00c4)?, list(data, 0x4f00d4)?],
@@ -76,6 +91,7 @@ impl Resources {
                 [list(data, 0x4efef4)?, list(data, 0x4eff1c)?],
                 [list(data, 0x4eff30)?, list(data, 0x4eff58)?],
             ],
+            sounds,
             pairs,
             characters,
             pause,

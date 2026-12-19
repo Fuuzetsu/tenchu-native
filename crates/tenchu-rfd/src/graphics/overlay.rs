@@ -9,7 +9,7 @@ use bytemuck::Zeroable;
 use tenchu_assets::Result;
 
 pub(crate) const TO_BLACK: u32 = 0;
-const FROM_BLACK: u32 = 1;
+pub(crate) const FROM_BLACK: u32 = 1;
 const FROM_WHITE: u32 = 3;
 pub(crate) const TO_HALF_BLACK: u32 = 4;
 const FROM_HALF_BLACK: u32 = 5;

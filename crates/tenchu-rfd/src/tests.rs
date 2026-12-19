@@ -1606,3 +1606,49 @@ fn player_bleeding_follows_guard_damage_and_treats_from_the_item_selector() -> R
     assert!(game.use_bandage().is_err());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn back_attack_shortcut() -> Result<()> {
+    use campaign::{Hero, Mission};
+    for (hero, stage, reverse) in [
+        (Hero::Rikimaru, 1, 117),
+        (Hero::Ayame, 1, 125),
+        (Hero::Tesshu, 3, 122),
+    ] {
+        let opening = |trigger, back_special| -> Result<Vec<_>> {
+            let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero,
+                    stage,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+            game.set_tweaks(Tweaks {
+                back_special,
+                ..Default::default()
+            });
+            let mut frames = Vec::new();
+            for tick in 0..14 {
+                let pad = Pad {
+                    buttons: if trigger { Pad::RIGHT_TRIGGER } else { 0 }
+                        | if tick == 0 { Pad::X } else { 0 },
+                    left: [0, -32767],
+                    ..Default::default()
+                };
+                game.tick([Some(pad), None, None, None])?;
+                let p = game.state().players[0];
+                frames.push((p.action, p.animation, p.phase, p.heading, p.position));
+            }
+            Ok(frames)
+        };
+        let native = opening(true, false)?;
+        assert_eq!(native[2].1, reverse);
+        assert_eq!(opening(false, true)?, native, "{hero:?}");
+        assert_eq!(opening(false, false)?[2].1, 116);
+    }
+    Ok(())
+}

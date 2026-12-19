@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness F1 movement controls (2026-12-20)
+
+Use the RFD stick sector and three reverse openings in
+tenchu-3-decomp f01592ee stage/attack_direction.cpp and player_chains.cpp
+for the optional Back + attack shortcut. Map the shared Circle and R1
+preferences independently for Xbox gameplay using the binding order in
+stage/player_input.cpp. Swap bindings so the previous action remains
+accessible. No game content is included.
+
 ## Return from Darkness mission and menu transitions (2026-12-20)
 
 Port the game modes, clocks, campaign process, mission preload and

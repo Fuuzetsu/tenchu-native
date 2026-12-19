@@ -285,6 +285,15 @@ impl Runtime {
                 Item::StrictCorpseSight => {
                     "Guards must also see the body's animated position before raising the alarm. Walls and terrain can block the view. Off keeps the original Xbox check. This setting is saved separately for RFD."
                 }
+                Item::CircleAction => {
+                    "Choose what B (Shift / Circle) does during play. Xbox layout uses the game's own controls. Crouch swaps B with the current crouch binding, usually Left trigger. Block / grab puts guard and grab on B. Menus keep their usual buttons."
+                }
+                Item::GuardControls => {
+                    "With Shift / Circle set to Crouch, swap R1 (Xbox Black) with the current guard and grab binding. With the standard Xbox layout, Left trigger now cycles items. Other Circle settings keep the normal Black button."
+                }
+                Item::BackSpecial => {
+                    "Hold the stick fully back relative to your hero and attack to use the Xbox reverse strike without holding Right trigger. Applies to the standard ground combos of Rikimaru, Ayame and Tesshu. Crouching, jumps and special weapons keep their normal moves."
+                }
                 Item::AnalogWalking => {
                     "Choose the walk and run cutoff for free movement. Hold Left thumb (Left Alt by default) to walk at any tilt. Off uses the Xbox cutoff. This setting is saved separately for RFD."
                 }
@@ -292,10 +301,10 @@ impl Runtime {
                     "Set how far to tilt the stick past the Xbox dead zone to start running. Lower values start a run sooner. This keeps the original turn, slowdown, attack and grab rules."
                 }
                 Item::GameplayPreset => {
-                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox walking, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. They also turn off armour protection. Equipment and graphics stay unchanged."
+                    "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox movement and controls, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. They also turn off armour protection. Equipment and graphics stay unchanged."
                 }
                 Item::ResetTweaks => {
-                    "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox walking, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
+                    "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox movement and controls, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
                 Item::Sight => {
                     "Show each guard’s horizontal sight bounds. Select a guard to see its last check in green for visible, red for blocked or grey for a rejected target. Inspect actor shows the reason."
@@ -524,10 +533,11 @@ impl Runtime {
                 BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
                 | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed | ActorCombat
                 | ActorIdle => None,
-                RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
-                | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
-                | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                CircleAction | GuardControls | BackSpecial | RfdStealthHead(0..6)
+                | AnalogWalking | WalkThreshold | StrictCorpseSight | IndependentAttacks
+                | QuickShurikenDodge | AttackAssist | MultiTargetAttacks | DetectionDamage
+                | DetectionDamageLimit | Randomizer | ContactScatter | ContactSparks
+                | SparkDensity | ContactSplashes | Gunfire => None,
                 SeveredStyle | SeveredBlood | SeveredSeconds | BloodPreset | BloodHit
                 | BloodGround | BloodDeath | BloodDeathSize | BloodAmount | BloodPlayerDeath
                 | BloodRetain | BloodConform | BloodFadeSeconds | BloodWaterSeconds

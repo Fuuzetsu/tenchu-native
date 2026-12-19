@@ -50,6 +50,17 @@ impl Player<'_, '_> {
         self.action(16)
     }
 
+    pub(super) fn back_attack(&self) -> Result<bool> {
+        use crate::actors::chain;
+        Ok(self.back_special
+            && target::player(self.ram, self.actor)?
+            && !self.has(HELD, LEFT | WHITE | B)?
+            && !self.has(STATE, 0x200)?
+            && self.kind::<u8>(0)? <= 2
+            && !matches!(equipment(self.ram, self.actor)?, 5 | 17 | 21)
+            && chain::beyond(self.ram, self.actor, chain::REVERSE)?)
+    }
+
     fn stick_turn(&mut self) -> Result<()> {
         if self.read::<i16>(STICK_SPEED)? > 0 {
             self.write(HEADING, self.read::<f32>(STICK)?)?;
@@ -117,7 +128,7 @@ impl Player<'_, '_> {
                 if !flight && self.has(HELD, LEFT)? {
                     self.action(18)?;
                 } else {
-                    if !locked {
+                    if !locked && (flight || !self.back_attack()?) {
                         self.stick_turn()?;
                     }
                     self.action(60)?;
@@ -235,6 +246,7 @@ mod tests {
             actor,
             world: 3000,
             custom_gait: None,
+            back_special: false,
             rig: &Rig::default(),
             views: &Default::default(),
             rng: &mut crate::random::Random(0),

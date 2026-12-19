@@ -43,7 +43,13 @@ impl PadState {
         self.speed = 0;
         self.axes = 0x04040404;
     }
-    fn apply(&mut self, ram: &mut Memory<'_>, actor: u32, crawl: bool) -> Result<bool> {
+    fn apply(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        crawl: bool,
+        tweaks: &crate::Tweaks,
+    ) -> Result<bool> {
         let id = ram.read::<u8>(actor + 915)?;
         if self.locks & (1u32 << id) != 0 {
             self.reset();
@@ -56,7 +62,7 @@ impl PadState {
                 self.speed = ram.read(actor + 844)?;
                 self.axes = ram.read(actor + 840)?;
             } else {
-                let layout = ram.read(self.layout)?;
+                let layout = crate::input::movement_layout(ram.read(self.layout)?, tweaks);
                 for buttons in &mut self.buttons {
                     *buttons = remap(*buttons, layout)?;
                 }
@@ -239,9 +245,21 @@ pub(crate) fn advance_b(ram: &mut Memory<'_>, a: u32, pal: bool) -> Result<()> {
     ram.write(a + 846, bytes_of(&next))
 }
 
-pub(crate) fn step(ram: &mut Memory<'_>, service: u32, [a, b, c, _]: [u32; 4]) -> Result<u32> {
+pub(crate) fn step(
+    ram: &mut Memory<'_>,
+    service: u32,
+    [a, b, c, _]: [u32; 4],
+    tweaks: &crate::Tweaks,
+) -> Result<u32> {
     match service {
-        op::StagePad => return Ok(u32::from(ram.read::<PadState>(b)?.apply(ram, a, c != 0)?)),
+        op::StagePad => {
+            return Ok(u32::from(ram.read::<PadState>(b)?.apply(
+                ram,
+                a,
+                c != 0,
+                tweaks,
+            )?));
+        }
         op::EquipmentDrain => drain(ram, a, b != 0, ram.read(c)?)?,
         _ => unreachable!(),
     }

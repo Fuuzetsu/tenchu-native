@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Movement** can put crouch on B and guard and grab on
+  Black, or let the three heroes use their reverse attacks with Back
+  + attack. These controls are saved separately for RFD. The default
+  follows the Xbox button layout.
+
 - **RFD → F1 → Bleeding** adds optional blood loss and bandages.
   Set the hit chance, damage, duration, starting stock and whether
   healing potions stop bleeding. Cycle past the last item and use a

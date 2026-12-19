@@ -224,6 +224,7 @@ struct Player<'a, 'm> {
     world: u32,
     actor: u32,
     custom_gait: Option<i16>,
+    back_special: bool,
 }
 
 pub(crate) fn step<S>(
@@ -338,6 +339,7 @@ pub(crate) fn step<S>(
         scene,
         actor,
         custom_gait,
+        back_special: host.tools.tweaks.back_special,
         world: address,
     };
     // A fatal landing has already switched to action 24. Resuming the

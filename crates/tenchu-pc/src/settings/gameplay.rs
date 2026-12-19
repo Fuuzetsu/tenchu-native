@@ -64,6 +64,9 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                 Runtime::Darkness => {
                     !settings.rfd_bleeding.enabled
                         && !settings.rfd_walking.enabled
+                        && !settings.rfd_back_special
+                        && settings.rfd_circle_action == Default::default()
+                        && !settings.rfd_guard_controls
                         && !settings.rfd_strict_corpse_sight
                         && !settings.rfd_attack_assist
                         && !settings.rfd_multi_target_attacks

@@ -140,8 +140,11 @@ impl Player<'_, '_> {
         let reverse = matches!(
             service,
             op::RikimaruCombo | op::AyameCombo | op::TesshuCombo
-        ) && self.has(HELD, RIGHT)?
-            && chain::beyond(self.ram, self.actor, chain::REVERSE)?;
+        ) && (if self.has(HELD, RIGHT)? {
+            chain::beyond(self.ram, self.actor, chain::REVERSE)?
+        } else {
+            self.back_special && matches!(self.read::<u32>(812)?, 0 | 5) && self.back_attack()?
+        });
         let (clip, reader, script) = match service {
             op::RikimaruCombo if reverse => (117, self.scene.idle, 0),
             op::RikimaruCombo => (116, h.rikimaru[0], 1),

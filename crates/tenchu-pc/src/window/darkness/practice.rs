@@ -44,6 +44,9 @@ impl Practice {
         debug.armor = self.armor.unwrap_or(game.state().players[0].armor != 0);
         game.set_tweaks(Tweaks {
             armor: self.armor,
+            circle_action: settings.rfd_circle_action,
+            guard_controls: settings.rfd_guard_controls,
+            back_special: settings.rfd_back_special,
             walk_threshold: settings
                 .rfd_walking
                 .enabled
@@ -149,6 +152,9 @@ impl Practice {
         settings.keep_enemies_active = preset.active;
         settings.rfd_stealth_heads = RFD_STEALTH_HEADS;
         settings.rfd_walking.enabled = false;
+        settings.rfd_circle_action = Default::default();
+        settings.rfd_guard_controls = false;
+        settings.rfd_back_special = false;
         settings.rfd_strict_corpse_sight = false;
         settings.rfd_attack_assist = false;
         settings.rfd_multi_target_attacks = false;
@@ -320,6 +326,15 @@ impl Practice {
             StrictCorpseSight => {
                 settings.rfd_strict_corpse_sight = !reset && !settings.rfd_strict_corpse_sight
             }
+            CircleAction => {
+                settings.rfd_circle_action = if reset {
+                    Default::default()
+                } else {
+                    settings.rfd_circle_action.cycle(step)
+                }
+            }
+            GuardControls => settings.rfd_guard_controls = !reset && !settings.rfd_guard_controls,
+            BackSpecial => settings.rfd_back_special = !reset && !settings.rfd_back_special,
             AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
             WalkThreshold => {
                 let slider = item.slider().unwrap();
@@ -947,6 +962,39 @@ mod tests {
         }
         assert_eq!(run(&mut game, 0, 21000)?, 6);
         assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 2);
+        for item in [Item::CircleAction, Item::GuardControls, Item::BackSpecial] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+            assert!(practice.change(&mut game, &mut settings, &mut debug, item, Some(1))?);
+        }
+        let rows = rows_for(Runtime::Darkness, Page::Movement, &settings, &debug, false);
+        for (item, value) in [
+            (Item::CircleAction, "Crouch"),
+            (Item::GuardControls, "On"),
+            (Item::BackSpecial, "On"),
+        ] {
+            assert_eq!(
+                rows.iter().find(|row| row.item == item).unwrap().value,
+                value
+            );
+        }
+        let check = |game: &mut Game, keys: u16| -> Result<u32> {
+            game.tick([
+                Some(Pad {
+                    buttons: keys,
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            Ok(game.state().players[0].buttons & 0xff00)
+        };
+        assert_eq!(check(&mut game, Pad::B)?, u32::from(Pad::LEFT_TRIGGER));
+        assert_eq!(check(&mut game, Pad::BLACK)?, u32::from(Pad::B));
+        assert_eq!(check(&mut game, Pad::LEFT_TRIGGER)?, u32::from(Pad::BLACK));
+        for _ in 0..28 {
+            check(&mut game, 0)?;
+        }
         assert!(practice.change(
             &mut game,
             &mut settings,
@@ -955,6 +1003,10 @@ mod tests {
             Some(1)
         )?);
         assert_eq!(run(&mut game, Pad::LEFT_THUMB, i16::MAX)?, 6);
+        assert_eq!(settings.rfd_circle_action, Default::default());
+        assert!(!settings.rfd_guard_controls && !settings.rfd_back_special);
+        assert_eq!(settings.circle_action, Default::default());
+        assert!(!settings.guard_controls && !settings.back_special);
         assert!(settings.walking.enabled);
         assert_eq!(settings.walking.threshold, 65);
         Ok(())

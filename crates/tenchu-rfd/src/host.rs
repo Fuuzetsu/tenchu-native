@@ -980,13 +980,16 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::StagePad..=op::EquipmentDrain => {
-                return crate::actors::player::controls::step(ram, op, args);
+                return crate::actors::player::controls::step(ram, op, args, &self.tools.tweaks);
             }
             op::InitCommands => crate::actors::player::commands::reset(ram, a, b)?,
             op::CommandCamera => {
                 return Ok(crate::actors::player::commands::camera(ram, a)?.to_bits());
             }
-            op::RemapButtons => return crate::input::remap(a, ram.read(b)?),
+            op::RemapButtons => {
+                let layout = crate::input::movement_layout(ram.read(b)?, &self.tools.tweaks);
+                return crate::input::remap(a, layout);
+            }
             op::HasAction => return Ok(crate::actors::actions::available(ram, a, b, c)?.into()),
             op::RetireHeld => crate::items::world::retire_held(ram, a)?,
             op::ResumeLow => crate::actors::actions::resume_low(ram, a)?,

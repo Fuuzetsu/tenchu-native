@@ -476,11 +476,8 @@ pub fn rows_for(
     } else {
         (s.reinforcement_call, s.reinforcement_limit)
     };
-    let walking = if runtime == super::runtime::Runtime::Darkness {
-        s.rfd_walking
-    } else {
-        s.walking
-    };
+    let xbox = runtime == super::runtime::Runtime::Darkness;
+    let walking = if xbox { s.rfd_walking } else { s.walking };
     let gameplay = || {
         let preset =
             super::gameplay::current_for(runtime, s, d).map(|i| &super::gameplay::PRESETS[i]);
@@ -806,14 +803,35 @@ pub fn rows_for(
             ),
             (
                 Item::CircleAction,
-                "Shift / Circle action",
-                s.circle_action.name().into(),
+                if xbox {
+                    "Shift / Circle (Xbox B)"
+                } else {
+                    "Shift / Circle action"
+                },
+                if xbox {
+                    match s.rfd_circle_action {
+                        tenchu_core::input::CircleAction::Moveset => "Xbox layout",
+                        tenchu_core::input::CircleAction::Crouch => "Crouch",
+                        tenchu_core::input::CircleAction::Guard => "Block / grab",
+                    }
+                } else {
+                    s.circle_action.name()
+                }
+                .into(),
                 "Default uses T2's block/dodge stance with T2 movesets and crouch with T1 movesets, independently of the displayed body. Circle holds the stance; directions dodge and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits, matching retail T2. Enable Allow unarmed blocking below to change this. Crouch restores T1's Circle behavior. Rebind buttons under General > Controls. Graphical presets leave this gameplay setting unchanged.",
             ),
             (
                 Item::GuardControls,
-                "R1 guard / dash / roll",
-                on(s.guard_controls),
+                if xbox {
+                    "R1 (Black) guard / grab"
+                } else {
+                    "R1 guard / dash / roll"
+                },
+                on(if xbox {
+                    s.rfd_guard_controls
+                } else {
+                    s.guard_controls
+                }),
                 "GAMEPLAY EDIT: hold the R1 binding to stand and block frontal melee attacks. Press a direction once to dash; hold crouch for a roll. Directions are relative to the character, including with camera-relative movement. Release and press again to repeat; cannot interrupt attacks, recoil or injuries. Applies when Circle is set to crouch. Rebind R1 under General > Controls (default controller RB, new keyboard bindings K). Off by default; disables input recording and TRIAL records.",
             ),
             (
@@ -837,7 +855,11 @@ pub fn rows_for(
             (
                 Item::BackSpecial,
                 "Back + attack special",
-                on(s.back_special),
+                on(if xbox {
+                    s.rfd_back_special
+                } else {
+                    s.back_special
+                }),
                 "Hold Back and press attack with weapons drawn while standing or moving on the ground. Gaisen uses the selected moveset's original Up–Down–Square special; native T2 uses its backward-dodge backslash without requiring the dodge. Unsupported movesets retain their original attack. Native T2 requires Back without another direction, guard or crouch. Guard dodges, crouching, stealth kills and committed actions retain priority. Back is relative to the character after camera-relative mapping. Off preserves source controls; disables T1 input recording and TRIAL records.",
             ),
             (

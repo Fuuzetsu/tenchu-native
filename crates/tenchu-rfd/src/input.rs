@@ -113,6 +113,34 @@ impl Vibration {
     }
 }
 
+// Keep the user’s other Xbox bindings available. Swapping destinations
+// also moves the displaced action to the old binding of the requested one.
+pub(crate) fn movement_layout(mut layout: [u8; 8], tweaks: &crate::Tweaks) -> [u8; 8] {
+    use tenchu_core::input::CircleAction;
+    const GUARD: usize = 1;
+    const CROUCH: usize = 4;
+    const BLACK: usize = 7;
+    let mut assign = |button: usize, action: usize| {
+        if let Some(old) = layout
+            .iter()
+            .position(|&target| usize::from(target) == action)
+        {
+            layout.swap(button, old);
+        }
+    };
+    match tweaks.circle_action {
+        CircleAction::Crouch => {
+            assign(GUARD, CROUCH);
+            if tweaks.guard_controls {
+                assign(BLACK, GUARD);
+            }
+        }
+        CircleAction::Guard => assign(GUARD, GUARD),
+        CircleAction::Moveset => {}
+    }
+    layout
+}
+
 pub(crate) fn remap(buttons: u32, layout: [u8; 8]) -> tenchu_assets::Result<u32> {
     let keys = [
         Pad::X,
@@ -281,6 +309,20 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn movement_options_preserve_custom_bindings_and_every_displaced_button() {
+        use tenchu_core::input::CircleAction;
+        let layout = [1, 2, 0, 7, 3, 6, 5, 4];
+        let mut options = crate::Tweaks::default();
+        assert_eq!(movement_layout(layout, &options), layout);
+        options.circle_action = CircleAction::Crouch;
+        assert_eq!(movement_layout(layout, &options), [1, 4, 0, 7, 3, 6, 5, 2]);
+        options.guard_controls = true;
+        assert_eq!(movement_layout(layout, &options), [2, 4, 0, 7, 3, 6, 5, 1]);
+        options.circle_action = CircleAction::Guard;
+        assert_eq!(movement_layout(layout, &options), [2, 1, 0, 7, 3, 6, 5, 4]);
+    }
 
     #[test]
     fn packet_axes_dead_zone_and_shared_narrowing() {

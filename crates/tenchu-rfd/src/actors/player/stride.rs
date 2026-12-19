@@ -216,7 +216,12 @@ impl Player<'_, '_> {
     pub(super) fn stride(&mut self, service: u32, resume: u32, success: bool) -> Result<u32> {
         let locked = match service {
             op::PlayerMove if resume == 0 => {
-                let lock = self.has(HELD, RIGHT)?;
+                // Use the same backward step before a reverse opening as holding RT.
+                let lock = self.has(HELD, RIGHT)?
+                    || (self.back_special
+                        && self.has(RECENT, X)?
+                        && !self.has(RECENT, A | Y)?
+                        && self.back_attack()?);
                 self.write(
                     UPDATE,
                     if lock {
@@ -290,6 +295,7 @@ mod tests {
             actor,
             world: 3000,
             custom_gait: None,
+            back_special: false,
             rig: &Rig::default(),
             views: &Default::default(),
             rng: &mut crate::random::Random(0),

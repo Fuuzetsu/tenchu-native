@@ -92,6 +92,21 @@ struct Tick<'a, 'm, S> {
 }
 
 impl Input {
+    pub(crate) fn has_pair(&self) -> bool {
+        self.pads.iter().flatten().count() >= 2
+    }
+    pub(crate) fn choose_port(&self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
+        // Scanning in ascending order means the last pressed A wins.
+        if let Some(port) = self
+            .pads
+            .iter()
+            .rposition(|pad| pad.is_some_and(|p| p.buttons & Pad::A != 0))
+        {
+            ram.write(address, bytes_of(&(port as i32)))?;
+        }
+        Ok(())
+    }
+
     fn present(&self, port: i32) -> bool {
         self.pads.get(port as usize).is_some_and(Option::is_some)
     }
@@ -272,18 +287,10 @@ pub(crate) fn step<S: ReadAt>(
     [address, previous, result, _]: [u32; 4],
 ) -> Result<u32> {
     match service {
-        op::HasPair => Ok((host.input.pads.iter().flatten().count() >= 2).into()),
+        op::HasPair => Ok(host.input.has_pair().into()),
         op::Paired => Ok(host.input.pair(ram.read(address)?).into()),
         op::ChoosePort => {
-            // Scanning in ascending order means the last pressed A wins.
-            if let Some(port) = host
-                .input
-                .pads
-                .iter()
-                .rposition(|pad| pad.is_some_and(|p| p.buttons & Pad::A != 0))
-            {
-                ram.write(address, bytes_of(&(port as i32)))?;
-            }
+            host.input.choose_port(ram, address)?;
             Ok(0)
         }
         op::ConsoleTick => {

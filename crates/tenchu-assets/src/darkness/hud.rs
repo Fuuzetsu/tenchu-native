@@ -91,7 +91,14 @@ impl Banners {
     }
 }
 
+pub struct Title {
+    pub japanese: [SpriteLayout; 33],
+    pub localized: [SpriteLayout; 18],
+    pub cursor: [i32; 2],
+}
+
 pub struct Atlas {
+    pub title: Title,
     pub warnings: [u8; 320],
     pub prompts: [SpriteLayout; 6],
     pub banners: Banners,
@@ -147,6 +154,14 @@ impl Atlas {
             *n = i16_le(executable, start + 2 * i)?;
         }
         Ok(Self {
+            title: Title {
+                japanese: layouts(executable, 0x4f7760)?,
+                localized: layouts(executable, 0x4f7ba0)?,
+                cursor: [
+                    u32_le(executable, data_offset(0x4f7b98)?)? as i32,
+                    u32_le(executable, data_offset(0x4f7b9c)?)? as i32,
+                ],
+            },
             pause: layouts(executable, 0x45a120)?,
             pause_positions,
             banners: Banners::read(executable)?,

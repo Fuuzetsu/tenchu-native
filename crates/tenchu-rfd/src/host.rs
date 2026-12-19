@@ -798,7 +798,9 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::AdvanceTimers..=op::CoopRoute => {
+            op::InitTitle..=op::DrawLogo => return crate::menu::title::step(self, ram, op, args),
+            op::StartTitle => return crate::menu::title::start(self, ram, a, b),
+            op::AdvanceTimers..=op::TitleRoute => {
                 return crate::campaign::process::step(self, ram, op, args);
             }
             op::GameOver => return crate::failure::step(self, ram, args),

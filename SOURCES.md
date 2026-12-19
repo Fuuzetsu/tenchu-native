@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness title and attract screens (2026-12-20)
+
+Port the opening and title sequences and the shared menu to Rust from
+tenchu-3-decomp f01592ee stage/{opening,title}.cpp and title/{start,
+menu,localized,menu_draw,background,flash,glyph,lettering,prompt}.cpp
+and menu_flow.inl. Keep the two introductions, title timeouts, animation
+and song transitions, controller loss, bonus mission and tutorial return
+paths. The player’s DEFAULT.XBE provides all 51 layouts and two cursor
+positions from title/art.cpp. The offline build still selects the localized
+title for the US disc. engine/title.cpp registers the remaining callbacks.
+
 ## Return from Darkness game tick, input and pause (2026-12-20)
 
 The native scheduler now runs the application loop, title and mission controller

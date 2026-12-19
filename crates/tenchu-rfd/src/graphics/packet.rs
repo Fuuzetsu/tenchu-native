@@ -7,7 +7,7 @@ use crate::{
 use bytemuck::{Pod, Zeroable};
 use tenchu_assets::Result;
 
-pub(super) const SMOOTH: u32 = 8;
+pub(crate) const SMOOTH: u32 = 8;
 pub(super) const BLEND: u32 = 0x40;
 pub(super) const FIXED: u32 = 0x100;
 
@@ -28,6 +28,14 @@ pub(crate) fn fixed(value: f32) -> i32 {
 }
 
 impl TexturedPacket {
+    pub(crate) fn coordinates(&mut self, [s, t, right, bottom]: [f32; 4]) {
+        self.flags &= !FIXED;
+        self.st = [[s, t], [right, t], [s, bottom], [right, bottom]];
+        for color in &mut self.color {
+            color[1] = 1f32.to_bits();
+        }
+    }
+
     pub fn shade(&mut self, colors: [u32; 4]) {
         self.flags |= SMOOTH;
         self.color = colors.map(|rgba| [rgba, 0]);

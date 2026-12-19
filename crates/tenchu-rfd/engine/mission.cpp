@@ -107,10 +107,12 @@ struct World {
     unsigned connected = onlineSessionActive();
     TaskCallback single = selectCharacters, multiplayer = selectMultiplayerCharacters;
     TaskCallback missions = selectMission, preview = showMissionPreview;
+    int *ports = playerPort;
+    unsigned short *layoutId = &stageLayout;
 };
 static_assert(sizeof(Mission) == 96 && __builtin_offsetof(Mission, sceneReady) == 80);
 static_assert(__builtin_offsetof(Actor, requests) == 760 && __builtin_offsetof(Actor, lighting.renderFlags) == 372);
-static_assert(sizeof(World)==60*4);
+static_assert(sizeof(World)==62*4);
 
 enum Callback {
     Stop,
@@ -126,6 +128,17 @@ void execute(Service operation, void *data) {
     while ((command = request(operation, (unsigned)m, (unsigned)&world, command, result))) {
         result = 0;
         switch (command) {
+        case OPENING_VIEW: primaryCamera->farMargin = 0; break;
+        case TITLE_VIEW: resetLights(); primaryCamera->farMargin = 0; break;
+        case OPEN_TITLE:
+            resetInventory(0);
+            resetInventory(1);
+            request(HostStartTitle, (unsigned)(releaseLanguage == Japanese ?
+                    updateJapaneseTitle : updateLocalizedTitle), (unsigned)&m->menuChoice);
+            clearActiveSkills();
+            gameFlags &= ~SplitScreen;
+            break;
+        case SECOND_LOADOUT: setupLoadout(1, 1); break;
         case BOOT_SCENE: startSceneLoad(0, &m->sceneReady); break;
         case AUTO_LOAD: beginAutoLoad(); break;
         case REGIONAL: applyRegionalEffects(); break;
@@ -296,6 +309,8 @@ int saveAfterMission(Mission *m) {
 }
 int missionSaveFinished(Mission *m) { return control(HostPostMissionWait, m); }
 
+void playOpening(void *m) { execute(HostIntroRoute, m); }
+void updateTitle(void *m) { execute(HostTitleRoute, m); }
 void beginStartup(void *m) { execute(HostBeginStartup, m); }
 void loadStartupSave(void *m) { execute(HostStartupSave, m); }
 void loadMission(void *m) { execute(HostLoadMission, m); }

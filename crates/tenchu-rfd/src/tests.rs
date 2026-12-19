@@ -1652,3 +1652,52 @@ fn back_attack_shortcut() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn title_stage_17_unlock_and_preview_timing() -> Result<()> {
+    let mut save = save::SaveData::default();
+    save.progress.missions[0][12].rank[0] = 1;
+    let mut game = Game::open(disc()?, Some(save.encode()), Box::new(fixtures::EndMovies))?;
+    game.advance_to_title()?;
+    let mut scroll = 0;
+    let mut voices = None;
+    for _ in 0..600 {
+        let state = *game.state();
+        if state.phase == 100 {
+            assert_eq!((state.stage, state.choice), (17, 2));
+            voices = Some(state.total);
+        }
+        if state.mode == 10 {
+            assert_eq!(voices, Some(state.total - 7));
+            assert_eq!(state.phase, 0);
+            return Ok(());
+        }
+        let buttons = match state.title_phase {
+            1 => Pad::START,
+            3 if state.total.is_multiple_of(12) => Pad::A,
+            5 if state.title_cursor == 2 => {
+                scroll += 1;
+                0
+            }
+            4 if state.title_cursor == 4 => Pad::A,
+            4 => {
+                if state.title_cursor == 2 {
+                    assert_eq!(scroll, 12);
+                }
+                Pad::DOWN
+            }
+            _ => 0,
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+    }
+    Err("Did not reach the unlocked stage 17 preview".into())
+}

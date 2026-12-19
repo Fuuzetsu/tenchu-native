@@ -1,5 +1,6 @@
 //! Campaign task shared by the front end, in-game stage and results.
 //! Operations that invoke other tasks resume in the same scheduler tick.
+mod attract;
 mod exit;
 mod load;
 mod menus;
@@ -147,6 +148,8 @@ struct World {
     multiplayer: u32,
     missions: u32,
     preview: u32,
+    ports: u32,
+    layout_id: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -176,7 +179,7 @@ struct Process {
 }
 
 #[cfg(test)]
-const _: () = assert!(size_of::<World>() == 240 && size_of::<Process>() == 64);
+const _: () = assert!(size_of::<World>() == 248 && size_of::<Process>() == 64);
 
 struct Mission<'a, 'b, S> {
     host: &'a mut Host<S>,
@@ -255,6 +258,8 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             op::BackToTitle => self.title()?,
             op::ChangeProcess => self.change(previous)?,
             op::PostMissionSave | op::PostMissionWait => return self.post_mission(service),
+            op::IntroRoute => return self.opening(previous),
+            op::TitleRoute => return self.attract(previous, result),
             op::ItemRoute => return self.items(previous),
             op::MultiplayerRoute => return self.multiplayer(previous, result),
             op::CharacterRoute => return self.characters(previous, result),

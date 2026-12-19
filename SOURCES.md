@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness device resources and shared textures (2026-12-19)
+
+Move allocation and coalescing from the local runtime adapter,
+and buffer headers and surface references from the local graphics
+adapter, to Rust. Keep the aligned first-fit order, texture serial
+numbers and end-of-frame retirement. Complete the group registration
+and release logic from `src/draw/textures.cpp` and prop buffer ownership
+from `src/model/legacy_mesh.cpp` in tenchu-3-decomp f01592ee. The Rust
+texture cache now owns the address for each shared name and updates
+the packet queue as entries are bound or released. All source texture
+and geometry bytes still come from user media.
+
 ## Return from Darkness stage drawing (2026-12-19)
 
 Port stage nodes, visibility, strip submission and the bounded

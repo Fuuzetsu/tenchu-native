@@ -1287,17 +1287,15 @@ impl<S: ReadAt> Host<S> {
                     .files
                     .request(ram, &mut self.pool, &mut self.tasks, op, args);
             }
-            op::OpenArchive..=op::FindTexture => {
+            op::OpenArchive..=op::ReadModel => {
                 return self.files.archive_command(ram, &mut self.pool, op, args);
             }
-            op::Texture..=op::Gamma => {
-                let name = if op == op::Texture && d != 0 {
-                    Some(self.files.texture_name(d - 1)?)
-                } else {
-                    None
-                };
-                return self.graphics.request(ram, op, args, name);
+            op::LoadTextures => {
+                return Ok(u32::from(self.load_group(ram, &ram.string(a)?, b != 0)?));
             }
+            op::ReleaseTextures => self.release_group(ram, &ram.string(a)?)?,
+            op::FindTexture => return Ok(self.files.texture(&ram.string(a)?)),
+            op::HeapInit..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self
                     .motors

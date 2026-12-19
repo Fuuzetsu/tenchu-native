@@ -42,7 +42,6 @@ impl Model {
         &mut self,
         files: &Files<S>,
         ram: &Memory<'_>,
-        slots: u32,
         base: u32,
         size: u32,
     ) -> Result<[u32; 4]> {
@@ -82,10 +81,7 @@ impl Model {
                 .unwrap_or(material.name.len());
             let name = std::str::from_utf8(&material.name[..n])
                 .map_err(|_| "Invalid RFD prop texture name")?;
-            self.textures[j] = match files.texture_slot(&format!("{name}.dds")) {
-                Some(index) => ram.read(slots + 40 * index + 36)?,
-                None => 0,
-            };
+            self.textures[j] = files.texture(&format!("{name}.dds"));
         }
         self.texture_count = count;
         self.owns_buffers = 1;
@@ -111,7 +107,13 @@ impl Cache {
         })
     }
 
-    fn close(&mut self, ram: &mut Memory<'_>, model: u32, force: bool, out: u32) -> Result<u32> {
+    fn close(
+        &mut self,
+        ram: &mut Memory<'_>,
+        model: u32,
+        force: bool,
+        graphics: &mut Graphics,
+    ) -> Result<u32> {
         let mut mesh: Model = ram.read(model)?;
         for (i, entry) in self.meshes.iter_mut().enumerate() {
             let vertices = ram.read::<u32>(entry.source + offset_of!(Model, vertices) as u32)?;
@@ -120,7 +122,8 @@ impl Cache {
             }
             if force || mesh.owns_buffers != 0 || entry.references == 1 {
                 if mesh.owns_buffers != 0 {
-                    ram.write(out, bytes_of(&[mesh.vertices, mesh.indices]))?;
+                    graphics.release(ram, mesh.vertices)?;
+                    graphics.release(ram, mesh.indices)?;
                     mesh.vertices = 0;
                     mesh.indices = 0;
                 }
@@ -139,9 +142,7 @@ impl Cache {
 fn open<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    address: u32,
-    [device, slots, path, mode]: [u32; 4],
-    out: u32,
+    [address, device, path, mode]: [u32; 4],
 ) -> Result<u32> {
     let mut mesh: Model = ram.read(address)?;
     mesh.device = device;
@@ -161,9 +162,11 @@ fn open<S: ReadAt>(
             }
             let (file, size) = host.files.legacy_file(ram, &mut host.pool, &name)?;
             let [v, i, vbytes, ibytes] = mesh
-                .parse(&host.files, ram, slots, file, size)
+                .parse(&host.files, ram, file, size)
                 .map_err(|error| format!("{name} · {error}"))?;
-            ram.write(out, bytes_of(&[address, file, v, i, vbytes, ibytes]))?;
+            mesh.vertices = host.graphics.upload_buffer(ram, v, vbytes)?;
+            mesh.indices = host.graphics.upload_buffer(ram, i, ibytes)?;
+            host.pool.release(file);
             host.props.meshes.push(Entry {
                 name,
                 source: address,
@@ -179,9 +182,9 @@ fn open<S: ReadAt>(
 fn prop<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [stage, base, context, out]: [u32; 4],
+    [stage, base, context, _]: [u32; 4],
 ) -> Result<u32> {
-    let [device, slots, lists, paths, normals] = ram.read::<[u32; 5]>(context)?;
+    let [device, lists, paths, normals] = ram.read::<[u32; 4]>(context)?;
     if stage >= 35 {
         return Err("Invalid RFD stage prop list".into());
     }
@@ -201,7 +204,7 @@ fn prop<S: ReadAt>(
     let normals = ram.read::<[u32; 7]>(normals)?;
     let mode = u32::from(!normals.contains(&id));
     let address = base + n * SIZE;
-    open(host, ram, address, [device, slots, path, mode], out)?;
+    open(host, ram, [address, device, path, mode])?;
     ram.write(address + SLOT, bytes_of(&-1i32))?;
     host.props.stage_count += 1;
     Ok(1)
@@ -213,13 +216,10 @@ pub(crate) fn request<S: ReadAt>(
     service: u32,
     args: [u32; 4],
 ) -> Result<u32> {
-    let [a, b, c, _] = args;
+    let [a, b, _, _] = args;
     match service {
-        op::OpenLegacy => {
-            let context = ram.read(b)?;
-            open(host, ram, a, context, c)
-        }
-        op::CloseLegacy => host.props.close(ram, a, b != 0, c),
+        op::OpenLegacy => open(host, ram, args),
+        op::CloseLegacy => host.props.close(ram, a, b != 0, &mut host.graphics),
         op::NextStageProp => prop(host, ram, args),
         op::ResetStageProps => Ok(std::mem::take(&mut host.props.stage_count)),
         op::LegacyIndex => {

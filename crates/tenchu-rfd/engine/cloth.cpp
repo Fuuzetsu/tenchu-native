@@ -41,7 +41,7 @@ static_assert(__builtin_offsetof(ModelAttachment, unknown3214) == 0x3214);
 static_assert(__builtin_offsetof(ModelAttachment, owner) == 0x3294);
 
 unsigned deviceAddress();
-extern "C" Texture *uploadTexture(const void *, unsigned, unsigned);
+extern "C" Texture *uploadTexture(const void *, unsigned);
 
 int stageClothCount, stageClothFile;
 
@@ -52,7 +52,7 @@ int loadStageCloth(int stage) {
     } texture;
     int state[] = {stageClothCount, stageClothFile};
     if (!request(HostLoadStageCloth, stage, (unsigned)stageCloth, (unsigned)state, (unsigned)&texture)) return 1;
-    auto *resource = uploadTexture(texture.data, texture.bytes, 0);
+    auto *resource = uploadTexture(texture.data, texture.bytes);
     request(HostBindStageCloth, (unsigned)&stageCloth[stageClothCount], texture.count,
             (unsigned)resource, (unsigned)texture.file);
     stageClothCount += texture.count;

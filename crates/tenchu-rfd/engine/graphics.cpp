@@ -14,15 +14,8 @@ namespace {
 struct Resource {
     unsigned references, id, width, height, format, bytes;
 };
-Resource *allocate(unsigned bytes) {
-    if (bytes > 64 * 1024 * 1024) fail("Oversized graphics resource", bytes);
-    auto *r = (Resource *)new unsigned char[sizeof(Resource) + bytes];
-    *r = {1, 0, 0, 0, 0, bytes};
-    return r;
-}
 Resource back = {1, 0, 640, 480, LinearARGB, 0};
 Resource depth = {1, 0, 640, 480, 0, 0};
-unsigned serial;
 
 struct Stream {
     const void *data;
@@ -85,12 +78,6 @@ void initializeDevice() {
 unsigned GraphicsBuffer::Release() { return releaseGraphicsResource(this); }
 
 extern "C" {
-void *uploadGraphicsBuffer(const void *data, unsigned size) {
-    auto *buffer = allocate(size);
-    memcpy(buffer + 1, data, size);
-    return buffer;
-}
-
 int SetRenderState(RenderState state, unsigned value) {
     if ((unsigned)state >= 168) fail("Invalid render state", state);
     device.render[state] = value;
@@ -135,11 +122,11 @@ int SetTexture(unsigned slot, Texture *texture) {
     return 0;
 }
 int CreateVertexBuffer(unsigned bytes, unsigned, unsigned, int, GraphicsBuffer **out) {
-    *out = (GraphicsBuffer *)allocate(bytes);
+    *out = (GraphicsBuffer *)request(HostCreateBuffer, bytes);
     return 0;
 }
 int CreateIndexBuffer(unsigned bytes, unsigned, unsigned, int, void **out) {
-    *out = allocate(bytes);
+    *out = (void *)request(HostCreateBuffer, bytes);
     return 0;
 }
 int LockVertexBuffer(GraphicsBuffer *buffer, unsigned start, unsigned size, void **out, unsigned) {
@@ -173,31 +160,20 @@ int DrawIndexedPrimitive(unsigned type, unsigned, unsigned, unsigned start, unsi
     return record(type, count, device.indices + start, device.base, device.streams);
 }
 int CreateTexture(unsigned w, unsigned h, unsigned, unsigned, unsigned format, unsigned, Texture **out) {
-    auto *r = allocate(0);
-    *r = {1, ++serial, w, h, format, 0};
-    request(HostTexture, (unsigned)r);
-    *out = (Texture *)r;
+    *out = (Texture *)request(HostCreateTexture, w, h, format);
     return 0;
 }
-Texture *uploadTexture(const void *src, unsigned bytes, unsigned cacheIndex) {
-    auto *r = allocate(0);
-    r->id = ++serial;
-    request(HostTexture, (unsigned)r, (unsigned)src, bytes, cacheIndex);
-    return (Texture *)r;
+Texture *uploadTexture(const void *src, unsigned bytes) {
+    return (Texture *)request(HostTexture, (unsigned)src, bytes);
 }
 int D3DXCreateTextureFromFileInMemoryEx(void *, const void *src, unsigned bytes, unsigned,
                                        unsigned, unsigned, unsigned, int, int, unsigned,
                                        unsigned, unsigned, void *, void *, Texture **out) {
-    *out = uploadTexture(src, bytes, 0);
+    *out = uploadTexture(src, bytes);
     return 0;
 }
 unsigned releaseGraphicsResource(void *resource) {
-    if (!resource) return 0;
-    auto *r = (Resource *)resource;
-    if (--r->references) return r->references;
-    if (r->id) request(HostRelease, r->id);
-    delete[] (unsigned char *)r;
-    return 0;
+    return request(HostRelease, (unsigned)resource);
 }
 int GetLevelDesc(Texture *texture, unsigned, SurfaceDescription *desc) {
     auto *r = (Resource *)texture;
@@ -225,10 +201,6 @@ int Clear(unsigned, const void *, unsigned flags, unsigned color, float z, unsig
 }
 void SetGammaRamp(unsigned, const GammaRamp *ramp) { request(HostGamma, (unsigned)ramp); }
 
-// The host does not block on a visibility readback. Draw conservatively.
-int BeginVisibilityTest() { return 0; }
-int EndVisibilityTest(unsigned) { return 0; }
-int GetVisibilityTestResult(unsigned, unsigned *samples, void *) { *samples = 1; return 0; }
 int Present(void *, void *, void *, void *) { return 0; }
 int SetBufferScale(float width, float height) {
     if (captureTexture)

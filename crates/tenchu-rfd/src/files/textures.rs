@@ -5,7 +5,11 @@ use super::{
     media::{Archive, CHUNK, normalize},
     queue::Transfer,
 };
-use crate::{host::Memory, pool::Pool};
+use crate::{
+    graphics::Device,
+    host::{Host, Memory},
+    pool::Pool,
+};
 use bytemuck::{Pod, Zeroable};
 use tenchu_assets::{
     ReadAt, Result,
@@ -27,6 +31,7 @@ pub(super) struct Cache {
 struct Slot {
     name: String,
     references: u32,
+    address: u32,
 }
 
 struct Batch {
@@ -98,23 +103,21 @@ impl Cache {
         self.slots[index] = Some(Slot {
             name: name.into(),
             references: 1,
+            address: 0,
         });
         Ok((index as u32, true))
     }
 
-    fn release(&mut self, name: &str) -> Option<Binding> {
+    fn release(&mut self, name: &str) -> Option<(u32, u32)> {
         let index = self.find(name)?;
         let slot = self.slots[index].as_mut()?;
         slot.references -= 1;
         if slot.references != 0 {
             return None;
         }
+        let address = slot.address;
         self.slots[index] = None;
-        Some(Binding {
-            slot: index as u32,
-            id: self.id(name),
-            ..Binding::zeroed()
-        })
+        Some((self.id(name), address))
     }
 
     fn register(&mut self, dir: &Archive, batch: &Batch, group: &str) -> Result<Vec<Binding>> {
@@ -142,14 +145,6 @@ impl Cache {
         }
         Ok(bindings)
     }
-}
-
-fn store(ram: &mut Memory<'_>, output: u32, bindings: &[Binding]) -> Result<u32> {
-    if bindings.len() > SLOTS {
-        return Err("RFD texture group exceeds cache capacity".into());
-    }
-    ram.write(output, bytemuck::cast_slice(bindings))?;
-    Ok(bindings.len() as u32)
 }
 
 impl Batch {
@@ -219,44 +214,31 @@ impl Batch {
 }
 
 impl<S: ReadAt> Files<S> {
-    pub(crate) fn texture_slot(&self, name: &str) -> Option<u32> {
-        self.textures.find(name).map(|i| i as u32)
-    }
-
-    pub(crate) fn texture_name(&self, slot: u32) -> Result<&str> {
+    pub(crate) fn texture(&self, name: &str) -> u32 {
         self.textures
-            .slots
-            .get(slot as usize)
-            .and_then(Option::as_ref)
-            .map(|entry| entry.name.as_str())
-            .ok_or_else(|| format!("Unknown RFD texture slot {slot}"))
+            .find(name)
+            .and_then(|i| self.textures.slots[i].as_ref())
+            .map_or(0, |s| s.address)
     }
 
-    pub(super) fn release_textures(
-        &mut self,
-        ram: &mut Memory<'_>,
-        path: &str,
-        output: u32,
-    ) -> Result<u32> {
+    fn release_textures(&mut self, path: &str) -> Vec<(u32, u32)> {
         let path = normalize(path);
         let group = leaf(&path);
-        let removed: Vec<_> = self.archives[&TEXTURES]
+        self.archives[&TEXTURES]
             .files
             .iter()
             .filter(|m| m.name.starts_with(group))
             .filter_map(|m| self.textures.release(leaf(&m.name)))
-            .collect();
-        store(ram, output, &removed)
+            .collect()
     }
 
-    pub(super) fn load_textures(
+    fn load_textures(
         &mut self,
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         path: &str,
         sync: bool,
-        output: u32,
-    ) -> Result<u32> {
+    ) -> Result<Option<Vec<Binding>>> {
         let path = normalize(path);
         let group = leaf(&path);
         let files = &self.archives[&TEXTURES].files;
@@ -266,7 +248,7 @@ impl<S: ReadAt> Files<S> {
             let batch = Batch::begin(files, group, sync, pool, ram)?;
             if !sync {
                 self.textures.batch = Some(batch);
-                return Ok(0);
+                return Ok(Some(Vec::new()));
             }
             batch
         };
@@ -274,7 +256,7 @@ impl<S: ReadAt> Files<S> {
             if batch.data != 0 {
                 pool.release(batch.data);
             }
-            return Ok(1);
+            return Ok(None);
         }
         let ready = match batch.phase {
             Phase::Plan => {
@@ -296,18 +278,57 @@ impl<S: ReadAt> Files<S> {
             }
             Phase::Poll(id) => self.poll(ram, id)? != 0,
         };
-        let mut count = 0;
+        let mut bindings = Vec::new();
         if ready {
             let dir = &self.archives[&TEXTURES];
             batch.decode(&dir.files, ram)?;
-            let bindings = self.textures.register(dir, &batch, group)?;
-            count = store(ram, output, &bindings)?;
+            bindings = self.textures.register(dir, &batch, group)?;
             batch.first += batch.count;
             batch.remaining -= batch.count;
             batch.phase = Phase::Plan;
         }
         self.textures.batch = Some(batch);
-        Ok(count << 1)
+        Ok(Some(bindings))
+    }
+}
+
+impl<S: ReadAt> Host<S> {
+    pub(crate) fn load_group(
+        &mut self,
+        ram: &mut Memory<'_>,
+        path: &str,
+        sync: bool,
+    ) -> Result<bool> {
+        loop {
+            let Some(bindings) = self.files.load_textures(ram, &mut self.pool, path, sync)? else {
+                return Ok(true);
+            };
+            for b in bindings {
+                let slot = self.files.textures.slots[b.slot as usize]
+                    .as_mut()
+                    .ok_or("Missing RFD texture slot")?;
+                if b.data != 0 {
+                    slot.address = self
+                        .graphics
+                        .upload(ram, b.data, b.size, Some(&slot.name))?;
+                }
+                let id = Device::texture(ram, slot.address)?;
+                self.graphics
+                    .queue
+                    .register(b.id, id, [b.width, b.height])?;
+            }
+            if !sync {
+                return Ok(false);
+            }
+        }
+    }
+
+    pub(crate) fn release_group(&mut self, ram: &mut Memory<'_>, path: &str) -> Result<()> {
+        for (slot, address) in self.files.release_textures(path) {
+            self.graphics.queue.register(slot, 0, [256, 256])?;
+            self.graphics.release(ram, address)?;
+        }
+        Ok(())
     }
 }
 
@@ -318,6 +339,23 @@ mod tests {
     use sha2::{Digest, Sha256};
     use std::collections::BTreeMap;
 
+    #[test]
+    fn shared_texture_outlives_the_first_group_and_reuses_the_slot() -> Result<()> {
+        let mut cache = Cache {
+            slots: Vec::new(),
+            names: vec!["".into(), "wall.dds".into()],
+            batch: None,
+        };
+        let (slot, new) = cache.retain("wall.dds")?;
+        assert!(new);
+        cache.slots[slot as usize].as_mut().unwrap().address = 0x500;
+        assert_eq!(cache.retain("WALL.dds")?, (slot, false));
+        assert_eq!(cache.release("wall.dds"), None);
+        assert_eq!(cache.release("wall.dds"), Some((1, 0x500)));
+        assert_eq!(cache.retain("roof.dds")?, (slot, true));
+        Ok(())
+    }
+
     fn uploads(
         files: &mut Files<impl ReadAt>,
         pool: &mut Pool,
@@ -327,14 +365,12 @@ mod tests {
     ) -> Result<Vec<[u8; 32]>> {
         let mut records = Vec::new();
         for _ in 0..512 {
-            let step = files.load_textures(ram, pool, group, sync, 0)?;
-            if step == 1 {
-                files.release_textures(ram, group, 0)?;
+            let Some(bindings) = files.load_textures(ram, pool, group, sync)? else {
+                files.release_textures(group);
                 assert!(files.textures.slots.iter().all(Option::is_none));
                 return Ok(records);
-            }
-            for i in 0..step >> 1 {
-                let binding: Binding = ram.read(i * size_of::<Binding>() as u32)?;
+            };
+            for binding in bindings {
                 let mut hash = Sha256::new();
                 if binding.data != 0 {
                     let raw = ram.bytes(binding.data, binding.size as usize)?;

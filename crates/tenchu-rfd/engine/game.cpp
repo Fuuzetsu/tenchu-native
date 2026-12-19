@@ -104,8 +104,10 @@ struct State {
 
 extern "C" {
 void __wasm_call_ctors();
+extern unsigned char __heap_base;
 
 void boot() {
+    request(HostHeapInit, (unsigned)&__heap_base, __builtin_wasm_memory_size(0) * 65536);
     __wasm_call_ctors();
     // This resource is the only texture embedded in the XBE.
     if (request(HostRead, (unsigned)"D:\\default.xbe", 0x434d28 - 0xfba0,

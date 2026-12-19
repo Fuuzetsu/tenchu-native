@@ -1,3 +1,4 @@
+mod buffers;
 mod effects;
 pub(crate) mod hud;
 pub(crate) mod packet;
@@ -199,6 +200,8 @@ pub struct Frame {
 
 #[derive(Default)]
 pub struct Graphics {
+    heap: buffers::Heap,
+    serial: u32,
     pub textures: BTreeMap<u32, Texture>,
     pub frame: Frame,
     pub(crate) queue: queue::Queue,
@@ -370,47 +373,15 @@ impl Graphics {
         ram: &mut Memory<'_>,
         op: u32,
         [a, b, c, d]: [u32; 4],
-        texture_name: Option<&str>,
     ) -> Result<u32> {
         match op {
-            op::Texture => {
-                let mut resource: [u32; 6] = ram.read(a)?;
-                let pixels = if b != 0 {
-                    let raw = ram.bytes(b, c as usize)?;
-                    let img = texture::dds(&raw).map_err(|e| {
-                        format!(
-                            "RFD texture {}: {e} ({:02x?})",
-                            resource[1],
-                            raw.get(80..108).unwrap_or_default()
-                        )
-                    })?;
-                    resource[2..4].copy_from_slice(&img.size);
-                    resource[4] = u32::from_le_bytes(raw[84..88].try_into().unwrap());
-                    drop(raw);
-                    ram.write(a, bytemuck::bytes_of(&resource))?;
-                    Some(img.rgba.into())
-                } else {
-                    None
-                };
-                let [_, id, width, height, format, _] = resource;
-                if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
-                    return Err("Invalid RFD texture size".into());
-                }
-                self.textures.insert(
-                    id,
-                    Texture {
-                        name: texture_name.map(str::to_owned),
-                        width,
-                        height,
-                        format,
-                        pixels,
-                        revision: 0,
-                    },
-                );
-            }
-            op::Release => {
-                self.retired.push(a);
-            }
+            op::HeapInit => self.heap = buffers::Heap::new(a, b),
+            op::HeapAllocate => return self.heap.allocate(a),
+            op::HeapRelease => self.heap.release(a)?,
+            op::CreateBuffer => return self.buffer(ram, a),
+            op::CreateTexture => return self.empty_texture(ram, [a, b], c),
+            op::Texture => return self.upload(ram, a, b, None),
+            op::Release => return self.release(ram, a),
             op::PacketRegister..=op::PacketFlush => self.queue_request(ram, op, [a, b, c, d])?,
             op::DrawEffects => self.draw_effects(ram, a)?,
             op::Draw => self.frame.commands.push(Command::Draw(Draw::read(

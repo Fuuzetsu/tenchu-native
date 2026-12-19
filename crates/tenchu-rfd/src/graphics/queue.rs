@@ -141,7 +141,7 @@ impl Queue {
             .ok_or_else(|| format!("Invalid RFD texture slot {slot}"))
     }
 
-    pub(super) fn register(&mut self, slot: u32, id: u32, size: [u32; 2]) -> Result<()> {
+    pub(crate) fn register(&mut self, slot: u32, id: u32, size: [u32; 2]) -> Result<()> {
         let item = self
             .slots
             .get_mut(slot as usize)

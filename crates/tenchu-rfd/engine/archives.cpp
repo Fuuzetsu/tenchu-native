@@ -3,8 +3,6 @@
 #include "legacy_files.h"
 #include "texture_cache.h"
 
-extern "C" Texture *uploadTexture(const void *, unsigned, unsigned);
-
 unsigned textureId(Texture *);
 
 ArchiveIndex stageArchive;
@@ -36,8 +34,7 @@ void *MediaArchive::readEntry(const char *name, unsigned *size) {
 }
 
 Texture *TextureCache::lookup(const char *name) {
-    int index = find(name);
-    return index < 0 ? nullptr : slots[index].texture;
+    return (Texture *)::request(HostFindTexture, (unsigned)name);
 }
 
 void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned height) {
@@ -52,40 +49,9 @@ void TextureCache::open(void *graphicsDevice, const char *path) {
     device = graphicsDevice;
     ::request(HostOpenArchive, (unsigned)path);
 }
-int TextureCache::find(const char *name) { return ::request(HostFindTexture, (unsigned)name); }
-
-namespace {
-struct Binding {
-    unsigned slot, id;
-    const void *data;
-    unsigned size, width, height;
-};
-}
-
 void TextureCache::releaseGroup(const char *path) {
-    Binding removed[512];
-    unsigned count = ::request(HostReleaseTextures, (unsigned)path, (unsigned)removed);
-    for (unsigned i = 0; i < count; ++i) {
-        auto &entry = removed[i];
-        auto &texture = slots[entry.slot].texture;
-        drawQueue.removeTexture(entry.id);
-        releaseGraphicsResource(texture);
-        texture = nullptr;
-    }
+    ::request(HostReleaseTextures, (unsigned)path);
 }
-
 int TextureCache::loadGroup(const char *path, int mode) {
-    Binding loaded[512];
-    do {
-        unsigned step = ::request(HostLoadTextures, (unsigned)path, mode == -1, (unsigned)loaded);
-        if (step == 1) return 1;
-        for (unsigned i = 0; i < (step >> 1); ++i) {
-            auto &entry = loaded[i];
-            auto &texture = slots[entry.slot].texture;
-            if (entry.data)
-                texture = uploadTexture(entry.data, entry.size, entry.slot + 1);
-            drawQueue.setTexture(entry.id, texture, entry.width, entry.height);
-        }
-    } while (mode == -1);
-    return 0;
+    return ::request(HostLoadTextures, (unsigned)path, mode == -1);
 }

@@ -148,66 +148,14 @@ int swprintf(unsigned short *out, const unsigned short *format, ...) {
 
 // An instance is discarded as a unit. No process-wide destructor list.
 int __cxa_atexit(void (*)(void *), void *, void *) { return 0; }
-extern unsigned char __heap_base;
-}
-
-// The resource pool handles gameplay allocations. Models, device buffers
-// and runtime containers use the remaining linear memory.
-namespace {
-struct alignas(16) Block {
-    unsigned size;
-    Block *next;
-};
-Block *freeList;
-unsigned highWater;
 }
 
 void *operator new(__SIZE_TYPE__ bytes) {
-    if (bytes > 0x7ffffff0) fail("RFD allocation too large", bytes);
-    unsigned size = (unsigned(bytes ? bytes : 1) + 15) & ~15u;
-    for (auto link = &freeList; *link; link = &(*link)->next) {
-        auto block = *link;
-        if (block->size < size) continue;
-        if (block->size >= size + sizeof(Block) + 16) {
-            auto tail = (Block *)((unsigned char *)(block + 1) + size);
-            tail->next = block->next;
-            tail->size = block->size - size - sizeof(Block);
-            block->size = size;
-            *link = tail;
-        } else {
-            *link = block->next;
-        }
-        return block + 1;
-    }
-    if (!highWater) highWater = (unsigned)&__heap_base;
-    if (size + sizeof(Block) > __builtin_wasm_memory_size(0) * 65536 - highWater)
-        fail("RFD device heap exhausted", size);
-    auto block = (Block *)highWater;
-    highWater += size + sizeof(Block);
-    block->size = size;
-    return block + 1;
+    return (void *)request(HostHeapAllocate, bytes);
 }
 
 void operator delete(void *ptr) noexcept {
-    if (!ptr) return;
-    auto block = (Block *)ptr - 1;
-    auto link = &freeList;
-    Block *previous = nullptr;
-    while (*link && (unsigned)*link < (unsigned)block) {
-        previous = *link;
-        link = &previous->next;
-    }
-    if (*link == block) fail("Duplicate free in RFD device heap", (unsigned)ptr);
-    block->next = *link;
-    *link = block;
-    if ((unsigned)ptr + block->size == (unsigned)block->next) {
-        block->size += sizeof(Block) + block->next->size;
-        block->next = block->next->next;
-    }
-    if (previous && (unsigned)(previous + 1) + previous->size == (unsigned)block) {
-        previous->size += sizeof(Block) + block->size;
-        previous->next = block->next;
-    }
+    request(HostHeapRelease, (unsigned)ptr);
 }
 
 void *operator new[](__SIZE_TYPE__ n) { return ::operator new(n); }

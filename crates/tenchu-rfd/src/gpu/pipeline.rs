@@ -9,12 +9,16 @@ fn stream(stride: u64, attributes: &'static [wgpu::VertexAttribute]) -> Layout<'
     }
 }
 
+// Separate the extended PC layout from Xbox 0x142 in both pipeline caches.
+pub(super) const PLANT: u32 = u32::MAX;
 pub(super) fn scenery(shader: u32) -> bool {
-    matches!(shader, 0x142 | 0x1006..=0x1008)
+    matches!(shader, PLANT | 0x142 | 0x1006..=0x1008)
 }
 
 pub(super) fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'static>>)> {
     use wgpu::vertex_attr_array as attrs;
+    const BRANCH: &[wgpu::VertexAttribute] =
+        &attrs![0=>Float32x3,1=>Unorm8x4,2=>Float32x2,3=>Uint32];
     const XYZ: &[wgpu::VertexAttribute] = &attrs![0=>Float32x3,1=>Unorm8x4,2=>Float32x2];
     const XYZW: &[wgpu::VertexAttribute] = &attrs![0=>Float32x4,1=>Unorm8x4,2=>Float32x2];
     const MODEL: &[wgpu::VertexAttribute] = &attrs![0=>Float32x3,1=>Float32x3,2=>Float32x2];
@@ -24,6 +28,7 @@ pub(super) fn vertex_formats(shader: u32) -> Result<(&'static str, Vec<Layout<'s
         0x42 => ("vs_world_color", vec![stream(16, &XYZ[..2])]),
         0x44 => ("vs_color", vec![stream(20, &XYZW[..2])]),
         0x112 => ("vs_world_normal", vec![stream(32, MODEL)]),
+        PLANT => ("vs_foliage", vec![stream(28, BRANCH)]),
         0x142 => ("vs_world_texture", vec![stream(24, XYZ)]),
         0x144 => ("vs_texture", vec![stream(28, XYZW)]),
         0x1000..=0x1005 => {

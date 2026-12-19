@@ -26,6 +26,7 @@ pub(super) struct Uniforms {
     blood: [f32; 4],
     metal: [f32; 4],
     relief: [f32; 4],
+    breeze: [f32; 4],
 }
 
 impl Uniforms {
@@ -133,6 +134,7 @@ impl Uniforms {
         });
         Self {
             metal,
+            breeze: [0.; 4],
             relief: [
                 f32::from(options.surface_detail),
                 f32::from(options.surface_strength.min(100)) * 0.01,
@@ -201,6 +203,11 @@ pub(super) struct Batch {
     pub records: Vec<Record>,
 }
 
+pub(super) struct Scenery<'a> {
+    pub water: Option<&'a water::Surface>,
+    pub vegetation: Option<&'a [PlantVertex]>,
+    pub breeze: [f32; 4],
+}
 impl Batch {
     pub fn clear(&mut self) {
         self.vertices.clear();
@@ -216,11 +223,11 @@ impl Batch {
         bindings: [(u32, u8); 2],
         mut uniforms: Uniforms,
         alignment: usize,
-        surface: Option<&water::Surface>,
+        scenery: Scenery<'_>,
     ) {
         let start = self.indices.len() as u32;
         let indices = &mut self.indices;
-        let (triangles, spray) = match surface {
+        let (triangles, spray) = match scenery.water {
             Some(water::Surface::Fall { triangles, spray })
                 if triangles.len() + spray.len() + 4 <= 65536 =>
             {
@@ -228,10 +235,12 @@ impl Batch {
             }
             _ => (&[][..], &[][..]),
         };
+        let plants = scenery.vegetation.unwrap_or_default();
         let model = self.models.get(draw);
         let src = &draw.indices;
         match (model, draw.primitive) {
             (Some(mesh), _) => indices.extend_from_slice(&mesh.indices),
+            _ if !plants.is_empty() => indices.extend(0..plants.len() as u16),
             _ if !triangles.is_empty() => indices.extend(0..triangles.len() as u16),
             (_, 4) => {
                 for edge in src.windows(2) {
@@ -255,6 +264,10 @@ impl Batch {
             let start = self.vertices.len() as u64;
             if let Some(mesh) = model {
                 self.vertices.extend_from_slice(&mesh.streams[i]);
+            } else if i == 0 && !plants.is_empty() {
+                uniforms.breeze = scenery.breeze;
+                self.vertices
+                    .extend_from_slice(bytemuck::cast_slice(plants));
             } else if i == 0 && !triangles.is_empty() {
                 self.vertices
                     .extend_from_slice(bytemuck::cast_slice(triangles));
@@ -275,7 +288,7 @@ impl Batch {
             .extend_from_slice(bytemuck::bytes_of(&uniforms));
         self.records.push(Record {
             pipeline,
-            caster: pipeline.lit && surface.is_none(),
+            caster: pipeline.lit && scenery.water.is_none(),
             bindings,
             streams,
             indices: start..indices.len() as u32,

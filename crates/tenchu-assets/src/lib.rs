@@ -1,3 +1,6 @@
+/// The same displacement must be used by both scene and shadow passes.
+pub const FOLIAGE_SHADER: &str = include_str!("foliage.wgsl");
+
 pub mod afs;
 pub mod audio;
 pub mod cache;

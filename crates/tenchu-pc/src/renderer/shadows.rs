@@ -132,7 +132,7 @@ impl Paletted {
                     include_str!("shadow.wgsl"),
                     include_str!("palette.wgsl"),
                     super::materials::shader(device).replace("@group(2)", "@group(1)"),
-                    include_str!("foliage.wgsl")
+                    tenchu_assets::FOLIAGE_SHADER
                 )
                 .into(),
             ),

@@ -71,6 +71,15 @@ impl Runtime {
                 Item::ContactSplashes => {
                     "Replace water sprites with droplets and expanding rings when someone wades or lands in water. Splashes leave fading marks on nearby ground."
                 }
+                Item::MotionWind => {
+                    "Bend vegetation in the breeze. Also directs falling leaves and petals when it isn't raining or snowing."
+                }
+                Item::FoliageDetail => {
+                    "Give foliage and grass depth on stage models. Botanical modes add folded leaves sampled from the original textures."
+                }
+                Item::VegetationVariation => {
+                    "Vary the shape of tree branches and shrubs using their stage positions. The bases stay fixed."
+                }
                 Item::FallingLeaves => {
                     "Let petals drift off the blossoms at Echigoya and autumn leaves fall at Buddha Temple. They follow the wind and settle on surfaces."
                 }
@@ -396,7 +405,9 @@ impl Runtime {
         }
         if self == Self::Darkness {
             return match item {
-                FallingLeaves | LeafDensity => None,
+                MotionWind | FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => {
+                    None
+                }
                 HeroModels | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => {
                     None
                 }

@@ -36,7 +36,9 @@ const SOURCE: &str = concat!(
 pub(super) fn shader(device: &wgpu::Device, extra: &str) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("RFD"),
-        source: wgpu::ShaderSource::Wgsl(format!("{SOURCE}\n{extra}").into()),
+        source: wgpu::ShaderSource::Wgsl(
+            format!("{}\n{SOURCE}\n{extra}", tenchu_assets::FOLIAGE_SHADER).into(),
+        ),
     })
 }
 

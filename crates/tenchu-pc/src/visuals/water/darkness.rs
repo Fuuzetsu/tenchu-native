@@ -1,15 +1,13 @@
 //! RFD's river is a pair of scrolling meshes. Each waterfall sheet instead
 //! arrives as a series of independently sorted four-vertex strips.
 use super::*;
-use crate::renderer::darkness::UNITS;
+use crate::visuals::darkness::stage::{SCALE, point, vertex};
 use bytemuck::Zeroable;
 use std::collections::HashMap;
 use tenchu_rfd::{
     Command, Draw, Game,
     gpu::water::{Surface, Vertex as Point, Water},
 };
-
-const SCALE: Vec3 = Vec3::new(UNITS, -UNITS, UNITS);
 
 fn face(draw: &Draw, name: &str) -> Option<Surface> {
     let device = &draw.device;
@@ -61,27 +59,10 @@ fn strip(draw: &Draw) -> [Vertex; 6] {
     } else {
         [0, 1, 2, 2, 1, 3]
     };
-    indices.map(|i| {
-        let p = points[i];
-        let [b, g, r, a] = p.bgra.map(|value| f32::from(value) / 255.);
-        Vertex {
-            position: (Vec3::from(p.position) * SCALE).to_array(),
-            color: [r, g, b],
-            opacity: a,
-            uv: p.uv,
-            flags: render_mesh::WATER | render_mesh::WATERFALL,
-            ..Vertex::zeroed()
-        }
+    indices.map(|i| Vertex {
+        flags: render_mesh::WATER | render_mesh::WATERFALL,
+        ..vertex(points[i])
     })
-}
-
-fn point(vertex: &Vertex) -> Point {
-    let [r, g, b] = vertex.color;
-    Point {
-        position: (Vec3::from(vertex.position) / SCALE).to_array(),
-        bgra: [b, g, r, vertex.opacity].map(|v| (v * 255.).round() as u8),
-        uv: vertex.uv,
-    }
 }
 
 #[derive(Default)]

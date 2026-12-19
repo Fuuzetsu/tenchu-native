@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Model refinement** adds Vegetation volume and Varied
+  tree shapes for plants in stage meshes. Modern High and Ultra use
+  folded leaves sampled from the original disc textures. **Breeze**
+  in Secondary motion moves the branches and their shadows together.
+
 - **RFD → F1 → Contact effects → Falling petals / leaves** adds
   windblown petals at Echigoya and autumn leaves at Buddha Temple.
   Adjust **Falling foliage amount** to change how many fall. Footstep

@@ -85,7 +85,7 @@ pub struct Draw {
 
 impl Draw {
     #[cfg(feature = "gpu")]
-    pub(crate) fn triangle_indices(&self) -> impl Iterator<Item = [u16; 3]> + '_ {
+    pub fn triangle_indices(&self) -> impl Iterator<Item = [u16; 3]> + '_ {
         let step = if self.primitive == 6 { 1 } else { 3 };
         self.indices
             .windows(3)

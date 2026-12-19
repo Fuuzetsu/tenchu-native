@@ -14,6 +14,7 @@ struct Draw {
     blood: vec4f,
     metal: vec4f,
     relief: vec4f,
+    breeze: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
@@ -79,6 +80,15 @@ fn screen(p: vec4f) -> vec4f {
         out.flags = 16u;
     }
     return out;
+}
+
+@vertex fn vs_foliage(@location(0) p: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f, @location(3) flags: u32) -> Fragment {
+    var world = p;
+    if draw.breeze.y > 0.0 {
+        let scale = vec3f(1.0, -1.0, 1.0) * draw.breeze.z;
+        world = vec4f(foliage_position(p.xyz * scale, flags, draw.breeze.x, draw.breeze.y) / scale, 1.0);
+    }
+    return vertex(draw.projection * world, color.bgra, vec4f(0.0), uv, uv);
 }
 
 @vertex fn vs_world_normal(@location(0) p: vec4f, @location(1) normal: vec4f, @location(2) uv: vec2f) -> Fragment {

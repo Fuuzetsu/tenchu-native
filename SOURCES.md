@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness tree variation, vegetation volume and breeze (2026-12-19)
+
+Identify static plant strips by the opaque stage pass and disc
+T.CON names. Convert the Xbox world strip into the existing PC
+vegetation format, sharing the position and color conversion with
+water and using the full texture as the UV region. Reuse connected
+components, the rooted botanical variation, volume and wind weights
+from `tenchu-pc/src/visuals/vegetation`. Share the existing foliage
+shader via tenchu-assets between the PC and Xbox scene and shadow
+passes. Use the unpaused 60 Hz clock. Keep the original stage strip
+when the result would exceed the 16-bit vertex limit.
+
 ## Return from Darkness seasonal foliage (2026-12-19)
 
 Use the stage geometry format in tenchu-3-decomp f01592ee

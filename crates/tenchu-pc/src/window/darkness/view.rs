@@ -21,6 +21,7 @@ pub(super) struct Drawing {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: tenchu_rfd::gpu::Renderer,
+    vegetation: crate::visuals::vegetation::darkness::Plants,
     format: wgpu::TextureFormat,
 }
 
@@ -55,11 +56,13 @@ impl Drawing {
             device,
             queue,
             renderer,
+            vegetation: Default::default(),
             format,
         })
     }
 
     fn reset(&mut self) {
+        self.vegetation = Default::default();
         self.lights = None;
         self.renderer =
             tenchu_rfd::gpu::Renderer::new(&self.device, &self.queue, self.format, [640, 480]);
@@ -166,6 +169,17 @@ impl Drawing {
             },
         };
         self.renderer.configure(&self.device, resolution, options);
+        self.renderer.set_vegetation(
+            self.vegetation.prepare(
+                game,
+                g.models.foliage,
+                g.models.variation,
+                g.motion.wind != 0,
+            ),
+            game.state().unpaused as f32 / tenchu_rfd::TICKS_PER_SECOND as f32,
+            g.motion.wind,
+            crate::renderer::darkness::UNITS,
+        );
         use crate::renderer::darkness::{Scene, Stage};
         let lights: Vec<_> = if g.lighting.enabled && view.is_some() {
             lighting::active(game, debug, g, &environment.impacts)
@@ -1205,6 +1219,124 @@ mod tests {
                 assert!(draw("restored", &original)? == baseline);
                 assert_eq!(*game.state(), before);
             }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn vegetation_keeps_the_underlying_strip() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        for item in [
+            Item::MotionWind,
+            Item::FoliageDetail,
+            Item::VegetationVariation,
+        ] {
+            assert_eq!(Runtime::Darkness.unavailable(item), None);
+        }
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let original = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+
+        let options = |detail, variation| {
+            let mut out = original.clone();
+            out.graphics.models.variation = variation;
+            out.graphics.models.foliage = detail;
+            out
+        };
+        let mut retro = options(4, true);
+        retro.retro = true;
+        for stage in [3, 6] {
+            gpu.reset();
+            let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            fixtures::enter_mission(
+                &mut game,
+                Mission {
+                    hero: Hero::Rikimaru,
+                    stage,
+                    layout: 0,
+                    difficulty: 1,
+                },
+            )?;
+
+            let env = weather::Environment::default();
+            for _ in 0..30 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+            }
+            let before = *game.state();
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: if stage == 3 {
+                        Vec3::new(1230., -675., -9610.)
+                    } else {
+                        Vec3::new(7800., -2650., -9200.)
+                    },
+                    yaw: if stage == 3 { -0.24 } else { 2.97 },
+                    pitch: if stage == 3 { 0.12 } else { 0.2 },
+                    fov: 57.,
+                },
+            );
+            let mut draw = |name: &str, settings: &Settings| -> Result<Vec<u8>> {
+                gpu.draw(&game, &image, &env, settings, &Debug::default(), camera)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-plants-{stage}-{name}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let baseline = draw("original", &original)?;
+
+            let mut wind = original.clone();
+            wind.graphics.motion.wind = 100;
+            let moving = draw("wind", &wind)?;
+            assert!(moving != baseline);
+            let mut previous = baseline.clone();
+            for (name, settings) in [
+                ("fuller", options(1, false)),
+                ("dense", options(2, false)),
+                ("botanical", options(3, false)),
+                ("dense-botanical", options(4, false)),
+                ("varied", options(0, true)),
+                ("ultra", options(4, true)),
+            ] {
+                let enhanced = draw(name, &settings)?;
+                assert!(
+                    enhanced != baseline && enhanced != previous,
+                    "{stage} {name}"
+                );
+                previous = enhanced;
+            }
+            assert!(draw("paused", &options(4, true))? == previous);
+            assert!(draw("retro", &retro)? == baseline);
+            assert!(draw("paused-wind", &wind)? == moving);
+            let mut lit = original.clone();
+            lit.graphics.lighting.enabled = true;
+            lit.graphics.lighting.directional.intensity = 175;
+            lit.graphics.lighting.directional.resolution = 512;
+            lit.graphics.lighting.shadows = true;
+            let light = draw("lit", &lit)?;
+            lit.graphics.models.foliage = 4;
+            lit.graphics.models.variation = true;
+            lit.graphics.motion.wind = 100;
+            assert!(draw("raised", &lit)? != light);
+            assert!(draw("restored", &original)? == baseline);
+            assert_eq!(*game.state(), before);
         }
         Ok(())
     }

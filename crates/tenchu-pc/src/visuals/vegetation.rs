@@ -1,5 +1,7 @@
 mod bamboo;
 pub mod botanical;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod darkness;
 use super::{models::Material, pack::Pack};
 use crate::render_mesh::{self, Vertex};
 use glam::{Mat3, Vec3};
@@ -75,6 +77,34 @@ pub fn wind(vertices: &mut [Vertex], materials: &[Material], rules: &BTreeMap<St
     }
 }
 
+fn clusters(group: &[Vertex], planar: bool) -> BTreeMap<usize, Vec<Vertex>> {
+    let mut parents: Vec<_> = (0..group.len() / 3).collect();
+    let mut shared: BTreeMap<[u32; 3], Vec<(usize, Vec3)>> = BTreeMap::new();
+    for (i, t) in group.chunks_exact(3).enumerate() {
+        let [a, b, c] = std::array::from_fn(|j| Vec3::from(t[j].position));
+        let normal = (b - a).cross(c - a).normalize_or_zero();
+        for v in t {
+            let adjacent = shared.entry(point(v.position)).or_default();
+            for &(j, other) in adjacent.iter() {
+                if !planar || normal.dot(other).abs() > 0.98 {
+                    let a = root(&mut parents, i);
+                    let b = root(&mut parents, j);
+                    parents[b] = a;
+                }
+            }
+            adjacent.push((i, normal));
+        }
+    }
+    let mut clusters: BTreeMap<usize, Vec<Vertex>> = BTreeMap::new();
+    for (i, t) in group.chunks_exact(3).enumerate() {
+        clusters
+            .entry(root(&mut parents, i))
+            .or_default()
+            .extend_from_slice(t);
+    }
+    clusters
+}
+
 pub fn prepare(
     vertices: &mut Vec<Vertex>,
     materials: &[Material],
@@ -118,30 +148,7 @@ pub fn prepare(
             unchanged.extend(group);
             continue;
         }
-        let mut parents: Vec<_> = (0..group.len() / 3).collect();
-        let mut shared: BTreeMap<[u32; 3], Vec<(usize, Vec3)>> = BTreeMap::new();
-        for (i, t) in group.chunks_exact(3).enumerate() {
-            let [a, b, c] = std::array::from_fn(|j| Vec3::from(t[j].position));
-            let normal = (b - a).cross(c - a).normalize_or_zero();
-            for v in t {
-                let adjacent = shared.entry(point(v.position)).or_default();
-                for &(j, other) in adjacent.iter() {
-                    if normal.dot(other).abs() > 0.98 {
-                        let a = root(&mut parents, i);
-                        let b = root(&mut parents, j);
-                        parents[b] = a;
-                    }
-                }
-                adjacent.push((i, normal));
-            }
-        }
-        let mut clusters: BTreeMap<usize, Vec<Vertex>> = BTreeMap::new();
-        for (i, t) in group.chunks_exact(3).enumerate() {
-            clusters
-                .entry(root(&mut parents, i))
-                .or_default()
-                .extend_from_slice(t);
-        }
+        let clusters = clusters(&group, true);
         for mut cluster in clusters.into_values() {
             let min = cluster.iter().fold(Vec3::splat(f32::INFINITY), |p, v| {
                 p.min(Vec3::from(v.position))

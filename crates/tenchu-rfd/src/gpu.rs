@@ -18,6 +18,14 @@ pub use crate::model::stage::foliage::Branches;
 pub use sky::{Panorama, Sky};
 pub use surfaces::Particle;
 pub mod water;
+pub use water::Vertex as StageVertex;
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+pub struct PlantVertex {
+    pub vertex: StageVertex,
+    pub flags: u32,
+}
+pub type Vegetation = HashMap<usize, std::sync::Arc<[PlantVertex]>>;
 
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
@@ -112,6 +120,8 @@ pub struct Renderer {
     pipelines: HashMap<Key, wgpu::RenderPipeline>,
     images: HashMap<u32, Image>,
     batch: Batch,
+    vegetation: Vegetation,
+    breeze: [f32; 4],
     buffers: Option<Buffers>,
     display: Display,
     drawn: Option<(u32, usize)>,
@@ -177,6 +187,8 @@ impl Renderer {
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
+            vegetation: Vegetation::new(),
+            breeze: [0.; 4],
             buffers: None,
         }
     }
@@ -209,6 +221,32 @@ impl Renderer {
                 .insert(0, Image::target(device, size, [1.; 2], options.samples));
         }
         self.options = options;
+    }
+
+    /// Replacement stage triangles keyed by command index for this frame.
+    pub fn set_vegetation(
+        &mut self,
+        mut meshes: Vegetation,
+        seconds: f32,
+        strength: u16,
+        units: f32,
+    ) {
+        meshes.retain(|_, v| {
+            !v.is_empty() && v.len() <= usize::from(u16::MAX) && v.len().is_multiple_of(3)
+        });
+        let wind = [seconds, f32::from(strength) * 0.01, units, 0.];
+        if (!meshes.is_empty() && self.breeze != wind)
+            || self.vegetation.len() != meshes.len()
+            || meshes.iter().any(|(i, v)| {
+                self.vegetation
+                    .get(i)
+                    .is_none_or(|old| !std::sync::Arc::ptr_eq(old, v))
+            })
+        {
+            self.drawn = None;
+        }
+        self.breeze = wind;
+        self.vegetation = meshes;
     }
 
     fn prepare(
@@ -273,6 +311,15 @@ impl Renderer {
             let lights = self.lighting.as_ref();
             let water = lights.and_then(|l| l.water.surfaces.get(&index));
             let mut key = Key::from_draw(draw, samples, lights.is_some_and(|l| l.enabled))?;
+            let vegetation = self.vegetation.get(&index).filter(|_| {
+                draw.layer == crate::EffectLayer::OpaqueStage
+                    && draw.primitive == 6
+                    && key.shader == 0x142
+                    && water.is_none()
+            });
+            if vegetation.is_some() {
+                key.shader = pipeline::PLANT;
+            }
             let metal = lights.is_some_and(|l| l.weapon_reflections > 0.)
                 && game.blade_material(draw)
                 && game.weapons().iter().any(|weapon| weapon.submitted(draw));
@@ -372,7 +419,11 @@ impl Renderer {
                     metal,
                 ),
                 alignment,
-                water,
+                data::Scenery {
+                    water,
+                    vegetation: vegetation.map(AsRef::as_ref),
+                    breeze: self.breeze,
+                },
             );
         }
         Buffers::upload(

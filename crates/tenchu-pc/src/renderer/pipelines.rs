@@ -287,7 +287,7 @@ impl Options {
             include_str!("relief.wgsl"),
             include_str!("water.wgsl"),
             include_str!("weapons.wgsl"),
-            include_str!("foliage.wgsl"),
+            tenchu_assets::FOLIAGE_SHADER,
             if gl {
                 include_str!("depth_gl.wgsl")
             } else {

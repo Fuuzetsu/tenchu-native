@@ -204,6 +204,26 @@ fn prop<S: ReadAt>(
     Ok(1)
 }
 
+pub(in crate::model) fn acquire(ram: &mut Memory<'_>, pool: u32) -> Result<u32> {
+    for i in 0..100 {
+        let address = pool + i * SIZE;
+        if ram.read::<u32>(address + SLOT)? == 0 {
+            ram.write(address + SLOT, bytes_of(&(i + 1)))?;
+            return Ok(address);
+        }
+    }
+    Err("RFD prop instance pool exhausted".into())
+}
+
+pub(in crate::model) fn release<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    address: u32,
+) -> Result<()> {
+    host.props.close(ram, address, false, &mut host.graphics)?;
+    ram.write(address, bytes_of(&Model::zeroed()))
+}
+
 pub(crate) fn request<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -223,16 +243,6 @@ pub(crate) fn request<S: ReadAt>(
                 }
             }
             Ok(u32::MAX)
-        }
-        op::AcquireLegacy => {
-            for i in 0..100 {
-                let address = a + i * SIZE;
-                if ram.read::<u32>(address + SLOT)? == 0 {
-                    ram.write(address + SLOT, bytes_of(&(i + 1)))?;
-                    return Ok(address);
-                }
-            }
-            Ok(0)
         }
         _ => unreachable!(),
     }

@@ -272,14 +272,19 @@ pub(crate) fn request(
     if service == crate::host::op::ClothEnable {
         position::enable(ram, rng, address, b, c)?;
     } else {
-        for slot in [address, address + size_of::<Cloth>() as u32] {
-            ram.write(
-                slot + std::mem::offset_of!(Cloth, owner) as u32,
-                bytes_of(&0u32),
-            )?;
-        }
+        reset(ram, address)?;
     }
     Ok(0)
+}
+
+pub(super) fn reset(ram: &mut Memory<'_>, address: u32) -> Result<()> {
+    for slot in [address, address + size_of::<Cloth>() as u32] {
+        ram.write(
+            slot + std::mem::offset_of!(Cloth, owner) as u32,
+            bytes_of(&0u32),
+        )?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

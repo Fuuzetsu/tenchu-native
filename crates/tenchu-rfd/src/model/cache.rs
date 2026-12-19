@@ -2,10 +2,7 @@
 //! transfer queue, but a mesh keeps the input buffer only through its
 //! final upload. A motion keeps its entire bank until the slot closes.
 use super::*;
-use crate::{
-    files::Container,
-    host::{Host, op},
-};
+use crate::{files::Container, host::Host};
 use pool::Pool;
 use tenchu_assets::ReadAt;
 
@@ -16,6 +13,7 @@ struct Entry {
 
 #[derive(Default)]
 pub(crate) struct Cache {
+    pub(super) pool: Pool,
     initialized: bool,
     meshes: Vec<Entry>,
     banks: Vec<Entry>,
@@ -171,7 +169,6 @@ impl<S: ReadAt> Host<S> {
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(super) struct Scene {
-    pub pool: u32,
     pub cloth: u32,
     pub device: u32,
 }
@@ -197,14 +194,14 @@ impl<S: ReadAt> Host<S> {
         if motion {
             return self.open_motion(ram, model, path);
         }
-        if !self.open_mesh(ram, model, path, Pool(scene.pool))? {
+        if !self.open_mesh(ram, model, path, self.models.pool)? {
             return Ok(false);
         }
         finish(ram, model, path)?;
         Ok(true)
     }
 
-    pub(super) fn drop_character(
+    pub(crate) fn drop_character(
         &mut self,
         ram: &mut Memory<'_>,
         table: u32,
@@ -220,32 +217,6 @@ impl<S: ReadAt> Host<S> {
         }
         ram.write(entry, &[0; 16])
     }
-}
-
-pub(crate) fn request<S: ReadAt>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    service: u32,
-    [a, b, c, _]: [u32; 4],
-) -> Result<u32> {
-    match service {
-        op::AcquireModel => return Pool(a).acquire(ram),
-        op::ReleaseModel => pool::release(ram, a)?,
-        op::ReleaseAttachments => pool::release_parts(ram, a)?,
-        op::CopyMesh => Pool(c).copy(ram, a, b)?,
-        op::OpenModel | op::OpenMotion => {
-            return Ok(u32::from(host.open_character(
-                ram,
-                a,
-                b,
-                ram.read(c)?,
-                service == op::OpenMotion,
-            )?));
-        }
-        op::DropModel => host.drop_character(ram, a, b)?,
-        _ => unreachable!(),
-    }
-    Ok(1)
 }
 
 #[cfg(test)]

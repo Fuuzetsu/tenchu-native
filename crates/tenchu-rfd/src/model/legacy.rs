@@ -12,8 +12,8 @@ use crate::{
     host::{Host, op},
     lighting::model::Model as Lights,
 };
-pub(super) use load::open;
 pub(crate) use load::{Cache, request};
+pub(super) use load::{acquire, open, release};
 pub(super) const STRIDE: u32 = size_of::<Model>() as u32;
 
 #[derive(Clone, Copy, Pod, Zeroable)]

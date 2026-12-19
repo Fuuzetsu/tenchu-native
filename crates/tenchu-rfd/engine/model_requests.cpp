@@ -12,7 +12,6 @@ extern void *graphicsDevice;
 int playerModels[3] = {2,6,9};
 
 struct ModelSources {
-    ModelPool *pool=&modelPool;
     ModelAttachment *cloth=activeCloth;
     void *device=graphicsDevice;
     ModelResource *slots=modelResources;
@@ -26,7 +25,7 @@ struct ModelSources {
 };
 
 static_assert(__builtin_offsetof(StageLoad, modelPhase) == 0x32);
-static_assert(sizeof(ModelSources)==68 && sizeof(ModelLocation)==24);
+static_assert(sizeof(ModelSources)==64 && sizeof(ModelLocation)==24);
 
 int loadModelAs(StageLoad *load, int source, int slot, int flags) {
     ModelSources scene;

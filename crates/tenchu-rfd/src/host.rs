@@ -273,9 +273,7 @@ impl<S: ReadAt> Host<S> {
             op::MergeModelLists..=op::LoadModelList => {
                 return crate::model::requests::request(self, ram, op, args);
             }
-            op::AcquireModel..=op::DropModel => {
-                return crate::model::cache::request(self, ram, op, args);
-            }
+            op::DropModel => self.drop_character(ram, a, b)?,
             op::FitPose => self.files.rig.fit(ram, args)?,
             op::SampleMotion => crate::model::motion::sample(ram, args)?,
             op::Rotation => {
@@ -306,7 +304,7 @@ impl<S: ReadAt> Host<S> {
             op::LoadStageCloth..=op::StageCloth => {
                 return crate::model::cloth::stage::request(self, ram, op, args);
             }
-            op::OpenLegacy..=op::AcquireLegacy => {
+            op::OpenLegacy..=op::LegacyIndex => {
                 return crate::model::legacy::request(self, ram, op, args);
             }
             op::DrawLegacyItem => {
@@ -330,7 +328,10 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::InitProp..=op::DropAppearance => {
+            op::BeginAppearance..=op::DropAppearance => {
+                return crate::model::appearance::actor(self, ram, op, args);
+            }
+            op::InitProp => {
                 return crate::model::appearance::request(ram, &mut self.pool, op, args);
             }
             op::InitStageDraw => crate::model::draw_list::stage(ram, a, b)?,
@@ -1293,7 +1294,11 @@ impl<S: ReadAt> Host<S> {
             op::ReleaseTextures => self.release_group(ram, &ram.string(a)?)?,
             op::OpenArea => return crate::model::stage::load::open(self, ram, args),
             op::CloseArea => return crate::model::stage::load::close(self, ram, a),
-            op::HeapInit..=op::Gamma => return self.graphics.request(ram, op, args),
+            op::HeapInit => {
+                let start = self.models.reserve(ram, a, b)?;
+                return self.graphics.request(ram, op, [start, b, c, d]);
+            }
+            op::HeapAllocate..=op::Gamma => return self.graphics.request(ram, op, args),
             op::Rumble => {
                 *self
                     .motors

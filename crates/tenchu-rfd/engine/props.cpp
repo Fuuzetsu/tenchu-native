@@ -36,9 +36,3 @@ void releaseStageProps() {
 int legacyFileIndex(const LegacyModel *model) {
     return request(HostLegacyIndex, (unsigned)model->path, (unsigned)legacyFiles);
 }
-
-LegacyModel *acquireLegacyInstance() {
-    static LegacyModel instances[100];
-    return (LegacyModel *)request(HostAcquireLegacy, (unsigned)instances);
-}
-void releaseLegacyInstance(LegacyModel *model) { memset(model, 0, sizeof(*model)); }

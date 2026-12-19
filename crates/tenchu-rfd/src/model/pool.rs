@@ -9,7 +9,7 @@ const GROUPS: u32 = SKELETONS + 20 * BONES;
 const BATCH: u32 = 5 * material::GROUP_SIZE;
 const ATTACHMENTS: u32 = GROUPS + 20 * BATCH;
 
-#[derive(Clone, Copy)]
+#[derive(Default, Clone, Copy)]
 pub(super) struct Pool(pub u32);
 
 impl Pool {
@@ -146,4 +146,26 @@ pub(super) fn release_buffers(
     release_parts(ram, mesh)?;
     ram.write(mesh + 0x94, &[0])?;
     ram.write(mesh + 0x67, &[0])
+}
+
+const PROPS: u32 = ATTACHMENTS + 80 * 0x32c0;
+
+impl Pool {
+    pub(super) fn props(self) -> u32 {
+        self.0 + PROPS
+    }
+}
+impl cache::Cache {
+    pub(crate) fn reserve(&mut self, ram: &mut Memory<'_>, start: u32, limit: u32) -> Result<u32> {
+        // Keep the fixed model tables in the address space shared with
+        // animation tasks. The remaining aligned space backs allocations.
+        let size = (PROPS + 100 * legacy::STRIDE).next_multiple_of(16);
+        let end = start
+            .checked_add(size)
+            .filter(|&end| end <= limit)
+            .ok_or("RFD model tables exceed memory")?;
+        clear(ram, start, size as usize)?;
+        self.pool = Pool(start);
+        Ok(end)
+    }
 }

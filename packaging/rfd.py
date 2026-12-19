@@ -443,6 +443,7 @@ excluded = {
     "model/requests.cpp",
     "model/load_parts.cpp",
     "model/pool.cpp",
+    "model/pool_init.cpp",
     "model/cache.cpp",
     "model/cache_init.cpp",
     "model/open.cpp",

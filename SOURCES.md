@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness actor and prop instances (2026-12-19)
+
+Port model table setup, appearance changes and prop lifetime from
+`src/model/{pool_init,legacy_slots,legacy,legacy_cache,actor}.cpp` in
+tenchu-3-decomp f01592ee. Reserve the fixed tables at heap startup.
+Preserve animation channels and joint state on appearance swaps.
+Release the associated cloth or owned file when dropping a model.
+`engine/appearance.cpp` passes the current split-screen flag, device
+and resource lists to the Rust loader.
+
 ## Return from Darkness stage model requests (2026-12-19)
 
 Port `src/model/requests.cpp`, `src/model/load_parts.cpp` and

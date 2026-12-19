@@ -140,7 +140,7 @@ impl Scene {
         let (mesh, motion) = self.sizes(ram, source, flags)?;
         let phase = ram.read::<u16>(task + PHASE)?;
         let slot = self.slots + slots::SIZE * id;
-        let pool = pool::Pool(self.models.pool);
+        let pool = host.models.pool;
         if phase == 0 && mesh {
             let existing = ram.read::<u32>(slot)?;
             if existing != 0 {

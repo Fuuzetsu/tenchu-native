@@ -96,26 +96,6 @@ static_assert(__builtin_offsetof(Model, meshPhase) == 0x61);
 ApiMatrix modelViewTransform;
 extern void *graphicsDevice;
 
-Model *acquireModel() {
-    return (Model *)request(HostAcquireModel, (unsigned)&modelPool);
-}
-void releaseModel(Model *m) { request(HostReleaseModel, (unsigned)m); }
-int Model::releaseAttachments() { return request(HostReleaseAttachments, (unsigned)this); }
-void copyModelParts(Model *out, const Model *source) {
-    request(HostCopyMesh, (unsigned)out, (unsigned)source, (unsigned)&modelPool);
-}
-
-static int openCharacter(Service service, Model *m, const char *file, void *device) {
-    unsigned scene[] = {(unsigned)&modelPool, (unsigned)activeCloth, (unsigned)device};
-    return request(service, (unsigned)m, (unsigned)file, (unsigned)scene);
-}
-int Model::open(void *device, const char *file) {
-    return openCharacter(HostOpenModel, this, file, device);
-}
-int Model::loadMotion(const char *file, int) {
-    return openCharacter(HostOpenMotion, this, file, graphicsDevice);
-}
-
 float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {
     request(HostFitPose, (unsigned)saved, (unsigned)model, id, (unsigned)modelResources);
     return 0;

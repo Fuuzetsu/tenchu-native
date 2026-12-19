@@ -6,9 +6,11 @@ use super::{
     motion::{NEW, OLD},
     slots,
 };
+use super::{cache, cloth, legacy, pool};
+use crate::host::Host;
 use crate::{host::op, pool::Pool};
 use bytemuck::{Pod, Zeroable, bytes_of};
-use tenchu_assets::Result;
+use tenchu_assets::{ReadAt, Result};
 
 const ORIGIN: [f32; 4] = [0., 0., 0., 1.];
 
@@ -171,6 +173,123 @@ impl Model {
     }
 }
 
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Scene {
+    models: cache::Scene,
+    slots: u32,
+    files: u32,
+    split: u32,
+}
+
+impl Model {
+    fn attach<S: ReadAt>(
+        &mut self,
+        host: &mut Host<S>,
+        ram: &mut Memory<'_>,
+        scene: Scene,
+        id: u32,
+        first: bool,
+    ) -> Result<bool> {
+        let slot = scene.slots + slots::SIZE * id;
+        let [original, lighting, bank] = ram.read::<[u32; 3]>(slot)?;
+        let parts = slot + 16;
+        if first {
+            self.reset(NEW, ram.read(parts)?, lighting);
+            self.init_pose(ram, &mut host.pool, scene.split != 0)?;
+            self.id = id as u16;
+            self.resource = original;
+            if original == 0 {
+                self.instance = 0;
+                return Ok(false);
+            }
+            self.instance = host.models.pool.acquire(ram)?;
+            if self.instance == 0 {
+                return Err("RFD actor instance pool exhausted".into());
+            }
+            let source = ram.read::<u32>(original + 0x18d8)?;
+            if source >= slots::COUNT {
+                return Err("Invalid RFD actor model source".into());
+            }
+            let mesh = ram.read(scene.files + 16 * source)?;
+            let motion = ram.read(scene.files + 16 * id + 4)?;
+            if !host.open_character(ram, self.instance, mesh, scene.models, false)?
+                || (motion != 0
+                    && bank != 0
+                    && !host.open_character(ram, self.instance, motion, scene.models, true)?)
+            {
+                pool::release(ram, self.instance)?;
+                return Ok(false);
+            }
+        } else {
+            self.free_channels(&mut host.pool);
+            // A swap uses the address of the parts array itself.
+            self.reset(NEW, parts, lighting);
+            self.local = ram.read(parts + 16)?;
+            pool::release_parts(ram, self.instance)?;
+            host.models.pool.copy(ram, self.instance, original)?;
+        }
+        let mut flags = ram.read::<u32>(slot + 12)?;
+        if first {
+            flags |= channels::detect(ram, self.instance)?;
+            ram.write(slot + 12, bytes_of(&flags))?;
+        }
+        self.motion = ram.read(self.instance + 0x930)?;
+        self.id = id as u16;
+        self.resource = original;
+        self.flags |= 4;
+        self.channels = channels::bind(ram, &mut host.pool, id, original, flags)?;
+        self.render |= flags & 15;
+        if flags & 16 != 0 {
+            self.render |= 0x100;
+        }
+        Ok(true)
+    }
+}
+
+pub(crate) fn actor<S: ReadAt>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    service: u32,
+    [address, b, c, d]: [u32; 4],
+) -> Result<u32> {
+    match service {
+        op::BeginAppearance | op::ChangeAppearance => {
+            let scene: Scene = ram.read(c)?;
+            if !slots::ready(ram, scene.slots, b)? {
+                return Ok(0);
+            }
+            let mut model: Model = ram.read(address)?;
+            let ready = model.attach(host, ram, scene, b, service == op::BeginAppearance)?;
+            ram.write(address, bytes_of(&model))?;
+            Ok(u32::from(ready))
+        }
+        op::InitFileProp => {
+            request(ram, &mut host.pool, op::InitProp, [address, 0, 0, 1])?;
+            let mesh = legacy::acquire(ram, host.models.pool.props())?;
+            legacy::open(host, ram, [mesh, b, c, d])?;
+            ram.write(
+                address + std::mem::offset_of!(Model, instance) as u32,
+                bytes_of(&mesh),
+            )?;
+            Ok(1)
+        }
+        op::DropAppearance => {
+            let mesh = ram.read(address + std::mem::offset_of!(Model, instance) as u32)?;
+            match request(ram, &mut host.pool, service, [address, 0, 0, 0])? {
+                1 => {
+                    pool::release(ram, mesh)?;
+                    cloth::reset(ram, b)?;
+                }
+                2 => legacy::release(host, ram, mesh)?,
+                _ => {}
+            }
+            Ok(0)
+        }
+        _ => unreachable!(),
+    }
+}
+
 pub(crate) fn request(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
@@ -188,49 +307,6 @@ pub(crate) fn request(
             model.highlight = highlight;
             model.instance = instance;
             model.shared = shared;
-        }
-        op::BeginAppearance | op::ChangeAppearance => {
-            let [_, id, resources, split] = args;
-            if !slots::ready(ram, resources, id)? {
-                return Ok(0);
-            }
-            let slot = resources + slots::SIZE * id;
-            let [original, lighting] = ram.read::<[u32; 2]>(slot)?;
-            let parts = slot + 16;
-            if service == op::BeginAppearance {
-                model.reset(NEW, ram.read(parts)?, lighting);
-                model.init_pose(ram, pool, split != 0)?;
-                model.id = id as u16;
-                model.resource = original;
-                if original == 0 {
-                    model.instance = 0;
-                    result = 0;
-                }
-            } else {
-                model.free_channels(pool);
-                model.reset(NEW, parts, lighting);
-                // The swap uses the address of the parts array itself.
-                model.local = ram.read(parts + 16)?;
-            }
-        }
-        op::FinishAppearance => {
-            let [_, id, resources, first_load] = args;
-            let slot = resources + slots::SIZE * id;
-            let original = ram.read(slot)?;
-            let mut flags = ram.read::<u32>(slot + 12)?;
-            if first_load != 0 {
-                flags |= channels::detect(ram, model.instance)?;
-                ram.write(slot + 12, bytes_of(&flags))?;
-            }
-            model.motion = ram.read(model.instance + 0x930)?;
-            model.id = id as u16;
-            model.resource = original;
-            model.flags |= 4;
-            model.channels = channels::bind(ram, pool, id, original, flags)?;
-            model.render |= flags & 15;
-            if flags & 16 != 0 {
-                model.render |= 0x100;
-            }
         }
         op::DropAppearance => result = model.release(pool),
         _ => unreachable!(),

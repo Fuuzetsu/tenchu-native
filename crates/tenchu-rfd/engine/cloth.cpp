@@ -13,6 +13,9 @@
 
 unsigned textureId(Texture *);
 
+ModelAttachment::ModelAttachment() = default;
+ModelAttachment::~ModelAttachment() = default;
+
 static_assert(sizeof(ClothVertex) == 24 && sizeof(AttachmentVertex) == 64);
 static_assert(sizeof(ModelAttachment) == 0x32c0);
 static_assert(__builtin_offsetof(ModelAttachment, movement) == 0x3230);

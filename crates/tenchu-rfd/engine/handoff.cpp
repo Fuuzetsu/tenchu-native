@@ -21,7 +21,7 @@ unsigned eventCapacity;
 signed char eventReady, stageSwapCount;
 unsigned short eventCameraStep, captionsEnabled, eventVoice, eventText;
 float eventCamera[3], previousEventCamera[3];
-unsigned char *eventScene, *eventCaptions, eventRoute[4], eventChannels[24];
+unsigned char *eventScene, *eventCaptions, eventRoute[4];
 
 namespace {
 struct Story {
@@ -34,7 +34,7 @@ struct Story {
     short *cut = &eventCut, *delay = &eventDelay, *frame = &eventFrame;
     signed char *index = &stageEventIndex, *ready = &eventReady, *swaps = &stageSwapCount;
     unsigned *capacity = &eventCapacity;
-    unsigned char **captions = &eventCaptions, *route = eventRoute, *channels = eventChannels;
+    unsigned char **captions = &eventCaptions, *route = eventRoute;
     float *camera = eventCamera, *oldCamera = previousEventCamera;
     unsigned short *enabled = &captionsEnabled, *voice = &eventVoice, *text = &eventText;
     signed char *progress = ::progress.flags;
@@ -51,7 +51,7 @@ struct Story {
     TaskCallback prepare = prepareEvent, play = playEvent, idle = idleTask;
     TaskCallback done = idleEvent, load = loadEvent;
 };
-static_assert(sizeof(Story)==50*4);
+static_assert(sizeof(Story)==49*4);
 static_assert(__builtin_offsetof(Actor, requests)==760 && __builtin_offsetof(Actor, statusFlags)==914);
 
 unsigned advance(Service service, void *task = nullptr) {

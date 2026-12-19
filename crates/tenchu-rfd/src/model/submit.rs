@@ -42,8 +42,11 @@ pub(crate) fn attach(
     ram.write(model + 218, bytes_of(&[mode, joint]))
 }
 
-fn lights(ram: &mut Memory<'_>, model: u32, values: u32) -> Result<()> {
-    let [a, b, c, d, ambient] = ram.read::<[u16; 5]>(values)?;
+pub(crate) fn lights(
+    ram: &mut Memory<'_>,
+    model: u32,
+    [a, b, c, d, ambient]: [u16; 5],
+) -> Result<()> {
     ram.write(model + 352, bytes_of(&[a, b, c, d]))?;
     if ram.read::<u16>(model + 382)? != 8 {
         ram.write(model + 382, bytes_of(&ambient))?;
@@ -160,7 +163,7 @@ impl Submission {
             }
             op::ModelBounds => update_bounds(ram, a, b)?,
             op::AttachModel => attach(ram, a, b, c as u16, d as u16)?,
-            op::ModelLights => lights(ram, a, b)?,
+            op::ModelLights => lights(ram, a, ram.read(b)?)?,
             op::DrawModel => return self.draw(ram, priorities, &ram.read(a)?, b, c, d != 0),
             _ => unreachable!(),
         }

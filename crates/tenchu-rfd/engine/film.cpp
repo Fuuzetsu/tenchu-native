@@ -33,18 +33,17 @@ struct Scene {
     int *previous = &previousEventFrame, *force = &forceControllerCheck;
     float *origin = eventOrigin, *camera = eventCamera, *old = previousEventCamera;
     Camera *view = primaryCamera;
-    unsigned char *channels = eventChannels, *route = eventRoute, *options = sceneOptions;
+    unsigned char *route = eventRoute, *options = sceneOptions;
     signed char *progress = ::progress.flags;
     unsigned short *choice = &eventChoice;
     Actor *player = playerActors[0];
     unsigned *time = player ? &missionStats[player->playerIndex].time : nullptr;
     unsigned elapsed = frameTimers[MissionFrames];
-    EventPropType *props = eventPropTypes[currentStage][stageLayout];
     TaskCallback prop = drawSceneProp;
     unsigned propSize = sizeof(EventProp);
     TaskCallback finish = finishEvent, exit = exitEvent;
 };
-static_assert(sizeof(Scene)==42*4 && sizeof(EventManager)==0x134);
+static_assert(sizeof(Scene)==40*4 && sizeof(EventManager)==0x134);
 static_assert(__builtin_offsetof(EventManager, commands)==0x5c);
 static_assert(__builtin_offsetof(EventProp, placement)==56);
 static_assert(__builtin_offsetof(Camera, nearMargin)==108);
@@ -65,7 +64,4 @@ void playEvent(void *data) {
     updateEventMusic();
 }
 
-int eventCutTrack(unsigned char **track, int cut, int index) {
-    return request(HostSceneTrack, (unsigned)eventScene, (unsigned)track, cut, index);
-}
 void drawEventBlackout(EventManager *manager) { request(HostStoryBlackout, (unsigned)manager); }

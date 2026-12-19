@@ -68,9 +68,14 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     }
     fn prop(&mut self, id: u16, index: u32) -> Result<()> {
         let s = self.s;
-        let [file, effect] = self
-            .ram
-            .read::<[u32; 2]>(s.props + 12 * u32::from(id) + 4)?;
+        let prop = self
+            .host
+            .files
+            .events
+            .props(s.stage as usize, s.layout as usize)
+            .get(usize::from(id))
+            .ok_or("Invalid RFD scene prop")?;
+        let (file, effect) = (prop.file, prop.effect);
         let xyz = self.take::<[f32; 4]>()?;
         let spec = Spec {
             callback: s.prop,
@@ -188,7 +193,6 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                         opcode == 0x31,
                         [0x3fff; 2],
                     );
-                    self.ram.write(s.channels + channel, &[1])?;
                 }
                 0x32 => self.stop_voice()?,
                 7 => {

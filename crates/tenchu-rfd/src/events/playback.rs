@@ -1,7 +1,7 @@
 //! K2V mission playback. The command and actor clocks are separate.
 //! A skipped cut can run the last command list while the actor tasks
 //! still see the previous cut and frame.
-mod camera;
+pub(super) mod camera;
 mod captions;
 mod commands;
 mod draw;
@@ -69,7 +69,6 @@ struct Scene {
     camera: u32,
     old: u32,
     view: u32,
-    channels: u32,
     route: u32,
     options: u32,
     progress: u32,
@@ -77,7 +76,6 @@ struct Scene {
     player: u32,
     time: u32,
     elapsed: u32,
-    props: u32,
     prop: u32,
     prop_size: u32,
     finish: u32,
@@ -153,7 +151,7 @@ struct Manager {
     ready: u32,
 }
 
-const _: () = assert!(size_of::<Scene>() == 42 * 4 && size_of::<Manager>() + 32 == 0x134);
+const _: () = assert!(size_of::<Scene>() == 40 * 4 && size_of::<Manager>() + 32 == 0x134);
 
 struct Tick<'a, 'b, S> {
     ram: &'a mut Memory<'b>,
@@ -361,14 +359,9 @@ pub(crate) fn request<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     operation: u32,
-    [task, addr, c, d]: [u32; 4],
+    [task, addr, c, _]: [u32; 4],
 ) -> Result<u32> {
     match operation {
-        op::SceneTrack => {
-            let (track, duration) = camera::track(ram, task, c, d)?;
-            ram.write(addr, bytes_of(&track))?;
-            Ok(duration as u32)
-        }
         op::StoryBlackout => {
             let mut packet = [0; 19];
             draw::blackout(&mut host.graphics.queue, &mut packet);

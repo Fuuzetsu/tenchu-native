@@ -123,7 +123,90 @@ pub struct Triggers {
     pub bonus: Door,
 }
 
+/// Prop lists share entries between routes and characters. Read up to
+/// the next distinct list address, ignoring alignment padding.
+struct Props {
+    selected: [u8; 93],
+    lists: Vec<Vec<Prop>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placement {
+    None,
+    Equipped,
+    Attached,
+    Layered,
+    Actor,
+}
+#[derive(Clone, Copy)]
+pub struct Prop {
+    pub placement: Placement,
+    pub file: u32,
+    pub effect: u32,
+}
+
+impl Props {
+    fn read(data: &[u8]) -> Result<Self> {
+        let base = 0x4784e0;
+        let at = data_offset(base)?;
+        let mut offsets = [0; 93];
+        for (i, offset) in offsets.iter_mut().enumerate() {
+            *offset = u32_le(data, at + i * 4)?;
+            if *offset != 0 && !(0x477b04..base).contains(offset) {
+                return Err("Invalid RFD prop table".into());
+            }
+        }
+        let mut starts = offsets
+            .iter()
+            .copied()
+            .filter(|&v| v != 0)
+            .collect::<Vec<_>>();
+        starts.sort_unstable();
+        starts.dedup();
+        starts.push(base);
+        let mut selected = [0; 93];
+        for (slot, offset) in selected.iter_mut().zip(offsets) {
+            if offset != 0 {
+                *slot = 1 + starts.binary_search(&offset).unwrap() as u8;
+            }
+        }
+        let mut lists = vec![Vec::new()];
+        for range in starts.windows(2) {
+            let mut list = Vec::new();
+            for entry in slice(data, data_offset(range[0])?, (range[1] - range[0]) as usize)?
+                .chunks_exact(12)
+            {
+                let placement = match u32_le(entry, 0)? {
+                    0 => Placement::None,
+                    0xbe070 => Placement::Equipped,
+                    0xbe1f0 => Placement::Attached,
+                    0xbe380 => Placement::Layered,
+                    0xbe510 => Placement::Actor,
+                    _ => return Err("Unknown RFD scene prop".into()),
+                };
+                list.push(Prop {
+                    placement,
+                    file: u32_le(entry, 4)?,
+                    effect: u32_le(entry, 8)?,
+                });
+            }
+            lists.push(list);
+        }
+        Ok(Self { selected, lists })
+    }
+}
+
+impl Events {
+    pub fn props(&self, stage: usize, layout: usize) -> &[Prop] {
+        if stage >= 31 || layout >= 3 {
+            return &[];
+        }
+        &self.props.lists[usize::from(self.props.selected[stage * 3 + layout])]
+    }
+}
+
 pub struct Events {
+    props: Props,
     resume: Vec<Option<Vec<u8>>>,
     pub triggers: Triggers,
     lists: Vec<Scenes>,
@@ -184,6 +267,7 @@ impl Events {
         }
         Ok(Self {
             lists,
+            props: Props::read(data)?,
             resume,
             captions,
             triggers: Triggers {

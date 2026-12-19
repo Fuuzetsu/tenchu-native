@@ -11,7 +11,9 @@ mod door;
 pub(crate) mod handoff;
 mod inspection;
 mod loader;
+pub(crate) mod performance;
 pub(crate) mod playback;
+pub(crate) mod props;
 mod score;
 pub use inspection::{EventRegion, EventState};
 mod triggers;
@@ -86,6 +88,29 @@ impl Director {
 #[cfg(test)]
 mod tests {
     use super::{loader::Action, *};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn scene_props_use_shared_lists_and_the_disc_callback_kinds() -> Result<()> {
+        use tenchu_assets::darkness::events::Placement;
+        let tables = crate::tests::event_tables()?;
+        assert!(tables.props(0, 0).is_empty());
+        assert!(std::ptr::eq(tables.props(5, 0), tables.props(5, 1)));
+        assert!(std::ptr::eq(tables.props(16, 0), tables.props(28, 0)));
+        let mut kinds = [false; 5];
+        for stage in 0..31 {
+            for layout in 0..3 {
+                for prop in tables.props(stage, layout) {
+                    kinds[prop.placement as usize] = true;
+                    if prop.placement != Placement::None {
+                        assert!(prop.file < 543);
+                    }
+                }
+            }
+        }
+        assert!(kinds.into_iter().all(|seen| seen));
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

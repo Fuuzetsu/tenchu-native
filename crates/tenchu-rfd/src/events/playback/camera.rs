@@ -2,7 +2,12 @@ use super::*;
 
 // Keys are absolute offsets from two nested directories. Actors and the
 // camera share a duration but select different entries in each cut.
-pub(super) fn track(ram: &Memory<'_>, scene: u32, cut: u32, index: u32) -> Result<(u32, i32)> {
+pub(in crate::events) fn track(
+    ram: &Memory<'_>,
+    scene: u32,
+    cut: u32,
+    index: u32,
+) -> Result<(u32, i32)> {
     let directory = scene + 32;
     let [offset, frames] = ram.read::<[u32; 2]>(directory + cut * 8)?;
     let base = directory + offset;

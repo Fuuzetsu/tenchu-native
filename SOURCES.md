@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness scene actors and props (2026-12-20)
+
+Port character commands, resume and waiting tasks, speech keys, equipment,
+prop lights and attached, layered and placed props from tenchu-3-decomp
+f01592ee stage/event_{actor,track,timing,props,prop_types}.cpp. Parse
+the 28 distinct prop lists and 93 references at 0x4784e0 in the player's
+DEFAULT.XBE. Map function addresses to placement kinds. Keep the
+relative delay quirk, PAL speech frame catch-up and the fixed light
+joint. The event channel bitmap has no readers. Retain actual channel
+starts and stops. engine/performance.cpp dispatches the remaining shared
+model, stage, camera, checkpoint and effect callbacks.
+
 ## Return from Darkness story audio and mission handoff (2026-12-20)
 
 Port the scene loading and exit phases, score queue and voice selection

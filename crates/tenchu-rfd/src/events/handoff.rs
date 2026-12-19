@@ -37,7 +37,6 @@ struct Story {
     capacity: u32,
     captions: u32,
     route: u32,
-    channels: u32,
     camera: u32,
     old_camera: u32,
     enabled: u32,
@@ -66,7 +65,7 @@ struct Story {
     done: u32,
     load: u32,
 }
-const _: () = assert!(size_of::<Story>() == 50 * 4);
+const _: () = assert!(size_of::<Story>() == 49 * 4);
 
 impl Story {
     fn reset(&self, ram: &mut Memory<'_>) -> Result<()> {
@@ -147,7 +146,6 @@ impl<S: ReadAt> Transition<'_, '_, S> {
             self.host
                 .request(self.ram, op::DisableLights, [4, 0, 0, 0])?;
             self.host.request(self.ram, op::ClearFlames, [7, 0, 0, 0])?;
-            self.ram.write(s.channels, &[0; 24])?;
             if s.scene == 1 {
                 self.phase = 2;
                 return Ok(());

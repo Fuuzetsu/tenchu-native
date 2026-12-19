@@ -175,9 +175,7 @@ impl Draw {
         }
         Ok(Box::new(Self {
             skin: (active > 1
-                && device.shader != 0x1002
                 && device.target == 0
-                && device.render[67] != 0
                 && matches!(s.primitive, 5 | 6)
                 && s.indices != 0)
                 .then_some((palette, s.indices)),

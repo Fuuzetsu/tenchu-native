@@ -18,6 +18,7 @@ use tenchu_rfd::gpu::Particle;
 
 #[derive(Default)]
 pub(super) struct Environment {
+    pub poses: super::interpolation::History,
     pub sky: Clock,
     pub blood: super::blood::Stains,
     pub motion: super::motion::Springs,

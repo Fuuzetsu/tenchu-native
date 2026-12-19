@@ -2,6 +2,8 @@
 mod blood;
 pub use blood::{BloodOptions, BloodStyle};
 mod data;
+mod interpolation;
+pub use interpolation::{DisplayPose, Poses};
 mod display;
 mod lighting;
 pub use lighting::{Lighting, ShadowFace};
@@ -125,6 +127,7 @@ pub struct Renderer {
     images: HashMap<u32, Image>,
     artwork: Option<Arc<Artwork>>,
     motion: Option<Arc<crate::Deformations>>,
+    pose: Option<DisplayPose>,
     batch: Batch,
     vegetation: Vegetation,
     breeze: [f32; 4],
@@ -182,6 +185,7 @@ impl Renderer {
             display,
             artwork: None,
             motion: None,
+            pose: None,
             drawn: None,
             filtered: None,
             options: Options::default(),
@@ -209,6 +213,13 @@ impl Renderer {
         self.drawn = None;
         self.images
             .retain(|&id, t| id == WHITE || t.depth.is_some());
+    }
+
+    pub fn set_pose(&mut self, pose: Option<DisplayPose>) {
+        if pose.is_some() || self.pose.is_some() {
+            self.drawn = None;
+        }
+        self.pose = pose;
     }
 
     pub fn set_motion(&mut self, motion: Option<&Arc<crate::Deformations>>) {
@@ -427,6 +438,7 @@ impl Renderer {
                     lights.filter(|_| key.lit),
                     water,
                     metal,
+                    self.pose.as_ref(),
                 ),
                 alignment,
                 data::Scenery {

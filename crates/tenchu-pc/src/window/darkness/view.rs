@@ -121,6 +121,10 @@ impl Drawing {
         let view = matches!(game.state().mode, 3 | 5)
             .then(|| game.frame().primary_view())
             .flatten();
+        let pose = environment.poses.sample(game, settings);
+        let camera = camera.or_else(|| pose.as_ref()?.camera(0));
+        let second = pose.as_ref().and_then(|p| p.camera(1));
+        self.renderer.set_pose(pose);
         let daylight = view.and_then(|_| environment.sky.sample(&g.sky, 1.));
         let replace_weather = view.is_some() && g.weather.mode != settings::WeatherMode::Original;
         let baked = view.is_some()
@@ -205,7 +209,7 @@ impl Drawing {
             second: view
                 .filter(|v| v.viewport[2] == 320)
                 .and_then(|_| game.frame().world_view(320))
-                .map(|v| v.matrix()),
+                .map(|v| second.unwrap_or_else(|| v.matrix())),
             tick: game.state().total,
         };
         let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
@@ -1781,6 +1785,96 @@ mod tests {
             assert_eq!(game.state(), &before);
         }
         assert_eq!(transitions, [11, 11]);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn interpolation_tracks_both_players_between_ticks_and_retro_restores_exact_pose() -> Result<()>
+    {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use tenchu_rfd::Pad;
+        assert_eq!(Runtime::Darkness.unavailable(Item::Interpolation), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::split_screen(&mut game, true)?;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut env = weather::Environment::default();
+        let original = Settings::default();
+        let mut smooth = original.clone();
+        for preset in [MODERN_HIGH, MODERN_ULTRA] {
+            smooth.graphics.set_preset(preset);
+            assert!(smooth.graphics.interpolation);
+        }
+        let mut smooth = original.clone();
+        smooth.graphics.interpolation = true;
+        let mut retro = smooth.clone();
+        retro.retro = true;
+        let mut camera_changes = [0; 2];
+        for tick in 0..96 {
+            let pad = Pad {
+                left: [0, 30000],
+                right: if tick < 72 { [25000, 0] } else { [0, 0] },
+                ..Pad::default()
+            };
+            game.tick([Some(pad), Some(pad), None, None])?;
+            env.poses.advance(&game, &smooth);
+            env.poses.alpha = 0.5;
+            if let Some(sample) = env.poses.sample(&game, &smooth) {
+                for (i, n) in camera_changes.iter_mut().enumerate() {
+                    if let Some(camera) = sample.camera(i) {
+                        assert!(camera.is_finite());
+                        *n += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            camera_changes.into_iter().all(|n| n > 5),
+            "{camera_changes:?}"
+        );
+        let before = *game.state();
+        let fixed = Some(game.frame().primary_view().unwrap().matrix());
+        let mut draw = |alpha, name: &str, settings: &Settings, camera| -> Result<Vec<u8>> {
+            env.poses.alpha = alpha;
+            gpu.draw(&game, &image, &env, settings, &Debug::default(), camera)?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("rfd-interpolation-{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let base = draw(0.5, "original", &original, None)?;
+        let middle = draw(0.5, "half", &smooth, None)?;
+        assert!(base == draw(1., "paused", &smooth, None)?);
+        assert!(base == draw(0.5, "retro", &retro, None)?);
+        assert!(middle == draw(0.5, "repeat", &smooth, None)?);
+        let changed = |a: &[u8], b: &[u8], side: usize| {
+            a.chunks_exact(640 * 4)
+                .zip(b.chunks_exact(640 * 4))
+                .any(|(a, b)| {
+                    let r = side * 320 * 4..(side + 1) * 320 * 4;
+                    a[r.clone()] != b[r]
+                })
+        };
+        for i in 0..2 {
+            assert!(changed(&base, &middle, i));
+        }
+        // Hold the primary view fixed to distinguish pose motion from camera motion.
+        let start = draw(0., "fixed-start", &smooth, fixed)?;
+        let halfway = draw(0.5, "fixed-half", &smooth, fixed)?;
+        assert!(changed(&start, &halfway, 0));
+        assert!(changed(
+            &halfway,
+            &draw(1., "fixed-end", &smooth, fixed)?,
+            0
+        ));
+        assert_eq!(*game.state(), before);
         Ok(())
     }
 

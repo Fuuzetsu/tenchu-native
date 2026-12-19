@@ -389,6 +389,9 @@ impl Runtime {
                 Item::KeepEnemiesActive => {
                     "Run distant guards' movement and behavior outside the usual area and range limits. Scripted deactivation still applies."
                 }
+                Item::Interpolation => {
+                    "Smooth character poses, weapons and gameplay cameras between 60 Hz ticks. Adds up to one tick of display delay. Pausing or stepping shows the current tick."
+                }
                 Item::StealthCamera => {
                     "In solo missions, pan into and out of stealth kills over twelve ticks. Uses the game's chosen shots. Modern presets enable this. Original and Retro keep the Xbox cuts."
                 }
@@ -600,6 +603,7 @@ impl Runtime {
                 | Antialiasing
                 | Hud
                 | StealthCamera
+                | Interpolation
                 | HideCinematicBars
                 | FogTint
                 | Haze

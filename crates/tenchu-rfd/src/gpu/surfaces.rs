@@ -261,7 +261,8 @@ impl Renderer {
         );
         drawing.middle = drawing.mesh.len();
         if let Some(right) = views[1] {
-            drawing.append(game, right.matrix(), 1);
+            let camera = self.pose.as_ref().and_then(|p| p.camera(1));
+            drawing.append(game, camera.unwrap_or_else(|| right.matrix()), 1);
         }
         drawing.draw(device, queue, encoder, &self.images[&0], views, None);
     }

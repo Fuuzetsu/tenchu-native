@@ -37,6 +37,7 @@ impl Uniforms {
         lights: Option<&Lighting>,
         surface: Option<&water::Surface>,
         blade: bool,
+        pose: Option<&DisplayPose>,
     ) -> Self {
         let state = &draw.device;
         let r = &state.render;
@@ -72,11 +73,16 @@ impl Uniforms {
         };
         let mut constants = state.constants;
         let mut projection = matrix(1) * matrix(0) * matrix(6);
-        if let Some(camera) = options.camera
-            && state.target == 0
-            && state.viewport[0] == 0
-            && matrix(1).z_axis.w == 1.
-        {
+        let camera = match state.viewport[0] {
+            0 => options.camera,
+            320 => pose.and_then(|p| p.camera(1)),
+            _ => None,
+        };
+        let world = state.target == 0 && matrix(1).z_axis.w == 1.;
+        if world && let Some(model) = pose.and_then(|p| p.apply(draw, &mut constants)) {
+            let moved = camera.unwrap_or_else(|| matrix(1) * matrix(0)) * model;
+            constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
+        } else if world && let Some(camera) = camera {
             projection = camera * matrix(6);
             if state.shader >= 0x1000 {
                 // model/passes.cpp and legacy_draw.cpp upload transposed WVP
@@ -99,12 +105,7 @@ impl Uniforms {
         // XYW before perspective division so the depth range loses no precision.
         let world_from_clip = if lights.is_some() || options.surface_detail != 0 {
             let units = lights.map_or(1., |l| l.units);
-            let view = if state.viewport[0] == 0 {
-                options.camera
-            } else {
-                None
-            }
-            .unwrap_or_else(|| matrix(1) * matrix(0));
+            let view = camera.unwrap_or_else(|| matrix(1) * matrix(0));
             let rows = view.transpose();
             let clip =
                 Mat4::from_cols(rows.x_axis, rows.y_axis, rows.w_axis, glam::Vec4::W).transpose();

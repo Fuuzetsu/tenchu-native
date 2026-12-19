@@ -165,6 +165,7 @@ pub(super) struct Edit {
 #[derive(Clone, Copy, Debug)]
 pub struct Character {
     pub model: usize,
+    pub serial: i32,
     pub player: bool,
     pub health: f32,
 }
@@ -205,6 +206,7 @@ impl Foot {
 
 struct Sample {
     model: usize,
+    serial: i32,
     clock: AnimationClock,
 }
 
@@ -273,6 +275,7 @@ impl Tools {
                         None
                     } else {
                         Some(Sample {
+                            serial: ram.read(actor + 948)?,
                             model: ram.read::<u32>(actor + 160 + 384)? as usize,
                             clock: AnimationClock::read(ram, actor)?,
                         })
@@ -342,8 +345,10 @@ impl<S: ReadAt> Game<S> {
             .iter()
             .zip(players.chain(enemies))
             .filter_map(|(sample, (player, health))| {
-                let model = sample.as_ref()?.model;
+                let sample = sample.as_ref()?;
+                let model = sample.model;
                 (model != 0).then_some(Character {
+                    serial: sample.serial,
                     model,
                     player,
                     health,

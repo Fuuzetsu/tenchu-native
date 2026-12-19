@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Graphics → Smooth model motion** interpolates character
+  poses, weapons and gameplay cameras between 60 Hz ticks on both screens.
+  Pausing and frame stepping show the current tick.
+
 - **RFD → F1 → Graphics** can ease the camera into and out of solo
   stealth kills. Modern presets enable this option. Original and
   Retro keep the Xbox cuts.

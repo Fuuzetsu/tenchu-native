@@ -216,7 +216,7 @@ fn rotation(matrix: Mat4) -> Quat {
     matrix.to_scale_rotation_translation().1.normalize()
 }
 
-fn blend_affine(a: Mat4, b: Mat4, alpha: f32) -> Mat4 {
+pub(crate) fn blend_affine(a: Mat4, b: Mat4, alpha: f32) -> Mat4 {
     if a.determinant().abs() < 0.000001 || b.determinant().abs() < 0.000001 {
         return b;
     }

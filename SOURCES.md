@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness smooth character motion (2026-12-20)
+
+Sample consecutive character palettes, held weapon attachments and both
+gameplay cameras for display. Reuse native interpolation::blend_affine
+with the actor, stencil, camouflage and rigid weapon draws translated from
+tenchu-3-decomp f01592ee model/passes.cpp and legacy_draw.cpp. Exclude
+unrelated model lifetimes, camera cuts and teleports from interpolation.
+Keep the original draw queue and gameplay state untouched.
+
 ## Return from Darkness stage loading and room changes (2026-12-20)
 
 Port tenchu-3-decomp f01592ee stage/load.cpp, load_maps.cpp, init_stage.cpp,

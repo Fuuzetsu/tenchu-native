@@ -10,8 +10,10 @@ use tenchu_assets::Result;
 
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Palette {
-    model: usize,
-    world: Matrix,
+    pub(crate) model: usize,
+    pub(crate) world: Matrix,
+    #[cfg(feature = "gpu")]
+    pub(crate) joints: [u8; 2],
     pub(super) material: [u8; 16],
     pub(super) texture: [u8; 32],
 }
@@ -47,6 +49,8 @@ impl Palette {
         }
         Ok(Self {
             model: mesh as usize,
+            #[cfg(feature = "gpu")]
+            joints: [base as u8, count as u8],
             world,
             ..Default::default()
         })
@@ -97,6 +101,11 @@ pub struct Skin<'a> {
 
 impl Draw {
     pub fn skin(&self) -> Option<Skin<'_>> {
+        // Shadow volumes and depth-only passes share the pose but have
+        // no visible surface for attached marks or material overrides.
+        if self.device.shader == 0x1002 || self.device.render[67] == 0 {
+            return None;
+        }
         let (palette, first) = self.skin.as_ref()?;
         Some(Skin {
             model: palette.model,
@@ -255,6 +264,7 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
             32,
         )),
     };
+    draw.device.render[67] = 1;
     draw.device.shader = 0x1001;
     let skin = draw.skin().unwrap();
     assert_eq!(

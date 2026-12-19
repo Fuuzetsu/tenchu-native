@@ -29,6 +29,7 @@ mod blood;
 mod cinematic;
 mod impacts;
 mod inspection;
+mod interpolation;
 mod launcher;
 mod lighting;
 mod menu;
@@ -235,6 +236,7 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
+        self.environment.poses.advance(&self.game, &self.settings);
         self.inspection
             .cinematic
             .advance(&self.game, &self.settings);
@@ -637,6 +639,12 @@ impl Session {
                 break;
             }
         }
+        self.environment.poses.alpha = if paused || step || factor == 0. || self.holding_death() {
+            1.
+        } else {
+            self.clock
+                .interpolation_at_rate(tenchu_rfd::TICKS_PER_SECOND)
+        };
         self.camera_tick(elapsed.as_secs_f32(), blocked);
         let gains = if paused || blocked || self.holding_death() || !self.settings.frontend.rumble {
             [0.; 4]

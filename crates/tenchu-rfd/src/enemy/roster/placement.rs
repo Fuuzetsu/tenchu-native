@@ -5,40 +5,39 @@ use crate::math::wrap;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Scene {
-    stage: u32,
-    actors: u32,
-    types: u32,
-    update: u32,
-    normal: u32,
-    alternate: u32,
-    debug: u32,
-    difficulty: u32,
-    layout: u32,
-    index: u32,
-    position: u32,
-    id: u32,
-    heading: f32,
+pub(super) struct Scene {
+    pub(super) stage: u32,
+    pub(super) actors: u32,
+    pub(super) types: u32,
+    pub(super) update: u32,
+    pub(super) normal: u32,
+    pub(super) alternate: u32,
+    pub(super) debug: u32,
+    pub(super) difficulty: u32,
+    pub(super) layout: u32,
+    pub(super) index: u32,
+    pub(super) position: u32,
+    pub(super) id: u32,
+    pub(super) heading: f32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Placement {
-    profile: u8,
-    id: u8,
-    variant: i16,
-    mode: i16,
-    heading: i16,
-    flags: u32,
-    radius: f32,
-    position: [f32; 4],
-    difficulty: u32,
-    items: [u16; 4],
-    group: i16,
-    wait: u16,
-    home: [i16; 2],
-    scripts: u32,
-    reserved: [u8; 8],
+pub(crate) struct Placement {
+    pub(crate) profile: [u8; 2],
+    pub(crate) variant: i16,
+    pub(crate) mode: i16,
+    pub(crate) heading: i16,
+    pub(crate) flags: u32,
+    pub(crate) radius: f32,
+    pub(crate) position: [f32; 4],
+    pub(crate) difficulty: u32,
+    pub(crate) items: [u16; 4],
+    pub(crate) group: i16,
+    pub(crate) wait: u16,
+    pub(crate) home: [i16; 2],
+    pub(crate) scripts: u32,
+    pub(crate) reserved: [u8; 8],
 }
 
 fn origin(ram: &mut Memory<'_>, actor: u32, mut position: [f32; 4]) -> Result<()> {
@@ -53,7 +52,7 @@ fn profile(ram: &mut Memory<'_>, actor: u32, kind: u32) -> Result<()> {
     ram.write(actor + 1172, bytes_of(&[animation, blends]))
 }
 
-fn reject(ram: &mut Memory<'_>, actors: u32, actor: u32, index: u32) -> Result<()> {
+pub(super) fn reject(ram: &mut Memory<'_>, actors: u32, actor: u32, index: u32) -> Result<()> {
     ram.write(actors + index * 4, &[0; 4])?;
     let active = ram.read::<i16>(actors + ACTIVE)?;
     ram.write(actors + ACTIVE, bytes_of(&active.wrapping_sub(1)))?;
@@ -66,17 +65,17 @@ impl Placement {
     }
 
     fn setup(&self, ram: &mut Memory<'_>, actor: u32, s: Scene, initial: bool) -> Result<bool> {
-        if self.id == 0 {
+        if self.profile[1] == 0 {
             return Ok(false);
         }
-        let kind = ram.read::<u32>(s.types + u32::from(self.profile) * 4)?;
+        let kind = ram.read::<u32>(s.types + u32::from(self.profile[0]) * 4)?;
         ram.write(actor + 1228, &[0; 4])?;
         ram.write(actor + 816, bytes_of(&kind))?;
         if initial && self.difficulty & (1 << s.difficulty.min(2)) == 0 {
             return Ok(false);
         }
         profile(ram, actor, kind)?;
-        ram.write(actor + 1222, bytes_of(&u16::from(self.id)))?;
+        ram.write(actor + 1222, bytes_of(&u16::from(self.profile[1])))?;
         ram.write(actor + 1300, bytes_of(&[self.variant, self.mode]))?;
         let angle = f32::from(self.heading) * 0.017453292;
         let heading = if initial { wrap(angle) } else { angle };

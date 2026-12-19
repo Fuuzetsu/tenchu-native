@@ -17,6 +17,7 @@ mod master;
 pub(crate) mod noise;
 pub(crate) mod notice;
 mod roster;
+pub(crate) use roster::Placement;
 mod route;
 pub(crate) use route::steer as route_turn;
 pub(crate) mod sight;

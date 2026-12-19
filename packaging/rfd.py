@@ -78,11 +78,7 @@ void loadAreaMap(int slot, const void *, int length);
 void loadGroundMap(int slot, const void *, int length);
 struct Actor;
 bool nativeUndetected();
-struct EnemyPlacement;
-bool nativeInitialEnemy(Actor *, EnemyPlacement *);
-bool nativeSpawn(Actor *);
 float nativePlayerMaximum();
-float nativeGuardMaximum(Actor *);
 struct Model;
 bool nativeActiveModel(Model *);
 struct FlameTask;
@@ -150,9 +146,6 @@ instrument("stage/voice_start",
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 instrument("system/initialize", ("deferredStage.reset();", ""), ("resourceBitmap, ResourceBlockSize", "nullptr, ResourceBlockSize"),
            ("resourceEntries, ResourceSlots", "nullptr, ResourceSlots"))
-enemy_init = Path("src/stage/enemy_init.cpp").read_text()
-instrument("stage/enemy_init",
-           (enemy_init[enemy_init.index("void initActorInput("):enemy_init.index("void subtractInPlace(")], ""))
 player_camera = Path("src/stage/player_camera.cpp").read_text()
 instrument("stage/player_camera",
            (player_camera[player_camera.index("void bindCameraSubject("):player_camera.index("unsigned short playerCameraFlags(")], ""))
@@ -217,15 +210,6 @@ instrument("stage/player_load",
            ("healthAfterChange[player->playerIndex] = 100;", "healthAfterChange[player->playerIndex] = nativePlayerMaximum();"),
            ("                eventBlockers = 0;\n                actorPauseCount = 0;",
                                  "                resetActorLocks();"))
-enemy_update = Path("src/stage/enemy_update.cpp").read_text()
-instrument("stage/enemy_update",
-           (enemy_update[enemy_update.index("        if (layout) {"):enemy_update.index("        ++actor->phase;")],
-            "        if (!nativeInitialEnemy(actor, layout)) break;\n"),
-           ("actor->previousHealth = actor->type->health;", "actor->previousHealth = nativeGuardMaximum(actor);"),
-           ("        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)",
-                                  """        if (nativeSpawn(actor)) goto dynamic;
-        if (currentStage >= 10 && currentStage < 29 && currentStage != 18)"""))
-
 # Publish new maps when the stage loader reports a completed transfer,
 # including replacements into existing buffers during stage transitions.
 instrument("stage/load_maps",
@@ -1071,6 +1055,8 @@ excluded = {
     "lighting/patch.cpp",
     "lighting/patch_data.cpp",
     "camera/visibility.cpp",
+    "stage/enemy_update.cpp",
+    "stage/enemy_init.cpp",
     "stage/enemy_spawn.cpp",
     "stage/enemy_roster.cpp",
     "stage/enemy_run.cpp",

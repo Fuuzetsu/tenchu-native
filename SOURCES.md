@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness enemy activation, pose and collision setup (2026-12-19)
+
+Port stage/enemy_update.cpp and stage/enemy_init.cpp from
+tenchu-3-decomp f01592ee. Sample the local anchor from joint
+one in clip zero. Share the placement structure with direct
+mission challenges, the actor funds path with pickups, and
+body, model, attachment and motion services with existing
+actors. Preserve multi-tick load, visibility, scripted delays,
+manual placement and effect startup through the remaining
+callbacks.
+
 ## Return from Darkness initial placements and reinforcements (2026-12-19)
 
 Port stage/enemy_spawn.cpp, the first phase of

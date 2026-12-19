@@ -1,5 +1,6 @@
 //! The initial roster excludes reinforcements. Removing a guard
 //! leaves a hole, with the final model release two callbacks later.
+mod activation;
 mod placement;
 use crate::{
     actors::flags,
@@ -8,6 +9,7 @@ use crate::{
     tasks::{Spec, Tasks},
 };
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
+pub(crate) use placement::Placement;
 use tenchu_assets::{ReadAt, Result};
 
 const PHASE: u32 = 762;

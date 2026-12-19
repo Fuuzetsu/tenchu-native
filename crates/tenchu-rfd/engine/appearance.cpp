@@ -1,13 +1,4 @@
-#include "host.h"
-#include "attachment.h"
-#include "controller.h"
-#include "enemy.h"
-#include "legacy_files.h"
-#include "model_motion.h"
-#include "model_pool.h"
-#include "screen.h"
-
-extern void *graphicsDevice;
+#include "actor_assets.h"
 
 void initSharedModel(ModelLighting *model, const int *, unsigned, LegacyModel *mesh, int) {
     request(HostInitProp, (unsigned)model, (unsigned)mesh, 1, 1);
@@ -23,14 +14,6 @@ void initLegacyFile(ModelLighting *model, const int *, unsigned, const char *pat
 void initLegacyItem(ModelLighting *model, const int *offset, unsigned variant, int file, signed char mode) {
     initLegacyFile(model, offset, variant, legacyFiles[file], mode);
 }
-
-struct Figure {
-    ModelAttachment *cloth=activeCloth;
-    void *device=graphicsDevice;
-    ModelResource *slots=modelResources;
-    const ModelFiles *files=modelFiles;
-    unsigned split=gameFlags & SplitScreen;
-};
 
 int loadActorModel(ModelLighting *model, int id, int) {
     Figure scene;
@@ -50,14 +33,6 @@ static_assert(sizeof(ActorAttachment) == 660 && sizeof(EquipmentAttachment) == 2
 static_assert(__builtin_offsetof(EquipmentAttachment, blood) == 1180);
 static_assert(__builtin_offsetof(ActorAttachment, lighting.rotation) == 296);
 static_assert(__builtin_offsetof(ActorAttachment, trailFrame) == 584);
-
-struct WeaponBindings {
-    TaskCallback local[3] = {updateModelAttachment, updatePairedAttachment, updateEmptyAttachment};
-    TaskCallback remote[3] = {updateRemoteAttachment, updateRemotePair, updateRemoteEmpty};
-    TaskCallback retire = retireAttachment;
-    int *shutdown = &enemyShutdown;
-    unsigned client = onlineSessionActive() && !isSessionHost();
-};
 
 ActorAttachment *createAttachment(int id, int mode, ModelLighting *model, Actor *actor) {
     WeaponBindings callbacks;

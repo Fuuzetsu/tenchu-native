@@ -209,6 +209,19 @@ fn react(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn set_funds(ram: &mut Memory<'_>, actor: u32, stats: u32, funds: i32) -> Result<()> {
+    ram.write(actor + FUNDS, bytes_of(&funds))?;
+    let player = u32::from(ram.read::<u8>(actor + PLAYER)?);
+    if player < 2 {
+        let address = stats + player * size_of::<Stats>() as u32;
+        ram.write(
+            address + std::mem::offset_of!(Stats, funds) as u32,
+            bytes_of(&funds),
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn collect(
     ram: &mut Memory<'_>,
     actor: u32,
@@ -224,13 +237,7 @@ pub(crate) fn collect(
             .read::<i32>(actor + FUNDS)?
             .wrapping_add(amount)
             .min(1000);
-        ram.write(actor + FUNDS, bytes_of(&funds))?;
-        if player < 2 {
-            let address = stats + player * size_of::<Stats>() as u32;
-            let mut mission: Stats = ram.read(address)?;
-            mission.funds = funds as u32;
-            ram.write(address, bytes_of(&mission))?;
-        }
+        set_funds(ram, actor, stats, funds)?;
         56
     } else {
         let (code, amount) = if object == 10053 {

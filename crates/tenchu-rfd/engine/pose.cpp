@@ -38,6 +38,8 @@ unsigned run(Service service, ModelLighting *model, unsigned bank = 0, unsigned 
 }
 }
 
+void measureLocalAnchor(Actor *actor) { run(HostMeasureAnchor, &actor->lighting); }
+
 int updateModelBlend(ModelLighting *model) { return run(HostPose, model); }
 int advanceModelAnimation(ModelLighting *model) { return run(HostAdvanceModel, model); }
 

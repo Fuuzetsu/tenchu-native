@@ -46,13 +46,6 @@ struct Placement {
     float heading = 0;
 };
 
-bool nativeInitialEnemy(Actor *actor, EnemyPlacement *layout) {
-    Placement scene;
-    scene.layout = (unsigned)layout;
-    scene.index = actor->actorIndex;
-    return request(HostPlaceEnemy, (unsigned)actor, (unsigned)&scene);
-}
-
 int spawnPlacedEnemy(int index) {
     Placement scene;
     scene.layout = (unsigned)(currentStage == 16 ? stage16Enemies : stageEnemyPlacements());
@@ -67,4 +60,50 @@ int spawnEnemy(int type, unsigned short id, float heading, const Vec4 *position)
     scene.heading = heading;
     scene.position = (unsigned)position;
     return request(HostPlaceEnemy, 0, (unsigned)&scene);
+}
+
+#include "actor_assets.h"
+#include "results.h"
+bool nativeSpawn(Actor *);
+unsigned enemyLayerMap();
+
+void clearCollectedFunds(Actor *actor) {
+    request(HostClearCollected, (unsigned)actor, (unsigned)missionStats);
+}
+
+void updateEnemy(void *task) {
+    auto *actor = (Actor *)task;
+    struct {
+        Placement placement;
+        unsigned shutdown = (unsigned)enemyShutdown, player = (unsigned)playerActors[0];
+        unsigned stats = (unsigned)missionStats, map = enemyLayerMap();
+        unsigned wait = (unsigned)waitForMission, idle = (unsigned)idleActor;
+        unsigned online[2] = {(unsigned)runRemoteEnemy, (unsigned)drawRemoteEnemy};
+        unsigned bank = (unsigned)enemyBank.header, manual = 0;
+        Figure model;
+        WeaponBindings weapon;
+        unsigned owner[2], clip[2];
+    } scene;
+    scene.placement.layout = (unsigned)stageEnemyPlacements();
+    scene.placement.index = actor->actorIndex;
+    scene.owner[0] = (unsigned)actor;
+    scene.owner[1] = (unsigned)&actor->lighting;
+    unsigned step = 0;
+    for (;;) {
+        step = request(HostActivateEnemy, (unsigned)actor, (unsigned)&scene, step);
+        switch (step) {
+        case 0: return;
+        case 1: measureLocalAnchor(actor); break;
+        case 2:
+            registerActor(actor);
+            scene.manual = nativeSpawn(actor);
+            break;
+        case 3:
+            initModelAnimation(&actor->lighting, scene.clip[0], scene.clip[1]);
+            advanceModelAnimation(&actor->lighting);
+            break;
+        case 4: startEnemyEffects(actor); break;
+        default: fail("Invalid RFD enemy startup", step);
+        }
+    }
 }

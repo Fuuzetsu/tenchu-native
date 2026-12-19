@@ -1,12 +1,9 @@
 //! Optional direct mission rules. All rolls are supplied by the caller.
 //! Do not consume the simulation RNG while choosing replacements.
-use crate::{
-    EQUIPMENT, Game,
-    campaign::Mission,
-    host::{Memory, op},
-    items,
-};
-use bytemuck::{Pod, Zeroable, bytes_of};
+use crate::{EQUIPMENT, Game, campaign::Mission, enemy::Placement, host::Memory, items};
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use bytemuck::Zeroable;
+use bytemuck::bytes_of;
 use tenchu_assets::{ReadAt, Result};
 
 /// Placement type, model and response table. Several combat styles share
@@ -129,25 +126,6 @@ struct Replacement {
     health: u16,
 }
 
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Placement {
-    profile: [u8; 2],
-    variant: i16,
-    mode: i16,
-    heading: i16,
-    flags: u32,
-    radius: f32,
-    position: [f32; 4],
-    difficulty: u32,
-    items: [u16; 4],
-    group: i16,
-    wait: u16,
-    home: [i16; 2],
-    scripts: u32,
-    reserved: [u8; 8],
-}
-
 impl Placement {
     fn patrol(&self, difficulty: u8) -> bool {
         let [kind, id] = self.profile;
@@ -219,23 +197,12 @@ impl Active {
         Ok(())
     }
 
-    pub(crate) fn request(
-        &mut self,
-        ram: &mut Memory<'_>,
-        op: u32,
-        [a, b, _, _]: [u32; 4],
-    ) -> Result<u32> {
-        match op {
-            op::PlayerMaximum => return Ok(u32::from(self.rules.health.unwrap_or(100))),
-            op::GuardMaximum => {
-                if let Some(Some(change)) = self.overrides.get(a as usize) {
-                    let value = ram.read::<f32>(b)? * f32::from(change.health) * 0.01;
-                    ram.write(b, bytes_of(&value.max(1.)))?;
-                }
-            }
-            _ => unreachable!(),
+    pub(crate) fn guard_health(&self, index: u16, base: f32) -> f32 {
+        if let Some(Some(change)) = self.overrides.get(index as usize) {
+            (base * f32::from(change.health) * 0.01).max(1.)
+        } else {
+            base
         }
-        Ok(0)
     }
 }
 
@@ -320,11 +287,8 @@ mod tests {
             ram.bytes(192, 5 * 64)?.as_ref(),
             bytemuck::cast_slice::<_, u8>(&layout[2..])
         );
-        ram.write(4, bytes_of(&70f32))?;
-        active.request(&mut ram, op::GuardMaximum, [0, 4, 0, 0])?;
-        assert_eq!(ram.read::<f32>(4)?, 87.5);
-        active.request(&mut ram, op::GuardMaximum, [3, 4, 0, 0])?;
-        assert_eq!(ram.read::<f32>(4)?, 87.5);
+        assert_eq!(active.guard_health(0, 70.), 87.5);
+        assert_eq!(active.guard_health(3, 70.), 70.);
         Ok(())
     }
 }

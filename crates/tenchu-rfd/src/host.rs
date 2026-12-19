@@ -1220,15 +1220,18 @@ impl<S: ReadAt> Host<S> {
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
-            op::PlayerMaximum | op::GuardMaximum => {
-                if op == op::GuardMaximum {
-                    self.tools.guards.spawn(a as u16);
-                }
-                if let Some(active) = &mut self.tools.challenge {
-                    return active.request(ram, op, args);
-                }
-                return Ok(if op == op::PlayerMaximum { 100 } else { 0 });
+            op::PlayerMaximum => {
+                return Ok(self
+                    .tools
+                    .challenge
+                    .as_ref()
+                    .and_then(|active| active.rules.health)
+                    .unwrap_or(100)
+                    .into());
             }
+            op::ActivateEnemy => return self.activate_enemy(ram, a, b, c),
+            op::ClearCollected => crate::items::pickup::set_funds(ram, a, b, 0)?,
+            op::MeasureAnchor => return self.measure_anchor(ram, a, b),
             op::RandomState => return Ok(self.rng.0),
             op::RandomInt => return Ok(self.rng.next() as u32),
             op::RandomUnit => return Ok(self.rng.unit().to_bits()),

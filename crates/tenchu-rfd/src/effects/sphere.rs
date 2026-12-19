@@ -128,6 +128,26 @@ pub(super) fn create<S>(
     Ok(id)
 }
 
+pub(super) fn resize(ram: &mut Memory<'_>, id: u32, radius: f32) -> Result<()> {
+    if id != 0 {
+        ram.write(
+            id + HEADER + 4 + std::mem::offset_of!(Sphere, radius) as u32,
+            bytes_of(&radius),
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn stop(ram: &mut Memory<'_>, id: u32) -> Result<()> {
+    if id != 0 {
+        ram.write(
+            id + HEADER + 4 + std::mem::offset_of!(Sphere, stop) as u32,
+            bytes_of(&1i16),
+        )?;
+    }
+    Ok(())
+}
+
 pub(super) struct Light {
     pub center: Vector,
     pub callbacks: [u32; 2],

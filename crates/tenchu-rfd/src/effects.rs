@@ -1,7 +1,9 @@
 //! World-space cards for the shared, depth-sorted effect queue.
+mod arc;
 pub(crate) mod arrow;
 pub(crate) mod breath;
 mod bridge;
+pub(crate) mod enchant;
 pub(crate) mod fire;
 pub(crate) mod flare;
 pub(crate) mod guard;

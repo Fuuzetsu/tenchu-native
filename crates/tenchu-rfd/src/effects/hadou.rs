@@ -1,9 +1,8 @@
 //! The hadou's outer halo and inner core follow the damage body.
 //! After release, they expand at the last center for another 30 ticks.
-use super::{Frame, Material, Vertex, View, directed, impact::add, scatter};
+use super::{Frame, Material, Vertex, View, arc, directed, impact::add, scatter};
 use crate::{
     host::{Host, Memory, op},
-    math,
     random::Random,
     tasks::{Spec, Tasks},
 };
@@ -99,25 +98,6 @@ impl Shell {
     }
 }
 
-fn difference(a: Vector, b: Vector) -> Vector {
-    std::array::from_fn(|i| a[i] - b[i])
-}
-
-fn orient(center: &mut Vector, offset: Vector, rotation: Vector) -> Vector {
-    center[3] = 0.;
-    let [x, y, z, _] = directed(rotation, 1.);
-    let [a, b, c] = [x, y, z].map(|v| (v * 10000.).trunc() != 0.);
-    let mut p = offset;
-    p[3] = 1.;
-    if !a || b || c {
-        p = math::transform(&math::rotation_x(z.atan2(y)), p);
-    }
-    if !c || b || a {
-        p = math::transform(&math::rotation_z(-x.atan2(y)), p);
-    }
-    add(p, *center)
-}
-
 impl Arcs {
     fn start(&mut self, rng: &mut Random, i: usize, center: &mut Vector, radius: f32) {
         self.rotation[i] = scatter(rng, TAU);
@@ -129,8 +109,8 @@ impl Arcs {
             0.,
         ];
         let points = &mut self.point[i];
-        points[0] = orient(center, offset, self.rotation[i]);
-        let mut delta = difference(*center, points[0]);
+        points[0] = arc::orient(center, offset, directed(self.rotation[i], 1.));
+        let mut delta = arc::difference(*center, points[0]);
         for v in &mut delta[..3] {
             *v *= 0.08;
         }
@@ -152,7 +132,7 @@ impl Arcs {
                 self.start(rng, i, center, radius);
                 continue;
             }
-            let delta = difference(*center, previous);
+            let delta = arc::difference(*center, previous);
             for point in &mut self.point[i] {
                 *point = add(*point, delta);
             }

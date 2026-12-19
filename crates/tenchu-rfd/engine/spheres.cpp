@@ -1,5 +1,6 @@
 #include "host.h"
 #include "activity.h"
+#include "enchantment.h"
 #include "cut_actions.h"
 #include "mission_event.h"
 #include "game_state.h"
@@ -62,3 +63,32 @@ Task *createEyeFlare(const Vec4 *position) {
 Task *createPulse() {
     return (Task *)request(HostSceneLight, 2, (unsigned)updateSpherePulse, eventCut);
 }
+
+static_assert(sizeof(Enchantment) == 3680 && sizeof(EnchantBurst) == 1304);
+static unsigned enchant(ModelLighting *model, short joint, Vec4 *source, bool burst) {
+    TaskCallback update = burst ? updateEnchantBurst : model ? updateEnchantment : updateEnchant;
+    unsigned callbacks[] = {(unsigned)update, (unsigned)(burst ? drawEnchantBurst : drawEnchantment),
+                            burst ? 0u : (unsigned)movingGlow};
+    return request(HostCreateEnchant, (unsigned)model, joint, (unsigned)source, (unsigned)callbacks);
+}
+Enchantment *createEnchantment(ModelLighting *model, short joint) {
+    return (Enchantment *)enchant(model, joint, nullptr, false);
+}
+Task *createEnchant(Vec4 *source) { return (Task *)enchant(nullptr, 0, source, false); }
+Task *endEnchantment(ModelLighting *model, short joint) { return (Task *)enchant(model, joint, nullptr, true); }
+Task *endEnchant(Vec4 *source) { return (Task *)enchant(nullptr, 0, source, true); }
+void changeEnchantment(Enchantment *effect, short mode) { request(HostChangeEnchant, (unsigned)effect, mode, 60); }
+void changeEnchant(Enchantment *effect, short mode) { request(HostChangeEnchant, (unsigned)effect, mode, 30); }
+
+static void drawEnchant(void *task, bool update, bool burst) {
+    EffectFrame frame;
+    unsigned flags = update | (stageSignals & EndStage ? 2 : 0)
+                   | (currentStage == 6 && !(missionFlags & SceneRunning) ? 4 : 0)
+                   | (burst ? 8 : 0);
+    request(HostEnchantFrame, (unsigned)task, (unsigned)&frame, flags);
+}
+void updateEnchantment(void *data) { drawEnchant(data, true, false); }
+void updateEnchant(void *data) { drawEnchant(data, true, false); }
+void drawEnchantment(void *data) { drawEnchant(data, false, false); }
+void updateEnchantBurst(void *data) { drawEnchant(data, true, true); }
+void drawEnchantBurst(void *data) { drawEnchant(data, false, true); }

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness joint and projectile enchantments (2026-12-19)
+
+Port the attached and moving lights, sparks, arc strips and dust
+from `src/stage/{enchantment,enchant_burst,enchant_draw,enchant_motion}.cpp`,
+`enchant_step.inl`, `cut_billboards.h` and `prop_draw.cpp` in
+tenchu-3-decomp f01592ee. Preserve the wind vector's fourth component,
+the stage 6 exit condition and the separate handling of split-screen
+sparks and arcs. Share the strips with hadou while retaining the
+different corner normalization order in each path.
+
 ## Return from Darkness sphere lights and scene controls (2026-12-19)
 
 Use `src/stage/{sphere_glow,sphere_draw,cut_sphere}.cpp`,

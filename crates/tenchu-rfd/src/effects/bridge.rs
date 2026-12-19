@@ -48,6 +48,10 @@ impl Frame {
         }
         Ok(())
     }
+    pub fn wind_vector(&self, ram: &Memory<'_>) -> Result<Option<[f32; 4]>> {
+        (self.wind != 0).then(|| ram.read(self.wind)).transpose()
+    }
+
     pub fn wind(&self, ram: &Memory<'_>) -> Result<Option<Vec3>> {
         (self.wind != 0)
             .then(|| ram.read(self.wind).map(Vec3::from_array))

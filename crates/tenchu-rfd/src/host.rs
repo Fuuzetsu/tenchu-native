@@ -713,6 +713,9 @@ impl<S: ReadAt> Host<S> {
             op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
             op::CancelBreath => crate::actors::player::cancel_breath(ram, a, b)?,
+            op::CreateEnchant..=op::EnchantFrame => {
+                return crate::effects::enchant::request(self, ram, op, args);
+            }
             op::CutSphere..=op::StepSceneLight => {
                 return crate::effects::sphere::cut::request(self, ram, op, args);
             }

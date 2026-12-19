@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness guard archery (2026-12-19)
+
+Port stage/guard_bow.cpp from tenchu-3-decomp f01592ee.
+Share the Rust weapon pool and actor action implementation.
+Aim the first arrow at the joint on the draw tick, subsequent
+arrows at the elevated origin, keep the separate height
+thresholds and release frames, and check the old repeat count
+before rolling. The shot does not use the player item slot.
+
 ## Return from Darkness enemy investigations and pursuit (2026-12-19)
 
 Port stage/enemy_investigation.cpp from tenchu-3-decomp

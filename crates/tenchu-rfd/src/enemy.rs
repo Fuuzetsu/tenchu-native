@@ -5,6 +5,7 @@ use bytemuck::{Pod, Zeroable};
 mod area;
 pub(crate) use area::layer;
 mod attention;
+pub(crate) use attention::facing;
 mod bridge;
 mod decision;
 pub(crate) mod encounters;

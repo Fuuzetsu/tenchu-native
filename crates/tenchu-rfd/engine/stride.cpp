@@ -1674,6 +1674,7 @@ void updateEm09Cloud(void *data) {
 void guardForwardStrike(Actor *a) { run(a, HostGuardForwardStrike); }
 void guardTurnLeft(Actor *a) { run(a, HostGuardTurnLeft); }
 void guardTurnRight(Actor *a) { run(a, HostGuardTurnRight); }
+void guardBow(Actor *a) { run(a, HostGuardBow, (unsigned)weaponMaster, (unsigned)updateLooseEffect); }
 void guardWalk(Actor *a) { run(a, HostGuardWalk); }
 void guardRun(Actor *a) { run(a, HostGuardRun); }
 

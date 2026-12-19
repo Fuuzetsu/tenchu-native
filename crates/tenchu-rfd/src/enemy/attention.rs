@@ -31,7 +31,7 @@ fn remember(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn facing(ram: &Memory<'_>, actor: u32, limit: f32) -> Result<bool> {
+pub(crate) fn facing(ram: &Memory<'_>, actor: u32, limit: f32) -> Result<bool> {
     let target = ram.read::<u32>(actor + TARGET)?;
     if target == 0 {
         return Ok(false);

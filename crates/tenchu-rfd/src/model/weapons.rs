@@ -132,6 +132,39 @@ fn allocate<S>(
         return Ok(0);
     }
     let hooks: Bindings = ram.read(bindings)?;
+    spawn(host, ram, master, preset, joint, hooks)
+}
+
+pub(crate) fn guard_arrow<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    master: u32,
+    owner: u32,
+    resources: u32,
+    loose: u32,
+) -> Result<u32> {
+    let hooks = Bindings {
+        resources,
+        fly: 0,
+        loose,
+        fire: 0,
+        owner,
+        parent: owner + 160,
+    };
+    if master == 0 {
+        return Ok(0);
+    }
+    spawn(host, ram, master, 23, 7, hooks)
+}
+
+fn spawn<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    master: u32,
+    preset: u32,
+    joint: u32,
+    hooks: Bindings,
+) -> Result<u32> {
     for slot in 0..SLOTS {
         let effect = master + FIRST + slot * SIZE;
         if ram.read::<u32>(effect + ACTIVE)? != 0 {

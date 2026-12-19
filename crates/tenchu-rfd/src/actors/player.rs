@@ -664,6 +664,13 @@ pub(crate) fn step<S>(
         op::GuardTurnLeft | op::GuardTurnRight => {
             player.guard_turn(service == op::GuardTurnLeft, resume)
         }
+        op::GuardBow => {
+            let (event, shot) = player.guard_bow(resume)?;
+            if let Some(shot) = shot {
+                shot.nock(host, ram, actor, scene)?;
+            }
+            Ok(event)
+        }
         op::GuardWalk => player.guard_walk(resume),
         op::Em06Attack => player.em06_attack(resume),
         op::Em06AlertStance..=op::Em12Run => player.patrol(service, resume, success),

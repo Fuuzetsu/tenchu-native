@@ -360,6 +360,14 @@ impl super::Stage {
         if !castle {
             return self.effect_clearance(terrain, p, 1.);
         }
+        self.effect_floor(terrain, p)
+    }
+
+    pub(crate) fn effect_floor(
+        &mut self,
+        terrain: &crate::terrain::Terrain,
+        p: Vec3,
+    ) -> (f32, Option<u32>) {
         let hits = self.vertical(p, 0. - p.y, 1., false);
         let y = if hits.count == 0 {
             terrain.height(p, false).0

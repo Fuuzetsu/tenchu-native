@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness dust and blade contacts (2026-12-19)
+
+Port `src/stage/{ground_dust,colored_dust,dust_draw,attachment_dust,weapon_dust}.cpp`
+from tenchu-3-decomp f01592ee. Preserve the blade's previous trail sample,
+per-swing slot reuse, two ground burst restrictions, and the distinct
+lifetimes of rotating and drifting particles. Share collision and water
+height queries with mist and surface effects. Start ring, fine spray
+and standing spray in that order on a qualifying water contact.
+
 ## Return from Darkness ambient petals, dust and wind (2026-12-19)
 
 Port cherry petals, pond rings, maple leaves, dust and the two wind

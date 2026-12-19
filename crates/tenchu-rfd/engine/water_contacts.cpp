@@ -37,20 +37,20 @@ void updateWideRipple(void *data) { ripple(data, true, true); }
 void drawWideRipple(void *data) { ripple(data, true, false); }
 
 static_assert(sizeof(WaterSpray) == 224 && __builtin_offsetof(WaterSpray, life) == 212);
-static const TaskCallback sprays[] = {
+extern const TaskCallback stageSprays[] = {
     updateStandingSpray, drawStandingSpray,
     updateWaterSpray, drawWaterSpray,
     updateFineSpray, drawWaterSpray
 };
 
 void createStandingSpray(const Vec4 *position) {
-    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays);
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)stageSprays);
 }
 void createWaterSpray(Vec4 *position, int spread) {
-    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays, 1 | ((unsigned)spread << 16));
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)stageSprays, 1 | ((unsigned)spread << 16));
 }
 void createFineSpray(const Vec4 *position) {
-    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)sprays, 2);
+    request(HostStartSpray, (unsigned)position, currentStage, (unsigned)stageSprays, 2);
 }
 
 static void spray(void *data, unsigned kind, bool update) {

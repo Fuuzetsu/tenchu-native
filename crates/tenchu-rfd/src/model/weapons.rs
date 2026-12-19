@@ -21,6 +21,14 @@ const OWNER: u32 = 576;
 const ACTIVE: u32 = 592;
 const FIRE: u32 = 600;
 
+pub(crate) fn trail_pair(ram: &Memory<'_>, item: u32, previous: bool) -> Result<[[f32; 4]; 2]> {
+    let index = ram
+        .read::<u16>(item + held::INDEX)?
+        .wrapping_sub(u16::from(previous))
+        & 7;
+    ram.read(item + held::TRAIL + 32 * u32::from(index))
+}
+
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(crate) struct Profile {

@@ -112,6 +112,7 @@ pub struct Host<S> {
     pub(crate) sky: crate::sky::Sky,
     rain: crate::rain::Storms,
     weather: crate::weather::Weather,
+    pub(crate) dust: crate::effects::dust::Dust,
     pub(crate) blood: crate::blood::Blood,
     pub(crate) impacts: Vec<glam::Vec3>,
     pub(crate) stop_gun_trails: bool,
@@ -164,6 +165,7 @@ impl<S: ReadAt> Host<S> {
             sky: Default::default(),
             rain: Default::default(),
             weather: Default::default(),
+            dust: Default::default(),
             blood: Default::default(),
             impacts: Vec::new(),
             stop_gun_trails: false,
@@ -725,6 +727,9 @@ impl<S: ReadAt> Host<S> {
             op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
             op::RippleEmitter..=op::StepRipple => {
                 return crate::effects::ripple::request(self, ram, op, args);
+            }
+            op::StartDust..=op::StepBladeDust => {
+                return crate::effects::dust::request(self, ram, op, args);
             }
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
             op::StepSpray => return crate::effects::spray::step(self, ram, args),

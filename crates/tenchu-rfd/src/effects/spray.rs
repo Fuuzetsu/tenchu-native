@@ -40,6 +40,35 @@ pub(crate) fn start<S>(
     ram: &mut Memory<'_>,
     [p, stage, callbacks, mode]: [u32; 4],
 ) -> Result<()> {
+    emit(host, ram, stage, callbacks, mode, |ram| {
+        if mode & 3 == WATER {
+            ram.write(p + 12, bytes_of(&1f32))?;
+        }
+        ram.read(p)
+    })
+}
+
+pub(super) fn splash<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    point: [f32; 4],
+    stage: u32,
+    callbacks: u32,
+) -> Result<()> {
+    for kind in [FINE, STANDING] {
+        emit(host, ram, stage, callbacks, kind, |_| Ok(point))?;
+    }
+    Ok(())
+}
+
+fn emit<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    stage: u32,
+    callbacks: u32,
+    mode: u32,
+    point: impl FnOnce(&mut Memory<'_>) -> Result<[f32; 4]>,
+) -> Result<()> {
     let kind = mode & 3;
     if kind != STANDING
         && !matches!(stage, 0 | 1 | 3..=5 | 12 | 16 | 26 | 28 | 29)
@@ -60,11 +89,8 @@ pub(crate) fn start<S>(
             label: *b"sibu",
         },
     )?;
-    if kind == WATER {
-        ram.write(p + 12, bytes_of(&1f32))?;
-    }
     let center = task + 36;
-    let origin = ram.read::<[f32; 4]>(p)?;
+    let origin = point(ram)?;
     ram.write(center, bytes_of(&origin))?;
     let height = if kind == FINE && stage != 5 {
         0

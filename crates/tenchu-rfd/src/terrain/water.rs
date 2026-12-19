@@ -80,6 +80,15 @@ fn region(
 }
 
 impl Terrain {
+    pub(crate) fn water_at(
+        &self,
+        stage: u32,
+        p: Vec3,
+        shallows: &[[f32; 4]; 2],
+    ) -> (i32, Option<f32>) {
+        region(stage as i32, p, shallows, || self.height(p, false).0)
+    }
+
     pub(crate) fn water(
         &self,
         ram: &mut Memory<'_>,
@@ -87,7 +96,7 @@ impl Terrain {
         [point, height, stage, _]: [u32; 4],
     ) -> Result<u32> {
         let p = Vec3::from_array(ram.read(point)?);
-        let (status, level) = region(stage as i32, p, shallows, || self.height(p, false).0);
+        let (status, level) = self.water_at(stage, p, shallows);
         if height != 0
             && let Some(h) = level
         {

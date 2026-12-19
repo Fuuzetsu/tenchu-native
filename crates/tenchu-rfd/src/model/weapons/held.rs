@@ -10,14 +10,14 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
 const ID: u32 = 164;
-const INDEX: u32 = 166;
+pub(super) const INDEX: u32 = 166;
 const PARENT: u32 = 580;
 const FRAME: u32 = 584;
 const MODE: u32 = 586;
 const CAPTURE: u32 = 588;
 const SWEEP: u32 = 596;
 const INTENSITY: u32 = 660;
-const TRAIL: u32 = 664;
+pub(super) const TRAIL: u32 = 664;
 const RENDER: u32 = 212;
 const PAIR: u32 = 1;
 const EMPTY: u32 = 2;

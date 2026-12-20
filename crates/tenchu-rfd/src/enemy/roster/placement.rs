@@ -99,13 +99,19 @@ impl Placement {
 }
 
 impl<S> Host<S> {
-    fn event_spawn(&mut self, ram: &mut Memory<'_>, actor: u32, s: Scene) -> Result<()> {
+    fn event_spawn(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        s: Scene,
+        position: [f32; 4],
+    ) -> Result<()> {
         let kind = ram.read::<u32>(s.types + s.index * 4)?;
         ram.write(actor + 816, bytes_of(&kind))?;
         profile(ram, actor, kind)?;
         ram.write(actor + 1222, bytes_of(&(s.id as u16)))?;
         ram.write(actor + 1300, &[0; 4])?;
-        origin(ram, actor, ram.read(s.position)?)?;
+        origin(ram, actor, position)?;
         ram.write(actor + 1188, bytes_of(&s.heading))?;
         ram.write(actor + MODEL + 132, bytes_of(&s.heading))?;
         ram.write(actor + 940, &[0; 8])?;
@@ -120,7 +126,11 @@ impl<S> Host<S> {
         current: u32,
         scene: u32,
     ) -> Result<u32> {
-        self.spawn_at(ram, current, ram.read(scene)?)
+        let scene: Scene = ram.read(scene)?;
+        let point = (scene.position != 0)
+            .then(|| ram.read(scene.position))
+            .transpose()?;
+        self.spawn_at(ram, current, scene, point)
     }
 
     pub(crate) fn whistle_dog(
@@ -142,8 +152,8 @@ impl<S> Host<S> {
         }
         s.index = 10;
         s.id = 63;
-        s.position = item + HEAD;
-        if self.spawn_at(ram, 0, s)? != 0 {
+        let point = ram.read(item + HEAD)?;
+        if self.spawn_at(ram, 0, s, Some(point))? != 0 {
             ram.write(
                 s.actors + 0x2d0,
                 bytes_of(&if pal { 2000i16 } else { 2400 }),
@@ -155,7 +165,53 @@ impl<S> Host<S> {
         Ok(if pal { 25 } else { 30 })
     }
 
-    fn spawn_at(&mut self, ram: &mut Memory<'_>, current: u32, s: Scene) -> Result<u32> {
+    pub(crate) fn spawn_copy(
+        &mut self,
+        ram: &mut Memory<'_>,
+        source: u32,
+        point: [f32; 4],
+        heading: f32,
+    ) -> Result<u32> {
+        let l = self.layout;
+        let count = ram.read::<i16>(l.actors + COUNT)?;
+        if count >= 128 {
+            return Err("All Xbox actor slots are in use.".into());
+        }
+        let kind = ram.read::<u32>(source + 816)?;
+        for index in 0..=112 {
+            if ram.read::<u32>(l.actor_types + 4 * index)? != kind {
+                continue;
+            }
+            let scene = Scene {
+                stage: ram.read::<u16>(l.stage)?.into(),
+                actors: l.actors,
+                types: l.actor_types,
+                update: l.update_enemy,
+                normal: l.enemy,
+                alternate: l.draw_enemy,
+                debug: l.debug_text,
+                difficulty: ram.read::<i8>(l.difficulty)? as u32,
+                layout: 0,
+                index,
+                position: 0,
+                id: ram.read::<u16>(source + 1222)?.into(),
+                heading,
+            };
+            if self.spawn_at(ram, 0, scene, Some(point))? != 0 {
+                return ram.read(l.actors + 4 * count as u32);
+            }
+            break;
+        }
+        Err("This enemy type cannot be placed here.".into())
+    }
+
+    fn spawn_at(
+        &mut self,
+        ram: &mut Memory<'_>,
+        current: u32,
+        s: Scene,
+        point: Option<[f32; 4]>,
+    ) -> Result<u32> {
         let initial = current != 0;
         let count = ram.read::<i16>(s.actors + COUNT)?;
         let (actor, index) = if initial {
@@ -176,8 +232,8 @@ impl<S> Host<S> {
             ram.write(actor + MODEL + 128, &[0; 16])?;
             (actor, index)
         };
-        if s.position != 0 {
-            self.event_spawn(ram, actor, s)?;
+        if let Some(point) = point {
+            self.event_spawn(ram, actor, s, point)?;
         } else {
             if !initial && !matches!(s.stage,0..=9|12..=16|21..=25) {
                 return Err("Invalid RFD reinforcement stage".into());

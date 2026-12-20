@@ -282,7 +282,14 @@ impl<S: ReadAt> Host<S> {
         world: u32,
         resume: u32,
     ) -> Result<u32> {
-        let s = ram.read::<SetupFrame>(world)?;
+        let mut s = ram.read::<SetupFrame>(world)?;
+        if resume == REGISTER {
+            s.manual = self.tools.take_spawn(ram, actor)?.into();
+            ram.write(
+                world + std::mem::offset_of!(SetupFrame, manual) as u32,
+                bytes_of(&s.manual),
+            )?;
+        }
         match resume {
             0 => {
                 let mut phase = ram.read::<i16>(actor + PHASE)?;

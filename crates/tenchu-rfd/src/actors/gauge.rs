@@ -209,11 +209,11 @@ const SKILL: u32 = 3;
 #[repr(C)]
 pub(super) struct World {
     pub(super) stats: u32,
-    skills: [u16; 2],
+    pub(super) skills: [u16; 2],
     timer: u32,
     pub(super) stage: i32,
     pub(super) flags: u32,
-    end: u32,
+    pub(super) end: u32,
     award: [u32; 2],
     increase: [u32; 2],
     decrease: [u32; 2],

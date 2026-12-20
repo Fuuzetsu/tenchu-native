@@ -29,7 +29,6 @@ void clearCameraControllers();
 unsigned deviceAddress();
 void bindModelPaths();
 
-void readTweaks();
 extern void *graphicsDevice;
 
 int launchDashboard(int) {
@@ -104,7 +103,6 @@ enum Callback {
 }
 
 unsigned pollApplication() {
-    readTweaks();
     pollResourceReads();
     static Application state;
     state = Application{};

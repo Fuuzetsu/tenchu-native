@@ -47,7 +47,7 @@ struct Point {
 static Point point(const Vec4 &v) { return {v.x, v.y, v.z}; }
 
 int canSeeActor(float *distance, Actor *a, Actor *target, unsigned previous) {
-    if (screenFadeAlpha == 128 || nativeUndetected()) return 0;
+    if (screenFadeAlpha == 128 || request(HostUndetected)) return 0;
     Vec4 joint;
     jointPosition(&joint, &target->lighting, 9);
     auto *type = a->type;

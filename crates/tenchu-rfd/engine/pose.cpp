@@ -20,7 +20,7 @@ extern ApiMatrix boundsTransform;
 #include "draw_list.h"
 MotionScene::MotionScene(ModelLighting *model, int count)
     : gameMode(::gameMode), device(deviceAddress()), scratch((unsigned)&modelViewTransform),
-      flags(gameFlags), active(model ? nativeActiveModel(model->instance) : 0), display(displayFlags),
+      flags(gameFlags), active(model ? request(HostActiveModel, (unsigned)model->instance) : 0), display(displayFlags),
       index((unsigned)&((CollisionWork *)spriteBuffer)->best[0].index),
       resources((unsigned)modelResources), files((unsigned)modelFiles), bounds((unsigned)&boundsTransform),
       frames(count) {}

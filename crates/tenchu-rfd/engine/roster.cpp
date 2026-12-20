@@ -77,7 +77,6 @@ int spawnEnemy(int type, unsigned short id, float heading, const Vec4 *position)
 
 #include "actor_assets.h"
 #include "results.h"
-bool nativeSpawn(Actor *);
 unsigned enemyLayerMap();
 
 void clearCollectedFunds(Actor *actor) {
@@ -109,7 +108,6 @@ void updateEnemy(void *task) {
         case 1: measureLocalAnchor(actor); break;
         case 2:
             registerActor(actor);
-            scene.manual = nativeSpawn(actor);
             break;
         case 3:
             initModelAnimation(&actor->lighting, scene.clip[0], scene.clip[1]);

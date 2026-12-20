@@ -212,6 +212,9 @@ impl Application {
 
 impl<S: ReadAt> Game<S> {
     pub(crate) fn advance(&mut self) -> Result<State> {
+        self.host
+            .tools
+            .clear_inactive_edits(&self.runtime.memory(), self.host.layout)?;
         let address = self.runtime.invoke(&mut self.host, Operation::Poll, 0, 0)?;
         let frame: Application = self.runtime.memory().read(address)?;
         let (mut command, mut result) = (0, 0);

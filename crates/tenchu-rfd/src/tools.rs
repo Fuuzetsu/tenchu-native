@@ -6,6 +6,8 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+mod editor;
+use editor::Edit;
 pub(crate) mod snapshot;
 mod stow;
 mod weapons;
@@ -169,18 +171,6 @@ pub const EQUIPMENT: [(usize, &str); 30] = [
 ];
 pub type Loadout = [Option<u8>; EQUIPMENT.len()];
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub(super) struct Edit {
-    kind: u32,
-    slot: i32,
-    position: [f32; 3],
-    heading: f32,
-    end: [f32; 3],
-    items: [u8; 60],
-    launch: [u8; 4],
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Character {
     pub model: usize,
@@ -248,9 +238,8 @@ pub(super) struct Tools {
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
     fixed: u64,
-    #[serde(skip)]
-    pub edit: Option<Edit>,
-    pub error: Option<String>,
+    modified: std::collections::BTreeMap<u16, u32>,
+    pending: std::collections::BTreeMap<u16, u32>,
 }
 
 impl Tweaks {
@@ -270,28 +259,6 @@ impl Tools {
                     .challenge
                     .as_ref()
                     .is_some_and(|challenge| challenge.rules.unlimited(id)))
-    }
-
-    pub fn request(
-        &mut self,
-        ram: &mut Memory<'_>,
-        op: u32,
-        [address, b, _, _]: [u32; 4],
-    ) -> Result<u32> {
-        let t = self.tweaks;
-        let options = [i32::from(t.stealth), i32::from(t.keep_active)];
-        match op {
-            op::Tweaks if b as usize == size_of_val(&options) => {
-                ram.write(address, bytemuck::bytes_of(&options))?
-            }
-            op::Edit if b as usize == size_of::<Edit>() => ram.write(
-                address,
-                bytemuck::bytes_of(self.edit.as_ref().ok_or("No RFD edit pending")?),
-            )?,
-            op::Rejected => self.error = Some(ram.string(address)?),
-            _ => return Err("Mismatched RFD tool interface".into()),
-        }
-        Ok(0)
     }
 }
 
@@ -423,48 +390,6 @@ impl<S: ReadAt> Game<S> {
         self.host.tools.tweaks = tweaks;
     }
 
-    pub(crate) fn launch_mission(&mut self, launch: [u8; 4]) -> Result<()> {
-        self.edit(Edit {
-            kind: 8,
-            launch,
-            ..Edit::zeroed()
-        })
-    }
-
-    fn validate_edit(&self, edit: &Edit) -> Result<()> {
-        if self.failed || self.exited() {
-            return Err("The RFD game is no longer running.".into());
-        }
-        if !edit
-            .position
-            .into_iter()
-            .chain(edit.end)
-            .all(|x| x.abs() <= 320000.)
-            || !edit.heading.is_finite()
-        {
-            return Err("Position outside the mission editor range.".into());
-        }
-        Ok(())
-    }
-
-    fn edit(&mut self, edit: Edit) -> Result<()> {
-        self.validate_edit(&edit)?;
-        self.host.tools.edit = Some(edit);
-        let result = self
-            .runtime
-            .invoke(&mut self.host, crate::Operation::Edit, 0, 0)
-            .and_then(|_| self.host.inspect(&self.runtime.memory()));
-        self.host.tools.edit = None;
-        self.state = result.inspect_err(|_| self.failed = true)?;
-        if let Some(error) = self.host.tools.error.take() {
-            return Err(error);
-        }
-        if matches!(edit.kind, 2..=5 | 8) {
-            self.host.tools.sightings.clear();
-        }
-        Ok(())
-    }
-
     pub fn allows_extra(&self, player: usize, code: usize) -> bool {
         self.host
             .tools
@@ -475,12 +400,8 @@ impl<S: ReadAt> Game<S> {
 
     /// Apply all changes together. None leaves an item untouched. Zero removes it.
     pub fn set_inventory(&mut self, player: usize, counts: &Loadout) -> Result<()> {
-        let mut edit = Edit {
-            kind: 1,
-            slot: player_slot(player)?,
-            items: [255; 60],
-            ..Edit::zeroed()
-        };
+        let slot = player_slot(player)?;
+        let mut items = [255; 60];
         for ((code, _), &count) in EQUIPMENT.iter().zip(counts) {
             if let Some(count) = count {
                 if count > 25 {
@@ -489,10 +410,10 @@ impl<S: ReadAt> Game<S> {
                 if count != 0 && !self.allows_extra(player, *code) {
                     return Err("Only Tesshu can use the bamboo gun.".into());
                 }
-                edit.items[*code] = count;
+                items[*code] = count;
             }
         }
-        self.edit(edit)
+        self.edit(slot, Edit::Inventory(&items))
     }
 
     pub fn move_player(&mut self, player: usize, position: [f32; 3]) -> Result<()> {
@@ -504,61 +425,31 @@ impl<S: ReadAt> Game<S> {
     }
 
     fn move_to(&mut self, slot: i32, position: [f32; 3]) -> Result<()> {
-        self.edit(Edit {
-            kind: 2,
-            slot,
-            position,
-            ..Edit::zeroed()
-        })
+        self.edit(slot, Edit::Move(position))
     }
 
     #[cfg(any(test, feature = "fixtures"))]
     pub fn defeat_player(&mut self) -> Result<()> {
-        self.edit(Edit {
-            kind: 4,
-            slot: -1,
-            ..Edit::zeroed()
-        })
+        self.edit(-1, Edit::Defeat)
     }
 
     pub fn kill_actor(&mut self, slot: i32) -> Result<()> {
-        self.edit(Edit {
-            kind: 4,
-            slot: enemy_slot(slot)?,
-            ..Edit::zeroed()
-        })
+        self.edit(enemy_slot(slot)?, Edit::Defeat)
     }
 
     /// Use an existing mission actor as the source for the profile and AI.
     /// Like a scripted spawn, it enters the task list on the next tick.
     pub fn spawn_actor(&mut self, from: i32, position: [f32; 3], heading: f32) -> Result<i32> {
         let slot = self.state.actors;
-        self.edit(Edit {
-            kind: 5,
-            slot: enemy_slot(from)?,
-            position,
-            heading,
-            ..Edit::zeroed()
-        })?;
+        self.edit(enemy_slot(from)?, Edit::Spawn(position, heading))?;
         Ok(slot)
     }
 
     // As in enemy_floor, a nearer stage face wins over the height grid.
     // Editor rays can also cross diagonals on their way to the terrain.
     fn pick(&mut self, position: [f32; 3], end: Option<[f32; 3]>) -> Result<Option<[f32; 3]>> {
-        self.validate_edit(&Edit {
-            position,
-            end: end.unwrap_or_default(),
-            ..Edit::zeroed()
-        })?;
-        let ram = self.runtime.memory();
-        let mission = ram.read::<u32>(self.host.sky_data.mission)?;
-        if self.state.mode != 3
-            || self.state.phase != 5
-            || ram.read::<u32>(mission)? != crate::tasks::callback(op::RunMission)
-        {
-            return Err("Start a mission and wait for gameplay.".into());
-        }
+        self.validate_edit(position, end.unwrap_or_default(), 0.)?;
+        self.host.layout.playing(&self.runtime.memory())?;
         let terrain = &self.host.terrain;
         let mut start = Vec3::from_array(position);
         let (end, mut point) = if let Some(to) = end {
@@ -598,11 +489,7 @@ impl<S: ReadAt> Game<S> {
     }
 
     pub fn remove_actor(&mut self, slot: i32) -> Result<()> {
-        self.edit(Edit {
-            kind: 3,
-            slot: enemy_slot(slot)?,
-            ..Edit::zeroed()
-        })
+        self.edit(enemy_slot(slot)?, Edit::Remove)
     }
 }
 

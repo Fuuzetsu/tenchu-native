@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Mission editor and offscreen activation (2026-12-20)
+
+Moved F1 scenario launch, item, player and enemy edits, actor activation exceptions and manual spawn ownership into Rust. Reuse the title prompt, placement, gauge, health and hit credit paths from tenchu-3-decomp f01592ee. Restored edits must still refer to the same roster slot and actor. Editing the mission does not advance a tick. Remove the callback for edit commands and the old inspection handoff.
+
 ## Return from Darkness Build boundary and remaining math helpers (2026-12-20)
 
 Adapted draw/effect_queue, draw/effect_view, math/distance, math/vector and math/projection from the supplied tenchu-3-decomp f01592ee. The Rust model pass consumes both command counts before clearing them. The F1 editor tests the diagonal terrain ray or the vertical THIT floor against the nearest 0x20000 stage face. Keep the two directions for the BS02 cut. No sibling C++ translation unit is built. Local C++ adapters, layout declarations and the shader build still require work for a Rust-only build.

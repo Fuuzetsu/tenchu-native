@@ -1,4 +1,7 @@
 #include "host.h"
+#include "enemy_data.h"
+#include "character.h"
+#include "debug_text.h"
 #include "application.h"
 #include "input.h"
 #include "mission.h"
@@ -43,7 +46,6 @@ void initializeJumpEvents();
 void initializeStrideEvents();
 void initializeWeaponProfiles();
 extern "C" {
-void edit();
 void __wasm_call_ctors();
 extern unsigned char __heap_base;
 
@@ -65,7 +67,11 @@ void boot() {
     bindSky();
     bindCues();
     bindModels();
-    unsigned layout[]{
+    struct {
+        unsigned layout[41];
+        DamageScene damage;
+        NativeHealthQueue health;
+    } bindings{{
         (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
         (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,
         (unsigned)&mission, (unsigned)&stageActors, (unsigned)playerPort,
@@ -77,25 +83,26 @@ void boot() {
         (unsigned)&eventDelay, (unsigned)&eventFrame, (unsigned)&stageEventIndex,
         (unsigned)&stageEventCount, (unsigned)&currentArea, (unsigned)&stage5AreaLayer,
         (unsigned)runEnemy, (unsigned)updateLocalizedTitle,
-        (unsigned)updateJapaneseTitle, (unsigned)runLocalizedTitle, (unsigned)runJapaneseTitle
-    };
+        (unsigned)updateJapaneseTitle, (unsigned)runLocalizedTitle, (unsigned)runJapaneseTitle,
+        (unsigned)&enemyLayout, (unsigned)actorTypes, (unsigned)updateEnemy, (unsigned)drawEnemy,
+        (unsigned)debugText, (unsigned)activeSkills
+    }, {}, {}};
     static_assert(__builtin_offsetof(Mission, player)==60 && __builtin_offsetof(Mission, secondPlayer)==64);
     static_assert(__builtin_offsetof(TitleTask, phase)==56 && __builtin_offsetof(TitleTask, cursor)==70);
     static_assert(__builtin_offsetof(StageActors, count)==704 && __builtin_offsetof(StageActors, alertLevel)==666);
-    request(HostBindState, (unsigned)layout);
+    request(HostBindState, (unsigned)&bindings);
 }
 
 unsigned invoke(unsigned operation, unsigned a, unsigned b) {
     switch (operation) {
     case 0: boot(); break;
-    case 1: edit(); break;
-    case 2: return pollApplication();
-    case 3: return movieCommand(a);
-    case 4: return prepareConsole();
-    case 5: consoleCommand(a); break;
-    case 6: ((TaskCallback)a)((Task *)b); break;
-    case 7: drawTasks(); break;
-    case 8: return missionCommand(a, b);
+    case 1: return pollApplication();
+    case 2: return movieCommand(a);
+    case 3: return prepareConsole();
+    case 4: consoleCommand(a); break;
+    case 5: ((TaskCallback)a)((Task *)b); break;
+    case 6: drawTasks(); break;
+    case 7: return missionCommand(a, b);
     default: fail("Invalid game operation", operation);
     }
     return 0;

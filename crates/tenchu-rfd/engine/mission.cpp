@@ -33,6 +33,10 @@
 #include "lava.h"
 #include "mini_map.h"
 #include "mission.h"
+
+bool missionLoaded() {
+    return (unsigned)mission->update == rustTask(HostRunMission) && mission->phase >= 3 && mission->phase <= 7;
+}
 #include "movie.h"
 #include "puppet.h"
 #include "results.h"

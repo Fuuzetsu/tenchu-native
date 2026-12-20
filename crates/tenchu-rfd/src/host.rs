@@ -1620,7 +1620,7 @@ impl<S: ReadAt> Host<S> {
             op::ItemDefinitions => {
                 crate::items::bridge::definitions(ram, &self.files.item_definitions, args)?
             }
-            op::ItemTables..=op::EditBag => {
+            op::ItemTables..=op::GrantItems => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);
             }
             op::MissionStage..=op::SaveSkills => return crate::campaign::request(ram, op, args),
@@ -1631,9 +1631,8 @@ impl<S: ReadAt> Host<S> {
                 return crate::input::console::step(self, ram, op, args);
             }
             op::Vibrate..=op::StopVibration => return self.input.request(ram, op, args),
-            op::Tweaks..=op::Rejected => {
-                return self.tools.request(ram, op, args);
-            }
+            op::ActiveModel => return Ok(self.tools.active_model(ram, self.layout, a)?.into()),
+            op::Undetected => return Ok(self.tools.tweaks.stealth.into()),
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::InitLanguages | op::RegionalEffects | op::ApplySettings => {
                 return crate::save::settings(ram, &mut self.audio, op, args);

@@ -142,10 +142,6 @@ pub(crate) fn request(
                     }
                     0
                 }
-                op::EditBag => {
-                    tools.error = bag.edit(&ram.read(b)?).err();
-                    0
-                }
                 _ => return Err("Unknown RFD inventory operation".into()),
             };
             ram.write(a, bytes_of(&bag))?;

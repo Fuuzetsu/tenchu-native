@@ -92,6 +92,22 @@ struct Bag {
     slots: [Slot; CAPACITY + 1],
 }
 
+pub(crate) fn edit_bag(
+    ram: &mut crate::host::Memory<'_>,
+    actor: u32,
+    counts: &[u8; 60],
+) -> Result<()> {
+    let mut bag: Bag = ram.read(actor + 1840)?;
+    if bag.deferred & 0xc0 != 0 || matches!(ram.read::<u32>(actor + 808)?, 90 | 84) {
+        return Err("Finish using the current item first.".into());
+    }
+    if bag.size as usize > CAPACITY || bag.stage == 0 {
+        return Err("This player has no active loadout.".into());
+    }
+    bag.edit(counts)?;
+    ram.write(actor + 1840, bytemuck::bytes_of(&bag))
+}
+
 pub(crate) fn pickup_restriction(character: i32) -> u32 {
     match character {
         10 | 37 | 76..=78 => 1,

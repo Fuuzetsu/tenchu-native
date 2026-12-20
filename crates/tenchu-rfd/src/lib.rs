@@ -201,7 +201,6 @@ pub trait Movies {
 #[derive(Clone, Copy)]
 pub(crate) enum Operation {
     Boot,
-    Edit,
     Poll,
     Movie,
     Prepare,

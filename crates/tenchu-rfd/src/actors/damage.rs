@@ -179,6 +179,26 @@ impl Scene {
         Ok(lethal)
     }
 
+    pub(crate) fn defeat<S>(
+        mut self,
+        host: &mut Host<S>,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        source: u32,
+    ) -> Result<()> {
+        let l = host.layout;
+        self.players.actors = ram.read(l.players)?;
+        self.gauge.skills = ram.read(l.active_skills)?;
+        self.gauge.stage = i32::from(ram.read::<u16>(l.stage)?);
+        self.gauge.flags = ram.read(l.flags)?;
+        self.gauge.end = ram.read::<u32>(host.sky_data.signals)? & 1;
+        self.difficulty = i32::from(ram.read::<i8>(l.difficulty)?);
+        self.alert = i32::from(ram.read::<u16>(l.actors + 666)?);
+        self.flags = 0x30;
+        self.apply(host, ram, actor, source, 1000000.)?;
+        Ok(())
+    }
+
     pub(crate) fn apply<S>(
         &self,
         host: &mut Host<S>,

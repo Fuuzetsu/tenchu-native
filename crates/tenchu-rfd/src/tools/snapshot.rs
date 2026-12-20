@@ -4,17 +4,17 @@ use super::*;
 use crate::{EventState, Host, Player, State, items};
 
 #[repr(C)]
-#[derive(Clone, Copy, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Layout {
     timers: u32,
-    mode: u32,
+    pub(super) mode: u32,
     previous: u32,
     pub(crate) stage: u32,
     pub(crate) flags: u32,
     pub(crate) mission_flags: u32,
-    mission: u32,
+    pub(super) mission: u32,
     pub(crate) actors: u32,
-    ports: u32,
+    pub(super) ports: u32,
     movie: u32,
     movie_frame: u32,
     hero: u32,
@@ -23,7 +23,7 @@ pub(crate) struct Layout {
     pressed: u32,
     auto_load: u32,
     save: u32,
-    difficulty: u32,
+    pub(crate) difficulty: u32,
     pub(crate) players: u32,
     render: u32,
     pub(crate) layout: u32,
@@ -36,8 +36,21 @@ pub(crate) struct Layout {
     count: u32,
     area: u32,
     layer: u32,
-    enemy: u32,
-    titles: [u32; 4],
+    pub(crate) enemy: u32,
+    pub(super) titles: [u32; 4],
+    pub(super) enemy_layout: u32,
+    pub(crate) actor_types: u32,
+    pub(crate) update_enemy: u32,
+    pub(crate) draw_enemy: u32,
+    pub(crate) debug_text: u32,
+    pub(crate) active_skills: u32,
+    pub(crate) damage: crate::actors::damage::Scene,
+    pub(super) queue: crate::actors::health::Queue,
+}
+impl Default for Layout {
+    fn default() -> Self {
+        Self::zeroed()
+    }
 }
 
 impl Player {

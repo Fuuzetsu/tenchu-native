@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.59.1 — 2026-12-20
+
 - **Disc recovery** on desktop now opens the other saved game if the
   last disc fails verification. If neither works, or a dropped image
   fails, you can choose another disc. A failed switch from Gaisen to

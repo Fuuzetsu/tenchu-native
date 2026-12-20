@@ -278,6 +278,7 @@ impl Item {
             Self::MusicWhilePaused => &mut settings.music_while_paused,
             Self::WaitAfterDeath => &mut settings.wait_after_death,
             Self::LiveDeathScene => &mut settings.live_death_scene,
+            Self::RfdFastLoading => &mut settings.rfd_fast_loading,
             Self::ShopLighting => &mut settings.graphics.shop_lighting,
             Self::Fullscreen => &mut settings.fullscreen,
             Self::Vsync => &mut settings.vsync,

@@ -76,6 +76,10 @@ uses practice mode.
 
 ## Explore the settings
 
+- **F1 → Simulation → Fast stage loading** speeds through the route map
+  by default. Turn it off to watch the full animation. Offline loads
+  still run every game tick. Mission introductions, cutscenes and online
+  games keep their own pacing.
 - **F1 → General → Benchmarks** runs Echigoya, Bamboo Forest, Limestone
   Caverns and Amagai Castle on your disc. Use the suggested graphics settings
   for 30, 60 or 120 FPS or keep your own. The game pauses for the benchmark.

@@ -715,6 +715,68 @@ mod tests {
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]
+    fn fast_loading_preserves_the_route_and_stops_at_the_intro() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings = Settings::default();
+        session.reset_game(true);
+        let mission = Mission {
+            hero: Hero::Ayame,
+            stage: 1,
+            layout: 0,
+            difficulty: 1,
+        };
+        session.game.start_mission(mission)?;
+        let mut reference = Game::open(
+            crate::source::open_disc(&path)?,
+            load(&session.save_path)?,
+            Box::<tenchu_rfd::Xmv>::default(),
+        )?;
+        reference.advance_to_title()?;
+        reference.start_mission(mission)?;
+        let pads = session.controls.xbox_pads();
+        for _ in 0..300 {
+            if session.game.state().loading_stage() {
+                break;
+            }
+            session.game.tick(pads)?;
+            reference.tick(pads)?;
+        }
+        assert!(session.game.state().loading_stage());
+        let mut ticks = 0;
+        while reference.state().loading_stage() && ticks < 2000 {
+            reference.tick(pads)?;
+            ticks += 1;
+        }
+        assert!(!reference.state().loading_stage());
+        assert!(ticks > 600);
+        let start = session.game.state().total;
+        session.paused = true;
+        session.update(session.last, &mut Default::default())?;
+        assert_eq!(session.game.state().total, start);
+        session.step = true;
+        session.update(session.last, &mut Default::default())?;
+        assert_eq!(session.game.state().total, start + 1);
+        session.paused = false;
+        assert!(Item::RfdFastLoading.change_setting(&mut session.settings, 1));
+        session.update(session.last, &mut Default::default())?;
+        assert_eq!(session.game.state().total, start + 1);
+        assert!(Item::RfdFastLoading.change_setting(&mut session.settings, 1));
+        for _ in 0..200 {
+            if !session.game.state().loading_stage() {
+                break;
+            }
+            session.update(Instant::now(), &mut Default::default())?;
+        }
+        assert_eq!(session.game.state(), reference.state());
+        assert_eq!(session.game.samples(), reference.samples());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
     fn death_hold_stops_fast_forward_and_respects_menus_and_step() -> Result<()> {
         use tenchu_rfd::{
             campaign::{Hero, Mission},

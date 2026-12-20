@@ -307,6 +307,7 @@ pub enum Item {
     RandomReinforcements,
     WitnessedKillReinforcements,
     ReinforcementLimit,
+    RfdFastLoading,
     CutsceneSpeed,
     Screenshot,
     ResetTweaks,
@@ -3103,6 +3104,14 @@ pub fn rows_for(
             ]
         }
     };
+    if xbox && page == Page::Simulation {
+        entries.push((
+            Item::RfdFastLoading,
+            "Fast stage loading",
+            on(s.rfd_fast_loading),
+            "Speed through offline stage loading. Turn off to watch the route map at the original speed. Mission intros and online games keep their usual timing.",
+        ));
+    }
     if runtime == super::runtime::Runtime::Darkness && page == Page::PersistentEffects {
         let labels = [
             "Rikimaru front decapitation",

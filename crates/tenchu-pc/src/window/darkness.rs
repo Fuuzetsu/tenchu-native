@@ -588,7 +588,10 @@ impl Session {
             || !self.focused && self.settings.pause_on_defocus;
         time.gameplay = self.game.state().playing() && !paused && !blocked && !waiting;
         let cinema = self.game.state().mode == 5 && !waiting;
-        let speed = if cinema {
+        let loading = self.settings.rfd_fast_loading && self.game.state().loading_stage();
+        let speed = if loading {
+            0
+        } else if cinema {
             self.settings.cutscene_speed
         } else {
             1
@@ -723,11 +726,17 @@ impl Session {
                 break;
             }
             count += 1;
-            if cinema && self.game.state().mode != 5 && speed != 1 {
+            if (loading && !self.game.state().loading_stage())
+                || (cinema && self.game.state().mode != 5 && speed != 1)
+            {
                 self.clock.discard_host_backlog();
                 break;
             }
-            if count >= 24 || factor == 0. && now.elapsed() >= Duration::from_millis(12) {
+            // Loading ticks are cheap. Give them the full time slice while
+            // keeping pause, focus and window events responsive.
+            if (!loading && count >= 24)
+                || factor == 0. && now.elapsed() >= Duration::from_millis(12)
+            {
                 break;
             }
         }

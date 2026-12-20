@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** now fast-forwards the route map during
+  offline stage loads. Turn off **F1 → Simulation → Fast stage loading**
+  to restore the original timing.
+
 - **Return from Darkness** spends less time recording rewind history
   during gameplay, including fights. Performance reports now show
   rewind time separately from simulation and audio.

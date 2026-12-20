@@ -178,6 +178,12 @@ pub struct State {
 }
 
 impl State {
+    /// Disc preparation and the route animation in campaign/process/load.
+    /// The mission introduction also uses mode 2, with its own phases 0–4.
+    pub fn loading_stage(&self) -> bool {
+        self.mode == 2 && (10..=17).contains(&self.phase)
+    }
+
     pub fn playing(&self) -> bool {
         self.mode == 3 && self.phase == 5 && self.players[0].maximum > 0.
     }

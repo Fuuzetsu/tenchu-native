@@ -7,59 +7,32 @@
 #include "title.h"
 #include "save_task.h"
 static_assert(sizeof(SaveData) == 0x434);
-#include "session_frames.h"
-#include "session_transport.h"
+#include "enemy.h"
+#include "model_draw.h"
+#include "stage_resources.h"
+#include "mission_event.h"
+#include "stage_transition.h"
+#include "stage_callbacks.h"
 
 static_assert(sizeof(void *) == 4 && sizeof(Task) == 32);
 static_assert(sizeof(SaveData) == 0x434 && sizeof(MissionStats) == 28);
 static_assert(__builtin_offsetof(MissionStats, character) == 16);
-static_assert(sizeof(ControllerPort) == 0xdc);
 static_assert(sizeof(CollisionBody) == 0xa0);
 static_assert(__builtin_offsetof(Actor, stagePosition) == 0x258);
 static_assert(__builtin_offsetof(Actor, behaviorPhase) == 0x4fc);
 
-ControllerPort controllerPorts[4];
-PlatformApplication *activeApplication;
 void *graphicsDevice;
 unsigned char warningDDS[0x20080];
 
 PlatformApplication::PlatformApplication() {
     width = 640;
     height = 480;
-    ports = controllerPorts;
     device = graphicsDevice = this;
-    activeApplication = this;
 }
 int PlatformApplication::initialize() { return 0; }
 int PlatformApplication::update() { return 0; }
 int PlatformApplication::render() { return 0; }
 int PlatformApplication::cleanup() { return 0; }
-
-extern "C" {
-unsigned XGetLaunchInfo(unsigned *type, LaunchData *) { *type = 4; return 0; }
-unsigned XLaunchNewImage(const char *, LaunchData *) { return request(HostExit); }
-}
-
-static void setPad(ControllerPort &pad, unsigned buttons, int lx, int ly, int rx, int ry) {
-    pad.handle = &pad;
-    pad.previous = pad.buttons;
-    pad.buttons = buttons & 255;
-    pad.pressed = pad.buttons & ~pad.previous;
-    for (unsigned i = 0; i < 8; ++i) {
-        pad.analogPrevious[i] = pad.analog[i];
-        pad.analog[i] = (buttons & (0x100 << i)) ? 255 : 0;
-        pad.analogPressed[i] = !pad.analogPrevious[i] && pad.analog[i];
-    }
-    pad.leftX = lx;
-    pad.leftY = ly;
-    pad.rightX = rx;
-    pad.rightY = ry;
-    pad.normalizedLeftX = lx / 32768.0f;
-    pad.normalizedLeftY = ly / 32768.0f;
-    pad.normalizedRightX = rx / 32768.0f;
-    pad.normalizedRightY = ry / 32768.0f;
-    ++pad.packet;
-}
 
 static GameApplication *app;
 void initializeItems();
@@ -71,27 +44,6 @@ void initializeWeaponProfiles();
 void mixTick();
 void readTweaks();
 bool missionLoaded();
-void inspectActors();
-struct Player {
-    float x, y, z, heading, health, maximum;
-    int action, animation, phase, frame, stickSpeed;
-    unsigned buttons;
-    float radius, height;
-    int armor, selected, model;
-    unsigned state, combat;
-    unsigned char items[60];
-};
-struct State {
-    int total, missionTime, unpaused, mode, previousMode, stage;
-    unsigned flags, missionFlags, phase, substep, choice, rng;
-    int tasks, actors, playerPort[2], movie, movieFrame, hero;
-    unsigned input[2], shared, pressed;
-    int titlePhase, titleCursor;
-    Player players[2];
-    int autoLoad, savePhase, optionPage, optionPhase, optionCursor, optionRow, difficulty;
-    int tutorialPhase, tutorialCategory, tutorialLesson, tutorialClip, alert;
-};
-
 extern "C" {
 void __wasm_call_ctors();
 extern unsigned char __heap_base;
@@ -111,16 +63,24 @@ void boot() {
     initializeWeaponProfiles();
     app = new GameApplication;
     app->initialize();
-}
-
-void pad(unsigned index, unsigned buttons, unsigned left, unsigned right) {
-    if (index >= 4) fail("Invalid controller port", index);
-    auto &port = controllerPorts[index];
-    if (buttons == ~0u) {
-        port = {};
-        return;
-    }
-    setPad(port, buttons, short(left), short(left >> 16), short(right), short(right >> 16));
+    unsigned layout[]{
+        (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
+        (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,
+        (unsigned)&mission, (unsigned)&stageActors, (unsigned)playerPort,
+        (unsigned)&storyMovie, (unsigned)&movieFrameIndex, (unsigned)&missionStats[0].character,
+        (unsigned)heldButtons, (unsigned)&sharedButtons, (unsigned)&sharedPressed,
+        (unsigned)&autoLoadResult, (unsigned)&activeSaveTask, (unsigned)&gameSave.data.difficulty,
+        (unsigned)playerActors, (unsigned)&renderFrame, (unsigned)&stageLayout,
+        (unsigned)&eventState, (unsigned)&stageEventFlags, (unsigned)&eventRequests,
+        (unsigned)&eventDelay, (unsigned)&eventFrame, (unsigned)&stageEventIndex,
+        (unsigned)&stageEventCount, (unsigned)&currentArea, (unsigned)&stage5AreaLayer,
+        (unsigned)runMission, (unsigned)runEnemy, (unsigned)updateLocalizedTitle,
+        (unsigned)updateJapaneseTitle, (unsigned)runLocalizedTitle, (unsigned)runJapaneseTitle
+    };
+    static_assert(__builtin_offsetof(Mission, player)==60 && __builtin_offsetof(Mission, secondPlayer)==64);
+    static_assert(__builtin_offsetof(TitleTask, phase)==56 && __builtin_offsetof(TitleTask, cursor)==70);
+    static_assert(__builtin_offsetof(StageActors, count)==704 && __builtin_offsetof(StageActors, alertLevel)==666);
+    request(HostBindState, (unsigned)layout);
 }
 
 void tick() {
@@ -130,46 +90,5 @@ void tick() {
     app->update();
     app->render();
     mixTick();
-}
-
-const State *inspect() {
-    static State state;
-    const int taskCount = (int)request(HostTaskCount);
-    state = {
-        frameTimers[TotalFrames], frameTimers[MissionFrames], frameTimers[UnpausedFrames],
-        gameMode, previousGameMode, currentStage, gameFlags, ::missionFlags,
-        mission->phase, mission->substep, mission->menuChoice, request(HostRandomState),
-        taskCount, stageActors.count, {playerPort[0], playerPort[1]}, storyMovie, movieFrameIndex,
-        missionStats[0].character, {heldButtons[0], heldButtons[1]}, sharedButtons, sharedPressed,
-        -1, -1, {}, autoLoadResult, activeSaveTask ? ((SaveTask *)activeSaveTask)->phase : -1,
-        -1, -1, -1, -1, gameSave.data.difficulty, -1, -1, -1, 0, stageActors.alertLevel
-    };
-    inspectActors();
-    if (missionLoaded()) {
-        for (int i = 0; i < 2; ++i) {
-            auto *actor = i ? mission->secondPlayer : mission->player;
-            if (!actor || (i && !(gameFlags & SplitScreen))) continue;
-            auto &v = actor->lighting.position;
-            state.players[i] = {v.x, v.y, v.z, actor->lighting.rotation.y, actor->health,
-                actor->maxHealth, actor->action, actor->animation, actor->phase, actor->phaseFrame,
-                actor->stickSpeed, actor->buttons, actor->radius, actor->height,
-                actor->statusFlags & 1, -1, actor->lighting.modelId, actor->stateFlags, actor->combatFlags, {}};
-            auto &bag = actor->bag;
-            for (int j = 0; j < bag.size && j < MaxCarriedTypes; ++j) {
-                int item = bag.slots[j].item;
-                if (item < 0 || item >= 60) continue;
-                state.players[i].items[item] = bag.slots[j].count;
-                if (bag.selected == j) state.players[i].selected = item;
-            }
-        }
-    }
-    for (auto *task = taskHead; task; task = task->next) {
-        if (task->update == updateLocalizedTitle || task->update == updateJapaneseTitle || task->update == runLocalizedTitle || task->update == runJapaneseTitle) {
-            auto *title = (TitleTask *)task;
-            state.titlePhase = title->phase;
-            state.titleCursor = title->cursor;
-        }
-    }
-    return &state;
 }
 }

@@ -63,15 +63,6 @@ void readTweaks() {
 
 bool nativeUndetected() { return tweaks.undetected; }
 
-struct ActorInfo {
-    int slot, id, category, model;
-    float x, y, z, heading, radius, height, health, maximum;
-    unsigned flags, state, combat;
-    int action, animation, phase, frame, behavior, alert;
-    float sight, horizontalFov, verticalFov;
-    float homeX, homeY, homeZ, targetX, targetY, targetZ;
-};
-
 static Actor *enemy(int slot) {
     if (slot < 0 || slot >= stageActors.count || slot >= 128) return nullptr;
     auto *actor = stageActors.actors[slot];
@@ -88,39 +79,6 @@ static_assert(__builtin_offsetof(ActorAttachment, owner) == 0x240);
 static_assert(__builtin_offsetof(ActorAttachment, secondary) == 0x250);
 static_assert(__builtin_offsetof(ModelLighting, transform) == 288);
 static_assert(__builtin_offsetof(ModelLighting, legacy) == 384);
-
-void inspectActors() {
-    struct {
-        unsigned short layout, state, flags, requests;
-        short delay, frame;
-        signed char index, count, area, layer;
-    } event = {};
-    ActorInfo records[128];
-    int n = 0;
-    if (missionLoaded()) {
-        event = {stageLayout, eventState, stageEventFlags, eventRequests,
-                 eventDelay, eventFrame, stageEventIndex, stageEventCount, currentArea, 0};
-        if (currentStage == 5) event.layer = stage5AreaLayer;
-        if (playerActors[0] && (currentStage == 2 || currentStage == 7))
-            event.layer = playerActors[0]->areaLayer;
-        for (int i = 0; i < stageActors.count && i < 128; ++i) {
-            auto *a = enemy(i);
-            if (!a) continue;
-            auto &p = a->position;
-            auto &home = a->homePosition;
-            auto &route = a->routeTarget;
-            records[n++] = {i, a->enemyId, a->category, a->lighting.modelId,
-                p.x, p.y, p.z, a->lighting.rotation.y, a->radius, a->height,
-                a->health, a->maxHealth, a->flags, a->stateFlags, a->combatFlags,
-                a->action, a->animation, a->phase, a->phaseFrame, a->behaviorId, a->alertState,
-                a->type->sightRange, a->type->horizontalFov, a->type->verticalFov,
-                home.x, home.y, home.z, route.x, route.y, route.z};
-        }
-    }
-    request(HostActors, (unsigned)records, n, sizeof(ActorInfo), (unsigned)&event);
-    if (missionLoaded())
-        request(HostFeet, (unsigned)playerActors, (unsigned)stageActors.actors, renderFrame);
-}
 
 struct Edit {
     unsigned kind;

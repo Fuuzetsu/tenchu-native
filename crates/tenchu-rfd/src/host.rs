@@ -103,6 +103,7 @@ macro_rules! simulation {
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
             pub files: Files<S>,
+            pub(crate) layout:crate::tools::snapshot::Layout,
             pub playback: crate::movie::Controller,
             pub(crate) shop: Option<Box<crate::items::room::Scene>>,
             pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
@@ -202,6 +203,7 @@ simulation! {
 impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
+            layout: Default::default(),
             input: Default::default(),
             areas: Default::default(),
             pool: Default::default(),
@@ -1422,7 +1424,7 @@ impl<S: ReadAt> Host<S> {
             op::ActivateEnemy => return self.activate_enemy(ram, a, b, c),
             op::ClearCollected => crate::items::pickup::set_funds(ram, a, b, 0)?,
             op::MeasureAnchor => return self.measure_anchor(ram, a, b),
-            op::RandomState => return Ok(self.rng.0),
+            op::BindState => self.layout = ram.read(a)?,
             op::RandomInt => return Ok(self.rng.next() as u32),
             op::RandomUnit => return Ok(self.rng.unit().to_bits()),
             op::RandomBelow => return Ok(self.rng.below(a as i32) as u32),
@@ -1645,9 +1647,7 @@ impl<S: ReadAt> Host<S> {
             }
             op::Vibrate..=op::StopVibration => return self.input.request(ram, op, args),
             op::Tweaks..=op::Intersection => {
-                return self
-                    .tools
-                    .request(ram, op, args, self.files.rig.tables.axes);
+                return self.tools.request(ram, op, args);
             }
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
             op::InitLanguages | op::RegionalEffects | op::ApplySettings => {

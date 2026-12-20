@@ -42,27 +42,18 @@ void rfd_free(struct w2c_env *env) {
     free(env);
 }
 
-const char *rfd_run(struct w2c_env *env, void *context, const uint32_t *pads,
-                    uint32_t edit, void *state, uint32_t size) {
+const char *rfd_run(struct w2c_env *env, void *context, uint32_t operation) {
     env->context = context;
     wasm_rt_trap_t trap = wasm_rt_impl_try();
     if (trap) {
         env->context = NULL;
         return wasm_rt_strerror(trap);
     }
-    if (edit) {
-        w2c_rfd_edit(&env->game);
-    } else if (pads) {
-        for (int i = 0; i < 4; ++i)
-            w2c_rfd_pad(&env->game, i, pads[3*i], pads[3*i+1], pads[3*i+2]);
-        w2c_rfd_tick(&env->game);
-    } else {
-        w2c_rfd_boot(&env->game);
+    switch (operation) {
+    case 0: w2c_rfd_boot(&env->game); break;
+    case 1: w2c_rfd_tick(&env->game); break;
+    case 2: w2c_rfd_edit(&env->game); break;
     }
-    uint32_t offset = w2c_rfd_inspect(&env->game);
-    wasm_rt_memory_t *memory = w2c_rfd_memory(&env->game);
-    if ((uint64_t)offset + size > memory->size) wasm_rt_trap(WASM_RT_TRAP_OOB);
-    memcpy(state, memory->data + offset, size);
     env->context = NULL;
     return NULL;
 }

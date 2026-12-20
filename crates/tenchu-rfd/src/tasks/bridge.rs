@@ -219,7 +219,6 @@ impl Tasks {
             op::InitTasks => return self.init(ram, pool, a),
             op::CreateTask => return self.create(ram, pool, args),
             op::DestroyTask => Self::destroy(ram, a)?,
-            op::TaskCount => return Ok(self.order.len() as u32),
             op::BeginTasks => {
                 self.priorities(ram)?;
                 self.begin(a != 0, b != 0, c);

@@ -10,14 +10,7 @@ type Callback = unsafe extern "C" fn(*mut c_void, *mut u8, u32, u32, u32, u32, u
 
 unsafe extern "C" {
     fn rfd_new(callback: Callback) -> *mut c_void;
-    fn rfd_run(
-        instance: *mut c_void,
-        context: *mut c_void,
-        pads: *const u32,
-        edit: u32,
-        state: *mut State,
-        size: u32,
-    ) -> *const c_char;
+    fn rfd_run(instance: *mut c_void, context: *mut c_void, operation: u32) -> *const c_char;
     fn rfd_memory(instance: *mut c_void, size: *mut u32) -> *mut u8;
     fn rfd_free(instance: *mut c_void);
 }
@@ -69,7 +62,7 @@ impl<S: ReadAt> Runtime<S> {
         Memory(unsafe { std::slice::from_raw_parts_mut(p, size as usize) })
     }
 
-    pub fn run(&mut self, host: &mut Host<S>, pads: Option<&[[u32; 3]; 4]>) -> Result<State> {
+    pub fn run(&mut self, host: &mut Host<S>, operation: crate::Operation) -> Result<State> {
         // The C trap handler has one jump target per thread. A user-provided
         // media callback must not overwrite the suspended instance's target.
         thread_local! {static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };}
@@ -78,18 +71,8 @@ impl<S: ReadAt> Runtime<S> {
         }
         let instance = self.0;
         let mut ctx = Context { host, error: None };
-        let mut state = State::default();
-        // All input and output buffers outlive this synchronous call.
-        let trap = unsafe {
-            rfd_run(
-                instance.as_ptr(),
-                (&raw mut ctx).cast(),
-                pads.map_or(std::ptr::null(), |p| p.as_ptr().cast()),
-                u32::from(ctx.host.tools.edit.is_some()),
-                &mut state,
-                size_of::<State>() as u32,
-            )
-        };
+        // The callback context outlives this synchronous call.
+        let trap = unsafe { rfd_run(instance.as_ptr(), (&raw mut ctx).cast(), operation as u32) };
         ACTIVE.set(false);
         if let Some(error) = ctx.error {
             return Err(error);
@@ -99,7 +82,7 @@ impl<S: ReadAt> Runtime<S> {
             let reason = unsafe { CStr::from_ptr(trap) }.to_string_lossy();
             return Err(format!("RFD stopped: {reason}"));
         }
-        Ok(state)
+        ctx.host.inspect(&self.memory())
     }
 }
 

@@ -28,6 +28,10 @@ pub(crate) struct Tasks {
 }
 
 impl Tasks {
+    pub(crate) fn ids(&self) -> impl ExactSizeIterator<Item = u32> + '_ {
+        self.order.iter().map(|task| task.id)
+    }
+
     fn start(&mut self, head: u32, tail: u32) {
         *self = Self {
             order: vec![

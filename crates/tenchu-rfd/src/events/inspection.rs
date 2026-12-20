@@ -20,7 +20,7 @@ pub struct EventState {
     pub index: i8,
     pub count: i8,
     pub area: i8,
-    layer: i8,
+    pub(crate) layer: i8,
 }
 
 #[derive(Clone, Copy, Debug)]

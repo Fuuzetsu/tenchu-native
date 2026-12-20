@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness controller input and F1 inspection (2026-12-20)
+
+The Rust tick consumes controller samples from Game::tick directly and reads post-update player, mission, title, event, task and enemy state in the same place for desktop and web. Field layouts follow tenchu-3-decomp f01592ee include/stage.h, collision.h, game_state.h, mission.h, results.h, save_task.h, and model_draw.h. Addresses of fixed data and task callbacks are bound once at startup. These addresses belong to the current build and are not part of portable save data.
+
 ## Return from Darkness X-ray attacks, heart model and contact effects (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/xray.cpp, xray_draw.cpp, xray_motion.cpp, heart.cpp, aim_marker.cpp, frame_steps.cpp, frame_step.inl, hit_spark.cpp and spark_draw.cpp. Read the seven X-ray layouts from DEFAULT.XBE 0x482c08 through 0x482c94 on the user disc. The solid border flags in submitXRayMask are uninitialized in the reference. Translucent blending matches all masked variants. The heart uses the shared legacy model, attachment and blood paths. Foot impacts dispatch the existing weather, water, and dust logic.

@@ -6,6 +6,7 @@ use crate::{
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+pub(crate) mod snapshot;
 mod stow;
 mod weapons;
 use tenchu_assets::{ReadAt, Result};
@@ -276,8 +277,7 @@ impl Tools {
         &mut self,
         ram: &mut Memory<'_>,
         op: u32,
-        [address, b, c, d]: [u32; 4],
-        axes: crate::math::Matrix,
+        [address, b, _, _]: [u32; 4],
     ) -> Result<u32> {
         let t = self.tweaks;
         let options = [i32::from(t.stealth), i32::from(t.keep_active)];
@@ -291,66 +291,6 @@ impl Tools {
             )?,
             op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
-            op::Feet => {
-                let mut sample = |actor: u32| -> Result<()> {
-                    self.samples.push(if actor == 0 {
-                        None
-                    } else {
-                        Some(Sample {
-                            serial: ram.read(actor + 948)?,
-                            model: ram.read::<u32>(actor + 160 + 384)? as usize,
-                            clock: AnimationClock::read(ram, actor)?,
-                        })
-                    });
-                    crate::Separation::collect(&mut self.separations, ram, actor, axes)
-                };
-                for (i, (hero, actor)) in self
-                    .heroes
-                    .iter_mut()
-                    .zip(ram.read::<[u32; 2]>(address)?)
-                    .enumerate()
-                {
-                    if actor != 0 {
-                        *hero = crate::campaign::Hero::ALL[crate::actors::hero(ram, actor)?];
-                    }
-                    sample(actor)?;
-                    Foot::collect(&mut self.feet, ram, actor, c)?;
-                    Weapon::collect(&mut self.weapons, ram, actor, Some(i))?;
-                }
-                for actor in &self.actors {
-                    let ptr = ram.read::<u32>(b + 4 * actor.slot as u32)?;
-                    sample(ptr)?;
-                    Weapon::collect(&mut self.weapons, ram, ptr, None)?;
-                    if actor.health > 0. {
-                        Foot::collect(&mut self.feet, ram, ptr, c)?;
-                    }
-                }
-            }
-            op::Actors
-                if b <= u32::from(crate::ACTOR_SLOTS) && c as usize == size_of::<Actor>() =>
-            {
-                self.event = ram.read(d)?;
-                let data = ram.bytes(address, (b * c) as usize)?;
-                self.actors.clear();
-                self.feet.clear();
-                self.separations.clear();
-                self.samples.clear();
-                self.heroes = Default::default();
-                self.weapons.clear();
-                let mut present = 0u128;
-                for record in data.chunks_exact(c as usize) {
-                    let mut actor: Actor = bytemuck::pod_read_unaligned(record);
-                    actor.sight = t.sight_range(actor.sight);
-                    present |= 1u128 << actor.slot;
-                    self.actors.push(actor);
-                }
-                self.guards.retain(present);
-                for (slot, observation) in self.sightings.iter_mut().enumerate() {
-                    if present & (1u128 << slot) == 0 {
-                        *observation = None;
-                    }
-                }
-            }
             _ => return Err("Mismatched RFD tool interface".into()),
         }
         Ok(0)
@@ -508,7 +448,7 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.tools.hit = None;
         self.host.tools.edit = Some(edit);
-        let result = self.runtime.run(&mut self.host, None);
+        let result = self.runtime.run(&mut self.host, crate::Operation::Edit);
         self.host.tools.edit = None;
         self.state = result.inspect_err(|_| self.failed = true)?;
         if let Some(error) = self.host.tools.error.take() {

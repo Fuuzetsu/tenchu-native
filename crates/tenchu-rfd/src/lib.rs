@@ -108,11 +108,6 @@ impl Pad {
     pub const WHITE: u16 = 8192;
     pub const LEFT_TRIGGER: u16 = 16384;
     pub const RIGHT_TRIGGER: u16 = 32768;
-
-    fn packet(self) -> [u32; 3] {
-        let pack = |[x, y]: [i16; 2]| u32::from(x as u16) | (u32::from(y as u16) << 16);
-        [self.buttons.into(), pack(self.left), pack(self.right)]
-    }
 }
 
 #[repr(C)]
@@ -202,6 +197,14 @@ pub trait Movies {
     fn close(&mut self);
 }
 
+#[repr(u32)]
+#[derive(Clone, Copy)]
+pub(crate) enum Operation {
+    Boot,
+    Tick,
+    Edit,
+}
+
 pub struct Game<S> {
     runtime: runtime::Runtime<S>,
     host: Host<S>,
@@ -228,7 +231,7 @@ impl<S: ReadAt> Game<S> {
     }
 
     fn boot(mut host: Host<S>, mut runtime: runtime::Runtime<S>) -> Result<Self> {
-        let state = runtime.run(&mut host, None)?;
+        let state = runtime.run(&mut host, Operation::Boot)?;
         Ok(Self {
             runtime,
             host,
@@ -329,10 +332,9 @@ impl<S: ReadAt> Game<S> {
         }
         let prior = self.state.unpaused;
         self.host.input.pads = pads;
-        let input = pads.map(|pad| pad.map_or([u32::MAX, 0, 0], Pad::packet));
         self.state = self
             .runtime
-            .run(&mut self.host, Some(&input))
+            .run(&mut self.host, Operation::Tick)
             .inspect_err(|_| self.failed = true)?;
         for stance in &mut self.host.tools.stances {
             stance.finish();

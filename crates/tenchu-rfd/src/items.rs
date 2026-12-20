@@ -99,6 +99,24 @@ pub(crate) fn pickup_restriction(character: i32) -> u32 {
     }
 }
 
+pub(crate) fn inspect_bag(ram: &Memory<'_>, actor: u32, player: &mut crate::Player) -> Result<()> {
+    let bag: Bag = ram.read(actor + BAG)?;
+    player.selected = -1;
+    for (i, slot) in bag.slots[..CAPACITY]
+        .iter()
+        .take(usize::from(bag.size))
+        .enumerate()
+    {
+        if let Some(count) = player.items.get_mut(slot.item as usize) {
+            *count = slot.count;
+            if i as i8 == bag.selected {
+                player.selected = i32::from(slot.item);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn read_bag(ram: &Memory<'_>, address: u32) -> Result<Bag> {
     let bag: Bag = ram.read(address)?;
     if bag.size as usize > bag.slots.len() {

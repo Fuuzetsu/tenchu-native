@@ -112,9 +112,7 @@ fn main() {
             "--allow-undefined-file=engine/imports.txt",
             "--export=__wasm_call_ctors",
             "--export=boot",
-            "--export=pad",
             "--export=tick",
-            "--export=inspect",
             "--export=edit",
             "-o",
         ])

@@ -143,6 +143,16 @@ mod tests {
             session.game.actors().len()
         );
         assert!(session.game.state().playing());
+        session.settings.rewind_seconds = 5;
+        let mut live = CpuFrame::default();
+        session.update(session.last + Duration::from_millis(50), &mut live)?;
+        assert!(live.gameplay && live.rewind > 0.);
+        session.settings.pause_in_menu = true;
+        session.toggle();
+        let mut menu = CpuFrame::default();
+        session.update(session.last + Duration::from_millis(50), &mut menu)?;
+        assert!(!menu.gameplay);
+        assert_eq!(menu.rewind, 0.);
         Ok(())
     }
 }

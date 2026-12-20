@@ -1,22 +1,52 @@
 //! Storage for the 32-bit offsets shared by the game, draw queues and snapshots.
+use crate::checkpoint::PAGE;
 use crate::{
     Host, Operation,
     host::{Memory, op},
 };
 use bytemuck::{Pod, bytes_of};
+use std::sync::Arc;
 use tenchu_assets::{ReadAt, Result};
 
 pub(crate) struct Runtime {
     bytes: Vec<u8>,
+    pages: Vec<Option<Arc<[u8]>>>,
 }
 impl Runtime {
     pub(crate) fn new() -> Self {
         Self {
             bytes: vec![0; 128 << 20],
+            pages: Vec::new(),
         }
     }
     pub(crate) fn memory(&mut self) -> Memory<'_> {
-        Memory(&mut self.bytes)
+        Memory::Tracked {
+            bytes: &mut self.bytes,
+            pages: &mut self.pages,
+        }
+    }
+
+    pub(crate) fn clear_pages(&mut self) {
+        self.pages.clear();
+    }
+
+    pub(crate) fn capture_pages(
+        &mut self,
+        length: usize,
+    ) -> Result<impl Iterator<Item = &Arc<[u8]>>> {
+        let memory = self.bytes.get(..length).ok_or("Invalid RFD memory span")?;
+        self.pages.resize_with(length.div_ceil(PAGE), || None);
+        Ok(self
+            .pages
+            .iter_mut()
+            .zip(memory.chunks(PAGE))
+            .map(|(cached, bytes)| {
+                // A change in the heap limit can resize the final page without a write.
+                if cached.as_ref().is_some_and(|old| old.len() != bytes.len()) {
+                    *cached = None;
+                }
+                &*cached.get_or_insert_with(|| Arc::from(bytes))
+            }))
     }
     pub(crate) fn invoke<S: ReadAt>(
         &mut self,
@@ -63,12 +93,7 @@ impl<S: ReadAt> Session<'_, S> {
         )
     }
     fn copy(&mut self, to: u32, from: u32, len: u32) -> Result<()> {
-        let end = from as usize + len as usize;
-        if end > self.ram.0.len() || to as usize + len as usize > self.ram.0.len() {
-            return Err("Invalid RFD copy".into());
-        }
-        self.ram.0.copy_within(from as usize..end, to as usize);
-        Ok(())
+        self.ram.copy(to, from, len)
     }
     fn zero_memory(&mut self, at: u32, len: u32) -> Result<()> {
         self.ram.fill(at, len as usize, |d| {
@@ -214,3 +239,46 @@ mod weather;
 mod wind;
 mod world_items;
 mod wrath;
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+
+    #[test]
+    fn checkpoint_pages_follow_overlapping_writes_and_heap_resizes() -> Result<()> {
+        let mut runtime = Runtime {
+            bytes: vec![0; 4 * PAGE],
+            pages: Vec::new(),
+        };
+        let len = 3 * PAGE + 4;
+        let initial: Vec<_> = runtime.capture_pages(len)?.cloned().collect();
+        runtime.memory().write((PAGE - 1) as u32, &[1, 2])?;
+        runtime
+            .memory()
+            .copy((2 * PAGE - 1) as u32, (PAGE - 1) as u32, 2)?;
+        let updated: Vec<_> = runtime.capture_pages(len)?.cloned().collect();
+        assert!(Arc::ptr_eq(&initial[3], &updated[3]));
+        assert_eq!(initial[0][PAGE - 1], 0);
+        assert_eq!(updated[0][PAGE - 1], 1);
+        assert_eq!(updated[1][0], 2);
+        assert_eq!(updated[1][PAGE - 1], 1);
+        assert_eq!(updated[2][0], 2);
+        runtime.memory().edit((2 * PAGE) as u32, 1, |b| {
+            b[0] = 7;
+            Ok(())
+        })?;
+        let failed = runtime.memory().fill(0, 2, |b| {
+            b[1] = 9;
+            Err("partial write".into())
+        });
+        assert!(failed.is_err());
+        let shorter: Vec<_> = runtime.capture_pages(len - 2)?.cloned().collect();
+        assert_eq!(shorter[0][1], 9);
+        assert!(Arc::ptr_eq(&updated[1], &shorter[1]));
+        assert_eq!(shorter[2][0], 7);
+        assert_eq!(shorter[3].len(), 2);
+        assert_eq!(runtime.capture_pages(len)?.last().unwrap().len(), 4);
+        assert!(runtime.capture_pages(4 * PAGE + 1).is_err());
+        Ok(())
+    }
+}

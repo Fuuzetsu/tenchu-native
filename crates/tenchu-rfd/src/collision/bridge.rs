@@ -1,7 +1,7 @@
 //! Convert face references and returned records for the remaining actor
 //! tasks. Untouched result fields retain the caller's previous values.
 use super::{
-    Group, Scene, Stage, Triangle, Vector,
+    Arc, Group, Stage, Triangle, Vector,
     trace::{Search, Trace},
     xyz,
 };
@@ -129,7 +129,7 @@ impl Stage {
 
     fn group(&mut self, address: u32) -> Result<&mut Group> {
         let offset = address.wrapping_sub(self.base);
-        self.scene
+        Arc::make_mut(&mut self.scene)
             .groups
             .iter_mut()
             .find(|group| group.offset == offset)
@@ -202,7 +202,7 @@ impl Stage {
         let [a, b, c, d] = args;
         match op {
             op::ReleaseCollision => {
-                self.scene = Scene::default();
+                self.scene = Default::default();
                 self.loading = Default::default();
                 self.base = 0;
             }

@@ -3,6 +3,7 @@
 use crate::terrain::{normalize, plane_side};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+use std::sync::Arc;
 
 mod archive;
 mod bridge;
@@ -69,7 +70,7 @@ impl Triangle {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Group {
     offset: u32,
     disabled: bool,
@@ -78,7 +79,7 @@ struct Group {
     triangles: Vec<Triangle>,
 }
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Scene {
     groups: Vec<Group>,
     tree: Option<archive::Node>,
@@ -87,11 +88,27 @@ struct Scene {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Stage {
     pub revision: u32,
-    scene: Scene,
+    scene: Arc<Scene>,
     loading: archive::Loading,
     base: u32,
     projection_w: f32,
     pub(crate) slide_angle: f32,
+}
+
+impl Stage {
+    pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> Result<(), C::Error> {
+        out.value(&self.revision)?;
+        out.shared_arc(&self.scene, true)?;
+        out.value(&(
+            &self.loading,
+            self.base,
+            self.projection_w,
+            self.slide_angle,
+        ))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -200,7 +217,9 @@ mod tests {
             stage.stealth_floor(&mut ram, &terrain, actor, 912)?,
             (1., false)
         );
-        stage.scene.groups.push(floor(48, 0x20000));
+        Arc::make_mut(&mut stage.scene)
+            .groups
+            .push(floor(48, 0x20000));
         assert_eq!(
             stage.stealth_floor(&mut ram, &terrain, actor, 912)?,
             (0., true)

@@ -19,8 +19,24 @@ impl Cached {
     }
 }
 
+// Address order is independent of the number of resident textures and banks.
+struct Page {
+    data: Arc<[u8]>,
+    encoded: Arc<Resource>,
+}
+
+impl Page {
+    fn encode(data: &[u8]) -> Result<Arc<Resource>> {
+        let mut bytes = postcard::to_allocvec(&data.len()).map_err(|e| e.to_string())?;
+        bytes.extend_from_slice(data);
+        Ok(Arc::new(Resource::new(bytes, true)))
+    }
+}
+
 #[derive(Default)]
 pub struct Recorder {
+    pages: Vec<Page>,
+    page_index: usize,
     cache: Vec<Cached>,
     cursor: usize,
     output: Vec<u8>,
@@ -30,12 +46,14 @@ pub struct Recorder {
 impl Recorder {
     pub fn begin(&mut self) {
         self.cursor = 0;
+        self.page_index = 0;
         self.output.clear();
         self.segments.clear();
     }
 
     pub fn finish(&mut self) -> Result<Snapshot> {
         self.cache.truncate(self.cursor);
+        self.pages.truncate(self.page_index);
         if self.output.len()
             + self
                 .segments
@@ -53,19 +71,25 @@ impl Recorder {
     }
 
     pub fn bytes(&self, shared: impl Fn(usize) -> bool) -> usize {
+        let extra = |resource: &Arc<Resource>| {
+            if shared(Arc::as_ptr(resource) as usize) {
+                0
+            } else {
+                resource.size()
+            }
+        };
         self.output.capacity()
             + self.cache.capacity() * std::mem::size_of::<Cached>()
             + self
                 .cache
                 .iter()
-                .map(|entry| {
-                    entry.owned_bytes
-                        + if shared(Arc::as_ptr(&entry.bytes) as usize) {
-                            0
-                        } else {
-                            entry.bytes.size()
-                        }
-                })
+                .map(|entry| entry.owned_bytes + extra(&entry.bytes))
+                .sum::<usize>()
+            + self.pages.capacity() * std::mem::size_of::<Page>()
+            + self
+                .pages
+                .iter()
+                .map(|page| page.data.len() + extra(&page.encoded))
                 .sum::<usize>()
     }
 
@@ -114,27 +138,29 @@ impl Capture for Recorder {
         self.append_cached(true)
     }
 
-    fn page(&mut self, data: &[u8]) -> Result<()> {
-        if self.cache.get(self.cursor).is_none_or(|c| {
-            c.value
-                .downcast_ref::<Box<[u8]>>()
-                .is_none_or(|bytes| bytes.as_ref() != data)
-        }) {
-            let mut bytes = postcard::to_allocvec(&data.len()).map_err(|e| e.to_string())?;
-            bytes.extend_from_slice(data);
-            let entry = Cached {
-                value: Box::new(Box::<[u8]>::from(data)),
-                bytes: Arc::new(Resource::new(bytes, true)),
-                owned_bytes: data.len(),
-            };
-            if self.cursor == self.cache.len() {
-                self.cache.push(entry);
-            } else {
-                self.cache[self.cursor] = entry;
+    fn page(&mut self, data: &Arc<[u8]>) -> Result<()> {
+        if let Some(page) = self.pages.get_mut(self.page_index) {
+            if !Arc::ptr_eq(&page.data, data) {
+                // The game also writes back identical values.
+                if page.data.as_ref() != data.as_ref() {
+                    page.encoded = Page::encode(data)?;
+                }
+                page.data = data.clone();
             }
+        } else {
+            self.pages.push(Page {
+                data: data.clone(),
+                encoded: Page::encode(data)?,
+            });
         }
-        self.append_cached(true)
+        self.segments.push(Segment::Shared {
+            offset: self.output.len(),
+            bytes: self.pages[self.page_index].encoded.clone(),
+        });
+        self.page_index += 1;
+        Ok(())
     }
+
     fn words(&mut self, value: &[u16]) -> Result<()> {
         self.value(&value.len())?;
         let start = self.output.len();
@@ -177,6 +203,30 @@ impl Capture for Recorder {
 mod tests {
     use super::*;
     use crate::rewind::History;
+
+    #[test]
+    fn texture_expiry_and_identical_writes_keep_the_encoded_memory_page() {
+        let mut recorder = Recorder::default();
+        let pixels = Arc::new(vec![3u8; 128]);
+        recorder.begin();
+        recorder.shared_arc(&pixels, true).unwrap();
+        recorder.page(&Arc::from([1, 2, 3])).unwrap();
+        let first = recorder.finish().unwrap();
+        recorder.begin();
+        recorder.page(&Arc::from([1, 2, 3])).unwrap();
+        let next = recorder.finish().unwrap();
+        assert!(Arc::ptr_eq(
+            first.segments[1].resource().unwrap(),
+            next.segments[0].resource().unwrap()
+        ));
+        recorder.begin();
+        recorder.page(&Arc::from([4, 5])).unwrap();
+        assert_eq!(
+            recorder.finish().unwrap().decode::<Vec<u8>>().unwrap(),
+            [4, 5]
+        );
+        assert_eq!(next.decode::<Vec<u8>>().unwrap(), [1, 2, 3]);
+    }
 
     #[test]
     fn inserting_expiring_and_reordering_resources_keeps_their_encoded_data() {

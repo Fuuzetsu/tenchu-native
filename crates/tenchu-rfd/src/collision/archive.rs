@@ -11,19 +11,19 @@ fn read<T: Pod>(data: &[u8], at: usize) -> Result<T> {
     ))
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Node {
     left: Branch,
     right: Branch,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Branch {
     bounds: Bounds,
     child: Child,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Child {
     Leaf(Vec<usize>),
     Split(Box<Node>),
@@ -198,7 +198,7 @@ impl super::Stage {
                         bytemuck::bytes_of(&(base + group.offset)),
                     )?;
                 }
-                self.scene = scene;
+                self.scene = scene.into();
                 self.base = base;
                 self.loading = Loading::Tree;
             }

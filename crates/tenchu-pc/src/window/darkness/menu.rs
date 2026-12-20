@@ -739,7 +739,10 @@ mod tests {
         fixtures::wait_for_mission(&mut session.game, mission)?;
         session.game.defeat_player()?;
         for _ in 0..50 {
-            session.update(session.last + Duration::from_millis(240))?;
+            session.update(
+                session.last + Duration::from_millis(240),
+                &mut Default::default(),
+            )?;
             if session.holding_death() {
                 break;
             }
@@ -747,31 +750,43 @@ mod tests {
         assert!(session.holding_death());
         let state = *session.game.state();
         assert_eq!((state.mode, state.phase), (5, 3));
-        session.update(session.last + Duration::from_secs(1))?;
+        session.update(
+            session.last + Duration::from_secs(1),
+            &mut Default::default(),
+        )?;
         assert_eq!(session.game.state(), &state);
         session.toggle();
         session.keyboard(KeyCode::Enter, true, false);
-        session.update(session.last + Duration::from_millis(100))?;
+        session.update(
+            session.last + Duration::from_millis(100),
+            &mut Default::default(),
+        )?;
         assert!(session.holding_death());
         assert_eq!(session.game.state(), &state);
         session.toggle();
         session.keyboard(KeyCode::F3, true, false);
         session.keyboard(KeyCode::F4, true, false);
-        session.update(session.last)?;
+        session.update(session.last, &mut Default::default())?;
         assert_eq!(session.game.state(), &state);
         assert!(Item::LiveDeathScene.change_setting(&mut session.settings, 1));
         session.keyboard(KeyCode::F4, true, false);
-        session.update(session.last)?;
+        session.update(session.last, &mut Default::default())?;
         assert_eq!(session.game.state().total, state.total + 1);
         assert!(session.holding_death());
         session.keyboard(KeyCode::F3, true, false);
-        session.update(session.last + Duration::from_millis(50))?;
+        session.update(
+            session.last + Duration::from_millis(50),
+            &mut Default::default(),
+        )?;
         assert!(session.game.state().total > state.total + 1);
         session.keyboard(KeyCode::Enter, true, true);
         assert!(session.holding_death());
         session.keyboard(KeyCode::Enter, true, false);
         assert!(!session.holding_death());
-        session.update(session.last + Duration::from_millis(50))?;
+        session.update(
+            session.last + Duration::from_millis(50),
+            &mut Default::default(),
+        )?;
         assert_eq!(session.game.state().phase, 20);
         Ok(())
     }
@@ -801,7 +816,10 @@ mod tests {
         );
         session.keyboard(KeyCode::F4, true, false);
         session.keyboard(KeyCode::F7, true, false);
-        session.update(session.last + Duration::from_millis(100))?;
+        session.update(
+            session.last + Duration::from_millis(100),
+            &mut Default::default(),
+        )?;
         assert_eq!(session.game.state(), &state);
         assert!(!session.randomizer.open());
         session.keyboard(KeyCode::Escape, true, false);

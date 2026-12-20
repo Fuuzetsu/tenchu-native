@@ -69,6 +69,7 @@ impl History {
         report: String,
         executable: &str,
     ) -> Result<Vec<u8>> {
+        self.finish_pending()?;
         let first = self.entries.iter().position(|e| e.tick == range[0]);
         let last = self.entries.iter().position(|e| e.tick == range[1]);
         let (first, last) = first

@@ -73,6 +73,30 @@ fn tile(index: u8) -> Image {
 }
 
 impl Stains {
+    pub(super) fn capture<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> std::result::Result<(), C::Error> {
+        let Self {
+            motion: _,
+            stage,
+            time,
+            contacts: _,
+            settings,
+            blood,
+            weapons,
+            bodies,
+            bursts,
+            patches,
+            seen,
+            cleared,
+            players,
+        } = self;
+        out.value(&(stage, time, crate::savestate::json::Borrowed(settings)))?;
+        blood.capture(out)?;
+        out.value(&(weapons, bodies, bursts, patches, seen, cleared, players))
+    }
+
     pub fn clear(&mut self) {
         self.blood.clear();
         self.bursts.clear();

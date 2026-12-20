@@ -704,7 +704,7 @@ mod tests {
         );
         let mut stages = Vec::new();
         while session.benchmarks.running() {
-            session.update(Instant::now())?;
+            session.update(Instant::now(), &mut Default::default())?;
             let mut timing = CpuFrame::default();
             session.advance_benchmark(&mut timing);
             let Some(run) = &mut session.benchmarks.ui.run else {
@@ -2811,6 +2811,13 @@ mod tests {
         environment.blood.advance(&game, &settings.graphics.blood);
         let soft = draw(&game, "retained-soft", &settings, &environment)?;
         assert!(soft != clear && soft != retained);
+        let mut recorder = crate::rewind::Recorder::default();
+        recorder.begin();
+        environment.capture(&mut recorder)?;
+        let snapshot = recorder.finish()?;
+        assert!(snapshot.bytes()? == crate::rewind::Snapshot::encode(&environment)?.bytes()?);
+        let restored = snapshot.decode::<weather::Environment>()?;
+        assert!(draw(&game, "restored", &settings, &restored)? == soft);
         environment.blood.advance(&game, &settings.graphics.blood);
         assert!(draw(&game, "same", &settings, &environment)? == soft);
         settings.retro = true;

@@ -319,6 +319,7 @@ impl Session {
         }
     }
     pub(super) fn clear_history(&mut self) {
+        self.game.clear_capture_cache();
         self.rewind = Rewind::default();
         self.rewind.sync(&mut self.debug);
     }

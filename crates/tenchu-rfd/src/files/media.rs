@@ -39,7 +39,7 @@ impl Container {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Archive {
     storage: u32,
-    pub files: Vec<Member>,
+    pub files: std::sync::Arc<[Member]>,
     pending: Option<Read>,
     extraction: Option<Extraction>,
 }
@@ -64,6 +64,15 @@ pub(super) fn normalize(name: &str) -> String {
 }
 
 impl Archive {
+    pub(super) fn capture<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> std::result::Result<(), C::Error> {
+        out.value(&self.storage)?;
+        out.shared_arc(&self.files, true)?;
+        out.value(&(&self.pending, &self.extraction))
+    }
+
     pub fn find(&self, name: &str) -> Option<&Member> {
         // The game also accepts a shorter stored name, and stops at the
         // first suffix match even if a later member would match exactly.
@@ -119,7 +128,7 @@ impl<S: ReadAt> Files<S> {
             kind,
             Archive {
                 storage,
-                files,
+                files: files.into(),
                 pending: None,
                 extraction: None,
             },

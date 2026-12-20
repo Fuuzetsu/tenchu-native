@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** spends less time recording rewind history
+  during gameplay, including fights. Performance reports now show
+  rewind time separately from simulation and audio.
+
 ## 0.59.1 — 2026-12-20
 
 - **Disc recovery** on desktop now opens the other saved game if the

@@ -8,12 +8,14 @@ use std::{
 use tenchu_assets::Result;
 
 mod capture;
+#[cfg(not(target_arch = "wasm32"))]
+mod compression;
 pub mod recording;
 pub use capture::Recorder;
 
 const MEMORY_LIMIT: usize = 96 * 1024 * 1024;
 // The Xbox campaigns retain two views, decoded textures and audio banks.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Limits {
     rate: u32,
     bytes: usize,
@@ -27,12 +29,13 @@ impl Default for Limits {
     }
 }
 impl Limits {
+    const XBOX: Self = Self {
+        rate: 60,
+        bytes: 512 * 1024 * 1024,
+    };
     fn for_disc(executable: &str) -> Self {
         if executable == tenchu_assets::darkness::EXECUTABLE {
-            Self {
-                rate: 60,
-                bytes: 512 * 1024 * 1024,
-            }
+            Self::XBOX
         } else {
             Self::default()
         }
@@ -210,14 +213,10 @@ struct Block {
 }
 
 impl Block {
-    fn between(current: &[u8], previous: &mut Vec<u8>) -> Self {
-        previous.resize(previous.len().max(current.len()), 0);
-        for (value, now) in previous.iter_mut().zip(current) {
-            *value ^= now;
-        }
+    fn compress(delta: &[u8]) -> Self {
         Self {
-            bytes: lz4_flex::compress(previous).into_boxed_slice(),
-            encoded_length: previous.len(),
+            bytes: lz4_flex::compress(delta).into_boxed_slice(),
+            encoded_length: delta.len(),
         }
     }
 }
@@ -245,6 +244,9 @@ impl Entry {
 #[derive(Default)]
 pub struct History {
     limits: Limits,
+    #[cfg(not(target_arch = "wasm32"))]
+    compressor: std::cell::OnceCell<Option<compression::Worker>>,
+    pending_bytes: usize,
     pub entries: VecDeque<Entry>,
     pub bytes: usize,
     shared: HashMap<usize, (usize, usize)>,
@@ -273,6 +275,50 @@ impl History {
         self.entries.back().is_none_or(|entry| tick > entry.tick)
     }
 
+    // Only the newest reverse delta can be in flight. Complete it before
+    // moving the tail, reading earlier frames, or exporting a recording.
+    fn finish_pending(&mut self) -> Result<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.pending_bytes != 0 {
+            let worker = self
+                .compressor
+                .get()
+                .and_then(Option::as_ref)
+                .ok_or("Missing rewind compressor")?;
+            let (block, buffer) = worker.finish()?;
+            self.pending_bytes = 0;
+            self.recorder.recycle(buffer);
+            // A short history may already have evicted the predecessor.
+            if self.entries.len() > 1 {
+                self.bytes += block.bytes.len();
+                self.entries.back_mut().unwrap().before = Some(block);
+            }
+        }
+        Ok(())
+    }
+
+    fn reverse_delta(&mut self, current: &[u8]) -> Result<Option<Block>> {
+        self.finish_pending()?;
+        if self.entries.is_empty() {
+            return Ok(None);
+        }
+        let mut delta = std::mem::take(&mut self.tail.data);
+        delta.resize(delta.len().max(current.len()), 0);
+        for (value, now) in delta.iter_mut().zip(current) {
+            *value ^= now;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.limits == Limits::XBOX
+            && let Some(worker) = self.compressor.get_or_init(compression::Worker::start)
+        {
+            self.pending_bytes = worker.submit(delta)?;
+            return Ok(None);
+        }
+        let block = Block::compress(&delta);
+        self.recorder.recycle(delta);
+        Ok(Some(block))
+    }
+
     pub fn push(
         &mut self,
         tick: u64,
@@ -289,8 +335,7 @@ impl History {
             .max()
             .unwrap_or(0)
             .max(state.data.len());
-        let before =
-            (!self.entries.is_empty()).then(|| Block::between(&state.data, &mut self.tail.data));
+        let before = self.reverse_delta(&state.data)?;
         let entry = Entry {
             tick,
             input: input.map(Box::new),
@@ -298,8 +343,7 @@ impl History {
             before,
             segments: std::mem::take(&mut state.segments),
         };
-        self.recorder
-            .recycle(std::mem::replace(&mut self.tail, state).data);
+        self.tail = state;
         self.bytes += entry.bytes();
         for resource in entry.segments.iter().filter_map(Segment::resource) {
             let id = Arc::as_ptr(resource) as usize;
@@ -311,7 +355,8 @@ impl History {
         }
         self.entries.push_back(entry);
         // The recorder and history reference the same immutable resources.
-        let buffers = self.tail.data.capacity() + self.scratch.capacity() + largest * 2;
+        let buffers =
+            self.tail.data.capacity() + self.scratch.capacity() + largest * 2 + self.pending_bytes;
         let budget = self
             .limits
             .bytes
@@ -355,6 +400,7 @@ impl History {
     }
 
     pub fn snapshot(&mut self, index: usize) -> Result<&Snapshot> {
+        self.finish_pending()?;
         if index >= self.entries.len() {
             return Err("Rewind position is unavailable".into());
         }
@@ -432,6 +478,36 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xbox_history_exports_the_last_tick_and_resumes_after_eviction() -> Result<()> {
+        use tenchu_assets::darkness::EXECUTABLE;
+        let mut history = History::for_disc(EXECUTABLE);
+        let value = |i: u64| vec![i as u8; 1024 + (i % 5) as usize * 256];
+        for i in 0..66 {
+            history.push(i, 1, Snapshot::encode(&value(i))?, None)?;
+        }
+        let bytes = history.export_for([5, 65], String::new(), EXECUTABLE)?;
+        let (mut imported, _) = History::import_for(&bytes, EXECUTABLE)?;
+        for source in [&mut history, &mut imported] {
+            for index in [60, 0, 29] {
+                assert_eq!(
+                    source.snapshot(index)?.decode::<Vec<u8>>()?,
+                    value(index as u64 + 5)
+                );
+            }
+            source.branch(29)?;
+            source.push(35, 1, Snapshot::encode(&value(75))?, None)?;
+            source.branch(29)?;
+            assert_eq!(source.snapshot(29)?.decode::<Vec<u8>>()?, value(34));
+            source.push(99, 1, Snapshot::encode(&value(99))?, None)?;
+            assert_eq!(source.entries.len(), 1);
+            assert_eq!(source.snapshot(0)?.decode::<Vec<u8>>()?, value(99));
+            assert!(source.entries[0].before.is_none());
+            assert_eq!(source.bytes, source.entries[0].bytes());
+        }
+        Ok(())
+    }
 
     #[test]
     #[ignore = "memory stress: a shared 49 MiB resource must fit the 96 MiB rewind budget"]

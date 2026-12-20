@@ -357,7 +357,11 @@ impl<S> Files<S> {
     ) -> std::result::Result<(), C::Error> {
         out.value(&(self.rig.joints, self.rig.mapped, self.stealth.base))?;
         out.value(&self.queue)?;
-        out.value(&self.archives)?;
+        out.value(&self.archives.len())?;
+        for (kind, archive) in &self.archives {
+            out.value(kind)?;
+            archive.capture(out)?;
+        }
         out.value(&self.textures)?;
         out.value(&self.cache.len())?;
         let mut entries: Vec<_> = self.cache.iter().collect();

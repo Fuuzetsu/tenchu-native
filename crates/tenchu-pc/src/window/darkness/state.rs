@@ -97,7 +97,7 @@ impl Session {
             sight: self.debug.sight_percent,
             actors_edited: self.debug.actors_edited,
         })?;
-        out.value(&self.environment)?;
+        self.environment.capture(out)?;
         out.finish()
     }
     pub(super) fn restore_state(&mut self, state: State, recorded: Option<bool>) -> Result<()> {

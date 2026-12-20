@@ -398,7 +398,7 @@ mod tests {
         pool.request(&mut ram, op::InitPool, [0x4000, 0x1000000, 256, 8192])?;
         files.open_archive(&mut ram, &mut pool, TEXTURES)?;
         let mut groups = BTreeMap::new();
-        for file in &files.archives[&TEXTURES].files {
+        for file in files.archives[&TEXTURES].files.iter() {
             let (group, _) = file.name.split_once('/').ok_or("Invalid texture group")?;
             *groups.entry(group.to_owned()).or_insert(0) += file.size;
         }

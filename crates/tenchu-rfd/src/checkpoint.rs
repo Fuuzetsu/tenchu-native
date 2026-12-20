@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use tenchu_assets::{ReadAt, Result, checkpoint::Capture};
 
 const LAYOUT: &[u8; 32] = include_bytes!(concat!(env!("OUT_DIR"), "/layout.bin"));
-const PAGE: usize = 16384;
+pub(crate) const PAGE: usize = 16384;
 
 #[derive(Deserialize)]
 pub struct Snapshot {
@@ -46,6 +46,11 @@ impl Snapshot {
 }
 
 impl<S: ReadAt> Game<S> {
+    /// Release the uncompressed page copies when the rewind timeline is discarded.
+    pub fn clear_capture_cache(&mut self) {
+        self.runtime.clear_pages();
+    }
+
     pub fn can_capture(&self) -> bool {
         let host = &self.host;
         !self.failed
@@ -94,10 +99,9 @@ impl<S: ReadAt> Game<S> {
         self.host.audio.capture_banks(out)?;
         self.host.terrain.capture_grids(out)?;
         let length = self.host.graphics.used_memory() as usize;
-        let memory = self.runtime.memory();
         out.value(&length.div_ceil(PAGE))?;
-        for i in (0..length).step_by(PAGE) {
-            out.page(&memory.bytes(i as u32, (length - i).min(PAGE))?)?;
+        for page in self.runtime.capture_pages(length)? {
+            out.page(page)?;
         }
         Ok(())
     }

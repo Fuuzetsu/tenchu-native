@@ -502,7 +502,7 @@ impl Session {
         }
     }
 
-    fn update(&mut self, now: Instant) -> Result<()> {
+    fn update(&mut self, now: Instant, time: &mut CpuFrame) -> Result<()> {
         if self.benchmarks.active() {
             self.last = now;
             return Ok(());
@@ -530,6 +530,7 @@ impl Session {
         }
         let buttons = self.controls.poll(self.focused);
         if self.multiplayer.active() {
+            time.gameplay = self.game.state().playing() && self.focused && !self.panel.open;
             self.update_room(elapsed);
             return Ok(());
         }
@@ -585,6 +586,7 @@ impl Session {
             || self.panel.combat_sounds.open
             || self.panel.open && self.settings.pause_in_menu
             || !self.focused && self.settings.pause_on_defocus;
+        time.gameplay = self.game.state().playing() && !paused && !blocked && !waiting;
         let cinema = self.game.state().mode == 5 && !waiting;
         let speed = if cinema {
             self.settings.cutscene_speed
@@ -692,7 +694,9 @@ impl Session {
             if self.game.take_save_change() && !self.quick.practicing {
                 store(&self.save_path, self.game.save())?;
             }
+            let rewind = Instant::now();
             self.record_state();
+            time.rewind += ms(rewind);
             if self.offer_next_roll() {
                 break;
             }
@@ -839,12 +843,9 @@ impl ApplicationHandler for Application {
                     session.keyboard(key, true, false);
                 }
                 let start = Instant::now();
-                let mut time = CpuFrame {
-                    gameplay: session.game.state().mode == 3,
-                    ..Default::default()
-                };
-                let result = session.update(start).and_then(|()| {
-                    time.simulation = ms(start);
+                let mut time = CpuFrame::default();
+                let result = session.update(start, &mut time).and_then(|()| {
+                    time.simulation = (ms(start) - time.rewind).max(0.);
                     view.draw(session, &mut time)
                 });
                 session.performance.record_at(start, time, None);

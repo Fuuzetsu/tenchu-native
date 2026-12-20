@@ -27,6 +27,36 @@ pub(super) struct Environment {
     pub weather: Atmosphere,
 }
 
+impl Environment {
+    // Keep the save format, but let adjacent ticks share persistent decal
+    // and footprint geometry instead of copying it into every reverse delta.
+    pub(super) fn capture<C: tenchu_assets::checkpoint::Capture>(
+        &self,
+        out: &mut C,
+    ) -> std::result::Result<(), C::Error> {
+        let Self {
+            poses: _,
+            sky,
+            blood,
+            motion,
+            impacts,
+            weather:
+                Atmosphere {
+                    stage,
+                    ground: _,
+                    clouds,
+                    prints,
+                    tick,
+                },
+        } = self;
+        out.value(sky)?;
+        blood.capture(out)?;
+        out.value(&(motion, impacts, stage, clouds))?;
+        prints.capture(out)?;
+        out.value(tick)
+    }
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Atmosphere {
     stage: Option<i32>,

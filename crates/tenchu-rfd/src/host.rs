@@ -1,5 +1,6 @@
+use crate::checkpoint::PAGE;
 use crate::{Movies, audio::Audio, files::Files, graphics::Graphics};
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::Arc};
 use tenchu_assets::{ReadAt, Result, disc::Disc};
 
 #[allow(non_upper_case_globals)]
@@ -7,15 +8,60 @@ pub mod op {
     include!(concat!(env!("OUT_DIR"), "/services.rs"));
 }
 
-pub struct Memory<'a>(pub &'a mut [u8]);
+pub enum Memory<'a> {
+    Tracked {
+        bytes: &'a mut [u8],
+        pages: &'a mut [Option<Arc<[u8]>>],
+    },
+    #[cfg(test)]
+    Memory(&'a mut [u8]),
+}
+
+// Standalone fixtures use small borrowed arrays without a game or page cache.
+#[cfg(test)]
+pub(crate) use self::Memory::*;
 
 impl Memory<'_> {
+    fn data(&self) -> &[u8] {
+        match self {
+            Self::Tracked { bytes, .. } => bytes,
+            #[cfg(test)]
+            Self::Memory(bytes) => bytes,
+        }
+    }
+
+    fn writing(&mut self, start: usize, end: usize) -> &mut [u8] {
+        match self {
+            Self::Tracked { bytes, pages } => {
+                let first = start / PAGE;
+                if first < pages.len() && start < end {
+                    let last = end.div_ceil(PAGE).min(pages.len());
+                    pages[first..last].fill(None);
+                }
+                bytes
+            }
+            #[cfg(test)]
+            Self::Memory(bytes) => bytes,
+        }
+    }
+
+    pub(crate) fn copy(&mut self, to: u32, from: u32, len: u32) -> Result<()> {
+        let end = from.checked_add(len).ok_or("Invalid RFD copy")? as usize;
+        let limit = to.checked_add(len).ok_or("Invalid RFD copy")? as usize;
+        if end > self.data().len() || limit > self.data().len() {
+            return Err("Invalid RFD copy".into());
+        }
+        self.writing(to as usize, limit)
+            .copy_within(from as usize..end, to as usize);
+        Ok(())
+    }
+
     pub fn bytes(&self, address: u32, len: usize) -> Result<Cow<'_, [u8]>> {
         let start = address as usize;
         let end = start
             .checked_add(len)
             .ok_or("Overflowing RFD memory span")?;
-        if let Some(data) = self.0.get(start..end) {
+        if let Some(data) = self.data().get(start..end) {
             return Ok(Cow::Borrowed(data));
         }
 
@@ -32,7 +78,7 @@ impl Memory<'_> {
         let end = start
             .checked_add(len)
             .ok_or("Overflowing RFD memory span")?;
-        if let Some(dest) = self.0.get_mut(start..end) {
+        if let Some(dest) = self.writing(start, end).get_mut(start..end) {
             return fill(dest);
         }
 
@@ -45,14 +91,13 @@ impl Memory<'_> {
         len: u32,
         edit: impl FnOnce(&mut [u8]) -> Result<T>,
     ) -> Result<T> {
-        {
-            let end = address.checked_add(len).ok_or("Invalid RFD buffer")?;
-            edit(
-                self.0
-                    .get_mut(address as usize..end as usize)
-                    .ok_or("Invalid RFD buffer")?,
-            )
-        }
+        let end = address.checked_add(len).ok_or("Invalid RFD buffer")? as usize;
+        let start = address as usize;
+        edit(
+            self.writing(start, end)
+                .get_mut(start..end)
+                .ok_or("Invalid RFD buffer")?,
+        )
     }
 
     pub fn write(&mut self, address: u32, bytes: &[u8]) -> Result<()> {
@@ -78,6 +123,8 @@ impl Memory<'_> {
 }
 
 macro_rules! simulation {
+    (@capture $host:ident, $out:ident, collision) => { $host.collision.capture($out) };
+    (@capture $host:ident, $out:ident, $field:ident) => { $out.value(&$host.$field) };
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
             pub files: Files<S>,
@@ -108,7 +155,7 @@ macro_rules! simulation {
 
         impl<S> Host<S> {
             pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(&self, out: &mut C) -> std::result::Result<(),C::Error>{
-                $(out.value(&self.$field)?;)*
+                $(simulation!(@capture self, out, $field)?;)*
                 Ok(())
             }
             pub(crate) fn resume(&mut self,state:Simulation){

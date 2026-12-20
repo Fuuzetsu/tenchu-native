@@ -17,6 +17,7 @@ pub(super) struct View {
 pub(super) struct Drawing {
     pub(super) samples: Vec<u32>,
     gl: bool,
+    float_targets: bool,
     effects: Option<Effects>,
     lights: Option<crate::renderer::darkness::Stage>,
     device: wgpu::Device,
@@ -49,10 +50,30 @@ impl Drawing {
         let required_features =
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
         let samples = tenchu_rfd::gpu::sample_counts(adapter, required_features);
+        let required_limits = crate::renderer::device_limits(adapter);
+        let float_targets = [
+            wgpu::TextureFormat::R32Float,
+            wgpu::TextureFormat::Rgba16Float,
+        ]
+        .into_iter()
+        .all(|format| {
+            adapter
+                .get_texture_format_features(format)
+                .allowed_usages
+                .contains(
+                    wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                )
+        });
+        #[cfg(target_os = "android")]
+        crate::android::graphics_stage(&format!(
+            "Requesting RFD device on {:?} with float targets {float_targets} and limits {required_limits:?}",
+            adapter.get_info()
+        ));
         let (device, queue) = adapter
             .request_device(
                 &wgpu::DeviceDescriptor {
                     required_features,
+                    required_limits,
                     ..Default::default()
                 },
                 None,
@@ -63,6 +84,7 @@ impl Drawing {
         Ok(Self {
             samples,
             gl: adapter.get_info().backend == wgpu::Backend::Gl,
+            float_targets,
             effects: None,
             lights: None,
             device,
@@ -110,7 +132,7 @@ impl Drawing {
         let resolution = Self::resolution(rect, settings.retro);
         let effective = settings.rendering();
         let g = &effective.graphics;
-        let post = g.post.enabled && matches!(game.state().mode, 3 | 5);
+        let post = self.float_targets && g.post.enabled && matches!(game.state().mode, 3 | 5);
         use tenchu_rfd::gpu::CollisionView;
         let collision = if debug.photo_mode {
             CollisionView::Hidden
@@ -204,7 +226,7 @@ impl Drawing {
             crate::renderer::darkness::UNITS,
         );
         use crate::renderer::darkness::{Scene, Stage};
-        let lights: Vec<_> = if g.lighting.enabled && view.is_some() {
+        let lights: Vec<_> = if self.float_targets && g.lighting.enabled && view.is_some() {
             lighting::active(game, debug, g, &environment.impacts)
                 .into_iter()
                 .map(|s| s.light)
@@ -259,6 +281,7 @@ impl Drawing {
             self.renderer.clear_sky();
         }
         if let Some(matrix) = primary
+            && self.float_targets
             && (g.lighting.enabled
                 || g.water.enabled
                 || g.weapon_reflections > 0
@@ -704,14 +727,63 @@ mod tests {
         Ok(())
     }
 
-    fn drawing() -> Result<Drawing> {
+    fn drawing_on(backends: wgpu::Backends) -> Result<Drawing> {
         pollster::block_on(async {
-            let adapter = wgpu::Instance::default()
-                .request_adapter(&Default::default())
-                .await
-                .ok_or("No graphics adapter")?;
+            let adapter = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+                backends,
+                ..Default::default()
+            })
+            .request_adapter(&Default::default())
+            .await
+            .ok_or("No graphics adapter")?;
             Drawing::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })
+    }
+
+    fn drawing() -> Result<Drawing> {
+        drawing_on(wgpu::Backends::all())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc, OpenGL and a primary graphics backend"]
+    fn opengl_renders_a_mission_without_compute_support() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(&mut game, Default::default())?;
+        let render = |gpu: &mut Drawing, settings: &Settings| {
+            let image = gpu.texture([640, 480]);
+            gpu.draw(
+                &game,
+                &image,
+                &Default::default(),
+                settings,
+                &Debug::default(),
+                None,
+            )?;
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let original = Settings::default();
+        let reference = render(&mut drawing_on(wgpu::Backends::PRIMARY)?, &original)?;
+        let mut gpu = drawing_on(wgpu::Backends::GL)?;
+        let pixels = render(&mut gpu, &original)?;
+        let changed = pixels
+            .chunks_exact(4)
+            .zip(reference.chunks_exact(4))
+            .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 8))
+            .count();
+        assert!(
+            changed < 640 * 480 / 100,
+            "{changed} differing pixels in Echigoya"
+        );
+        let mut modern = original;
+        modern.set_visual_preset(crate::settings::presets::MODERN_LOW);
+        let scene = render(&mut gpu, &modern)?;
+        assert!(scene.chunks_exact(4).any(|pixel| pixel[..3] != scene[..3]));
+        Ok(())
     }
 
     #[test]

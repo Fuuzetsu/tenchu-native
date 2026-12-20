@@ -211,6 +211,35 @@ pub struct Renderer {
     decal_sources: std::collections::HashMap<std::sync::Arc<crate::visuals::surfaces::Source>, u32>,
 }
 
+pub(crate) fn device_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    if adapter.get_info().backend == wgpu::Backend::Gl {
+        return wgpu::Limits {
+            max_color_attachments: 4,
+            ..wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())
+        };
+    }
+    #[cfg(target_os = "android")]
+    {
+        let available = adapter.limits();
+        wgpu::Limits {
+            max_color_attachments: 4,
+            max_compute_invocations_per_workgroup: 128,
+            max_compute_workgroup_size_x: 128,
+            max_compute_workgroup_size_y: 8,
+            max_compute_workgroup_size_z: 1,
+            max_compute_workgroup_storage_size: 512,
+            max_storage_buffer_binding_size: available
+                .max_storage_buffer_binding_size
+                .min(128 << 20),
+            ..wgpu::Limits::downlevel_defaults()
+                .using_resolution(available.clone())
+                .using_alignment(available)
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    wgpu::Limits::default()
+}
+
 impl Renderer {
     pub(crate) fn clear_feedback(&mut self) {
         self.feedback_pass = None;
@@ -258,34 +287,7 @@ impl Renderer {
                             .contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE))
             })
             .collect();
-        let required_limits = if adapter.get_info().backend == wgpu::Backend::Gl {
-            wgpu::Limits {
-                max_color_attachments: 4,
-                ..wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())
-            }
-        } else {
-            wgpu::Limits::default()
-        };
-        #[cfg(target_os = "android")]
-        let required_limits = if adapter.get_info().backend == wgpu::Backend::Gl {
-            required_limits
-        } else {
-            let available = adapter.limits();
-            wgpu::Limits {
-                max_color_attachments: 4,
-                max_compute_invocations_per_workgroup: 128,
-                max_compute_workgroup_size_x: 128,
-                max_compute_workgroup_size_y: 8,
-                max_compute_workgroup_size_z: 1,
-                max_compute_workgroup_storage_size: 512,
-                max_storage_buffer_binding_size: available
-                    .max_storage_buffer_binding_size
-                    .min(128 << 20),
-                ..wgpu::Limits::downlevel_defaults()
-                    .using_resolution(available.clone())
-                    .using_alignment(available)
-            }
-        };
+        let required_limits = device_limits(adapter);
         #[cfg(target_os = "android")]
         crate::android::graphics_stage(&format!(
             "Requesting GPU device: {features:?}\nRequired limits: {required_limits:?}"

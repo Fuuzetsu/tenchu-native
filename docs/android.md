@@ -166,6 +166,9 @@ If the game closes during startup, try **Graphics compatibility → OpenGL ES**
 in the Android launcher, then close and reopen the game. This uses the existing
 GLES renderer instead of the phone's Vulkan driver; some advanced effects and
 multisample antialiasing are unavailable. Automatic remains the default.
+Return from Darkness also skips advanced lighting and post-processing if
+the driver cannot render to the floating-point textures those effects use.
+
 **Startup/crash report… → Save report file…** opens Android's Save dialog and
 writes a JSON file to attach to the issue. **Copy report text** remains available,
 but some chat apps and text fields truncate long reports, including the native

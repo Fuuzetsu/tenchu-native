@@ -89,7 +89,8 @@ Tesshu at the Cemetery and Caverns exits and at the Caverns key. All three
 layouts reached the results screen through the game's objective checks.
 Retail Xbox inputs, timing and corresponding states have yet to be compared.
 Android 15 emulator checks cover ISO import, startup, settings and Echigoya
-practice. Phone hardware and controller vibration still need device checks.
+practice on Vulkan and OpenGL ES. Phone hardware and controller vibration
+still need device checks.
 
 Some original routines read unset values. The port uses deterministic values
 or observations from the portable reference in those cases, including a

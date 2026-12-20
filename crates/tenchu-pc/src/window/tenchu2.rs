@@ -201,7 +201,9 @@ impl Application {
                         view.model_picker.clear();
                         view.refresh_actor_assets(&self.campaign.game, &self.settings)?;
                         view.load_bodies(
-                            &self.settings.model_directory,
+                            crate::visuals::pack::Pack::remembered_bodies(
+                                &self.settings.model_directory,
+                            ),
                             &self.campaign.game,
                             &self.settings,
                         )
@@ -267,7 +269,9 @@ impl Application {
                         if let Some(view) = &mut self.view {
                             view.model_picker.clear();
                             view.load_bodies(
-                                &self.settings.model_directory,
+                                crate::visuals::pack::Pack::remembered_bodies(
+                                    &self.settings.model_directory,
+                                ),
                                 &self.campaign.game,
                                 &self.settings,
                             )?;

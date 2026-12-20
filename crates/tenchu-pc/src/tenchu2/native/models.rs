@@ -617,7 +617,7 @@ impl Gallery {
         Ok(Self {
             library,
             game,
-            bodies: Pack::bodies(directory)?,
+            bodies: Pack::remembered_bodies(directory),
             picker: Default::default(),
         })
     }

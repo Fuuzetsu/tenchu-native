@@ -803,7 +803,7 @@ impl Application {
             Item::ReloadModels => {
                 if let Some(view) = &mut self.view {
                     view.load_bodies(
-                        &self.menu.model_directory,
+                        crate::visuals::pack::Pack::bodies(&self.menu.model_directory)?,
                         &self.campaign.game,
                         &self.settings,
                     )?;

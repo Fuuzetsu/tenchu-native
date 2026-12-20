@@ -142,12 +142,15 @@ fn darkness_models_on_native_heroes() {
     use crate::settings::Settings;
     use crate::tenchu2::native::models;
     use crate::visuals::appearance::library::Library;
-    use std::sync::Arc;
     let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
     let source = crate::source::open_disc(&crate::darkness::path().unwrap()).unwrap();
-    let pack = Arc::new(crate::darkness::models::load(&source).unwrap());
+    let missing = crate::darkness::path()
+        .unwrap()
+        .join("unavailable-model-folder");
+    let pack = crate::visuals::pack::Pack::remembered_bodies(missing.to_str().unwrap());
+    assert!(!pack.player_models.is_empty());
     let mut donor = models::donor(&gaisen).unwrap();
     let layouts = tenchu_assets::tenchu2::layout::Layout::available(&disc).unwrap();
     let output = std::env::var_os("TENCHU_RFD_REVIEW").map(std::path::PathBuf::from);

@@ -5,7 +5,10 @@ use super::*;
 fn darkness_character_gallery() {
     let path = crate::darkness::path().unwrap();
     let disc = crate::source::open_disc(path.as_ref()).unwrap();
-    let bodies = crate::darkness::models::load(&disc).unwrap();
+    let missing = path.join("unavailable-model-folder");
+    assert!(Pack::bodies(missing.to_str().unwrap()).is_err());
+    let bodies = Pack::remembered_bodies(missing.to_str().unwrap());
+    assert!(bodies.player_models.len() >= if disc.is_xbox() { 98 } else { 89 });
     let assets = tenchu_assets::game::GameAssets::open(
         crate::source::open_disc(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap(),
     )

@@ -433,10 +433,7 @@ impl View {
                 pack = Pack::default();
                 Models::build(&game.mission, &pack, &settings.graphics).unwrap()
             });
-        let bodies = Pack::bodies(&settings.model_directory).unwrap_or_else(|error| {
-            eprintln!("Player models: {error}; using disc bodies");
-            Arc::default()
-        });
+        let bodies = Pack::remembered_bodies(&settings.model_directory);
         let player_models = crate::visuals::appearance::choices(game, &bodies, None);
         models = models
             .with_player(
@@ -649,18 +646,14 @@ impl View {
 
     pub(super) fn load_bodies(
         &mut self,
-        directory: &str,
+        bodies: Arc<Pack>,
         game: &Game,
         settings: &Settings,
     ) -> Result<()> {
         let rendered = settings.rendering();
         let settings = &*rendered;
-        let bodies = Pack::bodies(directory)?;
         let choices =
             crate::visuals::appearance::choices(game, &bodies, self.model_library.as_ref());
-        if !directory.is_empty() && choices.iter().all(|(id, _)| !id.starts_with("pack:")) {
-            return Err("This folder contains no compatible player_models; export assets to create a template".into());
-        }
         let selection = if let Some(selection) = &self.randomizer_player {
             selection.as_str()
         } else if choices.iter().any(|(id, _)| id == &settings.player_model)

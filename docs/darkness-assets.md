@@ -50,6 +50,9 @@ animals and scenery parts. The unusual shapes use the host skeleton. Cloth, face
 their resting shapes. The gallery works in T1 and native T2 missions and in
 the imported scenery.
 
+If a saved custom model folder has moved, the disc tab still works.
+To restore custom models, select their new folder and reload it.
+
 To use the matching hero's movements, enable **Override moveset**, set
 **Moveset source** to **Selected player body** and leave **Use player
 movement** off. You can also pick **Rikimaru**, **Ayame** or **Tesshu** from

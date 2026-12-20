@@ -172,6 +172,15 @@ impl Selection {
 }
 
 impl Pack {
+    // When a saved mod folder has moved, the connected disc is still usable.
+    // Explicit folder loads must continue to report errors to the editor.
+    pub fn remembered_bodies(directory: &str) -> Arc<Self> {
+        Self::bodies(directory).unwrap_or_else(|error| {
+            eprintln!("Skipping custom player model folder: {error}");
+            Self::default().with_disc_bodies()
+        })
+    }
+
     pub fn bodies(directory: &str) -> Result<Arc<Self>> {
         let pack = if directory.is_empty() {
             Self::default()
@@ -185,16 +194,23 @@ impl Pack {
             }
             pack
         };
+        Ok(pack.with_disc_bodies())
+    }
+
+    fn with_disc_bodies(self) -> Arc<Self> {
         #[cfg(not(target_arch = "wasm32"))]
         let pack = {
-            let mut pack = pack;
+            let mut pack = self;
             if let Err(error) = crate::darkness::include_models(&mut pack) {
                 eprintln!("Resource disc models unavailable: {error}");
             }
             pack
         };
-        Ok(Arc::new(pack))
+        #[cfg(target_arch = "wasm32")]
+        let pack = self;
+        Arc::new(pack)
     }
+
     pub fn interface_from_env(originals: BTreeMap<String, Image>) -> Result<Self> {
         Self::configured(Selection::interface(originals))
     }

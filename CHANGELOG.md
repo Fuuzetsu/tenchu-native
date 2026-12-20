@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a missing **Return from Darkness** or **Wrath of Heaven** tab in
+  **F1 → Player model** in Gaisen and Tenchu 2 when the saved custom
+  model folder moved or became unreadable. Connected disc models and
+  their movesets remain available.
+
 ## 0.59.0 — 2026-12-20
 
 - **[Network multiplayer](docs/network-multiplayer.md)** now works in

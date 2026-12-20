@@ -3,7 +3,7 @@ mod menu;
 use super::*;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::netplay::direct::{self, Host};
-use crate::netplay::protocol::Phase;
+use crate::netplay::protocol::{Phase, Title};
 use crate::netplay::{Client, invite::Invite, protocol::Configuration, rollback::Input};
 
 struct Previous {
@@ -15,6 +15,8 @@ struct Previous {
 
 pub(super) struct Multiplayer {
     pub open: bool,
+    title: Title,
+    pub(super) missions: Vec<(usize, String)>,
     pub client: Option<Client>,
     pub wake: Option<winit::event_loop::EventLoopProxy<()>>,
     pub(super) invite: String,
@@ -53,6 +55,8 @@ impl Default for Multiplayer {
     fn default() -> Self {
         Self {
             open: false,
+            title: Title::Gaisen,
+            missions: Vec::new(),
             client: None,
             wake: None,
             invite: String::new(),
@@ -118,6 +122,211 @@ pub(super) enum Event {
 }
 
 impl Multiplayer {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn two_player(title: Title, settings: &crate::settings::Settings) -> Self {
+        Self {
+            title,
+            name: settings.network_name.clone(),
+            configuration: Configuration {
+                players: 2,
+                delay: if title == Title::Darkness { 4 } else { 2 },
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn active(&self) -> bool {
+        self.open || self.client.is_some()
+    }
+
+    pub(super) fn leave(&mut self) {
+        self.client = None;
+        self.direct_since = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.host.take();
+        self.error = None;
+        self.names.clear();
+        self.summary.clear();
+        self.match_info = None;
+        self.feed.clear();
+        self.last_log = 0;
+        self.auto_start = false;
+        self.restart = 0;
+        self.reset_flags = 0;
+        self.open = true;
+    }
+
+    pub(super) fn action(
+        &mut self,
+        event: Event,
+        settings: &mut crate::settings::Settings,
+        store: &crate::settings::Store,
+    ) -> Result<()> {
+        match event {
+            Event::Team(team) => {
+                if let Some(client) = &mut self.client {
+                    client.team(team)?;
+                }
+            }
+            Event::Spectate(slot) => {
+                self.spectating = Some(slot);
+            }
+            Event::Chat => {
+                if let Some(client) = &mut self.client {
+                    client.chat(self.chat.trim().to_owned())?;
+                    self.chat.clear();
+                    self.chat_focus = true;
+                }
+            }
+            Event::Name => {
+                let name = self.name.trim().to_owned();
+                if !crate::netplay::protocol::valid_name(&name) {
+                    return Err("Use a player name of 1–24 characters".into());
+                }
+                if let Some(client) = &mut self.client {
+                    client.rename(name.clone())?;
+                }
+                self.name = name.clone();
+                settings.network_name = name;
+                store.write(settings)?;
+            }
+            Event::Configure | Event::Settings => {
+                if matches!(event, Event::Settings) {
+                    self.configuration.simulation =
+                        crate::netplay::simulation::Simulation::from_settings(
+                            settings,
+                            self.configuration.options.character as usize,
+                        );
+                }
+                if let Some(client) = &mut self.client {
+                    client.configure(self.configuration)?;
+                }
+            }
+            Event::Start | Event::Retry | Event::Next => {
+                if let Some(client) = &mut self.client {
+                    let configuration = match event {
+                        Event::Start => Some(self.configuration),
+                        Event::Next => {
+                            let mut configuration = client
+                                .lobby
+                                .as_ref()
+                                .ok_or("Still connecting")?
+                                .configuration;
+                            if configuration.options.mission == 10 {
+                                return client.return_to_lobby();
+                            }
+                            configuration.options.mission += 1;
+                            Some(configuration)
+                        }
+                        _ => None,
+                    };
+                    client.launch(configuration)?;
+                    self.auto_start = false;
+                }
+            }
+            Event::Lobby => {
+                self.auto_start = false;
+                if let Some(client) = &mut self.client {
+                    client.return_to_lobby()?;
+                }
+            }
+            Event::Close => self.open = false,
+            Event::Leave => self.leave(),
+            Event::Connect(connection) => {
+                if self.client.is_some() {
+                    return Ok(());
+                }
+                self.action(Event::Name, settings, store)?;
+                #[cfg(not(target_arch = "wasm32"))]
+                let mut host = None;
+                let (invite, create) = match connection {
+                    Connection::RelayCreate => (None, true),
+                    Connection::RelayJoin => (None, false),
+                    Connection::Invite => (Some(Invite::parse(&self.invite)?), false),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Connection::Host { online } => {
+                        let server = Host::start(self.host_ip, self.port, online)?;
+                        let invite = server.local;
+                        host = Some(server);
+                        (Some(invite), true)
+                    }
+                };
+                let (url, room) = match invite {
+                    Some(invite) => (invite.url(), invite.room()),
+                    None => (self.url.clone(), self.room.trim().to_owned()),
+                };
+                let proxy = self.wake.clone();
+                self.client = Some(Client::connect_for(
+                    self.title,
+                    &url,
+                    room,
+                    self.name.clone(),
+                    create.then_some(self.configuration),
+                    move || {
+                        if let Some(proxy) = &proxy {
+                            let _ = proxy.send_event(());
+                        }
+                    },
+                )?);
+                self.direct_since = invite.map(|_| Instant::now());
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    self.host = host;
+                }
+                self.error = None;
+            }
+            Event::Restart | Event::ResetFlags => return Err("Unsupported room command".into()),
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn poll_pair<T>(
+        &mut self,
+        load: impl FnOnce(Configuration, u16) -> Result<(T, [u8; 32])>,
+    ) -> Result<Option<T>> {
+        let Some(client) = &mut self.client else {
+            return Ok(None);
+        };
+        if let Some(host) = &mut self.host {
+            host.poll();
+        }
+        if client.lobby.is_none()
+            && self
+                .direct_since
+                .is_some_and(|at| at.elapsed() >= std::time::Duration::from_secs(12))
+        {
+            return Err(
+                "Host did not respond. Check the code and firewall, or try a virtual LAN or relay."
+                    .into(),
+            );
+        }
+        let started = client.running();
+        let old = client.lobby.as_ref().map(|l| (l.epoch, l.configuration));
+        let game = client.poll_pair(load)?;
+        if game.is_some() {
+            self.summary.clear();
+            self.open = true;
+        }
+        if let Some(lobby) = &client.lobby {
+            if old.is_none_or(|(_, c)| c != lobby.configuration) {
+                self.configuration = lobby.configuration;
+            }
+            if lobby.phase == Phase::Lobby && old.is_none_or(|(epoch, _)| epoch != lobby.epoch) {
+                self.summary.clear();
+                self.open = true;
+            }
+        }
+        if !client.running() {
+            self.open = true;
+        } else if !started {
+            self.open = false;
+        }
+        Ok(game)
+    }
+
     pub fn status(&self) -> serde_json::Value {
         serde_json::json!({"open": self.open, "error": self.error,
             "client": self.client.as_ref().map(Client::status), "arena": self.match_info})
@@ -156,74 +365,6 @@ impl Application {
 
     fn apply_multiplayer(&mut self, event: Event) -> Result<()> {
         match event {
-            Event::Team(team) => {
-                if let Some(client) = &mut self.multiplayer.client {
-                    client.team(team)?;
-                }
-            }
-            Event::Spectate(slot) => {
-                self.multiplayer.spectating = Some(slot);
-            }
-            Event::Chat => {
-                if let Some(client) = &mut self.multiplayer.client {
-                    client.chat(self.multiplayer.chat.trim().to_owned())?;
-                    self.multiplayer.chat.clear();
-                    self.multiplayer.chat_focus = true;
-                }
-            }
-            Event::Name => {
-                let name = self.multiplayer.name.trim().to_owned();
-                if !crate::netplay::protocol::valid_name(&name) {
-                    return Err("Use a player name of 1–24 characters".into());
-                }
-                if let Some(client) = &mut self.multiplayer.client {
-                    client.rename(name.clone())?;
-                }
-                self.multiplayer.name = name.clone();
-                self.settings.network_name = name;
-                self.settings_store.write(&self.settings)?;
-            }
-            Event::Configure | Event::Settings => {
-                if matches!(event, Event::Settings) {
-                    self.multiplayer.configuration.simulation =
-                        crate::netplay::simulation::Simulation::from_settings(
-                            &self.settings,
-                            self.multiplayer.configuration.options.character as usize,
-                        );
-                }
-                if let Some(client) = &mut self.multiplayer.client {
-                    client.configure(self.multiplayer.configuration)?;
-                }
-            }
-            Event::Start | Event::Retry | Event::Next => {
-                if let Some(client) = &mut self.multiplayer.client {
-                    let configuration = match event {
-                        Event::Start => Some(self.multiplayer.configuration),
-                        Event::Next => {
-                            let mut configuration = client
-                                .lobby
-                                .as_ref()
-                                .ok_or("Still connecting")?
-                                .configuration;
-                            if configuration.options.mission == 10 {
-                                return client.return_to_lobby();
-                            }
-                            configuration.options.mission += 1;
-                            Some(configuration)
-                        }
-                        _ => None,
-                    };
-                    client.launch(configuration)?;
-                    self.multiplayer.auto_start = false;
-                }
-            }
-            Event::Lobby => {
-                self.multiplayer.auto_start = false;
-                if let Some(client) = &mut self.multiplayer.client {
-                    client.return_to_lobby()?;
-                }
-            }
-            Event::Close => self.multiplayer.open = false,
             Event::Restart => {
                 self.multiplayer.restart = self.multiplayer.restart.wrapping_add(1).max(1);
                 self.multiplayer.open = false;
@@ -232,19 +373,7 @@ impl Application {
                 self.multiplayer.reset_flags = self.multiplayer.reset_flags.wrapping_add(1).max(1);
             }
             Event::Leave => {
-                self.multiplayer.client = None;
-                self.multiplayer.direct_since = None;
-                #[cfg(not(target_arch = "wasm32"))]
-                self.multiplayer.host.take();
-                self.multiplayer.error = None;
-                self.multiplayer.names.clear();
-                self.multiplayer.summary.clear();
-                self.multiplayer.match_info = None;
-                self.multiplayer.feed.clear();
-                self.multiplayer.last_log = 0;
-                self.multiplayer.auto_start = false;
-                self.multiplayer.restart = 0;
-                self.multiplayer.reset_flags = 0;
+                self.multiplayer.leave();
                 if let Some(previous) = self.multiplayer.previous.take() {
                     self.campaign.game = *previous.game;
                     self.campaign.options = previous.options;
@@ -266,23 +395,7 @@ impl Application {
                 {
                     return Err("Exit the demo, Studio or benchmark before joining a room".into());
                 }
-                self.apply_multiplayer(Event::Name)?;
-                #[cfg(not(target_arch = "wasm32"))]
-                let mut host = None;
-                let (invite, create) = match connection {
-                    Connection::RelayCreate => (None, true),
-                    Connection::RelayJoin => (None, false),
-                    Connection::Invite => (Some(Invite::parse(&self.multiplayer.invite)?), false),
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Connection::Host { online } => {
-                        let server =
-                            Host::start(self.multiplayer.host_ip, self.multiplayer.port, online)?;
-                        let invite = server.local;
-                        host = Some(server);
-                        (Some(invite), true)
-                    }
-                };
-                if create {
+                if !matches!(connection, Connection::RelayJoin | Connection::Invite) {
                     self.multiplayer.configuration.options = self.campaign.options;
                     self.multiplayer.configuration.simulation =
                         crate::netplay::simulation::Simulation::from_settings(
@@ -290,31 +403,11 @@ impl Application {
                             self.campaign.options.character as usize,
                         );
                 }
-                let (url, room) = match invite {
-                    Some(invite) => (invite.url(), invite.room()),
-                    None => (
-                        self.multiplayer.url.clone(),
-                        self.multiplayer.room.trim().to_owned(),
-                    ),
-                };
-                let proxy = self.multiplayer.wake.clone();
-                self.multiplayer.client = Some(Client::connect(
-                    &url,
-                    room,
-                    self.multiplayer.name.clone(),
-                    create.then_some(self.multiplayer.configuration),
-                    move || {
-                        if let Some(proxy) = &proxy {
-                            let _ = proxy.send_event(());
-                        }
-                    },
-                )?);
-                self.multiplayer.direct_since = invite.map(|_| Instant::now());
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    self.multiplayer.host = host;
-                }
-                self.multiplayer.error = None;
+                self.multiplayer.action(
+                    Event::Connect(connection),
+                    &mut self.settings,
+                    &self.settings_store,
+                )?;
                 self.menu.open = false;
                 self.controls.editor.open = false;
                 self.presets.open = false;
@@ -326,6 +419,9 @@ impl Application {
                 self.finish_recording();
                 self.clear_rewind();
             }
+            event => self
+                .multiplayer
+                .action(event, &mut self.settings, &self.settings_store)?,
         }
         Ok(())
     }

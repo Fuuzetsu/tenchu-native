@@ -8,6 +8,7 @@ fn join(hub: &mut Hub, create: bool, name: &str) -> (usize, Receiver<ServerMessa
         .join(
             ClientMessage::Join {
                 version: protocol::VERSION,
+                title: protocol::Title::Gaisen,
                 build: "test".into(),
                 room: "group".into(),
                 name: name.into(),
@@ -318,5 +319,52 @@ fn unicode_chat_round_trips_at_the_utf8_byte_boundary() {
             hub.message("group", id, ClientMessage::Chat("忍".repeat(342)))
                 .is_err()
         );
+    }
+}
+
+#[test]
+fn paired_rooms_reject_cross_title_joins_and_need_both_slots() {
+    use protocol::Title;
+    for title in [Title::Tenchu2, Title::Darkness] {
+        let mut hub = Hub::default();
+        let join = |hub: &mut Hub, title, capacity: Option<u16>| {
+            let (tx, rx) = mpsc::sync_channel(256);
+            let (_, id, _) = hub.join(
+                ClientMessage::Join {
+                    version: protocol::VERSION,
+                    title,
+                    build: "test".into(),
+                    name: "Ninja".into(),
+                    room: "group".into(),
+                    create: capacity.map(|players| Configuration {
+                        players,
+                        ..Default::default()
+                    }),
+                },
+                tx,
+            )?;
+            Ok::<_, String>((id, rx))
+        };
+        assert!(join(&mut hub, title, Some(3)).is_err());
+        let (a, _rx) = join(&mut hub, title, Some(2)).unwrap();
+        launch(&mut hub, a);
+        assert_eq!(hub.rooms["group"].phase, Phase::Lobby);
+        for wrong in [Title::Tenchu2, Title::Darkness, Title::Gaisen] {
+            if wrong != title {
+                assert!(join(&mut hub, wrong, None).is_err());
+            }
+        }
+        let (b, _rx) = join(&mut hub, title, None).unwrap();
+        launch(&mut hub, b);
+        ready(&mut hub, a, 1);
+        ready(&mut hub, b, 2);
+        assert_eq!(hub.rooms["group"].phase, Phase::Lobby);
+        launch(&mut hub, a);
+        ready(&mut hub, a, 2);
+        ready(&mut hub, b, 2);
+        assert_eq!(hub.rooms["group"].phase, Phase::Playing);
+        hub.leave("group", a);
+        assert_eq!(hub.rooms["group"].phase, Phase::Lobby);
+        assert!(hub.rooms["group"].roster.is_empty());
     }
 }

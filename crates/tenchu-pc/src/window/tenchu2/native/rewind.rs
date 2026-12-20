@@ -196,6 +196,7 @@ mod tests {
             rewind,
             error: None,
             donor: None,
+            network: None,
         });
         app.paused = true;
         app.last_frame = Instant::now() - std::time::Duration::from_secs(1);

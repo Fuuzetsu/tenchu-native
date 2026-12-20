@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **[Network multiplayer](docs/network-multiplayer.md)** now works in
+  Return from Darkness and Japanese Tenchu 2 on desktop and Android. Open
+  **F1 → General → Network multiplayer** to host, share an invite or join a
+  friend. Use matching builds and a disc on each device. Update standalone
+  relays too, including Gaisen relays, for network protocol 6.
+
+- **Return from Darkness** lets two players choose Co-op or Versus online.
+  Each controls one side of the original split screen. **Tenchu 2** adds
+  two-player co-op across 54 mission areas with independent cameras and
+  inventories. Both games keep online play separate from campaign saves.
+
 - Fixed Tesshu's defeat screen in Return from Darkness starting Rikimaru's
   smoke effect and advancing the random sequence before a retry.
 

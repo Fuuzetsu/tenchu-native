@@ -1,6 +1,8 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub mod direct;
 pub mod invite;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod lockstep;
 pub mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod relay;
@@ -13,7 +15,7 @@ use tenchu_assets::{Result, game::GameAssets};
 use tenchu_core::game::Game;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests;
+pub(crate) mod tests;
 
 pub struct Launch {
     pub relay: String,
@@ -24,6 +26,9 @@ pub struct Launch {
 }
 
 pub struct Client {
+    title: protocol::Title,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub pair: Option<lockstep::Pair>,
     link: transport::SharedLink,
     pub id: Option<u16>,
     pub lobby: Option<Lobby>,
@@ -65,7 +70,8 @@ impl Client {
             "id": self.id, "lobby": self.lobby, "names": self.names, "history": self.history})
     }
 
-    pub fn connect(
+    pub fn connect_for(
+        title: protocol::Title,
         url: &str,
         room: String,
         name: String,
@@ -73,7 +79,10 @@ impl Client {
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self> {
         Ok(Self {
-            link: transport::Link::connect(url, room, name, create, wake)?,
+            title,
+            #[cfg(not(target_arch = "wasm32"))]
+            pair: None,
+            link: transport::Link::connect(title, url, room, name, create, wake)?,
             id: None,
             lobby: None,
             names: Vec::new(),
@@ -86,7 +95,7 @@ impl Client {
     }
 
     pub fn configure(&mut self, configuration: Configuration) -> Result<()> {
-        configuration.validate()?;
+        self.title.validate(&configuration)?;
         let epoch = self
             .lobby
             .as_ref()
@@ -142,12 +151,17 @@ impl Client {
         self.link.borrow_mut().send(&ClientMessage::Rename(name))
     }
 
-    /// Every mission has a fresh input epoch and a complete initial-state check.
-    pub fn poll(
-        &mut self,
-        assets: &GameAssets<crate::source::DiscSource>,
-        game: &mut Game,
-    ) -> Result<Option<Game>> {
+    pub fn running(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(pair) = &self.pair {
+            return pair.running();
+        }
+        self.rollback
+            .as_ref()
+            .is_some_and(|r| r.session.current_state() == ggrs::SessionState::Running)
+    }
+
+    fn poll_room(&mut self, mut start: impl FnMut(&mut Self, u32) -> Result<()>) -> Result<()> {
         let events: Vec<_> = {
             let mut link = self.link.borrow_mut();
             link.poll()?;
@@ -178,6 +192,10 @@ impl Client {
                         .is_none_or(|old| old.epoch != lobby.epoch)
                     {
                         self.rollback = None;
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            self.pair = None;
+                        }
                         self.assignment = None;
                     }
                     self.waiting = (
@@ -197,23 +215,7 @@ impl Client {
                     if self.lobby.as_ref().is_none_or(|l| l.epoch != epoch) {
                         continue;
                     }
-                    let (slot, configuration) =
-                        self.assignment.ok_or("Relay started an unloaded mission")?;
-                    if self.rollback.is_some() {
-                        return Err("Relay started a session twice".into());
-                    }
-                    self.rollback = Some(rollback::Rollback::new(
-                        configuration,
-                        slot,
-                        transport::Socket(self.link.clone(), epoch),
-                        game,
-                    )?);
-                    #[cfg(not(target_arch = "wasm32"))]
-                    self.rollback
-                        .as_mut()
-                        .unwrap()
-                        .start_recording(configuration, &self.names)?;
-                    game.select_coop_player(usize::from(slot))?;
+                    start(self, epoch)?;
                 }
                 ServerMessage::Left { epoch, slot } => {
                     if self.lobby.as_ref().is_some_and(|l| l.epoch == epoch)
@@ -226,6 +228,13 @@ impl Client {
                 ServerMessage::Packet { .. } | ServerMessage::Pulse | ServerMessage::Pong(_) => {}
             }
         }
+        Ok(())
+    }
+
+    fn prepare<T>(
+        &mut self,
+        load: impl FnOnce(Configuration, u16) -> Result<Option<(T, [u8; 32])>>,
+    ) -> Result<Option<T>> {
         let mut loaded = None;
         if let Some(lobby) = &self.lobby
             && lobby.phase == Phase::Loading
@@ -238,28 +247,15 @@ impl Client {
                 .iter()
                 .position(|id| Some(*id) == self.id)
                 .ok_or("Mission roster is missing this player")? as u16;
-            #[cfg(target_arch = "wasm32")]
-            crate::web::prepare_language(
-                assets,
-                configuration.options.language.unwrap_or_default(),
-            );
-            #[cfg(target_arch = "wasm32")]
-            if !crate::web::mission_ready(configuration.options.language.unwrap_or_default())? {
+            let Some(mission) = load(configuration, slot).transpose() else {
                 return Ok(None);
-            }
-            let mission = (|| -> Result<Game> {
-                let mut mission = configuration.load(assets)?;
-                let snapshot =
-                    rollback::capture(&mut mission, &mut crate::rewind::Recorder::default())?;
-                self.link.borrow_mut().send(&ClientMessage::Ready {
-                    epoch: lobby.epoch,
-                    checksum: rollback::fingerprint(&snapshot)?,
-                })?;
-                mission.select_coop_player(usize::from(slot))?;
-                Ok(mission)
-            })();
+            };
             match mission {
-                Ok(mission) => {
+                Ok((mission, checksum)) => {
+                    self.link.borrow_mut().send(&ClientMessage::Ready {
+                        epoch: lobby.epoch,
+                        checksum,
+                    })?;
                     self.names = lobby
                         .roster
                         .iter()
@@ -271,7 +267,7 @@ impl Client {
                                 .map_or_else(|| "Ninja".into(), |m| m.name.clone())
                         })
                         .collect();
-                    loaded = Some(std::mem::replace(game, mission));
+                    loaded = Some(mission);
                     self.assignment = Some((slot, configuration));
                 }
                 Err(reason) => {
@@ -283,6 +279,56 @@ impl Client {
                 }
             }
         }
+        Ok(loaded)
+    }
+
+    /// Every mission has a fresh input epoch and a complete initial-state check.
+    pub fn poll(
+        &mut self,
+        assets: &GameAssets<crate::source::DiscSource>,
+        game: &mut Game,
+    ) -> Result<Option<Game>> {
+        self.poll_room(|client, epoch| {
+            let (slot, configuration) = client
+                .assignment
+                .ok_or("Relay started an unloaded mission")?;
+            if client.rollback.is_some() {
+                return Err("Relay started a session twice".into());
+            }
+            client.rollback = Some(rollback::Rollback::new(
+                configuration,
+                slot,
+                transport::Socket(client.link.clone(), epoch),
+                game,
+            )?);
+            #[cfg(not(target_arch = "wasm32"))]
+            client
+                .rollback
+                .as_mut()
+                .unwrap()
+                .start_recording(configuration, &client.names)?;
+            game.select_coop_player(usize::from(slot))?;
+            Ok(())
+        })?;
+        let loaded = self
+            .prepare(|configuration, slot| {
+                #[cfg(target_arch = "wasm32")]
+                crate::web::prepare_language(
+                    assets,
+                    configuration.options.language.unwrap_or_default(),
+                );
+                #[cfg(target_arch = "wasm32")]
+                if !crate::web::mission_ready(configuration.options.language.unwrap_or_default())? {
+                    return Ok(None);
+                }
+                let mut mission = configuration.load(assets)?;
+                let snapshot =
+                    rollback::capture(&mut mission, &mut crate::rewind::Recorder::default())?;
+                let checksum = rollback::fingerprint(&snapshot)?;
+                mission.select_coop_player(usize::from(slot))?;
+                Ok(Some((mission, checksum)))
+            })?
+            .map(|mission| std::mem::replace(game, mission));
         if let Some(session) = &mut self.rollback {
             session.poll()?;
         }

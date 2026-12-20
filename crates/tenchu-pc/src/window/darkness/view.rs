@@ -542,7 +542,16 @@ impl View {
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
         let output = self.context.run(input, |ctx| {
-            session.show(ctx);
+            if session.multiplayer.active() {
+                if let Some(event) = session
+                    .multiplayer
+                    .show(ctx, || self.state.clipboard_text())
+                {
+                    session.room_action(event);
+                }
+            } else {
+                session.show(ctx);
+            }
             session.show_touch(ctx);
         });
         if std::mem::take(&mut session.reports.requested) {

@@ -61,6 +61,11 @@ impl World {
             [0; 2]
         };
         self.update_camera(assets, false)?;
+        if self.partner.is_some() {
+            self.swap_hero();
+            self.update_camera(assets, false)?;
+            self.swap_hero();
+        }
         self.update_actors(controllers, assets, events)?;
         self.sample_weapon_ribbons(assets)?;
         let scenery = self.update_environment(assets, events)?;
@@ -75,19 +80,16 @@ impl World {
                 .inventory
                 .apply_overrides(counts);
         }
-        if self.mission.items_running() {
-            self.sync_bandages();
-            let player = &self.actors[self.player].actor;
-            self.controls.hud.step(
-                player.into(),
-                player.breath,
-                &player.inventory,
-                self.ai.global.radar,
-                |index| self.actors.get(index).map(|a| (&a.actor).into()),
-            )?;
-            self.controls.hud.aim(items.reticle);
-        } else {
-            self.controls.hud.frame.clear();
+        self.update_item_hud(items.reticle)?;
+        if self.partner.is_some() {
+            self.swap_hero();
+            let reticle = if self.mission.items_running() {
+                self.update_aim(assets)?
+            } else {
+                None
+            };
+            self.update_item_hud(reticle)?;
+            self.swap_hero();
         }
         let tutorial = self.update_training(assets)?;
         let mut effects = self.update_effects(assets)?;
@@ -115,20 +117,49 @@ impl World {
         }
     }
 
+    fn update_item_hud(
+        &mut self,
+        reticle: Option<crate::tenchu2::items::aim::Reticle>,
+    ) -> Result<()> {
+        if self.mission.items_running() {
+            self.sync_bandages();
+            let player = &self.actors[self.player].actor;
+            self.controls.hud.step(
+                player.into(),
+                player.breath,
+                &player.inventory,
+                self.ai.global.radar,
+                |index| self.actors.get(index).map(|a| (&a.actor).into()),
+            )?;
+            self.controls.hud.aim(reticle);
+        } else {
+            self.controls.hud.frame.clear();
+        }
+        Ok(())
+    }
+
     pub fn update_items(
         &mut self,
         assets: &Assets,
         events: &mut impl controls::Events,
     ) -> Result<crate::tenchu2::items::Frame> {
-        use crate::tenchu2::items::aim::Input;
-        let math = &assets.resources.math;
         let mut frame = crate::tenchu2::items::Frame::default();
         self.advance_items(assets, events, &mut frame)?;
+        frame.reticle = self.update_aim(assets)?;
+        Ok(frame)
+    }
+
+    fn update_aim(
+        &mut self,
+        assets: &Assets,
+    ) -> Result<Option<crate::tenchu2::items::aim::Reticle>> {
+        use crate::tenchu2::items::aim::Input;
+        let math = &assets.resources.math;
         let root = self
             .scene
             .world(self.instances[self.player].rig.joints[0])?
             .translation;
-        frame.reticle = self.items.aim.update(
+        self.items.aim.update(
             Input {
                 eye: self.camera.eye,
                 look: self.camera.look,
@@ -141,8 +172,7 @@ impl World {
             &self.terrain,
             &mut self.cursor,
             math,
-        )?;
-        Ok(frame)
+        )
     }
 
     pub fn update_effects(&mut self, assets: &Assets) -> Result<crate::tenchu2::effects::Frame> {
@@ -186,6 +216,10 @@ impl World {
             if self.actors[index].actor.flags & 8 != 0 {
                 continue;
             }
+            let partner = self.follows_partner(index, assets);
+            if partner {
+                self.swap_hero();
+            }
             let movement = self.move_actor(index, assets, events)?;
             self.relax_stealth_terrain(index);
             self.terrain_options.avoid_water = false;
@@ -217,6 +251,9 @@ impl World {
             }
             self.control_actor(index, assets, events)?;
             self.animate_actor(index, assets)?;
+            if partner {
+                self.swap_hero();
+            }
         }
         Ok(())
     }

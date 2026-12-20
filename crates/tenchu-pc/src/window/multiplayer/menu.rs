@@ -26,11 +26,20 @@ impl Multiplayer {
             (available.width() - 32.0).clamp(240.0, 560.0),
             (available.height() - 64.0).clamp(220.0, max_height),
         );
-        egui::Window::new("Network multiplayer").id(egui::Id::new("network-multiplayer"))
-            .open(&mut open).collapsible(false).resizable(false)
-            .fixed_size(size).anchor(egui::Align2::CENTER_CENTER,egui::Vec2::ZERO)
-            .vscroll(true).show(context, |ui| {
-                ui.label("Tenchu 1 · one player per device");
+        let can_hide =
+            self.title == Title::Gaisen || self.client.as_ref().is_none_or(Client::running);
+        let mut window = egui::Window::new("Network multiplayer")
+            .id(egui::Id::new("network-multiplayer"))
+            .collapsible(false)
+            .resizable(false)
+            .fixed_size(size)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .vscroll(true);
+        if can_hide {
+            window = window.open(&mut open);
+        }
+        window.show(context, |ui| {
+                ui.label(format!("{} · one player per device", self.title.name()));
                 ui.horizontal(|ui| {
                     ui.label("Your name");
                     ui.add(egui::TextEdit::singleline(&mut self.name).desired_width((ui.available_width()-92.0).clamp(62.0,230.0)));
@@ -42,10 +51,10 @@ impl Multiplayer {
                     if let Some(lobby) = &client.lobby {
                         ui.label(format!("{} / {} players · {:?}", lobby.members.len(), lobby.capacity, lobby.phase));
                         egui::Grid::new("network-roster").striped(true).show(ui, |ui| {
-                            ui.strong("Player"); ui.strong("Team"); ui.strong("Status"); ui.strong("Latency"); ui.end_row();
+                            ui.strong("Player"); ui.strong(if self.title == Title::Gaisen { "Team" } else { "Pad" }); ui.strong("Status"); ui.strong("Latency"); ui.end_row();
                             for member in &lobby.members {
                                 ui.label(format!("{}{}", member.name, if Some(member.id) == client.id { " (you)" } else { "" }));
-                                if lobby.configuration.arena.mode.teams() {
+                                if self.title != Title::Gaisen { ui.label((member.id+1).to_string()); } else if lobby.configuration.arena.mode.teams() {
                                     if lobby.phase == Phase::Lobby && Some(member.id) == client.id {
                                         ui.horizontal(|ui| {
                                             if ui.selectable_label(member.team == 0,"Red").clicked() { event = Some(Event::Team(0)); }
@@ -59,7 +68,7 @@ impl Multiplayer {
                                 let interrupted = rollback.zip(slot).is_some_and(|(r, slot)| r.interrupted.contains(&(slot as u16)));
                                 ui.label(if disconnected { "Disconnected" } else if interrupted { "Connection interrupted…" } else { match lobby.phase {
                                     Phase::Lobby => "In lobby", Phase::Loading if member.ready => "Loaded", Phase::Loading => "Loading…",
-                                    Phase::Playing if rollback.is_some_and(|r| r.session.current_state() == ggrs::SessionState::Running) => "Playing",
+                                    Phase::Playing if client.running() => "Playing",
                                     Phase::Playing => "Synchronizing…",
                                 }});
                                 let peer_ping = rollback.zip(slot).filter(|(r, slot)| r.local != *slot)
@@ -78,7 +87,12 @@ impl Multiplayer {
                         });
                         if let Some(notice) = &lobby.notice { ui.colored_label(egui::Color32::YELLOW, notice); }
                         ui.separator();
-                        match lobby.phase {
+                        if self.title != Title::Gaisen {
+                            if !self.summary.is_empty() { ui.heading(&self.summary); }
+                            if let Some(action) = two_player(ui, self.title, &mut self.configuration, &self.missions, client, lobby) {
+                                event = Some(action);
+                            }
+                        } else { match lobby.phase {
                             Phase::Lobby => {
                                 let before = self.configuration;
                                 mission(ui, &mut self.configuration);
@@ -133,6 +147,7 @@ impl Multiplayer {
                                 ui.collapsing("Shared mission rules", |ui| { ui.add_enabled_ui(false, |ui| { let mut c = lobby.configuration; mission(ui, &mut c); }); });
                             }
                         }
+                        }
                     } else { ui.label(if self.direct_since.is_some() { "Connecting to host…" } else { "Connecting to relay…" }); }
                     ui.separator();
                     ui.label("Room log and chat");
@@ -156,7 +171,7 @@ impl Multiplayer {
                     });
                     ui.weak(format!("{} / {} bytes · timestamps use your local timezone", self.chat.len(), crate::netplay::protocol::CHAT_LIMIT));
                     ui.horizontal(|ui| {
-                        if ui.button("Close panel").clicked() { event = Some(Event::Close); }
+                        if can_hide && ui.button("Close panel").clicked() { event = Some(Event::Close); }
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
@@ -170,6 +185,84 @@ impl Multiplayer {
         }
         event
     }
+}
+
+fn two_player(
+    ui: &mut egui::Ui,
+    title: Title,
+    configuration: &mut Configuration,
+    missions: &[(usize, String)],
+    client: &Client,
+    lobby: &crate::netplay::protocol::Lobby,
+) -> Option<Event> {
+    let mut event = None;
+    if title == Title::Darkness {
+        ui.label("Player 1 selects Versus or Co-op. Both screens show the original split view. Each device controls one side.");
+    } else {
+        ui.label("Co-op · two ninjas share one mission. Each player controls a hero with a separate camera.");
+    }
+    match lobby.phase {
+        Phase::Lobby => {
+            let before = *configuration;
+            if title == Title::Tenchu2 {
+                use tenchu_core::ai::Difficulty;
+                let current = &mut configuration.options.mission;
+                egui::ComboBox::from_id_salt("t2-mission")
+                    .selected_text(
+                        missions
+                            .iter()
+                            .find(|(id, _)| id == current)
+                            .map_or("Choose area", |(_, label)| label.as_str()),
+                    )
+                    .show_ui(ui, |ui| {
+                        for (id, label) in missions {
+                            ui.selectable_value(current, *id, label);
+                        }
+                    });
+                ui.horizontal(|ui| {
+                    for (choice, name) in [
+                        (Difficulty::Easy, "Easy"),
+                        (Difficulty::Normal, "Normal"),
+                        (Difficulty::Hard, "Hard"),
+                    ] {
+                        ui.selectable_value(&mut configuration.options.difficulty, choice, name);
+                    }
+                });
+            }
+            ui.add(egui::Slider::new(&mut configuration.delay, 0..=12).text("Input delay (ticks)"));
+            if *configuration != before {
+                event = Some(Event::Configure);
+            }
+            if ui
+                .add_enabled(
+                    lobby.members.len() == 2,
+                    egui::Button::new("Start together"),
+                )
+                .clicked()
+            {
+                event = Some(Event::Start);
+            }
+            ui.weak("Both devices need matching builds and their own disc. Your offline game and saves are kept separate.");
+        }
+        Phase::Loading => {
+            ui.label(format!("Verifying game · {} / 2 ready", client.waiting.1));
+            if ui.button("Cancel loading").clicked() {
+                event = Some(Event::Lobby);
+            }
+        }
+        Phase::Playing => {
+            if let Some((slot, _)) = client.assignment {
+                ui.label(format!("You control player {}. F1 opens this room. The game continues with your controller idle while the panel is open.",slot + 1));
+            }
+            if ui.button("Restart together").clicked() {
+                event = Some(Event::Retry);
+            }
+            if ui.button("Return everyone to lobby").clicked() {
+                event = Some(Event::Lobby);
+            }
+        }
+    }
+    event
 }
 
 fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {

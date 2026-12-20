@@ -254,6 +254,10 @@ impl World {
                 hidden: self.hidden_scene,
                 water: self.water.clone(),
                 index,
+                ally: self
+                    .partner
+                    .as_ref()
+                    .map(|p| if self.player == 0 { p.index } else { 0 }),
                 player: self.player,
                 hero: assets.hero,
                 map: self.map,
@@ -312,6 +316,7 @@ struct Context<'a, E> {
     hidden: bool,
     water: crate::tenchu2::physics::Water,
     index: usize,
+    ally: Option<usize>,
     player: usize,
     hero: usize,
     map: usize,
@@ -436,7 +441,7 @@ impl<E: Events> Context<'_, E> {
     ) -> Option<usize> {
         control::find_target(
             self.others.len(),
-            |i| self.others.get(i, actor),
+            |i| self.others.get(i, actor).filter(|_| Some(i) != self.ally),
             self.index,
             Some(self.player),
             TargetQuery::Nearby {

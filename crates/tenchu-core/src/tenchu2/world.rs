@@ -23,6 +23,7 @@ mod bleeding;
 mod camera;
 mod checkpoint;
 pub mod controls;
+mod coop;
 mod effects;
 mod experiment;
 mod frame;
@@ -109,6 +110,8 @@ pub struct World {
     pub script_hidden: std::collections::BTreeSet<usize>,
     pub sequence: u16,
     pub player: usize,
+    #[serde(skip)]
+    pub partner: Option<Box<coop::Partner>>,
     pub difficulty: u8,
     pub tick: u32,
     pub script: u16,
@@ -168,6 +171,7 @@ impl World {
             view_distance: (assets.draw_distance >> 4) * 16,
             sequence: layout.sequence as u16,
             player: 0,
+            partner: None,
             difficulty: options.difficulty,
             tick: 0,
             script: 0,

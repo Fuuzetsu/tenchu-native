@@ -68,36 +68,18 @@ impl Application {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    use winit::platform::x11::EventLoopBuilderExtX11;
 
     #[test]
     #[ignore = "requires TENCHU_DISC, TENCHU2_DISC, X11 and GPU; main-host benchmark cancellation preserves gameplay/cutscene state and presentation"]
     fn native_benchmark_main_host_restores_modal_and_scene() {
         let mut app = crate::window::tests::application(Default::default());
+        use winit::platform::x11::EventLoopBuilderExtX11;
         let events = winit::event_loop::EventLoop::builder()
             .with_x11()
             .with_any_thread(true)
             .build()
             .unwrap();
-        #[allow(deprecated)]
-        let window = std::sync::Arc::new(
-            events
-                .create_window(
-                    winit::window::Window::default_attributes()
-                        .with_visible(false)
-                        .with_inner_size(winit::dpi::PhysicalSize::new(640, 480)),
-                )
-                .unwrap(),
-        );
-        app.view = Some(
-            pollster::block_on(View::from_window(
-                window,
-                &app.assets,
-                &app.campaign.game,
-                &app.settings,
-            ))
-            .unwrap(),
-        );
+        crate::window::tests::attach_view(&mut app, &events);
         for sequence in [9, 23] {
             let disc = crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref())
                 .unwrap();
@@ -112,6 +94,7 @@ mod tests {
                 rewind: Default::default(),
                 error: None,
                 donor: None,
+                network: None,
             });
             app.paused = true;
             app.native_tenchu2_redraw().unwrap();

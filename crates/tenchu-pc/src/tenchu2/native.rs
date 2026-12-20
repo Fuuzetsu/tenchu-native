@@ -36,6 +36,8 @@ mod bleeding_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod campaign;
 mod contact;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod coop;
 mod deaths;
 #[cfg(not(target_arch = "wasm32"))]
 mod demo;
@@ -268,6 +270,14 @@ impl Session {
     }
 
     fn step_world(&mut self, buttons: u16, observing_death: bool) -> Result<Vec<Sourced<Sound>>> {
+        self.step_pads([buttons, 0], observing_death)
+    }
+
+    fn step_pads(
+        &mut self,
+        [buttons, partner]: [u16; 2],
+        observing_death: bool,
+    ) -> Result<Vec<Sourced<Sound>>> {
         self.weather_sound = None;
         self.feedback.poll();
         #[cfg(not(target_arch = "wasm32"))]
@@ -322,7 +332,7 @@ impl Session {
         let actors = self.world.actors.len();
         self.frame = self
             .world
-            .step([buttons, 0], &mut self.assets, &mut events)?;
+            .step([buttons, partner], &mut self.assets, &mut events)?;
         if tick.is_multiple_of(30)
             && self.world.ai.global.radar == tenchu_core::tenchu2::ai::status::Ki::Spotted
         {

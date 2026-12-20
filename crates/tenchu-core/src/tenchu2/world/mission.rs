@@ -10,7 +10,17 @@ use crate::{
 
 impl World {
     pub fn advance_mission(&mut self, assets: &Assets) -> Result<Option<Sound>> {
-        let actor = &self.actors[self.player].actor;
+        let mut actor = &self.actors[self.player].actor;
+        if let Some(partner) = &self.partner {
+            let other = &self.actors[partner.index].actor;
+            if other.health == 0
+                || (actor.health > 0
+                    && matches!(self.mission.objective, tenchu_assets::tenchu2::campaign::Objective::Reach {region,..}
+                    if crate::tenchu2::mission::arrived(region,other.position,other.state)))
+            {
+                actor = other;
+            }
+        }
         let update = self.mission.update(Input {
             tick: self.tick,
             position: actor.position,
@@ -46,6 +56,9 @@ impl World {
         }
         if update.began {
             self.actors[self.player].behavior.programs.idle = Program::Disabled;
+            if let Some(partner) = &self.partner {
+                self.actors[partner.index].behavior.programs.idle = Program::Disabled;
+            }
             for agent in &mut self.actors {
                 agent.actor.flags &= !0x10;
             }

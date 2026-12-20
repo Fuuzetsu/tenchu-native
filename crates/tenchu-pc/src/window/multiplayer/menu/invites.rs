@@ -51,6 +51,10 @@ impl Multiplayer {
         #[cfg(not(target_arch = "wasm32"))]
         ui.heading("Host a game");
         ui.horizontal_wrapped(|ui| {
+            if self.title != Title::Gaisen {
+                ui.label("Two-player room");
+                return;
+            }
             ui.label("Room capacity");
             ui.add(
                 egui::DragValue::new(&mut self.configuration.players)

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Tenchu 2 and Return from Darkness network play (2026-12-20)
+
+The shared rooms extend the Gaisen client, relay and GGRS transport in
+`tenchu-pc/src/netplay`. Two-device games advance with confirmed inputs.
+Return from Darkness enters the existing title flow and uses both local
+ports, following `title/multiplayer_art.cpp` and `stage/player_starts.cpp`
+in the supplied tenchu-3-decomp f01592ee. No Xbox service code is involved.
+
+Tenchu 2 co-op is a new optional mode. It reuses the native Japanese game's
+controller programs in `tenchu-core/src/tenchu2/ai/behavior.rs`, the two
+controller slots and the stage's existing character resources. Two copies
+of the stage hero share the mission. Independent cameras, target selection,
+team defeat and either player reaching a goal are port-specific rules. No
+retail multiplayer equivalence is implied.
+
 ## Return from Darkness defeat scenes and gameplay checks (2026-12-20)
 
 Restored character-specific dispatch in `runtime/failure.rs` using

@@ -1054,7 +1054,7 @@ impl Runtime {
             _ if self == Self::Gaisen => None,
             Edit::Preference(change) => change.capability().and_then(|item| self.unavailable(item)),
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
-            Edit::Multiplayer => Some("Network multiplayer currently supports T1 missions"),
+            Edit::Multiplayer => None,
             Edit::EnemyReplacements(_) => {
                 Some("Enemy replacement tables currently support T1 campaigns")
             }

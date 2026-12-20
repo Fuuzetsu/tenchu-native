@@ -2,11 +2,39 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 5;
+pub const VERSION: u16 = 6;
 pub const CHAT_LIMIT: usize = 1024;
 
 pub const PACKET_LIMIT: usize = 64 * 1024;
 pub const PLAYER_LIMIT: u16 = 64;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Title {
+    #[default]
+    Gaisen,
+    Tenchu2,
+    Darkness,
+}
+
+impl Title {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gaisen => "Tenchu 1",
+            Self::Tenchu2 => "Tenchu 2",
+            Self::Darkness => "Return from Darkness",
+        }
+    }
+
+    pub fn validate(self, configuration: &Configuration) -> Result<()> {
+        if self == Self::Gaisen {
+            return configuration.validate();
+        }
+        if configuration.players != 2 || configuration.delay > 12 {
+            return Err("This game requires two players and 0–12 ticks of input delay".into());
+        }
+        Ok(())
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Configuration {
@@ -112,6 +140,7 @@ pub struct LogEntry {
 pub enum ClientMessage {
     Join {
         version: u16,
+        title: Title,
         build: String,
         room: String,
         name: String,

@@ -316,6 +316,9 @@ impl Application {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(native) = &self.native_tenchu2 {
+            if let Some(network) = &native.network {
+                return self.backgrounded() || !network.playing();
+            }
             return self.backgrounded()
                 || self.view.as_ref().is_some_and(View::preparing)
                 || self.paused
@@ -366,7 +369,7 @@ impl Application {
             || self
                 .native_tenchu2
                 .as_ref()
-                .is_some_and(|native| native.playback.death.frozen());
+                .is_some_and(|native| native.network.is_none() && native.playback.death.frozen());
         let backgrounded = self.backgrounded();
         let scene_visible = self.campaign.scene_visible();
         let music_while_paused = self.settings.music_while_paused;
@@ -895,8 +898,15 @@ impl ApplicationHandler for Application {
 
     #[cfg(target_os = "android")]
     fn suspended(&mut self, _: &ActiveEventLoop) {
-        if cfg!(target_os = "android") && self.multiplayer.client.is_some() {
+        if self.multiplayer.client.is_some() {
             self.multiplayer_action(multiplayer::Event::Leave);
+        }
+        if let Some(network) = self
+            .native_tenchu2
+            .as_mut()
+            .and_then(|n| n.network.as_mut())
+        {
+            network.room.leave();
         }
         self.focused = false;
         if let Some(view) = &mut self.view {

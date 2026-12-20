@@ -342,7 +342,10 @@ impl World {
         }
         self.tick = self.tick.wrapping_add(u32::from(elapsed));
         self.update_activation(self.camera.eye, self.camera.look, budget, assets)?;
-        self.collision.compute(|model| self.scene.world(model))?;
+        self.collision
+            .compute_with_partner(self.partner.as_ref().map(|p| p.index), |model| {
+                self.scene.world(model)
+            })?;
         Ok(())
     }
 

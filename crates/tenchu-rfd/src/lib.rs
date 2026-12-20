@@ -256,6 +256,33 @@ impl<S: ReadAt> Game<S> {
         result
     }
 
+    /// Enter the disc's mode picker via the normal title and pad callbacks.
+    pub fn advance_to_multiplayer(&mut self) -> Result<()> {
+        self.advance_to_title()?;
+        for tick in 0..600 {
+            let s = self.state();
+            if s.mode == 1 && s.title_phase == 11 {
+                return Ok(());
+            }
+            let buttons = match (tick % 20, s.title_phase) {
+                (0, 1) => Pad::START,
+                (0, 4) if s.title_cursor == 0 => Pad::DOWN,
+                (0, 3 | 4) => Pad::A,
+                _ => 0,
+            };
+            self.tick([
+                Some(Pad {
+                    buttons,
+                    ..Default::default()
+                }),
+                Some(Pad::default()),
+                None,
+                None,
+            ])?;
+        }
+        Err("RFD did not enter the multiplayer menu".into())
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }

@@ -117,6 +117,7 @@ impl Session {
             return self.rewind_action(edit);
         }
         match edit {
+            Edit::Multiplayer => return self.open_room(),
             Edit::Benchmark => {
                 self.benchmarks.ui.open = true;
                 self.step = false;
@@ -485,7 +486,8 @@ impl Session {
 
     pub(super) fn show_touch(&mut self, ctx: &egui::Context) {
         use crate::touch::Mode;
-        let tools = self.panel.open
+        let tools = self.multiplayer.open
+            || self.panel.open
             || self.launcher
             || self.randomizer.open()
             || self.benchmarks.active()

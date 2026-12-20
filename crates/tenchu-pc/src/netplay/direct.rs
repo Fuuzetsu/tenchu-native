@@ -201,6 +201,7 @@ mod tests {
             let (mut ws, _) = tungstenite::connect(stale.url()).unwrap();
             let request = ClientMessage::Join {
                 version: protocol::VERSION,
+                title: protocol::Title::Gaisen,
                 build: "test".into(),
                 name: "guest".into(),
                 room: stale.room(),

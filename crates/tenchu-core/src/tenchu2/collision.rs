@@ -121,7 +121,15 @@ impl Collision {
         }
     }
 
-    pub fn compute(&mut self, mut world: impl FnMut(ModelId) -> Result<Matrix>) -> Result<()> {
+    pub fn compute(&mut self, world: impl FnMut(ModelId) -> Result<Matrix>) -> Result<()> {
+        self.compute_with_partner(None, world)
+    }
+
+    pub(super) fn compute_with_partner(
+        &mut self,
+        partner: Option<usize>,
+        mut world: impl FnMut(ModelId) -> Result<Matrix>,
+    ) -> Result<()> {
         let mut index = 0;
         while index < self.len {
             if self.slots[index].flags & REMOVED != 0 {
@@ -148,7 +156,11 @@ impl Collision {
             for &second in &active[i + 1..] {
                 let a = &self.slots[first];
                 let b = &self.slots[second];
-                if a.owner.is_some() && a.owner == b.owner {
+                if a.owner.is_some() && a.owner == b.owner
+                    || partner.is_some()
+                        && ((a.owner == Some(0) && b.owner == partner)
+                            || (b.owner == Some(0) && a.owner == partner))
+                {
                     continue;
                 }
                 if [1, 0, 2].into_iter().all(|axis| {

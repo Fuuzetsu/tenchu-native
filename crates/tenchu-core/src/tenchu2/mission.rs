@@ -79,6 +79,19 @@ pub struct Update {
     pub detection_sound: bool,
 }
 
+pub(super) fn arrived(
+    region: tenchu_assets::tenchu2::campaign::Region,
+    position: Position,
+    state: State,
+) -> bool {
+    let [x, y, z] = position.to_array().map(|v| i32::from((v / 1000) as i16));
+    let [cx, cy, cz] = region.center.map(i32::from);
+    state != State::Swimming
+        && (y - cy).abs() < 3
+        && (x - cx).abs() <= i32::from(region.radius)
+        && (z - cz).abs() <= i32::from(region.radius)
+}
+
 impl Mission {
     pub fn new(sequence: Sequence, next: Option<Kind>, player: usize) -> Result<Self> {
         let Kind::Gameplay(objective) = sequence.kind else {
@@ -222,16 +235,7 @@ impl Mission {
                         pending = Some(Outcome::Detected);
                         update.face_spotter = true;
                     }
-                    let [x, y, z] = input
-                        .position
-                        .to_array()
-                        .map(|v| i32::from((v / 1000) as i16));
-                    let [cx, cy, cz] = region.center.map(i32::from);
-                    if input.state != State::Swimming
-                        && (y - cy).abs() < 3
-                        && (x - cx).abs() <= i32::from(region.radius)
-                        && (z - cz).abs() <= i32::from(region.radius)
-                    {
+                    if arrived(region, input.position, input.state) {
                         pending = Some(Outcome::Arrived);
                     }
                 }

@@ -91,7 +91,8 @@ fn exercise(players: u16, faults: relay::Faults) {
         players,
         ..Configuration::default()
     };
-    let mut host = Client::connect(
+    let mut host = Client::connect_for(
+        protocol::Title::Gaisen,
         &url,
         "fixture".into(),
         "Host".into(),
@@ -109,7 +110,15 @@ fn exercise(players: u16, faults: relay::Faults) {
     let mut clients = vec![(host, host_game)];
     for _ in 1..players {
         clients.push((
-            Client::connect(&url, "fixture".into(), "Guest".into(), None, || {}).unwrap(),
+            Client::connect_for(
+                protocol::Title::Gaisen,
+                &url,
+                "fixture".into(),
+                "Guest".into(),
+                None,
+                || {},
+            )
+            .unwrap(),
             configuration.options.load(&assets).unwrap(),
         ));
     }
@@ -218,4 +227,69 @@ fn eight_clients_at_200ms_with_jitter_and_loss() {
             loss_percent: 2,
         },
     );
+}
+
+pub(crate) fn pair(
+    title: protocol::Title,
+    config: Configuration,
+    faults: relay::Faults,
+) -> Result<(relay::Relay, [Client; 2])> {
+    let relay = relay::Relay::start("127.0.0.1:0", faults)?;
+    let url = format!("ws://{}", relay.address);
+    let connect = |name: &str, create| {
+        Client::connect_for(title, &url, "pair".into(), name.into(), create, || {})
+    };
+    let mut host = connect("Host", Some(config))?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while host.lobby.is_none() {
+        host.poll_pair::<()>(|_, _| unreachable!())?;
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    let mut guest = connect("Guest", None)?;
+    while host.waiting.0 != 2 || guest.waiting.0 != 2 {
+        for client in [&mut host, &mut guest] {
+            client.poll_pair::<()>(|_, _| unreachable!())?;
+        }
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    guest.chat("Ready".into())?;
+    Ok((relay, [host, guest]))
+}
+
+#[test]
+fn paired_clients_detect_different_states_during_play() -> Result<()> {
+    let (_relay, mut clients) = pair(
+        protocol::Title::Tenchu2,
+        Configuration {
+            players: 2,
+            delay: 0,
+            ..Default::default()
+        },
+        Default::default(),
+    )?;
+    clients[0].launch(None)?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut frames = [0; 2];
+    loop {
+        for (slot, client) in clients.iter_mut().enumerate() {
+            client.poll_pair(|_, _| Ok(((), [1; 32])))?;
+            if let Some(pair) = &mut client.pair {
+                let digest = if frames[slot] == 30 { slot as u8 } else { 0 };
+                match pair.advance(Default::default(), || Ok([digest; 32])) {
+                    Ok(Some(_)) => frames[slot] += 1,
+                    Ok(None) => (),
+                    Err(message) => {
+                        assert!(message.contains("states differ"), "{message}");
+                        assert_eq!(frames[slot], 30);
+                        assert!(client.history.iter().any(|e| e.text == "Ready"));
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        assert!(Instant::now() < deadline, "{frames:?}");
+        thread::sleep(Duration::from_millis(1));
+    }
 }

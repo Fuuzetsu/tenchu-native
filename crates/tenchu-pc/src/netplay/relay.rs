@@ -34,6 +34,7 @@ struct Peer {
 }
 
 struct Room {
+    title: protocol::Title,
     configuration: Configuration,
     build: String,
     peers: Vec<Option<Peer>>,
@@ -129,6 +130,7 @@ impl Hub {
     ) -> Result<(String, usize, Arc<AtomicBool>)> {
         let ClientMessage::Join {
             version,
+            title,
             build,
             room,
             name,
@@ -150,7 +152,7 @@ impl Hub {
             return Err("Use a player name of 1–24 characters".into());
         }
         if let Some(configuration) = create {
-            configuration.validate()?;
+            title.validate(&configuration)?;
             if configuration.players < 2 {
                 return Err("Lobby capacity must be at least two".into());
             }
@@ -163,6 +165,7 @@ impl Hub {
             self.rooms.insert(
                 room.clone(),
                 Room {
+                    title,
                     configuration,
                     build: build.clone(),
                     peers: (0..configuration.players).map(|_| None).collect(),
@@ -181,6 +184,12 @@ impl Hub {
             .rooms
             .get_mut(&room)
             .ok_or("Room not found; create it first")?;
+        if state.title != title {
+            return Err(format!(
+                "This room is for {}. Open that game to join.",
+                state.title.name()
+            ));
+        }
         if state.build != build {
             return Err("All players must use the same game build".into());
         }
@@ -242,7 +251,7 @@ impl Hub {
                 if epoch != state.epoch || state.phase != Phase::Lobby {
                     return Ok(());
                 }
-                if team > 1 {
+                if state.title != protocol::Title::Gaisen || team > 1 {
                     return Err("Invalid team".into());
                 }
                 state.peers[slot].as_mut().unwrap().team = team;
@@ -255,7 +264,7 @@ impl Hub {
                 if epoch != state.epoch || state.phase != Phase::Lobby {
                     return Ok(());
                 }
-                configuration.validate()?;
+                state.title.validate(&configuration)?;
                 state.configuration = configuration;
                 state.notice = None;
                 state.publish();
@@ -267,8 +276,14 @@ impl Hub {
                 if epoch != state.epoch || state.phase == Phase::Loading {
                     return Ok(());
                 }
+                if state.title != protocol::Title::Gaisen && state.peers.iter().any(Option::is_none)
+                {
+                    state.notice = Some("Waiting for the other player to join".into());
+                    state.publish();
+                    return Ok(());
+                }
                 if let Some(configuration) = configuration {
-                    configuration.validate()?;
+                    state.title.validate(&configuration)?;
                     state.configuration = configuration;
                 }
                 for peer in state.peers.iter_mut().flatten() {
@@ -283,25 +298,28 @@ impl Hub {
                     .map(|(id, _)| id as u16)
                     .collect();
                 state.configuration.players = state.roster.len() as u16;
-                state.configuration.arena.blue_team =
-                    state
-                        .roster
-                        .iter()
-                        .enumerate()
-                        .fold(0u64, |mask, (dense, id)| {
-                            mask | (u64::from(state.peers[usize::from(*id)].as_ref().unwrap().team)
-                                << dense)
-                        });
-                state.phase = Phase::Loading;
-                state.log(
-                    None,
+                let name = &state.peers[slot].as_ref().unwrap().name;
+                let message = if state.title == protocol::Title::Gaisen {
+                    state.configuration.arena.blue_team =
+                        state
+                            .roster
+                            .iter()
+                            .enumerate()
+                            .fold(0u64, |mask, (dense, id)| {
+                                mask | (u64::from(
+                                    state.peers[usize::from(*id)].as_ref().unwrap().team,
+                                ) << dense)
+                            });
                     format!(
-                        "{} started {} · mission {}",
-                        state.peers[slot].as_ref().unwrap().name,
+                        "{name} started {} · mission {}",
                         state.configuration.arena.mode.name(),
                         state.configuration.options.mission
-                    ),
-                );
+                    )
+                } else {
+                    format!("{name} started {}", state.title.name())
+                };
+                state.phase = Phase::Loading;
+                state.log(None, message);
                 state.notice = None;
                 state.changed = Instant::now();
                 state.publish();
@@ -396,6 +414,11 @@ impl Hub {
             state.log(None, format!("{} left the room", peer.name));
         }
         match state.phase {
+            protocol::Phase::Playing if state.title != protocol::Title::Gaisen => {
+                state.lobby(Some(
+                    "The other player left. Invite someone to start again.".into(),
+                ));
+            }
             protocol::Phase::Playing => {
                 if let Some(index) = state.roster.iter().position(|&id| usize::from(id) == slot) {
                     state.broadcast(|| ServerMessage::Left {

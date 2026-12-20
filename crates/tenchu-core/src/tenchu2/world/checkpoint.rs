@@ -27,6 +27,7 @@ impl World {
             script_hidden,
             sequence,
             player,
+            partner: _,
             difficulty,
             tick,
             script,

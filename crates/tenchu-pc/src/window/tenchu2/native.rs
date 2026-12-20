@@ -8,6 +8,7 @@ use crate::tenchu2::native::{
 };
 
 mod benchmark;
+mod network;
 mod rewind;
 mod state;
 
@@ -21,6 +22,7 @@ pub(in crate::window) struct Native {
     pub rewind: crate::tenchu2::native::rewind::Rewind,
     pub error: Option<String>,
     donor: Option<Game>,
+    pub(in crate::window) network: Option<Box<network::Network>>,
 }
 
 impl Native {
@@ -222,6 +224,7 @@ impl Application {
             rewind: Default::default(),
             error: None,
             donor: None,
+            network: None,
         });
         self.tenchu2.open = false;
         self.tenchu2.title = false;
@@ -333,6 +336,9 @@ impl Application {
     }
 
     fn native_tenchu2_redraw(&mut self) -> Result<()> {
+        if self.native_tenchu2.as_ref().unwrap().network.is_some() {
+            return self.network_redraw();
+        }
         if self.native_benchmark_redraw()? {
             return Ok(());
         }
@@ -684,6 +690,7 @@ impl Application {
         let mut state_action = None;
         let mut rewind_action = None;
         let mut open_randomizer = false;
+        let mut open_room = false;
         let mut randomizer_action = None;
         let mut campaign_action = None;
         let was_open = native.menu.panel.open || native.menu.modal_open();
@@ -769,6 +776,7 @@ impl Application {
                     }),
                 },
             );
+            open_room = actions.multiplayer;
             if let Some(difficulty) = actions.difficulty {
                 native.playback.set_difficulty(difficulty);
             }
@@ -959,6 +967,10 @@ impl Application {
             }
             self.settings_store.write(&self.settings)?;
         }
+        if open_room {
+            self.open_tenchu2_room();
+            return Ok(());
+        }
         if open_randomizer {
             self.native_toggle_randomizer()?;
         }
@@ -1023,6 +1035,16 @@ impl Application {
     }
 
     fn native_tenchu2_touch(&mut self, action: crate::touch::Action) -> Result<()> {
+        if let Some(network) = &mut self.native_tenchu2.as_mut().unwrap().network {
+            if matches!(
+                action,
+                crate::touch::Action::Settings | crate::touch::Action::Back
+            ) {
+                network.room.open = !network.room.open;
+                self.controls.clear();
+            }
+            return Ok(());
+        }
         match action {
             crate::touch::Action::Settings => {
                 let native = self.native_tenchu2.as_mut().unwrap();
@@ -1128,7 +1150,8 @@ impl Application {
             }
         }
         let native = self.native_tenchu2.as_mut().unwrap();
-        if matches!(event, WindowEvent::KeyboardInput { ref event, .. } if event.state == ElementState::Pressed && event.physical_key == PhysicalKey::Code(KeyCode::Escape))
+        if native.network.is_none()
+            && matches!(event, WindowEvent::KeyboardInput { ref event, .. } if event.state == ElementState::Pressed && event.physical_key == PhysicalKey::Code(KeyCode::Escape))
             && (native.menu.tools.debug.click_teleport
                 || native.menu.tools.debug.click_kill
                 || native.menu.tools.debug.teleport_armed
@@ -1142,18 +1165,20 @@ impl Application {
             native.menu.tools.debug.pick_actor_position = false;
             return Ok(());
         }
-        native.menu.tools.event(
-            &event,
-            self.focused
-                && !native.menu.panel.open
-                && !native.menu.modal_open()
-                && !native.menu.diagnostics
-                && !self
-                    .view
-                    .as_ref()
-                    .is_some_and(|v| v.overlay.pointer_over_ui()),
-            &self.settings.navigation,
-        );
+        if native.network.is_none() {
+            native.menu.tools.event(
+                &event,
+                self.focused
+                    && !native.menu.panel.open
+                    && !native.menu.modal_open()
+                    && !native.menu.diagnostics
+                    && !self
+                        .view
+                        .as_ref()
+                        .is_some_and(|v| v.overlay.pointer_over_ui()),
+                &self.settings.navigation,
+            );
+        }
         if let Some(view) = &mut self.view {
             view.overlay.event(&view.window, &event);
         }
@@ -1193,6 +1218,15 @@ impl Application {
                     _ => return Ok(()),
                 };
                 let pressed = event.state == ElementState::Pressed;
+                if let Some(network) = &mut native.network {
+                    if pressed && (code == KeyCode::F1 || code == KeyCode::Escape) {
+                        network.room.open = !network.room.open;
+                        self.controls.clear();
+                    } else if !network.room.open {
+                        self.controls.key(code, pressed);
+                    }
+                    return Ok(());
+                }
                 if pressed
                     && code == KeyCode::F10
                     && self.modifiers.shift_key()

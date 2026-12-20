@@ -1087,3 +1087,26 @@ fn enemy_execution_controls_keep_independent_preferences() {
         serde_json::from_value(serde_json::json!({"chance":100, "variants":true})).unwrap();
     assert!(!legacy.polearm_demon);
 }
+
+#[cfg(target_os = "linux")]
+pub(super) fn attach_view(app: &mut Application, events: &winit::event_loop::EventLoop<()>) {
+    #[allow(deprecated)]
+    let window = std::sync::Arc::new(
+        events
+            .create_window(
+                winit::window::Window::default_attributes()
+                    .with_visible(false)
+                    .with_inner_size(winit::dpi::PhysicalSize::new(640, 480)),
+            )
+            .unwrap(),
+    );
+    app.view = Some(
+        pollster::block_on(View::from_window(
+            window,
+            &app.assets,
+            &app.campaign.game,
+            &app.settings,
+        ))
+        .unwrap(),
+    );
+}

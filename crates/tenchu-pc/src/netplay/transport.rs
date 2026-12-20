@@ -7,6 +7,7 @@ use web_time::Instant;
 pub type SharedLink = Rc<RefCell<Link>>;
 
 pub struct Link {
+    title: protocol::Title,
     sender: ewebsock::WsSender,
     receiver: ewebsock::WsReceiver,
     join: Option<ClientMessage>,
@@ -22,6 +23,7 @@ pub struct Link {
 
 impl Link {
     pub fn connect(
+        title: protocol::Title,
         url: &str,
         room: String,
         name: String,
@@ -35,7 +37,7 @@ impl Link {
             return Err("Use a player name of 1–24 characters".into());
         }
         if let Some(config) = create {
-            config.validate()?;
+            title.validate(&config)?;
         }
         if !(url.starts_with("ws://") || url.starts_with("wss://")) {
             return Err("Relay address must start with ws:// or wss://".into());
@@ -50,10 +52,12 @@ impl Link {
             wake,
         )?;
         Ok(Rc::new(RefCell::new(Self {
+            title,
             sender,
             receiver,
             join: Some(ClientMessage::Join {
                 version: protocol::VERSION,
+                title,
                 build: format!(
                     "{}:{}",
                     env!("CARGO_PKG_VERSION"),
@@ -100,7 +104,16 @@ impl Link {
                             }
                         }
                         ServerMessage::Lobby(lobby) => {
-                            lobby.configuration.validate()?;
+                            self.title.validate(&lobby.configuration)?;
+                            if self.title != protocol::Title::Gaisen
+                                && (lobby.capacity != 2
+                                    || lobby.members.len() > 2
+                                    || (lobby.phase != protocol::Phase::Lobby
+                                        && (lobby.roster.len() != 2
+                                            || lobby.roster[0] == lobby.roster[1])))
+                            {
+                                return Err("Invalid two-player roster".into());
+                            }
                             if self.epoch != lobby.epoch {
                                 self.epoch = lobby.epoch;
                                 self.packets.clear();

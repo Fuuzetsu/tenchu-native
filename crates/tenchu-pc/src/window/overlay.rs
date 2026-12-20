@@ -461,7 +461,22 @@ impl Overlay {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn custom(&mut self, window: &Window, renderer: &Renderer, ui: impl FnMut(&egui::Context)) {
+    pub fn custom(
+        &mut self,
+        window: &Window,
+        renderer: &Renderer,
+        mut ui: impl FnMut(&egui::Context),
+    ) {
+        self.custom_with_clipboard(window, renderer, |ctx, _| ui(ctx));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn custom_with_clipboard(
+        &mut self,
+        window: &Window,
+        renderer: &Renderer,
+        mut ui: impl FnMut(&egui::Context, &mut egui_winit::State),
+    ) {
         let mut input = self.state.take_egui_input(window);
         let [width, height] = renderer.size();
         let scale = window.scale_factor() as f32 * self.context.zoom_factor();
@@ -469,7 +484,7 @@ impl Overlay {
             egui::Pos2::ZERO,
             egui::vec2(width as f32, height as f32) / scale,
         ));
-        let output = self.context.run(input, ui);
+        let output = self.context.run(input, |ctx| ui(ctx, &mut self.state));
         self.state
             .handle_platform_output(window, output.platform_output);
         self.finish_output(

@@ -119,6 +119,7 @@ pub struct Action {
     pub state: Option<bool>,
     pub rewind: Option<super::rewind::Action>,
     pub open_randomizer: bool,
+    pub multiplayer: bool,
     #[cfg(not(target_os = "android"))]
     pub randomizer: Option<crate::randomizer::Event>,
 }
@@ -712,7 +713,10 @@ impl Menu {
             return;
         }
         let result = match edit {
-            Edit::Multiplayer => Err("Network multiplayer currently supports T1 missions".into()),
+            Edit::Multiplayer => {
+                action.multiplayer = true;
+                Ok(())
+            }
             Edit::EnemyReplacements(_) => {
                 Err("Mission enemy replacement tables currently support T1 campaigns".into())
             }

@@ -1,35 +1,40 @@
 # Network multiplayer
 
-This optional mode shares a Tenchu 1 mission between devices. Each participant
-has one character, camera, HUD, inventory and controls. Use another game process
-for a second player on the same computer. There is no split-screen view.
+Open the same game on each device, then go to **F1 → General → Network
+multiplayer**. Each player needs the same Tenchu Native build and their own
+copy of the game data. The room sends controller inputs, chat and state
+checks. Each device runs the game locally.
 
-All participants need the same game build and their own Shinobi Gaisen data.
-Desktop, Android and browser clients use the same simulation and wire protocol.
-Original single-player mode is unchanged.
+| Game | Online play | Devices |
+| --- | --- | --- |
+| Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
+| Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
+| [Return from Darkness](rfd.md) | Two-player Co-op or Versus with the original split screen on both devices | Desktop and Android |
+
+Use one player per device or game process. Rooms reject players who open a
+different game or build. Version 0.59.0 uses protocol 6. Upgrade a standalone
+relay along with the clients, including for Gaisen rooms.
 
 ## Play with friends
 
-Open **F1 / Settings → General → Network multiplayer**. Pick your name.
-Use the same version of Tenchu Native on every device.
+Pick a name in the network panel.
 
 1. On desktop or Android, choose **Host online** for internet play or
    **Host on LAN** for the same Wi-Fi or virtual LAN. Leave the game running.
-   You can change the player limit before hosting.
+   In Gaisen you can change the player limit before hosting.
 2. Click **Copy code** beside the appropriate invite and send it privately.
    Friends on the same network should use the LAN invite. **Show QR code**
    lets a phone camera read the same text.
 3. Guests can click **Paste & join** on desktop or paste the text into
    **Join a friend** and choose **Join by code**. Only the host needs to
    accept incoming TCP connections.
-4. Once everyone is in the lobby, pick the mission and select **Start mission
-   for everyone**. Anyone in the room can choose a mission and start with
-   whoever is present. Everyone loads and verifies the same rules before play.
-   Friends can reuse the code between missions while the lobby is open.
+4. In Tenchu 2 or RFD, wait for both players and select **Start together**.
+   In Gaisen, pick a mission or arena mode and select **Start mission for
+   everyone**. Anyone in the room can start the game.
 
-The host's game runs a private room server. Hosting leaves the rollback
-simulation, cameras and controls on each player's own device. Leaving as
-host ends the room for everyone. Hosting again creates a new invite.
+The host runs a private room server. Reuse the invite between matches while
+the room is open. Leaving as host ends the room for everyone. Hosting again
+creates a new invite.
 
 **Keep invites private.** Both the text and the QR code contain the host's
 IPv4 address, TCP port and a random room key. Anyone with the code can
@@ -69,7 +74,46 @@ In **Network multiplayer → Use a separate relay**, enter the same address
 relay through a TLS reverse proxy and use its `wss://` address. Each client
 connects outward to the relay. Use a private room code and trusted players.
 
-Desktop launch shortcuts:
+## Tenchu 2 and Return from Darkness
+
+**Tenchu 2** uses the Japanese game's native campaign areas. Select a hero's
+mission area and difficulty in the lobby. Both players start as that area's
+hero with separate cameras, controls and inventories. The two ninjas share
+enemies and objectives. Either can reach an exit. If either dies, both lose.
+A win ends the area. Return to the lobby to choose another of the 54 areas.
+Training and single-player campaign progression stay offline.
+
+**RFD** starts in the game's multiplayer menu. Player 1 picks Co-op or Versus.
+Each device uses its first controller or keyboard for the assigned player.
+Both players see the same two views. This uses the disc's local multiplayer
+and Tenchu Native's network service. No Xbox Live account is involved.
+
+- Press **F1** during play for room chat, **Restart together**, **Return
+  everyone to lobby** and **Leave room**. While the panel is open or the game
+  loses focus, your character receives neutral input. The other player can
+  continue. Leave the room and close the panel to resume the original game.
+  Network matches use fresh state and keep campaign saves separate.
+- Each tick waits for both players' confirmed inputs. The default input delay
+  is two ticks in T2 at 30 Hz and four in RFD at 60 Hz. Increase it in the
+  lobby if play keeps stopping while waiting for inputs. A higher value adds
+  control latency. The allowed range is 0–12 ticks.
+- Both games check the starting state and compare game state every 30 ticks.
+  If a check fails, verify the build and disc versions on both devices.
+  Losing a player ends the match. A surviving room can accept a new partner.
+- Linux loopback tests cover both RFD modes, independent T2 controls and
+  cameras, a T2 host and guest on Vulkan, and returning to separate offline
+  sessions. With 200 ms simulated round-trip latency, 40 ms of jitter and
+  2% packet loss, both T2 clients agreed on button inputs and game state
+  for 180 ticks. The 54 T2 areas have disc-backed partner and objective checks.
+  These checks do not cover full playthroughs, public internet matches or
+  mobile hardware.
+
+## Gaisen launch shortcuts
+
+The remaining sections cover Gaisen's launch options, shared missions,
+arenas, rollback and recordings.
+
+On desktop, the following commands create and join a room.
 
 ```sh
 # Create a four-player room in Mission 1.

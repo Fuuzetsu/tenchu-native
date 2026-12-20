@@ -36,6 +36,7 @@ mod launcher;
 mod lighting;
 mod menu;
 mod motion;
+mod network;
 mod practice;
 mod randomizer;
 mod rewind;
@@ -116,6 +117,8 @@ struct Session {
     practice: practice::Practice,
     inspection: inspection::Inspection,
     panel: Menu,
+    multiplayer: super::multiplayer::Multiplayer,
+    offline: Option<Box<network::Offline>>,
     presets: Manager,
     message: Option<(String, Instant)>,
     quit: bool,
@@ -206,6 +209,8 @@ impl Session {
             practice,
             inspection: Default::default(),
             panel: Menu::default(),
+            multiplayer: Default::default(),
+            offline: None,
             performance: Default::default(),
             message: None,
             quit: false,
@@ -355,7 +360,8 @@ impl Session {
     }
 
     fn title(&self) -> bool {
-        !self.launcher
+        !self.multiplayer.active()
+            && !self.launcher
             && !self.randomizer.open()
             && !self.panel.open
             && self.game.state().mode == 1
@@ -372,6 +378,18 @@ impl Session {
     }
 
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
+        if self.multiplayer.active() {
+            if pressed
+                && !repeat
+                && (key == KeyCode::F1 || self.multiplayer.open && key == KeyCode::Escape)
+            {
+                self.multiplayer.open = !self.multiplayer.open;
+                self.reset_input();
+            } else if !self.multiplayer.open && !repeat {
+                self.controls.key(key, pressed);
+            }
+            return;
+        }
         if self.reports.dialog.active() {
             return;
         }
@@ -511,6 +529,10 @@ impl Session {
             self.elapsed = 0.;
         }
         let buttons = self.controls.poll(self.focused);
+        if self.multiplayer.active() {
+            self.update_room(elapsed);
+            return Ok(());
+        }
         if self.randomizer.open() {
             if let Some(crate::controls::Command::Menu(crate::campaign::Action::Back)) =
                 crate::controls::gamepad_command(
@@ -753,6 +775,9 @@ impl ApplicationHandler for Application {
         }
     }
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        if self.session.multiplayer.client.is_some() {
+            self.session.room_action(super::multiplayer::Event::Leave);
+        }
         self.session.reset_input();
         self.view = None;
     }
@@ -768,7 +793,7 @@ impl ApplicationHandler for Application {
             return;
         }
         let response = view.state.on_window_event(&view.window, &event);
-        if !response.consumed && !session.benchmarks.active() {
+        if !response.consumed && !session.multiplayer.active() && !session.benchmarks.active() {
             session.camera_event(&event, view.window.inner_size().into());
         }
         match event {
@@ -841,6 +866,7 @@ impl ApplicationHandler for Application {
         event: winit::event::DeviceEvent,
     ) {
         if let winit::event::DeviceEvent::MouseMotion { delta: (dx, dy) } = event
+            && !self.session.multiplayer.active()
             && !self.session.benchmarks.active()
         {
             self.session.look(dx, dy);

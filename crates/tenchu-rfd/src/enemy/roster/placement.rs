@@ -120,7 +120,42 @@ impl<S> Host<S> {
         current: u32,
         scene: u32,
     ) -> Result<u32> {
-        let s = ram.read::<Scene>(scene)?;
+        self.spawn_at(ram, current, ram.read(scene)?)
+    }
+
+    pub(crate) fn whistle_dog(
+        &mut self,
+        ram: &mut Memory<'_>,
+        item: u32,
+        scene: u32,
+        pal: bool,
+    ) -> Result<u32> {
+        use crate::items::world::{HEAD, TIME, retire};
+        let time = ram.read::<i16>(item + TIME)?;
+        if time > 0 {
+            ram.write(item + TIME, bytes_of(&(time - 1)))?;
+            return Ok(0);
+        }
+        let mut s: Scene = ram.read(scene)?;
+        if ram.read::<u8>(s.actors + 0x2db)? != 0 {
+            return Ok(0);
+        }
+        s.index = 10;
+        s.id = 63;
+        s.position = item + HEAD;
+        if self.spawn_at(ram, 0, s)? != 0 {
+            ram.write(
+                s.actors + 0x2d0,
+                bytes_of(&if pal { 2000i16 } else { 2400 }),
+            )?;
+            ram.write(s.actors + 0x2db, &[1])?;
+        }
+        // A full roster still consumes the whistle.
+        retire(ram, item)?;
+        Ok(if pal { 25 } else { 30 })
+    }
+
+    fn spawn_at(&mut self, ram: &mut Memory<'_>, current: u32, s: Scene) -> Result<u32> {
         let initial = current != 0;
         let count = ram.read::<i16>(s.actors + COUNT)?;
         let (actor, index) = if initial {

@@ -13,6 +13,32 @@ use crate::{
 use bytemuck::bytes_of;
 use tenchu_assets::Result;
 
+pub(crate) fn definitions(
+    ram: &mut Memory<'_>,
+    items: &tenchu_assets::darkness::items::Items,
+    [table, actions, bindings, count]: [u32; 4],
+) -> Result<()> {
+    let mut handlers = std::collections::BTreeMap::new();
+    for index in 0..count {
+        let [address, callback] = ram.read::<[u32; 2]>(bindings + index * 8)?;
+        handlers.insert(address, callback);
+    }
+    for (index, id) in items.callbacks.iter().enumerate() {
+        let callback = handlers
+            .get(id)
+            .ok_or_else(|| format!("Unknown RFD item callback {id:#x}"))?;
+        ram.write(actions + index as u32 * 4, bytes_of(callback))?;
+    }
+    for (index, entry) in items.entries.iter().enumerate() {
+        let first = actions + entry.first_slot as u32 * 4;
+        ram.write(
+            table + index as u32 * 8,
+            bytes_of(&[entry.legacy_offset, first]),
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn request(
     tools: &mut Tools,
     ram: &mut Memory<'_>,

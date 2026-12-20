@@ -3,6 +3,8 @@
 #include "body_list.h"
 #include "enemy.h"
 #include "item_manager.h"
+#include "item_actions.h"
+#include "screen.h"
 #include "model_pool.h"
 #include "stage_resources.h"
 
@@ -49,6 +51,13 @@ struct Placement {
     unsigned layout = 0, index = 0, position = 0, id = 0;
     float heading = 0;
 };
+
+static_assert(__builtin_offsetof(StageActors, dogActive) == 0x2db);
+void updateDogWhistle(void *data) {
+    Placement scene;
+    int frames = request(HostWhistleDog, (unsigned)data, (unsigned)&scene, gameFlags & Timing50Hz);
+    if (frames) spawnChangeEffect(&((WorldItem *)data)->lighting.position, frames);
+}
 
 int spawnPlacedEnemy(int index) {
     Placement scene;

@@ -570,8 +570,17 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)redrawOutgoingHook,
         (unsigned)redrawReturningHook, (unsigned)followRetrievingHook, (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
-        (unsigned)landMagazine, (unsigned)bounceMagazine};
+        (unsigned)landMagazine, (unsigned)bounceMagazine, (unsigned)updateDogWhistle};
     auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
+    if (effects & FlightEffect::CALTROP_SOUND) {
+        playActorSound(36, item);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
+    if (effects & FlightEffect::NEW_MESH) {
+        if (effects & FlightEffect::RELEASE_MESH) releaseLegacyModel(&item->lighting);
+        initSharedModel(&item->lighting, 0, 0, &legacyItems[service == HostOpenTrap ? 62 : 63], 0);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
     if (effects & FlightEffect::SHOT_FLASH) {
         playItemFlash(item, &item->lighting.position);
         if (effects & FlightEffect::SHOT_NOISE) recordNoise(&item->lighting.position, 1000000.0f);
@@ -581,7 +590,12 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         flashEnemies(item, (unsigned)&work->best[0].index);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
     }
+    if (service == HostOpenTrap && (effects & FlightEffect::REGISTER)) {
+        registerActor(item);
+        effects = request(service, (unsigned)item, (unsigned)frame, 1);
+    }
     if (effects & FlightEffect::UNREGISTER) unregisterActor(item);
+    if (effects & FlightEffect::TRAP_SOUND) playActorSound(56, item);
     if (effects & FlightEffect::BEFORE_PLACEMENT) {
         playActorSound(23, item);
         effects = request(service, (unsigned)item, (unsigned)frame, 1);
@@ -708,5 +722,12 @@ void throwFlashBomb(void *data) { flight(HostThrowFlash, (WorldItem *)data); }
 void landFlashBomb(void *data) { flight(HostLandFlash, (WorldItem *)data); }
 void throwGrenade(void *data) { flight(HostThrowGrenade, (WorldItem *)data); }
 void landGrenade(void *data) { flight(HostLandGrenade, (WorldItem *)data); }
+void scatterCaltrop(void *data) { flight(HostScatterCaltrop, (WorldItem *)data); }
+void bounceCaltrop(void *data) { flight(HostBounceCaltrop, (WorldItem *)data); }
+void landCaltrop(void *data) { flight(HostLandCaltrop, (WorldItem *)data); }
+void tossDogWhistle(void *data) { flight(HostTossWhistle, (WorldItem *)data); }
+void landDogWhistle(void *data) { flight(HostLandWhistle, (WorldItem *)data); }
+void openTrap(void *data) { flight(HostOpenTrap, (WorldItem *)data); }
+void breakEgg(void *data) { flight(HostBreakEgg, (WorldItem *)data); }
 void tossPotion(void *data) { flight(HostTossPotion, (WorldItem *)data); }
 void landPotion(void *data) { flight(HostLandPotion, (WorldItem *)data); }

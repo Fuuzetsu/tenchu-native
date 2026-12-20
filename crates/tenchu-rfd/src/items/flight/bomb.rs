@@ -61,7 +61,7 @@ impl Flight<'_, '_> {
         if phase == 0 {
             self.flags(IGNORE_OWNER, 0)?;
             self.write(64, [5f32, -10.])?;
-            if self.rebound(5, 4., if self.pal() { -4.8 } else { -4. })? {
+            if self.rebound(5, 4., if self.pal() { -4.8 } else { -4. }, 0.6)? {
                 return Ok(true);
             }
             let mut center = self.read::<[f32; 4]>(HEAD)?;
@@ -77,29 +77,11 @@ impl Flight<'_, '_> {
         Ok(false)
     }
 
-    fn rebound(&mut self, limit: i16, speed: f32, initial: f32) -> Result<bool> {
-        let old = self.read::<i16>(TIMER)?;
-        self.write(TIMER, old.wrapping_add(1))?;
-        if old == 0 {
-            self.write(REBOUND, initial)?;
-        }
-        if old.wrapping_add(1) >= limit {
-            return Ok(false);
-        }
-        let bounce = self.read::<f32>(REBOUND)?;
-        self.write(SPEED, speed)?;
-        self.write(STEP + 4, bounce)?;
-        self.write(REBOUND, bounce * 0.6)?;
-        self.write(STEP + 12, 0f32)?;
-        self.write(PHASE, 1i16)?;
-        Ok(true)
-    }
-
     fn shell_landing(&mut self, phase: i16, flash: bool, resumed: bool) -> Result<bool> {
         match phase {
             0 => {
                 if !resumed {
-                    if self.rebound(4, 2., if self.pal() { -2.4 } else { -2. })? {
+                    if self.rebound(4, 2., if self.pal() { -2.4 } else { -2. }, 0.6)? {
                         return Ok(true);
                     }
                     if flash {

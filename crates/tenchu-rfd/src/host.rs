@@ -1380,6 +1380,7 @@ impl<S: ReadAt> Host<S> {
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
             op::Seed => self.rng.0 = self.tools.challenge.as_ref().map_or(a, |c| c.rules.seed),
+            op::WhistleDog => return self.whistle_dog(ram, a, b, c != 0),
             op::PlaceEnemy..=op::DestroyEnemy => return self.roster(ram, op, a, b),
             op::CharacterEffects => self.character_effects(ram, a, b, c != 0)?,
             op::ArmEffect | op::ArmSpark | op::StepArmEffect | op::StepArmSpark => {
@@ -1597,6 +1598,9 @@ impl<S: ReadAt> Host<S> {
             op::ResetDoorLocks => crate::items::dispatch::reset_locks(ram, a)?,
             op::StartItemRoom..=op::StepItemRoom => {
                 return crate::items::room::request(self, ram, op, args);
+            }
+            op::ItemDefinitions => {
+                crate::items::bridge::definitions(ram, &self.files.item_definitions, args)?
             }
             op::ItemTables..=op::EditBag => {
                 return crate::items::bridge::request(&mut self.tools, ram, op, args);

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness thrown items and action tables (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/item_caltrop.cpp, item_whistle.cpp,
+item_transform.cpp, item_definitions.cpp and item_arc_step.inl. Rust handles
+the caltrop spray, the whistle and dog spawn, the trap and broken egg model
+changes and fades. The 60 item records and 166 callback slots are read from
+the user's XBE with addresses from config/symbols.txt. The remaining
+dispatch bridges map known IDs to local handlers. No retail code is executed.
+
 ## Return from Darkness traps, Mind Control and the kumihimo (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/trapped.cpp, mind_control.cpp,

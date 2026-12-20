@@ -10,7 +10,9 @@ mod launch;
 pub(crate) mod place;
 mod potion;
 mod projectile;
+mod scatter;
 pub(crate) mod spread;
+mod transform;
 
 use super::{
     aim, fuse, lifetime, manager,
@@ -81,6 +83,7 @@ struct Frame {
     follow: u32,
     draw_item: u32,
     shots: [[u32; 2]; 3],
+    whistle: u32,
 }
 
 struct Flight<'a, 'm> {
@@ -236,8 +239,12 @@ impl Flight<'_, '_> {
     }
 
     fn gravity(&mut self) -> Result<()> {
+        self.drag(self.pal())
+    }
+
+    fn drag(&mut self, adjust: bool) -> Result<()> {
         self.write(STEP + 4, self.read::<f32>(STEP + 4)? + 0.5)?;
-        let speed = self.read::<f32>(SPEED)? - if self.pal() { 0.072 } else { 0.06 };
+        let speed = self.read::<f32>(SPEED)? - if adjust { 0.072 } else { 0.06 };
         self.write(SPEED, if speed <= 0. { 0. } else { speed })
     }
 
@@ -307,6 +314,9 @@ impl Flight<'_, '_> {
             | op::LandGrenade => return self.bomb(op, phase, played),
             op::TossPotion => return self.toss_potion(phase),
             op::LandPotion => return self.land_potion(phase),
+            op::ScatterCaltrop..=op::LandWhistle => return self.small_item(op, phase),
+            op::OpenTrap => return self.trap(phase, played),
+            op::BreakEgg => return self.egg(phase, played),
             op::ThrowShuriken => return self.launch(projectile::Shot::Shuriken, phase),
             op::ThrowNeedle => return self.launch(projectile::Shot::Needle, phase),
             op::TossMagazine => return self.launch(projectile::Shot::Magazine, phase),
@@ -324,28 +334,55 @@ impl Flight<'_, '_> {
             op::LandBait => return self.bounce(phase, true),
             op::ThrowBait | op::TossBait | op::BounceBait => return self.bait(op, phase),
             op::ThrowItem if phase == 0 => self.throw()?,
-            op::BounceItem | op::BounceGrenade if phase == 0 => {
-                self.flags(IGNORE_OWNER, 0)?;
-                aim::turn(self.ram, self.item, self.item + VELOCITY)?;
-                self.write(PHASE, 1i16)?;
-            }
+            op::BounceItem | op::BounceGrenade if phase == 0 => self.reflect()?,
             _ => {}
         }
         self.horizontal(op == op::ThrowItem)?;
         if op == op::BounceGrenade {
             self.resolve()?;
         } else {
-            let hit = self.advance()?;
-            if hit & motion::FLOOR != 0 {
-                self.contact(true)?;
-            } else if hit != 0 {
-                if hit & motion::CEILING != 0 {
-                    self.write(STEP + 4, 0f32)?;
-                }
-                self.contact(false)?;
-            }
+            self.arc(true)?;
         }
         self.effects |= DRAW | PROJECT;
+        Ok(())
+    }
+
+    fn rebound(&mut self, limit: i16, speed: f32, initial: f32, retention: f32) -> Result<bool> {
+        let old = self.read::<i16>(TIMER)?;
+        self.write(TIMER, old.wrapping_add(1))?;
+        if old == 0 {
+            self.write(REBOUND, initial)?;
+        }
+        if old.wrapping_add(1) >= limit {
+            return Ok(false);
+        }
+        let bounce = self.read::<f32>(REBOUND)?;
+        self.write(SPEED, speed)?;
+        self.write(STEP + 4, bounce)?;
+        self.write(REBOUND, bounce * retention)?;
+        self.write(STEP + 12, 0f32)?;
+        self.write(PHASE, 1i16)?;
+        Ok(true)
+    }
+
+    fn reflect(&mut self) -> Result<()> {
+        self.flags(IGNORE_OWNER, 0)?;
+        aim::turn(self.ram, self.item, self.item + VELOCITY)?;
+        self.write(PHASE, 1i16)
+    }
+
+    fn arc(&mut self, adjust: bool) -> Result<()> {
+        let hit = self.sweep()?;
+        if hit & motion::FLOOR != 0 {
+            self.contact(true)?;
+        } else if hit != 0 {
+            if hit & motion::CEILING != 0 {
+                self.write(STEP + 4, 0f32)?;
+            }
+            self.contact(false)?;
+        } else {
+            self.drag(adjust && self.pal())?;
+        }
         Ok(())
     }
 }

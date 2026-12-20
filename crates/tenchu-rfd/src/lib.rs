@@ -68,11 +68,6 @@ pub use tenchu_assets::darkness::layout::ACTOR_SLOTS;
 pub use tools::{
     Actor, Character, EQUIPMENT, Foot, Gunfire, Loadout, Tweaks, WaterContact, Weapon,
 };
-#[cfg(not(target_arch = "wasm32"))]
-#[path = "native.rs"]
-mod runtime;
-#[cfg(target_arch = "wasm32")]
-#[path = "web.rs"]
 mod runtime;
 
 pub use audio::ambient::{SoundKind, SoundTrigger};
@@ -211,7 +206,7 @@ pub(crate) enum Operation {
 }
 
 pub struct Game<S> {
-    runtime: runtime::Runtime<S>,
+    runtime: runtime::Runtime,
     host: Host<S>,
     state: State,
     failed: bool,
@@ -220,7 +215,7 @@ pub struct Game<S> {
 impl<S: ReadAt> Game<S> {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
-        Self::boot(Host::new(disc, save, movies)?, runtime::Runtime::new()?)
+        Self::boot(Host::new(disc, save, movies)?, runtime::Runtime::new())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -229,13 +224,10 @@ impl<S: ReadAt> Game<S> {
         save: Option<Vec<u8>>,
         movies: Box<dyn Movies>,
     ) -> Result<Self> {
-        Self::boot(
-            Host::new(disc, save, movies)?,
-            runtime::Runtime::new().await?,
-        )
+        Self::boot(Host::new(disc, save, movies)?, runtime::Runtime::new())
     }
 
-    fn boot(mut host: Host<S>, mut runtime: runtime::Runtime<S>) -> Result<Self> {
+    fn boot(mut host: Host<S>, mut runtime: runtime::Runtime) -> Result<Self> {
         runtime.invoke(&mut host, Operation::Boot, 0, 0)?;
         let state = host.inspect(&runtime.memory())?;
         Ok(Self {

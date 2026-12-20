@@ -1,6 +1,0 @@
-sinf
-cosf
-atan2f
-atanf
-acosf
-request

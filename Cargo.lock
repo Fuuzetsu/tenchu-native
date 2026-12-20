@@ -3398,9 +3398,7 @@ name = "tenchu-rfd"
 version = "0.57.0"
 dependencies = [
  "bytemuck",
- "cc",
  "glam",
- "js-sys",
  "png 0.17.16",
  "pollster",
  "serde",
@@ -3409,8 +3407,6 @@ dependencies = [
  "tenchu-assets",
  "tenchu-audio",
  "tenchu-core",
- "wasm-bindgen",
- "wasm-bindgen-futures",
  "wgpu",
  "wmv-decoder",
 ]

@@ -19,9 +19,7 @@ download; the archive excludes the Rust compiler and permissive Cargo dependenci
 The vendored gilrs 0.11.2 carries its MIT/Apache-2.0 licenses and the targeted
 upstream vibration-worker shutdown fix. See [vendor/gilrs/PORT-PATCH.md](vendor/gilrs/PORT-PATCH.md)
 for the source checksum, exact upstream commit and local changes. SDL's zlib
-notice is included with the native dependency notices. The native RFD build
-also includes the WABT wasm2c runtime (Apache-2.0, WebAssembly Community Group
-participants).
+notice is included with the native dependency notices.
 
 The outline and Japanese bitmap fonts are modified, renamed/subsetted OFL fonts;
 their provenance and upstream notices are in their respective data directories.

@@ -1,5 +1,3 @@
-# The local adapters still use recovered declarations and the shader translator.
-# No game objects are compiled from the reference tree.
 { pkgs }:
 let
   rev = "f01592ee288a91eee4c86583eef0025142dd3818";
@@ -9,18 +7,11 @@ let
     hash = "sha256-+UaWh0IHfQuSO2IVObgN20ZOm3l9Vd9UvnuUfTWi0FA=";
   };
 in
-pkgs.runCommand "tenchu-rfd-headers-${builtins.substring 0 8 rev}"
+pkgs.runCommand "tenchu-rfd-shaders-${builtins.substring 0 8 rev}"
   {
     nativeBuildInputs = [ pkgs.python3 ];
   }
   ''
-    mkdir -p "$out/bin" "$out/include"
-    ln -s ${pkgs.llvmPackages.clang-unwrapped}/bin/clang++ "$out/bin/clang++"
-    ln -s ${pkgs.lld}/bin/wasm-ld "$out/bin/wasm-ld"
-    ln -s ${pkgs.wabt} "$out/wabt"
-    cp -R ${src}/include/. "$out/include"
-    cp ${src}/src/results/{result_task.h,result_art.h} "$out/include/"
-    chmod -R u+w "$out/include"
-    python3 ${./rfd.py} "$out"
+    mkdir -p "$out"
     PYTHONPATH=${src}/tools python3 ${./rfd-shaders.py} ${src}/src/model/shaders >"$out/shaders.wgsl"
   ''

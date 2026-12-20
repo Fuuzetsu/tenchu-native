@@ -7,10 +7,7 @@ pub mod op {
     include!(concat!(env!("OUT_DIR"), "/services.rs"));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub struct Memory<'a>(pub &'a mut [u8]);
-#[cfg(target_arch = "wasm32")]
-pub struct Memory<'a>(pub &'a js_sys::Uint8Array);
 
 impl Memory<'_> {
     pub fn bytes(&self, address: u32, len: usize) -> Result<Cow<'_, [u8]>> {
@@ -18,14 +15,10 @@ impl Memory<'_> {
         let end = start
             .checked_add(len)
             .ok_or("Overflowing RFD memory span")?;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(data) = self.0.get(start..end) {
             return Ok(Cow::Borrowed(data));
         }
-        #[cfg(target_arch = "wasm32")]
-        if end <= self.0.length() as usize {
-            return Ok(Cow::Owned(self.0.subarray(address, end as u32).to_vec()));
-        }
+
         Err(format!("Invalid RFD read {start:#x}..{end:#x}"))
     }
 
@@ -39,17 +32,10 @@ impl Memory<'_> {
         let end = start
             .checked_add(len)
             .ok_or("Overflowing RFD memory span")?;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(dest) = self.0.get_mut(start..end) {
             return fill(dest);
         }
-        #[cfg(target_arch = "wasm32")]
-        if end <= self.0.length() as usize {
-            let mut data = vec![0; len];
-            fill(&mut data)?;
-            self.0.subarray(address, end as u32).copy_from(&data);
-            return Ok(());
-        }
+
         Err(format!("Invalid RFD write {start:#x}..{end:#x}"))
     }
 
@@ -59,7 +45,6 @@ impl Memory<'_> {
         len: u32,
         edit: impl FnOnce(&mut [u8]) -> Result<T>,
     ) -> Result<T> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let end = address.checked_add(len).ok_or("Invalid RFD buffer")?;
             edit(
@@ -67,13 +52,6 @@ impl Memory<'_> {
                     .get_mut(address as usize..end as usize)
                     .ok_or("Invalid RFD buffer")?,
             )
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let mut bytes = self.bytes(address, len as usize)?.into_owned();
-            let result = edit(&mut bytes)?;
-            self.write(address, &bytes)?;
-            Ok(result)
         }
     }
 

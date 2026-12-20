@@ -1659,12 +1659,17 @@ mod tests {
             let [a, b] = fixtures::split_pads(game.state(), tick, false);
             game.tick([Some(a), Some(b), None, None])?;
         }
-        for _ in 0..180 {
-            let pad = Some(tenchu_rfd::Pad::default());
-            game.tick([pad, pad, None, None])?;
+        for tick in 0..240 {
+            let mut second = tenchu_rfd::Pad::default();
+            if tick == 180 {
+                assert_eq!(game.state().mode, 7);
+                compare_artwork(&pack, &game, "roster", None, true)?;
+                second.buttons = tenchu_rfd::Pad::START;
+            }
+            game.tick([Some(tenchu_rfd::Pad::default()), Some(second), None, None])?;
         }
         assert_eq!(game.state().mode, 7);
-        compare_artwork(&pack, &game, "roster", None, true)
+        compare_artwork(&pack, &game, "joined", None, true)
     }
 
     #[test]

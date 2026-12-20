@@ -14,7 +14,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   and install**, then enable **Replacement artwork**. You still need your
   own disc. The game also supports v1 and v2.
 - Return from Darkness now decodes archived paintings when their textures
-  first appear. Pack authors can use more paintings, leave cells empty and
+  first appear. The renderer also waits until it needs a static texture
+  to upload it to the GPU. This reduces the wait when starting missions
+  and switching artwork. Pack authors can use more paintings, leave cells empty and
   [reconstruct lettering and effects](https://github.com/Fuuzetsu/tenchu-native/blob/master/docs/rfd-artwork.md#reconstruct-text-and-effects)
   at double resolution from the player's disc.
 

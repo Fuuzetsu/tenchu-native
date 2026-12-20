@@ -332,19 +332,27 @@ impl Renderer {
         let resources = &game.host.graphics.textures;
         self.images
             .retain(|k, _| *k == WHITE || *k == 0 || resources.contains_key(k));
-        for (&id, t) in resources {
-            let image = self.images.entry(id).or_insert_with(|| {
-                Image::from_texture(
-                    device,
-                    queue,
-                    t,
-                    self.size,
-                    &self.options,
-                    self.artwork.as_deref(),
-                    &mut self.detail_views,
-                )
-            });
+        let mut upload = |t: &crate::Texture| {
+            let mut image = Image::from_texture(
+                device,
+                queue,
+                t,
+                self.size,
+                &self.options,
+                self.artwork.as_deref(),
+                &mut self.detail_views,
+            );
             image.update(queue, t);
+            image
+        };
+        // Render targets and screen history can receive copies or clears
+        // before any draw samples them. Delay static images until first use.
+        for (&id, t) in resources {
+            if let Some(image) = self.images.get_mut(&id) {
+                image.update(queue, t);
+            } else if t.pixels.is_none() || matches!(t.format, 0x12 | 0x24) {
+                self.images.insert(id, upload(t));
+            }
         }
         self.batch.clear();
         self.doors = doors::Doors::for_frame(&game.frame().commands, self.options.distant_doors);
@@ -428,13 +436,19 @@ impl Renderer {
                 } else {
                     id
                 };
-                let image = self.images.get_mut(&id).ok_or_else(|| {
-                    format!(
-                        "Unknown RFD sampler {id} shader {:x} stage {:?}",
-                        state.shader,
-                        &s[12..22]
-                    )
-                })?;
+                let image = match self.images.entry(id) {
+                    Entry::Occupied(slot) => slot.into_mut(),
+                    Entry::Vacant(slot) => {
+                        let source = resources.get(&id).ok_or_else(|| {
+                            format!(
+                                "Unknown RFD sampler {id} shader {:x} stage {:?}",
+                                state.shader,
+                                &s[12..22]
+                            )
+                        })?;
+                        slot.insert(upload(source))
+                    }
+                };
                 let level = if id == WHITE || image.scale != [1.; 2] {
                     0
                 } else {

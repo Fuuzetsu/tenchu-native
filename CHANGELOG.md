@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.59.0 — 2026-12-20
+
 - **[Network multiplayer](docs/network-multiplayer.md)** now works in
   Return from Darkness and Japanese Tenchu 2 on desktop and Android. Open
   **F1 → General → Network multiplayer** to host, share an invite or join a

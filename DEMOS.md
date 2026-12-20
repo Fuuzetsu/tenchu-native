@@ -1,5 +1,10 @@
 # Native feature showcase
 
+For [Return from Darkness](docs/rfd.md), use **F1 → General → Benchmarks**
+to compare four scenes from your Xbox disc. For an interactive comparison,
+start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle
+**F8**. The current campaign file stays unchanged during practice.
+
 ## Multiplayer scenes
 
 The multiplayer catalog stages four ninjas in co-op combat, team deathmatch,

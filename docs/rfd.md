@@ -1,0 +1,94 @@
+# Return from Darkness
+
+## Start the Xbox game
+
+On Windows or Linux, open **tenchu-native** and select your own **Return
+from Darkness** Xbox game-partition ISO (XISO, title ID `41560026`). Keep
+the file available. The launcher checks the disc layout and executable
+revision, then remembers the game. You can play with this disc alone.
+On [Android](android.md#play-return-from-darkness), choose **Play Return
+from Darkness**, import the ISO and tap **Play Return from Darkness** again.
+
+For an explicit desktop launch, run one of these commands from the game folder.
+
+```sh
+./tenchu-native play-rfd "/path/to/Return from Darkness.iso"
+./tenchu-native play-rfd "/path/to/Return from Darkness.iso" --quick
+```
+
+The first command opens the game. The second opens the practice launcher.
+At the title prompt, left and right switch between connected games.
+**F6 → Title screen** returns to the Xbox title from the practice launcher.
+[Using Xbox resources with Gaisen or Tenchu 2](darkness-assets.md) is a
+separate mode. The PS2 edition of Wrath of Heaven works as a resource disc.
+
+Use the game's **Options** to choose the Xbox button layout. **F1 → Controls**
+shows the bindings shared with the other games. Enter also sends A and Escape
+sends B. To play local co-op or versus with a keyboard and one gamepad, reserve
+port one for the keyboard and press a button on the pad. With two gamepads,
+press a button on each in player order. The touch controls under **F1 → General**
+include both sticks, stick clicks, triggers and the Black and White buttons.
+
+## Choose where progress goes
+
+| Goal | How to start | What happens to progress |
+| --- | --- | --- |
+| Play the story | Start at the Xbox title and save at the game prompts. | The active RFD campaign keeps mission records, unlocks and inventory. Use F1 to duplicate or switch named campaigns. |
+| Try a mission | Press F6 and choose a hero, mission, layout and difficulty, then **Start practice**. | Practice ends the current run and leaves the campaign file alone. Rikimaru can also start the prologue, training and bonus mission. |
+| Play a seed | Press F7 or open **Randomizer** in F1. | Ending the randomized run resumes the previous session. |
+| Retry a moment | Choose a slot under **F1 → Simulation**. Press F11 to overwrite it and F12 to restore. | Each campaign has five slots. Loading pauses the game and keeps current graphics. Press F3 to resume. |
+
+States capture missions and in-engine scenes, including both local players.
+Keep a regular campaign save across upgrades. States and rewind files require
+the same game build and disc. Development snapshots from the earlier runtime
+are incompatible.
+
+**F1 → Simulation → Rewind history** keeps up to 30 seconds at 60 ticks per
+second. Older frames expire when the history reaches 512 MiB. **Ctrl+F12**
+plays backward or pauses. You can seek both ways in the timeline. **F3**
+resumes from the selected moment and discards later frames. **F4** steps a
+single tick. Export a shorter selection if it exceeds the 128 MiB file limit.
+Keep recordings private because they contain game data. Opening a recording
+uses practice mode.
+
+## Explore the settings
+
+- **F1 → General → Benchmarks** runs Echigoya, Bamboo Forest, Limestone
+  Caverns and Amagai Castle on your disc. Use the suggested graphics settings
+  for 30, 60 or 120 FPS or keep your own. The game pauses for the benchmark.
+- Try Modern High or Ultra in Bamboo Forest to see snow tracks. **F8** switches
+  to the original 640×480 presentation. Graphics comparisons leave gameplay
+  settings alone. **F9** captures a screenshot and **F10** toggles the HUD.
+- **Player model** lets each player choose a body, weapon, voice and moveset.
+  A moveset change takes effect on the next mission load. Use **Movement**
+  for sheathing, unarmed attacks and walking thresholds.
+- **Experiment** changes supplies and protection. Use **Enemy behavior** for
+  optional guard changes. **F2** opens the free camera. Try the collision,
+  enemy sight, event and sound overlays with the actor inspector.
+- **Visual assets** controls sharp text and [local artwork](rfd-artwork.md).
+  See [sound packs](sound-packs.md) for music, effects and voice overrides.
+  The disc supplies the originals when no override is installed.
+
+## Compatibility and verification
+
+The Rust runtime reads game data from your disc. It uses a 60 Hz simulation
+and a separate GPU renderer. The desktop and Android launchers support RFD.
+The browser lacks an Xbox disc launcher. Xbox Live and dashboard services
+are offline. PlayStation-specific tools and the Gaisen network modes remain
+with their respective games.
+
+Disc-backed checks cover mission entry, local multiplayer, combat scenarios,
+results, saves, endings and title transitions. The three story routes matched
+the earlier source-based implementation across 52,774 ticks, comparing state,
+actors, audio samples, save bytes and draw counts. These runs requested mission
+completion directly and skipped movie decoding. They do not establish that
+every mission can be finished through ordinary play. Retail Xbox inputs,
+timing and corresponding states have yet to be compared. Android builds and
+controller vibration also need physical-device checks.
+
+Some original routines read unset values. The port uses deterministic values
+or observations from the portable reference in those cases, including a
+pinwheel bounce direction, airborne animation blending, some co-op attack
+positions and lighting or culling for particles. The Xbox behavior at these
+edges remains unverified. Switching display modes can change the first frame
+of effects that use prior depth or color.

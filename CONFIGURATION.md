@@ -1,5 +1,8 @@
 # Settings and native inspection tools
 
+For the Xbox game, see [Return from Darkness](docs/rfd.md) for F1 tools,
+controller ports, state slots, rewind and practice.
+
 Fresh installs use **Modern Low**; existing preferences are kept. Original
 remains the original-presentation reference. See [performance and presets](docs/performance.md)
 for Low/Medium/High/Ultra, auto-optimisation and user presets. The completed

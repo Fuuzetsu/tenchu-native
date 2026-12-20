@@ -19,12 +19,17 @@
    On Linux, run `./tenchu-native`; keep its accompanying files and directories.
    Releases through v0.37.1 use `tenchu-pc.exe` / `./tenchu-pc` instead.
 
-3. Choose the `.cue` from your own **Tenchu: Shinobi Gaisen (SLPS-019.01)** disc
-   dump. Keep every `.bin` it references at the path named inside the CUE.
-   This is the required T1 campaign disc. Additional resource discs can be
-   connected after startup (see below). The game verifies the required disc data and remembers this path for next time. No PlayStation BIOS is needed.
+3. Select your own game disc. The launcher verifies the disc and remembers
+   your selection. Keep the files in place for your next session.
 
-4. Opening/ending movies use the built-in decoder if **FFmpeg** is not installed.
+   - For [Return from Darkness](rfd.md), select the Xbox game-partition
+     ISO (XISO, `41560026`). This game runs on its own. Use **F6** for
+     practice or start a campaign at the Xbox title.
+   - For **Shinobi Gaisen (SLPS-019.01)**, choose the `.cue` and keep each
+     `.bin` at the path named in it. No PlayStation BIOS is needed. Connect
+     additional discs after startup to use their resources in Gaisen.
+
+4. Gaisen opening and ending movies use the built-in decoder if **FFmpeg** is not installed.
    Playback needs no extra download. An existing FFmpeg installation or explicit
    `TENCHU_FFMPEG` path is still supported; video export requires FFmpeg. See
    [platform details](guide.md#build-and-inspect-a-disc).

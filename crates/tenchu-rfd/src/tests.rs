@@ -1,3 +1,5 @@
+mod progression;
+
 use super::*;
 use std::{
     cell::RefCell,

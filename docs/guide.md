@@ -6,8 +6,9 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
-A Rust reimplementation of the gameplay in the PlayStation release
-**SLPS-019.01**, using assets from the user's game disc.
+For the Xbox campaign, see [Return from Darkness](rfd.md) for startup,
+controls, local multiplayer, practice, F1 tools and verification coverage.
+The Gaisen instructions below use your PlayStation **SLPS-019.01** disc.
 
 The target is faithful mechanics, including gameplay glitches, with a modern
 renderer and portable runtime. Gameplay advances at the original nominal rate;
@@ -516,7 +517,8 @@ cues. This follows the selected body in Original and Modern presets; it needs
 no additional setting. T1 bodies and custom meshes without compatible T2 facial
 textures retain their existing appearance.
 
-**F6 → Connect another disc…** accepts both **Return from Darkness** (Xbox)
+To play the Xbox campaign directly, [open the RFD disc](rfd.md#start-the-xbox-game).
+For shared assets, **F6 → Connect another disc…** accepts both **Return from Darkness** (Xbox)
 and **Wrath of Heaven** (USA PS2). Choose **Browse…** for either game.
 Both can stay connected. In **F6 → Game**, select a title to explore its
 stages and use its models, combat styles and audio in T1 and native T2. See the [resource disc guide](darkness-assets.md) for

@@ -1,0 +1,104 @@
+use super::*;
+use campaign::{Hero, Mission};
+
+// Inject the completion request only. The game handles results, saving,
+// unlocks, the next briefing and the return to title after each ending.
+fn finish(game: &mut Game<Source>, hero: Hero, index: usize) -> Result<()> {
+    let stage = hero.story()[index];
+    let last = index + 1 == hero.story().len();
+    let state = game.state();
+    assert!(state.playing());
+    assert_eq!((state.hero, state.stage), (hero as i32, i32::from(stage)));
+    let mut ram = game.runtime.memory();
+    let actor = ram.read::<u32>(game.host.layout.players)?;
+    assert_ne!(actor, 0);
+    ram.write(actor + 760, &2u16.to_le_bytes())?;
+
+    let mut saved = false;
+    for tick in 0..6500 {
+        let s = game.state();
+        if saved {
+            if last && s.mode == 1 {
+                return Ok(());
+            }
+            if !last && s.playing() && s.mission_time >= 45 && s.stage != i32::from(stage) {
+                return Ok(());
+            }
+        }
+        let buttons = if tick % 25 != 0 {
+            0
+        } else if s.save_phase >= 0 || s.mission_flags & 0x20 != 0 || matches!(s.mode, 7 | 9 | 11) {
+            Pad::A
+        } else if matches!(s.mode, 2 | 5 | 8 | 10 | 14) {
+            Pad::START
+        } else {
+            0
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        if game.take_save_change() {
+            let save = save::SaveData::decode(game.save().unwrap()).unwrap();
+            let records = &save.progress.missions[hero as usize];
+            let record = records[index];
+            assert_eq!(record.cleared, 1);
+            assert_eq!(
+                (record.rank, record.score),
+                ([5, 0, -1], 450),
+                "{hero:?} {stage}"
+            );
+            if !last {
+                assert_eq!(records[index + 1].rank[0], 0);
+            }
+            saved = true;
+        }
+    }
+    Err(format!(
+        "Stalled after {hero:?} stage {stage}, saved={saved}: {:?}",
+        game.state()
+    ))
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn consecutive_results_and_unlocks_survive_reloading_each_story() -> Result<()> {
+    let mut save = None;
+    for hero in Hero::ALL {
+        let mut game = Game::open(disc()?, save, Box::new(fixtures::EndMovies))?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero,
+                stage: hero.story()[0],
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        for index in 0..hero.story().len() {
+            finish(&mut game, hero, index)?;
+        }
+        let bytes = game.save().unwrap();
+        let data = save::SaveData::decode(bytes).unwrap();
+        for &h in &Hero::ALL[..=hero as usize] {
+            assert!(
+                data.progress.missions[h as usize][..h.story().len()]
+                    .iter()
+                    .all(|r| r.cleared == 1 && r.rank[0] == 5)
+            );
+        }
+        assert_eq!(data.progress.unlocks & 4 != 0, hero != Hero::Rikimaru);
+        assert_eq!(
+            data.progress.missions[0][12].rank[0] == 0,
+            hero == Hero::Tesshu
+        );
+        assert_eq!(data.flags & 1 != 0, hero == Hero::Tesshu);
+        save = Some(bytes.to_vec());
+    }
+    Ok(())
+}

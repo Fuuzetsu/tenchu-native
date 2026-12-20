@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Play [Return from Darkness](docs/rfd.md) in Rust from your own Xbox
+  game-partition ISO on desktop or Android. Includes the title screen,
+  three story campaigns, local co-op and versus, practice and F1 tools.
+  No game data is bundled. Xbox Live is offline. Disc-backed tests cover
+  progression with forced completions. Ordinary play through every mission
+  still needs retail Xbox verification.
+
 - **Android** can start Return from Darkness directly from your imported
   Xbox game partition, including when it is the only disc installed.
   The game uses the launcher’s graphics backend and Xbox touch controls.

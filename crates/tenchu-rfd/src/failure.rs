@@ -1,6 +1,7 @@
 //! Mission failure, including the transition from the live stage to the
 //! character scene and both exits from its menu.
 pub(crate) mod prompts;
+pub(crate) mod scenes;
 
 use crate::{
     audio::Song,

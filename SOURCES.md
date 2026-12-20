@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness defeat screens, cameras and retry menu (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee results/{rikimaru_scene,rikimaru_camera,rikimaru_backdrop,ayame_scene,flower_camera,tesshu_scene,tesshu_load,crows,game_over_data}.cpp and model/mark_motion.cpp to failure/scenes. The three localized resource tables and crow origins come from the player disc, DEFAULT.XBE 0x4a6f80, 0x4a8c30, 0x4a8c60 and 0x4a8fc0. The linker folds loadResultTexture and uploadResultPage to inert hooks. Keep the three Rikimaru page ticks and the actual texture groups. The cutscene tasks still share water, foliage, smoke, stage layers and draw bindings with the transitional engine.
+
 ## Return from Darkness model catalog and stage prop lists (2026-12-20)
 
 Replaced tenchu-3-decomp f01592ee model/files.cpp, locations.cpp and legacy_files.cpp tables with Rust decoding of DEFAULT.XBE 0x458018, 0x458ac0, 0x458be0, 0x458c70, 0x4594ec, 0x459c10, 0x4ee520 and 0x4eef28. Item and equipment filenames are the first 107 prop entries. Retain alias identity and nulls when binding paths in the transitional loader. Cloth slots and object buffer handles remain shared with the existing adapter. Stage release already lives in model/requests/scenes/campaign.rs. Unused alternate_pose and placement_tables data are no longer compiled.

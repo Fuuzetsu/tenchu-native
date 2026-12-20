@@ -909,6 +909,60 @@ fn easy_continues_restore_the_checkpoint_and_leave_the_mission_playable() -> Res
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn closing_the_exit_prompt_still_allows_a_retry_on_each_defeat_screen() -> Result<()> {
+    use campaign::Hero::*;
+    for (hero, stage, layout, return_tick) in [
+        (Rikimaru, 3, 2, 151),
+        (Ayame, 2, 0, 149),
+        (Tesshu, 3, 1, 148),
+    ] {
+        let mut game = direct_mission(campaign::Mission {
+            hero,
+            stage,
+            layout,
+            difficulty: 2,
+        })?;
+        let idle = [Some(Pad::default()), None, None, None];
+        for _ in 0..10 {
+            game.tick(idle)?;
+        }
+        game.defeat_player()?;
+        for _ in 0..500 {
+            if game.state().mode == 6 && game.state().phase == 33 {
+                break;
+            }
+            game.tick(idle)?;
+        }
+        assert_eq!((game.state().mode, game.state().phase), (6, 33), "{hero:?}");
+        for age in 1..=160 {
+            let buttons = if matches!(age, 64 | 112) {
+                Pad::B
+            } else if age == 160 {
+                Pad::START
+            } else {
+                0
+            };
+            game.tick([
+                Some(Pad {
+                    buttons,
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+        }
+        for tick in 1..=return_tick {
+            assert_eq!(game.state().mode, 6, "{hero:?} at {tick}");
+            game.tick(idle)?;
+        }
+        assert_eq!((game.state().mode, game.state().choice), (8, 2), "{hero:?}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn observing_death_preserves_the_retry_seed_through_item_selection() -> Result<()> {
     let mission = campaign::Mission {
         hero: campaign::Hero::Ayame,

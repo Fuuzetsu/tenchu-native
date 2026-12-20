@@ -201,7 +201,7 @@ impl Missions {
     }
 }
 
-fn scene_files(exe: &[u8], address: u32) -> Result<[(String, u32); 6]> {
+fn scene_files<const N: usize>(exe: &[u8], address: u32) -> Result<[(String, u32); N]> {
     let mut archives = std::array::from_fn(|_| (String::new(), 0));
     let files = data_offset(address)?;
     for (i, pair) in archives.iter_mut().enumerate() {
@@ -219,6 +219,34 @@ fn scene_files(exe: &[u8], address: u32) -> Result<[(String, u32); 6]> {
         );
     }
     Ok(archives)
+}
+
+pub struct Defeat {
+    pub rikimaru: [(String, u32); 8],
+    pub tesshu: [(String, u32); 6],
+    pub entries: [[[u32; 4]; 9]; 6],
+    pub crows: [[f32; 4]; 7],
+}
+
+impl Defeat {
+    fn read(exe: &[u8]) -> Result<Self> {
+        let mut entries = [[[0; 4]; 9]; 6];
+        let table = data_offset(0x4a8c60)?;
+        for (i, word) in entries.iter_mut().flatten().flatten().enumerate() {
+            *word = u32_le(exe, table + 4 * i)?;
+        }
+        let mut crows = [[0.; 4]; 7];
+        let points = data_offset(0x4a8fc0)?;
+        for (i, v) in crows.iter_mut().flatten().enumerate() {
+            *v = f32::from_bits(u32_le(exe, points + 4 * i)?);
+        }
+        Ok(Self {
+            rikimaru: scene_files(exe, 0x4a6f80)?,
+            tesshu: scene_files(exe, 0x4a8c30)?,
+            entries,
+            crows,
+        })
+    }
 }
 
 pub struct ItemRoom {
@@ -375,6 +403,7 @@ pub struct Atlas {
     pub pause: [SpriteLayout; 5],
     pub pause_positions: [[i16; 2]; 4],
     pub continue_message: SpriteLayout,
+    pub defeat: Box<Defeat>,
     pub game_over: [[[SpriteLayout; 7]; 3]; 2],
     pub font: Font,
     pub abilities: Abilities,
@@ -476,6 +505,7 @@ impl Atlas {
             prompts: layouts(executable, 0x45a1d0)?,
             continue_message: SpriteLayout::read(executable, data_offset(0x45a100)?)?,
             game_over,
+            defeat: Box::new(Defeat::read(executable)?),
             font: Font::read(executable)?,
             maps: super::map::Maps::read(executable)?,
             explosives,

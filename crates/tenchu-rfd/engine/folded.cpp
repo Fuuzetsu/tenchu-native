@@ -22,14 +22,12 @@ void submitBackgroundEntry(void *, int) {}
 void syncCollisionWork() {}
 
 // 0x22f120
-int loadResultTexture(unsigned char *, struct ArchiveEntry *, int) { return 0; }
 int padRequestState(unsigned, int) { return 0; }
 int prepareBackgroundBlock(void *) { return 0; }
 void selectPacketLayer(int, int) {}
 void selectResultTexture(int, int) {}
 int setMotorMap(unsigned, int, const unsigned char *) { return 0; }
 int tryPauseEffect(int, unsigned short, unsigned short) { return 0; }
-void uploadResultPage(void *, int) {}
 
 // 0x22eb40
 int checkModelResource(void *) { return 1; }

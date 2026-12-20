@@ -888,6 +888,9 @@ impl<S: ReadAt> Host<S> {
             op::AdvanceTimers..=op::TitleRoute => {
                 return crate::campaign::process::step(self, ram, op, args);
             }
+            op::OpenDefeat | op::DefeatScene => {
+                return crate::failure::scenes::request(self, ram, op, args);
+            }
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud..=op::StepTransition => {
                 return crate::effects::transitions::request(self, ram, op, args);

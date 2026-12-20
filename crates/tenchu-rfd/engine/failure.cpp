@@ -21,6 +21,10 @@
 static_assert(__builtin_offsetof(Mission, frames) == 32 && __builtin_offsetof(Mission, menuChoice) == 48);
 static_assert(__builtin_offsetof(Mission, sceneReady) == 80 && __builtin_offsetof(Mission, retries) == 93);
 
+namespace {
+void openDefeat(int *result, unsigned hero);
+}
+
 void runGameOver(void *data) {
     auto *flow = (Mission *)data;
     unsigned previous = 0, result = 0;
@@ -79,9 +83,7 @@ void runGameOver(void *data) {
             storeEquipment(0);
             saveInventory(0);
             setEnvironment(100 + previous - 32);
-            if (previous == 33) startAyameScene(result);
-            else if (previous == 34) startTesshuScene(result);
-            else startRikimaruScene(result);
+            openDefeat(result, previous - 32);
             return;
         }
         case 35:
@@ -146,6 +148,78 @@ ContinuePrompt *startContinue(int *result) {
     controlLocks |= 8;
     return (ContinuePrompt *)request(HostContinuePrompt, (unsigned)prompt, (unsigned)result);
 }
-Task *showGameOverMessage(int character, int delay, unsigned char *finished) {
-    return (Task *)request(HostDefeatText, (unsigned)text, character, delay, (unsigned)finished);
+
+#include "actor_assets.h"
+#include "area_loading.h"
+#include "ayame_scene.h"
+#include "draw_list.h"
+#include "effects.h"
+#include "message_window.h"
+#include "resource.h"
+#include "rikimaru_scene.h"
+#include "stage_layers.h"
+#include "tesshu_scene.h"
+
+extern ApiMatrix boundsTransform;
+extern int effectViewIndex;
+void updateResourceRead(void *);
+void tickPrompt(void *);
+
+static_assert(sizeof(RikimaruScene) == 188 && sizeof(AyameScene) == 208);
+static_assert(__builtin_offsetof(AyameScene, finished) == 59 && __builtin_offsetof(AyameScene, water) == 108);
+static_assert(__builtin_offsetof(TesshuScene, background) == 96 && sizeof(StageDrawNode) == 0x1a518);
+static_assert(sizeof(RikimaruCamera) == 176 && sizeof(FlowerCamera) == 100);
+static_assert(sizeof(RikimaruBackdrop) == 472 && sizeof(Crow) == 456 && sizeof(Feather) == 880);
+
+namespace {
+template <unsigned Kind> void defeat(void *task);
+const TaskCallback callbacks[] = {defeat<0>, defeat<1>, defeat<2>, defeat<3>, defeat<4>,
+                                  defeat<5>, defeat<6>, defeat<7>, defeat<8>};
+
+void openDefeat(int *result, unsigned hero) {
+    request(HostOpenDefeat, (unsigned)result, hero, (unsigned)callbacks[hero]);
+}
+
+template <unsigned Kind> void defeat(void *task) {
+    MotionScene motion(nullptr, 0);
+    DrawWorld world;
+    Figure figure;
+    EffectFrame effects;
+    static const WindowLayout dialog{0, 48, 184, 544, 112, 0x04ffffff};
+    struct {
+        unsigned language, pressed, confirm, cancel;
+        const void *flags, *signals, *camera, *mesh;
+        unsigned stride;
+        const void *device, *root, *backdrop, *grass, *files, *cloth, *bounds;
+        const void *sources, *motion, *world, *effects, *layout, *callbacks;
+        TaskCallback text, prompt, read;
+    } input{gameLanguage, pressedButtons[0], confirmButton, cancelButton, &gameFlags, &stageSignals,
+            primaryCamera, areaMeshes, sizeof(StageMesh), graphicsDevice, mediaRoot,
+            "stg_model\\gameover3\\gameover3.bgm", "stg_model\\gameover3\\susuki.bgm", legacyFiles,
+            activeCloth, &boundsTransform, &figure, &motion, &world, &effects, &dialog, callbacks,
+            text, tickPrompt, updateResourceRead};
+    unsigned action = request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input);
+    if (!action) return;
+    if (Kind == 0) {
+        auto *shot = (RikimaruCamera *)action;
+        auto *job = (RikimaruScene *)task;
+        for (int i = 0; i < 3; ++i) createLeafVortex(&shot->target, &job->finished, i);
+        createLeafFall(&shot->target, &job->finished);
+        request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input, action);
+        startSceneSmoke(&shot->start, &job->offset, &job->smoke, 0);
+    } else if (Kind == 1) {
+        auto *job = (AyameScene *)task;
+        if (action == 1) {
+            job->water = createWater(&identity, job);
+            request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input, action);
+        } else closeWater(job->water);
+    } else if (Kind == 2) {
+        if (action == 1) selectStageLayers(28);
+        else effectViewIndex = effects.split;
+    } else if (Kind == 4) {
+        auto *job = (AyameScene *)action;
+        const int paths[] = {0, 5, 7, 8, 9};
+        for (int i = 0; i < 5; ++i) job->flowers[i + 1] = createFlower(job, i, paths[i]);
+    }
+}
 }

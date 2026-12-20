@@ -27,7 +27,7 @@ int drawDialog(DialogBox *dialog) {
     return request(HostDrawDialog, (unsigned)dialog);
 }
 
-static void tickPrompt(void *task) {
+void tickPrompt(void *task) {
     request(HostTickPrompt, (unsigned)task, gameMode, currentStage, pauseSelection);
 }
 

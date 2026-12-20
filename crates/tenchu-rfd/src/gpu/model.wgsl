@@ -24,13 +24,26 @@ fn model_point(p: vec4f, n: vec3f, x: vec4f, y: vec4f, z: vec4f) -> MeshPoint {
     );
 }
 
+fn joint_row(base: u32, component: u32) -> vec4f {
+    var row = draw.c[base + component];
+    if GL_PALETTE {
+        // GLES translators can return the wrong row when adjacent vertices
+        // index different uniforms. Read the same rows for every vertex.
+        // Model::open starts at c18, with c15 for a missing second joint.
+        for (var i = 15u; i <= 87u; i += 3u) {
+            row = select(row, draw.c[i + component], i == base);
+        }
+    }
+    return row;
+}
+
 fn weighted_point(v: ModelVertex, first: u32, weight: vec2f) -> MeshPoint {
     let second = u32(v.joints.y);
     return model_point(
         v.position, v.normal.xyz,
-        weight.y * draw.c[second] + weight.x * draw.c[first],
-        weight.y * draw.c[second + 1u] + weight.x * draw.c[first + 1u],
-        weight.y * draw.c[second + 2u] + weight.x * draw.c[first + 2u],
+        weight.y * joint_row(second, 0u) + weight.x * joint_row(first, 0u),
+        weight.y * joint_row(second, 1u) + weight.x * joint_row(first, 1u),
+        weight.y * joint_row(second, 2u) + weight.x * joint_row(first, 2u),
     );
 }
 
@@ -116,7 +129,7 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
     let point = model_point(
         blend_weight.y * position + blend_weight.x * v.position,
         blend_weight.y * normal.xyz + blend_weight.x * v.normal.xyz,
-        weight * draw.c[base], weight * draw.c[base + 1u], weight * draw.c[base + 2u],
+        weight * joint_row(base, 0u), weight * joint_row(base, 1u), weight * joint_row(base, 2u),
     );
     return model_lighting(point, blend_weight.y * uv.xy + blend_weight.x * v.uv.xy, vec2f(0.0), true);
 }

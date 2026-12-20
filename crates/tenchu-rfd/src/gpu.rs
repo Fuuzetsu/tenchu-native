@@ -121,6 +121,7 @@ fn world_end(commands: &[Command]) -> usize {
 
 pub struct Renderer {
     size: [u32; 2],
+    gl: bool,
     shader: wgpu::ShaderModule,
     uniforms: wgpu::BindGroupLayout,
     textures: wgpu::BindGroupLayout,
@@ -167,6 +168,7 @@ impl Renderer {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         size: [u32; 2],
+        gl: bool,
     ) -> Self {
         let uniforms = resources::uniform_layout(device);
         let textures = resources::texture_layout(device);
@@ -175,13 +177,14 @@ impl Renderer {
             bind_group_layouts: &[&uniforms, &textures, &textures],
             push_constant_ranges: &[],
         });
-        let shader = lighting::shader(device, lighting::ORIGINAL);
+        let shader = lighting::shader(device, lighting::ORIGINAL, gl);
         let display = Display::new(device, format, &textures);
         let mut white = Image::create(device, [1, 1], false, [1.; 2]);
         white.upload(queue, &[255; 4]);
         let back = Image::target(device, size, [1.; 2], 1);
         Self {
             size,
+            gl,
             uniforms,
             textures,
             layout,

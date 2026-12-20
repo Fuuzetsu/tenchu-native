@@ -33,11 +33,15 @@ const SOURCE: &str = concat!(
     include_str!("model.wgsl")
 );
 
-pub(super) fn shader(device: &wgpu::Device, extra: &str) -> wgpu::ShaderModule {
+pub(super) fn shader(device: &wgpu::Device, extra: &str, gl: bool) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("RFD"),
         source: wgpu::ShaderSource::Wgsl(
-            format!("{}\n{SOURCE}\n{extra}", tenchu_assets::FOLIAGE_SHADER).into(),
+            format!(
+                "const GL_PALETTE = {gl};\n{}\n{SOURCE}\n{extra}",
+                tenchu_assets::FOLIAGE_SHADER
+            )
+            .into(),
         ),
     })
 }
@@ -94,8 +98,8 @@ impl Renderer {
             };
             self.programs = Some(Programs {
                 layout: pipeline_layout(&layout),
-                receiver: shader(device, &source),
-                caster: shader(device, include_str!("caster.wgsl")),
+                receiver: shader(device, &source, self.gl),
+                caster: shader(device, include_str!("caster.wgsl"), self.gl),
                 caster_layout: pipeline_layout(&face_layout),
                 face_layout,
                 casters: HashMap::new(),

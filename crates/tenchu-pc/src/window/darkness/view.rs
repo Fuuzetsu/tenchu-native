@@ -80,10 +80,11 @@ impl Drawing {
             )
             .await
             .map_err(|e| e.to_string())?;
-        let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480]);
+        let gl = adapter.get_info().backend == wgpu::Backend::Gl;
+        let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480], gl);
         Ok(Self {
             samples,
-            gl: adapter.get_info().backend == wgpu::Backend::Gl,
+            gl,
             float_targets,
             effects: None,
             lights: None,
@@ -98,8 +99,13 @@ impl Drawing {
     fn reset(&mut self) {
         self.vegetation = Default::default();
         self.lights = None;
-        self.renderer =
-            tenchu_rfd::gpu::Renderer::new(&self.device, &self.queue, self.format, [640, 480]);
+        self.renderer = tenchu_rfd::gpu::Renderer::new(
+            &self.device,
+            &self.queue,
+            self.format,
+            [640, 480],
+            self.gl,
+        );
     }
 
     fn texture(&self, [width, height]: [u32; 2]) -> wgpu::Texture {

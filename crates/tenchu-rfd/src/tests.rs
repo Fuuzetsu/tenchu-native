@@ -120,7 +120,13 @@ impl Capture {
             view_formats: &[],
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         });
-        let renderer = crate::gpu::Renderer::new(&device, &queue, format, [640, 480]);
+        let renderer = crate::gpu::Renderer::new(
+            &device,
+            &queue,
+            format,
+            [640, 480],
+            adapter.get_info().backend == wgpu::Backend::Gl,
+        );
         Self {
             path,
             ayame,

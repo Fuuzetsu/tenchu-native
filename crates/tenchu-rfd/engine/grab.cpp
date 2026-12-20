@@ -30,9 +30,3 @@ static int attempt(Actor *actor, unsigned mode, int force = 0) {
 int tryGrabActor(Actor *actor) { return attempt(actor, 0); }
 int tryRunningGrab(Actor *actor, int force) { return attempt(actor, 1, force); }
 int tryDragBody(Actor *actor, int) { return attempt(actor, 2); }
-int grabTargetReleased(Actor *actor, Actor *target) {
-    return request(HostGrabTargetReleased, (unsigned)actor, (unsigned)target);
-}
-int grabHolderReleased(Actor *actor, Actor *holder) {
-    return request(HostGrabHolderReleased, (unsigned)actor, (unsigned)holder);
-}

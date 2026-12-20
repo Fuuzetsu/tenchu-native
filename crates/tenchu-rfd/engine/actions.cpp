@@ -26,9 +26,6 @@ void dispatchItemAction(Actor *actor) {
 void setActorAction(Actor *actor, int action) {
     request(HostSetAction, (unsigned)actor, action);
 }
-void setActorBehavior(Actor *actor, int behavior) {
-    request(HostSetBehavior, (unsigned)actor, behavior);
-}
 void resetActorAction(Actor *actor, int rate, int alternateRate) {
     int next[3] = {};
     request(HostRestAction, (unsigned)actor, rate, alternateRate, (unsigned)next);
@@ -41,9 +38,6 @@ void finishActorAction(Actor *actor, unsigned short action) {
 }
 void setActorAnchors(Actor *actor, int) {
     request(HostSetAnchors, (unsigned)actor, (unsigned)&projection);
-}
-void releaseActorAnchors(Actor *actor) {
-    request(HostReleaseAnchors, (unsigned)actor);
 }
 void releaseHorizontalAnchors(Actor *actor) {
     request(HostReleaseAnchors, (unsigned)actor, 1);
@@ -59,22 +53,6 @@ void reattachActor(Actor *actor) {
     case 1: registerPlayer(actor, actor->playerIndex); break;
     case 2: registerActor(actor); break;
     }
-}
-
-static int drop(Service service, Actor *actor, float speed, float gravity) {
-    return request(service, (unsigned)actor, __builtin_bit_cast(unsigned, speed),
-                   __builtin_bit_cast(unsigned, gravity), gameFlags & Timing50Hz);
-}
-void startActorDrop(Actor *actor) { request(HostStartDrop, (unsigned)actor); }
-void finishActorDrop(Actor *actor) { request(HostFinishDrop, (unsigned)actor); }
-int stepActorDrop(Actor *actor, float speed, float gravity) {
-    return drop(HostActorDrop, actor, speed, gravity);
-}
-int stepJumpDrop(Actor *actor, float speed, float gravity) {
-    return drop(HostJumpDrop, actor, speed, gravity);
-}
-int stepAirAnimation(Actor *actor, float speed, float gravity) {
-    return drop(HostAirAnimation, actor, speed, gravity);
 }
 
 static_assert(__builtin_offsetof(Actor, phase) == 762);
@@ -96,13 +74,6 @@ static_assert(__builtin_offsetof(ActorType, actions) == 20);
 static_assert(__builtin_offsetof(ActorType, behaviors) == 24);
 static_assert(__builtin_offsetof(CollisionBody, bodyType) == 136);
 
-void startForwardOffset(Actor *actor, float distance, float step) {
-    request(HostStartOffset, (unsigned)actor, __builtin_bit_cast(unsigned, distance),
-            __builtin_bit_cast(unsigned, step));
-}
-void applyForwardOffset(Actor *actor, Vec4 *point) {
-    request(HostForwardOffset, (unsigned)actor, (unsigned)point);
-}
 void advanceForwardOffset(Actor *actor) {
     request(HostStepOffset, (unsigned)actor, 0, (unsigned)idleActor);
 }
@@ -122,18 +93,6 @@ NativeHealthQueue::NativeHealthQueue()
       online(0), host(0),
       before(healthBeforeChange), after(healthAfterChange), status(playerStatus) {}
 
-float relativeHitAngle(float x, float z, float heading) {
-    auto angle = request(HostRelativeHitAngle, __builtin_bit_cast(unsigned, x),
-        __builtin_bit_cast(unsigned, z), __builtin_bit_cast(unsigned, heading));
-    return __builtin_bit_cast(float, angle);
-}
-Actor *attackOwner(CollisionBody *source) {
-    return (Actor *)request(HostAttackOwner, (unsigned)source);
-}
-void recordActorHit(Actor *actor, CollisionBody *source, unsigned flags) {
-    NativeHealthQueue queue;
-    request(HostRecordActorHit, (unsigned)actor, (unsigned)source, flags, (unsigned)&queue);
-}
 void applyHitReaction(Actor *actor, CollisionBody *source, unsigned damage) {
     NativeHealthQueue queue;
     request(HostApplyHitReaction, (unsigned)actor, (unsigned)source, damage, (unsigned)&queue);
@@ -144,11 +103,6 @@ static void health(Service op, Actor *actor = nullptr, unsigned source = 0, int 
     unsigned event[] = {(unsigned)extended, flags};
     request(op, (unsigned)&queue, (unsigned)actor, source, (unsigned)event);
 }
-void recordHealthDisplay(int player, Actor *actor, int extended, unsigned flags) {
-    health(HostRecordHealth, actor, player, extended, flags);
-}
-void playHealthDisplays() { health(HostPlayHealth); }
-void shareHealthDisplays() { health(HostShareHealth); }
 void queueHealthDisplay(int player, Actor *actor, int extended, unsigned flags) {
     health(HostQueueHealth, actor, player, extended, flags);
 }
@@ -173,9 +127,6 @@ unsigned fallMap() {
     if (stageFallZone == stage9FallZone) return 9;
     if (stageFallZone == stage30FallZone) return 30;
     fail("Unknown fall zone", (unsigned)stageFallZone);
-}
-int inFallZone(const Vec4 *point, int layer) {
-    return stageFallZone ? stageFallZone(point, layer) : 0;
 }
 static_assert(__builtin_offsetof(Actor, stageResponse) == 933);
 static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);

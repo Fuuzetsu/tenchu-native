@@ -8,10 +8,6 @@ unsigned remapButtons(unsigned buttons, int player) {
     return request(HostRemapButtons, buttons, (unsigned)gameSave.data.controls[playerPort[player]]);
 }
 
-void forceVibration(int player, short, short large, int frames) {
-    if ((unsigned)player < 2) request(HostVibrate, player, large, frames, (unsigned)Pulse::Options);
-}
-
 bool vibrationEnabled(int player) {
     return (unsigned)player < 2 && (unsigned)playerPort[player] < 4 &&
         gameSave.data.vibration[playerPort[player]];

@@ -49,10 +49,6 @@ void loadScenePlayer(void *data) { load(data, perform); }
 void loadJointActor(void *data) { load(data, nullptr); }
 void releaseScenePlayer(void *data) { release(data, false); }
 
-void removeJointActor(Actor *actor) {
-    request(HostRemoveSceneActor, (unsigned)actor, (unsigned)releaseJoint);
-}
-
 void drawSceneActor(void *data) {
     drawActorModel(&((Actor *)data)->lighting, 2);
 }

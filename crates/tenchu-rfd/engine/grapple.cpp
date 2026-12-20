@@ -56,7 +56,6 @@ void moveGrapple(void *data) { update(HostMoveGrapple, data); }
 void settleGrapple(void *data) { update(HostSettleGrapple, data); }
 void holdGrapple(void *data) { update(HostHoldGrapple, data); }
 void waitForGrappleEnd(void *data) { update(HostWaitGrapple, data); }
-int grappleStatus(WorldItem *item) { return request(HostGrappleStatus, (unsigned)item); }
 
 static_assert(__builtin_offsetof(Actor, interactionItem) == 804);
 static_assert(__builtin_offsetof(Actor, recentButtons) == 828);

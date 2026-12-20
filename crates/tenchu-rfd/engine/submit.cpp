@@ -47,19 +47,8 @@ void saveModelProjection() {
             (unsigned)&secondaryView.viewProjection, gameFlags & GamePaused);
     activeView = &primaryView;
 }
-void setBoundsTransform(const Matrix4 *transform) {
-    memcpy(&boundsTransform, transform, sizeof(boundsTransform));
-}
 void updateModelBounds(ModelLighting *model) {
     request(HostModelBounds, (unsigned)model, (unsigned)&boundsTransform);
-}
-void setModelLights(ModelLighting *model, unsigned short a, unsigned short b,
-                    unsigned short c, unsigned short d, unsigned short ambient) {
-    unsigned short lights[] = {a, b, c, d, ambient};
-    request(HostModelLights, (unsigned)model, (unsigned)lights);
-}
-void attachModel(ModelLighting *model, ModelLighting *parent, int joint, int mode) {
-    request(HostAttachModel, (unsigned)model, (unsigned)parent, joint, mode);
 }
 int drawActorModel(ModelLighting *model, int mode) { return submit(model, mode, true); }
 int drawModel(ModelLighting *model, int mode) { return submit(model, mode, false); }

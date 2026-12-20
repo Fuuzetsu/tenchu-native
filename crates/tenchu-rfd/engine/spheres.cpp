@@ -11,10 +11,6 @@
 static_assert(sizeof(FixedSphere) == 128 && sizeof(SphereGlow) == 132);
 static_assert(__builtin_offsetof(SphereGlow, alpha) == 124);
 
-FixedSphere *createFixedSphere(const Vec4 *position, float radius, int rgba, short variant) {
-    return (FixedSphere *)request(HostCreateSphere, (unsigned)position, __builtin_bit_cast(unsigned,radius), rgba, variant);
-}
-
 static_assert(sizeof(Enchantment) == 3680 && sizeof(EnchantBurst) == 1304);
 Task *createEnchant(Vec4 *source) { return (Task *)request(HostCreateEnchant,(unsigned)source,0); }
 Task *endEnchant(Vec4 *source) { return (Task *)request(HostCreateEnchant,(unsigned)source,1); }

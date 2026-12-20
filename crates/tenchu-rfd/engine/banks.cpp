@@ -33,7 +33,6 @@ void GameAudio::closePlayerBanks() {
     request(HostCloseBank, FirstPlayer);
     request(HostCloseBank, SecondPlayer);
 }
-void closeSceneSounds() { gameAudio->closeSceneBank(); }
 void loadStageSounds(int stage) {
     int hero = missionStats[0].character;
     loadCharacterSounds(stage, hero > 2 ? 0 : hero);
@@ -42,12 +41,8 @@ void loadCharacterSounds(int stage, int character) { loadStageVariant(stage, cha
 void loadStageVariant(int stage, int character, int variant) {
     request(HostStageBank, stage, character, variant, voiceLanguage);
 }
-void loadSceneSounds(int cut, int stage, int character) {
-    request(HostSceneBank, cut, stage, character, voiceLanguage);
-}
 void loadPlayerSounds(int character, int player) {
     request(HostPlayerBank, character, player - 1, 0, voiceLanguage);
 }
 int playerSoundsReady() { return poll(CurrentPlayer); }
 int stageSoundsReady() { return poll(StageBank); }
-int sceneSoundsReady() { return poll(SceneBank); }

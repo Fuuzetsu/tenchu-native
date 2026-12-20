@@ -40,14 +40,6 @@ static_assert(__builtin_offsetof(Actor, alertState) == 1224);
 static_assert(__builtin_offsetof(Actor, targetDistance) == 1264);
 static_assert(__builtin_offsetof(Actor, stealth.other) == 1760);
 
-void pairActors(Actor *attacker, Actor *victim) {
-    request(HostLinkActors, (unsigned)attacker, (unsigned)victim);
-}
-
-void unpairActors(Actor *actor) {
-    request(HostLinkActors, (unsigned)actor);
-}
-
 static void attack(Actor *actor, unsigned direction) {
     switch (request(HostStealthEntry, (unsigned)actor, direction, (unsigned)scripts, (unsigned)idleActor)) {
     case 1:
@@ -76,17 +68,6 @@ static_assert(__builtin_offsetof(Actor, stealth.finishAnimation) == 1772);
 static_assert(__builtin_offsetof(Actor, stealth.restoreHeading) == 1776);
 static_assert(__builtin_offsetof(Actor, stealth.turn) == 1788);
 static_assert(__builtin_offsetof(ActorType, character) == 0);
-
-void oppositeMotionOffset(Actor *actor, int animation, float *x, float *z) {
-    struct {
-        ModelResource *resources;
-        ApiMatrix *basis;
-        float x, z;
-    } sample{modelResources, &projection};
-    request(HostOppositeMotion, (unsigned)actor, animation, (unsigned)&sample);
-    *x = sample.x;
-    *z = sample.z;
-}
 
 namespace {
 void follow(Actor *actor, Service service) {
@@ -151,14 +132,6 @@ struct Players {
     float *before = healthBeforeChange;
     float *after = healthAfterChange;
 };
-}
-
-int stealthModelClass(Actor *actor) {
-    Conditions world;
-    return request(HostStealthClass, (unsigned)actor, (unsigned)&world);
-}
-int prepareStealthVictim(Actor *victim, int action, Actor *actor) {
-    return request(HostPrepareVictim, (unsigned)victim, action, (unsigned)actor, (unsigned)playerStatus);
 }
 
 Actor *tryStealthAttack(Actor *actor, Actor **targets, int count) {

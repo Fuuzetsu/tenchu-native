@@ -8,10 +8,6 @@ void initSharedModel(ModelLighting *model, const int *, unsigned, LegacyModel *m
     request(HostInitProp, (unsigned)model, (unsigned)mesh, 1, 1);
 }
 
-void initStageProp(ModelLighting *model, const int *, unsigned, LegacyModel *mesh, int) {
-    request(HostInitProp, (unsigned)model, (unsigned)mesh, 1, 0);
-}
-
 void initLegacyFile(ModelLighting *model, const int *, unsigned, const char *path, signed char mode) {
     request(HostInitFileProp, (unsigned)model, (unsigned)graphicsDevice, (unsigned)path, mode);
 }

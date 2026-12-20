@@ -91,7 +91,6 @@ static void run(Actor *actor, Service service) {
     }
 }
 
-void updateFallAttachment(Actor *actor) { request(HostFallAttachment, (unsigned)actor); }
 void wallKickAction(Actor *actor) { run(actor, HostStepKick); }
 void playerFallAction(Actor *actor) { run(actor, HostPlayerFall); }
 void enemyFallAction(Actor *actor) { run(actor, HostEnemyFall); }
@@ -119,9 +118,6 @@ void advanceJump(Actor *actor) {
 }
 void advanceWallRebound(Actor *actor) {
     request(HostJumpMotion, (unsigned)actor, 1, gameFlags & Timing50Hz);
-}
-int tryDualButtonSkill(Actor *actor) {
-    return request(HostDualButtonSkill, (unsigned)actor, (unsigned)activeSkills);
 }
 
 static_assert(__builtin_offsetof(Actor, jump.flags) == 1804);

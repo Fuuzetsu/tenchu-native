@@ -24,14 +24,6 @@ void initializeModelSounds() {
     for (int i = 0; i < 7; ++i) soundGroups[i] = modelSounds[i];
 }
 
-int modelHasCutSound(int model) { return request(HostCutSound, model); }
-int selectModelSound(Actor *actor, int index) {
-    return request(HostSelectSound, actor->lighting.modelId, index);
-}
-int chooseModelSound(Actor *actor, int common, int alternate) {
-    return request(HostChooseSound, actor->lighting.modelId, common, alternate);
-}
-
 namespace {
 enum Cue { Cut = 1, Blow = 2, Burn = 4, Gun = 8, Global = 16, Health = 32 };
 
@@ -157,9 +149,6 @@ Task *createVanish(ModelLighting *model) {
 void createDarkSpout(Vec4 *point) {
     request(HostDarkSpout, (unsigned)point);
 }
-Task *createOfudaEnd(Vec4 *point, short mode) {
-    return (Task *)request(HostFallingOfuda, (unsigned)ofudaCallbacks, (unsigned)point, mode);
-}
 Task *createKWarp(ModelLighting *model) {
     return (Task *)request(HostStartJointFire, (unsigned)fireCallbacks, (unsigned)model,
                            (unsigned)ofudaCallbacks);
@@ -167,9 +156,6 @@ Task *createKWarp(ModelLighting *model) {
 
 Task *createOfuda(Vec4 *point, Vec4 *direction, short mode) {
     return (Task *)request(HostFlyingOfuda, (unsigned)ofudaCallbacks, (unsigned)point, (unsigned)direction, mode);
-}
-void advanceOfuda(FlyingOfuda **effect) {
-    if (request(HostAdvanceOfuda, (unsigned)*effect)) *effect = nullptr;
 }
 
 static_assert(sizeof(CharmCircle) == 228 && sizeof(CharmCounter) == 176);
@@ -190,9 +176,6 @@ static void counterBody(void *data, bool advance) {
 void pauseCharmCounter(void *task) { counterBody(task, false); }
 void updateCharmCounter(void *task) { counterBody(task, true); }
 static const TaskCallback guardCallbacks[] = {updateCharmCircle, positionCharmCircle, updateCharmCounter, pauseCharmCounter};
-CharmCircle *createCharmCircle(Actor *actor) {
-    return (CharmCircle *)request(HostCounterCircle, (unsigned)actor, (unsigned)guardCallbacks, (unsigned)ofudaCallbacks);
-}
 CharmCounter *createCharmCounter(Actor *actor) {
     return (CharmCounter *)request(HostCounterBody, (unsigned)actor, (unsigned)guardCallbacks, (unsigned)ofudaCallbacks);
 }

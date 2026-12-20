@@ -17,14 +17,7 @@ unsigned controlLocks, stageSignals;
 Actor *defeatSource;
 signed char stageEventIndex;
 
-void assignActorSerial(CollisionBody *actor) { actor->serial = request(HostActorSerial); }
 int isPlayerActor(Actor *actor) { return actor->playerIndex <= 1; }
-int actorFacing(Actor *actor) {
-    return actor ? request(HostActorFacing, __builtin_bit_cast(unsigned, actor->rotation.y)) : 5;
-}
-void blockActorEvents() { request(HostActorBlock, 1); }
-void allowActorEvents() { request(HostActorBlock, -1); }
-void clearActorStatusBit0(Actor *actor) { actor->statusFlags &= ~1; }
 void requestActorAction(Actor *actor, short flags) { if (actor) actor->requests |= flags; }
 unsigned actorState(Actor *actor) { return actor->stateFlags; }
 int stage9Phase() {
@@ -85,7 +78,6 @@ static_assert(__builtin_offsetof(Actor, effectFlags) == 1366);
 static_assert(__builtin_offsetof(Actor, effectTimer) == 900);
 static_assert(__builtin_offsetof(Actor, effectSource) == 920);
 
-int actorBusy(Actor *actor) { return actor ? request(HostActorBusy, (unsigned)actor) : 2; }
 int eventEligibility(Actor *actor) { return actor ? request(HostActorEligibility, (unsigned)actor) : 0; }
 int beginActorEvent(Actor *actor) {
     if (eventEligibility(actor) != 1) return 0;

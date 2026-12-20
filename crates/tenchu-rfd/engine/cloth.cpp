@@ -22,10 +22,6 @@ static_assert(__builtin_offsetof(ModelAttachment, movement) == 0x3230);
 static_assert(__builtin_offsetof(ModelLights, radiusScale) == 0x98);
 static_assert(__builtin_offsetof(LegacyModel, materialCount) + 24 == sizeof(LegacyModel));
 
-void clearActiveAttachments() { request(HostClothReset, (unsigned)activeCloth); }
-void Model::setCloth(int enabled) {
-    request(HostClothEnable, (unsigned)activeCloth, (unsigned)this, enabled);
-}
 static_assert(__builtin_offsetof(Model, floorHeight) == 0x84);
 static_assert(__builtin_offsetof(Model, clothEnabled) == 0x93);
 static_assert(__builtin_offsetof(Model, attachmentCount) == 0x94);
@@ -35,15 +31,6 @@ static_assert(__builtin_offsetof(ModelAttachment, owner) == 0x3294);
 
 unsigned deviceAddress();
 int stageClothCount;
-
-static void stageAttachments(bool draw) {
-    unsigned scene[] = {deviceAddress(), (unsigned)&legacyLights,
-                        (unsigned)&legacyEquipment[35].materialCount, gameMode,
-                        stageWind != nullptr, weaponMaster != nullptr};
-    request(HostStageCloth, (unsigned)stageCloth, stageClothCount, (unsigned)scene, draw);
-}
-void updateStageCloth() { stageAttachments(false); }
-void drawStageCloth() { stageAttachments(true); }
 
 static_assert(__builtin_offsetof(ModelGroup, textures) == 152);
 static_assert(__builtin_offsetof(Model, textureSet) == 0x329);

@@ -6,24 +6,3 @@
 #include "save.h"
 
 unsigned short activeSkills[2];
-
-int missionStage(int character, int mission) {
-    return (int)request(HostMissionStage, character, mission);
-}
-int missionSlot(int character, int stage) {
-    return request(HostMissionSlot, character, stage);
-}
-int unlockSkills(int player) {
-    if (!playerActors[player]) return 0;
-    activeSkills[player] = request(HostUnlockSkills, playerActors[player]->type->character);
-    return 1;
-}
-unsigned short savedSkills(short character) {
-    return request(HostLoadSkills, character, currentStage, (unsigned)&progress);
-}
-void saveSkills(int player, int character) {
-    request(HostSaveSkills, character, currentStage, (unsigned)&progress, activeSkills[player]);
-}
-unsigned short currentSkill(short player) {
-    return request(HostStageSkill, missionStats[player].character, currentStage);
-}

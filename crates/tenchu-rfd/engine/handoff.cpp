@@ -71,7 +71,6 @@ int releaseEvent(Task *task) {
     return 1;
 }
 
-void startStageAmbience() { request(HostStoryAmbience, currentStage, 1); }
 void stopStageAmbience() { request(HostStoryAmbience, currentStage); }
 void restoreStageMusic() { request(HostRestoreScore); }
 void updateEventMusic() { request(HostStoryScore, gameMode, gameFlags & Timing50Hz); }

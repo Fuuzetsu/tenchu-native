@@ -19,11 +19,3 @@ static_assert(__builtin_offsetof(Model, paletteCount) == 0x32a);
 static_assert(__builtin_offsetof(Model, palette) == 0x330);
 
 static_assert(sizeof(LegacyModel) == 2132 && sizeof(LegacyMaterial) == 124);
-
-void drawLegacyItem(int id) {
-    unsigned scene[] = {(unsigned)&legacyLights, (unsigned)&actorLights,
-                        (unsigned)&modelViewTransform, gameMode,
-                        (unsigned)modelHighlight, (unsigned)highlightLevel,
-                        (unsigned)legacyItems, (unsigned)legacyEquipment};
-    request(HostDrawLegacyItem, id, deviceAddress(), (unsigned)scene);
-}

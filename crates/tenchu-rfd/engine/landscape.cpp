@@ -37,9 +37,3 @@ int StageMesh::close() { return request(HostCloseArea, (unsigned)this); }
 void initStageDraw(StageDrawNode *node, StageMesh *mesh, int) {
     request(HostInitStageDraw, (unsigned)node, (unsigned)mesh);
 }
-
-void queueRemoteEffect(ModelLighting *model, int id) {
-    if (remoteEffectCount >= 32) return;
-    remoteEffectModels[remoteEffectCount] = model;
-    remoteEffectIds[remoteEffectCount++] = id;
-}

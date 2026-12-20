@@ -27,7 +27,6 @@
 unsigned stageEventMask;
 void resetAreaDraws() { request(HostResetRoomDraws, (unsigned)areaMeshes, sizeof(StageMesh)); }
 unsigned environmentBindings();
-int getStageSwapCount() { return stageSwapCount; }
 
 namespace {
 signed char swapReady;

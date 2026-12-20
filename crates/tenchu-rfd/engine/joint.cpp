@@ -53,13 +53,6 @@ int tryJointKill(Actor *attacker, Actor *victim) {
     return task != nullptr;
 }
 
-Actor *jointPlayer(int player) {
-    return jointPlayback ? (Actor *)request(HostJointPlayer, (unsigned)jointScene, player) : nullptr;
-}
-Actor *jointTarget() {
-    return jointPlayback ? (Actor *)request(HostJointTarget, (unsigned)jointScene) : nullptr;
-}
-
 static_assert(sizeof(JointScene) == 104 && __builtin_offsetof(JointScene, events) == 100);
 
 void releaseJoint(void *);
@@ -176,10 +169,3 @@ static void mist(void *data, bool update) {
 
 void updatePlayerJointEffect(void *data) { mist(data, true); }
 void drawPlayerJointEffect(void *data) { mist(data, false); }
-
-void resetJointPlaybackMist() { request(HostJointMist); }
-void updateJointPlaybackMist() {
-    EffectFrame frame;
-    effectViewIndex = 1;
-    request(HostJointMist, 0, (unsigned)&frame);
-}

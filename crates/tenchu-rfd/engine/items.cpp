@@ -94,9 +94,6 @@ void initializeItems() {
 }
 
 bool missionLoaded();
-static bool primary(Loadout *bag) {
-    return missionLoaded() && mission->player && bag == &mission->player->bag;
-}
 
 signed char currentArea;
 DoorManager *keyDoors;
@@ -133,40 +130,10 @@ int useEnemyItem(Actor *actor) { return useItem(actor, true); }
 int consumeItem(int code, Loadout *bag) {
     return request(HostConsumeItem, (unsigned)bag, code);
 }
-void discardItem(int code, Loadout *bag) {
-    request(HostDiscardItem, (unsigned)bag, code);
-}
-int addItem(int code, Loadout *bag, int count) {
-    return request(HostAddItem, (unsigned)bag, code, count);
-}
-int takeItem(int code, Loadout *bag) {
-    return request(HostTakeItem, (unsigned)bag, code);
-}
-int carriedCount(int code, Loadout *bag) {
-    return request(HostCarriedCount, (unsigned)bag, code);
-}
-int canCarryItem(int code, Loadout *bag) {
-    return request(HostCanCarryItem, (unsigned)bag, code);
-}
-void restoreItem(int code, Loadout *bag) {
-    request(HostRestoreItem, (unsigned)bag, code, primary(bag));
-}
-int playerHasItem(int player, int code) {
-    return request(HostHasItem, (unsigned)&loadouts[player], code);
-}
-int removePlayerItem(int player, int code) {
-    return request(HostRemoveItem, (unsigned)&loadouts[player], code);
-}
-void setExtraItem(int player, int item) {
-    request(HostExtraItem, (unsigned)&extraItems[player], item);
-}
 
 void resetInventory(int player) {
     request(HostResetInventory, (unsigned)&loadouts[player],
             (unsigned)&inventoryStorage.players[player]);
-}
-void resetLoadout(int player) {
-    request(HostResetLoadout, (unsigned)&loadouts[player], (unsigned)&extraItems[player]);
 }
 void setupLoadout(int player, int reset) {
     auto &bag = loadouts[player];
@@ -174,15 +141,6 @@ void setupLoadout(int player, int reset) {
 }
 void giveStartingItems(int player) {
     request(HostStartingItems, (unsigned)&loadouts[player], currentStage);
-}
-void addStock(int player, int code, int count) {
-    request(HostAddStock, (unsigned)&inventoryStorage.players[player], code, count);
-}
-void clearCarriedItems(int player) {
-    request(HostClearItems, (unsigned)&loadouts[player]);
-}
-void storeLoadout(int player) {
-    request(HostStoreItems, (unsigned)&loadouts[player], (unsigned)&inventoryStorage.players[player], 0);
 }
 void storeEquipment(int player) {
     request(HostStoreItems, (unsigned)&loadouts[player], (unsigned)&inventoryStorage.players[player], 1);
@@ -195,31 +153,6 @@ void grantAllItems() {
     request(HostGrantItems, (unsigned)&progress);
 }
 
-void itemHeading(Vec4 *out, float yaw) {
-    request(HostItemHeading, 0, (unsigned)out, __builtin_bit_cast(unsigned, yaw));
-}
-void aimThrownItem(WorldItem *item, Vec4 *out, float yaw) {
-    request(HostThrownHeading, (unsigned)item, (unsigned)out, __builtin_bit_cast(unsigned, yaw));
-}
-int traceItemAim(WorldItem *item, Vec4 *out, float range) {
-    return request(HostTraceItemAim, (unsigned)item, (unsigned)out,
-                   __builtin_bit_cast(unsigned, range), __builtin_bit_cast(unsigned, heightMapSpacing));
-}
-float turnItemFromSurface(WorldItem *item, Vec4 *direction) {
-    return __builtin_bit_cast(float, request(HostTurnItem, (unsigned)item, (unsigned)direction));
-}
-int traceItemStep(WorldItem *item, const Vec4 *delta, Vec4 *out) {
-    auto *work = (CollisionWork *)spriteBuffer;
-    return request(HostTraceItemStep, (unsigned)item, (unsigned)out,
-                   (unsigned)delta, (unsigned)&work->best[0].index);
-}
-float itemPower(Actor *actor) {
-    return __builtin_bit_cast(float, request(HostItemPower, (unsigned)actor));
-}
-float itemPulse(int frame) {
-    return __builtin_bit_cast(float, request(HostItemPulse, frame));
-}
-int itemShuttingDown(WorldItem *item) { return item->update == shutdownWorldItem; }
 void playItemFlash(CollisionBody *body, Vec4 *position) {
     playItemSound(body, 18, 3, 10);
     createItemLight(position);

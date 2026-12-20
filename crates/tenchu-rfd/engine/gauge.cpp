@@ -132,10 +132,6 @@ void redrawHealthDisplay(void *task) { bars(task, false); }
 void updateFundsDisplay(void *task) {
     request(HostHudFunds, (unsigned)task, (unsigned)playerActors[0], gameFlags & GamePaused, showStageOverlay());
 }
-void drawHealthNumber(SpritePacket *sprite, int x, int y, int value, int style) {
-    int glyph[] = {value, style};
-    request(HostHudNumber, (unsigned)sprite, x, y, (unsigned)glyph);
-}
 
 static_assert(sizeof(ItemDisplay) == 136 && __builtin_offsetof(ItemDisplay, sprite) == 68);
 static void carried(Service service, ItemDisplay *display) {
@@ -143,15 +139,12 @@ static void carried(Service service, ItemDisplay *display) {
     request(service, (unsigned)display, player && player->type ? player->type->character : 0);
 }
 void drawCarriedItems(ItemDisplay *display) { carried(HostCarriedIcons, display); }
-void drawRecordedItems(ItemDisplay *display) { carried(HostRecordedIcons, display); }
 
 static void extra(Service service, ItemDisplay *display) {
     request(service, (unsigned)display, (unsigned)&extraItems[display->player], gameFlags & SplitScreen,
             isSessionHost());
 }
 void drawExtraItems(ItemDisplay *display) { extra(HostExtraIcons, display); }
-void advanceExtraItems(ItemDisplay *display) { extra(HostAdvanceExtra, display); }
-void drawRecordedExtra(ItemDisplay *display) { extra(HostRecordedExtra, display); }
 
 static_assert(__builtin_offsetof(StageHud, cursorMoving) == 42 && __builtin_offsetof(StageHud, bag) == 64);
 static_assert(sizeof(ItemCursor) == 216 && __builtin_offsetof(ItemCursor, quad) == 56);
@@ -210,9 +203,6 @@ void drawAlertSparks(void *task) { alert(HostAlertSparks, task, false); }
 void updatePickupNotice(ItemDisplay *icons) {
     request(HostPickupNotice, (unsigned)icons, releaseLanguage, gameFlags & SplitScreen, gameLanguage == Japanese);
 }
-void drawRecordedPickup(ItemDisplay *icons) {
-    request(HostRecordedPickup, (unsigned)icons);
-}
 static bool beginIcons(ItemDisplay *icons, bool playback) {
     return request(HostBeginItemDisplay, (unsigned)icons, (unsigned)&repeatInterval[icons->player],
                    (missionFlags & 1) || hideOverlay == 1, playback);
@@ -237,4 +227,3 @@ static void cursor(void *task, unsigned mode) {
 }
 void updateItemCursor(void *task) { cursor(task, 1); }
 void redrawItemCursor(void *task) { cursor(task, 0); }
-void replayItemCursor(void *task) { cursor(task, 2); }

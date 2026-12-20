@@ -62,9 +62,6 @@ int initInput() {
     cancelButton = ButtonB;
     return 1;
 }
-int hasTwoControllers() { return request(HostHasPair); }
-int bothControllersPresent() { return request(HostPaired, (unsigned)playerPort); }
-void selectPrimaryController() { request(HostChoosePort, (unsigned)playerPort); }
 int menuInputBlocked() { return menuRepeatBlocked; }
 int suppressMenuRepeat() { return menuRepeatBlocked; }
 void setMenuRepeatBlock(int value) { menuRepeatBlocked = value; }

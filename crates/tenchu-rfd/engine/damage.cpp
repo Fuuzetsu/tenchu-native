@@ -16,26 +16,6 @@ DamageScene::DamageScene()
       status(playerStatus), revive(autoRevive), cloth(activeCloth),
       difficulty(gameSave.data.difficulty), alert(stageActors.alertLevel), flags(0) {}
 
-static int damage(Service service, Actor *actor, float amount, CollisionBody *source, unsigned flags) {
-    DamageScene scene;
-    scene.flags = flags;
-    return request(service, (unsigned)actor, (unsigned)source,
-                   __builtin_bit_cast(unsigned, amount), (unsigned)&scene);
-}
-
-int applyActorDamage(Actor *actor, float amount, CollisionBody *source, unsigned flags) {
-    return damage(HostApplyDamage, actor, amount, source, flags);
-}
-int damageActor(Actor *actor, float amount, CollisionBody *source, unsigned flags) {
-    return damage(HostDamageActor, actor, amount, source, flags);
-}
-int damageActor(Actor *actor, float amount, CollisionBody *source) {
-    return damageActor(actor, amount, source, 0);
-}
-float protectedDamage(Actor *actor, CollisionBody *source) {
-    unsigned bits = request(HostProtectedDamage, (unsigned)actor, (unsigned)source);
-    return __builtin_bit_cast(float, bits);
-}
 void stepHitRecoil(Actor *actor) {
     request(HostHitRecoil, (unsigned)actor, (unsigned)idleActor);
 }

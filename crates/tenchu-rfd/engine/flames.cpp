@@ -19,21 +19,12 @@
 
 void nativePlaceFlames(unsigned stage) { request(HostPlaceFlames, stage, stageLayout); }
 void nativeEquipmentFlames() { request(HostEquipmentFlames); }
-void nativeClearFlames(unsigned mask) { request(HostClearFlames, mask); }
-void clearFlameLights() { request(HostClearFlameLights); }
-void reserveFlameContacts(short count) { request(HostReserveFlames, count); }
 
 void startFlameContacts() { request(HostStartFlameContacts); }
 
 void setupFlames(unsigned short group, short count, signed char type, signed char hit, short flags) {
     short setup[] = {(short)group, count, type, hit, flags};
     request(HostSetupFlames, (unsigned)setup);
-}
-
-void setupCandles(short count, short flags) { setupFlames(2, count, 0, 0, flags); }
-
-void loadEventLights(EventManager *manager) {
-    request(HostEventLights, manager->flags, (unsigned)manager->lights);
 }
 
 void nativeVisibleFlames(unsigned stage, int selector) {
@@ -68,10 +59,6 @@ EffectFrame::EffectFrame()
 static_assert(sizeof(FireEffect) == 56 && sizeof(FireSprites) == 264 && sizeof(FireSmoke) == 276);
 static_assert(sizeof(FireFlash) == 56 && sizeof(FireTrail) == 816);
 
-FireEffect *createFireEffect(const Vec4 *point) {
-    return (FireEffect *)request(HostStartFireEffect, (unsigned)point, (unsigned)updateFireEffect);
-}
-void stopFireEffect(FireEffect *fire) { fire->stop = 1; }
 void updateFireEffect(void *data) {
     static const TaskCallback callbacks[] = {updateFireParticles, drawFireParticles, updateFireSmoke, drawFireSmoke,
                                            updateFireFlash, drawFireFlash, updateFireTrail, drawFireTrail};

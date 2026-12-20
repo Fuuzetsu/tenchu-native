@@ -34,18 +34,6 @@ void step(void *task, bool advance) {
 void tick(void *task) { step(task, true); }
 void draw(void *task) { step(task, false); }
 
-Task *start(unsigned code, ModelLighting *model, int *action = nullptr) {
-    return (Task *)request(HostStartWrath, code, (unsigned)model, (unsigned)action, (unsigned)callbacks);
-}
 }
 
 const TaskCallback *wrathCallbacks() { return callbacks; }
-
-Task *createWrathOfHeaven(ModelLighting *model, short, int) {
-    return (Task *)request(HostStartWrath, 40, (unsigned)model, gameFlags & SplitScreen, (unsigned)callbacks);
-}
-Task *createRfsDash(ModelLighting *model) { return start(41, model); }
-Task *createRfsCharge(ModelLighting *model) { return start(42, model); }
-Task *createRfsPrayer(ModelLighting *model, int *action) { return start(43, model, action); }
-Task *createAfsPrayer(ModelLighting *model, int *action) { return start(44, model, action); }
-Task *createDashDust(ModelLighting *model) { return start(0, model); }

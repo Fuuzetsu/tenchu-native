@@ -13,8 +13,6 @@
 
 unsigned deviceAddress();
 
-void updateJointBounds(ModelLighting *model) { request(HostJointBounds, (unsigned)model); }
-
 extern ApiMatrix boundsTransform;
 
 #include "draw_list.h"
@@ -38,14 +36,10 @@ unsigned run(Service service, ModelLighting *model, unsigned bank = 0, unsigned 
 
 void measureLocalAnchor(Actor *actor) { run(HostMeasureAnchor, &actor->lighting); }
 
-int updateModelBlend(ModelLighting *model) { return run(HostPose, model); }
 int advanceModelAnimation(ModelLighting *model) { return run(HostAdvanceModel, model); }
 
 void initModelAnimation(ModelLighting *model, int bank, int clip) {
     run(HostInitMotion, model, bank, clip);
-}
-void initExternalMotion(ModelLighting *model, unsigned char *bank, unsigned index) {
-    run(HostExternalMotion, model, (unsigned)bank, index);
 }
 void initMotionAtOffset(ModelLighting *model, unsigned char *bank, unsigned offset) {
     run(HostOffsetMotion, model, (unsigned)bank, offset);
@@ -53,21 +47,10 @@ void initMotionAtOffset(ModelLighting *model, unsigned char *bank, unsigned offs
 void initBaseMotion(ModelLighting *model, unsigned offset) {
     run(HostBaseMotion, model, 0, offset);
 }
-int blendModelAnimation(ModelLighting *model, int bank, unsigned offset, int frames) {
-    return run(HostBlendMotion, model, bank, offset, frames);
-}
-int blendExternalMotion(ModelLighting *model, unsigned char *bank, unsigned index, int frames) {
-    return run(HostBlendExternal, model, (unsigned)bank, index, frames);
-}
 
 void setJointMatrices(ModelLighting *model) { request(HostResetJoints, (unsigned)model); }
-void resetJointWorld(ModelLighting *model) { setJointMatrices(model); }
 void jointPosition(Vec4 *out, ModelLighting *model, int joint) {
     request(HostJointPosition, (unsigned)out, (unsigned)model, joint);
-}
-void attachmentMatrix(Matrix4 *out, ModelLighting *parent, int joint, int mode) {
-    unsigned params[] = {displayFlags, (unsigned)modelResources, (unsigned)mode};
-    request(HostAttachmentMatrix, (unsigned)out, (unsigned)parent, joint, (unsigned)params);
 }
 
 static_assert(sizeof(ModelResource) == 0x110 && sizeof(ModelFiles) == 16);
@@ -77,16 +60,6 @@ static_assert(__builtin_offsetof(ModelLighting, origin) == 144);
 static_assert(__builtin_offsetof(ModelLighting, attachmentMode) == 218);
 static_assert(__builtin_offsetof(ModelLighting, slowFrames) == 360);
 static_assert(__builtin_offsetof(ModelLighting, format) == 364);
-
-int boundsOutsideView(const ApiVector3 &minimum, const ApiVector3 &maximum) {
-    return request(HostBoundsOutsideView, deviceAddress(), (unsigned)&minimum, (unsigned)&maximum);
-}
-
-void Model::rotateJoint(float x, float y, float z, int joint) {
-    float angles[] = {x, y, z};
-    request(HostRotateJoint, (unsigned)this, joint, (unsigned)angles,
-            (unsigned)&modelViewTransform);
-}
 
 static_assert(sizeof(Model) == 0x18f0 && sizeof(ModelGroup) == 2792);
 static_assert(__builtin_offsetof(ModelPool, groups) == 667520);
@@ -99,11 +72,6 @@ extern void *graphicsDevice;
 float fitAnimationPose(JointPose *saved, ModelLighting *model, int id) {
     request(HostFitPose, (unsigned)saved, (unsigned)model, id, (unsigned)modelResources);
     return 0;
-}
-
-int actorMotionPosition(Vec4 *out, int bank, ModelLighting *, int clip, int frame) {
-    request(HostSampleMotion, (unsigned)out, (unsigned)modelResources[bank].animations, clip, frame);
-    return 1;
 }
 
 static_assert(__builtin_offsetof(Model, boneCount) == 0x1890);
@@ -169,17 +137,3 @@ ModelResource modelResources[ModelResourceCount];
 int modelView;
 
 void resetModelResources() { request(HostModelSlots, (unsigned)modelResources); }
-unsigned char *animationBank(int id) {
-    return (unsigned char *)request(HostAnimationBank, (unsigned)modelResources, id);
-}
-Model *getModel(unsigned id) {
-    return (Model *)request(HostModelMesh, (unsigned)modelResources, id);
-}
-int modelReady(int id) { return request(HostModelReady, (unsigned)modelResources, id); }
-void swapModelResources(int first, int second) {
-    request(HostSwapModels, (unsigned)modelResources, first, second);
-}
-int releaseModelResource(int id) {
-    request(HostDropModel, (unsigned)modelResources, id);
-    return 1;
-}

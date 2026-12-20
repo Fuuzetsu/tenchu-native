@@ -3,27 +3,8 @@
 #include "results.h"
 
 namespace {
-unsigned bits(float f) { return __builtin_bit_cast(unsigned, f); }
 struct Damage { unsigned mask; float power; unsigned flags; };
 }
-
-float turnHeading(float heading, float angle) {
-    unsigned result = request(HostTurnHeading, bits(heading), bits(angle));
-    return __builtin_bit_cast(float, result);
-}
-void turnActor(Actor *actor, float angle) {
-    request(HostTurnActor, (unsigned)actor, bits(angle));
-}
-void addActorMovement(Actor *actor, float heading, float distance) {
-    request(HostActorMove, (unsigned)actor, bits(heading), bits(distance), bits(1.0f));
-}
-void scaleActorMovement(Actor *actor, float heading, float distance, float scale) {
-    request(HostActorMove, (unsigned)actor, bits(heading), bits(distance), bits(scale));
-}
-void offsetActorMovement(Actor *actor, const Vec4 *offset) {
-    request(HostActorOffset, (unsigned)actor, (unsigned)offset);
-}
-void setJointAnchors(Actor *actor) { request(HostJointAnchors, (unsigned)actor); }
 
 void beginAttack(Actor *actor, float damage, unsigned flags, unsigned mask, short impact) {
     struct {
@@ -36,25 +17,12 @@ void beginAttack(Actor *actor, float damage, unsigned flags, unsigned mask, shor
     static_assert(sizeof(info) == 24);
     request(HostBeginAttack, (unsigned)actor, (unsigned)&info);
 }
-void endAttack(Actor *actor) { request(HostEndAttack, (unsigned)actor); }
-void beginGuard(Actor *actor) { request(HostGuard, (unsigned)actor, 1); }
-void endGuard(Actor *actor) { request(HostGuard, (unsigned)actor); }
 
 void setAttachmentVisibility(ModelLighting *model, int visible, int alternate) {
     request(HostAttachmentVisibility, (unsigned)model, visible, alternate);
 }
 void requestModelEffect(ModelLighting *model, int enable) {
     request(HostModelEffect, (unsigned)model, enable);
-}
-void requestAlternateEffect(ModelLighting *model, int enable) {
-    request(HostModelEffect, (unsigned)model, enable, 1);
-}
-void setAttackMask(ModelLighting *model, unsigned mask) {
-    request(HostAttackMask, (unsigned)model, mask);
-}
-void setAttackDamage(ModelLighting *model, Actor *actor, unsigned mask, float damage, unsigned flags) {
-    Damage hit{mask, damage, flags};
-    request(HostAttackDamage, (unsigned)model, (unsigned)actor, (unsigned)&hit);
 }
 
 static_assert(__builtin_offsetof(Actor, stagePosition) == 600);

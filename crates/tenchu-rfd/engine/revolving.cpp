@@ -13,9 +13,6 @@
 #include "stage_callbacks.h"
 #include "stage_scenery.h"
 
-void moveActor(Actor *actor, const Vec4 *point) {
-    request(HostPlaceActor, (unsigned)actor, (unsigned)point);
-}
 void positionPlayerPair(int index) {
     for (unsigned i = 0; i < 2; ++i) {
         Actor *a = playerActors[i];
@@ -25,11 +22,6 @@ void positionPlayerPair(int index) {
 }
 
 Vec4 stage7CameraEye;
-int checkStage7Zone() {
-    return request(HostRevolvingZone, (unsigned)&mission->player->position, currentArea,
-                   (unsigned)&stageEffectFlags);
-}
-int inCeilingTrapArea() { return request(HostTrapArea, currentArea); }
 
 namespace {
 struct Wall : Task {

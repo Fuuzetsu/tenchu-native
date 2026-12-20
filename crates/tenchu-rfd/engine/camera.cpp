@@ -10,12 +10,6 @@ static_assert(__builtin_offsetof(PlayerCamera, owner) == 32);
 int cameraState(int player) {
     return request(HostCameraState, (unsigned)cameraControllers[player]);
 }
-void bindCameraSubject(short player, Actor *actor, int mode, int shot) {
-    request(HostBindCameraSubject, (unsigned)playerCameras[player], (unsigned)actor, mode, shot);
-}
-void restoreCameraSubject(short player) {
-    request(HostRestoreCameraSubject, (unsigned)playerCameras[player]);
-}
 static void lockView(unsigned player, bool lock) {
     if (player < 2)
         request(HostPlayerViewLock, (unsigned)playerCameras[player], (unsigned)cameraControllers[player], lock);
@@ -114,8 +108,6 @@ void resetCameraController(CameraController *c, const Vec4 *position, float head
     track.reset = mode;
     request(HostResetController, (unsigned)&track);
 }
-void clearCameraData() { request(HostClearCameras); }
-void releaseCameraData() { request(HostReleaseCameras); }
 static void sequence(CameraController *c, Service operation, unsigned a=0, unsigned b=0, unsigned d=0) {
     Tracking track = {c};
     track.joint = stageActors.jointSceneActive;
@@ -169,11 +161,6 @@ void releaseCameraControllers() {
 int cameraRegionChanged(int player) { return cameraControllers[player]->regionChanged; }
 void applyCameraShake(CameraController *c) { request(HostCameraShake, (unsigned)c, gameFlags); }
 void shakePlayerView(int player) { applyCameraShake(cameraControllers[player]); }
-void resetCameraShake(int player) {
-    for (int i = 0; i < 2; ++i)
-        if ((player == -1 || player == i) && cameraControllers[i])
-            request(HostStopShake, (unsigned)cameraControllers[i], gameFlags);
-}
 void shakeCamera(int player, int index, int type, const Vec4 *source) {
     for (int i = 0; i < 2; ++i)
         if ((player == -1 || player == i) && cameraControllers[i])
@@ -220,9 +207,4 @@ void initCameras() {
     projectionDepthMax = 230000000.0f;
     request(HostInitViews, (unsigned)cameras, (unsigned)viewports);
     updatePrimaryView(primaryCamera);
-}
-void makeScreenProjection(Matrix4 *out, float focal, float sx, float sy, float x, float y,
-                          float minimum, float maximum, float nearPlane, float farPlane) {
-    float params[] = {focal, sx, sy, x, y, minimum, maximum, nearPlane, farPlane};
-    request(HostScreenProjection, (unsigned)out, (unsigned)params);
 }

@@ -13,10 +13,6 @@
 
 MissionStats missionStats[2];
 
-int missionScore(int player) {
-    return request(HostScore, (unsigned)&missionStats[player]);
-}
-
 ResultTask *openResults(unsigned *choice, int player) {
     auto *task = (ResultTask *)request(HostStartResults, (unsigned)updateResults,
                                       (unsigned)choice, sizeof(ResultTask));

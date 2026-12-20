@@ -8,9 +8,6 @@
 #include "screen.h"
 
 int (*selectEnemyLayer)(const Vec4 *, int);
-int enemyAreaLayer(const Vec4 *p, int layer) {
-    return selectEnemyLayer ? selectEnemyLayer(p, layer) : layer;
-}
 int stage2EnemyLayer(const Vec4 *p, int layer) {
     return request(HostEnemyLayer, 2, (unsigned)p, layer);
 }
@@ -29,14 +26,6 @@ void unregisterFallenActor(Actor *actor) {
 }
 void resetFallenActors() {
     request(HostClearFallen);
-}
-int findFallenActors(Actor ***actors, float **distances, Actor *center, float squared) {
-    int count = request(HostFindFallen, (unsigned)nearbyFallen, (unsigned)fallenDistance,
-                        (unsigned)&center->position, __builtin_bit_cast(unsigned, squared));
-    if (count < 0) return 0;
-    *actors = nearbyFallen;
-    *distances = fallenDistance;
-    return count;
 }
 
 int updateEnemyArea(Actor *actor) {
@@ -143,24 +132,7 @@ static_assert(__builtin_offsetof(Actor, retreatFrame) == 1372);
 static_assert(__builtin_offsetof(Actor, blockedFrames) == 1330);
 static_assert(__builtin_offsetof(Actor, areaLayer) == 1348);
 
-int hitPlayerBody(Actor *a) { return request(HostEnemyContact, (unsigned)a); }
-unsigned targetAttackMask(Actor *a) { return request(HostEnemyMask, (unsigned)a); }
-int waitOnRestrictedGround(Actor *a) { return request(HostEnemyWait, (unsigned)a, gameFlags & Timing50Hz); }
-void turnAwayFromTarget(Actor *a) { request(HostEnemyTurnAway, (unsigned)a, gameFlags & Timing50Hz); }
-int glancingContact(Actor *a) { return request(HostEnemyGlance, (unsigned)a); }
-int rankNearbyEnemy(Actor *a) { return request(HostEnemyRank, (unsigned)a, (unsigned)stageActors.nearbyEnemies); }
-float floorHeightAhead(Actor *a, float distance) {
-    return __builtin_bit_cast(float, request(HostEnemyHeight, (unsigned)a, __builtin_bit_cast(unsigned, distance)));
-}
-int fallZoneAhead(Actor *a, float distance) {
-    return request(HostEnemyPit, (unsigned)a, __builtin_bit_cast(unsigned, distance), enemyLayerMap(), fallMap());
-}
 unsigned retreatFromTarget(Actor *a) { return request(HostEnemyRetreat, (unsigned)a, gameFlags & Timing50Hz); }
-unsigned tryLowHealthRetreat(Actor *a) {
-    unsigned result = request(HostEnemyRetreat, (unsigned)a, gameFlags & Timing50Hz, 1, missionFlags);
-    if (result >> 16) playActorSound(result >> 16, a);
-    return result & 0xffff;
-}
 
 #include "fire_breath.h"
 #include "gatotu.h"
@@ -195,26 +167,16 @@ void playEnemyAmbient(Actor *actor) {
     unsigned sound = request(HostEnemyAmbient, (unsigned)actor, renderFrame);
     if (sound) playActorSound(sound, actor);
 }
-int facingTarget(Actor *actor, float limit) {
-    return request(HostEnemyFacing, (unsigned)actor, __builtin_bit_cast(unsigned, limit));
-}
 #include "stage_props.h"
 static_assert(__builtin_offsetof(Actor, behaviorInput) == 1292);
 static_assert(__builtin_offsetof(Actor, homePosition) == 712);
 static_assert(__builtin_offsetof(Actor, homeRadiusSquared) == 1256);
 static_assert(__builtin_offsetof(Actor, bag.slots) == 1864);
 
-void switchEnemyBehavior(Actor *a, int type, int id) {
-    unsigned context[]{(unsigned)actorTypes, (unsigned)currentStage, stageLayout};
-    request(HostEnemySwitch, (unsigned)a, type, id, (unsigned)context);
-}
 unsigned jumpIntoCombat(Actor *a) {
     unsigned buttons = request(HostEnemyJumpCombat, (unsigned)a, currentStage, stageLayout);
     if (buttons) playActorSound(3461, a);
     return buttons;
-}
-int turnToFaceTarget(Actor *a, float limit) {
-    return request(HostEnemyFace, (unsigned)a, gameFlags & Timing50Hz, __builtin_bit_cast(unsigned, limit));
 }
 static int attempt(Actor *a, Service op) {
     unsigned result = request(op, (unsigned)a, gameFlags & Timing50Hz, (unsigned)stageActors.nearbyEnemies);
@@ -224,16 +186,11 @@ static int attempt(Actor *a, Service op) {
     }
     return result & 1;
 }
-void tryEnemyItemAtRange(Actor *a) { attempt(a, HostEnemyRangedItem); }
-int holdEnemyPosition(Actor *a) { return attempt(a, HostEnemyHold); }
 int canEngageTarget(Actor *a) { return attempt(a, HostEnemyEngage); }
 
 #include "model.h"
 #include "projection.h"
 
-void resetDefeatSource(Actor *actor) {
-    request(HostResetDefeatSource, (unsigned)actor, (unsigned)modelResources, (unsigned)modelFiles);
-}
 void reviveEnemy(Actor *actor) {
     request(HostReviveEnemy, (unsigned)actor);
     reattachActor(actor);

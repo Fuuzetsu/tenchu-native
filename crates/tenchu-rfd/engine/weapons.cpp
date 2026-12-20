@@ -131,8 +131,6 @@ WeaponEffect *allocateWeaponEffect(int preset, unsigned short joint, ModelLighti
     return (WeaponEffect *)request(HostAllocateWeapon, (unsigned)weaponMaster, preset, joint, (unsigned)&bindings);
 }
 
-void highlightModel(ModelLighting *model) { model->highlighted = 1; }
-
 static_assert(__builtin_offsetof(ActorAttachment, sweep) == 596);
 static_assert(__builtin_offsetof(EquipmentAttachment, trail) == 664);
 

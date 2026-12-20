@@ -19,9 +19,6 @@ static unsigned traceIndex() {
 
 static_assert(__builtin_offsetof(Actor, noticedFallen) == 1296);
 static_assert(__builtin_offsetof(ActorType, sightRange) == 80);
-int findNearbyFallen(Vec4 *out, Actor *actor) {
-    return request(HostNoticeFallen, (unsigned)actor, (unsigned)out, traceIndex());
-}
 
 static_assert(__builtin_offsetof(Actor, ateBait) == 1346);
 static_assert(__builtin_offsetof(CollisionBody, queryDistanceSquared) == 92);
@@ -33,12 +30,6 @@ int registerNoticeableItem(CollisionBody *item) {
 void unregisterNoticeableItem(CollisionBody *item) {
     request(HostRemoveNoticeable, (unsigned)item);
     unregisterActor(item);
-}
-int facingObject(Actor *actor, CollisionBody *object, float limit) {
-    return request(HostFacingObject, (unsigned)actor, (unsigned)object, __builtin_bit_cast(unsigned, limit));
-}
-int findNearbyObject(Vec4 *out, Actor *actor) {
-    return request(HostNoticeItem, (unsigned)actor, (unsigned)out, traceIndex());
 }
 
 struct Point {
@@ -69,29 +60,6 @@ int canSeeActor(float *distance, Actor *a, Actor *target, unsigned previous) {
     if (result & 2) a->combatFlags |= IgnoreTarget;
     else a->combatFlags &= ~IgnoreTarget;
     return result & 1;
-}
-
-static int visible(Actor *actor, const Vec4 *target, bool atPoint) {
-    Vec4 eye;
-    jointPosition(&eye, &actor->lighting, atPoint ? 11 : 9);
-    return request(HostEnemyObject, (unsigned)&eye, (unsigned)target, atPoint, traceIndex());
-}
-int canSeeObject(Actor *actor, CollisionBody *object) {
-    return visible(actor, &object->position, false);
-}
-int canSeePoint(Actor *actor, const Vec4 *target) { return visible(actor, target, true); }
-
-int checkForwardPath(Actor *actor, float distance, Vec4 *hit) {
-    return request(HostEnemyForward, (unsigned)actor,
-                   __builtin_bit_cast(unsigned, distance), (unsigned)hit);
-}
-
-int nearestScriptPoint(Actor *actor) {
-    return request(HostEnemyWaypoint, (unsigned)actor);
-}
-
-int checkEnemyTarget(Actor *a) {
-    return request(HostEnemyAcquired, (unsigned)a);
 }
 
 void selectEnemyTarget(Actor *a) {
@@ -132,20 +100,7 @@ void selectEnemyTarget(Actor *a) {
     }
 }
 
-void setEnemyAlert(Actor *a, int level) {
-    request(HostEnemyAlert, (unsigned)a, level, missionFlags, (unsigned)&missionStats[0].timesSpotted);
-}
-
 unsigned activeEnemyVolumes;
-int checkEnemyLight(Actor *a) {
-    return request(HostEnemyLight, (unsigned)a, currentStage, activeEnemyVolumes);
-}
-
-int checkPatrolInterrupts(Actor *actor) {
-    unsigned context[]{(unsigned)currentStage, activeEnemyVolumes, (unsigned)itemManager,
-                       renderFrame, traceIndex()};
-    return request(HostEnemyInterrupt, (unsigned)actor, (unsigned)context);
-}
 
 #include "actor_events.h"
 #include "enemy_responses.h"
@@ -171,12 +126,6 @@ static_assert(__builtin_offsetof(Actor, routeStep) == 1288);
 static_assert(__builtin_offsetof(Actor, enemyScripts) == 1236);
 static_assert(__builtin_offsetof(Actor, scriptFlags) == 1248);
 static_assert(__builtin_offsetof(Actor, routeHeading) == 1252);
-int turnInput(Actor *actor, float heading) {
-    return request(HostEnemyTurnInput, (unsigned)actor, __builtin_bit_cast(unsigned, heading));
-}
-void startEnemyCommand(Actor *actor) {
-    request(HostEnemyStartCommand, (unsigned)actor, (unsigned)&stageActors.scriptSignal);
-}
 
 static_assert(__builtin_offsetof(StageActors, scriptSignal) == 0x294);
 unsigned enemyLayerMap();
@@ -229,21 +178,6 @@ unsigned followEnemyTarget(Actor *actor) { return investigate(actor, FollowingTa
 
 static_assert(sizeof(TacticWeights) == 20 && sizeof(RangeTactics) == 60);
 static_assert(__builtin_offsetof(Actor, lostTargetFrames) == 1340);
-int rollTactic(TacticWeights *table) { return request(HostRollTactic, (unsigned)table); }
-int selectRangeTactic(Actor *a, RangeTactics *table, float nearRange, float farRange) {
-    return request(HostRangeTactic, (unsigned)a, (unsigned)table, __builtin_bit_cast(unsigned, nearRange),
-                   __builtin_bit_cast(unsigned, farRange));
-}
-void startEnemyTactic(Actor *a, int tactic, int frames) {
-    request(HostStartTactic, (unsigned)a, tactic, frames, gameFlags & Timing50Hz);
-}
-int respondToTargetAim(Actor *a, float range, short timeout, int options) {
-    unsigned context[]{gameFlags & Timing50Hz, (unsigned)heldButtons, (unsigned)options,
-                       (unsigned)frameTimers[UnpausedFrames], missionFlags & SceneRunning, (unsigned)standByAction};
-    int input = request(HostReactToAim, (unsigned)a, __builtin_bit_cast(unsigned, range), timeout, (unsigned)context);
-    if (input == -1) playActorVoice(a, 2);
-    return input;
-}
 static unsigned reaction(Actor *a, unsigned reason) {
     unsigned context[]{stageActors.alertLevel, gameFlags & Timing50Hz, (unsigned)itemManager,
                        (unsigned)modelResources, (unsigned)modelFiles};
@@ -314,9 +248,6 @@ unsigned fightBoss(Actor *actor) {
     }
     return buttons;
 }
-
-unsigned pursueAsBoss(Actor *a, int jump, float range) { return pursue(a, true, jump, range); }
-unsigned pursueAsGuard(Actor *a, int jump, float range) { return pursue(a, false, jump, range); }
 
 static_assert(__builtin_offsetof(StageActors, nearbyEnemies) == 0x200);
 static_assert(__builtin_offsetof(StageActors, voiceCooldowns) == 0x2b0);

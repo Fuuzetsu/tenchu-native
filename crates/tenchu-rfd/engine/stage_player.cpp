@@ -45,21 +45,6 @@ static_assert(__builtin_offsetof(Actor, buttonBWindow) == 846);
 static_assert(__builtin_offsetof(Actor, ceilingStamina) == 1358);
 static_assert(__builtin_offsetof(ActorType, impactDuration) == 94);
 
-void drainEquipmentHealth(Actor *actor) {
-    unsigned meters[] = {(unsigned)playerStatus, (unsigned)healthBeforeChange, (unsigned)healthAfterChange};
-    request(HostEquipmentDrain, (unsigned)actor, gameFlags & Timing50Hz, (unsigned)meters);
-}
-void setActorTimer(Actor *actor, short frames) { actor->grabGrace = frames; }
-void setDamageGrace(Actor *actor, short frames) { actor->damageGrace = frames; }
-void resetGrabGrace(Actor *actor, short frames) {
-    actor->grabGrace = frames;
-    actor->effectPhase = 0;
-}
-
-void requestMode12Action(Actor *actor) {
-    if (getGameMode() == 12) actor->requests |= 65;
-}
-
 static_assert(__builtin_offsetof(Actor, eventPhase) == 1904);
 static_assert(__builtin_offsetof(Actor, viewHeight) == 872);
 

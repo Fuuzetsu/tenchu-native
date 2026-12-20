@@ -6,16 +6,6 @@ static void suspension(unsigned changes) {
     if (changes & 4) setActorSuspension(1);
     if (changes & 8) setActorSuspension(0);
 }
-void pauseActors() { suspension(request(HostActorPause, 1)); }
-void resumeActors() { suspension(request(HostActorPause, -1)); }
-short actorPauses() { return request(HostActorPause); }
-
-int deathSlotActive(Actor *actor) {
-    return request(HostDeathActive, (unsigned)actor, actor->flags, actor->stateFlags);
-}
-void trackDeath(Actor *actor) {
-    if (request(HostDeathTrack, (unsigned)actor)) actor->flags |= 0x40000000;
-}
 
 static void endDeaths(void *task) {
     if (stageSignals & EndStage) {

@@ -39,15 +39,3 @@ int allocateResource(const char *path, void **buffer, int offset, int size, sign
 int readResourceFile(const char *path, void *buffer, int size, signed char *ready) {
     return readResource(path, buffer, 0, size, ready);
 }
-
-FileReadTask *startFileRead(const char *path, void *buffer, int size, unsigned char *done) {
-    unsigned args[] = {(unsigned)path, (unsigned)buffer, (unsigned)size, (unsigned)done};
-    return (FileReadTask *)request(HostStartFileRead, (unsigned)args, (unsigned)updateResourceRead);
-}
-
-void *allocateFileBuffer(int, unsigned size) {
-    void *buffer = nullptr;
-    resourcePool.allocate(&buffer, size);
-    return buffer;
-}
-void freeFileBuffer(void *buffer) { resourcePool.release(&buffer); }

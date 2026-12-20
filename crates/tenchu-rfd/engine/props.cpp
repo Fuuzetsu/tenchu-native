@@ -14,7 +14,3 @@ int LegacyModel::open(void *gpu, const char *name, int meshMode) {
 int LegacyModel::close(int all) {
     return request(HostCloseLegacy, (unsigned)this, all);
 }
-
-int legacyFileIndex(const LegacyModel *model) {
-    return request(HostLegacyIndex, (unsigned)model->path, (unsigned)legacyFiles);
-}

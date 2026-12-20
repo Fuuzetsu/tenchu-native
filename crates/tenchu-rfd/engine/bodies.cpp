@@ -27,13 +27,6 @@
 #include "stage_collision.h"
 
 static_assert(__builtin_offsetof(ActorType, contactClass) == 92);
-float actorBaseHeight(Actor *a) {
-    return __builtin_bit_cast(float, request(HostActorBase, (unsigned)a));
-}
-void updateActorPosition(Actor *a) { request(HostActorShape, (unsigned)a); }
-void resolveActorContacts(Actor *a) {
-    request(HostResolveContacts, (unsigned)a, 0, gameFlags & SplitScreen);
-}
 
 static_assert(sizeof(CollisionBody) == 0xa0 && __builtin_offsetof(CompoundBody, parts) == 0xc0);
 CollisionBody *playerBodies[2], **actorBodies;
@@ -57,9 +50,6 @@ void updateBodyContacts(void *) {
     auto *work = (CollisionWork *)spriteBuffer;
     request(HostBodyPass, (unsigned)actorBodies, (unsigned)&work->best[0].index, demoFlags, controlLocks);
 }
-void setContactRanges(float players, float actors) {
-    request(HostBodyRanges, __builtin_bit_cast(unsigned,players), __builtin_bit_cast(unsigned,actors));
-}
 static void setPlayerBody(int player, CollisionBody *body) {
     playerBodies[player] = body;
     request(HostBodyPlayer, player, (unsigned)body);
@@ -77,26 +67,7 @@ int registerSecondaryBody(CollisionBody *body) {
     return 1;
 }
 void unregisterSecondaryBody(CollisionBody *body) { request(HostBodySecondary, (unsigned)body); }
-static CollisionBody *findBody(CollisionBody *body, short *category, int which, unsigned flags = 0) {
-    return (CollisionBody *)request(HostBodyFind, (unsigned)body, (unsigned)category, which, flags);
-}
-CollisionBody *findContact(CollisionBody *body, short *category) { return findBody(body, category, 0); }
-CollisionBody *findOtherContact(CollisionBody *body, short *category) { return findBody(body, category, 1); }
-CollisionBody *contactPlayerOne(CollisionBody *body, short *category) {
-    return findBody(body, category, 2, playerActors[0]->stateFlags);
-}
-CollisionBody *contactPlayerTwo(CollisionBody *body, short *category) {
-    return findBody(body, category, 3, playerActors[1]->stateFlags);
-}
 
-void setBodySegment(CollisionBody *body, const Vec4 *start, const Vec4 *end) {
-    body->segmentStart = *start;
-    body->segmentEnd = *end;
-}
-void setBodyHeading(CollisionBody *body, const Vec4 *position, float heading) {
-    body->position = *position;
-    body->rotation.y = heading;
-}
 void setBodyTransform(CollisionBody *body, const Vec4 *position, const Vec4 *rotation) {
     body->position = *position;
     body->rotation = *rotation;
@@ -143,10 +114,6 @@ static_assert(__builtin_offsetof(Actor, hoverGround) == 1312);
 static_assert(__builtin_offsetof(Actor, hoverOffset) == 1352);
 static_assert(__builtin_offsetof(Actor, ceilingHeight) == 1396);
 static_assert(__builtin_offsetof(Actor, ledge.atEnd) == 1802);
-
-int aboveTerrain(CollisionBody *body, float *height) {
-    return request(HostAboveTerrain, (unsigned)&body->position, (unsigned)height);
-}
 
 extern ApiMatrix boundsTransform;
 unsigned motionRequest(Service operation, Actor *actor, unsigned argument = 0) {
@@ -231,9 +198,6 @@ static_assert(__builtin_offsetof(Actor, damageCategory) == 1420);
 static_assert(__builtin_offsetof(ActorAttachment, lighting.highlighted) == 224);
 static_assert(__builtin_offsetof(ActorAttachment, secondary) == 0x250);
 
-int actorDamageCategory(short category) { return request(HostActorDamageCategory, category); }
-int pickupRestriction(int character) { return request(HostPickupRestriction, character); }
-int tryRevival(Actor *actor) { return motionRequest(HostTryRevival, actor); }
 void useRevival(Actor *actor) {
     struct {
         unsigned resume;

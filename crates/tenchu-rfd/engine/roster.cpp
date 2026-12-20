@@ -79,10 +79,6 @@ int spawnEnemy(int type, unsigned short id, float heading, const Vec4 *position)
 #include "results.h"
 unsigned enemyLayerMap();
 
-void clearCollectedFunds(Actor *actor) {
-    request(HostClearCollected, (unsigned)actor, (unsigned)missionStats);
-}
-
 void updateEnemy(void *task) {
     auto *actor = (Actor *)task;
     struct {

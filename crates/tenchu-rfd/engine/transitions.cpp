@@ -63,7 +63,6 @@ Gatotu *createGatotu(Actor *actor, int slot) {
     return (Gatotu *)request(HostStartGatotu, slot, (unsigned)actor);
 }
 void releaseGatotu(int slot) { request(HostReleaseGatotu, slot); }
-void cancelGatotu(int slot) { request(HostCancelGatotu, slot); }
 
 #include "muramasa.h"
 Muramasa *createMuramasa(EquipmentAttachment *item) {

@@ -78,7 +78,6 @@ void drawVersusIntro(void *data) { banner(data, VersusStart, true); }
 void updateVersusVerdict(void *data) { banner(data, LocalWin); }
 void drawVersusVerdict(void *data) { banner(data, LocalWin, true); }
 void updateOnlineVerdict(void *data) { banner(data, OnlineWin); }
-void drawOnlineVerdict(void *data) { banner(data, OnlineWin, true); }
 void updateMissionIntro(void *data) { banner(data, MissionStart); }
 void drawMissionIntro(void *data) { banner(data, MissionStart, true); }
 void updateRoundIntro(void *data) { banner(data, RoundStart); }

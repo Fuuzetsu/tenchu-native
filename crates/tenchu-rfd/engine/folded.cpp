@@ -1,32 +1,5 @@
-// The Xbox linker folded these hooks into three functions. Keep each
-// signature for typed indirect calls (see config/symbols.txt in the source).
-// 0x13c50
-void beginFrameEffects() {}
-void beginInputFrame() {}
-void beginResultTextures() {}
-void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
-void finishPackets(struct PacketCursor *) {}
 void idleActor(struct Actor *) {}
 void prepareMissionMenu() {}
 void prepareResource(int) {}
-void prepareResultQuad(struct TexturedPacket *, int) {}
-void prepareSolid(struct SolidPacket *, int) {}
-void prepareSprite(struct SpritePacket *, int) {}
-void refreshActorModel(struct ModelLighting *) {}
-void resetProcessEffects() {}
 void setLocalPlayers(int) {}
 void startStage30Effects() {}
-void syncCollisionWork() {}
-
-// 0x22f120
-int padRequestState(unsigned, int) { return 0; }
-void selectPacketLayer(int, int) {}
-void selectResultTexture(int, int) {}
-int setMotorMap(unsigned, int, const unsigned char *) { return 0; }
-int tryPauseEffect(int, unsigned short, unsigned short) { return 0; }
-
-// 0x22eb40
-int checkModelResource(void *) { return 1; }
-int checkModelResource(void *, int) { return 1; }
-int resetAmbientChannel(unsigned short) { return 1; }
-int setAmbientLevels(unsigned short, unsigned short, unsigned short) { return 1; }

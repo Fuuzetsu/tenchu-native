@@ -42,18 +42,6 @@ void createCutEffect(Actor *, ModelLighting *model, unsigned short joint, Vec4 *
 void createForwardCut(Actor *, ModelLighting *model, unsigned short joint, short flags) {
     cut(model, joint, nullptr, flags, false);
 }
-Task *createCutStreams(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags) {
-    return cut(model, joint, direction, flags, true);
-}
-
-Task *createBleed(ModelLighting *model, short joint, const Vec4 *offset, const Vec4 *direction, short flags) {
-    unsigned input[] = {(unsigned)model, (unsigned)(unsigned short)joint, (unsigned)offset, (unsigned)direction,
-                        (unsigned)(unsigned short)flags, regionalEffectMode, (unsigned)eventCut};
-    return (Task *)request(HostStartBleed, (unsigned)input);
-}
-void createJoint11Bleed(ModelLighting *model, short flags) {
-    createBleed(model, 11, nullptr, nullptr, flags);
-}
 
 BoBlood *createBoBlood(ModelLighting *model) {
     return (BoBlood *)request(HostStartBurst, (unsigned)model);
@@ -71,7 +59,4 @@ void drawAttachmentBlood(EquipmentAttachment *item) { blade(item, false); }
 
 GeroSpray *createGeroSpray(ModelLighting *model) {
     return (GeroSpray *)request(HostStartPoison, (unsigned)model, 0);
-}
-void createOniMist(const Vec4 *position) {
-    request(HostStartPoison, (unsigned)position, 1);
 }

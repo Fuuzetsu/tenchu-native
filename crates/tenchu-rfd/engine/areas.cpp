@@ -84,7 +84,6 @@ static int advance(Service operation, int id = -1) {
 int loadInitialAreas() { return advance(HostInitialAreas); }
 int loadAreaGeometry() { return advance(HostReplaceArea); }
 void requestArea(signed char area) { advance(HostAreaRequest, area); }
-void updateAreaLoad(signed char) { advance(HostAreaUpdate); }
 void finishAreaLoad() { advance(HostAreaUpdate); }
 signed char areaQueueEmpty() { return request(HostAreaEmpty); }
 int waitForAreaLoads() {
@@ -200,4 +199,3 @@ void nativeArrive(int stage, int index) {
                               playerActors[0]->lighting.rotation.y, 0);
     if (action & 255) startFade(action & 255, FromBlack);
 }
-void relocateStage0Player() { nativeArrive(0, 0); }

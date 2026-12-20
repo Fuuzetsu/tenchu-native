@@ -18,7 +18,3 @@ void BlockPool::allocate(PoolAddress *handle, unsigned size) {
 void BlockPool::release(PoolAddress *handle) {
     request(HostPoolRelease, (unsigned)handle);
 }
-
-void BlockPool::resize(PoolAddress *handle, unsigned size) {
-    request(HostPoolResize, (unsigned)handle, size);
-}

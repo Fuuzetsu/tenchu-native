@@ -71,10 +71,6 @@ unsigned gameFlags, missionFlags, timerFlags;
 int frameTimers[4];
 int titleReturn;
 int sessionExit, sessionInterrupted, returningToLobby, resumeLobby;
-int sessionExitRequested() { return sessionExit; }
-int sessionWasInterrupted() { return sessionInterrupted; }
-void setSessionExit(int value) { sessionExit = value; }
-void setSessionInterruption(int value) { sessionInterrupted = value; }
 void setLocalPlayers(int count);
 VersusRecord versusRecord;
 signed char creditsComplete;
@@ -287,25 +283,20 @@ static unsigned control(Service op, Mission *m, unsigned value = 0) {
     return request(op, (unsigned)m, 0, value);
 }
 
-void advanceTimers(int, int, int) { Clock c; request(HostAdvanceTimers, (unsigned)&c); }
 int initTimers() { Clock c; return request(HostInitTimers, (unsigned)&c); }
 int getTimer(int timer) { return frameTimers[timer]; }
 unsigned short getGameMode() { return gameMode; }
 void setGameMode(unsigned short mode) { Clock c; request(HostSetMode, (unsigned)&c, mode); }
 unsigned short changeGameMode(unsigned short mode) { Clock c; return request(HostChangeMode, (unsigned)&c, mode); }
-unsigned short swapGameMode() { Clock c; return request(HostSwapMode, (unsigned)&c); }
 
 void createMission(short idle, short limit) {
     World world;
     mission = (Mission *)request(HostCreateMission, 0, (unsigned)&world,
                                  (unsigned short)idle, (unsigned short)limit);
 }
-void resetMissionDisplay() { control(HostResetDisplay, mission); }
-void resetMissionProcess(Mission *m) { control(HostResetProcess, m); }
 void returnToTitle(void *m) { control(HostBackToTitle, (Mission *)m); }
 void changeMissionProcess(void *m, TaskCallback next) { control(HostChangeProcess, (Mission *)m, (unsigned)next); }
 void releaseMissionScene(int) { releaseScene(stageResourceIndex()); }
-void setNextMode(signed char next) { mission->nextMode = next; }
 int saveAfterMission(Mission *m) {
     if (!control(HostPostMissionSave, m)) return 0;
     beginSave(1);

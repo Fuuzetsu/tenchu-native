@@ -18,24 +18,9 @@ void setCaptureSize(float width, float height) {
 void startFade(int frames, FadeMode mode) { request(HostStartFade, frames, mode); }
 void finishFade(FadeMode mode) { request(HostFinishFade, mode); }
 int fadeComplete() { return request(HostFadeComplete); }
-void setDimmer(float amount) { request(HostSetDimmer, __builtin_bit_cast(unsigned, amount)); }
-
-void pulseIndicator(int x, int y, int, int restart) {
-    request(HostPulseIndicator, x, y, restart, indicatorGrayscale);
-}
-void pulseMenuIndicator(int x, int y, int, int restart) {
-    request(HostPulseMenuIndicator, x, y, restart, indicatorGrayscale);
-}
-void fadeIndicator(int x, int y, int) {
-    request(HostFadeIndicator, x, y, 0, indicatorGrayscale);
-}
 
 void enableRamp(int player) { screenEffects = request(HostSetRamp, screenEffects, gameFlags, player, 1); }
 void disableRamp(int player) { screenEffects = request(HostSetRamp, screenEffects, gameFlags, player, 0); }
-void setFrameBlend(unsigned mode, int amount) {
-    screenEffects = (screenEffects & ~BlendModeMask) | mode;
-    if (amount != -1) frameBlend = amount;
-}
 
 void drawFrameEffects() {
     request(HostFrameSettings, screenEffects, frameBlend, (unsigned)&normalRamp, (unsigned)&invertedRamp);

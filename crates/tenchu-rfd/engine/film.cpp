@@ -63,5 +63,3 @@ void playEvent(void *data) {
     }
     updateEventMusic();
 }
-
-void drawEventBlackout(EventManager *manager) { request(HostStoryBlackout, (unsigned)manager); }

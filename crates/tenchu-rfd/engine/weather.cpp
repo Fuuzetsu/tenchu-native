@@ -27,7 +27,6 @@ unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
 }
 }
 
-
 static_assert(sizeof(CherryPetals) == 1028 && sizeof(MapleLeaves) == 804);
 static_assert(sizeof(Stage3Dust) == 36 && sizeof(Stage3DustGroup) == 272);
 void createStage3Dust() { start(Motes); }
@@ -36,13 +35,6 @@ static_assert(sizeof(CrystalWind) == 2144 && sizeof(Stage6Wind) == 6752);
 StageMist *createStageMist() { return (StageMist *)start(Mist); }
 StageHaze *startStageHaze() { return (StageHaze *)start(Haze); }
 void startPlayerSnow(Actor *) { start(Snow, (unsigned)playerActors[0], stageLayout); }
-void createSnowSpray(Actor *actor, Vec4 *p, int spread) {
-    if (actorMaterial(actor) == 11) start(Spray, (unsigned)p, spread);
-}
-void createFineSnow(Actor *actor, Vec4 *p) {
-    if (actorMaterial(actor) == 11) start(Powder, (unsigned)p);
-}
-int snowRegion(const Vec4 *point) { return request(HostSnowRegion, (unsigned)point); }
 
 static_assert(sizeof(SmokeWind) == 100 && sizeof(SmokeEmitter) == 1120);
 SmokeWind *createSmokeWind(unsigned flags) {
@@ -69,11 +61,7 @@ Task *createRain(int amount, ModelLighting *model) {
     if (gameFlags & SplitScreen) return nullptr;
     return (Task *)request(HostStartRain,(unsigned)model,amount);
 }
-int weatherRegion(int stage, const Vec4 *point) {
-    return request(HostWeatherRegion, stage, currentStage, (unsigned)point);
-}
 
 Thunder *createThunder(ModelLighting *source) {
     return (Thunder *)request(HostStartLightning,(unsigned)source);
 }
-int thunderFlashActive() { return request(HostFlashing); }

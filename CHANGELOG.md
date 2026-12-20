@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.61.0 — 2026-12-20
+
 - **Return from Darkness** has a new [HD artwork pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2).
   Open **F1 → Visual assets → Return from Darkness HD artwork** to install
   or update it. The 514 paintings cover all three heroes, alternate

@@ -107,7 +107,7 @@ fn run() -> Result<()> {
     if args[0] == "verify" && args.len() == 2 {
         if let crate::startup::Game::Darkness(_) = crate::startup::open_game(args[1].as_ref())? {
             println!(
-                "Verified Return from Darkness Xbox 41560026: DEFAULT.XBE (SHA-256) and required media paths."
+                "Verified Return from Darkness Xbox 41560026 (USA/Asia): DEFAULT.XBE game tables (SHA-256) and required media paths."
             );
             return Ok(());
         }

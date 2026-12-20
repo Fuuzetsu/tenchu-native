@@ -1,6 +1,10 @@
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
+/// Reference file digest, retained as the recording ID for this data revision.
 pub const EXECUTABLE: &str = "e7a2909056a56f38f857d9abb23724a10ae377b7dc39de3522ecac9e8915faef";
+
+pub const GAME_DATA_SHA256: &str =
+    "3f381e1fe0c59402d85cfb150fd1152aa74a26520691d732d4b6bc40afe45407";
 
 pub mod ambient;
 pub mod animals;
@@ -51,16 +55,22 @@ pub fn executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
         return Ok(data);
     }
     let data = read(disc, "DEFAULT.XBE", 8 * 1024 * 1024)?;
-    if slice(&data, 0, 4)? != b"XBEH" || data.len() != 0x502000 {
-        return Err("Connect the retail Return from Darkness Xbox game partition".into());
+    if slice(&data, 0, 4)? != b"XBEH" {
+        return Err("Invalid Xbox DEFAULT.XBE header".into());
     }
     let certificate = u32_le(&data, 0x118)?
         .checked_sub(u32_le(&data, 0x104)?)
         .ok_or("Invalid XBE certificate")? as usize;
-    if u32_le(slice(&data, certificate, 12)?, 8)? != 0x41560026
-        || slice(&data, 0x4bfa40, 4)? != [0, 2, 2, 0]
-    {
-        return Err("Unsupported Return from Darkness disc edition".into());
+    let title = u32_le(slice(&data, certificate, 12)?, 8)?;
+    if title != 0x41560026 {
+        return Err(format!(
+            "Xbox title {title:08X} detected. Select Return from Darkness (USA/Asia, 41560026)."
+        ));
+    }
+    if data.len() != 0x502000 || slice(&data, 0x4bfa40, 4)? != [0, 2, 2, 0] {
+        return Err(
+            "Unsupported DEFAULT.XBE layout for Return from Darkness (USA/Asia, 41560026)".into(),
+        );
     }
     Ok(data)
 }
@@ -69,7 +79,7 @@ pub fn supports(disc: &Disc<impl ReadAt>) -> bool {
     disc.is_xbox() || disc.find("SLUS_203.97").is_ok()
 }
 
-pub(crate) fn xbox_address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
+fn xbox_sections(data: &[u8]) -> Result<std::slice::ChunksExact<'_, u8>> {
     let base = u32_le(data, 0x104)? as usize;
     let count = u32_le(data, 0x11c)? as usize;
     let table = (u32_le(data, 0x120)? as usize)
@@ -78,7 +88,25 @@ pub(crate) fn xbox_address(data: &[u8], address: usize, size: usize) -> Result<&
     if count > 64 {
         return Err("Excessive XBE sections".into());
     }
-    for row in slice(data, table, count * 56)?.chunks_exact(56) {
+    Ok(slice(data, table, count * 56)?.chunks_exact(56))
+}
+
+/// The port reads .rdata and .data by both file offset and virtual address.
+/// Include the mapping in the identity so a changed section cannot redirect a
+/// table lookup. Xbox instructions and packaging metadata are never executed.
+pub fn game_data_sha256(data: &[u8]) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for section in xbox_sections(data)? {
+        hash.update(&section[4..20]);
+    }
+    hash.update(slice(data, 0x3f1000, 0x33c2c)?);
+    hash.update(slice(data, 0x425000, 0xcc358)?);
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+pub(crate) fn xbox_address(data: &[u8], address: usize, size: usize) -> Result<&[u8]> {
+    for row in xbox_sections(data)? {
         let start = u32_le(row, 4)? as usize;
         let length = u32_le(row, 16)? as usize;
         if let Some(offset) = address.checked_sub(start)

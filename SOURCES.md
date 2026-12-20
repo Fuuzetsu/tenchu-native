@@ -1,5 +1,21 @@
 # Source provenance
 
+## Return from Darkness disc identification (2026-12-20)
+
+The reference ISO and `tenchu-3-decomp` f01592ee `tools/xbe.py` agree
+on the reference file digest. Checked the USA/Asia, Europe/Australia
+and Japanese title IDs against the [Xbox title database](https://mobcat.zip/XboxIDs/).
+The reference file's region mask and digest differ from the catalogued
+USA/Asia file. The Rust game uses its data tables.
+
+The game-data SHA-256 in `tenchu-assets/src/darkness.rs` covers bytes
+4 through 19 of each 56-byte section record in order, then the file
+contents of `.rdata` and `.data` without alignment padding. Verified
+section extents with the read-only XBE reader above. A local diagnostic
+filled the code and other sections outside these ranges after the header
+with a sentinel before building the Rust tables. All reference encounters
+and boss checks passed. Only the digest is stored in the repository.
+
 ## Tenchu 2 and Return from Darkness network play (2026-12-20)
 
 The shared rooms extend the Gaisen client, relay and GGRS transport in

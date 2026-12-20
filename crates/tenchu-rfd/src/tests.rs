@@ -41,7 +41,7 @@ fn disc() -> Result<Disc<Source>> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
-fn identify_a_different_executable_on_a_readable_resource_disc() -> Result<()> {
+fn disc_identity_checks_game_tables_and_accepts_equivalent_executables() -> Result<()> {
     struct Changed(Disc<Source>, u64);
     impl ReadAt for Changed {
         fn byte_len(&self) -> u64 {
@@ -60,13 +60,31 @@ fn identify_a_different_executable_on_a_readable_resource_disc() -> Result<()> {
     }
     let original = disc()?;
     verify(&original)?;
-    let address = u64::from(original.find("DEFAULT.XBE")?.sector) * 2048 + 4;
-    let changed = Disc::detect(Changed(original, address))?;
-    let exe = tenchu_assets::darkness::executable(&changed)?;
-    use sha2::{Digest, Sha256};
-    let error = verify(&changed).unwrap_err();
-    assert!(error.contains("DEFAULT.XBE") && error.contains(tenchu_assets::darkness::EXECUTABLE));
-    assert!(error.contains(&format!("{:x}", Sha256::digest(exe))));
+    use sha2::Digest;
+    use tenchu_assets::darkness;
+    let start = u64::from(original.find("DEFAULT.XBE")?.sector) * 2048;
+    let changed = |offset| Disc::detect(Changed(disc()?, start + offset));
+    // The reference disc and another compatible pressing can have different
+    // file hashes even though all tables consumed by the Rust game match.
+    let mut game = Game::open(changed(0x1000)?, None, Box::new(fixtures::EndMovies))?;
+    game.advance_to_title()?;
+    let original_hash = format!(
+        "{:x}",
+        sha2::Sha256::digest(darkness::executable(&original)?)
+    );
+    assert_ne!(game.executable_sha256(), original_hash);
+    assert!(
+        verify(&changed(0x184 + 8)?)
+            .unwrap_err()
+            .contains("41560027")
+    );
+    for offset in [0x370 + 12, 0x3f1000, 0x425000] {
+        let disc = changed(offset)?;
+        let data = darkness::executable(&disc)?;
+        let error = verify(&disc).unwrap_err();
+        assert!(error.contains("DEFAULT.XBE") && error.contains(darkness::GAME_DATA_SHA256));
+        assert!(error.contains(&darkness::game_data_sha256(&data)?));
+    }
     Ok(())
 }
 

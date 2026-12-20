@@ -47,8 +47,8 @@ impl Session {
     pub(super) fn diagnostic_report(&self, renderer: Option<serde_json::Value>) -> Result<Vec<u8>> {
         let mut report = diagnostics::report(&self.settings, &self.debug, &self.controls);
         report["engine"] = json!("tenchu-rfd");
-        report["disc"] =
-            json!({"edition": "Xbox", "executable_sha256": tenchu_assets::darkness::EXECUTABLE});
+        report["disc"] = json!({"edition": "Xbox", "executable_sha256": self.game.executable_sha256(),
+                   "game_data_sha256": tenchu_assets::darkness::GAME_DATA_SHA256});
         report["notes"][2] = json!(
             "Positions use the original floating point world coordinates. Timings are in milliseconds."
         );
@@ -126,6 +126,14 @@ mod tests {
         let text = std::str::from_utf8(&bytes).unwrap();
         assert!(!text.contains("rfd-test") && !text.contains(&*path.to_string_lossy()));
         let report = diagnostics::decode(&bytes)?;
+        assert_eq!(
+            report["disc"]["executable_sha256"],
+            session.game.executable_sha256()
+        );
+        assert_eq!(
+            report["disc"]["game_data_sha256"],
+            tenchu_assets::darkness::GAME_DATA_SHA256
+        );
         let input = &report["recent_inputs"]["inputs"][0];
         assert_eq!(input["tick_before"], before);
         assert_eq!(input["pads"], json!(pads));

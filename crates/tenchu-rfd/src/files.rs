@@ -13,11 +13,12 @@ use tenchu_assets::{
     disc::{Disc, Entry},
 };
 
-use tenchu_assets::darkness::EXECUTABLE;
+use tenchu_assets::darkness::GAME_DATA_SHA256;
 const CACHE_LIMIT: usize = 1024 * 1024 * 1024;
 
 pub struct Files<S> {
     disc: Disc<S>,
+    pub(crate) executable_sha256: String,
     queue: queue::Queue,
     archives: HashMap<Container, media::Archive>,
     textures: textures::Cache,
@@ -95,10 +96,10 @@ fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
         return Err("This image opened as a non-Xbox disc. Select the Xbox game partition (XISO) for Return from Darkness, title ID 41560026.".into());
     }
     let exe = darkness::executable(disc)?;
-    let actual = format!("{:x}", Sha256::digest(&exe));
-    if actual != EXECUTABLE {
+    let actual = darkness::game_data_sha256(&exe)?;
+    if actual != GAME_DATA_SHA256 {
         return Err(format!(
-            "Return from Darkness (41560026) detected. DEFAULT.XBE differs from the supported retail revision. Select an unmodified game partition from your disc.\n\nDEFAULT.XBE SHA-256\nFound {actual}\nExpected {EXECUTABLE}"
+            "Return from Darkness (USA/Asia, 41560026) detected. The game tables in DEFAULT.XBE differ from the supported revision. Check your game partition.\n\nGame data SHA-256\nFound {actual}\nExpected {GAME_DATA_SHA256}"
         ));
     }
     for name in [
@@ -136,6 +137,7 @@ impl<S: ReadAt> Files<S> {
             .collect::<Result<_>>()?;
         Ok(Self {
             disc,
+            executable_sha256: format!("{:x}", Sha256::digest(&exe)),
             queue: Default::default(),
             archives: HashMap::new(),
             textures: textures::Cache::new(&exe)?,

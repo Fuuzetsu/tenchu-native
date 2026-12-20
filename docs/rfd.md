@@ -3,7 +3,7 @@
 ## Start the Xbox game
 
 On Windows or Linux, open **tenchu-native** and select your own **Return
-from Darkness** Xbox game-partition ISO (XISO, title ID `41560026`). Keep
+from Darkness** Xbox game-partition ISO (XISO, USA/Asia title ID `41560026`). Keep
 the file available. The launcher checks the disc layout and executable
 revision, then remembers the game. You can play with this disc alone.
 On [Android](android.md#play-return-from-darkness), choose **Play Return
@@ -25,11 +25,16 @@ separate mode. The PS2 edition of Wrath of Heaven works as a resource disc.
 ### If a connected disc will not start
 
 On desktop, run `tenchu-native verify "path/to/game.iso"` to check that
-specific image. The campaign requires the Xbox game partition and a
-supported retail `DEFAULT.XBE`. The SHA-256 values shown for a revision
-mismatch refer to that file inside the disc. A different revision, a
-modified executable or an incomplete copy may still work for models
-and stages. Use an unmodified copy from your own disc for the campaign.
+specific image. The [Xbox title ID](https://mobcat.zip/XboxIDs/) for the
+supported USA/Asia release is `41560026`. Europe/Australia (`41560036`)
+and the Japanese release (`46530005`) have different IDs and are unsupported.
+
+The Rust game reads combat, mission and other tables from `DEFAULT.XBE`
+on your disc. The SHA-256 check covers its section mappings and the two
+data sections. Differences confined to Xbox instructions or unrelated
+metadata are fine. A different table revision may still work for models
+and stages. The F1 report lists the whole-file and game-data hashes
+separately.
 
 Start without arguments to try the most recent game, then the other saved
 disc if the first fails. If neither opens, choose a replacement. Cancelling

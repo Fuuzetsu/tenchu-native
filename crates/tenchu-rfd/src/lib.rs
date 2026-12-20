@@ -228,6 +228,10 @@ impl<S: ReadAt> Game<S> {
         Self::boot(Host::new(disc, save, movies)?, runtime::Runtime::new())
     }
 
+    pub fn executable_sha256(&self) -> &str {
+        &self.host.files.executable_sha256
+    }
+
     fn boot(mut host: Host<S>, mut runtime: runtime::Runtime) -> Result<Self> {
         runtime.invoke(&mut host, Operation::Boot, 0, 0)?;
         let state = host.inspect(&runtime.memory())?;

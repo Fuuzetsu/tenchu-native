@@ -2,6 +2,8 @@
 #include "actor_events.h"
 #include "camera_control.h"
 #include "controller.h"
+#include "damage_contact.h"
+#include "enemy.h"
 #include "effects.h"
 #include "game_state.h"
 #include "model.h"
@@ -17,6 +19,20 @@
 int jointPlayback;
 JointScene *jointScene;
 static ActorFrameEvent events[32];
+
+int startPairedScene(Actor *attacker, Actor *target) {
+    struct {
+        int stage;
+        Actor *helper;
+        signed char *active;
+        unsigned *locks, *timer;
+        TaskCallback update;
+        ActorAction idle;
+        ActorFrameEvent *wolf, *boss;
+    } setup{currentStage, pendingDefeatSource, &stageActors.jointSceneActive,
+            &controlLocks, &timerFlags, updatePairedScene, idleActor, em15PairedEvents, bs05PairedEvents};
+    return request(HostStartEnemyPair, (unsigned)attacker, (unsigned)target, (unsigned)&setup);
+}
 
 int tryJointKill(Actor *attacker, Actor *victim) {
     struct {
@@ -48,7 +64,7 @@ static_assert(sizeof(JointScene) == 104 && __builtin_offsetof(JointScene, events
 
 void releaseJoint(void *);
 
-void updateJointScene(void *data) {
+static void playback(void *data, bool enemy) {
     auto *scene = (JointScene *)data;
     struct {
         unsigned size = sizeof(Actor);
@@ -65,13 +81,17 @@ void updateJointScene(void *data) {
         unsigned mistSize = sizeof(PlayerJointEffect);
         EffectFrame frame;
     } world;
-    if (scene->phase == 4) {
+    if (enemy) {
+        world.mist = updateKaguraWolfEffect;
+        world.redraw = drawKaguraWolfEffect;
+        world.mistSize = sizeof(KaguraWolfEffect);
+    } else if (scene->phase == 4) {
         world.buttons = remapButtons(recentButtons[0], 0);
         world.buttons |= onlineSessionActive() ? recentButtons[1] : remapButtons(recentButtons[1], 1);
     }
     unsigned resume = 0;
     for (;;) {
-        resume = request(HostJointScene, (unsigned)scene, (unsigned)&world, resume);
+        resume = request(HostJointScene, (unsigned)scene, (unsigned)&world, resume, enemy);
         switch (resume) {
         case 0: return;
         case 1: {
@@ -86,6 +106,9 @@ void updateJointScene(void *data) {
         }
     }
 }
+
+void updateJointScene(void *data) { playback(data, false); }
+void updatePairedScene(void *data) { playback(data, true); }
 
 namespace {
 void role(Actor *actor, unsigned clip) {
@@ -110,6 +133,10 @@ void jointAttacker(Actor *actor) { role(actor, Clip); }
 template <int Clip>
 void jointVictim(Actor *actor) { role(actor, Clip); }
 
+void pairedLeadAction(Actor *actor) { role(actor, 164); }
+void pairedHelperAction(Actor *actor) { role(actor, 165); }
+void pairedVictimAction(Actor *actor) { role(actor, 166); }
+
 #define JOINT_ROLES(first, second, victim) \
     template void jointAttacker<first, playActorAnimation>(Actor *); \
     template void jointAttacker<second, playSharedAnimation>(Actor *); \
@@ -124,6 +151,19 @@ static_assert(__builtin_offsetof(Actor, shotId) == 772);
 static_assert(__builtin_offsetof(Actor, original) == 1268);
 static_assert(__builtin_offsetof(Actor, actorIndex) == 1220);
 static_assert(sizeof(MissionStats) == 28 && __builtin_offsetof(MissionStats, jointStealthKills) == 24);
+
+static_assert(__builtin_offsetof(Actor, impact.reaction) == 1780);
+static_assert(__builtin_offsetof(KaguraWolfEffect, glow) == 1052 && sizeof(KaguraWolfEffect) == 1084);
+
+static void kagura(void *data, bool update) {
+    EffectFrame frame;
+    bool active = !(stageSignals & EndStage) && stageActors.jointSceneActive;
+    request(HostKaguraMist, (unsigned)data, (unsigned)&frame, update,
+            active | (gameFlags & Timing50Hz ? 2u : 0u));
+}
+
+void updateKaguraWolfEffect(void *data) { kagura(data, true); }
+void drawKaguraWolfEffect(void *data) { kagura(data, false); }
 
 extern int effectViewIndex;
 

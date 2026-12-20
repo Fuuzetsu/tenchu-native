@@ -1013,6 +1013,14 @@ impl<S: ReadAt> Host<S> {
                     .actors
                     .gauge(ram, &mut self.tasks, &mut self.pool, op, args);
             }
+            op::StartEnemyPair => {
+                return self
+                    .actors
+                    .start_enemy_pair(ram, &mut self.pool, &mut self.tasks, args);
+            }
+            op::KaguraMist => {
+                return crate::effects::kagura::run(ram, &mut self.rng, &self.files.flares, args);
+            }
             op::TryJoint => {
                 return self.actors.try_joint(
                     ram,
@@ -1031,12 +1039,18 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::JointScene => {
+                use crate::actors::stealth::joint::playback::Cast;
+                let cast = if d == 0 {
+                    Cast::Players(&mut self.joint_effects)
+                } else {
+                    Cast::Enemies(&mut self.rng)
+                };
                 return self.actors.joint_scene(
                     ram,
                     &mut self.pool,
                     &mut self.tasks,
                     &self.files.rig,
-                    &mut self.joint_effects,
+                    cast,
                     args,
                 );
             }

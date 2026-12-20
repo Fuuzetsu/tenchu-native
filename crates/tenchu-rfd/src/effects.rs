@@ -21,6 +21,7 @@ pub(crate) mod gun;
 pub(crate) mod hadou;
 pub(crate) mod impact;
 pub(crate) mod joint;
+pub(crate) mod kagura;
 pub(crate) mod lights;
 pub(crate) mod motes;
 pub(crate) mod ofuda;

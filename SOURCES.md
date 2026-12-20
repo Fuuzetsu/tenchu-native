@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness enemy paired attacks (2026-12-20)
+
+Ported the supplied tenchu-3-decomp f01592ee stage/paired_scene.cpp,
+paired_actions.cpp, kagura_wolf.cpp, kagura_draw.cpp and kagura_mist.cpp.
+The Rust joint scene player now also handles BS05 and the Kagura/wolf
+encounter, with separate lead action timing, camera resets, actor recovery,
+56 drifting particles, light layers and a directional flare. The events,
+animations, sounds and textures come from the user's Xbox disc. Attack
+positions follow stages 0, 4, 18 and 30. Out of those stages the original
+leaves XYZ uninitialized and the port uses zero.
+
 ## Return from Darkness blade clashes (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/clash.cpp and

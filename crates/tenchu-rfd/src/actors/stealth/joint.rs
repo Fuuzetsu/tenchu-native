@@ -71,12 +71,18 @@ struct Setup {
     players: [u32; 2],
     leader: u32,
     index: u32,
+    controls: Controls,
+    events: u32,
+    capacity: u32,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Controls {
     active: u32,
     locks: u32,
     timer: u32,
     callback: u32,
-    events: u32,
-    capacity: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -163,6 +169,26 @@ impl Actors {
             return Err("RFD joint event buffer is too small".into());
         }
         ram.write(setup.events, &scene.events)?;
+        let sequence = Sequence {
+            position,
+            original: [lead, partner, victim],
+            shots: scene.shots,
+            action: scene.action,
+            events: setup.events,
+            ..Sequence::zeroed()
+        };
+        self.begin_sequence(ram, pool, tasks, setup.controls, sequence, None)
+    }
+
+    fn begin_sequence(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        setup: Controls,
+        sequence: Sequence,
+        idle: Option<u32>,
+    ) -> Result<u32> {
         let id = tasks.schedule(
             ram,
             pool,
@@ -175,15 +201,11 @@ impl Actors {
                 group: 128,
             },
         )?;
-        ram.write(setup.active, &[1])?;
-        let sequence = Sequence {
-            position,
-            original: [lead, partner, victim],
-            shots: scene.shots,
-            action: scene.action,
-            events: setup.events,
-            ..Sequence::zeroed()
-        };
+        if let Some(idle) = idle {
+            ram.write(sequence.original[2] + 776, bytes_of(&[idle; 3]))?;
+        } else {
+            ram.write(setup.active, &[1])?;
+        }
         ram.write(id + 32, bytes_of(&sequence))?;
         tasks.suspend_gameplay(1);
         self.blockers = self.blockers.wrapping_add(1);
@@ -204,6 +226,7 @@ pub(crate) fn find(ram: &Memory<'_>, scene: u32, player: Option<u32>) -> Result<
     Ok(0)
 }
 
+mod paired;
 pub(crate) mod playback;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

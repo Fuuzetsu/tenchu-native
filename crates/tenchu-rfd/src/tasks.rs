@@ -17,6 +17,13 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             return Ok(());
         }
         match callback & 0x7fff_ffff {
+            op::TimedCue => self.run_cues(id),
+            op::StepLife | op::DrawLife => crate::effects::life::step(
+                &mut self.host,
+                &mut self.runtime.memory(),
+                id,
+                callback == self::callback(op::StepLife),
+            ),
             service @ op::BeginStartup..=op::TitleRoute => self.run_campaign(service, id),
             service @ (op::UpdateSky | op::StopLandscape | op::UpdateMoon..=op::DropBackground) => {
                 self.host.sky_task(&mut self.runtime.memory(), service, id)

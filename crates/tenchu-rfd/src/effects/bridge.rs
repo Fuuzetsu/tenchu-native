@@ -24,6 +24,22 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    pub(crate) fn sample(
+        &mut self,
+        ram: &Memory<'_>,
+        flags: u32,
+        wind: u32,
+        cameras: [u32; 2],
+        size: [u32; 2],
+    ) -> Result<()> {
+        self.split = u32::from(ram.read::<u32>(flags)? & 0x4000000 != 0);
+        let active = ram.read::<u32>(wind)?;
+        self.wind = if active == 0 { 0 } else { active + 32 };
+        self.cameras = [ram.read(cameras[0])?, ram.read(cameras[1])?];
+        self.capture = [ram.read(size[0])?, ram.read(size[1])?];
+        Ok(())
+    }
+
     pub fn cursors(&self, ram: &Memory<'_>) -> Result<[u32; 2]> {
         let mut cursor = [self.words + 4 * ram.read::<u32>(self.length)?, 0];
         if self.split != 0 {

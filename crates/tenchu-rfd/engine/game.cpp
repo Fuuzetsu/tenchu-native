@@ -27,6 +27,8 @@ unsigned char warningDDS[0x20080];
 unsigned deviceAddress();
 void initializeApplication();
 void bindSky();
+void bindCues();
+unsigned cutCommand(unsigned,unsigned);
 unsigned pollApplication();
 unsigned movieCommand(unsigned);
 unsigned prepareConsole();
@@ -61,6 +63,7 @@ void boot() {
     graphicsDevice = (void *)deviceAddress();
     initializeApplication();
     bindSky();
+    bindCues();
     unsigned layout[]{
         (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
         (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,
@@ -92,6 +95,7 @@ unsigned invoke(unsigned operation, unsigned a, unsigned b) {
     case 6: ((TaskCallback)a)((Task *)b); break;
     case 7: drawTasks(); break;
     case 8: return missionCommand(a, b);
+    case 9: return cutCommand(a, b);
     default: fail("Invalid game operation", operation);
     }
     return 0;

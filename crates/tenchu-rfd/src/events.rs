@@ -7,6 +7,7 @@ use tenchu_assets::{
 
 mod bonus;
 mod bridge;
+pub(crate) mod cues;
 pub(crate) mod door;
 pub(crate) mod handoff;
 mod inspection;

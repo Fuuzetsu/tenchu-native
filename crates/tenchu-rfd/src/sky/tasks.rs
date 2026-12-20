@@ -14,7 +14,7 @@ use tenchu_assets::{ReadAt, Result};
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub(crate) struct Bindings {
-    signals: u32,
+    pub(crate) signals: u32,
     active: u32,
     areas: u32,
     pub(crate) blocks: u32,
@@ -23,9 +23,9 @@ pub(crate) struct Bindings {
     viewport: u32,
     projection: u32,
     moon: u32,
-    cut: u32,
-    event: u32,
-    mode: u32,
+    pub(crate) cut: u32,
+    pub(crate) event: u32,
+    pub(crate) mode: u32,
     mission: u32,
 }
 

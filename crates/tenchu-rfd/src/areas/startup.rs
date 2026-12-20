@@ -78,6 +78,7 @@ enum Action {
     Tree(usize),
     BirdAndBell,
     Figures,
+    Cuts(u8),
     Lamps,
     Background(usize),
     Gate,
@@ -104,12 +105,9 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             false,
         ),
         (0 | 16 | 28, 1) => (&[Candles(8, 0x15)], false),
-        (16, 2) => (&[Tower, Call(START_STAGE16_CUTS)], false),
+        (16, 2) => (&[Tower, Cuts(16)], false),
         (28, 2) => (&[Call(CREATE_STAGE0_SPLASH)], false),
-        (0, 2) => (
-            &[Call(CREATE_STAGE0_SPLASH), Call(START_STAGE0_CUTS)],
-            false,
-        ),
+        (0, 2) => (&[Call(CREATE_STAGE0_SPLASH), Cuts(0)], false),
         (0 | 16 | 28, 3) => (&[Background(0)], false),
         (0 | 16 | 28, 4) if layout == 2 => (&[View(0), Call(CREATE_STAGE0_BOSS), Ambience], false),
         (0, 4) if layout == 0 => (&[View(0)], false),
@@ -130,7 +128,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
         (1, 1) => (
             &[
                 Call(CREATE_STAGE1_DOOR),
-                Call(START_STAGE1_CUTS),
+                Cuts(1),
                 Call(CREATE_STAGE1_SPLASH),
             ],
             false,
@@ -150,7 +148,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 AreaMoon(0),
                 Call(CREATE_STAGE2_BOSS),
                 Call(CREATE_STAGE2_PROPS),
-                Call(START_STAGE2_CUTS),
+                Cuts(2),
             ],
             true,
         ),
@@ -158,7 +156,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             &[
                 Ambient(3),
                 Events,
-                Call(START_STAGE3_CUTS),
+                Cuts(3),
                 Lamps,
                 Call(CREATE_STAGE3_SPLASH),
                 Call(CREATE_STAGE3_PROPS),
@@ -205,11 +203,11 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             false,
         ),
         (4, 3) => (&[Tree(0), Tree(1)], false),
-        (4, 4) => (&[Call(START_STAGE4_CUTS), Events, FirstLightGroup], false),
+        (4, 4) => (&[Cuts(4), Events, FirstLightGroup], false),
         (4, 5) if layout == 0 => (&[Call(CREATE_STAGE4_SPLASH), Figures], true),
         (4, 5) => (&[Call(CREATE_STAGE4_SPLASH)], true),
         (5, 0) => (&[Ambient(5), Tree(0), Tree(1), Tree(2)], false),
-        (5, 1) => (&[Call(PLACE), Call(START_STAGE5_CUTS), Fixed], false),
+        (5, 1) => (&[Call(PLACE), Cuts(5), Fixed], false),
         (5, 2) => (
             &[
                 Contacts(6),
@@ -237,7 +235,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Events,
                 Call(CREATE_STAGE6_FIRE),
                 AreaMoon(1),
-                Call(START_STAGE6_CUTS),
+                Cuts(6),
                 Background(3),
                 MountainFight,
                 ExtraProp,
@@ -252,7 +250,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Call(CREATE_STAGE7_TRAPS),
                 Call(CREATE_STAGE7_GEARS),
                 Events,
-                Call(START_STAGE7_CUTS),
+                Cuts(7),
                 Candles(32, 5),
                 Contacts(0),
                 Flame(0, 24, 1, 0, 0x104),
@@ -267,7 +265,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
         (8, _) => (
             &[
                 Events,
-                Call(START_STAGE8_CUTS),
+                Cuts(8),
                 Call(PLACE),
                 Call(CREATE_STAGE8_FENCE),
                 Contacts(4),
@@ -279,7 +277,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
         (9, _) => (
             &[
                 Events,
-                Call(START_STAGE9_CUTS),
+                Cuts(9),
                 Call(PLACE),
                 Contacts(0),
                 Flame(1, 8, 0, 0, 0x115),
@@ -308,7 +306,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Call(CREATE_STAGE26_GRASS),
                 Call(CREATE_STAGE26_RIVER),
                 Events,
-                Call(START_STAGE26_CUTS),
+                Cuts(26),
                 Contacts(0),
                 Flame(1, 2, 0, 0, 0x115),
                 PrologueLock,
@@ -319,7 +317,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             &[
                 Ambient(29),
                 Events,
-                Call(START_STAGE29_CUTS),
+                Cuts(29),
                 Lamps,
                 Moon(2),
                 Candles(17, 5),
@@ -335,7 +333,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             &[
                 Ambient(30),
                 Events,
-                Call(START_STAGE30_CUTS),
+                Cuts(30),
                 Figures,
                 Call(CREATE_STAGE30_PARTICLES),
                 Moon(3),
@@ -470,6 +468,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
             Tree(i) => return self.tree(i),
             BirdAndBell => self.bird_and_bell()?,
             Figures => self.figures()?,
+            Cuts(stage) => crate::events::cues::start(self.host, self.ram, stage)?,
             Lamps => self.lamps()?,
             Background(index) => self.background(index)?,
             Gate => {

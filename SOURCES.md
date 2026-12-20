@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness story cues, endings and life emitters (2026-12-20)
+
+Translated tenchu-3-decomp f01592ee stage/cut_tasks, cut_cues.h, cut_life, cut_bursts, cut_portal and cut_endings into events/cues.rs. Sample the preceding shot even while the scene is inactive and keep the last emitter in the rewind snapshot. Stage 4 ignores opening visibility writes when the portal is absent. Ported life_effects, life_motion, life_particles.inl, life_draw and its include using per-particle Rust state. The frame reads current cameras and wind for every task. Remaining effect constructors are temporarily selected through cues.def.
+
 ## Return from Darkness frame capture, gamma and history blending (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee draw/screen_capture.cpp and the active draw/initialize.cpp operations to the Rust graphics path. Retain the capture before cloth and the two-pass update before overlays. Use the same render state and restore wrap mode after the history pass. Removed redundant device methods and unused geometry, sprite, initial matrix and remote frame routines. The texture cache and clip bounds still belong to the shared stage state.

@@ -103,6 +103,7 @@ macro_rules! simulation {
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
             pub files: Files<S>,
+            pub(crate) cues:crate::events::cues::Bindings,
             pub(crate) sky_data: crate::sky::Bindings,
             pub(crate) layout:crate::tools::snapshot::Layout,
             pub(crate) campaign: Option<crate::campaign::process::Bindings>,
@@ -165,6 +166,7 @@ simulation! {
     pub fallen: crate::enemy::Roster<64>,
     pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
+    pub(crate) last_life:u32,
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
     rivers: crate::river::Rivers,
@@ -205,6 +207,7 @@ simulation! {
 impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
+            cues: bytemuck::Zeroable::zeroed(),
             sky_data: Default::default(),
             layout: Default::default(),
             campaign: None,
@@ -248,6 +251,7 @@ impl<S: ReadAt> Host<S> {
             fallen: Default::default(),
             noticeable: Default::default(),
             bodies: Default::default(),
+            last_life: 0,
             timing: Default::default(),
             terrain: Default::default(),
             rivers: Default::default(),
@@ -670,6 +674,10 @@ impl<S: ReadAt> Host<S> {
             op::EndRain => self.rain.stop(),
 
             op::BindSky => self.sky_data = ram.read(a)?,
+            op::BindCues => self.cues = ram.read(a)?,
+            op::CreateLife => {
+                return crate::effects::life::start(self, ram, ram.read(a)?, false, false);
+            }
             op::StartSky..=op::Footprints => {
                 return self.sky.request(
                     ram,

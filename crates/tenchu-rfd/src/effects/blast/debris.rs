@@ -65,7 +65,7 @@ const ROCKS: [[f32; 3]; 7] = [
 pub(crate) fn rubble<S: ReadAt>(host: &mut Host<S>, ram: &mut Memory<'_>) -> Result<()> {
     for (i, [x, y, z]) in ROCKS.into_iter().enumerate() {
         let id = schedule(host, ram, *b"Rubb", 808, op::StepRubble, op::DrawRubble)?;
-        host.load_prop(ram, id + 32, 441 + i as u32)?;
+        host.load_prop(ram, id + 32, 441 + i as u32, 1)?;
         ram.write(id + 32 + 112, bytes_of(&[x, y, z, 1.]))?;
         ram.write(id + 440, bytes_of(&Rock::zeroed()))?;
     }

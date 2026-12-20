@@ -232,11 +232,18 @@ impl Portal {
                 0,
                 0x301400,
                 6,
-                arc::Axis::Portal,
+                arc::Stroke::Portal,
             );
         }
         for bolt in active {
-            arc::glints(view, &bolt.points, 16., 0x02c37300, [224.5, 64.5], true);
+            arc::glints(
+                view,
+                &bolt.points,
+                16.,
+                0x02c37300,
+                [224.5, 64.5],
+                arc::Stroke::Portal,
+            );
         }
     }
 }

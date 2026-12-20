@@ -446,14 +446,28 @@ impl<S: ReadAt> Scene<'_, S> {
                 )?;
             }
             (2, 9, 5) => ending::shot(&mut self.0.host, &mut self.0.runtime.memory())?,
-            (2, 10, 46 | 105 | 135) => self.point(WAVE, [1500., -1000., -1800.], 0)?,
-            (2, 10, 75) => self.point(WAVE, [1500., -1000., -1850.], 0)?,
+            (2, 10, 46 | 105 | 135) => blast::columns::wave(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                [1500., -1000., -1800.],
+            )?,
+            (2, 10, 75) => blast::columns::wave(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                [1500., -1000., -1850.],
+            )?,
             (2, 13, 20) => sphere::eye(
                 &mut self.0.host,
                 &mut self.0.runtime.memory(),
                 [1465.3, -1103.5, -2006.7, 1.],
             )?,
-            (3, 6, 10) if !alt => self.point(SPARK, [1460., -1000., -1680.], 0)?,
+            (3, 6, 10) if !alt => {
+                blast::spark::start(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    [1460., -1000., -1680., 1.],
+                )?;
+            }
             (4, 0, 2) => {
                 effects::cut::start(&mut self.0.host, &mut self.0.runtime.memory(), 4, 0, 0)?;
             }

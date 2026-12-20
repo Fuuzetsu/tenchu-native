@@ -143,11 +143,18 @@ pub(super) fn update<S>(
                 0,
                 0x6e80b2,
                 2,
-                arc::Axis::Vertical,
+                arc::Stroke::Vertical,
             );
         }
         for bolt in active {
-            arc::glints(view, &bolt.points, 16., 0x026e80b2, [160.5, 96.5], false);
+            arc::glints(
+                view,
+                &bolt.points,
+                16.,
+                0x026e80b2,
+                [160.5, 96.5],
+                arc::Stroke::Vertical,
+            );
         }
     })
 }

@@ -1,6 +1,8 @@
 //! Story blasts update haze before fire and keep the two smoke layers
 //! alive past the flash. Their draw order also determines sort tie breaks.
+pub(crate) mod columns;
 mod debris;
+pub(crate) mod spark;
 use super::{Material, Point, Vertex, View};
 use crate::{
     host::{Host, Memory, op},
@@ -104,6 +106,12 @@ pub(crate) fn step<S: ReadAt>(
 ) -> Result<()> {
     let frame = host.cues.effects(ram, host.layout.flags)?;
     let end = ram.read::<u32>(host.sky_data.signals)? & 1 != 0;
+    if matches!(service, op::StepWave..=op::DrawSpout) {
+        return columns::step(host, ram, task, service, frame, end);
+    }
+    if matches!(service, op::StepMagicSpark..=op::DrawMagicSmoke) {
+        return spark::step(host, ram, task, service, frame, end);
+    }
     if !matches!(service, op::StepBlast | op::DrawBlast) {
         return debris::step(host, ram, task, service, frame, end);
     }

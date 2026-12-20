@@ -42,11 +42,11 @@ pub(super) fn orbit(rng: &mut Random, center: &mut Vector, radius: f32, points: 
 }
 
 pub(super) fn segments(view: &mut View, points: &[Vector; 8], width: &[f32; 8], rgb: u32) {
-    strip(view, points, width, 0, rgb, 6, Axis::Vertical);
+    strip(view, points, width, 0, rgb, 6, Stroke::Vertical);
 }
 
 pub(super) fn sparks(view: &mut View, points: &[Vector; 8], radius: f32, color: u32) {
-    glints(view, points, radius, color, [224.5, 64.5], false);
+    glints(view, points, radius, color, [224.5, 64.5], Stroke::Vertical);
 }
 
 fn quad_center(quad: &[Point; 4]) -> Vector {
@@ -60,7 +60,7 @@ pub(super) fn glints(
     radius: f32,
     color: u32,
     [u, v]: [f32; 2],
-    clip: bool,
+    stroke: Stroke,
 ) {
     let mut center = Vec3::ZERO;
     for &[x, y, z, _] in points {
@@ -69,7 +69,7 @@ pub(super) fn glints(
     center *= 1. / points.len() as f32;
     let mut world = view.world;
     world[3] = center.extend(1.).to_array();
-    let start = view.header(0., tag::QUADS_ADD, Some(6), world);
+    let start = view.header(0., stroke.batch(), Some(6), world);
     let mut drawn = 0;
     for &[x, y, z, _] in points {
         let [dx, dy, dz] = (Vec3::new(x, -y, z) - center).to_array();
@@ -82,7 +82,7 @@ pub(super) fn glints(
             color,
             uv: [[u, u + 31.][i % 2] / 256., [v, v + 31.][i / 2] / 256.],
         });
-        if clip {
+        if stroke == Stroke::Portal {
             // The projected test point becomes the next billboard's origin, even after rejection.
             let p = math::transform(&view.camera, math::transform(&world, quad_center(&quad)));
             center = Vec3::from_slice(&p);
@@ -98,10 +98,21 @@ pub(super) fn glints(
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Axis {
+pub(super) enum Stroke {
     Vertical,
     Horizontal,
     Portal,
+    Ray(bool),
+    Bolt(bool),
+}
+impl Stroke {
+    fn batch(self) -> u32 {
+        if matches!(self, Self::Ray(true) | Self::Bolt(true)) {
+            tag::QUADS_SUB
+        } else {
+            tag::QUADS_ADD
+        }
+    }
 }
 
 pub(super) fn strip(
@@ -111,9 +122,9 @@ pub(super) fn strip(
     delay: i16,
     rgb: u32,
     texture: u32,
-    axis: Axis,
+    stroke: Stroke,
 ) {
-    let start = view.header(0., tag::QUADS_ADD, Some(texture), math::IDENTITY);
+    let start = view.header(0., stroke.batch(), Some(texture), math::IDENTITY);
     let mut drawn = 0;
     for j in 0..points.len() - 1 {
         let quad = [0, 1, 3, 2].map(|i| {
@@ -123,16 +134,16 @@ pub(super) fn strip(
                 (delay - i as i16 / 2) as u32 * 5
             } else {
                 (points.len() - k) as u32
-                    * if axis == Axis::Portal {
+                    * if stroke == Stroke::Portal {
                         40
-                    } else if points.len() == 18 {
+                    } else if points.len() == 18 || matches!(stroke, Stroke::Bolt(_)) {
                         20
                     } else {
                         10
                     }
             };
             Point {
-                position: if axis != Axis::Vertical {
+                position: if stroke != Stroke::Vertical {
                     [x + [-width[k], width[k]][i % 2], -y, z]
                 } else {
                     [x, -y + [-width[k], width[k]][i % 2], z]
@@ -141,7 +152,7 @@ pub(super) fn strip(
                 uv: [[64.5, 95.5][i % 2] / 256., [144.5, 159.5][i / 2] / 256.],
             }
         });
-        if axis == Axis::Portal && view.test_point(quad_center(&quad)).1 {
+        if stroke == Stroke::Portal && view.test_point(quad_center(&quad)).1 {
             continue;
         }
         drawn += 1;
@@ -291,7 +302,7 @@ impl Discharge {
                 self.delay[i],
                 0x505080,
                 6,
-                Axis::Horizontal,
+                Stroke::Horizontal,
             );
         }
         for points in &self.points[..count] {
@@ -307,11 +318,18 @@ impl Discharge {
                 self.delay[i],
                 0x602020,
                 2,
-                Axis::Vertical,
+                Stroke::Vertical,
             );
         }
         for points in &self.points {
-            glints(view, points, 16., 0x026e80b2, [160.5, 96.5], false);
+            glints(
+                view,
+                points,
+                16.,
+                0x026e80b2,
+                [160.5, 96.5],
+                Stroke::Vertical,
+            );
         }
     }
 }

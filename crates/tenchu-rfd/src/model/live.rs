@@ -21,10 +21,20 @@ pub(crate) struct Bindings {
 }
 
 impl<S: ReadAt> Host<S> {
-    pub(crate) fn load_prop(&mut self, ram: &mut Memory<'_>, model: u32, file: u32) -> Result<()> {
+    pub(crate) fn load_prop(
+        &mut self,
+        ram: &mut Memory<'_>,
+        model: u32,
+        file: u32,
+        mode: u32,
+    ) -> Result<()> {
         let b = self.props_frame;
         let path = ram.read(b.files + file * 4)?;
-        self.request(ram, op::InitFileProp, [model, ram.read(b.device)?, path, 1])?;
+        self.request(
+            ram,
+            op::InitFileProp,
+            [model, ram.read(b.device)?, path, mode],
+        )?;
         Ok(())
     }
 

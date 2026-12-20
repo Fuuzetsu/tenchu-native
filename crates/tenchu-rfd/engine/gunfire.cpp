@@ -304,7 +304,7 @@ void spell(unsigned kind, Actor *actor, AttackPulse *current, float angle) {
     if (result & 16) shatterIce(current->ice);
     if (result & 32) createRock(&scene.point);
     if (result & 64) createMagicCircle(&scene.point);
-    if (result & 128) createCutSpark(&scene.point);
+    if (result & 128) request(HostStartMagicSpark,(unsigned)&scene.point);
     if (result & 1) unregisterActor(current);
     if (result & 2) destroyTask(current);
 }
@@ -336,3 +336,25 @@ void updateEctoplasm(void *data) { spiritFrame(data, false, true); }
 void drawEctoplasm(void *data) { spiritFrame(data, false, false); }
 void updateSikiTrail(void *data) { spiritFrame(data, true, true); }
 void drawSikiTrail(void *data) { spiritFrame(data, true, false); }
+
+#include "cut_wave.h"
+#include "spout.h"
+
+static_assert(sizeof(CutWave)==5524 && sizeof(RisingRock)==2824 && sizeof(Spout)==1952);
+static_assert(__builtin_offsetof(Spout,dim)==62);
+Task *createRock(Vec4 *position){
+    return (Task*)request(HostStartRock,(unsigned)position);
+}
+Task *createSpout(Vec4 *position,float size,unsigned first,unsigned second){
+    return (Task*)request(HostStartSpout,(unsigned)position,__builtin_bit_cast(unsigned,size),first,second);
+}
+
+#include "magic_spark.h"
+
+static_assert(sizeof(MagicSpark)==3556 && sizeof(MagicCircle)==216 && sizeof(SparkSmoke)==1344);
+Task *createMagicSpark(ModelLighting *model) {
+    return (Task *)request(HostStartMagicSpark,(unsigned)&model->position);
+}
+MagicCircle *createMagicCircle(const Vec4 *point) {
+    return (MagicCircle *)request(HostStartMagicCircle,(unsigned)point);
+}

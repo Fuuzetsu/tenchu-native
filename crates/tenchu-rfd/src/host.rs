@@ -957,6 +957,15 @@ impl<S: ReadAt> Host<S> {
                 return crate::effects::enchant::create(self, ram, 0, 0, a, b != 0);
             }
             op::ChangeEnchant => crate::effects::enchant::fade(ram, a, 30)?,
+            op::StartWave => crate::effects::blast::columns::wave(self, ram, ram.read(a)?)?,
+            op::StartRock => return crate::effects::blast::columns::rock(self, ram, ram.read(a)?),
+            op::StartSpout => return crate::effects::blast::columns::spout(self, ram, args),
+            op::StartMagicSpark => {
+                return crate::effects::blast::spark::start(self, ram, ram.read(a)?);
+            }
+            op::StartMagicCircle => {
+                return crate::effects::blast::spark::circle(self, ram, ram.read(a)?);
+            }
             op::CreateSphere => {
                 return crate::effects::sphere::request(self, ram, args);
             }

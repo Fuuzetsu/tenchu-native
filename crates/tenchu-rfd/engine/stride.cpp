@@ -462,7 +462,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 112:
         case 113: createCurvingRocks(actor, __builtin_bit_cast(float, world.args[0])); break;
         case 114:
-            createCutWave(&actor->position);
+            request(HostStartWave,(unsigned)&actor->position);
             shakeCamera(-1, 2, 0, &actor->position);
             break;
         case 115:
@@ -473,7 +473,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         case 106:
             playActorSound(0xd6a, actor);
             playActorSound(0xd5c, actor);
-            startMagicWarp(&actor->lighting);
+            createKWarp(&actor->lighting);
             break;
         case 107: castBs00Spell(actor, IceShot, __builtin_bit_cast(float, world.args[0])); break;
         case 108:

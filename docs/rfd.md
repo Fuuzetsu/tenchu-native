@@ -28,6 +28,8 @@ sends B. To play local co-op or versus with a keyboard and one gamepad, reserve
 port one for the keyboard and press a button on the pad. With two gamepads,
 press a button on each in player order. The touch controls under **F1 → General**
 include both sticks, stick clicks, triggers and the Black and White buttons.
+**Menu buttons** changes confirm and back in F1 and the practice launcher.
+The default Xbox pair is A and B.
 
 ## Choose where progress goes
 
@@ -82,9 +84,12 @@ results, saves, endings and title transitions. The three story routes matched
 the earlier source-based implementation across 52,774 ticks, comparing state,
 actors, audio samples, save bytes and draw counts. These runs requested mission
 completion directly and skipped movie decoding. They do not establish that
-every mission can be finished through ordinary play. Retail Xbox inputs,
-timing and corresponding states have yet to be compared. Android builds and
-controller vibration also need physical-device checks.
+every mission can be finished through ordinary play. Separate checks place
+Tesshu at the Cemetery and Caverns exits and at the Caverns key. All three
+layouts reached the results screen through the game's objective checks.
+Retail Xbox inputs, timing and corresponding states have yet to be compared.
+Android 15 emulator checks cover ISO import, startup, settings and Echigoya
+practice. Phone hardware and controller vibration still need device checks.
 
 Some original routines read unset values. The port uses deterministic values
 or observations from the portable reference in those cases, including a

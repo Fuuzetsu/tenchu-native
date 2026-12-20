@@ -1,18 +1,56 @@
 use super::*;
 use campaign::{Hero, Mission};
 
-// Inject the completion request only. The game handles results, saving,
-// unlocks, the next briefing and the return to title after each ending.
+// Exercise the original exit callbacks for Tesshu's Caverns and Cemetery.
+// Move to disc positions and let the game pick up the key and issue the clear.
+fn reach_exit(game: &mut Game<Source>, stage: u8) -> Result<()> {
+    let zone = &game.host.files.objectives.zones[usize::from(stage) - 2];
+    let bounds: [f32; 6] = bytemuck::pod_read_unaligned(&zone[..24]);
+    let exit = [0, 2, 4].map(|i| (bounds[i] + bounds[i + 1]) * 0.5);
+    game.move_player(0, exit)?;
+    if stage == 4 {
+        let idle = [Some(Pad::default()), None, None, None];
+        for _ in 0..100 {
+            game.tick(idle)?;
+        }
+        assert!(game.state().playing());
+        assert_eq!(game.state().players[0].items[49], 0);
+        assert!(!game.take_save_change());
+
+        let layout = items::placements::list(stage.into(), Hero::Tesshu as u32, 0);
+        let key = game.host.files.missions.items[layout as usize]
+            .pickups
+            .iter()
+            .find(|entry| entry.code == 10049)
+            .ok_or("Missing Caverns key")?;
+        let [x, y, z, _] = key.position;
+        game.move_player(0, [x, y, z])?;
+        // Entering from Buddha Temple takes one more tick than a direct launch.
+        for _ in 0..30 {
+            game.tick(idle)?;
+        }
+        assert_eq!(game.state().players[0].items[49], 0);
+        game.tick(idle)?;
+        assert_eq!(game.state().players[0].items[49], 1);
+        game.move_player(0, exit)?;
+    }
+    Ok(())
+}
+
 fn finish(game: &mut Game<Source>, hero: Hero, index: usize) -> Result<()> {
     let stage = hero.story()[index];
     let last = index + 1 == hero.story().len();
     let state = game.state();
     assert!(state.playing());
     assert_eq!((state.hero, state.stage), (hero as i32, i32::from(stage)));
-    let mut ram = game.runtime.memory();
-    let actor = ram.read::<u32>(game.host.layout.players)?;
-    assert_ne!(actor, 0);
-    ram.write(actor + 760, &2u16.to_le_bytes())?;
+    if hero == Hero::Tesshu && matches!(stage, 4 | 5) {
+        reach_exit(game, stage)?;
+    } else {
+        let mut ram = game.runtime.memory();
+        let actor = ram.read::<u32>(game.host.layout.players)?;
+        assert_ne!(actor, 0);
+        ram.write(actor + 760, &2u16.to_le_bytes())?;
+    }
 
     let mut saved = false;
     for tick in 0..6500 {

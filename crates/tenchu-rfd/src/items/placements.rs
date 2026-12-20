@@ -59,7 +59,7 @@ const LOCATIONS: [[f32; 4]; CAPACITY] = [
 
 // Stage 10 to 28 only occur in the first list. Later layouts pack the
 // remaining twelve stages contiguously, including 29 and 30 at the end.
-fn list(stage: u32, hero: u32, layout: u32) -> u32 {
+pub(crate) fn list(stage: u32, hero: u32, layout: u32) -> u32 {
     let hero = if hero <= 2 { hero } else { 0 };
     let layout = if layout <= 2 { layout } else { 0 };
     if (10..=28).contains(&stage) || hero == 0 && layout == 0 {

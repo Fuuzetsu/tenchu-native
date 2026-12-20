@@ -1,5 +1,34 @@
 # Gameplay validation
 
+## Return from Darkness campaign progression
+
+Run the [Xbox](rfd.md) progression fixture from the repository root with
+your own game partition.
+
+```sh
+TENCHU_RFD_DISC="/path/to/Return from Darkness.iso" \
+  ./dev.sh cargo test -p tenchu-rfd --lib tests::progression:: -- --ignored
+```
+
+The fixture starts each hero's first mission directly. It keeps one in-memory
+campaign and reloads the previous hero's save between stories. It checks the
+32 mission records, ranks, next missions, Tesshu and bonus unlocks, and returns
+to title. Movies report end of stream. Most missions receive a completion
+request after loading.
+
+Two Tesshu missions use the game’s exit conditions. The fixture places
+Tesshu inside the Caverns exit without the key for 100 ticks, then at the
+disc’s key placement. Entering from Buddha Temple awards the key on tick 31.
+A direct Caverns launch awards it on tick 30. Both timings matched the
+earlier source implementation. Returning to the exit with the key triggers
+results. The following Cemetery exit needs no key.
+
+These placements and requests isolate game transitions. Validating normal
+play still requires retail Xbox input, timing and corresponding state
+captures. The BizHawk comparisons below cover PlayStation games.
+
+## Native T2 terrain tolerance
+
 Optional native T2 terrain tolerance (#163) uses owned-disc isolated fixtures
 in `native::stealth_terrain_tests`. All three heroes exercise grounded entry at
 height differences from -501 through +501, including the inclusive 500-unit

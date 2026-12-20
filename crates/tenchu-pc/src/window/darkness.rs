@@ -106,6 +106,7 @@ struct Session {
     randomizer: randomizer::Randomizer,
     destination: Option<Destination>,
     controls: Controls,
+    touch: crate::touch::Overlay,
     audio: Option<Pcm>,
     settings: Settings,
     samples: Vec<u32>,
@@ -198,6 +199,7 @@ impl Session {
             samples: vec![1],
             store,
             controls,
+            touch: crate::touch::Overlay::xbox(),
             audio,
             presets,
             debug,
@@ -327,6 +329,8 @@ impl Session {
     }
 
     fn reset_input(&mut self) {
+        self.touch.clear();
+        self.controls.touch(Default::default());
         self.debug.looking = false;
         self.controls.clear();
         self.last = Instant::now();
@@ -338,6 +342,7 @@ impl Session {
     }
 
     fn toggle(&mut self) {
+        self.panel.touch_controls = false;
         self.panel.campaigns.open = false;
         self.panel.open = !self.panel.open;
         if self.panel.open {
@@ -407,7 +412,9 @@ impl Session {
             KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Gaisen),
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
-                if self.panel.campaigns.open {
+                if self.panel.touch_controls {
+                    self.panel.touch_controls = false;
+                } else if self.panel.campaigns.open {
                     self.panel.campaigns.open = false;
                 } else if self.controls.editor.open {
                     self.controls.close_editor();
@@ -750,6 +757,11 @@ impl ApplicationHandler for Application {
             return;
         }
         let session = &mut self.session;
+        if let WindowEvent::Touch(touch) = &event
+            && view.touch(session, touch)
+        {
+            return;
+        }
         let response = view.state.on_window_event(&view.window, &event);
         if !response.consumed && !session.benchmarks.active() {
             session.camera_event(&event, view.window.inner_size().into());

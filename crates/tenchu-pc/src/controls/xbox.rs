@@ -213,6 +213,9 @@ impl Controls {
             direction(Xbox::RIGHT, Xbox::LEFT),
             direction(Xbox::UP, Xbox::DOWN),
         );
+        let touch = buttons(
+            (self.touch.sample.buttons & !self.touch.blocked) | mem::take(&mut self.touch.pending),
+        );
         let ports = self.xbox.as_mut().unwrap();
         std::array::from_fn(|i| {
             let port = &mut ports.pads[i];
@@ -234,9 +237,14 @@ impl Controls {
             pad.left = axes(left.x, left.y);
             pad.right = axes(raw[2], raw[3]);
             if i == 0 {
-                pad.buttons |= keyboard;
-                if movement != [0; 2] {
+                pad.buttons |= keyboard | touch;
+                if let Some(stick) = self.touch.stick(0) {
+                    pad.left = axes(stick.x, stick.y);
+                } else if movement != [0; 2] {
                     pad.left = movement;
+                }
+                if let Some(stick) = self.touch.stick(1) {
+                    pad.right = axes(stick.x, stick.y);
                 }
             }
             Some(pad)
@@ -272,6 +280,42 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
 mod tests {
     use super::backend::Reading;
     use super::*;
+    #[test]
+    fn xbox_touch_preserves_taps_and_leaves_the_second_pad_alone() {
+        let mut ports = Ports::default();
+        ports.pads[1].active = Some(2);
+        ports.pads[1].raw = u32::from(Xbox::X);
+        let mut controls = Controls {
+            xbox: Some(ports),
+            ..Default::default()
+        };
+        let mut sample = crate::touch::Sample {
+            buttons: u32::from(input::CROSS | input::LEFT | input::L2 | SHEATHE),
+            sticks: [glam::Vec2::new(0., 0.75), glam::Vec2::new(-0.25, 0.)],
+        };
+        controls.touch(sample);
+        sample.buttons = 0;
+        controls.touch(sample);
+        let pads = controls.xbox_pads();
+        let first = pads[0].unwrap();
+        assert_eq!(
+            first.buttons,
+            Xbox::A | Xbox::LEFT | Xbox::LEFT_TRIGGER | Xbox::RIGHT_THUMB
+        );
+        assert_eq!(first.left, [0, 24576]);
+        assert_eq!(first.right, [-8192, 0]);
+        assert_eq!(pads[1].unwrap().buttons, Xbox::X);
+        assert_eq!(controls.xbox_pads()[0].unwrap().buttons, 0);
+        sample.buttons = u32::from(input::SQUARE);
+        controls.touch(sample);
+        controls.clear();
+        controls.touch(sample);
+        assert_eq!(controls.xbox_pads()[0], Some(Xbox::default()));
+        controls.touch(Default::default());
+        controls.touch(sample);
+        assert_eq!(controls.xbox_pads()[0].unwrap().buttons, Xbox::X);
+    }
+
     #[test]
     fn stick_remapping_keeps_analogue_precision_and_right_click_is_exclusive() {
         let mut c = Controls {

@@ -76,12 +76,21 @@ struct Finger {
 
 #[derive(Default)]
 pub struct Overlay {
+    xbox: bool,
+    pub bandage: bool,
     detected: bool,
     controls: Vec<Control>,
     fingers: Vec<Finger>,
 }
 
 impl Overlay {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn xbox() -> Self {
+        Self {
+            xbox: true,
+            ..Self::default()
+        }
+    }
     pub fn clear(&mut self) {
         self.fingers.clear();
     }
@@ -113,11 +122,23 @@ impl Overlay {
         for (offset, action, label) in [
             (0.0, Action::Settings, "Settings"),
             (65.0, Action::Pause, "Pause"),
-            (130.0, Action::Back, "Back"),
+            (
+                130.0,
+                Action::Back,
+                if self.xbox { "Cancel" } else { "Back" },
+            ),
         ] {
+            let x = radius + 8.0 + offset * scale;
             self.controls.push(Control {
                 target: Target::Action(action),
-                center: Pos2::new(rect.right() - radius - 8.0 - offset * scale, y),
+                center: Pos2::new(
+                    if self.xbox && settings.left_handed {
+                        rect.left() + x
+                    } else {
+                        rect.right() - x
+                    },
+                    y,
+                ),
                 radius,
                 label,
             });
@@ -192,7 +213,14 @@ impl Overlay {
                 y,
                 radius,
                 Target::Button(u32::from(button)),
-                if playing {
+                if self.xbox && !free {
+                    match button {
+                        input::CROSS => "A",
+                        input::CIRCLE => "B",
+                        input::SQUARE => "X",
+                        _ => "Y",
+                    }
+                } else if playing {
                     label
                 } else {
                     match button {
@@ -204,7 +232,80 @@ impl Overlay {
                 },
             );
         }
-        if playing {
+        if self.xbox && !free {
+            for (x, button, label) in [
+                (32., input::L1, "White"),
+                (92., input::R1, "Black"),
+                (152., input::L2, "LT"),
+                (212., input::R2, "RT"),
+            ] {
+                add(
+                    x * scale,
+                    42. * scale,
+                    radius,
+                    Target::Button(u32::from(button)),
+                    label,
+                );
+            }
+            for (x, y, button, label) in [
+                (210. * scale, bottom - 36. * scale, input::START, "Start"),
+                (270. * scale, bottom - 36. * scale, input::SELECT, "Back"),
+                (
+                    210. * scale,
+                    bottom - 100. * scale,
+                    crate::controls::WALK,
+                    "LS",
+                ),
+                (
+                    w - 260. * scale,
+                    bottom - 177. * scale,
+                    crate::controls::SHEATHE,
+                    "RS",
+                ),
+            ] {
+                add(x, y, radius, Target::Button(u32::from(button)), label);
+            }
+            let horizontal = if settings.left_handed { -1. } else { 1. };
+            for (dx, dy, button, label) in [
+                (0., -33., input::UP, "↑"),
+                (0., 33., input::DOWN, "↓"),
+                (-33., 0., input::LEFT, "←"),
+                (33., 0., input::RIGHT, "→"),
+            ] {
+                add(
+                    (288. + dx * horizontal) * scale,
+                    bottom - (165. - dy) * scale,
+                    21. * scale,
+                    Target::Button(u32::from(button)),
+                    label,
+                );
+            }
+            if self.bandage && playing {
+                add(
+                    272. * scale,
+                    42. * scale,
+                    radius,
+                    Target::Button(crate::controls::BANDAGE),
+                    "Aid",
+                );
+            }
+            add(
+                w - 260. * scale,
+                bottom - 90. * scale,
+                52. * scale,
+                Target::Stick(1),
+                "Camera",
+            );
+            if mode == Mode::Menus {
+                add(
+                    w * 0.5,
+                    42. * scale,
+                    radius,
+                    Target::Action(Action::QuickMenu),
+                    "Quick",
+                );
+            }
+        } else if playing {
             if !free {
                 for (x, button, label) in [
                     (32.0, input::L1, "Look"),
@@ -423,6 +524,59 @@ mod tests {
         overlay.clear();
         assert_eq!(overlay.sample().sticks, [glam::Vec2::ZERO; 2]);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn xbox_layout_keeps_sticks_triggers_and_directions_independent() {
+        let mut overlay = Overlay::xbox();
+        overlay.bandage = true;
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(650., 310.));
+        for left_handed in [false, true] {
+            let settings = Settings {
+                left_handed,
+                visibility: Visibility::Always,
+                ..Default::default()
+            };
+            for mode in [Mode::Menus, Mode::Gameplay] {
+                overlay.layout(rect, settings, mode, false, true);
+                for (i, c) in overlay.controls.iter().enumerate() {
+                    assert!(rect.contains(c.center));
+                    for other in &overlay.controls[..i] {
+                        assert!(
+                            c.center.distance(other.center) >= c.radius + other.radius,
+                            "{} overlaps {}",
+                            c.label,
+                            other.label
+                        );
+                    }
+                }
+            }
+            let at = |name| {
+                overlay
+                    .controls
+                    .iter()
+                    .find(|c| c.label == name)
+                    .unwrap()
+                    .center
+            };
+            let points = [
+                at("Move") + Vec2::new(0., -32.5),
+                at("RT"),
+                at("←"),
+                at("Camera") + Vec2::new(-13., 0.),
+            ];
+            for (id, p) in points.into_iter().enumerate() {
+                assert!(overlay.event(id as u64, TouchPhase::Started, p).0);
+            }
+            let sample = overlay.sample();
+            assert_eq!(sample.buttons, u32::from(input::R2 | input::LEFT));
+            assert_eq!(
+                sample.sticks,
+                [glam::Vec2::new(0., 0.5), glam::Vec2::new(-0.25, 0.)]
+            );
+            overlay.clear();
+        }
+    }
+
     #[test]
     fn cancelled_settings_gesture_does_not_open_the_menu() {
         let mut overlay = Overlay::default();

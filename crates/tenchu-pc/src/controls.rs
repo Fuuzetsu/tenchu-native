@@ -9,7 +9,7 @@ pub(crate) mod android;
 mod backend;
 mod bindings;
 mod diagnostic;
-pub use bindings::{SHEATHE, WALK};
+pub use bindings::{BANDAGE, SHEATHE, WALK};
 mod editor;
 mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
@@ -198,6 +198,10 @@ struct TouchInput {
 }
 
 impl TouchInput {
+    fn stick(&self, i: usize) -> Option<glam::Vec2> {
+        let v = self.sample.sticks[i];
+        (!self.axes_blocked[i] && v != glam::Vec2::ZERO).then_some(v)
+    }
     fn suppress(&mut self) {
         self.blocked |= self.raw;
         self.buttons = 0;
@@ -333,8 +337,13 @@ impl Controls {
     }
 
     pub fn touch(&mut self, sample: crate::touch::Sample) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let xbox = self.xbox.is_some();
+        #[cfg(target_arch = "wasm32")]
+        let xbox = false;
+        let release = if xbox { 0.05 } else { 0.4 };
         for (blocked, stick) in self.touch.axes_blocked.iter_mut().zip(sample.sticks) {
-            *blocked &= stick.length_squared() > 0.4 * 0.4;
+            *blocked &= stick.length_squared() > release * release;
         }
         self.touch.directions =
             std::array::from_fn(|i| direction(sample.sticks[0][i], self.touch.directions[i]));
@@ -347,7 +356,14 @@ impl Controls {
         self.touch.blocked &= self.touch.raw;
         let buttons = self.touch.raw & !self.touch.blocked;
         let pressed = buttons & !self.touch.buttons;
-        self.touch.pending |= pressed;
+        // Xbox derives navigation from the stick packet. Keep virtual stick
+        // directions in the menu edges, separate from actual D-pad taps.
+        let pending = if xbox {
+            sample.buttons & !self.touch.sample.buttons & !self.touch.blocked
+        } else {
+            pressed
+        };
+        self.touch.pending |= pending;
         self.touch.pressed |= pressed as u16;
         self.touch.buttons = buttons;
         self.touch.sample = sample;
@@ -472,12 +488,12 @@ impl Controls {
 
     pub fn sticks(&self) -> [glam::Vec2; 2] {
         std::array::from_fn(|i| {
-            if !self.touch.axes_blocked[i]
-                && self.touch.sample.sticks[i] != glam::Vec2::ZERO
-                && !self.editor.open
-            {
-                self.touch.sample.sticks[i]
-            } else if self.pad.axes_blocked[i] || self.editor.open {
+            if self.editor.open {
+                return glam::Vec2::ZERO;
+            }
+            if let Some(stick) = self.touch.stick(i) {
+                stick
+            } else if self.pad.axes_blocked[i] {
                 glam::Vec2::ZERO
             } else {
                 glam::Vec2::new(self.pad.axes[i * 2], self.pad.axes[i * 2 + 1])

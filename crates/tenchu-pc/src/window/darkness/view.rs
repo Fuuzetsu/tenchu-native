@@ -400,6 +400,32 @@ impl View {
         })
     }
 
+    pub(super) fn touch(&self, session: &mut Session, t: &winit::event::Touch) -> bool {
+        use crate::touch::Action;
+        let point =
+            egui::pos2(t.location.x as f32, t.location.y as f32) / self.context.pixels_per_point();
+        let (handled, action) = session.touch.event(t.id, t.phase, point);
+        session.controls.touch(session.touch.sample());
+        if let Some(action) = action {
+            let key = match action {
+                Action::Settings => KeyCode::F1,
+                Action::Pause => KeyCode::F3,
+                Action::QuickMenu => KeyCode::F6,
+                Action::Back => KeyCode::Escape,
+                Action::Recenter => {
+                    session.edit(settings::overlay::Edit::Change(
+                        settings::menu::Item::RecenterOrbit,
+                        1,
+                    ));
+                    return true;
+                }
+            };
+            session.keyboard(key, true, false);
+            session.keyboard(key, false, false);
+        }
+        handled
+    }
+
     pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
         if session.benchmarks.running() {
             session.benchmarks.start(
@@ -482,7 +508,10 @@ impl View {
         time.draw.submit += ms(start);
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
-        let output = self.context.run(input, |ctx| session.show(ctx));
+        let output = self.context.run(input, |ctx| {
+            session.show(ctx);
+            session.show_touch(ctx);
+        });
         if std::mem::take(&mut session.reports.requested) {
             let renderer = crate::diagnostics::display(
                 &self.adapter,

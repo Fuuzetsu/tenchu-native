@@ -1041,10 +1041,7 @@ impl Runtime {
         if self == Self::Darkness
             && matches!(
                 edit,
-                Edit::Preference(super::edit::Preference::Touch(_))
-                    | Edit::ImportUnarmed
-                    | Edit::ImportWang
-                    | Edit::ExportUnarmed
+                Edit::ImportUnarmed | Edit::ImportWang | Edit::ExportUnarmed
             )
         {
             return Some("This tool is unavailable during Return from Darkness play.");

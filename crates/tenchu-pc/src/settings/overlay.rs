@@ -167,7 +167,9 @@ fn show_on_screen(
             ui.add(egui::Slider::new(&mut value.size, 70..=140).text("Size %"));
             ui.add(egui::Slider::new(&mut value.opacity, 15..=90).text("Opacity %"));
             ui.checkbox(&mut value.left_handed, "Mirror gameplay controls");
-            ui.label(if runtime == Runtime::Tenchu2 {
+            ui.label(if runtime == Runtime::Darkness {
+                "Touch uses Xbox port 1. Hold Move with one finger and use other fingers for the camera and buttons. Change button assignments in the game’s Options menu."
+            } else if runtime == Runtime::Tenchu2 {
                 "Hold Move with one finger and actions with others. Native JP uses the original camera controls. Settings remains accessible when controls are hidden."
             } else {
                 "Hold Move with one finger and actions with others. Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
@@ -289,7 +291,7 @@ fn show_on_screen(
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
-                            if runtime!=Runtime::Darkness && ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
+                            if ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");

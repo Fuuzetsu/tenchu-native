@@ -418,7 +418,7 @@ impl Session {
         if self.controls.capturing() {
             return;
         }
-        if self.panel.campaigns.open || self.panel.combat_sounds.open {
+        if self.panel.campaigns.open || self.panel.combat_sounds.open || self.panel.touch_controls {
             if let Some(controls::Command::Menu(Action::Back)) =
                 controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
             {
@@ -426,6 +426,7 @@ impl Session {
                     self.close_audio();
                 } else {
                     self.panel.campaigns.open = false;
+                    self.panel.touch_controls = false;
                 }
             }
             return;
@@ -482,6 +483,31 @@ impl Session {
         });
     }
 
+    pub(super) fn show_touch(&mut self, ctx: &egui::Context) {
+        use crate::touch::Mode;
+        let tools = self.panel.open
+            || self.launcher
+            || self.randomizer.open()
+            || self.benchmarks.active()
+            || self.reports.dialog.active();
+        let mode = if self.debug.camera.is_some() {
+            Mode::FreeCamera
+        } else if self.paused {
+            Mode::Paused
+        } else if self.game.state().playing() {
+            Mode::Gameplay
+        } else {
+            Mode::Menus
+        };
+        self.touch.bandage = self.settings.rfd_bleeding.enabled;
+        self.touch
+            .layout(ctx.screen_rect(), self.settings.touch, mode, tools, true);
+        self.controls.touch(self.touch.sample());
+        if !self.debug.photo_mode || tools {
+            self.touch.paint(ctx, self.settings.touch);
+        }
+    }
+
     pub(super) fn show(&mut self, ctx: &egui::Context) {
         if self.benchmarks.active() {
             self.benchmarks.show(ctx);
@@ -504,7 +530,7 @@ impl Session {
         {
             let was_open = self.panel.open;
             let audio_open = self.panel.combat_sounds.open;
-            if was_open && !audio_open {
+            if was_open && !audio_open && !self.panel.touch_controls {
                 self.navigation(ctx);
             }
             let edits = overlay::show(

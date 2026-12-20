@@ -663,6 +663,11 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::StartKimTo => return crate::effects::storm::start(self, ram, a),
+            op::StartOni | op::StartOniAura | op::SetOniAura => {
+                return crate::effects::oni::start(self, ram, op, args);
+            }
+            op::StartStageNine => return crate::effects::cocoon::start(self, ram),
+            op::StartPoem => return crate::effects::poem::start(self, ram),
             op::StartWind => {
                 return crate::effects::story::wind(
                     self,

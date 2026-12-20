@@ -2,6 +2,8 @@
 use super::{data_offset, positions};
 use crate::{Result, u16_le, u32_le};
 pub struct Tables {
+    pub cocoon_lights: [super::lighting::Light; 2],
+    pub cocoon_centers: [[f32; 4]; 2],
     pub vanish_joints: [i16; 16],
     pub vanish_duration: [i16; 16],
     pub death_duration: [i16; 16],
@@ -35,6 +37,11 @@ impl Tables {
             Ok(values)
         };
         Ok(Self {
+            cocoon_lights: [
+                super::lighting::Light::read(exe, data_offset(0x482840)?)?,
+                super::lighting::Light::read(exe, data_offset(0x482860)?)?,
+            ],
+            cocoon_centers: positions(exe, 0x482880)?,
             vanish_joints: shorts(0x4829dc)?,
             vanish_duration: shorts(0x4829fc)?,
             death_duration: shorts(0x482a1c)?,

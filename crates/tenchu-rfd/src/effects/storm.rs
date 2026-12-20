@@ -112,7 +112,18 @@ pub(crate) fn start<S>(host: &mut Host<S>, ram: &mut Memory<'_>, model: u32) -> 
     Ok(id)
 }
 
-fn strip(view: &mut View, outer: &[Vector], inner: &[Vector], steps: usize, opacity: Option<f32>) {
+pub(super) enum Ribbon {
+    Tornado(f32),
+    Arms,
+    Oni,
+}
+pub(super) fn strip(
+    view: &mut View,
+    outer: &[Vector],
+    inner: &[Vector],
+    steps: usize,
+    kind: Ribbon,
+) {
     let start = view.header(0., tag::CAPTURE_STRIP, None, IDENTITY);
     let mut last = [[0.; 2]; 2];
     let count = (outer.len() - 1) * steps * 2;
@@ -122,7 +133,7 @@ fn strip(view: &mut View, outer: &[Vector], inner: &[Vector], steps: usize, opac
             let t = (index / 2) as f32 / steps as f32;
             let [x, y, z, _] = spline([outer, inner][edge], segment, t);
             let point = view.ribbon_uv([x, -y, z, 1.]);
-            let (color, uv) = if let Some(a) = opacity {
+            let (color, uv) = if let Ribbon::Tornado(a) = kind {
                 let alpha = (a - (index + segment * 2) as f32 * a / 24.) as i16;
                 ((((alpha * 3 / 2) as u32) << 24) | 0xaaaaaa, point)
             } else {
@@ -132,8 +143,15 @@ fn strip(view: &mut View, outer: &[Vector], inner: &[Vector], steps: usize, opac
                 } else {
                     previous
                 };
-                let alpha = (count - (index + steps * segment * 2)) * 255 / count;
-                (((alpha as u32) << 24) | 0xc08080, uv)
+                let (alpha, tint) = if matches!(kind, Ribbon::Oni) {
+                    ((count - (segment * index + index)) * 2 - 2, 0xe0e0e0)
+                } else {
+                    (
+                        (count - (index + steps * segment * 2)) * 255 / count,
+                        0xc08080,
+                    )
+                };
+                (((alpha as u32) << 24) | tint, uv)
             };
             view.words.extend([
                 x.to_bits(),
@@ -209,7 +227,13 @@ impl Tornado {
     fn draw(&self, view: &mut View) {
         for i in 0..12 {
             if self.phase[i] != 0 {
-                strip(view, &self.outer[i], &self.inner[i], 2, Some(self.alpha[i]));
+                strip(
+                    view,
+                    &self.outer[i],
+                    &self.inner[i],
+                    2,
+                    Ribbon::Tornado(self.alpha[i]),
+                );
             }
         }
     }
@@ -374,7 +398,7 @@ pub(super) fn step<S>(
                     &r.tip[side],
                     &r.inner[side],
                     r.subdivisions as usize,
-                    None,
+                    Ribbon::Arms,
                 );
             }
         }

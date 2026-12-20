@@ -3,7 +3,7 @@
 use super::{
     Material, Point, Vertex, View,
     arc::{difference, orient},
-    blade::{Blade, Fire, Source},
+    blade::{Blade, Fire, Source, Tint},
     charge::project,
     directed,
     impact::add,
@@ -233,7 +233,7 @@ impl Charge {
         if released {
             self.life -= 1;
         }
-        self.smoke.advance(
+        self.smoke.particles().advance(
             rng,
             [Blade::new(self.base, self.tip); 2],
             wind,
@@ -280,8 +280,8 @@ impl Charge {
             s.position[i] = orient(&mut self.base, p, directed(s.rotation[i], 1.));
         }
     }
-    fn draw(&self, view: &mut View) {
-        self.smoke.draw(view, None);
+    fn draw(&mut self, view: &mut View) {
+        self.smoke.particles().draw(view, Tint::Gatotu);
         if self.glow.phase != 0 {
             glow(view, self.base, self.glow.radius, self.glow.alpha);
         }

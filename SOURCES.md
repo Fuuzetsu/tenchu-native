@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Oni, stage nine and the poem (2026-12-20)
+
+Adapted stage/oni_effect, oni_fire and oni_particles, oni_aura, oni_draw, stage9_boss, stage9_boss_draw, stage9_foot, mayu_spark, mayu_draw, poem and poem_draw from tenchu-3-decomp f01592ee. Read the two light presets and spark and flare centers from DEFAULT.XBE at 482840 through 48289f. Preserve the second layout visibility overrides, the product of segment and vertex in the arm fade, twenty active mist slots with ten drawn, both foot submissions on view zero, the five moving poem strips and final fade.
+
 ## Return from Darkness charged attacks and actor effects (2026-12-20)
 
 Ported charge, charge_draw, gatotu, gatotu_layers, gatotu_draw, muramasa with particles and drawing, kim_to, kim_draw, kim_layers, tornado, vanish, death_aura and vanish_draw with their particle and ribbon helpers from tenchu-3-decomp f01592ee. Read the joint and lifetime tables at 4829dc, 4829fc and 482a1c from DEFAULT.XBE. Keep the second blade cursor difference, the two muzzle offsets, per-viewport charge sampling and the near ember pass overlapping the velocity and phase fields. Scripts continue to share release and cancellation through the two action slots.

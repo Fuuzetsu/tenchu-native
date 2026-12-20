@@ -206,12 +206,12 @@ impl Barrier {
 }
 
 const STRIP: [f32; 4] = [192.5, 64.5, 223.5, 127.5];
-fn offset(angle: f32, size: f32) -> (f32, f32) {
+pub(in crate::effects) fn offset(angle: f32, size: f32) -> (f32, f32) {
     let (s, c) = (angle.sin() * size, angle.cos() * size);
     (s - c, c + s)
 }
 
-fn submit(
+pub(in crate::effects) fn submit(
     view: &mut View,
     world: Matrix,
     points: [Vec3; 4],

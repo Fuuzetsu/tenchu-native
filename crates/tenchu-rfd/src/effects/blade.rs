@@ -30,8 +30,8 @@ impl Blade {
             reach: difference(tip, base),
         }
     }
-    fn emit(self, rng: &mut Random) -> (Vector, Vector) {
-        let point = add(scale(self.reach, rng.unit() + 0.2), self.base);
+    pub(super) fn emit(self, rng: &mut Random, bias: f32) -> (Vector, Vector) {
+        let point = add(scale(self.reach, rng.unit() + bias), self.base);
         let offset = [
             (rng.unit() - 0.5) * 5.,
             (rng.unit() - 1.) * 2.,
@@ -42,21 +42,54 @@ impl Blade {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub(super) struct Fire {
-    position: [Vector; 32],
-    velocity: [Vector; 32],
-    angle: [f32; 32],
-    spin: [f32; 32],
-    radius: [f32; 32],
-    alpha: [u8; 32],
-    tile: [i16; 32],
-    timer: [i16; 32],
-    phase: [i16; 32],
+macro_rules! fire_slots {
+    ($name:ident, $n:literal) => {
+        #[repr(C)]
+        #[derive(Clone, Copy, Pod, Zeroable)]
+        pub(super) struct $name {
+            position: [Vector; $n],
+            velocity: [Vector; $n],
+            angle: [f32; $n],
+            spin: [f32; $n],
+            radius: [f32; $n],
+            alpha: [u8; $n],
+            tile: [i16; $n],
+            timer: [i16; $n],
+            phase: [i16; $n],
+        }
+        impl $name {
+            pub(super) fn particles(&mut self) -> Particles<'_> {
+                Particles {
+                    position: &mut self.position,
+                    velocity: &mut self.velocity,
+                    angle: &mut self.angle,
+                    spin: &mut self.spin,
+                    radius: &mut self.radius,
+                    alpha: &mut self.alpha,
+                    tile: &mut self.tile,
+                    timer: &mut self.timer,
+                    phase: &mut self.phase,
+                }
+            }
+        }
+    };
+}
+fire_slots!(Fire, 32);
+fire_slots!(OniFire, 20);
+
+pub(super) struct Particles<'a> {
+    position: &'a mut [Vector],
+    velocity: &'a mut [Vector],
+    angle: &'a mut [f32],
+    spin: &'a mut [f32],
+    radius: &'a mut [f32],
+    alpha: &'a mut [u8],
+    tile: &'a mut [i16],
+    timer: &'a mut [i16],
+    phase: &'a mut [i16],
 }
 
-fn rise(position: &mut Vector, velocity: &mut Vector, wind: Option<Vector>) {
+pub(super) fn rise(position: &mut Vector, velocity: &mut Vector, wind: Option<Vector>) {
     *velocity = scale(*velocity, 0.95);
     velocity[1] -= 0.25;
     if let Some(w) = wind {
@@ -68,9 +101,16 @@ fn rise(position: &mut Vector, velocity: &mut Vector, wind: Option<Vector>) {
 pub(super) enum Source {
     Gatotu { age: i16, released: bool },
     Muramasa,
+    Oni,
 }
 
-impl Fire {
+pub(super) enum Tint {
+    Gatotu,
+    Muramasa(u16),
+    Oni,
+}
+
+impl Particles<'_> {
     pub(super) fn advance(
         &mut self,
         rng: &mut Random,
@@ -78,13 +118,15 @@ impl Fire {
         wind: Option<Vector>,
         source: Source,
     ) {
+        let oni = matches!(source, Source::Oni);
         let (radius, shrink, fade, fast, renew) = match source {
             Source::Gatotu { age, released } => (25., 0.8, 4, age < 35, !released),
-            Source::Muramasa => (20., 0.4, 8, false, true),
+            Source::Muramasa | Source::Oni => (20., 0.4, 8, false, true),
         };
-        for i in 0..32 {
+        for i in 0..self.phase.len() {
             if self.phase[i] == 0 {
-                let (position, offset) = blades[i / 16].emit(rng);
+                let (position, offset) =
+                    blades[i / (self.phase.len() / 2)].emit(rng, if oni { 0.3 } else { 0.2 });
                 self.position[i] = position;
                 self.velocity[i] = scale(offset, 0.5);
                 if fast {
@@ -92,7 +134,7 @@ impl Fire {
                 }
                 self.angle[i] = (rng.unit() - 0.5) * PI;
                 self.spin[i] = (rng.unit() - 0.5) * 0.5;
-                self.timer[i] = rng.below(20) as i16;
+                self.timer[i] = rng.below(if oni { 30 } else { 20 }) as i16;
                 self.radius[i] = radius;
                 self.alpha[i] = self.timer[i] as u8 * fade;
                 self.tile[i] = rng.below(4) as i16;
@@ -113,22 +155,23 @@ impl Fire {
             }
         }
     }
-    pub(super) fn draw(&self, view: &mut View, weapon: Option<u16>) {
-        for i in 0..32 {
+    pub(super) fn draw(&self, view: &mut View, tint: Tint) {
+        for i in 0..self.phase.len() {
             if self.phase[i] == 0 || self.timer[i] == 0 {
                 continue;
             }
-            let color = match weapon {
-                None => argb(u32::from(self.alpha[i]) << 24 | 0x141215),
-                Some(7) => 0x0c4e9450,
-                Some(_) => 0x067280ff,
+            let color = match tint {
+                Tint::Oni => u32::from(self.alpha[i] / 10) << 24 | 0x8358a5,
+                Tint::Gatotu => argb(u32::from(self.alpha[i]) << 24 | 0x141215),
+                Tint::Muramasa(7) => 0x0c4e9450,
+                Tint::Muramasa(_) => 0x067280ff,
             };
             let quad = Vertex::spinning(
                 self.angle[i],
                 self.radius[i],
                 self.tile[i] as u8,
                 160.5,
-                weapon.is_some(),
+                !matches!(tint, Tint::Gatotu),
             );
             view.billboard(
                 Vec3::from_slice(&self.position[i]),
@@ -180,11 +223,13 @@ impl Muramasa {
         Ok(())
     }
     fn advance(&mut self, rng: &mut Random, wind: Option<Vector>) {
-        self.fire.advance(rng, self.blades, wind, Source::Muramasa);
+        self.fire
+            .particles()
+            .advance(rng, self.blades, wind, Source::Muramasa);
         let h = &mut self.haze;
         for i in 0..16 {
             if h.phase[i] == 0 {
-                (h.position[i], h.velocity[i]) = self.blades[i / 8].emit(rng);
+                (h.position[i], h.velocity[i]) = self.blades[i / 8].emit(rng, 0.2);
                 h.life[i] = rng.below(20) as i16;
                 h.radius[i] = 20.;
                 h.phase[i] = 1;
@@ -240,9 +285,9 @@ pub(super) fn step<S>(
         blade.advance(&mut host.rng, scene.frame.wind_vector(ram)?);
         ram.write(id + 32, bytes_of(&blade))?;
     }
-    scene
-        .frame
-        .draw_views(ram, |view| blade.fire.draw(view, Some(weapon)))?;
+    scene.frame.draw_views(ram, |view| {
+        blade.fire.particles().draw(view, Tint::Muramasa(weapon))
+    })?;
     let h = blade.haze;
     scene.frame.draw_views(ram, |view| {
         for i in 0..16 {

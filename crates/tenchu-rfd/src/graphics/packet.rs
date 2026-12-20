@@ -230,6 +230,19 @@ impl Queue {
         self.push(Geometry::Solid(quad), SMOOTH | BLEND);
     }
 
+    pub(crate) fn screen_gradient(
+        &mut self,
+        bounds: [f32; 4],
+        depth: f32,
+        colors: [u32; 2],
+        uv: [f32; 4],
+    ) {
+        let mut tiles = screen_tiles(bounds, depth, colors[0], uv);
+        tiles[1].color = colors[1];
+        tiles[3].color = colors[1];
+        self.push(Geometry::Textured(tiles), SMOOTH | BLEND);
+    }
+
     pub(crate) fn screen_sprite(&mut self, bounds: [f32; 4], depth: f32, color: u32, uv: [f32; 4]) {
         self.push(
             Geometry::Textured(screen_tiles(bounds, depth, color, uv)),

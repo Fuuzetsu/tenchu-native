@@ -75,6 +75,26 @@ Task *createKimTo(ModelLighting *model) {
     return (Task *)request(HostStartKimTo, (unsigned)model);
 }
 
+#include "oni_effect.h"
+OniAura *oniAuras[2]{};
+void createOniEffects(ModelLighting *model, float *health) {
+    request(HostStartOni, (unsigned)model, (unsigned)health);
+}
+OniAura *createOniAura(ModelLighting *model) {
+    return (OniAura *)request(HostStartOniAura, (unsigned)model);
+}
+void setModelEffect(ModelLighting *model, short first, short second) {
+    request(HostSetOniAura, (unsigned)model, first, second);
+}
+
+#include "stage9_boss.h"
+#include "mission_event.h"
+#include "clear_event.h"
+void createStage9BossEffect() { request(HostStartStageNine); }
+
+#include "poem.h"
+Task *createPoem() { return (Task *)request(HostStartPoem); }
+
 void bindCues() {
     static_assert(sizeof(Portal)==4484 && sizeof(PortalBeam)==80 && sizeof(PortalColorTask)==48 && sizeof(PortalRelease)==36);
     static_assert(sizeof(GroundCircle)==128 && sizeof(CutOrb)==1588 && sizeof(MirrorEffect)==1956);
@@ -92,12 +112,14 @@ void bindCues() {
         TaskCallback skull[2], fuse[2], damage[2];
         short *released;
         Gatotu **gatotu;
+        OniAura **auras;
+        void *swaps, *clear;
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
         &gameLanguage,&progress.flags,&stagePortal,
         (unsigned)&regionalEffectMode,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&activeView,(unsigned)&renderFrame,
         {updateSkullAura,drawSkullAura},
-        {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}, chargeReleased, gatotuSlots};
+        {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}, chargeReleased, gatotuSlots, oniAuras, &stageSwapCount, &clearEvent};
     request(HostBindCues, (unsigned)&bindings);
 }

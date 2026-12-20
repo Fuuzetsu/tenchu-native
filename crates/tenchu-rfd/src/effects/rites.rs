@@ -1,7 +1,7 @@
 //! Power-up flashes, joint auras and the two area items. The contact
 //! tasks also read the growing ring's radius and remaining lifetime.
 mod karyu;
-mod kekkai;
+pub(super) mod kekkai;
 mod power;
 use super::{Material, Point, Vertex, View, breath, impact::add, story::Scene, tag};
 use crate::{

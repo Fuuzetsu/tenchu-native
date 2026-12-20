@@ -24,6 +24,12 @@ required. GitHub's branch/PR cache isolation applies. The first run populates th
 cache; misses build normally, and changed derivations still need rebuilding.
 This cache is for CI only. Both the action and its downloaded binary are pinned.
 
+The pinned Crane build separates Rust dependencies from the final game.
+The Linux jobs run the same `checks.<system>.tests` as `nix flake check`
+before packaging. Game and test builds reuse the same dependency cache.
+Clippy, Windows, the browser and the portable core use separate caches.
+The Android shell still runs Cargo through the Android build script.
+
 The **Nix cache cleanup** workflow removes unused cache data daily on `master`.
 It can also be run manually; leave **dry-run** enabled to inspect its plan.
 Only cleanup needs `actions: write`; build jobs use read access to detect evicted

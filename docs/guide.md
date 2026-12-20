@@ -755,6 +755,18 @@ for the native package, `nix run -- inspect /path/to/game.cue` to run it, and
 package and browser builds, plus Windows cross-compilation on x86-64 Linux.
 Checks need no disc; retail and GPU regressions remain opt-in because they
 require private game data or graphics hardware.
+
+The pinned [Crane](https://crane.dev/API.html) build caches compiled Rust
+dependencies in the Nix store. Editing game code or bumping the game version
+reuses them. The first build needs extra space for the compressed cache.
+Each target and compiler profile has its own dependencies. Changes to the
+toolchain, vendored libraries or dependency graph can rebuild them.
+
+`nix build` builds the game. Run `nix flake check` for the full checks, or
+`nix build --no-link .#checks.x86_64-linux.tests` for the release-profile
+workspace tests alone on x86-64 Linux. The game and tests share the same
+compiled dependencies.
+
 ISO files and raw BIN data tracks also work. Disc data is read on demand; it is
 never an input to the Nix package or copied into the Nix store.
 

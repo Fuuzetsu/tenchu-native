@@ -2,8 +2,14 @@
   description = "Tenchu Native: Rust ports of Tenchu 1, Tenchu 2 and Return from Darkness";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/9ff9f00c0c1a903d1d938a0dd31b8eacf8d00adc";
 
+  inputs.crane.url = "github:ipetkov/crane/d34be037e76a38deabf3b0e5605781e667f806f0";
+
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      crane,
+    }:
     let
       version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
       revision = self.rev or self.dirtyRev or "unknown";
@@ -54,91 +60,127 @@
         };
       sdl = pkgs: import ./packaging/sdl.nix { inherit pkgs; };
       icons = pkgs: import ./packaging/icons.nix { inherit pkgs; };
-      native =
+      rust =
         pkgs:
-        pkgs.rustPlatform.buildRustPackage {
-          pname = "tenchu-native";
-          inherit version;
-          TENCHU_BUILD_REVISION = revision;
-          TENCHU_ICON_DIR = icons pkgs.buildPackages;
-          WINDRES = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isWindows "${pkgs.stdenv.cc.bintools}/bin/${pkgs.stdenv.cc.targetPrefix}windres";
+        import ./packaging/rust.nix {
+          inherit
+            pkgs
+            crane
+            version
+            revision
+            ;
           src = source pkgs.lib;
-          cargoLock.lockFile = ./Cargo.lock;
-          nativeBuildInputs = [
-            pkgs.buildPackages.pkg-config
-          ]
-          ++ pkgs.lib.optionals (!pkgs.stdenv.hostPlatform.isWindows) [ pkgs.makeWrapper ];
-          buildInputs = [
-            (sdl pkgs)
-          ]
-          ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
-            pkgs.alsa-lib
-            pkgs.udev
-          ];
-          postInstall =
-            pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isWindows ''
-              cp ${(sdl pkgs).out}/bin/SDL3.dll "$out/bin/"
-            ''
-            + ''
-              mkdir -p "$out/share/doc/tenchu-native"
-              cp -R ${(distribution pkgs.buildPackages).notices}/. "$out/share/doc/tenchu-native/"
-              cp COPYING.md LICENSE "$out/share/doc/tenchu-native/"
-              mkdir -p "$out/share/doc/tenchu-native/mdec"
-              cp crates/tenchu-assets/data/mdec/{LICENSE-MIT,README.md} "$out/share/doc/tenchu-native/mdec/"
-              mkdir -p "$out/share/doc/tenchu-native/japanese-font"
-              cp crates/tenchu-assets/data/japanese-font/{OFL-1.1.txt,README.md} \
-                "$out/share/doc/tenchu-native/japanese-font/"
-              mkdir -p "$out/share/doc/tenchu-native/image-compat"
-              cp crates/tenchu-pc/data/image-compat/{LICENSE,README.md} "$out/share/doc/tenchu-native/image-compat/"
-              mkdir -p "$out/share/doc/tenchu-native/hd-font"
-              cp crates/tenchu-pc/data/hd-font/{OFL-1.1.txt,README.md} \
-                "$out/share/doc/tenchu-native/hd-font/"
+        };
+      desktopInputs = pkgs: {
+        nativeBuildInputs = [
+          pkgs.buildPackages.pkg-config
+        ]
+        ++ pkgs.lib.optionals (!pkgs.stdenv.hostPlatform.isWindows) [ pkgs.makeWrapper ];
+        buildInputs = [
+          (sdl pkgs)
+        ]
+        ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
+          pkgs.alsa-lib
+          pkgs.udev
+        ];
+      };
+      wasmInputs = pkgs: {
+        nativeBuildInputs = [ pkgs.lld ];
+        CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
+      };
+      native = pkgs: (desktop pkgs).game;
+      desktop =
+        pkgs:
+        let
+          windows = pkgs.stdenv.hostPlatform.isWindows;
+          target = pkgs.stdenv.hostPlatform.rust.rustcTarget;
+          suffix = pkgs.stdenv.hostPlatform.extensions.executable;
+          command = "cargo build --offline --frozen --release --workspace --target ${target}";
+          build =
+            options:
+            rust pkgs {
+              pname = "tenchu-native";
+              deps = desktopInputs pkgs;
+              build = {
+                TENCHU_ICON_DIR = icons pkgs.buildPackages;
+                dependencyCommand = command + pkgs.lib.optionalString (!windows) " --tests --bins";
+              }
+              // options;
+            };
+        in
+        {
+          tests = build {
+            pname = "tenchu-tests";
+            buildPhaseCargoCommand = "cargo test --offline --frozen --release --workspace --target ${target}";
+          };
+          game = build {
+            WINDRES = pkgs.lib.optionalString windows "${pkgs.stdenv.cc.bintools}/bin/${pkgs.stdenv.cc.targetPrefix}windres";
+            buildPhaseCargoCommand = command;
+            installPhaseCommand = ''
+              mkdir -p "$out/bin"
+              cp target/${target}/release/{tenchu-native,tenchu-pc}${suffix} "$out/bin/"
             '';
-          postFixup = pkgs.lib.optionalString (!pkgs.stdenv.hostPlatform.isWindows) ''
-            for program in tenchu-native tenchu-pc; do
-              wrapProgram "$out/bin/$program" \
-                --set-default TENCHU_FFMPEG "${pkgs.ffmpeg}/bin/ffmpeg" \
-                ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''--prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath (runtimeLibraries pkgs)}:/run/opengl-driver/lib" --prefix PATH : "${pkgs.zenity}/bin"''}
-            done
-          '';
-          meta.mainProgram = "tenchu-native";
-          meta.license = pkgs.lib.licenses.mit;
+            postInstall =
+              pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isWindows ''
+                cp ${(sdl pkgs).out}/bin/SDL3.dll "$out/bin/"
+              ''
+              + ''
+                mkdir -p "$out/share/doc/tenchu-native"
+                cp -R ${(distribution pkgs.buildPackages).notices}/. "$out/share/doc/tenchu-native/"
+                cp COPYING.md LICENSE "$out/share/doc/tenchu-native/"
+                mkdir -p "$out/share/doc/tenchu-native/mdec"
+                cp crates/tenchu-assets/data/mdec/{LICENSE-MIT,README.md} "$out/share/doc/tenchu-native/mdec/"
+                mkdir -p "$out/share/doc/tenchu-native/japanese-font"
+                cp crates/tenchu-assets/data/japanese-font/{OFL-1.1.txt,README.md} \
+                  "$out/share/doc/tenchu-native/japanese-font/"
+                mkdir -p "$out/share/doc/tenchu-native/image-compat"
+                cp crates/tenchu-pc/data/image-compat/{LICENSE,README.md} "$out/share/doc/tenchu-native/image-compat/"
+                mkdir -p "$out/share/doc/tenchu-native/hd-font"
+                cp crates/tenchu-pc/data/hd-font/{OFL-1.1.txt,README.md} \
+                  "$out/share/doc/tenchu-native/hd-font/"
+              '';
+            postFixup = pkgs.lib.optionalString (!pkgs.stdenv.hostPlatform.isWindows) ''
+              for program in tenchu-native tenchu-pc; do
+                wrapProgram "$out/bin/$program" \
+                  --set-default TENCHU_FFMPEG "${pkgs.ffmpeg}/bin/ffmpeg" \
+                  ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''--prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath (runtimeLibraries pkgs)}:/run/opengl-driver/lib" --prefix PATH : "${pkgs.zenity}/bin"''}
+              done
+            '';
+            meta.mainProgram = "tenchu-native";
+            meta.license = pkgs.lib.licenses.mit;
+          };
         };
       web =
         pkgs:
         assert pkgs.wasm-bindgen-cli.version == "0.2.121";
-        pkgs.rustPlatform.buildRustPackage {
+        rust pkgs {
           pname = "tenchu-native-web";
-          inherit version;
-          src = source pkgs.lib;
-          cargoLock.lockFile = ./Cargo.lock;
-          nativeBuildInputs = [
-            pkgs.wasm-bindgen-cli
-            pkgs.lld
-          ];
-          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
-          buildPhase = ''
-            cargo rustc --offline --frozen --release --target wasm32-unknown-unknown -p tenchu-pc --lib --crate-type cdylib
-          '';
-          doCheck = false;
-          installPhase = ''
-            mkdir -p "$out/pkg"
-            wasm-bindgen --target web --out-dir "$out/pkg" target/wasm32-unknown-unknown/release/tenchu_pc.wasm
-            cp crates/tenchu-pc/web/{index.html,app.js,style.css} "$out/"
-            cp ${icons pkgs}/web/* "$out/"
-            cp -R ${(distribution pkgs).notices} "$out/licenses"
-            chmod u+w "$out/licenses"
-            cp COPYING.md LICENSE "$out/licenses/"
-            mkdir -p "$out/licenses/mdec"
-            cp crates/tenchu-assets/data/mdec/{LICENSE-MIT,README.md} "$out/licenses/mdec/"
-            mkdir -p "$out/licenses/japanese-font"
-            cp crates/tenchu-assets/data/japanese-font/{OFL-1.1.txt,README.md} "$out/licenses/japanese-font/"
-            mkdir -p "$out/licenses/image-compat"
-            cp crates/tenchu-pc/data/image-compat/{LICENSE,README.md} "$out/licenses/image-compat/"
-            mkdir -p "$out/licenses/hd-font"
-            cp crates/tenchu-pc/data/hd-font/{OFL-1.1.txt,README.md} "$out/licenses/hd-font/"
-          '';
-          meta.license = pkgs.lib.licenses.mit;
+          deps = wasmInputs pkgs;
+          build = {
+            nativeBuildInputs = (wasmInputs pkgs).nativeBuildInputs ++ [ pkgs.wasm-bindgen-cli ];
+            buildPhaseCargoCommand = ''
+              cargo rustc --offline --frozen --release --target wasm32-unknown-unknown -p tenchu-pc --lib --crate-type cdylib
+            '';
+            doCheck = false;
+            installPhaseCommand = ''
+              mkdir -p "$out/pkg"
+              wasm-bindgen --target web --out-dir "$out/pkg" target/wasm32-unknown-unknown/release/tenchu_pc.wasm
+              cp crates/tenchu-pc/web/{index.html,app.js,style.css} "$out/"
+              cp ${icons pkgs}/web/* "$out/"
+              cp -R ${(distribution pkgs).notices} "$out/licenses"
+              chmod u+w "$out/licenses"
+              cp COPYING.md LICENSE "$out/licenses/"
+              mkdir -p "$out/licenses/mdec"
+              cp crates/tenchu-assets/data/mdec/{LICENSE-MIT,README.md} "$out/licenses/mdec/"
+              mkdir -p "$out/licenses/japanese-font"
+              cp crates/tenchu-assets/data/japanese-font/{OFL-1.1.txt,README.md} "$out/licenses/japanese-font/"
+              mkdir -p "$out/licenses/image-compat"
+              cp crates/tenchu-pc/data/image-compat/{LICENSE,README.md} "$out/licenses/image-compat/"
+              mkdir -p "$out/licenses/hd-font"
+              cp crates/tenchu-pc/data/hd-font/{OFL-1.1.txt,README.md} "$out/licenses/hd-font/"
+            '';
+            meta.license = pkgs.lib.licenses.mit;
+          };
         };
     in
     {
@@ -146,10 +188,7 @@
         pkgs:
         let
           windows =
-            if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
-              (native pkgs.pkgsCross.mingwW64).overrideAttrs { doCheck = false; }
-            else
-              null;
+            if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then native pkgs.pkgsCross.mingwW64 else null;
         in
         {
           default = native pkgs;
@@ -271,6 +310,7 @@
         pkgs:
         {
           native = native pkgs;
+          tests = (desktop pkgs).tests;
           browser = web pkgs;
           ci =
             pkgs.runCommand "tenchu-ci-check"
@@ -297,33 +337,30 @@
                 python3 packaging/check-artwork.py --metadata-only ${./artwork/tenchu2}
                 touch "$out"
               '';
-          clippy = (native pkgs).overrideAttrs (old: {
+          clippy = rust pkgs {
             pname = "tenchu-clippy";
-            nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
-            buildPhase = ''
-              cargo clippy --offline --frozen --workspace --all-targets -- -D warnings
-            '';
-            doCheck = false;
-            installPhase = ''touch "$out"'';
-            postInstall = "";
-            postFixup = "";
-          });
-          wasm = pkgs.rustPlatform.buildRustPackage {
+            deps = desktopInputs pkgs;
+            build = {
+              nativeBuildInputs = (desktopInputs pkgs).nativeBuildInputs ++ [ pkgs.clippy ];
+              TENCHU_ICON_DIR = icons pkgs.buildPackages;
+              dependencyCommand = "cargo check --offline --frozen --workspace --all-targets";
+              buildPhaseCargoCommand = "cargo clippy --offline --frozen --workspace --all-targets -- -D warnings";
+            };
+          };
+          wasm = rust pkgs {
             pname = "tenchu-portable-core";
-            inherit version;
-            src = source pkgs.lib;
-            cargoLock.lockFile = ./Cargo.lock;
-            nativeBuildInputs = [ pkgs.lld ];
-            CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
-            buildPhase = ''
-              cargo build --frozen --offline --release --target wasm32-unknown-unknown \
-                -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd --lib
-            '';
-            doCheck = false;
-            installPhase = ''
-              mkdir -p "$out/lib"
-              cp target/wasm32-unknown-unknown/release/libtenchu_*.rlib "$out/lib/"
-            '';
+            deps = wasmInputs pkgs;
+            build = {
+              buildPhaseCargoCommand = ''
+                cargo build --frozen --offline --release --target wasm32-unknown-unknown \
+                  -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd --lib
+              '';
+              doCheck = false;
+              installPhaseCommand = ''
+                mkdir -p "$out/lib"
+                cp target/wasm32-unknown-unknown/release/libtenchu_*.rlib "$out/lib/"
+              '';
+            };
           };
           formatting =
             pkgs.runCommand "tenchu-format"

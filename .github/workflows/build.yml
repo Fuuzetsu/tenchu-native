@@ -40,9 +40,11 @@ jobs:
       matrix:
         include:
           - target: linux-x86_64
+            test: checks.x86_64-linux.tests
             runner: ubuntu-24.04
             package: linux-archive
           - target: linux-aarch64
+            test: checks.aarch64-linux.tests
             runner: ubuntu-24.04-arm
             package: linux-archive
           - target: windows-x86_64
@@ -76,6 +78,11 @@ jobs:
           .#checks.x86_64-linux.clippy
           .#checks.x86_64-linux.wasm
           .#checks.x86_64-linux.ci
+      - name: Run workspace tests
+        if: matrix.package == 'linux-archive'
+        env:
+          CHECK: ${{ matrix.test }}
+        run: nix build --no-link --print-build-logs ".#$CHECK"
       - name: Build archive
         env:
           PACKAGE: ${{ matrix.package }}

@@ -121,6 +121,9 @@ impl Drawing {
         let view = matches!(game.state().mode, 3 | 5)
             .then(|| game.frame().primary_view())
             .flatten();
+        let distant_doors = !settings.retro
+            && g.distant_doors
+            && (!g.fog || g.fog_distance > 100 || camera.is_some());
         let pose = environment.poses.sample(game, settings);
         let camera = camera.or_else(|| pose.as_ref()?.camera(0));
         let second = pose.as_ref().and_then(|p| p.camera(1));
@@ -138,6 +141,7 @@ impl Drawing {
             replace_tracks: replace_weather || baked,
             replace_splashes: view.is_some() && g.effects.splashes,
             replace_gunfire: view.is_some() && g.effects.gunfire,
+            distant_doors,
             models: tenchu_rfd::gpu::ModelOptions {
                 smooth: g.smooth_models,
                 contours: g.model_detail,
@@ -1089,6 +1093,96 @@ mod tests {
             assert_eq!(game.state().total, before.total);
             assert_eq!(game.state().players[0].frame, before.players[0].frame);
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn distant_doors_follow_the_free_camera_and_retro_on_a_paused_tick() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use tenchu_rfd::campaign::{Hero, Mission};
+        assert_eq!(Runtime::Darkness.unavailable(Item::DistantDoors), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero: Hero::Rikimaru,
+                stage: 3,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        for _ in 0..6 {
+            game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+        }
+        let camera = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: glam::Vec3::new(15425., -584., -2902.),
+                yaw: std::f32::consts::FRAC_PI_2,
+                pitch: 0.,
+                fov: 57.,
+            },
+        );
+        let unloaded = inspection::projection(
+            &game,
+            crate::debug::camera::Camera {
+                position: glam::Vec3::new(16150., -680., -5250.),
+                yaw: 0.,
+                pitch: 0.,
+                fov: 57.,
+            },
+        );
+        let tick = game.state().total;
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let mut draw = |camera, name: &str, enabled: bool, retro: bool| -> Result<Vec<u8>> {
+            let mut settings = Settings {
+                show_hud: false,
+                retro,
+                ..Default::default()
+            };
+            settings.graphics.distant_doors = enabled;
+            gpu.draw(
+                &game,
+                &image,
+                &Default::default(),
+                &settings,
+                &Debug::default(),
+                camera,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                crate::capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &image,
+                    &PathBuf::from(dir).join(format!("rfd-doors-{name}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let off = draw(camera, "off", false, false)?;
+        let on = draw(camera, "on", true, false)?;
+        assert!(on != off);
+        assert!(draw(camera, "retro", true, true)? == off);
+        assert!(draw(camera, "restored", true, false)? == on);
+        assert!(draw(camera, "off-again", false, false)? == off);
+        let empty = draw(unloaded, "unloaded", false, false)?;
+        let distant = draw(unloaded, "unloaded-on", true, false)?;
+        // The house on the left still has a doorway. The right half
+        // looks at registered panels whose room has not been drawn.
+        for (off, on) in empty
+            .chunks_exact(640 * 4)
+            .zip(distant.chunks_exact(640 * 4))
+        {
+            assert!(off[320 * 4..] == on[320 * 4..]);
+        }
+        assert_eq!(game.state().total, tick);
         Ok(())
     }
 

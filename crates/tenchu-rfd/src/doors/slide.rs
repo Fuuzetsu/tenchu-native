@@ -74,6 +74,31 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             .visible(pos, &self.host.terrain, &self.host.files.regions))
     }
 
+    // The source suppresses a pair before it publishes the second panel's
+    // position. Mirror that movement only in the optional presentation.
+    fn distant(&mut self, addr: u32, d: &Door, p: Opening) {
+        let panels = &mut self.host.graphics.distant_doors;
+        panels.push(DistantPanel {
+            door: d.definition,
+            address: addr + MODEL,
+            xz: None,
+        });
+        if d.pair() != 0 {
+            let override_xz = if self.s.mission & 2 != 0 {
+                Some([p.second.x, p.second.z])
+            } else if !d.stacked() && d.locked == 0 && p.flags & 4 == 0 {
+                Some([p.second.x - d.x, p.second.z - d.z])
+            } else {
+                None
+            };
+            panels.push(DistantPanel {
+                door: d.definition,
+                address: addr + OTHER,
+                xz: override_xz,
+            });
+        }
+    }
+
     fn open(&self, d: &Door, p: Opening, first: u32) -> Result<bool> {
         if self.s.area != i32::from(p.area) && self.s.area != i32::from(p.other) {
             return Ok(false);
@@ -142,6 +167,9 @@ impl<S: ReadAt> Pass<'_, '_, S> {
         let first = addr + MODEL;
         if redraw {
             if !self.visible(first)? {
+                if self.s.mission & 2 == 0 || p.flags & 1 != 0 {
+                    self.distant(addr, d, p);
+                }
                 return Ok(0);
             }
             return self.call(DRAW, [first, 0, 0, d.pair()]);
@@ -163,7 +191,11 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             self.host
                 .collision
                 .set_group_disabled(self.ram, d.geometry, p.flags & 1 == 0)?;
-            if p.flags & 1 == 0 || !self.visible(first)? {
+            if p.flags & 1 == 0 {
+                return Ok(0);
+            }
+            if !self.visible(first)? {
+                self.distant(addr, d, p);
                 return Ok(0);
             }
             next |= MOVE_SECOND;
@@ -175,6 +207,7 @@ impl<S: ReadAt> Pass<'_, '_, S> {
             if d.locked == 0 && p.flags & 4 == 0 && !gated {
                 self.slide(d, addr, p)?;
                 if !self.visible(first)? {
+                    self.distant(addr, d, p);
                     return self.report(d, p);
                 }
                 next |= REPORT;

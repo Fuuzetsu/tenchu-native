@@ -198,6 +198,7 @@ impl Frame {
             self.sky(host, ram, i)?;
         }
         let mut shaded = false;
+        let mut doors = [false; 2];
         let mut address = self.list.head;
         while address != u32::MAX {
             let node: draw_list::Node = ram.read(address)?;
@@ -285,6 +286,13 @@ impl Frame {
                             }
                             11 if self.actor.draw.demo & 1 == 0 => {
                                 self.area(host, ram, ram.read(address + 0x1a514)?)?;
+                                if !doors[i]
+                                    && self.actor.fade != 128
+                                    && (!self.single() || self.mask & 1 == 0)
+                                {
+                                    legacy::doors(host, ram, self.device, self.props)?;
+                                    doors[i] = true;
+                                }
                                 cloth::stage::frame(
                                     host,
                                     ram,

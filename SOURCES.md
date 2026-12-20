@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness F1 distant sliding doors (2026-12-20)
+
+Extended the Rust translation of tenchu-3-decomp f01592ee stage door
+updates and legacy model drawing. The optional layer uses disc panel
+geometry, the current slide amount, joint-free placement and a private
+copy of the model lighting and device state. It never submits a game
+model or modifies its matrices. The renderer checks stage vertices
+against each opening with a ten-unit gap allowance to avoid panels
+floating outside drawn rooms. The artwork and scenery come from the disc.
+
 ## Return from Darkness thrown items and action tables (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/item_caltrop.cpp, item_whistle.cpp,

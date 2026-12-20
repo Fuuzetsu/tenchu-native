@@ -15,13 +15,11 @@ pub(super) const COUNTERCLOCKWISE: u32 = 0x901;
 const SAVED: [usize; 9] = [143, 64, 60, 61, 59, 62, 63, 147, 102];
 
 pub(super) fn light_constants(
-    ram: &mut Memory<'_>,
     state: &mut Device,
     world: Matrix,
     lights: &Lights,
-    scratch: u32,
     legacy: bool,
-) -> Result<()> {
+) -> Matrix {
     let [view, projection, ..] = state.transforms;
     let mut previous = view;
     if legacy {
@@ -29,7 +27,6 @@ pub(super) fn light_constants(
         state.constants[..4].copy_from_slice(&previous);
     }
     let inverse = math::inverse(&world).unwrap_or(previous);
-    ram.write(scratch, bytes_of(&inverse))?;
     let [x, y, z, _] = view[3];
     let mut eye = math::transform(&inverse, [x, y, z, 1.]);
     eye[3] = lights.specular;
@@ -40,7 +37,7 @@ pub(super) fn light_constants(
         state.constants[7 + 2 * i] = lights.colors[i];
         state.constants[8 + 2 * i] = lights.positions[i];
     }
-    Ok(())
+    inverse
 }
 
 fn mesh<S>(
@@ -103,7 +100,8 @@ fn mesh<S>(
         &math::inverse(&light_world).unwrap_or_default(),
     );
     ram.write(address, bytes_of(&lights))?;
-    light_constants(ram, state, world, &lights, scratch, false)?;
+    let inverse = light_constants(state, world, &lights, false);
+    ram.write(scratch, bytes_of(&inverse))?;
     state.constants[16] = [27., 30., 0., 0.];
 
     if state.render[59] != 0 || depth != 0 {

@@ -138,12 +138,11 @@ impl Material {
 impl Model {
     fn setup(
         &self,
-        ram: &mut Memory<'_>,
         bank: &Bank,
         state: &mut Device,
         scene: &Scene,
         lights: &mut Lights,
-    ) -> Result<()> {
+    ) -> Option<Matrix> {
         state.render[64] = 1;
         state.render[63] = 0x303;
         state.render[62] = 0x302;
@@ -157,13 +156,11 @@ impl Model {
             state.render[61] = 1;
             state.shader = if highlight { 0x1007 } else { 0x1006 };
             lights.transform(bank, scene.mode, &math::inverse(&world).unwrap_or_default());
-            if !highlight {
-                ram.write(scene.actor, bytes_of(lights))?;
-            }
-            light_constants(ram, state, world, lights, scene.scratch, true)?;
+            let inverse = light_constants(state, world, lights, true);
             if highlight {
                 state.constants[17] = [scene.level as f32 / 256., 0., 0., 0.];
             }
+            Some(inverse)
         } else {
             state.render[143] = 1;
             state.render[105] = 1;
@@ -174,8 +171,8 @@ impl Model {
             state.constants[..4].copy_from_slice(&transpose(clip));
             state.constants[4] = [0., 0.5, 1., 1.];
             state.constants[17] = lights.colors[0];
+            None
         }
-        Ok(())
     }
 
     fn draw(
@@ -196,6 +193,36 @@ impl Model {
         state.render[147] = 0;
         Ok(())
     }
+}
+
+pub(super) fn doors<S>(
+    host: &mut Host<S>,
+    ram: &Memory<'_>,
+    device: u32,
+    mut scene: Scene,
+) -> Result<()> {
+    if host.graphics.distant_doors.is_empty() {
+        return Ok(());
+    }
+    let graphics = &mut host.graphics;
+    let original: Device = ram.read(device)?;
+    scene.highlight = 0;
+    for i in 0..graphics.distant_doors.len() {
+        let crate::doors::DistantPanel { door, address, xz } = graphics.distant_doors[i];
+        let mut state = original;
+        let (mesh, mut lights) =
+            appearance::draw::panel(ram, address, xz, &host.lights, scene.mode, &mut state)?;
+        if mesh != 0 {
+            let model: Model = ram.read(mesh)?;
+            model.setup(&host.lights, &mut state, &scene, &mut lights);
+            let first = graphics.frame.commands.len();
+            model.draw(graphics, ram, &mut state, false)?;
+            graphics
+                .frame
+                .tag(first, crate::EffectLayer::DistantDoor(door));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn draw<S>(
@@ -251,7 +278,12 @@ fn paint<S>(
     mut lights: Lights,
 ) -> Result<()> {
     let model: Model = ram.read(address)?;
-    model.setup(ram, &host.lights, state, scene, &mut lights)?;
+    if let Some(inverse) = model.setup(&host.lights, state, scene, &mut lights) {
+        if model.mode != 2 || scene.highlight == 0 {
+            ram.write(scene.actor, bytes_of(&lights))?;
+        }
+        ram.write(scene.scratch, bytes_of(&inverse))?;
+    }
     ram.write(scene.legacy, bytes_of(&lights))?;
     let graphics = &mut host.graphics;
     let start = graphics.frame.commands.len();

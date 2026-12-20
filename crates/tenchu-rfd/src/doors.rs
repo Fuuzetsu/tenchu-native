@@ -72,6 +72,13 @@ struct Door {
     geometry: u32,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct DistantPanel {
+    pub door: u8,
+    pub address: u32,
+    pub xz: Option<[f32; 2]>,
+}
+
 struct Pass<'a, 'm, S> {
     host: &'a mut Host<S>,
     ram: &'a mut Memory<'m>,

@@ -72,6 +72,13 @@ impl Model {
         }
     }
 
+    fn prop_lights(&mut self, bank: &Bank, mode: u32) -> Result<Lights> {
+        let color = self.ambient_light(bank)?;
+        let mut lights = self.shading(bank, mode, true);
+        lights.colors[0] = color;
+        Ok(lights)
+    }
+
     fn detail(&self, view: u32) -> Result<u8> {
         self.detail
             .get(view as usize)
@@ -278,6 +285,25 @@ pub(in crate::model) fn actor<S>(
     Ok(0)
 }
 
+pub(in crate::model) fn panel(
+    ram: &Memory<'_>,
+    address: u32,
+    xz: Option<[f32; 2]>,
+    bank: &Bank,
+    mode: u32,
+    state: &mut Device,
+) -> Result<(u32, Lights)> {
+    let mut model: Model = ram.read(address)?;
+    let mut transform = crate::model::motion::step::placement(ram, address, false)?;
+    if let Some([x, z]) = xz {
+        transform[3][0] = x;
+        transform[3][2] = z;
+    }
+    model.origin = transform[3];
+    state.transforms[6] = flip_y(transform);
+    Ok((model.instance, model.prop_lights(bank, mode)?))
+}
+
 pub(crate) fn prop<S>(
     host: &Host<S>,
     ram: &mut Memory<'_>,
@@ -315,9 +341,7 @@ pub(crate) fn prop<S>(
     let world = device + offset_of!(Device, transforms) as u32 + 6 * size_of::<Matrix>() as u32;
     ram.write(world, bytes_of(&flip_y(model.transform)))?;
     if model.instance != 0 {
-        let color = model.ambient_light(&host.lights)?;
-        let mut lights = model.shading(&host.lights, mode, true);
-        lights.colors[0] = color;
+        let lights = model.prop_lights(&host.lights, mode)?;
         ram.write(light, bytes_of(&lights))?;
     }
     ram.write(address, bytes_of(&model))?;

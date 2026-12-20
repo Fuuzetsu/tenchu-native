@@ -90,6 +90,7 @@ pub enum EffectLayer {
     GrappleHook,
     OpaqueStage,
     Gunfire,
+    DistantDoor(u8),
 }
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
@@ -244,6 +245,8 @@ pub struct Graphics {
     pub textures: BTreeMap<u32, Texture>,
     #[serde(skip)]
     pub frame: Frame,
+    #[serde(skip)]
+    pub(crate) distant_doors: Vec<crate::doors::DistantPanel>,
     pub(crate) overlay: overlay::Overlay,
     pub(crate) queue: queue::Queue,
     pub(crate) prompt: Option<dialog::Prompt>,
@@ -390,6 +393,7 @@ impl Graphics {
     }
     pub fn begin_frame(&mut self) {
         self.frame.commands.clear();
+        self.distant_doors.clear();
         self.effects.clear();
         self.frame.sky_start = None;
         for id in self.retired.drain(..) {

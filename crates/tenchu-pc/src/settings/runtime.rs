@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::DistantDoors => {
+                    "Show loaded sliding doors outside the active area with the free camera, extended fog distance or fog off. The panels follow the current opening. Locks, collision and room activation keep their original behavior."
+                }
                 Item::Rewind => {
                     "Ctrl+F12 plays the recording backward or pauses it. Seek in either direction. F3 resumes here and discards later frames."
                 }
@@ -693,6 +696,7 @@ impl Runtime {
                 | Screenshot
                 | Fog
                 | FogDistance
+                | DistantDoors
                 | Exposure
                 | Textures
                 | Shading

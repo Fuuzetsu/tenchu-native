@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Graphics → Distant scenery without fog** shows loaded
+  sliding doors beyond the active area when using the free camera,
+  extending fog distance or disabling fog. F8 restores original visibility.
+  Locks, collision and room activation stay unchanged.
+
 - **RFD → F1 → Player model** adds an alternate player death chance.
   Both local players can use the other standing combat deaths on their
   disc. The animation follows the original timing, and F8 Retro shows

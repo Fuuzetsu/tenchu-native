@@ -2,6 +2,7 @@
 mod blood;
 pub use blood::{BloodOptions, BloodStyle};
 mod data;
+mod doors;
 mod interpolation;
 pub use interpolation::{DisplayPose, Poses};
 mod display;
@@ -79,7 +80,8 @@ impl crate::Frame {
         self.commands.iter().find_map(|cmd| {
             let Command::Draw(d) = cmd else { return None };
             let state = &d.device;
-            if state.target != 0
+            if matches!(d.layer, crate::EffectLayer::DistantDoor(_))
+                || state.target != 0
                 || state.viewport[0] != left
                 || state.render[143] == 0
                 || matches!(state.shader, 0x44 | 0x144)
@@ -143,6 +145,7 @@ pub struct Renderer {
     surfaces: Option<surfaces::Drawing>,
     particles: Option<surfaces::Drawing<Particle>>,
     submerged: Vec<usize>,
+    doors: doors::Doors,
     sky: Option<sky::Drawing>,
 }
 
@@ -197,6 +200,7 @@ impl Renderer {
             surfaces: None,
             particles: None,
             submerged: Vec::new(),
+            doors: Default::default(),
             sky: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
@@ -321,12 +325,16 @@ impl Renderer {
             image.update(queue, t);
         }
         self.batch.clear();
+        self.doors = doors::Doors::for_frame(&game.frame().commands, self.options.distant_doors);
         self.batch
             .models
             .begin(self.options.models, game.characters());
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for (index, cmd) in game.frame().commands.iter().enumerate() {
             let Command::Draw(draw) = cmd else { continue };
+            if self.doors.skip(draw) {
+                continue;
+            }
             let rope = if self.options.models.grapple {
                 rope::detailed(draw)
             } else {
@@ -551,8 +559,11 @@ impl Renderer {
                     break;
                 }
                 let index = commands.len() - remaining.len();
-                let record = records.next().unwrap();
                 remaining = &remaining[1..];
+                if self.doors.skip(d) {
+                    continue;
+                }
+                let record = records.next().unwrap();
                 if skip_shade
                     || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
                     || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)

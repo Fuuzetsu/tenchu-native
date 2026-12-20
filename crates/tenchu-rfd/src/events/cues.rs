@@ -28,7 +28,7 @@ enum Cue {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Bindings {
-    frame: effects::Frame,
+    pub(crate) frame: effects::Frame,
     pub(crate) wind: u32,
     cameras: [u32; 2],
     size: [u32; 2],

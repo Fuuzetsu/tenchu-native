@@ -101,6 +101,14 @@ impl Player<'_, '_> {
         }
         if phase == 2 && frame >= 95 {
             if resume == 0 || resume == SOUND && arg == 3 {
+                let target = self.read::<u32>(SUBJECT)?;
+                let a = self.read::<[f32; 4]>(32)?;
+                let b = self.ram.read::<[f32; 4]>(target + 32)?;
+                let delta: [f32; 4] = std::array::from_fn(|i| b[i] - a[i]);
+                self.ram.write(
+                    self.world + std::mem::offset_of!(Scene, point) as u32,
+                    bytes_of(&delta),
+                )?;
                 return Ok(CUT);
             }
             if resume == CUT {

@@ -251,7 +251,6 @@ pub(super) struct Tools {
     #[serde(skip)]
     pub edit: Option<Edit>,
     pub error: Option<String>,
-    hit: Option<[f32; 3]>,
 }
 
 impl Tweaks {
@@ -289,7 +288,6 @@ impl Tools {
                 address,
                 bytemuck::bytes_of(self.edit.as_ref().ok_or("No RFD edit pending")?),
             )?,
-            op::Intersection => self.hit = Some(ram.read(address)?),
             op::Rejected => self.error = Some(ram.string(address)?),
             _ => return Err("Mismatched RFD tool interface".into()),
         }
@@ -433,7 +431,7 @@ impl<S: ReadAt> Game<S> {
         })
     }
 
-    fn edit(&mut self, edit: Edit) -> Result<()> {
+    fn validate_edit(&self, edit: &Edit) -> Result<()> {
         if self.failed || self.exited() {
             return Err("The RFD game is no longer running.".into());
         }
@@ -446,7 +444,11 @@ impl<S: ReadAt> Game<S> {
         {
             return Err("Position outside the mission editor range.".into());
         }
-        self.host.tools.hit = None;
+        Ok(())
+    }
+
+    fn edit(&mut self, edit: Edit) -> Result<()> {
+        self.validate_edit(&edit)?;
         self.host.tools.edit = Some(edit);
         let result = self
             .runtime
@@ -541,26 +543,58 @@ impl<S: ReadAt> Game<S> {
         Ok(slot)
     }
 
-    pub fn floor(&mut self, position: [f32; 3]) -> Result<Option<[f32; 3]>> {
-        self.edit(Edit {
-            kind: 6,
+    // As in enemy_floor, a nearer stage face wins over the height grid.
+    // Editor rays can also cross diagonals on their way to the terrain.
+    fn pick(&mut self, position: [f32; 3], end: Option<[f32; 3]>) -> Result<Option<[f32; 3]>> {
+        self.validate_edit(&Edit {
             position,
+            end: end.unwrap_or_default(),
             ..Edit::zeroed()
         })?;
-        Ok(self.host.tools.hit)
+        let ram = self.runtime.memory();
+        let mission = ram.read::<u32>(self.host.sky_data.mission)?;
+        if self.state.mode != 3
+            || self.state.phase != 5
+            || ram.read::<u32>(mission)? != crate::tasks::callback(op::RunMission)
+        {
+            return Err("Start a mission and wait for gameplay.".into());
+        }
+        let terrain = &self.host.terrain;
+        let mut start = Vec3::from_array(position);
+        let (end, mut point) = if let Some(to) = end {
+            let end = Vec3::from_array(to);
+            let line = terrain.line(start, end, true);
+            (end, if line.result == 1 { line.point } else { None })
+        } else {
+            let mut end = start;
+            end.y += 50000.;
+            start.y -= 1000.;
+            let point = terrain.triangle_at(start).and_then(|_| {
+                let y = terrain.height(start, false).0;
+                (start.y <= y && y <= end.y).then_some(start.with_y(y))
+            });
+            (end, point)
+        };
+        if let Some(hit) = self
+            .host
+            .collision
+            .shot_hit(start, end - start, 0., 0x20000, 0)
+            && point.is_none_or(|p| start.distance(hit) < start.distance(p))
+        {
+            point = Some(hit);
+        }
+        Ok(point.map(|p| p.to_array()))
+    }
+
+    pub fn floor(&mut self, position: [f32; 3]) -> Result<Option<[f32; 3]>> {
+        self.pick(position, None)
     }
 
     pub fn trace(&mut self, position: [f32; 3], end: [f32; 3]) -> Result<Option<[f32; 3]>> {
         if position == end {
             return Ok(None);
         }
-        self.edit(Edit {
-            kind: 7,
-            position,
-            end,
-            ..Edit::zeroed()
-        })?;
-        Ok(self.host.tools.hit)
+        self.pick(position, Some(end))
     }
 
     pub fn remove_actor(&mut self, slot: i32) -> Result<()> {

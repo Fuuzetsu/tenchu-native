@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Build boundary and remaining math helpers (2026-12-20)
+
+Adapted draw/effect_queue, draw/effect_view, math/distance, math/vector and math/projection from the supplied tenchu-3-decomp f01592ee. The Rust model pass consumes both command counts before clearing them. The F1 editor tests the diagonal terrain ray or the vertical THIT floor against the nearest 0x20000 stage face. Keep the two directions for the BS02 cut. No sibling C++ translation unit is built. Local C++ adapters, layout declarations and the shader build still require work for a Rust-only build.
+
 ## Return from Darkness Flame tasks, contact lists and breakable props (2026-12-20)
 
 Adapted stage/flame_tasks, stage/prop_draw, the inert draw/packet_api passPacket path and existing engine body lists from tenchu-3-decomp f01592ee. Preserve flame block shapes, order and lifetimes, the sixteen-entry list growth and null sentinel, per-view visibility, stage six campfire radius, chip W writes and projection, and shard shadow fade cutoff. Use a zero vector for the uninitialized center used to reject prop dust, consistent with the portable comparison. Xbox stack content remains unverified.
@@ -4816,21 +4820,22 @@ mission preview, equipment, loading, stage 1 and HUD.
 The source input for `tenchu-rfd` is the supplied Xbox decompilation at
 [Fuuzetsu/tenchu-3-decomp f01592ee](https://github.com/Fuuzetsu/tenchu-3-decomp/tree/f01592ee288a91eee4c86583eef0025142dd3818).
 The sibling checkout and its documentation were used read-only. Nix pins
-this same revision and verifies the archive. The build uses the scalar C++
-under `src/` and headers under `include/`. The reference project's match
+this same revision and verifies the archive. The build uses its headers, shader
+program descriptions and translation tools. The reference project's match
 count of 5,899 covers its Xbox build. It does not establish the behavior
 of a different compiler, math library, device adapter or platform.
 
-- `packaging/rfd.py` compiles with Clang for 32-bit linear memory to retain
-  the game's pointer layout and packed file references. The two linker
+- `packaging/rfd.py` prepares headers for the local adapters. Cargo compiles
+  these with Clang for 32-bit linear memory to retain the game's pointer
+  layout and packed file references. The two linker
   aliases into MissionStats use the character fields at offsets 16 and 44.
   Native builds translate the linked module to C with WABT wasm2c. Browser
   builds instantiate that module directly. Generated files stay in the
   Nix store or Cargo output directory.
 - `src/system/main.cpp`, `system/disc_error.cpp`, `system/font_startup.cpp`,
   `model/shaders.cpp` and `audio/thread.cpp` have host replacements. The
-  application runs the original `system/frame_update.cpp` and
-  `system/frame_render.cpp` at 60 Hz, including the game's task and packet
+  application follows `system/frame_update.cpp` and `system/frame_render.cpp`
+  at 60 Hz, including the game's task and packet
   submission order. The mixer runs at 30 Hz and outputs 48 kHz stereo.
   `engine/folded.cpp` follows `config/symbols.txt` at 0x13c50, 0x22f120
   and 0x22eb40. The remaining platform services implement the interfaces

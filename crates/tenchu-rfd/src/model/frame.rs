@@ -421,6 +421,7 @@ pub(crate) fn request<S>(
             ram.write(address, bytes_of(&frame))?;
         } else {
             frame.effects(host, ram)?;
+            host.cues.frame.clear(ram)?;
         }
     }
     Ok(0)

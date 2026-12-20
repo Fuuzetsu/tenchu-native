@@ -122,40 +122,6 @@ static const char *inventory(Actor *actor, const Edit &change) {
     return nullptr;
 }
 
-// Follow enemy_floor.cpp for the stage geometry mask and THIT fallback.
-// Oblique picks also test the height grid along the segment.
-static const char *intersection(const Edit &change) {
-    const bool vertical = change.kind == 6;
-    Vec4 start = {change.x, change.y, change.z, 1};
-    Vec4 end = {change.endX, change.endY, change.endZ, 1};
-    if (vertical) {
-        start.y -= 1000;
-        end = {change.x, change.y + 50000, change.z, 1};
-    }
-    Vec4 point, a, b, c, delta;
-    bool found = false;
-    if (vertical) {
-        if (terrainTriangle(&start, &a, &b, &c)) {
-            point = start;
-            point.y = terrainHeight(&start);
-            found = point.y >= start.y && point.y <= end.y;
-        }
-    } else {
-        found = clipStageDiagonals(&start, &end, &point, &a, 0) == 1;
-    }
-    CollisionBody body = {};
-    body.position = start;
-    CollisionResult hit = {};
-    subtractPosition(&delta, &end, &start);
-    if (traceBody(&body, &delta, &hit, 0x20000, 0) && hit.count &&
-        (!found || distanceXYZ(&start, &hit.point) < distanceXYZ(&start, &point))) {
-        found = true;
-        point = hit.point;
-    }
-    if (found) request(HostIntersection, (unsigned)&point);
-    return nullptr;
-}
-
 static const char *spawn(Actor *source, const Edit &change) {
     if (stageActors.count >= 128) return "All Xbox actor slots are in use.";
     for (int i = 0; i <= 112; ++i) {
@@ -174,7 +140,6 @@ static const char *apply(const Edit &change) {
     if (change.kind == 8) return launch(change);
     if (!missionLoaded() || mission->phase != 5 || gameMode != InMission)
         return "Start a mission and wait for gameplay.";
-    if (change.kind == 6 || change.kind == 7) return intersection(change);
     auto *a = change.slot == -1 ? mission->player :
         change.slot == -2 && (gameFlags & SplitScreen) ? mission->secondPlayer : enemy(change.slot);
     if (!a) return "This actor is no longer here.";

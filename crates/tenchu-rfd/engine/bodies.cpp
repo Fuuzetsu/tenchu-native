@@ -44,8 +44,7 @@ static Task *bodyTask;
 void startBodyContacts() {
     bodyTask = createTask(updateBodyContacts, -32760, 4, "EHtTMan");
     playerBodies[0] = playerBodies[1] = nullptr;
-    Vec4 origin;
-    setOrigin(&origin);
+    Vec4 origin{0, 0, 0, 1};
     initBody(&stageBody, &origin, &origin, 10, 100, 25000);
     request(HostBodyLists, (unsigned)&stageBody, (unsigned)&actorBodies, (unsigned)&secondary, (unsigned)&actorBodyCount);
 }

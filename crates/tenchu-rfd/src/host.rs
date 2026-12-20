@@ -618,7 +618,10 @@ impl<S: ReadAt> Host<S> {
 
             op::BindSky => self.sky_data = ram.read(a)?,
             op::BindModels => self.props_frame = ram.read(a)?,
-            op::BindCues => self.cues = ram.read(a)?,
+            op::BindCues => {
+                self.cues = ram.read(a)?;
+                self.cues.frame.clear(ram)?;
+            }
             op::StartDrips => crate::effects::splash::cave::drips(self, ram, a)?,
             op::StartExplosion => crate::effects::explosion::start(self, ram, a, b != 0)?,
             op::StartStrikeSparks => {
@@ -1628,7 +1631,7 @@ impl<S: ReadAt> Host<S> {
                 return crate::input::console::step(self, ram, op, args);
             }
             op::Vibrate..=op::StopVibration => return self.input.request(ram, op, args),
-            op::Tweaks..=op::Intersection => {
+            op::Tweaks..=op::Rejected => {
                 return self.tools.request(ram, op, args);
             }
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),

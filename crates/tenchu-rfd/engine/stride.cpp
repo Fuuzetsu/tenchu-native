@@ -426,8 +426,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             Actor *victim = actor->shotSubject;
             Vec4 direction{0, 0, 1, 1};
             createCutEffect(victim, &victim->lighting, 16, &direction, 2);
-            subtractVector(&direction, &victim->position, &actor->position);
-            createCutEffect(victim, &victim->lighting, 16, &direction, 2);
+            createCutEffect(victim, &victim->lighting, 16, &world.point, 2);
             break;
         }
         case 142: createArmSpark(&actor->lighting, &actor->shotSubject->lighting); break;

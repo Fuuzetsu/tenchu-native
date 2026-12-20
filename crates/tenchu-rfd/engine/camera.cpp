@@ -187,7 +187,10 @@ static_assert(sizeof(Camera)==432 && sizeof(ViewState)==256 && sizeof(Projection
 Camera cameras[4], *primaryCamera, *secondaryCamera;
 ViewState primaryView, secondaryView, *activeView;
 ProjectionSettings viewports[3];
-Matrix4 identity;
+ApiMatrix projection;
+ApiMatrix firstViewMatrix, secondViewMatrix;
+ApiMatrix firstProjection, secondProjection;
+ApiMatrix firstOrtho, secondOrtho;
 float projectionDepthMax;
 int stageValue1d8;
 
@@ -217,7 +220,6 @@ void initCameras() {
     projectionDepthMax = 230000000.0f;
     request(HostInitViews, (unsigned)cameras, (unsigned)viewports);
     updatePrimaryView(primaryCamera);
-    selectClipBounds(0);
 }
 void makeScreenProjection(Matrix4 *out, float focal, float sx, float sy, float x, float y,
                           float minimum, float maximum, float nearPlane, float farPlane) {

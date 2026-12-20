@@ -66,12 +66,9 @@ void initializeApplication() {
     resetModelResources();
     screenEffects = 0;
     frameBlend = 64;
-    identityMatrix(&identity);
-    selectClipBounds(0);
     request(HostPauseTask, (unsigned)updatePauseTask);
     createMission(0, 0);
     clearCameraControllers();
-    resetEffectQueue();
     resetMovie();
     initResourceReads(0, 0, 0);
 }

@@ -88,7 +88,6 @@ fn main() {
         .collect();
     files.sort();
     let mut linker = Command::new(kit.join("bin/wasm-ld"));
-    linker.arg(kit.join("game.o"));
     for file in files {
         let obj = out.join(file.file_stem().unwrap()).with_extension("o");
         run(Command::new(kit.join("bin/clang++"))

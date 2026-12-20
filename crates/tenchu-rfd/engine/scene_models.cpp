@@ -47,6 +47,9 @@ char debugText[256];
 unsigned short modelDrawFlags, previousModelId;
 int modelPacketBank, modelBufferIndex;
 Camera *drawCamera;
+EffectWord effectWords[2 * WordsPerView];
+unsigned effectOffsets[2 * CommandsPerView];
+unsigned effectWordCount[2], effectCount[2];
 
 struct Port {
     Camera *camera;
@@ -60,7 +63,7 @@ static Port cameraPort(int index) {
     return {index ? secondaryCamera : primaryCamera,
             index ? &secondViewMatrix : &firstViewMatrix,
             index ? &secondProjection : &firstProjection,
-            index ? &secondOrtho : &firstOrtho, EFFECT_WORDS(index), EFFECT_OFFSETS(index), readyEffects[index]};
+            index ? &secondOrtho : &firstOrtho, EFFECT_WORDS(index), EFFECT_OFFSETS(index), (int)effectCount[index]};
 }
 
 void setModelViewport(int view) {
@@ -78,7 +81,6 @@ void drawModelFrame() {
     Clear(0, 0, ClearColor | 1, (unsigned(savedFogColor.a) << 24) | (savedFogColor.r << 16) |
           (savedFogColor.g << 8) | savedFogColor.b, 1.0f, 0);
     request(HostCaptureSize, __builtin_bit_cast(unsigned, captureWidth), __builtin_bit_cast(unsigned, captureHeight));
-    captureEffectCounts();
     struct {
         FrameList list;
         ActorView draw;
@@ -120,7 +122,6 @@ void drawModelFrame() {
     effectViewIndex = frame.effect;
     request(HostFinishModelFrame, (unsigned)&frame);
     remoteEffectCount = 0;
-    resetEffectQueue();
 }
 
 static_assert(sizeof(ProjectionSettings) == 164 && __builtin_offsetof(Camera, target) == 64);

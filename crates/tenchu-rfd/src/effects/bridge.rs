@@ -24,6 +24,11 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    pub(crate) fn clear(&self, ram: &mut Memory<'_>) -> Result<()> {
+        ram.write(self.length, &[0; 8])?;
+        ram.write(self.effects, &[0; 8])
+    }
+
     pub(crate) fn sample(
         &mut self,
         ram: &Memory<'_>,

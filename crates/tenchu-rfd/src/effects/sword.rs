@@ -1,6 +1,6 @@
 //! Cutscene weapon lights. The Iza light wraps around the eight samples.
 //! Ayame's arcs use the pair before the trail when the index is zero.
-use super::{Frame, Material, Vertex, View, arc, impact::add};
+use super::{Material, Vertex, View, arc, impact::add};
 use crate::{
     host::{Host, Memory, op},
     model::{self, weapons},
@@ -122,87 +122,103 @@ impl Ayame {
     }
 }
 
-pub(crate) fn request<S>(
+pub(super) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    service: u32,
-    [a, b, c, d]: [u32; 4],
+    item: u32,
+    model: u32,
+    joint: u32,
+    cut: i16,
+    iza: bool,
 ) -> Result<u32> {
-    if matches!(service, op::IzaLight | op::AyameSparks) {
-        let iza = service == op::IzaLight;
-        let (label, size) = if iza {
-            (*b"IzaE", size_of::<Iza>())
-        } else {
-            (*b"AyaS", size_of::<Ayame>())
+    let (label, size) = if iza {
+        (*b"IzaE", size_of::<Iza>())
+    } else {
+        (*b"AyaS", size_of::<Ayame>())
+    };
+    let (step, draw) = if iza {
+        (op::StepIza, op::DrawIza)
+    } else {
+        (op::StepAyameLight, op::DrawAyameLight)
+    };
+    let callback = crate::tasks::callback(step);
+    let alternate = crate::tasks::callback(draw);
+    let task = host.tasks.schedule(
+        ram,
+        &mut host.pool,
+        Spec {
+            callback,
+            alternate,
+            label,
+            size: 32 + size as u32,
+            group: 17,
+            priority: 23000,
+        },
+    )?;
+    if iza {
+        let mut light = Iza {
+            item,
+            option: 0,
+            speed: 0.05,
+            cut,
+            ..Iza::zeroed()
         };
-        let [callback, alternate, cut] = ram.read::<[u32; 3]>(c)?;
-        let task = host.tasks.schedule(
-            ram,
-            &mut host.pool,
-            Spec {
-                callback,
-                alternate,
-                label,
-                size: 32 + size as u32,
-                group: 17,
-                priority: 23000,
-            },
-        )?;
-        if iza {
-            let mut light = Iza {
-                item: a,
-                option: b as i16,
-                speed: 0.05,
-                cut: cut as i16,
-                ..Iza::zeroed()
-            };
-            light.sample(ram)?;
-            ram.write(task + 32, bytes_of(&light))?;
-        } else {
-            let sparks = Ayame {
-                item: a,
-                model: b,
-                joint: d as i16,
-                cut: cut as i16,
-                time: 200,
-                ..Ayame::zeroed()
-            };
-            ram.write(task + 32, bytes_of(&sparks))?;
-        }
-        return Ok(task);
+        light.sample(ram)?;
+        ram.write(task + 32, bytes_of(&light))?;
+    } else {
+        let sparks = Ayame {
+            item,
+            model,
+            joint: joint as i16,
+            cut,
+            time: 200,
+            ..Ayame::zeroed()
+        };
+        ram.write(task + 32, bytes_of(&sparks))?;
     }
-    let frame = ram.read::<Frame>(b)?;
-    if service == op::StepAyameSparks {
+    Ok(task)
+}
+
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    a: u32,
+    service: u32,
+    scene: &super::story::Scene,
+) -> Result<bool> {
+    let frame = scene.frame;
+    let update = matches!(service, op::StepAyameLight | op::StepIza);
+    if matches!(service, op::StepAyameLight | op::DrawAyameLight) {
         let mut sparks = ram.read::<Ayame>(a + 32)?;
-        if d & 1 != 0 {
-            if d & 2 != 0
+        if update {
+            if scene.end
                 || sparks.time == 0
                 || ram.read::<u32>(sparks.model + 212)? & 0x400 != 0
-                || sparks.cut != c as i16
+                || sparks.cut != scene.cut
             {
                 Tasks::destroy(ram, a)?;
-                return Ok(0);
+                return Ok(false);
             }
             sparks.advance(ram, &mut host.rng)?;
             ram.write(a + 32, bytes_of(&sparks))?;
         }
         frame.primary(ram, |view| sparks.arcs.draw_sword(view))?;
-        return Ok(0);
+        return Ok(false);
     }
     let mut light = ram.read::<Iza>(a + 32)?;
     // Iza's serialized loop delays precede phases. On the arm they follow.
     light.loops.swap_timers();
-    if d & 1 != 0 {
-        if d & 2 != 0 || light.cut != c as i16 || d & 4 == 0 {
+    if update {
+        if scene.end || light.cut != scene.cut || !scene.running {
             Tasks::destroy(ram, a)?;
-            return Ok(0);
+            return Ok(false);
         }
         light.advance(ram, &mut host.rng)?;
     }
     frame.draw_views(ram, |view| light.draw(view))?;
-    if d & 1 != 0 {
+    if update {
         light.loops.swap_timers();
         ram.write(a + 32, bytes_of(&light))?;
     }
-    Ok(1)
+    Ok(true)
 }

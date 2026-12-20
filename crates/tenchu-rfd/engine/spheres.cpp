@@ -71,13 +71,8 @@ static unsigned enchant(ModelLighting *model, short joint, Vec4 *source, bool bu
                             burst ? 0u : (unsigned)movingGlow};
     return request(HostCreateEnchant, (unsigned)model, joint, (unsigned)source, (unsigned)callbacks);
 }
-Enchantment *createEnchantment(ModelLighting *model, short joint) {
-    return (Enchantment *)enchant(model, joint, nullptr, false);
-}
 Task *createEnchant(Vec4 *source) { return (Task *)enchant(nullptr, 0, source, false); }
-Task *endEnchantment(ModelLighting *model, short joint) { return (Task *)enchant(model, joint, nullptr, true); }
 Task *endEnchant(Vec4 *source) { return (Task *)enchant(nullptr, 0, source, true); }
-void changeEnchantment(Enchantment *effect, short mode) { request(HostChangeEnchant, (unsigned)effect, mode, 60); }
 void changeEnchant(Enchantment *effect, short mode) { request(HostChangeEnchant, (unsigned)effect, mode, 30); }
 
 static void drawEnchant(void *task, bool update, bool burst) {
@@ -94,58 +89,3 @@ void updateEnchantBurst(void *data) { drawEnchant(data, true, true); }
 void drawEnchantBurst(void *data) { drawEnchant(data, false, true); }
 
 #include "cut_lights.h"
-
-extern int effectViewIndex;
-
-static_assert(sizeof(JointLight) == 64 && sizeof(HealingLights) == 208);
-
-static void trackLight(void *task, unsigned mode) {
-    unsigned flags = (stageSignals & EndStage ? 1u : 0u) | (missionFlags & SceneRunning ? 2u : 0u);
-    request(HostTrackJointLight, (unsigned)task, mode, (unsigned)(unsigned short)eventCut | (flags << 16), (unsigned)movingGlow);
-}
-void updateJewel(void *task) { trackLight(task, 0); }
-void updateJointLight(void *task) { trackLight(task, 1); }
-void updateBellFlash(void *task) { trackLight(task, 2); }
-void updateGrowingBell(void *task) { trackLight(task, 3); }
-void updateHealingLights(void *task) { trackLight(task, 5); }
-
-static void *light(ModelLighting *model, short value, unsigned kind, TaskCallback update) {
-    unsigned scene[]{(unsigned)update, (unsigned)eventCut, (unsigned)movingGlow};
-    return (void *)request(HostMakeJointLight, (unsigned)model, value, kind, (unsigned)scene);
-}
-JointLight *growJewel(ModelLighting *model, short joint) {
-    return (JointLight *)light(model, joint, 0, updateJewel);
-}
-JointLight *lightJewel(ModelLighting *model, short joint) {
-    return (JointLight *)light(model, joint, 1, updateJointLight);
-}
-JointLight *flashBell(ModelLighting *model, short joint) {
-    return (JointLight *)light(model, joint, 2, updateBellFlash);
-}
-JointLight *growBell(ModelLighting *model, short joint) {
-    return (JointLight *)light(model, joint, 3, updateGrowingBell);
-}
-JointLight *lightBell(ModelLighting *model, short joint) {
-    return (JointLight *)light(model, joint, 4, updateJointLight);
-}
-HealingLights *createHealingLights(ModelLighting *model, short time) {
-    return (HealingLights *)light(model, time, 5, updateHealingLights);
-}
-HealingLights *createWarmHealingLights(ModelLighting *model, short time) {
-    return (HealingLights *)light(model, time, 6, updateHealingLights);
-}
-
-void updateWandLight(void *data);
-void drawWandLight(void *data);
-Task *createWandLight(ActorAttachment *item) {
-    unsigned scene[]{(unsigned)updateWandLight, (unsigned)drawWandLight, (unsigned)movingGlow};
-    return (Task *)request(HostWandLight, (unsigned)item, eventCut, (unsigned)scene);
-}
-static void wandLight(void *task, bool advance) {
-    EffectFrame frame;
-    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0u);
-    if (request(HostStepWandLight, (unsigned)task, eventCut, (unsigned)&frame, flags))
-        effectViewIndex = frame.split;
-}
-void updateWandLight(void *data) { wandLight(data, true); }
-void drawWandLight(void *data) { wandLight(data, false); }

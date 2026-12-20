@@ -24,7 +24,7 @@ pub(crate) struct Layout {
     auto_load: u32,
     save: u32,
     difficulty: u32,
-    players: u32,
+    pub(crate) players: u32,
     render: u32,
     pub(crate) layout: u32,
     event: u32,

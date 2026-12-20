@@ -130,12 +130,14 @@ impl Lightning {
     }
 }
 
-fn create<S>(
+pub(super) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [model, scale, duration, scene]: [u32; 4],
+    model: u32,
+    scale: u32,
+    duration: u32,
+    [callback, alternate, monitor, cut, kind]: [u32; 5],
 ) -> Result<u32> {
-    let [callback, alternate, monitor, cut, kind] = ram.read::<[u32; 5]>(scene)?;
     let parent = if kind >= 2 {
         let id = host.tasks.schedule(
             ram,
@@ -195,7 +197,7 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     let [task, b, c, d] = args;
     match service {
-        op::DamageEffect => return create(host, ram, args),
+        op::DamageEffect => return create(host, ram, task, b, c, ram.read(d)?),
         op::StepCutLightning => {
             if c != 0 || ram.read::<i16>(task + 32)? != b as i16 {
                 let id = ram.read::<u32>(task + 36)?;

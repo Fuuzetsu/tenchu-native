@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness actor scene commands, wind and light tasks (2026-12-20)
+
+Translated tenchu-3-decomp f01592ee stage/cut_commands, cut_light_commands, cut_circle, cut_orb, cut_orb_draw and mirror, plus the associated stage wind, cut sprite, joint-light and weapon effect scheduling. Use the original joint 20 for both orb modes and multiply the billboard center by the single-precision reciprocal as in ApiVector4. Preserve the retained stage-five explosion position. Guard the mode change when there is no active enchantment. Task bindings for shared lights, clothed actor effects and damage are still in the temporary adapter.
+
 ## Return from Darkness scene explosion, shimmer, dust and falling models (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/cut_blast_motion, cut_blast_draw and its include, cut_explosion, cut_shimmer, cut_debris and cut_rubble. Preserve the haze fallthrough and second spawn, the unconditional smoke and haze submissions, and the final dust frame before model release. Use shared motion and submission state for the seven ending models and jitter all corners before deciding visibility.

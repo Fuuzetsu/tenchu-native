@@ -242,8 +242,18 @@ impl<S: ReadAt> Performer<'_, '_, S> {
                     } else {
                         self.take()?
                     };
-                    self.bindings.offset = [x, y, z, 1.];
-                    return Ok(self.call(10, code));
+                    let actor = if opcode == 0x16 { 0 } else { self.actor };
+                    if crate::effects::story::trigger(
+                        self.host,
+                        self.ram,
+                        actor,
+                        self.bindings.stage,
+                        code,
+                        [x, y, z, 1.],
+                    )? {
+                        self.bindings.offset = [x, y, z, 1.];
+                        return Ok(self.call(10, 0));
+                    }
                 }
                 0x54 => {
                     let [a, b, c, d] = self.take::<[u16; 4]>()?;

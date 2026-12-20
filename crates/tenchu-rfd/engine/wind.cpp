@@ -12,12 +12,8 @@
 Wind *stageWind;
 
 Wind *startWind(float horizontal, float vertical, int period) {
-    if (stageWind) destroyTask(stageWind);
-    auto *wind = (Wind *)createTask(updateWind, 0, sizeof(Wind), "wind");
-    wind->group = 17;
-    zeroVector(&wind->velocity);
-    request(HostWindStart, __builtin_bit_cast(unsigned, horizontal), __builtin_bit_cast(unsigned, vertical), period);
-    return stageWind = wind;
+    return (Wind *)request(HostStartWind, __builtin_bit_cast(unsigned, horizontal),
+                           __builtin_bit_cast(unsigned, vertical),period);
 }
 
 Wind *startStageWind(int stage) {
@@ -43,15 +39,6 @@ Wind *startStageWind(int stage) {
     if (plan.effects & 8) startLavaDoors();
     if (plan.effects & 16) createPortal(&plan.portal, plan.angle);
     return stageWind = wind;
-}
-
-void updateWind(void *data) {
-    if (stageSignals & 1) {
-        stageWind = nullptr;
-        destroyTask((Task *)data);
-        return;
-    }
-    request(HostWindTick, (unsigned)&((Wind *)data)->velocity);
 }
 
 void createGust(const Vec4 *center, float strength, float radius, float step) {

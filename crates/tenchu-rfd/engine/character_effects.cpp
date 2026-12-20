@@ -100,30 +100,6 @@ void drawArmEffect(void *data) { arm(HostStepArmEffect, data, false); }
 #include "cut_lights.h"
 #include "mission_event.h"
 
-void updateIzaLight(void *);
-void drawIzaLight(void *);
-void updateAyameSparks(void *);
-void drawAyameSparks(void *);
-
-Task *createIzaLight(ActorAttachment *item, short option) {
-    unsigned args[]{(unsigned)updateIzaLight, (unsigned)drawIzaLight, (unsigned)eventCut};
-    return (Task *)request(HostIzaLight, (unsigned)item, option, (unsigned)args);
-}
-Task *createAyameSparks(ActorAttachment *item, ModelLighting *model, short joint) {
-    unsigned args[]{(unsigned)updateAyameSparks, (unsigned)drawAyameSparks, (unsigned)eventCut};
-    return (Task *)request(HostAyameSparks, (unsigned)item, (unsigned)model, (unsigned)args, joint);
-}
-static void swordLight(Service op, void *data, bool advance) {
-    EffectFrame frame;
-    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0u) | (missionFlags & SceneRunning ? 4u : 0u);
-    if (request(op, (unsigned)data, (unsigned)&frame, eventCut, flags))
-        effectViewIndex = frame.split;
-}
-void updateIzaLight(void *data) { swordLight(HostStepIzaLight, data, true); }
-void drawIzaLight(void *data) { swordLight(HostStepIzaLight, data, false); }
-void updateAyameSparks(void *data) { swordLight(HostStepAyameSparks, data, true); }
-void drawAyameSparks(void *data) { swordLight(HostStepAyameSparks, data, false); }
-
 #include "model_render.h"
 #include "tracked_effects.h"
 
@@ -144,45 +120,14 @@ static void fuseFrame(Fuse *fuse, bool advance) {
 void updateFuse(void *data) { fuseFrame((Fuse *)data, true); }
 void drawFuse(void *data) { fuseFrame((Fuse *)data, false); }
 
-struct CutFuse : Task {
-    ModelLighting *model;
-    short joint;
-    Vec4 offset, position;
-    short time;
-    Fuse *fuse;
-    short cut;
-};
-static_assert(sizeof(CutFuse) == 84);
-
-void updateCutFuse(void *data) {
-    unsigned stop = (stageSignals & EndStage) || !(missionFlags & SceneRunning);
-    request(HostStepCutFuse, (unsigned)data, eventCut, stop);
-}
-Task *createCutFuse(ModelLighting *model, short joint, const Vec4 *offset) {
-    unsigned scene[]{(unsigned)updateCutFuse, (unsigned)eventCut};
-    auto *task = (CutFuse *)request(HostCutFuse, (unsigned)model, joint, (unsigned)offset, (unsigned)scene);
-    if (task) task->fuse = (Fuse *)createFuse(model, &task->position);
-    return task;
-}
-void updateCutFade(void *data) {
-    request(HostStepCutFade, (unsigned)data, eventCut, missionFlags & SceneRunning, (unsigned)&modelFade);
-}
-void startCutFade(ModelLighting *model, unsigned short fade, unsigned short step) {
-    request(HostCutFade, (unsigned)model, fade | (unsigned(step) << 16), eventCut, (unsigned)updateCutFade);
-}
-
 #include "damage_contact.h"
 #include "special_damage.h"
 
 static_assert(sizeof(SpecialDamage) == 768);
 
-void updateCutLightning(void *data) {
-    request(HostStepCutLightning, (unsigned)data, eventCut, stageSignals & EndStage);
-}
-
 static Task *damageEffect(ModelLighting *model, short scale, short duration, unsigned variant) {
     unsigned scene[]{(unsigned)updateSpecialDamage, (unsigned)drawSpecialDamage,
-                     (unsigned)updateCutLightning, (unsigned)eventCut, variant};
+                     0, (unsigned)eventCut, variant};
     return (Task *)request(HostDamageEffect, (unsigned)model, scale, duration, (unsigned)scene);
 }
 Task *createSpecialDamage(ModelLighting *model, short scale, short duration) {
@@ -191,8 +136,6 @@ Task *createSpecialDamage(ModelLighting *model, short scale, short duration) {
 Task *startBreathHitEffect(ModelLighting *model, short duration) {
     return damageEffect(model, 1, duration, 1);
 }
-Task *startCutLightning(ModelLighting *model) { return damageEffect(model, 5, 100, 2); }
-Task *startCutSparks(ModelLighting *model) { return damageEffect(model, 3, 100, 3); }
 static void drawDamage(void *data, bool advance) {
     EffectFrame frame;
     request(HostStepDamageEffect, (unsigned)data, (unsigned)&frame, advance, stageSignals & EndStage);

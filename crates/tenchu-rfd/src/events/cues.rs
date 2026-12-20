@@ -14,14 +14,15 @@ include!(concat!(env!("OUT_DIR"), "/cues.rs"));
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Bindings {
     frame: effects::Frame,
-    wind: u32,
+    pub(crate) wind: u32,
     cameras: [u32; 2],
     size: [u32; 2],
     language: u32,
     progress: u32,
-    portal: u32,
+    pub(crate) portal: u32,
     waterfall: u32,
-    points: u32,
+    pub(crate) points: u32,
+    pub(crate) roles: effects::story::Bindings,
 }
 
 impl Bindings {
@@ -265,7 +266,15 @@ impl<S: ReadAt> Scene<'_, S> {
                 (1, 9, 100) => self.stop()?,
                 _ => {}
             },
-            (8, 0) if step == (1, 4, 100) => self.point(FIRE, [5285., -2900., -13700.], 0)?,
+            (8, 0) if step == (1, 4, 100) => {
+                for _ in 0..3 {
+                    let mut p = [5285., -2900., -13700.];
+                    for v in &mut p {
+                        *v += (self.0.host.rng.unit() - 0.5) * 100.;
+                    }
+                    self.point(FIRE, p, 0)?;
+                }
+            }
             (8, 1) => match step {
                 (1, 15, 10) => self.point(FLASH, [5400., -2800., -14000.], 70)?,
                 (1, 15, 100) => self.blast([5380., -2860., -13700.], 100, 0.)?,
@@ -384,7 +393,9 @@ impl<S: ReadAt> Scene<'_, S> {
             (2, 10, 75) => self.point(WAVE, [1500., -1000., -1850.], 0)?,
             (2, 13, 20) => self.point(EYE, [1465.3, -1103.5, -2006.7], 0)?,
             (3, 6, 10) if !alt => self.point(SPARK, [1460., -1000., -1680.], 0)?,
-            (4, 0, 2) => self.command(CUT_DUST, 0)?,
+            (4, 0, 2) => {
+                effects::cut::start(&mut self.0.host, &mut self.0.runtime.memory(), 4, 0, 0)?;
+            }
             (4, 12, 2) if alt => self.command(LENS_00_A, 0)?,
             (4, 11, 2) if !alt => self.command(LENS_00_B, 0)?,
             (4, _, 400) if cut == arc - 1 => self.life([1607.2, -3081.6, -12196.], false, false)?,

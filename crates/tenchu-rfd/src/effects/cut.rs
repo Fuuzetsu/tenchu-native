@@ -57,12 +57,15 @@ impl Emitter {
     }
 }
 
-fn start<S>(
+pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [callbacks, kind, model, value]: [u32; 4],
+    kind: u32,
+    model: u32,
+    value: u32,
 ) -> Result<u32> {
-    let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
+    let callback = crate::tasks::callback(op::StepStorySprites);
+    let alternate = crate::tasks::callback(op::DrawStorySprites);
     let bone = value & 0xffff;
     let (label, size, count, source) = match kind {
         0 => (
@@ -125,24 +128,22 @@ fn start<S>(
     Ok(task)
 }
 
-pub(crate) fn request<S>(
+pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    if op == op::StartCutSprites {
-        return start(host, ram, args);
-    }
-    let [id, frame, flags, index] = args;
+    id: u32,
+    frame: Frame,
+    cut: i16,
+    advance: bool,
+    stop: bool,
+) -> Result<()> {
     let Some(emitter) = host.cut_sprites.0.get_mut(&id) else {
-        return Ok(1);
+        return crate::tasks::Tasks::destroy(ram, id);
     };
-    let frame: Frame = ram.read(frame)?;
-    if flags & 1 != 0 {
-        if flags & 2 != 0 || emitter.expired(ram, (flags >> 16) as i16)? {
+    if advance {
+        if stop || emitter.expired(ram, cut)? {
             host.cut_sprites.0.remove(&id);
-            return Ok(1);
+            return crate::tasks::Tasks::destroy(ram, id);
         }
         let rng = &mut host.rng;
         let particles = &mut emitter.particles;
@@ -186,12 +187,13 @@ pub(crate) fn request<S>(
                         .or(last);
                 }
                 if let Some(hit) = last {
+                    let roles = host.cues.roles;
+                    let index = ram.read::<u32>(roles.buffer)? + roles.hit;
                     ram.write(index, bytemuck::bytes_of(&hit))?;
                 }
                 *time -= 1;
             }
         }
     }
-    frame.primary(ram, |view| emitter.draw(view))?;
-    Ok(0)
+    frame.primary(ram, |view| emitter.draw(view))
 }

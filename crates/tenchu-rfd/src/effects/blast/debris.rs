@@ -105,7 +105,7 @@ pub(super) fn step<S: ReadAt>(
                         [[-r, -r], [r, -r], [-r, r], [r, r]],
                         0x80ffffff,
                         &mut host.rng,
-                        true,
+                        crate::effects::Capture::Shimmer,
                     );
                 }
             })

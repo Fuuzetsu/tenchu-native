@@ -41,6 +41,7 @@ pub(crate) mod smoke;
 pub(crate) mod sphere;
 pub(crate) mod spirit;
 pub(crate) mod spray;
+pub(crate) mod story;
 pub(crate) mod sword;
 pub(crate) mod trail;
 pub(crate) mod transitions;
@@ -166,6 +167,12 @@ pub(crate) struct View {
     pub online: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Capture {
+    Screen,
+    Mirror,
+    Shimmer,
+}
 impl View {
     pub fn new(camera: Matrix, projection: Matrix) -> Self {
         Self {
@@ -218,7 +225,7 @@ impl View {
 
     pub fn diamond(&mut self, p: Vec3, size: f32, color: u32, rng: &mut Random) {
         let corners = [[-size, 0.], [0., -size], [0., size], [size, 0.]];
-        self.capture_card(p, corners, color, rng, false);
+        self.capture_card(p, corners, color, rng, Capture::Screen);
     }
 
     fn capture_card(
@@ -227,8 +234,9 @@ impl View {
         corners: [[f32; 2]; 4],
         color: u32,
         rng: &mut Random,
-        full: bool,
+        capture: Capture,
     ) {
+        let full = capture != Capture::Screen;
         self.place(p);
         let [width, height] = self.capture;
         let half = if self.online || full {
@@ -257,8 +265,16 @@ impl View {
             Vertex {
                 x,
                 y,
-                u: if full { u } else { u.clamp(0., width) },
-                v: if full { v } else { v.clamp(0., height) },
+                u: if capture == Capture::Shimmer {
+                    u
+                } else {
+                    u.clamp(0., width)
+                },
+                v: if capture == Capture::Shimmer {
+                    v
+                } else {
+                    v.clamp(0., height)
+                },
             }
         });
         self.billboard(p, vertices, color, Material::Capture);

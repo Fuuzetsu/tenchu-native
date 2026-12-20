@@ -49,16 +49,22 @@ pub(super) fn sparks(view: &mut View, points: &[Vector; 8], radius: f32, color: 
     glints(view, points, radius, color, [224.5, 64.5]);
 }
 
-fn glints(view: &mut View, points: &[Vector; 8], radius: f32, color: u32, [u, v]: [f32; 2]) {
+pub(super) fn glints(
+    view: &mut View,
+    points: &[Vector],
+    radius: f32,
+    color: u32,
+    [u, v]: [f32; 2],
+) {
     let mut center = Vec3::ZERO;
-    for [x, y, z, _] in *points {
+    for &[x, y, z, _] in points {
         center += Vec3::new(x, -y, z);
     }
-    center /= 8.;
+    center *= 1. / points.len() as f32;
     let mut world = view.world;
     world[3] = center.extend(1.).to_array();
     let start = view.header(0., tag::QUADS_ADD, Some(6), world);
-    for [x, y, z, _] in *points {
+    for &[x, y, z, _] in points {
         let [dx, dy, dz] = (Vec3::new(x, -y, z) - center).to_array();
         let quad = [0, 1, 3, 2].map(|i| Point {
             position: [
@@ -71,28 +77,28 @@ fn glints(view: &mut View, points: &[Vector; 8], radius: f32, color: u32, [u, v]
         });
         view.words.extend_from_slice(cast_slice(&quad));
     }
-    view.words.push(8);
+    view.words.push(points.len() as u32);
     view.words[start] = (view.words.len() - start) as u32;
 }
 
-fn strip(
+pub(super) fn strip(
     view: &mut View,
-    points: &[Vector; 8],
-    width: &[f32; 8],
+    points: &[Vector],
+    width: &[f32],
     delay: i16,
     rgb: u32,
     texture: u32,
     horizontal: bool,
 ) {
     let start = view.header(0., tag::QUADS_ADD, Some(texture), math::IDENTITY);
-    for j in 0..7 {
+    for j in 0..points.len() - 1 {
         let quad = [0, 1, 3, 2].map(|i| {
             let k = j + i / 2;
             let [x, y, z, _] = points[k];
             let alpha = if delay != 0 {
                 (delay - i as i16 / 2) as u32 * 5
             } else {
-                (8 - k as u32) * 10
+                (points.len() - k) as u32 * if points.len() == 18 { 20 } else { 10 }
             };
             Point {
                 position: if horizontal {
@@ -106,7 +112,7 @@ fn strip(
         });
         view.words.extend_from_slice(cast_slice(&quad));
     }
-    view.words.push(7);
+    view.words.push((points.len() - 1) as u32);
     view.words[start] = (view.words.len() - start) as u32;
 }
 

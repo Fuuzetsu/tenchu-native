@@ -167,6 +167,7 @@ simulation! {
     pub fallen: crate::enemy::Roster<64>,
     pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
+    pub(crate) cut_enchantment:u32,
     pub(crate) last_life:u32,
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
@@ -253,6 +254,7 @@ impl<S: ReadAt> Host<S> {
             fallen: Default::default(),
             noticeable: Default::default(),
             bodies: Default::default(),
+            cut_enchantment: 0,
             last_life: 0,
             timing: Default::default(),
             terrain: Default::default(),
@@ -678,9 +680,8 @@ impl<S: ReadAt> Host<S> {
             op::BindSky => self.sky_data = ram.read(a)?,
             op::BindModels => self.props_frame = ram.read(a)?,
             op::BindCues => self.cues = ram.read(a)?,
-            op::CreateLife => {
-                return crate::effects::life::start(self, ram, ram.read(a)?, false, false);
-            }
+            op::StartWind => return crate::effects::story::wind(self, ram, [a, b, c]),
+            op::StartCircle => return crate::effects::story::circle(self, ram),
             op::StartSky..=op::Footprints => {
                 return self.sky.request(
                     ram,
@@ -874,9 +875,6 @@ impl<S: ReadAt> Host<S> {
             }
             op::BurningManager..=op::StepJointFire => {
                 return crate::effects::burning::request(self, ram, op, args);
-            }
-            op::StartCutSprites | op::StepCutSprites => {
-                return crate::effects::cut::request(self, ram, op, args);
             }
             op::ContinuePrompt..=op::StepDefeatText => {
                 return crate::failure::prompts::request(self, ram, op, args);
@@ -1424,12 +1422,6 @@ impl<S: ReadAt> Host<S> {
             op::CharacterEffects => self.character_effects(ram, a, b, c != 0)?,
             op::ArmEffect | op::ArmSpark | op::StepArmEffect | op::StepArmSpark => {
                 return crate::effects::arm::request(self, ram, op, args);
-            }
-            op::IzaLight | op::AyameSparks | op::StepIzaLight | op::StepAyameSparks => {
-                return crate::effects::sword::request(self, ram, op, args);
-            }
-            op::MakeJointLight | op::TrackJointLight | op::WandLight | op::StepWandLight => {
-                return crate::effects::lights::request(self, ram, op, args);
             }
             op::Fuse..=op::StepCutFade => {
                 return crate::effects::fuse::request(self, ram, op, args);

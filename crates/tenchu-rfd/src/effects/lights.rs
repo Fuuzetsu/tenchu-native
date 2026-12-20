@@ -11,7 +11,7 @@ use crate::{
     math,
     model::{self, weapons},
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use std::f32::consts::TAU;
@@ -82,7 +82,7 @@ impl Healing {
         ram: &mut Memory<'_>,
         task: u32,
         stage: u32,
-        callbacks: u32,
+        callbacks: [u32; 2],
     ) -> Result<()> {
         if stage >> 16 != 2 || self.time == 0 || ram.read::<u32>(self.model + 212)? & 0x400 != 0 {
             for glow in self.glows {
@@ -102,7 +102,7 @@ impl Healing {
                     task + 36 + 16 * i as u32,
                     Light {
                         center: self.centers[i],
-                        callbacks: ram.read(callbacks)?,
+                        callbacks,
                         radius: 60.,
                         rgba: self.color,
                         variant: 0,
@@ -126,12 +126,21 @@ impl Healing {
     }
 }
 
-fn create<S>(
+pub(super) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [model, value, kind, scene]: [u32; 4],
+    model: u32,
+    value: u32,
+    kind: u32,
+    cut: i16,
 ) -> Result<u32> {
-    let [callback, cut, glows] = ram.read::<[u32; 3]>(scene)?;
+    let callback = callback(match kind {
+        0 => op::StepJewel,
+        1 | 4 => op::StepJointGlow,
+        2 => op::StepBellFlash,
+        3 => op::StepBellGrowth,
+        _ => op::StepHealing,
+    });
     let (label, radius, rgba) = match kind {
         0 => (*b"Jewe", 5., 0x20401030),
         1 => (*b"Jewe", 20., 0x20401030),
@@ -170,7 +179,7 @@ fn create<S>(
             ram,
             task + 40,
             Light {
-                callbacks: ram.read(glows)?,
+                callbacks: host.cues.roles.glow,
                 center,
                 radius,
                 rgba,
@@ -181,7 +190,7 @@ fn create<S>(
             model,
             joint: value as i16,
             center,
-            cut: cut as i16,
+            cut,
             glow,
             ..Joint::zeroed()
         };
@@ -227,14 +236,9 @@ fn offset(point: Vector, rotation: Vector, origin: Option<Vector>) -> Vector {
 }
 
 impl Wand {
-    fn schedule<S>(
-        host: &mut Host<S>,
-        ram: &mut Memory<'_>,
-        item: u32,
-        cut: i16,
-        scene: u32,
-    ) -> Result<u32> {
-        let [callback, alternate, glows] = ram.read::<[u32; 3]>(scene)?;
+    fn schedule<S>(host: &mut Host<S>, ram: &mut Memory<'_>, item: u32, cut: i16) -> Result<u32> {
+        let alternate = callback(op::DrawWand);
+        let callback = callback(op::StepWand);
         let task = host.tasks.schedule(
             ram,
             &mut host.pool,
@@ -254,7 +258,7 @@ impl Wand {
             ram,
             task + 36,
             Light {
-                callbacks: ram.read(glows)?,
+                callbacks: host.cues.roles.glow,
                 center: position,
                 radius: 10.,
                 rgba: 0x20504050,
@@ -339,11 +343,14 @@ impl Wand {
         mut self,
         host: &mut Host<S>,
         ram: &mut Memory<'_>,
-        [task, cut, frame, flags]: [u32; 4],
+        task: u32,
+        cut: i16,
+        frame: Frame,
+        flags: u32,
     ) -> Result<u32> {
         let mut flare = 0;
         if flags & 1 != 0 {
-            if flags & 2 != 0 || self.time == 0 || self.cut != cut as i16 {
+            if flags & 2 != 0 || self.time == 0 || self.cut != cut {
                 sphere::stop(ram, self.glow)?;
                 Tasks::destroy(ram, task)?;
                 return Ok(0);
@@ -357,11 +364,7 @@ impl Wand {
                     let alpha = ram.read::<u8>(self.glow + ALPHA)?.wrapping_add(2);
                     ram.write(self.glow + ALPHA, &[alpha])?;
                     let power = f32::from(alpha) / 128.;
-                    Frame::flare(
-                        ram,
-                        &host.files.flares,
-                        [frame, 0x80000006, power.to_bits(), task + 36],
-                    )?;
+                    frame.project_flare(ram, &host.files.flares, 0x80000006, power, task + 36)?;
                     flare = 1;
                 } else {
                     self.phase = 1;
@@ -371,28 +374,55 @@ impl Wand {
             self.advance(&mut host.rng, &host.files.flares);
             ram.write(task + 32, bytes_of(&self))?;
         }
-        ram.read::<Frame>(frame)?
-            .primary(ram, |view| self.draw(view))?;
+        frame.primary(ram, |view| self.draw(view))?;
         Ok(flare)
     }
 }
 
-pub(crate) fn request<S>(
+pub(super) fn wand<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    service: u32,
-    args: [u32; 4],
+    item: u32,
+    cut: i16,
 ) -> Result<u32> {
-    let [task, kind, state, callbacks] = args;
+    Wand::schedule(host, ram, item, cut)
+}
+
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    task: u32,
+    service: u32,
+    scene: &super::story::Scene,
+) -> Result<bool> {
+    let state = u32::from(scene.cut as u16)
+        | (u32::from(scene.end) << 16)
+        | (u32::from(scene.running) << 17);
     match service {
-        op::MakeJointLight => return create(host, ram, args),
-        op::TrackJointLight if kind == 5 => ram
-            .read::<Healing>(task + 32)?
-            .step(host, ram, task, state, callbacks)?,
-        op::TrackJointLight => ram.read::<Joint>(task + 32)?.step(ram, task, kind, state)?,
-        op::WandLight => return Wand::schedule(host, ram, task, kind as i16, state),
-        op::StepWandLight => return ram.read::<Wand>(task + 32)?.step(host, ram, args),
-        _ => unreachable!(),
+        op::StepHealing => {
+            ram.read::<Healing>(task + 32)?
+                .step(host, ram, task, state, host.cues.roles.glow)?
+        }
+        op::StepWand | op::DrawWand => {
+            let flags = u32::from(service == op::StepWand) | u32::from(scene.end) << 1;
+            return Ok(ram.read::<Wand>(task + 32)?.step(
+                host,
+                ram,
+                task,
+                scene.cut,
+                scene.frame,
+                flags,
+            )? != 0);
+        }
+        _ => {
+            let kind = match service {
+                op::StepJewel => 0,
+                op::StepBellFlash => 2,
+                op::StepBellGrowth => 3,
+                _ => 1,
+            };
+            ram.read::<Joint>(task + 32)?.step(ram, task, kind, state)?;
+        }
     }
-    Ok(0)
+    Ok(false)
 }

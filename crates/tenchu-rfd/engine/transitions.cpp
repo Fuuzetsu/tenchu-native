@@ -37,30 +37,19 @@ TimedFlash *startTimedFlash(short hold, short fade) {
 static_assert(sizeof(MothFlash) == 388 && sizeof(DarkAura) == 1432 && sizeof(HeadFlame) == 1348);
 static_assert(sizeof(Curse) == 1448 && sizeof(CutDust) == 2632);
 
-namespace {
-void cutSprites(void *task, bool advance) {
-    EffectFrame frame;
-    unsigned flags = advance | (unsigned(eventCut) << 16);
-    if ((stageSignals & EndStage) || !(missionFlags & SceneRunning)) flags |= 2;
-    unsigned index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
-    if (request(HostStepCutSprites, (unsigned)task, (unsigned)&frame, flags, index))
-        destroyTask((Task *)task);
-}
-void tickCut(void *task) { cutSprites(task, true); }
-void drawCut(void *task) { cutSprites(task, false); }
-Task *cut(unsigned kind, void *model, unsigned value) {
-    const TaskCallback table[] = {tickCut, drawCut};
-    return (Task *)request(HostStartCutSprites, (unsigned)table, kind, (unsigned)model, value);
-}
-}
+#include "cut_circle.h"
+#include "cut_orb.h"
+#include "cut_lights.h"
+#include "enemy_aura.h"
+#include "model_draw.h"
+#include "model_render.h"
+#include "special_damage.h"
+#include "tracked_effects.h"
+#include "enchantment.h"
+#include "sphere_glow.h"
 
-Task *createMothFlash(ModelLighting *model, short joint) {
-    return cut(0, model, (unsigned(eventCut) << 16) | (unsigned short)joint);
-}
-Task *createDarkAura(ModelLighting *model, short duration) { return cut(1, model, duration); }
-Task *createHeadFlame(ModelLighting *model, short joint) { return cut(2, model, joint); }
-Task *createCurse(ActorAttachment *item) { return cut(3, item, 0); }
-Task *createCutDust() { return cut(4, nullptr, 0); }
+extern int effectViewIndex;
+extern const TaskCallback stageRings[], stageSprays[], bleedCallbacks[];
 
 #include "blood_effects.h"
 #include "enemy.h"
@@ -88,6 +77,9 @@ enum class Cue : unsigned {
 }
 
 void bindCues() {
+    static_assert(sizeof(GroundCircle)==128 && sizeof(CutOrb)==1588 && sizeof(MirrorEffect)==1956);
+    static_assert(sizeof(Wind)==80 && sizeof(JointLight)==64 && sizeof(HealingLights)==208);
+    static_assert(__builtin_offsetof(Actor, attachment)==876 && __builtin_offsetof(Actor, health)==72);
     static_assert(sizeof(CutExplosion)==3080 && sizeof(Shimmer)==868);
     static_assert(sizeof(RingDust)==1780 && sizeof(Rubble)==808);
     static_assert(sizeof(CutEffects)==40 && sizeof(LifeEffect)==3176);
@@ -96,12 +88,20 @@ void bindCues() {
         EffectFrame frame;
         void *wind, *first, *second, *width, *height;
         void *language, *progress, *portal, *fall, *points;
+        unsigned region, rings, sprays, buffer, hit, fade, view, render;
+        TaskCallback blood[2], skull[2], glow[2], enchant[2], burst[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
-        &gameLanguage,&progress.flags,&stagePortal,&stage26Waterfall,cuePoints};
+        &gameLanguage,&progress.flags,&stagePortal,&stage26Waterfall,cuePoints,
+        (unsigned)&regionalEffectMode,(unsigned)stageRings,(unsigned)stageSprays,
+        (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
+        (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
+        {bleedCallbacks[0],bleedCallbacks[1]}, {updateSkullAura,drawSkullAura},
+        {updateSphereGlow,drawSphereGlow}, {updateEnchantment,drawEnchantment},
+        {updateEnchantBurst,drawEnchantBurst}, {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);
 }
 
-Task *createLifeEffect(const Vec4 *p) { return (Task *)request(HostCreateLife, (unsigned)p); }
+Task *startGroundCircle() { return (Task *)request(HostStartCircle); }
 
 unsigned cutCommand(unsigned action, unsigned value) {
     auto &point = cuePoints[0];
@@ -123,13 +123,12 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::DUST: createColoredDust(&point, value); break;
     case Cue::SPHERE: startCutSphere(); break;
     case Cue::PULSE: createPulse(); break;
-    case Cue::FIRE: scatterFireBursts(&point); break;
+    case Cue::FIRE: createFireBurst(&point); break;
     case Cue::ENERGY: createCutEnergy(value); break;
     case Cue::END_ENCHANT: endEnchant(&point); break;
     case Cue::SHOT: createCutShot(); break;
     case Cue::WAVE: createCutWave(&point); break;
     case Cue::EYE: createEyeFlare(&point); break;
-    case Cue::CUT_DUST: createCutDust(); break;
     case Cue::LENS_00_A: createEnding00aLensFlare(); break;
     case Cue::LENS_00_B: createEnding00bLensFlare(); break;
     case Cue::SPARK: createCutSpark(&point); break;

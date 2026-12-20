@@ -2,7 +2,7 @@
 #include "actor_assets.h"
 #include "actor_terrain.h"
 #include "camera_control.h"
-#include "cut_commands.h"
+#include "explosion.h"
 #include "event_props.h"
 #include "model_channel.h"
 #include "model_draw.h"
@@ -14,6 +14,7 @@
 
 extern ApiMatrix boundsTransform;
 namespace {
+Vec4 cutExplosionPosition;
 struct Roles {
     unsigned stage = currentStage, layout = stageLayout;
     unsigned *mission = &missionFlags;
@@ -55,9 +56,8 @@ void actorTask(void *task, Service service) {
             break;
         case 9: requestCheckpoint(); break;
         case 10:
-            if (ctx.stage < 28 && stageCutCommands[ctx.stage])
-                stageCutCommands[ctx.stage](ctx.arg >> 24 == 0x16 ? nullptr : actor, &ctx.offset,
-                    ctx.arg >> 24 == 0x16 ? 0 : (ctx.arg >> 16) & 255, ctx.arg & 0xffff);
+            cutExplosionPosition = ctx.offset;
+            startExplosion(&cutExplosionPosition);
             break;
         }
         if (step < 256) break;

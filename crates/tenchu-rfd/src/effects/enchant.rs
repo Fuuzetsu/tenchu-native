@@ -219,18 +219,20 @@ impl Enchantment {
     }
 }
 
-fn create<S>(
+pub(super) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [model, joint, source, ptr]: [u32; 4],
+    model: u32,
+    joint: u32,
+    source: u32,
+    [callback, alternate]: [u32; 2],
+    burst: bool,
 ) -> Result<u32> {
-    let [callback, alternate, glow] = ram.read::<[u32; 3]>(ptr)?;
     let position = if model != 0 {
         model::joint_point(ram, model, joint)?
     } else {
         ram.read(source)?
     };
-    let burst = glow == 0;
     let (label, size) = if burst {
         (*b"Ence", size_of::<burst::Burst>())
     } else {
@@ -251,7 +253,7 @@ fn create<S>(
     if burst {
         burst::start(ram, task, position)?;
     } else {
-        let callbacks = ram.read(glow)?;
+        let callbacks = host.cues.roles.glow;
         let mut light = |rgba| {
             sphere::create(
                 host,
@@ -318,7 +320,10 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     let [a, b, c, _] = args;
     match op {
-        op::CreateEnchant => return create(host, ram, args),
+        op::CreateEnchant => {
+            let [update, draw, glow] = ram.read::<[u32; 3]>(args[3])?;
+            return create(host, ram, a, b, c, [update, draw], glow == 0);
+        }
         op::ChangeEnchant => ram.write(
             a + HEADER + offset_of!(Enchantment, time) as u32,
             bytes_of(&[c as i16, b as i16]),

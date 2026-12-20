@@ -223,32 +223,6 @@ pub(crate) fn request<S>(
             return Ok(task);
         }
         op::StepFuse => return ram.read::<Fuse>(a + 32)?.step(host, ram, args),
-        op::CutFuse => {
-            let [callback, cut] = ram.read::<[u32; 2]>(d)?;
-            let task = host.tasks.schedule(
-                ram,
-                &mut host.pool,
-                Spec {
-                    callback,
-                    alternate: 0,
-                    priority: 0,
-                    group: 17,
-                    size: 84,
-                    label: *b"CutF",
-                },
-            )?;
-            let mut source = CutFuse {
-                model: a,
-                joint: b as i16,
-                offset: ram.read(c)?,
-                time: 400,
-                cut: cut as i16,
-                ..CutFuse::zeroed()
-            };
-            source.position = source.point(ram)?;
-            ram.write(task + 32, bytes_of(&source))?;
-            return Ok(task);
-        }
         op::StepCutFuse => ram
             .read::<CutFuse>(a + 32)?
             .step(ram, a, b as i16, c != 0)?,
@@ -278,4 +252,39 @@ pub(crate) fn request<S>(
         _ => unreachable!(),
     }
     Ok(0)
+}
+
+pub(super) fn attach<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    model: u32,
+    joint: u32,
+    offset: Vector,
+    cut: i16,
+) -> Result<()> {
+    let task = host.tasks.schedule(
+        ram,
+        &mut host.pool,
+        Spec {
+            callback: crate::tasks::callback(op::StepFuseOwner),
+            alternate: 0,
+            priority: 0,
+            group: 17,
+            size: 84,
+            label: *b"CutF",
+        },
+    )?;
+    let mut source = CutFuse {
+        model,
+        joint: joint as i16,
+        offset,
+        time: 400,
+        cut,
+        ..CutFuse::zeroed()
+    };
+    source.position = source.point(ram)?;
+    ram.write(task + 32, bytes_of(&source))?;
+    let [update, draw] = host.cues.roles.fuse;
+    let fuse = request(host, ram, op::Fuse, [model, task + 56, update, draw])?;
+    ram.write(task + 76, bytes_of(&fuse))
 }

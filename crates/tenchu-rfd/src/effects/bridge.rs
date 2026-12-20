@@ -95,7 +95,19 @@ impl Frame {
         flares: &Flares,
         [addr, id, strength, p]: [u32; 4],
     ) -> Result<u32> {
-        let frame: Frame = ram.read(addr)?;
+        ram.read::<Frame>(addr)?
+            .project_flare(ram, flares, id, f32::from_bits(strength), p)
+    }
+
+    pub(super) fn project_flare(
+        &self,
+        ram: &mut Memory<'_>,
+        flares: &Flares,
+        id: u32,
+        strength: f32,
+        p: u32,
+    ) -> Result<u32> {
+        let frame = self;
         let layers = flares
             .patterns
             .get((id & 0x7fffffff) as usize)
@@ -108,12 +120,9 @@ impl Frame {
         };
         for half in 0..=usize::from(frame.split != 0) {
             let mut view = frame.view(ram, half)?;
-            frame.camera(ram, half)?.directional(
-                &mut view,
-                layers,
-                f32::from_bits(strength),
-                rotation,
-            );
+            frame
+                .camera(ram, half)?
+                .directional(&mut view, layers, strength, rotation);
             frame.append(ram, &view)?;
         }
         Ok(0)

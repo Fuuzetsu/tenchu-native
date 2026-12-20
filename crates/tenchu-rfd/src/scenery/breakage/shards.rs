@@ -199,6 +199,14 @@ impl<S: ReadAt> Props<'_, '_, S> {
         let key = self
             .host
             .request(self.ram, op::DrawModel, [self.s.world, model, 0x7000, 0])?;
-        Ok(if key == u32::MAX { Done } else { Shadow })
+        if key != u32::MAX && frames > 60 {
+            let mut point = self.vec(t + 32)?.truncate();
+            point.y = self.ram.read::<f32>(t + FLOOR)? - 3.;
+            let frame = self.host.cues.effects(self.ram, self.host.layout.flags)?;
+            let mut view = frame.view(self.ram, 0)?;
+            view.shard_shadow(point);
+            frame.append(self.ram, &view)?;
+        }
+        Ok(Done)
     }
 }

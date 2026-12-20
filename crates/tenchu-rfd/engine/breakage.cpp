@@ -6,16 +6,14 @@
 #include "bamboo.h"
 #include "enemy.h"
 #include "fade.h"
-#include "packet_api.h"
+#include "projection.h"
+#include "view.h"
 
 ShardSlot shardSlots[16];
 int bambooCount;
 Bamboo bamboo[10];
 ModelLighting bambooModels[10][3];
 
-void drawShardShadow(const Vec4 *, float, int);
-void submitPropDust(const PropDust *, int);
-void submitPropChips(PropChips *);
 void updateCastleGate(void *);
 void updateStage7Lift(void *);
 void drawStage7Lift(void *);
@@ -63,6 +61,8 @@ struct Objects {
     TaskCallback breach = updateStage4Breakable, empty = releaseStageMechanism;
     TaskCallback gate = updateCastleGate, lift = updateStage7Lift, showLift = drawStage7Lift;
     TaskCallback crusher = updateMovingGear, showCrusher = drawMovingGear;
+    ApiMatrix *projectionMatrix = &projection;
+    Matrix4 *viewProjection = &activeView->viewProjection;
     StageMechanism **previous = &elevator;
     StageMechanism *elevator = nullptr;
 };
@@ -93,13 +93,6 @@ void step(ObjectKind kind, void *task=nullptr) {
         case 8: playActorSound(out[2],body); break;
         case 9: unregisterSecondaryBody(body); break;
         case 10: startFade(out[1],(FadeMode)out[2]); break;
-        case 11: {
-            auto *piece=(PropShard *)task;
-            drawShardShadow(&piece->position,piece->floor,piece->frames);
-            return;
-        }
-        case 12: submitPropDust((PropDust *)out[1],out[2]); break;
-        case 13: drawPropChips(task); break;
         default: fail("Invalid object command",action);
         }
     }
@@ -123,12 +116,4 @@ void updateStage4Breakable(void *t) { step(CAVE_BREAK,t); }
 void updatePropDust(void *t) { step(DUST,t); }
 void updatePropChips(void *t) { step(CHIPS,t); }
 void drawPropDust(void *t) { step(RENDER_DUST,t); }
-void drawPropChips(void *t) {
-    if (!((PropChips *)t)->phase) return;
-    packetCursor = resetPacketBlend(packetCursor);
-    packetCursor = packetStatePair(packetCursor,1,0);
-    packetCursor = setPacketBlend(packetCursor,PacketTranslucent);
-    submitPropChips((PropChips *)t);
-    packetCursor = packetStatePair(packetCursor,1,1);
-    packetCursor = packetState(packetCursor,0);
-}
+void drawPropChips(void *t) { step(RENDER_CHIPS,t); }

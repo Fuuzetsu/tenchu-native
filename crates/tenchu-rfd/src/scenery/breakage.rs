@@ -65,6 +65,8 @@ struct World {
     show_lift: u32,
     crusher: u32,
     show_crusher: u32,
+    projection: u32,
+    view_projection: u32,
     previous: u32,
 }
 
@@ -91,9 +93,6 @@ enum Command {
     Sound(u32, u32),
     Unregister(u32),
     Fade(u32, u32),
-    Shadow,
-    Dust(u32, u32),
-    Chips,
 }
 use Command::*;
 
@@ -119,8 +118,8 @@ pub(crate) fn request<S: ReadAt>(
         ALLOCATE => props.allocate(&w)?,
         BAMBOO_PIECE | FRAGMENT | SHOW_PIECE => props.shard(&w, t, kind)?,
         CAVE_WALL | CAVE_SWITCH | CAVE_BREAK => props.cave(&w, t, kind, step)?,
-        DUST | RENDER_DUST => props.puffs(t, kind, &mut step)?,
-        CHIPS => props.chips(t, step)?,
+        DUST | RENDER_DUST => props.puffs(t, kind)?,
+        CHIPS | RENDER_CHIPS => props.chips(&w, t, kind)?,
         _ => unreachable!(),
     };
     let (code, a, b) = match command {
@@ -136,11 +135,8 @@ pub(crate) fn request<S: ReadAt>(
         Sound(p, id) => (8, p, id),
         Unregister(p) => (9, p, 0),
         Fade(n, mode) => (10, n, mode),
-        Shadow => return Ok(11),
-        Dust(p, i) => (12, p, i),
-        Chips => (13, 0, 0),
     };
-    if !matches!(kind, OBJECTS | PLANT | DUST | RENDER_DUST) {
+    if !matches!(kind, OBJECTS | PLANT) {
         step += 1;
     }
     ram.write(out, bytes_of(&[step, a, b]))?;

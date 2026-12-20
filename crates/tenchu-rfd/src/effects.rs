@@ -491,6 +491,34 @@ impl View {
         start
     }
 
+    pub(crate) fn shard_shadow(&mut self, p: Vec3) {
+        let vertices = std::array::from_fn(|i| Vertex {
+            x: [50., 0., 0., -50.][i],
+            y: [0., 50., -50., 0.][i],
+            u: [224.5, 255.5][i % 2] / 256.,
+            v: [64.5, 95.5][i / 2] / 256.,
+        });
+        self.horizontal(p, vertices, 0x20000000, Material::Alpha(6));
+    }
+
+    pub(crate) fn prop_dust(&mut self, p: Vec3, alpha: u8) {
+        // Culling reads a separate uninitialized vector. Retain the
+        // zero-initialized center observed in the portable build.
+        let (depth, rejected) = self.test_point([0.; 4]);
+        if rejected {
+            return;
+        }
+        let start = self.solid_header(tag::POINTS, depth);
+        self.words.extend([
+            p.x.to_bits(),
+            (0. - p.y).to_bits(),
+            p.z.to_bits(),
+            u32::from(alpha) << 24 | 0x808080,
+            1,
+        ]);
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
     pub fn points(&mut self, points: impl Iterator<Item = (Vec3, u32)>) {
         let start = self.solid_header(tag::POINTS_ADD, 0.);
         let mut count = 0;
@@ -529,6 +557,31 @@ mod tests {
         view.diamond(Vec3::Z, 1., 0xffffffff, &mut rng);
         assert_eq!(rng.0, 0x72ae7869);
         assert!(view.offsets.is_empty());
+    }
+
+    #[test]
+    fn shard_shadow_is_a_floor_aligned_diamond_in_the_first_texture_atlas() {
+        let mut view = View::new(crate::math::IDENTITY, crate::math::IDENTITY);
+        view.shard_shadow(Vec3::new(0.25, -0.75, 0.5));
+        assert_eq!(view.offsets, [0]);
+        assert_eq!(view.words[3], 6);
+        assert_eq!(
+            view.words[18..22],
+            [0.25f32, 0.75, 0.5, 1.].map(f32::to_bits)
+        );
+        assert_eq!(
+            view.words[22..28],
+            [
+                50f32.to_bits(),
+                0,
+                0,
+                0x20000000,
+                (224.5f32 / 256.).to_bits(),
+                (64.5f32 / 256.).to_bits()
+            ]
+        );
+        assert_eq!(view.words[35], 0);
+        assert_eq!(view.words[36], (-50f32).to_bits());
     }
 
     #[test]

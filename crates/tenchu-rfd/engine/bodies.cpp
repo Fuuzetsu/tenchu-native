@@ -40,34 +40,18 @@ CollisionBody *playerBodies[2], **actorBodies;
 short actorBodyCount;
 static CollisionBody stageBody, **secondary;
 static Task *bodyTask;
-static short secondaryCount;
-static int actorSize, secondarySize;
-
-static void reserve(CollisionBody ***list, int &size, int count) {
-    if (size > count + 1) return;
-    size += 16;
-    if (*list) resourcePool.resize((void **)list, size * sizeof(**list));
-    else resourcePool.allocate((void **)list, size * sizeof(**list));
-    memset(*list + size - 16, 0, 16 * sizeof(**list));
-}
 
 void startBodyContacts() {
     bodyTask = createTask(updateBodyContacts, -32760, 4, "EHtTMan");
-    actorSize = secondarySize = actorBodyCount = secondaryCount = 0;
-    reserve(&actorBodies, actorSize, 0);
-    reserve(&secondary, secondarySize, 0);
     playerBodies[0] = playerBodies[1] = nullptr;
     Vec4 origin;
     setOrigin(&origin);
     initBody(&stageBody, &origin, &origin, 10, 100, 25000);
-    request(HostBodyLists, (unsigned)&stageBody);
+    request(HostBodyLists, (unsigned)&stageBody, (unsigned)&actorBodies, (unsigned)&secondary, (unsigned)&actorBodyCount);
 }
 void stopBodyContacts() {
     destroyTask(bodyTask);
     bodyTask = nullptr;
-    if (secondary) resourcePool.release((void **)&secondary);
-    if (actorBodies) resourcePool.release((void **)&actorBodies);
-    secondary = actorBodies = nullptr;
     request(HostBodyLists);
 }
 void updateBodyContacts(void *) {
@@ -85,22 +69,15 @@ void registerPlayer(Actor *actor, int player) { setPlayerBody(player, actor); }
 void unregisterPlayer(int player) { setPlayerBody(player, nullptr); }
 
 int registerActor(CollisionBody *actor) {
-    reserve(&actorBodies, actorSize, actorBodyCount);
-    actorBodyCount = request(HostBodyActor, (unsigned)actor, 1, (unsigned)actorBodies);
+    request(HostBodyActor, (unsigned)actor, 1);
     return 1;
 }
-void unregisterActor(CollisionBody *actor) {
-    if (actorBodies)
-        actorBodyCount = request(HostBodyActor, (unsigned)actor, 0, (unsigned)actorBodies);
-}
+void unregisterActor(CollisionBody *actor) { request(HostBodyActor, (unsigned)actor); }
 int registerSecondaryBody(CollisionBody *body) {
-    reserve(&secondary, secondarySize, secondaryCount);
-    secondaryCount = request(HostBodySecondary, (unsigned)body, 1);
+    request(HostBodySecondary, (unsigned)body, 1);
     return 1;
 }
-void unregisterSecondaryBody(CollisionBody *body) {
-    secondaryCount = request(HostBodySecondary, (unsigned)body);
-}
+void unregisterSecondaryBody(CollisionBody *body) { request(HostBodySecondary, (unsigned)body); }
 static CollisionBody *findBody(CollisionBody *body, short *category, int which, unsigned flags = 0) {
     return (CollisionBody *)request(HostBodyFind, (unsigned)body, (unsigned)category, which, flags);
 }

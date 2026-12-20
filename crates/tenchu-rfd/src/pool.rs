@@ -122,7 +122,7 @@ impl Pool {
         Ok(())
     }
 
-    fn resize(&mut self, ram: &mut Memory<'_>, handle: u32, size: u32) -> Result<()> {
+    pub(crate) fn resize(&mut self, ram: &mut Memory<'_>, handle: u32, size: u32) -> Result<()> {
         if size == 0 {
             return self.free(ram, handle);
         }

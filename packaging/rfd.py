@@ -82,8 +82,6 @@ bool nativeActiveModel(Model *);
 struct FlameTask;
 void nativeEquipmentFlames();
 void nativeClearFlames(unsigned);
-void nativeDropFlame(FlameTask *);
-void nativeFlames(FlameTask *, bool);
 void nativePlaceFlames(unsigned);
 void nativeVisibleFlames(unsigned, int);
 """)
@@ -131,16 +129,6 @@ instrument("stage/voice_start",
            ("voiceDevice = gameAudio->soundDevice();", "voiceDevice = nullptr;"),
            ("config.effects = gameAudio->getMixer()->effectImage();", "config.effects = nullptr;"))
 # Preserve resource pool allocation order until the shared task pool is retired.
-path = Path("src/stage/flame_tasks.cpp")
-text = path.read_text()
-assert text.count("destroyTask((Task *)task);") == 3
-path.chmod(0o644)
-path.write_text(text.replace("destroyTask((Task *)task);", "nativeDropFlame(effect);\n        destroyTask((Task *)task);"))
-changes = []
-for name, plural in (("CANDLE", "Candles"), ("TORCH", "Torches"), ("LANTERN", "Lanterns")):
-    changes.append((f"    {name}_LAYERS(update)\n    draw{plural}(task);", "    nativeFlames(effect, true);"))
-    changes.append((f"    {name}_LAYERS(draw)", "    nativeFlames(effect, false);"))
-instrument("stage/flame_tasks", *changes)
 (include / "stage_collision.h").chmod(0o644)
 with (include / "stage_collision.h").open("a") as header:
     header.write("\nvoid nativeDisable(CollisionGroup *, bool);\n")
@@ -1233,6 +1221,8 @@ excluded = {
     "draw/trail.cpp",
     "stage/effect_dispatch.cpp",
     "stage/cut_tasks.cpp",
+    "stage/prop_draw.cpp",
+    "stage/flame_tasks.cpp",
     "stage/material_effect.cpp",
     "stage/weapon_wave.cpp",
     "stage/wave_ribbon.cpp",

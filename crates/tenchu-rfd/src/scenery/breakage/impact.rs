@@ -150,9 +150,9 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         Ok(())
     }
-    pub(super) fn puffs(&mut self, t: u32, kind: u32, step: &mut u32) -> Result<Command> {
+    pub(super) fn puffs(&mut self, t: u32, kind: u32) -> Result<Command> {
         let live = self.ram.read::<i32>(t + 92)? != 0;
-        if *step == 0 && kind == DUST {
+        if kind == DUST {
             for i in 0..30 {
                 let p = t + i * 96;
                 if live {
@@ -175,10 +175,14 @@ impl<S: ReadAt> Props<'_, '_, S> {
                 self.ram.write(t + 92, bytes_of(&1i32))?;
             }
         }
-        if live && *step < 30 {
-            let i = *step;
-            *step += 1;
-            return Ok(Dust(t + i * 96, i));
+        if live {
+            let frame = self.host.cues.effects(self.ram, self.host.layout.flags)?;
+            let mut view = frame.view(self.ram, 0)?;
+            for i in 0..30 {
+                let p = t + i * 96;
+                view.prop_dust(self.vec(p + 48)?.truncate(), self.ram.read(p + 84)?);
+            }
+            frame.append(self.ram, &view)?;
         }
         if kind == DUST {
             for i in 0..30 {
@@ -191,9 +195,9 @@ impl<S: ReadAt> Props<'_, '_, S> {
         Ok(Done)
     }
 
-    pub(super) fn chips(&mut self, t: u32, step: u32) -> Result<Command> {
-        if step == 0 {
-            let live = self.ram.read::<i32>(t + 2372)? != 0;
+    pub(super) fn chips(&mut self, w: &World, t: u32, kind: u32) -> Result<Command> {
+        let live = self.ram.read::<i32>(t + 2372)? != 0;
+        if kind == CHIPS {
             for j in 0..20 {
                 let p = t + 32 + 16 * j;
                 let v = t + 1312 + 16 * j;
@@ -238,13 +242,24 @@ impl<S: ReadAt> Props<'_, '_, S> {
                     self.ram.write(t + 2292 + 4 * j, bytes_of(&60i32))?;
                 }
             }
-            if live {
-                return Ok(Chips);
+            if !live {
+                self.ram.write(t + 2372, bytes_of(&1i32))?;
             }
-            self.ram.write(t + 2372, bytes_of(&1i32))?;
         }
-        // Even the initialization tick queues the effect for destruction.
-        Tasks::destroy(self.ram, t)?;
+        if live {
+            // The Xbox packet sink drops the projected triangles. Orientation
+            // still clears W on each position and corner and installs the view.
+            self.host.graphics.queue.blend = crate::graphics::queue::Blend::Translucent;
+            for i in 0..80 {
+                self.ram.write(t + 44 + i * 16, &[0; 4])?;
+            }
+            let projection = self.ram.read::<crate::math::Matrix>(w.view_projection)?;
+            self.ram.write(w.projection, bytes_of(&projection))?;
+        }
+        if kind == CHIPS {
+            // Even the initialization tick queues the effect for destruction.
+            Tasks::destroy(self.ram, t)?;
+        }
         Ok(Done)
     }
 }

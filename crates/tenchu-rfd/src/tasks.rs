@@ -45,6 +45,9 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
                 id,
                 service,
             ),
+            service @ op::StepFlames..=op::DrawFlameContact => {
+                crate::flames::step(&mut self.host, &mut self.runtime.memory(), id, service)
+            }
             op::TimedCue => self.run_cues(id),
             op::StepLife | op::DrawLife => crate::effects::life::step(
                 &mut self.host,

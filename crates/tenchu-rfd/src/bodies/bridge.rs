@@ -277,6 +277,87 @@ impl Contacts {
         Ok(())
     }
 
+    fn reserve_list(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut crate::pool::Pool,
+        index: usize,
+    ) -> Result<()> {
+        let count = if index == 0 {
+            self.actors.len()
+        } else {
+            self.secondary.len()
+        };
+        let size = &mut self.capacity[index];
+        if *size as usize > count + 1 {
+            return Ok(());
+        }
+        *size += 16;
+        let handle = self.handles[index];
+        pool.resize(ram, handle, *size * 4)?;
+        let base = ram.read::<u32>(handle)?;
+        ram.write(base + (*size - 16) * 4, &[0; 64])
+    }
+
+    pub(crate) fn lists(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut crate::pool::Pool,
+        service: u32,
+        [id, b, c, d]: [u32; 4],
+    ) -> Result<u32> {
+        match service {
+            op::BodyLists => {
+                if id == 0 {
+                    for handle in self.handles.into_iter().rev() {
+                        if handle != 0 {
+                            pool.free(ram, handle)?;
+                        }
+                    }
+                }
+                *self = Self {
+                    stage: id,
+                    handles: [b, c],
+                    count_addr: d,
+                    ..Default::default()
+                };
+                self.ranges(0., 0.);
+                if id != 0 {
+                    ram.write(d, &[0; 2])?;
+                    self.reserve_list(ram, pool, 0)?;
+                    self.reserve_list(ram, pool, 1)?;
+                }
+            }
+            op::BodyActor => {
+                if b != 0 {
+                    self.reserve_list(ram, pool, 0)?;
+                    self.actors.push(id);
+                    publish(ram, ram.read(self.handles[0])?, &self.actors)?;
+                } else if self.handles[0] != 0 {
+                    self.unregister_actor(ram, id, ram.read(self.handles[0])?)?;
+                }
+                if self.count_addr != 0 {
+                    ram.write(self.count_addr, bytes_of(&(self.actors.len() as i16)))?;
+                }
+            }
+            op::BodySecondary => {
+                if b != 0 {
+                    self.reserve_list(ram, pool, 1)?;
+                    self.secondary.push(id);
+                    let mut z = BTreeMap::new();
+                    for &key in &self.secondary {
+                        z.insert(key, ram.read::<f32>(key + 0x28)?);
+                    }
+                    order(&mut self.secondary, |key| z[&key]);
+                } else if let Some(i) = self.secondary.iter().position(|&key| key == id) {
+                    self.secondary.remove(i);
+                }
+            }
+            _ => unreachable!(),
+        }
+        Ok(0)
+    }
+
     pub(crate) fn unregister_actor(
         &mut self,
         ram: &mut Memory<'_>,
@@ -328,35 +409,8 @@ impl Contacts {
                 }
             }
             op::BodyStagger => return stagger(ram, a, b, c as i8, d as i8),
-            op::BodyLists => {
-                *self = Self {
-                    stage: a,
-                    ..Default::default()
-                };
-                self.ranges(0., 0.);
-            }
             op::BodyRanges => self.ranges(f32::from_bits(a), f32::from_bits(b)),
             op::BodyPlayer => self.set_player(a, b),
-            op::BodyActor if b == 0 => return self.unregister_actor(ram, a, c),
-            op::BodyActor => {
-                self.actors.push(a);
-                publish(ram, c, &self.actors)?;
-                return Ok(self.actors.len() as u32);
-            }
-            op::BodySecondary => {
-                let list = &mut self.secondary;
-                if b != 0 {
-                    list.push(a);
-                    let mut z = BTreeMap::new();
-                    for &id in list.iter() {
-                        z.insert(id, ram.read::<f32>(id + 0x28)?);
-                    }
-                    order(list, |key| z[&key]);
-                } else if let Some(i) = list.iter().position(|&id| id == a) {
-                    list.remove(i);
-                }
-                return Ok(list.len() as u32);
-            }
             op::BodyFind => {
                 if c < 2 {
                     if let Some((id, category)) = self.find(a, c == 1, |id| read(ram, id))? {
@@ -376,4 +430,28 @@ impl Contacts {
         }
         Ok(0)
     }
+}
+
+#[test]
+fn adding_the_sixteenth_body_moves_the_list_and_preserves_the_sentinel() -> Result<()> {
+    let mut ram = Memory(&mut [0; 4096]);
+    let mut pool = crate::pool::Pool::default();
+    pool.request(&mut ram, op::InitPool, [256, 2048, 32, 8])?;
+    let mut bodies = Contacts::default();
+    bodies.lists(&mut ram, &mut pool, op::BodyLists, [128, 32, 36, 40])?;
+    let old = ram.read::<u32>(32)?;
+    for id in 1..=15 {
+        bodies.lists(&mut ram, &mut pool, op::BodyActor, [id, 1, 0, 0])?;
+    }
+    assert_eq!(ram.read::<u32>(32)?, old);
+    bodies.lists(&mut ram, &mut pool, op::BodyActor, [16, 1, 0, 0])?;
+    let new = ram.read::<u32>(32)?;
+    assert_ne!(new, old);
+    assert_eq!(ram.read::<[u32; 3]>(new + 56)?, [15, 16, 0]);
+    bodies.lists(&mut ram, &mut pool, op::BodyActor, [15, 0, 0, 0])?;
+    assert_eq!(ram.read::<[u32; 3]>(new + 52)?, [14, 16, 0]);
+    assert_eq!(ram.read::<i16>(40)?, 15);
+    bodies.lists(&mut ram, &mut pool, op::BodyLists, [0; 4])?;
+    assert_eq!(ram.read::<[u32; 2]>(32)?, [0, 0]);
+    Ok(())
 }

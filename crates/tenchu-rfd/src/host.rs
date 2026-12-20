@@ -967,15 +967,8 @@ impl<S: ReadAt> Host<S> {
             }
             op::ArrowCloud => crate::effects::arrow::layer(ram, &mut self.rng, args)?,
             op::StartRiver => self.start_river(ram, crate::river::Layer::Channel)?,
-            op::StartFlames..=op::Flames => {
-                return self.flames.request(
-                    ram,
-                    &mut self.rng,
-                    &mut self.lights,
-                    &self.files.rooms,
-                    op,
-                    args,
-                );
+            op::PlaceFlames..=op::StartCampfire => {
+                return crate::flames::request(self, ram, op, args);
             }
             op::StartPoisonBody => {
                 return self
@@ -1355,7 +1348,10 @@ impl<S: ReadAt> Host<S> {
             op::AreaDirectory..=op::AreaEmpty => {
                 return self.areas.request(&self.files, ram, op, args);
             }
-            op::InitBody | op::BodyLists..=op::BodyPass => {
+            op::BodyLists | op::BodyActor | op::BodySecondary => {
+                return self.bodies.lists(ram, &mut self.pool, op, args);
+            }
+            op::InitBody | op::BodyStagger..=op::BodyPlayer | op::BodyFind..=op::BodyPass => {
                 return self.bodies.request(
                     &mut self.collision,
                     &self.flames.lists,

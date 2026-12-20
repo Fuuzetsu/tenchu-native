@@ -1,4 +1,5 @@
 mod bridge;
+pub(crate) use bridge::{request, step};
 mod draw;
 mod fixed;
 mod lists;

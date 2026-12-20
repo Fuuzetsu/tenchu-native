@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Flame tasks, contact lists and breakable props (2026-12-20)
+
+Adapted stage/flame_tasks, stage/prop_draw, the inert draw/packet_api passPacket path and existing engine body lists from tenchu-3-decomp f01592ee. Preserve flame block shapes, order and lifetimes, the sixteen-entry list growth and null sentinel, per-view visibility, stage six campfire radius, chip W writes and projection, and shard shadow fade cutoff. Use a zero vector for the uninitialized center used to reject prop dust, consistent with the portable comparison. Xbox stack content remains unverified.
+
 ## Return from Darkness The traveling weapon wave and material response (2026-12-20)
 
 Adapted weapon_wave, wave_ribbon, effect_surface and material_effect in stage from tenchu-3-decomp f01592ee. Preserve the attack animation frames, collision before movement, delayed removal after crossing 800, continued ribbon motion on a hit, the reversed eight blade samples and alternating ground plumes. Keep the three randomized surface contacts out of split play. Removed inactive recorded effect paths from the build.

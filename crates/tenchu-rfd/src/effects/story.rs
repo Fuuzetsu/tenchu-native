@@ -23,6 +23,7 @@ pub(crate) struct Bindings {
     pub(crate) hit: u32,
     fade: u32,
     pub(super) view: u32,
+    pub(super) active_view: u32,
     pub(crate) render: u32,
     skull: [u32; 2],
     pub(super) fuse: [u32; 2],
@@ -327,6 +328,7 @@ pub(crate) fn step<S: ReadAt>(
         op::StepFirework..=op::DrawStrikeSparks => {
             return super::fireworks::step(host, ram, id, &scene, service);
         }
+        op::StepSinm..=op::DrawKekkai => super::rites::step(host, ram, id, &scene, service)?,
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

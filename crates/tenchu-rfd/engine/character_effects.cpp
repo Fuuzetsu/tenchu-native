@@ -201,3 +201,24 @@ void updateAuraSmoke(void *data) { auraFrame(HostStepAuraSmoke, data, true); }
 void drawAuraSmoke(void *data) { auraFrame(HostStepAuraSmoke, data, false); }
 void updateAuraBreath(void *data) { breathAura(data, true); }
 void drawAuraBreath(void *data) { breathAura(data, false); }
+
+#include "sinm.h"
+#include "poison_effect.h"
+
+Task *createSinm(Vec4 *p) { return (Task *)request(HostStartSinm, (unsigned)p); }
+Task *createVioletSinm(Vec4 *p) { return (Task *)request(HostStartSinm, (unsigned)p, 1); }
+Task *attachSinm(Vec4 *p, ModelLighting *model, int duration, Task **link) {
+    return (Task *)request(HostStartRedSinm, (unsigned)p, (unsigned)model, duration, (unsigned)link);
+}
+Task *attachGoldSinm(Vec4 *p, ModelLighting *model, int duration, Task **link) {
+    return (Task *)request(HostStartGoldSinm, (unsigned)p, (unsigned)model, duration, (unsigned)link);
+}
+PowerAura *createTimedAura(ModelLighting *model, short *timer) {
+    return (PowerAura *)request(HostStartTimedAura, (unsigned)model, (unsigned)timer);
+}
+Task *createPoison(ModelLighting *model, int duration) {
+    return (Task *)request(HostStartPoisonCloud, (unsigned)model, duration);
+}
+void stopPoison(PoisonCloud *cloud) { cloud->life = 60; }
+Task *createKaryu(Vec4 *p) { return (Task *)request(HostStartKaryu, (unsigned)p); }
+void createKekkai(Vec4 *p, short duration) { request(HostStartKekkai, (unsigned)p, duration); }

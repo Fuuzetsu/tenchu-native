@@ -20,7 +20,7 @@ type Vector = [f32; 4];
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Breath {
+struct Cloud {
     model: u32,
     origin: Vector,
     position: [Vector; 60],
@@ -31,6 +31,12 @@ struct Breath {
     tile: [i16; 60],
     alpha: [u8; 60],
     timer: [i16; 60],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Breath {
+    cloud: Cloud,
     life: i16,
     phase: [i16; 60],
     slot: i16,
@@ -47,10 +53,10 @@ pub(crate) fn start(ram: &mut Memory<'_>, manager: u32, model: u32, duration: i1
         }
         let id = manager + HEADER + slot * STRIDE;
         let mut flame: Breath = ram.read(id)?;
-        flame.model = model;
+        flame.cloud.model = model;
         flame.life = duration.wrapping_add(LIFE);
-        flame.angle.fill(0.);
-        flame.spin.fill(0.);
+        flame.cloud.angle.fill(0.);
+        flame.cloud.spin.fill(0.);
         flame.phase.fill(0);
         flame.slot = slot as i16;
         ram.write(active, bytes_of(&1i16))?;
@@ -71,10 +77,18 @@ pub(crate) fn stop(ram: &mut Memory<'_>, manager: u32, id: u32) -> Result<()> {
     Ok(())
 }
 
-impl Breath {
-    fn advance(&mut self, ram: &Memory<'_>, rng: &mut Random) -> Result<()> {
-        for i in 0..60 {
-            match self.phase[i] {
+impl Cloud {
+    fn advance(
+        &mut self,
+        ram: &Memory<'_>,
+        rng: &mut Random,
+        phases: &mut [i16; 60],
+        life: i16,
+        poison: bool,
+    ) -> Result<()> {
+        let (lifetime, spread, growth) = if poison { (60, 3., 4.) } else { (LIFE, 2., 2.) };
+        for (i, phase) in phases.iter_mut().enumerate() {
+            match *phase {
                 0 => {
                     self.origin = model::joint_point(ram, self.model, 10)?;
                     let yaw: f32 = ram.read(self.model + 132)?;
@@ -82,21 +96,21 @@ impl Breath {
                     self.position[i] = add(self.origin, axis);
                     self.velocity[i] = add(
                         [
-                            (-0.5 + rng.unit()) * 2.,
-                            (-0.7 + rng.unit()) * 2.,
-                            (-0.5 + rng.unit()) * 2.,
+                            (-0.5 + rng.unit()) * spread,
+                            (-0.7 + rng.unit()) * spread,
+                            (-0.5 + rng.unit()) * spread,
                             0.,
                         ],
                         axis,
                     );
                     self.angle[i] = (-0.5 + rng.unit()) * std::f32::consts::TAU;
                     self.spin[i] = (-0.5 + rng.unit()) * 0.05;
-                    self.timer[i] = rng.below(i32::from(LIFE)) as i16;
+                    self.timer[i] = rng.below(i32::from(lifetime)) as i16;
                     self.size[i] = rng.unit() * 5. + 2.;
                     self.tile[i] = rng.below(4) as i16;
-                    let alpha = 20 + self.timer[i] as u8;
+                    let alpha = (60 - lifetime) as u8 + self.timer[i] as u8;
                     self.alpha[i] = if i < 30 { 2 * alpha } else { alpha };
-                    self.phase[i] = 1;
+                    *phase = 1;
                 }
                 1 => {
                     self.velocity[i][1] -= 0.05;
@@ -105,7 +119,7 @@ impl Breath {
                     if self.timer[i] != 0 {
                         self.timer[i] -= 1;
                     }
-                    self.size[i] += 2.;
+                    self.size[i] += growth;
                     if self.timer[i] % 5 == 0 {
                         self.tile[i] += 1;
                     }
@@ -113,9 +127,9 @@ impl Breath {
                         self.tile[i] = 0;
                     }
                     self.alpha[i] = self.alpha[i]
-                        .saturating_sub(1 + u8::from(i < 30) + u8::from(self.life < LIFE));
-                    if self.timer[i] == 0 && self.life > LIFE {
-                        self.phase[i] = 0;
+                        .saturating_sub(1 + u8::from(i < 30) + u8::from(life < lifetime));
+                    if self.timer[i] == 0 && life > lifetime {
+                        *phase = 0;
                     }
                 }
                 _ => {}
@@ -124,15 +138,18 @@ impl Breath {
         Ok(())
     }
 
-    fn draw(&self, view: &mut View) {
-        for i in 0..60 {
-            if self.timer[i] == 0 || self.phase[i] == 0 {
+    fn draw(&self, view: &mut View, phases: &[i16; 60], poison: bool) {
+        for (i, phase) in phases.iter().enumerate() {
+            if self.timer[i] == 0 || *phase == 0 {
                 continue;
             }
             let x = self.angle[i].cos() * self.size[i];
             let y = self.angle[i].sin() * self.size[i];
             let left = (f32::from(self.tile[i]) * 32. + 0.5) / 256.;
             let (top, color, material) = match i {
+                0..30 if poison => (160.5, 0x104020, Material::Add(6)),
+                30..45 if poison => (64.5, 0x101810, Material::Add(6)),
+                45.. if poison => (224.5, 0x101810, Material::Add(6)),
                 0..30 => (160.5, 0x703010, Material::Add(6)),
                 30..45 => (64.5, 0x707070, Material::Alpha(6)),
                 _ => (224.5, 0x484040, Material::Alpha(6)),
@@ -172,14 +189,16 @@ fn step(
                 ram.write(active, bytes_of(&0i16))?;
                 continue;
             }
-            flame.advance(ram, rng)?;
+            flame
+                .cloud
+                .advance(ram, rng, &mut flame.phase, flame.life, false)?;
             flame.life = flame.life.wrapping_sub(1);
             ram.write(id, bytes_of(&flame))?;
         }
         // The split-screen loop emits both copies into player one's queue.
         frame.primary(ram, |view| {
             for _ in 0..=frame.split {
-                flame.draw(view)
+                flame.cloud.draw(view, &flame.phase, false)
             }
         })?;
     }
@@ -212,4 +231,53 @@ pub(crate) fn request<S>(
         _ => unreachable!(),
     }
     Ok(0)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Poison {
+    cloud: Cloud,
+    phase: [i16; 60],
+    life: i16,
+    padding: i16,
+}
+
+pub(super) fn poison<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    model: u32,
+    duration: i16,
+) -> Result<u32> {
+    let mut mist = Poison::zeroed();
+    mist.cloud.model = model;
+    mist.life = duration.wrapping_add(60);
+    super::rites::schedule(
+        host,
+        ram,
+        *b"Poiz",
+        [op::StepPoisonCloud, op::DrawPoisonCloud],
+        &mist,
+    )
+}
+
+pub(super) fn poison_step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &super::story::Scene,
+    update: bool,
+) -> Result<()> {
+    let mut mist = ram.read::<Poison>(id + 32)?;
+    if update {
+        if scene.end || mist.life == 0 || ram.read::<u32>(mist.cloud.model + 212)? & 0x400 != 0 {
+            return Tasks::destroy(ram, id);
+        }
+        mist.cloud
+            .advance(ram, &mut host.rng, &mut mist.phase, mist.life, true)?;
+        mist.life = mist.life.wrapping_sub(1);
+        ram.write(id + 32, bytes_of(&mist))?;
+    }
+    scene
+        .frame
+        .draw_views(ram, |view| mist.cloud.draw(view, &mist.phase, true))
 }

@@ -32,6 +32,7 @@ static_assert(sizeof(Curse) == 1448 && sizeof(CutDust) == 2632);
 #include "enchantment.h"
 #include "sphere_glow.h"
 
+#include "view.h"
 extern int effectViewIndex;
 
 #include "blood_effects.h"
@@ -64,13 +65,13 @@ void bindCues() {
         EffectFrame frame;
         void *wind, *first, *second, *width, *height;
         void *language, *progress, *portal;
-        unsigned region, buffer, hit, fade, view, render;
+        unsigned region, buffer, hit, fade, view, activeViewAddress, render;
         TaskCallback skull[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
         &gameLanguage,&progress.flags,&stagePortal,
         (unsigned)&regionalEffectMode,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
-        (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
+        (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&activeView,(unsigned)&renderFrame,
         {updateSkullAura,drawSkullAura},
         {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);

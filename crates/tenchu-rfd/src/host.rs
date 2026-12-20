@@ -632,6 +632,9 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::LaunchRocket => return crate::items::rocket::step(self, ram, args),
+            op::StartKaryu..=op::StartTimedAura => {
+                return crate::effects::rites::start(self, ram, op, args);
+            }
             op::StartWind => {
                 return crate::effects::story::wind(
                     self,

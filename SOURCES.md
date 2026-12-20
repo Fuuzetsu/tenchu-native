@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness area weapons, poison and power-ups (2026-12-20)
+
+Ported stage/karyu and its center, motion and draw layers, kekkai and its light and ring layers, sinm and its motion and drawing, power_aura and power_aura_draw and poison_effect (including the shared breath_particles rules) from tenchu-3-decomp f01592ee. Read the six powerJoints from DEFAULT.XBE via config/symbols.txt. Keep Karyu radius and life shared with the contact task, both barrier passes on the first viewport, the different gold and red renewal paths and the retained glow index reaching the adjacent velocity and fade fields.
+
 ## Return from Darkness explosions, rocket and impact sparks (2026-12-20)
 
 Ported stage/explosion and its draw, flash, line, spark and smoke layers,

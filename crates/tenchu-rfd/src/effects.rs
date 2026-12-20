@@ -38,6 +38,7 @@ pub(crate) mod portraits;
 pub(crate) mod puppet;
 pub(crate) mod ribbon;
 pub(crate) mod ripple;
+pub(crate) mod rites;
 pub(crate) mod screen;
 pub(crate) mod seals;
 pub(crate) mod skill;

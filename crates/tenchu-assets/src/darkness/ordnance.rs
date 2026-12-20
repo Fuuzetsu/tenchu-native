@@ -2,6 +2,7 @@
 use super::{data_offset, positions};
 use crate::{Result, u16_le, u32_le};
 pub struct Tables {
+    pub power_joints: [u32; 6],
     pub corners: [[f32; 4]; 4],
     pub velocity: [[f32; 4]; 4],
     pub tile: [[f32; 2]; 4],
@@ -19,7 +20,12 @@ impl Tables {
         for (i, delay) in delays.iter_mut().enumerate() {
             *delay = u16_le(exe, data_offset(0x4ee478)? + i * 2)? as i16;
         }
+        let mut power_joints = [0; 6];
+        for (i, joint) in power_joints.iter_mut().enumerate() {
+            *joint = u32_le(exe, data_offset(0x482a58)? + i * 4)?;
+        }
         Ok(Self {
+            power_joints,
             corners: positions(exe, 0x482a70)?,
             velocity: positions(exe, 0x482ab0)?,
             tile,

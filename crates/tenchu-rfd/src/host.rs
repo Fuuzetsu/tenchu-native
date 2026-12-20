@@ -1565,13 +1565,26 @@ impl<S: ReadAt> Host<S> {
             op::HookOut | op::HookIn | op::HookWave => {
                 crate::items::flight::hook::strip(ram, op, args)?
             }
+            op::InitPinwheelBlade..=op::PosePinwheel => {
+                return crate::items::flight::pinwheel::blade(
+                    ram,
+                    &mut self.rng,
+                    self.files.rig.tables.axes,
+                    op,
+                    args,
+                );
+            }
             op::ThrowItem..=op::StopHook => {
                 return crate::items::flight::update(
                     ram,
                     &mut self.actors,
                     &self.bodies,
                     &mut self.rng,
-                    (&mut self.collision, &self.terrain),
+                    (
+                        &mut self.collision,
+                        &self.terrain,
+                        self.files.rig.tables.axes,
+                    ),
                     op,
                     args,
                 );

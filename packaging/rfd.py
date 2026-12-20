@@ -744,6 +744,8 @@ excluded = {
     "stage/hook_launch.cpp",
     "stage/hook_return.cpp",
     "stage/hook_draw.cpp",
+    "stage/pinwheel_flight.cpp",
+    "stage/pinwheel.cpp",
     "stage/item_definitions.cpp",
     "stage/item_caltrop.cpp",
     "stage/item_whistle.cpp",

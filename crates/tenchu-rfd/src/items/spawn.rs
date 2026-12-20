@@ -10,7 +10,6 @@ use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
 
 const KEEP: u32 = 1;
-const NO_SHADOW: u32 = 0x800;
 const POINTS: u32 = 740;
 const RICE: [[f32; 4]; 5] = [
     [44., 44., 44., 128.],

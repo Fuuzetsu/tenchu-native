@@ -7,6 +7,7 @@ pub(crate) mod device;
 mod dropped;
 pub(crate) mod hook;
 mod launch;
+pub(crate) mod pinwheel;
 pub(crate) mod place;
 mod potion;
 mod projectile;
@@ -84,6 +85,9 @@ struct Frame {
     draw_item: u32,
     shots: [[u32; 2]; 3],
     whistle: u32,
+    display: u32,
+    land_wheel: u32,
+    bounce_wheel: u32,
 }
 
 struct Flight<'a, 'm> {
@@ -93,6 +97,7 @@ struct Flight<'a, 'm> {
     rng: &'a mut Random,
     motion: Motion<'a>,
     frame: Frame,
+    axes: crate::math::Matrix,
     item: u32,
     effects: u32,
 }
@@ -102,7 +107,7 @@ pub(crate) fn update(
     actors: &mut Actors,
     bodies: &Contacts,
     rng: &mut Random,
-    (stage, terrain): (&mut Stage, &Terrain),
+    (stage, terrain, axes): (&mut Stage, &Terrain, crate::math::Matrix),
     op: u32,
     [item, context, played, step]: [u32; 4],
 ) -> Result<u32> {
@@ -119,6 +124,7 @@ pub(crate) fn update(
             index: frame.index,
         },
         frame,
+        axes,
         item,
         effects: 0,
     };
@@ -304,6 +310,9 @@ impl Flight<'_, '_> {
             op::ArmMine => return self.mine(phase, played),
             op::ArmPowder => return self.powder(phase),
             op::BlastGrenade => return self.explode_grenade(phase, played),
+            op::LaunchPinwheel | op::LandPinwheel | op::BouncePinwheel => {
+                return self.wheel(op, phase);
+            }
             op::BlastPinwheel => return self.explode_pinwheel(phase, played),
             op::ThrowSmoke
             | op::BounceSmoke

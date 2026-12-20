@@ -205,11 +205,6 @@ int traceItemAim(WorldItem *item, Vec4 *out, float range) {
     return request(HostTraceItemAim, (unsigned)item, (unsigned)out,
                    __builtin_bit_cast(unsigned, range), __builtin_bit_cast(unsigned, heightMapSpacing));
 }
-void aimPinwheel(WorldItem *item, Vec4 *out, float yaw) {
-    struct { PlayerCamera **views; float spacing; } context{playerCameras, heightMapSpacing};
-    request(HostPinwheelHeading, (unsigned)item, (unsigned)out,
-            __builtin_bit_cast(unsigned, yaw), (unsigned)&context);
-}
 float turnItemFromSurface(WorldItem *item, Vec4 *direction) {
     return __builtin_bit_cast(float, request(HostTurnItem, (unsigned)item, (unsigned)direction));
 }

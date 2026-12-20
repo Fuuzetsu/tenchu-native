@@ -16,7 +16,6 @@ use tenchu_assets::Result;
 const CAPACITY: usize = 24;
 const ENTRIES: u32 = 32;
 const COUNT: u32 = ENTRIES + CAPACITY as u32 * 4;
-const NO_SHADOW: u32 = 0x800;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]

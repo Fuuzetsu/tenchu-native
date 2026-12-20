@@ -63,6 +63,34 @@ pub(crate) fn joint_point(ram: &Memory<'_>, model: u32, index: u32) -> Result<[f
     ram.read(pose + 192)
 }
 
+pub(crate) struct JointHit {
+    pub index: u16,
+    pub point: [f32; 4],
+    pub distance: f32,
+}
+
+pub(crate) fn closest_joint(ram: &Memory<'_>, model: u32, at: Vec3) -> Result<Option<JointHit>> {
+    let mut best = 1_000_000f32;
+    let mut hit = None;
+    for index in 8..ram.read::<u16>(model + 362)? {
+        let point = joint_point(ram, model, u32::from(index))?;
+        let distance = Vec3::from_slice(&point).distance_squared(at);
+        if distance < best {
+            best = distance;
+            hit = Some(JointHit {
+                index,
+                point,
+                distance,
+            });
+        }
+    }
+    Ok(hit)
+}
+
+pub(crate) fn inset(distance: f32) -> f32 {
+    if distance > 400. { 0.35 } else { 0.7 }
+}
+
 fn socket_world(
     ram: &Memory<'_>,
     model: u32,
@@ -255,6 +283,23 @@ fn update(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    #[test]
+    fn projectiles_ignore_root_joints_and_keep_the_first_equal_distance() -> Result<()> {
+        let mut ram = Memory(&mut [0; 4096]);
+        ram.write(40, bytes_of(&512u32))?;
+        ram.write(362, bytes_of(&10u16))?;
+        for (idx, x) in [(8, -20f32), (9, 20.)] {
+            ram.write(pose(&ram, 0, idx)? + 192, bytes_of(&[x, 0., 0., 1.]))?;
+        }
+        let hit = closest_joint(&ram, 0, Vec3::ZERO)?.unwrap();
+        assert_eq!(hit.index, 8);
+        assert_eq!(inset(hit.distance), 0.7);
+        let hit = closest_joint(&ram, 0, Vec3::new(41., 0., 0.))?.unwrap();
+        assert_eq!((hit.index, inset(hit.distance)), (9, 0.35));
+        assert!(closest_joint(&ram, 0, Vec3::new(1020., 0., 0.))?.is_none());
+        Ok(())
+    }
+
     #[test]
     fn bounds_skip_the_root_and_previously_evaluated_joints() -> Result<()> {
         let mut bytes = vec![0; 8192];

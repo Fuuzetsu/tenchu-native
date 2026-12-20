@@ -549,6 +549,39 @@ void redrawOutgoingHook(void *item) {
     hookTrail(HostHookOut, item);
 }
 
+static_assert(__builtin_offsetof(WorldItem, parentItem) == 680);
+static_assert(__builtin_offsetof(WorldItem, spinTime) == 692);
+
+static unsigned bladeStep(WorldItem *item, Service service) {
+    TaskCallback links[] = {updatePinwheelBlade, drawPinwheelBlade, drawHeldBlade,
+                            drawFreeBlade, drawAttachedBlade, shutdownWorldItem};
+    return request(service, (unsigned)item, (unsigned)links, stageSignals & EndStage, displayFlags);
+}
+void setupPinwheelBlade(void *data) {
+    auto *item = (WorldItem *)data;
+    setupItemModel(item, 60, 0);
+    bladeStep(item, HostInitPinwheelBlade);
+}
+void drawPinwheelBlade(void *data) {
+    ((WorldItem *)data)->action(data);
+}
+void updatePinwheelBlade(void *data) {
+    if (bladeStep((WorldItem *)data, HostStepPinwheelBlade)) shutdownWorldItem(data);
+    else drawPinwheelBlade(data);
+}
+static void drawBlade(void *data, Service service) {
+    auto *item = (WorldItem *)data;
+    unsigned mode = bladeStep(item, service);
+    if (!mode) return;
+    if (mode == 1) advanceModelAnimation(&item->lighting);
+    updateModelBounds(&item->lighting);
+    if (mode == 3) setJointMatrices(&item->lighting);
+    drawModel(&item->lighting, 0x1002);
+}
+void drawHeldBlade(void *data) { drawBlade(data, HostHeldPinwheelBlade); }
+void drawFreeBlade(void *data) { drawBlade(data, HostFreePinwheelBlade); }
+void drawAttachedBlade(void *data) { drawBlade(data, HostStuckPinwheelBlade); }
+
 enum FlightEffect : unsigned {
 #define FLIGHT(name, flag) name = flag,
 #include "flight.def"
@@ -570,7 +603,8 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)redrawOutgoingHook,
         (unsigned)redrawReturningHook, (unsigned)followRetrievingHook, (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,
-        (unsigned)landMagazine, (unsigned)bounceMagazine, (unsigned)updateDogWhistle};
+        (unsigned)landMagazine, (unsigned)bounceMagazine, (unsigned)updateDogWhistle,
+        displayFlags, (unsigned)landPinwheel, (unsigned)bouncePinwheel};
     auto effects = request(service, (unsigned)item, (unsigned)frame, 0, (unsigned)step);
     if (effects & FlightEffect::CALTROP_SOUND) {
         playActorSound(36, item);
@@ -633,6 +667,15 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
     if (effects & FlightEffect::DRAW_NEEDLE) drawNeedle(item);
     if (effects & FlightEffect::PROJECT) projectItemShadow(item);
     if (effects & FlightEffect::REUSE) reuseItemShadow(item);
+    if (effects & FlightEffect::EMBEDDED) {
+        if (worldItemVisible(item)) {
+            bladeStep(item, HostPosePinwheel);
+            updateModelBounds(&item->lighting);
+            setJointMatrices(&item->lighting);
+            drawModel(&item->lighting, 0x1002);
+        }
+        jointPosition(&item->position, item->lighting.parent, item->lighting.parentJoint);
+    }
     if (effects & FlightEffect::STAGGER) staggerItemContact(item, 2, 0);
     return effects;
 }
@@ -710,6 +753,9 @@ void landColoredRice(void *data) { flight(HostLandRice, (WorldItem *)data); }
 void armMine(void *data) { flight(HostArmMine, (WorldItem *)data); }
 void armPowderBox(void *data) { flight(HostArmPowder, (WorldItem *)data); }
 void explodeGrenade(void *data) { flight(HostBlastGrenade, (WorldItem *)data); }
+void launchPinwheel(void *data) { flight(HostLaunchPinwheel, (WorldItem *)data); }
+void bouncePinwheel(void *data) { flight(HostBouncePinwheel, (WorldItem *)data); }
+void landPinwheel(void *data) { flight(HostLandPinwheel, (WorldItem *)data); }
 void explodePinwheel(void *data) { flight(HostBlastPinwheel, (WorldItem *)data); }
 void checkPinwheelTrigger(void *data) {
     AreaActivity query;

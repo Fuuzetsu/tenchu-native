@@ -17,7 +17,6 @@ const RING_INDEX: u32 = 714;
 const ALTERNATE_INDEX: u32 = 716;
 const PART: u32 = 724;
 
-const FALLEN: u32 = 16;
 const REGISTERED: u32 = 64;
 const NOTICEABLE: u32 = 128;
 

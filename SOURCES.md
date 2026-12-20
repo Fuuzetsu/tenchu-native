@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness pinwheel flight and blades (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/pinwheel_flight.cpp, pinwheel.cpp
+and item_flight.h. The explosive and blade now share a Rust joint search
+with arrows. Preserve spin timing, random draws, skipped release draw,
+sweeps, wall bounce, detonation checks and the tilted local transform.
+The bounce reads an uninitialized direction in the source. Use a zero
+vector as observed in both forced falls. Stack contents can change the
+resting tilt after natural wall contact. No game data is included.
+
 ## Return from Darkness enemy response dispatch (2026-12-20)
 
 Ported the placement-specific handler table and actor input selection in

@@ -224,7 +224,7 @@ mod tests {
                 &mut Actors::default(),
                 &Contacts::default(),
                 &mut Random(1),
-                (&mut stage, &terrain),
+                (&mut stage, &terrain, crate::math::IDENTITY),
                 op,
                 [item, scene, 0, 0],
             )?;

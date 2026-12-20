@@ -109,21 +109,19 @@ pub(crate) fn power(ram: &Memory<'_>, owner: u32) -> Result<f32> {
     })
 }
 
-fn pinwheel(
+pub(super) fn pinwheel(
     ram: &mut Memory<'_>,
     stage: &mut Stage,
     terrain: &Terrain,
     item: u32,
-    out: u32,
     yaw: f32,
-    context: u32,
+    bindings: u32,
+    spacing: f32,
 ) -> Result<Vec3> {
     let owner = ram.read::<u32>(item + OWNER)?;
     let player = ram.read::<u8>(owner + 915)?;
-    let [bindings, spacing] = ram.read::<[u32; 2]>(context)?;
     if locked(ram, player, bindings)? {
-        let point = sight(ram, stage, terrain, item, 1000., f32::from_bits(spacing))?;
-        ram.write(out, bytes_of(&point))?;
+        let point = sight(ram, stage, terrain, item, 1000., spacing)?;
         return Ok(normalize(
             Vec3::from_slice(&point) - Vec3::from_array(ram.read(item + POSITION)?),
         ));
@@ -197,7 +195,6 @@ pub(crate) fn request(
             }
             return Ok(found.into());
         }
-        op::PinwheelHeading => pinwheel(ram, stage, terrain, item, out, angle, extra)?,
         op::TurnItem => return Ok(turn(ram, item, out)?.to_bits()),
         op::TraceItemStep => {
             return trace_step(ram, stage, terrain, item, out, ram.read(value)?, extra);

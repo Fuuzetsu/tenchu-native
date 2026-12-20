@@ -87,23 +87,15 @@ fn closest(ram: &mut Memory<'_>, id: u32, body: u32) -> Result<u16> {
     }
     let parent = body + 160;
     let at = Vec3::from_array(ram.read(id + BODY)?);
-    let mut best = 1_000_000f32;
-    let mut index = 0;
-    for joint in 8..ram.read::<u16>(parent + 362)? {
-        let point = model::joint_point(ram, parent, u32::from(joint))?;
-        let distance = Vec3::from_slice(&point).distance_squared(at);
-        if distance < best {
-            ram.write(id + TARGET, bytes_of(&point))?;
-            best = distance;
-            index = joint;
-        }
-    }
-    ram.write(id + DISTANCE, bytes_of(&best))?;
-    if index != 0 {
-        ram.write(id + PARENT, bytes_of(&parent))?;
-        ram.write(id + JOINT, bytes_of(&index))?;
-    }
-    Ok(index)
+    let Some(hit) = model::closest_joint(ram, parent, at)? else {
+        ram.write(id + DISTANCE, bytes_of(&1_000_000f32))?;
+        return Ok(0);
+    };
+    ram.write(id + TARGET, bytes_of(&hit.point))?;
+    ram.write(id + DISTANCE, bytes_of(&hit.distance))?;
+    ram.write(id + PARENT, bytes_of(&parent))?;
+    ram.write(id + JOINT, bytes_of(&hit.index))?;
+    Ok(hit.index)
 }
 
 fn drag(ram: &mut Memory<'_>, id: u32, velocity: &mut [f32; 4]) -> Result<()> {
@@ -192,11 +184,7 @@ impl Scene {
         ram.write(id + MODEL + 68, bytes_of(&parent))?;
         let p = Vec3::from_array(ram.read(id + POSITION)?);
         let target = ram.read::<[f32; 4]>(id + TARGET)?;
-        let inset = if ram.read::<f32>(id + DISTANCE)? > 400. {
-            0.35
-        } else {
-            0.7
-        };
+        let inset = model::inset(ram.read(id + DISTANCE)?);
         let delta = (p - Vec3::from_slice(&target)) * inset;
         ram.write(id + POSITION, bytes_of(&delta.extend(target[3]).to_array()))?;
         ram.write(id + TARGET, bytes_of(&ORIGIN))?;

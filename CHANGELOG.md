@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.58.0 — 2026-12-20
+
 - Play [Return from Darkness](docs/rfd.md) in Rust from your own Xbox
   game-partition ISO on desktop or Android. Includes the title screen,
   three story campaigns, local co-op and versus, practice and F1 tools.

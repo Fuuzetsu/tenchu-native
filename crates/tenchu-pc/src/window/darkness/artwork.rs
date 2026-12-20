@@ -24,17 +24,27 @@ impl Textures {
     pub fn reload(&mut self, path: Option<&Path>) -> Result<String> {
         // If auto-discovery misses a temporarily removed pack, show the
         // load error and keep the last good textures until a reload succeeds.
-        let Some(path) = path.or(self.root.as_deref()) else {
+        let Some(path) = path.or_else(|| self.root.as_deref().filter(|p| !p.exists())) else {
+            *self = Self::default();
             return Ok("No RFD artwork pack found. Using the disc.".into());
         };
         let pack = pack::Pack::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
         let count = pack.textures.len();
-        let status = format!("Loaded {count} texture overrides from {}", path.display());
+        let materials = pack.rfd_layers.len();
+        let status = format!(
+            "Loaded {count} replacements and {materials} detailed textures from {}",
+            path.display()
+        );
         self.motion = (!pack.motion.is_empty())
             .then(|| super::motion::Rules::new(pack.motion))
             .transpose()?;
         self.root = Some(path.to_owned());
-        self.images = (!pack.textures.is_empty()).then(|| Arc::new(pack.textures));
+        self.images = (count + materials > 0).then(|| {
+            Arc::new(Artwork {
+                textures: pack.textures,
+                layers: pack.rfd_layers,
+            })
+        });
         Ok(status)
     }
 }

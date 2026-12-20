@@ -29,16 +29,22 @@ pub(super) struct Uniforms {
     breeze: [f32; 4],
 }
 
+pub(super) struct Sampling<'a> {
+    pub texel: [f32; 4],
+    pub detail: Option<&'a resources::Detail>,
+}
+
 impl Uniforms {
     pub fn new(
         draw: &Draw,
-        texel: [f32; 4],
+        sampling: Sampling<'_>,
         options: Options,
         lights: Option<&Lighting>,
         surface: Option<&water::Surface>,
         blade: bool,
         pose: Option<&DisplayPose>,
     ) -> Self {
+        let Sampling { texel, detail } = sampling;
         let state = &draw.device;
         let r = &state.render;
         let [s, t, _, _] = &state.stage;
@@ -60,6 +66,16 @@ impl Uniforms {
         let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
         if super::pipeline::scenery(state.shader) {
             overrides |= 32;
+        }
+        let units = lights.map_or(1., |l| l.units);
+        let mut tile_scale = 0.;
+        if let Some(detail) = detail {
+            overrides |= 128;
+            if draw.layer == crate::EffectLayer::OpaqueStage
+                && let Some(period) = detail.world_tile
+            {
+                tile_scale = 1. / (units * f32::from(period));
+            }
         }
         let closeup = if options.sharp_text && draw.layer == crate::EffectLayer::Glyph {
             4
@@ -105,8 +121,8 @@ impl Uniforms {
         }
         // In a centered perspective W is view Z. Reconstruct positions from
         // XYW before perspective division so the depth range loses no precision.
-        let world_from_clip = if lights.is_some() || options.surface_detail != 0 {
-            let units = lights.map_or(1., |l| l.units);
+        let world_from_clip = if lights.is_some() || options.surface_detail != 0 || tile_scale != 0.
+        {
             let view = camera.unwrap_or_else(|| matrix(1) * matrix(0));
             let rows = view.transpose();
             let clip =
@@ -142,7 +158,7 @@ impl Uniforms {
                 f32::from(options.surface_detail),
                 f32::from(options.surface_strength.min(100)) * 0.01,
                 tenchu_assets::relief::GRADIENT_RANGE,
-                0.,
+                tile_scale,
             ],
             blood,
             water,

@@ -147,7 +147,19 @@ not match the `v*` workflow trigger and does not become a game release. Keep
 The separate Tenchu 2 pack uses `artwork/tenchu2/` for its metadata,
 `tenchu2-artwork-vN` release tags and `tenchu2-hd.tar.zst` archives. Pass that
 archive name as the packaging script's optional third argument. Publish and
-verify each pack independently; neither requires downloading the other.
+verify each pack independently.
+
+Return from Darkness uses `artwork/rfd/`, `rfd-artwork-vN` and
+`tenchu-rfd-hd.tar.zst`. Run the same checks on its material sheets
+and assignments. On a machine with the Xbox disc and a GPU, run the
+following test with `TENCHU_RFD_DISC` set. Repeat with `TENCHU_RFD_ASSET_PACK`
+pointing to the unpacked folder. Set `TENCHU_RFD_FRAMES` to a private
+directory to compare the generated frames. The browser cannot run RFD.
+
+```sh
+TENCHU_RFD_ASSET_PACK=/path/to/tenchu-rfd-hd.tar.zst \
+  ./dev.sh cargo test -p tenchu-pc --lib rfd_hd_materials_on_disc_scenery -- --ignored
+```
 
 1. Keep the editable pack outside tracked source. Update the reviewed
    `artwork/pack.json` and `artwork/provenance.json` when its inputs change.

@@ -35,6 +35,8 @@ pub struct Manifest {
     pub textures: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub recipes: BTreeMap<String, super::texture_recipe::Recipe>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rfd_layers: BTreeMap<String, tenchu_assets::darkness::artwork::Layer>,
     #[serde(default)]
     pub surfaces: BTreeMap<String, super::relief::Rule>,
     #[serde(default)]
@@ -62,6 +64,8 @@ pub struct Pack {
     #[serde(skip)]
     pub(crate) available: Option<Inputs>,
     pub textures: BTreeMap<String, Arc<Image>>,
+    #[serde(skip)]
+    pub rfd_layers: tenchu_assets::darkness::artwork::Layers,
     pub surfaces: BTreeMap<String, super::relief::Surface>,
     pub water: BTreeMap<String, super::water::Kind>,
     pub vegetation: BTreeMap<String, super::vegetation::Kind>,
@@ -591,6 +595,13 @@ impl Pack {
             }
             pack.images.insert(id.clone(), image);
         }
+        if selection.is_none() {
+            pack.rfd_layers = tenchu_assets::darkness::artwork::Layers::build(
+                manifest.rfd_layers,
+                |path| share_image(load_image(path)?, path).map(|(_, image)| image),
+                |id| manifest.textures.contains_key(id) || manifest.recipes.contains_key(id),
+            )?;
+        }
         pack.materials = manifest.materials;
         for (id, rule) in manifest.surfaces {
             if !rule.strength.is_finite() || !(0.0..=2.0).contains(&rule.strength) {
@@ -1044,6 +1055,7 @@ mod tests {
         let mut manifest = Manifest {
             version: 1,
             recipes: BTreeMap::new(),
+            rfd_layers: BTreeMap::new(),
             textures: BTreeMap::from([(id.clone(), "test.png".into())]),
             surfaces: BTreeMap::new(),
             water: BTreeMap::new(),

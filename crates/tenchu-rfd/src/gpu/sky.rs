@@ -97,9 +97,7 @@ impl Drawing {
             [1.; 2],
         );
         texture.upload(queue, image.as_ref().map_or(&[0u8; 4][..], |i| i.pixels));
-        let texture = texture
-            .bind(device, &pipeline.get_bind_group_layout(1), 6)
-            .clone();
+        let texture = texture.panorama(device, &pipeline.get_bind_group_layout(1));
         Self {
             pipeline,
             samples,

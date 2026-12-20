@@ -92,7 +92,7 @@ uses practice mode.
 - **Experiment** changes supplies and protection. Use **Enemy behavior** for
   optional guard changes. **F2** opens the free camera. Try the collision,
   enemy sight, event and sound overlays with the actor inspector.
-- **Visual assets** controls sharp text and [local artwork](rfd-artwork.md).
+- **Visual assets** controls sharp text and [HD artwork downloads and local packs](rfd-artwork.md).
   See [sound packs](sound-packs.md) for music, effects and voice overrides.
   The disc supplies the originals when no override is installed.
 

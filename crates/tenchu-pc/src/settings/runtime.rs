@@ -43,10 +43,10 @@ impl Runtime {
                     "Let the stage and effects run while you wait. The retry seed stays the same. Also turns on Wait after death."
                 }
                 Item::AssetPack => {
-                    "Use PNG overrides for world, character, HUD and menu artwork. Each missing image falls back to the Xbox disc."
+                    "Show HD materials and custom PNGs on matching Xbox textures. Unmatched images still come from the disc."
                 }
                 Item::ReloadAssets => {
-                    "Reload assets/hd-rfd or TENCHU_RFD_ASSET_PACK. A failed reload keeps the last good images."
+                    "Reload the installed RFD pack or local artwork. TENCHU_RFD_ASSET_PACK takes priority. A failed reload keeps the last good images."
                 }
                 Item::Upscale => {
                     "Use Scale2x or Scale4x on static textures from the disc. Movies and camera captures keep their original sampling. Larger textures use more video memory."

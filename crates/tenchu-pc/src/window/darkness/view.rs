@@ -1572,6 +1572,93 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires an Xbox disc, the RFD HD pack and a GPU"]
+    fn rfd_hd_materials_on_disc_scenery() -> Result<()> {
+        let mut pack = artwork::Textures::default();
+        let path = crate::visuals::pack::configured_rfd_root().ok_or("Missing RFD artwork pack")?;
+        eprintln!("{}", pack.reload(Some(&path))?);
+        use tenchu_rfd::campaign::{Hero, Mission};
+        for (label, mission) in [
+            ("wall", None),
+            ("echigoya", Some(Mission::default())),
+            (
+                "forest",
+                Some(Mission {
+                    hero: Hero::Ayame,
+                    stage: 1,
+                    ..Default::default()
+                }),
+            ),
+        ] {
+            let (game, camera) = if let Some(mission) = mission {
+                let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+                let mut game = Game::open(
+                    crate::source::open_disc(&path)?,
+                    None,
+                    Box::new(fixtures::EndMovies),
+                )?;
+                fixtures::enter_mission(&mut game, mission)?;
+                (game, None)
+            } else {
+                mission_wall()?
+            };
+            let tick = game.state().total;
+            let mut gpu =
+                drawing_on(wgpu::Backends::from_env().unwrap_or_else(wgpu::Backends::all))?;
+            let image = gpu.texture([1280, 960]);
+            let mut settings = Settings {
+                show_hud: false,
+                ..Default::default()
+            };
+            settings.graphics.set_filtering(2);
+            settings.graphics.surface_detail = 2;
+            settings.graphics.exposure = 150;
+            let mut draw = |variant: &str, active, retro| {
+                settings.graphics.asset_pack = active;
+                settings.retro = retro;
+                gpu.renderer.set_artwork(pack.active(&settings));
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    &settings,
+                    &Debug::default(),
+                    camera,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("rfd-material-{label}-{variant}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let off = draw("disc", false, false)?;
+            let on = draw("hd", true, false)?;
+            let changed = on
+                .chunks_exact(4)
+                .zip(off.chunks_exact(4))
+                .filter(|(a, b)| {
+                    assert_eq!(a[3], b[3]);
+                    a != b
+                })
+                .count();
+            eprintln!("{label} changed {changed} pixels");
+            assert!(
+                changed > 1280 * 960 / 100,
+                "only {changed} pixels changed in {label}"
+            );
+            assert!(draw("retro", true, true)? == draw("retro-off", false, true)?);
+            assert!(draw("restored", true, false)? == on);
+            assert!(draw("off", false, false)? == off);
+            assert_eq!(game.state().total, tick);
+        }
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "requires a user-supplied Xbox disc and a GPU"]
     fn rfd_artwork_on_paused_frame() -> Result<()> {
         use crate::settings::{menu::Item, runtime::Runtime};

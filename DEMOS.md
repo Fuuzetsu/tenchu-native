@@ -5,6 +5,13 @@ to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle
 **F8**. The current campaign file stays unchanged during practice.
 
+For an artwork comparison, install the [RFD HD pack](docs/rfd-artwork.md)
+in **F1 → Visual assets**. Start Rikimaru’s Echigoya mission. Pause with
+**F3** and toggle **Replacement artwork** while looking at the lantern-lit
+plaster, wooden posts and path. In Bamboo Forest, check the foliage and
+Ayame’s outfit. Graphics presets preserve your artwork choice. F8 also
+changes other display settings.
+
 ## Multiplayer scenes
 
 The multiplayer catalog stages four ninjas in co-op combat, team deathmatch,

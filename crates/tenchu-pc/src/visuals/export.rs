@@ -69,7 +69,7 @@ pub fn export_rfd(
     tenchu_rfd::verify(disc)?;
     prepare(directory)?;
     let mut textures = BTreeMap::<String, Vec<String>>::new();
-    tenchu_assets::darkness::texture::for_each_dds(disc, |name, image| {
+    let mut export = |name: &str, image: tenchu_assets::pixels::Image| {
         let id = catalog::image_id(image.size.map(|n| n as u16), &image.rgba);
         let names = textures.entry(id.clone()).or_default();
         if names.is_empty() {
@@ -77,7 +77,13 @@ pub fn export_rfd(
         }
         names.push(name.to_owned());
         Ok(())
-    })?;
+    };
+    tenchu_assets::darkness::texture::for_each_dds(disc, &mut export)?;
+    for character in tenchu_assets::darkness::characters::load(disc)? {
+        for (slot, image) in character.textures.into_iter().enumerate() {
+            export(&format!("M.CON/{}/slot-{slot}", character.id), image)?;
+        }
+    }
     let catalog = serde_json::to_vec_pretty(&serde_json::json!({"version":1,"textures":textures}))
         .map_err(|e| e.to_string())?;
     fs::write(directory.join("catalog.json"), catalog).map_err(|e| e.to_string())?;
@@ -237,6 +243,7 @@ pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
     let pack = super::pack::Manifest {
         version: 1,
         recipes: BTreeMap::new(),
+        rfd_layers: BTreeMap::new(),
         surfaces: BTreeMap::new(),
         water: super::water::rules(&Default::default(), false),
         vegetation: super::vegetation::rules(&Default::default(), false),

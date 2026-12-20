@@ -46,6 +46,7 @@
             ./vendor
             ./artwork/release.json
             ./artwork/tenchu2/release.json
+            ./artwork/rfd/release.json
             ./COPYING.md
             ./LICENSE
           ];
@@ -335,6 +336,7 @@
                 shellcheck ${./tools/package-artwork.sh}
                 python3 packaging/check-artwork.py --metadata-only ${./artwork}
                 python3 packaging/check-artwork.py --metadata-only ${./artwork/tenchu2}
+                python3 packaging/check-artwork.py --metadata-only ${./artwork/rfd}
                 touch "$out"
               '';
           clippy = rust pkgs {

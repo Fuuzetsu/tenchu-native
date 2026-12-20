@@ -7,20 +7,20 @@ const TENCHU2: (&str, &str) = ("hd-tenchu2", "tenchu2-hd.tar.zst");
 const RFD: (&str, &str) = ("hd-rfd", "tenchu-rfd-hd.tar.zst");
 
 pub fn configured_root() -> Option<PathBuf> {
-    configured("TENCHU_ASSET_PACK", GAISEN, Some(Artwork::Gaisen))
+    configured("TENCHU_ASSET_PACK", GAISEN, Artwork::Gaisen)
 }
 pub fn configured_tenchu2_root() -> Option<PathBuf> {
-    configured("TENCHU2_ASSET_PACK", TENCHU2, Some(Artwork::Tenchu2))
+    configured("TENCHU2_ASSET_PACK", TENCHU2, Artwork::Tenchu2)
 }
 pub fn configured_rfd_root() -> Option<PathBuf> {
-    configured("TENCHU_RFD_ASSET_PACK", RFD, None)
+    configured("TENCHU_RFD_ASSET_PACK", RFD, Artwork::Darkness)
 }
 
-fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> Option<PathBuf> {
+fn configured(variable: &str, names: (&str, &str), artwork: Artwork) -> Option<PathBuf> {
     if let Some(path) = std::env::var_os(variable) {
         return (!path.is_empty()).then(|| PathBuf::from(path));
     }
-    if let Some(path) = artwork.and_then(|a| a.installed()) {
+    if let Some(path) = artwork.installed() {
         return Some(path);
     }
     let executable = std::env::current_exe().ok();

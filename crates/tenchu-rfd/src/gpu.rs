@@ -40,7 +40,10 @@ use std::{
     collections::{BTreeMap, HashMap, hash_map::Entry},
     sync::Arc,
 };
-pub type Artwork = BTreeMap<String, Arc<tenchu_assets::pixels::Image>>;
+pub struct Artwork {
+    pub textures: BTreeMap<String, Arc<tenchu_assets::pixels::Image>>,
+    pub layers: tenchu_assets::darkness::artwork::Layers,
+}
 use tenchu_assets::{ReadAt, Result};
 
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -129,6 +132,7 @@ pub struct Renderer {
     pipelines: HashMap<Key, wgpu::RenderPipeline>,
     images: HashMap<u32, Image>,
     artwork: Option<Arc<Artwork>>,
+    detail_views: Vec<Option<wgpu::TextureView>>,
     motion: Option<Arc<crate::Deformations>>,
     original_bodies: bool,
     pose: Option<DisplayPose>,
@@ -191,6 +195,7 @@ impl Renderer {
             shader,
             display,
             artwork: None,
+            detail_views: Vec::new(),
             motion: None,
             original_bodies: false,
             pose: None,
@@ -255,6 +260,10 @@ impl Renderer {
             _ => {}
         }
         self.artwork = artwork.cloned();
+        self.detail_views.clear();
+        if let Some(pack) = artwork {
+            self.detail_views.resize(pack.layers.tiles().len(), None);
+        }
         self.invalidate_textures();
     }
 
@@ -323,7 +332,15 @@ impl Renderer {
             .retain(|k, _| *k == WHITE || *k == 0 || resources.contains_key(k));
         for (&id, t) in resources {
             let image = self.images.entry(id).or_insert_with(|| {
-                Image::from_texture(device, t, self.size, &self.options, self.artwork.as_deref())
+                Image::from_texture(
+                    device,
+                    queue,
+                    t,
+                    self.size,
+                    &self.options,
+                    self.artwork.as_deref(),
+                    &mut self.detail_views,
+                )
             });
             image.update(queue, t);
         }
@@ -459,7 +476,13 @@ impl Renderer {
                 bindings,
                 Uniforms::new(
                     draw,
-                    scale,
+                    data::Sampling {
+                        texel: scale,
+                        detail: self
+                            .artwork
+                            .as_ref()
+                            .and_then(|_| self.images[&color].detail.as_ref()),
+                    },
                     options,
                     lights.filter(|_| key.lit),
                     water,

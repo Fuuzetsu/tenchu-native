@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** now has an optional [HD artwork pack](docs/rfd-artwork.md).
+  Download it from **F1 → Visual assets** on desktop or Android. It adds
+  fine detail to scenery, props and outfits while keeping your disc’s
+  original colors and transparency. Toggle **Replacement artwork** for
+  a direct comparison. The Xbox game partition is still required.
+- **RFD artwork creators** can export character textures and alternate
+  costumes with `export-rfd-artwork`, share material layers across textures
+  and restrict detail to part of a costume or a fixed scale on scenery.
+
 ## 0.59.2 — 2026-12-20
 
 - **Return from Darkness** now fast-forwards the route map during

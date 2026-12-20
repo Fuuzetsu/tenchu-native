@@ -44,7 +44,7 @@ public final class LauncherActivity extends Activity {
   private boolean busy;
   private static final int DISC = 10, ARTWORK = 11, TENCHU2 = 12, TENCHU2_ARTWORK = 13;
   private static final int DISC_ARCHIVE = 14, TENCHU2_ARCHIVE = 15;
-  private static final int STARTUP_REPORT = 16;
+  private static final int STARTUP_REPORT = 16, RFD_ARTWORK = 17;
 
   @Override
   public void onCreate(Bundle state) {
@@ -81,6 +81,11 @@ public final class LauncherActivity extends Activity {
         () -> startActivityForResult(
             new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                 .addCategory(Intent.CATEGORY_OPENABLE), TENCHU2_ARTWORK));
+    button(
+        "Import Return from Darkness HD artwork (.tar.zst)…",
+        () -> startActivityForResult(
+            new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                .addCategory(Intent.CATEGORY_OPENABLE), RFD_ARTWORK));
     label(
         "Touch: hold Move and tap actions with another finger. Settings opens the F1 menu. Pause"
             + " and Back are always on screen. Camera-relative controls add a right camera stick."
@@ -229,7 +234,9 @@ public final class LauncherActivity extends Activity {
                     ? " Tenchu 2 HD artwork installed." : "")
             : "Shinobi Gaisen has not been imported.")
             + (new File(getFilesDir(), "darkness-path.txt").isFile()
-                ? " Return from Darkness imported." : ""));
+                ? " Return from Darkness imported." : "")
+            + (new File(getFilesDir(), "tenchu-rfd-hd.tar.zst").isFile()
+                ? " Return from Darkness HD artwork installed." : ""));
   }
 
   private void graphicsBackend() {
@@ -352,7 +359,7 @@ public final class LauncherActivity extends Activity {
     if (request == DISC || request == TENCHU2) work(() -> importDisc(uri, request == TENCHU2));
     if (request == DISC_ARCHIVE || request == TENCHU2_ARCHIVE)
       work(() -> importDiscArchive(uri, request == TENCHU2_ARCHIVE));
-    if (request == ARTWORK || request == TENCHU2_ARTWORK)
+    if (request == ARTWORK || request == TENCHU2_ARTWORK || request == RFD_ARTWORK)
       work(
           () -> {
             File temporary = new File(getFilesDir(), "artwork-import.tar.zst");
@@ -364,8 +371,9 @@ public final class LauncherActivity extends Activity {
               if (error != null) throw new IOException(error);
               Files.move(
                   temporary.toPath(),
-                  new File(getFilesDir(), request == TENCHU2_ARTWORK
-                      ? "tenchu2-hd.tar.zst" : "tenchu-hd.tar.zst").toPath(),
+                  new File(getFilesDir(), request == RFD_ARTWORK ? "tenchu-rfd-hd.tar.zst"
+                      : request == TENCHU2_ARTWORK ? "tenchu2-hd.tar.zst" : "tenchu-hd.tar.zst")
+                      .toPath(),
                   StandardCopyOption.REPLACE_EXISTING);
             } finally {
               temporary.delete();

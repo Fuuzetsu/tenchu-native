@@ -26,10 +26,11 @@ VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|r
 
 def artwork_releases(root):
     releases = [json.loads((root / "artwork/release.json").read_text())]
-    tenchu2 = root / "artwork/tenchu2/release.json"
-    if tenchu2.is_file():
-        releases.append(json.loads(tenchu2.read_text()))
-    for artwork, prefix in zip(releases, ("", "tenchu2-")):
+    for game in ("tenchu2", "rfd"):
+        path = root / "artwork" / game / "release.json"
+        if path.is_file():
+            releases.append(json.loads(path.read_text()))
+    for artwork, prefix in zip(releases, ("", "tenchu2-", "rfd-")):
         if not re.fullmatch(prefix + r"artwork-v[1-9][0-9]*", artwork["tag"]):
             raise ValueError("Invalid artwork release tag")
     return releases
@@ -91,11 +92,17 @@ def release_notes(root, ref):
         "and place it beside the executable/launcher. Reuse it across game updates; "
         "unpacked custom packs are supported too.\n"
     )
-    if len(artwork) == 2:
+    if len(artwork) >= 2:
         body += (
             f"\nOptional Tenchu 2 artwork: `tenchu2-hd.tar.zst` from {label(artwork[1])} "
             "installs alongside the Gaisen pack. Android has a separate Tenchu 2 artwork import button. "
             "The Tenchu 2 Europe disc is still required for its experimental sandbox and character models.\n"
+        )
+    if len(artwork) == 3:
+        body += (
+            f"\nReturn from Darkness HD artwork from {label(artwork[2])} "
+            "is available through **F1 → Visual assets** or as `tenchu-rfd-hd.tar.zst`. "
+            "You still need your Xbox game disc.\n"
         )
     return body
 

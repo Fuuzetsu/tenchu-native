@@ -19,6 +19,7 @@ struct Draw {
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
 @group(1) @binding(1) var image_sampler: sampler;
+@group(1) @binding(2) var material: texture_2d<f32>;
 @group(2) @binding(0) var overlay: texture_2d<f32>;
 @group(2) @binding(1) var overlay_sampler: sampler;
 
@@ -133,6 +134,36 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
             let detail = closeup(depth.uv, abs(dx) + abs(dy), size, draw.options.w);
             t = mix(detail, t, smoothstep(0.5, 1.0, major));
         }
+    }
+    if (draw.options.z & 129u) == 128u {
+        var uv = depth.uv;
+        var dx = du;
+        var dy = dv;
+        if draw.relief.w > 0.0 {
+            // Project just the fine grain onto the closest plane of a static surface.
+            let p = f.world * draw.relief.w;
+            let u = dpdx(p);
+            let v = dpdy(p);
+            let axis = abs(cross(u, v));
+            if axis.y >= max(axis.x, axis.z) {
+                uv = fract(p.xz); dx = u.xz; dy = v.xz;
+            } else if axis.x > axis.z {
+                uv = fract(p.zy); dx = u.zy; dy = v.zy;
+            } else {
+                uv = fract(p.xy); dx = u.xy; dy = v.xy;
+            }
+            // Planks and their cross-beams can share a single grain texture.
+            let along_v = abs(dx * dv.x - dy * du.x);
+            if along_v.x > along_v.y {
+                uv = uv.yx; dx = dx.yx; dy = dy.yx;
+            }
+        }
+        // Fade at distance even when filtering is set to nearest.
+        let size = vec2f(textureDimensions(material, 0));
+        let footprint = max(length(dx * size), length(dy * size));
+        let weight = 1.0 - smoothstep(1.0, 4.0, footprint);
+        let grain = textureSampleGrad(material, image_sampler, uv, dx, dy).r - 128.0 / 255.0;
+        t = vec4f(saturate(t.rgb + t.rgb * (1.0 - t.rgb) * (3.0 * weight * grain)), t.a);
     }
     if (draw.options.z & 1u) != 0u {
         t = vec4f(1.0, 1.0, 1.0, t.a);

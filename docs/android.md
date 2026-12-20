@@ -54,6 +54,11 @@ You can play with just this disc. At the title prompt, tap **Start** to
 continue or **Quick** to choose a practice mission. See the [Xbox guide](rfd.md)
 for campaign saves, co-op, rewind and compatibility.
 
+For the optional [RFD HD pack](rfd-artwork.md), open **Settings → Visual
+assets** while playing and choose **Download and install** for Return
+from Darkness. To install offline, use **Import Return from Darkness HD
+artwork** in the launcher and select `tenchu-rfd-hd.tar.zst`.
+
 The touchscreen sends Xbox input on port one. Use the left stick to walk
 and the right stick for the camera. LS and RS press the stick buttons. Use
 **Settings → General → Touch controls** to mirror, resize or hide the overlay.
@@ -74,7 +79,7 @@ The Xbox **Back** button on the overlay goes to the game.
    Download and install** for either game. Version, size, progress and cancellation
    are shown; files are verified before activation. For an offline import, choose
    **Import HD artwork (.tar.zst)…** in the launcher and select the existing
-   [HD pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/artwork-v4).
+   [HD pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/artwork-v5).
    It is validated and unpacked during import. Allow room for both the archive and
    its extracted contents. **Use local pack** in Settings switches from a downloaded
    pack back to the launcher import.

@@ -10,6 +10,7 @@ pub mod ambient;
 pub mod animals;
 pub mod archive;
 pub mod areas;
+pub mod artwork;
 pub mod blood;
 pub mod camera;
 pub mod characters;

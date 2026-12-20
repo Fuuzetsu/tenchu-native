@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 pub enum Artwork {
     Gaisen,
     Tenchu2,
+    Darkness,
 }
 
 #[derive(Deserialize)]
@@ -28,12 +29,13 @@ impl Release {
 }
 
 impl Artwork {
-    pub const ALL: [Self; 2] = [Self::Gaisen, Self::Tenchu2];
+    pub const ALL: [Self; 3] = [Self::Gaisen, Self::Tenchu2, Self::Darkness];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Tenchu 1 HD artwork",
             Self::Tenchu2 => "Tenchu 2 HD artwork",
+            Self::Darkness => "Return from Darkness HD artwork",
         }
     }
 
@@ -46,9 +48,14 @@ impl Artwork {
             serde_json::from_str(include_str!("../../../../artwork/tenchu2/release.json"))
                 .expect("bundled artwork metadata")
         });
+        static RFD: LazyLock<Release> = LazyLock::new(|| {
+            serde_json::from_str(include_str!("../../../../artwork/rfd/release.json"))
+                .expect("bundled artwork metadata")
+        });
         match self {
             Self::Gaisen => &GAISEN,
             Self::Tenchu2 => &TENCHU2,
+            Self::Darkness => &RFD,
         }
     }
 
@@ -57,6 +64,7 @@ impl Artwork {
         Ok(crate::storage::UserFile::Artwork.path()?.join(match self {
             Self::Gaisen => "tenchu",
             Self::Tenchu2 => "tenchu2",
+            Self::Darkness => "tenchu-rfd",
         }))
     }
 

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import re
 import struct
 
 
@@ -17,9 +18,31 @@ def check(root, metadata_only=False):
     recipes = manifest.get("recipes", {})
     if textures.keys() & recipes.keys():
         raise ValueError("Texture declared as both PNG and recipe")
-    if textures.keys() | recipes.keys() != provenance["entries"].keys():
-        raise ValueError("Texture provenance does not match manifest")
     files = set(textures.values()) | set(manifest.get("models", {}).values())
+    sheets = set()
+    ids = textures.keys() | recipes.keys()
+    layers = manifest.get("rfd_layers", {})
+    if len(layers) > 32:
+        raise ValueError("Too many RFD material layers")
+    for layer, rule in layers.items():
+        if (not rule["textures"] or rule["cell"] not in ([0,0], [1,0], [0,1], [1,1])
+                or not 1 <= rule["strength"] <= 100 or not rule["image"].endswith(".png")):
+            raise ValueError(f"Invalid RFD layer {layer}")
+        x, y, right, bottom = rule.get("region", [0, 0, 100, 100])
+        if not (0 <= x < right <= 100 and 0 <= y < bottom <= 100):
+            raise ValueError(f"Invalid RFD region {layer}")
+        if "world_tile" in rule and ("region" in rule or not 16 <= rule["world_tile"] <= 4096):
+            raise ValueError(f"Invalid RFD repeat length {layer}")
+        sheets.add(rule["image"])
+        for key in rule["textures"]:
+            if key in ids or not re.fullmatch("[a-f0-9]{32}", key):
+                raise ValueError(f"Invalid or repeated RFD texture {key}")
+            if provenance["entries"].get(key) != layer:
+                raise ValueError(f"Wrong RFD layer for {key}")
+            ids.add(key)
+    files.update(sheets)
+    if ids != provenance["entries"].keys():
+        raise ValueError("Texture provenance does not match manifest")
     files.update(s["height"] for s in manifest.get("surfaces", {}).values() if s.get("height"))
     for body in manifest.get("player_models", {}).values():
         files.update(part[key] for part in body["parts"] for key in ("file", "skin") if part.get(key))
@@ -50,18 +73,22 @@ def check(root, metadata_only=False):
         if path.suffix == ".png":
             if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
                 raise ValueError(f"Invalid PNG: {name}")
-            if not all(0 < size <= 2048 for size in struct.unpack(">II", data[16:24])):
+            width, height = struct.unpack(">II", data[16:24])
+            if name in sheets and (width != height or width < 64 or width % 2):
+                raise ValueError(f"Invalid RFD sheet: {name}")
+            if not all(0 < size <= 2048 for size in (width, height)):
                 raise ValueError(f"Oversized texture: {name}")
         elif name not in skins and path.suffix != ".obj":
             raise ValueError(f"Unexpected shipped format: {name}")
         total += len(data)
+    summary = f"{len(ids)} textures, {len(recipes)} recipes, {len(layers)} RFD layers, {len(files)} inputs"
     if metadata_only:
-        print(f"HD metadata: {len(textures)} PNG entries, {len(recipes)} recipes, {len(files)} inputs")
+        print(f"HD metadata: {summary}")
         return
     actual = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
     if actual != files | {"pack.json", "provenance.json", "README.md", "LICENSE"}:
         raise ValueError("Unreferenced or missing files in pack")
-    print(f"HD pack: {len(textures)} PNG entries, {len(recipes)} recipes, {len(files)} inputs, {total / 1048576:.1f} MiB")
+    print(f"HD pack: {summary}, {total / 1048576:.1f} MiB")
 
 
 if __name__ == "__main__":

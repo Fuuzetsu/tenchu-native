@@ -3,10 +3,16 @@ use super::*;
 // Sampler bits 0..5 encode address modes and filtering.
 const HEIGHT: u8 = 1 << 7;
 
+pub(super) struct Detail {
+    view: wgpu::TextureView,
+    pub world_tile: Option<u16>,
+}
+
 pub(super) struct Image {
     relief: std::sync::OnceLock<Option<wgpu::TextureView>>,
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
+    pub detail: Option<Detail>,
     pub multisampled: Option<wgpu::TextureView>,
     pub depth: Option<Depth>,
     pub scale: [f32; 2],
@@ -113,6 +119,7 @@ impl Image {
             scale,
             revision: u32::MAX,
             replacement: None,
+            detail: None,
             bindings: HashMap::new(),
             relief: Default::default(),
             history: None,
@@ -146,10 +153,12 @@ impl Image {
 
     pub fn from_texture(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         t: &crate::Texture,
         resolution: [u32; 2],
         options: &Options,
         artwork: Option<&Artwork>,
+        details: &mut [Option<wgpu::TextureView>],
     ) -> Self {
         let texel = [1. / t.width as f32, 1. / t.height as f32];
         if t.format == 0x12 {
@@ -160,9 +169,10 @@ impl Image {
         }
         let limit = device.limits().max_texture_dimension_2d;
         // Match once on creation, even for standalone images without a name.
+        let id = artwork.and_then(|_| t.artwork_id());
         if let Some(pack) = artwork
-            && let Some(id) = t.artwork_id()
-            && let Some(image) = pack.get(&id)
+            && let Some(id) = &id
+            && let Some(image) = pack.textures.get(id)
             && image.size.iter().all(|&n| (1..=limit).contains(&n))
             && image.rgba.len() == image.size[0] as usize * image.size[1] as usize * 4
         {
@@ -177,12 +187,28 @@ impl Image {
             2 | 4 if dim <= limit / 2 => 2,
             _ => 1,
         };
-        Self::create(
+        let mut out = Self::create(
             device,
             [t.width * factor, t.height * factor],
             options.mipmaps(),
             [1.; 2],
-        )
+        );
+        if let Some(pack) = artwork
+            && let Some(id) = &id
+            && let Some((n, world_tile)) = pack.layers.tile(id)
+        {
+            let view = details[n].get_or_insert_with(|| {
+                let tile = &pack.layers.tiles()[n];
+                let mut image = Self::create(device, tile.size, true, [1.; 2]);
+                image.upload(queue, &tile.rgba);
+                image.view
+            });
+            out.detail = Some(Detail {
+                view: view.clone(),
+                world_tile,
+            });
+        }
+        out
     }
 
     pub fn update(&mut self, queue: &wgpu::Queue, t: &crate::Texture) {
@@ -287,48 +313,76 @@ impl Image {
         sampler: u8,
     ) -> &wgpu::BindGroup {
         self.bindings.entry(sampler).or_insert_with(|| {
-            let address = |bit| {
-                if sampler & bit != 0 {
-                    wgpu::AddressMode::ClampToEdge
-                } else {
-                    wgpu::AddressMode::Repeat
-                }
-            };
-            let filter = if sampler & 4 == 0 {
-                wgpu::FilterMode::Nearest
-            } else {
-                wgpu::FilterMode::Linear
-            };
             let view = if sampler & HEIGHT != 0 {
                 self.relief.get().unwrap().as_ref().unwrap()
             } else {
                 &self.view
             };
-            let level = (sampler & !HEIGHT) >> 3;
-            let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-                address_mode_u: address(1),
-                address_mode_v: address(2),
-                min_filter: filter,
-                mag_filter: filter,
-                mipmap_filter: filter,
-                lod_max_clamp: if level >= 2 { 32. } else { 0. },
-                anisotropy_clamp: 1 << level.saturating_sub(2),
-                ..Default::default()
-            });
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("RFD material"),
+            Self::binding(
+                device,
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                ],
-            })
+                sampler,
+                view,
+                Some(self.detail.as_ref().map_or(view, |d| &d.view)),
+            )
+        })
+    }
+
+    pub fn panorama(
+        &self,
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+    ) -> wgpu::BindGroup {
+        Self::binding(device, layout, 6, &self.view, None)
+    }
+
+    fn binding(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        sampler: u8,
+        view: &wgpu::TextureView,
+        detail: Option<&wgpu::TextureView>,
+    ) -> wgpu::BindGroup {
+        let address = |bit| {
+            if sampler & bit != 0 {
+                wgpu::AddressMode::ClampToEdge
+            } else {
+                wgpu::AddressMode::Repeat
+            }
+        };
+        let filter = if sampler & 4 == 0 {
+            wgpu::FilterMode::Nearest
+        } else {
+            wgpu::FilterMode::Linear
+        };
+        let level = (sampler & !HEIGHT) >> 3;
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: address(1),
+            address_mode_v: address(2),
+            min_filter: filter,
+            mag_filter: filter,
+            mipmap_filter: filter,
+            lod_max_clamp: if level >= 2 { 32. } else { 0. },
+            anisotropy_clamp: 1 << level.saturating_sub(2),
+            ..Default::default()
+        });
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("RFD material"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(detail.unwrap_or(view)),
+                },
+            ][..if detail.is_some() { 3 } else { 2 }],
         })
     }
 }
@@ -340,17 +394,16 @@ pub(super) fn texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         ty,
         count: None,
     };
+    let texture = wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: false,
+    };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("RFD texture"),
         entries: &[
-            entry(
-                0,
-                wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-            ),
+            entry(0, texture),
+            entry(2, texture),
             entry(
                 1,
                 wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),

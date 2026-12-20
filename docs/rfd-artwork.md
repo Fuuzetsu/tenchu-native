@@ -1,8 +1,26 @@
 # Return from Darkness artwork
 
-The desktop port loads optional PNGs over static textures from your
-Xbox disc. You still need the disc image to play. Movies and live
-camera images keep their original sources.
+On desktop and Android, open **F1 → Visual assets → Return from Darkness
+HD artwork** and choose **Download and install**. Turn on **Replacement
+artwork**. You still need a supported Xbox game partition.
+
+For offline installation, get `tenchu-rfd-hd.tar.zst` from
+[rfd-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1)
+and put it beside the executable or Linux launcher. Android also has
+**Import Return from Darkness HD artwork**. The pack requires game v0.60.0
+or newer and installs separately from Gaisen and Tenchu 2.
+
+Pause at the beginning of Echigoya to compare the lantern-lit walls and path,
+or try the boards and foliage at the start of Bamboo Forest. Toggle
+**Replacement artwork** to compare only the pack. **F8** also resets other
+display effects temporarily. Presets keep your artwork choice.
+
+The [pack manifest and provenance](../artwork/rfd/) describe the original
+material sheets. The renderer adds their fine detail to matching textures
+while keeping the color and transparency of your disc images. The pack
+covers scenery, props and selected costumes. Movies, live cameras and
+unmatched textures keep their original sources. The HUD and menu lettering
+have a separate **High-definition text** setting.
 
 ## Find the images
 
@@ -17,6 +35,9 @@ Open `catalog.json` to look up a name from `T.CON`, such as
 `title_e.con/title.dds`. Each 32-character ID is the filename of a
 PNG under `textures/`. The ID depends on the original dimensions and
 decoded RGBA pixels. All names under the same ID share one replacement.
+The catalog also lists embedded Xbox character textures under
+`M.CON/<model>/slot-<number>`, including alternate costumes. Slots start
+at zero.
 
 ## Edit a texture
 
@@ -40,6 +61,43 @@ The starter pack has an empty texture list. Add just the edited PNGs.
 The loader allows up to 16,777,216 distinct decoded pixels in a pack.
 Each missing override uses the original disc image. Texture reconstruction
 applies to those original images.
+
+## Add fine detail to disc textures
+
+Use `rfd_layers` to share a material across many images. Each square PNG
+contains four equally sized swatches. Choose a cell with a zero-based
+column and row. For example, the upper left is `[0, 0]`.
+
+```json
+{
+  "version": 1,
+  "rfd_layers": {
+    "timber": {
+      "image": "materials.png",
+      "cell": [0, 0],
+      "vertical": true,
+      "strength": 70,
+      "textures": ["0123456789abcdef0123456789abcdef"]
+    }
+  }
+}
+```
+
+The renderer takes the central area of the selected swatch, up to
+512 × 512 pixels, and extracts local brightness variation. It fades the
+edges to neutral and generates mipmaps for the shared tile. Use an
+even sheet size from 64 to 2048 pixels. Strength runs from 1 to 100.
+Set `vertical` to rotate a horizontal grain onto a post.
+
+For a texture containing different materials, `"region": [25, 0, 100, 100]`
+limits the effect to the right three quarters of the image. Values are
+left, top, right and bottom percentages. For a static surface with stretched
+mapping, `"world_tile": 136` repeats the detail every 136 stage units,
+projected onto the nearest principal plane. Choose either a region or a
+world repeat length (16–4096). Omit both for the original mapping.
+
+A pack can have up to 32 layers. Assign each ID to a single layer or a
+PNG replacement. All sheet PNGs count toward the decoded pixel budget.
 
 ## Try the pack
 

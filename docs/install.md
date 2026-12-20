@@ -73,14 +73,18 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
-For Return from Darkness, see [local Xbox artwork packs](rfd-artwork.md).
+For Return from Darkness, use the in-game downloader below or place
+[`tenchu-rfd-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1)
+beside the executable or Linux launcher. Android has an **Import Return from
+Darkness HD artwork** button. See the [Xbox artwork guide](rfd-artwork.md)
+for compatible versions, local packs and texture export.
 
 The game download and HD pack are separate. A graphics preset cannot supply a
 missing pack.
 
 On desktop or Android, open **F1 → Visual assets** (Settings on touch screens)
-and choose **Download and install** beside the corresponding game. Both packs
-can be installed for cross-game stages. The menu shows the version, download size
+and choose **Download and install** beside the corresponding game. All three packs
+can be installed independently. The menu shows the version, download size
 and progress, and offers cancellation. The game verifies the archive's size,
 SHA-256 and contents before activating it, then reloads the artwork. If download
 or validation fails, the previous pack remains selected. Enable **Replacement
@@ -89,18 +93,18 @@ Ultra, keep your existing artwork preference.
 
 Downloaded packs live in your user data directory under
 `tenchu-native/artwork` and survive game upgrades. They take priority
-over packs bundled beside the executable. `TENCHU_ASSET_PACK` and
-`TENCHU2_ASSET_PACK` still take priority over downloads, including an empty value
+over packs bundled beside the executable. `TENCHU_ASSET_PACK`, `TENCHU2_ASSET_PACK`
+and `TENCHU_RFD_ASSET_PACK` take priority over downloads, including an empty value
 to disable the corresponding pack. `TENCHU_ARTWORK_DOWNLOADS` can move the download
 directory. **Use local pack** switches back to a bundled or manually imported
 pack without deleting the download. Manual installation and Android's local archive import still work.
 The browser build uses artwork prepared by its host; its download links save
 archives for desktop/Android use.
 
-For offline/manual installation:
+To install the Gaisen pack manually, follow these steps.
 
 1. Download **`tenchu-hd.tar.zst`** from
-   [artwork-v4](https://github.com/Fuuzetsu/tenchu-native/releases/tag/artwork-v4).
+   [artwork-v5](https://github.com/Fuuzetsu/tenchu-native/releases/tag/artwork-v5).
    Keep this filename. **Do not extract it** for a normal installation.
 2. Put it next to the executable or Linux launcher, then start the game:
 

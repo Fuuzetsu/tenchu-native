@@ -96,9 +96,7 @@ fn show_on_screen(
         }
         return edits;
     }
-    if runtime != Runtime::Darkness
-        && crate::online::ui::artwork_changed(&mut menu.artwork_generation)
-    {
+    if crate::online::ui::artwork_changed(&mut menu.artwork_generation) {
         edits.push(Edit::Change(Item::ReloadAssets, 1));
     }
     menu.hovered = None;
@@ -316,9 +314,7 @@ fn show_on_screen(
                     }
                     if menu.page == Page::Assets {
                         ui.label(&menu.artwork_status);
-                        if runtime!=Runtime::Darkness{
-                            crate::online::ui::artwork(ui, runtime == Runtime::Tenchu2);
-                        }
+                        crate::online::ui::artwork(ui, runtime);
                         ui.separator();
                     }
                     if runtime!=Runtime::Darkness && menu.page == Page::PlayerModel {

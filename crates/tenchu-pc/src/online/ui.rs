@@ -43,13 +43,16 @@ pub fn update_settings(ui: &mut egui::Ui, enabled: bool, edits: &mut Vec<Edit>) 
     }
 }
 
-pub fn artwork(ui: &mut egui::Ui, tenchu2: bool) {
-    ui.weak("Install packs for the games you play. Each pack also supplies that game's imported stages. Replacement artwork controls whether they are shown.");
-    let order = if tenchu2 {
-        [Artwork::Tenchu2, Artwork::Gaisen]
-    } else {
-        Artwork::ALL
+pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
+    use crate::settings::runtime::Runtime;
+    ui.weak("Install a pack for each game you play. Turn on Replacement artwork to see it. Each game still requires your disc.");
+    let first = match runtime {
+        Runtime::Gaisen => Artwork::Gaisen,
+        Runtime::Tenchu2 => Artwork::Tenchu2,
+        Runtime::Darkness => Artwork::Darkness,
     };
+    let mut order = Artwork::ALL;
+    order.sort_by_key(|&artwork| artwork != first);
     for artwork in order {
         let release = artwork.release();
         ui.label(format!(
@@ -143,6 +146,7 @@ fn download(ui: &mut egui::Ui, artwork: Artwork) {
     let variable = match artwork {
         Artwork::Gaisen => "TENCHU_ASSET_PACK",
         Artwork::Tenchu2 => "TENCHU2_ASSET_PACK",
+        Artwork::Darkness => "TENCHU_RFD_ASSET_PACK",
     };
     if std::env::var_os(variable).is_some() {
         ui.weak(format!(

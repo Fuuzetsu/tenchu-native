@@ -114,7 +114,7 @@ fn cancellation_during_validation_does_not_activate_a_pack() {
 }
 
 #[test]
-#[ignore = "downloads both published artwork packs; use isolated TENCHU_ARTWORK_DOWNLOADS and TENCHU_ASSET_CACHE"]
+#[ignore = "downloads all published artwork packs; use isolated TENCHU_ARTWORK_DOWNLOADS and TENCHU_ASSET_CACHE"]
 fn live_artwork_downloads() {
     assert!(std::env::var_os("TENCHU_ARTWORK_DOWNLOADS").is_some());
     assert!(std::env::var_os("TENCHU_ASSET_CACHE").is_some());
@@ -147,5 +147,5 @@ fn live_artwork_downloads() {
             }
         }
     }
-    assert_eq!(DOWNLOADS.generation(), 2);
+    assert_eq!(DOWNLOADS.generation(), Artwork::ALL.len() as u64);
 }

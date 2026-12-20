@@ -159,7 +159,8 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             self.ram,
             s.stage,
             s.props,
-            [s.models.cache.device, s.lists, s.paths, s.normals],
+            s.models.cache.device,
+            s.paths,
         )? {
             return Ok(false);
         }

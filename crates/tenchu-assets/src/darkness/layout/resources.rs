@@ -2,9 +2,13 @@
 //! two pause text archives. Filenames are selected by the scene loader.
 use crate::{Result, darkness::data_offset, i16_le, slice, u16_le, u32_le};
 
+mod models;
+pub use models::Models;
+
 pub type List = Vec<[u16; 2]>;
 
 pub struct Resources {
+    pub catalog: Models,
     story: Vec<List>,
     training: [List; 2],
     multiplayer: Vec<List>,
@@ -85,6 +89,7 @@ impl Resources {
         .collect::<Result<_>>()?;
         let sounds = slice(data, data_offset(0x4db398)?, 93)?.try_into().unwrap();
         Ok(Self {
+            catalog: Models::read(data)?,
             story: lists(0x4f0400, 31 * 3)?,
             training: [list(data, 0x4f00c4)?, list(data, 0x4f00d4)?],
             swap: [

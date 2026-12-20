@@ -1659,6 +1659,13 @@ impl<S: ReadAt> Host<S> {
                 return self.graphics.request(ram, op, [start, b, c, d]);
             }
             op::HeapAllocate..=op::Gamma => return self.graphics.request(ram, op, args),
+            op::ModelPaths => {
+                return crate::model::requests::bind_paths(
+                    ram,
+                    &self.files.resources.catalog,
+                    args,
+                );
+            }
             op::BootVideo..=op::FrameUpdate => {
                 return crate::application::request(self, ram, op, args);
             }

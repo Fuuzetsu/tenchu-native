@@ -166,7 +166,22 @@ for name in ("result_task.h", "result_art.h"):
 
 # The WABT build uses one instance per game. No Xbox threads, graphics
 # programs, CRT startup/shutdown, platform fonts or console error loops.
+# Filenames are resolved from the disc once per instance.
+path = include / "model.h"
+text = path.read_text()
+original = "extern const ModelFiles modelFiles[ModelResourceCount];"
+assert original in text
+path.write_text(text.replace(original, "extern ModelFiles modelFiles[ModelResourceCount];"))
+
 excluded = {
+    "model/files.cpp",
+    "model/legacy_files.cpp",
+    "model/locations.cpp",
+    "model/alternate_pose.cpp",
+    "model/placement_tables.cpp",
+    "model/cloth_init.cpp",
+    "model/stage_cloth_init.cpp",
+    "stage/object_buffers.cpp",
     "results/monzen.cpp",
     "results/credits.cpp",
     "results/digits.cpp",

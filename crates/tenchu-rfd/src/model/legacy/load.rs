@@ -192,26 +192,20 @@ pub(in crate::model) fn prop<S: ReadAt>(
     ram: &mut Memory<'_>,
     stage: u32,
     base: u32,
-    [device, lists, paths, normals]: [u32; 4],
+    device: u32,
+    paths: u32,
 ) -> Result<bool> {
-    if stage >= 35 {
-        return Err("Invalid RFD stage prop list".into());
-    }
-    let list = ram.read::<u32>(lists + stage * 4)?;
-    if list == 0 {
-        return Ok(false);
-    }
+    let catalog = &host.files.resources.catalog;
+    let list = catalog
+        .stages
+        .get(stage as usize)
+        .ok_or("Invalid RFD stage prop list")?;
     let n = host.props.stage_count;
-    let id = ram.read::<u32>(list + 4 * n)?;
-    if id == u32::MAX {
+    let Some(&id) = list.get(n as usize) else {
         return Ok(false);
-    }
-    if id >= FILE_COUNT || n >= 90 {
-        return Err("Invalid RFD stage prop".into());
-    }
+    };
     let path = ram.read::<u32>(paths + id * 4)?;
-    let normals = ram.read::<[u32; 7]>(normals)?;
-    let mode = u32::from(!normals.contains(&id));
+    let mode = u32::from(!catalog.normals.contains(&id));
     let address = base + n * SIZE;
     open(host, ram, [address, device, path, mode])?;
     ram.write(address + SLOT, bytes_of(&-1i32))?;

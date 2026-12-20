@@ -7,7 +7,27 @@ use crate::{
     items,
 };
 pub(crate) use scenes::request;
-use tenchu_assets::ReadAt;
+use tenchu_assets::{ReadAt, darkness::layout::resources::Models};
+
+// A shared filename retains a single address for the legacy prop cache.
+pub(crate) fn bind_paths(
+    ram: &mut Memory<'_>,
+    models: &Models,
+    [characters, props, base, capacity]: [u32; 4],
+) -> Result<u32> {
+    let paths = &models.names;
+    if paths.strings.len() > capacity as usize || base.checked_add(capacity).is_none() {
+        return Err("RFD model path table exceeds its storage".into());
+    }
+    ram.write(base, &paths.strings)?;
+    for (start, table) in [(characters, &paths.characters), (props, &paths.props)] {
+        for (i, &offset) in table.iter().enumerate() {
+            let address = if offset == 0 { 0 } else { base + offset };
+            ram.write(start + 4 * i as u32, bytes_of(&address))?;
+        }
+    }
+    Ok(0)
+}
 
 const OMIT_MESH: u32 = 1;
 const OMIT_MOTION: u32 = 2;
@@ -71,8 +91,6 @@ struct Scene {
     cache: cache::Scene,
     slots: u32,
     files: u32,
-    base: u32,
-    extra: u32,
     items: u32,
     equipment: u32,
     item_paths: u32,
@@ -143,13 +161,16 @@ impl Scene {
         Ok(false)
     }
 
-    fn sizes(&self, ram: &Memory<'_>, source: u32, flags: u32) -> Result<(bool, bool)> {
+    fn sizes(&self, catalog: &Models, source: u32, flags: u32) -> Result<(bool, bool)> {
         let extra = flags & (EXTRA_MESH | EXTRA_BOTH) != 0;
-        if extra && source >= 104 {
-            return Err("Invalid RFD extra model".into());
-        }
-        let base = if extra { self.extra } else { self.base };
-        let [_, mesh, _, alt, _, motion] = ram.read::<[i32; 6]>(base + 24 * source)?;
+        let rows = if extra {
+            &catalog.extra
+        } else {
+            &catalog.locations
+        };
+        let &[mesh, alt, motion] = rows
+            .get(source as usize)
+            .ok_or("Invalid RFD model location")?;
         let (mesh, motion) = if extra {
             (mesh, if flags & EXTRA_MESH != 0 { 0 } else { motion })
         } else {
@@ -179,7 +200,7 @@ impl Scene {
         if flags & LEGACY != 0 {
             return self.legacy(host, ram, source);
         }
-        let (mesh, motion) = self.sizes(ram, source, flags)?;
+        let (mesh, motion) = self.sizes(&host.files.resources.catalog, source, flags)?;
         let phase = *part;
         let slot = self.slots + slots::SIZE * id;
         let pool = host.models.pool;
@@ -236,7 +257,7 @@ impl Scene {
                 }
                 let model = host.loading.model;
                 let use_alt = self.language == 0
-                    && ram.read::<i32>(self.base + 24 * id + 12)? != 0
+                    && host.files.resources.catalog.locations[id as usize][1] != 0
                     && self.online == 0;
                 let file = if use_alt { alternate } else { file };
                 if !host.open_character(ram, model, file, self.cache, true)? {

@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness model catalog and stage prop lists (2026-12-20)
+
+Replaced tenchu-3-decomp f01592ee model/files.cpp, locations.cpp and legacy_files.cpp tables with Rust decoding of DEFAULT.XBE 0x458018, 0x458ac0, 0x458be0, 0x458c70, 0x4594ec, 0x459c10, 0x4ee520 and 0x4eef28. Item and equipment filenames are the first 107 prop entries. Retain alias identity and nulls when binding paths in the transitional loader. Cloth slots and object buffer handles remain shared with the existing adapter. Stage release already lives in model/requests/scenes/campaign.rs. Unused alternate_pose and placement_tables data are no longer compiled.
+
 ## Return from Darkness campaign scene figures and hanging decorations (2026-12-20)
 
 Ported stage/scene_figures.cpp, stage/stage30.cpp and the associated

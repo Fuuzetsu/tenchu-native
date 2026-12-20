@@ -17,22 +17,31 @@
 
 extern void *graphicsDevice;
 
+ModelAttachment activeCloth[2], stageCloth[20];
+ModelFiles modelFiles[ModelResourceCount];
+const char *legacyFiles[LegacyFileCount];
+
+void bindModelPaths() {
+    static char names[16384];
+    request(HostModelPaths, (unsigned)modelFiles, (unsigned)legacyFiles, (unsigned)names, sizeof(names));
+}
+
 struct ModelSources {
     ModelAttachment *cloth=activeCloth;
     void *device=graphicsDevice;
     ModelResource *slots=modelResources;
     const ModelFiles *files=modelFiles;
-    ModelLocation *base=modelLocations, *extra=extraModelLocations;
     LegacyModel *items=legacyItems, *equipment=legacyEquipment;
-    const char **itemPaths=itemFiles, **equipmentPaths=equipmentFiles;
+    const char **itemPaths=legacyFiles, **equipmentPaths=legacyFiles+71;
     Loadout *bags=loadouts;
     unsigned layout=stageLayout, flags=progress.flags[1], split=gameFlags & SplitScreen;
     unsigned language=gameLanguage, online=onlineSessionActive();
 };
 
 
-extern unsigned stageBlockCount;
-extern void *stageBlocks[16], *stageObjectExtra, *stageEffectExtra;
+unsigned stageBlockCount;
+unsigned char *stageObjectData, *stageEffectData;
+void *stageBlocks[16], *stageObjectExtra, *stageEffectExtra;
 extern void updateResourceRead(void *);
 unsigned short commonResourcesReady;
 unsigned char pauseMessage[256];
@@ -51,7 +60,7 @@ struct SceneSources {
     EnemyRead *reader=&enemyRead;
     unsigned char *fixed=placements;
     LegacyModel *props=stageProps;
-    unsigned lists=(unsigned)legacyStageLists, paths=(unsigned)legacyFiles, normals=(unsigned)legacyNormalIds;
+    unsigned paths=(unsigned)legacyFiles;
     ModelAttachment *cloth=stageCloth;
     int *count=&stageClothCount;
     ModelLighting *bamboo=&bambooModels[0][0];
@@ -65,7 +74,7 @@ struct SceneSources {
 };
 
 static_assert(sizeof(StageLoad)==0x1104 && __builtin_offsetof(StageLoad, loaded)==0x36);
-static_assert(sizeof(ModelSources)==64 && sizeof(SceneSources)==64+27*4);
+static_assert(sizeof(ModelSources)==56 && sizeof(SceneSources)==56+25*4);
 
 int stageResourceIndex() {return request(HostSceneIndex,currentStage);}
 StageLoad *startSceneLoad(unsigned short scene,signed char *ready) {

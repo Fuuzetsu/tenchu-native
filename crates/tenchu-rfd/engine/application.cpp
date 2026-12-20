@@ -27,6 +27,7 @@ signed char storyMovie;
 short storyMoviePlaying;
 void clearCameraControllers();
 unsigned deviceAddress();
+void bindModelPaths();
 
 GameApplication::GameApplication() {
     activePort = &combined;
@@ -63,6 +64,7 @@ int GameApplication::initialize() {
     initAudio();
     initMusic();
     initModelDrawList();
+    bindModelPaths();
     resetModelResources();
     initializeDrawing();
     drawQueue.initialize();

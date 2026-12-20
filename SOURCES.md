@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness selector effects, window lighting and result digits (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee title/menu_smoke.cpp, portrait_* including portrait_motion.inl, item_window.cpp, stage/window_{tables,lights}.cpp, window_{scroll,sequence}.inl, spotlight{,_draw}.cpp, spotlight_sprites.inl, draw/window_beams.cpp and window_beam.inl. Window shapes and stage 3 spotlights come from the player disc at DEFAULT.XBE 0x47c960 through 0x47fec8. Selectors preserve all RNG-consuming slots and submit only the first half. The character overrides on both local ports share these tasks. Removed unused debug_menu and extra_art tables. High-definition text also tags the time and score in results/bridge/draw.rs. The portal and ending effects still access the shared spotlight fields.
+
 ## Return from Darkness leaf, flower and ripple animation (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee results/{scene_leaves,leaf_spawn,leaf_motion,flower,flower_paths,falling_flowers,floating_flowers,flower_wave}.cpp and draw/{water,water_grid,water_surface,water_drop,ripple}.cpp to failure/scenes. Read DEFAULT.XBE 0x4a8980, 0x4a89a8, 0x4a8b90, 0x4a94a8, 0x4a94e8, 0x4a9548 on the player disc. Preserve the 24 delayed ripple slots and fan order. Only controlWater calls addWaterDrop, always with a one-shot drop at the surface, so the drop expires on the same update, before the airborne drawing path. The 236 display delay and 65 by 65 grid follow the game, independent of PC presentation.

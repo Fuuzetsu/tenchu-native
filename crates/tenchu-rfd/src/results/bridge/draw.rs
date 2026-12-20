@@ -31,7 +31,7 @@ fn clock(q: &mut Queue, time: i32) {
         let u = 66 + 16 * d.max(0) as i16;
         digit.bounds(x + 1728, 1936 + 49, 13, 12);
         digit.region([u, 60, u + 12, 83].map(|v| v * 16 + 8));
-        q.sprite(&digit);
+        q.digit(&digit);
         x += if d >= 10 { 8 } else { 13 };
     }
 }
@@ -41,7 +41,7 @@ fn number(q: &mut Queue, mut x: i32, y: i32, score: i32) {
     let mut put = |left, u: i16| {
         digit.bounds(left + 1728, (y >> 1) + 1936, 16, 16);
         digit.region([u, 232, u + 12, 255].map(|v| v * 16 + 8));
-        q.sprite(&digit);
+        q.digit(&digit);
     };
     let value = score.unsigned_abs().min(9999);
     let mut minus = score < 0;

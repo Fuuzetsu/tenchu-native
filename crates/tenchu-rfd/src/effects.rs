@@ -26,6 +26,7 @@ pub(crate) mod kagura;
 pub(crate) mod lights;
 pub(crate) mod motes;
 pub(crate) mod ofuda;
+pub(crate) mod portraits;
 pub(crate) mod puppet;
 pub(crate) mod ribbon;
 pub(crate) mod ripple;
@@ -39,6 +40,7 @@ pub(crate) mod spray;
 pub(crate) mod sword;
 pub(crate) mod trail;
 pub(crate) mod transitions;
+pub(crate) mod windows;
 pub(crate) mod wrath;
 pub(crate) mod tag {
     include!(concat!(env!("OUT_DIR"), "/effects.rs"));

@@ -39,7 +39,15 @@ pub struct Tree {
     pub heading: f32,
 }
 
+pub enum Windows {
+    Panes(Vec<[[f32; 3]; 4]>),
+    Beams(Vec<[[f32; 3]; 8]>),
+}
+
 pub struct Scenery {
+    pub windows: Vec<(u32, Windows)>,
+    pub spot_axes: [[f32; 4]; 10],
+    pub spot_radii: [[f32; 2]; 5],
     pub stage4_trees: [Tree; 2],
     pub stage5_trees: [Tree; 3],
     pub body3: [f32; 4],
@@ -196,7 +204,35 @@ impl Scenery {
         let [stage6_fixture] = models(exe, 0x4bd1b8, 0x4bd1bc, 24)?;
         let [castle] = points(exe, 0x4b8270)?;
         let [mountain] = points(exe, 0x4bd130)?;
+        let panes = |base: u32, count: u32| -> Result<Windows> {
+            Ok(Windows::Panes(
+                (0..count)
+                    .map(|i| Ok(points::<4, 4>(exe, base + i * 64)?.map(|[x, y, z, _]| [x, y, z])))
+                    .collect::<Result<_>>()?,
+            ))
+        };
+        let beams = |base: u32, count: u32| -> Result<Windows> {
+            Ok(Windows::Beams(
+                (0..count)
+                    .map(|i| points(exe, base + i * 96))
+                    .collect::<Result<_>>()?,
+            ))
+        };
         Ok(Self {
+            windows: vec![
+                (0, beams(0x47fb08, 10)?),
+                (1, panes(0x47c960, 9)?),
+                (2, beams(0x47cba0, 41)?),
+                (3, beams(0x47db00, 1)?),
+                (4, panes(0x47dc28, 8)?),
+                (5, beams(0x47de28, 26)?),
+                (6, beams(0x47e7e8, 16)?),
+                (7, beams(0x47ede8, 28)?),
+                (10, beams(0x47f868, 1)?),
+                (26, beams(0x47f8c8, 6)?),
+            ],
+            spot_axes: points(exe, 0x47db60)?,
+            spot_radii: points(exe, 0x47dc00)?,
             stage4_trees: trees(exe, 0x4ba088)?,
             stage5_trees: trees(exe, 0x4bbdc8)?,
             stage3_panels,

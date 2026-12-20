@@ -12,7 +12,7 @@ impl Runtime {
         if self == Self::Darkness {
             return match item {
                 Item::SharpText => {
-                    "Sharpen the disc fonts used for subtitles and menu text, plus health, Ki and item numbers. Keeps the original positioning and colors. F8 restores the original edges."
+                    "Sharpen the disc fonts used for subtitles and menu text, plus health, Ki, item counts, mission times and scores. Keeps the original positioning and colors. F8 restores the original edges."
                 }
                 Item::DistantDoors => {
                     "Show loaded sliding doors outside the active area with the free camera, extended fog distance or fog off. The panels follow the current opening. Locks, collision and room activation keep their original behavior."

@@ -335,3 +335,80 @@ static void runSelection(void *data) {
         stageWind = nullptr;
     }
 }
+
+#include "menu_smoke.h"
+static_assert(sizeof(MenuSmoke) == 0xdd8 && sizeof(PortraitFlame) == 0x63dc);
+
+namespace {
+template <unsigned Kind, bool Advance> void portrait(void *task) {
+    EffectFrame frame;
+    unsigned flags = Advance | ((stageSignals & EndStage) ? 2u : 0);
+    request(HostStepHeroLayer, (unsigned)task, Kind, flags, (unsigned)&frame);
+}
+
+template <unsigned Kind> unsigned layer(const Vec4 *origin, float width, unsigned count) {
+    struct {
+        TaskCallback update, draw;
+        const Vec4 *origin;
+        float width;
+        unsigned count;
+    } input{portrait<Kind,true>, portrait<Kind,false>, origin, width, count};
+    return request(HostHeroLayer, (unsigned)&input, Kind);
+}
+}
+
+PortraitFlame *startPortraitFlame(const Vec4 *origin, float width, int count) {
+    return (PortraitFlame *)layer<0>(origin, width, count);
+}
+PortraitFlame *startPortraitHaze(const Vec4 *origin, float width, int count) {
+    return (PortraitFlame *)layer<1>(origin, width, count);
+}
+MenuSmoke *startMenuSmoke(int depth) {
+    return (MenuSmoke *)layer<2>(nullptr, 0, depth);
+}
+void stopMenuSmoke(MenuSmoke *smoke) { smoke->stop = 1; }
+
+#include "activity.h"
+#include "item_window.h"
+#include "mission_event.h"
+#include "spotlight.h"
+
+extern int effectViewIndex;
+static_assert(sizeof(WindowPane) == 44 && sizeof(StageWindow) == 48 && sizeof(ItemWindow) == 48);
+static_assert(sizeof(Spotlight) == 584 && __builtin_offsetof(Spotlight, spin) == 580);
+
+namespace {
+template <unsigned Kind, bool Advance> void lighting(void *task) {
+    struct {
+        EffectFrame frame;
+        AreaActivity activity;
+        unsigned signals, mission;
+        int event, cut;
+    } input;
+    input.signals = stageSignals;
+    input.mission = missionFlags;
+    input.event = stageEventIndex;
+    input.cut = eventCut;
+    if (request(HostStepWindow, (unsigned)task, Kind, Advance, (unsigned)&input))
+        effectViewIndex = input.frame.split;
+}
+const TaskCallback windowCallbacks[] = {lighting<0,true>, lighting<0,false>, lighting<1,true>,
+                               lighting<1,false>, lighting<2,true>, lighting<2,false>};
+}
+
+Task *startWindowLights() {
+    return (Task *)request(HostStartWindows, (unsigned)windowCallbacks, currentStage);
+}
+ItemWindow *startItemWindow() {
+    return (ItemWindow *)request(HostStartWindows, (unsigned)windowCallbacks, 0, 1);
+}
+void stopItemWindow(ItemWindow *window) { window->closing = 1; }
+Spotlight *createSpotlight(const Vec4 *from, const Vec4 *to, float nearRadius, float farRadius, unsigned color) {
+    struct {
+        Vec4 from, to;
+        float radii[2];
+        unsigned color;
+    } input{*from, *to, {nearRadius, farRadius}, color};
+    return (Spotlight *)request(HostStartSpot, (unsigned)windowCallbacks, (unsigned)&input);
+}
+void stopSpotlight(Spotlight *light) { light->stop = 1; }

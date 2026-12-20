@@ -1443,6 +1443,12 @@ impl<S: ReadAt> Host<S> {
                 return crate::menu::tutorial::request(self, ram, op, args);
             }
             op::StepPaper => return crate::menu::paper::step(self, ram, args[0]),
+            op::HeroLayer | op::StepHeroLayer => {
+                return crate::effects::portraits::request(self, ram, op, args);
+            }
+            op::StartWindows..=op::StepWindow => {
+                return crate::effects::windows::request(self, ram, op, args);
+            }
             op::StartHeroes | op::StepHeroes => {
                 return crate::menu::heroes::request(self, ram, op, args);
             }

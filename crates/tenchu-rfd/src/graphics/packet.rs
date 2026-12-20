@@ -295,7 +295,7 @@ impl Queue {
         self.push(Geometry::Textured(self.sprite_tiles(packet)), packet.flags);
     }
 
-    pub(super) fn digit(&mut self, packet: &Sprite) {
+    pub(crate) fn digit(&mut self, packet: &Sprite) {
         self.push(Geometry::Glyph(self.sprite_tiles(packet)), packet.flags);
     }
 

@@ -6,7 +6,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 ## Unreleased
 
 - **RFD → F1 → Visual assets → High-definition text** sharpens subtitles,
-  menu fonts and HUD numbers at display resolution. Modern presets
+  menu fonts, HUD numbers, mission times and scores at display resolution. Modern presets
   enable it. F8 restores the original text.
 
 - **RFD → F1 → Graphics → Distant scenery without fog** shows loaded

@@ -79,6 +79,9 @@ fn native_sheathing_source_events_and_checkpoints() {
         configure(&mut session, Default::default());
         assert!(before == postcard::to_allocvec(&session.world).unwrap());
         for drawn in [true, false] {
+            // The patrol in area 191 can interrupt a second idle interval.
+            // Start each weapon transition at the same mission tick.
+            let mut session = ready(sequence);
             weapon(&mut session, !drawn);
             configure(
                 &mut session,

@@ -16,7 +16,7 @@ fn native_guards_fight_and_speak_from_mission_start() {
     mixer.set_bank(session.bank.clone());
     let mut voiced = 0;
     let mut peak = 0.0f32;
-    for tick in 0..1800 {
+    for tick in 0..3600 {
         let player = &session.world.actors[session.world.player].actor;
         let delta = session.world.actors[target]
             .actor
@@ -29,7 +29,9 @@ fn native_guards_fight_and_speak_from_mission_start() {
             .atan2(-delta.x, -delta.z)
             .unwrap();
         let turn = (i32::from(yaw) - i32::from(player.rotation[1]) + 2048).rem_euclid(4096) - 2048;
-        let held = if tick < 30 {
+        // Wait at the lip until the guard climbs up. Running straight at him
+        // drops the player onto the floor he just left.
+        let held = if tick < 30 || ((270..440).contains(&tick) && delta.z > 2000) {
             0
         } else if delta.x.abs().max(delta.z.abs()) > 1400 {
             if turn > 64 {

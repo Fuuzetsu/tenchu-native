@@ -11,6 +11,7 @@ use tenchu_assets::{ReadAt, Result, darkness::areas::scenery::Model};
 include!(concat!(env!("OUT_DIR"), "/scenery.rs"));
 mod animated;
 pub(crate) mod breakage;
+mod figures;
 pub(crate) mod hands;
 pub(crate) mod hazards;
 pub(crate) mod hive;
@@ -61,6 +62,8 @@ struct Scene {
     difficulty: i32,
     sector: i32,
     leader: u32,
+    mode: u32,
+    region: u32,
 }
 struct Props<'a, 'm, S> {
     host: &'a mut Host<S>,
@@ -172,7 +175,8 @@ impl<S: ReadAt> Props<'_, '_, S> {
         let model = t + PROP;
         match kind {
             SLIDING | TRANSOM | SHOW_PANEL => return self.panel(kind, t),
-            SHOW_TREE => return self.tree(t, false).map(|()| 0),
+            SHOW_KIKU if f.event == 0 || f.mode == 5 => return Ok(0),
+            SHOW_TREE | SHOW_KIKU => return self.draw_actor(t, false).map(|()| 0),
             SHOW_TOWER if f.mission & 1 != 0 || f.event >= 1 => return Ok(0),
             SHOW_TOWER | SHOW_PROP => return self.submit(model, 2, false).map(|()| 0),
             STANDARD => return self.draw(model).map(|()| 0),
@@ -200,7 +204,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
         let state = self.ram.read::<u16>(phase)?;
         if matches!(kind, TREE | GARDEN_TREE) {
             if kind == TREE || f.mask & 16 != 0 {
-                self.tree(t, true)?;
+                self.draw_actor(t, true)?;
             }
             return Ok(0);
         }
@@ -222,10 +226,21 @@ impl<S: ReadAt> Props<'_, '_, S> {
                 self.draw(t + PAIR)?;
                 self.draw(t + PAIR + SIZE)?;
             }
-            GIRL if !hidden && f.event < 3 => self.tree(t, f.paused == 0)?,
+            GIRL if !hidden && f.event < 3 => self.draw_actor(t, f.paused == 0)?,
             TOWER if !hidden && f.event < 1 => self.draw(model)?,
             ANIMATED => self.draw(model)?,
             BIRD => self.bird(t, state)?,
+            BODY3 => self.body3(t, state)?,
+            BODY4 if !hidden && f.event == 2 && self.visible(t + GROUP)? => {
+                self.draw_actor(t, true)?
+            }
+            MASK4 if !hidden && f.mask & self.ram.read::<u32>(t + 44)? != 0 && f.event == 2 => {
+                self.draw(model)?
+            }
+            BODY5 if !hidden && f.event != 0 => self.draw_actor(t, true)?,
+            KIKU if f.mode != 5 => self.kiku(t)?,
+            PLATFORM if !hidden => self.platform(t)?,
+            HANGING => self.hanging(t, state)?,
             PORT if !hidden => self.draw(model)?,
             CASTLE | ORNAMENT if (kind == CASTLE || !hidden) && self.visible(model)? => {
                 self.draw(model)?

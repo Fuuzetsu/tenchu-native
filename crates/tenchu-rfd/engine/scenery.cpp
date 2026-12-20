@@ -157,3 +157,12 @@ void createStage7Traps(){
 }
 void createStage7Gears(){place(GEAR_PAIR,updateGearPair,drawGearPair);}
 void createStage7LargeGear(){place(BIG_GEAR,updateLargeGear,drawLargeGear);}
+
+void updateStage3Npc(void *t) { run(t, BODY3, releaseScenery); }
+void updateStage4Body(void *t) { run(t, BODY4, releaseScenery); }
+void updateStage4Mask(void *t) { run(t, MASK4); }
+void updateStage5Npc(void *t) { run(t, BODY5, releaseScenery); }
+void updateKiku(void *t) { run(t, KIKU, releaseScenery); }
+void drawKiku(void *t) { run(t, SHOW_KIKU); }
+void updateKikuScenery(void *t) { run(t, PLATFORM, releasePropGroup); }
+void updateHangingProp(void *t) { run(t, HANGING); }

@@ -16,7 +16,7 @@
 #include "stage.h"
 #include "stage17_effects.h"
 #include "stage26_river.h"
-#include "stage30.h"
+#include "model.h"
 #include "stage3_dust.h"
 #include "stage_control.h"
 #include "stage_lights.h"
@@ -35,10 +35,18 @@ void createStage2Boss();
 void createStage2Doors();
 void createStage2Props();
 void createStage3Props();
-void createStage4Bodies();
 void createStage4Locks();
-void createStage5Npc();
 void createStage8Fence();
+
+LegacyModel stage30Scenery[3];
+void updateStage3Npc(void *);
+void updateStage4Body(void *);
+void updateStage4Mask(void *);
+void updateStage5Npc(void *);
+void updateKiku(void *);
+void drawKiku(void *);
+void updateKikuScenery(void *);
+void updateHangingProp(void *);
 
 namespace {
 enum Operation {
@@ -66,6 +74,10 @@ struct Startup {
     void *device = graphicsDevice, *files = (void *)legacyFiles;
     Figure *figure;
     MotionScene *motion;
+    TaskCallback body3 = updateStage3Npc, body4 = updateStage4Body, mask4 = updateStage4Mask, body5 = updateStage5Npc;
+    TaskCallback kiku = updateKiku, showKiku = drawKiku, platform = updateKikuScenery;
+    TaskCallback hanging = updateHangingProp, drawProp = drawStageProp;
+    LegacyModel *bells[3] = {stage30Scenery, stage30Scenery+1, stage30Scenery+2};
     unsigned cursor = 0, complete = 0, args[5] = {};
 };
 static_assert(sizeof(SceneryTask) == 460 && sizeof(LargeSceneryTask) == 480);
@@ -100,7 +112,6 @@ int startStageScene(int stage) {
         case CREATE_STAGE3_LAMPS: createStage3Lamps(); break;
         case CREATE_STAGE3_SPLASH: createStage3Splash(); break;
         case CREATE_STAGE3_PROPS: createStage3Props(); break;
-        case CREATE_STAGE3_NPC: createStage3Npc(); break;
         case CREATE_MOTHS: createMoths(); break;
         case CREATE_STAGE3_DUST: createStage3Dust(); break;
         case CREATE_FIREFLIES: createFireflies(); break;
@@ -108,13 +119,10 @@ int startStageScene(int stage) {
         case CREATE_STAGE4_LOCKS: createStage4Locks(); break;
         case START_STAGE4_CUTS: startStage4Cuts(); break;
         case CREATE_STAGE4_SPLASH: createStage4Splash(); break;
-        case CREATE_STAGE4_BODIES: createStage4Bodies(); break;
         case START_STAGE5_CUTS: startStage5Cuts(); break;
-        case CREATE_STAGE5_NPC: createStage5Npc(); break;
         case CREATE_STAGE6_LAMPS: createStage6Lamps(); break;
         case CREATE_STAGE6_FIRE: createStage6Fire(); break;
         case START_STAGE6_CUTS: startStage6Cuts(); break;
-        case CREATE_STAGE7_ACTORS: createStage7Actors(); break;
         case CREATE_STAGE7_TRAPS: createStage7Traps(); break;
         case CREATE_STAGE7_GEARS: createStage7Gears(); break;
         case START_STAGE7_CUTS: startStage7Cuts(); break;
@@ -129,7 +137,6 @@ int startStageScene(int stage) {
         case START_STAGE29_CUTS: startStage29Cuts(); break;
         case CREATE_STAGE29_LAMPS: createStage29Lamps(); break;
         case START_STAGE30_CUTS: startStage30Cuts(); break;
-        case CREATE_HANGING_PROPS: createHangingProps(); break;
         case CREATE_STAGE30_PARTICLES: createStage30Particles(); break;
         case BACKGROUND_0: createBackgroundTask(stage0Background); break;
         case BACKGROUND_1: createBackgroundTask(stage1Background); break;

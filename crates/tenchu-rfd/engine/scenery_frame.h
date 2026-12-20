@@ -13,6 +13,8 @@
 #include "draw_list.h"
 #include "resource.h"
 #include "stage_scenery.h"
+#include "settings.h"
+#include "game_state.h"
 #include "stage_transition.h"
 
 extern ApiMatrix boundsTransform;
@@ -36,4 +38,5 @@ struct SceneryFrame {
     unsigned state = stageSignals;
     int difficulty = gameSave.data.difficulty, sector = stage7CurrentArea;
     Actor *leader = ::mission ? ::mission->player : nullptr;
+    unsigned mode = gameMode, region = regionalEffectMode;
 };

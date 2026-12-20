@@ -1,5 +1,14 @@
 # Source provenance
 
+## Return from Darkness campaign scene figures and hanging decorations (2026-12-20)
+
+Ported stage/scene_figures.cpp, stage/stage30.cpp and the associated
+stage/start_missions.cpp branches in tenchu-3-decomp f01592ee.
+Stage 3, 4, 5, 7 and 30 placements come from the disc tables with
+the original poses, channels, event visibility, blood, swing arithmetic
+and alternate passes. The stage 30 view selector is already in
+areas/rooms/late.rs. Three empty model slots remain in the adapter.
+
 ## Return from Darkness ability selectors, save messages and language settings (2026-12-20)
 
 Ported the remaining save/settings.cpp rules and save/messages.cpp

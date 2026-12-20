@@ -1,5 +1,6 @@
 //! Stage-local scene construction. Some stages spread their setup over
 //! several logic ticks, even when all resource reads complete immediately.
+mod figures;
 use crate::{
     host::{Host, Memory, op},
     tasks::Spec,
@@ -45,6 +46,16 @@ struct Frame {
     files: u32,
     figure: u32,
     motion: u32,
+    body3: u32,
+    body4: u32,
+    mask4: u32,
+    body5: u32,
+    kiku: u32,
+    draw_kiku: u32,
+    platform: u32,
+    hanging: u32,
+    draw_prop: u32,
+    bells: [u32; 3],
     cursor: u32,
     complete: u32,
     args: [u32; 5],
@@ -67,6 +78,7 @@ enum Action {
     Moon(usize),
     Tree(usize),
     BirdAndBell,
+    Figures,
     Gate,
     Panel(usize),
     Tower,
@@ -149,7 +161,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Call(CREATE_STAGE3_LAMPS),
                 Call(CREATE_STAGE3_SPLASH),
                 Call(CREATE_STAGE3_PROPS),
-                Call(CREATE_STAGE3_NPC),
+                Figures,
                 Gate,
                 Call(CREATE_MOTHS),
                 Panel(0),
@@ -193,10 +205,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
         ),
         (4, 3) => (&[Tree(0), Tree(1)], false),
         (4, 4) => (&[Call(START_STAGE4_CUTS), Events, FirstLightGroup], false),
-        (4, 5) if layout == 0 => (
-            &[Call(CREATE_STAGE4_SPLASH), Call(CREATE_STAGE4_BODIES)],
-            true,
-        ),
+        (4, 5) if layout == 0 => (&[Call(CREATE_STAGE4_SPLASH), Figures], true),
         (4, 5) => (&[Call(CREATE_STAGE4_SPLASH)], true),
         (5, 0) => (&[Ambient(5), Tree(0), Tree(1), Tree(2)], false),
         (5, 1) => (&[Call(PLACE), Call(START_STAGE5_CUTS), Fixed], false),
@@ -210,7 +219,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             false,
         ),
         (5, 3) if layout == 0 => (&[BirdAndBell], false),
-        (5, 3) if layout == 2 => (&[Call(CREATE_STAGE5_NPC)], false),
+        (5, 3) if layout == 2 => (&[Figures], false),
         (5, 4) => (&[Events], false),
         (5, 5) => (&[GardenFlags], true),
         (6, _) => (
@@ -238,7 +247,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             &[
                 Traps,
                 Ambient(7),
-                Call(CREATE_STAGE7_ACTORS),
+                Figures,
                 Call(CREATE_STAGE7_TRAPS),
                 Call(CREATE_STAGE7_GEARS),
                 Events,
@@ -326,7 +335,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Ambient(30),
                 Events,
                 Call(START_STAGE30_CUTS),
-                Call(CREATE_HANGING_PROPS),
+                Figures,
                 Call(CREATE_STAGE30_PARTICLES),
                 Moon(3),
                 Candles(11, 5),
@@ -399,7 +408,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
         let f = self.f;
         match action {
             Call(CREATE_STAGE2_BOSS) if f.layout != 0 => {}
-            Call(CREATE_STAGE3_PROPS | CREATE_STAGE3_NPC) if f.layout != 2 => {}
+            Call(CREATE_STAGE3_PROPS) | Figures if f.stage == 3 && f.layout != 2 => {}
             Call(CREATE_STAGE7_LARGE_GEAR) if f.layout != 1 => {}
             Call(FIXED_MAP) => {
                 self.request(op::SetTerrain, [255, 0, 0, 0])?;
@@ -446,6 +455,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
             Moon(index) => self.moon(index)?,
             Tree(i) => return self.tree(i),
             BirdAndBell => self.bird_and_bell()?,
+            Figures => self.figures()?,
             Gate => {
                 self.task(*b"EVED", 852, f.door, f.door)?;
             }

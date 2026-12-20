@@ -22,7 +22,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         Ok(!matches!(key, 0x80000000 | u32::MAX))
     }
-    pub(super) fn tree(&mut self, t: u32, tick: bool) -> Result<()> {
+    pub(super) fn draw_actor(&mut self, t: u32, tick: bool) -> Result<()> {
         let model = t + 40;
         if tick {
             self.host

@@ -42,6 +42,12 @@ pub struct Tree {
 pub struct Scenery {
     pub stage4_trees: [Tree; 2],
     pub stage5_trees: [Tree; 3],
+    pub body3: [f32; 4],
+    pub bodies4: [[f32; 4]; 2],
+    pub mask4: [f32; 4],
+    pub body5: [f32; 4],
+    pub kiku: [[f32; 4]; 8],
+    pub hanging: [([f32; 4], u32); 22],
     pub stage3_panels: [[f32; 4]; 8],
     pub stage6_fixture: Model,
     pub area_moons: [[f32; 4]; 2],
@@ -176,6 +182,12 @@ impl Scenery {
             }
             Ok(entries)
         }
+        let mut hanging = [([0.; 4], 0); 22];
+        for (i, (position, option)) in hanging.iter_mut().enumerate() {
+            let base = 0x4c0258 + i as u32 * 24;
+            [*position] = points(exe, base + 4)?;
+            *option = u32_le(exe, data_offset(base + 20)?)?;
+        }
         let mut stage3_panels = [[0.; 4]; 8];
         for (i, position) in stage3_panels[..7].iter_mut().enumerate() {
             [*position] = points(exe, 0x4b95bc + 20 * i as u32)?;
@@ -188,6 +200,12 @@ impl Scenery {
             stage4_trees: trees(exe, 0x4ba088)?,
             stage5_trees: trees(exe, 0x4bbdc8)?,
             stage3_panels,
+            body3: points::<1, 4>(exe, 0x4b9db8)?[0],
+            bodies4: points(exe, 0x4ba318)?,
+            mask4: points::<1, 4>(exe, 0x4ba33c)?[0],
+            body5: points::<1, 4>(exe, 0x4bbe10)?[0],
+            kiku: points(exe, 0x4bde48)?,
+            hanging,
             stage6_fixture,
             area_moons: [castle, mountain],
             gears: models(exe, 0x4bdce0, 0x4bdd08, 20)?,

@@ -4,23 +4,28 @@ On desktop and Android, open **F1 → Visual assets → Return from Darkness
 HD artwork** and choose **Download and install**. Turn on **Replacement
 artwork**. You still need a supported Xbox game partition.
 
-For offline installation, get `tenchu-rfd-hd.tar.zst` from
-[rfd-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1)
-and put it beside the executable or Linux launcher. Android also has
-**Import Return from Darkness HD artwork**. The pack requires game v0.60.0
-or newer and installs separately from Gaisen and Tenchu 2.
+Use game **v0.61.0 or later** with
+[rfd-artwork-v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2).
+The same download button updates v1. For offline installation, put
+`tenchu-rfd-hd.tar.zst` beside the executable or Linux launcher, or use
+**Import Return from Darkness HD artwork** on Android. For v0.60.x,
+keep [rfd-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1).
+The Gaisen and Tenchu 2 downloads are independent.
 
-Pause at the beginning of Echigoya to compare the lantern-lit walls and path,
-or try the boards and foliage at the start of Bamboo Forest. Toggle
-**Replacement artwork** to compare only the pack. **F8** also resets other
-display effects temporarily. Presets keep your artwork choice.
+Pause at the beginning of Echigoya to compare Rikimaru’s armor, lanterns
+and wooden buildings, or try Ayame’s costume and the bamboo in Bamboo
+Forest. Toggle **Replacement artwork** to compare only the pack.
+**F8** also resets other display effects temporarily. Presets keep your
+artwork choice.
 
-The [pack manifest and provenance](../artwork/rfd/) describe the original
-material sheets. The renderer adds their fine detail to matching textures
-while keeping the color and transparency of your disc images. The pack
-covers scenery, props and selected costumes. Movies, live cameras and
-unmatched textures keep their original sources. The HUD and menu lettering
-have a separate **High-definition text** setting.
+The [pack manifest and provenance](../artwork/rfd/) cover 2,969 disc
+texture IDs. The 514 individually painted textures include every embedded
+model texture in the reference catalog, alternate costumes, weapons,
+scenery and parts of the title and character selection screens. Another
+2,455 textures use shared materials. The game combines the artwork with
+the original UV layout, lighting and alpha from your disc. Only matching
+IDs receive replacements. Movies and live cameras keep their original
+sources. The **High-definition text** setting is independent.
 
 ## Find the images
 
@@ -58,7 +63,7 @@ at zero.
 ```
 
 The starter pack has an empty texture list. Add just the edited PNGs.
-The loader allows up to 16,777,216 distinct decoded pixels in a pack.
+Direct PNGs and material sheets share a budget of 16,777,216 decoded pixels.
 Each missing override uses the original disc image. Texture reconstruction
 applies to those original images.
 
@@ -96,8 +101,8 @@ mapping, `"world_tile": 136` repeats the detail every 136 stage units,
 projected onto the nearest principal plane. Choose either a region or a
 world repeat length (16–4096). Omit both for the original mapping.
 
-A pack can have up to 32 layers. Assign each ID to a single layer or a
-PNG replacement. All sheet PNGs count toward the decoded pixel budget.
+A pack can have up to 32 shared material layers. Each ID can occur in
+only one layer, painting or direct PNG replacement.
 
 ## Paint individual textures
 

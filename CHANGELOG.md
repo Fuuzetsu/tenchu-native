@@ -5,9 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-- **Return from Darkness** can load [painted texture sheets](docs/rfd-artwork.md#paint-individual-textures).
-  The game applies the new detail using the original disc's colors and
-  transparency. Existing material packs and direct replacements still work.
+- **Return from Darkness** has a new [HD artwork pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2).
+  Open **F1 → Visual assets → Return from Darkness HD artwork** to install
+  or update it. The 514 paintings cover all three heroes, alternate
+  outfits, enemies, wildlife, weapons, scenery and parts of the menus.
+  Shared materials add detail to another 2,455 textures. You still need
+  your own Xbox disc. The v1 pack remains supported.
+- RFD pack authors can [paint individual textures](https://github.com/Fuuzetsu/tenchu-native/blob/master/docs/rfd-artwork.md#paint-individual-textures)
+  in a grid and let the game apply the original disc’s transparency.
 
 ## 0.60.1 — 2026-12-20
 

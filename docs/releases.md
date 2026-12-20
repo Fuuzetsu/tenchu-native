@@ -150,15 +150,15 @@ archive name as the packaging script's optional third argument. Publish and
 verify each pack independently.
 
 Return from Darkness uses `artwork/rfd/`, `rfd-artwork-vN` and
-`tenchu-rfd-hd.tar.zst`. Run the same checks on its material sheets
-and assignments. On a machine with the Xbox disc and a GPU, run the
-following test with `TENCHU_RFD_DISC` set. Repeat with `TENCHU_RFD_ASSET_PACK`
+`tenchu-rfd-hd.tar.zst`. Check the material sheets, painting grids
+and texture assignments. On a machine with the Xbox disc and a GPU, run the
+following tests with `TENCHU_RFD_DISC` set. Repeat with `TENCHU_RFD_ASSET_PACK`
 pointing to the unpacked folder. Set `TENCHU_RFD_FRAMES` to a private
 directory to compare the generated frames. The browser cannot run RFD.
 
 ```sh
 TENCHU_RFD_ASSET_PACK=/path/to/tenchu-rfd-hd.tar.zst \
-  ./dev.sh cargo test -p tenchu-pc --lib rfd_hd_materials_on_disc_scenery -- --ignored
+  ./dev.sh cargo test -p tenchu-pc --lib rfd_hd_ -- --ignored --test-threads=1
 ```
 
 1. Keep the editable pack outside tracked source. Update the reviewed

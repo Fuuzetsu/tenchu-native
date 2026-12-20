@@ -26,6 +26,10 @@ void createSmokeBall(ModelLighting *owner, Vec4 *position) {
 void createGroundDust(Vec4 *position) {
     request(HostStartDust, (unsigned)position, currentStage);
 }
+void spawnMaterialEffect(Actor *actor, const Vec4 *position) {
+    Vec4 point;
+    request(HostMaterialEffect, (unsigned)actor, (unsigned)position, (unsigned)&point);
+}
 void createGroundDust2(Vec4 *position) {
     request(HostStartDust, (unsigned)position, currentStage, 1 | (gameFlags & SplitScreen ? 2u : 0));
 }

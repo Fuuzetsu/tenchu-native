@@ -116,6 +116,7 @@ pub(super) enum Ribbon {
     Tornado(f32),
     Arms,
     Oni,
+    Wave,
 }
 pub(super) fn strip(
     view: &mut View,
@@ -124,7 +125,12 @@ pub(super) fn strip(
     steps: usize,
     kind: Ribbon,
 ) {
-    let start = view.header(0., tag::CAPTURE_STRIP, None, IDENTITY);
+    let tag = if matches!(kind, Ribbon::Wave) {
+        tag::CAPTURE_STRIP_ADD
+    } else {
+        tag::CAPTURE_STRIP
+    };
+    let start = view.header(0., tag, None, IDENTITY);
     let mut last = [[0.; 2]; 2];
     let count = (outer.len() - 1) * steps * 2;
     for segment in 0..outer.len() - 1 {
@@ -133,7 +139,14 @@ pub(super) fn strip(
             let t = (index / 2) as f32 / steps as f32;
             let [x, y, z, _] = spline([outer, inner][edge], segment, t);
             let point = view.ribbon_uv([x, -y, z, 1.]);
-            let (color, uv) = if let Ribbon::Tornado(a) = kind {
+            let (color, uv) = if matches!(kind, Ribbon::Wave) {
+                let alpha = if edge == 1 {
+                    0
+                } else {
+                    (80. - (segment * 16 + index) as f32 * 80. / 128.) as u32 * 4
+                };
+                ((alpha << 24 | 0xc0c0ff), point)
+            } else if let Ribbon::Tornado(a) = kind {
                 let alpha = (a - (index + segment * 2) as f32 * a / 24.) as i16;
                 ((((alpha * 3 / 2) as u32) << 24) | 0xaaaaaa, point)
             } else {

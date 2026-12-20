@@ -100,6 +100,46 @@ impl Spark {
     }
 }
 
+fn material<S: ReadAt>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    [actor, p, scratch, _]: [u32; 4],
+) -> Result<()> {
+    if ram.read::<u32>(host.layout.flags)? & 0x04000000 != 0 {
+        return Ok(());
+    }
+    let stage = ram.read::<u16>(host.layout.stage)?.into();
+    let snow = actor != 0 && host.files.stage(stage)?.material(ram.read(actor + 912)?) == 11;
+    let position = ram.read::<[f32; 4]>(p)?;
+    for _ in 0..3 {
+        let delta = [
+            (host.rng.unit() - 0.5) * 60.,
+            0.,
+            (host.rng.unit() - 0.5) * 60.,
+            0.,
+        ];
+        let point = super::impact::add(position, delta);
+        ram.write(scratch, bytes_of(&point))?;
+        if snow {
+            host.request(ram, op::StartWeather, [3, scratch, 1, 0])?;
+        } else if host
+            .terrain
+            .water_at(
+                stage,
+                Vec3::from_slice(&point),
+                &host.files.regions.shallows,
+            )
+            .0
+            != 0
+        {
+            super::spray::start(host, ram, [scratch, stage, 1 | (1 << 16), 0])?;
+        } else {
+            host.request(ram, op::StartDust, [scratch, stage, 1, 0])?;
+        }
+    }
+    Ok(())
+}
+
 fn contact<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -166,6 +206,10 @@ pub(crate) fn request<S: ReadAt>(
     service: u32,
     args: [u32; 4],
 ) -> Result<u32> {
+    if service == op::MaterialEffect {
+        material(host, ram, args)?;
+        return Ok(0);
+    }
     if service == op::FootContact {
         contact(host, ram, args)?;
         return Ok(0);

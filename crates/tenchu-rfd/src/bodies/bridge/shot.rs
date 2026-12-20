@@ -6,6 +6,7 @@ mod counter;
 mod hadou;
 mod spells;
 pub(crate) mod spirit;
+mod wave;
 use super::Record;
 use crate::{
     actors::{damage, health},
@@ -470,6 +471,8 @@ pub(crate) fn request<S>(
         op::StepCharmShot => charm::step(host, ram, args),
         op::CreateHadou => hadou::create(host, ram, args),
         op::FlyHadou => hadou::fly(host, ram, args),
+        op::StartWeaponWave => wave::create(host, ram, args),
+        op::StepWeaponWave => wave::step(&mut host.collision, ram, args),
         op::StartBloodPulse => blood::create(host, ram, args),
         op::StepBloodPulse => blood::step(ram, args),
         op::FireShot => launch(host, ram, args),

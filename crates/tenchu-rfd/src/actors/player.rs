@@ -680,6 +680,7 @@ pub(crate) fn step<S>(
         op::Bs11Throw..=op::Bs11Held => player.bs11_pair(service, resume),
         op::ReadBs19Guard..=op::Bs19Combo => player.bs13_attack(service, resume),
         op::Bs11Combo..=op::Bs11BloodAttack => player.bs11_attack(service, resume),
+        op::Bs05Wave => player.weapon_wave(resume),
         op::Bs10Gatotu => player.gatotu(resume, &mut host.actors),
         op::Bs10Attack59 => player.bs10_slide(resume),
         op::Bs10Bow => player.bs10_bow(resume, &mut host.tasks, &mut host.pool),
@@ -828,6 +829,52 @@ impl Player<'_, '_> {
 
     fn kind<T: Pod>(&self, offset: u32) -> Result<T> {
         self.ram.read(self.read::<u32>(816)? + offset)
+    }
+
+    fn weapon_wave(&mut self, resume: u32) -> Result<u32> {
+        const VOICE: u32 = 27;
+        const WAVE: u32 = 170;
+        const FRAME: u32 = MODEL + 96;
+        const COMBAT: u32 = 1228;
+        if resume == VOICE {
+            self.phase(2)?;
+        }
+        if self.read::<i16>(PHASE)? == 0 {
+            self.change(STATE, 0, 0x100)?;
+            self.change(FLAGS, 0, 0x20)?;
+            self.change(COMBAT, 0, 0x10000)?;
+            self.write(WORK + 52, 0u32)?;
+            self.write(FRAMES, 0i16)?;
+            self.play(121, 8)?;
+            self.phase(1)?;
+        }
+        match self.read::<i16>(PHASE)? {
+            1 => {
+                target::turn_toward(self.ram, self.actor, self.scene.pal != 0)?;
+                if self.read::<i32>(FRAME)? == 37 {
+                    strikes::visibility(self.ram, self.actor + MODEL, true, true)?;
+                }
+                if self.has(FLAGS, ENDED)? {
+                    self.play(122, 0)?;
+                    return self.call_out(VOICE, 19);
+                }
+            }
+            2 => {
+                match self.read::<i32>(FRAME)? {
+                    39 => strikes::visibility(self.ram, self.actor + MODEL, false, false)?,
+                    7 if resume != WAVE => return Ok(WAVE),
+                    _ => (),
+                }
+                if self.has(FLAGS, ENDED)? {
+                    self.change(STATE, 0x100, 0)?;
+                    self.change(FLAGS, 0x20, 0)?;
+                    self.change(COMBAT, 0x10000, 0)?;
+                    self.finish(52)?;
+                }
+            }
+            _ => (),
+        }
+        Ok(0)
     }
 
     fn set_attack_state(&mut self, flags: u32) -> Result<()> {

@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness The traveling weapon wave and material response (2026-12-20)
+
+Adapted weapon_wave, wave_ribbon, effect_surface and material_effect in stage from tenchu-3-decomp f01592ee. Preserve the attack animation frames, collision before movement, delayed removal after crossing 800, continued ribbon motion on a hit, the reversed eight blade samples and alternating ground plumes. Keep the three randomized surface contacts out of split play. Removed inactive recorded effect paths from the build.
+
 ## Return from Darkness Oni, stage nine and the poem (2026-12-20)
 
 Adapted stage/oni_effect, oni_fire and oni_particles, oni_aura, oni_draw, stage9_boss, stage9_boss_draw, stage9_foot, mayu_spark, mayu_draw, poem and poem_draw from tenchu-3-decomp f01592ee. Read the two light presets and spark and flare centers from DEFAULT.XBE at 482840 through 48289f. Preserve the second layout visibility overrides, the product of segment and vertex in the arm fade, twenty active mist slots with ten drawn, both foot submissions on view zero, the five moving poem strips and final fade.

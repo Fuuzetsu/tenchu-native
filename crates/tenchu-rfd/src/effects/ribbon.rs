@@ -1,8 +1,8 @@
 //! The blade leaves an eight-sample ribbon. Reflective trails read one
 //! projected sample behind the tip and inner edge independently.
-use super::{Frame, View, tag};
+use super::{Frame, View, arc::difference, impact::add, strike::scale, tag};
 use crate::{
-    host::Memory,
+    host::{Host, Memory, op},
     math::{self, IDENTITY, Matrix},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
@@ -157,4 +157,86 @@ pub(crate) fn draw(ram: &mut Memory<'_>, [item, command, frame, end]: [u32; 4]) 
         ram.write(address, bytes_of(&ribbon))?;
     }
     Ok(1)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Zeroable, Pod)]
+struct Wave {
+    tip: [Point; 8],
+    inner: [Point; 8],
+    velocity: Point,
+    timer: i16,
+    pad: i16,
+}
+
+pub(crate) fn wave<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    item: u32,
+    velocity: Point,
+) -> Result<u32> {
+    let index = ram.read::<u16>(item + 166)?;
+    let mut wave = Wave {
+        velocity,
+        timer: 60,
+        ..Wave::zeroed()
+    };
+    for i in 0..8 {
+        let sample = u32::from(index.wrapping_sub(i as u16 + 1) & 7);
+        let [base, tip] = ram.read::<[Point; 2]>(item + 664 + 32 * sample)?;
+        wave.tip[i] = tip;
+        wave.inner[i] = add(scale(difference(tip, base), 0.2), base);
+    }
+    super::rites::schedule(
+        host,
+        ram,
+        *b"inpu",
+        [op::StepWaveRibbon, op::DrawWaveRibbon],
+        &wave,
+    )
+}
+
+pub(crate) fn stop_wave(ram: &mut Memory<'_>, id: u32) -> Result<()> {
+    ram.write(
+        id + 32 + std::mem::offset_of!(Wave, timer) as u32,
+        bytes_of(&0i16),
+    )
+}
+
+pub(super) fn step_wave<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &super::story::Scene,
+    update: bool,
+) -> Result<bool> {
+    let mut wave: Wave = ram.read(id + 32)?;
+    if update {
+        if scene.end || wave.timer == 0 {
+            crate::tasks::Tasks::destroy(ram, id)?;
+            return Ok(false);
+        }
+        for point in wave.tip.iter_mut().chain(&mut wave.inner) {
+            *point = add(*point, wave.velocity);
+        }
+        wave.timer -= 1;
+        ram.write(id + 32, bytes_of(&wave))?;
+        if wave.timer % 2 == 0 {
+            let mut origin = wave.inner[7];
+            let (y, hit) = host
+                .collision
+                .effect_floor(&host.terrain, glam::Vec3::from_slice(&origin));
+            if let Some(hit) = hit {
+                let roles = host.cues.roles;
+                let index = ram.read::<u32>(roles.buffer)? + roles.hit;
+                ram.write(index, bytes_of(&hit))?;
+            }
+            origin[1] = y;
+            super::blast::columns::spawn_spout(host, ram, origin, 30., [0x1d1e20; 2], 1)?;
+        }
+    }
+    scene.frame.draw_views(ram, |view| {
+        super::storm::strip(view, &wave.tip, &wave.inner, 2, super::storm::Ribbon::Wave)
+    })?;
+    Ok(true)
 }

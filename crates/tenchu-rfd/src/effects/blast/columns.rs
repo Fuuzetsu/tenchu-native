@@ -229,10 +229,29 @@ pub(crate) fn spout<S>(
     ram: &mut Memory<'_>,
     [p, size, first, second]: [u32; 4],
 ) -> Result<u32> {
+    spawn_spout(
+        host,
+        ram,
+        ram.read(p)?,
+        f32::from_bits(size),
+        [first, second],
+        0,
+    )
+}
+
+pub(in crate::effects) fn spawn_spout<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    center: [f32; 4],
+    radius: f32,
+    [first, second]: [u32; 2],
+    dim: i16,
+) -> Result<u32> {
     let id = schedule(host, ram, *b"Spou", 1952, op::StepSpout, op::DrawSpout)?;
     let spout = Spout {
-        center: ram.read(p)?,
-        radius: f32::from_bits(size),
+        center,
+        radius,
+        dim,
         first: first & 0xffffff,
         second: second & 0xffffff,
         life: 70,

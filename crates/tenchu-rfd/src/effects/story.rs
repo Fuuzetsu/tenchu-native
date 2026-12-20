@@ -359,6 +359,9 @@ pub(crate) fn step<S: ReadAt>(
         op::StepPoem | op::DrawPoem => {
             return super::poem::step(host, ram, id, scene.end, service == op::StepPoem);
         }
+        op::StepWaveRibbon | op::DrawWaveRibbon => {
+            super::ribbon::step_wave(host, ram, id, &scene, service == op::StepWaveRibbon)?
+        }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

@@ -109,7 +109,6 @@ enum Callback {
 unsigned pollApplication() {
     readTweaks();
     pollResourceReads();
-    clearRecordedEffects();
     static Application state;
     state = Application{};
     return (unsigned)&state;

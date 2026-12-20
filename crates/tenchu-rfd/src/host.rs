@@ -1293,7 +1293,7 @@ impl<S: ReadAt> Host<S> {
             op::Heart | op::StepHeart => {
                 return crate::effects::heart::request(self, ram, op, args);
             }
-            op::FootContact | op::FootSpark => {
+            op::MaterialEffect | op::FootContact | op::FootSpark => {
                 return crate::effects::contact::request(self, ram, op, args);
             }
             op::ActorFrame => {

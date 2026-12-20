@@ -1,3 +1,4 @@
+#include "weapon_wave.h"
 #include "em10_actions.h"
 #include "charm_shots.h"
 #include "bs00_actions.h"
@@ -399,6 +400,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             playActorSound(1, actor);
             break;
         case 165: createCharge(id); break;
+        case 170: launchWeaponWave(actor, 4); break;
         case 166: releaseCharge(id); break;
         case 164:
             createCutEffect(actor->enemyTarget, &actor->enemyTarget->lighting, 10, &world.point, 0);
@@ -1492,6 +1494,18 @@ static void strikeAction(Actor *a, Service service, unsigned context = 0) {
     } hooks{inStage9FinalPhase(a), inputCodes, {missionStats[0].stealthGauge, missionStats[1].stealthGauge}};
     run(a, service, 0, (unsigned)&hooks, context);
 }
+void weaponWaveAction(Actor *a) { run(a, HostBs05Wave); }
+void launchWeaponWave(Actor *a, int) {
+    auto *pulse = (AttackPulse *)request(HostStartWeaponWave, (unsigned)a, (unsigned)updateWeaponWave,
+                                        gameFlags & Timing50Hz);
+    if (pulse) registerActor(pulse);
+}
+void updateWeaponWave(void *data) {
+    unsigned action = request(HostStepWeaponWave, (unsigned)data, stageSignals & EndStage);
+    if (action) unregisterActor((AttackPulse *)data);
+    if (action == 2) destroyTask((Task *)data);
+}
+
 void bs10Gatotu(Actor *a) { strikeAction(a, HostBs10Gatotu); }
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
 void bs10Bow(Actor *a) { run(a, HostBs10Bow, 0, (unsigned)restoreBs10Bow); }

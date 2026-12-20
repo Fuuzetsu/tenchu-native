@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.62.0 — 2026-12-20
+
 - [Return from Darkness HD v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3)
   covers all 3,902 static textures in the reference Xbox disc export.
   The 314 new paintings include multiplayer portraits, skies and mission

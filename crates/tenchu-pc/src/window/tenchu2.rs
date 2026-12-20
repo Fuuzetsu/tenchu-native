@@ -281,9 +281,17 @@ impl Application {
                         }
                         self.menu.player_models.clear();
                         self.menu.moveset_models.clear();
-                        self.tenchu2.notice = format!(
-                            "{name} connected. Return to the launcher to play stages. Find {count} models and 3 combat styles in F1 → Player model."
-                        );
+                        self.tenchu2.notice = if disc.is_xbox()
+                            && let Err(reason) = tenchu_rfd::verify(&disc)
+                        {
+                            format!(
+                                "{name} connected for resources only. The Xbox campaign cannot start with this image.\n{reason}"
+                            )
+                        } else {
+                            format!(
+                                "{name} connected. Return to the launcher to play stages. Find {count} models and 3 combat styles in F1 → Player model."
+                            )
+                        };
                         return Ok(());
                     }
                     let maps = tenchu_assets::tenchu2::level::Level::available(&disc)?;

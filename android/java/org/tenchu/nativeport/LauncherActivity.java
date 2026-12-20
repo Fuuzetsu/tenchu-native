@@ -485,6 +485,14 @@ public final class LauncherActivity extends Activity {
     if (!previous.isEmpty() && !previous.equals(prepared[0])) {
       discStorage(getFilesDir().getAbsolutePath(), "replaced", previous);
     }
+    if (prepared[2] != null) {
+      runOnUiThread(
+          () -> new AlertDialog.Builder(this)
+              .setTitle("Return from Darkness connected for resources only")
+              .setMessage(prepared[2])
+              .setPositiveButton("OK", null)
+              .show());
+    }
   }
 
   private void saveDiscPath(String preference, String path) throws IOException {

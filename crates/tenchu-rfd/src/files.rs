@@ -92,11 +92,14 @@ pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
 
 fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
     if !disc.is_xbox() {
-        return Err("Select a retail Return from Darkness Xbox game partition (41560026)".into());
+        return Err("This image opened as a non-Xbox disc. Select the Xbox game partition (XISO) for Return from Darkness, title ID 41560026.".into());
     }
     let exe = darkness::executable(disc)?;
-    if format!("{:x}", Sha256::digest(&exe)) != EXECUTABLE {
-        return Err("Select a retail Return from Darkness Xbox game partition (41560026)".into());
+    let actual = format!("{:x}", Sha256::digest(&exe));
+    if actual != EXECUTABLE {
+        return Err(format!(
+            "Return from Darkness (41560026) detected. DEFAULT.XBE differs from the supported retail revision. Select an unmodified game partition from your disc.\n\nDEFAULT.XBE SHA-256\nFound {actual}\nExpected {EXECUTABLE}"
+        ));
     }
     for name in [
         "t.con",
@@ -107,8 +110,15 @@ fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
         "i.con",
         "k2/arc/en_sdata.bin",
     ] {
-        if disc.find(&format!("media/{name}"))?.directory {
-            return Err(format!("Missing RFD media file {name}"));
+        let path = format!("media/{name}");
+        if disc
+            .find(&path)
+            .map_err(|e| format!("Cannot open required RFD file {path}. {e}"))?
+            .directory
+        {
+            return Err(format!(
+                "Expected an RFD file at {path}, found a directory."
+            ));
         }
     }
     Ok(exe)

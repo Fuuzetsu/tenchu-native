@@ -22,6 +22,21 @@ At the title prompt, left and right switch between connected games.
 [Using Xbox resources with Gaisen or Tenchu 2](darkness-assets.md) is a
 separate mode. The PS2 edition of Wrath of Heaven works as a resource disc.
 
+### If a connected disc will not start
+
+On desktop, run `tenchu-native verify "path/to/game.iso"` to check that
+specific image. The campaign requires the Xbox game partition and a
+supported retail `DEFAULT.XBE`. The SHA-256 values shown for a revision
+mismatch refer to that file inside the disc. A different revision, a
+modified executable or an incomplete copy may still work for models
+and stages. Use an unmodified copy from your own disc for the campaign.
+
+Start without arguments to try the most recent game, then the other saved
+disc if the first fails. If neither opens, choose a replacement. Cancelling
+keeps the saved paths. From Gaisen, use **F6 → Connect another disc…** to
+replace the Xbox image. On Android, return to the launcher and choose
+**Import Xbox game or connect another disc…**.
+
 Use the game's **Options** to choose the Xbox button layout. **F1 → Controls**
 shows the bindings shared with the other games. Enter also sends A and Escape
 sends B. To play local co-op or versus with a keyboard and one gamepad, reserve

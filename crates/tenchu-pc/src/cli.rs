@@ -3,7 +3,8 @@ use tenchu_assets::{Result, executable::Executable, game::GameAssets, stage::Mis
 
 fn run() -> Result<()> {
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.is_empty() || disc_argument(&args[0]) {
+    let dropped = args.first().is_some_and(|arg| disc_argument(arg));
+    if args.is_empty() || dropped {
         args.insert(0, "play".into());
     }
     if args[0] == "--version" {
@@ -441,7 +442,7 @@ fn run() -> Result<()> {
             .chunks(2)
             .any(|p| p[0] == "--difficulty")
             .then_some(options.difficulty);
-        let selected = crate::startup::select(disc.map(std::path::Path::new))?;
+        let selected = crate::startup::select(disc.map(std::path::Path::new), dropped)?;
         let Some((path, assets)) = selected else {
             return Ok(());
         };

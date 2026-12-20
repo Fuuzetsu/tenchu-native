@@ -928,6 +928,10 @@ impl Application {
         view.draw(session, time).unwrap();
     }
 
+    pub(super) fn switch_error(&mut self, message: String) {
+        self.session.notice(message);
+    }
+
     pub(super) fn destination(&mut self) -> Option<Destination> {
         self.session.destination.take()
     }

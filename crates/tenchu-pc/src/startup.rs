@@ -17,6 +17,10 @@ pub enum Game {
 }
 
 pub fn open_game(path: &Path) -> Result<Game> {
+    load_game(path).map_err(|error| format!("{error}\n\n{DISC_HELP}"))
+}
+
+fn load_game(path: &Path) -> Result<Game> {
     let load = || {
         let disc = source::open_disc(path)?;
         if disc.is_xbox() {
@@ -27,7 +31,7 @@ pub fn open_game(path: &Path) -> Result<Game> {
         assets.verify_contents()?;
         Ok(Game::Gaisen(Box::new(assets)))
     };
-    load().map_err(|error: String| format!("{}: {error}\n\n{DISC_HELP}", path.display()))
+    load().map_err(|error: String| format!("{}\n{error}", path.display()))
 }
 
 pub fn open(path: &Path) -> Result<Assets> {
@@ -62,37 +66,49 @@ fn save_path(file: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn select(explicit: Option<&Path>) -> Result<Option<(PathBuf, Game)>> {
+pub fn select(explicit: Option<&Path>, dropped: bool) -> Result<Option<(PathBuf, Game)>> {
     let xbox = UserFile::LaunchTitle
         .path()
         .ok()
         .and_then(|p| storage::read(&p).ok())
         .as_deref()
         == Some(b"rfd");
-    let remembered = if xbox {
-        UserFile::Darkness
-    } else {
-        UserFile::LastDisc
+    let mut saved = [UserFile::LastDisc, UserFile::Darkness];
+    if xbox {
+        saved.reverse();
     }
-    .path()
-    .ok();
+    // A dropped file can be corrected in the picker. Explicit CLI commands
+    // must fail on the requested path, even if another disc is playable.
+    let candidates: Vec<_> = if dropped {
+        explicit.into_iter().map(Path::to_owned).collect()
+    } else {
+        saved
+            .into_iter()
+            .filter_map(|file| registered_path(&file.path().ok()?))
+            .collect()
+    };
     resolve(
-        explicit,
-        remembered.as_deref(),
-        open_game,
+        explicit.filter(|_| !dropped),
+        candidates,
+        load_game,
         choose,
+        recovered,
         |path, game| remember(path, matches!(game, Game::Darkness(_))),
     )
 }
 
 fn resolve<T>(
     explicit: Option<&Path>,
-    saved: Option<&Path>,
+    candidates: impl IntoIterator<Item = PathBuf>,
     open: impl Fn(&Path) -> Result<T>,
-    choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
+    choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
+    recovered: impl FnOnce(&str, &Path),
     save: impl Fn(&Path, &T) -> Result<()>,
 ) -> Result<Option<(PathBuf, T)>> {
-    let result = previous_or_choose(explicit, saved, open, choose)?;
+    let result = match explicit {
+        Some(path) => Some((path.to_owned(), open(path)?)),
+        None => previous_or_choose(candidates, open, choose, recovered)?,
+    };
     if let Some((path, game)) = &result
         && let Err(error) = save(path, game)
     {
@@ -102,35 +118,48 @@ fn resolve<T>(
 }
 
 fn previous_or_choose<T>(
-    explicit: Option<&Path>,
-    saved: Option<&Path>,
+    candidates: impl IntoIterator<Item = PathBuf>,
     open: impl Fn(&Path) -> Result<T>,
-    choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
+    choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
+    recovered: impl FnOnce(&str, &Path),
 ) -> Result<Option<(PathBuf, T)>> {
-    let registered = saved.and_then(registered_path);
-    let selected = if let Some(path) = explicit {
-        Some((path.to_owned(), open(path)?))
-    } else {
-        let previous =
-            registered
-                .as_ref()
-                .filter(|path| path.exists())
-                .and_then(|path| match open(path) {
-                    Ok(assets) => {
-                        println!("Using previous disc: {}", path.display());
-                        Some((path.clone(), assets))
-                    }
-                    Err(error) => {
-                        eprintln!("Previous disc could not be opened; choose it again: {error}");
-                        None
-                    }
-                });
-        match previous {
-            Some(previous) => Some(previous),
-            None => choose()?,
+    let mut errors = Vec::new();
+    for path in candidates {
+        if !path.exists() {
+            errors.push(format!("Cannot find the disc at {}", path.display()));
+            continue;
         }
-    };
-    Ok(selected)
+        match open(&path) {
+            Ok(game) => {
+                if !errors.is_empty() {
+                    recovered(&errors.join("\n\n"), &path);
+                }
+                println!("Using previous disc: {}", path.display());
+                return Ok(Some((path, game)));
+            }
+            Err(error) => {
+                eprintln!("Could not open saved disc: {error}");
+                errors.push(error);
+            }
+        }
+    }
+    let message = errors.join("\n\n");
+    choose((!message.is_empty()).then_some(message.as_str()))
+}
+
+fn recovered(problem: &str, path: &Path) {
+    let message = format!(
+        "{problem}\n\nOpening {}. You can reconnect the other disc from the title screen.",
+        path.display()
+    );
+    #[cfg(not(target_os = "android"))]
+    MessageDialog::new()
+        .set_title("Tenchu Native — using another saved disc")
+        .set_level(MessageLevel::Warning)
+        .set_description(message)
+        .show();
+    #[cfg(target_os = "android")]
+    eprintln!("{message}");
 }
 
 pub(crate) fn remembered_path(saved: &Path) -> Option<PathBuf> {
@@ -157,7 +186,7 @@ fn registered_path(saved: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "android"))]
-fn choose() -> Result<Option<(PathBuf, Game)>> {
+fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     eprintln!("{DISC_HELP}\n\nCommand line: tenchu-native play '/path/to/game.cue'");
     if cfg!(target_os = "linux")
         && std::env::var_os("DISPLAY").is_none()
@@ -167,7 +196,10 @@ fn choose() -> Result<Option<(PathBuf, Game)>> {
     }
     MessageDialog::new()
         .set_title("Tenchu Native — game disc required")
-        .set_description(DISC_HELP)
+        .set_description(match problem {
+            Some(error) => format!("{error}\n\nChoose a different Gaisen CUE or Return from Darkness XISO. Cancelling keeps your saved paths."),
+            None => DISC_HELP.to_owned()
+        })
         .show();
     let mut title = "Tenchu Native — select your game disc or archive";
     loop {
@@ -203,7 +235,7 @@ pub fn show_error(error: &str) {
 mod tests;
 
 #[cfg(target_os = "android")]
-fn choose() -> Result<Option<(PathBuf, Game)>> {
+fn choose(_: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     Err("Import a disc from the Android launcher before starting the game".into())
 }
 #[cfg(target_os = "android")]

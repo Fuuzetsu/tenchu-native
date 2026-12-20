@@ -40,6 +40,37 @@ fn disc() -> Result<Disc<Source>> {
 }
 
 #[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn identify_a_different_executable_on_a_readable_resource_disc() -> Result<()> {
+    struct Changed(Disc<Source>, u64);
+    impl ReadAt for Changed {
+        fn byte_len(&self) -> u64 {
+            self.0.source().byte_len()
+        }
+
+        fn read_exact_at(&self, offset: u64, output: &mut [u8]) -> Result<()> {
+            self.0.source().read_exact_at(offset, output)?;
+            if let Some(index) = self.1.checked_sub(offset)
+                && let Some(byte) = output.get_mut(index as usize)
+            {
+                *byte ^= 1;
+            }
+            Ok(())
+        }
+    }
+    let original = disc()?;
+    verify(&original)?;
+    let address = u64::from(original.find("DEFAULT.XBE")?.sector) * 2048 + 4;
+    let changed = Disc::detect(Changed(original, address))?;
+    let exe = tenchu_assets::darkness::executable(&changed)?;
+    use sha2::{Digest, Sha256};
+    let error = verify(&changed).unwrap_err();
+    assert!(error.contains("DEFAULT.XBE") && error.contains(tenchu_assets::darkness::EXECUTABLE));
+    assert!(error.contains(&format!("{:x}", Sha256::digest(exe))));
+    Ok(())
+}
+
+#[test]
 fn invalid_media_and_traversal() {
     assert!(Disc::open([0; 8192], SectorFormat::Iso, 0).is_err());
     assert!(files::path("C:\\secrets").is_err());

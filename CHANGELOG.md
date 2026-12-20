@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Disc recovery** on desktop now opens the other saved game if the
+  last disc fails verification. If neither works, or a dropped image
+  fails, you can choose another disc. A failed switch from Gaisen to
+  Return from Darkness opens the disc panel and keeps Gaisen running.
+- Return from Darkness now distinguishes a non-Xbox image from an
+  unsupported `DEFAULT.XBE` and shows the detected and expected SHA-256
+  hashes for a revision mismatch. F6 and Android imports warn when
+  a disc can supply resources but cannot start the Xbox campaign.
+
 - Fixed a missing **Return from Darkness** or **Wrath of Heaven** tab in
   **F1 → Player model** in Gaisen and Tenchu 2 when the saved custom
   model folder moved or became unreadable. Connected disc models and

@@ -82,13 +82,10 @@ impl Current {
         };
         let xbox = target == Destination::Darkness;
         let next = if xbox {
-            let disc = crate::source::open_disc(&path)?;
-            Self::Darkness(Box::new(darkness::Application::new(
-                path.clone(),
-                disc,
-                false,
-                true,
-            )?))
+            let app = crate::source::open_disc(&path)
+                .and_then(|disc| darkness::Application::new(path.clone(), disc, false, true))
+                .map_err(|error| format!("{}\n{error}", path.display()))?;
+            Self::Darkness(Box::new(app))
         } else {
             let assets = crate::startup::open(&path)?;
             let mut app = prepare(
@@ -114,6 +111,26 @@ impl Current {
         self.handler().resumed(events);
         Ok(())
     }
+    fn switch_error(&mut self, error: String) {
+        match self {
+            Self::Darkness(app) => app.switch_error(error),
+            Self::Gaisen(app) => {
+                if let Some(native) = &mut app.native_tenchu2 {
+                    native.menu.notice(error);
+                    return;
+                }
+                app.tenchu2_action(crate::tenchu2::menu::Event::Open);
+                if app.tenchu2.open {
+                    app.tenchu2.notice = format!(
+                        "Could not start Return from Darkness. Choose another disc or close this panel to continue.\n{error}"
+                    );
+                } else {
+                    app.menu.notice = error;
+                }
+            }
+        }
+    }
+
     pub(super) fn run(self, event_loop: EventLoop<()>) -> Result<()> {
         let mut desktop = Desktop {
             current: self,
@@ -178,7 +195,7 @@ impl ApplicationHandler for Desktop {
         if let Some(target) = destination
             && let Err(error) = self.current.switch(events, &self.proxy, target)
         {
-            crate::startup::show_error(&error);
+            self.current.switch_error(error);
         }
     }
 }
@@ -204,6 +221,14 @@ mod tests {
                 Destination::Darkness,
             ] {
                 self.current.switch(events, &self.proxy, target).unwrap();
+                if target == Destination::Gaisen {
+                    self.current.switch_error("Unsupported DEFAULT.XBE".into());
+                    let Current::Gaisen(app) = &mut self.current else {
+                        panic!()
+                    };
+                    assert!(app.tenchu2.open && app.tenchu2.notice.contains("DEFAULT.XBE"));
+                    app.tenchu2_action(crate::tenchu2::menu::Event::Close);
+                }
                 match &mut self.current {
                     Current::Gaisen(app) => {
                         assert!(app.view.is_some(), "{:?}", app.error);

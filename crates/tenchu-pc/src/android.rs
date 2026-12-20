@@ -324,7 +324,8 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
     env.with_env(|env| -> jni::errors::Result<_> {
         let _ = DATA.set(PathBuf::from(root.to_string()));
         let input = PathBuf::from(path.to_string());
-        let check = || -> Result<(PathBuf, &'static str)> {
+        let mut resource_only = None;
+        let mut check = || -> Result<(PathBuf, &'static str)> {
             let path = crate::source::resolve_disc(&input)?
                 .canonicalize()
                 .map_err(|e| e.to_string())?;
@@ -344,6 +345,9 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
                 }
                 if tenchu_assets::darkness::supports(&disc) {
                     crate::darkness::connect(&path)?;
+                    if disc.is_xbox() {
+                        resource_only = tenchu_rfd::verify(&disc).err();
+                    }
                     return Ok((
                         path,
                         if disc.is_xbox() {
@@ -383,13 +387,17 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
         };
         let array = jni::objects::JObjectArray::<jni::objects::JString>::new(
             env,
-            2,
+            3,
             jni::objects::JString::null(),
         )?;
         let path = env.new_string(path.to_string_lossy())?;
         let preference = env.new_string(preference)?;
         array.set_element(env, 0, &path)?;
         array.set_element(env, 1, &preference)?;
+        if let Some(message) = resource_only {
+            let reason = env.new_string(message)?;
+            array.set_element(env, 2, &reason)?;
+        }
         Ok(array)
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()

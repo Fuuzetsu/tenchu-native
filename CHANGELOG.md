@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.60.0 — 2026-12-20
+
 - **Return from Darkness** now has an optional [HD artwork pack](docs/rfd-artwork.md).
   Download it from **F1 → Visual assets** on desktop or Android. It adds
   fine detail to scenery, props and outfits while keeping your disc’s

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.59.2 — 2026-12-20
+
 - **Return from Darkness** now fast-forwards the route map during
   offline stage loads. Turn off **F1 → Simulation → Fast stage loading**
   to restore the original timing.

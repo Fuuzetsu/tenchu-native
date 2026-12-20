@@ -1,7 +1,17 @@
 Tenchu Native — Linux
 
-Extract the whole archive and run ./tenchu-native to choose your game CUE, or:
+Extract the whole archive. Run ./tenchu-native and choose
+your own Return from Darkness Xbox game-partition ISO (XISO, 41560026)
+or Shinobi Gaisen CUE (SLPS-019.01). Each game runs with its own disc.
+
+To start directly from a terminal, run either command.
+  ./tenchu-native play-rfd '/path/to/Return from Darkness.iso'
   ./tenchu-native play '/path/to/game.cue'
+
+For Return from Darkness, start a campaign at the Xbox title screen or
+use F6 for practice. Practice leaves campaign saves unchanged. Use F1 for
+controls, graphics, save states and rewind. Local multiplayer works offline.
+Xbox Live is unavailable. See docs/rfd.md in the source repository.
 
 The former tenchu-pc launcher is included for existing shortcuts and scripts.
 
@@ -17,17 +27,17 @@ x86_64 for ordinary Intel/AMD PCs, aarch64 for 64-bit ARM Linux.
 
 An installed Vulkan or OpenGL GPU driver, a graphical desktop and working
 desktop audio are required for gameplay. GPU drivers are supplied by your OS.
-Opening/ending movies use the built-in decoder when FFmpeg is absent.
+Gaisen movies use the built-in decoder when FFmpeg is absent.
 For video export or browser preparation, install FFmpeg through your distribution
 or set TENCHU_FFMPEG to its executable. FFmpeg is not bundled. An invalid explicit
 path reports an error; remove it or set TENCHU_RUST_MOVIES=1 for built-in playback.
 
-Supply your own Shinobi Gaisen disc. Keep the CUE and referenced BIN files
+For Shinobi Gaisen, keep the CUE and referenced BIN files
 together. Startup verifies MAIN.EXE, MENU.EXE, ENDING.EXE and DATA.VOL against
 the original SLPS-019.01 SHA-256 hashes. Add --quick to open the development launcher. F1 opens PC settings;
 F6 opens the development launcher from the original menu.
 
-Download tenchu-hd.tar.zst from the artwork-v3 release and place it beside
+For optional Gaisen artwork, put tenchu-hd.tar.zst from artwork-v5 beside
 the executable/launcher. It is found and cached automatically. F1 > Visual assets
 controls it. TENCHU_ASSET_PACK also accepts an archive or unpacked directory;
 an empty value disables pack loading.

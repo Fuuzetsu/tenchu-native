@@ -1,5 +1,5 @@
 {
-  description = "Tenchu Native: portable Rust ports of Tenchu 1 and Tenchu 2";
+  description = "Tenchu Native: Rust ports of Tenchu 1, Tenchu 2 and Return from Darkness";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/9ff9f00c0c1a903d1d938a0dd31b8eacf8d00adc";
 
   outputs =

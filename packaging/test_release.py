@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 import release
 
@@ -47,6 +48,16 @@ class ReleaseTests(unittest.TestCase):
 
     def test_head_after_tag_can_have_empty_unreleased(self):
         self.assertIn("No user-facing changes", self.notes("## Unreleased\n", "refs/heads/master"))
+
+    @patch.dict(os.environ, {"GH_REPO": "owner/project"})
+    def test_release_guides_point_to_the_matching_source(self):
+        link = "[Xbox game](docs/rfd.md#start-the-xbox-game)"
+        log = f"## Unreleased\n- {link}\n## 0.1.0 — 2026-01-01\n- {link}\n"
+        for ref, revision in [("refs/tags/v0.1.0", "v0.1.0"), ("refs/heads/master", "master")]:
+            with self.subTest(ref=ref):
+                notes = self.notes(log, ref)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/rfd.md#start-the-xbox-game)", notes)
+                self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
 
     def test_separate_tenchu2_pack_is_linked_and_validated(self):
         directory = self.root / "artwork/tenchu2"

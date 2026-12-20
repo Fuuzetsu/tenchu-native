@@ -1,8 +1,17 @@
 Tenchu Native — Windows x64
 
-Extract the archive and double-click tenchu-native.exe to choose your game CUE,
-or run from PowerShell:
+Extract the whole archive. Double-click tenchu-native.exe and choose
+your own Return from Darkness Xbox game-partition ISO (XISO, 41560026)
+or Shinobi Gaisen CUE (SLPS-019.01). Each game runs with its own disc.
+
+To start directly from PowerShell, run either command.
+  .\tenchu-native.exe play-rfd 'C:\Games\Tenchu\Return from Darkness.iso'
   .\tenchu-native.exe play 'C:\Games\Tenchu\game.cue'
+
+For Return from Darkness, start a campaign at the Xbox title screen or
+use F6 for practice. Practice leaves campaign saves unchanged. Use F1 for
+controls, graphics, save states and rewind. Local multiplayer works offline.
+Xbox Live is unavailable. See docs/rfd.md in the source repository.
 
 The former tenchu-pc.exe is included for existing shortcuts and scripts.
 
@@ -11,7 +20,7 @@ is missing or invalid, the picker opens again. An explicit path takes priority.
 F1 > General > Controls remaps keyboard/controller inputs and saves the bindings.
 F1 > Vibration adjusts global and per-action controller strength (0-200%).
 
-Opening/ending movies use the built-in decoder when FFmpeg is absent.
+Gaisen movies use the built-in decoder when FFmpeg is absent.
 For video export or browser preparation, install Windows FFmpeg and add its
 bin directory to PATH, or set:
   $env:TENCHU_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'
@@ -19,12 +28,12 @@ Windows builds are linked from https://ffmpeg.org/download.html.
 An invalid explicit path reports an error. Remove the override or set
 TENCHU_RUST_MOVIES=1 to use the built-in movie decoder.
 
-Supply your own Shinobi Gaisen disc. Keep the CUE and referenced BIN files
+For Shinobi Gaisen, keep the CUE and referenced BIN files
 together. Startup verifies MAIN.EXE, MENU.EXE, ENDING.EXE and DATA.VOL against
 the original SLPS-019.01 SHA-256 hashes. Add --quick to open the development launcher. F1 opens PC settings;
 F6 opens the development launcher from the original menu.
 
-Download tenchu-hd.tar.zst from the artwork-v3 release and place it beside
+For optional Gaisen artwork, put tenchu-hd.tar.zst from artwork-v5 beside
 the executable/launcher. It is found and cached automatically. F1 > Visual assets
 controls it. TENCHU_ASSET_PACK also accepts an archive or unpacked directory;
 an empty value disables pack loading.

@@ -64,20 +64,30 @@ def release_notes(root, ref):
         body += changes["Unreleased"].strip() or "No user-facing changes recorded since the last tagged release."
     artwork = artwork_releases(root)
     repository = os.environ.get("GH_REPO", os.environ.get("GITHUB_REPOSITORY", ""))
+    github = ""
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        github = f"https://github.com/{repository}"
+        revision = ref.removeprefix("refs/tags/") if ref.startswith("refs/tags/") else "master"
+        body = body.replace("](docs/", f"]({github}/blob/{revision}/docs/")
 
     def label(pack):
         tag = pack["tag"]
-        return f"[{tag}](https://github.com/{repository}/releases/tag/{tag})" if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) else tag
+        return f"[{tag}]({github}/releases/tag/{tag})" if github else tag
 
     body += (
-        "\n\nSupply your own Shinobi Gaisen SLPS-019.01 CUE and BIN files; original disc assets are not included. "
-        "Opening/ending movies have a built-in decoder; video export and browser preparation need FFmpeg. "
-        "The browser archive needs assets prepared with the matching native build.\n\n"
-        "Download the archive for your platform and extract it completely. "
-        "Launch `tenchu-native` (`tenchu-native.exe` on Windows); `tenchu-pc` remains available for existing shortcuts. "
-        "On Android 9+ ARM64, install `tenchu-android-arm64.apk`, then use Import disc folder and optionally Import HD artwork in the launcher. "
+        "\n\nBring your own disc. No original game assets are included.\n\n"
+        "- **Return from Darkness** runs on its own with your Xbox game-partition ISO (XISO, `41560026`). "
+        "Start the story from the Xbox title or use F6 for practice. Xbox Live is offline.\n"
+        "- **Shinobi Gaisen** requires the SLPS-019.01 CUE and BIN files. "
+        "Connect a Japanese Tenchu 2 disc for its campaign.\n\n"
+        "Extract the complete desktop archive and launch `tenchu-native` (`tenchu-native.exe` on Windows). "
+        "`tenchu-pc` remains available for existing shortcuts. "
+        "On Android 9+ ARM64, install `tenchu-android-arm64.apk`, then select **Play Return from Darkness** "
+        "or **Import disc folder** for Gaisen. "
+        "The browser archive requires assets prepared with the matching native build and cannot load Xbox discs. "
+        "Video export and browser preparation need FFmpeg.\n\n"
         "SHA256SUMS verifies the downloads. Dependency sources are an optional separate download.\n"
-        f"\nOptional HD artwork: download `tenchu-hd.tar.zst` from the separate {label(artwork[0])} release "
+        f"\nFor optional Gaisen artwork, download `tenchu-hd.tar.zst` from the separate {label(artwork[0])} release "
         "and place it beside the executable/launcher. Reuse it across game updates; "
         "unpacked custom packs are supported too.\n"
     )

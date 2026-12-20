@@ -320,6 +320,7 @@ pub(crate) fn step<S: ReadAt>(
         op::ChannelSteam..=op::LavaDoor => {
             return super::lava::step(host, ram, id, &scene, service);
         }
+        op::StepFlock..=op::DrawBeams => return super::night::step(host, ram, id, &scene, service),
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

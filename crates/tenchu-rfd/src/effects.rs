@@ -30,6 +30,7 @@ pub(crate) mod lava;
 pub(crate) mod life;
 pub(crate) mod lights;
 pub(crate) mod motes;
+pub(crate) mod night;
 pub(crate) mod ofuda;
 pub(crate) mod portraits;
 pub(crate) mod puppet;

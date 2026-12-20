@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness flying groups and stage lights (2026-12-20)
+
+Ported stage/flying_groups, flying_motion, flying_wings, mosquito, fireflies,
+firefly_group, firefly_motion, firefly_sites, light_glow, stage17_effects and
+their included motion and orbit rules from tenchu-3-decomp f01592ee. Read
+placement, wing geometry, UVs, lamp counts, phases, angles and orbit settings
+from the user disc using config/symbols.txt. Preserve wing jitter on redraw,
+scatter, the active firefly count and delayed pulse transition, and the
+stage 17 beam rotations.
+
 ## Return from Darkness stage wind and lava (2026-12-20)
 
 Ported stage/stage_wind, lava, lava_draw, lava_doors, lava_vents, steam and the shared steam motion and quad definitions from tenchu-3-decomp f01592ee. Read the vent and door sites from DEFAULT.XBE using config/symbols.txt. Run all three timers before particle updates and keep the distinct spray, smoke and steam camera and wind tests. World startup still calls one adapter for stage wind. The stage's effects are selected in Rust.

@@ -1,6 +1,7 @@
 //! Stage-local scene construction. Some stages spread their setup over
 //! several logic ticks, even when all resource reads complete immediately.
 mod figures;
+use crate::effects::night::{self, Flock};
 use crate::{
     host::{Host, Memory, op},
     tasks::Spec,
@@ -80,6 +81,9 @@ enum Action {
     Figures,
     Cuts(u8),
     Splash,
+    Bugs(Flock),
+    Clouds,
+    Beams,
     Lamps,
     Background(usize),
     Gate,
@@ -156,7 +160,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Call(CREATE_STAGE3_PROPS),
                 Figures,
                 Gate,
-                Call(CREATE_MOTHS),
+                Bugs(Flock::Moths),
                 Panel(0),
                 Panel(1),
                 Panel(2),
@@ -190,8 +194,8 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
         (4, 1) => (&[Candles(32, 5)], false),
         (4, 2) => (
             &[
-                Call(CREATE_FIREFLIES),
-                Call(CREATE_BATS),
+                Bugs(Flock::Fireflies),
+                Bugs(Flock::Bats),
                 Call(CREATE_STAGE4_LOCKS),
             ],
             false,
@@ -288,7 +292,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Contacts(2),
                 Flame(0, 2, 0, 1, 0x101),
                 Call(START_FLAME_CONTACTS),
-                Call(CREATE_STAGE17_EFFECT),
+                Beams,
             ],
             true,
         ),
@@ -329,7 +333,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Events,
                 Cuts(30),
                 Figures,
-                Call(CREATE_STAGE30_PARTICLES),
+                Clouds,
                 Moon(3),
                 Candles(11, 5),
                 Contacts(27),
@@ -462,6 +466,9 @@ impl<S: ReadAt> Startup<'_, '_, S> {
             Tree(i) => return self.tree(i),
             BirdAndBell => self.bird_and_bell()?,
             Figures => self.figures()?,
+            Bugs(kind) => night::flock(self.host, self.ram, kind, f.stage)?,
+            Clouds => night::group::start(self.host, self.ram)?,
+            Beams => night::lights::beams(self.host, self.ram)?,
             Splash => crate::effects::splash::start(self.host, self.ram, f.stage)?,
             Cuts(stage) => crate::events::cues::start(self.host, self.ram, stage)?,
             Lamps => self.lamps()?,

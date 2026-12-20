@@ -1,4 +1,5 @@
 use super::*;
+use crate::effects::night::{self, Flock};
 
 // Player request bits and mission task signals are independent.
 const FAILED: u16 = 1;
@@ -42,7 +43,12 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             }
             INTRO_START => match w.stage {
                 17 => EQUIP,
-                0 | 16 | 28 => LIGHTS,
+                0 | 16 | 28 => {
+                    if w.stage != 0 {
+                        night::lights::start(self.host, self.ram)?;
+                    }
+                    self.populate()
+                }
                 4 | 6 => {
                     self.host
                         .waterfalls(self.ram, crate::cascade::SourceKind::Stage(w.stage))?;
@@ -58,8 +64,15 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     crate::effects::sphere::cut::start(self.host, self.ram)?;
                     FIRE
                 }
-                12 => FIREFLIES,
-                26 => MOSQUITOES,
+                12 | 26 => {
+                    let kind = if w.stage == 12 {
+                        Flock::Fireflies
+                    } else {
+                        Flock::Mosquitoes
+                    };
+                    night::flock(self.host, self.ram, kind, w.stage)?;
+                    self.populate()
+                }
                 30 => BELLS,
                 _ => self.populate(),
             },

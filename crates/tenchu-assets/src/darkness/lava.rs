@@ -1,5 +1,5 @@
 //! Stage seven vent and door positions in DEFAULT.XBE.
-use super::{data_offset, float};
+use super::positions;
 use crate::Result;
 
 type Point = [f32; 4];
@@ -9,15 +9,6 @@ pub struct Sites {
     pub pipes: [Point; 17],
     pub lava: [Point; 10],
     pub doors: [Point; 10],
-}
-
-fn positions<const N: usize>(exe: &[u8], address: u32) -> Result<[Point; N]> {
-    let mut output = [[0.; 4]; N];
-    let base = data_offset(address)?;
-    for (i, value) in output.iter_mut().flatten().enumerate() {
-        *value = float(exe, base + 4 * i)?;
-    }
-    Ok(output)
 }
 
 impl Sites {

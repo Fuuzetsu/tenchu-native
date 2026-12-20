@@ -190,11 +190,8 @@ unsigned missionCommand(unsigned command, unsigned task) {
     case ACTIVATE_PARTNER: activateActor(m->secondPlayer); break;
     case INTRO_START: setCaptureSize(960, 360); break;
     case EQUIP: giveStartingItems(0); break;
-    case LIGHTS: startStageLights(); break;
     case FIRE: startFireBreathManager(); break;
     case SEALS: startSeals(); break;
-    case FIREFLIES: createFireflies(); break;
-    case MOSQUITOES: createMosquitoes(); break;
     case BELLS: startStage30Effects(); break;
     case POPULATE:
         setStageActive(1);

@@ -21,6 +21,7 @@ pub mod map;
 pub mod motions;
 pub mod movies;
 pub mod music;
+pub mod night;
 pub mod objectives;
 pub mod rain;
 pub mod scene;
@@ -96,6 +97,15 @@ pub(crate) fn address(data: &[u8], address: usize, size: usize) -> Result<&[u8]>
             .ok_or("Invalid WoH executable address")?,
         size,
     )
+}
+
+fn positions<const N: usize>(exe: &[u8], address: u32) -> Result<[[f32; 4]; N]> {
+    let mut output = [[0.; 4]; N];
+    let base = data_offset(address)?;
+    for (i, value) in output.iter_mut().flatten().enumerate() {
+        *value = float(exe, base + 4 * i)?;
+    }
+    Ok(output)
 }
 
 pub(crate) fn float(data: &[u8], at: usize) -> Result<f32> {

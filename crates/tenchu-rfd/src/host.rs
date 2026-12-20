@@ -635,6 +635,16 @@ impl<S: ReadAt> Host<S> {
             op::StartKaryu..=op::StartTimedAura => {
                 return crate::effects::rites::start(self, ram, op, args);
             }
+            op::StartWire => {
+                return crate::effects::strike::wire(self, ram, ram.read(a)?, ram.read(b)?, c);
+            }
+            op::StartBlow => {
+                return crate::effects::strike::blow::start(self, ram, ram.read(a)?, ram.read(b)?);
+            }
+            op::StartTuba => return crate::effects::strike::sparks(self, ram, a),
+            op::StartIce..=op::StepIce => {
+                return crate::effects::strike::ice::request(self, ram, op, args);
+            }
             op::StartWind => {
                 return crate::effects::story::wind(
                     self,

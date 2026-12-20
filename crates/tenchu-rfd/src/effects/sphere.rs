@@ -145,6 +145,13 @@ pub(super) fn resize(ram: &mut Memory<'_>, id: u32, radius: f32) -> Result<()> {
 pub(super) fn stop(ram: &mut Memory<'_>, id: u32) -> Result<()> {
     stop_at(ram, id, 4)
 }
+pub(super) fn expand_fixed(ram: &mut Memory<'_>, id: u32, alpha: u8) -> Result<()> {
+    let mut glow = ram.read::<Sphere>(id + HEADER)?;
+    glow.radius += 20.;
+    glow.alpha = alpha;
+    ram.write(id + HEADER, bytes_of(&glow))
+}
+
 pub(super) fn stop_fixed(ram: &mut Memory<'_>, id: u32) -> Result<()> {
     stop_at(ram, id, 0)
 }

@@ -48,6 +48,7 @@ pub(crate) mod spirit;
 pub(crate) mod splash;
 pub(crate) mod spray;
 pub(crate) mod story;
+pub(crate) mod strike;
 pub(crate) mod sword;
 pub(crate) mod trail;
 pub(crate) mod transitions;

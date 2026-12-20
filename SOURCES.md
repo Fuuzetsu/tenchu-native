@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness weapon trails, impacts and ice (2026-12-20)
+
+Adapted mc_gun, mc_particles, mc_draw, attachment_sparks, wire_effect, wire_particles, wire_draw, blow_effect, blow_draw, ice_effect, ice_particles and ice_fragments from tenchu-3-decomp f01592ee. Retained all eight gas slots with six drawn, the delayed planar cloud and independent burst, random draws for every chip face per view with the first chip rotation, and the final particle update after the ice model stops drawing. Model bindings and the shorter shot in vanish still pass through adapters.
+
 ## Return from Darkness area weapons, poison and power-ups (2026-12-20)
 
 Ported stage/karyu and its center, motion and draw layers, kekkai and its light and ring layers, sinm and its motion and drawing, power_aura and power_aura_draw and poison_effect (including the shared breath_particles rules) from tenchu-3-decomp f01592ee. Read the six powerJoints from DEFAULT.XBE via config/symbols.txt. Keep Karyu radius and life shared with the contact task, both barrier passes on the first viewport, the different gold and red renewal paths and the retained glow index reaching the adjacent velocity and fade fields.

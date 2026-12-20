@@ -16,6 +16,11 @@
 #include "magic_spark.h"
 #include "cut_actions.h"
 #include "ice_effect.h"
+#include "attachment.h"
+#include "blow_effect.h"
+#include "wire_effect.h"
+#include "actor_assets.h"
+#include "draw_list.h"
 #include "camera_control.h"
 #include "ofuda_flight.h"
 #include "enchantment.h"
@@ -55,10 +60,38 @@ void updateNakSpark(void *data) {
     request(HostStepNakSpark, (unsigned)data, (unsigned)muzzle, (gameFlags & Timing50Hz ? 1 : 0) | (stageSignals & EndStage ? 2 : 0), displayFlags);
 }
 
-void createJointMcGunEffect(ModelLighting *model, int joint, const Vec4 *vector, int option) {
-    Vec4 shot[2];
-    request(HostJointMcGun, (unsigned)model, joint, (unsigned)vector, (unsigned)shot);
-    createMcGunEffect(&shot[0], &shot[1], option);
+static_assert(sizeof(IceEffect) == 2468 && __builtin_offsetof(IceEffect, phase) == 476);
+IceEffect *createIceEffect(const Vec4 *source, const Vec4 *direction) {
+    return (IceEffect *)request(HostStartIce, (unsigned)source, (unsigned)direction,
+                                (unsigned)updateIce, (unsigned)drawIce);
+}
+void shatterIce(IceEffect *ice) { request(HostShatterIce, (unsigned)ice); }
+static void iceModel(void *data, bool advance) {
+    DrawWorld world;
+    MotionScene motion(&((IceEffect *)data)->model, 0);
+    unsigned input[]{(unsigned)&world, (unsigned)&motion, (unsigned)world.bounds,
+                     (unsigned)activeCloth, (unsigned)graphicsDevice, (unsigned)legacyFiles[67]};
+    request(HostStepIce, (unsigned)data, advance, (unsigned)input);
+}
+void updateIce(void *data) { iceModel(data, true); }
+void drawIce(void *data) { iceModel(data, false); }
+
+Task *createWireEffect(Vec4 *position, Vec4 *axis, ModelLighting *model) {
+    return (Task *)request(HostStartWire, (unsigned)position, (unsigned)axis, (unsigned)model);
+}
+Task *createBlowEffect(Vec4 *position, ModelLighting *model) {
+    return (Task *)request(HostStartBlow, (unsigned)position, (unsigned)&model->rotation);
+}
+void createTuba(EquipmentAttachment *item) {
+    request(HostStartTuba, (unsigned)item);
+}
+
+void createJointMcGunEffect(ModelLighting *model, int joint, const Vec4 *vector, int) {
+    request(HostJointMcGun, (unsigned)model, joint, (unsigned)vector);
+}
+
+void createMcGunEffect(Vec4 *position, Vec4 *direction, int) {
+    request(HostStartMcGun, (unsigned)position, (unsigned)direction);
 }
 
 static void gunParticle(void *data, unsigned kind, bool update) {

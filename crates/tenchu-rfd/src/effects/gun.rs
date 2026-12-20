@@ -2,6 +2,7 @@
 //! but run as independent tasks. Stop requests shorten only the trails.
 mod draw;
 mod hit;
+pub(crate) mod mc;
 pub(crate) use hit::start as impact;
 
 use super::{
@@ -387,14 +388,18 @@ fn burst<S>(
     ram.write(task + 36, bytes_of(&(tick + 1)))
 }
 
-fn joint_shot(ram: &mut Memory<'_>, [model, joint, input, output]: [u32; 4]) -> Result<()> {
+fn joint_shot<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    [model, joint, input, _]: [u32; 4],
+) -> Result<()> {
     let speed = directed(ram.read(input)?, 10.);
     let [x, y, z, w] = speed;
     let origin = add(
         model::joint_point(ram, model, joint)?,
         [x * 4., y * 4., z * 4., w],
     );
-    ram.write(output, bytes_of(&[origin, speed]))
+    mc::start(host, ram, origin, speed)
 }
 
 pub(crate) fn request<S>(
@@ -424,7 +429,8 @@ pub(crate) fn request<S>(
             return Ok(id);
         }
         op::StepNakSpark => burst(host, ram, args)?,
-        op::JointMcGun => joint_shot(ram, args)?,
+        op::JointMcGun => joint_shot(host, ram, args)?,
+        op::StartMcGun => mc::start(host, ram, ram.read(a)?, ram.read(b)?)?,
         op::GunHit => impact(host, ram, ram.read(a)?, b, c != 0)?,
         op::GunHitParticle | op::GunParticle => {
             let frame: Frame = ram.read(c)?;

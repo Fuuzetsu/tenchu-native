@@ -329,6 +329,11 @@ pub(crate) fn step<S: ReadAt>(
             return super::fireworks::step(host, ram, id, &scene, service);
         }
         op::StepSinm..=op::DrawKekkai => super::rites::step(host, ram, id, &scene, service)?,
+        op::StepMcTrail..=op::DrawMcGas => super::gun::mc::step(host, ram, id, &scene, service)?,
+        op::StepWire..=op::DrawBlow => super::strike::step(host, ram, id, &scene, service)?,
+        op::StepIceFragments | op::DrawIceFragments => {
+            super::strike::ice::fragments(host, ram, id, &scene, service == op::StepIceFragments)?
+        }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

@@ -8,6 +8,7 @@
 #include "model_motion.h"
 #include "replay_effects.h"
 #include "joint_flames.h"
+#include "vanish.h"
 #include "model_draw.h"
 #include "ofuda_flight.h"
 #include "charm_shots.h"
@@ -147,6 +148,15 @@ void drawSphere(void *task) { ofuda(task, false, HostStepOfudaSphere); }
 const TaskCallback ofudaCallbacks[] = {tickOfuda, drawOfuda, tickFlight, drawFlight, tickSphere, drawSphere};
 }
 
+Task *createDeathAura(ModelLighting *model) {
+    return (Task *)request(HostStartDeathAura, (unsigned)model, (unsigned)ofudaCallbacks);
+}
+Task *createVanish(ModelLighting *model) {
+    return (Task *)request(HostStartVanish, (unsigned)model);
+}
+void createDarkSpout(Vec4 *point) {
+    request(HostDarkSpout, (unsigned)point);
+}
 Task *createOfudaEnd(Vec4 *point, short mode) {
     return (Task *)request(HostFallingOfuda, (unsigned)ofudaCallbacks, (unsigned)point, mode);
 }

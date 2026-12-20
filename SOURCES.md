@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness charged attacks and actor effects (2026-12-20)
+
+Ported charge, charge_draw, gatotu, gatotu_layers, gatotu_draw, muramasa with particles and drawing, kim_to, kim_draw, kim_layers, tornado, vanish, death_aura and vanish_draw with their particle and ribbon helpers from tenchu-3-decomp f01592ee. Read the joint and lifetime tables at 4829dc, 4829fc and 482a1c from DEFAULT.XBE. Keep the second blade cursor difference, the two muzzle offsets, per-viewport charge sampling and the near ember pass overlapping the velocity and phase fields. Scripts continue to share release and cancellation through the two action slots.
+
 ## Return from Darkness weapon trails, impacts and ice (2026-12-20)
 
 Adapted mc_gun, mc_particles, mc_draw, attachment_sparks, wire_effect, wire_particles, wire_draw, blow_effect, blow_draw, ice_effect, ice_particles and ice_fragments from tenchu-3-decomp f01592ee. Retained all eight gas slots with six drawn, the delayed planar cloud and independent burst, random draws for every chip face per view with the first chip rotation, and the final particle update after the ice model stops drawing. Model bindings and the shorter shot in vanish still pass through adapters.

@@ -645,6 +645,24 @@ impl<S: ReadAt> Host<S> {
             op::StartIce..=op::StepIce => {
                 return crate::effects::strike::ice::request(self, ram, op, args);
             }
+            op::StartCharge | op::ReleaseCharge => {
+                return crate::effects::charge::action(self, ram, a, op == op::ReleaseCharge);
+            }
+            op::StartGatotu | op::ReleaseGatotu | op::CancelGatotu => {
+                return crate::effects::gatotu::action(self, ram, op, a, b);
+            }
+            op::StartMuramasa => return crate::effects::blade::start(self, ram, a),
+            op::StartVanish | op::StartDeathAura => {
+                return crate::effects::vanish::start(self, ram, a, b);
+            }
+            op::DarkSpout => {
+                return crate::effects::blast::columns::spout(
+                    self,
+                    ram,
+                    [a, 85f32.to_bits(), 0x181e23, 0],
+                );
+            }
+            op::StartKimTo => return crate::effects::storm::start(self, ram, a),
             op::StartWind => {
                 return crate::effects::story::wind(
                     self,

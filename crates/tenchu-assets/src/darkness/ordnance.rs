@@ -2,6 +2,9 @@
 use super::{data_offset, positions};
 use crate::{Result, u16_le, u32_le};
 pub struct Tables {
+    pub vanish_joints: [i16; 16],
+    pub vanish_duration: [i16; 16],
+    pub death_duration: [i16; 16],
     pub power_joints: [u32; 6],
     pub corners: [[f32; 4]; 4],
     pub velocity: [[f32; 4]; 4],
@@ -24,7 +27,17 @@ impl Tables {
         for (i, joint) in power_joints.iter_mut().enumerate() {
             *joint = u32_le(exe, data_offset(0x482a58)? + i * 4)?;
         }
+        let shorts = |address| -> Result<[i16; 16]> {
+            let mut values = [0; 16];
+            for (i, value) in values.iter_mut().enumerate() {
+                *value = u16_le(exe, data_offset(address)? + i * 2)? as i16;
+            }
+            Ok(values)
+        };
         Ok(Self {
+            vanish_joints: shorts(0x4829dc)?,
+            vanish_duration: shorts(0x4829fc)?,
+            death_duration: shorts(0x482a1c)?,
             power_joints,
             corners: positions(exe, 0x482a70)?,
             velocity: positions(exe, 0x482ab0)?,

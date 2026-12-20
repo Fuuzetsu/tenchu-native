@@ -391,13 +391,14 @@ fn burst<S>(
 fn joint_shot<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [model, joint, input, _]: [u32; 4],
+    [model, joint, input, flash]: [u32; 4],
 ) -> Result<()> {
     let speed = directed(ram.read(input)?, 10.);
+    let distance = if flash != 0 { 2. } else { 4. };
     let [x, y, z, w] = speed;
     let origin = add(
         model::joint_point(ram, model, joint)?,
-        [x * 4., y * 4., z * 4., w],
+        [x * distance, y * distance, z * distance, w],
     );
     mc::start(host, ram, origin, speed)
 }
@@ -430,7 +431,6 @@ pub(crate) fn request<S>(
         }
         op::StepNakSpark => burst(host, ram, args)?,
         op::JointMcGun => joint_shot(host, ram, args)?,
-        op::StartMcGun => mc::start(host, ram, ram.read(a)?, ram.read(b)?)?,
         op::GunHit => impact(host, ram, ram.read(a)?, b, c != 0)?,
         op::GunHitParticle | op::GunParticle => {
             let frame: Frame = ram.read(c)?;

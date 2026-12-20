@@ -86,12 +86,11 @@ void createTuba(EquipmentAttachment *item) {
     request(HostStartTuba, (unsigned)item);
 }
 
+void createJointFlash(ModelLighting *model, int joint, Vec4 *direction, int) {
+    request(HostJointMcGun, (unsigned)model, joint, (unsigned)direction, 1);
+}
 void createJointMcGunEffect(ModelLighting *model, int joint, const Vec4 *vector, int) {
     request(HostJointMcGun, (unsigned)model, joint, (unsigned)vector);
-}
-
-void createMcGunEffect(Vec4 *position, Vec4 *direction, int) {
-    request(HostStartMcGun, (unsigned)position, (unsigned)direction);
 }
 
 static void gunParticle(void *data, unsigned kind, bool update) {

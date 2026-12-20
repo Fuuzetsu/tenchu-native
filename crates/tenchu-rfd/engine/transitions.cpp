@@ -52,6 +52,29 @@ extern int effectViewIndex;
 
 Portal *stagePortal;
 
+#include "charge.h"
+short chargeReleased[2]{};
+Task *createCharge(int player) { return (Task *)request(HostStartCharge, player); }
+void releaseCharge(int player) { request(HostReleaseCharge, player); }
+
+#include "gatotu.h"
+Gatotu *gatotuSlots[2]{};
+Gatotu *createGatotu(Actor *actor, int slot) {
+    return (Gatotu *)request(HostStartGatotu, slot, (unsigned)actor);
+}
+void releaseGatotu(int slot) { request(HostReleaseGatotu, slot); }
+void cancelGatotu(int slot) { request(HostCancelGatotu, slot); }
+
+#include "muramasa.h"
+Muramasa *createMuramasa(EquipmentAttachment *item) {
+    return (Muramasa *)request(HostStartMuramasa, (unsigned)item);
+}
+
+#include "kim_to.h"
+Task *createKimTo(ModelLighting *model) {
+    return (Task *)request(HostStartKimTo, (unsigned)model);
+}
+
 void bindCues() {
     static_assert(sizeof(Portal)==4484 && sizeof(PortalBeam)==80 && sizeof(PortalColorTask)==48 && sizeof(PortalRelease)==36);
     static_assert(sizeof(GroundCircle)==128 && sizeof(CutOrb)==1588 && sizeof(MirrorEffect)==1956);
@@ -67,12 +90,14 @@ void bindCues() {
         void *language, *progress, *portal;
         unsigned region, buffer, hit, fade, view, activeViewAddress, render;
         TaskCallback skull[2], fuse[2], damage[2];
+        short *released;
+        Gatotu **gatotu;
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
         &gameLanguage,&progress.flags,&stagePortal,
         (unsigned)&regionalEffectMode,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&activeView,(unsigned)&renderFrame,
         {updateSkullAura,drawSkullAura},
-        {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
+        {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}, chargeReleased, gatotuSlots};
     request(HostBindCues, (unsigned)&bindings);
 }

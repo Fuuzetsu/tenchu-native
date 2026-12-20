@@ -28,6 +28,8 @@ pub(crate) struct Bindings {
     skull: [u32; 2],
     pub(super) fuse: [u32; 2],
     damage: [u32; 2],
+    pub(super) released: u32,
+    pub(super) gatotu: u32,
 }
 
 pub(crate) struct Scene {
@@ -334,6 +336,19 @@ pub(crate) fn step<S: ReadAt>(
         op::StepIceFragments | op::DrawIceFragments => {
             super::strike::ice::fragments(host, ram, id, &scene, service == op::StepIceFragments)?
         }
+        op::StepCharge | op::DrawCharge => {
+            return super::charge::step(host, ram, id, &scene, service == op::StepCharge);
+        }
+        op::StepGatotu..=op::DrawGatotuRelease => {
+            super::gatotu::step(host, ram, id, &scene, service)?
+        }
+        op::StepMuramasa | op::DrawMuramasa => {
+            return super::blade::step(host, ram, id, &scene, service == op::StepMuramasa);
+        }
+        op::StepVanish..=op::DrawDeathAura => {
+            return super::vanish::step(host, ram, id, &scene, service);
+        }
+        op::StepKimTo..=op::DrawTornado => super::storm::step(host, ram, id, &scene, service)?,
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

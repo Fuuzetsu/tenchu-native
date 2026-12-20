@@ -23,7 +23,7 @@ use tenchu_assets::Result;
 
 type Vector = [f32; 4];
 
-fn scale([x, y, z, w]: Vector, f: f32) -> Vector {
+pub(super) fn scale([x, y, z, w]: Vector, f: f32) -> Vector {
     [x * f, y * f, z * f, w]
 }
 

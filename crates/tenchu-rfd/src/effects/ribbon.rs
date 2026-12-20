@@ -19,7 +19,7 @@ struct Ribbon {
     history: i16,
 }
 
-fn spline(points: &[Point; 8], segment: usize, t: f32) -> Point {
+pub(super) fn spline(points: &[Point], segment: usize, t: f32) -> Point {
     const BASIS: Matrix = [
         [-1. / 6., 0.5, -0.5, 1. / 6.],
         [0.5, -1., 0.5, 0.],
@@ -31,7 +31,7 @@ fn spline(points: &[Point; 8], segment: usize, t: f32) -> Point {
         points[segment.saturating_sub(1)],
         points[segment],
         points[segment + 1],
-        points[(segment + 2).min(7)],
+        points[(segment + 2).min(points.len() - 1)],
     ];
     math::transform(&controls, weights)
 }
@@ -115,7 +115,7 @@ impl Ribbon {
 }
 
 impl View {
-    fn ribbon_uv(&self, point: Point) -> [f32; 2] {
+    pub(super) fn ribbon_uv(&self, point: Point) -> [f32; 2] {
         let world = math::transform(&IDENTITY, point);
         let eye = math::transform(&self.camera, world);
         let [mut x, mut y, _, w] = math::transform(&self.projection, eye);

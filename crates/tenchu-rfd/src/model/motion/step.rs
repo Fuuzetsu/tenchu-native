@@ -100,7 +100,7 @@ pub(in crate::model) fn place(
 }
 
 impl Scene {
-    pub(super) fn advance(
+    pub(in crate::model) fn advance(
         &self,
         ram: &mut Memory<'_>,
         stage: &mut Stage,

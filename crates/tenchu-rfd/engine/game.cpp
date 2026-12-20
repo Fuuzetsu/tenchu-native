@@ -28,6 +28,7 @@ unsigned deviceAddress();
 void initializeApplication();
 void bindSky();
 void bindCues();
+void bindModels();
 unsigned cutCommand(unsigned,unsigned);
 unsigned pollApplication();
 unsigned movieCommand(unsigned);
@@ -64,6 +65,7 @@ void boot() {
     initializeApplication();
     bindSky();
     bindCues();
+    bindModels();
     unsigned layout[]{
         (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
         (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,

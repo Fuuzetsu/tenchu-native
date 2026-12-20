@@ -30,7 +30,7 @@ pub(super) struct Scene {
     pub(super) scratch: u32,
     pub(super) flags: u32,
     pub(super) active: u32,
-    display: u32,
+    pub(super) display: u32,
     pub(super) index: u32,
     resources: u32,
     files: u32,

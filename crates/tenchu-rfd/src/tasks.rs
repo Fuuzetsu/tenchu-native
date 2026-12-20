@@ -17,6 +17,9 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             return Ok(());
         }
         match callback & 0x7fff_ffff {
+            service @ op::StepBlast..=op::DrawRubble => {
+                crate::effects::blast::step(&mut self.host, &mut self.runtime.memory(), id, service)
+            }
             op::TimedCue => self.run_cues(id),
             op::StepLife | op::DrawLife => crate::effects::life::step(
                 &mut self.host,

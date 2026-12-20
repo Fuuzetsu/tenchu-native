@@ -247,18 +247,7 @@ impl Particle {
     }
 
     fn draw(&self, view: &mut View, rgb: u32, top: f32, flip: bool, material: Material) {
-        let rx = self.angle.cos() * self.size;
-        let ry = self.angle.sin() * self.size;
-        let left = f32::from(self.tile) * 32. + 0.5;
-        let vertices = std::array::from_fn(|i| {
-            let (x, y) = [(-rx, ry), (ry, rx), (-ry, -rx), (rx, -ry)][i];
-            Vertex {
-                x,
-                y: if flip { -y } else { y },
-                u: (left + [0., 31.][i % 2]) / 256.,
-                v: (top + [0., 31.][i / 2]) / 256.,
-            }
-        });
+        let vertices = Vertex::spinning(self.angle, self.size, self.tile, top, flip);
         view.billboard(
             self.position,
             vertices,

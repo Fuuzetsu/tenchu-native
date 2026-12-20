@@ -12,16 +12,16 @@ use tenchu_assets::Result;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct World {
+pub(super) struct World {
     list: List,
     resources: u32,
     projection: u32,
-    bounds: u32,
-    frame: u32,
-    fade: i32,
-    split: u32,
-    display: u32,
-    end: u32,
+    pub(super) bounds: u32,
+    pub(super) frame: u32,
+    pub(super) fade: i32,
+    pub(super) split: u32,
+    pub(super) display: u32,
+    pub(super) end: u32,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -77,7 +77,7 @@ pub(crate) fn update_bounds(ram: &mut Memory<'_>, model: u32, scratch: u32) -> R
 }
 
 impl Submission {
-    fn draw(
+    pub(super) fn draw(
         &self,
         ram: &mut Memory<'_>,
         priorities: &[u16],

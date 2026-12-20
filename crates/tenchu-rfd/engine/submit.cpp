@@ -94,3 +94,14 @@ void updateStealthNeedle(void *task) {
 static_assert(sizeof(StealthNeedle) == 456 && __builtin_offsetof(StealthNeedle, actor) == 440);
 static_assert(__builtin_offsetof(ModelLighting, unknown166) == 358);
 static_assert(__builtin_offsetof(ModelLighting, viewDetail) == 380);
+
+#include "actor_assets.h"
+void bindModels() {
+    struct {
+        DrawWorld world;
+        MotionScene motion;
+        unsigned frame, fade, display, device, files, cloth;
+    } data{{},{nullptr,0},(unsigned)&renderFrame,(unsigned)&screenFadeAlpha,(unsigned)&displayFlags,
+        (unsigned)&graphicsDevice,(unsigned)legacyFiles,(unsigned)activeCloth};
+    request(HostBindModels,(unsigned)&data);
+}

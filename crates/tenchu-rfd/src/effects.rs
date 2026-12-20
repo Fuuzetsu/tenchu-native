@@ -3,6 +3,7 @@ mod arc;
 pub(crate) mod arm;
 pub(crate) mod arrow;
 pub(crate) mod aura;
+pub(crate) mod blast;
 pub(crate) mod breath;
 mod bridge;
 pub(crate) mod burning;
@@ -100,6 +101,21 @@ pub(crate) struct Vertex {
 }
 
 impl Vertex {
+    fn spinning(angle: f32, size: f32, tile: u8, top: f32, flip: bool) -> [Self; 4] {
+        let rx = angle.cos() * size;
+        let ry = angle.sin() * size;
+        let left = f32::from(tile) * 32. + 0.5;
+        std::array::from_fn(|i| {
+            let (x, y) = [(-rx, ry), (ry, rx), (-ry, -rx), (rx, -ry)][i];
+            Vertex {
+                x,
+                y: if flip { -y } else { y },
+                u: (left + [0., 31.][i % 2]) / 256.,
+                v: (top + [0., 31.][i / 2]) / 256.,
+            }
+        })
+    }
+
     pub(crate) fn diamond(r: f32, [u, v, right, bottom]: [f32; 4]) -> [Self; 4] {
         let vertices = [(-r, 0.), (0., -r), (0., r), (r, 0.)];
         std::array::from_fn(|i| Self {
@@ -201,12 +217,32 @@ impl View {
     }
 
     pub fn diamond(&mut self, p: Vec3, size: f32, color: u32, rng: &mut Random) {
+        let corners = [[-size, 0.], [0., -size], [0., size], [size, 0.]];
+        self.capture_card(p, corners, color, rng, false);
+    }
+
+    fn capture_card(
+        &mut self,
+        p: Vec3,
+        corners: [[f32; 2]; 4],
+        color: u32,
+        rng: &mut Random,
+        full: bool,
+    ) {
         self.place(p);
         let [width, height] = self.capture;
-        let half = if self.online { 0. } else { self.half as f32 };
-        let divisor = if self.split && !self.online { 2. } else { 1. };
+        let half = if self.online || full {
+            0.
+        } else {
+            self.half as f32
+        };
+        let divisor = if self.split && !self.online && !full {
+            2.
+        } else {
+            1.
+        };
         // Each sample consumes two draws even when the centre will be rejected.
-        let vertices = [[-size, 0.], [0., -size], [0., size], [size, 0.]].map(|[x, y]| {
+        let vertices = corners.map(|[x, y]| {
             let world = transform(&self.world, [x, y, 0., 1.]);
             let view = transform(&self.camera, world);
             let [mut u, mut v, _, w] = transform(&self.projection, view);
@@ -221,8 +257,8 @@ impl View {
             Vertex {
                 x,
                 y,
-                u: u.clamp(0., width),
-                v: v.clamp(0., height),
+                u: if full { u } else { u.clamp(0., width) },
+                v: if full { v } else { v.clamp(0., height) },
             }
         });
         self.billboard(p, vertices, color, Material::Capture);

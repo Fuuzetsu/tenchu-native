@@ -18,6 +18,7 @@ pub(crate) mod detached;
 pub(crate) mod draw_list;
 pub(crate) mod frame;
 pub(crate) mod legacy;
+pub(crate) mod live;
 pub(crate) mod material;
 pub(crate) mod mesh;
 pub(crate) mod motion;

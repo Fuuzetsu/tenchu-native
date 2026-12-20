@@ -66,6 +66,8 @@ Task *createCutDust() { return cut(4, nullptr, 0); }
 #include "enemy.h"
 #include "ground_effects.h"
 #include "life_effects.h"
+#include "cut_debris.h"
+#include "cut_explosion.h"
 #include "replay_effects.h"
 #include "save.h"
 #include "screen_capture.h"
@@ -86,9 +88,10 @@ enum class Cue : unsigned {
 }
 
 void bindCues() {
+    static_assert(sizeof(CutExplosion)==3080 && sizeof(Shimmer)==868);
+    static_assert(sizeof(RingDust)==1780 && sizeof(Rubble)==808);
     static_assert(sizeof(CutEffects)==40 && sizeof(LifeEffect)==3176);
     static_assert(__builtin_offsetof(Portal, visible)==216);
-    static_assert(__builtin_offsetof(CutExplosion, extent)==48);
     struct {
         EffectFrame frame;
         void *wind, *first, *second, *width, *height;
@@ -106,8 +109,6 @@ unsigned cutCommand(unsigned action, unsigned value) {
     switch (Cue(action)) {
     case Cue::CHANGE: spawnChangeEffect(&point, 120); break;
     case Cue::DEATH: createDeathEffect(&point); break;
-    case Cue::EXPLODE: return (unsigned)createCutExplosion(&point, value);
-    case Cue::SHIMMER: createShimmer(&point); break;
     case Cue::BLOOD: createHyaBlood(&point); break;
     case Cue::DROPS: createHyaDrops(&point); break;
     case Cue::MARK: addBloodMark(&point, &extra, 0, 3); break;
@@ -117,7 +118,6 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::RELEASE: if (stagePortal) releasePortalEffect(); break;
     case Cue::THUNDER: createIzuThunder(&point); break;
     case Cue::WIND: createCutWind(&point, value); break;
-    case Cue::RING_DUST: createRingDust(&point, extra.x, value); break;
     case Cue::APPEAR: createAppearGroup(value); break;
     case Cue::FLASH: createCutFlash(&point, value); break;
     case Cue::DUST: createColoredDust(&point, value); break;
@@ -137,7 +137,6 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::DISCHARGE: createDischarge(); break;
     case Cue::LENS_01_A: createEnding01aLensFlare(); break;
     case Cue::LENS_01_B: createEnding01bLensFlare(); break;
-    case Cue::RUBBLE: createRubbleGroup(); break;
     case Cue::WATERFALL: createStage26Waterfall(); break;
     case Cue::MIST: createWaterfallSpray(); break;
     case Cue::ATTACH: attachWaterfallSpray(&playerActors[0]->lighting); break;

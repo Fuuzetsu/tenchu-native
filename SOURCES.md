@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness scene explosion, shimmer, dust and falling models (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/cut_blast_motion, cut_blast_draw and its include, cut_explosion, cut_shimmer, cut_debris and cut_rubble. Preserve the haze fallthrough and second spawn, the unconditional smoke and haze submissions, and the final dust frame before model release. Use shared motion and submission state for the seven ending models and jitter all corners before deciding visibility.
+
 ## Return from Darkness story cues, endings and life emitters (2026-12-20)
 
 Translated tenchu-3-decomp f01592ee stage/cut_tasks, cut_cues.h, cut_life, cut_bursts, cut_portal and cut_endings into events/cues.rs. Sample the preceding shot even while the scene is inactive and keep the last emitter in the rewind snapshot. Stage 4 ignores opening visibility writes when the portal is absent. Ported life_effects, life_motion, life_particles.inl, life_draw and its include using per-particle Rust state. The frame reads current cameras and wind for every task. Remaining effect constructors are temporarily selected through cues.def.

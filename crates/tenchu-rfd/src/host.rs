@@ -103,6 +103,7 @@ macro_rules! simulation {
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
             pub files: Files<S>,
+            pub(crate) props_frame:crate::model::live::Bindings,
             pub(crate) cues:crate::events::cues::Bindings,
             pub(crate) sky_data: crate::sky::Bindings,
             pub(crate) layout:crate::tools::snapshot::Layout,
@@ -207,6 +208,7 @@ simulation! {
 impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
+            props_frame: bytemuck::Zeroable::zeroed(),
             cues: bytemuck::Zeroable::zeroed(),
             sky_data: Default::default(),
             layout: Default::default(),
@@ -674,6 +676,7 @@ impl<S: ReadAt> Host<S> {
             op::EndRain => self.rain.stop(),
 
             op::BindSky => self.sky_data = ram.read(a)?,
+            op::BindModels => self.props_frame = ram.read(a)?,
             op::BindCues => self.cues = ram.read(a)?,
             op::CreateLife => {
                 return crate::effects::life::start(self, ram, ram.read(a)?, false, false);

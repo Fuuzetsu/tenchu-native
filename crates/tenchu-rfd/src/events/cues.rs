@@ -2,7 +2,7 @@
 //! is inactive the stage task samples the clock for the following tick.
 use crate::{
     Game, Operation,
-    effects::{self, life},
+    effects::{self, blast, life},
     host::{Host, Memory, op},
     tasks::{Spec, Tasks, callback},
 };
@@ -101,11 +101,7 @@ impl<S: ReadAt> Scene<'_, S> {
         Ok(())
     }
     fn point(&mut self, action: u32, [x, y, z]: [f32; 3], value: u32) -> Result<()> {
-        let w = if matches!(action, SHIMMER | WIND) {
-            0.
-        } else {
-            1.
-        };
+        let w = if action == WIND { 0. } else { 1. };
         self.0
             .runtime
             .memory()
@@ -118,23 +114,14 @@ impl<S: ReadAt> Scene<'_, S> {
             .memory()
             .write(self.0.host.cues.points + 16, bytes_of(&value))
     }
-    fn blast(&mut self, p: [f32; 3], delay: u32, size: f32) -> Result<()> {
-        let [x, y, z] = p;
-        self.0
-            .runtime
-            .memory()
-            .write(self.0.host.cues.points, bytes_of(&[x, y, z, 1.]))?;
-        let task = self
-            .0
-            .runtime
-            .invoke(&mut self.0.host, Operation::Cue, EXPLODE, delay)?;
-        if size != 0. {
-            self.0
-                .runtime
-                .memory()
-                .write(task + 48, bytes_of(&[size, size, size, 0.]))?;
-        }
-        Ok(())
+    fn blast(&mut self, p: [f32; 3], delay: i16, size: f32) -> Result<()> {
+        blast::start(
+            &mut self.0.host,
+            &mut self.0.runtime.memory(),
+            p,
+            delay,
+            size,
+        )
     }
     fn life(&mut self, p: [f32; 3], steady: bool, mystic: bool) -> Result<()> {
         self.0.host.last_life = life::start(
@@ -188,7 +175,7 @@ impl<S: ReadAt> Scene<'_, S> {
                     }
                 }
                 (3, 12, 95) => self.blast([1439., -1541., -8721.], 50, 60.)?,
-                (3, 13, 2) => self.point(SHIMMER, [1., 0., 0.], 0)?,
+                (3, 13, 2) => blast::shimmer(&mut self.0.host, &mut self.0.runtime.memory())?,
                 (3, 14, 100) => self.blast([2965., -1665., -9080.], 130, 2.5)?,
                 (3, 15, 210) => self.blast([1795., -1600., -9550.], 40, 0.)?,
                 (3, 15, 255) => self.blast([1495., -1550., -9550.], 30, 0.)?,
@@ -355,12 +342,7 @@ impl<S: ReadAt> Scene<'_, S> {
             (1, 41, 70) => self.point(WIND, [-50., 0., 0.], 41)?,
             (1, 42, 2) => {
                 for height in [350., 220., 200., 150., 100., 50.] {
-                    self.extra([height, 0., 0., 0.])?;
-                    self.point(
-                        RING_DUST,
-                        [11950., -3568., -6640.],
-                        u32::from(height <= 100.),
-                    )?;
+                    blast::ring(&mut self.0.host, &mut self.0.runtime.memory(), height)?;
                 }
             }
             _ => {}
@@ -383,7 +365,7 @@ impl<S: ReadAt> Scene<'_, S> {
                 (3, 0, 2) if alt => self.command(LENS_01_A, 0)?,
                 (1, 2, 110) if !alt => self.point(FLASH, [1500., -1150., -700.], 0)?,
                 (2, 0, 2) if !alt => self.command(LENS_01_B, 0)?,
-                (2, 3, 2) if !alt => self.command(RUBBLE, 0)?,
+                (2, 3, 2) if !alt => blast::rubble(&mut self.0.host, &mut self.0.runtime.memory())?,
                 _ => {}
             }
             return Ok(());

@@ -241,6 +241,21 @@ impl Drawing {
 }
 
 impl Renderer {
+    // Particles are a separate pass, so their texture may never appear
+    // in a game draw command. Include it when preparing this frame.
+    pub(super) fn particle_atlas(&self, game: &Game<impl ReadAt>) -> Option<u32> {
+        if self.particles.is_none() || self.options.collision == CollisionView::Only {
+            return None;
+        }
+        let atlas = game.textures().find_map(|(id, t)| {
+            t.name
+                .as_deref()
+                .is_some_and(|n| n.eq_ignore_ascii_case("256_candle07.dds"))
+                .then_some(id)
+        });
+        Some(atlas.unwrap_or(super::WHITE))
+    }
+
     pub(super) fn draw_surfaces(
         &mut self,
         device: &wgpu::Device,
@@ -248,6 +263,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         game: &Game<impl ReadAt>,
         view: View,
+        particle_atlas: Option<u32>,
     ) {
         let views = [
             Some(view),
@@ -257,18 +273,7 @@ impl Renderer {
                 None
             },
         ];
-        if let Some(particles) = &mut self.particles
-            && self.options.collision != CollisionView::Only
-        {
-            let atlas = game
-                .textures()
-                .find_map(|(id, t)| {
-                    t.name
-                        .as_deref()
-                        .is_some_and(|n| n.eq_ignore_ascii_case("256_candle07.dds"))
-                        .then_some(id)
-                })
-                .unwrap_or(super::WHITE);
+        if let (Some(particles), Some(atlas)) = (&mut self.particles, particle_atlas) {
             let atlas = self
                 .images
                 .get_mut(&atlas)

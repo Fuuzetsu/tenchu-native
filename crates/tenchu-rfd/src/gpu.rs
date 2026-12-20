@@ -328,6 +328,7 @@ impl Renderer {
         queue: &wgpu::Queue,
         game: &Game<impl ReadAt>,
         world_end: usize,
+        particle_atlas: Option<u32>,
     ) -> Result<()> {
         let resources = &game.host.graphics.textures;
         self.images
@@ -350,7 +351,10 @@ impl Renderer {
         for (&id, t) in resources {
             if let Some(image) = self.images.get_mut(&id) {
                 image.update(queue, t);
-            } else if t.pixels.is_none() || matches!(t.format, 0x12 | 0x24) {
+            } else if particle_atlas == Some(id)
+                || t.pixels.is_none()
+                || matches!(t.format, 0x12 | 0x24)
+            {
                 self.images.insert(id, upload(t));
             }
         }
@@ -690,7 +694,8 @@ impl Renderer {
         };
         let index = (game.state().total, end);
         if self.drawn != Some(index) {
-            self.prepare(device, queue, game, end)?;
+            let particle_atlas = self.particle_atlas(game);
+            self.prepare(device, queue, game, end, particle_atlas)?;
             self.cast_shadows(device, queue, encoder)?;
             if self.shadows.tick != Some(game.state().total)
                 && game
@@ -714,13 +719,13 @@ impl Renderer {
                     image.begin_tick(device, encoder, game.state().total);
                 }
             }
-            if (self.particles.is_some()
+            if (particle_atlas.is_some()
                 || self.options.collision != CollisionView::Hidden && game.state().playing())
                 && let Some(view) = game.frame().primary_view()
             {
                 let split = world_end(commands);
                 self.scene(encoder, &commands[..split], None, game.frame().sky_start)?;
-                self.draw_surfaces(device, queue, encoder, game, view);
+                self.draw_surfaces(device, queue, encoder, game, view, particle_atlas);
                 if split < end {
                     self.scene(encoder, &commands[split..end], Some(&self.images[&0]), None)?;
                 }

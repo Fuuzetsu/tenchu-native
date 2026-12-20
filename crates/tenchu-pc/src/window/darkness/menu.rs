@@ -97,7 +97,7 @@ impl Session {
         self.edit(Edit::CombatSound(crate::audio::replacements::Event::Stop));
     }
 
-    fn edit(&mut self, edit: Edit) {
+    pub(super) fn edit(&mut self, edit: Edit) {
         if let Some(reason) = Runtime::Darkness.unavailable_edit(&edit) {
             self.panel.notice = reason.into();
             return;
@@ -117,6 +117,10 @@ impl Session {
             return self.rewind_action(edit);
         }
         match edit {
+            Edit::Diagnostics => {
+                self.reports.requested = true;
+                return;
+            }
             Edit::Change(Item::Reset, _) => {
                 self.stop_preview();
                 self.settings = Settings::default();

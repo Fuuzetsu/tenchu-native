@@ -112,6 +112,7 @@ impl Session {
         }
         self.stop_preview();
         self.game.restore(state.game)?;
+        self.reports.reset();
         if recorded == Some(true) {
             self.settings.graphics = state.preferences.graphics.clone();
             self.settings.retro = state.preferences.retro;

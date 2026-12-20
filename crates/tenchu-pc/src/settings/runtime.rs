@@ -1039,23 +1039,13 @@ impl Runtime {
 
     pub fn unavailable_edit(self, edit: &Edit) -> Option<&'static str> {
         if self == Self::Darkness
-            && !matches!(
+            && matches!(
                 edit,
-                Edit::Change(..)
-                    | Edit::Coordinate(..)
-                    | Edit::Reset(_)
-                    | Edit::Randomizer
-                    | Edit::Controls
-                    | Edit::WeatherPreview(_)
-                    | Edit::CombatSound(_)
-                    | Edit::Campaign(_)
-                    | Edit::PresetLibrary
-                    | Edit::Preset(_)
-                    | Edit::GameplayPreset(_)
-                    | Edit::Preference(super::edit::Preference::Blood(_))
-                    | Edit::Preference(super::edit::Preference::BloodLimit { .. })
-                    | Edit::Preference(super::edit::Preference::Sky(_))
-                    | Edit::Preference(super::edit::Preference::CheckForUpdates(_))
+                Edit::Benchmark
+                    | Edit::Preference(super::edit::Preference::Touch(_))
+                    | Edit::ImportUnarmed
+                    | Edit::ImportWang
+                    | Edit::ExportUnarmed
             )
         {
             return Some("This tool is unavailable during Return from Darkness play.");

@@ -8,6 +8,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - **RFD** restores the angle of the portal and the shaft of light in
   Rikimaru’s bonus mission.
 
+- **RFD → F1 → General → Save diagnostic report** writes a local JSON
+  file with the current mission, actors, settings, hardware, timings and
+  recent controller inputs. The report omits game assets and save data.
+  Rewind recordings include diagnostic context and game data. Keep
+  recordings private.
+
 - **RFD → F1 → General → Restore defaults** resets shared preferences,
   character overrides and debug tools. It keeps your mission, inventory and
   save files. During a randomized run it also preserves the rolled rules.

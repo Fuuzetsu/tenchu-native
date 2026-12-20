@@ -113,6 +113,7 @@ impl Session {
             self.stop_preview();
             previous.restore_preferences(&mut self.settings);
             self.game = previous.game;
+            self.reports.reset();
             self.apply_players();
             self.inspection = previous.inspection;
             self.environment = previous.environment;

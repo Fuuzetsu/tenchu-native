@@ -5,6 +5,7 @@ use winit::window::Window;
 
 pub(super) struct View {
     pub window: Arc<Window>,
+    adapter: wgpu::AdapterInfo,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     pub(super) gpu: Drawing,
@@ -33,6 +34,17 @@ pub(super) fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
 }
 
 impl Drawing {
+    fn resolution(rect: [f32; 4], retro: bool) -> [u32; 2] {
+        if retro {
+            [640, 480]
+        } else {
+            [
+                rect[2].round().max(1.) as u32,
+                rect[3].round().max(1.) as u32,
+            ]
+        }
+    }
+
     async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
         let required_features =
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
@@ -95,14 +107,7 @@ impl Drawing {
         camera: Option<glam::Mat4>,
     ) -> Result<()> {
         let rect = viewport([screen.width(), screen.height()]);
-        let resolution = if settings.retro {
-            [640, 480]
-        } else {
-            [
-                rect[2].round().max(1.) as u32,
-                rect[3].round().max(1.) as u32,
-            ]
-        };
+        let resolution = Self::resolution(rect, settings.retro);
         let effective = settings.rendering();
         let g = &effective.graphics;
         let post = g.post.enabled && matches!(game.state().mode, 3 | 5);
@@ -385,6 +390,7 @@ impl View {
         let overlay = egui_wgpu::Renderer::new(&gpu.device, config.format, None, 1, false);
         Ok(Self {
             window,
+            adapter: adapter.get_info(),
             surface,
             config,
             gpu,
@@ -448,6 +454,16 @@ impl View {
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
         let output = self.context.run(input, |ctx| session.show(ctx));
+        if std::mem::take(&mut session.reports.requested) {
+            let renderer = crate::diagnostics::display(
+                &self.adapter,
+                win,
+                &self.config,
+                Drawing::resolution(viewport(size), session.settings.retro),
+                &self.gpu.samples,
+            );
+            session.save_diagnostics(renderer);
+        }
         self.state
             .handle_platform_output(win, output.platform_output);
         let screen = egui_wgpu::ScreenDescriptor {

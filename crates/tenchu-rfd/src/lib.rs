@@ -106,7 +106,7 @@ impl Pad {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable, PartialEq)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable, PartialEq, serde::Serialize)]
 pub struct Player {
     pub position: [f32; 3],
     pub heading: f32,
@@ -126,6 +126,7 @@ pub struct Player {
     pub model: i32,
     pub state: u32,
     pub combat: u32,
+    #[serde(with = "serde_big_array::BigArray")]
     pub items: [u8; 60],
 }
 
@@ -136,7 +137,7 @@ impl Default for Player {
 }
 
 #[repr(C)]
-#[derive(Debug, Default, Clone, Copy, Pod, Zeroable, PartialEq)]
+#[derive(Debug, Default, Clone, Copy, Pod, Zeroable, PartialEq, serde::Serialize)]
 pub struct State {
     pub total: u32,
     pub mission_time: u32,

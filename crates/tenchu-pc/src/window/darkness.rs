@@ -27,6 +27,7 @@ use winit::{
 mod artwork;
 mod blood;
 mod cinematic;
+mod diagnostics;
 mod impacts;
 mod inspection;
 mod interpolation;
@@ -83,6 +84,7 @@ struct Session {
     path: PathBuf,
     save_path: PathBuf,
     rewind: rewind::Rewind,
+    reports: diagnostics::Reports,
     control: bool,
     clock: GameClock,
     music_clock: GameClock,
@@ -144,6 +146,7 @@ impl Session {
             game,
             save_path,
             rewind: Default::default(),
+            reports: Default::default(),
             control: false,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
@@ -230,6 +233,7 @@ impl Session {
     }
 
     fn reset_game(&mut self, practice: bool) {
+        self.reports.reset();
         self.clear_history();
         self.apply_players();
         self.quick.practicing = practice;
@@ -362,6 +366,9 @@ impl Session {
     }
 
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
+        if self.reports.dialog.active() {
+            return;
+        }
         if !pressed {
             self.controls.key(key, false);
             return;
@@ -463,6 +470,18 @@ impl Session {
     }
 
     fn update(&mut self, now: Instant) -> Result<()> {
+        if let Some(result) = self.reports.dialog.poll() {
+            match result {
+                Ok(Some(notice)) => self.notice(notice),
+                Ok(None) => {}
+                Err(error) => self.notice(format!("Could not save diagnostic report. {error}")),
+            }
+            self.reset_input();
+            return Ok(());
+        }
+        if self.reports.dialog.active() {
+            return Ok(());
+        }
         let elapsed = now.saturating_duration_since(self.last);
         self.last = now;
         self.elapsed += elapsed.as_secs_f32();
@@ -604,6 +623,7 @@ impl Session {
                     }
                 }
                 self.play_camera(&pads, blocked);
+                self.reports.record(self.game.state(), pads);
                 self.game.tick(pads)?;
             }
             self.tick_environment();

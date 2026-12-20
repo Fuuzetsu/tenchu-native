@@ -1,6 +1,8 @@
 mod environment;
 mod recent;
 mod report;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use environment::display;
 pub use environment::{Save, renderer};
 pub use recent::Recent;
 pub use report::{finish, report};

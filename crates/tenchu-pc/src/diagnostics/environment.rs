@@ -131,6 +131,25 @@ pub fn renderer(
     config: &wgpu::SurfaceConfiguration,
     renderer: &crate::renderer::Renderer,
 ) -> Value {
+    let mut info = display(
+        adapter,
+        window,
+        config,
+        renderer.size(),
+        &renderer.sample_counts,
+    );
+    info["gpu_timestamps_supported"] = renderer.timings.is_some().into();
+    info["gpu_profiling_active"] = renderer.profiling.into();
+    info
+}
+
+pub(crate) fn display(
+    adapter: &wgpu::AdapterInfo,
+    window: &winit::window::Window,
+    config: &wgpu::SurfaceConfiguration,
+    resolution: [u32; 2],
+    samples: &[u32],
+) -> Value {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let window_backend = match window.window_handle().map(|h| h.as_raw()) {
         Ok(RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_)) => "X11",
@@ -150,15 +169,12 @@ pub fn renderer(
             "device_id": adapter.device, "device_type": format!("{:?}", adapter.device_type),
             "backend": format!("{:?}", adapter.backend),
             "driver": adapter.driver, "driver_info": adapter.driver_info},
-        "window_pixels": [config.width, config.height], "render_pixels": renderer.size(),
+        "window_pixels": [config.width, config.height], "render_pixels": resolution,
         "window_backend": window_backend,
         "scale_factor": window.scale_factor(),
         "present_mode": format!("{:?}", config.present_mode),
         "surface_format": format!("{:?}", config.format),
-        "supported_msaa": renderer.sample_counts,
-        "gpu_timestamps_supported": renderer.timings.is_some(),
-        "gpu_profiling_active": renderer.profiling,
-
+        "supported_msaa": samples,
     })
 }
 

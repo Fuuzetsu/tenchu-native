@@ -240,10 +240,12 @@ impl Rewind {
         else {
             return Ok(());
         };
-        let report = self.report.clone().unwrap_or_else(|| {
-            crate::diagnostics::report(&session.settings, &session.debug, &session.controls)
-                .to_string()
-        });
+        let report = match &self.report {
+            Some(report) => report.clone(),
+            None => {
+                String::from_utf8(session.diagnostic_report(None)?).map_err(|e| e.to_string())?
+            }
+        };
         let bytes = self.history.export_for(range, report, EXECUTABLE)?;
         #[cfg(not(target_os = "android"))]
         storage::atomic_write(&path, &bytes)?;
@@ -434,14 +436,17 @@ mod tests {
         let range = s.debug.rewind.ok_or("Missing RFD timeline")?.selection;
         let interval = [range[1] - 3, range[1]];
         assert!(range[0] <= interval[0]);
-        let bytes = s
-            .rewind
-            .history
-            .export_for(interval, "{}".into(), EXECUTABLE)?;
-        s.rewind_action(Edit::SeekRewind(interval[0]));
+        s.edit(Edit::SelectRewind(interval));
+        assert_eq!(s.debug.rewind.unwrap().selection, interval);
+        let bytes = s.rewind.history.export_for(
+            interval,
+            String::from_utf8(s.diagnostic_report(None)?).unwrap(),
+            EXECUTABLE,
+        )?;
+        s.edit(Edit::SeekRewind(interval[0]));
         assert_eq!(s.game.state(), &saved[count - 4]);
         assert!(s.paused && s.rewind.preview);
-        s.rewind_action(Edit::PlayRewindForward);
+        s.edit(Edit::PlayRewindForward);
         assert!(s.update_preview(Duration::from_millis(100)));
         assert_eq!(s.game.state(), &saved[count - 1]);
         assert!(!s.rewind.playing);
@@ -460,10 +465,10 @@ mod tests {
         s.rewind = imported;
         assert!(s.quick.practicing);
         assert_ne!(s.settings.retro, local);
-        s.rewind_action(Edit::RecordedVisuals(false));
+        s.edit(Edit::RecordedVisuals(false));
         assert_eq!(s.settings.retro, local);
         assert_eq!(s.game.state(), &saved[count - 4]);
-        s.rewind_action(Edit::SeekRewind(interval[0] + 1));
+        s.edit(Edit::SeekRewind(interval[0] + 1));
         assert_eq!(s.game.state(), &saved[count - 3]);
         s.keyboard(KeyCode::F3, true, false);
         assert!(!s.paused && !s.rewind.preview);

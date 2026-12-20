@@ -399,70 +399,8 @@ impl Stains {
         let projection = Scene::projection(view);
         let gpu = options(s);
         let mut append = |vertices: &[Vertex]| {
-            for face in vertices.chunks_exact(3) {
-                let clips =
-                    [0, 1, 2].map(|i| projection * Vec3::from_array(face[i].position).extend(1.));
-                if clips.iter().all(|p| p.z < 0.)
-                    || clips.iter().all(|p| p.z > p.w)
-                    || clips.iter().all(|p| p.x < -p.w)
-                    || clips.iter().all(|p| p.x > p.w)
-                    || clips.iter().all(|p| p.y < -p.w)
-                    || clips.iter().all(|p| p.y > p.w)
-                {
-                    continue;
-                }
-                let flags = face[0].flags;
-                if flags & render_mesh::WEAPON_COAT != 0 {
-                    for (v, clip) in face.iter().zip(clips) {
-                        out.push(Particle {
-                            clip: clip.to_array(),
-                            color: [v.opacity, 1., v.color[2], gpu.amount],
-                            uv: [v.color[0], v.color[1]],
-                            material: Particle::WEAPON,
-                        });
-                    }
-                    continue;
-                }
-                let textured = face[0].flags & render_mesh::TEXTURED != 0;
-                let atlas = textured.then(|| game.blood_uv(face[0].page as u8));
-                for (v, clip) in face.iter().zip(clips) {
-                    let (material, uv, [r, g, b]) = if let Some(a) = atlas {
-                        let [x, y] = v.uv.map(|c| c / 255.);
-                        let uv = std::array::from_fn(|i| {
-                            a[0][i] + x * (a[1][i] - a[0][i]) + y * (a[2][i] - a[0][i])
-                        });
-                        let texture = if v.flags & render_mesh::BLOOD_HD != 0 {
-                            Particle::BLOOD_HD
-                        } else {
-                            Particle::BLOOD
-                        };
-                        (texture, uv, [64. / 255., 0., 0.])
-                    } else if flags & render_mesh::BLOOD_HD != 0 {
-                        (Particle::ROUND, v.uv, v.color)
-                    } else if flags & render_mesh::STAIN == 0 {
-                        let style = if flags & render_mesh::SOFT != 0 {
-                            Particle::SOFT
-                        } else {
-                            Particle::SOLID
-                        };
-                        (style, v.uv, v.color)
-                    } else if v.flags & render_mesh::SOFT != 0 {
-                        (Particle::STAIN, [v.color[0], v.color[1]], gpu.pigment)
-                    } else {
-                        (Particle::SOLID, [0.; 2], gpu.pigment)
-                    };
-                    out.push(Particle {
-                        clip: clip.to_array(),
-                        color: [r, g, b, v.opacity * gpu.amount],
-                        uv,
-                        material,
-                    });
-                }
-            }
+            particles(game, gpu, Some(projection), vertices, out);
         };
-        for (page, _) in self.blood.projected_pages() {
-            append(page);
-        }
         append(&self.blood.pool_geometry().vertices);
         if s.water() {
             let mut water = self
@@ -487,5 +425,124 @@ impl Stains {
         }
         append(&vertices);
         self.bursts.append(s, projection, basis, out);
+    }
+}
+
+fn particles(
+    game: &Game,
+    gpu: gpu::BloodOptions,
+    projection: Option<Mat4>,
+    vertices: &[Vertex],
+    out: &mut Vec<Particle>,
+) {
+    for face in vertices.chunks_exact(3) {
+        let clips = [0, 1, 2].map(|i| {
+            let position = Vec3::from_array(face[i].position).extend(1.);
+            projection.map_or(position, |matrix| matrix * position)
+        });
+        if projection.is_some()
+            && (clips.iter().all(|p| p.z < 0.)
+                || clips.iter().all(|p| p.z > p.w)
+                || clips.iter().all(|p| p.x < -p.w)
+                || clips.iter().all(|p| p.x > p.w)
+                || clips.iter().all(|p| p.y < -p.w)
+                || clips.iter().all(|p| p.y > p.w))
+        {
+            continue;
+        }
+        let flags = face[0].flags;
+        if flags & render_mesh::WEAPON_COAT != 0 {
+            for (v, clip) in face.iter().zip(clips) {
+                out.push(Particle {
+                    clip: clip.to_array(),
+                    color: [v.opacity, 1., v.color[2], gpu.amount],
+                    uv: [v.color[0], v.color[1]],
+                    material: Particle::WEAPON,
+                });
+            }
+            continue;
+        }
+        let textured = face[0].flags & render_mesh::TEXTURED != 0;
+        let atlas = textured.then(|| game.blood_uv(face[0].page as u8));
+        for (v, clip) in face.iter().zip(clips) {
+            let (material, uv, [r, g, b]) = if let Some(a) = atlas {
+                let [x, y] = v.uv.map(|c| c / 255.);
+                let uv = std::array::from_fn(|i| {
+                    a[0][i] + x * (a[1][i] - a[0][i]) + y * (a[2][i] - a[0][i])
+                });
+                let texture = if v.flags & render_mesh::BLOOD_HD != 0 {
+                    Particle::BLOOD_HD
+                } else {
+                    Particle::BLOOD
+                };
+                (texture, uv, [64. / 255., 0., 0.])
+            } else if flags & render_mesh::BLOOD_HD != 0 {
+                (Particle::ROUND, v.uv, v.color)
+            } else if flags & render_mesh::STAIN == 0 {
+                let style = if flags & render_mesh::SOFT != 0 {
+                    Particle::SOFT
+                } else {
+                    Particle::SOLID
+                };
+                (style, v.uv, v.color)
+            } else if v.flags & render_mesh::SOFT != 0 {
+                (Particle::STAIN, [v.color[0], v.color[1]], gpu.pigment)
+            } else {
+                (Particle::SOLID, [0.; 2], gpu.pigment)
+            };
+            out.push(Particle {
+                clip: clip.to_array(),
+                color: [r, g, b, v.opacity * gpu.amount],
+                uv,
+                material,
+            });
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Ground {
+    style: gpu::BloodOptions,
+    pages: BTreeMap<usize, (Arc<Vec<Vertex>>, gpu::DecalPage)>,
+}
+
+impl Ground {
+    pub fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        game: &Game,
+        stains: &Stains,
+        settings: &settings::Blood,
+        views: [Option<Mat4>; 2],
+    ) -> gpu::Decals {
+        if !stains.active(settings) || views == [None; 2] {
+            self.pages.clear();
+            return gpu::Decals::default();
+        }
+        let style = options(settings);
+        if style != self.style {
+            self.style = style;
+            self.pages.clear();
+        }
+        let mut previous = std::mem::take(&mut self.pages);
+        let mut pages = Vec::new();
+        for (page, _) in stains.blood.projected_pages() {
+            if page.is_empty() {
+                continue;
+            }
+            // Hold the source Arc so a changed or evicted page cannot reuse its key.
+            let key = Arc::as_ptr(page) as usize;
+            let entry = previous.remove(&key).unwrap_or_else(|| {
+                let mut vertices = Vec::with_capacity(page.len());
+                particles(game, style, None, page, &mut vertices);
+                (page.clone(), gpu::DecalPage::new(device, &vertices))
+            });
+            pages.push(entry.1.clone());
+            self.pages.insert(key, entry);
+        }
+        gpu::Decals {
+            views: views.map(|v| v.map(Scene::projection)),
+            pages,
+        }
     }
 }

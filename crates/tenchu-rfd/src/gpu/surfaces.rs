@@ -30,6 +30,32 @@ impl Particle {
     pub const ROUND: u32 = 6;
 }
 
+/// A page of immutable ground marks in world coordinates. Both local views
+/// draw the same buffer, with their own camera and viewport.
+#[derive(Clone, PartialEq)]
+pub struct DecalPage(wgpu::Buffer);
+
+impl DecalPage {
+    pub fn new(device: &wgpu::Device, vertices: &[Particle]) -> Self {
+        use wgpu::util::DeviceExt;
+        Self(
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("RFD ground marks"),
+                contents: bytemuck::cast_slice(vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            }),
+        )
+    }
+}
+
+#[derive(Default, PartialEq)]
+pub struct Decals {
+    pub views: [Option<Mat4>; 2],
+    pub pages: Vec<DecalPage>,
+}
+
+const MATRIX_BYTES: u64 = size_of::<[f32; 16]>() as u64;
+
 pub(super) struct Drawing<T = Vertex> {
     pipeline: wgpu::RenderPipeline,
     mode: CollisionView,
@@ -37,6 +63,8 @@ pub(super) struct Drawing<T = Vertex> {
     mesh: Vec<T>,
     middle: usize,
     buffer: Option<wgpu::Buffer>,
+    transforms: Option<wgpu::Buffer>,
+    decals: Decals,
 }
 
 impl<S: ReadAt> Game<S> {
@@ -89,6 +117,25 @@ impl<T: bytemuck::Pod> Drawing<T> {
         } else {
             wgpu::include_wgsl!("surfaces.wgsl")
         });
+        let columns = wgpu::vertex_attr_array![4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4];
+        let mut layouts = vec![wgpu::VertexBufferLayout {
+            array_stride: size_of::<T>() as u64,
+            attributes: if particle { &particles } else { &vertices },
+            step_mode: wgpu::VertexStepMode::Vertex,
+        }];
+        let transforms = particle.then(|| {
+            layouts.push(wgpu::VertexBufferLayout {
+                array_stride: MATRIX_BYTES,
+                attributes: &columns,
+                step_mode: wgpu::VertexStepMode::Instance,
+            });
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("RFD mark projections"),
+                size: 3 * MATRIX_BYTES,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("RFD stage contacts"),
             layout: layout.as_ref(),
@@ -96,11 +143,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
                 module: &shader,
                 entry_point: Some(if particle { "particle" } else { "surface" }),
                 compilation_options: Default::default(),
-                buffers: &[wgpu::VertexBufferLayout {
-                    array_stride: size_of::<T>() as u64,
-                    attributes: if particle { &particles } else { &vertices },
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                }],
+                buffers: &layouts,
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -142,6 +185,8 @@ impl<T: bytemuck::Pod> Drawing<T> {
             mesh: Vec::new(),
             middle: 0,
             buffer: None,
+            transforms,
+            decals: Decals::default(),
         }
     }
 }
@@ -273,12 +318,13 @@ impl Renderer {
         mask: &str,
         [mut left, right]: [Vec<Particle>; 2],
         submerged: Vec<usize>,
+        decals: Decals,
     ) {
         if self.submerged != submerged {
             self.submerged = submerged;
             self.drawn = None;
         }
-        if left.is_empty() && right.is_empty() {
+        if left.is_empty() && right.is_empty() && decals.pages.is_empty() {
             if self.particles.take().is_some() {
                 self.drawn = None;
             }
@@ -294,7 +340,8 @@ impl Renderer {
         });
         let middle = left.len();
         left.extend(right);
-        if middle != drawing.middle || drawing.mesh != left {
+        if middle != drawing.middle || drawing.mesh != left || drawing.decals != decals {
+            drawing.decals = decals;
             drawing.mesh = left;
             drawing.middle = middle;
             self.drawn = None;
@@ -326,6 +373,18 @@ impl<T: bytemuck::Pod> Drawing<T> {
         if !bytes.is_empty() {
             queue.write_buffer(buffer, 0, bytes);
         }
+        if let Some(transforms) = &self.transforms {
+            // Only persistent marks are world-space. Dynamic effects arrive projected.
+            let [left, right] = self
+                .decals
+                .views
+                .map(|m| m.unwrap_or(Mat4::IDENTITY).to_cols_array());
+            queue.write_buffer(
+                transforms,
+                0,
+                bytemuck::cast_slice(&[left, right, Mat4::IDENTITY.to_cols_array()]),
+            );
+        }
         let clear = self.mode == CollisionView::Only;
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("RFD stage contacts"),
@@ -354,23 +413,33 @@ impl<T: bytemuck::Pod> Drawing<T> {
             pass.set_bind_group(0, atlas, &[]);
         }
         let size = [target.texture.width(), target.texture.height()];
-        pass.set_vertex_buffer(0, buffer.slice(..));
         let middle = self.middle as u32;
-        for (view, range) in views
+        for (half, (view, range)) in views
             .into_iter()
             .zip([0..middle, middle..self.mesh.len() as u32])
+            .enumerate()
         {
             let Some(View { viewport, .. }) = view else {
                 continue;
             };
-            if range.is_empty() {
-                continue;
-            }
             let [x, y, w, h] = viewport.map(|v| v as f32);
             let sx = size[0] as f32 / 640.;
             let sy = size[1] as f32 / 480.;
             pass.set_viewport(x * sx, y * sy, w * sx, h * sy, 0., 1.);
-            pass.draw(range, 0..1);
+            if let Some(transforms) = &self.transforms {
+                if self.decals.views[half].is_some() {
+                    pass.set_vertex_buffer(1, transforms.slice(half as u64 * MATRIX_BYTES..));
+                    for DecalPage(page) in &self.decals.pages {
+                        pass.set_vertex_buffer(0, page.slice(..));
+                        pass.draw(0..(page.size() / size_of::<Particle>() as u64) as u32, 0..1);
+                    }
+                }
+                pass.set_vertex_buffer(1, transforms.slice(2 * MATRIX_BYTES..));
+            }
+            if !range.is_empty() {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(range, 0..1);
+            }
         }
     }
 }

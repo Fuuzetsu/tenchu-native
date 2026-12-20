@@ -2,13 +2,20 @@
 @group(0) @binding(1) var image_sampler: sampler;
 
 struct Particle {
-    @builtin(position) clip: vec4f,
+    @builtin(position) @invariant clip: vec4f,
     @location(0) color: vec4f,
     @location(1) uv: vec2f,
     @location(2) @interpolate(flat) material: u32,
 }
 
-@vertex fn particle(@location(0) clip: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f, @location(3) material: u32) -> Particle {
+@vertex fn particle(
+    @location(0) position: vec4f, @location(1) color: vec4f,
+    @location(2) uv: vec2f, @location(3) material: u32,
+    @location(4) x: vec4f, @location(5) y: vec4f,
+    @location(6) z: vec4f, @location(7) w: vec4f,
+) -> Particle {
+    // Match the column order used to project moving particles on the CPU.
+    let clip = x * position.x + y * position.y + z * position.z + w * position.w;
     return Particle(clip, color, uv, material);
 }
 

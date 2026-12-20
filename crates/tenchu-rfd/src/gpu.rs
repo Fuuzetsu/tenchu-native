@@ -19,7 +19,7 @@ mod sky;
 mod surfaces;
 pub use crate::model::stage::foliage::Branches;
 pub use sky::{Panorama, Sky};
-pub use surfaces::Particle;
+pub use surfaces::{DecalPage, Decals, Particle};
 pub mod water;
 pub use water::Vertex as StageVertex;
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** reuses ground blood marks on the GPU in
+  long fights. You can keep persistent blood enabled without rebuilding
+  every mark for each camera and frame.
+
 ## 0.60.0 — 2026-12-20
 
 - **Return from Darkness** now has an optional [HD artwork pack](docs/rfd-artwork.md).

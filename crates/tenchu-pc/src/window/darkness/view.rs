@@ -24,6 +24,7 @@ pub(super) struct Drawing {
     queue: wgpu::Queue,
     renderer: tenchu_rfd::gpu::Renderer,
     vegetation: crate::visuals::vegetation::darkness::Plants,
+    ground: blood::Ground,
     format: wgpu::TextureFormat,
 }
 
@@ -92,12 +93,14 @@ impl Drawing {
             queue,
             renderer,
             vegetation: Default::default(),
+            ground: Default::default(),
             format,
         })
     }
 
     fn reset(&mut self) {
         self.vegetation = Default::default();
+        self.ground = Default::default();
         self.lights = None;
         self.renderer = tenchu_rfd::gpu::Renderer::new(
             &self.device,
@@ -252,9 +255,13 @@ impl Drawing {
             tick: game.state().total,
         };
         let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
+        let views = [primary, frame.second];
+        let decals = self
+            .ground
+            .prepare(&self.device, game, &environment.blood, &g.blood, views);
         let particles = std::array::from_fn(|half| {
             let mut vertices = Vec::new();
-            if let Some(matrix) = [primary, frame.second][half] {
+            if let Some(matrix) = views[half] {
                 environment
                     .blood
                     .append(game, &g.blood, matrix, half, &mut vertices);
@@ -272,6 +279,7 @@ impl Drawing {
             include_str!("../../renderer/blood_mask.wgsl"),
             particles,
             environment.blood.submerged(game, &g.blood),
+            decals,
         );
         if let Some(matrix) = primary
             && (daylight.is_some() || g.sky.scenery())
@@ -3231,6 +3239,55 @@ mod tests {
         assert!(captured);
         Ok(())
     }
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn retained_blood_uses_both_cameras_and_clears_on_a_paused_frame() -> Result<()> {
+        use glam::Vec3;
+        use tenchu_rfd::Pad;
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::split_screen(&mut game, true)?;
+        let mut settings = Settings::default();
+        settings.graphics.blood.retain_original = true;
+        settings.graphics.blood.ground = settings::BloodStyle::OriginalHd;
+        let mut environment = weather::Environment::default();
+        for center in game.state().players.map(|p| Vec3::from(p.position)) {
+            for offset in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
+                game.land_blood(center + offset * 85.);
+            }
+        }
+        for _ in 0..25 {
+            game.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
+            environment.blood.advance(&game, &settings.graphics.blood);
+        }
+        let tick = game.state().total;
+        let mut gpu = drawing_on(wgpu::Backends::from_env().unwrap_or_else(wgpu::Backends::all))?;
+        let image = gpu.texture([640, 480]);
+        let mut draw = |env: &weather::Environment| {
+            gpu.draw(&game, &image, env, &settings, &Debug::default(), None)?;
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let marked = draw(&environment)?;
+        let clear = draw(&weather::Environment::default())?;
+        for half in 0..2 {
+            let side = half * 320 * 4..(half + 1) * 320 * 4;
+            assert!(
+                marked
+                    .chunks_exact(640 * 4)
+                    .zip(clear.chunks_exact(640 * 4))
+                    .any(|(a, b)| a[side.clone()] != b[side.clone()]),
+                "no retained marks in view {half}"
+            );
+        }
+        assert!(marked == draw(&environment)?);
+        assert_eq!(game.state().total, tick);
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires a user-supplied Xbox disc and a GPU"]
     fn shared_lights_in_both_views() -> Result<()> {

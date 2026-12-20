@@ -15,42 +15,14 @@
 #include "stage_control.h"
 #include "stage_props.h"
 #include "stage_resources.h"
-extern int effectViewIndex;
-
-namespace {
-void submit(void *task, bool advance) {
-    struct {
-        EffectFrame frame;
-        AreaActivity activity;
-        int layout, event;
-        unsigned mission, index, setting, display, rendered;
-        int cut;
-    } state;
-    state.rendered = renderFrame;
-    state.cut = eventCut;
-    state.setting = regionalEffectMode;
-    state.display = displayFlags;
-    state.layout = stageLayout;
-    state.event = stageEventIndex;
-    state.mission = missionFlags;
-    state.index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
-    unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
-    auto status = request(HostDrawBlood, (unsigned)task, (unsigned)&state, flags);
-    if (status & 2) effectViewIndex = state.frame.split;
-    if (status & 1) destroyTask((Task *)task);
-}
-
-void update(void *task) { submit(task, true); }
-void draw(void *task) { submit(task, false); }
-}
 
 int bloodEffectMode() { return request(HostBloodMode, regionalEffectMode); }
 void createBloodMarks() {
-    request(HostStartBlood, (unsigned)update, (unsigned)draw);
+    request(HostStartBlood);
 }
 Task *createDeathEffect(Vec4 *position) {
     unsigned flags = bloodEffectMode() | ((gameFlags & SplitScreen) ? 4u : 0);
-    return (Task *)request(HostStartBlood, (unsigned)update, (unsigned)draw, (unsigned)position, flags);
+    return (Task *)request(HostStartBlood, (unsigned)position, flags);
 }
 void startDeathEffect(Vec4 *position) { createDeathEffect(position); }
 
@@ -61,7 +33,7 @@ void addBloodMark(const Vec4 *point, const Vec4 *normal, float ground, short sur
 namespace {
 Task *cut(ModelLighting *model, unsigned short joint, const Vec4 *direction, short flags, bool streams) {
     unsigned input[] = {(unsigned)model, joint, (unsigned)direction, (unsigned)(unsigned short)flags, regionalEffectMode};
-    return (Task *)request(HostStartCut, (unsigned)update, (unsigned)draw, (unsigned)input, streams);
+    return (Task *)request(HostStartCut, (unsigned)input, streams);
 }
 }
 void createCutEffect(Actor *, ModelLighting *model, unsigned short joint, Vec4 *direction, short flags) {
@@ -74,19 +46,17 @@ Task *createCutStreams(ModelLighting *model, unsigned short joint, const Vec4 *d
     return cut(model, joint, direction, flags, true);
 }
 
-extern const TaskCallback bleedCallbacks[] = {update, draw};
-
 Task *createBleed(ModelLighting *model, short joint, const Vec4 *offset, const Vec4 *direction, short flags) {
     unsigned input[] = {(unsigned)model, (unsigned)(unsigned short)joint, (unsigned)offset, (unsigned)direction,
                         (unsigned)(unsigned short)flags, regionalEffectMode, (unsigned)eventCut};
-    return (Task *)request(HostStartBleed, (unsigned)update, (unsigned)draw, (unsigned)input);
+    return (Task *)request(HostStartBleed, (unsigned)input);
 }
 void createJoint11Bleed(ModelLighting *model, short flags) {
     createBleed(model, 11, nullptr, nullptr, flags);
 }
 
 BoBlood *createBoBlood(ModelLighting *model) {
-    return (BoBlood *)request(HostStartBurst, (unsigned)update, (unsigned)draw, (unsigned)model);
+    return (BoBlood *)request(HostStartBurst, (unsigned)model);
 }
 
 namespace {
@@ -100,8 +70,8 @@ void updateAttachmentBlood(EquipmentAttachment *item) { blade(item, true); }
 void drawAttachmentBlood(EquipmentAttachment *item) { blade(item, false); }
 
 GeroSpray *createGeroSpray(ModelLighting *model) {
-    return (GeroSpray *)request(HostStartPoison, (unsigned)update, (unsigned)draw, (unsigned)model, 0);
+    return (GeroSpray *)request(HostStartPoison, (unsigned)model, 0);
 }
 void createOniMist(const Vec4 *position) {
-    request(HostStartPoison, (unsigned)update, (unsigned)draw, (unsigned)position, 1);
+    request(HostStartPoison, (unsigned)position, 1);
 }

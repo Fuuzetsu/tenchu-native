@@ -1,6 +1,6 @@
 //! Ground and sword dust spend their first tick scattering. Colored bursts
 //! draw immediately, even before the first nonzero alpha is calculated.
-mod blade;
+pub(super) mod blade;
 mod bridge;
 use super::{Material, Vertex, View};
 use crate::{math::wrap, random::Random, weather::scatter};

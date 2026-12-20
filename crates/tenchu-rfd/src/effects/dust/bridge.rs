@@ -151,7 +151,6 @@ pub(crate) fn request<S>(
         op::StartBladeDust | op::StartBladeSpray => {
             blade::start(host, ram, op == op::StartBladeSpray, args)
         }
-        op::StepBladeDust => blade::step(host, ram, args),
         _ => unreachable!(),
     }
 }

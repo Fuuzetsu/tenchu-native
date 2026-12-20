@@ -14,10 +14,9 @@ impl<S: ReadAt> Props<'_, '_, S> {
         if state == 0 {
             if crate::blood::Blood::mode(self.s.region) == 1 {
                 let [x, y, z, _] = self.host.files.regions.scenery.body3;
-                let point = self.s.effects;
-                self.put(point, Vec4::new(x, y - 5., z, 1.))?;
-                self.put(point + 16, Vec4::new(0., -1., 0., 0.))?;
-                self.host.blood.add(self.ram, [point, point + 16, 0, 3])?;
+                self.host
+                    .blood
+                    .add([x, y - 5., z, 1.], glam::Vec3::NEG_Y, 0., false);
             }
             self.phase(t + 32, 1)?;
         }

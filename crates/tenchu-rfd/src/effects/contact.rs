@@ -1,10 +1,10 @@
 //! Foot and landing events dispatch water, snow and model-specific effects in order.
-use super::{Frame, View, tag};
+use super::{View, story::Scene, tag};
 use crate::{
     host::{Host, Memory, op},
     model,
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -25,13 +25,7 @@ struct Spark {
 }
 
 impl Spark {
-    fn spawn<S>(
-        host: &mut Host<S>,
-        ram: &mut Memory<'_>,
-        point: u32,
-        callbacks: u32,
-    ) -> Result<u32> {
-        let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
+    fn spawn<S>(host: &mut Host<S>, ram: &mut Memory<'_>, point: u32) -> Result<u32> {
         let spark = Self {
             center: ram.read(point)?,
             life: 17,
@@ -41,8 +35,8 @@ impl Spark {
             ram,
             &mut host.pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepFootSpark),
+                alternate: callback(op::DrawFootSpark),
                 group: 17,
                 priority: 23000,
                 label: *b"HtSp",
@@ -109,7 +103,7 @@ impl Spark {
 fn contact<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [actor, value, kind, sources]: [u32; 4],
+    [actor, value, kind, scratch]: [u32; 4],
 ) -> Result<()> {
     let model = actor + 160;
     let distance = ram.read::<f32>(model + 100)?;
@@ -119,7 +113,8 @@ fn contact<S: ReadAt>(
     {
         return Ok(());
     }
-    let [stage, split, rings, sprays, sparks, scratch] = ram.read::<[u32; 6]>(sources)?;
+    let stage = ram.read::<u16>(host.layout.stage)?.into();
+    let split = ram.read::<u32>(host.layout.flags)? & 0x04000000;
     let id = ram.read::<u16>(model + 216)?;
     let landing = kind == 4;
     let point = if landing {
@@ -130,9 +125,9 @@ fn contact<S: ReadAt>(
     };
     if kind != 3 {
         let splash = if landing { 1 | (value << 16) } else { 2 };
-        host.request(ram, op::StartSpray, [point, stage, sprays, splash])?;
+        super::spray::start(host, ram, [point, stage, splash, 0])?;
     }
-    host.request(ram, op::StageRipple, [point, stage, rings, 0])?;
+    super::ripple::at(host, ram, ram.read(point)?, stage, false)?;
     if kind == 3 {
         return Ok(());
     }
@@ -153,7 +148,7 @@ fn contact<S: ReadAt>(
     } else if matches!(id, 18 | 19 | 27) {
         ram.write(scratch, bytes_of(&model::joint_point(ram, model, value)?))?;
         match id {
-            19 => Spark::spawn(host, ram, scratch, sparks)?,
+            19 => Spark::spawn(host, ram, scratch)?,
             18 => host.request(
                 ram,
                 op::StartDust,
@@ -171,24 +166,29 @@ pub(crate) fn request<S: ReadAt>(
     service: u32,
     args: [u32; 4],
 ) -> Result<u32> {
-    let [a, b, c, _] = args;
     if service == op::FootContact {
         contact(host, ram, args)?;
         return Ok(0);
     }
-    if service == op::FootSpark {
-        return Spark::spawn(host, ram, a, b);
-    }
-    let mut spark = ram.read::<Spark>(a + 32)?;
-    if c & 1 != 0 {
-        if c & 2 != 0 || spark.life == 0 {
-            Tasks::destroy(ram, a)?;
-            return Ok(0);
+    Spark::spawn(host, ram, args[0])
+}
+
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &Scene,
+    advance: bool,
+) -> Result<bool> {
+    let mut spark = ram.read::<Spark>(id + 32)?;
+    if advance {
+        if scene.end || spark.life == 0 {
+            Tasks::destroy(ram, id)?;
+            return Ok(false);
         }
         spark.advance(&mut host.rng);
-        ram.write(a + 32, bytes_of(&spark))?;
+        ram.write(id + 32, bytes_of(&spark))?;
     }
-    ram.read::<Frame>(b)?
-        .draw_views(ram, |view| spark.draw(view))?;
-    Ok(1)
+    scene.frame.draw_views(ram, |view| spark.draw(view))?;
+    Ok(true)
 }

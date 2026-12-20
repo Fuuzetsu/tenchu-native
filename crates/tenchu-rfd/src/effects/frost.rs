@@ -1,10 +1,10 @@
 //! Cold breath and periodic water rings attached to a character. Breath
 //! keeps moving off camera. Bubbles advance only on submitted model frames.
-use super::{Frame, Material, Point, Vertex, View};
+use super::{Frame, Material, Point, Vertex, View, story::Scene as Clock};
 use crate::{
     host::{Host, Memory, op},
     math, model,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec4;
@@ -30,8 +30,6 @@ struct Breath {
     tail: i16,
 }
 
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
 struct Scene {
     frame: Frame,
     render: u32,
@@ -135,12 +133,18 @@ impl Breath {
 fn breath<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [task, scene, advance, end]: [u32; 4],
+    task: u32,
+    clock: &Clock,
+    advance: bool,
 ) -> Result<()> {
     let mut cloud = ram.read::<Breath>(task + 32)?;
-    let scene = ram.read::<Scene>(scene)?;
-    if advance != 0 {
-        if end != 0 || cloud.stop != 0 || ram.read::<u32>(cloud.model + 212)? & 0x400 != 0 {
+    let scene = Scene {
+        frame: clock.frame,
+        render: ram.read(host.cues.roles.render)?,
+        display: ram.read(host.sky_data.display)?,
+    };
+    if advance {
+        if clock.end || cloud.stop != 0 || ram.read::<u32>(cloud.model + 212)? & 0x400 != 0 {
             return Tasks::destroy(ram, task);
         }
         cloud.advance(host, ram, &scene)?;
@@ -152,19 +156,16 @@ fn breath<S>(
     Ok(())
 }
 
-fn bubbles<S>(
-    host: &Host<S>,
-    ram: &mut Memory<'_>,
-    [task, scene, level, _]: [u32; 4],
-) -> Result<u32> {
-    let [stage, render, end] = ram.read::<[u32; 3]>(scene)?;
+fn bubbles<S>(host: &mut Host<S>, ram: &mut Memory<'_>, task: u32, end: bool) -> Result<()> {
+    let stage = ram.read::<u16>(host.layout.stage)?.into();
+    let render = ram.read::<u32>(host.cues.roles.render)?;
     let [model, health] = ram.read::<[u32; 2]>(task + 32)?;
-    if end != 0 || ram.read::<u32>(model + 212)? & 0x400 != 0 {
+    if end || ram.read::<u32>(model + 212)? & 0x400 != 0 {
         Tasks::destroy(ram, task)?;
-        return Ok(0);
+        return Ok(());
     }
     if ram.read::<u32>(model + 376)? != render || ram.read::<f32>(health)? < 1. {
-        return Ok(0);
+        return Ok(());
     }
     let mut timer = ram.read::<i16>(task + 40)?.wrapping_add(1);
     if timer >= 20 {
@@ -172,29 +173,26 @@ fn bubbles<S>(
     }
     ram.write(task + 40, bytes_of(&timer))?;
     if timer == 0 {
-        // Some rainy regions accept the point without writing an elevation.
-        // Keep the caller's original scratch word for those tests.
-        let region = host.terrain.water(
-            ram,
-            &host.files.regions.shallows,
-            [model + 112, level, stage, 0],
-        )?;
-        if region as i32 > 0 {
-            let y = ram.read::<f32>(level)? - 1.;
-            ram.write(level, bytes_of(&y))?;
-            return Ok(1);
+        let position = glam::Vec3::from_array(ram.read(model + 112)?);
+        let (region, level) = host
+            .terrain
+            .water_at(stage, position, &host.files.regions.shallows);
+        if region > 0 {
+            // waterRegion can report a hit without writing the height.
+            let height = level.unwrap_or(host.weather.bubble_height) - 1.;
+            host.weather.bubble_height = height;
+            Rings::start(host, ram, [model + 112, height.to_bits(), model, 0, 0])?;
         }
     }
-    Ok(0)
+    Ok(())
 }
 
 impl Rings {
     fn start<S>(
         host: &mut Host<S>,
         ram: &mut Memory<'_>,
-        [args, callback, alternate, _]: [u32; 4],
+        [point, height, model, direction, mode]: [u32; 5],
     ) -> Result<()> {
-        let [point, height, model, direction, mode] = ram.read::<[u32; 5]>(args)?;
         let y = ram.read::<f32>(point + 4)?;
         let height = f32::from_bits(height);
         if height > y {
@@ -204,8 +202,8 @@ impl Rings {
             ram,
             &mut host.pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepFootRings),
+                alternate: callback(op::DrawFootRings),
                 priority: 23000,
                 group: 17,
                 size: 96,
@@ -276,9 +274,9 @@ impl Rings {
         }
     }
 
-    fn step(ram: &mut Memory<'_>, [task, frame, advance, end]: [u32; 4]) -> Result<u32> {
+    fn step(ram: &mut Memory<'_>, task: u32, scene: &Clock, advance: bool) -> Result<bool> {
         let mut rings = ram.read::<Self>(task + 32)?;
-        if advance != 0 {
+        if advance {
             rings.life = rings.life.wrapping_sub(1);
             rings.radius += rings.growth;
             if rings.direction != 0 {
@@ -288,13 +286,12 @@ impl Rings {
             }
             ram.write(task + 32, bytes_of(&rings))?;
         }
-        if end != 0 || rings.life == 0 {
+        if scene.end || rings.life == 0 {
             Tasks::destroy(ram, task)?;
-            return Ok(0);
+            return Ok(false);
         }
-        ram.read::<Frame>(frame)?
-            .draw_views(ram, |view| rings.draw(view))?;
-        Ok(1)
+        scene.frame.draw_views(ram, |view| rings.draw(view))?;
+        Ok(true)
     }
 }
 
@@ -306,20 +303,25 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     match service {
         op::ColdBreath | op::Bubbles => {
-            let [model, health, callback, d] = args;
-            let (alternate, size, label) = if service == op::ColdBreath {
-                (d, 320, *b"brea")
+            let [model, health, stage, _] = args;
+            let (update, alternate, size, label) = if service == op::ColdBreath {
+                (
+                    op::StepColdBreath,
+                    callback(op::DrawColdBreath),
+                    320,
+                    *b"brea",
+                )
             } else {
-                if matches!(d, 26 | 27) {
+                if matches!(stage, 26 | 27) {
                     return Ok(0);
                 }
-                (0, 44, *b"bubb")
+                (op::StepBubbles, 0, 44, *b"bubb")
             };
             let task = host.tasks.schedule(
                 ram,
                 &mut host.pool,
                 Spec {
-                    callback,
+                    callback: callback(update),
                     alternate,
                     priority: 23000,
                     group: 17,
@@ -330,11 +332,28 @@ pub(crate) fn request<S>(
             ram.write(task + 32, bytes_of(&[model, health]))?;
             return Ok(task);
         }
-        op::StepColdBreath => breath(host, ram, args)?,
-        op::StepBubbles => return bubbles(host, ram, args),
-        op::FootRings => Rings::start(host, ram, args)?,
-        op::StepFootRings => return Rings::step(ram, args),
+        op::FootRings => Rings::start(host, ram, ram.read(args[0])?)?,
         _ => unreachable!(),
     }
     Ok(0)
+}
+
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &Clock,
+    service: u32,
+) -> Result<bool> {
+    match service {
+        op::StepColdBreath | op::DrawColdBreath => {
+            breath(host, ram, id, scene, service == op::StepColdBreath)?
+        }
+        op::StepBubbles => bubbles(host, ram, id, scene.end)?,
+        op::StepFootRings | op::DrawFootRings => {
+            return Rings::step(ram, id, scene, service == op::StepFootRings);
+        }
+        _ => unreachable!(),
+    }
+    Ok(false)
 }

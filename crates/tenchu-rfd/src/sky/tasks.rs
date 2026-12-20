@@ -30,6 +30,7 @@ pub(crate) struct Bindings {
     pub(crate) loaded: u32,
     pub(crate) view_mode: u32,
     pub(crate) view_projection: u32,
+    pub(crate) display: u32,
 }
 
 impl<S: ReadAt> Host<S> {

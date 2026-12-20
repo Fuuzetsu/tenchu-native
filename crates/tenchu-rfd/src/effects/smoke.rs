@@ -1,10 +1,10 @@
 //! Smoke balls, including gas traps, keep their source point live. The
 //! earlier shadow task consumes its growth draw before any puffs reseed.
-use super::{Frame, Material, Vertex, View};
+use super::{Material, Vertex, View, story::Scene};
 use crate::{
     host::{Host, Memory, op},
     random::Random,
-    tasks::Spec,
+    tasks::{Spec, Tasks, callback},
 };
 use glam::Vec3;
 use std::collections::HashMap;
@@ -143,13 +143,12 @@ impl Shadow {
     }
 }
 
-fn start<S>(
+pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [owner, source, callbacks, pal]: [u32; 4],
+    [owner, source, pal, _]: [u32; 4],
 ) -> Result<u32> {
     let life = if pal != 0 { 300 } else { 360 };
-    let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
     let puffs = Box::new(std::array::from_fn(|i| Puff {
         remaining: (i * 2) as u8,
         ..Default::default()
@@ -162,8 +161,8 @@ fn start<S>(
             ram,
             &mut host.pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepSmokeBall),
+                alternate: callback(op::DrawSmokeBall),
                 priority,
                 group: 17,
                 label,
@@ -183,26 +182,25 @@ fn start<S>(
     Ok(0)
 }
 
-pub(crate) fn request<S>(
+pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    if op == op::StartSmokeBall {
-        return start(host, ram, args);
-    }
-    let [task, frame, flags, index] = args;
+    task: u32,
+    scene: &Scene,
+    advance: bool,
+) -> Result<bool> {
     let Some(emitter) = host.smoke.active.get_mut(&task) else {
-        return Ok(1);
+        Tasks::destroy(ram, task)?;
+        return Ok(false);
     };
-    if flags & 1 != 0 {
-        if flags & 2 != 0
+    if advance {
+        if scene.end
             || emitter.life == 0
             || (emitter.owner != 0 && ram.read::<u32>(emitter.owner + 212)? & 0x400 != 0)
         {
             host.smoke.active.remove(&task);
-            return Ok(1);
+            Tasks::destroy(ram, task)?;
+            return Ok(false);
         }
         let center = Vec3::from_array(ram.read(emitter.source)?);
         match &mut emitter.effect {
@@ -214,6 +212,8 @@ pub(crate) fn request<S>(
             Effect::Shadow(shadow) => {
                 let (y, hit) = host.collision.effect_clearance(&host.terrain, center, 1.);
                 if let Some(hit) = hit {
+                    let b = host.cues.roles;
+                    let index = ram.read::<u32>(b.buffer)? + b.hit;
                     ram.write(index, bytemuck::bytes_of(&hit))?;
                 }
                 shadow.advance(&mut host.rng, center, y, emitter.life);
@@ -221,7 +221,7 @@ pub(crate) fn request<S>(
         }
         emitter.life -= 1;
     }
-    let frame: Frame = ram.read(frame)?;
+    let frame = scene.frame;
     match &emitter.effect {
         Effect::Ball(puffs) => {
             frame.draw_views(ram, |view| {
@@ -230,13 +230,13 @@ pub(crate) fn request<S>(
                     puff.draw(view);
                 }
             })?;
-            Ok(0)
+            Ok(false)
         }
         Effect::Shadow(shadow) if shadow.alpha != 0 => {
             frame.draw_views(ram, |view| shadow.draw(view))?;
-            Ok(2)
+            Ok(true)
         }
-        Effect::Shadow(_) => Ok(0),
+        Effect::Shadow(_) => Ok(false),
     }
 }
 

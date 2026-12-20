@@ -1,12 +1,12 @@
 //! The first droplet controls the whole spray. A larger life on its
 //! siblings delays their appearance, but their motion begins at once.
-use super::{Frame, Material, Point, Vertex, View};
+use super::{Material, Point, Vertex, View, story::Scene};
 use crate::{
     WaterContact,
-    host::{Host, Memory},
+    host::{Host, Memory, op},
     math::IDENTITY,
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
     terrain::normalize,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
@@ -38,9 +38,9 @@ struct Spray {
 pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [p, stage, callbacks, mode]: [u32; 4],
+    [p, stage, mode, _]: [u32; 4],
 ) -> Result<()> {
-    emit(host, ram, stage, callbacks, mode, |ram| {
+    emit(host, ram, stage, mode, |ram| {
         if mode & 3 == WATER {
             ram.write(p + 12, bytes_of(&1f32))?;
         }
@@ -48,15 +48,24 @@ pub(crate) fn start<S>(
     })
 }
 
+pub(crate) fn at<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    stage: u32,
+    mode: u32,
+    point: [f32; 4],
+) -> Result<()> {
+    emit(host, ram, stage, mode, |_| Ok(point))
+}
+
 pub(super) fn splash<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     point: [f32; 4],
     stage: u32,
-    callbacks: u32,
 ) -> Result<()> {
     for kind in [FINE, STANDING] {
-        emit(host, ram, stage, callbacks, kind, |_| Ok(point))?;
+        at(host, ram, stage, kind, point)?;
     }
     Ok(())
 }
@@ -65,7 +74,6 @@ fn emit<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     stage: u32,
-    callbacks: u32,
     mode: u32,
     point: impl FnOnce(&mut Memory<'_>) -> Result<[f32; 4]>,
 ) -> Result<()> {
@@ -76,13 +84,18 @@ fn emit<S>(
     {
         return Ok(());
     }
-    let [callback, alternate] = ram.read::<[u32; 2]>(callbacks + kind * 8)?;
+    let (update, draw) = match kind {
+        STANDING => (op::StepStandingSpray, op::DrawStandingSpray),
+        WATER => (op::StepSpray, op::DrawSpray),
+        FINE => (op::StepFineSpray, op::DrawSpray),
+        _ => return Err("Invalid RFD spray type".into()),
+    };
     let task = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(update),
+            alternate: callback(draw),
             priority: 23000,
             group: 17,
             size: 32 + size_of::<Spray>() as u32,
@@ -275,16 +288,22 @@ impl Spray {
 pub(crate) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [task, stage, address, mode]: [u32; 4],
-) -> Result<u32> {
+    task: u32,
+    scene: &Scene,
+    service: u32,
+) -> Result<bool> {
     let mut spray: Spray = ram.read(task + 32)?;
-    let kind = mode & 3;
-    let draw = if mode & 4 == 0 {
+    let kind = match service {
+        op::StepStandingSpray | op::DrawStandingSpray => STANDING,
+        op::StepFineSpray => FINE,
+        _ => WATER,
+    };
+    let draw = if matches!(service, op::DrawStandingSpray | op::DrawSpray) {
         spray.phase != 0
     } else {
-        if mode & 8 != 0 || spray.life[0] == 0 {
+        if scene.end || spray.life[0] == 0 {
             Tasks::destroy(ram, task)?;
-            return Ok(0);
+            return Ok(false);
         }
         let draw = match spray.phase {
             0 => {
@@ -301,10 +320,12 @@ pub(crate) fn step<S>(
         draw
     };
     if draw {
-        let frame: Frame = ram.read(address)?;
-        frame.draw_water(ram, &mut host.graphics.effects, |view| {
-            spray.draw(view, stage, kind == STANDING)
-        })?;
+        let stage = ram.read::<u16>(host.layout.stage)?.into();
+        scene
+            .frame
+            .draw_water(ram, &mut host.graphics.effects, |view| {
+                spray.draw(view, stage, kind == STANDING)
+            })?;
     }
-    Ok(u32::from(draw))
+    Ok(draw)
 }

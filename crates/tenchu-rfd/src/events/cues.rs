@@ -35,7 +35,6 @@ pub(crate) struct Bindings {
     language: u32,
     progress: u32,
     pub(crate) portal: u32,
-    pub(crate) points: u32,
     pub(crate) roles: effects::story::Bindings,
 }
 
@@ -116,8 +115,7 @@ impl<S: ReadAt> Scene<'_, S> {
         let host = &mut self.0.host;
         let mut ram = self.0.runtime.memory();
         let b = host.cues.roles;
-        let [x, y, z] = point;
-        let origin = point.into();
+        let origin = glam::Vec3::from_array(point);
         match cue {
             Cue::Change => {
                 effects::transitions::cloud(host, &mut ram, origin)?;
@@ -147,31 +145,30 @@ impl<S: ReadAt> Scene<'_, S> {
                         &mut ram,
                         &mut host.pool,
                         &mut host.tasks,
-                        b.blood,
                         origin,
                         drop_cut,
                     )?;
                 }
             }
-            Cue::Death | Cue::Mark | Cue::Spray => {
-                let p = host.cues.points;
-                ram.write(p, bytes_of(&[x, y, z, 1.]))?;
+            Cue::Spray => {
+                let stage = ram.read::<u16>(host.layout.stage)?.into();
+                effects::spray::at(host, &mut ram, stage, 2, origin.extend(1.).to_array())?;
+            }
+            Cue::Death => {
                 let mode = Blood::mode(ram.read::<u16>(b.region)?.into());
-                if matches!(cue, Cue::Spray) {
-                    let stage = ram.read::<u16>(host.layout.stage)?.into();
-                    effects::spray::start(host, &mut ram, [p, stage, b.sprays, 2])?;
-                } else if matches!(cue, Cue::Death) {
-                    let [update, draw] = b.blood;
-                    let split = ram.read::<u32>(host.layout.flags)? & 0x04000000 != 0;
-                    host.blood.start(
-                        &mut ram,
-                        &mut host.pool,
-                        &mut host.tasks,
-                        [update, draw, p, mode | if split { 4 } else { 0 }],
-                    )?;
-                } else if mode == 1 {
-                    ram.write(p + 16, bytes_of(&[0f32, -1., 0., 0.]))?;
-                    host.blood.add(&ram, [p, p + 16, 0, 3])?;
+                let split = ram.read::<u32>(host.layout.flags)? & 0x04000000 != 0;
+                host.blood.start(
+                    &mut ram,
+                    &mut host.pool,
+                    &mut host.tasks,
+                    Some(origin),
+                    mode | if split { 4 } else { 0 },
+                )?;
+            }
+            Cue::Mark => {
+                if Blood::mode(ram.read::<u16>(b.region)?.into()) == 1 {
+                    host.blood
+                        .add(origin.extend(1.).to_array(), glam::Vec3::NEG_Y, 0., false);
                 }
             }
         }

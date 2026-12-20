@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness character and water task dispatch (2026-12-20)
+
+Ported the task, cutscene and contact dispatch from tenchu-3-decomp f01592ee stage/bubbles, surface effects, breath, blood, smoke, ripples, spray, dust and the local temporary adapters. Keep the weapon contact order, stream grouping, view selection and effect layer boundaries. In wet regions where waterRegion reports a hit without setting the output height, keep a scratch height across adjacent bubble and rain updates. Clear it between such runs. This matches the portable trace for stage zero. Retail stack contents have not been verified.
+
 ## Return from Darkness direct story, weather and water task dispatch (2026-12-20)
 
 Ported the remaining story command dispatcher and task inputs from tenchu-3-decomp f01592ee stage/cut_bursts, cut_endings, stage atmosphere and water code and the local temporary adapters. Campaign setup places the stage 4 and 6 waterfalls before population. River activity, prologue spray, rain, lightning, dust and change effects follow the game tick. Tag effects after sorted packet submission so F1 weather controls leave Izu thunder and stage four water alone. Blood and spray callbacks still use the temporary adapter.

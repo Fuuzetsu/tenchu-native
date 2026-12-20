@@ -3,16 +3,64 @@ use crate::math::Matrix;
 use crate::{
     collision::Stage,
     effects::Frame,
-    host::Memory,
+    host::{Host, Memory, op},
     pool::Pool,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
     terrain::{Activity, Terrain},
 };
-use bytemuck::{Pod, Zeroable, bytes_of};
+use bytemuck::bytes_of;
 use tenchu_assets::{Result, darkness::areas::Regions};
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+impl<S> Host<S> {
+    pub(crate) fn blood_task(
+        &mut self,
+        ram: &mut Memory<'_>,
+        id: u32,
+        clock: &crate::effects::story::Scene,
+        advance: bool,
+    ) -> Result<bool> {
+        let b = self.cues.roles;
+        let scene = Scene {
+            frame: clock.frame,
+            activity: Activity::sample(self, ram)?,
+            layout: ram.read::<u16>(self.layout.layout)?.into(),
+            event: ram.read::<i8>(self.sky_data.event)?.into(),
+            mission: ram.read(self.layout.mission_flags)?,
+            index: ram.read::<u32>(b.buffer)? + b.hit,
+            setting: ram.read::<u16>(b.region)?.into(),
+            display: ram.read(self.sky_data.display)?,
+            rendered: ram.read(b.render)?,
+            cut: clock.cut.into(),
+        };
+        let layer = self.blood.layer(id);
+        let start = clock.frame.cursors(ram)?;
+        let status = self.blood.run(
+            ram,
+            World {
+                tasks: &mut self.tasks,
+                pool: &mut self.pool,
+                terrain: &self.terrain,
+                collision: &mut self.collision,
+                regions: &self.files.regions,
+                tiles: &self.files.blood,
+                basis: self.files.rig.tables.axes,
+                rng: &mut self.rng,
+            },
+            id,
+            scene,
+            advance,
+            advance && clock.end,
+        )?;
+        clock
+            .frame
+            .tag(ram, &mut self.graphics.effects, start, layer)?;
+        if status & 1 != 0 {
+            Tasks::destroy(ram, id)?;
+        }
+        Ok(status & 2 != 0)
+    }
+}
+
 struct Scene {
     frame: Frame,
     activity: Activity,
@@ -98,9 +146,10 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, point, flags]: [u32; 4],
+        point: Option<Vec3>,
+        flags: u32,
     ) -> Result<u32> {
-        let (priority, size, label) = if point == 0 {
+        let (priority, size, label) = if point.is_none() {
             (9299, 17764, *b"kabe")
         } else if flags == 1 {
             (8999, 588, *b"Deat")
@@ -111,44 +160,39 @@ impl Blood {
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepBlood),
+                alternate: callback(op::DrawBlood),
                 priority,
                 size,
                 label,
                 group: 17,
             },
         )?;
-        if point == 0 {
+        if let Some(origin) = point {
+            self.serial = self.serial.wrapping_add(1);
+            let mut pool = pools::Pool::new(origin);
+            pool.serial = self.serial;
+            self.effects.insert(id, Effect::Pool(Box::new(pool)));
+        } else {
             let mut marks = Box::<Marks>::default();
             marks.id = id;
             self.marks = Some(marks);
-        } else {
-            self.serial = self.serial.wrapping_add(1);
-            let mut pool = pools::Pool::new(Vec3::from_array(ram.read(point)?));
-            pool.serial = self.serial;
-            self.effects.insert(id, Effect::Pool(Box::new(pool)));
         }
         Ok(id)
     }
 
-    pub fn add(
-        &mut self,
-        ram: &Memory<'_>,
-        [point, normal, ground, surface]: [u32; 4],
-    ) -> Result<()> {
+    pub fn add(&mut self, position: [f32; 4], normal: Vec3, ground: f32, wall: bool) {
         if let Some(marks) = &mut self.marks {
             marks.add(
                 &mut self.serial,
                 spray::Contact {
-                    position: ram.read(point)?,
-                    normal: Vec3::from_array(ram.read(normal)?),
-                    ground: f32::from_bits(ground),
-                    wall: surface == 2,
+                    position,
+                    normal,
+                    ground,
+                    wall,
                 },
             );
         }
-        Ok(())
     }
 
     pub(crate) fn projectile(&self, id: u32) -> Option<(i16, [f32; 4])> {
@@ -170,7 +214,6 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate]: [u32; 2],
         effect: Emission,
     ) -> Result<u32> {
         let (size, label, group) = match &effect {
@@ -183,8 +226,8 @@ impl Blood {
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepBlood),
+                alternate: callback(op::DrawBlood),
                 priority: 23000,
                 size,
                 label,
@@ -201,16 +244,15 @@ impl Blood {
         pool: &mut Pool,
         tasks: &mut Tasks,
         rng: &mut Random,
-        [callback, alternate, address, mist]: [u32; 4],
+        address: u32,
+        mist: bool,
     ) -> Result<u32> {
-        let pair = [callback, alternate];
-        if mist != 0 {
+        if mist {
             let center = Vec3::from_array(ram.read(address)?);
             return self.schedule_poison(
                 ram,
                 pool,
                 tasks,
-                pair,
                 Emission::Mist(Box::new(poison::Mist::new(center, rng))),
             );
         }
@@ -219,7 +261,6 @@ impl Blood {
                 ram,
                 pool,
                 tasks,
-                pair,
                 Emission::Spray(poison::Spray::new(address, tails)),
             )
         };
@@ -228,14 +269,15 @@ impl Blood {
         Ok(id)
     }
 
-    pub fn run(
+    fn run(
         &mut self,
         ram: &mut Memory<'_>,
         mut world: World<'_>,
-        [id, addr, flags, _]: [u32; 4],
+        id: u32,
+        inputs: Scene,
+        advance: bool,
+        end: bool,
     ) -> Result<u32> {
-        let advance = flags & 1 != 0;
-        let end = advance && flags & 2 != 0;
         let Scene {
             frame,
             activity,
@@ -247,7 +289,7 @@ impl Blood {
             display,
             rendered,
             cut,
-        } = ram.read(addr)?;
+        } = inputs;
         let stage = activity.stage;
         let scene = mission & 1 != 0;
         let visible =
@@ -390,7 +432,7 @@ impl Blood {
                     }
                 })?;
                 for effect in spawn {
-                    self.schedule_poison(ram, world.pool, world.tasks, ram.read(id)?, effect)?;
+                    self.schedule_poison(ram, world.pool, world.tasks, effect)?;
                 }
             }
             Effect::Burst(burst) => {
@@ -407,7 +449,7 @@ impl Blood {
                 }
                 frame.primary(ram, |view| burst.draw(view))?;
                 if let Some(contact) = spawn {
-                    self.boss_contact(ram, &mut world, id, contact)?;
+                    self.boss_contact(ram, &mut world, contact)?;
                 }
             }
             Effect::Spots(spots) => {
@@ -449,7 +491,6 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate]: [u32; 2],
         origin: Vec3,
         drop_cut: Option<i16>,
     ) -> Result<u32> {
@@ -457,8 +498,8 @@ impl Blood {
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepBlood),
+                alternate: callback(op::DrawBlood),
                 priority: 23000,
                 size: if drop_cut.is_none() { 1236 } else { 256 },
                 label: *b"HyaB",
@@ -480,14 +521,14 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, model, _]: [u32; 4],
+        model: u32,
     ) -> Result<u32> {
         let id = tasks.schedule(
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepBlood),
+                alternate: callback(op::DrawBlood),
                 priority: 23000,
                 size: 3168,
                 label: *b"BObl",
@@ -503,17 +544,15 @@ impl Blood {
         &mut self,
         ram: &mut Memory<'_>,
         world: &mut World<'_>,
-        id: u32,
         contact: spray::Contact,
     ) -> Result<()> {
-        let [callback, alternate] = ram.read::<[u32; 2]>(id)?;
         let mut schedule = |size, label| {
             world.tasks.schedule(
                 ram,
                 world.pool,
                 Spec {
-                    callback,
-                    alternate,
+                    callback: callback(op::StepBlood),
+                    alternate: callback(op::DrawBlood),
                     priority: 23000,
                     size,
                     label,
@@ -543,7 +582,7 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, address, _]: [u32; 4],
+        address: u32,
     ) -> Result<u32> {
         let [model, joint, offset, direction, flags, setting, cut] =
             ram.read::<[u32; 7]>(address)?;
@@ -556,7 +595,7 @@ impl Blood {
             (Vec3::from_array(ram.read(offset)?), ram.read(direction)?)
         };
         let effect = bleed::Bleed::new(model, joint, offset, direction, flags as u16, cut as i16);
-        self.schedule_bleed(ram, pool, tasks, [callback, alternate], effect)
+        self.schedule_bleed(ram, pool, tasks, effect)
     }
 
     pub(crate) fn schedule_bleed(
@@ -564,15 +603,14 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate]: [u32; 2],
         effect: Bleed,
     ) -> Result<u32> {
         let id = tasks.schedule(
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: callback(op::StepBlood),
+                alternate: callback(op::DrawBlood),
                 priority: 23000,
                 size: 860,
                 label: *b"Blee",
@@ -588,7 +626,8 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, addr, only_streams]: [u32; 4],
+        addr: u32,
+        only_streams: bool,
     ) -> Result<u32> {
         let [model, joint, direction, flags, setting] = ram.read::<[u32; 5]>(addr)?;
         let direction = if direction == 0 {
@@ -600,13 +639,12 @@ impl Blood {
             ram,
             pool,
             tasks,
-            [callback, alternate],
             Cut {
                 model,
                 joint,
                 flags: flags as u16,
                 direction,
-                streams_only: only_streams != 0,
+                streams_only: only_streams,
                 mode: setting,
             },
         )
@@ -617,7 +655,6 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate]: [u32; 2],
         cut: Cut,
     ) -> Result<u32> {
         let Cut {
@@ -637,8 +674,8 @@ impl Blood {
                 ram,
                 pool,
                 Spec {
-                    callback,
-                    alternate,
+                    callback: callback(op::StepBlood),
+                    alternate: callback(op::DrawBlood),
                     priority: 23000,
                     size,
                     label: *b"kiri",

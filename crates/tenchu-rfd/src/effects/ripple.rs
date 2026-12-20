@@ -1,12 +1,12 @@
 //! Surface rings. Small ripples spend the first tick setting up their
 //! edges. Wide ripples draw and count down immediately.
-use super::{Frame, Material, Point, View};
+use super::{Material, Point, View, story::Scene};
 use crate::{
     WaterContact,
     host::{Host, Memory, op},
     math::{self, IDENTITY},
     model,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -33,16 +33,19 @@ pub(crate) fn start<S>(
     ram: &mut Memory<'_>,
     center: Vector,
     stage: u32,
-    callbacks: u32,
     wide: bool,
 ) -> Result<u32> {
-    let [callback, alternate] = ram.read::<[u32; 2]>(callbacks + 8 * u32::from(wide))?;
+    let (update, draw) = if wide {
+        (op::StepWideRipple, op::DrawWideRipple)
+    } else {
+        (op::StepRipple, op::DrawRipple)
+    };
     let task = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(update),
+            alternate: callback(draw),
             priority: 23000,
             group: 17,
             size: 32 + size_of::<Ring>() as u32,
@@ -204,80 +207,86 @@ impl Ring {
     }
 }
 
-pub(crate) fn request<S>(
+pub(crate) fn source<S>(host: &mut Host<S>, ram: &mut Memory<'_>, model: u32) -> Result<u32> {
+    let task = host.tasks.schedule(
+        ram,
+        &mut host.pool,
+        Spec {
+            callback: callback(op::StepRippleEmitter),
+            alternate: 0,
+            priority: 23000,
+            group: 17,
+            size: 44,
+            label: *b"kosi",
+        },
+    )?;
+    ram.write(task + 32, bytes_of(&model))?;
+    ram.write(task + 40, &[0; 2])?;
+    Ok(task)
+}
+
+pub(crate) fn at<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    [a, b, c, d]: [u32; 4],
+    point: Vector,
+    stage: u32,
+    wide: bool,
 ) -> Result<u32> {
-    match op {
-        op::RippleEmitter => {
-            let task = host.tasks.schedule(
-                ram,
-                &mut host.pool,
-                Spec {
-                    callback: b,
-                    alternate: 0,
-                    priority: 23000,
-                    group: 17,
-                    size: 44,
-                    label: *b"kosi",
-                },
-            )?;
-            ram.write(task + 32, bytes_of(&a))?;
-            ram.write(task + 40, &[0; 2])?;
-            Ok(task)
-        }
-        op::StepRippleEmitter => {
-            let model = ram.read::<u32>(a + 32)?;
-            if d != 0 || ram.read::<u32>(model + 212)? & 0x400 != 0 {
-                Tasks::destroy(ram, a)?;
-                return Ok(0);
-            }
-            let mut timer = ram.read::<i16>(a + 40)?.wrapping_add(1);
-            if timer >= 50 {
-                timer = 0;
-            }
-            ram.write(a + 40, bytes_of(&timer))?;
-            if timer == 0 {
-                start(host, ram, model::joint_point(ram, model, 10)?, b, c, true)?;
-            }
-            Ok(0)
-        }
-        op::StageRipple => {
-            let wide = d != 0 || matches!(b, 4 | 5 | 7 | 29);
-            if !wide && !matches!(b, 0 | 1 | 3 | 12 | 16) {
-                return Ok(0);
-            }
-            start(host, ram, ram.read(a)?, b, c, wide)
-        }
-        op::StepRipple => {
-            let wide = d & 1 != 0;
-            let update = d & 2 != 0;
-            let mut ring: Ring = ram.read(a + 32)?;
-            if update && (d & 4 != 0 || ring.life == 0) {
-                Tasks::destroy(ram, a)?;
-                return Ok(0);
-            }
-            let draw = if update {
-                ring.advance(wide)
-            } else {
-                ring.phase != 0
-            };
-            if draw {
-                let frame: Frame = ram.read(c)?;
-                frame.draw_water(ram, &mut host.graphics.effects, |view| {
-                    ring.draw(view, b, wide)
-                })?;
-                if update && ring.life != 0 {
-                    ring.life = ring.life.wrapping_sub(1);
-                }
-            }
-            if update {
-                ram.write(a + 32, bytes_of(&ring))?;
-            }
-            Ok(u32::from(draw && ring.phase != 0))
-        }
-        _ => unreachable!(),
+    let wide = wide || matches!(stage, 4 | 5 | 7 | 29);
+    if !wide && !matches!(stage, 0 | 1 | 3 | 12 | 16) {
+        return Ok(0);
     }
+    start(host, ram, point, stage, wide)
+}
+
+pub(super) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &Scene,
+    service: u32,
+) -> Result<bool> {
+    let stage = ram.read::<u16>(host.layout.stage)?.into();
+    if service == op::StepRippleEmitter {
+        let model = ram.read::<u32>(id + 32)?;
+        if scene.end || ram.read::<u32>(model + 212)? & 0x400 != 0 {
+            Tasks::destroy(ram, id)?;
+            return Ok(false);
+        }
+        let mut timer = ram.read::<i16>(id + 40)?.wrapping_add(1);
+        if timer >= 50 {
+            timer = 0;
+        }
+        ram.write(id + 40, bytes_of(&timer))?;
+        if timer == 0 {
+            start(host, ram, model::joint_point(ram, model, 10)?, stage, true)?;
+        }
+        return Ok(false);
+    }
+    let wide = matches!(service, op::StepWideRipple | op::DrawWideRipple);
+    let update = matches!(service, op::StepRipple | op::StepWideRipple);
+    let mut ring: Ring = ram.read(id + 32)?;
+    if update && (scene.end || ring.life == 0) {
+        Tasks::destroy(ram, id)?;
+        return Ok(false);
+    }
+    let draw = if update {
+        ring.advance(wide)
+    } else {
+        ring.phase != 0
+    };
+    if draw {
+        scene
+            .frame
+            .draw_water(ram, &mut host.graphics.effects, |view| {
+                ring.draw(view, stage, wide)
+            })?;
+        if update && ring.life != 0 {
+            ring.life = ring.life.wrapping_sub(1);
+        }
+    }
+    if update {
+        ram.write(id + 32, bytes_of(&ring))?;
+    }
+    Ok(draw && ring.phase != 0)
 }

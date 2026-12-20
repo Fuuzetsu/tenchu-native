@@ -495,28 +495,43 @@ impl<S: ReadAt> Host<S> {
             op::StartBurst => {
                 return self
                     .blood
-                    .start_boss(ram, &mut self.pool, &mut self.tasks, args);
+                    .start_boss(ram, &mut self.pool, &mut self.tasks, a);
             }
             op::BloodMode => return Ok(crate::blood::Blood::mode(a)),
             op::StartBleed => {
                 return self
                     .blood
-                    .start_bleed(ram, &mut self.pool, &mut self.tasks, args);
+                    .start_bleed(ram, &mut self.pool, &mut self.tasks, a);
             }
             op::StartCut => {
                 return self
                     .blood
-                    .start_cut(ram, &mut self.pool, &mut self.tasks, args);
+                    .start_cut(ram, &mut self.pool, &mut self.tasks, a, b != 0);
             }
-            op::StartBlood => return self.blood.start(ram, &mut self.pool, &mut self.tasks, args),
-            op::AddBlood => self.blood.add(ram, args)?,
+            op::StartBlood => {
+                let point = if a == 0 {
+                    None
+                } else {
+                    Some(glam::Vec3::from_array(ram.read(a)?))
+                };
+                return self
+                    .blood
+                    .start(ram, &mut self.pool, &mut self.tasks, point, b);
+            }
+            op::AddBlood => self.blood.add(
+                ram.read(a)?,
+                glam::Vec3::from_array(ram.read(b)?),
+                f32::from_bits(c),
+                d == 2,
+            ),
             op::StartPoison => {
                 return self.blood.start_poison(
                     ram,
                     &mut self.pool,
                     &mut self.tasks,
                     &mut self.rng,
-                    args,
+                    a,
+                    b != 0,
                 );
             }
             op::AttachmentBlood => {
@@ -529,27 +544,6 @@ impl<S: ReadAt> Host<S> {
                     start,
                     crate::EffectLayer::BloodSpray,
                 )?;
-            }
-            op::DrawBlood => {
-                let frame: crate::effects::Frame = ram.read(b)?;
-                let layer = self.blood.layer(a);
-                let start = frame.cursors(ram)?;
-                let status = self.blood.run(
-                    ram,
-                    crate::blood::World {
-                        tasks: &mut self.tasks,
-                        pool: &mut self.pool,
-                        terrain: &self.terrain,
-                        collision: &mut self.collision,
-                        regions: &self.files.regions,
-                        tiles: &self.files.blood,
-                        basis: self.files.rig.tables.axes,
-                        rng: &mut self.rng,
-                    },
-                    args,
-                )?;
-                frame.tag(ram, &mut self.graphics.effects, start, layer)?;
-                return Ok(status);
             }
             op::StartLightning => {
                 return self.lightning.start(
@@ -781,8 +775,9 @@ impl<S: ReadAt> Host<S> {
                 return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
             }
             op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
-            op::RippleEmitter..=op::StepRipple => {
-                return crate::effects::ripple::request(self, ram, op, args);
+            op::RippleEmitter => return crate::effects::ripple::source(self, ram, a),
+            op::StageRipple => {
+                return crate::effects::ripple::at(self, ram, ram.read(a)?, b, c != 0);
             }
             op::StartWrath | op::StepWrath => {
                 return crate::effects::wrath::request(self, ram, op, args);
@@ -839,17 +834,16 @@ impl<S: ReadAt> Host<S> {
             op::GameOver => return crate::failure::step(self, ram, args),
             op::ChangeCloud => return crate::effects::transitions::cloud(self, ram, ram.read(a)?),
             op::TimedFlash => crate::effects::transitions::timed(self, ram, a as i16, b as i16)?,
-            op::StartSmokeBall | op::StepSmokeBall => {
-                return crate::effects::smoke::request(self, ram, op, args);
+            op::StartSmokeBall => {
+                return crate::effects::smoke::start(self, ram, args);
             }
-            op::StartDust..=op::StepBladeDust => {
+            op::StartDust..=op::StartBladeSpray => {
                 return crate::effects::dust::request(self, ram, op, args);
             }
-            op::ColdBreath..=op::StepFootRings => {
+            op::ColdBreath..=op::FootRings => {
                 return crate::effects::frost::request(self, ram, op, args);
             }
             op::StartSpray => crate::effects::spray::start(self, ram, args)?,
-            op::StepSpray => return crate::effects::spray::step(self, ram, args),
             op::SpiritFrame => crate::effects::spirit::frame(ram, &mut self.rng, args)?,
             op::GuardCancel | op::MagicGuard | op::StepGuardEffect => {
                 return crate::effects::guard::request(self, ram, op, args);
@@ -1235,7 +1229,7 @@ impl<S: ReadAt> Host<S> {
             op::Heart | op::StepHeart => {
                 return crate::effects::heart::request(self, ram, op, args);
             }
-            op::FootContact | op::FootSpark | op::StepFootSpark => {
+            op::FootContact | op::FootSpark => {
                 return crate::effects::contact::request(self, ram, op, args);
             }
             op::ActorFrame => {
@@ -1349,7 +1343,6 @@ impl<S: ReadAt> Host<S> {
             op::CreateEyes | op::StepEyes => {
                 return crate::effects::eyes::request(self, ram, op, args);
             }
-            op::StepFly => crate::effects::character::fly(ram, &mut self.rng, args)?,
             op::CreatePlayer..=op::ClearSkills => return self.player_task(ram, op, args),
             op::LoadPlayer => return self.load_player(ram, a, b, c),
             op::ActivateEnemy => return self.activate_enemy(ram, a, b, c),

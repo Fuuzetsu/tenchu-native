@@ -466,7 +466,7 @@ impl<S> Host<S> {
             )?,
         };
         for point in ripples {
-            crate::effects::ripple::start(self, ram, point, scene.stage as u32, b.rings, false)?;
+            crate::effects::ripple::start(self, ram, point, scene.stage as u32, false)?;
         }
         scene
             .frame

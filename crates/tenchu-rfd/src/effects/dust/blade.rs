@@ -3,9 +3,9 @@
 use super::{Cloud, Drift, bridge};
 use crate::{
     effects::{ripple, spray},
-    host::{Host, Memory},
+    host::{Host, Memory, op},
     model::weapons,
-    tasks::Spec,
+    tasks::{Spec, Tasks, callback},
     weather::scatter,
 };
 use glam::Vec3;
@@ -27,13 +27,13 @@ pub(super) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     water: bool,
-    [item, flags, scale, callback]: [u32; 4],
+    [item, flags, scale, _]: [u32; 4],
 ) -> Result<u32> {
     let id = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
+            callback: callback(op::StepBladeDust),
             alternate: 0,
             priority: 23000,
             group: 2,
@@ -59,14 +59,11 @@ pub(super) fn start<S>(
     Ok(id)
 }
 
-pub(super) fn step<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    [id, stage, scene, end]: [u32; 4],
-) -> Result<u32> {
-    if end != 0 {
+pub(crate) fn step<S>(host: &mut Host<S>, ram: &mut Memory<'_>, id: u32, end: bool) -> Result<()> {
+    let stage = ram.read::<u16>(host.layout.stage)?.into();
+    if end {
         host.dust.blades.remove(&id);
-        return Ok(1);
+        return Tasks::destroy(ram, id);
     }
     let blade = host
         .dust
@@ -77,9 +74,8 @@ pub(super) fn step<S>(
     let position = Vec3::from_slice(&tip);
     let previous = std::mem::replace(&mut blade.previous, position);
     if ram.read::<u32>(blade.flags)? & 0x1000 == 0 {
-        return Ok(0);
+        return Ok(());
     }
-    let [rings, sprays, index] = ram.read::<[u32; 3]>(scene)?;
     let mut source = position;
     let width = if blade.water {
         let (_, level) = host
@@ -90,6 +86,8 @@ pub(super) fn step<S>(
     } else {
         let (floor, hit) = host.collision.effect_floor(&host.terrain, position);
         if let Some(hit) = hit {
+            let b = host.cues.roles;
+            let index = ram.read::<u32>(b.buffer)? + b.hit;
             ram.write(index, bytemuck::bytes_of(&hit))?;
         }
         source.y = floor;
@@ -102,8 +100,8 @@ pub(super) fn step<S>(
         blade.active[blade.slot] = false;
         if blade.water {
             let point = source.extend(tip[3]).to_array();
-            ripple::start(host, ram, point, stage, rings, stage != 16)?;
-            spray::splash(host, ram, point, stage, sprays)?;
+            ripple::start(host, ram, point, stage, stage != 16)?;
+            spray::splash(host, ram, point, stage)?;
         } else {
             let base = Vec3::from_slice(&base);
             blade.reach = position.distance(base) / 80.;
@@ -120,5 +118,5 @@ pub(super) fn step<S>(
             bridge::spawn(host, ram, cloud, *b"wDst", 316)?;
         }
     }
-    Ok(0)
+    Ok(())
 }

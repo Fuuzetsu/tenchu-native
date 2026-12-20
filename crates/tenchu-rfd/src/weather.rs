@@ -35,6 +35,7 @@ pub(crate) struct World<'a> {
 pub(crate) struct Weather {
     tasks: HashMap<u32, Layer>,
     previous: tracks::Pose,
+    pub(crate) bubble_height: f32,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

@@ -37,7 +37,6 @@ struct Scene {
     device: u32,
     path: u32,
     eye: u32,
-    callbacks: u32,
     display: u32,
     region: u32,
     end: u32,
@@ -122,7 +121,6 @@ impl Heart {
                     ram,
                     &mut host.pool,
                     &mut host.tasks,
-                    ram.read(s.callbacks)?,
                     Cut {
                         model: parent,
                         joint: 5,

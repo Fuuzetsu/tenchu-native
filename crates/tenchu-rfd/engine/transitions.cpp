@@ -33,7 +33,6 @@ static_assert(sizeof(Curse) == 1448 && sizeof(CutDust) == 2632);
 #include "sphere_glow.h"
 
 extern int effectViewIndex;
-extern const TaskCallback stageRings[], stageSprays[], bleedCallbacks[];
 
 #include "blood_effects.h"
 #include "enemy.h"
@@ -49,10 +48,6 @@ extern const TaskCallback stageRings[], stageSprays[], bleedCallbacks[];
 #include "view.h"
 #include "waterfall.h"
 #include "wind.h"
-
-namespace {
-Vec4 cuePoints[2];
-}
 
 Portal *stagePortal;
 Portal *createPortal(const Vec4 *position,float heading) {
@@ -71,15 +66,15 @@ void bindCues() {
     struct {
         EffectFrame frame;
         void *wind, *first, *second, *width, *height;
-        void *language, *progress, *portal, *points;
-        unsigned region, rings, sprays, buffer, hit, fade, view, render;
-        TaskCallback blood[2], skull[2], fuse[2], damage[2];
+        void *language, *progress, *portal;
+        unsigned region, buffer, hit, fade, view, render;
+        TaskCallback skull[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
-        &gameLanguage,&progress.flags,&stagePortal,cuePoints,
-        (unsigned)&regionalEffectMode,(unsigned)stageRings,(unsigned)stageSprays,
+        &gameLanguage,&progress.flags,&stagePortal,
+        (unsigned)&regionalEffectMode,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
-        {bleedCallbacks[0],bleedCallbacks[1]}, {updateSkullAura,drawSkullAura},
+        {updateSkullAura,drawSkullAura},
         {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);
 }

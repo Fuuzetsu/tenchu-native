@@ -16,6 +16,7 @@ int moonActive;
 static_assert(sizeof(SkyDome) == 48);
 
 #include "projection.h"
+#include "screen.h"
 #include "stage_control.h"
 extern unsigned stageBlockCount;
 
@@ -23,7 +24,7 @@ void bindSky() {
     unsigned data[] = {(unsigned)&stageSignals, (unsigned)&stageActive, (unsigned)&activeAreaMask,
         (unsigned)&stageBlockCount, (unsigned)&primaryCamera, (unsigned)&primaryView.view,
         (unsigned)viewports, (unsigned)&projection, (unsigned)&moonActive,
-        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission,(unsigned)loadedAreas,(unsigned)&stageViewMode,(unsigned)&primaryView.viewProjection};
+        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission,(unsigned)loadedAreas,(unsigned)&stageViewMode,(unsigned)&primaryView.viewProjection,(unsigned)&displayFlags};
     request(HostBindSky, (unsigned)data);
 }
 void startSkyPreset(int preset) { request(HostStartSky, currentStage, stageLayout, preset); }

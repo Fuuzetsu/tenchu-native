@@ -71,7 +71,6 @@ struct Scene {
     render: u32,
     setting: u32,
     cut: i32,
-    blood: [u32; 2],
     smoke: [u32; 2],
 }
 
@@ -115,13 +114,8 @@ impl Second {
                     0,
                     scene.cut as i16,
                 );
-                host.blood.schedule_bleed(
-                    ram,
-                    &mut host.pool,
-                    &mut host.tasks,
-                    scene.blood,
-                    bleed,
-                )?;
+                host.blood
+                    .schedule_bleed(ram, &mut host.pool, &mut host.tasks, bleed)?;
             }
             self.bleed_delay = rng.below(60) as i16;
         }

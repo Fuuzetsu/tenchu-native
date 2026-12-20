@@ -19,14 +19,11 @@ use tenchu_assets::{ReadAt, Result};
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Bindings {
     pub(crate) region: u32,
-    pub(crate) rings: u32,
-    pub(crate) sprays: u32,
     pub(crate) buffer: u32,
     pub(crate) hit: u32,
     fade: u32,
     pub(super) view: u32,
     pub(crate) render: u32,
-    pub(crate) blood: [u32; 2],
     skull: [u32; 2],
     pub(super) fuse: [u32; 2],
     damage: [u32; 2],
@@ -98,7 +95,7 @@ pub(crate) fn trigger<S: ReadAt>(
                 mode: u32::from(ram.read::<u16>(b.region)?),
             };
             host.blood
-                .schedule_cut(ram, &mut host.pool, &mut host.tasks, b.blood, cut)?;
+                .schedule_cut(ram, &mut host.pool, &mut host.tasks, cut)?;
         }
         (0, 1) => {
             cut::start(host, ram, 0, model, (cut as u32) << 16 | joint)?;
@@ -118,15 +115,17 @@ pub(crate) fn trigger<S: ReadAt>(
             )?;
         }
         (4, 1..=3) => {
-            let p = host.cues.points;
-            ram.write(p, bytes_of(&model::joint_point(ram, model, joint)?))?;
+            let mut p = model::joint_point(ram, model, joint)?;
             let mode = match action {
                 1 => 2,
                 2 => 1,
                 _ => 0x10001,
             };
-            host.request(ram, op::StartSpray, [p, stage, b.sprays, mode])?;
-            host.request(ram, op::StageRipple, [p, stage, b.rings, 0])?;
+            if mode & 3 == 1 {
+                p[3] = 1.;
+            }
+            super::spray::at(host, ram, stage, mode, p)?;
+            super::ripple::at(host, ram, p, stage, false)?;
         }
         (4, 4..=6) => {
             if Blood::mode(u32::from(ram.read::<u16>(b.region)?)) != 0 {
@@ -140,7 +139,7 @@ pub(crate) fn trigger<S: ReadAt>(
                     cut,
                 );
                 host.blood
-                    .schedule_bleed(ram, &mut host.pool, &mut host.tasks, b.blood, bleed)?;
+                    .schedule_bleed(ram, &mut host.pool, &mut host.tasks, bleed)?;
             }
         }
         (4, 7 | 8) | (17, 0 | 1) => orb::start(host, ram, model, cut, matches!(action, 0 | 7))?,
@@ -289,6 +288,28 @@ pub(crate) fn step<S: ReadAt>(
         op::StepPortal..=op::StepPortalRelease => {
             return portal::step(host, ram, id, &scene, service);
         }
+        op::StepBlood | op::DrawBlood => {
+            host.blood_task(ram, id, &scene, service == op::StepBlood)?
+        }
+        op::StepStandingSpray..=op::StepFineSpray => {
+            super::spray::step(host, ram, id, &scene, service)?
+        }
+        op::StepRippleEmitter..=op::DrawWideRipple => {
+            super::ripple::step(host, ram, id, &scene, service)?
+        }
+        op::StepColdBreath..=op::DrawFootRings => {
+            super::frost::step(host, ram, id, &scene, service)?
+        }
+        op::StepFly | op::DrawFly => {
+            return super::character::fly(ram, &mut host.rng, id, &scene, service == op::StepFly);
+        }
+        op::StepFootSpark | op::DrawFootSpark => {
+            super::contact::step(host, ram, id, &scene, service == op::StepFootSpark)?
+        }
+        op::StepSmokeBall | op::DrawSmokeBall => {
+            super::smoke::step(host, ram, id, &scene, service == op::StepSmokeBall)?
+        }
+        op::StepBladeDust => return super::dust::blade::step(host, ram, id, scene.end),
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

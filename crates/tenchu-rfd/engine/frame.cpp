@@ -105,7 +105,6 @@ void playFootstep(Actor *actor, int step) {
 }
 
 extern ApiMatrix boundsTransform;
-extern const TaskCallback bleedCallbacks[2];
 static_assert(sizeof(HeartEffect) == 472 && __builtin_offsetof(HeartEffect, actor) == 440);
 static_assert(__builtin_offsetof(ModelLighting, unknown166) == 358);
 
@@ -119,7 +118,7 @@ static void heart(void *data, bool update) {
     MotionScene motion(&((HeartEffect *)data)->model,0);
     unsigned input[]{(unsigned)&world, (unsigned)&motion, (unsigned)&boundsTransform,
                      (unsigned)activeCloth, (unsigned)graphicsDevice, (unsigned)legacyFiles[70],
-                     (unsigned)&primaryCamera->eye, (unsigned)bleedCallbacks, displayFlags,
+                     (unsigned)&primaryCamera->eye, displayFlags,
                      regionalEffectMode, stageSignals & EndStage, (unsigned)redrawHeart};
     request(HostStepHeart, (unsigned)data, (unsigned)input, update);
 }

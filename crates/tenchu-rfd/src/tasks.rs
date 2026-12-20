@@ -11,6 +11,11 @@ pub(crate) const fn callback(service: u32) -> u32 {
 impl<S: tenchu_assets::ReadAt> crate::Game<S> {
     pub(crate) fn dispatch(&mut self, callback: u32, id: u32) -> tenchu_assets::Result<()> {
         use crate::host::op;
+        // Adjacent character emitters reuse the same water height scratch
+        // word, including when a rain task runs between them.
+        if callback != self::callback(op::StepBubbles) && callback != self::callback(op::StepRain) {
+            self.host.weather.bubble_height = 0.;
+        }
         if callback & 0x8000_0000 == 0 {
             self.runtime
                 .invoke(&mut self.host, crate::Operation::Task, callback, id)?;

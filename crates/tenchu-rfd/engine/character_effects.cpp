@@ -17,8 +17,6 @@ static_assert(__builtin_offsetof(Actor, enemyEffects) == 1376);
 static void actorEffects(Actor *actor, bool enemy) {
     struct {
         unsigned stage = (unsigned)currentStage, layout = stageLayout, split = gameFlags & SplitScreen;
-        unsigned breath[2] = {(unsigned)updateBreath, (unsigned)drawBreath}, bubbles = (unsigned)updateBubbles;
-        unsigned fly[2] = {(unsigned)updateFly, (unsigned)drawFly};
         unsigned jobs[3];
     } scene;
     request(HostCharacterEffects, (unsigned)actor, (unsigned)&scene, enemy);
@@ -45,13 +43,6 @@ static void actorEffects(Actor *actor, bool enemy) {
 
 void startEnemyEffects(Actor *actor) { actorEffects(actor, true); }
 void startPlayerEffects(Actor *actor) { actorEffects(actor, false); }
-
-static void fly(void *data, bool advance) {
-    EffectFrame frame;
-    request(HostStepFly, (unsigned)data, (unsigned)&frame, advance, stageSignals & EndStage);
-}
-void updateFly(void *data) { fly(data, true); }
-void drawFly(void *data) { fly(data, false); }
 
 static_assert(sizeof(EyeGlow) == 180);
 
@@ -182,7 +173,6 @@ void drawAura(void *data) { bodyAura(data, false); }
 
 #include "settings.h"
 
-extern const TaskCallback bleedCallbacks[];
 static_assert(sizeof(SecondAura) == 5088 && sizeof(AuraBreath) == 488 && sizeof(AuraSmoke) == 400);
 
 Task *createSecondAura(ModelLighting *model, float *health) {
@@ -195,8 +185,7 @@ Task *createAuraBreath(ModelLighting *model, float *health, unsigned color) {
 }
 static void heat(void *data, bool advance) {
     EffectFrame frame;
-    unsigned scene[]{renderFrame, regionalEffectMode, (unsigned)eventCut, (unsigned)bleedCallbacks[0],
-                     (unsigned)bleedCallbacks[1], (unsigned)updateAuraSmoke, (unsigned)drawAuraSmoke};
+    unsigned scene[]{renderFrame, regionalEffectMode, (unsigned)eventCut, (unsigned)updateAuraSmoke, (unsigned)drawAuraSmoke};
     request(HostStepSecondAura, (unsigned)data, (unsigned)&frame, (unsigned)scene,
             advance | (stageSignals & EndStage ? 2u : 0u));
 }

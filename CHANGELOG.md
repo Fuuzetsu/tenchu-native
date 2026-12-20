@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → General → Benchmarks** measures four stages on your disc.
+  Test your current graphics or tune for 30, 60 or 120 FPS. The benchmark
+  pauses the active game and keeps campaign saves and rewind history intact.
+
 - **RFD** restores the angle of the portal and the shaft of light in
   Rikimaru’s bonus mission.
 

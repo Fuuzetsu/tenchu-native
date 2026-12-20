@@ -1041,8 +1041,7 @@ impl Runtime {
         if self == Self::Darkness
             && matches!(
                 edit,
-                Edit::Benchmark
-                    | Edit::Preference(super::edit::Preference::Touch(_))
+                Edit::Preference(super::edit::Preference::Touch(_))
                     | Edit::ImportUnarmed
                     | Edit::ImportWang
                     | Edit::ExportUnarmed

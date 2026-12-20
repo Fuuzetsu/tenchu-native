@@ -25,6 +25,7 @@ use winit::{
 };
 
 mod artwork;
+mod benchmark;
 mod blood;
 mod cinematic;
 mod diagnostics;
@@ -85,6 +86,7 @@ struct Session {
     save_path: PathBuf,
     rewind: rewind::Rewind,
     reports: diagnostics::Reports,
+    benchmarks: benchmark::Benchmarks,
     control: bool,
     clock: GameClock,
     music_clock: GameClock,
@@ -118,6 +120,32 @@ struct Session {
     quit: bool,
 }
 
+impl weather::Environment {
+    fn advance(&mut self, game: &Game, settings: &Settings, artwork: &artwork::Textures) -> bool {
+        self.poses.advance(game, settings);
+        let custom = if settings.graphics.asset_pack {
+            artwork.motion.as_ref()
+        } else {
+            None
+        };
+        self.motion.advance(game, &settings.graphics.motion, custom);
+        let motion = self.motion.frame.as_ref().filter(|_| !settings.retro);
+        self.blood
+            .advance_with_motion(game, &settings.graphics.blood, motion);
+        self.sky.tick_at_rate(
+            u64::from(game.state().unpaused),
+            tenchu_rfd::TICKS_PER_SECOND,
+            &settings.graphics.sky,
+        );
+        let options = &settings.graphics.weather;
+        let weather = &mut self.weather;
+        let advanced = weather.advance(game, options, None);
+        self.impacts
+            .advance(game, &settings.graphics, weather.sample(options));
+        advanced
+    }
+}
+
 impl Session {
     fn new(path: PathBuf, disc: Disc, quick: bool, title: bool) -> Result<Self> {
         let save_path =
@@ -147,6 +175,7 @@ impl Session {
             save_path,
             rewind: Default::default(),
             reports: Default::default(),
+            benchmarks: Default::default(),
             control: false,
             clock: GameClock::default(),
             music_clock: GameClock::default(),
@@ -250,42 +279,14 @@ impl Session {
     }
 
     fn tick_environment(&mut self) {
-        self.environment.poses.advance(&self.game, &self.settings);
+        let advanced = self
+            .environment
+            .advance(&self.game, &self.settings, &self.artwork);
         self.inspection
             .cinematic
             .advance(&self.game, &self.settings);
-        let custom = if self.settings.graphics.asset_pack {
-            self.artwork.motion.as_ref()
-        } else {
-            None
-        };
-        self.environment
-            .motion
-            .advance(&self.game, &self.settings.graphics.motion, custom);
-        let motion = self
-            .environment
-            .motion
-            .frame
-            .as_ref()
-            .filter(|_| !self.settings.retro);
-        self.environment.blood.advance_with_motion(
-            &self.game,
-            &self.settings.graphics.blood,
-            motion,
-        );
-        self.environment.sky.tick_at_rate(
-            u64::from(self.game.state().unpaused),
-            tenchu_rfd::TICKS_PER_SECOND,
-            &self.settings.graphics.sky,
-        );
         let settings = &self.settings.graphics.weather;
         let weather = &mut self.environment.weather;
-        let advanced = weather.advance(&self.game, settings, None);
-        self.environment.impacts.advance(
-            &self.game,
-            &self.settings.graphics,
-            weather.sample(settings),
-        );
         let active = !self.settings.retro
             && settings.mode != settings::WeatherMode::Original
             && matches!(self.game.state().mode, 3 | 5);
@@ -367,6 +368,13 @@ impl Session {
 
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
         if self.reports.dialog.active() {
+            return;
+        }
+        if self.benchmarks.active() {
+            if pressed && !repeat && matches!(key, KeyCode::Escape | KeyCode::F1) {
+                self.benchmarks.cancel("Cancelled by user");
+                self.reset_input();
+            }
             return;
         }
         if !pressed {
@@ -470,6 +478,10 @@ impl Session {
     }
 
     fn update(&mut self, now: Instant) -> Result<()> {
+        if self.benchmarks.active() {
+            self.last = now;
+            return Ok(());
+        }
         if let Some(result) = self.reports.dialog.poll() {
             match result {
                 Ok(Some(notice)) => self.notice(notice),
@@ -739,7 +751,7 @@ impl ApplicationHandler for Application {
         }
         let session = &mut self.session;
         let response = view.state.on_window_event(&view.window, &event);
-        if !response.consumed {
+        if !response.consumed && !session.benchmarks.active() {
             session.camera_event(&event, view.window.inner_size().into());
         }
         match event {
@@ -747,7 +759,13 @@ impl ApplicationHandler for Application {
             WindowEvent::ModifiersChanged(modifiers) => {
                 session.control = modifiers.state().control_key()
             }
+            WindowEvent::Resized(_) if session.benchmarks.running() => {
+                session.benchmarks.cancel("Window size changed");
+            }
             WindowEvent::Focused(focused) => {
+                if !focused && session.benchmarks.running() {
+                    session.benchmarks.cancel("Window lost focus");
+                }
                 if !focused {
                     session.control = false;
                 }
@@ -791,7 +809,9 @@ impl ApplicationHandler for Application {
         _: winit::event::DeviceId,
         event: winit::event::DeviceEvent,
     ) {
-        if let winit::event::DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
+        if let winit::event::DeviceEvent::MouseMotion { delta: (dx, dy) } = event
+            && !self.session.benchmarks.active()
+        {
             self.session.look(dx, dy);
         }
     }

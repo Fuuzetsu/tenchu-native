@@ -401,7 +401,25 @@ impl View {
     }
 
     pub fn draw(&mut self, session: &mut Session, time: &mut CpuFrame) -> Result<()> {
-        if session.panel.open {
+        if session.benchmarks.running() {
+            session.benchmarks.start(
+                &session.settings,
+                &self.gpu.device,
+                &self.gpu.samples,
+                &self.adapter,
+                &self.config,
+            );
+            session.advance_benchmark(time);
+            if session
+                .benchmarks
+                .ui
+                .run
+                .as_ref()
+                .is_some_and(|run| run.frame == 1)
+            {
+                session.reset_drawing = true;
+            }
+        } else if session.panel.open && !session.benchmarks.active() {
             super::inspection::behavior(&session.game, &mut session.debug);
         }
         let start = Instant::now();
@@ -417,7 +435,7 @@ impl View {
         if size.width == 0 || size.height == 0 {
             return Ok(());
         }
-        let mode = present_mode(session.settings.vsync);
+        let mode = present_mode(session.settings.vsync && !session.benchmarks.running());
         if self.config.width != size.width
             || self.config.height != size.height
             || self.config.present_mode != mode
@@ -439,17 +457,28 @@ impl View {
         time.draw.wait += ms(start);
         let size = [size.width, size.height];
         let start = Instant::now();
+        let (game, environment, settings, debug, camera) =
+            match (&session.benchmarks.scene, &session.benchmarks.ui.run) {
+                (Some(scene), Some(run)) => (
+                    &scene.game,
+                    &scene.environment,
+                    &run.settings,
+                    &scene.debug,
+                    scene.camera(run),
+                ),
+                _ => (
+                    &session.game,
+                    &session.environment,
+                    &session.settings,
+                    &session.debug,
+                    session.camera_matrix(),
+                ),
+            };
         self.gpu
             .renderer
-            .set_artwork(session.artwork.active(&session.settings));
-        self.gpu.draw(
-            &session.game,
-            &frame.texture,
-            &session.environment,
-            &session.settings,
-            &session.debug,
-            session.camera_matrix(),
-        )?;
+            .set_artwork(session.artwork.active(settings));
+        self.gpu
+            .draw(game, &frame.texture, environment, settings, debug, camera)?;
         time.draw.submit += ms(start);
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
@@ -522,6 +551,9 @@ impl View {
         win.pre_present_notify();
         frame.present();
         time.draw.wait += ms(start);
+        if let Some(run) = &mut session.benchmarks.ui.run {
+            run.record(*time, None);
+        }
         if let Some(image) = screenshot {
             let result =
                 crate::capture::screenshot_path(&format!("rfd-{}", session.game.state().total))
@@ -548,6 +580,94 @@ mod tests {
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn benchmarks_leave_a_live_mission_and_rewind_alone() -> Result<()> {
+        use crate::{settings::overlay::Edit, window::benchmark::Options};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings = Settings::default();
+        session.settings.rewind_seconds = 5;
+        session.reset_game(false);
+        let mission = tenchu_rfd::campaign::Mission::default();
+        session.game.start_mission(mission)?;
+        fixtures::wait_for_mission(&mut session.game, mission)?;
+        session.record_state();
+        let original = *session.game.state();
+        let bytes = session.debug.rewind_bytes;
+        assert!(bytes > 0);
+        session.toggle();
+        session.edit(Edit::Benchmark);
+        assert!(session.benchmarks.ui.open);
+        let adapter =
+            pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default()))
+                .ok_or("No graphics adapter")?;
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let mut gpu = pollster::block_on(Drawing::new(&adapter, format))?;
+        let size = [640, 480];
+        let image = gpu.texture(size);
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: size[0],
+            height: size[1],
+            present_mode: wgpu::PresentMode::AutoNoVsync,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: Vec::new(),
+        };
+        session.benchmarks.ui.pending = Some(Options {
+            seconds: 2,
+            ..Default::default()
+        });
+        session.benchmarks.start(
+            &session.settings,
+            &gpu.device,
+            &gpu.samples,
+            &adapter.get_info(),
+            &config,
+        );
+        let mut stages = Vec::new();
+        while session.benchmarks.running() {
+            session.update(Instant::now())?;
+            let mut timing = CpuFrame::default();
+            session.advance_benchmark(&mut timing);
+            let Some(run) = &mut session.benchmarks.ui.run else {
+                break;
+            };
+            let scene = session.benchmarks.scene.as_ref().unwrap();
+            if run.frame == 1 {
+                gpu.reset();
+                stages.push(scene.game.state().stage);
+            }
+            let camera = scene.camera(run).ok_or("Invalid camera")?;
+            assert!(camera.is_finite());
+            let start = Instant::now();
+            gpu.draw(
+                &scene.game,
+                &image,
+                &scene.environment,
+                &run.settings,
+                &scene.debug,
+                Some(camera),
+            )?;
+            timing.draw.submit = ms(start);
+            run.record(timing, None);
+        }
+        let report = serde_json::to_value(session.benchmarks.ui.report.as_ref().unwrap()).unwrap();
+        assert!(report["cancelled"].is_null(), "{report}");
+        assert_eq!(stages, [3, 1, 4, 7]);
+        assert_eq!(report["scenes"].as_array().unwrap().len(), 4);
+        assert_eq!(report["scenes"][0]["frame"]["samples"], 60);
+        session.keyboard(KeyCode::Escape, true, false);
+        assert!(!session.benchmarks.active());
+        assert!(session.panel.open);
+        assert_eq!(&original, session.game.state());
+        assert_eq!(session.debug.rewind_bytes, bytes);
+        Ok(())
+    }
 
     fn drawing() -> Result<Drawing> {
         pollster::block_on(async {

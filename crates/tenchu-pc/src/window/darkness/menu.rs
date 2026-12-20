@@ -117,6 +117,12 @@ impl Session {
             return self.rewind_action(edit);
         }
         match edit {
+            Edit::Benchmark => {
+                self.benchmarks.ui.open = true;
+                self.step = false;
+                self.reset_input();
+                return;
+            }
             Edit::Diagnostics => {
                 self.reports.requested = true;
                 return;
@@ -477,6 +483,13 @@ impl Session {
     }
 
     pub(super) fn show(&mut self, ctx: &egui::Context) {
+        if self.benchmarks.active() {
+            self.benchmarks.show(ctx);
+            if !self.benchmarks.active() {
+                self.reset_input();
+            }
+            return;
+        }
         if !self.debug.photo_mode && !self.launcher {
             self.bleeding_hud(ctx);
             self.inspection_overlay(ctx);

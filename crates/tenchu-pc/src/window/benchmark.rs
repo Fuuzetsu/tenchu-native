@@ -339,7 +339,8 @@ impl<S> Run<S> {
         saved: S,
         options: Options,
         current: &Settings,
-        renderer: &crate::renderer::Renderer,
+        device: &wgpu::Device,
+        samples: &[u32],
         adapter: &wgpu::AdapterInfo,
         size: [u32; 2],
         format: wgpu::TextureFormat,
@@ -360,8 +361,7 @@ impl<S> Run<S> {
         settings.vsync = false;
         settings.pause_on_defocus = true;
         settings.volume = 0;
-        settings.graphics.samples = renderer
-            .sample_counts
+        settings.graphics.samples = samples
             .iter()
             .copied()
             .filter(|&n| n <= settings.graphics.samples)
@@ -391,8 +391,7 @@ impl<S> Run<S> {
         };
         Self {
             target: options.offscreen.then(|| {
-                renderer
-                    .device
+                device
                     .create_texture(&wgpu::TextureDescriptor {
                         label: Some("Benchmark target"),
                         size: wgpu::Extent3d {
@@ -413,7 +412,7 @@ impl<S> Run<S> {
                 tuning::Tuner::new(
                     fps,
                     options.offscreen,
-                    renderer.sample_counts.clone(),
+                    samples.to_vec(),
                     options.seconds > SCREEN_SECONDS,
                 )
             }),
@@ -510,7 +509,7 @@ impl<S> Benchmarks<S> {
                     ui.weak(if run.frame <= WARMUP {
                         "Warming up (excluded from results)"
                     } else {
-                        "Measuring CPU and GPU · fixed 60 Hz presentation path"
+                        "Measuring frame times · fixed 60 Hz presentation path"
                     });
                     cancel = ui.button("Cancel (Esc)").clicked();
                 });
@@ -611,7 +610,8 @@ impl Application {
             saved,
             options,
             &self.settings,
-            &view.renderer,
+            &view.renderer.device,
+            &view.renderer.sample_counts,
             &view.adapter,
             view.size,
             view.config.format,

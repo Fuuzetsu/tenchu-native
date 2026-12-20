@@ -92,7 +92,7 @@ pub(crate) fn create(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
     tasks: &mut Tasks,
-    [callback, alternate, definition, default_layout]: [u32; 4],
+    [callback, alternate, definition, region]: [u32; 4],
 ) -> Result<u32> {
     let task = tasks.schedule(
         ram,
@@ -118,7 +118,7 @@ pub(crate) fn create(
         slot += STRIDE;
     }
     ram.write(slot + NEXT, &[0; 4])?;
-    let offset = if default_layout != 0 {
+    let offset = if crate::save::default_layout(region) {
         0xdf20u32
     } else {
         0x4be0

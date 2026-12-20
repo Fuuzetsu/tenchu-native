@@ -384,7 +384,7 @@ pub(crate) fn request(
     [a, b, c, _]: [u32; 4],
 ) -> Result<u32> {
     if service == op::Score {
-        return Ok(ram.read::<Stats>(a)?.score().total as u32);
+        return Ok(ram.read::<Stats>(a)?.total() as u32);
     }
     if service == op::StartResults {
         let owner = host.tasks.schedule(

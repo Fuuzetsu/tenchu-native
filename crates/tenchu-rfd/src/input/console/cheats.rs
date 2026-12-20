@@ -1,7 +1,8 @@
 //! Apply codes in the Xbox update order. The skill selectors are latched
 //! between polls and can consume a button before pause is considered.
 use super::*;
-use crate::save::Progress;
+use crate::{results::Stats, save::Progress};
+use std::mem::offset_of;
 
 pub(super) const FIRST_MENU: u32 = 0x40;
 const SECOND_MENU: u32 = 0x80;
@@ -61,26 +62,20 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         Ok(())
     }
 
-    fn skill_menu(&mut self, bit: u32, polled: bool, done: bool) -> Result<bool> {
+    fn skill_menu(&mut self, bit: u32, player: usize) -> Result<()> {
         let io = self.io;
         let mut codes = self.ram.read::<u32>(io.codes)?;
         if codes & bit != 0 {
-            if self.mode()? == 3 {
-                if !polled {
-                    return Ok(true);
-                }
-                if !done {
-                    return Ok(false);
-                }
+            if self.mode()? == 3 && !self.abilities(player)? {
+                return Ok(());
             }
             codes &= !bit;
         } else if self.host.input.console.cheats & bit != 0 {
             codes |= bit;
         } else {
-            return Ok(false);
+            return Ok(());
         }
-        self.ram.write(io.codes, bytes_of(&codes))?;
-        Ok(false)
+        self.ram.write(io.codes, bytes_of(&codes))
     }
 
     fn display_score(&mut self) -> Result<bool> {
@@ -107,8 +102,9 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         let io = self.io;
         let input = self.host.input.console.cheats;
         if input & BONUS != 0 {
-            let uses = self.ram.read::<u16>(io.bonus)?;
-            self.ram.write(io.bonus, bytes_of(&uses.wrapping_add(1)))?;
+            let bonus = io.stats + offset_of!(Stats, score_codes) as u32;
+            let uses = self.ram.read::<u16>(bonus)?;
+            self.ram.write(bonus, bytes_of(&uses.wrapping_add(1)))?;
             self.connected_start()?;
         }
         let mut codes = self.ram.read::<u32>(io.codes)?;
@@ -168,7 +164,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         Ok(())
     }
 
-    pub(super) fn apply_codes(&mut self, mut previous: u32, result: u32) -> Result<Option<u32>> {
+    pub(super) fn apply_codes(&mut self, mut previous: u32) -> Result<Option<u32>> {
         let input = self.host.input.console.cheats;
         if input == 0
             && self.ram.read::<u32>(self.io.codes)? & (FIRST_MENU | SECOND_MENU) == 0
@@ -193,13 +189,11 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                     }
                     HEAL_TWO
                 }
-                HEAL_TWO | SKILLS_ONE => {
-                    if previous == HEAL_TWO && input & 2 != 0 {
+                HEAL_TWO => {
+                    if input & 2 != 0 {
                         self.start(1)?;
                     }
-                    if self.skill_menu(FIRST_MENU, previous == SKILLS_ONE, result != 0)? {
-                        return Ok(Some(SKILLS_ONE));
-                    }
+                    self.skill_menu(FIRST_MENU, 0)?;
                     if input & 0x10 != 0 {
                         return Ok(Some(STEALTH_ONE));
                     }
@@ -210,24 +204,22 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                         self.connected_start()?;
                     }
                     if input & 0x20 != 0 {
-                        self.ram.write(self.io.gauge, bytes_of(&32u16))?;
+                        self.ram.write(
+                            self.io.stats + offset_of!(Stats, stealth_gauge) as u32,
+                            bytes_of(&32u16),
+                        )?;
                         return Ok(Some(STEALTH_FULL));
                     }
                     STEALTH_FULL
                 }
-                STEALTH_FULL | SKILLS_TWO => {
-                    if previous == STEALTH_FULL && input & 0x20 != 0 {
+                STEALTH_FULL => {
+                    if input & 0x20 != 0 {
                         self.connected_start()?;
                     }
-                    if self.skill_menu(SECOND_MENU, previous == SKILLS_TWO, result != 0)? {
-                        return Ok(Some(SKILLS_TWO));
-                    }
+                    self.skill_menu(SECOND_MENU, 1)?;
                     if self.display_score()? {
-                        return Ok(Some(DEBUG_SCORE));
+                        self.score_overlay()?;
                     }
-                    DEBUG_SCORE
-                }
-                DEBUG_SCORE => {
                     if self.options()? {
                         return Ok(Some(ALL_ITEMS));
                     }

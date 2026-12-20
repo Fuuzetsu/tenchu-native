@@ -2,6 +2,13 @@
 use super::data_offset;
 use crate::{Result, i16_le, slice, u16_le, u32_le};
 
+pub struct Abilities {
+    pub title: Vec<u8>,
+    pub cursor: Vec<u8>,
+    pub state: [Vec<u8>; 2],
+    pub names: [Vec<Vec<u8>>; 3],
+}
+
 pub struct Font {
     pub widths: [[i8; 192]; 2],
     pub rows: [[u16; 2]; 8],
@@ -370,6 +377,8 @@ pub struct Atlas {
     pub continue_message: SpriteLayout,
     pub game_over: [[[SpriteLayout; 7]; 3]; 2],
     pub font: Font,
+    pub abilities: Abilities,
+    pub save_messages: [SpriteLayout; 19],
     pub maps: super::map::Maps,
     pub explosives: [Vec<u8>; 5],
     pub items: [[i16; 4]; 66],
@@ -379,14 +388,38 @@ pub struct Atlas {
 
 impl Atlas {
     pub fn read(executable: &[u8]) -> Result<Self> {
-        // Localized pickup labels in .rdata, in release language order.
+        // Pickup and ability labels in the Xbox executable’s .rdata section.
         let label = |offset| -> Result<Vec<u8>> {
             let bytes = slice(executable, offset, 24)?;
             let len = bytes
                 .iter()
                 .position(|&b| b == 0)
-                .ok_or("Unterminated RFD pickup label")?;
+                .ok_or("Unterminated RFD HUD label")?;
             Ok(bytes[..len].to_vec())
+        };
+        let ninja = |first| -> Result<Vec<Vec<u8>>> {
+            [
+                first, 0x3fa190, 0x3fa180, 0x3fa170, 0x3fa15c, 0x3fa150, 0x3fa144, 0x3fa130,
+                0x3fa120, 0x3fa118, 0x3fa108,
+            ]
+            .into_iter()
+            .map(label)
+            .collect()
+        };
+        let abilities = Abilities {
+            title: label(0x3fa09c)?,
+            cursor: label(0x3f9eb8)?,
+            state: [label(0x3fa0b0)?, label(0x3fa0b4)?],
+            names: [
+                ninja(0x3fa1a8)?,
+                ninja(0x3fa0f4)?,
+                [
+                    0x3fa0dc, 0x3fa0cc, 0x3fa0c0, 0x3fa15c, 0x3fa150, 0x3fa120, 0x3fa118, 0x3fa0b8,
+                ]
+                .into_iter()
+                .map(label)
+                .collect::<Result<_>>()?,
+            ],
         };
         let explosives = [
             label(0x3fb300)?,
@@ -446,6 +479,8 @@ impl Atlas {
             font: Font::read(executable)?,
             maps: super::map::Maps::read(executable)?,
             explosives,
+            abilities,
+            save_messages: layouts(executable, 0x459e00)?,
             items,
             digits,
             versus,

@@ -76,7 +76,7 @@ struct Frame {
     redraw_dart: u32,
     hit_dart: u32,
     views: u32,
-    default_layout: u32,
+    region: u32,
     hit_spread: u32,
     redraw_spread: u32,
     outgoing: u32,

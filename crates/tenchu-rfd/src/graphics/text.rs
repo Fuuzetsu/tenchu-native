@@ -86,7 +86,12 @@ impl Text {
         Ok(())
     }
 
-    fn debug(&self, queue: &mut Queue, text: &[u8], [x, y, dimensions]: [u32; 3]) -> Result<()> {
+    pub(crate) fn debug(
+        &self,
+        queue: &mut Queue,
+        text: &[u8],
+        [x, y, dimensions]: [u32; 3],
+    ) -> Result<()> {
         let width = (dimensions & 0xffff) as i32;
         let height = (dimensions >> 16) as f32;
         let top = y as i32 as f32 + 8.;

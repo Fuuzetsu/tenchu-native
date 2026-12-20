@@ -38,7 +38,6 @@ int PlatformApplication::cleanup() { return 0; }
 
 extern "C" {
 unsigned XGetLaunchInfo(unsigned *type, LaunchData *) { *type = 4; return 0; }
-unsigned XGetLanguage() { return 1; }
 unsigned XLaunchNewImage(const char *, LaunchData *) { return request(HostExit); }
 }
 

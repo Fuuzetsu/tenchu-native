@@ -200,6 +200,10 @@ impl Default for Audio {
 }
 
 impl Audio {
+    pub(crate) fn set_effects_volume(&mut self, value: u32) {
+        self.effects.volume(value);
+    }
+
     pub(crate) fn limit_music(&mut self, value: u32, percent: i8) {
         self.player.limit(value, percent);
     }
@@ -343,7 +347,7 @@ impl Audio {
             }
             op::ListenerMode => self.listener.mode = a,
             op::ListenerDistance => self.listener.distance_only = a != 0,
-            op::EffectVolume => self.effects.volume(a),
+            op::EffectVolume => self.set_effects_volume(a),
             op::StereoEffect => {
                 let channel = (b != u32::MAX).then_some(b as u16);
                 self.stereo(a as u16, channel, d != 0, [c as u16, (c >> 16) as u16]);

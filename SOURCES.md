@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness ability selectors, save messages and language settings (2026-12-20)
+
+Ported the remaining save/settings.cpp rules and save/messages.cpp
+display alongside stage/skill_menu.cpp and the score/time overlay
+of system/update_input.cpp from tenchu-3-decomp f01592ee. Skill labels
+come from DEFAULT.XBE .rdata and the nineteen dialog layouts from
+0x459e00. The unused card_art.cpp tables are no longer built.
+Keep the US startup language, relative voice selection, local voice
+on load, volume limits and regional item layouts. Ability rows draw
+before input, the cursor wraps after selection, and a simultaneous
+confirm outside the mask array does not consume an unrelated word.
+
 ## Return from Darkness high-definition text (2026-12-20)
 
 The queue tags original glyphs and actual HUD digits at submission.

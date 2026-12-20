@@ -32,7 +32,6 @@
 #include "view.h"
 
 extern "C" int __stdcall Present(void *, void *, void *, void *);
-extern "C" int sprintf(char *, const char *, ...);
 extern DialogBox warningBox;
 extern SpriteLayout warningLayouts[10];
 extern int modelPacketBank, holdFade;
@@ -96,7 +95,8 @@ struct Console {
     Actor **players = playerActors;
     GameProgress *campaign = &progress;
     unsigned short *saveFlags = &gameSave.data.flags;
-    unsigned short *gauge = &missionStats[0].stealthGauge, *bonus = &missionStats[0].scoreCodeUses;
+    MissionStats *stats = missionStats;
+    unsigned short *skills = activeSkills;
     unsigned *local = &localMenuButtons, *localEdge = &localPressedButtons;
     int *gray = &indicatorGrayscale;
     DialogBox *dialog = &warningBox;
@@ -135,23 +135,8 @@ int GameApplication::render() {
         case CLOSE_PROMPT: closeMessageWindow(prompt); break;
         case HEAL_ONE: restoreHealth(0); break;
         case HEAL_TWO: restoreHealth(1); break;
-        case SKILLS_ONE: result = updateSkillMenu(0); break;
-        case SKILLS_TWO: result = updateSkillMenu(1); break;
         case STEALTH_ONE: addStealthGauge(4, 0); break;
         case STEALTH_FULL: addStealthGauge(4, 0); break;
-        case DEBUG_SCORE: {
-            char line[32];
-            setTextMode(1);
-            sprintf(line, "SCORE:%d", missionScore(0));
-            glyphWidth = glyphHeight = 8;
-            drawDebugText(16, 148, line);
-            int frames = frameTimers[MissionFrames];
-            sprintf(line, "TIME %03d:%02d", frames / 3600, frames % 3600 / 60);
-            drawDebugText(16, 156, line);
-            glyphWidth = glyphHeight = 12;
-            setTextMode(0);
-            break;
-        }
         case ALL_ITEMS: grantAllItems(); break;
         case RUN_TASKS:
         case PAUSED_TASKS:

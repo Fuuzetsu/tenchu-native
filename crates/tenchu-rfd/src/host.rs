@@ -1632,7 +1632,14 @@ impl<S: ReadAt> Host<S> {
                     .request(ram, op, args, self.files.rig.tables.axes);
             }
             op::Failure => return Err(format!("RFD: {} ({b:#x})", ram.string(a)?)),
-            op::NewGame..=op::UpdateTransfer => return self.save.request(ram, op, args),
+            op::InitLanguages | op::RegionalEffects | op::ApplySettings => {
+                return crate::save::settings(ram, &mut self.audio, op, args);
+            }
+            op::NewGame..=op::UpdateTransfer => {
+                return self
+                    .save
+                    .request(ram, &mut self.graphics.queue, &self.files.hud, op, args);
+            }
             op::Read..=op::UpdateFileRead => {
                 return self
                     .files

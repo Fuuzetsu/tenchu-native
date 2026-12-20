@@ -42,7 +42,7 @@ static_assert(__builtin_offsetof(CompoundBody, parts) == 192);
 
 ItemManager *startItemManager() {
     itemManager = (ItemManager *)request(HostCreateItemManager, (unsigned)updateItemManager,
-        (unsigned)drawItemManager, (unsigned)&itemDefinitions[5].legacyOffset, useDefaultRegionLayout());
+        (unsigned)drawItemManager, (unsigned)&itemDefinitions[5].legacyOffset, releaseLanguage);
     if (itemManager) startItemShadows();
     return itemManager;
 }
@@ -599,7 +599,7 @@ static unsigned flight(Service service, WorldItem *item, const Vec4 *step = null
         (unsigned)throwWorldItem, (unsigned)extraItems, (unsigned)missionStats, (unsigned)throwGrenade,
         (unsigned)landGrenade, (unsigned)bounceWorldItem, (unsigned)bounceSmokeBomb, (unsigned)landSmokeBomb,
         (unsigned)landFlashBomb, (unsigned)landPotion, (unsigned)redrawSpinningItem, (unsigned)redrawDart,
-        (unsigned)hitDart, (unsigned)playerCameras, (unsigned)useDefaultRegionLayout(),
+        (unsigned)hitDart, (unsigned)playerCameras, (unsigned)releaseLanguage,
         (unsigned)hitSpreadShot, (unsigned)redrawSpreadShot, (unsigned)redrawOutgoingHook,
         (unsigned)redrawReturningHook, (unsigned)followRetrievingHook, (unsigned)drawWorldItem,
         (unsigned)landShuriken, (unsigned)deflectShuriken, (unsigned)landNeedle, (unsigned)deflectNeedle,

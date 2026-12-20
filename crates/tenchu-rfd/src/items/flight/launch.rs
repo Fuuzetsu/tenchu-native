@@ -227,7 +227,7 @@ impl Flight<'_, '_> {
             self.effects |= DRAW_NEEDLE;
         } else {
             self.shot_rotation()?;
-            if kind == Magazine || self.frame.default_layout != 0 {
+            if kind == Magazine || crate::save::default_layout(self.frame.region) {
                 self.write(ROTATION + 8, -FRAC_PI_4)?;
                 self.write(52, wrap(self.read::<f32>(52)? + FRAC_PI_6))?;
             }

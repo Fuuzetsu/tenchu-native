@@ -1,8 +1,7 @@
-// The remaining task scheduler and menus exchange progress and sprite IDs
-// with the Rust save system. No file handles or filesystem paths cross here.
+// Share the current save buffer and task lifecycle with the original menus.
 #include "host.h"
 #include "input.h"
-#include "packet_api.h"
+#include "settings.h"
 #include "save_task.h"
 
 SaveBuffer gameSave;
@@ -10,6 +9,23 @@ SaveData newGame;
 GameProgress progress, retryProgress;
 Task *activeSaveTask;
 int autoLoadResult;
+
+unsigned short releaseLanguage, gameLanguage, defaultVoice;
+unsigned short textLanguage, voiceLanguage, regionalEffectMode;
+static void settings(Service command) {
+    unsigned short state[]{releaseLanguage, gameLanguage, defaultVoice,
+        textLanguage, voiceLanguage, regionalEffectMode};
+    request(command, (unsigned)&gameSave.data, (unsigned)state);
+    releaseLanguage = state[0];
+    gameLanguage = state[1];
+    defaultVoice = state[2];
+    textLanguage = state[3];
+    voiceLanguage = state[4];
+    regionalEffectMode = state[5];
+}
+void initLanguages() { settings(HostInitLanguages); }
+void applyRegionalEffects() { settings(HostRegionalEffects); }
+void applySettings() { settings(HostApplySettings); }
 
 void restoreProgress() { progress = gameSave.data.progress; }
 void restoreRetryInventory() {
@@ -27,23 +43,8 @@ void initializeSaveState() {
 namespace {
 enum Kind { Automatic, Load, Save, Warning, Space };
 struct Display {
-    int result, phase, message, buttons, height, finished;
+    int result, phase, finished;
 };
-
-void sprite(int id, int height) {
-    if (id < 0) return;
-    SpritePacket packet;
-    auto &layout = saveMessages[id];
-    buildSprite(&packet, &layout);
-    if (height) {
-        for (int i = 0; i < 2; ++i) {
-            packet.corners[i].x += 16 << 4;
-            packet.corners[i].y -= height << 3;
-        }
-    }
-    setPacketTexture(0, layout.texture);
-    submitSprite(packetCursor, &packet);
-}
 
 void update(void *data) {
     auto *task = (SaveTask *)data;
@@ -55,11 +56,6 @@ void update(void *data) {
         restoreProgress();
     autoLoadResult = out.result;
     task->phase = out.phase;
-    if (out.height >= 0) {
-        setPacketBlend(0, PacketTranslucent);
-        sprite(out.message, out.height);
-        sprite(out.buttons, out.height);
-    }
     if (out.finished) {
         activeSaveTask = nullptr;
         destroyTask(task);

@@ -43,7 +43,7 @@ pub(crate) struct Stats {
     pub(crate) character: u16,
     pub(crate) stealth_gauge: u16,
     pub(crate) displayed_gauge: u16,
-    score_codes: u16,
+    pub(crate) score_codes: u16,
     continues: u16,
     reserved: u16,
 }
@@ -72,6 +72,10 @@ impl Stats {
             ..Self::default()
         };
         ram.write(address, bytemuck::bytes_of(&current))
+    }
+
+    pub(crate) fn total(self) -> i32 {
+        self.score().total
     }
 
     fn score(self) -> Score {

@@ -2,6 +2,7 @@
 //! increments. Run all of these once per tick even on a headless host.
 mod cheats;
 mod pause;
+mod skills;
 pub(crate) use pause::objective;
 mod warning;
 
@@ -34,6 +35,7 @@ pub(super) struct Console {
     score: bool,
     warning: bool,
     cheats: u32,
+    skill_cursor: [i32; 2],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -77,8 +79,8 @@ struct Io {
     players: u32,
     campaign: u32,
     save_flags: u32,
-    gauge: u32,
-    bonus: u32,
+    stats: u32,
+    skills: u32,
     local: u32,
     local_edge: u32,
     gray: u32,
@@ -265,7 +267,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             }
             self.read_codes()?;
         }
-        if let Some(command) = self.apply_codes(previous, result)? {
+        if let Some(command) = self.apply_codes(previous)? {
             return Ok(command);
         }
         self.shared()?;

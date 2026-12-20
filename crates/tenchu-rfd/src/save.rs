@@ -5,7 +5,9 @@ use bytemuck::{Pod, Zeroable};
 use sha2::{Digest, Sha256};
 
 mod bridge;
+mod settings;
 mod transfer;
+pub(crate) use settings::{default_layout, settings};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]

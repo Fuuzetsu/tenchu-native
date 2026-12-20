@@ -38,6 +38,8 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rfd_paintings: BTreeMap<String, tenchu_assets::darkness::paintings::Sheet>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rfd_reconstruction: BTreeMap<String, tenchu_assets::darkness::reconstruction::Filter>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rfd_layers: BTreeMap<String, tenchu_assets::darkness::artwork::Layer>,
     #[serde(default)]
     pub surfaces: BTreeMap<String, super::relief::Rule>,
@@ -68,6 +70,8 @@ pub struct Pack {
     pub textures: BTreeMap<String, Arc<Image>>,
     #[serde(skip)]
     pub rfd_paintings: tenchu_assets::darkness::paintings::Paintings,
+    #[serde(skip)]
+    pub rfd_reconstruction: BTreeMap<String, tenchu_assets::darkness::reconstruction::Filter>,
     #[serde(skip)]
     pub rfd_layers: tenchu_assets::darkness::artwork::Layers,
     pub surfaces: BTreeMap<String, super::relief::Surface>,
@@ -374,13 +378,28 @@ impl Pack {
     }
 
     fn load_selected(root: &Path, selection: Option<Selection>) -> Result<Self> {
+        let archived = root.is_file();
         #[cfg(not(target_arch = "wasm32"))]
         let root = archive::directory(root)?;
         #[cfg(target_arch = "wasm32")]
         let root = root.canonicalize().map_err(|e| e.to_string())?;
         let bytes = read(&root, "pack.json", 4 * 1024 * 1024)?;
-        let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-        Self::decode(manifest, selection, |name, limit| read(&root, name, limit))
+        let mut manifest: Manifest = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let sheets = std::mem::take(&mut manifest.rfd_paintings);
+        let full = selection.is_none();
+        let mut pack = Self::decode(manifest, selection, |name, limit| read(&root, name, limit))?;
+        if full && !sheets.is_empty() {
+            pack.rfd_paintings = tenchu_assets::darkness::paintings::Paintings::build(
+                sheets,
+                |path| painting_source(&root, path, archived),
+                |id| {
+                    pack.images.contains_key(id)
+                        || pack.rfd_layers.tile(id).is_some()
+                        || pack.rfd_reconstruction.contains_key(id)
+                },
+            )?;
+        }
+        Ok(pack)
     }
 
     fn decode(
@@ -600,19 +619,20 @@ impl Pack {
             pack.images.insert(id.clone(), image);
         }
         if selection.is_none() {
+            tenchu_assets::darkness::reconstruction::validate(
+                &manifest.rfd_reconstruction,
+                |id| manifest.textures.contains_key(id) || manifest.recipes.contains_key(id),
+            )?;
+            pack.rfd_reconstruction = manifest.rfd_reconstruction;
+            let occupied = |id: &str| {
+                manifest.textures.contains_key(id)
+                    || manifest.recipes.contains_key(id)
+                    || pack.rfd_reconstruction.contains_key(id)
+            };
             pack.rfd_layers = tenchu_assets::darkness::artwork::Layers::build(
                 manifest.rfd_layers,
                 |path| share_image(load_image(path)?, path).map(|(_, image)| image),
-                |id| manifest.textures.contains_key(id) || manifest.recipes.contains_key(id),
-            )?;
-            pack.rfd_paintings = tenchu_assets::darkness::paintings::Paintings::build(
-                manifest.rfd_paintings,
-                &mut load_image,
-                |id| {
-                    manifest.textures.contains_key(id)
-                        || manifest.recipes.contains_key(id)
-                        || pack.rfd_layers.tile(id).is_some()
-                },
+                occupied,
             )?;
         }
         pack.materials = manifest.materials;
@@ -691,7 +711,7 @@ pub(crate) fn unpack(root: &Path) -> Result<std::path::PathBuf> {
     archive::directory(root)
 }
 
-pub(crate) fn read(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {
+fn checked_path(root: &Path, name: &str, limit: u64) -> Result<std::path::PathBuf> {
     validate_path(name)?;
     let path = root
         .join(name)
@@ -703,7 +723,39 @@ pub(crate) fn read(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {
     if fs::metadata(&path).map_err(|e| e.to_string())?.len() > limit {
         return Err(format!("{name} exceeds its file size limit"));
     }
-    fs::read(path).map_err(|e| format!("{name}: {e}"))
+    Ok(path)
+}
+
+pub(crate) fn read(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {
+    fs::read(checked_path(root, name, limit)?).map_err(|e| format!("{name}: {e}"))
+}
+
+fn painting_source(
+    root: &Path,
+    name: &str,
+    archived: bool,
+) -> Result<tenchu_assets::darkness::paintings::Source> {
+    use tenchu_assets::darkness::paintings::Source;
+    const LIMIT: u64 = 32 * 1024 * 1024;
+    // Editable folders need a consistent snapshot on reload. Archives have
+    // immutable cache directories keyed by the digest of the whole download.
+    if !archived {
+        return decode_png(&read(root, name, LIMIT)?)
+            .map(Source::Decoded)
+            .map_err(|e| format!("{name}: {e}"));
+    }
+    let file =
+        fs::File::open(checked_path(root, name, LIMIT)?).map_err(|e| format!("{name}: {e}"))?;
+    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+    let info = decoder
+        .read_header_info()
+        .map_err(|e| format!("{name}: {e}"))?;
+    let root = root.to_owned();
+    let name = name.to_owned();
+    Ok(Source::Archived {
+        size: [info.width, info.height],
+        read: Box::new(move || decode_png(&read(&root, &name, LIMIT)?)),
+    })
 }
 
 pub fn decode_png(bytes: &[u8]) -> Result<Image> {
@@ -739,6 +791,58 @@ pub fn decode_png(bytes: &[u8]) -> Result<Image> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires the matching export-rfd-artwork directory and complete RFD pack"]
+    fn rfd_pack_covers_disc_catalog() -> Result<()> {
+        let root = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_CATALOG").unwrap());
+        let catalog: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("catalog.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let ids = catalog["textures"].as_object().unwrap();
+        let start = std::time::Instant::now();
+        let pack = Pack::load(&configured_rfd_root().ok_or("Missing RFD pack")?)?;
+        eprintln!("Loaded RFD pack in {:?}", start.elapsed());
+        assert_eq!(
+            ids.len(),
+            pack.textures.len()
+                + pack.rfd_layers.len()
+                + pack.rfd_paintings.len()
+                + pack.rfd_reconstruction.len()
+        );
+        for id in ids.keys() {
+            let file = root.join("textures").join(format!("{id}.png"));
+            let image = decode_png(&fs::read(file).map_err(|e| e.to_string())?)?;
+            assert_eq!(
+                catalog::image_id(image.size.map(|n| n as u16), &image.rgba),
+                *id
+            );
+            if let Some((n, _)) = pack.rfd_layers.tile(id) {
+                assert!(
+                    pack.rfd_layers.tiles()[n]
+                        .rgba
+                        .chunks_exact(4)
+                        .any(|p| p[0] != 128)
+                );
+            } else if let Some(filter) = pack.rfd_reconstruction.get(id) {
+                let result = filter.upscale(image.size, &image.rgba).unwrap();
+                assert_eq!(result.len(), image.rgba.len() * 4);
+            } else if !pack.textures.contains_key(id) {
+                let tile = pack
+                    .rfd_paintings
+                    .detail(id, image.size, &image.rgba)
+                    .ok_or_else(|| format!("Missing {id} for {}", ids[id]))?;
+                assert!(
+                    tile.rgba.chunks_exact(4).any(|p| p[..3] != [128; 3]),
+                    "Blank {id} for {}",
+                    ids[id]
+                );
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn two_k_textures_decode_without_resampling_and_larger_images_are_rejected() {
@@ -1070,6 +1174,7 @@ mod tests {
             recipes: BTreeMap::new(),
             rfd_layers: BTreeMap::new(),
             rfd_paintings: BTreeMap::new(),
+            rfd_reconstruction: BTreeMap::new(),
             textures: BTreeMap::from([(id.clone(), "test.png".into())]),
             surfaces: BTreeMap::new(),
             water: BTreeMap::new(),
@@ -1090,8 +1195,13 @@ mod tests {
         };
         save(&manifest);
         assert!(Pack::load(&root).unwrap().textures.is_empty());
+        let filter = tenchu_assets::darkness::reconstruction::Filter::Ink;
+        manifest.rfd_reconstruction.insert(id.clone(), filter);
+        save(&manifest);
+        assert!(Pack::load(&root).is_err());
         manifest.textures = BTreeMap::from([("new_art".into(), "test.png".into())]);
         save(&manifest);
+        assert_eq!(Pack::load(&root).unwrap().rfd_reconstruction[&id], filter);
         assert_eq!(Pack::load(&root).unwrap().textures["new_art"].rgba, rgba);
         manifest.surfaces.insert(
             "new_art".into(),

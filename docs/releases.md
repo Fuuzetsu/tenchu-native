@@ -161,6 +161,15 @@ TENCHU_RFD_ASSET_PACK=/path/to/tenchu-rfd-hd.tar.zst \
   ./dev.sh cargo test -p tenchu-pc --lib rfd_hd_ -- --ignored --test-threads=1
 ```
 
+For a full RFD pack, compare every assignment with the private reference
+export as well. Use the same disc that supplied the artwork IDs.
+
+```sh
+TENCHU_RFD_CATALOG=/path/to/export-rfd-artwork-directory \
+TENCHU_RFD_ASSET_PACK=/path/to/tenchu-rfd-hd.tar.zst \
+  ./dev.sh cargo test --release -p tenchu-pc --lib rfd_pack_covers_disc_catalog -- --ignored
+```
+
 1. Keep the editable pack outside tracked source. Update the reviewed
    `artwork/pack.json` and `artwork/provenance.json` when its inputs change.
    Original disc exports and precomposited source pixels stay out of the pack.

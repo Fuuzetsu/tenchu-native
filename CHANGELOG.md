@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness now decodes archived paintings when their textures
+  first appear. Pack authors can use more paintings, leave cells empty and
+  [reconstruct lettering and effects](https://github.com/Fuuzetsu/tenchu-native/blob/master/docs/rfd-artwork.md#reconstruct-text-and-effects)
+  at double resolution from the player's disc.
+
 ## 0.61.0 — 2026-12-20
 
 - **Return from Darkness** has a new [HD artwork pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2).

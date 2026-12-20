@@ -43,6 +43,7 @@ use std::{
 pub struct Artwork {
     pub textures: BTreeMap<String, Arc<tenchu_assets::pixels::Image>>,
     pub paintings: tenchu_assets::darkness::paintings::Paintings,
+    pub reconstruction: BTreeMap<String, tenchu_assets::darkness::reconstruction::Filter>,
     pub layers: tenchu_assets::darkness::artwork::Layers,
 }
 use tenchu_assets::{ReadAt, Result};

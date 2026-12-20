@@ -133,14 +133,46 @@ The in-game renderer maps each cell back to the original aspect ratio.
 Here the first two IDs occupy the top row. Use a grid from 1 to 8 cells
 per side, with one ID per cell. Set strength from 1 to 100. Each sheet
 must measure at most 2048 pixels per side, with at least 32 pixels per
-cell. Up to 64 sheets can use a separate budget of 48 × 1024 × 1024
-pixels in total. Use each ID once across paintings, material layers and
-direct PNG replacements.
+cell. In v0.62.0 and later use `null` in the texture list for an unused
+cell. Each sheet needs at least one assignment. Up to 64 sheets share a
+budget of 96 × 1024 × 1024 pixels in total (48 × 1024 × 1024 in v0.61.x).
+That budget includes unused cells. A texture ID can only appear once in
+the pack.
+
+The game checks the dimensions of all archived sheets on opening the pack
+and decodes each sheet the first time a texture needs it. Other cells on
+the same sheet share those pixels until the pack is reloaded or the game
+closes. Grouping related textures together reduces the work at stage load.
+For an editable folder the game still reads the whole pack on reload, so
+you can safely edit the images while playing.
 
 Paintings supply RGB detail. The game dampens differences where colors
 clash with the disc and keeps the disc's transparency, even for hair and
 leaves. For best results align eyes, stitches and seams with the original.
 Use a direct replacement when changing the silhouette.
+
+## Reconstruct text and effects
+
+In v0.62.0 and later, add a `rfd_reconstruction` object to `pack.json`.
+Each entry names a disc texture and the filter to apply at upload. No
+image file is needed. Use `ink` for thin strokes like lettering or map
+symbols and `smooth` for soft gradients like light, smoke and shadow.
+
+```json
+{
+  "version": 1,
+  "rfd_reconstruction": {
+    "000c04e45755f69bfa16f62602fe6698": "ink"
+  }
+}
+```
+
+Both filters double the width and height. They interpolate each channel,
+including transparency, within the range of its immediate neighbors.
+This preserves empty space between sprites. The ink filter gives more
+weight to the nearer texel to keep fine strokes legible. These rules
+apply to static images up to 2048 pixels per side when the result fits
+the device. Unknown textures continue to use the normal display settings.
 
 ## Try the pack
 

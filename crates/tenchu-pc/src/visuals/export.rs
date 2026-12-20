@@ -245,6 +245,7 @@ pub fn export(mission: &MissionAssets, directory: &Path) -> Result<()> {
         recipes: BTreeMap::new(),
         rfd_layers: BTreeMap::new(),
         rfd_paintings: BTreeMap::new(),
+        rfd_reconstruction: BTreeMap::new(),
         surfaces: BTreeMap::new(),
         water: super::water::rules(&Default::default(), false),
         vegetation: super::vegetation::rules(&Default::default(), false),

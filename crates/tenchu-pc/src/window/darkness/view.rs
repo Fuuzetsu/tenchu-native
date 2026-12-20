@@ -1642,6 +1642,32 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires an Xbox disc, the RFD HD pack and a GPU"]
+    fn rfd_hd_multiplayer_menu() -> Result<()> {
+        let mut game = artwork_game()?;
+        game.advance_to_multiplayer()?;
+        for _ in 0..60 {
+            let pad = Some(tenchu_rfd::Pad::default());
+            game.tick([pad, pad, None, None])?;
+        }
+        let pack = hd_pack()?;
+        compare_artwork(&pack, &game, "multiplayer", None, true)?;
+        for tick in 0..600 {
+            if game.state().mode == 7 {
+                break;
+            }
+            let [a, b] = fixtures::split_pads(game.state(), tick, false);
+            game.tick([Some(a), Some(b), None, None])?;
+        }
+        for _ in 0..180 {
+            let pad = Some(tenchu_rfd::Pad::default());
+            game.tick([pad, pad, None, None])?;
+        }
+        assert_eq!(game.state().mode, 7);
+        compare_artwork(&pack, &game, "roster", None, true)
+    }
+
+    #[test]
     #[ignore = "requires an Xbox disc, RFD HD character paintings and a GPU"]
     fn rfd_hd_costumes_on_disc() -> Result<()> {
         use tenchu_rfd::campaign::{Hero, Mission};

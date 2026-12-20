@@ -21,6 +21,13 @@ def check(root, metadata_only=False):
     files = set(textures.values()) | set(manifest.get("models", {}).values())
     sheets = set()
     ids = textures.keys() | recipes.keys()
+    reconstruction = manifest.get("rfd_reconstruction", {})
+    for key, mode in reconstruction.items():
+        if key in ids or not re.fullmatch("[a-f0-9]{32}", key) or mode not in ("ink", "smooth"):
+            raise ValueError(f"Invalid or repeated RFD reconstruction {key}")
+        if provenance["entries"].get(key) != f"disc/{mode}":
+            raise ValueError(f"Wrong RFD reconstruction for {key}")
+        ids.add(key)
     layers = manifest.get("rfd_layers", {})
     if len(layers) > 32:
         raise ValueError("Too many RFD material layers")
@@ -47,9 +54,12 @@ def check(root, metadata_only=False):
     for name, sheet in paintings.items():
         grid = sheet["grid"]
         if (not name.endswith(".png") or not 1 <= grid <= 8
-                or len(sheet["textures"]) != grid * grid or not 1 <= sheet["strength"] <= 100):
+                or len(sheet["textures"]) != grid * grid or not any(sheet["textures"])
+                or not 1 <= sheet["strength"] <= 100):
             raise ValueError(f"Invalid RFD painting grid or strength in {name}")
         for index, key in enumerate(sheet["textures"]):
+            if key is None:
+                continue
             if key in ids or not re.fullmatch("[a-f0-9]{32}", key):
                 raise ValueError(f"Invalid or repeated RFD painting {key}")
             if provenance["entries"].get(key) != f"{name}#{index}":
@@ -92,7 +102,7 @@ def check(root, metadata_only=False):
             width, height = struct.unpack(">II", data[16:24])
             if name in paintings:
                 painting_pixels += width * height
-                if width != height or width < 32 * paintings[name]["grid"] or painting_pixels > 48 * 1024 ** 2:
+                if width != height or width < 32 * paintings[name]["grid"] or painting_pixels > 96 * 1024 ** 2:
                     raise ValueError(f"Invalid or oversized RFD paintings at {name}")
             if name in sheets and (width != height or width < 64 or width % 2):
                 raise ValueError(f"Invalid RFD sheet: {name}")
@@ -101,7 +111,7 @@ def check(root, metadata_only=False):
         elif name not in skins and path.suffix != ".obj":
             raise ValueError(f"Unexpected shipped format: {name}")
         total += len(data)
-    summary = f"{len(ids)} textures, {len(recipes)} recipes, {len(layers)} RFD layers, {len(paintings)} painting sheets, {len(files)} inputs"
+    summary = f"{len(ids)} textures, {len(recipes)} recipes, {len(layers)} RFD layers, {len(paintings)} painting sheets, {len(reconstruction)} RFD reconstructions, {len(files)} inputs"
     if metadata_only:
         print(f"HD metadata: {summary}")
         return

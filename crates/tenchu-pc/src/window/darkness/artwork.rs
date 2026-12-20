@@ -20,6 +20,7 @@ impl Textures {
         let images = Arc::get_mut(self.images.as_mut().unwrap()).unwrap();
         assert!(!images.paintings.is_empty());
         images.layers = Default::default();
+        images.reconstruction.clear();
         images.textures.clear();
     }
 
@@ -39,19 +40,21 @@ impl Textures {
         let pack = pack::Pack::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
         let count = pack.textures.len() + pack.rfd_paintings.len();
         let materials = pack.rfd_layers.len();
+        let reconstructed = pack.rfd_reconstruction.len();
         let status = format!(
-            "Loaded {count} replacements and {materials} detailed textures from {}",
+            "Loaded {count} replacements, {materials} material textures and {reconstructed} disc reconstructions from {}",
             path.display()
         );
         self.motion = (!pack.motion.is_empty())
             .then(|| super::motion::Rules::new(pack.motion))
             .transpose()?;
         self.root = Some(path.to_owned());
-        self.images = (count + materials > 0).then(|| {
+        self.images = (count + materials + reconstructed > 0).then(|| {
             Arc::new(Artwork {
                 textures: pack.textures,
                 layers: pack.rfd_layers,
                 paintings: pack.rfd_paintings,
+                reconstruction: pack.rfd_reconstruction,
             })
         });
         Ok(status)

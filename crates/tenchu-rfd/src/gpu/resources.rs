@@ -18,6 +18,7 @@ pub(super) struct Image {
     pub scale: [f32; 2],
     revision: u32,
     replacement: Option<Arc<tenchu_assets::pixels::Image>>,
+    reconstruction: Option<tenchu_assets::darkness::reconstruction::Filter>,
     pub bindings: HashMap<u8, wgpu::BindGroup>,
     history: Option<(u32, wgpu::Texture)>,
 }
@@ -119,6 +120,7 @@ impl Image {
             scale,
             revision: u32::MAX,
             replacement: None,
+            reconstruction: None,
             detail: None,
             bindings: HashMap::new(),
             relief: Default::default(),
@@ -181,8 +183,13 @@ impl Image {
             return out;
         }
         let dim = t.width.max(t.height);
+        let reconstruction = artwork
+            .zip(id.as_ref())
+            .filter(|_| dim <= 2048 && dim <= limit / 2)
+            .and_then(|(pack, id)| pack.reconstruction.get(id).copied());
         let factor = match options.upscale {
             _ if t.pixels.is_none() => 1,
+            _ if reconstruction.is_some() => 2,
             4 if dim <= limit / 4 => 4,
             2 | 4 if dim <= limit / 2 => 2,
             _ => 1,
@@ -193,6 +200,7 @@ impl Image {
             options.mipmaps(),
             [1.; 2],
         );
+        out.reconstruction = reconstruction;
         if let Some(pack) = artwork
             && let Some(id) = &id
         {
@@ -226,10 +234,16 @@ impl Image {
         if let Some(image) = self.replacement.clone() {
             self.upload(queue, &image.rgba);
         } else if let Some(pixels) = &t.pixels {
-            let scale = (self.texture.width() / t.width) as u16;
-            let (_, pixels) =
-                tenchu_assets::texture::reconstruct([t.width, t.height], pixels, scale);
-            self.upload(queue, &pixels);
+            if let Some(filter) = self.reconstruction
+                && let Some(image) = filter.upscale([t.width, t.height], pixels)
+            {
+                self.upload(queue, &image);
+            } else {
+                let scale = (self.texture.width() / t.width) as u16;
+                let (_, pixels) =
+                    tenchu_assets::texture::reconstruct([t.width, t.height], pixels, scale);
+                self.upload(queue, &pixels);
+            }
         }
         self.revision = t.revision;
     }

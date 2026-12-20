@@ -30,7 +30,7 @@ const SOURCE: &str = concat!(
     include_str!("draw.wgsl"),
     include_str!("relief.wgsl"),
     "\n",
-    include_str!(concat!(env!("TENCHU_RFD_KIT"), "/shaders.wgsl"))
+    include_str!("model.wgsl")
 );
 
 pub(super) fn shader(device: &wgpu::Device, extra: &str) -> wgpu::ShaderModule {

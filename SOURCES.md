@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness WebGPU model shaders (2026-12-20)
+
+Ported the actor, camouflage, distant, highlight, key_blend, legacy, pose, shadow and vertex_color NV2A programs from the supplied tenchu-3-decomp f01592ee src/model/shaders. WebGPU retains homogeneous clip position and handles perspective division. Preserve the two-joint row ordering, pose interval, capture normal offset and two specular terms. The local WGSL replaces the Python translation and Nix no longer fetches the reference sources.
+
 ## Return from Darkness Native Rust application and task dispatch (2026-12-20)
 
 Ported the local application, actor, stage, menu, item, draw, sound and task adapters from a485db89. Used the user-provided tenchu-3-decomp f01592ee declarations and Clang syntax and layout reports to recover typed argument widths, field offsets, initializers and callback signatures. Grouped shared action handlers and specialized the game-over and portrait paths in Rust. The 32-bit data and temporary offsets belong to one Rust game instance, including on wasm32. Core updates, callback selection, data setup and presentation no longer compile or run C++, wasm2c, or a second WebAssembly instance. The Xbox warning image and game tables still come from the selected disc. Snapshot compatibility includes the Rust data layout and service definitions. The shader conversion in this revision is still a build-time reference dependency.

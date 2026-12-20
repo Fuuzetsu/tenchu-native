@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness leaf, flower and ripple animation (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee results/{scene_leaves,leaf_spawn,leaf_motion,flower,flower_paths,falling_flowers,floating_flowers,flower_wave}.cpp and draw/{water,water_grid,water_surface,water_drop,ripple}.cpp to failure/scenes. Read DEFAULT.XBE 0x4a8980, 0x4a89a8, 0x4a8b90, 0x4a94a8, 0x4a94e8, 0x4a9548 on the player disc. Preserve the 24 delayed ripple slots and fan order. Only controlWater calls addWaterDrop, always with a one-shot drop at the surface, so the drop expires on the same update, before the airborne drawing path. The 236 display delay and 65 by 65 grid follow the game, independent of PC presentation.
+
 ## Return from Darkness defeat screens, cameras and retry menu (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee results/{rikimaru_scene,rikimaru_camera,rikimaru_backdrop,ayame_scene,flower_camera,tesshu_scene,tesshu_load,crows,game_over_data}.cpp and model/mark_motion.cpp to failure/scenes. The three localized resource tables and crow origins come from the player disc, DEFAULT.XBE 0x4a6f80, 0x4a8c30, 0x4a8c60 and 0x4a8fc0. The linker folds loadResultTexture and uploadResultPage to inert hooks. Keep the three Rikimaru page ticks and the actual texture groups. The cutscene tasks still share water, foliage, smoke, stage layers and draw bindings with the transitional engine.

@@ -151,7 +151,7 @@ ContinuePrompt *startContinue(int *result) {
 
 #include "actor_assets.h"
 #include "area_loading.h"
-#include "ayame_scene.h"
+#include "projection.h"
 #include "draw_list.h"
 #include "effects.h"
 #include "message_window.h"
@@ -165,16 +165,17 @@ extern int effectViewIndex;
 void updateResourceRead(void *);
 void tickPrompt(void *);
 
-static_assert(sizeof(RikimaruScene) == 188 && sizeof(AyameScene) == 208);
-static_assert(__builtin_offsetof(AyameScene, finished) == 59 && __builtin_offsetof(AyameScene, water) == 108);
+static_assert(sizeof(RikimaruScene) == 188);
 static_assert(__builtin_offsetof(TesshuScene, background) == 96 && sizeof(StageDrawNode) == 0x1a518);
-static_assert(sizeof(RikimaruCamera) == 176 && sizeof(FlowerCamera) == 100);
+static_assert(sizeof(RikimaruCamera) == 176);
 static_assert(sizeof(RikimaruBackdrop) == 472 && sizeof(Crow) == 456 && sizeof(Feather) == 880);
 
 namespace {
 template <unsigned Kind> void defeat(void *task);
 const TaskCallback callbacks[] = {defeat<0>, defeat<1>, defeat<2>, defeat<3>, defeat<4>,
-                                  defeat<5>, defeat<6>, defeat<7>, defeat<8>};
+                                  defeat<5>, defeat<6>, defeat<7>, defeat<8>,
+                                  defeat<9>, defeat<10>, defeat<11>, defeat<12>, defeat<13>,
+                                  defeat<14>, defeat<15>};
 
 void openDefeat(int *result, unsigned hero) {
     request(HostOpenDefeat, (unsigned)result, hero, (unsigned)callbacks[hero]);
@@ -193,33 +194,22 @@ template <unsigned Kind> void defeat(void *task) {
         const void *device, *root, *backdrop, *grass, *files, *cloth, *bounds;
         const void *sources, *motion, *world, *effects, *layout, *callbacks;
         TaskCallback text, prompt, read;
+        const void *fog, *primary, *active, *projection;
     } input{gameLanguage, pressedButtons[0], confirmButton, cancelButton, &gameFlags, &stageSignals,
             primaryCamera, areaMeshes, sizeof(StageMesh), graphicsDevice, mediaRoot,
             "stg_model\\gameover3\\gameover3.bgm", "stg_model\\gameover3\\susuki.bgm", legacyFiles,
             activeCloth, &boundsTransform, &figure, &motion, &world, &effects, &dialog, callbacks,
-            text, tickPrompt, updateResourceRead};
+            text, tickPrompt, updateResourceRead,
+            &savedFogColor, &primaryView.viewProjection, &activeView->viewProjection, &projection};
     unsigned action = request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input);
     if (!action) return;
     if (Kind == 0) {
         auto *shot = (RikimaruCamera *)action;
         auto *job = (RikimaruScene *)task;
-        for (int i = 0; i < 3; ++i) createLeafVortex(&shot->target, &job->finished, i);
-        createLeafFall(&shot->target, &job->finished);
-        request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input, action);
         startSceneSmoke(&shot->start, &job->offset, &job->smoke, 0);
-    } else if (Kind == 1) {
-        auto *job = (AyameScene *)task;
-        if (action == 1) {
-            job->water = createWater(&identity, job);
-            request(HostDefeatScene, (unsigned)task, Kind, (unsigned)&input, action);
-        } else closeWater(job->water);
     } else if (Kind == 2) {
         if (action == 1) selectStageLayers(28);
         else effectViewIndex = effects.split;
-    } else if (Kind == 4) {
-        auto *job = (AyameScene *)action;
-        const int paths[] = {0, 5, 7, 8, 9};
-        for (int i = 0; i < 5; ++i) job->flowers[i + 1] = createFlower(job, i, paths[i]);
     }
 }
 }

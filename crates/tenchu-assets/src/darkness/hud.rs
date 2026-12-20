@@ -221,11 +221,23 @@ fn scene_files<const N: usize>(exe: &[u8], address: u32) -> Result<[(String, u32
     Ok(archives)
 }
 
+pub struct FlowerKey {
+    pub radius: f32,
+    pub angle: f32,
+    pub height: f32,
+    pub frames: i32,
+}
+
 pub struct Defeat {
+    pub paths: Vec<Vec<FlowerKey>>,
+    pub waves: [[u32; 5]; 8],
     pub rikimaru: [(String, u32); 8],
     pub tesshu: [(String, u32); 6],
     pub entries: [[[u32; 4]; 9]; 6],
     pub crows: [[f32; 4]; 7],
+    pub vortices: [[f32; 4]; 3],
+    pub leaf_speed: [[f32; 2]; 24],
+    pub leaf_points: [[f32; 4]; 5],
 }
 
 impl Defeat {
@@ -235,16 +247,54 @@ impl Defeat {
         for (i, word) in entries.iter_mut().flatten().flatten().enumerate() {
             *word = u32_le(exe, table + 4 * i)?;
         }
-        let mut crows = [[0.; 4]; 7];
-        let points = data_offset(0x4a8fc0)?;
-        for (i, v) in crows.iter_mut().flatten().enumerate() {
-            *v = f32::from_bits(u32_le(exe, points + 4 * i)?);
+        fn vectors<const N: usize, const D: usize>(
+            exe: &[u8],
+            address: u32,
+        ) -> Result<[[f32; D]; N]> {
+            let mut table = [[0.; D]; N];
+            let base = data_offset(address)?;
+            for (i, v) in table.iter_mut().flatten().enumerate() {
+                *v = f32::from_bits(u32_le(exe, base + 4 * i)?);
+            }
+            Ok(table)
         }
         Ok(Self {
             rikimaru: scene_files(exe, 0x4a6f80)?,
             tesshu: scene_files(exe, 0x4a8c30)?,
             entries,
-            crows,
+            paths: (0..10)
+                .map(|i| -> Result<Vec<FlowerKey>> {
+                    let address = u32_le(exe, data_offset(0x4a8980)? + 4 * i)?;
+                    let count = u32_le(exe, data_offset(0x4a89a8)? + 4 * i)?;
+                    if count > 53 || address < 0x4a70e0 || address > 0x4a8980 - count * 16 {
+                        return Err("Invalid RFD flower path".into());
+                    }
+                    let start = data_offset(address)?;
+                    (0..count as usize)
+                        .map(|key| {
+                            let offset = start + 16 * key;
+                            Ok(FlowerKey {
+                                radius: f32::from_bits(u32_le(exe, offset)?),
+                                angle: f32::from_bits(u32_le(exe, offset + 4)?),
+                                height: f32::from_bits(u32_le(exe, offset + 8)?),
+                                frames: u32_le(exe, offset + 12)? as i32,
+                            })
+                        })
+                        .collect()
+                })
+                .collect::<Result<_>>()?,
+            waves: {
+                let mut rows = [[0; 5]; 8];
+                let base = data_offset(0x4a8b90)?;
+                for (i, v) in rows.iter_mut().flatten().enumerate() {
+                    *v = u32_le(exe, base + 4 * i)?;
+                }
+                rows
+            },
+            crows: vectors(exe, 0x4a8fc0)?,
+            vortices: vectors(exe, 0x4a94a8)?,
+            leaf_speed: vectors(exe, 0x4a9548)?,
+            leaf_points: vectors(exe, 0x4a94e8)?,
         })
     }
 }

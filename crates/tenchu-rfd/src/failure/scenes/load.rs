@@ -12,7 +12,7 @@ pub(super) struct Track {
 }
 
 impl<S: ReadAt> Tick<'_, '_, S> {
-    pub(super) fn load_rikimaru(&mut self, scene: &mut Scene, shot: u32) -> Result<u32> {
+    pub(super) fn load_rikimaru(&mut self, scene: &mut Scene) -> Result<u32> {
         let lang = self.frame.language as usize;
         let base = self.task + 64;
         match scene.phase {
@@ -53,8 +53,9 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 scene.phase = 20;
                 return Ok(0);
             }
-            20 if shot == 0 => return self.start_orbit(),
             20 => {
+                let shot = self.start_orbit()?;
+                self.start_leaves(shot)?;
                 let bg = self.child(5, *b"Govr", 16, 472)?;
                 self.ram.write(bg + 40, bytes_of(&self.task))?;
                 self.message(200)?;
@@ -62,7 +63,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 bits(self.ram, self.frame.signals, 1, 0)?;
                 self.reveal(scene, 120)?;
                 scene.delay = 60;
-                return Ok(0);
+                return Ok(shot);
             }
             _ => {}
         }
@@ -70,7 +71,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         Ok(0)
     }
 
-    pub(super) fn load_ayame(&mut self, scene: &mut Scene, resume: u32) -> Result<u32> {
+    pub(super) fn load_ayame(&mut self, scene: &mut Scene) -> Result<u32> {
         match scene.phase {
             0 => {
                 self.host.request(self.ram, op::ResetLights, [0; 4])?;
@@ -86,8 +87,8 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 scene.phase = 3
             }
             3 => scene.phase = 4,
-            4 if resume == 0 => return Ok(1),
             4 => {
+                self.start_water()?;
                 self.message(230)?;
                 self.start_flowers()?;
                 self.reveal(scene, 20)?;

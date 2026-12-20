@@ -129,15 +129,14 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         self.ram.write(id + 32, bytes_of(&shot))?;
         self.look(eye, eye)
     }
-    pub(super) fn flower_camera(&mut self) -> Result<u32> {
+    pub(super) fn flower_camera(&mut self) -> Result<()> {
         let mut shot: Flowers = self.ram.read(self.task + 32)?;
         if self.ram.read::<u8>(shot.scene + FINISHED)? != 0 {
             Tasks::destroy(self.ram, self.task)?;
-            return Ok(0);
+            return Ok(());
         }
-        let mut spawn = 0;
         if shot.step == 0 {
-            spawn = shot.scene;
+            self.spawn_flowers(shot.scene)?;
             shot.delay = 3;
             shot.step = 1;
         }
@@ -163,6 +162,6 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             shot.step = 21;
         }
         self.ram.write(self.task + 32, bytes_of(&shot))?;
-        Ok(spawn)
+        Ok(())
     }
 }

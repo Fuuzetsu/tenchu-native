@@ -1,8 +1,11 @@
 //! Three defeat scenes share a prompt. Each keeps its own loading order,
 //! music cue, and delay before it can release its child tasks.
 mod camera;
+mod flowers;
+mod leaves;
 mod load;
 mod models;
+mod water;
 
 use crate::{
     Pad,
@@ -48,6 +51,10 @@ struct Frame {
     text: u32,
     prompt: u32,
     read: u32,
+    fog: u32,
+    primary: u32,
+    active: u32,
+    projection: u32,
 }
 
 #[repr(C)]
@@ -177,11 +184,11 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         Ok(())
     }
 
-    fn update(&mut self, scene: &mut Scene, shot: u32) -> Result<u32> {
+    fn update(&mut self, scene: &mut Scene) -> Result<u32> {
         if scene.phase < 30 {
             return match self.kind {
-                RIKIMARU => self.load_rikimaru(scene, shot),
-                AYAME => self.load_ayame(scene, shot),
+                RIKIMARU => self.load_rikimaru(scene),
+                AYAME => self.load_ayame(scene),
                 _ => self.load_tesshu(scene),
             };
         }
@@ -192,10 +199,10 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             41 if self.host.graphics.overlay.fade.complete() => {
                 if self.kind == AYAME {
                     scene.finished = 1;
-                    // The water and flower tasks still inspect AyameScene::finished.
-                    self.ram.write(self.task + 59, &[1])?;
+                    let water = self.ram.read(self.task + 108)?;
+                    Tasks::destroy(self.ram, water)?;
                     scene.phase = 1000;
-                    return Ok(2);
+                    return Ok(0);
                 }
                 scene.phase = 1000;
             }
@@ -251,7 +258,7 @@ pub(crate) fn request<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     op: u32,
-    [task, kind, address, extra]: [u32; 4],
+    [task, kind, address, _]: [u32; 4],
 ) -> Result<u32> {
     if op == op::OpenDefeat {
         let (label, priority, size) = match kind {
@@ -286,14 +293,19 @@ pub(crate) fn request<S: ReadAt>(
     match kind {
         RIKIMARU | AYAME | TESSHU => {
             let mut scene: Scene = tick.ram.read(task + 32)?;
-            let action = tick.update(&mut scene, extra)?;
+            let action = tick.update(&mut scene)?;
             tick.ram.write(task + 32, bytes_of(&scene))?;
             return Ok(action);
         }
         3 => tick.orbit()?,
-        4 => return tick.flower_camera(),
+        4 => tick.flower_camera()?,
         5 | 6 => tick.backdrop()?,
         7 | 8 => tick.bird()?,
+        9 | 10 => tick.emitter()?,
+        11 => tick.leaf()?,
+        12 => tick.flower()?,
+        13 => tick.wave()?,
+        14 | 15 => tick.water()?,
         _ => return Err("Invalid RFD defeat task".into()),
     }
     Ok(0)

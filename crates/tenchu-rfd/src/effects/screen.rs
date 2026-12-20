@@ -53,6 +53,13 @@ impl View {
         start
     }
 
+    pub(crate) fn water_fan(&mut self, vertices: &[Tile; 10]) {
+        let start = self.screen_header(tag::FAN, 0., Some(47));
+        self.words.extend_from_slice(cast_slice(vertices));
+        self.words.push(10);
+        self.words[start] = (self.words.len() - start) as u32;
+    }
+
     pub fn screen_quad(&mut self, depth: i32, color: u32, additive: bool) {
         let z = 1. - depth as f32 / 16777215.;
         let start = self.screen_header(

@@ -10,7 +10,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         )?;
         Ok(())
     }
-    fn drop_model(&mut self, model: u32) -> Result<()> {
+    pub(super) fn drop_model(&mut self, model: u32) -> Result<()> {
         self.host.request(
             self.ram,
             op::DropAppearance,
@@ -18,12 +18,12 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         )?;
         Ok(())
     }
-    fn advance(&mut self, model: u32) -> Result<()> {
+    pub(super) fn advance(&mut self, model: u32) -> Result<()> {
         self.host
             .request(self.ram, op::AdvanceModel, [model, self.frame.motion, 0, 0])?;
         Ok(())
     }
-    fn draw(&mut self, model: u32, mode: u32, actor: bool) -> Result<()> {
+    pub(super) fn draw(&mut self, model: u32, mode: u32, actor: bool) -> Result<()> {
         self.host.request(
             self.ram,
             op::DrawModel,

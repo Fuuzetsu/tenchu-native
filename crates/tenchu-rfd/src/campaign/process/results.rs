@@ -86,7 +86,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             FIRST_VOICE => self.flow.phase = 1,
             VOICE_READY if result == 0 => return Ok(0),
             VOICE_READY => {
-                self.change(w.missions)?;
+                self.change(callback(op::MissionRoute))?;
                 self.mode(9)?;
                 return Ok(0);
             }
@@ -164,7 +164,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 }
             }
             702 => {
-                self.change(w.selection)?;
+                self.change(callback(op::ItemRoute))?;
                 self.mode(8)?;
             }
             800 => {
@@ -187,7 +187,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 let layout = next_layout(ranks, self.ram.read(w.variant)?);
                 self.ram.write(w.variant, bytes_of(&layout))?;
                 self.ram.write(w.progress, bytes_of(&progress))?;
-                self.change(w.preview)?;
+                self.change(callback(op::PreviewRoute))?;
                 self.mode(10)?;
             }
             _ => {}
@@ -216,7 +216,9 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             }
             LOCAL_PAIR => return Ok(SECOND_ITEMS),
             SECOND_ITEMS if self.flow.phase == 200 => self.enter_stage()?,
-            SECOND_ITEMS => self.ram.write(self.task, bytes_of(&w.multiplayer))?,
+            SECOND_ITEMS => self
+                .ram
+                .write(self.task, bytes_of(&callback(op::MultiplayerRoute)))?,
             _ => match phase {
                 0 => {
                     self.mode(11)?;

@@ -8,7 +8,7 @@ mod warning;
 
 use super::{Input, combined};
 use crate::{
-    Pad,
+    Game, Operation, Pad,
     campaign::process::Clock,
     host::{Host, Memory, op},
 };
@@ -84,8 +84,9 @@ struct Io {
     gray: u32,
     dialog: u32,
     art: u32,
+    freeze: u32,
 }
-const _: () = assert!(size_of::<Io>() == 47 * 4);
+const _: () = assert!(size_of::<Io>() == 48 * 4);
 
 struct Tick<'a, 'm, S> {
     host: &'a mut Host<S>,
@@ -270,11 +271,52 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     }
 }
 
+impl<S: ReadAt> Game<S> {
+    pub(crate) fn run_console(&mut self) -> Result<()> {
+        let address = self
+            .runtime
+            .invoke(&mut self.host, Operation::Prepare, 0, 0)?;
+        let io: Io = self.runtime.memory().read(address)?;
+        let mut command = 0;
+        loop {
+            command = Tick {
+                host: &mut self.host,
+                ram: &mut self.runtime.memory(),
+                io,
+            }
+            .run(command)?;
+            self.runtime
+                .invoke(&mut self.host, Operation::Console, command, 0)?;
+            match command {
+                RUN_TASKS | PAUSED_TASKS => {
+                    self.host.prepare_tasks(
+                        &mut self.runtime.memory(),
+                        command == PAUSED_TASKS,
+                        io.freeze,
+                        io.repeat,
+                    )?;
+                    // Tasks may create or retire later entries on this same tick.
+                    while let Some((callback, id)) = self
+                        .host
+                        .tasks
+                        .next(&mut self.runtime.memory(), &mut self.host.pool)?
+                    {
+                        self.dispatch(callback, id)?;
+                    }
+                    self.runtime.invoke(&mut self.host, Operation::Draw, 0, 0)?;
+                }
+                PRESENT => return Ok(()),
+                _ => {}
+            }
+        }
+    }
+}
+
 pub(crate) fn step<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     service: u32,
-    [address, previous, _, _]: [u32; 4],
+    [address, _, _, _]: [u32; 4],
 ) -> Result<u32> {
     match service {
         op::HasPair => Ok(host.input.has_pair().into()),
@@ -282,10 +324,6 @@ pub(crate) fn step<S: ReadAt>(
         op::ChoosePort => {
             host.input.choose_port(ram, address)?;
             Ok(0)
-        }
-        op::ConsoleTick => {
-            let io = ram.read(address)?;
-            Tick { host, ram, io }.run(previous)
         }
         _ => unreachable!(),
     }

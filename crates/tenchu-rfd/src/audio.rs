@@ -277,6 +277,13 @@ impl Audio {
         (self.samples / 48) as u32
     }
 
+    pub(crate) fn mix_tick(&mut self, files: &Files<impl ReadAt>, frame: u32) -> Result<()> {
+        if frame & 1 != 0 {
+            self.service(files)?;
+        }
+        self.advance(files, true)
+    }
+
     fn service(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
         self.effects.service(&self.banks, self.milliseconds());
         if self.player.stream.is_some() && self.player.sequence.is_none() {
@@ -377,12 +384,6 @@ impl Audio {
                 self.listener.follow(ram.read(a)?);
                 self.effects.retire_ended(now);
                 self.player.tick(files)?;
-            }
-            op::AudioTick => {
-                if a & 1 != 0 {
-                    self.service(files)?;
-                }
-                self.advance(files, true)?;
             }
             op::AudioTime => return Ok(now),
             _ => return Err(format!("Invalid RFD audio service {op}")),

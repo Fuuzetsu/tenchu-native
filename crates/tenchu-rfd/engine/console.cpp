@@ -26,6 +26,7 @@
 #include "scene_actor.h"
 #include "screen.h"
 #include "screen_capture.h"
+#include "stage_resources.h"
 #include "session_packet.h"
 #include "settings.h"
 #include "stage.h"
@@ -99,8 +100,9 @@ struct Console {
     int *gray = &indicatorGrayscale;
     DialogBox *dialog = &warningBox;
     SpriteLayout *art = warningLayouts;
+    int *frozen = &freezeTasks;
 };
-static_assert(sizeof(Console)==47*4);
+static_assert(sizeof(Console)==48*4);
 static_assert(__builtin_offsetof(Actor, requests) == 760);
 
 enum Callback {
@@ -111,52 +113,56 @@ enum Callback {
 };
 }
 
-int GameApplication::render() {
+unsigned prepareConsole() {
+    releaseStartupResources();
     modelPacketBank = 0;
     resetText();
     updatePrimaryView(primaryCamera);
     updateSecondaryView(secondaryCamera);
     saveModelProjection();
 
-    Console io;
-    unsigned resume = 0;
-    while ((resume = request(HostConsoleTick, (unsigned)&io, resume))) {
-        switch (resume) {
-        case OPEN_PROMPT: {
-            WindowLayout layout{0, 48, 318, 544, 112, 0x04ffffff};
-            prompt = openMessageWindow<PausePrompt>(&layout, &ready);
-            break;
-        }
-        case CLOSE_PROMPT: closeMessageWindow(prompt); break;
-        case HEAL_ONE: restoreHealth(0); break;
-        case HEAL_TWO: restoreHealth(1); break;
-        case STEALTH_ONE: addStealthGauge(4, 0); break;
-        case STEALTH_FULL: addStealthGauge(4, 0); break;
-        case ALL_ITEMS: grantAllItems(); break;
-        case RUN_TASKS:
-        case PAUSED_TASKS:
-            clearDynamicLights();
-            runTasks(resume == PAUSED_TASKS ? GamePaused : 0);
-            updateAudio();
-            drawModelFrame();
-            drawFrameEffects();
-            break;
-        case OVERLAYS:
-            queueMovie();
-            submitDeferredFade();
-            submitDeferredIndicator();
-            break;
-        case PRESENT:
-            captureScreen();
-            drawCamouflageCloth();
-            drawHistory();
-            drawQueue.flush();
-            Present(0, 0, 0, 0);
-            return 0;
-        default: fail("Invalid tick command", resume);
-        }
+    static Console io;
+    io = Console{};
+    return (unsigned)&io;
+}
+
+void drawTasks() {
+    updateAudio();
+    drawModelFrame();
+    drawFrameEffects();
+}
+
+void consoleCommand(unsigned resume) {
+    switch (resume) {
+    case OPEN_PROMPT: {
+        WindowLayout layout{0, 48, 318, 544, 112, 0x04ffffff};
+        prompt = openMessageWindow<PausePrompt>(&layout, &ready);
+        break;
     }
-    return 0;
+    case CLOSE_PROMPT: closeMessageWindow(prompt); break;
+    case HEAL_ONE: restoreHealth(0); break;
+    case HEAL_TWO: restoreHealth(1); break;
+    case STEALTH_ONE: addStealthGauge(4, 0); break;
+    case STEALTH_FULL: addStealthGauge(4, 0); break;
+    case ALL_ITEMS: grantAllItems(); break;
+    case RUN_TASKS:
+    case PAUSED_TASKS:
+        clearDynamicLights();
+        break;
+    case OVERLAYS:
+        queueMovie();
+        submitDeferredFade();
+        submitDeferredIndicator();
+        break;
+    case PRESENT:
+        captureScreen();
+        drawCamouflageCloth();
+        drawHistory();
+        drawQueue.flush();
+        Present(0, 0, 0, 0);
+        break;
+    default: fail("Invalid tick command", resume);
+    }
 }
 
 #include "camera_control.h"

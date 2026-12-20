@@ -1,4 +1,4 @@
-use crate::{Host, State, host::Memory};
+use crate::{Host, Operation, host::Memory};
 use js_sys::Uint8Array;
 use tenchu_assets::{ReadAt, Result};
 use wasm_bindgen::prelude::*;
@@ -15,7 +15,9 @@ extern "C" {
         instance: &JsValue,
         callback: &mut Callback<'_>,
         operation: u32,
-    ) -> std::result::Result<(), JsValue>;
+        a: u32,
+        b: u32,
+    ) -> std::result::Result<u32, JsValue>;
 }
 
 fn error(e: JsValue) -> String {
@@ -46,11 +48,16 @@ impl<S: ReadAt> Runtime<S> {
         Memory(&self.ram)
     }
 
-    pub fn run(&mut self, host: &mut Host<S>, operation: crate::Operation) -> Result<State> {
+    pub(crate) fn invoke(
+        &mut self,
+        host: &mut Host<S>,
+        operation: Operation,
+        a: u32,
+        b: u32,
+    ) -> Result<u32> {
         let mut ram = Memory(&self.ram);
         let mut callback =
             |op, a, b, c, d| host.request(&mut ram, op, [a, b, c, d]).map_err(Into::into);
-        advance(&self.instance, &mut callback, operation as u32).map_err(error)?;
-        host.inspect(&ram)
+        advance(&self.instance, &mut callback, operation as u32, a, b).map_err(error)
     }
 }

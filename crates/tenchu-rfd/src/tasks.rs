@@ -2,6 +2,27 @@
 //! Traversal follows the live order, including new work to the right.
 mod bridge;
 
+// A set high bit identifies a task dispatched directly in Rust. The
+// remaining callbacks are indices in the temporary runtime's table.
+pub(crate) const fn callback(service: u32) -> u32 {
+    0x8000_0000 | service
+}
+
+impl<S: tenchu_assets::ReadAt> crate::Game<S> {
+    pub(crate) fn dispatch(&mut self, callback: u32, id: u32) -> tenchu_assets::Result<()> {
+        use crate::host::op;
+        if callback & 0x8000_0000 == 0 {
+            self.runtime
+                .invoke(&mut self.host, crate::Operation::Task, callback, id)?;
+            return Ok(());
+        }
+        match callback & 0x7fff_ffff {
+            service @ op::BeginStartup..=op::TitleRoute => self.run_campaign(service, id),
+            _ => Err(format!("Unknown RFD task {callback:#x}")),
+        }
+    }
+}
+
 pub(crate) struct Spec {
     pub callback: u32,
     pub priority: i16,

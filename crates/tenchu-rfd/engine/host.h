@@ -45,6 +45,9 @@ enum Service {
 #undef SERVICE
 };
 
+// The task list contains both table indices and Rust-owned tasks.
+constexpr unsigned rustTask(Service service) { return 0x80000000u | unsigned(service); }
+
 extern "C" unsigned request(Service, unsigned = 0, unsigned = 0, unsigned = 0, unsigned = 0);
 
 [[noreturn]] inline void fail(const char *reason, unsigned detail = 0) {

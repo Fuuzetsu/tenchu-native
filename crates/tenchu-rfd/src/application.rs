@@ -1,7 +1,7 @@
 //! Per-tick state before input dispatch. The views here precede the
 //! camera updates in the game draw pass by one tick.
 use crate::{
-    Pad,
+    Game, Operation, Pad, State,
     graphics::Device,
     host::{Host, Memory, op},
     math::Matrix,
@@ -210,6 +210,27 @@ impl Application {
     }
 }
 
+impl<S: ReadAt> Game<S> {
+    pub(crate) fn advance(&mut self) -> Result<State> {
+        let address = self.runtime.invoke(&mut self.host, Operation::Poll, 0, 0)?;
+        let frame: Application = self.runtime.memory().read(address)?;
+        let (mut command, mut result) = (0, 0);
+        loop {
+            command = frame.update(&mut self.host, &mut self.runtime.memory(), command, result)?;
+            if command == 0 {
+                break;
+            }
+            result = self
+                .runtime
+                .invoke(&mut self.host, Operation::Movie, command, 0)?;
+        }
+        self.run_console()?;
+        let state = self.host.inspect(&self.runtime.memory())?;
+        self.host.audio.mix_tick(&self.host.files, state.total)?;
+        Ok(state)
+    }
+}
+
 fn device() -> Device {
     let mut state = Device::zeroed();
     state.viewport = [0, 0, 640, 480];
@@ -289,7 +310,6 @@ pub(crate) fn request<S: ReadAt>(
                 },
             )?;
         }
-        op::FrameUpdate => return ram.read::<Application>(a)?.update(host, ram, b, c),
         _ => unreachable!(),
     }
     Ok(0)

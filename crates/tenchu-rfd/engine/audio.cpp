@@ -25,7 +25,6 @@ struct Players {
 }
 
 unsigned sessionMilliseconds() { return request(HostAudioTime); }
-void mixTick() { request(HostAudioTick, frameTimers[TotalFrames]); }
 void updateAudio() {
     Players players;
     request(HostUpdateAudio, (unsigned)&players);

@@ -36,7 +36,6 @@ pub(crate) struct Layout {
     count: u32,
     area: u32,
     layer: u32,
-    play: u32,
     enemy: u32,
     titles: [u32; 4],
 }
@@ -246,7 +245,8 @@ impl<S> Host<S> {
             alert: i32::from(ram.read::<u16>(l.actors + 666)?),
             ..State::default()
         };
-        let loaded = (3..=7).contains(&state.phase) && ram.read::<u32>(mission)? == l.play;
+        let loaded = (3..=7).contains(&state.phase)
+            && ram.read::<u32>(mission)? == crate::tasks::callback(op::RunMission);
         self.tools
             .actors(ram, l, if loaded { state.actors } else { 0 })?;
         if loaded {

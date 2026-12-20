@@ -201,8 +201,14 @@ pub trait Movies {
 #[derive(Clone, Copy)]
 pub(crate) enum Operation {
     Boot,
-    Tick,
     Edit,
+    Poll,
+    Movie,
+    Prepare,
+    Console,
+    Task,
+    Draw,
+    Campaign,
 }
 
 pub struct Game<S> {
@@ -231,7 +237,8 @@ impl<S: ReadAt> Game<S> {
     }
 
     fn boot(mut host: Host<S>, mut runtime: runtime::Runtime<S>) -> Result<Self> {
-        let state = runtime.run(&mut host, Operation::Boot)?;
+        runtime.invoke(&mut host, Operation::Boot, 0, 0)?;
+        let state = host.inspect(&runtime.memory())?;
         Ok(Self {
             runtime,
             host,
@@ -332,10 +339,7 @@ impl<S: ReadAt> Game<S> {
         }
         let prior = self.state.unpaused;
         self.host.input.pads = pads;
-        self.state = self
-            .runtime
-            .run(&mut self.host, Operation::Tick)
-            .inspect_err(|_| self.failed = true)?;
+        self.state = self.advance().inspect_err(|_| self.failed = true)?;
         for stance in &mut self.host.tools.stances {
             stance.finish();
         }

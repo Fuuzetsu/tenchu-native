@@ -43,7 +43,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     &mut self.host.pool,
                     *b"LMai",
                     30000,
-                    [self.w.login, 0],
+                    [callback(op::AccountScreen), 0],
                     &screen,
                 )?;
                 self.flow.phase = 11;

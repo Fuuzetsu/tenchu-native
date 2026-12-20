@@ -111,7 +111,7 @@ void runGameOver(void *data) {
             screenEffects |= FogOverride;
             return;
         case 200:
-            changeMissionProcess(data, selectMissionItems);
+            changeMissionProcess(data, (TaskCallback)rustTask(HostItemRoute));
             changeGameMode(ItemScreen);
             return;
         default:

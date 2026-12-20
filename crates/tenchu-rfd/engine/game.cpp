@@ -24,27 +24,23 @@ static_assert(__builtin_offsetof(Actor, behaviorPhase) == 0x4fc);
 void *graphicsDevice;
 unsigned char warningDDS[0x20080];
 
-PlatformApplication::PlatformApplication() {
-    width = 640;
-    height = 480;
-    device = graphicsDevice = this;
-}
-int PlatformApplication::initialize() { return 0; }
-int PlatformApplication::update() { return 0; }
-int PlatformApplication::render() { return 0; }
-int PlatformApplication::cleanup() { return 0; }
+unsigned deviceAddress();
+void initializeApplication();
+unsigned pollApplication();
+unsigned movieCommand(unsigned);
+unsigned prepareConsole();
+unsigned missionCommand(unsigned, unsigned);
+void consoleCommand(unsigned);
+void drawTasks();
 
-static GameApplication *app;
 void initializeItems();
 void initializeModelSounds();
 void initializeLighting();
 void initializeJumpEvents();
 void initializeStrideEvents();
 void initializeWeaponProfiles();
-void mixTick();
-void readTweaks();
-bool missionLoaded();
 extern "C" {
+void edit();
 void __wasm_call_ctors();
 extern unsigned char __heap_base;
 
@@ -61,8 +57,8 @@ void boot() {
     initializeJumpEvents();
     initializeStrideEvents();
     initializeWeaponProfiles();
-    app = new GameApplication;
-    app->initialize();
+    graphicsDevice = (void *)deviceAddress();
+    initializeApplication();
     unsigned layout[]{
         (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
         (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,
@@ -74,7 +70,7 @@ void boot() {
         (unsigned)&eventState, (unsigned)&stageEventFlags, (unsigned)&eventRequests,
         (unsigned)&eventDelay, (unsigned)&eventFrame, (unsigned)&stageEventIndex,
         (unsigned)&stageEventCount, (unsigned)&currentArea, (unsigned)&stage5AreaLayer,
-        (unsigned)runMission, (unsigned)runEnemy, (unsigned)updateLocalizedTitle,
+        (unsigned)runEnemy, (unsigned)updateLocalizedTitle,
         (unsigned)updateJapaneseTitle, (unsigned)runLocalizedTitle, (unsigned)runJapaneseTitle
     };
     static_assert(__builtin_offsetof(Mission, player)==60 && __builtin_offsetof(Mission, secondPlayer)==64);
@@ -83,12 +79,19 @@ void boot() {
     request(HostBindState, (unsigned)layout);
 }
 
-void tick() {
-    // render() owns runTasks, input edges, timers and the game draw queue.
-    // Run it on every logic tick. The host presents the resulting packets.
-    readTweaks();
-    app->update();
-    app->render();
-    mixTick();
+unsigned invoke(unsigned operation, unsigned a, unsigned b) {
+    switch (operation) {
+    case 0: boot(); break;
+    case 1: edit(); break;
+    case 2: return pollApplication();
+    case 3: return movieCommand(a);
+    case 4: return prepareConsole();
+    case 5: consoleCommand(a); break;
+    case 6: ((TaskCallback)a)((Task *)b); break;
+    case 7: drawTasks(); break;
+    case 8: return missionCommand(a, b);
+    default: fail("Invalid game operation", operation);
+    }
+    return 0;
 }
 }

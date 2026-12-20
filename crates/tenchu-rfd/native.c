@@ -42,18 +42,15 @@ void rfd_free(struct w2c_env *env) {
     free(env);
 }
 
-const char *rfd_run(struct w2c_env *env, void *context, uint32_t operation) {
+const char *rfd_run(struct w2c_env *env, void *context, uint32_t operation,
+                    uint32_t a, uint32_t b, uint32_t *result) {
     env->context = context;
     wasm_rt_trap_t trap = wasm_rt_impl_try();
     if (trap) {
         env->context = NULL;
         return wasm_rt_strerror(trap);
     }
-    switch (operation) {
-    case 0: w2c_rfd_boot(&env->game); break;
-    case 1: w2c_rfd_tick(&env->game); break;
-    case 2: w2c_rfd_edit(&env->game); break;
-    }
+    *result = w2c_rfd_invoke(&env->game, operation, a, b);
     env->context = NULL;
     return NULL;
 }

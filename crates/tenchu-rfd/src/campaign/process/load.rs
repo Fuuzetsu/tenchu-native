@@ -56,7 +56,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.ram.write(w.stage_step, &[0; 4])?;
                 self.flow.phase = 18;
             }
-            BEGIN_STAGE if result != 0 => self.next(w.run)?,
+            BEGIN_STAGE if result != 0 => self.next(callback(op::RunMission))?,
             0 => {
                 self.ram.write(w.value, &[0; 4])?;
                 match self.flow.phase {

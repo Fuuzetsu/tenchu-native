@@ -1,5 +1,5 @@
 //! Remaining task callbacks edit their own update function and group. Read
-//! those fields immediately before dispatch. Links serve the menu inspector.
+//! those fields immediately before dispatch. Callbacks may also traverse the live links.
 use super::{Entry, Spec, Tasks};
 use crate::{
     host::{Memory, op},
@@ -183,7 +183,23 @@ impl Tasks {
         Ok(())
     }
 
-    fn next(&mut self, ram: &mut Memory<'_>, pool: &mut Pool, output: u32) -> Result<u32> {
+    pub(crate) fn start_frame(
+        &mut self,
+        ram: &mut Memory<'_>,
+        paused: bool,
+        freeze: u32,
+        repeat: u32,
+    ) -> Result<()> {
+        self.priorities(ram)?;
+        self.begin(paused, ram.read::<i32>(freeze)? != 0, ram.read(repeat)?);
+        ram.write(freeze, bytes_of(&u32::from(self.frozen)))
+    }
+
+    pub(crate) fn next(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+    ) -> Result<Option<(u32, u32)>> {
         while let Some(&Entry { id, .. }) = self.order.get(self.cursor) {
             let header: Header = ram.read(id)?;
             if header.flags & ACTIVE == 0 {
@@ -200,11 +216,10 @@ impl Tasks {
                 header.update
             };
             if callback != 0 {
-                ram.write(output, bytes_of(&id))?;
-                return Ok(callback);
+                return Ok(Some((callback, id)));
             }
         }
-        Ok(0)
+        Ok(None)
     }
 
     pub fn request(
@@ -214,17 +229,11 @@ impl Tasks {
         op: u32,
         args: [u32; 4],
     ) -> Result<u32> {
-        let [a, b, c, _] = args;
+        let a = args[0];
         match op {
             op::InitTasks => return self.init(ram, pool, a),
             op::CreateTask => return self.create(ram, pool, args),
             op::DestroyTask => Self::destroy(ram, a)?,
-            op::BeginTasks => {
-                self.priorities(ram)?;
-                self.begin(a != 0, b != 0, c);
-                return Ok(u32::from(self.frozen));
-            }
-            op::NextTask => return self.next(ram, pool, a),
             op::SuspendActors => self.suspend_actors(a as i16),
             op::SuspendGameplay => self.suspend_gameplay(a as i16),
             op::GameplaySuspended => return Ok(self.gameplay as u32),

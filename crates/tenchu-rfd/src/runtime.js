@@ -14,15 +14,11 @@ export function memory(ctx) {
     return new Uint8Array(ctx.game.memory.buffer);
 }
 
-export function advance(ctx, callback, operation) {
+export function advance(ctx, callback, operation, a, b) {
     const game = ctx.game;
     ctx.callback = callback;
     try {
-        switch (operation) {
-            case 0: game.boot(); break;
-            case 1: game.tick(); break;
-            case 2: game.edit(); break;
-        }
+        return game.invoke(operation, a, b);
     } finally {
         ctx.callback = null;
     }

@@ -316,7 +316,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.flow.skip = 1;
             }
             108 => {
-                self.change(w.selection)?;
+                self.change(callback(op::ItemRoute))?;
                 self.mode(8)?;
             }
             _ => self.enter_stage()?,
@@ -355,9 +355,9 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             1000 => {
                 bits(self.ram, self.w.effects, 7, 0)?;
                 self.next(if self.w.stage == 16 {
-                    self.w.exit
+                    callback(op::ExitMission)
                 } else {
-                    self.w.finish
+                    callback(op::FinishMission)
                 })?;
             }
             _ => return self.release(previous, result),

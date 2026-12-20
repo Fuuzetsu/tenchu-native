@@ -29,9 +29,8 @@ void clearCameraControllers();
 unsigned deviceAddress();
 void bindModelPaths();
 
-GameApplication::GameApplication() {
-    activePort = &combined;
-}
+void readTweaks();
+extern void *graphicsDevice;
 
 int launchDashboard(int) {
     releaseStartupResources();
@@ -41,7 +40,7 @@ int launchDashboard(int) {
     return (int)0x80004005;
 }
 
-int GameApplication::initialize() {
+void initializeApplication() {
     Clear(0, 0, ClearColor | 1, 0, 1.0f, 0);
     request(HostBootVideo, deviceAddress(), (unsigned)&normalRamp, (unsigned)&invertedRamp, (unsigned)playerPort);
     initWarningTexture();
@@ -49,7 +48,7 @@ int GameApplication::initialize() {
     resourcePool.init(resourceMemory, ResourceBytes, nullptr, ResourceBlockSize, nullptr, ResourceSlots);
     fileQueue.init(&resourcePool);
     initScreenCapture();
-    textureCache.open(device, "D:\\Media\\t.con");
+    textureCache.open(graphicsDevice, "D:\\Media\\t.con");
     stageArchive.loadIndex("D:\\Media\\g.con", &resourcePool);
 
     initializeSaveState();
@@ -73,7 +72,6 @@ int GameApplication::initialize() {
     resetEffectQueue();
     resetMovie();
     initResourceReads(0, 0, 0);
-    return 0;
 }
 
 namespace {
@@ -106,22 +104,23 @@ enum Callback {
 };
 }
 
-int GameApplication::update() {
+unsigned pollApplication() {
+    readTweaks();
     pollResourceReads();
     clearRecordedEffects();
-    Application state;
-    unsigned resume=0, result=0;
-    while ((resume=request(HostFrameUpdate, (unsigned)&state, resume, result))) {
-        result=0;
-        switch (resume) {
-        case OPEN_VIDEO: result = openStreamedMovie(storyMovies[storyMovie - 1]); break;
-        case MOVIE_25: setCaptureSize(640, 240); setMovieRate(25); break;
-        case MOVIE_30: setCaptureSize(640, 240); setMovieRate(30); break;
-        case ADVANCE_VIDEO: result = advanceMovie(); break;
-        case CLOSE_VIDEO: setCaptureSize(1280, 480); closeMovie(); break;
-        default: fail("Invalid application command", resume);
-        }
+    static Application state;
+    state = Application{};
+    return (unsigned)&state;
+}
+
+unsigned movieCommand(unsigned action) {
+    switch (action) {
+    case OPEN_VIDEO: return openStreamedMovie(storyMovies[storyMovie - 1]);
+    case MOVIE_25: setCaptureSize(640, 240); setMovieRate(25); break;
+    case MOVIE_30: setCaptureSize(640, 240); setMovieRate(30); break;
+    case ADVANCE_VIDEO: return advanceMovie();
+    case CLOSE_VIDEO: setCaptureSize(1280, 480); closeMovie(); break;
+    default: fail("Invalid movie command", action);
     }
-    releaseStartupResources();
     return 0;
 }

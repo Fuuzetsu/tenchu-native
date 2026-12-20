@@ -11,10 +11,12 @@ pub(crate) mod revive;
 pub(crate) mod tempo;
 
 use crate::{
+    Game, Operation,
     audio::Song,
     graphics::overlay::{FROM_BLACK, TO_BLACK},
     host::{Host, Memory, op},
     save::{Progress, SaveData},
+    tasks::callback,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use std::mem::offset_of;
@@ -94,10 +96,8 @@ impl Clock {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct World {
+pub(crate) struct Bindings {
     clock: Clock,
-    stage: u32,
-    layout: u32,
     signals: u32,
     effects: u32,
     blend: u32,
@@ -126,29 +126,12 @@ struct World {
     defaults: u32,
     saving: u32,
     listener: u32,
-    title: u32,
-    startup: u32,
-    opening: u32,
-    load: u32,
-    run: u32,
     failure: u32,
-    finish: u32,
-    exit: u32,
-    selection: u32,
-    ending: u32,
-    roll: u32,
-    results: u32,
-    coop: u32,
-    session: u32,
-    login: u32,
-    pressed: u32,
+    buttons: u32,
+    blocked: u32,
     stage_id: u32,
     number: u32,
     variant: u32,
-    single: u32,
-    multiplayer: u32,
-    missions: u32,
-    preview: u32,
     ports: u32,
     layout_id: u32,
     recovery: revive::Recovery,
@@ -184,7 +167,39 @@ struct Process {
 }
 
 #[cfg(test)]
-const _: () = assert!(size_of::<World>() == 292 && size_of::<Process>() == 64);
+const _: () = assert!(size_of::<Bindings>() == 216 && size_of::<Process>() == 64);
+
+#[derive(Clone, Copy)]
+struct World {
+    bindings: Bindings,
+    stage: u32,
+    layout: u32,
+    pressed: u32,
+}
+
+impl std::ops::Deref for World {
+    type Target = Bindings;
+    fn deref(&self) -> &Bindings {
+        &self.bindings
+    }
+}
+
+impl Bindings {
+    // Take these three values before the first action. The actions can
+    // change the stage or input lock while this task is still running.
+    fn snapshot(self, ram: &Memory<'_>) -> Result<World> {
+        Ok(World {
+            bindings: self,
+            stage: ram.read::<i16>(self.stage_id)? as u32,
+            layout: u32::from(ram.read::<u16>(self.layout_id)?),
+            pressed: if ram.read::<i32>(self.blocked)? != 0 {
+                0
+            } else {
+                ram.read(self.buttons)?
+            },
+        })
+    }
+}
 
 struct Mission<'a, 'b, S> {
     host: &'a mut Host<S>,
@@ -219,7 +234,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         self.flow.next = 0;
         self.flow.cycle = 0;
         self.ram.write(self.w.returning, &[0; 4])?;
-        self.change(self.w.title)
+        self.change(callback(op::TitleRoute))
     }
     fn split(&self) -> Result<bool> {
         Ok(self.ram.read::<u32>(self.w.clock.flags)? & SPLIT != 0)
@@ -251,7 +266,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.w.clock.swap(self.ram)?;
                 return Ok(REGIONAL);
             }
-            1000 => self.change(self.w.opening)?,
+            1000 => self.change(callback(op::IntroRoute))?,
             _ => {}
         }
         Ok(0)
@@ -283,7 +298,8 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     self.ram.write(self.w.returning, &[0; 4])?;
                     return Ok(BOOT_SCENE);
                 }
-                self.ram.write(self.task, bytes_of(&self.w.startup))?;
+                self.ram
+                    .write(self.task, bytes_of(&callback(op::StartupSave)))?;
             }
             op::StartupSave => return self.startup(previous),
             op::LoadMission => return self.load(previous, result),
@@ -300,13 +316,12 @@ impl<S: ReadAt> Mission<'_, '_, S> {
 fn create<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    w: World,
-    callback: u32,
+    w: Bindings,
     idle: i16,
     limit: i16,
 ) -> Result<u32> {
     let spec = crate::tasks::Spec {
-        callback,
+        callback: callback(op::BeginStartup),
         priority: -32766,
         size: 32 + size_of::<Process>() as u32,
         label: *b"Proc",
@@ -338,30 +353,79 @@ pub(crate) fn step<S: ReadAt>(
     if service <= op::SwapMode {
         return ram.read::<Clock>(task)?.control(ram, service, world as u16);
     }
-    let w = ram.read(world)?;
-    if service == op::AccountScreen {
-        return accounts::step(host, ram, task, w);
-    }
     if service == op::CreateMission {
-        return create(host, ram, w, task, previous as i16, result as i16);
+        let bindings = ram.read::<Bindings>(world)?;
+        host.campaign = Some(bindings);
+        return create(host, ram, bindings, previous as i16, result as i16);
     }
-    let flow = if service == op::ResetDisplay {
-        Process::zeroed()
-    } else {
-        ram.read(task + 32)?
-    };
-    let mut game = Mission {
-        host,
-        ram,
-        task,
-        w,
-        flow,
-    };
+    let w = host
+        .campaign
+        .ok_or("Missing RFD campaign data")?
+        .snapshot(ram)?;
+    let mut game = Mission::resume(host, ram, task, w, service)?;
     let action = game.update(service, previous, result)?;
-    if service != op::ResetDisplay {
-        game.ram.write(task + 32, bytes_of(&game.flow))?;
-    }
+    game.store(service)?;
     Ok(action)
+}
+
+impl<S: ReadAt> Game<S> {
+    pub(crate) fn run_campaign(&mut self, service: u32, task: u32) -> Result<()> {
+        let w = self
+            .host
+            .campaign
+            .ok_or("Missing RFD campaign data")?
+            .snapshot(&self.runtime.memory())?;
+        if service == op::AccountScreen {
+            return accounts::step(&mut self.host, &mut self.runtime.memory(), task, w).map(|_| ());
+        }
+        let (mut command, mut result) = (0, 0);
+        loop {
+            {
+                let mut ram = self.runtime.memory();
+                let mut game = Mission::resume(&mut self.host, &mut ram, task, w, service)?;
+                command = game.update(service, command, result)?;
+                game.store(service)?;
+            }
+            if command == 0 {
+                return Ok(());
+            }
+            result = self
+                .runtime
+                .invoke(&mut self.host, Operation::Campaign, command, task)?;
+            if command == DASHBOARD {
+                return Ok(());
+            }
+        }
+    }
+}
+
+impl<'a, 'b, S: ReadAt> Mission<'a, 'b, S> {
+    fn resume(
+        host: &'a mut Host<S>,
+        ram: &'a mut Memory<'b>,
+        task: u32,
+        w: World,
+        service: u32,
+    ) -> Result<Self> {
+        let flow = if service == op::ResetDisplay {
+            Process::zeroed()
+        } else {
+            ram.read(task + 32)?
+        };
+        Ok(Self {
+            host,
+            ram,
+            task,
+            w,
+            flow,
+        })
+    }
+    fn store(&mut self, service: u32) -> Result<()> {
+        if service != op::ResetDisplay {
+            self.ram.write(self.task + 32, bytes_of(&self.flow))?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

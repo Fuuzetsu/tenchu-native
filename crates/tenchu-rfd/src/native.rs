@@ -1,4 +1,4 @@
-use crate::{Host, State, host::Memory};
+use crate::{Host, Operation, host::Memory};
 use std::{
     ffi::{CStr, c_char, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
@@ -10,7 +10,14 @@ type Callback = unsafe extern "C" fn(*mut c_void, *mut u8, u32, u32, u32, u32, u
 
 unsafe extern "C" {
     fn rfd_new(callback: Callback) -> *mut c_void;
-    fn rfd_run(instance: *mut c_void, context: *mut c_void, operation: u32) -> *const c_char;
+    fn rfd_run(
+        instance: *mut c_void,
+        context: *mut c_void,
+        operation: u32,
+        a: u32,
+        b: u32,
+        result: *mut u32,
+    ) -> *const c_char;
     fn rfd_memory(instance: *mut c_void, size: *mut u32) -> *mut u8;
     fn rfd_free(instance: *mut c_void);
 }
@@ -62,7 +69,13 @@ impl<S: ReadAt> Runtime<S> {
         Memory(unsafe { std::slice::from_raw_parts_mut(p, size as usize) })
     }
 
-    pub fn run(&mut self, host: &mut Host<S>, operation: crate::Operation) -> Result<State> {
+    pub(crate) fn invoke(
+        &mut self,
+        host: &mut Host<S>,
+        operation: Operation,
+        a: u32,
+        b: u32,
+    ) -> Result<u32> {
         // The C trap handler has one jump target per thread. A user-provided
         // media callback must not overwrite the suspended instance's target.
         thread_local! {static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };}
@@ -71,8 +84,18 @@ impl<S: ReadAt> Runtime<S> {
         }
         let instance = self.0;
         let mut ctx = Context { host, error: None };
-        // The callback context outlives this synchronous call.
-        let trap = unsafe { rfd_run(instance.as_ptr(), (&raw mut ctx).cast(), operation as u32) };
+        let mut result = 0;
+        // The callback context and output outlive this synchronous call.
+        let trap = unsafe {
+            rfd_run(
+                instance.as_ptr(),
+                (&raw mut ctx).cast(),
+                operation as u32,
+                a,
+                b,
+                &mut result,
+            )
+        };
         ACTIVE.set(false);
         if let Some(error) = ctx.error {
             return Err(error);
@@ -82,7 +105,7 @@ impl<S: ReadAt> Runtime<S> {
             let reason = unsafe { CStr::from_ptr(trap) }.to_string_lossy();
             return Err(format!("RFD stopped: {reason}"));
         }
-        ctx.host.inspect(&self.memory())
+        Ok(result)
     }
 }
 

@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Rust tick and campaign dispatch (2026-12-20)
+
+The tick order follows the supplied tenchu-3-decomp f01592ee application update and render, task scheduler, and mission code. The Rust scheduler now calls the campaign routes directly, from initial loading through character, mission and equipment selection, stage play, score, credits and title return. It retains the callback's original input and stage snapshot across actions. A high bit distinguishes Rust-owned tasks from the remaining table indices while the two sets share a list. Movie, controller, drawing and sound ticks use the same sequence for desktop and web.
+
 ## Return from Darkness controller input and F1 inspection (2026-12-20)
 
 The Rust tick consumes controller samples from Game::tick directly and reads post-update player, mission, title, event, task and enemy state in the same place for desktop and web. Field layouts follow tenchu-3-decomp f01592ee include/stage.h, collision.h, game_state.h, mission.h, results.h, save_task.h, and model_draw.h. Addresses of fixed data and task callbacks are bound once at startup. These addresses belong to the current build and are not part of portable save data.

@@ -71,7 +71,7 @@ static Actor *enemy(int slot) {
 }
 
 bool missionLoaded() {
-    return mission->update == runMission && mission->phase >= 3 && mission->phase <= 7;
+    return (unsigned)mission->update == rustTask(HostRunMission) && mission->phase >= 3 && mission->phase <= 7;
 }
 
 static_assert(__builtin_offsetof(Actor, attachment) == 0x36c);

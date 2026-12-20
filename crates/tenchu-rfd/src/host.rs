@@ -104,6 +104,7 @@ macro_rules! simulation {
         pub struct Host<S> {
             pub files: Files<S>,
             pub(crate) layout:crate::tools::snapshot::Layout,
+            pub(crate) campaign: Option<crate::campaign::process::Bindings>,
             pub playback: crate::movie::Controller,
             pub(crate) shop: Option<Box<crate::items::room::Scene>>,
             pub(crate) heroes: Option<Box<crate::menu::heroes::Menu>>,
@@ -204,6 +205,7 @@ impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
             layout: Default::default(),
+            campaign: None,
             input: Default::default(),
             areas: Default::default(),
             pool: Default::default(),
@@ -281,6 +283,20 @@ impl<S: ReadAt> Host<S> {
         })
     }
 
+    pub(crate) fn prepare_tasks(
+        &mut self,
+        ram: &mut Memory<'_>,
+        paused: bool,
+        freeze: u32,
+        repeat: u32,
+    ) -> Result<()> {
+        for outfit in &mut self.outfits {
+            outfit.prepare(ram, &mut self.graphics)?;
+        }
+        self.trails.begin(self.animals.beetle());
+        self.tasks.start_frame(ram, paused, freeze, repeat)
+    }
+
     pub fn request(&mut self, ram: &mut Memory<'_>, op: u32, args: [u32; 4]) -> Result<u32> {
         let [a, b, c, d] = args;
         if matches!(op, op::ClearMaps | op::LoadCollision | op::ReleaseCollision) {
@@ -295,11 +311,6 @@ impl<S: ReadAt> Host<S> {
                     self.cut_sprites = Default::default();
                     self.hud = Default::default();
                     self.joint_effects = Default::default();
-                } else if op == op::BeginTasks {
-                    for outfit in &mut self.outfits {
-                        outfit.prepare(ram, &mut self.graphics)?;
-                    }
-                    self.trails.begin(self.animals.beetle());
                 }
                 return self.tasks.request(ram, &mut self.pool, op, args);
             }
@@ -887,7 +898,7 @@ impl<S: ReadAt> Host<S> {
             op::StartLoading => return crate::menu::loading::start(self, ram, args),
             op::UpdateLoading => return crate::menu::loading::update(self, ram, args),
             op::StartTitle => return crate::menu::title::start(self, ram, a, b),
-            op::AdvanceTimers..=op::TitleRoute => {
+            op::AdvanceTimers..=op::PostMissionWait => {
                 return crate::campaign::process::step(self, ram, op, args);
             }
             op::OpenDefeat | op::DefeatScene => {
@@ -1642,7 +1653,7 @@ impl<S: ReadAt> Host<S> {
             op::WarningLayouts..=op::ClosePrompt => {
                 return crate::graphics::dialog::request(self, ram, op, args);
             }
-            op::HasPair..=op::ConsoleTick => {
+            op::HasPair..=op::ChoosePort => {
                 return crate::input::console::step(self, ram, op, args);
             }
             op::Vibrate..=op::StopVibration => return self.input.request(ram, op, args),
@@ -1684,7 +1695,7 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::BootVideo..=op::FrameUpdate => {
+            op::BootVideo..=op::PauseTask => {
                 return crate::application::request(self, ram, op, args);
             }
             op::Exit => self.exit = true,

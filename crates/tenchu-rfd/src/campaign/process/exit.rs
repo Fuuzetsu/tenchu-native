@@ -6,13 +6,13 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         match service {
             op::FinishMission => {
                 let callback = match (w.stage, w.layout) {
-                    (0, 2) | (9, 1) => w.roll,
-                    (17, _) => w.ending,
+                    (0, 2) | (9, 1) => callback(op::ShowCredits),
+                    (17, _) => callback(op::PlayEnding),
                     (0..=16 | 18 | 20..=26 | 28..=30, _) => {
                         if self.split()? {
-                            w.coop
+                            callback(op::CoopRoute)
                         } else {
-                            w.results
+                            callback(op::ResultsRoute)
                         }
                     }
                     _ => return Ok(0),
@@ -42,7 +42,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     self.flow.phase += 1;
                 }
                 3 if self.ram.read::<i8>(w.movie)? == 0 => self.flow.phase += 1,
-                4 => self.next(w.results)?,
+                4 => self.next(callback(op::ResultsRoute))?,
                 _ => {}
             },
             op::ShowCredits => {
@@ -67,7 +67,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     }
                     4 if self.ram.read::<i8>(w.credits)? != 0 => {
                         self.mode(11)?;
-                        self.next(w.results)?;
+                        self.next(callback(op::ResultsRoute))?;
                     }
                     _ => {}
                 }

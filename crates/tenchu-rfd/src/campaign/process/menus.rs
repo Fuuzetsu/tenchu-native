@@ -17,12 +17,13 @@ impl<S: ReadAt> Mission<'_, '_, S> {
     }
     pub(super) fn lobby(&mut self) -> Result<()> {
         self.title()?;
-        self.ram.write(self.task, bytes_of(&self.w.session))?;
+        self.ram
+            .write(self.task, bytes_of(&callback(op::AccountRoute)))?;
         self.flow.phase = 11;
         self.ram.write(self.w.lobby, bytes_of(&1u32))
     }
     pub(super) fn enter_stage(&mut self) -> Result<()> {
-        self.change(self.w.load)?;
+        self.change(callback(op::LoadMission))?;
         self.mode(2)
     }
     fn open_menu(&mut self) {
@@ -101,7 +102,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             VOICE_READY if result == 0 => {}
             VOICE_READY if self.flow.phase == 51 => return Ok(SECOND_VOICE),
             VOICE_READY => {
-                self.next(w.load)?;
+                self.next(callback(op::LoadMission))?;
                 self.mode(2)?;
             }
             _ => match self.flow.phase {
@@ -134,7 +135,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
     }
 
     fn enter_missions(&mut self) -> Result<()> {
-        self.next(self.w.missions)?;
+        self.next(callback(op::MissionRoute))?;
         if self.w.layout == 0 && self.ram.read::<u8>(self.w.progress + 1)? & 2 == 0 {
             self.ram.write(self.w.stage_id, bytes_of(&26i16))?;
         }
@@ -229,7 +230,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.flow.phase = 2;
                 bits(self.ram, w.clock.flags, 0, LOADING)?;
             }
-            1 if self.flow.choice == 2 => self.next(w.single)?,
+            1 if self.flow.choice == 2 => self.next(callback(op::CharacterRoute))?,
             2 | 3 => self.flow.phase += 1,
             4 => {
                 self.flow.phase = 50;
@@ -239,7 +240,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     .unwrap_or(0);
                 self.ram.write(w.number, bytes_of(&(n as i16)))?;
             }
-            50 => self.next(w.preview)?,
+            50 => self.next(callback(op::PreviewRoute))?,
             _ => {}
         }
         Ok(0)
@@ -266,7 +267,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     return Ok(CLOSE_PREVIEW);
                 }
             }
-            CLOSE_PREVIEW => self.next(w.selection)?,
+            CLOSE_PREVIEW => self.next(callback(op::ItemRoute))?,
             _ => match self.flow.phase {
                 0 => return Ok(MENU_FOG),
                 1 if self.flow.ready != 0 => {

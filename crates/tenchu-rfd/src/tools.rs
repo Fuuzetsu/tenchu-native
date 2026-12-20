@@ -448,7 +448,10 @@ impl<S: ReadAt> Game<S> {
         }
         self.host.tools.hit = None;
         self.host.tools.edit = Some(edit);
-        let result = self.runtime.run(&mut self.host, crate::Operation::Edit);
+        let result = self
+            .runtime
+            .invoke(&mut self.host, crate::Operation::Edit, 0, 0)
+            .and_then(|_| self.host.inspect(&self.runtime.memory()));
         self.host.tools.edit = None;
         self.state = result.inspect_err(|_| self.failed = true)?;
         if let Some(error) = self.host.tools.error.take() {

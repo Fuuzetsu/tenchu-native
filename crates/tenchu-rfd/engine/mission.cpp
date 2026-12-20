@@ -92,12 +92,8 @@ void updateMissionTimer(void *data) {
     if (color) drawColoredText(304, 8, debugText, 0, color);
 }
 
-static void accounts(void *);
-static void login(void *);
-
 struct World {
     Clock clock;
-    unsigned stage = currentStage, layout = stageLayout;
     unsigned *signals = &stageSignals, *effects = &screenEffects, *blend = &frameBlend;
     unsigned *locks = &controlLocks, *display = &displayFlags;
     int *grayscale = &indicatorGrayscale, *value = &stageValue674, *step = &stageLoadStep;
@@ -114,15 +110,10 @@ struct World {
     unsigned save = (unsigned)&gameSave.data, defaults = (unsigned)&newGame;
     Task **saving = &activeSaveTask;
     unsigned listener = 2;
-    TaskCallback title = updateTitle, startup = loadStartupSave, opening = playOpening;
-    TaskCallback load = loadMission, run = runMission, failure = runGameOver;
-    TaskCallback finish = finishMission, exit = exitMission, selection = selectMissionItems;
-    TaskCallback ending = playEnding, roll = showCredits, results = showResults;
-    TaskCallback coop = showCoopResults, session = accounts, loginTask = login;
-    unsigned pressed = menuRepeatBlocked ? 0 : pressedButtons[0];
+    TaskCallback failure = runGameOver;
+    unsigned *buttons = pressedButtons;
+    int *blocked = &menuRepeatBlocked;
     short *stageId = &currentStage, *number = &missionNumber, *variant = &enemyLayout;
-    TaskCallback single = selectCharacters, multiplayer = selectMultiplayerCharacters;
-    TaskCallback missions = selectMission, preview = showMissionPreview;
     int *ports = playerPort;
     unsigned short *layoutId = &stageLayout;
     float *healthBefore = healthBeforeChange, *healthAfter = healthAfterChange;
@@ -140,7 +131,7 @@ struct World {
 };
 static_assert(sizeof(Mission) == 96 && __builtin_offsetof(Mission, sceneReady) == 80);
 static_assert(__builtin_offsetof(Actor, requests) == 760 && __builtin_offsetof(Actor, lighting.renderFlags) == 372);
-static_assert(sizeof(World)==73*4);
+static_assert(sizeof(World)==54*4);
 
 enum Callback {
     Stop,
@@ -149,161 +140,156 @@ enum Callback {
 #undef ACTION
 };
 
-void execute(Service operation, void *data) {
-    auto *m = (Mission *)data;
-    World world;
-    unsigned command = 0, result = 0;
-    while ((command = request(operation, (unsigned)m, (unsigned)&world, command, result))) {
-        result = 0;
-        switch (command) {
-        case OPENING_VIEW: primaryCamera->farMargin = 0; break;
-        case TITLE_VIEW: resetLights(); primaryCamera->farMargin = 0; break;
-        case DASHBOARD: launchDashboard(7); return;
-        case OPEN_TITLE:
-            resetInventory(0);
-            resetInventory(1);
-            request(HostStartTitle, (unsigned)(releaseLanguage == Japanese ?
-                    updateJapaneseTitle : updateLocalizedTitle), (unsigned)&m->menuChoice);
-            clearActiveSkills();
-            gameFlags &= ~SplitScreen;
-            break;
-        case SECOND_LOADOUT: setupLoadout(1, 1); break;
-        case BOOT_SCENE: startSceneLoad(0, &m->sceneReady); break;
-        case AUTO_LOAD: beginAutoLoad(); break;
-        case REGIONAL: applyRegionalEffects(); break;
-        case STAGE_AUDIO: loadStageSounds(currentStage); break;
-        case AUDIO_READY: result = stageSoundsReady(); break;
-        case COMMON_SCENE:
-            startSceneLoad(1, &m->sceneReady);
-            resetLights();
-            startBodyContacts();
-            beginCollisionLoad(currentStage);
-            resetNoticeableItems();
-            resetFallenActors();
-            break;
-        case LOADING_SCREEN: openLoadingScreen(&m->loadingScreen, currentStage); break;
-        case STAGE_SCENE:
-            resetStage();
-            m->sceneReady = 0;
-            startSceneLoad(stageResourceIndex(), &m->sceneReady);
-            break;
-        case LOAD_STAGE: result = loadStage(); break;
-        case COLLISION: result = loadCollision(); break;
-        case PROPS: createStageProps(); break;
-        case FIRST_PLAYER: result = (unsigned)createPlayer(0, stageLayout); break;
-        case SECOND_PLAYER: result = (unsigned)createPlayer(1, secondLayout); break;
-        case LIGHTING:
-            initWeaponEffects();
-            loadStageLighting(currentStage);
-            break;
-        case BEGIN_STAGE: result = startStageScene(currentStage); break;
-        case ACTIVATE: result = activateActor(m->player); break;
-        case ACTIVATE_PARTNER: activateActor(m->secondPlayer); break;
-        case INTRO_START: setCaptureSize(960, 360); break;
-        case EQUIP: giveStartingItems(0); break;
-        case LIGHTS: startStageLights(); break;
-        case WATERFALL_4: startStage4Waterfalls(); break;
-        case WATERFALL_6: startStage6Waterfalls(); break;
-        case LAVA: startLavaEffects(); startGroundCircle(); break;
-        case FIRE: startFireBreathManager(); break;
-        case SEALS: startSeals(); break;
-        case SPHERE: startCutSphere(); break;
-        case FIREFLIES: createFireflies(); break;
-        case MOSQUITOES: createMosquitoes(); break;
-        case BELLS: startStage30Effects(); break;
-        case POPULATE:
-            setStageActive(1);
-            setEnvironment(currentStage);
-            startAmbientSounds();
-            startItemManager();
-            initEnemies(currentStage);
-            startStageAnimals(currentStage);
-            createBloodMarks();
-            createBurningManager();
-            initPuppets();
-            startStageItems();
-            createStealthGauge(0);
-            startWindowLights();
-            startStageWind(currentStage);
-            startMiniMaps();
-            startFootprints();
-            resetStageLayers();
-            break;
-        case SKY: startSky(); break;
-        case LANDSCAPE: startLandscape(); break;
-        case CONTINUE_PROMPT: startContinue((int *)&m->menuChoice); break;
-        case END_PLAYER_CAMERA: endCameraEvent(0); break;
-        case RESET_PLAYER_CAMERA: {
-            auto &model = playerActors[0]->lighting;
-            resetCameraController(cameraControllers[0], &model.position, model.rotation.y, 0);
-            break;
-        }
-        case STOP_TIMER: stopAmbientSounds(); break;
-        case FOOTPRINTS: stopFootprints(); break;
-        case REMOVE_PLAYER: removePlayer(m->player); break;
-        case REMOVE_PARTNER: removePlayer(m->secondPlayer); break;
-        case STOP_STAGE:
-            stopEnemies(0);
-            stopWeaponEffects();
-            setClearEventFinished(1);
-            releaseCameraControllers();
-            stopSky();
-            break;
-        case RELEASE_STAGE: result = releaseStage(); break;
-        case RESET_VIEW:
-            cameras[2].farMargin = cameras[2].nearMargin = -1;
-            setFog(7000, 10000, 0, 0, 0, 0, 1);
-            break;
-        case RELEASE_CONTACTS: stopBodyContacts(); releaseCollision(); break;
-        case VOLUMES: checkEffectVolumes(0, 0, 0); break;
-        case RELEASE_SCENE: releaseMissionScene(currentStage); break;
-        case RELEASE_COMMON: releaseScene(1); break;
-        case LOADOUT: setupLoadout(0, 1); break;
-        case CLEAR_EFFECTS: resetEffects(); break;
-        case CREDITS_VIEW:
-            setFog(4000, 5000, 0, 0, 0, 0, 1);
-            screenEffects |= FogOverride;
-            primaryCamera->farMargin = 0;
-            break;
-        case CREDITS: startCredits(&m->menuChoice, 0); break;
-        case ITEM_ROOM: setStageActive(1); setEnvironment(200); break;
-        case CLOSE_ROOM: setStageActive(0); break;
-        case OPEN_ITEMS: openItemSelection(&m->menuChoice); break;
-        case OPEN_MULTI: openMultiplayerMenu(&m->menuChoice); break;
-        case FIRST_ITEMS: setupLoadout(0, 1); giveStartingItems(0); break;
-        case SECOND_ITEMS: setupLoadout(1, 1); giveStartingItems(1); break;
-        case MENU_FOG: setFog(4000, 5000, 0, 0, 0, 0, 1); break;
-        case FIRST_VOICE: loadPlayerSounds(stageLayout, 1); break;
-        case SECOND_VOICE: loadPlayerSounds(secondLayout, 2); break;
-        case VOICE_READY: result = playerSoundsReady(); break;
-        case CHAR_SCENE:
-            startSceneLoad(18, &m->sceneReady);
-            cameras[2].farMargin = cameras[2].nearMargin = 1;
-            break;
-        case CHAR_BACKGROUND: setEnvironment(200); break;
-        case OPEN_CHARACTERS: openCharacterSelection(&m->menuChoice, 0); break;
-        case CLOSE_CHARACTERS: releaseScene(18); break;
-        case OPEN_MISSIONS: openMissionSelection(&m->menuChoice); break;
-        case PREVIEW_SCENE:
-            primaryCamera->farMargin = 0;
-            startSceneLoad(19, &m->sceneReady);
-            break;
-        case OPEN_PREVIEW: openMissionPreview(&m->menuChoice, currentStage); break;
-        case CLOSE_PREVIEW: releaseScene(19); break;
-        case OPEN_RESULTS: openResults(&m->menuChoice, 0); break;
-        case START_SAVE: beginSave(1); break;
-        case LOCAL_PAIR: setLocalPlayers(2); break;
-        }
+}
+
+unsigned missionCommand(unsigned command, unsigned task) {
+    auto *m = (Mission *)task;
+    unsigned result = 0;
+    switch (command) {
+    case OPENING_VIEW: primaryCamera->farMargin = 0; break;
+    case TITLE_VIEW: resetLights(); primaryCamera->farMargin = 0; break;
+    case DASHBOARD: launchDashboard(7); break;
+    case OPEN_TITLE:
+        resetInventory(0);
+        resetInventory(1);
+        request(HostStartTitle, (unsigned)(releaseLanguage == Japanese ?
+                updateJapaneseTitle : updateLocalizedTitle), (unsigned)&m->menuChoice);
+        clearActiveSkills();
+        gameFlags &= ~SplitScreen;
+        break;
+    case SECOND_LOADOUT: setupLoadout(1, 1); break;
+    case BOOT_SCENE: startSceneLoad(0, &m->sceneReady); break;
+    case AUTO_LOAD: beginAutoLoad(); break;
+    case REGIONAL: applyRegionalEffects(); break;
+    case STAGE_AUDIO: loadStageSounds(currentStage); break;
+    case AUDIO_READY: result = stageSoundsReady(); break;
+    case COMMON_SCENE:
+        startSceneLoad(1, &m->sceneReady);
+        resetLights();
+        startBodyContacts();
+        beginCollisionLoad(currentStage);
+        resetNoticeableItems();
+        resetFallenActors();
+        break;
+    case LOADING_SCREEN: openLoadingScreen(&m->loadingScreen, currentStage); break;
+    case STAGE_SCENE:
+        resetStage();
+        m->sceneReady = 0;
+        startSceneLoad(stageResourceIndex(), &m->sceneReady);
+        break;
+    case LOAD_STAGE: result = loadStage(); break;
+    case COLLISION: result = loadCollision(); break;
+    case PROPS: createStageProps(); break;
+    case FIRST_PLAYER: result = (unsigned)createPlayer(0, stageLayout); break;
+    case SECOND_PLAYER: result = (unsigned)createPlayer(1, secondLayout); break;
+    case LIGHTING:
+        initWeaponEffects();
+        loadStageLighting(currentStage);
+        break;
+    case BEGIN_STAGE: result = startStageScene(currentStage); break;
+    case ACTIVATE: result = activateActor(m->player); break;
+    case ACTIVATE_PARTNER: activateActor(m->secondPlayer); break;
+    case INTRO_START: setCaptureSize(960, 360); break;
+    case EQUIP: giveStartingItems(0); break;
+    case LIGHTS: startStageLights(); break;
+    case WATERFALL_4: startStage4Waterfalls(); break;
+    case WATERFALL_6: startStage6Waterfalls(); break;
+    case LAVA: startLavaEffects(); startGroundCircle(); break;
+    case FIRE: startFireBreathManager(); break;
+    case SEALS: startSeals(); break;
+    case SPHERE: startCutSphere(); break;
+    case FIREFLIES: createFireflies(); break;
+    case MOSQUITOES: createMosquitoes(); break;
+    case BELLS: startStage30Effects(); break;
+    case POPULATE:
+        setStageActive(1);
+        setEnvironment(currentStage);
+        startAmbientSounds();
+        startItemManager();
+        initEnemies(currentStage);
+        startStageAnimals(currentStage);
+        createBloodMarks();
+        createBurningManager();
+        initPuppets();
+        startStageItems();
+        createStealthGauge(0);
+        startWindowLights();
+        startStageWind(currentStage);
+        startMiniMaps();
+        startFootprints();
+        resetStageLayers();
+        break;
+    case SKY: startSky(); break;
+    case LANDSCAPE: startLandscape(); break;
+    case CONTINUE_PROMPT: startContinue((int *)&m->menuChoice); break;
+    case END_PLAYER_CAMERA: endCameraEvent(0); break;
+    case RESET_PLAYER_CAMERA: {
+        auto &model = playerActors[0]->lighting;
+        resetCameraController(cameraControllers[0], &model.position, model.rotation.y, 0);
+        break;
     }
+    case STOP_TIMER: stopAmbientSounds(); break;
+    case FOOTPRINTS: stopFootprints(); break;
+    case REMOVE_PLAYER: removePlayer(m->player); break;
+    case REMOVE_PARTNER: removePlayer(m->secondPlayer); break;
+    case STOP_STAGE:
+        stopEnemies(0);
+        stopWeaponEffects();
+        setClearEventFinished(1);
+        releaseCameraControllers();
+        stopSky();
+        break;
+    case RELEASE_STAGE: result = releaseStage(); break;
+    case RESET_VIEW:
+        cameras[2].farMargin = cameras[2].nearMargin = -1;
+        setFog(7000, 10000, 0, 0, 0, 0, 1);
+        break;
+    case RELEASE_CONTACTS: stopBodyContacts(); releaseCollision(); break;
+    case VOLUMES: checkEffectVolumes(0, 0, 0); break;
+    case RELEASE_SCENE: releaseMissionScene(currentStage); break;
+    case RELEASE_COMMON: releaseScene(1); break;
+    case LOADOUT: setupLoadout(0, 1); break;
+    case CLEAR_EFFECTS: resetEffects(); break;
+    case CREDITS_VIEW:
+        setFog(4000, 5000, 0, 0, 0, 0, 1);
+        screenEffects |= FogOverride;
+        primaryCamera->farMargin = 0;
+        break;
+    case CREDITS: startCredits(&m->menuChoice, 0); break;
+    case ITEM_ROOM: setStageActive(1); setEnvironment(200); break;
+    case CLOSE_ROOM: setStageActive(0); break;
+    case OPEN_ITEMS: openItemSelection(&m->menuChoice); break;
+    case OPEN_MULTI: openMultiplayerMenu(&m->menuChoice); break;
+    case FIRST_ITEMS: setupLoadout(0, 1); giveStartingItems(0); break;
+    case SECOND_ITEMS: setupLoadout(1, 1); giveStartingItems(1); break;
+    case MENU_FOG: setFog(4000, 5000, 0, 0, 0, 0, 1); break;
+    case FIRST_VOICE: loadPlayerSounds(stageLayout, 1); break;
+    case SECOND_VOICE: loadPlayerSounds(secondLayout, 2); break;
+    case VOICE_READY: result = playerSoundsReady(); break;
+    case CHAR_SCENE:
+        startSceneLoad(18, &m->sceneReady);
+        cameras[2].farMargin = cameras[2].nearMargin = 1;
+        break;
+    case CHAR_BACKGROUND: setEnvironment(200); break;
+    case OPEN_CHARACTERS: openCharacterSelection(&m->menuChoice, 0); break;
+    case CLOSE_CHARACTERS: releaseScene(18); break;
+    case OPEN_MISSIONS: openMissionSelection(&m->menuChoice); break;
+    case PREVIEW_SCENE:
+        primaryCamera->farMargin = 0;
+        startSceneLoad(19, &m->sceneReady);
+        break;
+    case OPEN_PREVIEW: openMissionPreview(&m->menuChoice, currentStage); break;
+    case CLOSE_PREVIEW: releaseScene(19); break;
+    case OPEN_RESULTS: openResults(&m->menuChoice, 0); break;
+    case START_SAVE: beginSave(1); break;
+    case LOCAL_PAIR: setLocalPlayers(2); break;
+        default: fail("Invalid campaign action", command);
+    }
+    return result;
 }
 
-static void accounts(void *data) { execute(HostAccountRoute, data); }
-static void login(void *data) { execute(HostAccountScreen, data); }
-
-unsigned control(Service op, Mission *m, unsigned value = 0) {
-    World world;
-    return request(op, (unsigned)m, (unsigned)&world, value);
-}
+static unsigned control(Service op, Mission *m, unsigned value = 0) {
+    return request(op, (unsigned)m, 0, value);
 }
 
 void advanceTimers(int, int, int) { Clock c; request(HostAdvanceTimers, (unsigned)&c); }
@@ -316,7 +302,7 @@ unsigned short swapGameMode() { Clock c; return request(HostSwapMode, (unsigned)
 
 void createMission(short idle, short limit) {
     World world;
-    mission = (Mission *)request(HostCreateMission, (unsigned)beginStartup, (unsigned)&world,
+    mission = (Mission *)request(HostCreateMission, 0, (unsigned)&world,
                                  (unsigned short)idle, (unsigned short)limit);
 }
 void resetMissionDisplay() { control(HostResetDisplay, mission); }
@@ -331,22 +317,3 @@ int saveAfterMission(Mission *m) {
     return 1;
 }
 int missionSaveFinished(Mission *m) { return control(HostPostMissionWait, m); }
-
-void playOpening(void *m) { execute(HostIntroRoute, m); }
-void updateTitle(void *m) { execute(HostTitleRoute, m); }
-void beginStartup(void *m) { execute(HostBeginStartup, m); }
-void loadStartupSave(void *m) { execute(HostStartupSave, m); }
-void loadMission(void *m) { execute(HostLoadMission, m); }
-void runMission(void *m) { execute(HostRunMission, m); }
-void finishMission(void *m) { execute(HostFinishMission, m); }
-void playEnding(void *m) { execute(HostPlayEnding, m); }
-void showCredits(void *m) { execute(HostShowCredits, m); }
-void exitMission(void *m) { execute(HostExitMission, m); }
-
-void selectMissionItems(void *m) { execute(HostItemRoute, m); }
-void selectMultiplayerCharacters(void *m) { execute(HostMultiplayerRoute, m); }
-void selectCharacters(void *m) { execute(HostCharacterRoute, m); }
-void selectMission(void *m) { execute(HostMissionRoute, m); }
-void showMissionPreview(void *m) { execute(HostPreviewRoute, m); }
-void showResults(void *m) { execute(HostResultsRoute, m); }
-void showCoopResults(void *m) { execute(HostCoopRoute, m); }

@@ -111,9 +111,7 @@ fn main() {
             "stack-size=2097152",
             "--allow-undefined-file=engine/imports.txt",
             "--export=__wasm_call_ctors",
-            "--export=boot",
-            "--export=tick",
-            "--export=edit",
+            "--export=invoke",
             "-o",
         ])
         .arg(&module));

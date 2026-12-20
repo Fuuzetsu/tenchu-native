@@ -77,7 +77,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         }
         let progress = self.ram.read::<Progress>(self.w.progress)?;
         self.ram.write(self.w.retry, bytes_of(&progress))?;
-        self.next(self.w.load)?;
+        self.next(callback(op::LoadMission))?;
         self.mode(2)
     }
 
@@ -98,7 +98,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             }
             OPEN_TITLE => self.flow.phase = 12,
             LOCAL_PAIR if self.flow.phase == 14 => {
-                self.next(w.multiplayer)?;
+                self.next(callback(op::MultiplayerRoute))?;
                 return Ok(0);
             }
             LOADOUT => {
@@ -119,10 +119,10 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                         101 | 201 | 301 => {
                             self.set_number()?;
                             if self.flow.phase == 101 {
-                                self.next(w.preview)?;
+                                self.next(callback(op::PreviewRoute))?;
                                 self.mode(10)?;
                             } else {
-                                self.next(w.selection)?;
+                                self.next(callback(op::ItemRoute))?;
                                 self.mode(8)?;
                             }
                         }
@@ -187,7 +187,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     self.flow.phase = 1000;
                 }
                 -2 => self.flow.phase = 0,
-                -1 => self.change(w.opening)?,
+                -1 => self.change(callback(op::IntroRoute))?,
                 _ => {}
             },
             14 => {
@@ -196,7 +196,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 if self.split()? {
                     return Ok(LOCAL_PAIR);
                 }
-                self.next(w.single)?;
+                self.next(callback(op::CharacterRoute))?;
             }
             100 | 200 | 300 => {
                 self.display()?;
@@ -208,7 +208,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             400 => {
                 bits(self.ram, w.clock.flags, 0, LOADING)?;
                 self.display()?;
-                self.next(w.session)?;
+                self.next(callback(op::AccountRoute))?;
             }
             500 => return Ok(LOADOUT),
             503 => self.direct()?,

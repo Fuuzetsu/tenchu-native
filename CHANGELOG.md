@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** can load [painted texture sheets](docs/rfd-artwork.md#paint-individual-textures).
+  The game applies the new detail using the original disc's colors and
+  transparency. Existing material packs and direct replacements still work.
+
 ## 0.60.1 — 2026-12-20
 
 - **Return from Darkness** reuses ground blood marks on the GPU in

@@ -195,18 +195,26 @@ impl Image {
         );
         if let Some(pack) = artwork
             && let Some(id) = &id
-            && let Some((n, world_tile)) = pack.layers.tile(id)
         {
-            let view = details[n].get_or_insert_with(|| {
-                let tile = &pack.layers.tiles()[n];
+            let upload = |tile: &tenchu_assets::pixels::Image| {
                 let mut image = Self::create(device, tile.size, true, [1.; 2]);
                 image.upload(queue, &tile.rgba);
                 image.view
-            });
-            out.detail = Some(Detail {
-                view: view.clone(),
-                world_tile,
-            });
+            };
+            if let Some((n, world_tile)) = pack.layers.tile(id) {
+                let view = details[n].get_or_insert_with(|| upload(&pack.layers.tiles()[n]));
+                out.detail = Some(Detail {
+                    view: view.clone(),
+                    world_tile,
+                });
+            } else if let Some(pixels) = t.pixels.as_deref()
+                && let Some(tile) = pack.paintings.detail(id, [t.width, t.height], pixels)
+            {
+                out.detail = Some(Detail {
+                    view: upload(&tile),
+                    world_tile: None,
+                });
+            }
         }
         out
     }

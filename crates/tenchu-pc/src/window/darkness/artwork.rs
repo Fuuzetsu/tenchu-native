@@ -15,6 +15,14 @@ pub(super) struct Textures {
 }
 
 impl Textures {
+    #[cfg(test)]
+    pub(super) fn only_paintings(&mut self) {
+        let images = Arc::get_mut(self.images.as_mut().unwrap()).unwrap();
+        assert!(!images.paintings.is_empty());
+        images.layers = Default::default();
+        images.textures.clear();
+    }
+
     pub fn active(&self, settings: &Settings) -> Option<&Arc<Artwork>> {
         self.images
             .as_ref()
@@ -29,7 +37,7 @@ impl Textures {
             return Ok("No RFD artwork pack found. Using the disc.".into());
         };
         let pack = pack::Pack::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
-        let count = pack.textures.len();
+        let count = pack.textures.len() + pack.rfd_paintings.len();
         let materials = pack.rfd_layers.len();
         let status = format!(
             "Loaded {count} replacements and {materials} detailed textures from {}",
@@ -43,6 +51,7 @@ impl Textures {
             Arc::new(Artwork {
                 textures: pack.textures,
                 layers: pack.rfd_layers,
+                paintings: pack.rfd_paintings,
             })
         });
         Ok(status)

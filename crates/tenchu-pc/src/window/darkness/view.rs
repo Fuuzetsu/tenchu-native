@@ -1582,10 +1582,8 @@ mod tests {
     #[test]
     #[ignore = "requires an Xbox disc, the RFD HD pack and a GPU"]
     fn rfd_hd_materials_on_disc_scenery() -> Result<()> {
-        let mut pack = artwork::Textures::default();
-        let path = crate::visuals::pack::configured_rfd_root().ok_or("Missing RFD artwork pack")?;
-        eprintln!("{}", pack.reload(Some(&path))?);
         use tenchu_rfd::campaign::{Hero, Mission};
+        let pack = hd_pack()?;
         for (label, mission) in [
             ("wall", None),
             ("echigoya", Some(Mission::default())),
@@ -1599,70 +1597,158 @@ mod tests {
             ),
         ] {
             let (game, camera) = if let Some(mission) = mission {
-                let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
-                let mut game = Game::open(
-                    crate::source::open_disc(&path)?,
-                    None,
-                    Box::new(fixtures::EndMovies),
-                )?;
-                fixtures::enter_mission(&mut game, mission)?;
-                (game, None)
+                (artwork_mission(mission)?, None)
             } else {
                 mission_wall()?
             };
-            let tick = game.state().total;
-            let mut gpu =
-                drawing_on(wgpu::Backends::from_env().unwrap_or_else(wgpu::Backends::all))?;
-            let image = gpu.texture([1280, 960]);
-            let mut settings = Settings {
-                show_hud: false,
+            compare_artwork(&pack, &game, label, camera, true)?;
+        }
+        Ok(())
+    }
+
+    fn hd_pack() -> Result<artwork::Textures> {
+        let mut pack = artwork::Textures::default();
+        let path = crate::visuals::pack::configured_rfd_root().ok_or("Missing RFD artwork pack")?;
+        let start = std::time::Instant::now();
+        let status = pack.reload(Some(&path))?;
+        eprintln!("{status} in {:?}", start.elapsed());
+        Ok(pack)
+    }
+
+    fn artwork_game() -> Result<Game> {
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )
+    }
+
+    fn artwork_mission(mission: tenchu_rfd::campaign::Mission) -> Result<Game> {
+        let mut game = artwork_game()?;
+        fixtures::enter_mission(&mut game, mission)?;
+        Ok(game)
+    }
+
+    #[test]
+    #[ignore = "requires an Xbox disc, RFD HD title painting and a GPU"]
+    fn rfd_hd_title_on_disc() -> Result<()> {
+        let mut game = artwork_game()?;
+        game.advance_to_title()?;
+        for _ in 0..60 {
+            game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+        }
+        compare_artwork(&hd_pack()?, &game, "title", None, true)
+    }
+
+    #[test]
+    #[ignore = "requires an Xbox disc, RFD HD character paintings and a GPU"]
+    fn rfd_hd_costumes_on_disc() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let mut pack = hd_pack()?;
+        pack.only_paintings();
+        for hero in Hero::ALL {
+            let game = artwork_mission(Mission {
+                hero,
+                stage: hero.story()[0],
                 ..Default::default()
-            };
-            settings.graphics.set_filtering(2);
-            settings.graphics.surface_detail = 2;
-            settings.graphics.exposure = 150;
-            let mut draw = |variant: &str, active, retro| {
-                settings.graphics.asset_pack = active;
-                settings.retro = retro;
-                gpu.renderer.set_artwork(pack.active(&settings));
-                gpu.draw(
-                    &game,
-                    &image,
-                    &Default::default(),
-                    &settings,
-                    &Debug::default(),
-                    camera,
-                )?;
-                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
-                    crate::capture::read_image(
-                        &gpu.device,
-                        &gpu.queue,
-                        &image,
-                        &PathBuf::from(dir).join(format!("rfd-material-{label}-{variant}.png")),
-                    )?;
-                }
-                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
-            };
-            let off = draw("disc", false, false)?;
-            let on = draw("hd", true, false)?;
-            let changed = on
-                .chunks_exact(4)
-                .zip(off.chunks_exact(4))
-                .filter(|(a, b)| {
-                    assert_eq!(a[3], b[3]);
-                    a != b
-                })
-                .count();
-            eprintln!("{label} changed {changed} pixels");
-            assert!(
-                changed > 1280 * 960 / 100,
-                "only {changed} pixels changed in {label}"
+            })?;
+            let player = game.state().players[0];
+            let yaw = player.heading - 0.24;
+            let camera = inspection::projection(
+                &game,
+                crate::debug::camera::Camera {
+                    position: glam::Vec3::from_array(player.position)
+                        - glam::Vec3::new(yaw.sin() * 111., 140., yaw.cos() * 111.),
+                    yaw,
+                    pitch: -0.04,
+                    fov: 46.,
+                },
             );
+            compare_artwork(&pack, &game, hero.name(), camera, true)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires an Xbox disc, the RFD HD pack and a GPU"]
+    fn rfd_hd_all_mission_openings() -> Result<()> {
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let pack = hd_pack()?;
+        for hero in Hero::ALL {
+            for stage in hero.stages() {
+                let label = format!("{}-{stage}", hero.name());
+                let game = artwork_mission(Mission {
+                    hero,
+                    stage,
+                    ..Default::default()
+                })?;
+                compare_artwork(&pack, &game, &label, None, false)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn compare_artwork(
+        pack: &artwork::Textures,
+        game: &Game,
+        label: &str,
+        camera: Option<glam::Mat4>,
+        check_retro: bool,
+    ) -> Result<()> {
+        let tick = game.state().total;
+        let mut gpu = drawing_on(wgpu::Backends::from_env().unwrap_or_else(wgpu::Backends::all))?;
+        let image = gpu.texture([1280, 960]);
+        let mut settings = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        settings.graphics.set_filtering(2);
+        settings.graphics.surface_detail = 2;
+        settings.graphics.exposure = 150;
+        let mut draw = |variant: &str, active, retro| {
+            settings.graphics.asset_pack = active;
+            settings.retro = retro;
+            gpu.renderer.set_artwork(pack.active(&settings));
+            gpu.draw(
+                game,
+                &image,
+                &Default::default(),
+                &settings,
+                &Debug::default(),
+                camera,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                crate::capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &image,
+                    &PathBuf::from(dir).join(format!("rfd-material-{label}-{variant}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let off = draw("disc", false, false)?;
+        let on = draw("hd", true, false)?;
+        let changed = on
+            .chunks_exact(4)
+            .zip(off.chunks_exact(4))
+            .filter(|(a, b)| {
+                assert_eq!(a[3], b[3]);
+                a != b
+            })
+            .count();
+        eprintln!("{label} changed {changed} pixels");
+        assert!(
+            changed > 1280 * 960 / 100,
+            "only {changed} pixels changed in {label}"
+        );
+        if check_retro {
             assert!(draw("retro", true, true)? == draw("retro-off", false, true)?);
             assert!(draw("restored", true, false)? == on);
-            assert!(draw("off", false, false)? == off);
-            assert_eq!(game.state().total, tick);
         }
+        assert!(draw("off", false, false)? == off);
+        assert_eq!(game.state().total, tick);
         Ok(())
     }
 

@@ -99,6 +99,44 @@ world repeat length (16–4096). Omit both for the original mapping.
 A pack can have up to 32 layers. Assign each ID to a single layer or a
 PNG replacement. All sheet PNGs count toward the decoded pixel budget.
 
+## Paint individual textures
+
+With game v0.61.0 or later, use `rfd_paintings` for detailed artwork
+that follows the UV layout of a particular texture. Paint a square RGB
+sheet with equal cells in reading order. Fit each entire texture into
+its square, including all unused areas. Avoid borders, gaps and captions.
+The in-game renderer maps each cell back to the original aspect ratio.
+
+```json
+{
+  "version": 1,
+  "rfd_paintings": {
+    "paintings/costume.png": {
+      "grid": 2,
+      "strength": 95,
+      "textures": [
+        "4d44c312bcf40cecbc4474da7d48bf82",
+        "9b2cb0b5693a602294bf095c3fa3070c",
+        "17d06c4ad8a0444bc5c0253881676825",
+        "4b9374d2c6fb27edb8e55a9256316ebb"
+      ]
+    }
+  }
+}
+```
+
+Here the first two IDs occupy the top row. Use a grid from 1 to 8 cells
+per side, with one ID per cell. Set strength from 1 to 100. Each sheet
+must measure at most 2048 pixels per side, with at least 32 pixels per
+cell. Up to 64 sheets can use a separate budget of 48 × 1024 × 1024
+pixels in total. Use each ID once across paintings, material layers and
+direct PNG replacements.
+
+Paintings supply RGB detail. The game dampens differences where colors
+clash with the disc and keeps the disc's transparency, even for hair and
+leaves. For best results align eyes, stitches and seams with the original.
+Use a direct replacement when changing the silhouette.
+
 ## Try the pack
 
 Point `TENCHU_RFD_ASSET_PACK` at the folder containing `pack.json`.

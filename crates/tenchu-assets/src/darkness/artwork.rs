@@ -27,6 +27,13 @@ pub struct Layers {
     by_texture: BTreeMap<String, (usize, Option<u16>)>,
 }
 
+pub(super) fn valid_id(id: &str) -> bool {
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
 impl Layers {
     pub fn tiles(&self) -> &[Image] {
         &self.tiles
@@ -68,10 +75,7 @@ impl Layers {
                 return Err(format!("Invalid RFD material layer {name}"));
             }
             for id in layer.textures {
-                if id.len() != 32
-                    || !id
-                        .bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                if !valid_id(&id)
                     || has_override(&id)
                     || layers
                         .by_texture

@@ -162,7 +162,7 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
         let size = vec2f(textureDimensions(material, 0));
         let footprint = max(length(dx * size), length(dy * size));
         let weight = 1.0 - smoothstep(1.0, 4.0, footprint);
-        let grain = textureSampleGrad(material, image_sampler, uv, dx, dy).r - 128.0 / 255.0;
+        let grain = textureSampleGrad(material, image_sampler, uv, dx, dy).rgb - vec3f(128.0 / 255.0);
         t = vec4f(saturate(t.rgb + t.rgb * (1.0 - t.rgb) * (3.0 * weight * grain)), t.a);
     }
     if (draw.options.z & 1u) != 0u {

@@ -36,6 +36,8 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub recipes: BTreeMap<String, super::texture_recipe::Recipe>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rfd_paintings: BTreeMap<String, tenchu_assets::darkness::paintings::Sheet>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rfd_layers: BTreeMap<String, tenchu_assets::darkness::artwork::Layer>,
     #[serde(default)]
     pub surfaces: BTreeMap<String, super::relief::Rule>,
@@ -64,6 +66,8 @@ pub struct Pack {
     #[serde(skip)]
     pub(crate) available: Option<Inputs>,
     pub textures: BTreeMap<String, Arc<Image>>,
+    #[serde(skip)]
+    pub rfd_paintings: tenchu_assets::darkness::paintings::Paintings,
     #[serde(skip)]
     pub rfd_layers: tenchu_assets::darkness::artwork::Layers,
     pub surfaces: BTreeMap<String, super::relief::Surface>,
@@ -601,6 +605,15 @@ impl Pack {
                 |path| share_image(load_image(path)?, path).map(|(_, image)| image),
                 |id| manifest.textures.contains_key(id) || manifest.recipes.contains_key(id),
             )?;
+            pack.rfd_paintings = tenchu_assets::darkness::paintings::Paintings::build(
+                manifest.rfd_paintings,
+                &mut load_image,
+                |id| {
+                    manifest.textures.contains_key(id)
+                        || manifest.recipes.contains_key(id)
+                        || pack.rfd_layers.tile(id).is_some()
+                },
+            )?;
         }
         pack.materials = manifest.materials;
         for (id, rule) in manifest.surfaces {
@@ -1056,6 +1069,7 @@ mod tests {
             version: 1,
             recipes: BTreeMap::new(),
             rfd_layers: BTreeMap::new(),
+            rfd_paintings: BTreeMap::new(),
             textures: BTreeMap::from([(id.clone(), "test.png".into())]),
             surfaces: BTreeMap::new(),
             water: BTreeMap::new(),

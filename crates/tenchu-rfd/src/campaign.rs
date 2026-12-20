@@ -40,7 +40,7 @@ impl Hero {
             Self::Tesshu => &[3, 2, 29, 30, 6, 4, 5, 0],
         }
     }
-    fn stages(self) -> impl Iterator<Item = u8> {
+    pub fn stages(self) -> impl Iterator<Item = u8> {
         let extra: &[u8] = if self == Self::Rikimaru {
             &[17, 28]
         } else {

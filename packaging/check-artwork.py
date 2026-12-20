@@ -41,6 +41,22 @@ def check(root, metadata_only=False):
                 raise ValueError(f"Wrong RFD layer for {key}")
             ids.add(key)
     files.update(sheets)
+    paintings = manifest.get("rfd_paintings", {})
+    if len(paintings) > 64:
+        raise ValueError("Too many RFD painting sheets")
+    for name, sheet in paintings.items():
+        grid = sheet["grid"]
+        if (not name.endswith(".png") or not 1 <= grid <= 8
+                or len(sheet["textures"]) != grid * grid or not 1 <= sheet["strength"] <= 100):
+            raise ValueError(f"Invalid RFD painting grid or strength in {name}")
+        for index, key in enumerate(sheet["textures"]):
+            if key in ids or not re.fullmatch("[a-f0-9]{32}", key):
+                raise ValueError(f"Invalid or repeated RFD painting {key}")
+            if provenance["entries"].get(key) != f"{name}#{index}":
+                raise ValueError(f"Wrong RFD painting cell for {key}")
+            ids.add(key)
+    files.update(paintings)
+    painting_pixels = 0
     if ids != provenance["entries"].keys():
         raise ValueError("Texture provenance does not match manifest")
     files.update(s["height"] for s in manifest.get("surfaces", {}).values() if s.get("height"))
@@ -74,6 +90,10 @@ def check(root, metadata_only=False):
             if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
                 raise ValueError(f"Invalid PNG: {name}")
             width, height = struct.unpack(">II", data[16:24])
+            if name in paintings:
+                painting_pixels += width * height
+                if width != height or width < 32 * paintings[name]["grid"] or painting_pixels > 48 * 1024 ** 2:
+                    raise ValueError(f"Invalid or oversized RFD paintings at {name}")
             if name in sheets and (width != height or width < 64 or width % 2):
                 raise ValueError(f"Invalid RFD sheet: {name}")
             if not all(0 < size <= 2048 for size in (width, height)):
@@ -81,7 +101,7 @@ def check(root, metadata_only=False):
         elif name not in skins and path.suffix != ".obj":
             raise ValueError(f"Unexpected shipped format: {name}")
         total += len(data)
-    summary = f"{len(ids)} textures, {len(recipes)} recipes, {len(layers)} RFD layers, {len(files)} inputs"
+    summary = f"{len(ids)} textures, {len(recipes)} recipes, {len(layers)} RFD layers, {len(paintings)} painting sheets, {len(files)} inputs"
     if metadata_only:
         print(f"HD metadata: {summary}")
         return

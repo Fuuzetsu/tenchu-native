@@ -1290,6 +1290,15 @@ impl<S: ReadAt> Host<S> {
             op::RecordNoise => crate::enemy::noise::record(ram, a, b != 0, c, f32::from_bits(d))?,
             op::StepSound => return self.footstep(ram, args),
             op::ActorVoice => return self.voice(ram, args),
+            op::XRay | op::StepXRay | op::AimMarker => {
+                return crate::effects::xray::request(self, ram, op, args);
+            }
+            op::Heart | op::StepHeart => {
+                return crate::effects::heart::request(self, ram, op, args);
+            }
+            op::FootContact | op::FootSpark | op::StepFootSpark => {
+                return crate::effects::contact::request(self, ram, op, args);
+            }
             op::ActorFrame => {
                 let guard = if self.files.stealth.execution_victim(ram, a, b)? {
                     Some(self.tools.tweaks.executions.decapitation)

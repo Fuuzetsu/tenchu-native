@@ -22,6 +22,8 @@
 
 extern const TaskCallback stageRings[];
 
+extern const TaskCallback weatherCallbacks[2];
+
 namespace {
 void step(Service op, void *task, bool advance) {
     struct {
@@ -50,10 +52,11 @@ template<Service Op> void draw(void *task) { step(Op, task, false); }
 
 enum Kind { Mist, Haze, Snow, Spray, Powder, Petals, Maples, Motes, CaveWind, Temple, Draft, SceneCloud };
 unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
-    unsigned callbacks[] = {(unsigned)tick<HostDrawWeather>, (unsigned)draw<HostDrawWeather>};
-    return request(HostStartWeather, kind, (unsigned)callbacks, data, extra);
+    return request(HostStartWeather, kind, (unsigned)weatherCallbacks, data, extra);
 }
 }
+
+const TaskCallback weatherCallbacks[] = {tick<HostDrawWeather>, draw<HostDrawWeather>};
 
 static_assert(sizeof(CherryPetals) == 1028 && sizeof(MapleLeaves) == 804);
 CherryPetals *startCherryPetals() {

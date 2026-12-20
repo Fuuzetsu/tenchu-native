@@ -7,6 +7,7 @@ pub(crate) mod breath;
 mod bridge;
 pub(crate) mod burning;
 pub(crate) mod character;
+pub(crate) mod contact;
 pub(crate) mod cord;
 pub(crate) mod cut;
 pub(crate) mod damage;
@@ -20,6 +21,7 @@ pub(crate) mod fuse;
 pub(crate) mod guard;
 pub(crate) mod gun;
 pub(crate) mod hadou;
+pub(crate) mod heart;
 pub(crate) mod impact;
 pub(crate) mod joint;
 pub(crate) mod kagura;
@@ -42,6 +44,7 @@ pub(crate) mod trail;
 pub(crate) mod transitions;
 pub(crate) mod windows;
 pub(crate) mod wrath;
+pub(crate) mod xray;
 pub(crate) mod tag {
     include!(concat!(env!("OUT_DIR"), "/effects.rs"));
 }

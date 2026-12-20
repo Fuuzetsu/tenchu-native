@@ -60,6 +60,15 @@ impl Effect {
 const HEAD_POSITION: u32 = 52;
 const SPRAY_LIFE: u32 = 872;
 
+pub(crate) struct Cut {
+    pub model: u32,
+    pub joint: u32,
+    pub flags: u16,
+    pub direction: Vec3,
+    pub streams_only: bool,
+    pub mode: u32,
+}
+
 impl Blood {
     pub fn layer(&self, id: u32) -> crate::EffectLayer {
         use crate::EffectLayer;
@@ -585,16 +594,46 @@ impl Blood {
         [callback, alternate, addr, only_streams]: [u32; 4],
     ) -> Result<u32> {
         let [model, joint, direction, flags, setting] = ram.read::<[u32; 5]>(addr)?;
-        if Self::mode(setting) == 0
-            || only_streams == 0 && !impacts::allows_cut(ram.read(model + 216)?)
-        {
-            return Ok(0);
-        }
         let direction = if direction == 0 {
             Vec3::Z
         } else {
             Vec3::from_array(ram.read(direction)?)
         };
+        self.schedule_cut(
+            ram,
+            pool,
+            tasks,
+            [callback, alternate],
+            Cut {
+                model,
+                joint,
+                flags: flags as u16,
+                direction,
+                streams_only: only_streams != 0,
+                mode: setting,
+            },
+        )
+    }
+
+    pub(crate) fn schedule_cut(
+        &mut self,
+        ram: &mut Memory<'_>,
+        pool: &mut Pool,
+        tasks: &mut Tasks,
+        [callback, alternate]: [u32; 2],
+        cut: Cut,
+    ) -> Result<u32> {
+        let Cut {
+            model,
+            joint,
+            flags,
+            direction,
+            streams_only,
+            mode,
+        } = cut;
+        if Self::mode(mode) == 0 || !streams_only && !impacts::allows_cut(ram.read(model + 216)?) {
+            return Ok(0);
+        }
         let mut launch = |streams| -> Result<u32> {
             let size = if streams { 276 } else { 1784 };
             let id = tasks.schedule(
@@ -609,11 +648,11 @@ impl Blood {
                     group: if flags & 8 != 0 { 3 } else { 17 },
                 },
             )?;
-            let spray = spray::Spray::new(model, joint, flags as u16, direction, streams);
+            let spray = spray::Spray::new(model, joint, flags, direction, streams);
             self.effects.insert(id, Effect::Spray(spray));
             Ok(id)
         };
-        if only_streams == 0 {
+        if !streams_only {
             launch(false)?;
         }
         launch(true)

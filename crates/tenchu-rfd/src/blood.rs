@@ -6,7 +6,7 @@ mod boss;
 mod bridge;
 mod hya;
 mod imprints;
-pub(crate) use bridge::World;
+pub(crate) use bridge::{Cut, World};
 pub use imprints::{BloodPatch, Wound};
 pub(crate) mod impacts;
 mod poison;

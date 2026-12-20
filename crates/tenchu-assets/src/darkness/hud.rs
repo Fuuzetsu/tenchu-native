@@ -98,6 +98,37 @@ impl Banners {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct XRay {
+    pub width: f32,
+    pub height: f32,
+    pub u: i16,
+    pub v: i16,
+    pub scale: f32,
+}
+
+fn xrays(exe: &[u8]) -> Result<[XRay; 7]> {
+    let table = slice(exe, data_offset(0x482c08)?, 35 * 4)?;
+    let mut layouts = [XRay {
+        width: 0.,
+        height: 0.,
+        u: 0,
+        v: 0,
+        scale: 0.,
+    }; 7];
+    for (i, layout) in layouts.iter_mut().enumerate() {
+        let word = |column: usize| u32_le(table, (column * 7 + i) * 4);
+        *layout = XRay {
+            width: f32::from_bits(word(0)?),
+            height: f32::from_bits(word(1)?),
+            u: word(2)? as i16,
+            v: word(3)? as i16,
+            scale: f32::from_bits(word(4)?),
+        };
+    }
+    Ok(layouts)
+}
+
 pub struct Accounts {
     pub background: [SpriteLayout; 3],
     pub heading: SpriteLayout,
@@ -454,6 +485,7 @@ pub struct Atlas {
     pub shop: Box<ItemRoom>,
     pub missions: Missions,
     pub routes: [[Route; 12]; 3],
+    pub xrays: [XRay; 7],
     pub title: Title,
     pub warnings: [u8; 320],
     pub prompts: [SpriteLayout; 6],
@@ -546,6 +578,7 @@ impl Atlas {
             shop: Box::new(ItemRoom::read(executable)?),
             missions: Missions::read(executable)?,
             routes: routes(executable)?,
+            xrays: xrays(executable)?,
             title: Title {
                 accounts: Box::new(Accounts {
                     background: layouts(executable, 0x456058)?,

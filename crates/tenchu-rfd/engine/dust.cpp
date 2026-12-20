@@ -2,6 +2,7 @@
 #include "effects.h"
 #include "attachment_dust.h"
 #include "stage_dust.h"
+#include "frame_effects.h"
 #include "tracked_effects.h"
 #include "stage_collision.h"
 #include "screen.h"
@@ -67,3 +68,31 @@ AttachmentDust *createAttachmentDust(EquipmentAttachment *item, unsigned *flags,
 AttachmentDust *createAttachmentSpray(EquipmentAttachment *item, unsigned *flags, float scale) {
     return attach(HostStartBladeSpray, item, flags, scale);
 }
+
+extern const TaskCallback weatherCallbacks[2];
+extern int effectViewIndex;
+static_assert(sizeof(HitSpark)==476);
+
+namespace {
+const TaskCallback sparkCallbacks[] = {updateHitSpark,drawHitSpark};
+void contact(Actor *actor,unsigned value,unsigned kind) {
+    Vec4 point;
+    unsigned sources[] = {(unsigned)currentStage, gameFlags & SplitScreen, (unsigned)stageRings, (unsigned)stageSprays,
+                          (unsigned)callbacks, (unsigned)weatherCallbacks, (unsigned)sparkCallbacks, (unsigned)&point};
+    request(HostFootContact,(unsigned)actor,value,kind,(unsigned)sources);
+}
+void spark(void *data,bool advance) {
+    EffectFrame frame;
+    unsigned state = advance | (stageSignals & EndStage ? 2u : 0);
+    if (request(HostStepFootSpark,(unsigned)data,(unsigned)&frame,state)) effectViewIndex=frame.split;
+}
+}
+void stepJointEffect(Actor *actor,unsigned short joint) { contact(actor,joint,1); }
+void dustyJointEffect(Actor *actor,unsigned short joint) { contact(actor,joint,2); }
+void rippleJointEffect(Actor *actor,unsigned short joint) { contact(actor,joint,3); }
+void splashActorEffect(Actor *actor,unsigned short spread) { contact(actor,spread,4); }
+Task *createHitSpark(Vec4 *point) {
+    return (Task *)request(HostFootSpark,(unsigned)point,(unsigned)sparkCallbacks);
+}
+void updateHitSpark(void *data) { spark(data,true); }
+void drawHitSpark(void *data) { spark(data,false); }

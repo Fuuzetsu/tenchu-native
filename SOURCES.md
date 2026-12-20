@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness X-ray attacks, heart model and contact effects (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/xray.cpp, xray_draw.cpp, xray_motion.cpp, heart.cpp, aim_marker.cpp, frame_steps.cpp, frame_step.inl, hit_spark.cpp and spark_draw.cpp. Read the seven X-ray layouts from DEFAULT.XBE 0x482c08 through 0x482c94 on the user disc. The solid border flags in submitXRayMask are uninitialized in the reference. Translucent blending matches all masked variants. The heart uses the shared legacy model, attachment and blood paths. Foot impacts dispatch the existing weather, water, and dust logic.
+
 ## Return from Darkness offline account selection and console input (2026-12-20)
 
 Used the supplied tenchu-3-decomp f01592ee stage/session_menu.cpp, online_lobby.cpp, lobby_accounts.inl, lobby_exit.inl, lobby_display.cpp and lobby_art.cpp for the reachable path through the Live menu. The background, heading, prompts and panels are loaded from DEFAULT.XBE at 0x456058, 0x4560b8, 0x4565d8 and 0x456af8. Following stage/session_update.cpp, session_frames.cpp and invite_account.cpp, there are no invites, accounts, peers or connection when the platform is offline. Removed the Xbox Live transport, matchmaking, remote replay and SDK shims from the build. The local controller, co-op and Versus paths remain. stage/recorded_ids.cpp is still linked for legacy effect callers. The original dashboard action still exits the game.

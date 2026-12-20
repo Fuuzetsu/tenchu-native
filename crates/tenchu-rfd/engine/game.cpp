@@ -19,7 +19,6 @@ static_assert(__builtin_offsetof(Actor, stagePosition) == 0x258);
 static_assert(__builtin_offsetof(Actor, behaviorPhase) == 0x4fc);
 
 ControllerPort controllerPorts[4];
-PadPacket padPackets[4];
 PlatformApplication *activeApplication;
 void *graphicsDevice;
 unsigned char warningDDS[0x20080];
@@ -122,8 +121,6 @@ void pad(unsigned index, unsigned buttons, unsigned left, unsigned right) {
         return;
     }
     setPad(port, buttons, short(left), short(left >> 16), short(right), short(right >> 16));
-    padPackets[index].packet = port.packet;
-    memcpy(&padPackets[index].pad, &port, sizeof(SessionPad));
 }
 
 void tick() {

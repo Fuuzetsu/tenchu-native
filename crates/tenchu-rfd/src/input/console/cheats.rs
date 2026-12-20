@@ -43,9 +43,6 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         let io = self.io;
         let held = self.ram.read::<[u32; 2]>(io.held)?;
         let pressed = self.ram.read::<[u32; 2]>(io.pressed)?;
-        let menu = self.ram.read::<u32>(io.menu)?;
-        self.ram.write(io.local, bytes_of(&menu))?;
-        self.ram.write(io.local_edge, bytes_of(&pressed[0]))?;
         self.host.input.console.cheats = if self.blocked()? {
             0
         } else {
@@ -174,7 +171,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         }
         loop {
             previous = match previous {
-                MENU_SESSION | GAME_SESSION | OPEN_PROMPT | CLOSE_PROMPT => {
+                0 | OPEN_PROMPT | CLOSE_PROMPT => {
                     if input & 1 != 0 {
                         return Ok(Some(HEAL_ONE));
                     }

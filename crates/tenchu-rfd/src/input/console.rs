@@ -81,13 +81,11 @@ struct Io {
     save_flags: u32,
     stats: u32,
     skills: u32,
-    local: u32,
-    local_edge: u32,
     gray: u32,
     dialog: u32,
     art: u32,
 }
-const _: () = assert!(size_of::<Io>() == 49 * 4);
+const _: () = assert!(size_of::<Io>() == 47 * 4);
 
 struct Tick<'a, 'm, S> {
     host: &'a mut Host<S>,
@@ -231,17 +229,8 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         Ok(OVERLAYS)
     }
 
-    fn run(&mut self, previous: u32, result: u32) -> Result<u32> {
+    fn run(&mut self, previous: u32) -> Result<u32> {
         match previous {
-            0 => {
-                return Ok(if matches!(self.mode()?, 7 | 9 | 11) {
-                    MENU_SESSION
-                } else {
-                    GAME_SESSION
-                });
-            }
-            MENU_SESSION if result == 0 => return Ok(0),
-            GAME_SESSION if result == 0 => return Ok(self.tasks()),
             RUN_TASKS | PAUSED_TASKS => {
                 let flags = self.flags()?;
                 if flags & (PAUSED | SUPPRESS) == PAUSED {
@@ -255,13 +244,10 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             }
             _ => {}
         }
-        if matches!(previous, MENU_SESSION | GAME_SESSION) && self.poll()? {
+        if previous == 0 && self.poll()? {
             self.open_warning()?;
         }
-        if matches!(
-            previous,
-            MENU_SESSION | GAME_SESSION | OPEN_PROMPT | CLOSE_PROMPT
-        ) {
+        if matches!(previous, 0 | OPEN_PROMPT | CLOSE_PROMPT) {
             if let Some(command) = self.menu(previous)? {
                 return Ok(command);
             }
@@ -288,7 +274,7 @@ pub(crate) fn step<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     service: u32,
-    [address, previous, result, _]: [u32; 4],
+    [address, previous, _, _]: [u32; 4],
 ) -> Result<u32> {
     match service {
         op::HasPair => Ok(host.input.has_pair().into()),
@@ -299,7 +285,7 @@ pub(crate) fn step<S: ReadAt>(
         }
         op::ConsoleTick => {
             let io = ram.read(address)?;
-            Tick { host, ram, io }.run(previous, result)
+            Tick { host, ram, io }.run(previous)
         }
         _ => unreachable!(),
     }

@@ -114,13 +114,12 @@ static_assert(__builtin_offsetof(Actor, offsetGoal) == 848);
 static_assert(__builtin_offsetof(Actor, stickSpeed) == 844);
 
 HealthList pendingHealth, healthLists[2];
-HealthFrame healthFrames[PlaybackFrames];
 static_assert(sizeof(HealthFrame) == 9 && sizeof(HealthList) == 204);
 
 NativeHealthQueue::NativeHealthQueue()
-    : pending(&pendingHealth), lists(healthLists), record(healthFrames + recordingFrame),
-      playback(healthFrames + viewPlaybackFrame), players(playerActors), actors(stageActors.actors),
-      online(onlineSessionActive()), host(online && isSessionHost()),
+    : pending(&pendingHealth), lists(healthLists), record(nullptr),
+      playback(nullptr), players(playerActors), actors(stageActors.actors),
+      online(0), host(0),
       before(healthBeforeChange), after(healthAfterChange), status(playerStatus) {}
 
 float relativeHitAngle(float x, float z, float heading) {

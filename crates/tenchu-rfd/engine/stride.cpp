@@ -612,7 +612,6 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             createVanish(&actor->lighting);
             playActorSound(0xd89, actor);
             break;
-        case 64: queueSessionSignal(world.args[0]); break;
         case 65:
             displayActorHealth(actor, nullptr, 0, actorEffect(actor) ? 1 : 0);
             createDeathAura(&actor->lighting);

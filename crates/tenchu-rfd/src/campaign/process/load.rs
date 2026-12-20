@@ -56,19 +56,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.ram.write(w.stage_step, &[0; 4])?;
                 self.flow.phase = 18;
             }
-            BEGIN_STAGE if result != 0 => {
-                if w.online != 0 {
-                    return Ok(SEND_READY);
-                }
-                self.next(w.run)?;
-            }
-            SEND_READY => self.flow.phase = 19,
-            CHECK_READY => {
-                if result & 2 != 0 || self.ram.read::<u32>(w.interrupted)? != 0 {
-                    return Ok(CLEAR_READY);
-                }
-            }
-            CLEAR_READY => self.next(w.run)?,
+            BEGIN_STAGE if result != 0 => self.next(w.run)?,
             0 => {
                 self.ram.write(w.value, &[0; 4])?;
                 match self.flow.phase {
@@ -102,7 +90,6 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     }
                     17 if self.flow.loading == -1 => return Ok(LIGHTING),
                     18 => return Ok(BEGIN_STAGE),
-                    19 => return Ok(CHECK_READY),
                     20 if self.host.audio.song() == Song::Idle => self.title()?,
                     _ => {}
                 }

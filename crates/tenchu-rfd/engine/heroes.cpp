@@ -68,12 +68,12 @@ void loadPlayer(void *task) {
         unsigned owner[2], stage = (unsigned)currentStage, checkpoint = (unsigned)&checkpointPending;
         unsigned defeat = (unsigned)&defeatSource, stats = (unsigned)missionStats, loadoutsPtr = (unsigned)loadouts;
         unsigned skills = (unsigned)activeSkills, progressPtr = (unsigned)&progress;
-        unsigned online = onlineSessionActive(), remoteSkills = (unsigned)onlineSkills;
+        unsigned online = 0, remoteSkills = 0;
         unsigned players = (unsigned)playerActors, directions = (unsigned)playerDirections;
         unsigned before = (unsigned)healthBeforeChange, after = (unsigned)healthAfterChange;
         unsigned idle = (unsigned)idleActor, bodies = (unsigned)playerBodies;
         unsigned local[2] = {(unsigned)updateStagePlayer, (unsigned)redrawStagePlayer};
-        unsigned remote[2] = {(unsigned)updateClientPlayer, (unsigned)redrawClientPlayer};
+        unsigned remote[2] = {};
         unsigned views[2] = {(unsigned)&primaryCamera, (unsigned)&secondaryCamera};
         unsigned cameraType = 0;
     } scene;

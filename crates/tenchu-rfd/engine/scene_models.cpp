@@ -118,11 +118,9 @@ void drawModelFrame() {
     modelHighlight = frame.highlight;
     highlightLevel = frame.level;
     effectViewIndex = frame.effect;
-    if (frame.connected && !frame.host) drawRemoteEffects();
     request(HostFinishModelFrame, (unsigned)&frame);
     remoteEffectCount = 0;
     resetEffectQueue();
-    packRecordedFrame();
 }
 
 static_assert(sizeof(ProjectionSettings) == 164 && __builtin_offsetof(Camera, target) == 64);

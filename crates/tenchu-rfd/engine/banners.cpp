@@ -23,32 +23,31 @@ static int promptReady;
 
 enum Panel {
     VersusStart, LocalWin, OnlineWin, MissionStart, RoundStart, Timer,
-    LocalScore, MissionScore, NetworkScore, NetworkMission
+    LocalScore, MissionScore
 };
 
 static MatchBanner *start(Panel kind, int *done, int value = 0) {
     static TaskCallback updates[]{updateVersusIntro, updateVersusVerdict, updateOnlineVerdict,
                                   updateMissionIntro, updateRoundIntro, updateTimeUp,
-                                  initVersusResults, updateMissionVerdict, initOnlineResults,
-                                  updateOnlineMissionVerdict};
+                                  initVersusResults, updateMissionVerdict};
     unsigned init[]{(unsigned)updates[kind], (unsigned)onlineVersusArt, (unsigned)onlineMissionArt};
     return (MatchBanner *)request(HostStartBanner, kind, (unsigned)done, value, (unsigned)init);
 }
 
 MatchBanner *startVersusIntro(int *done) { return start(VersusStart, done); }
 MatchBanner *startVersusVerdict(int *done) {
-    auto *task = start(onlineSessionActive() ? OnlineWin : LocalWin, done);
+    auto *task = start(LocalWin, done);
     changeGameMode(11);
     return task;
 }
 MatchPanel *startVersusResults(int *done) {
-    auto *task = start(onlineSessionActive() ? NetworkScore : LocalScore, done);
+    auto *task = start(LocalScore, done);
     changeGameMode(11);
     return task;
 }
 MatchBanner *startMissionIntro(int *done) { return start(MissionStart, done); }
 MatchPanel *startMissionVerdict(int *done, int verdict) {
-    return start(onlineSessionActive() ? NetworkMission : MissionScore, done, verdict);
+    return start(MissionScore, done, verdict);
 }
 MatchBanner *startRoundIntro(int *done, int round) { return start(RoundStart, done, round); }
 MatchBanner *startTimeUp(int *done) { return start(Timer, done); }

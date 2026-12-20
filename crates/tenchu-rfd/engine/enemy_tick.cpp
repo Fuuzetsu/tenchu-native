@@ -26,7 +26,7 @@ static void tick(Actor *actor, bool remote, bool redraw) {
         unsigned split = gameFlags & SplitScreen, pal = gameFlags & Timing50Hz;
         int level = currentStage, mode = enemyMode;
         unsigned manual[3] = {heldButtons[1], recentButtons[1], pressedButtons[1]};
-        unsigned playback = remotePlayback || jointPlayback, cloud = changeCallbacks();
+        unsigned playback = jointPlayback, cloud = changeCallbacks();
         unsigned guest, draw, reaction = 0;
         unsigned types = (unsigned)actorTypes, status = (unsigned)playerStatus;
         unsigned index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
@@ -62,13 +62,7 @@ static void tick(Actor *actor, bool remote, bool redraw) {
             reply = canSeeActor(&actor->targetDistance, actor, actor->enemyTarget,
                                 actor->combatFlags & TargetVisible);
             break;
-        case 17:
-            if (drawActorModel(&actor->lighting, 3) != -1 && remote) {
-                int effect = enemyFrames[actor->actorIndex][playbackFrame].attachment;
-                if (effect & 0x8000) queueRemoteEffect(&actor->lighting, effect & 0x7fff);
-            }
-            break;
-        case 18: playEnemyFrame(actor, actor->actorIndex); break;
+        case 17: drawActorModel(&actor->lighting, 3); break;
         case 19: updateActorAnimation(actor); break;
         default: fail("Invalid enemy tick", command);
         }

@@ -479,6 +479,60 @@ fn options_save_and_reload() -> Result<()> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn offline_accounts_return_to_title() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.advance_to_title()?;
+    let saved = game.save().map(<[u8]>::to_vec);
+    let mut picked = false;
+    let mut entered = false;
+    for tick in 0..1200 {
+        let s = *game.state();
+        if s.phase == 11 && s.title_phase == -1 && s.mode == 1 {
+            entered = true;
+        }
+        if entered && s.title_phase == 1 {
+            assert!(!game.exited());
+            assert_eq!(game.save(), saved.as_deref());
+            return Ok(());
+        }
+        let buttons = if picked {
+            match tick {
+                700 => Pad::A,
+                750 | 800 | 850 => Pad::B,
+                _ => 0,
+            }
+        } else if tick % 20 == 0 {
+            match s.title_phase {
+                1 => Pad::START,
+                3 => Pad::A,
+                4 if s.title_cursor == 0 => Pad::UP,
+                4 => {
+                    picked = true;
+                    Pad::A
+                }
+                _ => 0,
+            }
+        } else {
+            0
+        };
+        game.tick([
+            Some(Pad {
+                buttons,
+                ..Pad::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+    }
+    Err(format!(
+        "Unable to leave offline account selection: {:?}",
+        game.state()
+    ))
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn local_versus() -> Result<()> {
     split_screen(false)
 }

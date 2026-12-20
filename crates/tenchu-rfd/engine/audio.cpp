@@ -33,7 +33,6 @@ void updateAudio() {
 void GameAudio::setListener(int mode) { request(HostListenerMode, mode); }
 void GameAudio::setDistanceOnly(bool enabled) { request(HostListenerDistance, enabled); }
 void playActorSoundAt(unsigned short id, CollisionBody *body, const Vec4 *position) {
-    recordEffect(id, (unsigned)body);
     Players players;
     request(HostActorEffect, id, (unsigned)position,
             body->category <= 4 && playerActors[0] != body, (unsigned)&players);
@@ -53,7 +52,6 @@ int playEffect(unsigned short id, unsigned char source) {
     return playStereoEffect(id, MaxVolume, MaxVolume, source);
 }
 int playStereoEffect(unsigned short id, unsigned short left, unsigned short right, unsigned char source) {
-    if (left || right) recordEffect(id, source);
     return request(HostStereoEffect, id, ~0u, left | (unsigned(right) << 16));
 }
 int playOnChannel(unsigned short id, unsigned char channel) {

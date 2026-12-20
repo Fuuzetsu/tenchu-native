@@ -17,24 +17,7 @@
 
 bool readStagePad(Actor *actor, bool crawl) {
     const unsigned id = actor->playerIndex;
-    bool replay = false;
     bool manual = !crawl && gameSave.data.manualCamera[playerPort[id]];
-    if (!crawl && onlineSessionActive()) {
-        manual = false;
-        if (controlLocks & (1 << id)) {
-            if (playerFramesReady) {
-                if (++playerReadIndex >= PlaybackFrames) playerReadIndex = 0;
-                --playerFramesReady;
-            }
-            ++playerFrameSteps;
-        } else if (isSessionHost()) {
-            if (!remotePlayback) return false;
-            replay = id == 1;
-            ++playerFrameSteps;
-        } else {
-            replay = true;
-        }
-    }
     struct {
         unsigned buttons[3], axes;
         float heading;
@@ -45,7 +28,7 @@ bool readStagePad(Actor *actor, bool crawl) {
         int suppressed, camera, cut;
     } pad{{stickButtons[id], recentStickButtons[id], stickPressed[id]}, sticks[id].all,
           stickHeading[id], stickSpeed[id], (unsigned char)manual, (unsigned char)jointPlayback,
-          controlLocks, replay ? nullptr : gameSave.data.controls[playerPort[id]],
+          controlLocks, gameSave.data.controls[playerPort[id]],
           suppressMenuRepeat(), cameraState(id), cameraRegionChanged(id)};
     static_assert(sizeof(pad) == 44);
     if (request(HostStagePad, (unsigned)actor, (unsigned)&pad, crawl)) {
@@ -93,16 +76,6 @@ enum Mode { Stage, Passage, Revive };
 void playerTick(void *data, Mode mode, bool redraw) {
     auto *actor = (Actor *)data;
     unsigned id = actor->playerIndex;
-    if (redraw && mode == Stage && onlineSessionActive() && jointPlayback && isSessionHost()) {
-        if (!remotePlayback) return;
-        if (id == 1) {
-            actor->recentButtons = playerInputFrames[playerReadIndex].recent;
-            recentButtons[id] = actor->recentButtons;
-        } else {
-            actor->recentButtons = remapButtons(recentStickButtons[id], id);
-        }
-        ++playerFrameSteps;
-    }
     struct {
         unsigned mode, redraw, pal, game;
         int stage;

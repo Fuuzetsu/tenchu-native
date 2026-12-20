@@ -208,7 +208,6 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.fog()?;
                 self.flow.phase = 1;
             }
-            UPDATE_LOBBY => self.flow.phase = 300,
             FIRST_ITEMS if self.flow.phase == 200 => return Ok(SECOND_ITEMS),
             FIRST_ITEMS => {
                 self.mode(7)?;
@@ -230,28 +229,13 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 },
                 5 if self.music(op::CloseSong, [0; 4])? => self.flow.phase = 10,
                 10 if self.host.audio.song() == Song::Idle => {
-                    if w.connected != 0 {
-                        if self.flow.result & 16 != 0 {
-                            return Ok(UPDATE_LOBBY);
-                        }
-                        if self.flow.result & 32 != 0 {
-                            let interrupted = self.ram.read::<i32>(w.interrupted)? != 0;
-                            self.ram.write(w.interrupted, &[0; 4])?;
-                            self.lobby()?;
-                            if !interrupted {
-                                self.ram.write(w.resume_lobby, bytes_of(&1u32))?;
-                                bits(self.ram, w.clock.flags, 0, LOADING)?;
-                            }
-                        }
+                    self.flow.phase = if self.flow.result & 8 != 0 {
+                        200
+                    } else if self.flow.result & 16 != 0 {
+                        300
                     } else {
-                        self.flow.phase = if self.flow.result & 8 != 0 {
-                            200
-                        } else if self.flow.result & 16 != 0 {
-                            300
-                        } else {
-                            100
-                        };
-                    }
+                        100
+                    };
                 }
                 100 => self.title()?,
                 200 => return Ok(FIRST_ITEMS),

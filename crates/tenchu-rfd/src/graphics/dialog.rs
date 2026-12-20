@@ -34,10 +34,8 @@ impl Dialog {
         ram.write(
             at,
             bytes_of(&Self {
-                frame: 0,
-                duration,
-                depth,
                 art,
+                ..Self::new(depth, duration)
             }),
         )
     }
@@ -45,8 +43,29 @@ impl Dialog {
         let mut d = ram.read::<Self>(at)?;
         let [x, y] = ram.read::<[i32; 2]>(d.art)?;
         let [width, height] = ram.read::<[i16; 2]>(d.art + 16)?;
+        let opened = d.advance(q, [x, y], [width, height])?;
+        ram.write(at, bytes_of(&d))?;
+        Ok(opened)
+    }
+
+    pub(crate) fn new(depth: u32, duration: i32) -> Self {
+        Self {
+            depth,
+            duration,
+            frame: 0,
+            art: 0,
+        }
+    }
+
+    pub(crate) fn advance(
+        &mut self,
+        q: &mut Queue,
+        [x, y]: [i32; 2],
+        [width, height]: [i16; 2],
+    ) -> Result<bool> {
         let center = (y + i32::from(height) / 2) as f32;
-        let half = (f32::from(height) * (d.frame as f32 / d.duration as f32 / 2.)) as i32 as f32;
+        let half =
+            (f32::from(height) * (self.frame as f32 / self.duration as f32 / 2.)) as i32 as f32;
         let band = half.min(16.);
         let left = x as f32;
         let right = left + f32::from(width);
@@ -58,7 +77,7 @@ impl Dialog {
                 let u = i as f32 * 16.;
                 q.screen_sprite(
                     [pair[0], top, pair[1], bottom],
-                    d.depth as f32 / 150994944.,
+                    self.depth as f32 / 150994944.,
                     0x80808080,
                     [u / 512., v / 256., (u + 16.) / 512., (v + 16.) / 256.],
                 );
@@ -69,10 +88,9 @@ impl Dialog {
             row(center - half + 16., center + half - 16., 80.);
         }
         row(center + half - band, center + half, 96.);
-        d.frame += 1;
-        let opened = d.frame > d.duration;
-        d.frame = d.frame.min(d.duration);
-        ram.write(at, bytes_of(&d))?;
+        self.frame += 1;
+        let opened = self.frame > self.duration;
+        self.frame = self.frame.min(self.duration);
         Ok(opened)
     }
 }

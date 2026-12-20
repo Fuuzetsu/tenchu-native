@@ -31,7 +31,6 @@ void bindModelPaths();
 
 GameApplication::GameApplication() {
     activePort = &combined;
-    queryOnlineState();
 }
 
 int launchDashboard(int) {

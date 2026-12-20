@@ -132,11 +132,7 @@ AnimationChange playerAnimationChanges[2];
 int jointLeader;
 
 static void play(Actor *actor, int animation, int frames, Service service) {
-    unsigned report[] = {(unsigned)playerActors, (unsigned)&stageActors,
-                         (unsigned)playerAnimationChanges, (unsigned)actorAnimationChanges,
-                         (unsigned)jointPlayback, (unsigned)jointLeader};
-    run(service, &actor->lighting, animation,
-        onlineSessionActive() && isSessionHost() ? (unsigned)report : 0, frames);
+    run(service, &actor->lighting, animation, 0, frames);
 }
 void playActorAnimation(Actor *actor, int animation, int frames) {
     play(actor, animation, frames, HostPlayActor);

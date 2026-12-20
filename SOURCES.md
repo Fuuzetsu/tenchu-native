@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness offline account selection and console input (2026-12-20)
+
+Used the supplied tenchu-3-decomp f01592ee stage/session_menu.cpp, online_lobby.cpp, lobby_accounts.inl, lobby_exit.inl, lobby_display.cpp and lobby_art.cpp for the reachable path through the Live menu. The background, heading, prompts and panels are loaded from DEFAULT.XBE at 0x456058, 0x4560b8, 0x4565d8 and 0x456af8. Following stage/session_update.cpp, session_frames.cpp and invite_account.cpp, there are no invites, accounts, peers or connection when the platform is offline. Removed the Xbox Live transport, matchmaking, remote replay and SDK shims from the build. The local controller, co-op and Versus paths remain. stage/recorded_ids.cpp is still linked for legacy effect callers. The original dashboard action still exits the game.
+
 ## Return from Darkness selector effects, window lighting and result digits (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee title/menu_smoke.cpp, portrait_* including portrait_motion.inl, item_window.cpp, stage/window_{tables,lights}.cpp, window_{scroll,sequence}.inl, spotlight{,_draw}.cpp, spotlight_sprites.inl, draw/window_beams.cpp and window_beam.inl. Window shapes and stage 3 spotlights come from the player disc at DEFAULT.XBE 0x47c960 through 0x47fec8. Selectors preserve all RNG-consuming slots and submit only the first half. The character overrides on both local ports share these tasks. Removed unused debug_menu and extra_art tables. High-definition text also tags the time and score in results/bridge/draw.rs. The portal and ending effects still access the shared spotlight fields.

@@ -100,11 +100,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             }
             VOICE_READY if result == 0 => {}
             VOICE_READY if self.flow.phase == 51 => return Ok(SECOND_VOICE),
-            VOICE_READY if w.connected != 0 => return Ok(SYNC_PLAYERS),
-            VOICE_READY | SYNC_PLAYERS => {
-                if previous == SYNC_PLAYERS {
-                    self.ram.write(w.ignore, bytes_of(&1u32))?;
-                }
+            VOICE_READY => {
                 self.next(w.load)?;
                 self.mode(2)?;
             }

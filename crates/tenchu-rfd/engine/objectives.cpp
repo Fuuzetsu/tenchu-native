@@ -1,5 +1,5 @@
 // Keep the local split-screen objectives on the same update path as
-// the mission banners, status draws and session signal callbacks.
+// the mission banners, status draws and mission progression.
 #include "host.h"
 #include "clear_conditions.h"
 #include "civilian.h"
@@ -49,7 +49,7 @@ static void objective(ClearEvent *event, bool guest) {
     TaskCallback draw = event->alternate;
     unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&stageActors,
                        (unsigned)missionStats, (unsigned)&controlLocks, gameFlags & Timing50Hz,
-                       (unsigned)onlineSessionActive(), sessionSignals(), guest,
+                       (unsigned)onlineSessionActive(), 0, guest,
                        (unsigned)&missionFlags, (unsigned)healthBeforeChange, (unsigned)healthAfterChange,
                        (unsigned)(event->phase == 9 && fadeComplete())};
     unsigned resume = 0;
@@ -62,29 +62,19 @@ static void objective(ClearEvent *event, bool guest) {
         case 2: startMissionVerdict(&event->messageDone, 1); return;
         case 3: startMissionVerdict(&event->messageDone, -1); return;
         case 4: startTimeUp(&event->messageDone); return;
-        case 5: sendObjectiveSignal(1); return;
-        case 6: sendObjectiveSignal(2); return;
-        case 7: sendObjectiveSignal(3); startTimeUp(&event->messageDone); return;
+        case 7: startTimeUp(&event->messageDone); return;
         case 8:
         case 9:
             startMissionVerdict(&event->messageDone, action == 8 ? 1 : -1);
-            clearSessionSignal(4);
             return;
         case 10:
         case 11:
             startMissionVerdict(&event->messageDone, action == 10 ? 1 : -1);
-            queueSessionSignal(4);
             return;
         case 12:
         case 13:
             draw(event);
-            if (action == 13) recordObjective(event);
             resume = 1;
-            break;
-        case 14:
-            playObjective(event);
-            if (draw) draw(event);
-            resume = 1 + readObjectiveSignal();
             break;
         case 15: positionPlayerPair(round); resume = 1; break;
         case 16:
@@ -100,12 +90,10 @@ static void objective(ClearEvent *event, bool guest) {
             changeGameMode(3);
             return;
         case 19: startRoundIntro(&event->messageDone, round); return;
-        case 20: resume = 1 + readObjectiveSignal(); break;
         case 21: startFade(duration, ToBlack); resume = 1; break;
         case 22:
         case 23:
             startMissionVerdict(&event->messageDone, 1);
-            if (action == 23) queueSessionSignal(4);
             event->messageDone = 0;
             return;
         default: return;
@@ -208,18 +196,14 @@ void drawVersusTimer(void *data) { if (versusTimeChoice != 3) display(data, 10);
 void clearVersus(ClearEvent *event) {
     unsigned context[]{(unsigned)playerActors[0], (unsigned)playerActors[1], (unsigned)&controlLocks,
                        (unsigned)&versusRecord.firstWins, (unsigned)versusTimeChoice,
-                       (unsigned)onlineSessionActive(), sessionSignals(), gameFlags & Timing50Hz,
+                       (unsigned)onlineSessionActive(), 0, gameFlags & Timing50Hz,
                        (unsigned)isSessionConnected(), gameLanguage == Japanese, (unsigned)debugText};
     switch (request(HostVersusClear, (unsigned)event, (unsigned)context)) {
     case 1: startVersusIntro(&event->messageDone); break;
     case 2: startTimeUp(&event->messageDone); break;
     case 3: startVersusVerdict(&event->messageDone); break;
-    case 4:
-        updateLobbyStreaks(versusRecord.winner);
-        queueSessionSignal(4);
-        break;
     case 5: startVersusResults(&event->messageDone); break;
-    case 6: startVersusResults(&event->messageDone); clearSessionSignal(4); break;
+    case 6: startVersusResults(&event->messageDone); break;
     }
 }
 

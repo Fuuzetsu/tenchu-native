@@ -13,7 +13,6 @@
 
 int playerAlert[2], viewPlaybackFrame;
 float nearestEnemyDistance[2];
-PlayerAlertFrame alertFrames[PlaybackFrames];
 
 unsigned changeCallbacks();
 static_assert(sizeof(PlayerAlertFrame) == 5);
@@ -38,9 +37,5 @@ void updateEnemyMaster(void *task) {
         reviveEnemy(actor);
     if (scene.sound) playEffect(scene.sound, 0);
     if (scene.response) playDefeatResponse((Actor *)scene.response, scene.delay);
-    if (onlineSessionActive()) {
-        if (isSessionHost()) scene.record = (unsigned)&alertFrames[recordingFrame];
-        else scene.playback = (unsigned)&alertFrames[viewPlaybackFrame];
-    }
     request(HostEnemyAlerts, (unsigned)task, (unsigned)&scene);
 }

@@ -80,13 +80,6 @@ extern int effectViewIndex;
 static_assert(sizeof(ArmEffect) == 912 && sizeof(ArmSpark) == 3704);
 
 Task *createArmSpark(ModelLighting *model, ModelLighting *target) {
-    if (onlineSessionActive() && isSessionHost()) {
-        LongEffect event{};
-        event.type = 97;
-        event.option = effectModelId(model);
-        event.value[3] = effectModelId(target);
-        recordEffect(&event, 1);
-    }
     return (Task *)request(HostArmSpark, (unsigned)model, (unsigned)target,
                            (unsigned)updateArmSpark, (unsigned)drawArmSpark);
 }
@@ -136,41 +129,17 @@ void drawAyameSparks(void *data) { swordLight(HostStepAyameSparks, data, false);
 
 static_assert(sizeof(Fuse) == 1748);
 
-static void recordFuse(int code, unsigned char id, const Vec4 *point = nullptr) {
-    if (id == 255) return;
-    LongEffect event{};
-    event.type = code;
-    event.option = id;
-    if (point) packEffectPosition(event.value, point);
-    recordEffect(&event, 0);
-}
-
 Task *createFuse(ModelLighting *model, Vec4 *position) {
     auto *fuse = (Fuse *)request(HostFuse, (unsigned)model, (unsigned)position,
                                 (unsigned)updateFuse, (unsigned)drawFuse);
-    if (fuse && onlineSessionActive()) {
-        if (isSessionHost()) {
-            fuse->id = allocateEffectId();
-            recordFuse(21, fuse->id, position);
-        } else fuse->id = recordedEffectId;
-    }
     return fuse;
 }
 
 static void fuseFrame(Fuse *fuse, bool advance) {
     EffectFrame frame;
-    if (advance && !(stageSignals & EndStage) && fuse->life && onlineSessionActive()) {
-        if (isSessionHost() && !fuse->stopped)
-            recordFuse(22, fuse->id, fuse->source);
-        else if (!recordedTimers[fuse->id])
-            fuse->stopped = 1;
-    }
     unsigned state = request(HostStepFuse, (unsigned)fuse, (unsigned)&frame, advance, stageSignals & EndStage);
     if (state) effectViewIndex = frame.split;
-    if (state == 2 && onlineSessionActive() && isSessionHost() && fuse->id != 255) {
-        freeEffectId(fuse->id);
-        recordFuse(23, fuse->id);
-    }
+
 }
 void updateFuse(void *data) { fuseFrame((Fuse *)data, true); }
 void drawFuse(void *data) { fuseFrame((Fuse *)data, false); }
@@ -212,14 +181,6 @@ void updateCutLightning(void *data) {
 }
 
 static Task *damageEffect(ModelLighting *model, short scale, short duration, unsigned variant) {
-    if (onlineSessionActive() && isSessionHost()) {
-        LongEffect event{};
-        event.type = 11;
-        event.option = effectModelId(model);
-        event.value[3] = scale;
-        event.value[4] = duration;
-        recordEffect(&event, 1);
-    }
     unsigned scene[]{(unsigned)updateSpecialDamage, (unsigned)drawSpecialDamage,
                      (unsigned)updateCutLightning, (unsigned)eventCut, variant};
     return (Task *)request(HostDamageEffect, (unsigned)model, scale, duration, (unsigned)scene);

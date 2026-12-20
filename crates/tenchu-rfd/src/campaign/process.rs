@@ -1,5 +1,6 @@
 //! Campaign task shared by the front end, in-game stage and results.
 //! Operations that invoke other tasks resume in the same scheduler tick.
+mod accounts;
 mod attract;
 mod exit;
 mod load;
@@ -124,7 +125,6 @@ struct World {
     save: u32,
     defaults: u32,
     saving: u32,
-    online: u32,
     listener: u32,
     title: u32,
     startup: u32,
@@ -140,12 +140,11 @@ struct World {
     results: u32,
     coop: u32,
     session: u32,
+    login: u32,
+    pressed: u32,
     stage_id: u32,
     number: u32,
     variant: u32,
-    ignore: u32,
-    resume_lobby: u32,
-    connected: u32,
     single: u32,
     multiplayer: u32,
     missions: u32,
@@ -185,7 +184,7 @@ struct Process {
 }
 
 #[cfg(test)]
-const _: () = assert!(size_of::<World>() == 300 && size_of::<Process>() == 64);
+const _: () = assert!(size_of::<World>() == 292 && size_of::<Process>() == 64);
 
 struct Mission<'a, 'b, S> {
     host: &'a mut Host<S>,
@@ -265,6 +264,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             op::ChangeProcess => self.change(previous)?,
             op::PostMissionSave | op::PostMissionWait => return self.post_mission(service),
             op::IntroRoute => return self.opening(previous),
+            op::AccountRoute => self.accounts()?,
             op::TitleRoute => return self.attract(previous, result),
             op::ItemRoute => return self.items(previous),
             op::MultiplayerRoute => return self.multiplayer(previous, result),
@@ -339,6 +339,9 @@ pub(crate) fn step<S: ReadAt>(
         return ram.read::<Clock>(task)?.control(ram, service, world as u16);
     }
     let w = ram.read(world)?;
+    if service == op::AccountScreen {
+        return accounts::step(host, ram, task, w);
+    }
     if service == op::CreateMission {
         return create(host, ram, w, task, previous as i16, result as i16);
     }

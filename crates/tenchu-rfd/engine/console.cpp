@@ -34,8 +34,7 @@
 extern "C" int __stdcall Present(void *, void *, void *, void *);
 extern DialogBox warningBox;
 extern SpriteLayout warningLayouts[10];
-extern int modelPacketBank, holdFade;
-extern unsigned localMenuButtons, localPressedButtons;
+extern int modelPacketBank;
 void addStealthGauge(short, short);
 
 int playerPort[2], checkBothPads, forceControllerCheck, menuRepeatBlocked;
@@ -52,9 +51,9 @@ StickAxes sticks[2];
 float stickHeading[2];
 short stickSpeed[2], rightStickMoved[2];
 
-int onlineSessionActive() { return onlineEnabled && sessionConnected; }
-int isSessionConnected() { return sessionConnected; }
-int isSessionHost() { return sessionHost; }
+int onlineSessionActive() { return 0; }
+int isSessionConnected() { return 0; }
+int isSessionHost() { return 0; }
 
 int initInput() {
     confirmButton = ButtonA;
@@ -64,7 +63,7 @@ int initInput() {
 int hasTwoControllers() { return request(HostHasPair); }
 int bothControllersPresent() { return request(HostPaired, (unsigned)playerPort); }
 void selectPrimaryController() { request(HostChoosePort, (unsigned)playerPort); }
-int menuInputBlocked() { return menuRepeatBlocked || sessionClosing || holdFade; }
+int menuInputBlocked() { return menuRepeatBlocked; }
 int suppressMenuRepeat() { return menuRepeatBlocked; }
 void setMenuRepeatBlock(int value) { menuRepeatBlocked = value; }
 
@@ -97,12 +96,11 @@ struct Console {
     unsigned short *saveFlags = &gameSave.data.flags;
     MissionStats *stats = missionStats;
     unsigned short *skills = activeSkills;
-    unsigned *local = &localMenuButtons, *localEdge = &localPressedButtons;
     int *gray = &indicatorGrayscale;
     DialogBox *dialog = &warningBox;
     SpriteLayout *art = warningLayouts;
 };
-static_assert(sizeof(Console)==49*4);
+static_assert(sizeof(Console)==47*4);
 static_assert(__builtin_offsetof(Actor, requests) == 760);
 
 enum Callback {
@@ -121,12 +119,9 @@ int GameApplication::render() {
     saveModelProjection();
 
     Console io;
-    unsigned resume = 0, result = 0;
-    while ((resume = request(HostConsoleTick, (unsigned)&io, resume, result))) {
-        result = 0;
+    unsigned resume = 0;
+    while ((resume = request(HostConsoleTick, (unsigned)&io, resume))) {
         switch (resume) {
-        case MENU_SESSION: result = updateMenuSession(); break;
-        case GAME_SESSION: result = updateGameSession(); break;
         case OPEN_PROMPT: {
             WindowLayout layout{0, 48, 318, 544, 112, 0x04ffffff};
             prompt = openMessageWindow<PausePrompt>(&layout, &ready);

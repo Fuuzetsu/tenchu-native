@@ -6,7 +6,6 @@
 #include "screen_capture.h"
 
 int indicatorGrayscale;
-extern int holdFade;
 
 void startFade(int frames, FadeMode mode) { request(HostStartFade, frames, mode); }
 void finishFade(FadeMode mode) { request(HostFinishFade, mode); }
@@ -41,7 +40,7 @@ void drawFrameEffects() {
     else disableHistory();
     screenFadeAlpha = request(HostFrameEffects, gameFlags, missionFlags, gameMode, isSessionConnected());
 }
-void submitDeferredFade() { request(HostSubmitFade, holdFade); }
+void submitDeferredFade() { request(HostSubmitFade, 0); }
 void submitDeferredIndicator() { request(HostSubmitIndicator); }
 
 #include "environment.h"

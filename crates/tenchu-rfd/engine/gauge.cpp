@@ -231,17 +231,6 @@ void updateItemDisplay(void *task) {
         drawExtraItems(icons);
     }
 }
-void replayItemDisplay(void *task) {
-    auto *icons = (ItemDisplay *)task;
-    if (!beginIcons(icons, true)) return;
-    int flash = 0;
-    playLoadout(task, &flash);
-    if (flash) drawRecordedPickup(icons);
-    if (screenFadeAlpha < 128) {
-        drawRecordedItems(icons);
-        drawRecordedExtra(icons);
-    }
-}
 static void cursor(void *task, unsigned mode) {
     unsigned flags = (showStageOverlay() ? 1u : 0u) | (gameFlags & Timing50Hz ? 2u : 0u);
     if (request(HostItemCursor, (unsigned)task, (unsigned)&projection, mode, flags)) clickItem();

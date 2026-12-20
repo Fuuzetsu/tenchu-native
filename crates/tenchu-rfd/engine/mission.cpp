@@ -75,7 +75,6 @@ void setSessionInterruption(int value) { sessionInterrupted = value; }
 void setLocalPlayers(int count);
 VersusRecord versusRecord;
 signed char creditsComplete;
-extern int cableConnected;
 void startStage30Effects();
 int checkEffectVolumes(unsigned short, unsigned short, unsigned short);
 
@@ -92,6 +91,9 @@ void updateMissionTimer(void *data) {
     unsigned color = request(HostMissionTimer, (unsigned)data, (unsigned)&clock, (unsigned)&timeLimitFlags, (unsigned)controls);
     if (color) drawColoredText(304, 8, debugText, 0, color);
 }
+
+static void accounts(void *);
+static void login(void *);
 
 struct World {
     Clock clock;
@@ -111,16 +113,14 @@ struct World {
     Loadout *items = loadouts, *backup = inventoryStorage.backup;
     unsigned save = (unsigned)&gameSave.data, defaults = (unsigned)&newGame;
     Task **saving = &activeSaveTask;
-    unsigned online = onlineEnabled && cableConnected;
-    unsigned listener = onlineSessionActive() && isSessionConnected() ? (isSessionHost() ? 0 : 1) : 2;
+    unsigned listener = 2;
     TaskCallback title = updateTitle, startup = loadStartupSave, opening = playOpening;
     TaskCallback load = loadMission, run = runMission, failure = runGameOver;
     TaskCallback finish = finishMission, exit = exitMission, selection = selectMissionItems;
     TaskCallback ending = playEnding, roll = showCredits, results = showResults;
-    TaskCallback coop = showCoopResults, session = updateSessionMenu;
+    TaskCallback coop = showCoopResults, session = accounts, loginTask = login;
+    unsigned pressed = menuRepeatBlocked ? 0 : pressedButtons[0];
     short *stageId = &currentStage, *number = &missionNumber, *variant = &enemyLayout;
-    int *ignore = &ignoreSessionTimeout, *resume = &resumeLobby;
-    unsigned connected = onlineSessionActive();
     TaskCallback single = selectCharacters, multiplayer = selectMultiplayerCharacters;
     TaskCallback missions = selectMission, preview = showMissionPreview;
     int *ports = playerPort;
@@ -140,7 +140,7 @@ struct World {
 };
 static_assert(sizeof(Mission) == 96 && __builtin_offsetof(Mission, sceneReady) == 80);
 static_assert(__builtin_offsetof(Actor, requests) == 760 && __builtin_offsetof(Actor, lighting.renderFlags) == 372);
-static_assert(sizeof(World)==75*4);
+static_assert(sizeof(World)==73*4);
 
 enum Callback {
     Stop,
@@ -158,6 +158,7 @@ void execute(Service operation, void *data) {
         switch (command) {
         case OPENING_VIEW: primaryCamera->farMargin = 0; break;
         case TITLE_VIEW: resetLights(); primaryCamera->farMargin = 0; break;
+        case DASHBOARD: launchDashboard(7); return;
         case OPEN_TITLE:
             resetInventory(0);
             resetInventory(1);
@@ -196,14 +197,6 @@ void execute(Service operation, void *data) {
             loadStageLighting(currentStage);
             break;
         case BEGIN_STAGE: result = startStageScene(currentStage); break;
-        case SEND_READY: queueSessionSignal(2); break;
-        case CHECK_READY: result = sessionSignals(); break;
-        case CLEAR_READY:
-            clearSessionSignal(1);
-            clearSessionSignal(2);
-            peerReady = 0;
-            resetSessionFrames();
-            break;
         case ACTIVATE: result = activateActor(m->player); break;
         case ACTIVATE_PARTNER: activateActor(m->secondPlayer); break;
         case INTRO_START: setCaptureSize(960, 360); break;
@@ -283,7 +276,6 @@ void execute(Service operation, void *data) {
         case FIRST_VOICE: loadPlayerSounds(stageLayout, 1); break;
         case SECOND_VOICE: loadPlayerSounds(secondLayout, 2); break;
         case VOICE_READY: result = playerSoundsReady(); break;
-        case SYNC_PLAYERS: queueSessionSignal(1); break;
         case CHAR_SCENE:
             startSceneLoad(18, &m->sceneReady);
             cameras[2].farMargin = cameras[2].nearMargin = 1;
@@ -300,11 +292,13 @@ void execute(Service operation, void *data) {
         case CLOSE_PREVIEW: releaseScene(19); break;
         case OPEN_RESULTS: openResults(&m->menuChoice, 0); break;
         case START_SAVE: beginSave(1); break;
-        case UPDATE_LOBBY: beginLobbyUpdate(1); break;
         case LOCAL_PAIR: setLocalPlayers(2); break;
         }
     }
 }
+
+static void accounts(void *data) { execute(HostAccountRoute, data); }
+static void login(void *data) { execute(HostAccountScreen, data); }
 
 unsigned control(Service op, Mission *m, unsigned value = 0) {
     World world;

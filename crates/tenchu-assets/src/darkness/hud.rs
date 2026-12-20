@@ -98,7 +98,15 @@ impl Banners {
     }
 }
 
+pub struct Accounts {
+    pub background: [SpriteLayout; 3],
+    pub heading: SpriteLayout,
+    pub prompts: [SpriteLayout; 32],
+    pub panels: [SpriteLayout; 33],
+}
+
 pub struct Title {
+    pub accounts: Box<Accounts>,
     pub japanese: [SpriteLayout; 33],
     pub localized: [SpriteLayout; 18],
     pub cursor: [i32; 2],
@@ -539,6 +547,12 @@ impl Atlas {
             missions: Missions::read(executable)?,
             routes: routes(executable)?,
             title: Title {
+                accounts: Box::new(Accounts {
+                    background: layouts(executable, 0x456058)?,
+                    heading: layouts::<1>(executable, 0x4560b8)?[0],
+                    prompts: layouts(executable, 0x4565d8)?,
+                    panels: layouts(executable, 0x456af8)?,
+                }),
                 japanese: layouts(executable, 0x4f7760)?,
                 localized: layouts(executable, 0x4f7ba0)?,
                 cursor: [

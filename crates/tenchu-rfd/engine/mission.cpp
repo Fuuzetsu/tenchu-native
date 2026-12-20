@@ -191,7 +191,6 @@ unsigned missionCommand(unsigned command, unsigned task) {
     case INTRO_START: setCaptureSize(960, 360); break;
     case EQUIP: giveStartingItems(0); break;
     case LIGHTS: startStageLights(); break;
-    case LAVA: startLavaEffects(); startGroundCircle(); break;
     case FIRE: startFireBreathManager(); break;
     case SEALS: startSeals(); break;
     case FIREFLIES: createFireflies(); break;

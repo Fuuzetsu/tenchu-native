@@ -49,7 +49,11 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     self.populate()
                 }
                 5 | 8 | 11 => FIRE,
-                7 => LAVA,
+                7 => {
+                    crate::effects::lava::start(self.host, self.ram)?;
+                    crate::effects::story::circle(self.host, self.ram)?;
+                    self.populate()
+                }
                 9 => {
                     crate::effects::sphere::cut::start(self.host, self.ram)?;
                     FIRE

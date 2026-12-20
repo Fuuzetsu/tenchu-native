@@ -1,83 +1,61 @@
-use super::{Air, Parameters};
+use super::Parameters;
 use crate::{
-    host::{Memory, op},
-    random::Random,
+    effects::{lava, splash, story},
+    host::{Host, Memory},
 };
-use bytemuck::{Pod, Zeroable, bytes_of};
-use glam::Vec3;
 use tenchu_assets::Result;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Conditions {
-    horizontal: f32,
-    vertical: f32,
-    period: i32,
-    effects: u32,
-    portal: [f32; 4],
-    angle: f32,
-}
-
-impl Conditions {
-    fn new(stage: u32, layout: u32) -> Self {
-        let params = Parameters::stage(stage);
-        let mut setup = Self {
-            horizontal: params.horizontal,
-            vertical: params.vertical,
-            period: params.period.into(),
-            effects: match stage {
-                3 => 1,
-                4 => 2,
-                6 => 4,
-                7 => 8,
-                _ => 0,
-            },
-            portal: [0.; 4],
-            angle: 0.,
-        };
-        if layout == 0 && matches!(stage, 4 | 17) {
-            setup.effects |= 16;
-            if stage == 4 {
-                setup.portal = [11363.3, -4087.7, -6787.8, 1.];
-            } else {
-                setup.portal = [3750., -650., -8890., 1.];
-                setup.angle = std::f32::consts::FRAC_PI_2;
-            }
-        }
-        setup
-    }
-}
-
-impl Air {
-    pub(crate) fn request(
+impl<S> Host<S> {
+    pub(crate) fn stage_wind(
         &mut self,
         ram: &mut Memory<'_>,
-        rng: &mut Random,
-        op: u32,
-        [a, b, c, d]: [u32; 4],
+        stage: u32,
+        layout: u32,
+        camera: u32,
     ) -> Result<u32> {
-        match op {
-            op::WindStage => ram.write(c, bytes_of(&Conditions::new(a, b)))?,
-            op::WindStart => self.start(
-                Parameters {
-                    horizontal: f32::from_bits(a),
-                    vertical: f32::from_bits(b),
-                    period: c as i16,
-                },
-                rng,
-            ),
-            op::WindTick => {
-                self.tick(rng);
-                ram.write(a, bytes_of(&self.velocity.to_array()))?;
+        let wind = story::wind(self, ram, Parameters::stage(stage))?;
+        match stage {
+            3 => {
+                self.weather.start(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    [5, camera, 0, 0],
+                )?;
             }
-            op::CreateGust => self.emit(
-                Vec3::from(ram.read::<[f32; 3]>(a)?),
-                f32::from_bits(b),
-                f32::from_bits(c),
-                f32::from_bits(d),
-            ),
-            _ => unreachable!(),
+            4 => {
+                splash::cave::start(self, ram)?;
+                self.weather.start(
+                    ram,
+                    &mut self.pool,
+                    &mut self.tasks,
+                    &mut self.rng,
+                    [8, 0, 0, 0],
+                )?;
+            }
+            6 => {
+                for kind in [6, 9] {
+                    self.weather.start(
+                        ram,
+                        &mut self.pool,
+                        &mut self.tasks,
+                        &mut self.rng,
+                        [kind, 0, 0, 0],
+                    )?;
+                }
+            }
+            7 => lava::doors(self, ram)?,
+            _ => {}
         }
-        Ok(0)
+        if layout == 0 && matches!(stage, 4 | 17) {
+            let (position, angle) = if stage == 4 {
+                ([11363.3, -4087.7, -6787.8, 1.], 0.)
+            } else {
+                ([3750., -650., -8890., 1.], std::f32::consts::PI)
+            };
+            story::portal::start(self, ram, position, angle)?;
+        }
+        Ok(wind)
     }
 }

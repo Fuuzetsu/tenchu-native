@@ -339,9 +339,13 @@ impl<S: ReadAt> Host<S> {
             op::WeaponProfiles..=op::RedrawHeld => {
                 return crate::model::weapons::request(self, ram, op, args);
             }
-            op::WindStage..=op::CreateGust => {
-                return self.air.request(ram, &mut self.rng, op, args);
-            }
+            op::WindStage => return self.stage_wind(ram, a, b, c),
+            op::CreateGust => self.air.emit(
+                glam::Vec3::from_array(ram.read(a)?),
+                f32::from_bits(b),
+                f32::from_bits(c),
+                f32::from_bits(d),
+            ),
             op::StartNeedle => {
                 return crate::model::submit::needle::create(
                     ram,
@@ -613,10 +617,18 @@ impl<S: ReadAt> Host<S> {
             op::BindSky => self.sky_data = ram.read(a)?,
             op::BindModels => self.props_frame = ram.read(a)?,
             op::BindCues => self.cues = ram.read(a)?,
-            op::StartCave => crate::effects::splash::cave::start(self, ram)?,
             op::StartDrips => crate::effects::splash::cave::drips(self, ram, a)?,
-            op::StartWind => return crate::effects::story::wind(self, ram, [a, b, c]),
-            op::StartCircle => return crate::effects::story::circle(self, ram),
+            op::StartWind => {
+                return crate::effects::story::wind(
+                    self,
+                    ram,
+                    crate::wind::Parameters {
+                        horizontal: f32::from_bits(a),
+                        vertical: f32::from_bits(b),
+                        period: c as i16,
+                    },
+                );
+            }
             op::StartSky..=op::Footprints => {
                 return self.sky.request(
                     ram,
@@ -1382,14 +1394,6 @@ impl<S: ReadAt> Host<S> {
             op::StepPaper => return crate::menu::paper::step(self, ram, args[0]),
             op::HeroLayer | op::StepHeroLayer => {
                 return crate::effects::portraits::request(self, ram, op, args);
-            }
-            op::StartPortal => {
-                return crate::effects::story::portal::start(
-                    self,
-                    ram,
-                    ram.read(a)?,
-                    f32::from_bits(b),
-                );
             }
             op::StartWindows => return crate::effects::windows::start(self, ram, a, b),
             op::StartHeroes | op::StepHeroes => {

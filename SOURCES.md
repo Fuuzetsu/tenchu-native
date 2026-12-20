@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness stage wind and lava (2026-12-20)
+
+Ported stage/stage_wind, lava, lava_draw, lava_doors, lava_vents, steam and the shared steam motion and quad definitions from tenchu-3-decomp f01592ee. Read the vent and door sites from DEFAULT.XBE using config/symbols.txt. Run all three timers before particle updates and keep the distinct spray, smoke and steam camera and wind tests. World startup still calls one adapter for stage wind. The stage's effects are selected in Rust.
+
 ## Return from Darkness stage water patches and crystal field (2026-12-20)
 
 Ported stage_splash, splash_pools, splash_bursts, splash_sites, crystal, crystal_draw, glisten, stage_drips and water_drops from tenchu-3-decomp f01592ee and the included crystal rules. Read styles and site positions from the supplied DEFAULT.XBE using config/symbols.txt. Respect the first-site area check, primary camera eye and target checks, second transform of crystal centers, surface depth carry-over and comparison of drip Y with the previous player X.

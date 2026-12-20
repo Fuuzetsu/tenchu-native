@@ -29,16 +29,9 @@ unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
 
 
 static_assert(sizeof(CherryPetals) == 1028 && sizeof(MapleLeaves) == 804);
-CherryPetals *startCherryPetals() {
-    return (CherryPetals *)start(Petals, (unsigned)primaryCamera);
-}
-MapleLeaves *startMapleLeaves() { return (MapleLeaves *)start(Maples); }
-
 static_assert(sizeof(Stage3Dust) == 36 && sizeof(Stage3DustGroup) == 272);
 void createStage3Dust() { start(Motes); }
 static_assert(sizeof(CrystalWind) == 2144 && sizeof(Stage6Wind) == 6752);
-CrystalWind *startCrystalWind() { return (CrystalWind *)start(CaveWind); }
-Stage6Wind *startStage6Wind() { return (Stage6Wind *)start(Temple); }
 
 StageMist *createStageMist() { return (StageMist *)start(Mist); }
 StageHaze *startStageHaze() { return (StageHaze *)start(Haze); }

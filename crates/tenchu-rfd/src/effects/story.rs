@@ -36,10 +36,10 @@ pub(crate) struct Scene {
     pub end: bool,
 }
 
-pub(crate) fn wind<S: ReadAt>(
+pub(crate) fn wind<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [x, y, duration]: [u32; 3],
+    params: crate::wind::Parameters,
 ) -> Result<u32> {
     let ptr = host.cues.wind;
     let old = ram.read::<u32>(ptr)?;
@@ -59,7 +59,7 @@ pub(crate) fn wind<S: ReadAt>(
         },
     )?;
     ram.write(id + 32, &[0; 16])?;
-    host.request(ram, op::WindStart, [x, y, duration, 0])?;
+    host.air.start(params, &mut host.rng);
     ram.write(ptr, bytes_of(&id))?;
     Ok(id)
 }
@@ -107,11 +107,11 @@ pub(crate) fn trigger<S: ReadAt>(
             wind(
                 host,
                 ram,
-                [
-                    value[0].to_bits(),
-                    value[1].to_bits(),
-                    value[2] as i32 as u32,
-                ],
+                crate::wind::Parameters {
+                    horizontal: value[0],
+                    vertical: value[1],
+                    period: value[2] as i32 as i16,
+                },
             )?;
         }
         (4, 1..=3) => {
@@ -234,7 +234,8 @@ pub(crate) fn step<S: ReadAt>(
             ram.write(host.cues.wind, &[0; 4])?;
             return Tasks::destroy(ram, id);
         }
-        host.request(ram, op::WindTick, [id + 32, 0, 0, 0])?;
+        host.air.tick(&mut host.rng);
+        ram.write(id + 32, bytes_of(&host.air.velocity.to_array()))?;
         return Ok(());
     }
     let cut = ram.read::<i16>(host.sky_data.cut)?;
@@ -315,6 +316,9 @@ pub(crate) fn step<S: ReadAt>(
         }
         op::StepDrips..=op::DrawCrystals => {
             return super::splash::cave::step(host, ram, id, &scene, service);
+        }
+        op::ChannelSteam..=op::LavaDoor => {
+            return super::lava::step(host, ram, id, &scene, service);
         }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);

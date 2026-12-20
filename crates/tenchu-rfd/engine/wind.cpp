@@ -3,7 +3,7 @@
 #include "crystal.h"
 #include "cut_actions.h"
 #include "foliage.h"
-#include "lava.h"
+#include "view.h"
 #include "stage.h"
 #include "stage_resources.h"
 #include "weapon_effects.h"
@@ -17,27 +17,7 @@ Wind *startWind(float horizontal, float vertical, int period) {
 }
 
 Wind *startStageWind(int stage) {
-    struct Conditions {
-        float horizontal, vertical;
-        int period;
-        unsigned effects;
-        Vec4 portal;
-        float angle;
-    } plan;
-    request(HostWindStage, stage, stageLayout, (unsigned)&plan);
-    auto *wind = startWind(plan.horizontal, plan.vertical, plan.period);
-    if (plan.effects & 1) startCherryPetals();
-    if (plan.effects & 2) {
-        request(HostStartCave);
-        startCrystalWind();
-    }
-    if (plan.effects & 4) {
-        startMapleLeaves();
-        startStage6Wind();
-    }
-    if (plan.effects & 8) startLavaDoors();
-    if (plan.effects & 16) createPortal(&plan.portal, plan.angle);
-    return stageWind = wind;
+    return (Wind *)request(HostWindStage,stage,stageLayout,(unsigned)primaryCamera);
 }
 
 void createGust(const Vec4 *center, float strength, float radius, float step) {

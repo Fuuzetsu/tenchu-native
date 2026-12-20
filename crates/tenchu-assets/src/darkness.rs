@@ -14,6 +14,7 @@ pub mod events;
 pub mod expressions;
 pub mod hud;
 pub mod items;
+pub mod lava;
 pub mod layout;
 pub mod lighting;
 pub mod map;

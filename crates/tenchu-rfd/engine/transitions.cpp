@@ -50,9 +50,6 @@ extern int effectViewIndex;
 #include "wind.h"
 
 Portal *stagePortal;
-Portal *createPortal(const Vec4 *position,float heading) {
-    return (Portal *)request(HostStartPortal,(unsigned)position,__builtin_bit_cast(unsigned,heading));
-}
 
 void bindCues() {
     static_assert(sizeof(Portal)==4484 && sizeof(PortalBeam)==80 && sizeof(PortalColorTask)==48 && sizeof(PortalRelease)==36);
@@ -78,5 +75,3 @@ void bindCues() {
         {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);
 }
-
-Task *startGroundCircle() { return (Task *)request(HostStartCircle); }

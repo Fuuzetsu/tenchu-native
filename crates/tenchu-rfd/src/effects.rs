@@ -26,6 +26,7 @@ pub(crate) mod heart;
 pub(crate) mod impact;
 pub(crate) mod joint;
 pub(crate) mod kagura;
+pub(crate) mod lava;
 pub(crate) mod life;
 pub(crate) mod lights;
 pub(crate) mod motes;

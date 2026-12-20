@@ -69,7 +69,7 @@ use tenchu_assets::{
     darkness::motions::{BackwardTurn, WallView},
 };
 
-pub(crate) const SCRIPTS: [(u32, usize); 74] = [
+pub(crate) const SCRIPTS: [(u32, usize); 79] = [
     (0x4cd610, 7),
     (0x4cd668, 7),
     (0x4cd6c0, 8),
@@ -144,6 +144,11 @@ pub(crate) const SCRIPTS: [(u32, usize); 74] = [
     (0x4d20d0, 9),
     (0x4cef68, 12),
     (0x4d2140, 12),
+    (0x4ce798, 11), // rikimaruControlEvents
+    (0x4d1e60, 11), // ayameControlEvents
+    (0x4d3dc8, 7),  // cordSounds
+    (0x4a56d0, 11), // cordVictimEvents
+    (0x4a5754, 1),  // cordReleaseEvents
 ];
 const MODEL: u32 = 160;
 const MOTION: u32 = MODEL + 80;
@@ -247,6 +252,9 @@ pub(crate) fn step<S>(
     let scene: Scene = ram.read(address)?;
     if matches!(service, op::BladeClash | op::LeadClash) && resume == clash::FLASH {
         host.watch_clash(ram, actor, scene.args[2])?;
+    }
+    if service == op::CordVictim && resume == 0 {
+        hit::restraint::cord_hit(host, ram, actor, scene.args)?;
     }
     if service == op::FeignDeath
         && resume == 0
@@ -443,6 +451,10 @@ pub(crate) fn step<S>(
     let success = success != 0;
     match service {
         op::BladeClash | op::LeadClash | op::FollowClash => player.clash(service, resume),
+        op::Trapped => player.trapped(resume),
+        op::MindControl => player.mind_control(resume),
+        op::CordAttack => player.cord_attack(&mut host.tasks, &mut host.pool, resume),
+        op::CordVictim => player.caught_by_cord(&mut host.tasks, &mut host.pool, resume),
         op::FeignDeath => player.feign_death(resume),
         op::CeilingCling => player.ceiling(&mut host.input, resume, success),
         op::HookedActor => player.hooked(resume),

@@ -1013,6 +1013,10 @@ impl<S: ReadAt> Host<S> {
                     .actors
                     .gauge(ram, &mut self.tasks, &mut self.pool, op, args);
             }
+            op::StepCord => crate::effects::cord::run(ram, args)?,
+            op::StartPuppets..=op::StepPuppetHandle => {
+                return crate::effects::puppet::request(self, ram, op, args);
+            }
             op::StartEnemyPair => {
                 return self
                     .actors

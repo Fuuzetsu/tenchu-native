@@ -7,6 +7,7 @@ pub(crate) mod breath;
 mod bridge;
 pub(crate) mod burning;
 pub(crate) mod character;
+pub(crate) mod cord;
 pub(crate) mod cut;
 pub(crate) mod damage;
 pub(crate) mod dust;
@@ -25,6 +26,7 @@ pub(crate) mod kagura;
 pub(crate) mod lights;
 pub(crate) mod motes;
 pub(crate) mod ofuda;
+pub(crate) mod puppet;
 pub(crate) mod ribbon;
 pub(crate) mod ripple;
 pub(crate) mod screen;
@@ -378,12 +380,16 @@ impl View {
     }
 
     pub(crate) fn trail(&mut self, path: &[Vec3], count: u32) {
+        self.fading_trail(path, count, 0);
+    }
+
+    fn fading_trail(&mut self, path: &[Vec3], count: u32, step: u32) {
         let start = self.header(0., tag::TRAIL, Some(0), crate::math::IDENTITY);
         for (i, p) in path.iter().enumerate() {
             let u = if i % 2 == 0 { 73. } else { 49. };
             let point = Point {
                 position: [p.x, -p.y, p.z],
-                color: u32::MAX,
+                color: u32::MAX - ((i as u32 * step) << 24),
                 uv: [u / 256., 123. / 256.],
             };
             self.words

@@ -1,5 +1,9 @@
 // Project the fields used by the remaining actor, animation and stage callbacks.
 #include "host.h"
+#include "effects.h"
+#include "equipment.h"
+#include "kumihimo.h"
+#include "puppet.h"
 #include "sinm.h"
 #include "character.h"
 #include "continue.h"
@@ -109,3 +113,48 @@ int beginAreaTransition(int frames, unsigned short index, unsigned short flags) 
 }
 
 int stage2DefeatPending() { return request(HostStageDefeatPending, (unsigned)&stageActors); }
+
+static void stepCord(void *data, bool update) {
+    EffectFrame frame;
+    request(HostStepCord, (unsigned)data, (unsigned)&frame, update ? (unsigned)redrawCord : 0, stageSignals & EndStage);
+}
+void updateVerticalCord(void *data) { stepCord(data, true); }
+void updateAngledCord(void *data) { stepCord(data, true); }
+void redrawCord(void *data) { stepCord(data, false); }
+
+static_assert(sizeof(PuppetManager) == 92 && sizeof(PuppetEffect) == 268 && sizeof(PuppetHandle) == 60);
+PuppetManager *puppetManager;
+
+PuppetManager *initPuppets() {
+    puppetManager = (PuppetManager *)request(HostStartPuppets, (unsigned)updatePuppets);
+    return puppetManager;
+}
+void updatePuppets(void *data) {
+    request(HostStepPuppets, (unsigned)data, (unsigned)&puppetManager, stageSignals & EndStage);
+}
+
+void applyTimedEffect(Actor *actor, short duration, short delay, unsigned char flags, Actor *source) {
+    struct {
+        TaskCallback step, draw;
+        PuppetManager *manager;
+        Actor *source;
+        int duration, delay;
+        unsigned flags, pal;
+    } setup{updatePuppet, drawPuppet, puppetManager, source, duration, delay, flags, gameFlags & Timing50Hz};
+    request(HostApplyTimedEffect, (unsigned)actor, (unsigned)&setup);
+}
+Task *createPuppet(ModelLighting *model, float *health, short duration) {
+    TaskCallback callbacks[] = {updatePuppet, drawPuppet};
+    return (Task *)request(HostStartPuppet, (unsigned)model, (unsigned)health, duration, (unsigned)callbacks);
+}
+Task *createHandle(Vec4 *point) {
+    return (Task *)request(HostStartPuppetHandle, (unsigned)point, (unsigned)updateHandle, (unsigned)drawHandle);
+}
+static void puppet(Service service, void *data, bool update) {
+    EffectFrame frame;
+    request(service, (unsigned)data, (unsigned)&frame, update, stageSignals & EndStage);
+}
+void updatePuppet(void *data) { puppet(HostStepPuppet, data, true); }
+void drawPuppet(void *data) { puppet(HostStepPuppet, data, false); }
+void updateHandle(void *data) { puppet(HostStepPuppetHandle, data, true); }
+void drawHandle(void *data) { puppet(HostStepPuppetHandle, data, false); }

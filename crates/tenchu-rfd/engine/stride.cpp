@@ -8,6 +8,7 @@
 #include "combo.h"
 #include "charge.h"
 #include "skill_actions.h"
+#include "kumihimo.h"
 #include "three_hit.h"
 #include "enemy_combo.h"
 #include "settings.h"
@@ -134,6 +135,8 @@ static ActorFrameEvent rikimaruGrab[6], rikimaruCarry[5];
 ActorFrameEvent thrownLandingEvents[3];
 static ActorFrameEvent prayer[3], dash[10], bind[7], fall[12], ayameDash[10];
 static ActorFrameEvent feign[11], ayameFeign[9], feignStrike[12], ayameFeignStrike[12];
+ActorFrameEvent rikimaruControlEvents[11], ayameControlEvents[11];
+ActorFrameEvent cordSounds[7], cordVictimEvents[11], cordReleaseEvents[1];
 static ActorFrameEvent *scripts[] = {
     stepForwardEvents, stepRightEvents, stepLeftEvents, stepBackEvents,
     dashRun, dashStop, rikimaruRun, idleShiftEvents,
@@ -151,7 +154,8 @@ static ActorFrameEvent *scripts[] = {
     liftBody, dragBody, dropBody, ayameHeld, bs22Throw, tesshuThrow, tesshuHeld,
     rikimaruGrab, rikimaruCarry, thrownLandingEvents,
     prayer, dash, bind, fall, ayameDash,
-    feign, ayameFeign, feignStrike, ayameFeignStrike
+    feign, ayameFeign, feignStrike, ayameFeignStrike,
+    rikimaruControlEvents, ayameControlEvents, cordSounds, cordVictimEvents, cordReleaseEvents
 };
 ActorFrameEvent rikimaruReverse[15], rikimaruFirst[11], rikimaruSecond[11];
 ActorFrameEvent rikimaruThird[12], rikimaruAltFinish[16], rikimaruFinish[16];
@@ -313,7 +317,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
         unsigned short *skills;
         PlayerCamera *binding;
         int camera;
-        ActorFrameEvent *events[74], *pending;
+        ActorFrameEvent *events[79], *pending;
         ApiMatrix *basis;
         float approach;
         unsigned aligned, args[3];
@@ -330,7 +334,7 @@ static int run(Actor *actor, Service service, unsigned argument = 0, unsigned ma
             &projection, 0, 0, {argument, mask, blend}, activeCloth, &stageEffectFlags,
             (unsigned)currentStage, missionFlags, enemyMode, onlineSessionActive(), reaction};
     memcpy(world.events, scripts, sizeof(scripts));
-    static_assert(sizeof(world) == 436);
+    static_assert(sizeof(world) == 456);
     unsigned resume = 0, success = 0;
     for (;;) {
         resume = request(service, (unsigned)actor, (unsigned)&world, resume, success);
@@ -1659,6 +1663,17 @@ static_assert(__builtin_offsetof(Actor, ceilingDropHeight)==1800 && __builtin_of
 static_assert(__builtin_offsetof(Actor, stickAxes)==840 && __builtin_offsetof(Actor, ceilingCost)==1212);
 static_assert(sizeof(ClashWatch)==36 && __builtin_offsetof(Actor, clash.opponent)==1744);
 void watchClash(void *data) { request(HostWatchClash, (unsigned)data, stageSignals & EndStage); }
+static_assert(__builtin_offsetof(Actor, cord) == 1392 && sizeof(Kumihimo) == 88);
+void trappedAction(Actor *a) { run(a, HostTrapped); }
+void rikimaruMindControl(Actor *a) { run(a, HostMindControl); }
+void ayameMindControl(Actor *a) { run(a, HostMindControl, 1); }
+void cordAttack(Actor *a) { run(a, HostCordAttack, (unsigned)updateAngledCord); }
+void caughtByCord(Actor *a) {
+    DamageScene damage;
+    NativeHealthQueue queue;
+    run(a, HostCordVictim, (unsigned)updateVerticalCord, (unsigned)&damage, (unsigned)&queue);
+}
+
 void bladeClashAction(Actor *actor) {
     run(actor, HostBladeClash, (unsigned)leadBladeClash, (unsigned)followBladeClash, (unsigned)watchClash);
 }

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Return from Darkness traps, Mind Control and the kumihimo (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/trapped.cpp, mind_control.cpp,
+cord_action.cpp, kumihimo.cpp, puppet_manager.cpp, puppet.cpp and
+puppet_draw.cpp. The Rust actors use the same hit, combo and drop states
+as other moves. Cord sounds and both victim tracks, and the two control
+tracks, are loaded from the user's XBE at the addresses in config/symbols.txt.
+The timed effect slots, particle lifetimes and two cord ends advance on
+the original update callbacks. Alternate callbacks only redraw.
+
 ## Return from Darkness enemy paired attacks (2026-12-20)
 
 Ported the supplied tenchu-3-decomp f01592ee stage/paired_scene.cpp,

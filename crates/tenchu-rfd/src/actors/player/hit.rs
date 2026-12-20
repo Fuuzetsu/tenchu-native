@@ -8,6 +8,7 @@ mod guard;
 mod lethal;
 mod prone;
 mod reaction;
+pub(super) mod restraint;
 pub(crate) mod timed;
 pub(super) use reaction::{Reaction, in_reaction};
 mod knockback;

@@ -71,7 +71,11 @@ impl Geometry {
 
 impl Item {
     fn draw(&self, frame: &mut Frame, device: &mut Device) {
-        let layer = Layer::Hud(self.slot, self.geometry.letterbox());
+        let layer = if matches!(self.geometry, Geometry::Glyph(_)) {
+            Layer::Glyph(self.slot)
+        } else {
+            Layer::Hud(self.slot, self.geometry.letterbox())
+        };
         match self.blend {
             Blend::Opaque => device.render[59] = 0,
             Blend::Movie => unreachable!(),
@@ -104,7 +108,7 @@ impl Item {
                 device.shader = TEXTURE;
                 frame.inline(device, 5, vertices, layer);
             }
-            Geometry::Textured(vertices) => {
+            Geometry::Textured(vertices) | Geometry::Glyph(vertices) => {
                 device.shader = TEXTURE;
                 frame.inline(device, 6, vertices, layer);
             }

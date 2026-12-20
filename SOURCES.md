@@ -1,5 +1,13 @@
 # Source provenance
 
+## Return from Darkness high-definition text (2026-12-20)
+
+The queue tags original glyphs and actual HUD digits at submission.
+The optional WGPU pass uses the existing clamped cubic reconstruction
+and sharpens coverage before the game applies its color and fade.
+Sources are the player's font pages and HUD atlas with the existing
+Xbox text layout. No replacement font or digit images are included.
+
 ## Return from Darkness pinwheel flight and blades (2026-12-20)
 
 Ported tenchu-3-decomp f01592ee stage/pinwheel_flight.cpp, pinwheel.cpp

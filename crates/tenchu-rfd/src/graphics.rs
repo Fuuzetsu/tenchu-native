@@ -91,6 +91,7 @@ pub enum EffectLayer {
     OpaqueStage,
     Gunfire,
     DistantDoor(u8),
+    Glyph,
 }
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
@@ -263,6 +264,7 @@ pub(crate) enum Layer {
     Sky,
     Movie,
     Hud(i32, bool),
+    Glyph(i32),
 }
 
 impl Frame {
@@ -295,9 +297,10 @@ impl Frame {
         if device.render[67] == 0 && device.render[144] == 0 {
             return;
         }
-        let (queue_slot, letterbox) = match layer {
-            Layer::Hud(slot, bar) => (Some(slot), bar),
-            _ => (None, false),
+        let (queue_slot, letterbox, effect) = match layer {
+            Layer::Glyph(slot) => (Some(slot), false, EffectLayer::Glyph),
+            Layer::Hud(slot, bar) => (Some(slot), bar, EffectLayer::None),
+            _ => (None, false, EffectLayer::None),
         };
         self.commands.push(Command::Draw(Box::new(Draw {
             device: *device,
@@ -312,7 +315,7 @@ impl Frame {
             queue_slot,
             letterbox,
             background: matches!(layer, Layer::Sky),
-            layer: EffectLayer::None,
+            layer: effect,
             skin: None,
         })));
     }

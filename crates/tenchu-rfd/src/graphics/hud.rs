@@ -47,7 +47,11 @@ impl Hud<'_> {
                 sprite.region(*region);
             }
             sprite.bounds(x + column * width + 0x6c0, y + 0x790, width, height);
-            self.queue.sprite(sprite);
+            if index >= 0 && region.is_some() {
+                self.queue.digit(sprite);
+            } else {
+                self.queue.sprite(sprite);
+            }
         }
     }
 }

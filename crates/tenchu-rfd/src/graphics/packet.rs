@@ -190,6 +190,19 @@ impl ScreenPoint {
     }
 }
 
+fn screen_tiles(
+    [x0, y0, x1, y1]: [f32; 4],
+    depth: f32,
+    color: u32,
+    [u0, v0, u1, v1]: [f32; 4],
+) -> [Tile; 4] {
+    std::array::from_fn(|i| Tile {
+        position: [[x0, x1][i % 2], [y0, y1][i / 2], depth, 1.],
+        color,
+        uv: [[u0, u1][i % 2], [v0, v1][i / 2]],
+    })
+}
+
 impl Queue {
     pub(crate) fn solid(&mut self, position: [Position; 4], color: u32, flags: u32) {
         let quad = position.map(|[x, y, _, _]| ColorVertex {
@@ -217,14 +230,18 @@ impl Queue {
         self.push(Geometry::Solid(quad), SMOOTH | BLEND);
     }
 
-    pub(crate) fn screen_sprite(
-        &mut self,
-        [x0, y0, x1, y1]: [f32; 4],
-        depth: f32,
-        color: u32,
-        uv: [f32; 4],
-    ) {
-        self.screen_quad([[x0, y0], [x1, y0], [x0, y1], [x1, y1]], depth, color, uv);
+    pub(crate) fn screen_sprite(&mut self, bounds: [f32; 4], depth: f32, color: u32, uv: [f32; 4]) {
+        self.push(
+            Geometry::Textured(screen_tiles(bounds, depth, color, uv)),
+            SMOOTH | BLEND,
+        );
+    }
+
+    pub(super) fn glyph(&mut self, bounds: [f32; 4], depth: f32, color: u32, uv: [f32; 4]) {
+        self.push(
+            Geometry::Glyph(screen_tiles(bounds, depth, color, uv)),
+            SMOOTH | BLEND,
+        );
     }
 
     pub(crate) fn screen_quad(
@@ -275,15 +292,22 @@ impl Queue {
     }
 
     pub(crate) fn sprite(&mut self, packet: &Sprite) {
+        self.push(Geometry::Textured(self.sprite_tiles(packet)), packet.flags);
+    }
+
+    pub(super) fn digit(&mut self, packet: &Sprite) {
+        self.push(Geometry::Glyph(self.sprite_tiles(packet)), packet.flags);
+    }
+
+    fn sprite_tiles(&self, packet: &Sprite) -> [Tile; 4] {
         let positions = bounds(packet.corners);
         let first = texel(packet.uv[0], self.size, [0; 2]);
         let last = texel(packet.uv[1], self.size, [1; 2]);
-        let tiles = std::array::from_fn(|i| Tile {
+        std::array::from_fn(|i| Tile {
             position: positions[i],
             color: argb(packet.rgba),
             uv: [[first[0], last[0]][i % 2], [first[1], last[1]][i / 2]],
-        });
-        self.push(Geometry::Textured(tiles), packet.flags);
+        })
     }
 
     pub(crate) fn begin_fan(&mut self) {

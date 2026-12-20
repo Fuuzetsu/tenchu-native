@@ -142,6 +142,7 @@ impl Drawing {
             replace_splashes: view.is_some() && g.effects.splashes,
             replace_gunfire: view.is_some() && g.effects.gunfire,
             distant_doors,
+            sharp_text: effective.sharp_text,
             models: tenchu_rfd::gpu::ModelOptions {
                 smooth: g.smooth_models,
                 contours: g.model_detail,
@@ -1183,6 +1184,103 @@ mod tests {
             assert!(off[320 * 4..] == on[320 * 4..]);
         }
         assert_eq!(game.state().total, tick);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc and a GPU"]
+    fn sharp_text_preserves_the_frame_behind_subtitles_and_digits() -> Result<()> {
+        use crate::settings::{menu::Item, runtime::Runtime};
+        use tenchu_rfd::{Command, EffectLayer, Pad, campaign::Mission};
+        assert_eq!(Runtime::Darkness.unavailable(Item::SharpText), None);
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        let mission = Mission {
+            stage: 0,
+            ..Default::default()
+        };
+        game.start_mission(mission)?;
+        for _ in 0..1741 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        let mut gpu = drawing()?;
+        for (name, slot) in [("subtitle", 12), ("hud", 3)] {
+            if slot == 3 {
+                fixtures::wait_for_mission(&mut game, mission)?;
+            }
+            let tick = game.state().total;
+            let mut covered = vec![false; 1280 * 960];
+            let mut found = false;
+            for command in &game.frame().commands {
+                let Command::Draw(d) = command else { continue };
+                if d.layer != EffectLayer::Glyph {
+                    continue;
+                }
+                found |= d.queue_slot == Some(slot);
+                let mut points = d.streams[0]
+                    .chunks_exact(d.strides[0] as usize)
+                    .map(|v| bytemuck::pod_read_unaligned::<[f32; 2]>(&v[..8]));
+                let [x0, y0] = points.next().unwrap();
+                let [x1, y1] = points.next_back().unwrap();
+                for y in (2. * y0 - 2.) as usize..((2. * y1 + 2.) as usize).min(960) {
+                    for x in (2. * x0 - 2.) as usize..((2. * x1 + 2.) as usize).min(1280) {
+                        covered[y * 1280 + x] = true;
+                    }
+                }
+            }
+            assert!(found, "no {name} glyphs");
+            let image = gpu.texture([1280, 960]);
+            let mut draw = |sharp_text, retro, label: &str| -> Result<Vec<u8>> {
+                let settings = Settings {
+                    sharp_text,
+                    retro,
+                    ..Default::default()
+                };
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    &settings,
+                    &Debug::default(),
+                    None,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let path = PathBuf::from(dir).join(format!("rfd-{name}-{label}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &path)?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let off = draw(false, false, "off")?;
+            let on = draw(true, false, "on")?;
+            assert!(off != on, "unchanged {name}");
+            for (i, (a, b)) in off.chunks_exact(4).zip(on.chunks_exact(4)).enumerate() {
+                assert!(
+                    a == b || covered[i],
+                    "{name} pixel outside text at {},{}",
+                    i % 1280,
+                    i / 1280
+                );
+            }
+            assert!(draw(false, false, "again")? == off);
+            // F8 also changes resolution, rebuilding the previous frame's
+            // world targets. Compare like resolutions for the full frame.
+            assert!(draw(true, true, "retro")? == draw(false, true, "retro-off")?);
+            let restored = draw(true, false, "restored")?;
+            for (i, (a, b)) in on.chunks_exact(4).zip(restored.chunks_exact(4)).enumerate() {
+                assert!(
+                    !covered[i] || a == b,
+                    "changed {name} after F8 at {},{}",
+                    i % 1280,
+                    i / 1280
+                );
+            }
+            assert_eq!(game.state().total, tick);
+        }
         Ok(())
     }
 

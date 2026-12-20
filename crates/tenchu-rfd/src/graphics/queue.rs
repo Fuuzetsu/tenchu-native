@@ -42,13 +42,14 @@ pub(super) enum Geometry {
     Solid([ColorVertex; 4]),
     Textured([Tile; 4]),
     Triangle([Tile; 3]),
+    Glyph([Tile; 4]),
 }
 
 impl Geometry {
     fn depth(&self) -> f32 {
         match self {
             Self::Solid(v) => v[0].position[2],
-            Self::Textured(v) => v[0].position[2],
+            Self::Textured(v) | Self::Glyph(v) => v[0].position[2],
             Self::Triangle(v) => v[0].position[2],
         }
     }
@@ -230,7 +231,7 @@ mod tests {
                 .items
                 .iter()
                 .map(|item| {
-                    let Geometry::Textured(glyph) = &item.geometry else {
+                    let Geometry::Glyph(glyph) = &item.geometry else {
                         panic!("Expected glyph")
                     };
                     let [x, y, _, _] = glyph[0].position;

@@ -123,7 +123,13 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
         let dx = du * size;
         let dy = dv * size;
         let major = max(length(dx), length(dy));
-        if major < 1.0 {
+        if draw.options.w == 4u {
+            // Reconstruct the disc glyph before applying the game's shadow or fade.
+            // Ease the coverage ramp back to the sampler as strokes get smaller.
+            let glyph = closeup(f.uv, abs(dx) + abs(dy), size, 2u);
+            let sharp = vec4f(glyph.rgb, smoothstep(0.12, 0.88, glyph.a));
+            t = mix(sharp, t, smoothstep(1.0, 2.0, major));
+        } else if major < 1.0 {
             let detail = closeup(depth.uv, abs(dx) + abs(dy), size, draw.options.w);
             t = mix(detail, t, smoothstep(0.5, 1.0, major));
         }

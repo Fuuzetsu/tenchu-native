@@ -375,6 +375,12 @@ impl Renderer {
             let world = !matches!(state.shader, 0x44 | 0x144);
             let mut options = if world {
                 self.options
+            } else if self.options.sharp_text && draw.layer == crate::EffectLayer::Glyph {
+                Options {
+                    sharp_text: true,
+                    filtering: 1,
+                    ..Options::default()
+                }
             } else {
                 Options::default()
             };

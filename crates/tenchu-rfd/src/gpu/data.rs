@@ -61,7 +61,9 @@ impl Uniforms {
         if super::pipeline::scenery(state.shader) {
             overrides |= 32;
         }
-        let closeup = if options.filtering > 0 && texel[..2] == [1.; 2] {
+        let closeup = if options.sharp_text && draw.layer == crate::EffectLayer::Glyph {
+            4
+        } else if options.filtering > 0 && texel[..2] == [1.; 2] {
             u32::from(options.magnification)
         } else {
             0

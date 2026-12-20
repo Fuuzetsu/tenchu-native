@@ -72,7 +72,7 @@ impl Text {
     ) -> Result<()> {
         queue.blend = Blend::Translucent;
         queue.select(self.page + 12)?;
-        queue.screen_sprite(
+        queue.glyph(
             bounds,
             depth,
             argb(self.color),

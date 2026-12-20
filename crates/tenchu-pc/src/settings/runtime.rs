@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::SharpText => {
+                    "Sharpen the disc fonts used for subtitles and menu text, plus health, Ki and item numbers. Keeps the original positioning and colors. F8 restores the original edges."
+                }
                 Item::DistantDoors => {
                     "Show loaded sliding doors outside the active area with the free camera, extended fog distance or fog off. The panels follow the current opening. Locks, collision and room activation keep their original behavior."
                 }
@@ -632,8 +635,8 @@ impl Runtime {
                 SubtitleLanguage | HairMotion | ClothMotion | EquipmentMotion | BodyMotion
                 | MotionStrength | MotionResponse | MotionWind | FoliageDetail
                 | VegetationVariation | FallingLeaves | LeafDensity => None,
-                AssetPack | ReloadAssets | Upscale | HeroModels | CharacterRefinement
-                | SmoothModels | ModelDetail | GrappleDetail => None,
+                SharpText | AssetPack | ReloadAssets | Upscale | HeroModels
+                | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => None,
                 Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
                 | BandageLoadout | Bandages | UseBandage | MedicineBleeding => None,
                 ReinforcementsPerCall

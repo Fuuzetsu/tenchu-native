@@ -5,7 +5,6 @@ use crate::{
     pool::Pool,
     tasks::{Spec, Tasks},
     terrain::Terrain,
-    weather::Scene,
 };
 use std::collections::HashMap;
 use tenchu_assets::Result;
@@ -37,9 +36,10 @@ impl Lightning {
         pool: &mut Pool,
         tasks: &mut Tasks,
         rng: &mut Random,
-        [callback, alternate, source, pos]: [u32; 4],
+        source: u32,
+        point: Option<Vec3>,
     ) -> Result<u32> {
-        let (label, priority, size) = if pos == 0 {
+        let (label, priority, size) = if point.is_none() {
             (*b"THUN", 55, 728)
         } else {
             (*b"IZth", 23000, 552)
@@ -48,19 +48,19 @@ impl Lightning {
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: crate::tasks::callback(crate::host::op::StepLightning),
+                alternate: crate::tasks::callback(crate::host::op::DrawLightning),
                 label,
                 priority,
                 size,
                 group: 17,
             },
         )?;
-        let bolt = if pos == 0 {
+        let bolt = if let Some(point) = point {
+            Bolt::Strike(Strike::new(point, rng))
+        } else {
             self.active = Some(id);
             Bolt::Storm(Storm::new(source))
-        } else {
-            Bolt::Strike(Strike::new(Vec3::from_array(ram.read(pos)?), rng))
         };
         self.tasks.insert(id, bolt);
         Ok(id)
@@ -72,14 +72,16 @@ impl Lightning {
         terrain: &Terrain,
         audio: &mut Audio,
         rng: &mut Random,
-        [id, addr, flags, _]: [u32; 4],
+        crate::weather::Step {
+            id,
+            scene,
+            advance,
+            end,
+        }: crate::weather::Step,
     ) -> Result<u32> {
         let Some(bolt) = self.tasks.get_mut(&id) else {
             return Ok(1);
         };
-        let advance = flags & 1 != 0;
-        let end = flags & 2 != 0;
-        let scene: Scene = ram.read(addr)?;
         let frame = scene.frame;
         let mut view = frame.view(ram, 0)?;
         match bolt {

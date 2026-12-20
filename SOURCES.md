@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness direct story, weather and water task dispatch (2026-12-20)
+
+Ported the remaining story command dispatcher and task inputs from tenchu-3-decomp f01592ee stage/cut_bursts, cut_endings, stage atmosphere and water code and the local temporary adapters. Campaign setup places the stage 4 and 6 waterfalls before population. River activity, prologue spray, rain, lightning, dust and change effects follow the game tick. Tag effects after sorted packet submission so F1 weather controls leave Izu thunder and stage four water alone. Blood and spray callbacks still use the temporary adapter.
+
 ## Return from Darkness apparitions and fire bursts (2026-12-20)
 
 Translated tenchu-3-decomp f01592ee stage/appear, appear_draw, fire_burst, burst_draw, burst_fire, burst_spark_draw and burst_trails, including the twice-wrapped apparition strip, delayed group transitions, per-face clipping and separate additive batch. Burst sparks update without drawing on the initial tick. Use zero in the unset homogeneous coordinate of streak depth. Unused stage effect tables, effect mask and math transform units are no longer linked.

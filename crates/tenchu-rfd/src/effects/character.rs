@@ -19,7 +19,6 @@ struct Scene {
     stage: u32,
     layout: u32,
     split: u32,
-    rain: [u32; 2],
     breath: [u32; 2],
     bubbles: u32,
     fly: [u32; 2],
@@ -54,12 +53,8 @@ impl<S> Host<S> {
             match s.stage {
                 0 | 16 => {
                     let rain = if s.split == 0 {
-                        self.rain.start(
-                            ram,
-                            &mut self.pool,
-                            &mut self.tasks,
-                            [s.rain[0], s.rain[1], model, 8],
-                        )?
+                        self.rain
+                            .start(ram, &mut self.pool, &mut self.tasks, [model, 8, 0, 0])?
                     } else {
                         0
                     };

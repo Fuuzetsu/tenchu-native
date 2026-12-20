@@ -40,7 +40,6 @@ fn main() {
 
     for (file, commands) in [
         ("mission.rs", include_str!("engine/mission.def")),
-        ("cues.rs", include_str!("engine/cues.def")),
         ("title.rs", include_str!("engine/title.def")),
         ("console.rs", include_str!("engine/console.def")),
         ("breakage.rs", include_str!("engine/breakage.def")),

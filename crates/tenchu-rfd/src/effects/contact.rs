@@ -119,8 +119,7 @@ fn contact<S: ReadAt>(
     {
         return Ok(());
     }
-    let [stage, split, rings, sprays, dust, weather, sparks, scratch] =
-        ram.read::<[u32; 8]>(sources)?;
+    let [stage, split, rings, sprays, sparks, scratch] = ram.read::<[u32; 6]>(sources)?;
     let id = ram.read::<u16>(model + 216)?;
     let landing = kind == 4;
     let point = if landing {
@@ -139,16 +138,16 @@ fn contact<S: ReadAt>(
     }
     if host.files.stage(stage)?.material(ram.read(actor + 912)?) == 11 {
         let (event, spread) = if landing { (3, value) } else { (4, 0) };
-        host.request(ram, op::StartWeather, [event, weather, point, spread])?;
+        host.request(ram, op::StartWeather, [event, point, spread, 0])?;
     }
     if kind != 1 || matches!(stage, 7..=9) {
-        host.request(ram, op::StartDust, [point, stage, dust, 0])?;
+        host.request(ram, op::StartDust, [point, stage, 0, 0])?;
     }
     if landing {
         if matches!(id, 18 | 27) {
             for joint in [29, 24] {
                 ram.write(scratch, bytes_of(&model::joint_point(ram, model, joint)?))?;
-                host.request(ram, op::StartTintedDust, [scratch, 0x303030, dust, 0])?;
+                host.request(ram, op::StartTintedDust, [scratch, 0x303030, 0, 0])?;
             }
         }
     } else if matches!(id, 18 | 19 | 27) {
@@ -158,9 +157,9 @@ fn contact<S: ReadAt>(
             18 => host.request(
                 ram,
                 op::StartDust,
-                [scratch, stage, dust, 1 | if split != 0 { 2 } else { 0 }],
+                [scratch, stage, 1 | if split != 0 { 2 } else { 0 }, 0],
             )?,
-            _ => host.request(ram, op::StartTintedDust, [scratch, 0x303030, dust, 0])?,
+            _ => host.request(ram, op::StartTintedDust, [scratch, 0x303030, 0, 0])?,
         };
     }
     Ok(())

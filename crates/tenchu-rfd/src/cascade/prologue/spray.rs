@@ -109,7 +109,6 @@ impl Spray {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Emitter {
     pub model: u32,
-    pub callbacks: [u32; 2],
     pub delay: [u8; 2],
 }
 
@@ -142,7 +141,6 @@ mod tests {
     fn raised_foot_retries_early_and_the_waterline_is_inclusive() {
         let mut e = Emitter {
             model: 0,
-            callbacks: [0; 2],
             delay: [0; 2],
         };
         let p = e

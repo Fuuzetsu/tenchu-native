@@ -99,15 +99,6 @@ void blade(EquipmentAttachment *item, bool advance) {
 void updateAttachmentBlood(EquipmentAttachment *item) { blade(item, true); }
 void drawAttachmentBlood(EquipmentAttachment *item) { blade(item, false); }
 
-namespace {
-Task *sceneSpray(const Vec4 *position, bool drops) {
-    unsigned args[] = {(unsigned)position, regionalEffectMode, (unsigned)eventCut};
-    return (Task *)request(HostStartCutsceneSpray, (unsigned)update, (unsigned)draw, (unsigned)args, drops);
-}
-}
-Task *createHyaBlood(const Vec4 *position) { return sceneSpray(position, false); }
-Task *createHyaDrops(const Vec4 *position) { return sceneSpray(position, true); }
-
 GeroSpray *createGeroSpray(ModelLighting *model) {
     return (GeroSpray *)request(HostStartPoison, (unsigned)update, (unsigned)draw, (unsigned)model, 0);
 }

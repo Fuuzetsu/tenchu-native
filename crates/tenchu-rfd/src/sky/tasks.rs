@@ -21,13 +21,15 @@ pub(crate) struct Bindings {
     camera: u32,
     view: u32,
     viewport: u32,
-    projection: u32,
+    pub(crate) projection: u32,
     moon: u32,
     pub(crate) cut: u32,
     pub(crate) event: u32,
     pub(crate) mode: u32,
     pub(crate) mission: u32,
     pub(crate) loaded: u32,
+    pub(crate) view_mode: u32,
+    pub(crate) view_projection: u32,
 }
 
 impl<S: ReadAt> Host<S> {

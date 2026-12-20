@@ -1,8 +1,7 @@
 use super::{Burst, Cloud, Drift, blade};
 use crate::{
-    effects::Frame,
     host::{Host, Memory, op},
-    tasks::Spec,
+    tasks::{Spec, Tasks, callback},
 };
 use glam::Vec3;
 use tenchu_assets::Result;
@@ -10,18 +9,16 @@ use tenchu_assets::Result;
 pub(super) fn spawn<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    callbacks: u32,
     cloud: Cloud,
     label: [u8; 4],
     size: u32,
 ) -> Result<u32> {
-    let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
     let id = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(op::StepDust),
+            alternate: callback(op::DrawDust),
             priority: 23000,
             group: 17,
             size,
@@ -35,7 +32,7 @@ pub(super) fn spawn<S>(
 fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [point, stage, callbacks, flags]: [u32; 4],
+    [point, stage, flags, _]: [u32; 4],
 ) -> Result<u32> {
     if flags & 2 != 0 {
         return Ok(0);
@@ -61,29 +58,40 @@ fn start<S>(
         *b"GDus"
     };
     let cloud = Cloud::Ground(Drift::new(origin, 40));
-    let id = spawn(host, ram, callbacks, cloud, label, 444)?;
+    let id = spawn(host, ram, cloud, label, 444)?;
     ram.write(point + 12, bytemuck::bytes_of(&1f32))?;
     Ok(id)
 }
 
-fn step<S>(
+pub(crate) fn colored<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, frame, flags, _]: [u32; 4],
+    origin: Vec3,
+    color: u32,
 ) -> Result<u32> {
+    let cloud = Cloud::Colored(Box::new(Burst::new(origin, color)));
+    spawn(host, ram, cloud, *b"SDus", 1584)
+}
+
+pub(crate) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &crate::effects::story::Scene,
+    advance: bool,
+) -> Result<()> {
     let Some(cloud) = host.dust.clouds.get_mut(&id) else {
-        return Ok(1);
+        return Tasks::destroy(ram, id);
     };
-    let advance = flags & 1 != 0;
-    let ending = flags & 2 != 0;
-    let frame: Frame = ram.read(frame)?;
+    let ending = scene.end;
+    let frame = scene.frame;
     let mut view = frame.view(ram, 0)?;
     let rng = &mut host.rng;
     match cloud {
         Cloud::Ground(drift) => {
             if advance && (ending || drift.life == 0) {
                 host.dust.clouds.remove(&id);
-                return Ok(1);
+                return Tasks::destroy(ram, id);
             }
             let draw = drift.scattered;
             if advance {
@@ -103,12 +111,12 @@ fn step<S>(
             if advance {
                 let Some(blade) = host.dust.blades.get_mut(owner) else {
                     host.dust.clouds.remove(&id);
-                    return Ok(1);
+                    return Tasks::destroy(ram, id);
                 };
                 if ending || drift.life == 0 || !blade.active[*slot] {
                     blade.active[*slot] = false;
                     host.dust.clouds.remove(&id);
-                    return Ok(1);
+                    return Tasks::destroy(ram, id);
                 }
                 drift.advance(rng, Some((blade, *velocity)));
             }
@@ -120,7 +128,7 @@ fn step<S>(
             if advance {
                 if ending || burst.life == 0 {
                     host.dust.clouds.remove(&id);
-                    return Ok(1);
+                    return Tasks::destroy(ram, id);
                 }
                 burst.advance(rng);
             }
@@ -128,7 +136,7 @@ fn step<S>(
         }
     }
     frame.append(ram, &view)?;
-    Ok(0)
+    Ok(())
 }
 
 pub(crate) fn request<S>(
@@ -139,13 +147,7 @@ pub(crate) fn request<S>(
 ) -> Result<u32> {
     match op {
         op::StartDust => start(host, ram, args),
-        op::StartTintedDust => {
-            let [point, color, callbacks, _] = args;
-            let origin = Vec3::from_array(ram.read(point)?);
-            let cloud = Cloud::Colored(Box::new(Burst::new(origin, color)));
-            spawn(host, ram, callbacks, cloud, *b"SDus", 1584)
-        }
-        op::StepDust => step(host, ram, args),
+        op::StartTintedDust => colored(host, ram, ram.read(args[0])?, args[1]),
         op::StartBladeDust | op::StartBladeSpray => {
             blade::start(host, ram, op == op::StartBladeSpray, args)
         }

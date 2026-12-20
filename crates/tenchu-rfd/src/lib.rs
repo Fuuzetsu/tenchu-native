@@ -209,7 +209,6 @@ pub(crate) enum Operation {
     Task,
     Draw,
     Campaign,
-    Cue,
 }
 
 pub struct Game<S> {

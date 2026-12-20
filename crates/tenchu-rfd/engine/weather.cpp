@@ -20,43 +20,13 @@
 #include "stage_resources.h"
 #include "stage_snow.h"
 
-extern const TaskCallback stageRings[];
-
-extern const TaskCallback weatherCallbacks[2];
-
 namespace {
-void step(Service op, void *task, bool advance) {
-    struct {
-        EffectFrame frame;
-        int stage, layout, mode, event;
-        unsigned rendering, mission, player, index;
-        AreaActivity activity;
-        unsigned matrix, destination;
-    } state;
-    state.matrix = (unsigned)&primaryView.viewProjection;
-    state.destination = (unsigned)&projection;
-    state.stage = currentStage;
-    state.layout = stageLayout;
-    state.mode = stageViewMode;
-    state.rendering = renderFrame;
-    state.event = stageEventIndex;
-    state.mission = missionFlags;
-    state.player = (unsigned)playerActors[0];
-    state.index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
-    unsigned flags = advance | ((stageSignals & EndStage) ? 2u : 0);
-    if (request(op, (unsigned)task, (unsigned)&state, flags, (unsigned)stageRings))
-        destroyTask((Task *)task);
-}
-template<Service Op> void tick(void *task) { step(Op, task, true); }
-template<Service Op> void draw(void *task) { step(Op, task, false); }
-
 enum Kind { Mist, Haze, Snow, Spray, Powder, Petals, Maples, Motes, CaveWind, Temple, Draft, SceneCloud };
 unsigned start(Kind kind, unsigned data = 0, int extra = 0) {
-    return request(HostStartWeather, kind, (unsigned)weatherCallbacks, data, extra);
+    return request(HostStartWeather, kind,data,extra);
 }
 }
 
-const TaskCallback weatherCallbacks[] = {tick<HostDrawWeather>, draw<HostDrawWeather>};
 
 static_assert(sizeof(CherryPetals) == 1028 && sizeof(MapleLeaves) == 804);
 CherryPetals *startCherryPetals() {
@@ -98,25 +68,19 @@ void startPlayerStorm(Actor *actor) {
 }
 
 StageRain *startStageRain() {
-    return (StageRain *)request(HostStartRain, (unsigned)tick<HostDrawRain>, (unsigned)draw<HostDrawRain>);
+    return (StageRain *)request(HostStartRain);
 }
 void endStageRain() { request(HostEndRain); }
-extern const TaskCallback modelRainCallbacks[] = {tick<HostDrawRain>, draw<HostDrawRain>};
 
 Task *createRain(int amount, ModelLighting *model) {
     if (gameFlags & SplitScreen) return nullptr;
-    return (Task *)request(HostStartRain, (unsigned)modelRainCallbacks[0], (unsigned)modelRainCallbacks[1], (unsigned)model, amount);
+    return (Task *)request(HostStartRain,(unsigned)model,amount);
 }
 int weatherRegion(int stage, const Vec4 *point) {
     return request(HostWeatherRegion, stage, currentStage, (unsigned)point);
 }
 
 Thunder *createThunder(ModelLighting *source) {
-    return (Thunder *)request(HostStartLightning, (unsigned)tick<HostLightning>,
-                              (unsigned)draw<HostLightning>, (unsigned)source);
-}
-Task *createIzuThunder(const Vec4 *p) {
-    return (Task *)request(HostStartLightning, (unsigned)tick<HostLightning>,
-                           (unsigned)draw<HostLightning>, 0, (unsigned)p);
+    return (Thunder *)request(HostStartLightning,(unsigned)source);
 }
 int thunderFlashActive() { return request(HostFlashing); }

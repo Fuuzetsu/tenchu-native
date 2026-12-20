@@ -1,33 +1,17 @@
 use super::*;
 use crate::{
-    effects::Frame,
-    host::Memory,
-    pool::Pool,
-    tasks::{Spec, Tasks},
-    terrain::{Activity, Terrain},
+    effects::story::Scene,
+    host::{Host, Memory, op},
+    tasks::{Spec, Tasks, callback},
+    terrain::Activity,
 };
-use bytemuck::{Pod, Zeroable};
-use tenchu_assets::{Result, darkness::areas::Regions};
-
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Scene {
-    frame: Frame,
-    activity: Activity,
-    eye: [f32; 4],
-    cut: i32,
-}
-
-impl Cascades {
-    pub(crate) fn start(
-        &mut self,
-        ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        tasks: &mut Tasks,
-        rng: &mut Random,
-        [kind, callbacks, pos, ayame]: [u32; 4],
-    ) -> Result<u32> {
-        let [callback, alternate] = ram.read::<[u32; 2]>(callbacks)?;
+use tenchu_assets::Result;
+impl<S> Host<S> {
+    pub(crate) fn waterfalls(&mut self, ram: &mut Memory<'_>, kind: SourceKind) -> Result<()> {
+        let pool = &mut self.pool;
+        let tasks = &mut self.tasks;
+        let rng = &mut self.rng;
+        let cascades = &mut self.cascades;
         let mut schedule = |ram: &mut Memory<'_>, origin: Vec3, mut effect: Effect| {
             let (size, label, priority) = match &effect {
                 Effect::Mist(_) => (484, *b"fall", 23000),
@@ -48,8 +32,8 @@ impl Cascades {
                 ram,
                 pool,
                 Spec {
-                    callback,
-                    alternate,
+                    callback: callback(op::StepCascade),
+                    alternate: callback(op::DrawCascade),
                     size,
                     group: 17,
                     label,
@@ -65,11 +49,11 @@ impl Cascades {
                     pool.buffer(ram, s.rows() * 4)?,
                 ];
             }
-            self.tasks.insert(id, Water { origin, effect });
+            cascades.tasks.insert(id, Water { origin, effect });
             Ok::<_, String>(id)
         };
-        if kind == 4 || kind == 6 {
-            for source in Source::placements(kind, ayame != 0) {
+        if let SourceKind::Stage(stage) = kind {
+            for source in Source::placements(stage, ram.read::<u16>(self.layout.layout)? == 1) {
                 let p = source.landing();
                 schedule(ram, p, Effect::Mist(Default::default()))?;
                 schedule(ram, p, Effect::Spray(Default::default()))?;
@@ -82,10 +66,10 @@ impl Cascades {
                 schedule(ram, p, Effect::Rings(Rings::new(Kind::Pool)))?;
                 schedule(ram, source.origin, Effect::Sheet(Sheet::new(source)))?;
             }
-            return Ok(0);
+            return Ok(());
         }
         match kind {
-            0 => {
+            SourceKind::Basin => {
                 let id = schedule(ram, POOL, Effect::Basin(Default::default()))?;
                 schedule(ram, prologue::SOURCE, Effect::Stream(Stream::new(rng)))?;
                 for _ in 0..4 {
@@ -95,34 +79,33 @@ impl Cascades {
                     schedule(ram, drift, Effect::Rings(Rings::new(Kind::Fall)))?;
                     schedule(ram, drift, Effect::Rings(Rings::new(Kind::FallRipple)))?;
                 }
-                Ok(id)
+                self.waterfall = id;
             }
-            1 => schedule(ram, prologue::SOURCE, Effect::Crest(Default::default())),
-            2 => {
-                let mut origin = Vec3::from_array(ram.read(pos)?);
-                let id = schedule(ram, origin, Effect::Pillar(Default::default()))?;
+            SourceKind::Crest => {
+                schedule(ram, prologue::SOURCE, Effect::Crest(Default::default()))?;
+            }
+            SourceKind::Pillar(mut origin) => {
+                schedule(ram, origin, Effect::Pillar(Default::default()))?;
                 origin.y -= 10.;
                 schedule(ram, origin, Effect::Rings(Rings::new(Kind::Pillar)))?;
-                Ok(id)
             }
-            _ => Err("Unknown RFD waterfall".into()),
+            SourceKind::Stage(_) => unreachable!(),
         }
+        Ok(())
     }
-
-    pub(crate) fn run(
+    pub(crate) fn waterfall_task(
         &mut self,
         ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        terrain: &Terrain,
-        regions: &Regions,
-        rng: &mut Random,
-        [id, state, flags, _]: [u32; 4],
-    ) -> Result<u32> {
-        let Some(water) = self.tasks.get_mut(&id) else {
-            return Ok(1);
+        id: u32,
+        scene: &Scene,
+        advance: bool,
+    ) -> Result<()> {
+        let activity = Activity::sample(self, ram)?;
+        let Some(water) = self.cascades.tasks.get_mut(&id) else {
+            return Tasks::destroy(ram, id);
         };
-        let advance = flags & 1 != 0;
-        if advance && water.finished(flags & 2 != 0) {
+        if advance && water.finished(scene.end) {
+            let pool = &mut self.pool;
             match &water.effect {
                 Effect::Sheet(s) => {
                     pool.release(s.buffer);
@@ -134,27 +117,29 @@ impl Cascades {
                 }
                 _ => (),
             }
-            self.tasks.remove(&id);
-            return Ok(1);
+            self.cascades.tasks.remove(&id);
+            if self.waterfall == id {
+                self.waterfall = 0;
+            }
+            return Tasks::destroy(ram, id);
         }
-        let scene: Scene = ram.read(state)?;
-        if !water.in_range(Vec3::from_slice(&scene.eye)) {
-            return Ok(0);
+        if !water.in_range(scene.frame.camera(ram, 0)?.eye) {
+            return Ok(());
         }
         if !water.cinematic() {
-            let active = if scene.activity.stage == 4 {
+            let active = if activity.stage == 4 {
                 let mask = if water.origin.x > 6000. { 0x1000 } else { 2 };
-                scene.activity.mask & mask != 0
+                activity.mask & mask != 0
             } else {
-                scene.activity.visible(water.origin, terrain, regions)
+                activity.visible(water.origin, &self.terrain, &self.files.regions)
             };
             if !active {
-                return Ok(0);
+                return Ok(());
             }
         }
         let mut view = scene.frame.view(ram, 0)?;
-        water.render(&mut view, scene.cut, advance, rng);
+        water.render(&mut view, scene.cut.into(), advance, &mut self.rng);
         scene.frame.append(ram, &view)?;
-        Ok(0)
+        Ok(())
     }
 }

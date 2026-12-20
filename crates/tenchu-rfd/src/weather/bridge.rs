@@ -1,10 +1,10 @@
 use super::*;
 use crate::{
     effects::Frame,
-    host::Memory,
+    host::{Host, Memory, op},
     model::joint,
     pool::Pool,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 
@@ -57,9 +57,9 @@ impl Weather {
         pool: &mut Pool,
         tasks: &mut Tasks,
         rng: &mut Random,
-        [kind, addr, data, extra]: [u32; 4],
+        [kind, data, extra, _]: [u32; 4],
     ) -> Result<u32> {
-        let [callback, alternate] = ram.read::<[u32; 2]>(addr)?;
+        let (callback, alternate) = (callback(op::StepWeather), callback(op::DrawWeather));
         let mut add = |ram: &mut Memory<'_>, layer: Layer| {
             let (label, size) = match &layer {
                 Layer::SceneSmoke(_) => (*b"SMOK", 1120),
@@ -159,11 +159,15 @@ impl Weather {
         &mut self,
         ram: &mut Memory<'_>,
         world: World<'_>,
-        [id, addr, flags, _]: [u32; 4],
+        Step {
+            id,
+            scene,
+            advance,
+            end,
+        }: Step,
     ) -> Result<u32> {
-        let advance = flags & 1 != 0;
         let current = self.tasks.get(&id);
-        if flags & 2 != 0
+        if end
             && (advance || matches!(current, Some(Layer::SceneSmoke(_))))
             && !matches!(current, Some(Layer::Motes(_)))
         {
@@ -203,7 +207,7 @@ impl Weather {
             matrix,
             destination,
             ..
-        } = ram.read(addr)?;
+        } = scene;
         let mut view = frame.view(ram, 0)?;
         let wind = frame.wind(ram)?;
         let camera = frame.camera(ram, 0)?;
@@ -262,7 +266,7 @@ impl Weather {
                         }
                     }
                 }
-                if flags & 2 != 0 {
+                if end {
                     pool.free(ram, id + 32)?;
                     self.tasks.remove(&id);
                     return Ok(1);
@@ -384,5 +388,92 @@ impl Weather {
             self.tasks.remove(&id);
         }
         Ok(u32::from(finished))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Step {
+    pub id: u32,
+    pub scene: Scene,
+    pub advance: bool,
+    pub end: bool,
+}
+
+impl<S> Host<S> {
+    pub(crate) fn weather_task(
+        &mut self,
+        ram: &mut Memory<'_>,
+        id: u32,
+        clock: &crate::effects::story::Scene,
+        service: u32,
+    ) -> Result<()> {
+        use crate::EffectLayer;
+        let b = self.cues.roles;
+        let scene = Scene {
+            frame: clock.frame,
+            stage: ram.read::<i16>(self.layout.stage)?.into(),
+            layout: ram.read::<u16>(self.layout.layout)?.into(),
+            mode: ram.read::<u16>(self.sky_data.view_mode)?.into(),
+            event: ram.read::<i8>(self.sky_data.event)?.into(),
+            rendering: ram.read(b.render)?,
+            mission: ram.read(self.layout.mission_flags)?,
+            player: ram.read(self.layout.players)?,
+            index: ram.read::<u32>(b.buffer)? + b.hit,
+            activity: crate::terrain::Activity::sample(self, ram)?,
+            matrix: self.sky_data.view_projection,
+            destination: self.sky_data.projection,
+        };
+        let step = Step {
+            id,
+            scene,
+            advance: matches!(service, op::StepWeather | op::StepRain | op::StepLightning),
+            end: clock.end,
+        };
+        let layer = match service {
+            op::StepWeather | op::DrawWeather => self.weather.layer(id),
+            op::StepLightning | op::DrawLightning if !self.lightning.storm(id) => EffectLayer::None,
+            op::StepRain | op::DrawRain if scene.stage == 4 => EffectLayer::None,
+            _ => EffectLayer::Precipitation,
+        };
+        let start = scene.frame.cursors(ram)?;
+        let mut ripples = Vec::new();
+        let status = match service {
+            op::StepLightning | op::DrawLightning => {
+                self.lightning
+                    .run(ram, &self.terrain, &mut self.audio, &mut self.rng, step)?
+            }
+            op::StepWeather | op::DrawWeather => self.weather.run(
+                ram,
+                World {
+                    terrain: &self.terrain,
+                    collision: &mut self.collision,
+                    tables: &self.files.snow,
+                    ambient: &self.files.ambient,
+                    ripples: &mut ripples,
+                    regions: &self.files.regions,
+                    pool: &mut self.pool,
+                    rng: &mut self.rng,
+                },
+                step,
+            )?,
+            _ => self.rain.run(
+                ram,
+                &mut self.pool,
+                &self.terrain,
+                &self.files.rain,
+                &mut self.rng,
+                step,
+            )?,
+        };
+        for point in ripples {
+            crate::effects::ripple::start(self, ram, point, scene.stage as u32, b.rings, false)?;
+        }
+        scene
+            .frame
+            .tag(ram, &mut self.graphics.effects, start, layer)?;
+        if status != 0 {
+            Tasks::destroy(ram, id)?;
+        }
+        Ok(())
     }
 }

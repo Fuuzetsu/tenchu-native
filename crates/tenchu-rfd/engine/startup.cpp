@@ -118,7 +118,7 @@ int startStageScene(int stage) {
         case CREATE_STAGE8_FENCE: createStage8Fence(); break;
         case CREATE_STAGE17_EFFECT: createStage17Effect(); break;
         case CREATE_STAGE26_GRASS: createStage26Grass(); break;
-        case CREATE_STAGE26_RIVER: createStage26River(); break;
+        case CREATE_STAGE26_RIVER: request(HostStartRiver); break;
         case CREATE_STAGE30_PARTICLES: createStage30Particles(); break;
         case SETUP: setupFlames(a[0], a[1], a[2], a[3], a[4]); break;
         case PLACE: nativePlaceFlames(stage); break;

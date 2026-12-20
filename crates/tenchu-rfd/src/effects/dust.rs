@@ -4,7 +4,7 @@ mod blade;
 mod bridge;
 use super::{Material, Vertex, View};
 use crate::{math::wrap, random::Random, weather::scatter};
-pub(crate) use bridge::request;
+pub(crate) use bridge::{colored, request, step};
 use glam::Vec3;
 use std::collections::HashMap;
 

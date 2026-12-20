@@ -6,6 +6,7 @@
 #include "sky.h"
 #include "view.h"
 #include "stage.h"
+#include "stage_control.h"
 #include "stage_moon.h"
 #include "stage_resources.h"
 
@@ -22,7 +23,7 @@ void bindSky() {
     unsigned data[] = {(unsigned)&stageSignals, (unsigned)&stageActive, (unsigned)&activeAreaMask,
         (unsigned)&stageBlockCount, (unsigned)&primaryCamera, (unsigned)&primaryView.view,
         (unsigned)viewports, (unsigned)&projection, (unsigned)&moonActive,
-        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission,(unsigned)loadedAreas};
+        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission,(unsigned)loadedAreas,(unsigned)&stageViewMode,(unsigned)&primaryView.viewProjection};
     request(HostBindSky, (unsigned)data);
 }
 void startSkyPreset(int preset) { request(HostStartSky, currentStage, stageLayout, preset); }

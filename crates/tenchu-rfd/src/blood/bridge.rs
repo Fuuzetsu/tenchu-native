@@ -449,13 +449,10 @@ impl Blood {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, args, drops]: [u32; 4],
+        [callback, alternate]: [u32; 2],
+        origin: Vec3,
+        drop_cut: Option<i16>,
     ) -> Result<u32> {
-        let [position, setting, cut] = ram.read::<[u32; 3]>(args)?;
-        if Self::mode(setting) == 0 {
-            return Ok(0);
-        }
-        let origin = Vec3::from_array(ram.read(position)?);
         let id = tasks.schedule(
             ram,
             pool,
@@ -463,16 +460,16 @@ impl Blood {
                 callback,
                 alternate,
                 priority: 23000,
-                size: if drops == 0 { 1236 } else { 256 },
+                size: if drop_cut.is_none() { 1236 } else { 256 },
                 label: *b"HyaB",
                 group: 17,
             },
         )?;
-        let effect = if drops == 0 {
-            Effect::SceneSpray(Box::new(hya::Spray::new(origin)))
-        } else {
+        let effect = if let Some(cut) = drop_cut {
             self.serial = self.serial.wrapping_add(1);
-            Effect::SceneMarks(Box::new(hya::Marks::new(origin, cut as i16, self.serial)))
+            Effect::SceneMarks(Box::new(hya::Marks::new(origin, cut, self.serial)))
+        } else {
+            Effect::SceneSpray(Box::new(hya::Spray::new(origin)))
         };
         self.effects.insert(id, effect);
         Ok(id)

@@ -2,14 +2,28 @@
 //! is inactive the stage task samples the clock for the following tick.
 use crate::effects::{sphere::cut as sphere, story::ending};
 use crate::{
-    Game, Operation,
+    Game,
+    blood::Blood,
+    cascade::{SourceKind, TrailKind},
     effects::{self, blast, life, story::portal},
     host::{Host, Memory, op},
+    river::Layer,
     tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{ReadAt, Result};
-include!(concat!(env!("OUT_DIR"), "/cues.rs"));
+#[derive(Clone, Copy)]
+enum Cue {
+    Change,
+    Death,
+    Blood,
+    Drops,
+    Mark,
+    Spray,
+    Thunder,
+    Flash(i16),
+    Dust(u32),
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -21,7 +35,6 @@ pub(crate) struct Bindings {
     language: u32,
     progress: u32,
     pub(crate) portal: u32,
-    waterfall: u32,
     pub(crate) points: u32,
     pub(crate) roles: effects::story::Bindings,
 }
@@ -99,25 +112,70 @@ impl<S: ReadAt> Game<S> {
 
 struct Scene<'a, S>(&'a mut Game<S>);
 impl<S: ReadAt> Scene<'_, S> {
-    fn command(&mut self, action: u32, value: u32) -> Result<()> {
-        self.0
-            .runtime
-            .invoke(&mut self.0.host, Operation::Cue, action, value)?;
+    fn point(&mut self, cue: Cue, point: [f32; 3]) -> Result<()> {
+        let host = &mut self.0.host;
+        let mut ram = self.0.runtime.memory();
+        let b = host.cues.roles;
+        let [x, y, z] = point;
+        let origin = point.into();
+        match cue {
+            Cue::Change => {
+                effects::transitions::cloud(host, &mut ram, origin)?;
+            }
+            Cue::Flash(duration) => effects::transitions::cut(host, &mut ram, origin, duration)?,
+            Cue::Dust(color) => {
+                effects::dust::colored(host, &mut ram, origin, color)?;
+            }
+            Cue::Thunder => {
+                host.lightning.start(
+                    &mut ram,
+                    &mut host.pool,
+                    &mut host.tasks,
+                    &mut host.rng,
+                    0,
+                    Some(origin),
+                )?;
+            }
+            Cue::Blood | Cue::Drops => {
+                if Blood::mode(ram.read::<u16>(b.region)?.into()) != 0 {
+                    let drop_cut = if matches!(cue, Cue::Drops) {
+                        Some(ram.read(host.sky_data.cut)?)
+                    } else {
+                        None
+                    };
+                    host.blood.start_scene(
+                        &mut ram,
+                        &mut host.pool,
+                        &mut host.tasks,
+                        b.blood,
+                        origin,
+                        drop_cut,
+                    )?;
+                }
+            }
+            Cue::Death | Cue::Mark | Cue::Spray => {
+                let p = host.cues.points;
+                ram.write(p, bytes_of(&[x, y, z, 1.]))?;
+                let mode = Blood::mode(ram.read::<u16>(b.region)?.into());
+                if matches!(cue, Cue::Spray) {
+                    let stage = ram.read::<u16>(host.layout.stage)?.into();
+                    effects::spray::start(host, &mut ram, [p, stage, b.sprays, 2])?;
+                } else if matches!(cue, Cue::Death) {
+                    let [update, draw] = b.blood;
+                    let split = ram.read::<u32>(host.layout.flags)? & 0x04000000 != 0;
+                    host.blood.start(
+                        &mut ram,
+                        &mut host.pool,
+                        &mut host.tasks,
+                        [update, draw, p, mode | if split { 4 } else { 0 }],
+                    )?;
+                } else if mode == 1 {
+                    ram.write(p + 16, bytes_of(&[0f32, -1., 0., 0.]))?;
+                    host.blood.add(&ram, [p, p + 16, 0, 3])?;
+                }
+            }
+        }
         Ok(())
-    }
-    fn point(&mut self, action: u32, [x, y, z]: [f32; 3], value: u32) -> Result<()> {
-        let w = 1.;
-        self.0
-            .runtime
-            .memory()
-            .write(self.0.host.cues.points, bytes_of(&[x, y, z, w]))?;
-        self.command(action, value)
-    }
-    fn extra(&mut self, value: [f32; 4]) -> Result<()> {
-        self.0
-            .runtime
-            .memory()
-            .write(self.0.host.cues.points + 16, bytes_of(&value))
     }
     fn blast(&mut self, p: [f32; 3], delay: i16, size: f32) -> Result<()> {
         blast::start(
@@ -157,7 +215,7 @@ impl<S: ReadAt> Scene<'_, S> {
     fn play(&mut self, s: Sample, layout: u16, portal: u32) -> Result<()> {
         let step = (s.event, s.cut, s.frame);
         match (s.stage, layout) {
-            (0, 1) if step == (3, 0, 175) => self.point(CHANGE, [11960., -210., -5320.], 0)?,
+            (0, 1) if step == (3, 0, 175) => self.point(Cue::Change, [11960., -210., -5320.])?,
             (0, 2) => match step {
                 (0, 11, t) => {
                     let japanese = self
@@ -167,14 +225,14 @@ impl<S: ReadAt> Scene<'_, S> {
                         .read::<u16>(self.0.host.cues.language)?
                         == 0;
                     match t.wrapping_sub(if japanese { 332 } else { 490 }) {
-                        0 => self.point(DEATH, [12375., -163., -6944.], 0)?,
+                        0 => self.point(Cue::Death, [12375., -163., -6944.])?,
                         20 => {
-                            self.point(DEATH, [12375., -163., -6954.], 0)?;
-                            self.point(DEATH, [12365., -163., -6944.], 0)?;
+                            self.point(Cue::Death, [12375., -163., -6954.])?;
+                            self.point(Cue::Death, [12365., -163., -6944.])?;
                         }
                         40 => {
-                            self.point(DEATH, [12375., -163., -6964.], 0)?;
-                            self.point(DEATH, [12375., -163., -6974.], 0)?;
+                            self.point(Cue::Death, [12375., -163., -6964.])?;
+                            self.point(Cue::Death, [12375., -163., -6974.])?;
                         }
                         _ => {}
                     }
@@ -188,14 +246,14 @@ impl<S: ReadAt> Scene<'_, S> {
                 _ => {}
             },
             (1, 0) => match step {
-                (2, 0, 15) | (2, 1, 25) => self.point(CHANGE, [22580., -658., -10861.], 0)?,
-                (2, 0, 55) => self.point(CHANGE, [22580., -678., -10861.], 0)?,
-                (2, 0, 95) => self.point(CHANGE, [22580., -698., -10861.], 0)?,
-                (2, 1, 2) => self.point(CHANGE, [22580., -618., -10861.], 0)?,
-                (2, 2, 320) => self.point(BLOOD, [22546., -676., -10864.], 0)?,
+                (2, 0, 15) | (2, 1, 25) => self.point(Cue::Change, [22580., -658., -10861.])?,
+                (2, 0, 55) => self.point(Cue::Change, [22580., -678., -10861.])?,
+                (2, 0, 95) => self.point(Cue::Change, [22580., -698., -10861.])?,
+                (2, 1, 2) => self.point(Cue::Change, [22580., -618., -10861.])?,
+                (2, 2, 320) => self.point(Cue::Blood, [22546., -676., -10864.])?,
                 (2, 3, 2) => {
-                    self.point(DROPS, [22540., -615., -10861.], 0)?;
-                    self.point(DROPS, [22581., -615., -10799.], 0)?;
+                    self.point(Cue::Drops, [22540., -615., -10861.])?;
+                    self.point(Cue::Drops, [22581., -615., -10799.])?;
                 }
                 (2, 4, 2) => self.group(&[[5.5, -109., 16.], [6., -109., -140.]])?,
                 (2, 4, 300) => self.stop()?,
@@ -208,8 +266,7 @@ impl<S: ReadAt> Scene<'_, S> {
                         [16531., -491., -3432.],
                         [16561., -491., -3472.],
                     ][(t as usize - 150) / 5];
-                    self.extra([0., -1., 0., 0.])?;
-                    self.point(MARK, p, 0)?;
+                    self.point(Cue::Mark, p)?;
                 }
                 (2, 5, 55) => self.life([26., -271., 0.], false, false)?,
                 (2, 6, t @ (70 | 145 | 220 | 295 | 370 | 445)) => {
@@ -226,20 +283,19 @@ impl<S: ReadAt> Scene<'_, S> {
                 _ => {}
             },
             (3, 2..) if step == (1, 1, 2) => {
-                self.extra([0., -1., 0., 0.])?;
-                self.point(MARK, [15450., -492., -2845.], 0)?;
-                self.point(MARK, [15550., -492., -2815.], 0)?;
+                self.point(Cue::Mark, [15450., -492., -2845.])?;
+                self.point(Cue::Mark, [15550., -492., -2815.])?;
             }
             (4, 0) => self.portal(step, portal)?,
             (5, 0) => match step {
                 (0, 4, 2) | (1, 1, 2) => {
                     blast::appear::group(&mut self.0.host, &mut self.0.runtime.memory(), s.cut)?
                 }
-                (2, 7, 67) => self.point(FLASH, [2153.773, -1804.01, -4063.696], 220)?,
+                (2, 7, 67) => self.point(Cue::Flash(220), [2153.773, -1804.01, -4063.696])?,
                 _ => {}
             },
             (6, 0) => match step {
-                (0, 2, 68) => self.point(DUST, [3626., -4700., -1310.], 0x303030)?,
+                (0, 2, 68) => self.point(Cue::Dust(0x303030), [3626., -4700., -1310.])?,
                 (2, 0, 2) => {
                     let list = self.0.host.layout.actors;
                     let ram = &mut self.0.runtime.memory();
@@ -282,7 +338,7 @@ impl<S: ReadAt> Scene<'_, S> {
                 }
             }
             (8, 1) => match step {
-                (1, 15, 10) => self.point(FLASH, [5400., -2800., -14000.], 70)?,
+                (1, 15, 10) => self.point(Cue::Flash(70), [5400., -2800., -14000.])?,
                 (1, 15, 100) => self.blast([5380., -2860., -13700.], 100, 0.)?,
                 (1, 15, 110) => self.blast([5590., -2860., -13700.], 100, 0.)?,
                 (1, 16, 2) => self.blast([5400., -2820., -13655.], 140, 0.)?,
@@ -290,18 +346,14 @@ impl<S: ReadAt> Scene<'_, S> {
             },
             (9, 0 | 1) => self.ending(layout, step)?,
             (26, 0 | 1) => {
-                if self
-                    .0
-                    .runtime
-                    .memory()
-                    .read::<u32>(self.0.host.cues.waterfall)?
-                    == 0
-                {
-                    self.command(WATERFALL, 0)?;
+                if self.0.host.waterfall == 0 {
+                    let mut ram = self.0.runtime.memory();
+                    let host = &mut self.0.host;
+                    host.waterfalls(&mut ram, SourceKind::Basin)?;
                     if layout == 0 {
-                        self.command(MIST, 0)?;
+                        host.waterfalls(&mut ram, SourceKind::Crest)?;
                     }
-                    self.command(ATTACH, 0)?;
+                    host.attach_water(&mut ram, TrailKind::Footsteps)?;
                 }
                 if layout == 0 {
                     match step {
@@ -313,11 +365,26 @@ impl<S: ReadAt> Scene<'_, S> {
                                 0.,
                             )?;
                         }
-                        (1, 0, 2) => self.command(RIVER, 0)?,
-                        (1, 2, 2) => self.command(START_SPRAY, 2)?,
-                        (1, 4, 2) => self.command(START_FALL, 4)?,
-                        (1, 9, 2) => self.command(FALL_WATER, 0)?,
-                        (1, 9, 25) => self.point(PILLAR, [7501.6, 14083.3, -5170.], 0)?,
+                        (1, 0, 2) => self
+                            .0
+                            .host
+                            .start_river(&mut self.0.runtime.memory(), Layer::Flash)?,
+                        (1, 2, 2) => self
+                            .0
+                            .host
+                            .attach_water(&mut self.0.runtime.memory(), TrailKind::Spray(2))?,
+                        (1, 4, 2) => self
+                            .0
+                            .host
+                            .attach_water(&mut self.0.runtime.memory(), TrailKind::Fall(4))?,
+                        (1, 9, 2) => self
+                            .0
+                            .host
+                            .start_river(&mut self.0.runtime.memory(), Layer::Fall)?,
+                        (1, 9, 25) => self.0.host.waterfalls(
+                            &mut self.0.runtime.memory(),
+                            SourceKind::Pillar([7501.6, 14083.3, -5170.].into()),
+                        )?,
                         _ => {}
                     }
                 }
@@ -362,8 +429,8 @@ impl<S: ReadAt> Scene<'_, S> {
             (1, 12, 260) if portal != 0 => {
                 portal::tint(&mut self.0.host, &mut self.0.runtime.memory(), 1)?
             }
-            (1, 13, 31) => self.point(SPRAY, [11643., -3568., -6858.], 0)?,
-            (1, 13, 97) => self.point(SPRAY, [11649., -3568., -6895.], 0)?,
+            (1, 13, 31) => self.point(Cue::Spray, [11643., -3568., -6858.])?,
+            (1, 13, 97) => self.point(Cue::Spray, [11649., -3568., -6895.])?,
             (1, 17, 2) if portal != 0 => self
                 .0
                 .runtime
@@ -375,7 +442,7 @@ impl<S: ReadAt> Scene<'_, S> {
             (1, 27, 2) if portal != 0 => {
                 portal::release(&mut self.0.host, &mut self.0.runtime.memory())?
             }
-            (1, 38, 160) | (1, 39, 2) => self.point(THUNDER, [11699., -3563.1, -6780.2], 0)?,
+            (1, 38, 160) | (1, 39, 2) => self.point(Cue::Thunder, [11699., -3563.1, -6780.2])?,
             (1, 41, 70) => ending::wind(
                 &mut self.0.host,
                 &mut self.0.runtime.memory(),
@@ -416,7 +483,7 @@ impl<S: ReadAt> Scene<'_, S> {
                     &mut self.0.runtime.memory(),
                     ending::Lens::SecondA,
                 )?,
-                (1, 2, 110) if !alt => self.point(FLASH, [1500., -1150., -700.], 0)?,
+                (1, 2, 110) if !alt => self.point(Cue::Flash(0), [1500., -1150., -700.])?,
                 (2, 0, 2) if !alt => ending::lens(
                     &mut self.0.host,
                     &mut self.0.runtime.memory(),

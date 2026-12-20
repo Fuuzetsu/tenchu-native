@@ -10,28 +10,12 @@
 
 static_assert(sizeof(ChangeCloud) == 1344 && sizeof(TimedFlash) == 48);
 
-namespace {
-void step(void *task, bool advance) {
-    EffectFrame frame;
-    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0) | (gameFlags & Timing50Hz ? 4u : 0);
-    if (request(HostStepTransition, (unsigned)task, (unsigned)&frame, flags))
-        destroyTask((Task *)task);
-}
-void tick(void *task) { step(task, true); }
-void draw(void *task) { step(task, false); }
-const TaskCallback callbacks[] = {tick, draw};
-}
-
-unsigned changeCallbacks() { return (unsigned)callbacks; }
 Task *spawnChangeEffect(const Vec4 *position, int) {
-    return (Task *)request(HostChangeCloud, (unsigned)callbacks, (unsigned)position);
-}
-Task *createCutFlash(const Vec4 *position, int duration) {
-    return (Task *)request(HostCutFlash, (unsigned)callbacks, (unsigned)position, duration);
+    return (Task *)request(HostChangeCloud,(unsigned)position);
 }
 TimedFlash *startTimedFlash(short hold, short fade) {
-    EffectFrame frame;
-    return (TimedFlash *)request(HostTimedFlash, (unsigned)callbacks, hold, fade, (unsigned)&frame);
+    request(HostTimedFlash,hold,fade);
+    return nullptr;
 }
 
 static_assert(sizeof(MothFlash) == 388 && sizeof(DarkAura) == 1432 && sizeof(HeadFlame) == 1348);
@@ -68,12 +52,6 @@ extern const TaskCallback stageRings[], stageSprays[], bleedCallbacks[];
 
 namespace {
 Vec4 cuePoints[2];
-enum class Cue : unsigned {
-    None,
-#define ACTION(name) name,
-#include "cues.def"
-#undef ACTION
-};
 }
 
 Portal *stagePortal;
@@ -93,11 +71,11 @@ void bindCues() {
     struct {
         EffectFrame frame;
         void *wind, *first, *second, *width, *height;
-        void *language, *progress, *portal, *fall, *points;
+        void *language, *progress, *portal, *points;
         unsigned region, rings, sprays, buffer, hit, fade, view, render;
         TaskCallback blood[2], skull[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
-        &gameLanguage,&progress.flags,&stagePortal,&stage26Waterfall,cuePoints,
+        &gameLanguage,&progress.flags,&stagePortal,cuePoints,
         (unsigned)&regionalEffectMode,(unsigned)stageRings,(unsigned)stageSprays,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
@@ -107,29 +85,3 @@ void bindCues() {
 }
 
 Task *startGroundCircle() { return (Task *)request(HostStartCircle); }
-
-unsigned cutCommand(unsigned action, unsigned value) {
-    auto &point = cuePoints[0];
-    auto &extra = cuePoints[1];
-    switch (Cue(action)) {
-    case Cue::CHANGE: spawnChangeEffect(&point, 120); break;
-    case Cue::DEATH: createDeathEffect(&point); break;
-    case Cue::BLOOD: createHyaBlood(&point); break;
-    case Cue::DROPS: createHyaDrops(&point); break;
-    case Cue::MARK: addBloodMark(&point, &extra, 0, 3); break;
-    case Cue::SPRAY: createFineSpray(&point); break;
-    case Cue::THUNDER: createIzuThunder(&point); break;
-    case Cue::FLASH: createCutFlash(&point, value); break;
-    case Cue::DUST: createColoredDust(&point, value); break;
-    case Cue::WATERFALL: createStage26Waterfall(); break;
-    case Cue::MIST: createWaterfallSpray(); break;
-    case Cue::ATTACH: attachWaterfallSpray(&playerActors[0]->lighting); break;
-    case Cue::RIVER: createStage26RiverFlash(); break;
-    case Cue::START_SPRAY: startStage26Spray(&playerActors[0]->lighting, value); break;
-    case Cue::START_FALL: startStage26Fall(&playerActors[0]->lighting, value); break;
-    case Cue::FALL_WATER: createStage26FallWater(); break;
-    case Cue::PILLAR: createWaterPillar(&point); break;
-    default: fail("Invalid scene cue", action);
-    }
-    return 0;
-}

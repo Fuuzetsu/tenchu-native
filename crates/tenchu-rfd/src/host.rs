@@ -151,7 +151,7 @@ simulation! {
     animals: crate::animals::Animals,
     pub(crate) sky: crate::sky::Sky,
     pub(crate) rain: crate::rain::Storms,
-    weather: crate::weather::Weather,
+    pub(crate) weather: crate::weather::Weather,
     pub(crate) charms: crate::effects::ofuda::Charms,
     pub(crate) burning: crate::effects::burning::Manager,
     pub(crate) cut_sprites: crate::effects::cut::Sprites,
@@ -163,23 +163,24 @@ simulation! {
     pub(crate) stop_gun_trails: bool,
     pub(crate) gunfire: Vec<crate::Gunfire>,
     pub(crate) water_contacts: Vec<crate::WaterContact>,
-    lightning: crate::lightning::Lightning,
+    pub(crate) lightning: crate::lightning::Lightning,
     pub fallen: crate::enemy::Roster<64>,
     pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
     pub(crate) cut_enchantment:u32,
     pub(crate) portal_delay:i16,
     pub(crate) cut_sphere:u32,
+    pub(crate) waterfall:u32,
     pub(crate) last_life:u32,
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
-    rivers: crate::river::Rivers,
+    pub(crate) rivers: crate::river::Rivers,
     skills: crate::effects::skill::Skills,
     pub(crate) wrath: crate::effects::wrath::Wrath,
     hud: crate::actors::hud::Overlay,
     joint_effects: crate::effects::joint::Overlays,
-    cascades: crate::cascade::Cascades,
-    trails: crate::cascade::Trails,
+    pub(crate) cascades: crate::cascade::Cascades,
+    pub(crate) trails: crate::cascade::Trails,
     pub flames: crate::flames::Flames,
     pub(crate) air: crate::wind::Air,
     pub lamps: crate::lighting::area::Selection,
@@ -259,6 +260,7 @@ impl<S: ReadAt> Host<S> {
             cut_enchantment: 0,
             portal_delay: 0,
             cut_sphere: 0,
+            waterfall: 0,
             last_life: 0,
             timing: Default::default(),
             terrain: Default::default(),
@@ -339,16 +341,6 @@ impl<S: ReadAt> Host<S> {
             }
             op::WindStage..=op::CreateGust => {
                 return self.air.request(ram, &mut self.rng, op, args);
-            }
-            op::StartWaterTrail | op::WaterTrail => {
-                return self.trails.request(
-                    ram,
-                    &mut self.pool,
-                    &mut self.tasks,
-                    &mut self.rng,
-                    op,
-                    args,
-                );
             }
             op::StartNeedle => {
                 return crate::model::submit::needle::create(
@@ -500,11 +492,6 @@ impl<S: ReadAt> Host<S> {
                 }
                 return Ok(reply);
             }
-            op::StartCutsceneSpray => {
-                return self
-                    .blood
-                    .start_scene(ram, &mut self.pool, &mut self.tasks, args);
-            }
             op::StartBurst => {
                 return self
                     .blood
@@ -570,64 +557,12 @@ impl<S: ReadAt> Host<S> {
                     &mut self.pool,
                     &mut self.tasks,
                     &mut self.rng,
-                    args,
+                    a,
+                    None,
                 );
             }
             op::Flashing => return Ok(u32::from(self.lightning.flashing())),
 
-            op::DrawWeather | op::DrawRain | op::Lightning => {
-                // The effect queue sorts packets before drawing them. Follow each vertex
-                // range so that an override does not also remove steam, petals or Izu.
-                use crate::EffectLayer;
-                let scene: crate::weather::Scene = ram.read(b)?;
-                let layer = match op {
-                    op::DrawWeather => self.weather.layer(a),
-                    op::Lightning if !self.lightning.storm(a) => EffectLayer::None,
-                    op::DrawRain if scene.stage == 4 => EffectLayer::None,
-                    _ => EffectLayer::Precipitation,
-                };
-                let start = scene.frame.cursors(ram)?;
-                let mut ripples = Vec::new();
-                let status = match op {
-                    op::Lightning => self.lightning.run(
-                        ram,
-                        &self.terrain,
-                        &mut self.audio,
-                        &mut self.rng,
-                        args,
-                    )?,
-                    op::DrawWeather => self.weather.run(
-                        ram,
-                        crate::weather::World {
-                            terrain: &self.terrain,
-                            collision: &mut self.collision,
-                            tables: &self.files.snow,
-                            ambient: &self.files.ambient,
-                            ripples: &mut ripples,
-                            regions: &self.files.regions,
-                            pool: &mut self.pool,
-                            rng: &mut self.rng,
-                        },
-                        args,
-                    )?,
-                    op::DrawRain => self.rain.run(
-                        ram,
-                        &mut self.pool,
-                        &self.terrain,
-                        &self.files.rain,
-                        &mut self.rng,
-                        args,
-                    )?,
-                    _ => unreachable!(),
-                };
-                for point in ripples {
-                    crate::effects::ripple::start(self, ram, point, scene.stage as u32, d, false)?;
-                }
-                scene
-                    .frame
-                    .tag(ram, &mut self.graphics.effects, start, layer)?;
-                return Ok(status);
-            }
             op::LoadSceneActor => return crate::actors::scene::load(ram, args),
             op::SceneAnimation => crate::actors::scene::perform(ram, &self.files.rig, args)?,
             op::RemoveSceneActor => crate::actors::scene::remove(ram, a, b)?,
@@ -841,25 +776,6 @@ impl<S: ReadAt> Host<S> {
                     args,
                 );
             }
-            op::StartCascade => {
-                return self.cascades.start(
-                    ram,
-                    &mut self.pool,
-                    &mut self.tasks,
-                    &mut self.rng,
-                    args,
-                );
-            }
-            op::Cascade => {
-                return self.cascades.run(
-                    ram,
-                    &mut self.pool,
-                    &self.terrain,
-                    &self.files.regions,
-                    &mut self.rng,
-                    args,
-                );
-            }
             op::Flare => return crate::effects::Frame::flare(ram, &self.files.flares, args),
             op::StartFireEffect => {
                 return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
@@ -921,9 +837,8 @@ impl<S: ReadAt> Host<S> {
                 return crate::failure::scenes::request(self, ram, op, args);
             }
             op::GameOver => return crate::failure::step(self, ram, args),
-            op::ChangeCloud..=op::StepTransition => {
-                return crate::effects::transitions::request(self, ram, op, args);
-            }
+            op::ChangeCloud => return crate::effects::transitions::cloud(self, ram, ram.read(a)?),
+            op::TimedFlash => crate::effects::transitions::timed(self, ram, a as i16, b as i16)?,
             op::StartSmokeBall | op::StepSmokeBall => {
                 return crate::effects::smoke::request(self, ram, op, args);
             }
@@ -993,20 +908,7 @@ impl<S: ReadAt> Host<S> {
                 crate::effects::arrow::update(ram, &mut self.pool, &mut self.tasks, args)?
             }
             op::ArrowCloud => crate::effects::arrow::layer(ram, &mut self.rng, args)?,
-            op::StartRiver => {
-                return self
-                    .rivers
-                    .start(ram, &mut self.pool, &mut self.tasks, args);
-            }
-            op::River => {
-                return self.rivers.run(
-                    ram,
-                    &mut self.collision,
-                    &self.files.flares,
-                    &mut self.rng,
-                    args,
-                );
-            }
+            op::StartRiver => self.start_river(ram, crate::river::Layer::Channel)?,
             op::StartFlames..=op::Flames => {
                 return self.flames.request(
                     ram,

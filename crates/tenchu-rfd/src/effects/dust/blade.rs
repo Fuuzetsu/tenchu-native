@@ -79,7 +79,7 @@ pub(super) fn step<S>(
     if ram.read::<u32>(blade.flags)? & 0x1000 == 0 {
         return Ok(0);
     }
-    let [rings, sprays, callbacks, index] = ram.read::<[u32; 4]>(scene)?;
+    let [rings, sprays, index] = ram.read::<[u32; 3]>(scene)?;
     let mut source = position;
     let width = if blade.water {
         let (_, level) = host
@@ -117,7 +117,7 @@ pub(super) fn step<S>(
                 slot,
                 velocity,
             };
-            bridge::spawn(host, ram, callbacks, cloud, *b"wDst", 316)?;
+            bridge::spawn(host, ram, cloud, *b"wDst", 316)?;
         }
     }
     Ok(0)

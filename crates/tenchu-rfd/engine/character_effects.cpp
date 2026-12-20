@@ -11,14 +11,12 @@
 #include "screen.h"
 #include "stage_resources.h"
 
-extern const TaskCallback modelRainCallbacks[];
 static_assert(sizeof(FlyEffect) == 104);
 static_assert(__builtin_offsetof(Actor, enemyEffects) == 1376);
 
 static void actorEffects(Actor *actor, bool enemy) {
     struct {
         unsigned stage = (unsigned)currentStage, layout = stageLayout, split = gameFlags & SplitScreen;
-        unsigned rain[2] = {(unsigned)modelRainCallbacks[0], (unsigned)modelRainCallbacks[1]};
         unsigned breath[2] = {(unsigned)updateBreath, (unsigned)drawBreath}, bubbles = (unsigned)updateBubbles;
         unsigned fly[2] = {(unsigned)updateFly, (unsigned)drawFly};
         unsigned jobs[3];

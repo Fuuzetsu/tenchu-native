@@ -1,5 +1,16 @@
 //! Stage 4 and 6 cascades and the prologue waterfall.
 mod bridge;
+pub(crate) enum SourceKind {
+    Stage(u32),
+    Basin,
+    Crest,
+    Pillar(Vec3),
+}
+pub(crate) enum TrailKind {
+    Footsteps,
+    Spray(i16),
+    Fall(i16),
+}
 mod particles;
 mod prologue;
 pub(crate) use prologue::Trails;

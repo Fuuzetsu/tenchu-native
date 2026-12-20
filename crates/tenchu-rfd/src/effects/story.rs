@@ -18,21 +18,21 @@ use tenchu_assets::{ReadAt, Result};
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct Bindings {
-    region: u32,
-    rings: u32,
-    sprays: u32,
-    pub(super) buffer: u32,
-    pub(super) hit: u32,
+    pub(crate) region: u32,
+    pub(crate) rings: u32,
+    pub(crate) sprays: u32,
+    pub(crate) buffer: u32,
+    pub(crate) hit: u32,
     fade: u32,
     pub(super) view: u32,
-    render: u32,
-    blood: [u32; 2],
+    pub(crate) render: u32,
+    pub(crate) blood: [u32; 2],
     skull: [u32; 2],
     pub(super) fuse: [u32; 2],
     damage: [u32; 2],
 }
 
-pub(super) struct Scene {
+pub(crate) struct Scene {
     pub frame: Frame,
     pub cut: i16,
     pub running: bool,
@@ -249,6 +249,22 @@ pub(crate) fn step<S: ReadAt>(
     };
     let stopped = end || !running;
     let view = match service {
+        op::StepTransition | op::DrawTransition => {
+            return super::transitions::step(host, ram, id, &scene, service == op::StepTransition);
+        }
+        op::StepDust | op::DrawDust => {
+            return super::dust::step(host, ram, id, &scene, service == op::StepDust);
+        }
+        op::StepWeather..=op::DrawLightning => return host.weather_task(ram, id, &scene, service),
+        op::StepCascade | op::DrawCascade => {
+            return host.waterfall_task(ram, id, &scene, service == op::StepCascade);
+        }
+        op::StepWaterTrail | op::DrawWaterTrail => {
+            return host.trail_task(ram, id, &scene, service == op::StepWaterTrail);
+        }
+        op::StepRiver | op::DrawRiver => {
+            return host.river_task(ram, id, &scene, service == op::StepRiver);
+        }
         op::StepGust..=op::DrawFinalLens => return ending::step(host, ram, id, &scene, service),
         op::StepCocoon..=op::StepSpherePulse => {
             return super::sphere::cut::step(host, ram, id, &scene, service);

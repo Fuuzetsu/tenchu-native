@@ -67,7 +67,7 @@ impl<S> Host<S> {
             ram.write(s.actors + 0x2d0, bytes_of(&timer))?;
             if timer < 0 {
                 ram.write(a + 1347, &[1])?;
-                transitions::request(self, ram, op::ChangeCloud, [s.cloud, a + 32, 0, 0])?;
+                transitions::cloud(self, ram, ram.read(a + 32)?)?;
             }
             flags(ram, a + 1228, 0, 0x80000000)?;
         } else {

@@ -29,7 +29,6 @@ void initializeApplication();
 void bindSky();
 void bindCues();
 void bindModels();
-unsigned cutCommand(unsigned,unsigned);
 unsigned pollApplication();
 unsigned movieCommand(unsigned);
 unsigned prepareConsole();
@@ -97,7 +96,6 @@ unsigned invoke(unsigned operation, unsigned a, unsigned b) {
     case 6: ((TaskCallback)a)((Task *)b); break;
     case 7: drawTasks(); break;
     case 8: return missionCommand(a, b);
-    case 9: return cutCommand(a, b);
     default: fail("Invalid game operation", operation);
     }
     return 0;

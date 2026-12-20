@@ -1,6 +1,11 @@
 //! The prologue's animated water. Positions accumulate a rounded step in
 //! each row. The ripple, edge and lip meshes have different stagger rules.
 mod bridge;
+pub(crate) enum Layer {
+    Fall,
+    Channel,
+    Flash,
+}
 mod particles;
 use particles::{Smoke, Splash};
 

@@ -14,7 +14,6 @@
 int playerAlert[2], viewPlaybackFrame;
 float nearestEnemyDistance[2];
 
-unsigned changeCallbacks();
 static_assert(sizeof(PlayerAlertFrame) == 5);
 static_assert(__builtin_offsetof(StageActors, dogTimer) == 0x2d0);
 
@@ -28,7 +27,7 @@ void updateEnemyMaster(void *task) {
         int difficulty = gameSave.data.difficulty;
         unsigned locks = (unsigned)&controlLocks, codes = (unsigned)&inputCodes, mode = (unsigned)&enemyMode;
         unsigned bank[2] = {(unsigned)modelResources, (unsigned)modelFiles};
-        unsigned eye = (unsigned)&primaryCamera->eye, cloud = changeCallbacks();
+        unsigned eye = (unsigned)&primaryCamera->eye;
         unsigned distance = (unsigned)nearestEnemyDistance, alert = (unsigned)playerAlert;
         unsigned playback = 0, record = 0, shutdown = (unsigned)enemyShutdown;
         unsigned index = 0, sound = 0, response = 0, delay = 0;

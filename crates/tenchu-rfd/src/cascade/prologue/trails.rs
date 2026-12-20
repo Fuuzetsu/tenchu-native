@@ -3,12 +3,11 @@ use super::{
     step::Step,
 };
 use crate::{
-    effects::Frame,
-    host::{Memory, op},
+    cascade::TrailKind,
+    effects::story::Scene,
+    host::{Host, Memory, op},
     model::joint,
-    pool::Pool,
-    random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use glam::Vec3;
 use std::collections::HashMap;
@@ -37,74 +36,72 @@ impl Trails {
         let p = beetle.unwrap_or_default();
         self.previous = [p.x, -p.y, p.z, 1.];
     }
-
-    pub(crate) fn request(
+}
+impl<S> Host<S> {
+    pub(crate) fn attach_water(&mut self, ram: &mut Memory<'_>, kind: TrailKind) -> Result<()> {
+        let model = ram.read::<u32>(self.layout.players)? + 160;
+        let alternate = callback(op::DrawWaterTrail);
+        let (effect, label, size, priority, alternate) = match kind {
+            TrailKind::Footsteps => (
+                Trail::Emitter(Emitter {
+                    model,
+                    delay: [4; 2],
+                }),
+                *b"Sbk2",
+                72,
+                23000,
+                0,
+            ),
+            TrailKind::Spray(cut) => (
+                Trail::Spray(Spray::new(model, cut, false)),
+                *b"Sbk2",
+                932,
+                23001,
+                alternate,
+            ),
+            TrailKind::Fall(cut) => (
+                Trail::Spray(Spray::new(model, cut, true)),
+                *b"fai2",
+                1416,
+                23000,
+                alternate,
+            ),
+        };
+        let id = self.tasks.schedule(
+            ram,
+            &mut self.pool,
+            Spec {
+                callback: callback(op::StepWaterTrail),
+                alternate,
+                priority,
+                label,
+                size,
+                group: 17,
+            },
+        )?;
+        self.trails.tasks.insert(id, effect);
+        Ok(())
+    }
+    pub(crate) fn trail_task(
         &mut self,
         ram: &mut Memory<'_>,
-        pool: &mut Pool,
-        tasks: &mut Tasks,
-        rng: &mut Random,
-        command: u32,
-        args: [u32; 4],
-    ) -> Result<u32> {
-        if command == op::StartWaterTrail {
-            let [kind, addr, model, cut] = args;
-            let callbacks = ram.read::<[u32; 2]>(addr)?;
-            let [callback, alternate] = callbacks;
-            let (effect, label, size, priority, alternate) = match kind {
-                0 => (
-                    Trail::Emitter(Emitter {
-                        model,
-                        callbacks,
-                        delay: [4; 2],
-                    }),
-                    *b"Sbk2",
-                    72,
-                    23000,
-                    0,
-                ),
-                1 => (
-                    Trail::Spray(Spray::new(model, cut as i16, false)),
-                    *b"Sbk2",
-                    932,
-                    23001,
-                    alternate,
-                ),
-                2 => (
-                    Trail::Spray(Spray::new(model, cut as i16, true)),
-                    *b"fai2",
-                    1416,
-                    23000,
-                    alternate,
-                ),
-                _ => return Err("Unknown RFD prologue spray".into()),
-            };
-            let id = tasks.schedule(
-                ram,
-                pool,
-                Spec {
-                    callback,
-                    alternate,
-                    priority,
-                    label,
-                    size,
-                    group: 17,
-                },
-            )?;
-            self.tasks.insert(id, effect);
-            return Ok(id);
-        }
-        let [id, addr, flags, cut] = args;
-        let Some(trail) = self.tasks.get_mut(&id) else {
-            return Ok(1);
+        id: u32,
+        scene: &Scene,
+        advance: bool,
+    ) -> Result<()> {
+        let rng = &mut self.rng;
+        let trails = &mut self.trails;
+        let frame = scene.frame;
+        let cut = scene.cut;
+        let Some(trail) = trails.tasks.get_mut(&id) else {
+            return Tasks::destroy(ram, id);
         };
-        let advance = flags & 1 != 0;
-        let ending = flags & 2 != 0;
+        let ending = scene.end;
         let hidden =
             |model: u32| -> Result<bool> { Ok(ram.read::<u32>(model + 212)? & 0x400 != 0) };
         let finished = match trail {
             Trail::Emitter(e) => ending || hidden(e.model)?,
-            Trail::Spray(s) => advance && (ending || s.expired(cut as i16) || hidden(s.model)?),
+            Trail::Spray(s) => advance && (ending || s.expired(cut) || hidden(s.model)?),
             Trail::Step(step) => {
                 if advance {
                     step.tick();
@@ -113,33 +110,31 @@ impl Trails {
             }
         };
         if finished {
-            self.tasks.remove(&id);
-            return Ok(1);
+            trails.tasks.remove(&id);
+            return Tasks::destroy(ram, id);
         }
         if let Trail::Emitter(e) = trail {
-            if flags & 4 == 0 && advance {
-                let [callback, alternate] = e.callbacks;
+            if !scene.running && advance {
                 let model = e.model;
                 let contacts = e.tick(|i| joint(ram, model, i))?;
                 for p in contacts.into_iter().flatten() {
-                    let task = tasks.schedule(
+                    let task = self.tasks.schedule(
                         ram,
-                        pool,
+                        &mut self.pool,
                         Spec {
-                            callback,
-                            alternate,
+                            callback: callback(op::StepWaterTrail),
+                            alternate: callback(op::DrawWaterTrail),
                             priority: 23000,
                             label: *b"St26",
                             size: 92,
                             group: 17,
                         },
                     )?;
-                    self.tasks.insert(task, Trail::Step(Step::new(p, rng)));
+                    trails.tasks.insert(task, Trail::Step(Step::new(p, rng)));
                 }
             }
-            return Ok(0);
+            return Ok(());
         }
-        let frame: Frame = ram.read(addr)?;
         let mut view = frame.view(ram, 0)?;
         match trail {
             Trail::Emitter(_) => unreachable!(),
@@ -151,8 +146,8 @@ impl Trails {
                 s.draw(&mut view);
             }
             Trail::Step(step) => {
-                let point = self.point.get_or_insert(if advance {
-                    self.previous
+                let point = trails.point.get_or_insert(if advance {
+                    trails.previous
                 } else {
                     [0., 0., 0., 1.]
                 });
@@ -163,6 +158,6 @@ impl Trails {
             }
         }
         frame.append(ram, &view)?;
-        Ok(0)
+        Ok(())
     }
 }

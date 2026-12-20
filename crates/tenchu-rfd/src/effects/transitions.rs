@@ -1,10 +1,10 @@
 mod change;
 mod flash;
 
-use super::{Frame, Material, Point, View, tag};
+use super::{Material, Point, View, tag};
 use crate::{
     host::{Host, Memory, op},
-    tasks::Spec,
+    tasks::{Spec, Tasks, callback},
 };
 use glam::Vec3;
 use std::collections::HashMap;
@@ -20,49 +20,39 @@ enum Effect {
     Cut(flash::Cut),
 }
 
-fn start<S>(
+pub(crate) fn cloud<S>(host: &mut Host<S>, ram: &mut Memory<'_>, p: Vec3) -> Result<u32> {
+    start(host, ram, Effect::Cloud(Box::new(change::Cloud::new(p))))
+}
+pub(crate) fn cut<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    [addr, a, b, scene]: [u32; 4],
-) -> Result<u32> {
-    let [callback, alternate] = ram.read::<[u32; 2]>(addr)?;
-    let (label, priority, group, size, effect) = match op {
-        op::ChangeCloud => {
-            let p = Vec3::from_array(ram.read(a)?);
-            (
-                *b"ef_u",
-                23000,
-                17,
-                1344,
-                Effect::Cloud(Box::new(change::Cloud::new(p))),
-            )
-        }
-        op::CutFlash => {
-            let p = Vec3::from_array(ram.read(a)?);
-            (
-                *b"flas",
-                24000,
-                2,
-                60,
-                Effect::Cut(flash::Cut::new(p, b as i16)),
-            )
-        }
-        op::TimedFlash => (
-            *b"T-FA",
-            23000,
-            2,
-            48,
-            Effect::Timed(flash::Timed::new(a as i16, b as i16)),
-        ),
-        _ => unreachable!(),
+    p: Vec3,
+    duration: i16,
+) -> Result<()> {
+    start(host, ram, Effect::Cut(flash::Cut::new(p, duration)))?;
+    Ok(())
+}
+pub(crate) fn timed<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    hold: i16,
+    fade: i16,
+) -> Result<()> {
+    start(host, ram, Effect::Timed(flash::Timed::new(hold, fade)))?;
+    Ok(())
+}
+fn start<S>(host: &mut Host<S>, ram: &mut Memory<'_>, effect: Effect) -> Result<u32> {
+    let (label, priority, group, size) = match &effect {
+        Effect::Cloud(_) => (*b"ef_u", 23000, 17, 1344),
+        Effect::Cut(_) => (*b"flas", 24000, 2, 60),
+        Effect::Timed(_) => (*b"T-FA", 23000, 2, 48),
     };
     let task = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(op::StepTransition),
+            alternate: callback(op::DrawTransition),
             priority,
             group,
             size,
@@ -70,28 +60,23 @@ fn start<S>(
         },
     )?;
     if let Effect::Timed(flash) = &effect {
-        let frame: Frame = ram.read(scene)?;
+        let frame = host.cues.effects(ram, host.layout.flags)?;
         frame.primary(ram, |view| flash.draw(view))?;
     }
     host.transitions.0.insert(task, effect);
-    Ok(if op == op::TimedFlash { 0 } else { task })
+    Ok(task)
 }
-
-pub(crate) fn request<S>(
+pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    if op != op::StepTransition {
-        return start(host, ram, op, args);
-    }
-    let [task, scene, flags, _] = args;
+    task: u32,
+    scene: &super::story::Scene,
+    advance: bool,
+) -> Result<()> {
     let Some(effect) = host.transitions.0.get_mut(&task) else {
-        return Ok(1);
+        return Tasks::destroy(ram, task);
     };
-    let advance = flags & 1 != 0;
-    let ending = flags & 2 != 0;
+    let ending = scene.end;
     let expired = match effect {
         Effect::Cloud(cloud) => advance && (ending || cloud.life == 0),
         Effect::Timed(flash) => ending || flash.done(),
@@ -99,9 +84,9 @@ pub(crate) fn request<S>(
     };
     if expired {
         host.transitions.0.remove(&task);
-        return Ok(1);
+        return Tasks::destroy(ram, task);
     }
-    let frame: Frame = ram.read(scene)?;
+    let frame = scene.frame;
     match effect {
         Effect::Cloud(cloud) => {
             if advance {
@@ -117,7 +102,7 @@ pub(crate) fn request<S>(
         }
         Effect::Timed(flash) => {
             if advance {
-                flash.advance(flags & 4 != 0);
+                flash.advance(ram.read::<u32>(host.layout.flags)? & 0x0800_0000 != 0);
             }
             frame.primary(ram, |view| flash.draw(view))?;
         }
@@ -131,5 +116,5 @@ pub(crate) fn request<S>(
             }
         }
     }
-    Ok(0)
+    Ok(())
 }

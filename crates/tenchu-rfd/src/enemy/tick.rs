@@ -5,7 +5,7 @@ use super::{area, attention};
 use crate::{
     actors::{flags, player::controls, shape, visibility},
     effects::transitions,
-    host::{Host, Memory, op},
+    host::{Host, Memory},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::Result;
@@ -61,7 +61,6 @@ struct Scene {
     mode: i32,
     manual: [u32; 3],
     playback: u32,
-    cloud: u32,
     remote: u32,
     redraw: u32,
     reaction: u32,
@@ -247,12 +246,7 @@ impl<S> Tick<'_, '_, S> {
             if self.read::<u16>(MODEL_ID)? == 71 {
                 self.ram.write(self.scene.stage + 0x2d0, &[0; 2])?;
                 self.write(REMOVE_REQUEST, 1u8)?;
-                transitions::request(
-                    self.host,
-                    self.ram,
-                    op::ChangeCloud,
-                    [self.scene.cloud, self.actor + POSITION, 0, 0],
-                )?;
+                transitions::cloud(self.host, self.ram, self.ram.read(self.actor + POSITION)?)?;
                 return Ok(0);
             }
             self.scene.reaction = reply;

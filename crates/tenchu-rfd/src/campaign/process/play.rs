@@ -43,9 +43,12 @@ impl<S: ReadAt> Mission<'_, '_, S> {
             INTRO_START => match w.stage {
                 17 => EQUIP,
                 0 | 16 | 28 => LIGHTS,
-                4 => WATERFALL_4,
+                4 | 6 => {
+                    self.host
+                        .waterfalls(self.ram, crate::cascade::SourceKind::Stage(w.stage))?;
+                    self.populate()
+                }
                 5 | 8 | 11 => FIRE,
-                6 => WATERFALL_6,
                 7 => LAVA,
                 9 => {
                     crate::effects::sphere::cut::start(self.host, self.ram)?;

@@ -36,7 +36,7 @@ impl Storms {
         ram: &mut Memory<'_>,
         pool: &mut Pool,
         tasks: &mut Tasks,
-        [callback, alternate, source, amount]: [u32; 4],
+        [source, amount, _, _]: [u32; 4],
     ) -> Result<u32> {
         let (label, size) = if source == 0 {
             (*b"Rain", 2768)
@@ -47,8 +47,8 @@ impl Storms {
             ram,
             pool,
             Spec {
-                callback,
-                alternate,
+                callback: crate::tasks::callback(crate::host::op::StepRain),
+                alternate: crate::tasks::callback(crate::host::op::DrawRain),
                 label,
                 size,
                 priority: 23000,
@@ -78,14 +78,16 @@ impl Storms {
         terrain: &Terrain,
         tables: &Rain,
         rng: &mut Random,
-        [id, state, flags, _]: [u32; 4],
+        crate::weather::Step {
+            id,
+            scene,
+            advance,
+            end,
+        }: crate::weather::Step,
     ) -> Result<u32> {
         let Some(task) = self.tasks.get_mut(&id) else {
             return Ok(1);
         };
-        let advance = flags & 1 != 0;
-        let end = flags & 2 != 0;
-        let scene: Scene = ram.read(state)?;
         let Scene {
             frame,
             stage,

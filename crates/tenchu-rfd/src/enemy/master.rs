@@ -32,7 +32,6 @@ struct Scene {
     mode: u32,
     bank: [u32; 2],
     eye: u32,
-    cloud: u32,
     distance: u32,
     alert: u32,
     playback: u32,

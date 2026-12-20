@@ -14,7 +14,6 @@
 #include "stage_collision.h"
 
 void runActorActions(Actor *);
-unsigned changeCallbacks();
 static_assert(__builtin_offsetof(Actor, hoverGround) == 1312);
 static_assert(__builtin_offsetof(Actor, unusedCountdown) == 1328);
 
@@ -26,14 +25,14 @@ static void tick(Actor *actor, bool remote, bool redraw) {
         unsigned split = gameFlags & SplitScreen, pal = gameFlags & Timing50Hz;
         int level = currentStage, mode = enemyMode;
         unsigned manual[3] = {heldButtons[1], recentButtons[1], pressedButtons[1]};
-        unsigned playback = jointPlayback, cloud = changeCallbacks();
+        unsigned playback = jointPlayback;
         unsigned guest, draw, reaction = 0;
         unsigned types = (unsigned)actorTypes, status = (unsigned)playerStatus;
         unsigned index = (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index;
     } scene;
     scene.guest = remote;
     scene.draw = redraw;
-    static_assert(sizeof(scene) == 92);
+    static_assert(sizeof(scene) == 88);
     unsigned command = 0, reply = 0;
     for (;;) {
         command = request(HostEnemyTick, (unsigned)actor, (unsigned)&scene, command, reply);

@@ -29,18 +29,8 @@ void tickSmoke(void *task) { smoke(task, true); }
 void drawSmokeBallTask(void *task) { smoke(task, false); }
 const TaskCallback smokeCallbacks[] = {tickSmoke, drawSmokeBallTask};
 
-void cloud(void *task, bool advance) {
-    EffectFrame frame;
-    unsigned flags = advance | (stageSignals & EndStage ? 2u : 0);
-    if (request(HostStepDust, (unsigned)task, (unsigned)&frame, flags))
-        destroyTask((Task *)task);
-}
-void tick(void *task) { cloud(task, true); }
-void draw(void *task) { cloud(task, false); }
-const TaskCallback callbacks[] = {tick, draw};
-
 void blade(void *task) {
-    unsigned scene[] = {(unsigned)stageRings, (unsigned)stageSprays, (unsigned)callbacks,
+    unsigned scene[] = {(unsigned)stageRings, (unsigned)stageSprays,
                         (unsigned)&((CollisionWork *)spriteBuffer)->best[0].index};
     if (request(HostStepBladeDust, (unsigned)task, currentStage, (unsigned)scene, stageSignals & EndStage))
         destroyTask((Task *)task);
@@ -54,13 +44,13 @@ void createSmokeBall(ModelLighting *owner, Vec4 *position) {
     request(HostStartSmokeBall, (unsigned)owner, (unsigned)position, (unsigned)smokeCallbacks, gameFlags & Timing50Hz);
 }
 void createGroundDust(Vec4 *position) {
-    request(HostStartDust, (unsigned)position, currentStage, (unsigned)callbacks);
+    request(HostStartDust, (unsigned)position, currentStage);
 }
 void createGroundDust2(Vec4 *position) {
-    request(HostStartDust, (unsigned)position, currentStage, (unsigned)callbacks, 1 | (gameFlags & SplitScreen ? 2u : 0));
+    request(HostStartDust, (unsigned)position, currentStage, 1 | (gameFlags & SplitScreen ? 2u : 0));
 }
 Task *createColoredDust(Vec4 *position, unsigned color) {
-    return (Task *)request(HostStartTintedDust, (unsigned)position, color, (unsigned)callbacks);
+    return (Task *)request(HostStartTintedDust, (unsigned)position, color);
 }
 AttachmentDust *createAttachmentDust(EquipmentAttachment *item, unsigned *flags, float scale) {
     return attach(HostStartBladeDust, item, flags, scale);
@@ -69,7 +59,6 @@ AttachmentDust *createAttachmentSpray(EquipmentAttachment *item, unsigned *flags
     return attach(HostStartBladeSpray, item, flags, scale);
 }
 
-extern const TaskCallback weatherCallbacks[2];
 extern int effectViewIndex;
 static_assert(sizeof(HitSpark)==476);
 
@@ -78,7 +67,7 @@ const TaskCallback sparkCallbacks[] = {updateHitSpark,drawHitSpark};
 void contact(Actor *actor,unsigned value,unsigned kind) {
     Vec4 point;
     unsigned sources[] = {(unsigned)currentStage, gameFlags & SplitScreen, (unsigned)stageRings, (unsigned)stageSprays,
-                          (unsigned)callbacks, (unsigned)weatherCallbacks, (unsigned)sparkCallbacks, (unsigned)&point};
+                          (unsigned)sparkCallbacks, (unsigned)&point};
     request(HostFootContact,(unsigned)actor,value,kind,(unsigned)sources);
 }
 void spark(void *data,bool advance) {

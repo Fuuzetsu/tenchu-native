@@ -2105,14 +2105,7 @@ pub fn run(
     #[cfg(not(target_os = "android"))]
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     #[cfg(target_os = "android")]
-    let event_loop = {
-        use winit::platform::android::EventLoopBuilderExtAndroid;
-        EventLoop::builder()
-            .with_android_app(startup.android.ok_or("Android activity unavailable")?)
-            .with_input_event_handler(crate::controls::android::input)
-            .build()
-            .map_err(|e| e.to_string())?
-    };
+    let event_loop = android_events(startup.android.ok_or("Android activity unavailable")?)?;
     application.multiplayer.wake = Some(event_loop.create_proxy());
     if let Some(launch) = startup.multiplayer {
         application.start_multiplayer(launch);
@@ -2154,4 +2147,16 @@ pub fn run(
     {
         desktop::Current::Gaisen(Box::new(application)).run(event_loop)
     }
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn android_events(
+    app: winit::platform::android::activity::AndroidApp,
+) -> Result<EventLoop<()>> {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    EventLoop::builder()
+        .with_android_app(app)
+        .with_input_event_handler(crate::controls::android::input)
+        .build()
+        .map_err(|e| e.to_string())
 }

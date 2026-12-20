@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Android** can start Return from Darkness directly from your imported
+  Xbox game partition, including when it is the only disc installed.
+  The game uses the launcher’s graphics backend and Xbox touch controls.
+
 - **RFD → F1 → General → Touch controls** adds both sticks and the Xbox
   buttons on port one. Adjust the size and opacity, mirror the controls
   or hide them. Aid appears during play when bleeding is enabled.

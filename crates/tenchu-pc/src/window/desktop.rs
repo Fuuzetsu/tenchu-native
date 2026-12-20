@@ -13,6 +13,20 @@ pub(super) enum Destination {
 impl Destination {
     fn disc(self) -> Result<Option<PathBuf>> {
         let xbox = self == Self::Darkness;
+        #[cfg(target_os = "android")]
+        {
+            let name = if xbox {
+                "darkness-path.txt"
+            } else {
+                "disc-path.txt"
+            };
+            if let Ok(path) = std::fs::read_to_string(crate::android::data_dir()?.join(name)) {
+                let path = PathBuf::from(path.trim());
+                if path.exists() {
+                    return Ok(Some(path));
+                }
+            }
+        }
         let config = if xbox {
             UserFile::Darkness
         } else {

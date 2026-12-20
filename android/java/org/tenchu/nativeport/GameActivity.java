@@ -29,6 +29,10 @@ public final class GameActivity extends NativeActivity {
   private AlertDialog graphicsDialog;
   private ControllerInput controllers;
 
+  public boolean launchDarkness() {
+    return getIntent().getBooleanExtra("play-rfd", false);
+  }
+
   public void preparingGraphics(boolean preparing) {
     runOnUiThread(
         () -> {

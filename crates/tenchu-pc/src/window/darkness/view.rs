@@ -351,7 +351,11 @@ impl View {
                 )
                 .map_err(|e| e.to_string())?,
         );
-        let instance = wgpu::Instance::default();
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            #[cfg(target_os = "android")]
+            backends: crate::android::graphics_backend(),
+            ..Default::default()
+        });
         let surface = instance
             .create_surface(window.clone())
             .map_err(|e| e.to_string())?;
@@ -579,6 +583,8 @@ impl View {
         let start = Instant::now();
         win.pre_present_notify();
         frame.present();
+        #[cfg(target_os = "android")]
+        crate::android::first_frame();
         time.draw.wait += ms(start);
         if let Some(run) = &mut session.benchmarks.ui.run {
             run.record(*time, None);

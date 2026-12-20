@@ -735,7 +735,12 @@ impl ApplicationHandler for Application {
         if self.view.is_some() {
             return;
         }
-        match pollster::block_on(view::View::new(events, &self.session.settings)) {
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(true);
+        let view = pollster::block_on(view::View::new(events, &self.session.settings));
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(false);
+        match view {
             Ok(view) => {
                 self.session.samples.clone_from(&view.gpu.samples);
                 self.view = Some(view);
@@ -794,6 +799,20 @@ impl ApplicationHandler for Application {
                 }
             }
             WindowEvent::RedrawRequested => {
+                #[cfg(target_os = "android")]
+                if crate::android::take_back() {
+                    let key = if session.panel.open
+                        || session.randomizer.open()
+                        || session.launcher
+                        || session.benchmarks.active()
+                        || session.debug.camera.is_some()
+                    {
+                        KeyCode::Escape
+                    } else {
+                        KeyCode::F1
+                    };
+                    session.keyboard(key, true, false);
+                }
                 let start = Instant::now();
                 let mut time = CpuFrame {
                     gameplay: session.game.state().mode == 3,
@@ -889,7 +908,16 @@ impl Application {
 }
 
 pub fn run(path: PathBuf, disc: Disc, quick: bool) -> Result<()> {
-    let app = Application::new(path, disc, quick, false)?;
     let events = EventLoop::new().map_err(|e| e.to_string())?;
+    run_with_loop(path, disc, quick, events)
+}
+
+pub(crate) fn run_with_loop(
+    path: PathBuf,
+    disc: Disc,
+    quick: bool,
+    events: EventLoop<()>,
+) -> Result<()> {
+    let app = Application::new(path, disc, quick, false)?;
     Current::Darkness(Box::new(app)).run(events)
 }

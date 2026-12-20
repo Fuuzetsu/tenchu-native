@@ -58,28 +58,13 @@ public final class LauncherActivity extends Activity {
     setContentView(scroll);
     label("Tenchu Native", 26);
     label(
-        "Native Android port · bring your own Shinobi Gaisen disc (SLPS-019.01). No game assets are"
-            + " included.",
+        "Use your own Shinobi Gaisen disc (SLPS-019.01) or Return from Darkness Xbox game partition (XISO). No game assets are included.",
         16);
     status = label("", 16);
-    button(
-        "Play",
-        () -> {
-          if (LIBRARY_ERROR != null) {
-            status.setText("Cannot load the game: " + LIBRARY_ERROR);
-            return;
-          }
-          if (!new File(getFilesDir(), "disc-path.txt").isFile()) {
-            status.setText("Import your disc folder first.");
-            return;
-          }
-          startActivity(
-              new Intent(this, GameActivity.class)
-                  .addFlags(
-                      Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-        });
-    button(
-        "Import game disc…", () -> chooseDisc(false));
+    button("Play Shinobi Gaisen", () -> play(false));
+    button("Play Return from Darkness", () -> play(true));
+    button("Import Shinobi Gaisen…", () -> chooseDisc(false));
+    button("Import Xbox game or connect another disc…", () -> chooseDisc(true));
     button("Manage discs…", this::manageDiscs);
     button(
         "Import HD artwork (.tar.zst)…",
@@ -91,8 +76,6 @@ public final class LauncherActivity extends Activity {
                 ARTWORK));
     button("Graphics compatibility…", this::graphicsBackend);
     button("Startup/crash report…", this::startupReport);
-    button(
-        "Connect another game / resource disc…", () -> chooseDisc(true));
     button(
         "Import Tenchu 2 HD artwork (.tar.zst)…",
         () -> startActivityForResult(
@@ -107,6 +90,21 @@ public final class LauncherActivity extends Activity {
     if (state == null && getIntent().getBooleanExtra("import-tenchu2", false)) {
       chooseDisc(true);
     }
+  }
+
+  private void play(boolean xbox) {
+    if (LIBRARY_ERROR != null) {
+      status.setText("Cannot load the game: " + LIBRARY_ERROR);
+      return;
+    }
+    if (!new File(getFilesDir(), xbox ? "darkness-path.txt" : "disc-path.txt").isFile()) {
+      chooseDisc(xbox);
+      return;
+    }
+    startActivity(
+        new Intent(this, GameActivity.class)
+            .putExtra("play-rfd", xbox)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
   }
 
   private void manageDiscs() {
@@ -222,14 +220,16 @@ public final class LauncherActivity extends Activity {
     }
     File path = new File(getFilesDir(), "disc-path.txt");
     status.setText(
-        path.isFile()
-            ? "Disc imported. "
+        (path.isFile()
+            ? "Shinobi Gaisen imported. "
                 + (new File(getFilesDir(), "tenchu-hd.tar.zst").isFile()
                     ? "HD artwork installed."
                     : "Original artwork; HD pack is optional.")
                 + (new File(getFilesDir(), "tenchu2-hd.tar.zst").isFile()
                     ? " Tenchu 2 HD artwork installed." : "")
-            : "Shinobi Gaisen has not been imported.");
+            : "Shinobi Gaisen has not been imported.")
+            + (new File(getFilesDir(), "darkness-path.txt").isFile()
+                ? " Return from Darkness imported." : ""));
   }
 
   private void graphicsBackend() {

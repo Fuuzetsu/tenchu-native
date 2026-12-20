@@ -44,11 +44,25 @@ For an x86-64 Android emulator, use `./tools/build-android.sh --emulator`.
 Cross-target linting uses `nix develop .#android --command cargo clippy
 --lib -p tenchu-pc -- -D warnings` (or `.#android-emulator`).
 
-## Supply the disc and optional artwork
+## Play Return from Darkness
+
+Choose **Play Return from Darkness**. The first time, select **ISO or ZIP/TAR
+archive** and choose your Xbox game partition (XISO, title ID 41560026).
+Wait for the import to finish, then tap **Play Return from Darkness** again.
+Allow about 2.2 GiB for the disc plus temporary space for archive extraction.
+You can play with just this disc.
+
+The touchscreen sends Xbox input on port one. Use the left stick to walk
+and the right stick for the camera. LS and RS press the stick buttons. Use
+**Settings → General → Touch controls** to mirror, resize or hide the overlay.
+The system Back button opens settings during play and closes an open panel.
+The Xbox **Back** button on the overlay goes to the game.
+
+## Supply the Shinobi Gaisen disc and optional artwork
 
 1. Copy your supported **Shinobi Gaisen (SLPS-019.01)** CUE and its BIN tracks into
    one folder on the phone, for example `Download/Tenchu`.
-2. Open Tenchu and choose **Import game disc… → CUE/BIN folder**, select that folder, and allow
+2. Open Tenchu and choose **Import Shinobi Gaisen… → CUE/BIN folder**, select that folder, and allow
    access. The app copies the files into its own storage and verifies the game.
    Firefox's comma-to-underscore filename changes and case differences are
    handled automatically. For other renamed tracks, choose the corresponding
@@ -62,7 +76,7 @@ Cross-target linting uses `nix develop .#android --command cargo clippy
    It is validated and unpacked during import. Allow room for both the archive and
    its extracted contents. **Use local pack** in Settings switches from a downloaded
    pack back to the launcher import.
-4. Tap **Play**. Subsequent launches reuse the imported disc and artwork.
+4. Tap **Play Shinobi Gaisen**. Subsequent launches reuse the imported disc and artwork.
 
 Alternatively, import a **ZIP or TAR archive** from the same menu. TAR.GZ/TGZ,
 TAR.XZ/TXZ and TAR.ZST/TZST are supported too. Keep one disc per archive, with
@@ -84,8 +98,8 @@ ISO or CUE/BIN copy, including files unpacked from an archive. Choose
 settings and HD artwork stay in place. You can reimport a disc later.
 
 While the game is open use **Quick → Connect another disc… → Manage discs…**.
-Removing Shinobi Gaisen closes the game and requires another Gaisen import
-before you can play.
+Removing Shinobi Gaisen closes that session. You can still launch an installed
+copy of Return from Darkness.
 
 ## Physical controllers
 
@@ -217,7 +231,7 @@ which was reviewed as a design reference. No code or artwork was copied from it.
 
 ## T1 demo and regional artwork
 
-**Connect another game / resource disc…** in the launcher, or **Quick →
+**Import Xbox game or connect another disc…** in the launcher, or **Quick →
 Connect another disc… → Browse…**, also accepts PAPX-90029, SLPS-01272 and
 USA/Europe Stealth Assassins discs. The demo adds the unused town boss and
 Mei-Oh guard variants to the **T1 demo** model tab. The retail discs unlock
@@ -226,7 +240,7 @@ resource imports do not add separate campaigns. See [disc setup](install.md#t1-d
 
 ## Tenchu 2 disc
 
-Use **Connect another game / resource disc…** in the Android launcher, or **Quick → Connect another disc… →
+Use **Import Xbox game or connect another disc…** in the Android launcher, or **Quick → Connect another disc… →
 Browse…** in the game. Select a CUE/BIN folder or archive containing the Europe (SLES-02452) or Japan
 (SLPS-03040) disc. Both editions can remain imported together, separately from
 Gaisen; the map selector and player-model gallery distinguish them. The map menu
@@ -240,7 +254,7 @@ toggles both packs; the Tenchu 2 disc is still required.
 
 ## Return from Darkness and Wrath of Heaven
 
-Choose **Connect another game / resource disc… → ISO or ZIP/TAR archive**.
+Choose **Import Xbox game or connect another disc… → ISO or ZIP/TAR archive**.
 Select the Xbox game partition (XISO) or the USA PS2 ISO. Allow about
 2.2 GiB for the Xbox copy and 3.7 GiB for the PS2 copy. Importing both
 keeps both files. Choose either game in **Quick → Game** to open its stages or reclaim

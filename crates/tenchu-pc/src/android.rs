@@ -130,9 +130,32 @@ fn android_main(app: AndroidApp) {
             previous_hook(info);
         }));
         std::env::set_current_dir(&root).map_err(|e| e.to_string())?;
-        let disc = std::fs::read_to_string(root.join("disc-path.txt"))
+        let mut xbox = false;
+        activity(|env, activity| {
+            xbox = env
+                .call_method(activity, jni_str!("launchDarkness"), jni_sig!("()Z"), &[])?
+                .z()?;
+            Ok(())
+        })?;
+        let name = if xbox {
+            "darkness-path.txt"
+        } else {
+            "disc-path.txt"
+        };
+        let disc = std::fs::read_to_string(root.join(name))
             .map_err(|e| format!("Import your disc in the launcher: {e}"))?;
         let path = PathBuf::from(disc.trim());
+        if xbox {
+            startup_log("Opening Return from Darkness game partition");
+            let disc = crate::source::open_disc(&path)?;
+            tenchu_rfd::verify(&disc)?;
+            return crate::window::darkness::run_with_loop(
+                path,
+                disc,
+                false,
+                crate::window::android_events(app)?,
+            );
+        }
         startup_log("Opening Gaisen disc");
         let assets = crate::startup::open(&path)?;
         startup_log("Disc verified; starting window and graphics");

@@ -310,6 +310,12 @@ pub(crate) fn step<S: ReadAt>(
             super::smoke::step(host, ram, id, &scene, service == op::StepSmokeBall)?
         }
         op::StepBladeDust => return super::dust::blade::step(host, ram, id, scene.end),
+        op::StepSplashPool | op::DrawSplashPool => {
+            super::splash::step(host, ram, id, &scene, service == op::StepSplashPool)?
+        }
+        op::StepDrips..=op::DrawCrystals => {
+            return super::splash::cave::step(host, ram, id, &scene, service);
+        }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

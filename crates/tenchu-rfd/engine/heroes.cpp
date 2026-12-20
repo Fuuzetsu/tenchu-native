@@ -107,7 +107,7 @@ void loadPlayer(void *task) {
         case 13: createThunder(&actor->lighting); break;
         case 14: startStage3Hazards(); break;
         case 15: startStageHives(); break;
-        case 16: startStageDrips((DripOrigin *)&actor->stagePosition); break;
+        case 16: request(HostStartDrips,(unsigned)&actor->stagePosition); break;
         case 17: startHandTrap(); break;
         case 18: startStageTraps(); break;
         case 19: createStageMist(); break;

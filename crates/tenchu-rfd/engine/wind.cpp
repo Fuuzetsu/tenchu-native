@@ -28,8 +28,7 @@ Wind *startStageWind(int stage) {
     auto *wind = startWind(plan.horizontal, plan.vertical, plan.period);
     if (plan.effects & 1) startCherryPetals();
     if (plan.effects & 2) {
-        startGlisten();
-        startWaterDrops();
+        request(HostStartCave);
         startCrystalWind();
     }
     if (plan.effects & 4) {

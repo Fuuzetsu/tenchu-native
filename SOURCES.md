@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness stage water patches and crystal field (2026-12-20)
+
+Ported stage_splash, splash_pools, splash_bursts, splash_sites, crystal, crystal_draw, glisten, stage_drips and water_drops from tenchu-3-decomp f01592ee and the included crystal rules. Read styles and site positions from the supplied DEFAULT.XBE using config/symbols.txt. Respect the first-site area check, primary camera eye and target checks, second transform of crystal centers, surface depth carry-over and comparison of drip Y with the previous player X.
+
 ## Return from Darkness character and water task dispatch (2026-12-20)
 
 Ported the task, cutscene and contact dispatch from tenchu-3-decomp f01592ee stage/bubbles, surface effects, breath, blood, smoke, ripples, spray, dust and the local temporary adapters. Keep the weapon contact order, stream grouping, view selection and effect layer boundaries. In wet regions where waterRegion reports a hit without setting the output height, keep a scratch height across adjacent bubble and rain updates. Clear it between such runs. This matches the portable trace for stage zero. Retail stack contents have not been verified.

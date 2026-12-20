@@ -26,6 +26,7 @@ pub mod scene;
 pub mod sky;
 pub mod snow;
 pub mod sounds;
+pub mod splash;
 pub mod stages;
 pub mod terrain;
 pub mod texture;

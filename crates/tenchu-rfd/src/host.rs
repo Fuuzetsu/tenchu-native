@@ -613,6 +613,8 @@ impl<S: ReadAt> Host<S> {
             op::BindSky => self.sky_data = ram.read(a)?,
             op::BindModels => self.props_frame = ram.read(a)?,
             op::BindCues => self.cues = ram.read(a)?,
+            op::StartCave => crate::effects::splash::cave::start(self, ram)?,
+            op::StartDrips => crate::effects::splash::cave::drips(self, ram, a)?,
             op::StartWind => return crate::effects::story::wind(self, ram, [a, b, c]),
             op::StartCircle => return crate::effects::story::circle(self, ram),
             op::StartSky..=op::Footprints => {

@@ -40,6 +40,7 @@ pub(crate) mod skill;
 pub(crate) mod smoke;
 pub(crate) mod sphere;
 pub(crate) mod spirit;
+pub(crate) mod splash;
 pub(crate) mod spray;
 pub(crate) mod story;
 pub(crate) mod sword;

@@ -895,6 +895,35 @@ fn mission_actor_placement() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn bonus_portal_beam_points_through_the_opening() -> Result<()> {
+    let game = direct_mission(campaign::Mission {
+        stage: 17,
+        ..Default::default()
+    })?;
+    // At the starting camera the two visible cone panels run along +Z.
+    let visible = game
+        .frame()
+        .commands
+        .iter()
+        .filter(|command| {
+            let Command::Draw(draw) = command else {
+                return false;
+            };
+            if draw.device.shader != 0x42 || draw.strides[0] != 16 || draw.streams[0].len() != 64 {
+                return false;
+            }
+            draw.streams[0]
+                .chunks_exact(16)
+                .map(|v| f32::from_le_bytes(v[8..12].try_into().unwrap()))
+                .eq([-8890., -8890., -8790., -8790.])
+        })
+        .count();
+    assert_eq!(visible, 2);
+    Ok(())
+}
+
 fn direct_mission(selection: campaign::Mission) -> Result<Game<Source>> {
     let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
     fixtures::enter_mission(&mut game, selection)?;

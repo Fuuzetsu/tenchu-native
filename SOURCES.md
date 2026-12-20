@@ -1,5 +1,11 @@
 # Source provenance
 
+## Return from Darkness bonus mission portal (2026-12-20)
+
+Restored the stage 17 opening heading from tenchu-3-decomp f01592ee
+`src/stage/stage_wind.cpp`. Checked the two visible faces of the portal
+beam against the earlier adapter at ae3ef3b7.
+
 ## Return from Darkness WebGPU model shaders (2026-12-20)
 
 Ported the actor, camouflage, distant, highlight, key_blend, legacy, pose, shadow and vertex_color NV2A programs from the supplied tenchu-3-decomp f01592ee src/model/shaders. WebGPU retains homogeneous clip position and handles perspective division. Preserve the two-joint row ordering, pose interval, capture normal offset and two specular terms. The local WGSL replaces the Python translation and Nix no longer fetches the reference sources.

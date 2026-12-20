@@ -52,7 +52,7 @@ impl<S> Host<S> {
             let (position, angle) = if stage == 4 {
                 ([11363.3, -4087.7, -6787.8, 1.], 0.)
             } else {
-                ([3750., -650., -8890., 1.], std::f32::consts::PI)
+                ([3750., -650., -8890., 1.], std::f32::consts::FRAC_PI_2)
             };
             story::portal::start(self, ram, position, angle)?;
         }

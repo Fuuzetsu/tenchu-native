@@ -73,14 +73,15 @@ class ReleaseTests(unittest.TestCase):
             self.notes("## Unreleased\n", "refs/heads/master")
 
     def test_rfd_artwork_has_its_own_download_and_tag(self):
-        for game in ("tenchu2", "rfd"):
+        for game, version in (("tenchu2", 2), ("rfd", 3)):
             directory = self.root / "artwork" / game
             directory.mkdir()
             path = directory / "release.json"
-            path.write_text(json.dumps({"tag": f"{game}-artwork-v2"}))
+            path.write_text(json.dumps({"tag": f"{game}-artwork-v{version}"}))
         notes = self.notes("## Unreleased\n", "refs/heads/master")
         self.assertIn("tenchu-rfd-hd.tar.zst", notes)
-        self.assertIn("rfd-artwork-v2", notes)
+        self.assertIn("rfd-artwork-v3", notes)
+        self.assertIn("tenchu2-artwork-v2", notes)
         self.assertIn("tenchu2-hd.tar.zst", notes)
         path.write_text('{"tag":"tenchu2-artwork-v2"}')
         with self.assertRaises(ValueError):

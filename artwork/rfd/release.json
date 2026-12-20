@@ -1,7 +1,7 @@
 {
-  "tag": "rfd-artwork-v2",
+  "tag": "rfd-artwork-v3",
   "archive": "tenchu-rfd-hd.tar.zst",
-  "sha256": "f1c7b4df36f3094dc435ba67482a93af0b7289a8cc0aa69ddb841b0a2afe95e1",
-  "bytes": 120541866,
+  "sha256": "d293cdf25b431b8898daabe70e6bbec87025ebdc99e196507a981396b8816a11",
+  "bytes": 185571028,
   "format": 1
 }

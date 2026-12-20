@@ -4,12 +4,14 @@ On desktop and Android, open **F1 → Visual assets → Return from Darkness
 HD artwork** and choose **Download and install**. Turn on **Replacement
 artwork**. You still need a supported Xbox game partition.
 
-Use game **v0.61.0 or later** with
-[rfd-artwork-v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2).
-The same download button updates v1. For offline installation, put
+Use game **v0.62.0 or later** with
+[rfd-artwork-v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3).
+The same download button updates v1 and v2. For offline installation, put
 `tenchu-rfd-hd.tar.zst` beside the executable or Linux launcher, or use
-**Import Return from Darkness HD artwork** on Android. For v0.60.x,
-keep [rfd-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1).
+**Import Return from Darkness HD artwork** on Android. For v0.61.x use
+[v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2)
+and for v0.60.x use
+[v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v1).
 The Gaisen and Tenchu 2 downloads are independent.
 
 Pause at the beginning of Echigoya to compare Rikimaru’s armor, lanterns
@@ -18,14 +20,19 @@ Forest. Toggle **Replacement artwork** to compare only the pack.
 **F8** also resets other display effects temporarily. Presets keep your
 artwork choice.
 
-The [pack manifest and provenance](../artwork/rfd/) cover 2,969 disc
-texture IDs. The 514 individually painted textures include every embedded
-model texture in the reference catalog, alternate costumes, weapons,
-scenery and parts of the title and character selection screens. Another
-2,455 textures use shared materials. The game combines the artwork with
-the original UV layout, lighting and alpha from your disc. Only matching
-IDs receive replacements. Movies and live cameras keep their original
-sources. The **High-definition text** setting is independent.
+The [pack manifest and provenance](../artwork/rfd/) cover all 3,902
+unique static texture IDs in the reference disc export.
+
+- 828 individual paintings cover all 237 embedded model textures and add
+  detail to scenery, skies, portraits, results screens and mission artwork.
+- 2,455 textures use shared materials such as wood, plaster and stone.
+- The game reconstructs 619 textures from your disc at double resolution
+  on each axis. One filter keeps lettering and symbols sharp. Another
+  smooths gradients in lighting, shadows and effects. Blank areas stay blank.
+
+Other disc editions may have different IDs. Unrecognized textures, movies
+and live cameras keep their original sources. **High-definition text**
+remains a separate setting.
 
 ## Find the images
 

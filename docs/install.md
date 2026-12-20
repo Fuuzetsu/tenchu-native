@@ -73,8 +73,8 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
-For Return from Darkness, use the in-game downloader below or place
-[`tenchu-rfd-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2)
+For Return from Darkness on v0.62.0 or later, use the in-game downloader below or place
+[`tenchu-rfd-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3)
 beside the executable or Linux launcher. Android has an **Import Return from
 Darkness HD artwork** button. See the [Xbox artwork guide](rfd-artwork.md)
 for compatible versions, local packs and texture export.

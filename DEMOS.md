@@ -10,8 +10,9 @@ in **F1 → Visual assets**. Start Rikimaru’s Echigoya mission. Pause with
 **F3** and toggle **Replacement artwork** while looking at the walls,
 lanterns and Rikimaru’s sleeves. Try the inspection camera to
 see the weave of Ayame’s armor in Bamboo Forest and the stitching on
-Tesshu’s coat in Echigoya. Graphics presets preserve your artwork choice. F8 also
-changes other display settings.
+Tesshu’s coat in Echigoya. In multiplayer, compare the portraits and lettering
+on the character select screen. Graphics presets preserve your artwork choice.
+F8 also changes other display settings.
 
 ## Multiplayer scenes
 

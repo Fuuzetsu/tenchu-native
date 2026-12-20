@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- [Return from Darkness HD v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3)
+  covers all 3,902 static textures in the reference Xbox disc export.
+  The 314 new paintings include multiplayer portraits, skies and mission
+  results. That brings the total to 828 paintings, 2,455 textures with shared
+  materials and 619 textures reconstructed at double resolution from your disc.
+  Choose **F1 → Visual assets → Return from Darkness HD artwork → Download
+  and install**, then enable **Replacement artwork**. You still need your
+  own disc. The game also supports v1 and v2.
 - Return from Darkness now decodes archived paintings when their textures
   first appear. Pack authors can use more paintings, leave cells empty and
   [reconstruct lettering and effects](https://github.com/Fuuzetsu/tenchu-native/blob/master/docs/rfd-artwork.md#reconstruct-text-and-effects)

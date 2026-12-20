@@ -406,6 +406,9 @@ impl Runtime {
                 Item::GameplayPreset => {
                     "In a mission, apply guard activation, sight, cutscene speed and practice tools together. Presets restore normal simulation speed, Xbox movement and controls, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. They also turn off armour protection. Equipment and graphics stay unchanged."
                 }
+                Item::Reset => {
+                    "Reset saved preferences for all games, player overrides and debug tools. Keep the current mission, inventory, equipped armour, actor edits and campaign saves. Randomized runs keep their rolled sight and guard activation rules."
+                }
                 Item::ResetTweaks => {
                     "Restore normal simulation speed, cutscene speed, guard activation, sight, Xbox movement and controls, melee assist, multi-target attacks, corpse visibility, detection damage and decapitation chances. Turn off God mode, Never noticed and click tools. Keep armour, inventory and graphics."
                 }
@@ -780,6 +783,7 @@ impl Runtime {
                 | SoundTriggers
                 | Trail
                 | GameplayPreset
+                | Reset
                 | ResetTweaks
                 | Water
                 | WaterReflective

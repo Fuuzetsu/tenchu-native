@@ -157,14 +157,18 @@ impl Controls {
         self.xbox.as_ref().unwrap().keyboard_first
     }
 
+    pub fn reserve_keyboard(&mut self, reserve: bool) {
+        self.stop_rumble();
+        self.xbox.as_mut().unwrap().reserve_keyboard(reserve);
+    }
+
     pub(super) fn xbox_editor(&mut self, ui: &mut egui::Ui) {
         let mut reserve = self.keyboard_first();
         if ui
             .checkbox(&mut reserve, "Reserve port 1 for the keyboard")
             .changed()
         {
-            self.stop_rumble();
-            self.xbox.as_mut().unwrap().reserve_keyboard(reserve);
+            self.reserve_keyboard(reserve);
         }
         ui.weak("Press a button on each gamepad to connect it. Reserve port 1 to play local multiplayer with a keyboard and one gamepad.");
         let ports = self.xbox.as_ref().unwrap();

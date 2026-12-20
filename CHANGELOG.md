@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → General → Restore defaults** resets shared preferences,
+  character overrides and debug tools. It keeps your mission, inventory and
+  save files. During a randomized run it also preserves the rolled rules.
+
 - **RFD → F1 → Visual assets → High-definition text** sharpens subtitles,
   menu fonts, HUD numbers, mission times and scores at display resolution. Modern presets
   enable it. F8 restores the original text.

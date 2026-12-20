@@ -58,6 +58,23 @@ impl Randomizer {
         self.editor.open
     }
 
+    pub(super) fn restore_defaults(&mut self, settings: &mut Settings) {
+        if let Some(previous) = &mut self.previous {
+            previous.sight = settings.sight_percent;
+            previous.active = settings.keep_enemies_active;
+            previous.experiment = settings.experiment;
+            previous.inspection = Inspection::default();
+            previous.environment.poses = Default::default();
+            previous
+                .practice
+                .restore_defaults(&mut previous.game, settings, &mut previous.debug);
+        }
+        if let Some((run, plan)) = &self.active {
+            settings.sight_percent = plan.sight;
+            settings.keep_enemies_active = run.document.rules.keep_active;
+        }
+    }
+
     pub fn persistent<'a>(&self, settings: &'a Settings) -> std::borrow::Cow<'a, Settings> {
         if let Some(previous) = &self.previous {
             let mut saved = settings.clone();

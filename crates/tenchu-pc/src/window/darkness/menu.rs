@@ -117,6 +117,21 @@ impl Session {
             return self.rewind_action(edit);
         }
         match edit {
+            Edit::Change(Item::Reset, _) => {
+                self.stop_preview();
+                self.settings = Settings::default();
+                self.randomizer.restore_defaults(&mut self.settings);
+                self.inspection = Default::default();
+                self.environment.poses = Default::default();
+                self.practice
+                    .restore_defaults(&mut self.game, &self.settings, &mut self.debug);
+                self.apply_players();
+                self.controls
+                    .reserve_keyboard(self.settings.rfd_keyboard_first);
+                self.reset_input();
+                self.reset_drawing = true;
+                return self.save_settings();
+            }
             Edit::Change(Item::StateSlot, step) => {
                 self.debug.state_slot =
                     (i32::from(self.debug.state_slot) + step.signum()).rem_euclid(5) as u8;
@@ -587,6 +602,66 @@ impl Session {
 mod tests {
     use super::*;
     use crate::campaign_saves::{Catalog, Game as SavedGame};
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn restore_defaults_during_a_roll_preserves_both_missions() -> Result<()> {
+        use crate::randomizer::{Document, Editor, Player, Range, Run, Source};
+        use tenchu_rfd::{campaign::Mission, fixtures::wait_for_mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut s = Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        let root = std::env::temp_dir().join(format!("rfd-defaults-{}", std::process::id()));
+        s.store.path = root.join("settings.json");
+        s.randomizer.editor = Editor::for_source(root.join("run.json"), Source::Darkness);
+        let mission = Mission::default();
+        s.settings = Settings::default();
+        s.settings.experiment.remember = true;
+        s.settings.experiment.god_mode = true;
+        s.settings.sight_percent = 25;
+        s.settings.rfd_keyboard_first = true;
+        s.controls.reserve_keyboard(true);
+        s.settings.retro = true;
+        s.settings.rfd_weapons = [1, 2];
+        s.reset_game(true);
+        s.game.start_mission(mission)?;
+        wait_for_mission(&mut s.game, mission)?;
+        s.practice.sync(&mut s.game, &s.settings, &mut s.debug)?;
+        assert!(s.debug.god_mode);
+        let original = *s.game.state();
+        let save = s.game.save().map(<[u8]>::to_vec);
+        let mut run = Run::new(Document::for_source(Source::Darkness));
+        run.document.rules.player = Player::Chosen;
+        run.document.rules.layout = 1;
+        run.document.rules.keep_active = true;
+        run.document.rules.sight = Range::new(50, 50);
+        run.document.rules.item_count = Range::new(13, 13);
+        s.start_roll(run)?;
+        wait_for_mission(&mut s.game, mission)?;
+        let rolled = *s.game.state();
+        let actors = s.game.actors().to_vec();
+        s.debug.hitboxes = true;
+        s.debug.speed = 400;
+        s.paused = true;
+        s.edit(Edit::Change(Item::Reset, 1));
+        assert!(s.panel.notice.is_empty(), "{}", s.panel.notice);
+        assert!(!s.controls.keyboard_first() && !s.debug.hitboxes && s.paused);
+        assert_eq!(s.debug.speed, 100);
+        assert_eq!(s.game.player_weapon(0), 0);
+        assert_eq!(s.game.player_weapon(1), 0);
+        assert_eq!(s.debug.sight_percent, 50);
+        assert!(s.settings.keep_enemies_active);
+        assert!(!s.debug.inventory.is_empty());
+        assert_eq!(s.game.state(), &rolled);
+        assert_eq!(s.game.actors(), actors);
+        assert_eq!(s.store.load()?, Settings::default());
+        s.end_randomizer();
+        assert_eq!(s.settings, Settings::default());
+        assert!(!s.debug.god_mode);
+        assert_eq!(s.debug.sight_percent, 100);
+        assert_eq!(s.game.state(), &original);
+        assert_eq!(s.game.save(), save.as_deref());
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

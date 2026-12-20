@@ -30,6 +30,20 @@ impl Practice {
         self.configure(game, settings, debug);
     }
 
+    pub(super) fn restore_defaults(
+        &mut self,
+        game: &mut Game,
+        settings: &Settings,
+        debug: &mut Debug,
+    ) {
+        let previous = std::mem::take(debug);
+        debug.actors_edited = previous.actors_edited;
+        debug.rewind = previous.rewind;
+        debug.rewind_bytes = previous.rewind_bytes;
+        self.reset(game, settings, debug);
+        self.refresh(game, debug);
+    }
+
     fn saved_items(game: &Game, settings: &Settings) -> Option<tenchu_rfd::Loadout> {
         let mut items = settings.experiment.darkness_items()?;
         for (count, (code, _)) in items.iter_mut().zip(EQUIPMENT) {

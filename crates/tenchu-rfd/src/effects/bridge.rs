@@ -107,12 +107,22 @@ impl Frame {
         strength: f32,
         p: u32,
     ) -> Result<u32> {
+        self.lens(ram, flares, id, strength, Vec3::from_array(ram.read(p)?))?;
+        Ok(0)
+    }
+    pub(super) fn lens(
+        &self,
+        ram: &mut Memory<'_>,
+        flares: &Flares,
+        id: u32,
+        strength: f32,
+        p: Vec3,
+    ) -> Result<()> {
         let frame = self;
         let layers = flares
             .patterns
             .get((id & 0x7fffffff) as usize)
             .ok_or("Unknown RFD lens flare")?;
-        let p = Vec3::from_array(ram.read(p)?);
         let rotation = if id & 0x80000000 == 0 {
             p.truncate()
         } else {
@@ -125,7 +135,7 @@ impl Frame {
                 .directional(&mut view, layers, strength, rotation);
             frame.append(ram, &view)?;
         }
-        Ok(0)
+        Ok(())
     }
 
     pub fn view(&self, ram: &Memory<'_>, half: usize) -> Result<View> {

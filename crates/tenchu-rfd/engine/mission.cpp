@@ -196,7 +196,6 @@ unsigned missionCommand(unsigned command, unsigned task) {
     case LAVA: startLavaEffects(); startGroundCircle(); break;
     case FIRE: startFireBreathManager(); break;
     case SEALS: startSeals(); break;
-    case SPHERE: startCutSphere(); break;
     case FIREFLIES: createFireflies(); break;
     case MOSQUITOES: createMosquitoes(); break;
     case BELLS: startStage30Effects(); break;

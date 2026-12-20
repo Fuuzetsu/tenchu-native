@@ -45,7 +45,7 @@ fn schedule<S>(host: &mut Host<S>, ram: &mut Memory<'_>, kind: u32, size: u32) -
     )
 }
 
-fn start<S: ReadAt>(
+pub(crate) fn start<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     stage: u32,
@@ -254,19 +254,6 @@ impl Input {
             self.frame.append(ram, &view)?;
         }
         Ok(u32::from(stage == 10))
-    }
-}
-
-pub(crate) fn request<S: ReadAt>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    op: u32,
-    [a, b, _, _]: [u32; 4],
-) -> Result<u32> {
-    match op {
-        op::StartWindows => start(host, ram, a, b),
-        op::StartSpot => spot::start(host, ram, ram.read(a)?),
-        _ => unreachable!(),
     }
 }
 

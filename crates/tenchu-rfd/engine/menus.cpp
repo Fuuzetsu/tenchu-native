@@ -384,12 +384,3 @@ ItemWindow *startItemWindow() {
     return (ItemWindow *)request(HostStartWindows, 0, 1);
 }
 void stopItemWindow(ItemWindow *window) { window->closing = 1; }
-Spotlight *createSpotlight(const Vec4 *from, const Vec4 *to, float nearRadius, float farRadius, unsigned color) {
-    struct {
-        Vec4 from, to;
-        float radii[2];
-        unsigned color;
-    } input{*from, *to, {nearRadius, farRadius}, color};
-    return (Spotlight *)request(HostStartSpot, (unsigned)&input);
-}
-void stopSpotlight(Spotlight *light) { light->stop = 1; }

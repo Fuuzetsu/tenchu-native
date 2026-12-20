@@ -1,5 +1,6 @@
 //! Timed story effects use the preceding shot sample. Even while playback
 //! is inactive the stage task samples the clock for the following tick.
+use crate::effects::{sphere::cut as sphere, story::ending};
 use crate::{
     Game, Operation,
     effects::{self, blast, life, story::portal},
@@ -105,7 +106,7 @@ impl<S: ReadAt> Scene<'_, S> {
         Ok(())
     }
     fn point(&mut self, action: u32, [x, y, z]: [f32; 3], value: u32) -> Result<()> {
-        let w = if action == WIND { 0. } else { 1. };
+        let w = 1.;
         self.0
             .runtime
             .memory()
@@ -250,8 +251,8 @@ impl<S: ReadAt> Scene<'_, S> {
                 }
                 (2, 4, 2) => self.group(&[[-51.989, -104., -65.425]])?,
                 (2, 11, 650) => self.stop()?,
-                (2, 14, 2) => self.command(SPHERE, 0)?,
-                (2, 14, 3) => self.command(PULSE, 0)?,
+                (2, 14, 2) => sphere::start(&mut self.0.host, &mut self.0.runtime.memory())?,
+                (2, 14, 3) => sphere::pulse(&mut self.0.host, &mut self.0.runtime.memory())?,
                 _ => {}
             },
             (7, 0) => match step {
@@ -373,7 +374,12 @@ impl<S: ReadAt> Scene<'_, S> {
                 portal::release(&mut self.0.host, &mut self.0.runtime.memory())?
             }
             (1, 38, 160) | (1, 39, 2) => self.point(THUNDER, [11699., -3563.1, -6780.2], 0)?,
-            (1, 41, 70) => self.point(WIND, [-50., 0., 0.], 41)?,
+            (1, 41, 70) => ending::wind(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                [-50., 0., 0.],
+                41,
+            )?,
             (1, 42, 2) => {
                 for height in [350., 220., 200., 150., 100., 50.] {
                     blast::ring(&mut self.0.host, &mut self.0.runtime.memory(), height)?;
@@ -393,12 +399,27 @@ impl<S: ReadAt> Scene<'_, S> {
             != 0;
         if layout == 1 {
             match step {
-                (1, 5, 330) => self.command(COCOON, 0)?,
-                (1, 6..=8, 2) => self.point(WIND, [0., 0., -50.], cut as u32)?,
-                (2, 1, 600) if alt => self.command(DISCHARGE, 0)?,
-                (3, 0, 2) if alt => self.command(LENS_01_A, 0)?,
+                (1, 5, 330) => sphere::cocoon(&mut self.0.host, &mut self.0.runtime.memory())?,
+                (1, 6..=8, 2) => ending::wind(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    [0., 0., -50.],
+                    cut,
+                )?,
+                (2, 1, 600) if alt => {
+                    ending::discharge(&mut self.0.host, &mut self.0.runtime.memory())?
+                }
+                (3, 0, 2) if alt => ending::lens(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    ending::Lens::SecondA,
+                )?,
                 (1, 2, 110) if !alt => self.point(FLASH, [1500., -1150., -700.], 0)?,
-                (2, 0, 2) if !alt => self.command(LENS_01_B, 0)?,
+                (2, 0, 2) if !alt => ending::lens(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    ending::Lens::SecondB,
+                )?,
                 (2, 3, 2) if !alt => blast::rubble(&mut self.0.host, &mut self.0.runtime.memory())?,
                 _ => {}
             }
@@ -408,21 +429,44 @@ impl<S: ReadAt> Scene<'_, S> {
         match step {
             (1, 3, 202) | (1, 4..=8, 2) => {
                 if !matches!(cut, 5 | 8) {
-                    self.command(ENERGY, cut as u32)?;
+                    ending::energy(&mut self.0.host, &mut self.0.runtime.memory(), cut)?;
                 }
-                self.point(WIND, [0., 0., -50.], cut as u32)?;
+                ending::wind(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    [0., 0., -50.],
+                    cut,
+                )?;
             }
-            (2, 2, 15) => self.point(END_ENCHANT, [1483., -1147., -1532.], 0)?,
-            (2, 9, 5) => self.command(SHOT, 0)?,
+            (2, 2, 15) => {
+                effects::enchant::burst_at(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    [1483., -1147., -1532., 1.],
+                )?;
+            }
+            (2, 9, 5) => ending::shot(&mut self.0.host, &mut self.0.runtime.memory())?,
             (2, 10, 46 | 105 | 135) => self.point(WAVE, [1500., -1000., -1800.], 0)?,
             (2, 10, 75) => self.point(WAVE, [1500., -1000., -1850.], 0)?,
-            (2, 13, 20) => self.point(EYE, [1465.3, -1103.5, -2006.7], 0)?,
+            (2, 13, 20) => sphere::eye(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                [1465.3, -1103.5, -2006.7, 1.],
+            )?,
             (3, 6, 10) if !alt => self.point(SPARK, [1460., -1000., -1680.], 0)?,
             (4, 0, 2) => {
                 effects::cut::start(&mut self.0.host, &mut self.0.runtime.memory(), 4, 0, 0)?;
             }
-            (4, 12, 2) if alt => self.command(LENS_00_A, 0)?,
-            (4, 11, 2) if !alt => self.command(LENS_00_B, 0)?,
+            (4, 12, 2) if alt => ending::lens(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                ending::Lens::First,
+            )?,
+            (4, 11, 2) if !alt => ending::lens(
+                &mut self.0.host,
+                &mut self.0.runtime.memory(),
+                ending::Lens::First,
+            )?,
             (4, _, 400) if cut == arc - 1 => self.life([1607.2, -3081.6, -12196.], false, false)?,
             (4, _, t @ (20 | 35 | 50 | 65 | 80 | 95)) if cut == arc => {
                 let [x, z] = [

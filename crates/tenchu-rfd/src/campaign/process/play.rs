@@ -47,13 +47,15 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 5 | 8 | 11 => FIRE,
                 6 => WATERFALL_6,
                 7 => LAVA,
-                9 => SPHERE,
+                9 => {
+                    crate::effects::sphere::cut::start(self.host, self.ram)?;
+                    FIRE
+                }
                 12 => FIREFLIES,
                 26 => MOSQUITOES,
                 30 => BELLS,
                 _ => self.populate(),
             },
-            SPHERE => FIRE,
             FIRE if matches!(w.stage, 5 | 11) => SEALS,
             POPULATE => {
                 self.flow.phase = 2;

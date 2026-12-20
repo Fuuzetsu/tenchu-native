@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness stage nine lighting and ending sequences (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee stage/ending_effects, ending_flares and discharge. Stage nine initializes the core light directly. Wind, moving shot, lightning, cut sphere, pulse, eye flare, cocoon, ending lights and enchantment scheduling now run in Rust. Retain the discarded fade in the 01a ending by passing full strength. The 01b ending fades over ten frames. A shot cancelled before the first tick has no glow to fade.
+
 ## Return from Darkness portal, window and sphere tasks (2026-12-20)
 
 Translated tenchu-3-decomp f01592ee stage/portal, portal_cues, portal_trails, portal_draw and portal_rings. The ring capture consumes random numbers only after culling, and clipped trail quads overwrite the center used by subsequent glints. Keep the shared audio delay across stages. Stage area sampling, window, spotlight and moving and stationary sphere task dispatch now run in Rust. Ignore tint and release cues without a portal and retire pending color tasks if it disappears.

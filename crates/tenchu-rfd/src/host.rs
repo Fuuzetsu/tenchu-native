@@ -169,6 +169,7 @@ simulation! {
     pub bodies: crate::bodies::Contacts,
     pub(crate) cut_enchantment:u32,
     pub(crate) portal_delay:i16,
+    pub(crate) cut_sphere:u32,
     pub(crate) last_life:u32,
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
@@ -257,6 +258,7 @@ impl<S: ReadAt> Host<S> {
             bodies: Default::default(),
             cut_enchantment: 0,
             portal_delay: 0,
+            cut_sphere: 0,
             last_life: 0,
             timing: Default::default(),
             terrain: Default::default(),
@@ -951,12 +953,10 @@ impl<S: ReadAt> Host<S> {
             }
             op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
             op::ItemParticle => return crate::effects::impact::step(self, ram, args),
-            op::CreateEnchant..=op::EnchantFrame => {
-                return crate::effects::enchant::request(self, ram, op, args);
+            op::CreateEnchant => {
+                return crate::effects::enchant::create(self, ram, 0, 0, a, b != 0);
             }
-            op::CutSphere..=op::StepSceneLight => {
-                return crate::effects::sphere::cut::request(self, ram, op, args);
-            }
+            op::ChangeEnchant => crate::effects::enchant::fade(ram, a, 30)?,
             op::CreateSphere => {
                 return crate::effects::sphere::request(self, ram, args);
             }
@@ -1484,9 +1484,7 @@ impl<S: ReadAt> Host<S> {
                     f32::from_bits(b),
                 );
             }
-            op::StartWindows | op::StartSpot => {
-                return crate::effects::windows::request(self, ram, op, args);
-            }
+            op::StartWindows => return crate::effects::windows::start(self, ram, a, b),
             op::StartHeroes | op::StepHeroes => {
                 return crate::menu::heroes::request(self, ram, op, args);
             }

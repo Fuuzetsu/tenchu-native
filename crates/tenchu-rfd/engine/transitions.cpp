@@ -95,15 +95,14 @@ void bindCues() {
         void *wind, *first, *second, *width, *height;
         void *language, *progress, *portal, *fall, *points;
         unsigned region, rings, sprays, buffer, hit, fade, view, render;
-        TaskCallback blood[2], skull[2], enchant[2], burst[2], fuse[2], damage[2];
+        TaskCallback blood[2], skull[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
         &gameLanguage,&progress.flags,&stagePortal,&stage26Waterfall,cuePoints,
         (unsigned)&regionalEffectMode,(unsigned)stageRings,(unsigned)stageSprays,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
         {bleedCallbacks[0],bleedCallbacks[1]}, {updateSkullAura,drawSkullAura},
-        {updateEnchantment,drawEnchantment},
-        {updateEnchantBurst,drawEnchantBurst}, {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
+        {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);
 }
 
@@ -120,25 +119,12 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::MARK: addBloodMark(&point, &extra, 0, 3); break;
     case Cue::SPRAY: createFineSpray(&point); break;
     case Cue::THUNDER: createIzuThunder(&point); break;
-    case Cue::WIND: createCutWind(&point, value); break;
     case Cue::APPEAR: createAppearGroup(value); break;
     case Cue::FLASH: createCutFlash(&point, value); break;
     case Cue::DUST: createColoredDust(&point, value); break;
-    case Cue::SPHERE: startCutSphere(); break;
-    case Cue::PULSE: createPulse(); break;
     case Cue::FIRE: createFireBurst(&point); break;
-    case Cue::ENERGY: createCutEnergy(value); break;
-    case Cue::END_ENCHANT: endEnchant(&point); break;
-    case Cue::SHOT: createCutShot(); break;
     case Cue::WAVE: createCutWave(&point); break;
-    case Cue::EYE: createEyeFlare(&point); break;
-    case Cue::LENS_00_A: createEnding00aLensFlare(); break;
-    case Cue::LENS_00_B: createEnding00bLensFlare(); break;
     case Cue::SPARK: createCutSpark(&point); break;
-    case Cue::COCOON: createWindCocoon(); break;
-    case Cue::DISCHARGE: createDischarge(); break;
-    case Cue::LENS_01_A: createEnding01aLensFlare(); break;
-    case Cue::LENS_01_B: createEnding01bLensFlare(); break;
     case Cue::WATERFALL: createStage26Waterfall(); break;
     case Cue::MIST: createWaterfallSpray(); break;
     case Cue::ATTACH: attachWaterfallSpray(&playerActors[0]->lighting); break;

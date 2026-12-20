@@ -1,7 +1,7 @@
 //! Sphere copies the center at creation. Sphe2 follows a live source.
 //! Both draw one base and three slices stepping toward the camera.
 pub(crate) mod cut;
-use super::{Frame, Material, Point, View, directed, impact::add};
+use super::{Material, Point, View, directed, impact::add};
 use crate::{
     graphics::packet::argb,
     host::{Host, Memory, op},

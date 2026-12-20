@@ -1,9 +1,9 @@
 use super::*;
 use std::mem::offset_of;
 
-const COCOON: u32 = 0;
-const EYE: u32 = 1;
-const PULSE: u32 = 2;
+const COCOON: u32 = op::StepCocoon;
+const EYE: u32 = op::StepEyeFlare;
+const PULSE: u32 = op::StepSpherePulse;
 const ALPHA: u32 = HEADER + offset_of!(Sphere, alpha) as u32;
 
 #[repr(C)]
@@ -27,13 +27,25 @@ struct Eye {
     phase: i16,
 }
 
+pub(crate) fn cocoon<S>(host: &mut Host<S>, ram: &mut Memory<'_>) -> Result<()> {
+    schedule(host, ram, COCOON, [0.; 4])
+}
+pub(crate) fn pulse<S>(host: &mut Host<S>, ram: &mut Memory<'_>) -> Result<()> {
+    schedule(host, ram, PULSE, [0.; 4])
+}
+pub(crate) fn eye<S>(host: &mut Host<S>, ram: &mut Memory<'_>, position: Vector) -> Result<()> {
+    schedule(host, ram, EYE, position)
+}
 fn schedule<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [kind, callback, cut, source]: [u32; 4],
-) -> Result<u32> {
+    kind: u32,
+    position: Vector,
+) -> Result<()> {
+    let source = host.cut_sphere;
+    let cut = ram.read::<i16>(host.sky_data.cut)?;
     let (size, label) = match kind {
-        COCOON if source == 0 => return Ok(0),
+        COCOON if source == 0 => return Ok(()),
         COCOON => (4, *b"PwCo"),
         EYE => (size_of::<Eye>() as u32, *b"EyeF"),
         PULSE => (size_of::<Pulse>() as u32, *b"Puls"),
@@ -43,7 +55,7 @@ fn schedule<S>(
         ram,
         &mut host.pool,
         Spec {
-            callback,
+            callback: callback(kind),
             alternate: 0,
             group: 17,
             priority: 23000,
@@ -51,7 +63,6 @@ fn schedule<S>(
             label,
         },
     )?;
-    let cut = cut as i16;
     match kind {
         COCOON => {
             ram.write(id + HEADER, bytes_of(&[70i16, cut]))?;
@@ -60,7 +71,7 @@ fn schedule<S>(
         }
         EYE => {
             let flare = Eye {
-                position: ram.read(source)?,
+                position,
                 cut,
                 ..Eye::zeroed()
             };
@@ -76,16 +87,18 @@ fn schedule<S>(
         )?,
         _ => unreachable!(),
     }
-    Ok(id)
+    Ok(())
 }
 
-fn step<S>(
+pub(in crate::effects) fn step<S>(
     host: &Host<S>,
     ram: &mut Memory<'_>,
-    [id, kind, scene, frame]: [u32; 4],
-) -> Result<u32> {
-    let [sphere, current, end] = ram.read::<[u32; 3]>(scene)?;
-    let finished = |cut: i16| end != 0 || cut != current as i16;
+    id: u32,
+    scene: &crate::effects::story::Scene,
+    kind: u32,
+) -> Result<()> {
+    let sphere = host.cut_sphere;
+    let finished = |cut: i16| scene.end || !scene.running || cut != scene.cut;
     let data = id + HEADER;
     match kind {
         COCOON => {
@@ -103,7 +116,7 @@ fn step<S>(
             let mut flare: Eye = ram.read(data)?;
             if finished(flare.cut) {
                 Tasks::destroy(ram, id)?;
-                return Ok(0);
+                return Ok(());
             }
             match flare.phase {
                 0 if flare.strength < 1. => flare.strength += 0.02,
@@ -112,18 +125,16 @@ fn step<S>(
                 _ => {}
             }
             ram.write(data, bytes_of(&flare))?;
-            Frame::flare(
-                ram,
-                &host.files.flares,
-                [frame, 0x80000008, flare.strength.to_bits(), data],
-            )?;
-            return Ok(1);
+            scene
+                .frame
+                .project_flare(ram, &host.files.flares, 0x80000008, flare.strength, data)?;
+            return ram.write(host.cues.roles.view, bytes_of(&scene.frame.split));
         }
         PULSE => {
             let mut pulse: Pulse = ram.read(data)?;
             if finished(pulse.cut) {
                 Tasks::destroy(ram, id)?;
-                return Ok(0);
+                return Ok(());
             }
             match pulse.phase {
                 0 if pulse.delay != 0 => pulse.delay -= 1,
@@ -152,36 +163,34 @@ fn step<S>(
         }
         _ => unreachable!(),
     }
-    Ok(0)
+    Ok(())
 }
 
-pub(crate) fn request<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    match op {
-        op::CutSphere => {
-            let center = if args[0] == 6 {
-                [420., -500., -74., 1.]
-            } else {
-                [1500., -1548., 0., 1.]
-            };
-            create(
-                host,
-                ram,
-                0,
-                Light {
-                    center,
-                    radius: 336.,
-                    rgba: 0x40000080,
-                    variant: 60,
-                },
-            )
-        }
-        op::SceneLight => schedule(host, ram, args),
-        op::StepSceneLight => step(host, ram, args),
-        _ => unreachable!(),
+pub(crate) fn start<S>(host: &mut Host<S>, ram: &mut Memory<'_>) -> Result<()> {
+    let center = if ram.read::<i16>(host.layout.stage)? == 6 {
+        [420., -500., -74., 1.]
+    } else {
+        [1500., -1548., 0., 1.]
+    };
+    host.cut_sphere = create(
+        host,
+        ram,
+        0,
+        Light {
+            center,
+            radius: 336.,
+            rgba: 0x40000080,
+            variant: 60,
+        },
+    )?;
+    Ok(())
+}
+pub(in crate::effects) fn red(ram: &mut Memory<'_>, sphere: u32) -> Result<()> {
+    if sphere != 0 {
+        ram.write(
+            sphere + HEADER + offset_of!(Sphere, color) as u32,
+            bytes_of(&0x800000u32),
+        )?;
     }
+    Ok(())
 }

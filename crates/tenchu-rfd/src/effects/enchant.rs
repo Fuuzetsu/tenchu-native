@@ -6,7 +6,7 @@ use crate::{
     math::wrap,
     model,
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -219,13 +219,33 @@ impl Enchantment {
     }
 }
 
-pub(super) fn create<S>(
+pub(crate) fn burst_at<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    position: Vector,
+) -> Result<u32> {
+    let task = host.tasks.schedule(
+        ram,
+        &mut host.pool,
+        Spec {
+            callback: callback(op::StepEnchantBurst),
+            alternate: callback(op::DrawEnchantBurst),
+            group: 17,
+            priority: 23000,
+            size: HEADER + size_of::<burst::Burst>() as u32,
+            label: *b"Ence",
+        },
+    )?;
+    burst::start(ram, task, position)?;
+    Ok(task)
+}
+
+pub(crate) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     model: u32,
     joint: u32,
     source: u32,
-    [callback, alternate]: [u32; 2],
     burst: bool,
 ) -> Result<u32> {
     let position = if model != 0 {
@@ -233,26 +253,22 @@ pub(super) fn create<S>(
     } else {
         ram.read(source)?
     };
-    let (label, size) = if burst {
-        (*b"Ence", size_of::<burst::Burst>())
-    } else {
-        (*b"Ench", size_of::<Enchantment>())
-    };
+    if burst {
+        return burst_at(host, ram, position);
+    }
     let task = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(op::StepEnchant),
+            alternate: callback(op::DrawEnchant),
             group: 17,
             priority: 23000,
-            size: HEADER + size as u32,
-            label,
+            size: HEADER + size_of::<Enchantment>() as u32,
+            label: *b"Ench",
         },
     )?;
-    if burst {
-        burst::start(ram, task, position)?;
-    } else {
+    {
         let mut light = |rgba| {
             sphere::create(
                 host,
@@ -310,24 +326,34 @@ fn frame(ram: &mut Memory<'_>, rng: &mut Random, id: u32, frame: Frame, flags: u
     })
 }
 
-pub(crate) fn request<S>(
+pub(crate) fn fade(ram: &mut Memory<'_>, id: u32, duration: i16) -> Result<()> {
+    if id == 0 {
+        return Ok(());
+    }
+    ram.write(
+        id + HEADER + offset_of!(Enchantment, time) as u32,
+        bytes_of(&[duration, FADE]),
+    )
+}
+pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    args: [u32; 4],
-) -> Result<u32> {
-    let [a, b, c, _] = args;
-    match op {
-        op::CreateEnchant => {
-            let [update, draw, glow] = ram.read::<[u32; 3]>(args[3])?;
-            return create(host, ram, a, b, c, [update, draw], glow == 0);
-        }
-        op::ChangeEnchant => ram.write(
-            a + HEADER + offset_of!(Enchantment, time) as u32,
-            bytes_of(&[c as i16, b as i16]),
-        )?,
-        op::EnchantFrame => frame(ram, &mut host.rng, a, ram.read(b)?, c)?,
-        _ => unreachable!(),
+    id: u32,
+    scene: &super::story::Scene,
+    service: u32,
+) -> Result<()> {
+    let mut flags = 0;
+    if matches!(service, op::StepEnchant | op::StepEnchantBurst) {
+        flags |= UPDATE;
     }
-    Ok(0)
+    if matches!(service, op::StepEnchantBurst | op::DrawEnchantBurst) {
+        flags |= BURST;
+    }
+    if scene.end {
+        flags |= END;
+    }
+    if !scene.running && ram.read::<i16>(host.layout.stage)? == 6 {
+        flags |= OUTSIDE_SCENE;
+    }
+    frame(ram, &mut host.rng, id, scene.frame, flags)
 }

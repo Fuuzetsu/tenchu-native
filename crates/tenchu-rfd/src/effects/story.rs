@@ -1,5 +1,6 @@
 //! Actor-track effects. An absolute position command need not have an
 //! actor. Joint commands always use the model from the performing role.
+pub(crate) mod ending;
 mod orb;
 pub(crate) mod portal;
 use super::{Frame, cut, damage, enchant, fuse, life, lights, sword};
@@ -27,8 +28,6 @@ pub(crate) struct Bindings {
     render: u32,
     blood: [u32; 2],
     skull: [u32; 2],
-    enchant: [u32; 2],
-    burst: [u32; 2],
     pub(super) fuse: [u32; 2],
     damage: [u32; 2],
 }
@@ -157,13 +156,13 @@ pub(crate) fn trigger<S: ReadAt>(
             cut::start(host, ram, 2, model, joint)?;
         }
         (6, 1) => {
-            host.cut_enchantment = enchant::create(host, ram, model, joint, 0, b.enchant, false)?;
+            host.cut_enchantment = enchant::create(host, ram, model, joint, 0, false)?;
         }
         (6, 2) if host.cut_enchantment != 0 => {
-            host.request(ram, op::ChangeEnchant, [host.cut_enchantment, 2, 60, 0])?;
+            enchant::fade(ram, host.cut_enchantment, 60)?;
         }
         (6, 3) => {
-            enchant::create(host, ram, model, joint, 0, b.burst, true)?;
+            enchant::create(host, ram, model, joint, 0, true)?;
         }
         (8, 0) => {
             cut::start(host, ram, 1, model, value[0] as i32 as u32)?;
@@ -250,6 +249,13 @@ pub(crate) fn step<S: ReadAt>(
     };
     let stopped = end || !running;
     let view = match service {
+        op::StepGust..=op::DrawFinalLens => return ending::step(host, ram, id, &scene, service),
+        op::StepCocoon..=op::StepSpherePulse => {
+            return super::sphere::cut::step(host, ram, id, &scene, service);
+        }
+        op::StepEnchant..=op::DrawEnchantBurst => {
+            return enchant::step(host, ram, id, &scene, service);
+        }
         op::StepStorySprites | op::DrawStorySprites => {
             return cut::step(
                 host,

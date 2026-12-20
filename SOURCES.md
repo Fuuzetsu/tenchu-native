@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness apparitions and fire bursts (2026-12-20)
+
+Translated tenchu-3-decomp f01592ee stage/appear, appear_draw, fire_burst, burst_draw, burst_fire, burst_spark_draw and burst_trails, including the twice-wrapped apparition strip, delayed group transitions, per-face clipping and separate additive batch. Burst sparks update without drawing on the initial tick. Use zero in the unset homogeneous coordinate of streak depth. Unused stage effect tables, effect mask and math transform units are no longer linked.
+
 ## Return from Darkness shockwaves, rocks, spouts and spell effects (2026-12-20)
 
 Translated tenchu-3-decomp f01592ee stage/cut_wave, cut_wave_draw, rising_rock, spout, magic_arcs, magic_spark, magic_spark_draw, spark_motion and spark_ground. Share column motion and arc geometry. The wave consumes jitter independently per view. Rocks stop drawing one tick before teardown. Spout depth uses zero for the homogeneous component the source leaves unset. Preserve the spell circle's vertex permutation and the last corner depth.

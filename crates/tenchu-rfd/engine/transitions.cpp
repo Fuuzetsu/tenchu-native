@@ -119,10 +119,8 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::MARK: addBloodMark(&point, &extra, 0, 3); break;
     case Cue::SPRAY: createFineSpray(&point); break;
     case Cue::THUNDER: createIzuThunder(&point); break;
-    case Cue::APPEAR: createAppearGroup(value); break;
     case Cue::FLASH: createCutFlash(&point, value); break;
     case Cue::DUST: createColoredDust(&point, value); break;
-    case Cue::FIRE: createFireBurst(&point); break;
     case Cue::WATERFALL: createStage26Waterfall(); break;
     case Cue::MIST: createWaterfallSpray(); break;
     case Cue::ATTACH: attachWaterfallSpray(&playerActors[0]->lighting); break;

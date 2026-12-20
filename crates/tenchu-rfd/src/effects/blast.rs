@@ -1,5 +1,7 @@
 //! Story blasts update haze before fire and keep the two smoke layers
 //! alive past the flash. Their draw order also determines sort tie breaks.
+pub(crate) mod appear;
+pub(crate) mod bursts;
 pub(crate) mod columns;
 mod debris;
 pub(crate) mod spark;
@@ -111,6 +113,12 @@ pub(crate) fn step<S: ReadAt>(
     }
     if matches!(service, op::StepMagicSpark..=op::DrawMagicSmoke) {
         return spark::step(host, ram, task, service, frame, end);
+    }
+    if matches!(service, op::StepAppear | op::DrawAppear) {
+        return appear::step(host, ram, task, frame, end, service == op::StepAppear);
+    }
+    if matches!(service, op::StepFireBurst..=op::DrawStreaks) {
+        return bursts::step(host, ram, task, service, frame, end);
     }
     if !matches!(service, op::StepBlast | op::DrawBlast) {
         return debris::step(host, ram, task, service, frame, end);

@@ -358,3 +358,9 @@ Task *createMagicSpark(ModelLighting *model) {
 MagicCircle *createMagicCircle(const Vec4 *point) {
     return (MagicCircle *)request(HostStartMagicCircle,(unsigned)point);
 }
+
+#include "fire_burst.h"
+#include "appear.h"
+
+static_assert(sizeof(Appearance)==592 && sizeof(BurstFire)==1072 && sizeof(BurstSmoke)==1340 && sizeof(BurstSparks)==1508);
+void createFireBurst(Vec4 *position) {request(HostStartFireBurst,(unsigned)position);}

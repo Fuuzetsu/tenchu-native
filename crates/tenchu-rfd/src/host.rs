@@ -966,6 +966,7 @@ impl<S: ReadAt> Host<S> {
             op::StartMagicCircle => {
                 return crate::effects::blast::spark::circle(self, ram, ram.read(a)?);
             }
+            op::StartFireBurst => crate::effects::blast::bursts::start(self, ram, ram.read(a)?)?,
             op::CreateSphere => {
                 return crate::effects::sphere::request(self, ram, args);
             }

@@ -232,7 +232,9 @@ impl<S: ReadAt> Scene<'_, S> {
             }
             (4, 0) => self.portal(step, portal)?,
             (5, 0) => match step {
-                (0, 4, 2) | (1, 1, 2) => self.command(APPEAR, s.cut as u32)?,
+                (0, 4, 2) | (1, 1, 2) => {
+                    blast::appear::group(&mut self.0.host, &mut self.0.runtime.memory(), s.cut)?
+                }
                 (2, 7, 67) => self.point(FLASH, [2153.773, -1804.01, -4063.696], 220)?,
                 _ => {}
             },
@@ -276,7 +278,7 @@ impl<S: ReadAt> Scene<'_, S> {
                     for v in &mut p {
                         *v += (self.0.host.rng.unit() - 0.5) * 100.;
                     }
-                    self.point(FIRE, p, 0)?;
+                    blast::bursts::start(&mut self.0.host, &mut self.0.runtime.memory(), p.into())?;
                 }
             }
             (8, 1) => match step {

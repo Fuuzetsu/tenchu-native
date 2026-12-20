@@ -60,50 +60,18 @@ int updateEnemyArea(Actor *actor) {
     return area.visible;
 }
 
+StageActors stageActors;
+static_assert(__builtin_offsetof(Actor, enemyId) == 1222);
+static_assert(__builtin_offsetof(Actor, commandIndex) == 1240);
+static_assert(__builtin_offsetof(Actor, scriptIndex) == 1246);
+static_assert(__builtin_offsetof(Actor, alertHistory) == 1342);
+static_assert(sizeof(ActorAnimation) == 6);
+
+unsigned enemyResponse(Actor *actor, unsigned action);
 unsigned chooseEnemyInput(Actor *actor) {
-    struct {
-        unsigned combat, enemy, script, queued, mission, render;
-        unsigned short alert;
-        short history, recovery;
-        unsigned short phase, route, command;
-        int model, animation;
-        unsigned char action94, player, second, showWeapon;
-    } state = {
-        actor->combatFlags, actor->enemyFlags, actor->scriptFlags, actor->queuedInput,
-        missionFlags, actor->lighting.renderFlags, actor->alertState, actor->alertHistory,
-        actor->recoveryFrames, actor->behaviorPhase, actor->scriptIndex, actor->commandIndex,
-        actor->lighting.modelId, actor->animation,
-    };
-    static_assert(sizeof(state) == 48);
-    if (actor->alertState == 8) {
-        if (actor->combatFlags & AlertStance) {
-            state.action94 = actor->flags9c && actor->animations[224].offset != 25 &&
-                             actor->enemyTarget == playerActors[0];
-        } else {
-            state.player = playerActors[0] && eventEligibility(playerActors[0]) != 2;
-            state.second = (gameFlags & SplitScreen) && playerActors[1] &&
-                           eventEligibility(playerActors[1]) != 2;
-        }
-    }
-    int choice = request(HostEnemyChoice, (unsigned)&state, (unsigned)actor);
-    actor->combatFlags = state.combat;
-    actor->enemyFlags = state.enemy;
-    actor->scriptFlags = state.script;
-    actor->queuedInput = state.queued;
-    actor->alertHistory = state.history;
-    actor->recoveryFrames = state.recovery;
-    actor->behaviorPhase = state.phase;
-    actor->scriptIndex = state.route;
-    actor->commandIndex = state.command;
-    if (state.showWeapon) setAttachmentVisibility(&actor->lighting, 1, 0);
-    auto &actions = enemyResponses[actor->enemyId];
+    auto second = (gameFlags & SplitScreen) ? playerActors[1] : nullptr;
+    unsigned choice = request(HostEnemyChoice, (unsigned)actor, missionFlags, (unsigned)playerActors[0], (unsigned)second);
     switch (choice) {
-    case 1: return actions.patrol(actor);
-    case 2: return actions.startSearch(actor);
-    case 3: return actions.watchTarget(actor);
-    case 4: return actions.searchArea(actor);
-    case 5: return actions.assessThreat(actor);
-    case 6: return actions.combat(actor);
     case 7: return returnToRoutePoint(actor);
     case 8: return investigateFallen(actor);
     case 9: return investigateObject(actor);
@@ -112,7 +80,7 @@ unsigned chooseEnemyInput(Actor *actor) {
     case 12: return reactToLight(actor);
     case 13: return playEnemyScript(actor);
     case 14: return retreatFromTarget(actor);
-    default: return choice;
+    default: return enemyResponse(actor, choice);
     }
 }
 

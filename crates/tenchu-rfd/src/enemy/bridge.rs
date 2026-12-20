@@ -2,7 +2,6 @@
 use super::{
     Clash,
     area::{self, Activity},
-    decision::Decision,
     sight::{Observation, SightResult},
     target::{self, Selection, Target},
 };
@@ -63,21 +62,7 @@ impl<S: ReadAt> Host<S> {
                 ram.write(a, bytes_of(&state))?;
                 Ok(registration as u32 | if exit { 8 } else { 0 })
             }
-            op::EnemyChoice => {
-                let mut state: Decision = ram.read(a)?;
-                if b != 0
-                    && state.mission & 9 == 0
-                    && state.combat & 0x10000 == 0
-                    && state.queued == 0
-                    && !self.tools.tweaks.stealth
-                    && self.tools.guards.seeking_cover(ram, b)?
-                {
-                    return Ok(14);
-                }
-                let response = state.choose();
-                ram.write(a, bytes_of(&state))?;
-                Ok(response as u32)
-            }
+            op::EnemyChoice => self.choose_input(ram, args),
             op::EnemyClash => {
                 let mut clash: Clash = ram.read(a)?;
                 clash.choose(&mut self.rng);

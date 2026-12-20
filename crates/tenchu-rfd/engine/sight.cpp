@@ -164,18 +164,9 @@ static unsigned threat(Actor *actor, Service op) {
     if (voice >= 0) playActorVoice(actor, voice);
     return input;
 }
-unsigned guardStartSearch(Actor *a) { return threat(a, HostGuardStartSearch); }
-unsigned guardAssessThreat(Actor *a) { return threat(a, HostGuardAssessThreat); }
-unsigned patrolBoss(Actor *a) { return threat(a, HostPatrolBoss); }
-unsigned bossStartSearch(Actor *a) { return threat(a, HostBossStartSearch); }
-unsigned bossWatchTarget(Actor *a) { return threat(a, HostBossWatchTarget); }
-unsigned bossAssessThreat(Actor *a) { return threat(a, HostBossAssessThreat); }
 static_assert(__builtin_offsetof(Actor, commandCounter) == 1320);
 static_assert(__builtin_offsetof(Actor, obstacleTimer) == 1284);
 static_assert(__builtin_offsetof(Actor, routeStep) == 1288);
-unsigned guardWatchTarget(Actor *a) { return threat(a, HostGuardWatchTarget); }
-unsigned bossSearchArea(Actor *a) { return threat(a, HostBossSearchArea); }
-unsigned guardSearchArea(Actor *a) { return threat(a, HostGuardSearchArea); }
 
 static_assert(__builtin_offsetof(Actor, enemyScripts) == 1236);
 static_assert(__builtin_offsetof(Actor, scriptFlags) == 1248);
@@ -205,8 +196,6 @@ static unsigned patrolInput(Actor *actor, Service service, bool civilian) {
     return input;
 }
 unsigned playEnemyScript(Actor *actor) { return patrolInput(actor, HostEnemyScript, false); }
-unsigned patrolGuard(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, false); }
-unsigned wanderCivilian(Actor *actor) { return patrolInput(actor, HostEnemyPatrol, true); }
 
 #include "stage_props.h"
 static_assert(__builtin_offsetof(Actor, group) == 26);
@@ -227,12 +216,6 @@ static unsigned dialogue(Actor *actor, Service service, bool interrupt) {
     if (sound) playActorSound(sound, actor);
     return 0;
 }
-unsigned playGuardDialogue(Actor *a) { return dialogue(a, HostGuardDialogue, false); }
-unsigned interruptGuardDialogue(Actor *a) { return dialogue(a, HostGuardDialogue, true); }
-unsigned playSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue, false); }
-unsigned interruptSceneryDialogue(Actor *a) { return dialogue(a, HostSceneryDialogue, true); }
-unsigned idleStageGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, false); }
-unsigned interruptIdleGuard(Actor *a) { return dialogue(a, HostIdleStageGuard, true); }
 
 static_assert(__builtin_offsetof(Actor, recoveryFrames) == 1332);
 static unsigned investigate(Actor *actor, unsigned reason) {
@@ -351,8 +334,27 @@ static unsigned civilianInput(Actor *a, Service service) {
     }
     return input;
 }
-unsigned startCivilianSearch(Actor *a) { return civilianInput(a, HostCivilianStart); }
-unsigned watchCivilianTarget(Actor *a) { return civilianInput(a, HostCivilianWatch); }
-unsigned searchCivilianArea(Actor *a) { return civilianInput(a, HostCivilianSearch); }
-unsigned checkCivilianThreat(Actor *a) { return civilianInput(a, HostCivilianThreat); }
-unsigned fleeCivilianTarget(Actor *a) { return civilianInput(a, HostCivilianFlee); }
+
+#include "civilian.h"
+unsigned enemyResponse(Actor *actor, unsigned action) {
+    auto service = (Service)(action & 0xffff);
+    bool alternate = (action & 0x10000) != 0;
+    switch (service) {
+    case HostEnemyPatrol:
+        return patrolInput(actor, service, alternate);
+    case HostGuardStartSearch: case HostGuardAssessThreat: case HostGuardWatchTarget:
+    case HostGuardSearchArea: case HostPatrolBoss: case HostBossStartSearch:
+    case HostBossWatchTarget: case HostBossAssessThreat: case HostBossSearchArea:
+        return threat(actor, service);
+    case HostGuardDialogue: case HostSceneryDialogue: case HostIdleStageGuard:
+        return dialogue(actor, service, alternate);
+    case HostCivilianStart: case HostCivilianWatch: case HostCivilianSearch:
+    case HostCivilianThreat: case HostCivilianFlee:
+        return civilianInput(actor, service);
+    case HostGuardFight: return fightGuard(actor);
+    case HostBossFight: return fightBoss(actor);
+    case HostEnemyJumpCombat: return jumpIntoCombat(actor);
+    case HostEscortRoute: return followCivilianRoute(actor);
+    default: return action;
+    }
+}

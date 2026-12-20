@@ -1,5 +1,16 @@
 # Source provenance
 
+## Return from Darkness enemy response dispatch (2026-12-20)
+
+Ported the placement-specific handler table and actor input selection in
+tenchu-3-decomp f01592ee stage/enemy_responses.cpp, enemy_decision.cpp
+and enemy_behavior.cpp. Rust now reads and applies the decision fields
+on the actor, checks player eligibility, requests action 94 and restores
+weapon visibility. ID 21 uses the guard patrol and search handlers and
+boss 13 in combat. Removed the build-time rewrite of the C++ response
+table. StageActors storage from stage/actors.cpp remains in the adapter
+while the other systems still share its address.
+
 ## Return from Darkness F1 distant sliding doors (2026-12-20)
 
 Extended the Rust translation of tenchu-3-decomp f01592ee stage door

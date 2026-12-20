@@ -1,4 +1,11 @@
-use bytemuck::{Pod, Zeroable};
+//! Enemy scripts and reactions are selected by placement, independently
+//! of the model currently assigned to an actor.
+use crate::{
+    actors,
+    host::{Host, Memory, op},
+};
+use bytemuck::bytes_of;
+use tenchu_assets::{ReadAt, Result};
 
 const ALERT_STANCE: u32 = 0x8000;
 const INHIBIT: u32 = 0x10000;
@@ -11,32 +18,30 @@ const SEARCHED: i16 = 2;
 const WATCHED: i16 = 4;
 const FOUGHT: i16 = 8;
 
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
-#[repr(C)]
-pub(super) struct Decision {
-    pub combat: u32,
-    pub enemy: u32,
-    pub script: u32,
-    pub queued: u32,
-    pub mission: u32,
-    pub render: u32,
-    pub alert: u16,
-    pub history: i16,
-    pub recovery: i16,
-    pub phase: u16,
-    pub route: u16,
-    pub command: u16,
-    pub model: i32,
-    pub animation: i32,
-    pub action_94: u8,
-    pub player: u8,
-    pub second: u8,
-    pub show_weapon: u8,
+#[derive(Default)]
+struct Decision {
+    combat: u32,
+    enemy: u32,
+    script: u32,
+    queued: u32,
+    mission: u32,
+    render: u32,
+    alert: u16,
+    history: i16,
+    recovery: i16,
+    phase: u16,
+    route: u16,
+    command: u16,
+    model: u16,
+    animation: i32,
+    action_94: bool,
+    can_draw: bool,
+    show_weapon: bool,
 }
 
 #[repr(u32)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub(super) enum Response {
+enum Response {
     Wait,
     Patrol,
     StartSearch,
@@ -107,7 +112,7 @@ impl Decision {
     }
 
     fn armed(&mut self) -> Response {
-        let mut reveal = || self.show_weapon = u8::from(self.render & 0x100000 != 0);
+        let mut reveal = || self.show_weapon = self.render & 0x100000 != 0;
         match self.alert {
             0 if self.mission & 2 == 0 => Response::Draw,
             0 => {
@@ -134,7 +139,7 @@ impl Decision {
                 if self.mission & 1 == 0 && !matches!(self.model, 15 | 20) {
                     reveal();
                 }
-                if self.action_94 != 0 {
+                if self.action_94 {
                     self.queued = 0x80000000;
                 }
                 Response::Combat
@@ -143,7 +148,7 @@ impl Decision {
         }
     }
 
-    pub fn choose(&mut self) -> Response {
+    fn choose(&mut self) -> Response {
         if self.combat & ALERT_STANCE != 0 {
             return self.armed();
         }
@@ -156,7 +161,7 @@ impl Decision {
                 match self.alert {
                     2 => Response::StartSearch,
                     4 => Response::Watch,
-                    _ if self.player != 0 || self.second != 0 => Response::Draw,
+                    _ if self.can_draw => Response::Draw,
                     _ => Response::Wait,
                 }
             }
@@ -165,9 +170,155 @@ impl Decision {
     }
 }
 
+const ALTERNATE: u32 = 1 << 16;
+
+impl Response {
+    fn dispatch(self, id: u16) -> Result<u32> {
+        use Response::*;
+        let interrupt = if self == Patrol { 0 } else { ALTERNATE };
+        let slot = match self {
+            Patrol => 0,
+            StartSearch => 1,
+            Watch => 2,
+            Search => 3,
+            Assess => 4,
+            Combat => 5,
+            _ => return Ok(self as u32),
+        };
+        // Row 21 uses guard investigation but switches to boss combat.
+        Ok(match id {
+            1 => op::EscortRoute,
+            2 | 3 => [
+                op::EnemyPatrol | ALTERNATE,
+                op::CivilianStart,
+                op::CivilianWatch,
+                op::CivilianSearch,
+                op::CivilianThreat,
+                op::CivilianFlee,
+            ][slot],
+            21 if self == Combat => op::BossFight,
+            4..=20 | 22 | 55..=57 | 71 | 72 => [
+                op::PatrolBoss,
+                op::BossStartSearch,
+                op::BossWatchTarget,
+                op::BossSearchArea,
+                op::BossAssessThreat,
+                op::BossFight,
+            ][slot],
+            21 | 23..=54 | 61 | 64..=69 | 73..=76 => [
+                op::EnemyPatrol,
+                op::GuardStartSearch,
+                op::GuardWatchTarget,
+                op::GuardSearchArea,
+                op::GuardAssessThreat,
+                op::GuardFight,
+            ][slot],
+            58 => op::IdleStageGuard | interrupt,
+            59 | 70 => op::GuardDialogue | interrupt,
+            60 => op::SceneryDialogue | interrupt,
+            62 => op::EnemyJumpCombat,
+            63 => op::GuardFight,
+            _ => return Err(format!("Missing RFD response row {id}")),
+        })
+    }
+}
+
+impl<S: ReadAt> Host<S> {
+    pub(super) fn choose_input(
+        &mut self,
+        ram: &mut Memory<'_>,
+        [actor, mission, player, second]: [u32; 4],
+    ) -> Result<u32> {
+        let mut state = Decision {
+            combat: ram.read(actor + 1228)?,
+            enemy: ram.read(actor + 1232)?,
+            script: ram.read(actor + 1248)?,
+            queued: ram.read(actor + 1196)?,
+            mission,
+            render: ram.read(actor + 372)?,
+            alert: ram.read(actor + 1224)?,
+            history: ram.read(actor + 1342)?,
+            recovery: ram.read(actor + 1332)?,
+            phase: ram.read(actor + 1276)?,
+            route: ram.read(actor + 1246)?,
+            command: ram.read(actor + 1240)?,
+            model: ram.read(actor + 376)?,
+            animation: ram.read(actor + 792)?,
+            ..Default::default()
+        };
+        if mission & 9 == 0
+            && state.combat & INHIBIT == 0
+            && state.queued == 0
+            && !self.tools.tweaks.stealth
+            && self.tools.guards.seeking_cover(ram, actor)?
+        {
+            return Ok(14);
+        }
+        if state.alert == 8 {
+            if state.combat & ALERT_STANCE != 0 {
+                state.action_94 = ram.read::<u8>(actor + 156)? != 0
+                    && ram.read::<u16>(ram.read::<u32>(actor + 1172)? + 224 * 6)? != 25
+                    && ram.read::<u32>(actor + 1268)? == player;
+            } else {
+                for target in [player, second] {
+                    if target != 0
+                        && self
+                            .actors
+                            .request(ram, op::ActorEligibility, [target, 0, 0, 0])?
+                            != 2
+                    {
+                        state.can_draw = true;
+                        break;
+                    }
+                }
+            }
+        }
+        let choice = state.choose();
+        ram.write(actor + 1228, bytes_of(&[state.combat, state.enemy]))?;
+        ram.write(actor + 1248, bytes_of(&state.script))?;
+        ram.write(actor + 1196, bytes_of(&state.queued))?;
+        ram.write(actor + 1342, bytes_of(&state.history))?;
+        ram.write(actor + 1332, bytes_of(&state.recovery))?;
+        ram.write(actor + 1276, bytes_of(&state.phase))?;
+        ram.write(actor + 1246, bytes_of(&state.route))?;
+        ram.write(actor + 1240, bytes_of(&state.command))?;
+        if state.show_weapon {
+            actors::visibility(ram, actor + 160, true, false)?;
+        }
+        choice.dispatch(ram.read(actor + 1222)?)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn placement_21_investigates_like_a_guard_until_combat() -> Result<()> {
+        use Response::*;
+        for action in [Patrol, StartSearch, Watch, Search, Assess] {
+            assert_eq!(action.dispatch(21)?, action.dispatch(23)?);
+            assert_ne!(action.dispatch(21)?, action.dispatch(22)?);
+        }
+        assert_eq!(Combat.dispatch(21)?, Combat.dispatch(22)?);
+        assert_ne!(Combat.dispatch(21)?, Combat.dispatch(23)?);
+        Ok(())
+    }
+
+    #[test]
+    fn dialogue_and_surprise_combat_override_the_usual_alert_sequence() -> Result<()> {
+        use Response::*;
+        for id in [58, 59, 60, 70] {
+            assert_ne!(Patrol.dispatch(id)?, Watch.dispatch(id)?);
+            assert_eq!(Combat.dispatch(id)?, Watch.dispatch(id)?);
+            assert_eq!(Item.dispatch(id)?, Item.dispatch(23)?);
+        }
+        for action in [Patrol, StartSearch, Watch, Search, Assess, Combat] {
+            assert_eq!(action.dispatch(62)?, op::EnemyJumpCombat);
+            assert_eq!(action.dispatch(63)?, op::GuardFight);
+        }
+        Ok(())
+    }
+
     #[test]
     fn alert_changes_script_before_investigation_takes_priority() {
         let mut d = Decision {

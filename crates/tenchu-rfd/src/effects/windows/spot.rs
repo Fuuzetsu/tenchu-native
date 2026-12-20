@@ -11,11 +11,11 @@ type Vector = [f32; 4];
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub(super) struct Light {
-    from: Vector,
-    to: Vector,
-    radii: [f32; 2],
-    color: u32,
+pub(in crate::effects) struct Light {
+    pub(in crate::effects) from: Vector,
+    pub(in crate::effects) to: Vector,
+    pub(in crate::effects) radii: [f32; 2],
+    pub(in crate::effects) color: u32,
 }
 
 #[repr(C)]
@@ -43,10 +43,9 @@ struct Spot {
     spin: f32,
 }
 
-pub(super) fn start<S>(
+pub(in crate::effects) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    table: u32,
     light: Light,
 ) -> Result<u32> {
     let spot = Spot {
@@ -57,17 +56,12 @@ pub(super) fn start<S>(
         spin: 0.01,
         ..Spot::zeroed()
     };
-    let task = schedule(host, ram, table, SPOT, 584)?;
+    let task = schedule(host, ram, SPOT, 584)?;
     ram.write(task + 32, bytes_of(&spot))?;
     Ok(task)
 }
 
-pub(super) fn place<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    table: u32,
-    stage: u32,
-) -> Result<()> {
+pub(super) fn place<S>(host: &mut Host<S>, ram: &mut Memory<'_>, stage: u32) -> Result<()> {
     match stage {
         3 => {
             let scenery = &host.files.regions.scenery;
@@ -79,7 +73,7 @@ pub(super) fn place<S>(
                     radii,
                     color: 0x20303030,
                 };
-                start(host, ram, table, light)?;
+                start(host, ram, light)?;
             }
         }
         6 => {
@@ -90,7 +84,7 @@ pub(super) fn place<S>(
                     radii: [12., 36.],
                     color: 0x10202080,
                 };
-                start(host, ram, table, light)?;
+                start(host, ram, light)?;
             }
         }
         26 => {
@@ -129,7 +123,6 @@ pub(super) fn place<S>(
                 start(
                     host,
                     ram,
-                    table,
                     Light {
                         from,
                         to,
@@ -290,4 +283,28 @@ impl Input {
         }
         Ok(0)
     }
+}
+pub(in crate::effects) fn color(ram: &mut Memory<'_>, id: u32, v: u32) -> Result<()> {
+    ram.write(
+        id + 32 + std::mem::offset_of!(Spot, color) as u32,
+        bytes_of(&v),
+    )
+}
+pub(in crate::effects) fn spin(ram: &mut Memory<'_>, id: u32, v: f32) -> Result<()> {
+    ram.write(
+        id + 32 + std::mem::offset_of!(Spot, spin) as u32,
+        bytes_of(&v),
+    )
+}
+pub(in crate::effects) fn axis(ram: &mut Memory<'_>, id: u32, v: Vector) -> Result<()> {
+    ram.write(
+        id + 32 + std::mem::offset_of!(Spot, axis) as u32,
+        bytes_of(&v),
+    )
+}
+pub(in crate::effects) fn stop(ram: &mut Memory<'_>, id: u32) -> Result<()> {
+    ram.write(
+        id + 32 + std::mem::offset_of!(Spot, stop) as u32,
+        bytes_of(&1u16),
+    )
 }

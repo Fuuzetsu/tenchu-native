@@ -15,8 +15,8 @@ use tenchu_assets::{ReadAt, Result};
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub(crate) struct Bindings {
     pub(crate) signals: u32,
-    active: u32,
-    areas: u32,
+    pub(crate) active: u32,
+    pub(crate) areas: u32,
     pub(crate) blocks: u32,
     camera: u32,
     view: u32,
@@ -26,7 +26,8 @@ pub(crate) struct Bindings {
     pub(crate) cut: u32,
     pub(crate) event: u32,
     pub(crate) mode: u32,
-    mission: u32,
+    pub(crate) mission: u32,
+    pub(crate) loaded: u32,
 }
 
 impl<S: ReadAt> Host<S> {

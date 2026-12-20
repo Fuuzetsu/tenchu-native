@@ -22,7 +22,7 @@ void bindSky() {
     unsigned data[] = {(unsigned)&stageSignals, (unsigned)&stageActive, (unsigned)&activeAreaMask,
         (unsigned)&stageBlockCount, (unsigned)&primaryCamera, (unsigned)&primaryView.view,
         (unsigned)viewports, (unsigned)&projection, (unsigned)&moonActive,
-        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission};
+        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission,(unsigned)loadedAreas};
     request(HostBindSky, (unsigned)data);
 }
 void startSkyPreset(int preset) { request(HostStartSky, currentStage, stageLayout, preset); }

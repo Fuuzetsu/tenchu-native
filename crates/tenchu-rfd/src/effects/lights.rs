@@ -82,7 +82,6 @@ impl Healing {
         ram: &mut Memory<'_>,
         task: u32,
         stage: u32,
-        callbacks: [u32; 2],
     ) -> Result<()> {
         if stage >> 16 != 2 || self.time == 0 || ram.read::<u32>(self.model + 212)? & 0x400 != 0 {
             for glow in self.glows {
@@ -102,7 +101,6 @@ impl Healing {
                     task + 36 + 16 * i as u32,
                     Light {
                         center: self.centers[i],
-                        callbacks,
                         radius: 60.,
                         rgba: self.color,
                         variant: 0,
@@ -179,7 +177,6 @@ pub(super) fn create<S>(
             ram,
             task + 40,
             Light {
-                callbacks: host.cues.roles.glow,
                 center,
                 radius,
                 rgba,
@@ -258,7 +255,6 @@ impl Wand {
             ram,
             task + 36,
             Light {
-                callbacks: host.cues.roles.glow,
                 center: position,
                 radius: 10.,
                 rgba: 0x20504050,
@@ -399,10 +395,9 @@ pub(super) fn step<S>(
         | (u32::from(scene.end) << 16)
         | (u32::from(scene.running) << 17);
     match service {
-        op::StepHealing => {
-            ram.read::<Healing>(task + 32)?
-                .step(host, ram, task, state, host.cues.roles.glow)?
-        }
+        op::StepHealing => ram
+            .read::<Healing>(task + 32)?
+            .step(host, ram, task, state)?,
         op::StepWand | op::DrawWand => {
             let flags = u32::from(service == op::StepWand) | u32::from(scene.end) << 1;
             return Ok(ram.read::<Wand>(task + 32)?.step(

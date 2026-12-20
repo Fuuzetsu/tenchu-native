@@ -360,10 +360,7 @@ impl Audio {
                 self.stereo(a as u16, channel, d != 0, [c as u16, (c >> 16) as u16]);
             }
             op::PositionEffect => {
-                let [x, y, z]: [f32; 3] = ram.read(b)?;
-                let point = self.listener.place(ram.read(c)?, [-x, y, z]);
-                self.effects
-                    .at(&self.banks, a as u16, Some(point), d != 0, now);
+                self.position_effect(ram.read(c)?, a as u16, ram.read(b)?, d != 0)
             }
             op::ActorEffect => self.actor(ram.read(d)?, a as u16, ram.read(b)?, c != 0),
             op::StopEffect => return Ok(self.stop_effect(a as u16).into()),

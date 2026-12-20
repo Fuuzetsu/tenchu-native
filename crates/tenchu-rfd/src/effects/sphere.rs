@@ -6,7 +6,7 @@ use crate::{
     graphics::packet::argb,
     host::{Host, Memory, op},
     math,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
     terrain::Activity,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
@@ -14,9 +14,6 @@ use glam::Vec3;
 use tenchu_assets::Result;
 type Vector = [f32; 4];
 const HEADER: u32 = 32;
-const MOVING: u32 = 1;
-const UPDATE: u32 = 2;
-const END: u32 = 4;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -93,7 +90,6 @@ pub(super) fn create<S>(
 ) -> Result<u32> {
     let Light {
         center,
-        callbacks: [callback, alternate],
         radius,
         rgba,
         variant,
@@ -104,8 +100,16 @@ pub(super) fn create<S>(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(if moving {
+                op::StepMovingSphere
+            } else {
+                op::StepFixedSphere
+            }),
+            alternate: callback(if moving {
+                op::DrawMovingSphere
+            } else {
+                op::DrawFixedSphere
+            }),
             group: 17,
             priority: 23000,
             label: *b"Sphe",
@@ -156,7 +160,6 @@ fn stop_at(ram: &mut Memory<'_>, id: u32, offset: u32) -> Result<()> {
 
 pub(super) struct Light {
     pub center: Vector,
-    pub callbacks: [u32; 2],
     pub radius: f32,
     pub rgba: u32,
     pub variant: i16,
@@ -165,31 +168,35 @@ pub(super) struct Light {
 pub(crate) fn request<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    op: u32,
-    [id, b, c, d]: [u32; 4],
+    [point, radius, rgba, variant]: [u32; 4],
 ) -> Result<u32> {
-    if op == op::CreateSphere {
-        let [radius, rgba, variant, follow] = ram.read::<[u32; 4]>(c)?;
-        let source = if follow == 0 { 0 } else { id };
-        let spec = Light {
-            center: ram.read(id)?,
-            callbacks: ram.read(b)?,
+    create(
+        host,
+        ram,
+        0,
+        Light {
+            center: ram.read(point)?,
             radius: f32::from_bits(radius),
             rgba,
             variant: variant as i16,
-        };
-        return create(host, ram, source, spec);
-    }
-    let frame: Frame = ram.read(b)?;
-    let mask = c;
-    let moving = mask & MOVING != 0;
-    let update = mask & UPDATE != 0;
+        },
+    )
+}
+pub(crate) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    service: u32,
+) -> Result<()> {
+    let frame = host.cues.effects(ram, host.layout.flags)?;
+    let moving = matches!(service, op::StepMovingSphere | op::DrawMovingSphere);
+    let update = matches!(service, op::StepMovingSphere | op::StepFixedSphere);
     let data = id + HEADER + 4 * u32::from(moving);
     let mut sphere: Sphere = ram.read(data)?;
     if update {
-        if mask & END != 0 || sphere.stop != 0 {
+        if ram.read::<u32>(host.sky_data.signals)? & 1 != 0 || sphere.stop != 0 {
             Tasks::destroy(ram, id)?;
-            return Ok(0);
+            return Ok(());
         }
         if moving {
             sphere.center = ram.read(ram.read(id + HEADER)?)?;
@@ -197,12 +204,10 @@ pub(crate) fn request<S>(
         }
     }
     let point = Vec3::from_slice(&sphere.center);
-    if !ram
-        .read::<Activity>(d)?
-        .visible(point, &host.terrain, &host.files.regions)
+    if !Activity::sample(host, ram)?.visible(point, &host.terrain, &host.files.regions)
         || (frame.split == 0 && point.distance_squared(frame.camera(ram, 0)?.target) > 9_000_000.)
     {
-        return Ok(0);
+        return Ok(());
     }
     if update {
         sphere.extent = extent(sphere.radius);
@@ -213,5 +218,5 @@ pub(crate) fn request<S>(
         frame.append(ram, &view)?;
     }
     ram.write(data, bytes_of(&sphere))?;
-    Ok(0)
+    Ok(())
 }

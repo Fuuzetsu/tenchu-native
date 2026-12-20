@@ -76,7 +76,13 @@ enum class Cue : unsigned {
 };
 }
 
+Portal *stagePortal;
+Portal *createPortal(const Vec4 *position,float heading) {
+    return (Portal *)request(HostStartPortal,(unsigned)position,__builtin_bit_cast(unsigned,heading));
+}
+
 void bindCues() {
+    static_assert(sizeof(Portal)==4484 && sizeof(PortalBeam)==80 && sizeof(PortalColorTask)==48 && sizeof(PortalRelease)==36);
     static_assert(sizeof(GroundCircle)==128 && sizeof(CutOrb)==1588 && sizeof(MirrorEffect)==1956);
     static_assert(sizeof(Wind)==80 && sizeof(JointLight)==64 && sizeof(HealingLights)==208);
     static_assert(__builtin_offsetof(Actor, attachment)==876 && __builtin_offsetof(Actor, health)==72);
@@ -89,14 +95,14 @@ void bindCues() {
         void *wind, *first, *second, *width, *height;
         void *language, *progress, *portal, *fall, *points;
         unsigned region, rings, sprays, buffer, hit, fade, view, render;
-        TaskCallback blood[2], skull[2], glow[2], enchant[2], burst[2], fuse[2], damage[2];
+        TaskCallback blood[2], skull[2], enchant[2], burst[2], fuse[2], damage[2];
     } bindings{{},&stageWind,&primaryCamera,&secondaryCamera,&captureWidth,&captureHeight,
         &gameLanguage,&progress.flags,&stagePortal,&stage26Waterfall,cuePoints,
         (unsigned)&regionalEffectMode,(unsigned)stageRings,(unsigned)stageSprays,
         (unsigned)&spriteBuffer,__builtin_offsetof(CollisionWork,best[0].index),
         (unsigned)&modelFade,(unsigned)&effectViewIndex,(unsigned)&renderFrame,
         {bleedCallbacks[0],bleedCallbacks[1]}, {updateSkullAura,drawSkullAura},
-        {updateSphereGlow,drawSphereGlow}, {updateEnchantment,drawEnchantment},
+        {updateEnchantment,drawEnchantment},
         {updateEnchantBurst,drawEnchantBurst}, {updateFuse,drawFuse}, {updateSpecialDamage,drawSpecialDamage}};
     request(HostBindCues, (unsigned)&bindings);
 }
@@ -112,10 +118,7 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::BLOOD: createHyaBlood(&point); break;
     case Cue::DROPS: createHyaDrops(&point); break;
     case Cue::MARK: addBloodMark(&point, &extra, 0, 3); break;
-    case Cue::BEAM: createPortalTrail(&point, &extra, value); break;
-    case Cue::PORTAL_COLOR: if (stagePortal) changePortalColor(value); break;
     case Cue::SPRAY: createFineSpray(&point); break;
-    case Cue::RELEASE: if (stagePortal) releasePortalEffect(); break;
     case Cue::THUNDER: createIzuThunder(&point); break;
     case Cue::WIND: createCutWind(&point, value); break;
     case Cue::APPEAR: createAppearGroup(value); break;
@@ -139,7 +142,6 @@ unsigned cutCommand(unsigned action, unsigned value) {
     case Cue::WATERFALL: createStage26Waterfall(); break;
     case Cue::MIST: createWaterfallSpray(); break;
     case Cue::ATTACH: attachWaterfallSpray(&playerActors[0]->lighting); break;
-    case Cue::OPEN_PORTAL: createPortal(&point, 0); break;
     case Cue::RIVER: createStage26RiverFlash(); break;
     case Cue::START_SPRAY: startStage26Spray(&playerActors[0]->lighting, value); break;
     case Cue::START_FALL: startStage26Fall(&playerActors[0]->lighting, value); break;

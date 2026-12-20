@@ -14,12 +14,12 @@ use tenchu_assets::{ReadAt, Result};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Bolt {
-    points: [[f32; 4]; 18],
+pub(super) struct Bolt {
+    pub(super) points: [[f32; 4]; 18],
     velocity: [f32; 4],
-    width: [f32; 18],
+    pub(super) width: [f32; 18],
     life: i16,
-    phase: i16,
+    pub(super) phase: i16,
 }
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -68,7 +68,6 @@ pub(super) fn start<S>(
             id + 36,
             sphere::Light {
                 center,
-                callbacks: host.cues.roles.glow,
                 radius: 120.,
                 rgba: 0x602020,
                 variant: 0,
@@ -79,10 +78,10 @@ pub(super) fn start<S>(
 }
 
 impl Bolt {
-    fn advance(&mut self, rng: &mut Random, center: [f32; 4]) {
+    pub(super) fn advance(&mut self, rng: &mut Random, center: [f32; 4], spread: f32) {
         if self.phase == 0 {
             self.velocity = scatter(rng, 8.);
-            self.points[0] = add(center, scatter(rng, 60.));
+            self.points[0] = add(center, scatter(rng, spread));
             for j in 1..18 {
                 self.points[j] = add(add(self.points[j - 1], self.velocity), scatter(rng, 6.));
             }
@@ -130,17 +129,25 @@ pub(super) fn update<S>(
             orb.time -= 1;
         }
         for bolt in &mut orb.bolts {
-            bolt.advance(&mut host.rng, orb.center);
+            bolt.advance(&mut host.rng, orb.center, 60.);
         }
         ram.write(id + 32, bytes_of(&orb))?;
     }
     scene.frame.primary(ram, |view| {
         let active = orb.bolts.iter().filter(|p| p.phase != 0);
         for bolt in active.clone() {
-            arc::strip(view, &bolt.points, &bolt.width, 0, 0x6e80b2, 2, false);
+            arc::strip(
+                view,
+                &bolt.points,
+                &bolt.width,
+                0,
+                0x6e80b2,
+                2,
+                arc::Axis::Vertical,
+            );
         }
         for bolt in active {
-            arc::glints(view, &bolt.points, 16., 0x026e80b2, [160.5, 96.5]);
+            arc::glints(view, &bolt.points, 16., 0x026e80b2, [160.5, 96.5], false);
         }
     })
 }

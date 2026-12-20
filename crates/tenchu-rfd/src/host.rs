@@ -168,6 +168,7 @@ simulation! {
     pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
     pub(crate) cut_enchantment:u32,
+    pub(crate) portal_delay:i16,
     pub(crate) last_life:u32,
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
@@ -255,6 +256,7 @@ impl<S: ReadAt> Host<S> {
             noticeable: Default::default(),
             bodies: Default::default(),
             cut_enchantment: 0,
+            portal_delay: 0,
             last_life: 0,
             timing: Default::default(),
             terrain: Default::default(),
@@ -955,8 +957,8 @@ impl<S: ReadAt> Host<S> {
             op::CutSphere..=op::StepSceneLight => {
                 return crate::effects::sphere::cut::request(self, ram, op, args);
             }
-            op::CreateSphere | op::SphereFrame => {
-                return crate::effects::sphere::request(self, ram, op, args);
+            op::CreateSphere => {
+                return crate::effects::sphere::request(self, ram, args);
             }
             op::HadouOrb..=op::HadouFrame => {
                 return crate::effects::hadou::request(self, ram, op, args);
@@ -1474,7 +1476,15 @@ impl<S: ReadAt> Host<S> {
             op::HeroLayer | op::StepHeroLayer => {
                 return crate::effects::portraits::request(self, ram, op, args);
             }
-            op::StartWindows..=op::StepWindow => {
+            op::StartPortal => {
+                return crate::effects::story::portal::start(
+                    self,
+                    ram,
+                    ram.read(a)?,
+                    f32::from_bits(b),
+                );
+            }
+            op::StartWindows | op::StartSpot => {
                 return crate::effects::windows::request(self, ram, op, args);
             }
             op::StartHeroes | op::StepHeroes => {

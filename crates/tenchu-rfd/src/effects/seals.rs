@@ -157,7 +157,6 @@ pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     [callback, alternate]: [u32; 2],
-    callbacks: [u32; 2],
 ) -> Result<u32> {
     let t = host.tasks.schedule(
         ram,
@@ -182,7 +181,6 @@ pub(crate) fn start<S>(
                 0,
                 sphere::Light {
                     center,
-                    callbacks,
                     radius: 80.,
                     rgba: 0x08000f78,
                     variant: 0,

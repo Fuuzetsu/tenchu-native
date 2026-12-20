@@ -103,6 +103,30 @@ fn temple(player: Vec3, point: Vec3) -> bool {
 }
 
 impl Activity {
+    pub(crate) fn sample<S>(host: &crate::host::Host<S>, ram: &Memory<'_>) -> Result<Self> {
+        let stage = host.sky_data;
+        let mission = ram.read::<u32>(stage.mission)?;
+        let actor = if mission != 0 {
+            ram.read::<u32>(mission + 60)?
+        } else {
+            0
+        };
+        Ok(Self {
+            player: if actor != 0 {
+                ram.read(actor + 32)?
+            } else {
+                [0.; 4]
+            },
+            stage: ram.read::<i16>(host.layout.stage)?.into(),
+            active: ram.read(stage.active)?,
+            flags: ram.read(host.layout.mission_flags)?,
+            mask: ram.read(stage.areas)?,
+            loaded: ram.read::<u8>(stage.loaded)?.into(),
+            present: i32::from(actor != 0),
+            suspended: i32::from(host.tasks.gameplay_suspended()),
+        })
+    }
+
     pub(crate) fn visible(&self, p: Vec3, terrain: &Terrain, regions: &Regions) -> bool {
         self.allows(p, None, regions, |slot| terrain.area(p.to_array(), slot))
     }

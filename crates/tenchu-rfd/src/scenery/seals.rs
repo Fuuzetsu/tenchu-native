@@ -27,7 +27,6 @@ struct Frame {
     draw: u32,
     stone: u32,
     seals: [u32; 2],
-    glow: [u32; 2],
     target: u32,
     sound: [f32; 4],
 }
@@ -42,7 +41,7 @@ pub(crate) fn request<S: ReadAt>(
     let kind = request & 255;
     match kind {
         1 if s.layout != 1 => Ok(0),
-        1 => seals::start(host, ram, world.seals, world.glow),
+        1 => seals::start(host, ram, world.seals),
         6 | 7 => {
             seals::run(
                 host,

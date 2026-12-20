@@ -331,7 +331,7 @@ pub(crate) fn request<S>(
             return Ok(task);
         }
         op::HeadEffect => {
-            let [callback, alternate, update, draw] = ram.read::<[u32; 4]>(c)?;
+            let [callback, alternate] = ram.read::<[u32; 2]>(c)?;
             let task = host.tasks.schedule(
                 ram,
                 &mut host.pool,
@@ -351,7 +351,6 @@ pub(crate) fn request<S>(
                 task + 44,
                 Light {
                     center,
-                    callbacks: [update, draw],
                     radius: 40.,
                     rgba: 0x20130b06,
                     variant: 0,

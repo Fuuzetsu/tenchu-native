@@ -253,7 +253,6 @@ pub(super) fn create<S>(
     if burst {
         burst::start(ram, task, position)?;
     } else {
-        let callbacks = host.cues.roles.glow;
         let mut light = |rgba| {
             sphere::create(
                 host,
@@ -261,7 +260,6 @@ pub(super) fn create<S>(
                 task + HEADER + offset_of!(Enchantment, center) as u32,
                 sphere::Light {
                     center: position,
-                    callbacks,
                     radius: 0.,
                     rgba,
                     variant: 0,

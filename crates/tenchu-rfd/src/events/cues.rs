@@ -2,7 +2,7 @@
 //! is inactive the stage task samples the clock for the following tick.
 use crate::{
     Game, Operation,
-    effects::{self, blast, life},
+    effects::{self, blast, life, story::portal},
     host::{Host, Memory, op},
     tasks::{Spec, Tasks, callback},
 };
@@ -87,7 +87,10 @@ impl<S: ReadAt> Game<S> {
         if ram.read::<u32>(self.host.layout.mission_flags)? & 1 != 0 {
             Scene(self).play(stamp, layout, portal)?;
         } else if stamp.stage == 4 && portal != 0 {
-            ram.write(portal + 216, bytes_of(&i16::from(stamp.event == 1)))?;
+            ram.write(
+                portal + portal::VISIBLE,
+                bytes_of(&i16::from(stamp.event == 1)),
+            )?;
         }
         sample(&self.host, &mut self.runtime.memory(), task, stamp.stage)
     }
@@ -299,7 +302,14 @@ impl<S: ReadAt> Scene<'_, S> {
                 }
                 if layout == 0 {
                     match step {
-                        (0, 0, 2) => self.point(OPEN_PORTAL, [600., -2000., -1200.], 0)?,
+                        (0, 0, 2) => {
+                            portal::start(
+                                &mut self.0.host,
+                                &mut self.0.runtime.memory(),
+                                [600., -2000., -1200., 1.],
+                                0.,
+                            )?;
+                        }
                         (1, 0, 2) => self.command(RIVER, 0)?,
                         (1, 2, 2) => self.command(START_SPRAY, 2)?,
                         (1, 4, 2) => self.command(START_FALL, 4)?,
@@ -323,30 +333,45 @@ impl<S: ReadAt> Scene<'_, S> {
 
     fn portal(&mut self, step: (i8, i16, i16), portal: u32) -> Result<()> {
         match step {
-            (0, 0, 2) | (1, 15, 119) if portal != 0 => {
-                self.0.runtime.memory().write(portal + 216, &[0; 2])?
-            }
+            (0, 0, 2) | (1, 15, 119) if portal != 0 => self
+                .0
+                .runtime
+                .memory()
+                .write(portal + portal::VISIBLE, &[0; 2])?,
             (0, 1, 280) => {
                 if portal != 0 {
                     self.0
                         .runtime
                         .memory()
-                        .write(portal + 216, bytes_of(&1i16))?;
+                        .write(portal + portal::VISIBLE, bytes_of(&1i16))?;
                 }
-                self.extra([11880., -3745., -6790., 1.])?;
-                self.point(BEAM, [11363.3, -4087.7, -6787.8], 1)?;
+                portal::beam(
+                    &mut self.0.host,
+                    &mut self.0.runtime.memory(),
+                    [11363.3, -4087.7, -6787.8, 1.],
+                    [11880., -3745., -6790., 1.],
+                    1,
+                )?;
             }
-            (1, 10, 420) => self.command(PORTAL_COLOR, 0)?,
-            (1, 12, 260) => self.command(PORTAL_COLOR, 1)?,
+            (1, 10, 420) if portal != 0 => {
+                portal::tint(&mut self.0.host, &mut self.0.runtime.memory(), 0)?
+            }
+            (1, 12, 260) if portal != 0 => {
+                portal::tint(&mut self.0.host, &mut self.0.runtime.memory(), 1)?
+            }
             (1, 13, 31) => self.point(SPRAY, [11643., -3568., -6858.], 0)?,
             (1, 13, 97) => self.point(SPRAY, [11649., -3568., -6895.], 0)?,
             (1, 17, 2) if portal != 0 => self
                 .0
                 .runtime
                 .memory()
-                .write(portal + 216, bytes_of(&1i16))?,
-            (1, 23, 2) => self.command(PORTAL_COLOR, 2)?,
-            (1, 27, 2) => self.command(RELEASE, 0)?,
+                .write(portal + portal::VISIBLE, bytes_of(&1i16))?,
+            (1, 23, 2) if portal != 0 => {
+                portal::tint(&mut self.0.host, &mut self.0.runtime.memory(), 2)?
+            }
+            (1, 27, 2) if portal != 0 => {
+                portal::release(&mut self.0.host, &mut self.0.runtime.memory())?
+            }
             (1, 38, 160) | (1, 39, 2) => self.point(THUNDER, [11699., -3563.1, -6780.2], 0)?,
             (1, 41, 70) => self.point(WIND, [-50., 0., 0.], 41)?,
             (1, 42, 2) => {

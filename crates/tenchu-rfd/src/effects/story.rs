@@ -1,6 +1,7 @@
 //! Actor-track effects. An absolute position command need not have an
 //! actor. Joint commands always use the model from the performing role.
 mod orb;
+pub(crate) mod portal;
 use super::{Frame, cut, damage, enchant, fuse, life, lights, sword};
 use crate::{
     blood::{Bleed, Blood, Cut},
@@ -22,11 +23,10 @@ pub(crate) struct Bindings {
     pub(super) buffer: u32,
     pub(super) hit: u32,
     fade: u32,
-    view: u32,
+    pub(super) view: u32,
     render: u32,
     blood: [u32; 2],
     skull: [u32; 2],
-    pub(super) glow: [u32; 2],
     enchant: [u32; 2],
     burst: [u32; 2],
     pub(super) fuse: [u32; 2],
@@ -263,6 +263,9 @@ pub(crate) fn step<S: ReadAt>(
         }
         op::StepMirror | op::DrawMirror => {
             return orb::reflect(host, ram, id, frame, service == op::StepMirror, stopped);
+        }
+        op::StepPortal..=op::StepPortalRelease => {
+            return portal::step(host, ram, id, &scene, service);
         }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);

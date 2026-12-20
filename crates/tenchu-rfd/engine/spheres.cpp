@@ -11,36 +11,15 @@
 static_assert(sizeof(FixedSphere) == 128 && sizeof(SphereGlow) == 132);
 static_assert(__builtin_offsetof(SphereGlow, alpha) == 124);
 
-static const TaskCallback movingGlow[] = {updateSphereGlow, drawSphereGlow};
-static const TaskCallback fixedGlow[] = {updateFixedSphere, drawFixedSphere};
-
-static unsigned sphere(const Vec4 *position, float radius, int rgba, short variant, bool moving) {
-    unsigned setup[] = {__builtin_bit_cast(unsigned, radius), (unsigned)rgba, (unsigned)variant, moving};
-    return request(HostCreateSphere, (unsigned)position, (unsigned)(moving ? movingGlow : fixedGlow), (unsigned)setup);
-}
-SphereGlow *createSphereGlow(Vec4 *source, float radius, int rgba, short variant) {
-    return (SphereGlow *)sphere(source, radius, rgba, variant, true);
-}
 FixedSphere *createFixedSphere(const Vec4 *position, float radius, int rgba, short variant) {
-    return (FixedSphere *)sphere(position, radius, rgba, variant, false);
+    return (FixedSphere *)request(HostCreateSphere, (unsigned)position, __builtin_bit_cast(unsigned,radius), rgba, variant);
 }
-
-static void draw(void *data, bool moving, bool update) {
-    EffectFrame frame;
-    AreaActivity query;
-    unsigned flags = moving | (update ? 2 : 0) | (stageSignals & EndStage ? 4 : 0);
-    request(HostSphereFrame, (unsigned)data, (unsigned)&frame, flags, (unsigned)&query);
-}
-void updateSphereGlow(void *data) { draw(data, true, true); }
-void drawSphereGlow(void *data) { draw(data, true, false); }
-void updateFixedSphere(void *data) { draw(data, false, true); }
-void drawFixedSphere(void *data) { draw(data, false, false); }
 
 extern int effectViewIndex;
 FixedSphere *cutSphere;
 
 void startCutSphere() {
-    cutSphere = (FixedSphere *)request(HostCutSphere, currentStage, (unsigned)fixedGlow);
+    cutSphere = (FixedSphere *)request(HostCutSphere, currentStage);
 }
 
 static void sceneLight(void *task, unsigned kind) {
@@ -68,7 +47,7 @@ static_assert(sizeof(Enchantment) == 3680 && sizeof(EnchantBurst) == 1304);
 static unsigned enchant(ModelLighting *model, short joint, Vec4 *source, bool burst) {
     TaskCallback update = burst ? updateEnchantBurst : model ? updateEnchantment : updateEnchant;
     unsigned callbacks[] = {(unsigned)update, (unsigned)(burst ? drawEnchantBurst : drawEnchantment),
-                            burst ? 0u : (unsigned)movingGlow};
+                            burst ? 0u : 1u};
     return request(HostCreateEnchant, (unsigned)model, joint, (unsigned)source, (unsigned)callbacks);
 }
 Task *createEnchant(Vec4 *source) { return (Task *)enchant(nullptr, 0, source, false); }

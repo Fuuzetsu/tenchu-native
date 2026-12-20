@@ -377,30 +377,11 @@ extern int effectViewIndex;
 static_assert(sizeof(WindowPane) == 44 && sizeof(StageWindow) == 48 && sizeof(ItemWindow) == 48);
 static_assert(sizeof(Spotlight) == 584 && __builtin_offsetof(Spotlight, spin) == 580);
 
-namespace {
-template <unsigned Kind, bool Advance> void lighting(void *task) {
-    struct {
-        EffectFrame frame;
-        AreaActivity activity;
-        unsigned signals, mission;
-        int event, cut;
-    } input;
-    input.signals = stageSignals;
-    input.mission = missionFlags;
-    input.event = stageEventIndex;
-    input.cut = eventCut;
-    if (request(HostStepWindow, (unsigned)task, Kind, Advance, (unsigned)&input))
-        effectViewIndex = input.frame.split;
-}
-const TaskCallback windowCallbacks[] = {lighting<0,true>, lighting<0,false>, lighting<1,true>,
-                               lighting<1,false>, lighting<2,true>, lighting<2,false>};
-}
-
 Task *startWindowLights() {
-    return (Task *)request(HostStartWindows, (unsigned)windowCallbacks, currentStage);
+    return (Task *)request(HostStartWindows, currentStage);
 }
 ItemWindow *startItemWindow() {
-    return (ItemWindow *)request(HostStartWindows, (unsigned)windowCallbacks, 0, 1);
+    return (ItemWindow *)request(HostStartWindows, 0, 1);
 }
 void stopItemWindow(ItemWindow *window) { window->closing = 1; }
 Spotlight *createSpotlight(const Vec4 *from, const Vec4 *to, float nearRadius, float farRadius, unsigned color) {
@@ -409,6 +390,6 @@ Spotlight *createSpotlight(const Vec4 *from, const Vec4 *to, float nearRadius, f
         float radii[2];
         unsigned color;
     } input{*from, *to, {nearRadius, farRadius}, color};
-    return (Spotlight *)request(HostStartSpot, (unsigned)windowCallbacks, (unsigned)&input);
+    return (Spotlight *)request(HostStartSpot, (unsigned)&input);
 }
 void stopSpotlight(Spotlight *light) { light->stop = 1; }

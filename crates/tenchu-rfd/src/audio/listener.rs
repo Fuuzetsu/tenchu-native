@@ -148,6 +148,42 @@ impl Listener {
 }
 
 impl Audio {
+    pub(crate) fn position_sound(
+        &mut self,
+        ram: &crate::host::Memory<'_>,
+        actors: u32,
+        stage: i16,
+        id: u16,
+        source: Point,
+    ) -> tenchu_assets::Result<()> {
+        let mut players = Players {
+            stage: stage.into(),
+            ..Players::default()
+        };
+        for i in 0..2 {
+            let actor = ram.read::<u32>(actors + 4 * i)?;
+            if actor != 0 {
+                players.present |= 1 << i;
+                let [x, y, z] = ram.read::<[f32; 3]>(actor + 32)?;
+                players.bodies[i as usize] = [x, y, z, ram.read(actor + 292)?];
+            }
+        }
+        self.position_effect(players, id, source, false);
+        Ok(())
+    }
+
+    pub(super) fn position_effect(
+        &mut self,
+        players: Players,
+        id: u16,
+        source: Point,
+        looping: bool,
+    ) {
+        let point = self.listener.place(players, reflect(source));
+        self.effects
+            .at(&self.banks, id, Some(point), looping, self.milliseconds());
+    }
+
     pub(super) fn actor(
         &mut self,
         players: Players,

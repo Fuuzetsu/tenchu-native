@@ -155,8 +155,7 @@ Task *createSkullAura(ModelLighting *model, float *health) {
                            (unsigned)updateSkullAura, (unsigned)drawSkullAura);
 }
 Task *createHeadEffect(ModelLighting *model, float *health) {
-    unsigned callbacks[]{(unsigned)updateHeadEffect, (unsigned)drawHeadEffect,
-                         (unsigned)updateSphereGlow, (unsigned)drawSphereGlow};
+    unsigned callbacks[]{(unsigned)updateHeadEffect, (unsigned)drawHeadEffect};
     return (Task *)request(HostHeadEffect, (unsigned)model, (unsigned)health, (unsigned)callbacks);
 }
 static void auraFrame(Service service, void *data, bool advance) {

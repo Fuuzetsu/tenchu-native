@@ -174,7 +174,6 @@ pub(crate) fn request<S>(
                 0,
                 Light {
                     center,
-                    callbacks: ram.read(args[1])?,
                     radius: 336.,
                     rgba: 0x40000080,
                     variant: 60,

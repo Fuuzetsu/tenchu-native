@@ -23,6 +23,18 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             service @ op::StepStoryWind..=op::StepShockOwner => {
                 crate::effects::story::step(&mut self.host, &mut self.runtime.memory(), id, service)
             }
+            service @ op::StepWindow..=op::DrawSpot => crate::effects::windows::step(
+                &mut self.host,
+                &mut self.runtime.memory(),
+                id,
+                service,
+            ),
+            service @ op::StepMovingSphere..=op::DrawFixedSphere => crate::effects::sphere::step(
+                &mut self.host,
+                &mut self.runtime.memory(),
+                id,
+                service,
+            ),
             op::TimedCue => self.run_cues(id),
             op::StepLife | op::DrawLife => crate::effects::life::step(
                 &mut self.host,

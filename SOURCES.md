@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness portal, window and sphere tasks (2026-12-20)
+
+Translated tenchu-3-decomp f01592ee stage/portal, portal_cues, portal_trails, portal_draw and portal_rings. The ring capture consumes random numbers only after culling, and clipped trail quads overwrite the center used by subsequent glints. Keep the shared audio delay across stages. Stage area sampling, window, spotlight and moving and stationary sphere task dispatch now run in Rust. Ignore tint and release cues without a portal and retire pending color tasks if it disappears.
+
 ## Return from Darkness actor scene commands, wind and light tasks (2026-12-20)
 
 Translated tenchu-3-decomp f01592ee stage/cut_commands, cut_light_commands, cut_circle, cut_orb, cut_orb_draw and mirror, plus the associated stage wind, cut sprite, joint-light and weapon effect scheduling. Use the original joint 20 for both orb modes and multiply the billboard center by the single-precision reciprocal as in ApiVector4. Preserve the retained stage-five explosion position. Guard the mode change when there is no active enchantment. Task bindings for shared lights, clothed actor effects and damage are still in the temporary adapter.

@@ -26,12 +26,12 @@ unsigned call(unsigned action,void *task=nullptr,unsigned arg=0) {
     struct {
         unsigned short *flags = &stageEventFlags;
         EffectFrame *effects;
-        TaskCallback callbacks[8] = {wall,gate,show,stone,updateSeals,drawSeals,updateFixedSphere,drawFixedSphere};
+        TaskCallback callbacks[6] = {wall,gate,show,stone,updateSeals,drawSeals};
         Vec4 *target = primaryCamera ? &primaryCamera->target : nullptr;
         Vec4 sound;
     } frame;
     frame.effects=&effects;
-    static_assert(sizeof(frame)==60);
+    static_assert(sizeof(frame)==52);
     auto result=request(HostStageSeals,(unsigned)&s,(unsigned)&frame,(unsigned)task,action|(arg<<8));
     if (action<2) return result;
     if (result&1) playPositionSound(0xc73,&frame.sound);

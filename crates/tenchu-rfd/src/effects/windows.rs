@@ -1,9 +1,9 @@
 //! Mission windows, spotlights and the item room's ten slats.
-mod spot;
+pub(in crate::effects) mod spot;
 use super::{Frame, Material, Point, View};
 use crate::{
     host::{Host, Memory, op},
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
     terrain::Activity,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
@@ -24,21 +24,19 @@ struct Input {
     cut: i32,
 }
 
-fn schedule<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    table: u32,
-    kind: u32,
-    size: u32,
-) -> Result<u32> {
-    let [callback, alternate] = ram.read::<[u32; 2]>(table + kind * 8)?;
+fn schedule<S>(host: &mut Host<S>, ram: &mut Memory<'_>, kind: u32, size: u32) -> Result<u32> {
+    let (update, draw) = match kind {
+        ITEM => (op::StepItemWindow, op::DrawItemWindow),
+        SPOT => (op::StepSpot, op::DrawSpot),
+        _ => (op::StepWindow, op::DrawWindow),
+    };
     let label = if kind == SPOT { *b"Spot" } else { *b"winl" };
     host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
-            alternate,
+            callback: callback(update),
+            alternate: callback(draw),
             group: 17,
             priority: 23000,
             label,
@@ -50,7 +48,6 @@ fn schedule<S>(
 fn start<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    table: u32,
     stage: u32,
     kind: u32,
 ) -> Result<u32> {
@@ -58,11 +55,11 @@ fn start<S: ReadAt>(
         return Ok(0);
     }
     let size = if matches!(stage, 1 | 4) { 44 } else { 48 };
-    let task = schedule(host, ram, table, kind, size)?;
+    let task = schedule(host, ram, kind, size)?;
     if stage == 4 {
         ram.write(task + 40, bytes_of(&0x1000u32))?;
     }
-    spot::place(host, ram, table, stage)?;
+    spot::place(host, ram, stage)?;
     Ok(task)
 }
 
@@ -264,12 +261,37 @@ pub(crate) fn request<S: ReadAt>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     op: u32,
-    [a, b, c, d]: [u32; 4],
+    [a, b, _, _]: [u32; 4],
 ) -> Result<u32> {
     match op {
-        op::StartWindows => start(host, ram, a, b, c),
-        op::StartSpot => spot::start(host, ram, a, ram.read(b)?),
-        op::StepWindow => ram.read::<Input>(d)?.step(host, ram, a, b, c != 0),
+        op::StartWindows => start(host, ram, a, b),
+        op::StartSpot => spot::start(host, ram, ram.read(a)?),
         _ => unreachable!(),
     }
+}
+
+pub(crate) fn step<S: ReadAt>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    task: u32,
+    service: u32,
+) -> Result<()> {
+    let kind = match service {
+        op::StepSpot | op::DrawSpot => SPOT,
+        op::StepItemWindow | op::DrawItemWindow => ITEM,
+        _ => 0,
+    };
+    let advance = matches!(service, op::StepWindow | op::StepItemWindow | op::StepSpot);
+    let input = Input {
+        frame: host.cues.effects(ram, host.layout.flags)?,
+        area: Activity::sample(host, ram)?,
+        signals: ram.read(host.sky_data.signals)?,
+        mission: ram.read(host.layout.mission_flags)?,
+        event: ram.read::<i8>(host.sky_data.event)?.into(),
+        cut: ram.read::<i16>(host.sky_data.cut)?.into(),
+    };
+    if input.step(host, ram, task, kind, advance)? != 0 {
+        ram.write(host.cues.roles.view, bytes_of(&input.frame.split))?;
+    }
+    Ok(())
 }

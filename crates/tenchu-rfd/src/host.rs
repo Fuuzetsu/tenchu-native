@@ -168,6 +168,7 @@ simulation! {
     pub noticeable: crate::enemy::Roster<30>,
     pub bodies: crate::bodies::Contacts,
     pub(crate) cut_enchantment:u32,
+    pub(crate) spark_tail:[f32;4],
     pub(crate) portal_delay:i16,
     pub(crate) cut_sphere:u32,
     pub(crate) waterfall:u32,
@@ -258,6 +259,7 @@ impl<S: ReadAt> Host<S> {
             noticeable: Default::default(),
             bodies: Default::default(),
             cut_enchantment: 0,
+            spark_tail: [0.; 4],
             portal_delay: 0,
             cut_sphere: 0,
             waterfall: 0,
@@ -618,6 +620,18 @@ impl<S: ReadAt> Host<S> {
             op::BindModels => self.props_frame = ram.read(a)?,
             op::BindCues => self.cues = ram.read(a)?,
             op::StartDrips => crate::effects::splash::cave::drips(self, ram, a)?,
+            op::StartExplosion => crate::effects::explosion::start(self, ram, a, b != 0)?,
+            op::StartStrikeSparks => {
+                return crate::effects::fireworks::strike(
+                    self,
+                    ram,
+                    a,
+                    ram.read(b)?,
+                    ram.read(c)?,
+                    ram.read(d)?,
+                );
+            }
+            op::LaunchRocket => return crate::items::rocket::step(self, ram, args),
             op::StartWind => {
                 return crate::effects::story::wind(
                     self,

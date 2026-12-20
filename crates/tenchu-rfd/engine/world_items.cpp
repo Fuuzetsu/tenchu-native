@@ -777,3 +777,34 @@ void openTrap(void *data) { flight(HostOpenTrap, (WorldItem *)data); }
 void breakEgg(void *data) { flight(HostBreakEgg, (WorldItem *)data); }
 void tossPotion(void *data) { flight(HostTossPotion, (WorldItem *)data); }
 void landPotion(void *data) { flight(HostLandPotion, (WorldItem *)data); }
+
+void startExplosion(Vec4 *position) { request(HostStartExplosion, (unsigned)position); }
+void createExplosion(Vec4 *position) { request(HostStartExplosion, (unsigned)position, 1); }
+
+Task *createGEffect(int count, Vec4 *position, Vec4 *start, Vec4 *end) {
+    return (Task *)request(HostStartStrikeSparks, count, (unsigned)position, (unsigned)start, (unsigned)end);
+}
+
+void launchFireworks(void *data) {
+    auto *item = (WorldItem *)data;
+    auto step = [&](int resume) { return request(HostLaunchRocket, (unsigned)item,
+        (unsigned)itemManager, gameFlags & Timing50Hz, resume); };
+    unsigned event = step(0);
+    if (event == 1) {
+        registerWorldItem(item);
+        playActorSound(76, item);
+    } else if (event == 2) {
+        unregisterWorldItem(item);
+        playActorSound(77, item);
+    } else if (event == 3) {
+        unregisterWorldItem(item);
+        step(1);
+        registerWorldItem(item);
+        shakeCamera(-1, 2, 0, &item->velocity);
+        playItemSound(item, 28, 0, 10);
+        startExplosion(&item->velocity);
+        recordNoise(&item->velocity, 6250000.0f);
+        step(2);
+    } else if (event == 4) return;
+    drawItemModel(item);
+}

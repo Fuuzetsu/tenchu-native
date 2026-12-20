@@ -67,6 +67,13 @@ pub(crate) fn give(ram: &mut Memory<'_>, item: u32, owner: u32, definitions: u32
     Ok(())
 }
 
+pub(super) fn damage_body(ram: &mut Memory<'_>, item: u32, mask: u32) -> Result<()> {
+    ram.write(item + 136, &[0, 2])?;
+    let flags = ram.read::<u16>(item + 134)?;
+    ram.write(item + 134, bytes_of(&(flags | 5)))?;
+    ram.write(item + 148, bytes_of(&mask))
+}
+
 pub(crate) fn retire(ram: &mut Memory<'_>, item: u32) -> Result<()> {
     crate::actors::flags(ram, item + FLAGS, 0, RETIRE)?;
     ram.write(item + 136, &[0; 2])

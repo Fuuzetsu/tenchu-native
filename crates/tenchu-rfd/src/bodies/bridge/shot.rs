@@ -316,7 +316,10 @@ impl Pulse {
     ) -> Option<Vec3> {
         let start = Vec3::from_slice(&body.position);
         let delta = Vec3::from_slice(&step);
-        if let Some(hit) = host.collision.shot_hit(start, delta, body.radius, exclude) {
+        if let Some(hit) = host
+            .collision
+            .shot_hit(start, delta, body.radius, 0xffffff, exclude)
+        {
             return Some(hit);
         }
         let next = start + delta;

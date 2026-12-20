@@ -233,13 +233,14 @@ impl super::Stage {
         origin: Vec3,
         delta: Vec3,
         radius: f32,
+        mask: u32,
         exclude: u32,
     ) -> Option<Vec3> {
         let query = Trace {
             origin,
             delta,
             radius,
-            mask: 0xffffff,
+            mask,
             exclude,
             mode: Search::Nearest,
             strict: false,

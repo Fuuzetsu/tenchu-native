@@ -321,6 +321,12 @@ pub(crate) fn step<S: ReadAt>(
             return super::lava::step(host, ram, id, &scene, service);
         }
         op::StepFlock..=op::DrawBeams => return super::night::step(host, ram, id, &scene, service),
+        op::StepExplosionSequence..=op::DrawBlastGround => {
+            super::explosion::step(host, ram, id, &scene, service)?
+        }
+        op::StepFirework..=op::DrawStrikeSparks => {
+            return super::fireworks::step(host, ram, id, &scene, service);
+        }
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

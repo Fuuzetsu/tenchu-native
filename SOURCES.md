@@ -1,5 +1,17 @@
 # Source provenance
 
+## Return from Darkness explosions, rocket and impact sparks (2026-12-20)
+
+Ported stage/explosion and its draw, flash, line, spark and smoke layers,
+fireworks, firework_quad, firework_draw, firework_streak, firework_trail_draw,
+item_fireworks, g_effect and g_effect_draw from tenchu-3-decomp f01592ee.
+Read the explosion vectors, impact UVs, texture and timing from the user
+disc using config/symbols.txt. Preserve the delayed position reads, late
+line view, second vertical streak, blocked ascent and first-view integration.
+After ascent the source leaves its trail light unset. Model the previous
+burst tail or flare clipping row on adjacent callbacks as observed in the
+portable build, otherwise use zero. The retail stack contents are unverified.
+
 ## Return from Darkness flying groups and stage lights (2026-12-20)
 
 Ported stage/flying_groups, flying_motion, flying_wings, mosquito, fireflies,

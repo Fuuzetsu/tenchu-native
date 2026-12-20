@@ -16,6 +16,11 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
         if callback != self::callback(op::StepBubbles) && callback != self::callback(op::StepRain) {
             self.host.weather.bubble_height = 0.;
         }
+        if callback != self::callback(op::StepTrailPuffs)
+            && callback != self::callback(op::DrawTrailPuffs)
+        {
+            self.host.spark_tail = [0.; 4];
+        }
         if callback & 0x8000_0000 == 0 {
             self.runtime
                 .invoke(&mut self.host, crate::Operation::Task, callback, id)?;

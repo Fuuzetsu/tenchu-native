@@ -23,6 +23,7 @@ pub mod movies;
 pub mod music;
 pub mod night;
 pub mod objectives;
+pub mod ordnance;
 pub mod rain;
 pub mod scene;
 pub mod sky;

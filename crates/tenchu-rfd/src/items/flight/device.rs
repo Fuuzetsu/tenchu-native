@@ -44,9 +44,7 @@ impl Flight<'_, '_> {
     }
 
     pub(super) fn damage_body(&mut self, mask: u32) -> Result<()> {
-        self.write(136, [0u8, 2])?;
-        self.write(134, self.read::<u16>(134)? | 5)?;
-        self.write(148, mask)
+        damage_body(self.ram, self.item, mask)
     }
 
     fn grow(&mut self, amount: f32) -> Result<()> {

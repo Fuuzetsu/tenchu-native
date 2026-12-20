@@ -273,20 +273,16 @@ impl<S: ReadAt> Session<'_, S> {
                 ],
             )?;
             let action: u32 = this.request(op::DefeatScene, [task, kind, input, 0])?;
-            if action == 0 {
-                return Ok(());
-            }
-            if true {
-                let shot: u32 = action;
-                let job: u32 = task;
-                this.start_scene_smoke(shot + 80, job + 76, job + 92, 0)?;
-            } else {
-                if false && action != 1 {
-                    this.put(
-                        data::EFFECT_VIEW_INDEX,
-                        this.ram.read::<u32>(effects + 4)? as i32,
-                    )?;
+            // results/rikimaru_scene.cpp returns a camera pointer. Tesshu
+            // returns commands. His load command selects layer preset 28
+            // (stage_layers.cpp), whose state has no readers in this build.
+            match (kind, action) {
+                (_, 0) | (2, 1) => {}
+                (0, shot) => {
+                    this.start_scene_smoke(shot + 80, task + 76, task + 92, 0)?;
                 }
+                (2, _) => this.put(data::EFFECT_VIEW_INDEX, this.ram.read::<u32>(effects + 4)?)?,
+                _ => {}
             }
             Ok(())
         })

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Return from Darkness defeat scenes and gameplay checks (2026-12-20)
+
+Restored character-specific dispatch in `runtime/failure.rs` using
+`tenchu-3-decomp` f01592ee, `src/results/rikimaru_scene.cpp`,
+`src/results/tesshu_load.cpp` and `src/stage/stage_layers.cpp`. The earlier
+adapter at ae3ef3b7, `crates/tenchu-rfd/engine/failure.cpp`, distinguishes
+Rikimaru's camera address from Tesshu's load and view commands.
+
+The disc fixtures in `tests/reference.rs` use the earlier adapter at
+ae3ef3b7 with the supplied f01592ee sources as the reference on Linux x86-64.
+For each story selection, pair layout 0, 1 or 2 with the same difficulty.
+Hash the public state, actor records, sound samples, animation clocks and
+visibility queries each tick. Compare the 360 ordered hashes as one digest.
+The second run moves the player near the closest living actor in categories
+1000–9999. Scripted events prevent this in four selections. The suite stores
+only numeric checks and loads the game data from the user's disc.
+
+Samurai Mansion uses the stage 29 event boxes from `events/bonus.rs` and
+the target models from `results/clear/extra.rs`. The boss and results
+timings and the final RNG values are from the same ae3ef3b7 build.
+
 ## Return from Darkness bonus mission portal (2026-12-20)
 
 Restored the stage 17 opening heading from tenchu-3-decomp f01592ee

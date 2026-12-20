@@ -1,4 +1,5 @@
 mod progression;
+mod reference;
 
 use super::*;
 use std::{
@@ -1025,6 +1026,7 @@ fn closing_the_exit_prompt_still_allows_a_retry_on_each_defeat_screen() -> Resul
             game.tick(idle)?;
         }
         assert_eq!((game.state().mode, game.state().phase), (6, 33), "{hero:?}");
+        let seed = game.state().rng;
         for age in 1..=160 {
             let buttons = if matches!(age, 64 | 112) {
                 Pad::B
@@ -1042,6 +1044,13 @@ fn closing_the_exit_prompt_still_allows_a_retry_on_each_defeat_screen() -> Resul
                 None,
                 None,
             ])?;
+        }
+        if hero == Tesshu {
+            assert_eq!(
+                game.state().rng,
+                seed,
+                "Tesshu does not create smoke particles"
+            );
         }
         for tick in 1..=return_tick {
             assert_eq!(game.state().mode, 6, "{hero:?} at {tick}");

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed Tesshu's defeat screen in Return from Darkness starting Rikimaru's
+  smoke effect and advancing the random sequence before a retry.
+
 ## 0.58.0 — 2026-12-20
 
 - Play [Return from Darkness](docs/rfd.md) in Rust from your own Xbox

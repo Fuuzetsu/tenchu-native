@@ -87,7 +87,17 @@ completion directly and skipped movie decoding. They do not establish that
 every mission can be finished through ordinary play. Separate checks place
 Tesshu at the Cemetery and Caverns exits and at the Caverns key. All three
 layouts reached the results screen through the game's objective checks.
+At Samurai Mansion, fixtures moved each hero into the event regions and
+defeated the boss. The game triggered its own ending. All nine hero and
+layout combinations matched the reference result timing and random seed.
+
+The movement and encounter checks cover every story mission and layout.
+Across 96 movement cases and 92 close encounters, the Rust game matched
+the earlier source-based implementation for 67,680 ticks. These compare
+game and actor state, audio samples, animation timing and enemy sight.
+Four scripted events prevented moving the hero close to an actor.
 Retail Xbox inputs, timing and corresponding states have yet to be compared.
+
 Android 15 emulator checks cover ISO import, startup, settings and Echigoya
 practice on Vulkan and OpenGL ES. Phone hardware and controller vibration
 still need device checks.

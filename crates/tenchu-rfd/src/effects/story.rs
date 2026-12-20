@@ -362,6 +362,37 @@ pub(crate) fn step<S: ReadAt>(
         op::StepWaveRibbon | op::DrawWaveRibbon => {
             super::ribbon::step_wave(host, ram, id, &scene, service == op::StepWaveRibbon)?
         }
+        op::StepBurningWeapon => {
+            return super::fire::control(ram, &mut host.pool, &mut host.tasks, id, end);
+        }
+        op::StepBurningArrow => {
+            return super::arrow::update(ram, &mut host.pool, &mut host.tasks, id, end);
+        }
+        op::StepFireParticles..=op::DrawFireTrail => {
+            let offset = service - op::StepFireParticles;
+            let update = offset & 1 == 0;
+            let layer = offset / 2;
+            return super::fire::layer(host, ram, id, &scene, layer, update);
+        }
+        op::StepArrowSmoke..=op::DrawArrowFlames => {
+            let offset = service - op::StepArrowSmoke;
+            let update = offset & 1 == 0;
+            let layer = offset / 2;
+            return super::arrow::layer(ram, &mut host.rng, id, &scene, layer == 1, update);
+        }
+        op::StepImpactFlash..=op::DrawImpactFragments => {
+            let offset = service - op::StepImpactFlash;
+            let update = offset & 1 == 0;
+            let layer = offset / 2;
+            super::impact::step(host, ram, id, &scene, layer, update)?
+        }
+        op::StepGunFlash..=op::DrawGunHitFlash => {
+            let offset = service - op::StepGunFlash;
+            let update = offset & 1 == 0;
+            let layer = offset / 2;
+            super::gun::layer(host, ram, id, &scene, layer, update)?
+        }
+        op::StepNakSpark => return super::gun::burst(host, ram, id, end),
         op::StepOrb | op::DrawOrb => {
             return orb::update(host, ram, id, &scene, service == op::StepOrb);
         }

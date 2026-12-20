@@ -838,9 +838,6 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::Flare => return crate::effects::Frame::flare(ram, &self.files.flares, args),
-            op::StartFireEffect => {
-                return crate::effects::fire::create(ram, &mut self.pool, &mut self.tasks, a, b);
-            }
             op::BladeRibbon => return crate::effects::ribbon::draw(ram, args),
             op::RippleEmitter => return crate::effects::ripple::source(self, ram, a),
             op::StageRipple => {
@@ -924,11 +921,10 @@ impl<S: ReadAt> Host<S> {
             op::AttackBody..=op::HeldImpact => {
                 return crate::bodies::shot::request(self, ram, op, args);
             }
-            op::GunFire..=op::GunHitParticle => {
+            op::GunFire..=op::GunHit => {
                 return crate::effects::gun::request(self, ram, op, args);
             }
-            op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?, b)?,
-            op::ItemParticle => return crate::effects::impact::step(self, ram, args),
+            op::ItemLight => crate::effects::impact::start(self, ram, ram.read(a)?)?,
             op::CreateEnchant => {
                 return crate::effects::enchant::create(self, ram, 0, 0, a, b != 0);
             }
@@ -952,23 +948,9 @@ impl<S: ReadAt> Host<S> {
             op::BreathManager | op::BreathFrame => {
                 return crate::effects::breath::request(self, ram, op, args);
             }
-            op::FireEffect => {
-                crate::effects::fire::control(ram, &mut self.pool, &mut self.tasks, args)?
-            }
-            op::FireLayer => crate::effects::fire::layer(
-                ram,
-                &mut self.rng,
-                &self.terrain,
-                &self.files.regions,
-                args,
-            )?,
             op::StartArrowFire => {
                 return crate::effects::arrow::start(ram, &mut self.pool, &mut self.tasks, args);
             }
-            op::ArrowFire => {
-                crate::effects::arrow::update(ram, &mut self.pool, &mut self.tasks, args)?
-            }
-            op::ArrowCloud => crate::effects::arrow::layer(ram, &mut self.rng, args)?,
             op::StartRiver => self.start_river(ram, crate::river::Layer::Channel)?,
             op::PlaceFlames..=op::StartCampfire => {
                 return crate::flames::request(self, ram, op, args);

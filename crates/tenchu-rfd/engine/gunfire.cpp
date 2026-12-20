@@ -37,27 +37,14 @@
 #include "audio.h"
 #include "screen.h"
 
-extern int effectViewIndex;
-extern const TaskCallback itemImpacts[];
-
-static const TaskCallback muzzle[] = {
-    updateGunFlash, drawGunFlash, updateGunSmoke, drawGunSmoke,
-    updateGunFireTrail, drawGunFireTrail, updateGunSmokeTrail, drawGunSmokeTrail,
-    updateGunSparks, drawGunSparks,
-};
-
 void createGunFire(ModelLighting *model, Vec4 *direction) {
-    request(HostGunFire, (unsigned)model, (unsigned)direction, (unsigned)muzzle, displayFlags);
+    request(HostGunFire, (unsigned)model, (unsigned)direction);
 }
 
 void endGunTrails() { request(HostEndGunTrails); }
 
 Task *createNakSpark(ModelLighting *model) {
-    return (Task *)request(HostNakSpark, (unsigned)model, (unsigned)updateNakSpark);
-}
-
-void updateNakSpark(void *data) {
-    request(HostStepNakSpark, (unsigned)data, (unsigned)muzzle, (gameFlags & Timing50Hz ? 1 : 0) | (stageSignals & EndStage ? 2 : 0), displayFlags);
+    return (Task *)request(HostNakSpark, (unsigned)model);
 }
 
 static_assert(sizeof(IceEffect) == 2468 && __builtin_offsetof(IceEffect, phase) == 476);
@@ -93,59 +80,18 @@ void createJointMcGunEffect(ModelLighting *model, int joint, const Vec4 *vector,
     request(HostJointMcGun, (unsigned)model, joint, (unsigned)vector);
 }
 
-static void gunParticle(void *data, unsigned kind, bool update) {
-    EffectFrame frame;
-    if (request(HostGunParticle, (unsigned)data, kind, (unsigned)&frame,
-                update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0))
-        effectViewIndex = frame.split;
-}
-
-void updateGunFlash(void *data) { gunParticle(data, 0, true); }
-void drawGunFlash(void *data) { gunParticle(data, 0, false); }
-void updateGunSmoke(void *data) { gunParticle(data, 1, true); }
-void drawGunSmoke(void *data) { gunParticle(data, 1, false); }
-void updateGunFireTrail(void *data) { gunParticle(data, 2, true); }
-void drawGunFireTrail(void *data) { gunParticle(data, 2, false); }
-void updateGunSmokeTrail(void *data) { gunParticle(data, 3, true); }
-void drawGunSmokeTrail(void *data) { gunParticle(data, 3, false); }
-void updateGunSparks(void *data) { gunParticle(data, 4, true); }
-void drawGunSparks(void *data) { gunParticle(data, 4, false); }
-
-static const TaskCallback gunImpacts[] = {
-    updateGunHitSmoke, drawGunHitSmoke, updateGunHitSparks, drawGunHitSparks,
-    updateGunHitFlash, drawGunHitFlash,
-};
 void createGunHit(Vec4 *point) { createGunHit(point, false); }
-void createGunHit(Vec4 *point, bool body) {
-    request(HostGunHit, (unsigned)point, (unsigned)gunImpacts, body);
-}
-
-static void hitParticle(void *data, unsigned kind, bool update) {
-    EffectFrame frame;
-    if (request(HostGunHitParticle, (unsigned)data, kind, (unsigned)&frame,
-                update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0))
-        effectViewIndex = frame.split;
-}
-void updateGunHitSmoke(void *data) { hitParticle(data, 0, true); }
-void drawGunHitSmoke(void *data) { hitParticle(data, 0, false); }
-void updateGunHitSparks(void *data) { hitParticle(data, 1, true); }
-void drawGunHitSparks(void *data) { hitParticle(data, 1, false); }
-void updateGunHitFlash(void *data) { hitParticle(data, 2, true); }
-void drawGunHitFlash(void *data) { hitParticle(data, 2, false); }
+void createGunHit(Vec4 *point, bool body) { request(HostGunHit, (unsigned)point, body); }
 
 static_assert(sizeof(AttackPulse) == 204 && __builtin_offsetof(AttackPulse, direction) == 160);
 static_assert(__builtin_offsetof(AttackPulse, hit) == 184 && __builtin_offsetof(AttackPulse, phase) == 200);
 
 static constexpr unsigned EM08 = 0, EM25 = 1, BS04 = 2, DISCHARGE = 3, FIRE = 4, EM11 = 5, BLAST = 6, LARGE = 7;
-static const TaskCallback shooting[] = {updateEm08Shot, updateEm25Shot, updateBs04Shot, updateGunShot,
-                                      updateFirePulse, updateEm11Shot, updateGuardBlast, updateGuardBlast};
-
 static AttackPulse *launch(Actor *actor, unsigned kind, unsigned parameter, const Vec4 *position = nullptr,
                            const Vec4 *direction = nullptr) {
-    unsigned scene[] = {(unsigned)shooting[kind], (unsigned)&projection, !!(gameFlags & Timing50Hz),
+    unsigned scene[] = {(unsigned)&projection, !!(gameFlags & Timing50Hz),
                         !!(gameFlags & SplitScreen), (unsigned)position, (unsigned)direction};
     auto *shot = (AttackPulse *)request(HostFireShot, (unsigned)actor, kind, parameter, (unsigned)scene);
-    registerActor(shot);
     return shot;
 }
 
@@ -185,41 +131,13 @@ void fireBlank(Actor *actor) {
     createGunFire(&actor->lighting, &axis);
 }
 
-static void fly(void *data, unsigned kind) {
-    auto *shot = (AttackPulse *)data;
-    for (;;) {
-        unsigned result = request(HostFlyShot, (unsigned)data, kind | (stageSignals & EndStage ? 8 : 0),
-                                  (unsigned)releaseGunShot, (unsigned)(kind == EM11 ? itemImpacts : gunImpacts));
-        if (result & 16) {
-            playActorSound(0xc84, shot);
-            continue;
-        }
-        if (result & 4) playActorSound(0xc36, shot);
-        if (result & 8) playActorSound(0xc38, shot);
-        if (result & 1) unregisterActor(shot);
-        if (result & 2) destroyTask(shot);
-        return;
-    }
-}
-void updateGuardBlast(void *task) { fly(task, BLAST); }
-void updateEm11Shot(void *task) { fly(task, EM11); }
-void updateFirePulse(void *task) { fly(task, FIRE); }
-void updateGunShot(void *task) { fly(task, DISCHARGE); }
-void updateEm08Shot(void *task) { fly(task, EM08); }
-void updateEm25Shot(void *task) { fly(task, EM25); }
-void updateBs04Shot(void *task) { fly(task, BS04); }
-
-void releaseGunShot(void *data) {
-    if (request(HostReleaseShot, (unsigned)data)) unregisterActor((GunShot *)data);
-}
-
 void shootHeldActor(Actor *actor) {
     DamageScene scene;
     auto *enemy = (Actor *)request(HostShootHeld, (unsigned)actor, (unsigned)&scene);
     Vec4 direction{0, -1, 0, 0};
     createCutEffect(enemy, &enemy->lighting, 1, &direction, 0);
     NativeHealthQueue queue;
-    request(HostHeldImpact, (unsigned)actor, (unsigned)enemy, (unsigned)&queue, (unsigned)gunImpacts);
+    request(HostHeldImpact, (unsigned)actor, (unsigned)enemy, (unsigned)&queue);
 }
 
 static constexpr unsigned EM10 = 0, EM23 = 1, BS19 = 2;
@@ -240,7 +158,7 @@ static void flyHadou(void *data, unsigned kind) {
     auto *body = (AttackPulse *)data;
     unsigned mode = kind | (gameFlags & Timing50Hz ? 4 : 0) | (stageSignals & EndStage ? 8 : 0);
     Vec4 point;
-    unsigned result = request(HostFlyHadou, (unsigned)data, mode, (unsigned)gunImpacts, (unsigned)&point);
+    unsigned result = request(HostFlyHadou, (unsigned)data, mode, (unsigned)&point);
     if (result & 8) {
         if (kind == BS19) endEnchant(&point);
         playActorSound(0xc38, body);

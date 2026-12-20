@@ -13,7 +13,7 @@ use crate::{
     effects::{gun, impact},
     host::{Host, Memory, op},
     math, model,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback},
     terrain::normalize,
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
@@ -207,7 +207,7 @@ fn launch<S>(
     ram: &mut Memory<'_>,
     [actor, kind, value, context]: [u32; 4],
 ) -> Result<u32> {
-    let [callback, projection, pal, split, origin, axis] = ram.read::<[u32; 6]>(context)?;
+    let [projection, pal, split, origin, axis] = ram.read::<[u32; 5]>(context)?;
     let gun = kind == DISCHARGE;
     let mut pulse = Pulse {
         owner: actor,
@@ -260,7 +260,16 @@ fn launch<S>(
         ram,
         &mut host.pool,
         Spec {
-            callback,
+            callback: callback(match kind {
+                EM08 => op::StepEm08Shot,
+                EM25 => op::StepEm25Shot,
+                BS04 => op::StepBs04Shot,
+                DISCHARGE => op::StepJointDischarge,
+                FIRE => op::StepFirePulse,
+                EM11 => op::StepEm11Shot,
+                BLAST | LARGE => op::StepGuardBlast,
+                _ => unreachable!(),
+            }),
             alternate: 0,
             group: 16,
             priority: if gun { 23000 } else { 9300 },
@@ -290,7 +299,6 @@ const REMOVE: u32 = 1;
 const RETIRE: u32 = 2;
 const IMPACT: u32 = 4;
 const BOSS_IMPACT: u32 = 8;
-const FIRE_SOUND: u32 = 16;
 
 impl Pulse {
     fn trace<S>(
@@ -334,25 +342,31 @@ impl Pulse {
 fn fly<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, mode, release, callbacks]: [u32; 4],
+    id: u32,
+    kind: u32,
+    ending: bool,
 ) -> Result<u32> {
-    let kind = mode & 7;
     let gun = kind == DISCHARGE;
     let mut pulse: Pulse = ram.read(id + PULSE)?;
-    if mode & 8 != 0 || pulse.phase >= 4 {
+    if ending || pulse.phase >= 4 {
         if !gun {
             return Ok(REMOVE | RETIRE);
         }
         pulse.phase = 0;
-        ram.write(id, bytes_of(&release))?;
+        ram.write(id, bytes_of(&callback(op::ReleaseShot)))?;
         ram.write(id + PULSE, bytes_of(&pulse))?;
         return Ok(0);
     }
     if pulse.phase == 0 {
         pulse.phase = 1;
         if kind == BS04 {
-            ram.write(id + PULSE, bytes_of(&pulse))?;
-            return Ok(FIRE_SOUND);
+            host.audio.actor_sound(
+                ram,
+                host.layout.players,
+                ram.read(host.layout.stage)?,
+                0xc84,
+                id,
+            )?;
         }
     }
     if kind == BLAST && pulse.phase == 1 {
@@ -409,9 +423,9 @@ fn fly<S>(
     }
     let origin = point.extend(1.).to_array();
     if kind == EM11 {
-        impact::start(host, ram, origin, callbacks)?;
+        impact::start(host, ram, origin)?;
     } else {
-        gun::impact(host, ram, origin, callbacks, false)?;
+        gun::impact(host, ram, origin, false)?;
     }
     pulse.phase = 3;
     if gun {
@@ -438,6 +452,47 @@ fn release(ram: &mut Memory<'_>, id: u32) -> Result<u32> {
         _ => {}
     }
     Ok(0)
+}
+
+pub(crate) fn step<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    service: u32,
+) -> Result<()> {
+    let end = ram.read::<u32>(host.sky_data.signals)? & 1;
+    let action = match service {
+        op::StepWeaponWave | op::StepBloodPulse => {
+            let pal = ram.read::<u32>(host.layout.flags)? & 0x08000000;
+            let args = [id, end, pal, 0];
+            let action = if service == op::StepWeaponWave {
+                wave::step(&mut host.collision, ram, args)?
+            } else {
+                blood::step(ram, args)?
+            };
+            if action == 2 { REMOVE | RETIRE } else { action }
+        }
+        op::ReleaseShot => release(ram, id)?,
+        _ => fly(host, ram, id, service - op::StepEm08Shot, end != 0)?,
+    };
+    if action & (IMPACT | BOSS_IMPACT) != 0 {
+        let cue = if action & IMPACT != 0 { 0xc36 } else { 0xc38 };
+        host.audio.actor_sound(
+            ram,
+            host.layout.players,
+            ram.read(host.layout.stage)?,
+            cue,
+            id,
+        )?;
+    }
+    if action & REMOVE != 0 {
+        host.bodies
+            .lists(ram, &mut host.pool, op::BodyActor, [id, 0, 0, 0])?;
+    }
+    if action & RETIRE != 0 {
+        Tasks::destroy(ram, id)?;
+    }
+    Ok(())
 }
 
 fn shoot_held<S>(host: &mut Host<S>, ram: &mut Memory<'_>, actor: u32, scene: u32) -> Result<u32> {
@@ -471,24 +526,23 @@ pub(crate) fn request<S>(
         op::StepCharmShot => charm::step(host, ram, args),
         op::CreateHadou => hadou::create(host, ram, args),
         op::FlyHadou => hadou::fly(host, ram, args),
-        op::StartWeaponWave => wave::create(host, ram, args),
-        op::StepWeaponWave => wave::step(&mut host.collision, ram, args),
-        op::StartBloodPulse => blood::create(host, ram, args),
-        op::StepBloodPulse => blood::step(ram, args),
-        op::FireShot => launch(host, ram, args),
-        op::FlyShot => fly(host, ram, args),
+        op::StartWeaponWave | op::StartBloodPulse | op::FireShot => {
+            let id = match op {
+                op::StartWeaponWave => wave::create(host, ram, args)?,
+                op::StartBloodPulse => blood::create(host, ram, args)?,
+                _ => launch(host, ram, args)?,
+            };
+            if id != 0 {
+                host.bodies
+                    .lists(ram, &mut host.pool, op::BodyActor, [id, 1, 0, 0])?;
+            }
+            Ok(id)
+        }
         op::StepEm09Cloud => spirit::step(host, ram, args),
-        op::ReleaseShot => release(ram, args[0]),
         op::ShootHeld => shoot_held(host, ram, args[0], args[1]),
         op::HeldImpact => {
-            let [shooter, victim, queue, callbacks] = args;
-            gun::impact(
-                host,
-                ram,
-                model::joint_point(ram, victim + MODEL, 1)?,
-                callbacks,
-                true,
-            )?;
+            let [shooter, victim, queue, _] = args;
+            gun::impact(host, ram, model::joint_point(ram, victim + MODEL, 1)?, true)?;
             health::show_nonplayer(ram, victim, shooter, queue)?;
             Ok(0)
         }

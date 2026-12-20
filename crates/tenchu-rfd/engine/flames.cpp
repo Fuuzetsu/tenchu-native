@@ -59,48 +59,13 @@ EffectFrame::EffectFrame()
 static_assert(sizeof(FireEffect) == 56 && sizeof(FireSprites) == 264 && sizeof(FireSmoke) == 276);
 static_assert(sizeof(FireFlash) == 56 && sizeof(FireTrail) == 816);
 
-void updateFireEffect(void *data) {
-    static const TaskCallback callbacks[] = {updateFireParticles, drawFireParticles, updateFireSmoke, drawFireSmoke,
-                                           updateFireFlash, drawFireFlash, updateFireTrail, drawFireTrail};
-    request(HostFireEffect, (unsigned)data, (unsigned)callbacks, stageSignals & EndStage);
-}
-static void fireLayer(void *data, unsigned layer, bool update) {
-    EffectFrame frame;
-    AreaActivity activity;
-    unsigned flags = layer | (update ? 4 : 0) | (stageSignals & EndStage ? 8 : 0);
-    request(HostFireLayer, (unsigned)data, (unsigned)&frame, flags, (unsigned)&activity);
-}
-void updateFireParticles(void *data) { fireLayer(data, 0, true); }
-void drawFireParticles(void *data) { fireLayer(data, 0, false); }
-void updateFireSmoke(void *data) { fireLayer(data, 1, true); }
-void drawFireSmoke(void *data) { fireLayer(data, 1, false); }
-void updateFireFlash(void *data) { fireLayer(data, 2, true); }
-void drawFireFlash(void *data) { fireLayer(data, 2, false); }
-void updateFireTrail(void *data) { fireLayer(data, 3, true); }
-void drawFireTrail(void *data) { fireLayer(data, 3, false); }
-
 static_assert(sizeof(ArrowFire) == 68 && sizeof(ArrowFireCloud) == 468);
 
 ArrowFire *startArrowFire(ModelLighting *model, float seconds, short side) {
     const unsigned flags = (unsigned short)side | (gameFlags & Timing50Hz ? 0x10000 : 0);
     return (ArrowFire *)request(HostStartArrowFire, (unsigned)model, __builtin_bit_cast(unsigned, seconds),
-                                flags, (unsigned)updateArrowFire);
+                                flags);
 }
-void updateArrowFire(void *data) {
-    const unsigned callbacks[] = {(unsigned)updateArrowSmoke, (unsigned)drawArrowSmoke,
-                                  (unsigned)updateArrowFlames, (unsigned)drawArrowFlames};
-    request(HostArrowFire, (unsigned)data, (unsigned)callbacks, stageSignals & EndStage);
-}
-static void arrowCloud(void *data, bool flames, bool update) {
-    EffectFrame frame;
-    const unsigned flags = flames | (update ? 2 : 0) | (stageSignals & EndStage ? 4 : 0);
-    request(HostArrowCloud, (unsigned)data, (unsigned)&frame, flags);
-}
-void updateArrowSmoke(void *data) { arrowCloud(data, false, true); }
-void drawArrowSmoke(void *data) { arrowCloud(data, false, false); }
-void updateArrowFlames(void *data) { arrowCloud(data, true, true); }
-void drawArrowFlames(void *data) { arrowCloud(data, true, false); }
-
 void drawScreenQuad(int depth, unsigned color, int blend, int) {
     EffectFrame frame;
     request(HostScreenQuad, (unsigned)&frame, depth, color, blend);
@@ -108,28 +73,4 @@ void drawScreenQuad(int depth, unsigned color, int blend, int) {
 
 void createStage6Fire() { request(HostStartCampfire); }
 
-extern int effectViewIndex;
-static_assert(sizeof(ItemFlash) == 60 && sizeof(ItemSmoke) == 268);
-static_assert(sizeof(ItemSparks) == 1752 && sizeof(ItemFragments) == 600);
-static_assert(__builtin_offsetof(ItemFragments, phase) == 560);
-
-extern const TaskCallback itemImpacts[] = {updateItemFlash, drawItemFlash, updateItemSmoke, drawItemSmoke,
-                                          updateItemSparks, drawItemSparks, updateItemFragments, drawItemFragments};
-void createItemLight(Vec4 *position) {
-    request(HostItemLight, (unsigned)position, (unsigned)itemImpacts);
-}
-
-static void itemParticle(void *data, unsigned kind, bool update) {
-    EffectFrame frame;
-    if (request(HostItemParticle, (unsigned)data, kind, (unsigned)&frame,
-                update ? 1 | (stageSignals & EndStage ? 2 : 0) : 0))
-        effectViewIndex = frame.split;
-}
-void updateItemFlash(void *data) { itemParticle(data, 0, true); }
-void drawItemFlash(void *data) { itemParticle(data, 0, false); }
-void updateItemSmoke(void *data) { itemParticle(data, 1, true); }
-void drawItemSmoke(void *data) { itemParticle(data, 1, false); }
-void updateItemSparks(void *data) { itemParticle(data, 2, true); }
-void drawItemSparks(void *data) { itemParticle(data, 2, false); }
-void updateItemFragments(void *data) { itemParticle(data, 3, true); }
-void drawItemFragments(void *data) { itemParticle(data, 3, false); }
+void createItemLight(Vec4 *position) { request(HostItemLight, (unsigned)position); }

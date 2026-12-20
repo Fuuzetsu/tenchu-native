@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness Projectile dispatch and fire attachments (2026-12-20)
+
+Adapted the projectile, item impact, weapon wave, blood pulse, muzzle flash, gun trails, fire and arrow tasks from the local adapters for tenchu-3-decomp f01592ee. The Rust scheduler now owns their update and draw pairs, including the separate discharge release, launch and hit sounds, the order of collision removal and the view index left by spark draws. Reuse the actor listener and the position of each player when firing.
+
 ## Return from Darkness Mission editor and offscreen activation (2026-12-20)
 
 Moved F1 scenario launch, item, player and enemy edits, actor activation exceptions and manual spawn ownership into Rust. Reuse the title prompt, placement, gauge, health and hit credit paths from tenchu-3-decomp f01592ee. Restored edits must still refer to the same roster slot and actor. Editing the mission does not advance a tick. Remove the callback for edit commands and the old inspection handoff.

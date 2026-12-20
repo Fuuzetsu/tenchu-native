@@ -6,13 +6,13 @@ use std::f32::consts::FRAC_PI_2;
 pub(super) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [actor, callback, display, resources]: [u32; 4],
+    [actor, display, resources, _]: [u32; 4],
 ) -> Result<u32> {
     let id = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
+            callback: callback(op::StepBloodPulse),
             alternate: 0,
             priority: 9300,
             group: 16,

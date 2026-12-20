@@ -6,15 +6,16 @@ pub(crate) mod mc;
 pub(crate) use hit::start as impact;
 
 use super::{
-    Frame, directed,
+    directed,
     impact::{Cloud5, add},
     scatter,
+    story::Scene,
 };
 use crate::{
     host::{Host, Memory, op},
     math, model,
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback, pair},
 };
 use bytemuck::{Pod, Zeroable, bytes_of};
 use glam::Vec3;
@@ -278,9 +279,8 @@ fn fire<S>(
     ram: &mut Memory<'_>,
     model: u32,
     mut forward: Vector,
-    callbacks: u32,
-    display: u32,
 ) -> Result<()> {
+    let display = ram.read(host.sky_data.display)?;
     host.stop_gun_trails = false;
     let local = if ram.read::<u16>(model + 216)? == 22 {
         [-44.5537, -0.8063, 16.9351, 1.]
@@ -298,7 +298,13 @@ fn fire<S>(
         position: Vec3::from_slice(&origin),
         direction: Vec3::from_slice(&forward),
     });
-    let [flash, smoke, streak, puffs, sparks] = ram.read::<[[u32; 2]; 5]>(callbacks)?;
+    let [flash, smoke, streak, puffs, sparks] = [
+        pair(op::StepGunFlash, op::DrawGunFlash),
+        pair(op::StepGunSmoke, op::DrawGunSmoke),
+        pair(op::StepGunFireTrail, op::DrawGunFireTrail),
+        pair(op::StepGunSmokeTrail, op::DrawGunSmokeTrail),
+        pair(op::StepGunSparks, op::DrawGunSparks),
+    ];
     schedule(
         host,
         ram,
@@ -367,23 +373,24 @@ fn fire<S>(
     )
 }
 
-fn burst<S>(
+pub(super) fn burst<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [task, callbacks, mode, display]: [u32; 4],
+    task: u32,
+    end: bool,
 ) -> Result<()> {
     let model = ram.read::<u32>(task + 32)?;
     let tick = ram.read::<i16>(task + 36)?;
-    let (frames, last) = if mode & 1 != 0 {
+    let (frames, last) = if ram.read::<u32>(host.layout.flags)? & 0x08000000 != 0 {
         ([62, 73, 84, 95, 114], 115)
     } else {
         ([75, 88, 101, 114, 137], 137)
     };
-    if mode & 2 != 0 || tick > last || ram.read::<u32>(model + 212)? & 0x400 != 0 {
+    if end || tick > last || ram.read::<u32>(model + 212)? & 0x400 != 0 {
         return Tasks::destroy(ram, task);
     }
     if frames.contains(&tick) {
-        fire(host, ram, model, [0.; 4], callbacks, display)?;
+        fire(host, ram, model, [0.; 4])?;
     }
     ram.write(task + 36, bytes_of(&(tick + 1)))
 }
@@ -409,16 +416,16 @@ pub(crate) fn request<S>(
     op: u32,
     args: [u32; 4],
 ) -> Result<u32> {
-    let [a, b, c, d] = args;
+    let [a, b, _, _] = args;
     match op {
-        op::GunFire => fire(host, ram, a, ram.read(b)?, c, d)?,
+        op::GunFire => fire(host, ram, a, ram.read(b)?)?,
         op::EndGunTrails => host.stop_gun_trails = true,
         op::NakSpark => {
             let id = host.tasks.schedule(
                 ram,
                 &mut host.pool,
                 Spec {
-                    callback: b,
+                    callback: callback(op::StepNakSpark),
                     priority: 23000,
                     size: 40,
                     label: *b"NakS",
@@ -429,38 +436,46 @@ pub(crate) fn request<S>(
             ram.write(id + 32, bytes_of(&a))?;
             return Ok(id);
         }
-        op::StepNakSpark => burst(host, ram, args)?,
         op::JointMcGun => joint_shot(host, ram, args)?,
-        op::GunHit => impact(host, ram, ram.read(a)?, b, c != 0)?,
-        op::GunHitParticle | op::GunParticle => {
-            let frame: Frame = ram.read(c)?;
-            let starts = frame.cursors(ram)?;
-            let last = if op == op::GunParticle {
-                step(host, ram, frame, a, b, d)?
-            } else {
-                hit::step(host, ram, frame, a, b, d)?
-            };
-            frame.tag(
-                ram,
-                &mut host.graphics.effects,
-                starts,
-                crate::EffectLayer::Gunfire,
-            )?;
-            return Ok(last);
-        }
+        op::GunHit => impact(host, ram, ram.read(a)?, b != 0)?,
         _ => unreachable!(),
     }
     Ok(0)
 }
 
+pub(super) fn layer<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    id: u32,
+    scene: &super::story::Scene,
+    kind: u32,
+    update: bool,
+) -> Result<bool> {
+    let frame = scene.frame;
+    let starts = frame.cursors(ram)?;
+    let view = if kind < 5 {
+        step(host, ram, scene, id, kind, update)?
+    } else {
+        hit::step(host, ram, scene, id, kind - 5, update)?
+    };
+    frame.tag(
+        ram,
+        &mut host.graphics.effects,
+        starts,
+        crate::EffectLayer::Gunfire,
+    )?;
+    Ok(view)
+}
+
 fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    frame: Frame,
+    scene: &Scene,
     id: u32,
     kind: u32,
-    mode: u32,
-) -> Result<u32> {
+    update: bool,
+) -> Result<bool> {
+    let frame = scene.frame;
     let data = id + 32;
     let (offset, visible, stop_at) = match kind {
         0 => (offset_of!(Flash, timer), 15, i16::MAX),
@@ -472,10 +487,9 @@ fn step<S>(
     };
     let clock = data + offset as u32;
     let timer = ram.read::<i16>(clock)?;
-    let update = mode != 0;
-    if update && (mode & 2 != 0 || timer == 0) {
+    if update && (scene.end || timer == 0) {
         Tasks::destroy(ram, id)?;
-        return Ok(0);
+        return Ok(false);
     }
     let mut set_view = false;
     if timer <= visible {
@@ -540,5 +554,5 @@ fn step<S>(
         }
         ram.write(clock, bytes_of(&next))?;
     }
-    Ok(u32::from(set_view))
+    Ok(set_view)
 }

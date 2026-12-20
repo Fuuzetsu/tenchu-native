@@ -12,6 +12,26 @@ pub(super) struct Players {
 }
 
 impl Players {
+    fn capture(
+        ram: &crate::host::Memory<'_>,
+        actors: u32,
+        stage: i16,
+    ) -> tenchu_assets::Result<Self> {
+        let mut players = Players {
+            stage: stage.into(),
+            ..Players::default()
+        };
+        for i in 0..2 {
+            let actor = ram.read::<u32>(actors + 4 * i)?;
+            if actor != 0 {
+                players.present |= 1 << i;
+                let [x, y, z] = ram.read::<[f32; 3]>(actor + 32)?;
+                players.bodies[i as usize] = [x, y, z, ram.read(actor + 292)?];
+            }
+        }
+        Ok(players)
+    }
+
     pub(super) fn position(&self, slot: usize) -> Option<Point> {
         let [x, y, z, _] = self.bodies[slot];
         (self.present & (1 << slot) != 0).then_some([x, y, z])
@@ -148,6 +168,20 @@ impl Listener {
 }
 
 impl Audio {
+    pub(crate) fn actor_sound(
+        &mut self,
+        ram: &crate::host::Memory<'_>,
+        actors: u32,
+        stage: i16,
+        id: u16,
+        body: u32,
+    ) -> tenchu_assets::Result<()> {
+        let players = Players::capture(ram, actors, stage)?;
+        let other = ram.read::<i16>(body + 132)? <= 4 && ram.read::<u32>(actors)? != body;
+        self.actor(players, id, ram.read(body + 32)?, other);
+        Ok(())
+    }
+
     pub(crate) fn position_sound(
         &mut self,
         ram: &crate::host::Memory<'_>,
@@ -156,18 +190,7 @@ impl Audio {
         id: u16,
         source: Point,
     ) -> tenchu_assets::Result<()> {
-        let mut players = Players {
-            stage: stage.into(),
-            ..Players::default()
-        };
-        for i in 0..2 {
-            let actor = ram.read::<u32>(actors + 4 * i)?;
-            if actor != 0 {
-                players.present |= 1 << i;
-                let [x, y, z] = ram.read::<[f32; 3]>(actor + 32)?;
-                players.bodies[i as usize] = [x, y, z, ram.read(actor + 292)?];
-            }
-        }
+        let players = Players::capture(ram, actors, stage)?;
         self.position_effect(players, id, source, false);
         Ok(())
     }

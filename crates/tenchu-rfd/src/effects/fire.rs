@@ -3,22 +3,20 @@
 mod particles;
 use super::{Frame, Material, Point, View, tag};
 use crate::{
-    host::{Memory, op},
+    host::{Host, Memory, op},
     pool::Pool,
     random::Random,
-    tasks::{Spec, Tasks},
-    terrain::Terrain,
+    tasks::{Spec, Tasks, callback, pair},
+    terrain::Activity,
 };
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
-use tenchu_assets::{Result, darkness::areas::Regions};
+use tenchu_assets::Result;
 
 const HEADER: u32 = 32;
 const FLAMES: u32 = 0;
 const SMOKE: u32 = 1;
 const FLASH: u32 = 2;
 const TRAIL: u32 = 3;
-const UPDATE: u32 = 4;
-const END: u32 = 8;
 const GROUP: u32 = 26;
 const FLAME_PHASE: u32 = 258;
 const SMOKE_PHASE: u32 = 270;
@@ -37,13 +35,12 @@ pub(crate) fn create(
     pool: &mut Pool,
     tasks: &mut Tasks,
     position: u32,
-    callback: u32,
 ) -> Result<u32> {
     let id = tasks.schedule(
         ram,
         pool,
         Spec {
-            callback,
+            callback: callback(op::StepBurningWeapon),
             alternate: 0,
             group: 2,
             label: *b"fire",
@@ -63,9 +60,10 @@ pub(crate) fn control(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
     tasks: &mut Tasks,
-    [id, callbacks, ending, _]: [u32; 4],
+    id: u32,
+    ending: bool,
 ) -> Result<()> {
-    if ending != 0 {
+    if ending {
         return Tasks::destroy(ram, id);
     }
     let mut fire: Fire = ram.read(id + HEADER)?;
@@ -80,7 +78,12 @@ pub(crate) fn control(
     match fire.phase {
         0 => fire.phase = 1,
         1 => {
-            let steps = ram.read::<[[u32; 2]; 4]>(callbacks)?;
+            let steps = [
+                pair(op::StepFireParticles, op::DrawFireParticles),
+                pair(op::StepFireSmoke, op::DrawFireSmoke),
+                pair(op::StepFireFlash, op::DrawFireFlash),
+                pair(op::StepFireTrail, op::DrawFireTrail),
+            ];
             let children = [
                 (*b"FAfi", 264),
                 (*b"FAsm", 276),
@@ -201,21 +204,21 @@ fn flash(ram: &mut Memory<'_>, id: u32, frame: Frame, update: bool) -> Result<()
     Ok(())
 }
 
-pub(crate) fn layer(
+pub(crate) fn layer<S>(
+    host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    rng: &mut Random,
-    terrain: &Terrain,
-    regions: &Regions,
-    [id, frame, flags, activity]: [u32; 4],
+    id: u32,
+    scene: &super::story::Scene,
+    kind: u32,
+    update: bool,
 ) -> Result<()> {
-    let update = flags & UPDATE != 0;
-    if update && flags & END != 0 {
+    if update && scene.end {
         return Tasks::destroy(ram, id);
     }
-    let frame = ram.read(frame)?;
-    match flags & 3 {
+    let frame = scene.frame;
+    match kind {
         FLASH => flash(ram, id, frame, update),
-        TRAIL => particles::trail(ram, id, rng, frame, update),
+        TRAIL => particles::trail(ram, id, &mut host.rng, frame, update),
         kind => {
             let smoke = kind == SMOKE;
             let phase = if smoke { SMOKE_PHASE } else { FLAME_PHASE };
@@ -226,24 +229,23 @@ pub(crate) fn layer(
             let initial = step == 0 && update;
             if !initial
                 && (step == 0
-                    || terrain.region_query(
-                        regions,
-                        ram,
-                        op::ActiveArea,
-                        [ram.read(id + HEADER)?, 0, activity, 0],
-                    )? == 0)
+                    || !Activity::sample(host, ram)?.visible(
+                        glam::Vec3::from_array(ram.read(ram.read(id + HEADER)?)?),
+                        &host.terrain,
+                        &host.files.regions,
+                    ))
             {
                 return Ok(());
             }
             let mut cloud = particles::Cloud::read(ram, id, smoke)?;
             if initial {
                 ram.write(id + GROUP, &[17])?;
-                cloud.reset(rng, ram.read(cloud.data.origin)?, smoke);
+                cloud.reset(&mut host.rng, ram.read(cloud.data.origin)?, smoke);
                 cloud.store(ram, id, smoke)?;
                 return ram.write(id + phase, bytes_of(&1i16));
             }
             if update {
-                cloud.step(rng, ram.read(cloud.data.origin)?, smoke);
+                cloud.step(&mut host.rng, ram.read(cloud.data.origin)?, smoke);
                 cloud.store(ram, id, smoke)?;
             }
             frame.draw_views(ram, |view| cloud.draw(view, smoke))

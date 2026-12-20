@@ -2,10 +2,10 @@
 //! the last draw. An alternate view never consumes random draws.
 use super::{Frame, Material, Point, View, tag};
 use crate::{
-    host::{Host, Memory},
+    host::{Host, Memory, op},
     math::{self, IDENTITY},
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, pair},
 };
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
 use glam::Vec3;
@@ -48,14 +48,14 @@ const LAYERS: [Layer; 4] = [
     },
 ];
 
-pub(crate) fn start<S>(
-    host: &mut Host<S>,
-    ram: &mut Memory<'_>,
-    origin: Vector,
-    callbacks: u32,
-) -> Result<()> {
+pub(crate) fn start<S>(host: &mut Host<S>, ram: &mut Memory<'_>, origin: Vector) -> Result<()> {
     host.impacts.push(Vec3::from_slice(&origin));
-    let steps = ram.read::<[[u32; 2]; 4]>(callbacks)?;
+    let steps = [
+        pair(op::StepImpactFlash, op::DrawImpactFlash),
+        pair(op::StepImpactSmoke, op::DrawImpactSmoke),
+        pair(op::StepImpactSparks, op::DrawImpactSparks),
+        pair(op::StepImpactFragments, op::DrawImpactFragments),
+    ];
     for (layer, [callback, alternate]) in LAYERS.iter().zip(steps) {
         let task = host.tasks.schedule(
             ram,
@@ -472,15 +472,18 @@ impl<const N: usize, const P: usize> Streaks<N, P> {
 pub(crate) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, layer, scene, mode]: [u32; 4],
-) -> Result<u32> {
+    id: u32,
+    scene: &super::story::Scene,
+    layer: u32,
+    update: bool,
+) -> Result<bool> {
     let address = id + LAYERS[layer as usize].timer;
-    let frame: Frame = ram.read(scene)?;
-    let timer = if mode != 0 {
+    let frame = scene.frame;
+    let timer = if update {
         let value = ram.read::<i16>(address)?;
-        if mode & 2 != 0 || value == 0 {
+        if scene.end || value == 0 {
             Tasks::destroy(ram, id)?;
-            return Ok(0);
+            return Ok(false);
         }
         Some(value)
     } else {
@@ -523,5 +526,5 @@ pub(crate) fn step<S>(
     if let Some(timer) = timer {
         ram.write(address, bytes_of(&timer.wrapping_sub(1)))?;
     }
-    Ok(u32::from(layer >= 2))
+    Ok(layer >= 2)
 }

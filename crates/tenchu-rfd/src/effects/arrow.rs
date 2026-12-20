@@ -1,12 +1,12 @@
 //! A burning arrow follows the skeleton. The two clouds share an origin,
 //! but advance and draw independently, including during a pause.
-use super::{Frame, Point, View, tag};
+use super::{Point, View, tag};
 use crate::{
-    host::Memory,
+    host::{Memory, op},
     model,
     pool::Pool,
     random::Random,
-    tasks::{Spec, Tasks},
+    tasks::{Spec, Tasks, callback, pair},
 };
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
 use tenchu_assets::Result;
@@ -45,13 +45,13 @@ pub(crate) fn start(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
     tasks: &mut Tasks,
-    [model, duration, side, callback]: [u32; 4],
+    [model, duration, side, _]: [u32; 4],
 ) -> Result<u32> {
     let id = tasks.schedule(
         ram,
         pool,
         Spec {
-            callback,
+            callback: callback(op::StepBurningArrow),
             alternate: 0,
             priority: 22999,
             group: 17,
@@ -74,10 +74,11 @@ pub(crate) fn update(
     ram: &mut Memory<'_>,
     pool: &mut Pool,
     tasks: &mut Tasks,
-    [id, callbacks, ending, _]: [u32; 4],
+    id: u32,
+    ending: bool,
 ) -> Result<()> {
     let mut fire: Fire = ram.read(id + HEADER)?;
-    if ending != 0 || fire.timer == 0 || ram.read::<u32>(fire.model + 212)? & 0x400 != 0 {
+    if ending || fire.timer == 0 || ram.read::<u32>(fire.model + 212)? & 0x400 != 0 {
         for cloud in [fire.flames, fire.smoke] {
             if cloud != 0 {
                 ram.write(
@@ -92,7 +93,10 @@ pub(crate) fn update(
         0 => fire.phase = 1,
         1 => {
             fire.position = model::joint_point(ram, fire.model, 9)?;
-            let [smoke, flames] = ram.read::<[[u32; 2]; 2]>(callbacks)?;
+            let [smoke, flames] = [
+                pair(op::StepArrowSmoke, op::DrawArrowSmoke),
+                pair(op::StepArrowFlames, op::DrawArrowFlames),
+            ];
             let mut create = |[callback, alternate]: [u32; 2], label| -> Result<u32> {
                 let cloud = tasks.schedule(
                     ram,
@@ -240,19 +244,20 @@ impl Cloud {
 pub(crate) fn layer(
     ram: &mut Memory<'_>,
     rng: &mut Random,
-    [id, frame, control, _]: [u32; 4],
+    id: u32,
+    scene: &super::story::Scene,
+    flames: bool,
+    update: bool,
 ) -> Result<()> {
     let mut cloud: Cloud = ram.read(id + HEADER)?;
-    let flames = control & 1 != 0;
-    if control & 2 != 0 {
-        if control & 4 != 0 || cloud.stop != 0 {
+    if update {
+        if scene.end || cloud.stop != 0 {
             return Tasks::destroy(ram, id);
         }
         cloud.step(rng, ram.read(cloud.origin)?, flames);
         ram.write(id + HEADER, bytes_of(&cloud))?;
     }
-    ram.read::<Frame>(frame)?
-        .draw_views(ram, |view| cloud.draw(view, flames))
+    scene.frame.draw_views(ram, |view| cloud.draw(view, flames))
 }
 
 #[cfg(test)]

@@ -56,7 +56,6 @@ struct Bindings {
     resources: u32,
     fly: u32,
     loose: u32,
-    fire: u32,
     owner: u32,
     parent: u32,
 }
@@ -148,7 +147,6 @@ pub(crate) fn guard_arrow<S>(
         resources,
         fly: 0,
         loose,
-        fire: 0,
         owner,
         parent: owner + 160,
     };
@@ -181,13 +179,7 @@ fn spawn<S>(
             ram.write(effect, bytes_of(&hooks.loose))?;
         } else {
             ram.write(effect, bytes_of(&hooks.fly))?;
-            let flames = fire::create(
-                ram,
-                &mut host.pool,
-                &mut host.tasks,
-                effect + 32,
-                hooks.fire,
-            )?;
+            let flames = fire::create(ram, &mut host.pool, &mut host.tasks, effect + 32)?;
             ram.write(effect + FIRE, bytes_of(&flames))?;
         }
         ram.write(effect + PHASE, bytes_of(&[0u16, 0, id, 0]))?;

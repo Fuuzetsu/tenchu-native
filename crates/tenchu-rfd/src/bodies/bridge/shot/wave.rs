@@ -6,13 +6,13 @@ use crate::effects::ribbon;
 pub(super) fn create<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [actor, callback, pal, _]: [u32; 4],
+    [actor, pal, _, _]: [u32; 4],
 ) -> Result<u32> {
     let id = host.tasks.schedule(
         ram,
         &mut host.pool,
         Spec {
-            callback,
+            callback: callback(op::StepWeaponWave),
             alternate: 0,
             priority: 9300,
             group: 16,

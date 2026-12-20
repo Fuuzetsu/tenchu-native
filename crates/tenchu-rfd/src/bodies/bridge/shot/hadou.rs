@@ -137,7 +137,7 @@ fn advance(
 pub(super) fn fly<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    [id, mode, callbacks, impact]: [u32; 4],
+    [id, mode, impact, _]: [u32; 4],
 ) -> Result<u32> {
     let kind = mode & 3;
     let mut pulse: Pulse = ram.read(id + PULSE)?;
@@ -161,7 +161,7 @@ pub(super) fn fly<S>(
             if kind == BS19 {
                 ram.write(impact, bytes_of(&point))?;
             } else {
-                gun::impact(host, ram, point, callbacks, false)?;
+                gun::impact(host, ram, point, false)?;
             }
             pulse.phase = 3;
             result = BOSS_IMPACT | REMOVE;

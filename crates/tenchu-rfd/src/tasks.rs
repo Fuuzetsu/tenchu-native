@@ -8,6 +8,10 @@ pub(crate) const fn callback(service: u32) -> u32 {
     0x8000_0000 | service
 }
 
+pub(crate) const fn pair(step: u32, draw: u32) -> [u32; 2] {
+    [callback(step), callback(draw)]
+}
+
 impl<S: tenchu_assets::ReadAt> crate::Game<S> {
     pub(crate) fn dispatch(&mut self, callback: u32, id: u32) -> tenchu_assets::Result<()> {
         use crate::host::op;
@@ -47,6 +51,12 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             ),
             service @ op::StepFlames..=op::DrawFlameContact => {
                 crate::flames::step(&mut self.host, &mut self.runtime.memory(), id, service)
+            }
+            service @ (op::StepBloodPulse
+            | op::StepWeaponWave
+            | op::StepEm08Shot..=op::StepGuardBlast
+            | op::ReleaseShot) => {
+                crate::bodies::shot::step(&mut self.host, &mut self.runtime.memory(), id, service)
             }
             op::TimedCue => self.run_cues(id),
             op::StepLife | op::DrawLife => crate::effects::life::step(

@@ -6,14 +6,17 @@ pub(crate) fn start<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
     origin: Vector,
-    callbacks: u32,
     body: bool,
 ) -> Result<()> {
     host.gunfire.push(crate::Gunfire::Impact {
         position: Vec3::from_slice(&origin),
         body,
     });
-    let [smoke, sparks, flash] = ram.read::<[[u32; 2]; 3]>(callbacks)?;
+    let [smoke, sparks, flash] = [
+        pair(op::StepGunHitSmoke, op::DrawGunHitSmoke),
+        pair(op::StepGunHitSparks, op::DrawGunHitSparks),
+        pair(op::StepGunHitFlash, op::DrawGunHitFlash),
+    ];
     schedule(
         host,
         ram,
@@ -82,11 +85,12 @@ impl Cloud10 {
 pub(super) fn step<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
-    frame: Frame,
+    scene: &Scene,
     id: u32,
     kind: u32,
-    mode: u32,
-) -> Result<u32> {
+    update: bool,
+) -> Result<bool> {
+    let frame = scene.frame;
     let address = id
         + match kind {
             0 => 32 + offset_of!(Cloud5, timer) as u32,
@@ -95,11 +99,10 @@ pub(super) fn step<S>(
             _ => unreachable!(),
         };
     let timer = ram.read::<i16>(address)?;
-    if mode != 0 && (mode & 2 != 0 || timer == 0) {
+    if update && (scene.end || timer == 0) {
         Tasks::destroy(ram, id)?;
-        return Ok(0);
+        return Ok(false);
     }
-    let update = mode != 0;
     match kind {
         0 => {
             let mut smoke: Cloud5 = ram.read(id + 32)?;
@@ -123,5 +126,5 @@ pub(super) fn step<S>(
     if update {
         ram.write(address, bytes_of(&timer.wrapping_sub(1)))?;
     }
-    Ok(u32::from(kind == 1))
+    Ok(kind == 1)
 }

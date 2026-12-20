@@ -1494,16 +1494,7 @@ static void strikeAction(Actor *a, Service service, unsigned context = 0) {
     run(a, service, 0, (unsigned)&hooks, context);
 }
 void weaponWaveAction(Actor *a) { run(a, HostBs05Wave); }
-void launchWeaponWave(Actor *a, int) {
-    auto *pulse = (AttackPulse *)request(HostStartWeaponWave, (unsigned)a, (unsigned)updateWeaponWave,
-                                        gameFlags & Timing50Hz);
-    if (pulse) registerActor(pulse);
-}
-void updateWeaponWave(void *data) {
-    unsigned action = request(HostStepWeaponWave, (unsigned)data, stageSignals & EndStage);
-    if (action) unregisterActor((AttackPulse *)data);
-    if (action == 2) destroyTask((Task *)data);
-}
+void launchWeaponWave(Actor *a, int) { request(HostStartWeaponWave, (unsigned)a, gameFlags & Timing50Hz); }
 
 void bs10Gatotu(Actor *a) { strikeAction(a, HostBs10Gatotu); }
 void bs10Attack59(Actor *a) { run(a, HostBs10Attack59, (unsigned)bs03Events[7]); }
@@ -1517,16 +1508,7 @@ void bs11Combo(Actor *a) { run(a, HostBs11Combo); }
 void bs11DirectionalAttack(Actor *a) { run(a, HostBs11DirectionalAttack); }
 void bs11Attack58(Actor *a) { run(a, HostBs11Attack58); }
 void bs11BloodAttack(Actor *a) { run(a, HostBs11BloodAttack); }
-void createBloodPulse(Actor *a) {
-    auto *pulse = (AttackPulse *)request(HostStartBloodPulse, (unsigned)a, (unsigned)updateBloodPulse,
-                                        displayFlags, (unsigned)modelResources);
-    if (pulse) registerActor(pulse);
-}
-void updateBloodPulse(void *data) {
-    unsigned action = request(HostStepBloodPulse, (unsigned)data, stageSignals & EndStage, gameFlags & Timing50Hz);
-    if (action) unregisterActor((AttackPulse *)data);
-    if (action == 2) destroyTask((Task *)data);
-}
+void createBloodPulse(Actor *a) { request(HostStartBloodPulse, (unsigned)a, displayFlags, (unsigned)modelResources); }
 
 void readBs19Guard(Actor *a) { run(a, HostReadBs19Guard); }
 void bs13Special(Actor *a) { run(a, HostBs13Special); }

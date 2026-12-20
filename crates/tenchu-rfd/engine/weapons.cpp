@@ -124,10 +124,10 @@ void drawWeaponEffects(void *data) { eachWeapon(data, true); }
 WeaponEffect *allocateWeaponEffect(int preset, unsigned short joint, ModelLighting *parent, Actor *owner) {
     struct {
         ModelResource *resources;
-        TaskCallback fly, loose, fire;
+        TaskCallback fly, loose;
         Actor *owner;
         ModelLighting *parent;
-    } bindings{modelResources, initFlyingEffect, updateLooseEffect, updateFireEffect, owner, parent};
+    } bindings{modelResources, initFlyingEffect, updateLooseEffect, owner, parent};
     return (WeaponEffect *)request(HostAllocateWeapon, (unsigned)weaponMaster, preset, joint, (unsigned)&bindings);
 }
 

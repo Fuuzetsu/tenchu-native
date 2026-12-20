@@ -11,6 +11,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Darkness {
             return match item {
+                Item::MenuButtons => {
+                    "Set confirm and back for F1 and the quick launcher. Choose A and B, B and A, or A and Y. The Xbox game's own Options menu controls gameplay buttons."
+                }
                 Item::SharpText => {
                     "Sharpen the disc fonts used for subtitles and menu text, plus health, Ki, item counts, mission times and scores. Keeps the original positioning and colors. F8 restores the original edges."
                 }

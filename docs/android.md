@@ -50,7 +50,9 @@ Choose **Play Return from Darkness**. The first time, select **ISO or ZIP/TAR
 archive** and choose your Xbox game partition (XISO, title ID 41560026).
 Wait for the import to finish, then tap **Play Return from Darkness** again.
 Allow about 2.2 GiB for the disc plus temporary space for archive extraction.
-You can play with just this disc.
+You can play with just this disc. At the title prompt, tap **Start** to
+continue or **Quick** to choose a practice mission. See the [Xbox guide](rfd.md)
+for campaign saves, co-op, rewind and compatibility.
 
 The touchscreen sends Xbox input on port one. Use the left stick to walk
 and the right stick for the camera. LS and RS press the stick buttons. Use

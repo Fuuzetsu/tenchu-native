@@ -490,7 +490,9 @@ impl Session {
             || self.randomizer.open()
             || self.benchmarks.active()
             || self.reports.dialog.active();
-        let mode = if self.debug.camera.is_some() {
+        let mode = if self.title() {
+            Mode::Title
+        } else if self.debug.camera.is_some() {
             Mode::FreeCamera
         } else if self.paused {
             Mode::Paused
@@ -627,6 +629,9 @@ impl Session {
                         }
                         if ui.button("Shinobi Gaisen ▶").clicked() {
                             self.destination = Some(Destination::Gaisen);
+                        }
+                        if self.touch.visible(self.settings.touch) {
+                            return;
                         }
                         if ui.button("Settings · F1").clicked() {
                             self.toggle();

@@ -19,6 +19,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - **RFD → F1 → General → Touch controls** adds both sticks and the Xbox
   buttons on port one. Adjust the size and opacity, mirror the controls
   or hide them. Aid appears during play when bleeding is enabled.
+  The title prompt keeps Start clear of the game switcher. F1 shows
+  Xbox button names for confirm and back.
 
 - **RFD → F1 → General → Benchmarks** measures four stages on your disc.
   Test your current graphics or tune for 30, 60 or 120 FPS. The benchmark

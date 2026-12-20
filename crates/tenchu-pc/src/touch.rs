@@ -42,6 +42,7 @@ pub enum Action {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    Title,
     Menus,
     Gameplay,
     Paused,
@@ -163,6 +164,25 @@ impl Overlay {
         };
         let bottom = rect.height();
         let w = rect.width();
+        if self.xbox && matches!(mode, Mode::Title | Mode::Menus) {
+            add(
+                w * 0.5,
+                42. * scale,
+                radius,
+                Target::Action(Action::QuickMenu),
+                "Quick",
+            );
+            if mode == Mode::Title {
+                add(
+                    52. * scale,
+                    bottom - 52. * scale,
+                    36. * scale,
+                    Target::Button(u32::from(input::START)),
+                    "Start",
+                );
+                return;
+            }
+        }
         add(
             95.0 * scale,
             bottom - 100.0 * scale,
@@ -296,15 +316,6 @@ impl Overlay {
                 Target::Stick(1),
                 "Camera",
             );
-            if mode == Mode::Menus {
-                add(
-                    w * 0.5,
-                    42. * scale,
-                    radius,
-                    Target::Action(Action::QuickMenu),
-                    "Quick",
-                );
-            }
         } else if playing {
             if !free {
                 for (x, button, label) in [
@@ -524,6 +535,30 @@ mod tests {
         overlay.clear();
         assert_eq!(overlay.sample().sticks, [glam::Vec2::ZERO; 2]);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn xbox_title_leaves_the_game_switcher_clear_on_both_sides() {
+        let mut overlay = Overlay::xbox();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(650., 310.));
+        let switcher = Rect::from_center_size(Pos2::new(325., 285.), Vec2::new(260., 50.));
+        for left_handed in [false, true] {
+            let settings = Settings {
+                left_handed,
+                visibility: Visibility::Always,
+                ..Default::default()
+            };
+            overlay.layout(screen, settings, Mode::Title, false, true);
+            for c in &overlay.controls {
+                assert!(switcher.distance_to_pos(c.center) > c.radius);
+            }
+            let touch = Pos2::new(if left_handed { 598. } else { 52. }, 258.);
+            overlay.event(1, TouchPhase::Started, touch);
+            assert_eq!(overlay.sample().buttons, u32::from(input::START));
+            overlay.event(1, TouchPhase::Ended, touch);
+            assert_eq!(overlay.sample().buttons, 0);
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn xbox_layout_keeps_sticks_triggers_and_directions_independent() {

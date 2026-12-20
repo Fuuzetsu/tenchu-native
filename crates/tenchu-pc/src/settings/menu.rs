@@ -2272,7 +2272,15 @@ pub fn rows_for(
             (
                 Item::MenuButtons,
                 "Menu buttons",
-                {
+                if xbox {
+                    use super::MenuButtons;
+                    match s.menu_buttons() {
+                        MenuButtons::CrossCircle => "A / B",
+                        MenuButtons::CircleCross => "B / A",
+                        MenuButtons::CrossTriangle => "A / Y",
+                    }
+                    .into()
+                } else {
                     let (confirm, back) = s.menu_buttons().names();
                     format!("{confirm} / {back}")
                 },

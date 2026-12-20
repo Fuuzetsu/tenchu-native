@@ -103,6 +103,7 @@ macro_rules! simulation {
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
             pub files: Files<S>,
+            pub(crate) sky_data: crate::sky::Bindings,
             pub(crate) layout:crate::tools::snapshot::Layout,
             pub(crate) campaign: Option<crate::campaign::process::Bindings>,
             pub playback: crate::movie::Controller,
@@ -204,6 +205,7 @@ simulation! {
 impl<S: ReadAt> Host<S> {
     pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
         Ok(Self {
+            sky_data: Default::default(),
             layout: Default::default(),
             campaign: None,
             input: Default::default(),
@@ -667,7 +669,8 @@ impl<S: ReadAt> Host<S> {
             op::StartRain => return self.rain.start(ram, &mut self.pool, &mut self.tasks, args),
             op::EndRain => self.rain.stop(),
 
-            op::StartSky..=op::UpdateMoon => {
+            op::BindSky => self.sky_data = ram.read(a)?,
+            op::StartSky..=op::Footprints => {
                 return self.sky.request(
                     ram,
                     &mut self.pool,

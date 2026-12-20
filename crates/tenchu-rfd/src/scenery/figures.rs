@@ -53,6 +53,11 @@ impl<S: ReadAt> Props<'_, '_, S> {
     }
 
     pub(super) fn hanging(&mut self, task: u32, phase: u16) -> Result<()> {
+        match self.s.stage {
+            3 if self.s.mask & self.ram.read::<u32>(task + 44)? == 0 => return Ok(()),
+            6 if self.s.mask & 0x20000 == 0 => return Ok(()),
+            _ => {}
+        }
         let [mut swing, mut second] = if phase == 0 {
             let rng = &mut self.host.rng;
             let angles = [rng.unit() * 2. * PI, rng.unit() * 2. * PI];
@@ -71,6 +76,11 @@ impl<S: ReadAt> Props<'_, '_, S> {
         } else {
             180.
         };
+        if self.s.stage == 6 {
+            let pitch = second.cos() * 4. * 0.017453292;
+            self.ram
+                .write(task + PROP + ROTATION_Y - 4, bytes_of(&pitch))?;
+        }
         let yaw = swing.abs().sin() * limit * 0.017453292;
         self.ram.write(task + PROP + ROTATION_Y, bytes_of(&yaw))?;
         self.draw(task + PROP)

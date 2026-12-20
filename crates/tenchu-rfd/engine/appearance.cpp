@@ -1,5 +1,9 @@
 #include "actor_assets.h"
 
+LegacyModel::LegacyModel() { memset(this, 0, sizeof(*this)); }
+LegacyModel::~LegacyModel() = default;
+LegacyModel legacyItems[72], legacyEquipment[36], stageProps[90];
+
 void initSharedModel(ModelLighting *model, const int *, unsigned, LegacyModel *mesh, int) {
     request(HostInitProp, (unsigned)model, (unsigned)mesh, 1, 1);
 }

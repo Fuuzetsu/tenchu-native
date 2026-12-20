@@ -18,6 +18,9 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
         }
         match callback & 0x7fff_ffff {
             service @ op::BeginStartup..=op::TitleRoute => self.run_campaign(service, id),
+            service @ (op::UpdateSky | op::StopLandscape | op::UpdateMoon..=op::DropBackground) => {
+                self.host.sky_task(&mut self.runtime.memory(), service, id)
+            }
             _ => Err(format!("Unknown RFD task {callback:#x}")),
         }
     }

@@ -2,6 +2,59 @@ use super::*;
 use std::f32::consts::FRAC_PI_2;
 
 impl<S: ReadAt> Startup<'_, '_, S> {
+    pub(super) fn lamps(&mut self) -> Result<()> {
+        let f = self.f;
+        let n = match f.stage {
+            3 => 9,
+            6 => 10,
+            29 => 7,
+            _ => unreachable!(),
+        };
+        for i in 0..n {
+            let data = &self.host.files.regions.scenery;
+            let lamp = match f.stage {
+                3 => data.lamps3[i],
+                6 => data.lamps6[i],
+                _ => data.lamps29[i],
+            };
+            let task = self.task(*b"ANDO", 460, f.hanging, f.draw_prop)?;
+            self.put(task + 34, u16::from(f.stage != 6 && i + 1 == n))?;
+            if f.stage != 6 {
+                self.put(task + 44, lamp.mask)?;
+            }
+            self.load(task + 52, lamp.file)?;
+            self.put(task + 52 + 112, lamp.at)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn background(&mut self, index: usize) -> Result<()> {
+        let masks = self.host.files.regions.scenery.backgrounds[index];
+        let count = self.ram.read::<u32>(self.host.sky_data.blocks)?;
+        if count > masks.len() as u32 {
+            return Err("Invalid RFD background block count".into());
+        }
+        let callback = crate::tasks::callback(op::Background);
+        let task = self.host.tasks.schedule(
+            self.ram,
+            &mut self.host.pool,
+            Spec {
+                label: *b"BgCl",
+                priority: 7000,
+                group: 2,
+                size: 40 + 16 * 0x604,
+                callback,
+                alternate: callback,
+            },
+        )?;
+        self.put(task + 32, count)?;
+        self.put(task + 36, count as u16)?;
+        for (i, mask) in masks.into_iter().take(count as usize).enumerate() {
+            self.put(task + 40 + i as u32 * 0x604, mask)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn figures(&mut self) -> Result<()> {
         let f = self.f;
         let scenery = &self.host.files.regions.scenery;

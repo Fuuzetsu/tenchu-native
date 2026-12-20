@@ -11,6 +11,7 @@
 #include "stage_maps.h"
 #include "stage_resources.h"
 
+StageMesh areaMeshes[8];
 extern void *graphicsDevice;
 AreaSlot areaSlots[8];
 AreaBinding areaBindingBuffers[8][32];

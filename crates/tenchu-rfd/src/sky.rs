@@ -3,7 +3,9 @@
 mod draw;
 mod mesh;
 mod moon;
+mod tasks;
 pub(crate) use draw::View;
+pub(crate) use tasks::Bindings;
 
 use crate::{
     effects::Point,
@@ -37,6 +39,7 @@ impl Motion {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Sky {
     task: Option<u32>,
+    footprints: Option<u32>,
     preset: Option<usize>,
     variant: u32,
     motion: Motion,
@@ -65,7 +68,7 @@ impl Sky {
         tasks: &mut Tasks,
         tables: &Skies,
         command: u32,
-        [a, b, c, d]: [u32; 4],
+        [a, b, c, _]: [u32; 4],
     ) -> Result<u32> {
         match command {
             op::StartSky if self.task.is_none() => {
@@ -75,14 +78,13 @@ impl Sky {
                     Some(c as usize)
                 };
                 self.select(tables, index)?;
-                let [callback, alternate] = ram.read(d)?;
                 self.motion = Motion::default();
                 self.task = Some(tasks.schedule(
                     ram,
                     pool,
                     Spec {
-                        callback,
-                        alternate,
+                        callback: crate::tasks::callback(op::UpdateSky),
+                        alternate: 0,
                         priority: 50,
                         label: *b"SkyD",
                         size: 48,
@@ -115,8 +117,8 @@ impl Sky {
                     ram,
                     pool,
                     Spec {
-                        callback: c,
-                        alternate: c,
+                        callback: crate::tasks::callback(op::StopLandscape),
+                        alternate: crate::tasks::callback(op::StopLandscape),
                         priority: 51,
                         size: 32,
                         label: *b"land",
@@ -130,7 +132,27 @@ impl Sky {
                 tasks.request(ram, pool, op::DestroyTask, [a, 0, 0, 0])?;
                 self.landscape_active = false;
             }
-            op::UpdateMoon => return self.moon.update(ram, a, b),
+            op::Footprints if a != 0 => {
+                // The offline executable resets the footprint count but never
+                // adds a footprint. The manager still occupies a task slot.
+                self.footprints = Some(tasks.schedule(
+                    ram,
+                    pool,
+                    Spec {
+                        label: *b"FotM",
+                        callback: 0,
+                        alternate: 0,
+                        size: 32,
+                        priority: 0,
+                        group: 2,
+                    },
+                )?);
+            }
+            op::Footprints => {
+                if let Some(id) = self.footprints.take() {
+                    Tasks::destroy(ram, id)?;
+                }
+            }
             op::StartSky | op::SelectSky => {}
             _ => unreachable!(),
         }

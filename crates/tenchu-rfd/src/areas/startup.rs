@@ -28,7 +28,6 @@ struct Frame {
     traps: u32,
     moon: u32,
     moon_size: u32,
-    moons: [u32; 4],
     camera: u32,
     primary: u32,
     girl: u32,
@@ -79,6 +78,8 @@ enum Action {
     Tree(usize),
     BirdAndBell,
     Figures,
+    Lamps,
+    Background(usize),
     Gate,
     Panel(usize),
     Tower,
@@ -109,7 +110,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             &[Call(CREATE_STAGE0_SPLASH), Call(START_STAGE0_CUTS)],
             false,
         ),
-        (0 | 16 | 28, 3) => (&[Call(BACKGROUND_0)], false),
+        (0 | 16 | 28, 3) => (&[Background(0)], false),
         (0 | 16 | 28, 4) if layout == 2 => (&[View(0), Call(CREATE_STAGE0_BOSS), Ambience], false),
         (0, 4) if layout == 0 => (&[View(0)], false),
         (0 | 16 | 28, 4) => (&[View(0), Ambience], false),
@@ -134,7 +135,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
             ],
             false,
         ),
-        (1, 2) => (&[Call(BACKGROUND_1)], false),
+        (1, 2) => (&[Background(1)], false),
         (1, 3) => (&[Events], true),
         (2, _) => (
             &[
@@ -158,7 +159,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Ambient(3),
                 Events,
                 Call(START_STAGE3_CUTS),
-                Call(CREATE_STAGE3_LAMPS),
+                Lamps,
                 Call(CREATE_STAGE3_SPLASH),
                 Call(CREATE_STAGE3_PROPS),
                 Figures,
@@ -179,7 +180,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Flame(1, 24, 1, 0, 0x104),
                 Call(START_FLAME_CONTACTS),
                 Call(PLACE),
-                Call(BACKGROUND_3),
+                Background(2),
                 Call(CREATE_STAGE3_DUST),
             ],
             true,
@@ -231,13 +232,13 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Flame(1, 2, 0, 1, 0x115),
                 Call(START_FLAME_CONTACTS),
                 Candles(16, 1),
-                Call(CREATE_STAGE6_LAMPS),
+                Lamps,
                 Call(PLACE),
                 Events,
                 Call(CREATE_STAGE6_FIRE),
                 AreaMoon(1),
                 Call(START_STAGE6_CUTS),
-                Call(BACKGROUND_6),
+                Background(3),
                 MountainFight,
                 ExtraProp,
             ],
@@ -257,7 +258,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Flame(0, 24, 1, 0, 0x104),
                 Flame(1, 16, 1, 0, 0x144),
                 Call(PLACE),
-                Call(BACKGROUND_7),
+                Background(4),
                 Call(CREATE_STAGE7_LARGE_GEAR),
                 View(0),
             ],
@@ -319,7 +320,7 @@ fn setup(stage: u32, layout: u32, step: i32) -> (&'static [Action], bool) {
                 Ambient(29),
                 Events,
                 Call(START_STAGE29_CUTS),
-                Call(CREATE_STAGE29_LAMPS),
+                Lamps,
                 Moon(2),
                 Candles(17, 5),
                 Contacts(30),
@@ -448,14 +449,29 @@ impl<S: ReadAt> Startup<'_, '_, S> {
             Activate => self.put(f.active, 1i32)?,
             AreaMoon(0) if f.layout != 0 => {}
             AreaMoon(index) => {
-                let pos = self.host.files.regions.scenery.area_moons[index];
-                self.f.args[..4].copy_from_slice(&pos.map(f32::to_bits));
-                return Ok(AREA_MOON);
+                let callback = crate::tasks::callback(op::AreaMoon);
+                let t = self.host.tasks.schedule(
+                    self.ram,
+                    &mut self.host.pool,
+                    Spec {
+                        callback,
+                        alternate: callback,
+                        priority: 20000,
+                        group: 2,
+                        size: f.moon_size,
+                        label: *b"MOON",
+                    },
+                )?;
+                self.put(t + 32, 0u16)?;
+                self.put(t + 200, self.host.files.regions.scenery.area_moons[index])?;
+                self.put(t + 216, [u32::MAX, 25])?;
             }
             Moon(index) => self.moon(index)?,
             Tree(i) => return self.tree(i),
             BirdAndBell => self.bird_and_bell()?,
             Figures => self.figures()?,
+            Lamps => self.lamps()?,
+            Background(index) => self.background(index)?,
             Gate => {
                 self.task(*b"EVED", 852, f.door, f.door)?;
             }
@@ -509,7 +525,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
     fn moon(&mut self, index: usize) -> Result<()> {
         let f = self.f;
         let fixed = index == 1;
-        let callback = f.moons[index];
+        let callback = crate::tasks::callback(op::UpdateMoon);
         let task = self.host.tasks.schedule(
             self.ram,
             &mut self.host.pool,
@@ -522,6 +538,7 @@ impl<S: ReadAt> Startup<'_, '_, S> {
                 group: if fixed { 2 } else { 17 },
             },
         )?;
+        self.put(task + 34, [3u16, 13, 29, 30][index])?;
         self.put(f.moon, 1u32)?;
         self.put(task + 32, 0u16)?;
         if fixed {

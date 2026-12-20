@@ -157,7 +157,6 @@ ContinuePrompt *startContinue(int *result) {
 #include "message_window.h"
 #include "resource.h"
 #include "rikimaru_scene.h"
-#include "stage_layers.h"
 #include "tesshu_scene.h"
 
 extern ApiMatrix boundsTransform;
@@ -208,8 +207,7 @@ template <unsigned Kind> void defeat(void *task) {
         auto *job = (RikimaruScene *)task;
         startSceneSmoke(&shot->start, &job->offset, &job->smoke, 0);
     } else if (Kind == 2) {
-        if (action == 1) selectStageLayers(28);
-        else effectViewIndex = effects.split;
+        if (action != 1) effectViewIndex = effects.split;
     }
 }
 }

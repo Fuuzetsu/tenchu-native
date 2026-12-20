@@ -27,7 +27,6 @@ pub(super) struct Bindings {
     environment: u32,
     stage: u32,
     layout: u32,
-    sky: u32,
 }
 
 #[derive(Default)]
@@ -154,7 +153,7 @@ impl Scene {
                 host.request(ram, op::BaseMotion, [id, b.motion, 0, 0])?;
                 submit::lights(ram, id, [1, 2, 3, 0, 0])?;
             }
-            host.request(ram, op::StartSky, [b.stage, b.layout, 0, b.sky])?;
+            host.request(ram, op::StartSky, [b.stage, b.layout, 0, 0])?;
             ram.write(self.ready, &[1])?;
             self.phase = First;
             return Ok(true);

@@ -47,7 +47,6 @@
 #include "stage_collision.h"
 #include "stage_control.h"
 #include "stage_items.h"
-#include "stage_layers.h"
 #include "stage_lights.h"
 #include "stage_props.h"
 #include "stage_resources.h"
@@ -217,7 +216,6 @@ unsigned missionCommand(unsigned command, unsigned task) {
         startStageWind(currentStage);
         startMiniMaps();
         startFootprints();
-        resetStageLayers();
         break;
     case SKY: startSky(); break;
     case LANDSCAPE: startLandscape(); break;

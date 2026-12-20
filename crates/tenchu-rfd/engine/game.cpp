@@ -26,6 +26,7 @@ unsigned char warningDDS[0x20080];
 
 unsigned deviceAddress();
 void initializeApplication();
+void bindSky();
 unsigned pollApplication();
 unsigned movieCommand(unsigned);
 unsigned prepareConsole();
@@ -59,6 +60,7 @@ void boot() {
     initializeWeaponProfiles();
     graphicsDevice = (void *)deviceAddress();
     initializeApplication();
+    bindSky();
     unsigned layout[]{
         (unsigned)frameTimers, (unsigned)&gameMode, (unsigned)&previousGameMode,
         (unsigned)&currentStage, (unsigned)&gameFlags, (unsigned)&missionFlags,

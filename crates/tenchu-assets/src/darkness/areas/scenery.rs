@@ -56,6 +56,10 @@ pub struct Scenery {
     pub body5: [f32; 4],
     pub kiku: [[f32; 4]; 8],
     pub hanging: [([f32; 4], u32); 22],
+    pub lamps3: [Model; 9],
+    pub lamps6: [Model; 10],
+    pub lamps29: [Model; 7],
+    pub backgrounds: [[u32; 2]; 5],
     pub stage3_panels: [[f32; 4]; 8],
     pub stage6_fixture: Model,
     pub area_moons: [[f32; 4]; 2],
@@ -218,7 +222,20 @@ impl Scenery {
                     .collect::<Result<_>>()?,
             ))
         };
+        let mut backgrounds = [[0; 2]; 5];
+        for (masks, base) in backgrounds
+            .iter_mut()
+            .zip([0x4b60b8, 0x4b6ba8, 0x4b9a38, 0x4bd140, 0x4be2d8])
+        {
+            for (i, mask) in masks.iter_mut().enumerate() {
+                *mask = u32_le(exe, data_offset(base)? + i * 16 + 12)?;
+            }
+        }
         Ok(Self {
+            lamps3: models(exe, 0x4b9770, 0x4b9798, 24)?,
+            lamps6: models(exe, 0x4bd040, 0x4bd068, 20)?,
+            lamps29: models(exe, 0x4bfc40, 0x4bfc60, 24)?,
+            backgrounds,
             windows: vec![
                 (0, beams(0x47fb08, 10)?),
                 (1, panes(0x47c960, 9)?),

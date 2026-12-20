@@ -4,11 +4,9 @@
 void beginFrameEffects() {}
 void beginInputFrame() {}
 void beginResultTextures() {}
-void closeBackgroundEntry(void *) {}
 void drawDebugBounds(const struct Vec4 *, const Vec4 *, unsigned, int) {}
 void finishPackets(struct PacketCursor *) {}
 void idleActor(struct Actor *) {}
-void initBackgroundEntry(void *, void *) {}
 void prepareMissionMenu() {}
 void prepareResource(int) {}
 void prepareResultQuad(struct TexturedPacket *, int) {}
@@ -18,12 +16,10 @@ void refreshActorModel(struct ModelLighting *) {}
 void resetProcessEffects() {}
 void setLocalPlayers(int) {}
 void startStage30Effects() {}
-void submitBackgroundEntry(void *, int) {}
 void syncCollisionWork() {}
 
 // 0x22f120
 int padRequestState(unsigned, int) { return 0; }
-int prepareBackgroundBlock(void *) { return 0; }
 void selectPacketLayer(int, int) {}
 void selectResultTexture(int, int) {}
 int setMotorMap(unsigned, int, const unsigned char *) { return 0; }

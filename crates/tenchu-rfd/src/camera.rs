@@ -5,6 +5,7 @@ mod banks;
 pub(crate) use banks::{Banks, load};
 mod orbit;
 mod projection;
+pub(crate) use projection::moon_lens;
 mod tracking;
 use crate::{
     host::{Host, Memory, op},

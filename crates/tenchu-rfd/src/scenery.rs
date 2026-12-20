@@ -64,6 +64,7 @@ struct Scene {
     leader: u32,
     mode: u32,
     region: u32,
+    stage: u32,
 }
 struct Props<'a, 'm, S> {
     host: &'a mut Host<S>,

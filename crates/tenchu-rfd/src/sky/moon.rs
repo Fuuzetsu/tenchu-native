@@ -1,17 +1,5 @@
-use crate::{effects::Point, host::Memory};
-use bytemuck::{Pod, Zeroable};
+use crate::effects::Point;
 use tenchu_assets::Result;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Scene {
-    eye: [f32; 4],
-    player_x: f32,
-    suspended: u32,
-    cutscene: u32,
-    cut: u32,
-    event: u32,
-}
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Billboard {
@@ -21,15 +9,20 @@ pub(super) struct Billboard {
 }
 
 impl Billboard {
-    pub fn update(&mut self, ram: &Memory<'_>, kind: u32, address: u32) -> Result<u32> {
+    pub fn update(
+        &mut self,
+        kind: u16,
+        eye: [f32; 3],
+        visible: bool,
+        opening: bool,
+    ) -> Result<u32> {
         let (origin, extent, color) = match kind {
             3 => {
-                let scene: Scene = ram.read(address)?;
-                if scene.player_x >= 10500. || scene.suspended != 0 {
+                if !visible {
                     return Ok(0);
                 }
-                let [x, y, z, _] = scene.eye;
-                if scene.cutscene != 0 && scene.cut == 0 && scene.event == 0 {
+                let [x, y, z] = eye;
+                if opening {
                     ([7746.768, -3405.2195, -7706.836], 1600., 0xff808080)
                 } else {
                     ([x - 4000., y - 4000., z + 4000.], 237., 0xff808080)

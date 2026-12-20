@@ -44,18 +44,16 @@ void showMonzen(void *data) {
     MotionScene motion(nullptr, 0);
     DrawWorld world;
     Figure figure;
-    TaskCallback sky[] = {updateSky, emptyTask};
     struct {
         void *actor, *left, *right, *node;
         void *camera, *mesh;
         unsigned stride;
         const void *files, *device, *root, *path, *cloth, *bounds, *sources, *motion, *world;
         unsigned environment, stage, layout;
-        void *sky;
     } input{&task->actor, &task->leftDoor, &task->rightDoor, &task->stage,
             primaryCamera, areaMeshes, sizeof(StageMesh), legacyFiles, graphicsDevice, mediaRoot,
             "stg_model\\monzenbarai\\monzen.bgm", activeCloth, &boundsTransform, &figure, &motion, &world,
-            environmentBindings(), (unsigned)currentStage, stageLayout, sky};
+            environmentBindings(), (unsigned)currentStage, stageLayout};
     request(HostStepMonzen, (unsigned)task, (unsigned)&input);
 }
 

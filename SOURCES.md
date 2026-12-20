@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness stage lights, area moons and background tasks (2026-12-20)
+
+Based on tenchu-3-decomp f01592ee stage/lamps.cpp, area_moon.cpp, background.cpp, stage_layers.cpp, area_meshes.cpp, footprints.cpp and model/legacy_init.cpp. Read the lamp and background records from the disc at the addresses identified in config/symbols.txt. Use the existing scenery operations for the lamp models. Area moons retain the source comparison and integer W reinterpreted as float. Background work hooks do nothing on Xbox but scheduling, count and retirement still matter. The footprint count has no increment in the supplied game, and the old layer presets have no readers. The separate sky and landscape tasks remain active.
+
 ## Return from Darkness Rust tick and campaign dispatch (2026-12-20)
 
 The tick order follows the supplied tenchu-3-decomp f01592ee application update and render, task scheduler, and mission code. The Rust scheduler now calls the campaign routes directly, from initial loading through character, mission and equipment selection, stage play, score, credits and title return. It retains the callback's original input and stage snapshot across actions. A high bit distinguishes Rust-owned tasks from the remaining table indices while the two sets share a list. Movie, controller, drawing and sound ticks use the same sequence for desktop and web.

@@ -38,5 +38,5 @@ struct SceneryFrame {
     unsigned state = stageSignals;
     int difficulty = gameSave.data.difficulty, sector = stage7CurrentArea;
     Actor *leader = ::mission ? ::mission->player : nullptr;
-    unsigned mode = gameMode, region = regionalEffectMode;
+    unsigned mode = gameMode, region = regionalEffectMode, stage = currentStage;
 };

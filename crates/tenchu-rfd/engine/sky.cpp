@@ -14,44 +14,21 @@ int moonActive;
 
 static_assert(sizeof(SkyDome) == 48);
 
-void updateSky(void *) { request(HostUpdateSky); }
-void startSkyPreset(int preset) {
-    unsigned callbacks[] = {(unsigned)updateSky, (unsigned)emptyTask};
-    request(HostStartSky, currentStage, stageLayout, preset, (unsigned)callbacks);
+#include "projection.h"
+#include "stage_control.h"
+extern unsigned stageBlockCount;
+
+void bindSky() {
+    unsigned data[] = {(unsigned)&stageSignals, (unsigned)&stageActive, (unsigned)&activeAreaMask,
+        (unsigned)&stageBlockCount, (unsigned)&primaryCamera, (unsigned)&primaryView.view,
+        (unsigned)viewports, (unsigned)&projection, (unsigned)&moonActive,
+        (unsigned)&eventCut, (unsigned)&stageEventIndex, (unsigned)&gameMode, (unsigned)&mission};
+    request(HostBindSky, (unsigned)data);
 }
+void startSkyPreset(int preset) { request(HostStartSky, currentStage, stageLayout, preset); }
 void startSky() { startSkyPreset(-1); }
 void selectSky(int variant) { request(HostSelectSky, currentStage, stageLayout, variant); }
 void stopSky() { request(HostStopSky); }
-
-void updateLandscape(void *task) {
-    if (stageSignals & EndStage) request(HostStopLandscape, (unsigned)task);
-}
-void startLandscape() {
-    request(HostStartLandscape, currentStage, stageLayout, (unsigned)updateLandscape);
-}
-
-static void moon(void *task, unsigned stage) {
-    if (stageSignals & EndStage) {
-        destroyTask((Task *)task);
-        moonActive = 0;
-        return;
-    }
-    struct {
-        Vec4 eye;
-        float playerX;
-        unsigned suspended, cutscene, cut, event;
-    } scene = {};
-    if (stage == 3) {
-        scene.eye = primaryCamera->eye;
-        scene.playerX = mission->player->position.x;
-        scene.suspended = gameplaySuspended();
-        scene.cutscene = getGameMode() == InCutscene;
-        scene.cut = eventCut;
-        scene.event = stageEventIndex;
-    }
-    moonActive = request(HostUpdateMoon, stage, (unsigned)&scene);
-}
-void updateStage3Moon(void *task) { moon(task, 3); }
-void updateStage13Moon(void *task) { moon(task, 13); }
-void updateStage29Moon(void *task) { moon(task, 29); }
-void updateStage30Moon(void *task) { moon(task, 30); }
+void startLandscape() { request(HostStartLandscape, currentStage, stageLayout); }
+void startFootprints() { request(HostFootprints, 1); }
+void stopFootprints() { request(HostFootprints, 0); }

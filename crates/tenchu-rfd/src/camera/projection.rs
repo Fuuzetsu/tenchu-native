@@ -76,6 +76,12 @@ struct Context {
     index: u32,
 }
 
+pub(crate) fn moon_lens(ram: &Memory<'_>, address: u32) -> Result<Matrix> {
+    let mut lens: Lens = ram.read(address)?;
+    lens.focal = 500.;
+    Ok(lens.screen())
+}
+
 impl Lens {
     fn screen(self) -> Matrix {
         let Self {

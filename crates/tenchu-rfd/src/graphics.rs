@@ -2,6 +2,7 @@ mod buffers;
 pub(crate) mod dialog;
 mod effects;
 pub(crate) mod environment;
+mod history;
 pub(crate) mod overlay;
 pub(crate) use effects::Pass as EffectPass;
 pub(crate) mod hud;
@@ -256,6 +257,7 @@ pub struct Graphics {
     pub(crate) landscape: crate::model::stage::Animation,
     pub(crate) palette: Palette,
     capture: Option<(u32, [f32; 2])>,
+    history: history::History,
     pub(crate) effects: Effects,
 }
 
@@ -438,35 +440,24 @@ impl Graphics {
             op::HeapInit => self.heap = buffers::Heap::new(a, b),
             op::HeapAllocate => return self.heap.allocate(a),
             op::HeapRelease => self.heap.release(a)?,
-            op::CreateBuffer => return self.buffer(ram, a),
             op::CreateTexture => return self.empty_texture(ram, [a, b], c),
             op::Texture => return self.upload(ram, a, b, None),
             op::Release => return self.release(ram, a),
             op::PacketRegister..=op::PacketFlush => self.queue_request(ram, op, [a, b, c, d])?,
-            op::Draw => self.frame.commands.push(Command::Draw(Draw::read(
-                ram,
-                ram.read(a)?,
-                ram.read(b)?,
-                &self.effects,
-                self.palette,
-            )?)),
             op::ClearTarget => self.frame.commands.push(Command::Clear {
                 target: a,
                 flags: b,
                 color: c,
                 depth: f32::from_bits(d),
             }),
-            op::BufferScale => {
-                self.capture = Some((a, [f32::from_bits(b), f32::from_bits(c)]));
-            }
-            op::CopyTarget => self.frame.commands.push(Command::Copy {
-                source: a,
-                target: b,
-            }),
+            op::InitTargets => return self.init_targets(ram),
+            op::CaptureSize => self.capture_size(f32::from_bits(a), f32::from_bits(b)),
+            op::CaptureScreen => self.capture_screen(a, b as i32, c != 0),
+            op::BlendHistory => self.blend_history(ram, a)?,
+            op::FrameSettings => self.frame_settings(ram, a, b, [c, d])?,
             op::StartFade..=op::SubmitIndicator => {
                 return self.overlay.request(&mut self.queue, op, [a, b, c, d]);
             }
-            op::Gamma => self.frame.gamma = Some(Box::new(ram.read(a)?)),
             _ => return Err("Invalid RFD graphics service".into()),
         }
         Ok(0)

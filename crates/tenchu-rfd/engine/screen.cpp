@@ -6,6 +6,14 @@
 #include "screen_capture.h"
 
 int indicatorGrayscale;
+unsigned screenEffects, frameBlend;
+Texture *captureTexture;
+float captureWidth = 1280.f, captureHeight = 480.f;
+
+void setCaptureSize(float width, float height) {
+    captureWidth = width;
+    captureHeight = height;
+}
 
 void startFade(int frames, FadeMode mode) { request(HostStartFade, frames, mode); }
 void finishFade(FadeMode mode) { request(HostFinishFade, mode); }
@@ -30,14 +38,7 @@ void setFrameBlend(unsigned mode, int amount) {
 }
 
 void drawFrameEffects() {
-    unsigned settings = request(HostFrameSettings, screenEffects, frameBlend);
-    requestedRamp = settings & 1;
-    if (appliedRamp != requestedRamp) {
-        SetGammaRamp(2, requestedRamp ? &invertedRamp : &normalRamp);
-        appliedRamp = requestedRamp;
-    }
-    if (settings & 2) enableHistory(settings >> 8);
-    else disableHistory();
+    request(HostFrameSettings, screenEffects, frameBlend, (unsigned)&normalRamp, (unsigned)&invertedRamp);
     screenFadeAlpha = request(HostFrameEffects, gameFlags, missionFlags, gameMode, isSessionConnected());
 }
 void submitDeferredFade() { request(HostSubmitFade, 0); }

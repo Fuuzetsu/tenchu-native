@@ -181,15 +181,6 @@ impl Overlay {
                 let mask = if b & SPLIT == 0 { 8 } else { 0x100 << (c & 1) };
                 return Ok(if d != 0 { a | mask } else { a & !mask });
             }
-            op::FrameSettings => {
-                let ramp = u32::from(a & 0x308 != 0);
-                let history = if a & 1 != 0 {
-                    2 | (u32::from(128u8.wrapping_sub((b >> 2) as u8)) << 8)
-                } else {
-                    0
-                };
-                return Ok(ramp | history);
-            }
             op::FrameEffects => return Ok(self.frame(queue, args) as u32),
             op::SubmitFade => {
                 if a == 0

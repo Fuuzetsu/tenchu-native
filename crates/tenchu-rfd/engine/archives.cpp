@@ -24,6 +24,7 @@ void DrawQueue::setTexture(int slot, Texture *texture, unsigned width, unsigned 
 
 void DrawQueue::removeTexture(int slot) { setTexture(slot, nullptr, 256, 256); }
 
+TextureCache textureCache;
 TextureCache::TextureCache() {}
 TextureCache::~TextureCache() {}
 void TextureCache::open(void *graphicsDevice, const char *path) {

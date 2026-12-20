@@ -26,13 +26,14 @@
 #include "scene_actor.h"
 #include "screen.h"
 #include "screen_capture.h"
+#include "skill_demo.h"
 #include "stage_resources.h"
 #include "session_packet.h"
 #include "settings.h"
 #include "stage.h"
 #include "view.h"
 
-extern "C" int __stdcall Present(void *, void *, void *, void *);
+unsigned deviceAddress();
 extern DialogBox warningBox;
 extern SpriteLayout warningLayouts[10];
 extern int modelPacketBank;
@@ -155,11 +156,10 @@ void consoleCommand(unsigned resume) {
         submitDeferredIndicator();
         break;
     case PRESENT:
-        captureScreen();
+        request(HostCaptureScreen, demoFlags, movieFrameIndex, movieFullScreen);
         drawCamouflageCloth();
-        drawHistory();
+        request(HostBlendHistory, deviceAddress());
         drawQueue.flush();
-        Present(0, 0, 0, 0);
         break;
     default: fail("Invalid tick command", resume);
     }

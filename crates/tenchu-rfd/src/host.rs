@@ -1690,7 +1690,7 @@ impl<S: ReadAt> Host<S> {
                 let start = self.models.reserve(ram, a, b)?;
                 return self.graphics.request(ram, op, [start, b, c, d]);
             }
-            op::HeapAllocate..=op::Gamma => return self.graphics.request(ram, op, args),
+            op::HeapAllocate..=op::SubmitIndicator => return self.graphics.request(ram, op, args),
             op::ModelPaths => {
                 return crate::model::requests::bind_paths(
                     ram,

@@ -11,6 +11,7 @@
 #include "model_frame.h"
 #include "movie.h"
 #include "resource.h"
+#include "projection.h"
 #include "save_task.h"
 #include "screen.h"
 #include "screen_capture.h"
@@ -21,7 +22,6 @@
 #include "view.h"
 
 GammaRamp normalRamp, invertedRamp;
-int requestedRamp, appliedRamp;
 SpritePacket spritePackets[256], *spriteBuffer;
 signed char storyMovie;
 short storyMoviePlaying;
@@ -47,7 +47,7 @@ void initializeApplication() {
     spriteBuffer = spritePackets;
     resourcePool.init(resourceMemory, ResourceBytes, nullptr, ResourceBlockSize, nullptr, ResourceSlots);
     fileQueue.init(&resourcePool);
-    initScreenCapture();
+    captureTexture = (Texture *)request(HostInitTargets);
     textureCache.open(graphicsDevice, "D:\\Media\\t.con");
     stageArchive.loadIndex("D:\\Media\\g.con", &resourcePool);
 
@@ -64,8 +64,10 @@ void initializeApplication() {
     initModelDrawList();
     bindModelPaths();
     resetModelResources();
-    initializeDrawing();
-    drawQueue.initialize();
+    screenEffects = 0;
+    frameBlend = 64;
+    identityMatrix(&identity);
+    selectClipBounds(0);
     request(HostPauseTask, (unsigned)updatePauseTask);
     createMission(0, 0);
     clearCameraControllers();

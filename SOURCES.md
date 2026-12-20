@@ -1,5 +1,9 @@
 # Source provenance
 
+## Return from Darkness frame capture, gamma and history blending (2026-12-20)
+
+Ported tenchu-3-decomp f01592ee draw/screen_capture.cpp and the active draw/initialize.cpp operations to the Rust graphics path. Retain the capture before cloth and the two-pass update before overlays. Use the same render state and restore wrap mode after the history pass. Removed redundant device methods and unused geometry, sprite, initial matrix and remote frame routines. The texture cache and clip bounds still belong to the shared stage state.
+
 ## Return from Darkness stage lights, area moons and background tasks (2026-12-20)
 
 Based on tenchu-3-decomp f01592ee stage/lamps.cpp, area_moon.cpp, background.cpp, stage_layers.cpp, area_meshes.cpp, footprints.cpp and model/legacy_init.cpp. Read the lamp and background records from the disc at the addresses identified in config/symbols.txt. Use the existing scenery operations for the lamp models. Area moons retain the source comparison and integer W reinterpreted as float. Background work hooks do nothing on Xbox but scheduling, count and retirement still matter. The footprint count has no increment in the supplied game, and the old layer presets have no readers. The separate sky and landscape tasks remain active.

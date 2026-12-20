@@ -77,7 +77,7 @@ void drawModelFrame() {
     activeView = &primaryView;
     Clear(0, 0, ClearColor | 1, (unsigned(savedFogColor.a) << 24) | (savedFogColor.r << 16) |
           (savedFogColor.g << 8) | savedFogColor.b, 1.0f, 0);
-    applyBufferScale();
+    request(HostCaptureSize, __builtin_bit_cast(unsigned, captureWidth), __builtin_bit_cast(unsigned, captureHeight));
     captureEffectCounts();
     struct {
         FrameList list;

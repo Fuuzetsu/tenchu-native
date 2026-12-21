@@ -285,6 +285,21 @@ fn show_on_screen(
                     if menu.page == Page::PersistentEffects {
                         super::blood_palette::show(ui, &settings.graphics.blood, &mut edits);
                     }
+                    if matches!(menu.page,Page::General|Page::Simulation) && settings.cutscene_speed!=1 {
+                        let speed=if settings.cutscene_speed==0 {"Max".into()} else {format!("{}×",settings.cutscene_speed)};
+                        ui.horizontal_wrapped(|ui|{
+                            ui.label(format!("Cutscenes at {speed} mute audio."));
+                            if ui.button("Restore 1× with sound").clicked() {
+                                edits.push(Edit::Preference(Preference::FastPresetCutscenes(false)));
+                            }
+                        });
+                    }
+                    if menu.page==Page::Simulation {
+                        let mut fast=settings.fast_preset_cutscenes;
+                        if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
+                            edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));
+                        }
+                    }
                     if menu.page == Page::General {
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
                         ui.horizontal_wrapped(|ui| {

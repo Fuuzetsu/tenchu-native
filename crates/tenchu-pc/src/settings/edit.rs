@@ -7,6 +7,7 @@ pub enum Preference {
     Forecast(super::weather::Forecast),
     EnvironmentSight(super::sight::Rules),
     CheckForUpdates(bool),
+    FastPresetCutscenes(bool),
     Touch(crate::touch::Settings),
     PlayerModel(String),
     ModelTransitions(bool),
@@ -28,6 +29,12 @@ impl Preference {
                     settings.graphics.blood.memory_mib = value;
                 } else {
                     settings.graphics.blood.marks = value;
+                }
+            }
+            Self::FastPresetCutscenes(enabled) => {
+                settings.fast_preset_cutscenes = enabled;
+                if !enabled {
+                    settings.cutscene_speed = 1;
                 }
             }
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
@@ -57,6 +64,7 @@ impl Preference {
         match self {
             Self::EnvironmentSight(_) => Some(Item::SightDistance),
             Self::CheckForUpdates(_)
+            | Self::FastPresetCutscenes(_)
             | Self::Touch(_)
             | Self::Sky(_)
             | Self::Forecast(_)

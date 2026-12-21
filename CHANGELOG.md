@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Gameplay presets now choose normal-speed cutscenes with audio in all
+  three games. Re-enable 4× for the three guard presets under **Simulation**.
+  If an earlier setting speeds through scenes, choose **Restore 1× with
+  sound** in General or Simulation. Manual fast-forward remains available.
 - **Player Model** offers Onikage’s alternate forward movement, Rikimaru’s
   T1 sword with its own back sheath, and an optional **Use model’s draw
   and sheathe animations** setting. Explicit styles take priority. Missing

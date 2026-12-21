@@ -74,8 +74,12 @@ file. See [DEMOS.md](../DEMOS.md#4k-video-export-and-chapters).
 
 **F1 → General → Gameplay preset** groups independent gameplay choices: Original,
 Living world (all guards active), Keen guards (125% sight), Relaxed stealth (75%
-sight), and Practice (god mode, never noticed, click teleport). The middle three
-also accelerate cutscenes to 4x. Inventory and graphics are kept. Practice requires
+sight), and Practice (god mode, never noticed, click teleport). Presets select
+normal cutscene speed by default. **F1 → Simulation → Use 4× cutscenes with
+guard presets** restores accelerated, muted playback for the middle three.
+To clear an existing fast setting, use **Restore 1× with sound** in General
+or Simulation. **Auto cutscene speed** still lets you choose a rate manually.
+Inventory and graphics are kept. Practice requires
 a living player in a mission; cheats remain session-only. Sight range and guard
 activation are saved preferences.
 
@@ -523,6 +527,18 @@ and **Wrath of Heaven** (USA PS2). Choose **Browse…** for either game.
 Both can stay connected. In **F6 → Game**, select a title to explore its
 stages and use its models, combat styles and audio in T1 and native T2. See the [resource disc guide](darkness-assets.md) for
 setup and limitations.
+
+**Player model** lists all 50 appearances from a connected RNK demo disc
+(PAPX-90029). Four of these provide their own styles. Use **Onikage ·
+alternate advance (008A)** for the second Gaisen forward track, including
+as an **Advance** override in a custom style. The original Onikage entry keeps
+its existing movement. **Use model’s draw and sheathe animations** takes
+playable transitions from your selected body when Override moveset is off.
+Missing or zero-length transitions use the host fallback.
+
+**Rikimaru · sword and back sheath (T1)** is a separate weapon selection for
+carrying the original blade and scabbard on another player body. The plain
+sword choice is still available.
 
 **Tenchu 2 Rikimaru sheath** on the same page replaces T1 Rikimaru's built-in
 scabbard with T2's slimmer model. Import your Tenchu 2 JP or EU disc through
@@ -1406,8 +1422,10 @@ using Echigoya's real shooting animation through the player model swapper.
 **F1 → Time of day → Stars and distant backdrops** adds optional stars and
 mountain, forest or coastal horizons. All presets, including Modern High and
 Ultra, leave these off. The “Stars beyond the rooftops” demo previews them.
-Stars fade with the sun/moon cycle; with that cycle off they use a fixed night
-sky. Backdrops sit behind authored scenery and do not add collision or repair
+Stars fade with daylight and use a fixed night sky when the cycle is off.
+With star brightness above zero, raise twinkle strength for a changing subset
+of stars or choose a shooting star interval. Try 90 seconds for rare sightings.
+Both effects follow unpaused game time, including over an imported panorama. Backdrops sit behind authored scenery and do not add collision or repair
 missing stage surfaces. Rotation and horizon height adjust the composition.
 
 Use **Import panorama PNG…** for a seamless equirectangular image, ideally 2:1,
@@ -1423,14 +1441,33 @@ with the 24-hour slider (or type `12:30`), and use **Time lapse** for game minut
 per second; 0 holds that time. Sun/moon intensity, day/night ambient light and
 path orientation are independent controls. The original 30 Hz simulation drives
 the cosmetic clock, with interpolated lighting between ticks; pauses freeze it.
-The clock is separate from mission scripts and the AI's lighting/detection rules.
+**Sky lighting** offers separate sun and moon colors and four distance fog
+colors. The horizon and fog blend smoothly from midnight through dawn, noon,
+dusk and back to midnight. Enable distance fog to see the effect on scenery.
 The cycle is off by default. `demo --clips day-cycle` shows a day in twenty seconds.
 **Daylight relighting** fades the original baked night shading on textured
 scenery as daylight rises, so midday can look like daytime while preserving the
 artwork. Set it to 0 to keep all original vertex shading throughout the cycle.
 
-**F1 → Weather** selects Original, Clear, Rain, Snow or their storm variants. Original retains the
-mission's weather; overrides change presentation only. Precipitation, wind,
+**F1 → Weather** selects Original, Clear, Rain, Snow, their storm variants or
+Random. Original retains the mission’s weather. **Random** begins clear and
+checks every 60 unpaused seconds while clear. By default each check has a
+15% chance of a three-to-five-minute spell, including 15-second fades at
+each end. Each spell has a 5% chance of a rainstorm or blizzard. Match stage
+uses snow on snowy maps, including RFD stage 1. Choose Rain or Snow to
+override this. You can edit the timings, both chances and the seed. A given
+stage and seed repeat the schedule without using the game’s random numbers.
+
+**F1 → Simulation → Light and weather affect enemy sight** is off by default.
+In Gaisen and native T2 it changes direct sight of the player. A clear night
+uses your normal sight distance. Daylight adds 10%, rain or snow subtracts
+10% and storms or blizzards subtract 20%. A lightning flash temporarily
+uses the clear daylight value. The optional lamp check applies the daylight
+bonus once if the player or observer is within a light’s range. The three
+modifiers are adjustable. Changing the graphics comparison with F8 leaves
+this gameplay rule in place.
+
+Precipitation, wind,
 detail, particle distance, wetness, snow cover and roof runoff are adjustable.
 Wind carries particles under eaves, while walls shelter areas downwind. **Wind
 compass** is the direction precipitation travels toward. Both rain and snow use

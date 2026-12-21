@@ -205,7 +205,7 @@ impl Practice {
         settings.rfd_reinforcement_limit = 0;
         game.clear_guard_overrides();
         settings.rfd_damage_escalation = Default::default();
-        settings.cutscene_speed = preset.cutscenes;
+        settings.cutscene_speed = preset.cutscene_speed(settings);
         settings.sight_percent = preset.sight;
         debug.sight_percent = preset.sight;
         debug.speed = 100;

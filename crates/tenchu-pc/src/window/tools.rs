@@ -575,7 +575,7 @@ impl Application {
         self.set_reinforcement_call(Default::default());
         self.settings.environment_sight = Default::default();
         self.set_sight(preset.sight);
-        self.settings.cutscene_speed = preset.cutscenes;
+        self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
         self.debug.speed = 100;
         self.set_god_mode(preset.practice)?;
         self.set_stealth(preset.practice)?;

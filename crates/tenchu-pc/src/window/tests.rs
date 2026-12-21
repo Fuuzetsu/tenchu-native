@@ -994,6 +994,7 @@ fn remake_presets_keep_graphics_inventory_and_gameplay_separate() {
     let inventory = app.debug.inventory.clone();
     for index in 0..settings::gameplay::PRESETS.len() {
         app.set_gameplay_preset(index).unwrap();
+        assert_eq!(app.settings.cutscene_speed, 1);
         assert_eq!(
             settings::gameplay::current(&app.settings, &app.debug),
             Some(index)
@@ -1012,6 +1013,9 @@ fn remake_presets_keep_graphics_inventory_and_gameplay_separate() {
         app.apply_item(Item::Retro, 1).unwrap();
         assert_eq!(app.settings, selected);
     }
+    app.settings.fast_preset_cutscenes = true;
+    app.set_gameplay_preset(1).unwrap();
+    assert_eq!(app.settings.cutscene_speed, 4);
     app.set_gameplay_preset(0).unwrap();
     assert!(!app.campaign.game.player().invulnerable);
     assert!(!app.campaign.game.intelligence.ignore_player);

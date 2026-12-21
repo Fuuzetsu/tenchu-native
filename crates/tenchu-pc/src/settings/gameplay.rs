@@ -10,6 +10,16 @@ pub struct Preset {
     pub practice: bool,
 }
 
+impl Preset {
+    pub fn cutscene_speed(&self, settings: &Settings) -> u16 {
+        if settings.fast_preset_cutscenes {
+            self.cutscenes
+        } else {
+            1
+        }
+    }
+}
+
 pub const PRESETS: [Preset; 5] = [
     Preset {
         name: "Original",
@@ -21,7 +31,7 @@ pub const PRESETS: [Preset; 5] = [
     },
     Preset {
         name: "Living world",
-        help: "All enemies keep thinking. Original sight range, 4x cutscenes and no cheats.",
+        help: "All enemies keep thinking. Original sight range and no cheats.",
         active: true,
         sight: 100,
         cutscenes: 4,
@@ -29,7 +39,7 @@ pub const PRESETS: [Preset; 5] = [
     },
     Preset {
         name: "Keen guards",
-        help: "All enemies keep thinking with 125% sight range. 4x cutscenes; no cheats.",
+        help: "All enemies keep thinking with 125% sight range. Practice tools stay off.",
         active: true,
         sight: 125,
         cutscenes: 4,
@@ -37,7 +47,7 @@ pub const PRESETS: [Preset; 5] = [
     },
     Preset {
         name: "Relaxed stealth",
-        help: "All enemies keep thinking with 75% sight range. 4x cutscenes; no cheats.",
+        help: "All enemies keep thinking with 75% sight range. Practice tools stay off.",
         active: true,
         sight: 75,
         cutscenes: 4,
@@ -87,7 +97,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                 _ => original_ps1_rules(settings, p.active),
             }
             && debug.sight_percent == p.sight
-            && settings.cutscene_speed == p.cutscenes
+            && settings.cutscene_speed == p.cutscene_speed(settings)
             && debug.speed == 100
             && debug.god_mode == p.practice
             && debug.stealth == p.practice

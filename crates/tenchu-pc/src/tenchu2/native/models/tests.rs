@@ -1139,3 +1139,88 @@ fn mixed_style_native_stance_preserves_rikimaru_attack_turns() {
     assert_ne!(t1, t2);
     assert_eq!(mixed, original);
 }
+
+#[test]
+#[ignore = "requires Gaisen and JP T2 discs"]
+fn selected_body_uses_authored_transitions_and_delayed_death_on_its_own_rig() {
+    let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&gaisen).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let mut donor = donor(&gaisen).unwrap();
+    let mut session = super::super::Session::load(&disc, 119, 1).unwrap();
+    for _ in 0..30 {
+        session.step(0).unwrap();
+    }
+    let owner = session.world.player;
+    let original = session.world.actors[owner].actor.kind;
+    let mut settings = Settings {
+        player_model: "tenchu2-jp:rikimaru".into(),
+        model_transitions: true,
+        alternate_death_chance: 100,
+        death_source: crate::visuals::death::Source::Tenchu2,
+        ..Default::default()
+    };
+    for (name, usable) in [("rikimaru", true), ("tatu2", false)] {
+        settings.player_model = format!("tenchu2-jp:{name}");
+        session
+            .models
+            .sync(
+                &mut session.world,
+                &mut session.assets,
+                &mut donor,
+                &library,
+                &Arc::default(),
+                &settings,
+            )
+            .unwrap();
+        let actor = &session.world.actors[owner].actor;
+        let registry = &session.assets.resources.registry;
+        assert_eq!(actor.kind, original);
+        assert_eq!(actor.definition_kind(), -1);
+        for action in [0x700, 0x701] {
+            let id = registry.clip(actor.definition_kind(), action).unwrap();
+            if usable {
+                let source = registry.clip(0, action).unwrap();
+                let clip = &session.assets.resources.clips[&id];
+                assert!(id < 0 && clip.duration > 0);
+                assert_eq!(
+                    registry.weapon_frame(id, clip.duration),
+                    registry.weapon_frame(source, clip.duration)
+                );
+            } else {
+                assert_eq!(Some(id), registry.clip(original, action));
+            }
+        }
+    }
+    session.deaths.configure(&disc, &settings).unwrap();
+    let actor = &mut session.world.actors[owner].actor;
+    actor.health = 0;
+    actor.motion.action = 0xa00;
+    session
+        .deaths
+        .tick(&session.world, &session.assets)
+        .unwrap();
+    assert!(session.deaths.frame.is_none());
+    session.world.actors[owner].actor.motion.action = 0xb01;
+    let before = postcard::to_allocvec(&session.world).unwrap();
+    session
+        .deaths
+        .tick(&session.world, &session.assets)
+        .unwrap();
+    let frame = session.deaths.frame.as_ref().unwrap();
+    let mut scene = session.world.scene.clone();
+    let rig = &session.world.instances[owner].rig;
+    assert!(rig.joints.iter().any(|&model| {
+        let key = crate::visuals::interpolation::Part::Actor {
+            root: rig.root,
+            model,
+            kind: -1,
+            inspection: false,
+        };
+        let original = scene.world(model).unwrap();
+        crate::visuals::interpolation::Frame::transform(Some(frame), key, original) != original
+    }));
+    assert!(before == postcard::to_allocvec(&session.world).unwrap());
+}

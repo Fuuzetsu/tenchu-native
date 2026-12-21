@@ -134,6 +134,13 @@ impl<'a, S: ReadAt> Resources<'a, S> {
         Executable::new(&self.executable()?)?.characters_at(0x8007f8cc)
     }
 
+    pub fn demo_models(&self) -> impl Iterator<Item = &str> {
+        self.archive.files.keys().filter_map(|path| {
+            path.strip_prefix("K:/WORK/CDIMAGE/HUMAN/")?
+                .strip_suffix(".MAD")
+        })
+    }
+
     pub fn demo_bodies(&self) -> Result<Vec<DemoBody>> {
         let characters = self.demo_characters()?;
         let executable = self.executable()?;

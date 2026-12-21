@@ -11,9 +11,18 @@ fn demo_characters_gallery_review() {
     std::fs::create_dir_all(&output).unwrap();
     let mut picker = Picker::default();
     let bodies = Pack::default();
-    for id in [
-        "demo:130", "demo:96", "demo:97", "demo:98", "disc:96", "disc:97", "disc:98",
-    ] {
+    let models = library
+        .bodies
+        .iter()
+        .filter(|b| b.id.starts_with("demo:"))
+        .map(|b| b.id.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        models.contains(&"demo:ONIKAGE")
+            && models.contains(&"demo:0")
+            && models.contains(&"demo:1")
+    );
+    for id in models.into_iter().chain(["disc:96", "disc:97", "disc:98"]) {
         let state = State {
             picker: &mut picker,
             library: Some(&library),
@@ -48,6 +57,13 @@ fn demo_characters_gallery_review() {
                     }
                 });
             },
+        );
+        assert!(
+            canvas
+                .pixels
+                .chunks_exact(4)
+                .any(|p| p[0] > 8 || p[1] > 8 || p[2] > 8),
+            "invisible {id}"
         );
         let file =
             std::fs::File::create(output.join(format!("{}.png", id.replace(':', "-")))).unwrap();

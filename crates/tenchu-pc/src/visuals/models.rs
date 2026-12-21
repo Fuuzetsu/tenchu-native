@@ -981,6 +981,8 @@ impl Meshes {
                     {
                         return Err(format!("{}: invalid vertex joints", source.id));
                     }
+                    let uncovered = costume::uncovered(&source.id, geometry, &graphics.models);
+                    let geometry = uncovered.as_ref().unwrap_or(geometry);
                     for face in render_mesh::draw_tmd_faces(geometry) {
                         if costume::hidden(&source.id, face, &graphics.models) {
                             continue;

@@ -10709,3 +10709,12 @@ The Japanese disc and the sibling tenchu-2-decomp files
 identify the three GOVER TIMs, hero order R/A/T, XA cue 4 and 4/256 fade
 steps. The port keeps its existing immediate retry, selection and back
 actions. No image, text or audio from these resources is distributed.
+
+## Demo appearances and costume geometry (2026-12-21)
+
+The additional PAPX-90029 demo models come from the mounted disc’s MAD
+directory. The appearance library uses the same demo VRAM and loader as
+the four known actors. No behavior is inferred for unplaced meshes.
+For Kagami, compared the torso vertices in the JP and European T2 archives
+and in the converted picker mesh. The optional collar repair joins existing
+skin vertices with the original material. No extracted textures are stored.

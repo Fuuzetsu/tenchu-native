@@ -1,5 +1,5 @@
 use crate::settings::Models;
-use tenchu_assets::model::Face;
+use tenchu_assets::model::{Face, Geometry};
 
 pub(super) fn enabled(id: &str, settings: &Models) -> bool {
     (settings.hide_kagami_cape || settings.hide_kagami_shoulders)
@@ -19,6 +19,46 @@ pub(super) fn hidden(id: &str, face: &Face, settings: &Models) -> bool {
         || (settings.hide_kagami_shoulders
             && matches!(part, "1" | "3" | "5" | "9")
             && matches!(texture.palette, 24600 | 24664))
+}
+
+// The cape supplies the two top faces of the torso. The raised collar also
+// hides an open seam at the base of the neck. Reuse adjacent skin material.
+pub(super) fn uncovered(id: &str, source: &Geometry, settings: &Models) -> Option<Geometry> {
+    if id != "tenchu2/actors/kagami/1" || !enabled(id, settings) {
+        return None;
+    }
+    let (skin, n) = match (source.vertices.len(), source.faces.len()) {
+        (49, 76) => (&source.faces[67], 44),
+        (53, 84) => (&source.faces[68], 45),
+        _ => return None,
+    };
+    if skin.texture?.palette != 25048 || skin.corners.len() != 3 {
+        return None;
+    }
+    let mut torso = source.clone();
+    let mut close = |indices: [u16; 3]| {
+        let mut face = skin.clone();
+        for (corner, index) in face.corners.iter_mut().zip(indices) {
+            corner.vertex = index;
+        }
+        face.double_sided = true;
+        torso.faces.push(face);
+    };
+    if settings.hide_kagami_cape {
+        close([16, 15, 26]);
+        close([25, 11, 16]);
+    }
+    if settings.hide_kagami_shoulders {
+        for triangle in [
+            [n, n + 2, n + 1],
+            [n + 2, n + 3, n + 1],
+            [15, n + 3, n + 2],
+            [11, n + 1, n + 3],
+        ] {
+            close(triangle);
+        }
+    }
+    Some(torso)
 }
 
 #[cfg(test)]
@@ -96,7 +136,7 @@ mod tests {
                 }
                 assert_eq!(
                     counts,
-                    [counts[0], counts[0] - 18, counts[0] - 48, counts[0] - 66]
+                    [counts[0], counts[0] - 16, counts[0] - 44, counts[0] - 60]
                 );
                 assert_eq!(postcard::to_allocvec(parts).unwrap(), before);
             }

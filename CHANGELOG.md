@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Player Model** lists all 50 RNK demo appearances when the PAPX-90029
+  disc is mounted. The additional models use your selected fighting style.
+- Removing Kagami’s cape now keeps the skin between the neck and shoulders
+  closed, including on converted models.
 - **Native Tenchu 2** now shows the campaign hero’s original Game Over art
   and plays the failure music. Turn off **Tenchu 2 game over screen** in
   General for the previous plain retry prompt.

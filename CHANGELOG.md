@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.64.1 — 2026-12-21
+
 - **Player model → Moveset source** now keeps **Onikage · alternate
   advance (008A)** selected in Gaisen. Both Onikage styles use the voice
   for the selected game language.

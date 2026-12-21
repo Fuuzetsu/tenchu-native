@@ -255,7 +255,7 @@ impl Options {
             shadows::FACES,
             shadows::FILTER_SAMPLES,
             if self.adaptive_shadows {
-                16
+                shadows::ADAPTIVE_FILTER_SAMPLES
             } else {
                 shadows::FILTER_SAMPLES
             },

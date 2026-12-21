@@ -14,6 +14,7 @@ pub(crate) struct Stage {
 struct Snapshot {
     tick: u32,
     camera: Mat4,
+    second: Option<Mat4>,
     settings: crate::settings::Lighting,
     water: crate::settings::Water,
     weapon_reflections: u16,
@@ -58,6 +59,12 @@ impl Stage {
         }
     }
 
+    pub(crate) fn suspend(&mut self) {
+        self.last = None;
+        self.maps.selection = Default::default();
+        self.maps.point_sizes.fill(1);
+    }
+
     pub(crate) fn apply(
         &mut self,
         device: &wgpu::Device,
@@ -71,6 +78,7 @@ impl Stage {
         if self.last.as_ref().is_some_and(|s| {
             s.tick == scene.tick
                 && s.camera == camera
+                && s.second == scene.second
                 && s.daylight == scene.daylight
                 && s.settings == *settings
                 && s.water == scene.graphics.water
@@ -83,6 +91,8 @@ impl Stage {
         }
         let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight)
             .with_weather(scene.weather, &scene.graphics.weather);
+        frame.adaptive_shadows = true;
+        frame.radius_scaled_shadows = true;
         frame.visual_time = scene.time();
         frame.elapsed = self
             .last
@@ -92,6 +102,7 @@ impl Stage {
         let snapshot = self.last.get_or_insert_with(|| Snapshot {
             tick: scene.tick,
             camera,
+            second: scene.second,
             settings: settings.clone(),
             water: scene.graphics.water.clone(),
             weapon_reflections: scene.graphics.weapon_reflections,
@@ -102,6 +113,7 @@ impl Stage {
         });
         snapshot.tick = scene.tick;
         snapshot.camera = camera;
+        snapshot.second = scene.second;
         snapshot.daylight = scene.daylight;
         snapshot.settings.clone_from(settings);
         snapshot.water.clone_from(&scene.graphics.water);
@@ -111,7 +123,14 @@ impl Stage {
         snapshot.lights.clear();
         snapshot.lights.extend_from_slice(scene.lights);
         let maps = &mut self.maps;
-        maps.configure(device, &frame, scene.lights.len(), false);
+        // A hit can add and remove several lights over consecutive ticks.
+        // Keep the allocated faces, but only draw the current selection.
+        let capacity = if maps.resolution == settings.resolution {
+            maps.views.len() / 6
+        } else {
+            0
+        };
+        maps.configure(device, &frame, scene.lights.len().max(capacity), false);
         let (views, _) = maps.prepare(
             queue,
             &frame,
@@ -189,11 +208,11 @@ const MAX_SCENE_LIGHTS = {MAX_SCENE_LIGHTS}u;
 const MAX_LIGHTS = {MAX_LIGHTS}u;
 const SHADOW_FACES = {FACES}u;
 const SHADOW_FILTER_SAMPLES = {FILTER_SAMPLES}u;
-const SHADOW_FILTER_TAPS = {FILTER_SAMPLES}u;
+const SHADOW_FILTER_TAPS = {ADAPTIVE_FILTER_SAMPLES}u;
 const SHADOW_FILTER_GROUP = {FILTER_GROUP_SAMPLES}u;
 const SHADOW_BOUND_TILE = {BOUNDS_TILE}u;
 const SHADOW_NEAR:f32 = {NEAR};
-const ADAPTIVE_SHADOWS = false;
+const ADAPTIVE_SHADOWS = true;
 const COARSE_SHADOWS = false;
 const WEATHER_ENABLED = true;
 const RAIN_ENABLED = true;

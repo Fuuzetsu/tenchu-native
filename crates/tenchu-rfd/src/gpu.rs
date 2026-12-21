@@ -650,7 +650,7 @@ impl Renderer {
                     record.depth[0],
                     record.depth[1],
                 );
-                record.draw(&mut pass, buffers, &self.images);
+                record.draw(&mut pass, buffers, &self.images, None);
             }
         }
         Ok(())

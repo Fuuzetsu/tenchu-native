@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness reuses shadow maps as combat lights appear and fade,
+  reducing stutters during fights. Modern lighting now adjusts shadow detail
+  for distance and light radius, using the closer camera in split-screen.
+  This reduces GPU work at 4K without changing the output resolution or
+  disabling effects.
+
 ## 0.62.1 — 2026-12-21
 
 - Return from Darkness now decodes mission music one audio frame at a time.

@@ -154,9 +154,8 @@ impl Drawing {
         } else {
             CollisionView::Overlay
         };
-        let view = matches!(game.state().mode, 3 | 5)
-            .then(|| game.frame().primary_view())
-            .flatten();
+        let in_stage = matches!(game.state().mode, 3 | 5);
+        let view = in_stage.then(|| game.frame().primary_view()).flatten();
         let distant_doors = !settings.retro
             && g.distant_doors
             && (!g.fog || g.fog_distance > 100 || camera.is_some());
@@ -315,7 +314,15 @@ impl Drawing {
             );
         } else {
             self.renderer.clear_lighting();
-            self.lights = None;
+            // Some combat frames have no primary view. Reset their light
+            // selection without rebuilding all shadow targets on the next tick.
+            if in_stage && primary.is_none() && g.lighting.enabled && g.lighting.shadows {
+                if let Some(stage) = &mut self.lights {
+                    stage.suspend();
+                }
+            } else {
+                self.lights = None;
+            }
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if let Some(scene) =
@@ -3444,6 +3451,7 @@ mod tests {
         }
 
         debug.light = None;
+        assert!(draw("restored", &debug, &settings)? == original);
         settings.graphics.sky.enabled = true;
         settings.graphics.sky.time = 720;
         let daytime = draw("noon", &debug, &settings)?;

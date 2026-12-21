@@ -196,12 +196,16 @@ impl Renderer {
             });
             pass.set_viewport(0., 0., face.size as f32, face.size as f32, 0., 1.);
             pass.set_bind_group(3, &programs.layers[i].bindings, &[]);
-            for record in &draws {
+            let mut previous: Option<&data::Record> = None;
+            for &record in &draws {
                 if face.shelter && !pipeline::scenery(record.pipeline.shader) {
                     continue;
                 }
-                pass.set_pipeline(&programs.casters[&record.pipeline.shader]);
-                record.draw(&mut pass, buffers, &self.images);
+                if previous.is_none_or(|p| p.pipeline.shader != record.pipeline.shader) {
+                    pass.set_pipeline(&programs.casters[&record.pipeline.shader]);
+                }
+                record.draw(&mut pass, buffers, &self.images, previous);
+                previous = Some(record);
             }
         }
         Ok(())

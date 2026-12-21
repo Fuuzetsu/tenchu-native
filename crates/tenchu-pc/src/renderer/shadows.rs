@@ -13,6 +13,7 @@ mod weather_bounds;
 pub const FACES: usize = MAX_SHADOW_LIGHTS * 6 + 1;
 pub const NEAR: f32 = 20.0;
 pub const FILTER_SAMPLES: usize = 32;
+pub const ADAPTIVE_FILTER_SAMPLES: usize = 16;
 pub const FILTER_GROUP_SAMPLES: usize = 8;
 pub const BOUNDS_TILE: u32 = 32;
 const LIGHT_WORDS: usize = MAX_SCENE_LIGHTS * 8;
@@ -422,7 +423,10 @@ impl Shadows {
             layout,
             bindings,
             data,
-            filter: [filter_samples(FILTER_SAMPLES), filter_samples(16)],
+            filter: [
+                filter_samples(FILTER_SAMPLES),
+                filter_samples(ADAPTIVE_FILTER_SAMPLES),
+            ],
             point_sizes: [1; MAX_SHADOW_LIGHTS],
             sampler,
             views,
@@ -596,6 +600,7 @@ impl Shadows {
         let other_camera = second_view;
         let second_view = second_view.map(super::culling::Volume::new);
         let eye = camera.inverse().project_point3(Vec3::ZERO);
+        let other_eye = other_camera.map(|c| c.inverse().project_point3(Vec3::ZERO));
         let mut flame_offsets = [Vec3::ZERO; MAX_SHADOW_LIGHTS];
         for i in 0..self.grid.order.len() {
             let source = self.grid.order[i];
@@ -609,9 +614,19 @@ impl Shadows {
             };
             data[i * 8 + 7] = (slot + 1) as f32 + strength * 0.5;
             flame_offsets[slot] = offset;
-            let distance = eye.distance(light.position);
+            let mut distance = eye.distance(light.position);
+            if let Some(other) = other_eye {
+                distance = distance.min(other.distance(light.position));
+            }
             self.point_sizes[slot] = if frame.adaptive_shadows {
-                point_resolution(distance, self.point_sizes[slot], self.resolution)
+                // A spark only lights a small area. Once the camera leaves
+                // that radius its shadow needs less detail than a lamp's.
+                let near = if frame.radius_scaled_shadows {
+                    light.radius.min(8000.0)
+                } else {
+                    8000.0
+                };
+                point_resolution(distance, near, self.point_sizes[slot], self.resolution)
             } else {
                 self.resolution
             };
@@ -1009,12 +1024,12 @@ impl Shadows {
     }
 }
 
-fn point_resolution(distance: f32, previous: u32, maximum: u32) -> u32 {
+fn point_resolution(distance: f32, near: f32, previous: u32, maximum: u32) -> u32 {
     if !distance.is_finite() {
         return maximum;
     }
     let mut size = maximum;
-    for (limit, threshold) in [(1024, 8000.0), (512, 24000.0)] {
+    for (limit, threshold) in [(1024, near), (512, 3.0 * near)] {
         let threshold = threshold * if previous > limit { 1.15 } else { 0.85 };
         if distance > threshold {
             size = size.min(limit);

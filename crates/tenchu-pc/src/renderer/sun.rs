@@ -79,6 +79,7 @@ pub struct Frame {
     pub day: f32,
     pub elapsed: Option<f32>,
     pub adaptive_shadows: bool,
+    pub radius_scaled_shadows: bool,
 }
 
 impl Frame {
@@ -100,6 +101,7 @@ impl Frame {
             day: 0.0,
             elapsed: None,
             adaptive_shadows: false,
+            radius_scaled_shadows: false,
         };
         if let Some(sky) = daylight {
             frame.settings.enabled = true;

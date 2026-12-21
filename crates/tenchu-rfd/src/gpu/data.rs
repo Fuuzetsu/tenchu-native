@@ -198,9 +198,13 @@ impl Record {
         pass: &mut wgpu::RenderPass<'_>,
         buffers: &Buffers,
         images: &HashMap<u32, Image>,
+        previous: Option<&Self>,
     ) {
         pass.set_bind_group(0, &buffers.bindings, &[self.uniform]);
         for (i, (id, sampler)) in self.bindings.iter().enumerate() {
+            if previous.is_some_and(|p| p.bindings[i] == self.bindings[i]) {
+                continue;
+            }
             pass.set_bind_group(1 + i as u32, &images[id].bindings[sampler], &[]);
         }
         for (i, range) in self.streams.iter().enumerate() {
@@ -208,7 +212,9 @@ impl Record {
                 pass.set_vertex_buffer(i as u32, buffers.vertices.slice(range.clone()));
             }
         }
-        pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint16);
+        if previous.is_none() {
+            pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint16);
+        }
         pass.draw_indexed(self.indices.clone(), 0, 0..1);
     }
 }

@@ -1,18 +1,17 @@
 //! Optional weather follows nominal game time, independent of redraws.
 use super::Game;
 use crate::{
-    render_mesh::{self, Vertex},
+    render_mesh,
     renderer::darkness::{Scene, UNITS},
     settings::{Weather as Options, WeatherMode},
     visuals::{
         footprints::Footprints,
         interpolation::Part,
         sky::Clock,
-        surfaces::Surfaces,
+        surfaces::{GridFace, Surfaces},
         weather::{SurfaceWeather, Weather},
     },
 };
-use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 use tenchu_rfd::gpu::Particle;
 
@@ -107,21 +106,23 @@ impl Contacts {
         self.revision = revision;
         self.water = water;
         let mut vertices = Vec::new();
-        game.contact_surfaces(&self.centers, walls, |face, snow| {
-            let flags = render_mesh::FOG | if snow { render_mesh::SNOW } else { 0 };
-            vertices.extend(face.map(|p| Vertex {
-                position: (p * UNITS).to_array(),
-                color: [1.; 3],
-                flags,
-                ..Vertex::zeroed()
-            }));
-        });
+        let mut grid = Vec::new();
+        let face = |points: [Vec3; 3], snow: bool| GridFace {
+            positions: points.map(|p| p * UNITS),
+            flags: render_mesh::FOG | if snow { render_mesh::SNOW } else { 0 },
+        };
+        game.contact_surfaces(
+            &self.centers,
+            walls,
+            |points, snow| grid.push(face(points, snow)),
+            |points, snow| vertices.extend(face(points, snow).vertices()),
+        );
         let currents = if water {
             crate::visuals::water::darkness::contacts(game, &mut vertices)
         } else {
             Vec::new()
         };
-        self.surfaces = Surfaces::new(&vertices);
+        self.surfaces = Surfaces::with_grid(&vertices, grid);
         for (range, speed) in currents {
             for face in vertices[range].chunks_exact(3) {
                 self.surfaces

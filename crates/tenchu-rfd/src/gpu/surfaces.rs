@@ -76,16 +76,17 @@ impl<S: ReadAt> Game<S> {
         &self,
         centers: &[Vec3],
         walls: bool,
-        mut visit: impl FnMut([Vec3; 3], bool),
+        mut terrain: impl FnMut([Vec3; 3], bool),
+        mut mesh: impl FnMut([Vec3; 3], bool),
     ) {
         let data = self.host.files.stage(self.state().stage as u32).ok();
         let snow = |id| data.is_some_and(|d| d.material(id) == 11);
         self.host
             .terrain
-            .surfaces(centers, |[a, b, c], _, mat| visit([a, c, b], snow(mat)));
+            .surfaces(centers, |[a, b, c], _, mat| terrain([a, c, b], snow(mat)));
         self.host.collision.surfaces(|face, _, flags| {
             if flags & 0x20000 != 0 || walls && flags & 0x40000 != 0 {
-                visit(face, snow(((flags >> 8) & 7) as u8));
+                mesh(face, snow(((flags >> 8) & 7) as u8));
             }
         });
     }

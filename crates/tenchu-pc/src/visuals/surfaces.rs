@@ -48,9 +48,29 @@ pub struct Hit {
     pub flags: u32,
 }
 
+/// The height grid uses uniform shading and has no texture or UVs.
+pub(crate) struct GridFace {
+    pub positions: [Vec3; 3],
+    pub flags: u32,
+}
+
+impl GridFace {
+    pub fn vertices(&self) -> [Vertex; 3] {
+        use bytemuck::Zeroable;
+        self.positions.map(|p| Vertex {
+            position: p.to_array(),
+            color: [1.; 3],
+            flags: self.flags,
+            ..Vertex::zeroed()
+        })
+    }
+}
+
 /// Presentation geometry only; never used by game collision or AI.
 #[derive(Default)]
 pub struct Surfaces {
+    grid: Vec<GridFace>,
+    top: f32,
     triangles: Vec<[Vertex; 3]>,
     sources: Vec<OnceLock<Arc<Source>>>,
     nodes: Vec<Node>,
@@ -87,7 +107,7 @@ impl Surfaces {
     }
 
     pub fn top(&self) -> f32 {
-        self.nodes.first().map_or(0.0, |node| node.bounds.min.y)
+        self.top
     }
 
     pub fn exposed(&self, position: Vec3, velocity: Vec3) -> bool {
@@ -97,7 +117,13 @@ impl Surfaces {
     }
 
     pub fn new(vertices: &[Vertex]) -> Self {
+        Self::with_grid(vertices, Vec::new())
+    }
+
+    pub(crate) fn with_grid(vertices: &[Vertex], grid: Vec<GridFace>) -> Self {
         let mut out = Self {
+            top: 0.,
+            grid,
             triangles: vertices
                 .chunks_exact(3)
                 .map(|t| [t[0], t[1], t[2]])
@@ -110,11 +136,58 @@ impl Surfaces {
                 .filter(|v| v.flags & crate::render_mesh::FOLIAGE == 0)
                 .fold(0, |flags, v| flags | v.flags),
         };
-        if !out.triangles.is_empty() {
-            out.partition(0..out.triangles.len());
+        let count = out.triangles.len();
+        if count != 0 {
+            out.partition(0..count);
+            out.top = out.nodes[0].bounds.min.y;
         }
-        out.sources.resize_with(out.triangles.len(), OnceLock::new);
+        if !out.grid.is_empty() {
+            let bounds = out.index_grid(0..out.grid.len());
+            out.top = if count == 0 {
+                bounds.min.y
+            } else {
+                out.top.min(bounds.min.y)
+            };
+        }
+        out.sources
+            .resize_with(count + out.grid.len(), OnceLock::new);
         out
+    }
+
+    // Consecutive faces are already neighbours in the height grid. Bound
+    // runs directly, then merge their bounds on the way back up the tree.
+    // Both trees share the same traversal and decal source indices.
+    fn index_grid(&mut self, range: Range<usize>) -> Bounds {
+        let index = self.nodes.len();
+        let mut bounds = Bounds {
+            min: Vec3::splat(f32::INFINITY),
+            max: Vec3::splat(f32::NEG_INFINITY),
+        };
+        self.nodes.push(Node {
+            bounds,
+            triangles: 0..0,
+            subtree_end: 0,
+        });
+        if range.len() <= 16 {
+            for face in &self.grid[range.clone()] {
+                self.flags |= face.flags;
+                for p in face.positions {
+                    bounds.min = bounds.min.min(p);
+                    bounds.max = bounds.max.max(p);
+                }
+            }
+            let base = self.triangles.len();
+            self.nodes[index].triangles = base + range.start..base + range.end;
+        } else {
+            let mid = range.start + range.len() / 2;
+            let a = self.index_grid(range.start..mid);
+            let b = self.index_grid(mid..range.end);
+            bounds.min = a.min.min(b.min);
+            bounds.max = a.max.max(b.max);
+        }
+        self.nodes[index].bounds = bounds;
+        self.nodes[index].subtree_end = self.nodes.len();
+        bounds
     }
 
     fn partition(&mut self, range: Range<usize>) {
@@ -167,7 +240,11 @@ impl Surfaces {
                 continue;
             }
             for index in node.triangles.clone() {
-                visit(index, &self.triangles[index])?;
+                if let Some(face) = self.triangles.get(index) {
+                    visit(index, face)?;
+                } else {
+                    visit(index, &self.grid[index - self.triangles.len()].vertices())?;
+                }
             }
             index += 1;
         }
@@ -577,6 +654,58 @@ mod tests {
                 ..Vertex::zeroed()
             })
             .to_vec()
+    }
+
+    #[test]
+    fn grid_and_mesh_share_rays_and_decal_receivers() {
+        use crate::render_mesh::{SNOW, WATER};
+        let mut water = plane(-5.);
+        for v in &mut water {
+            v.flags = WATER;
+        }
+        let mut grid = Vec::new();
+        let mut triangles = water.clone();
+        for x in -12..=12 {
+            for t in plane(0.).as_chunks::<3>().0 {
+                let face = GridFace {
+                    positions: t.map(|v| Vec3::from(v.position) + Vec3::X * (x as f32 * 20.)),
+                    flags: SNOW,
+                };
+                triangles.extend(face.vertices());
+                grid.push(face);
+            }
+        }
+        let mesh = Surfaces::new(&triangles);
+        let mixed = Surfaces::with_grid(&water, grid);
+        assert_eq!(mixed.top(), mesh.top());
+        assert!(mixed.contains(SNOW) && mixed.contains(WATER));
+        for x in [-245., -115., 0., 75., 245.] {
+            let point = Vec3::new(x, 0., 2.);
+            let cast = |s: &Surfaces, mask| {
+                let dy = Vec3::Y * 20.;
+                let hit = s.cast_excluding(point - dy, point + dy, mask).unwrap();
+                (hit.position, hit.normal, hit.flags)
+            };
+            for mask in [0, WATER] {
+                assert_eq!(cast(&mixed, mask), cast(&mesh, mask));
+            }
+            let stamp = Stamp {
+                center: point,
+                normal: Vec3::NEG_Y,
+                radius: 1.,
+                depth: 1.,
+                seed: 7,
+                shape: None,
+            };
+            let a = mesh.project_decal(&stamp);
+            let b = mixed.project_decal(&stamp);
+            assert!(!a.sources.is_empty());
+            assert!(a.sources[0].source == b.sources[0].source);
+            assert_eq!(
+                bytemuck::cast_slice::<_, u8>(&a.vertices),
+                bytemuck::cast_slice::<_, u8>(&b.vertices)
+            );
+        }
     }
 
     #[test]

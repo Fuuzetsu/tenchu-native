@@ -8,6 +8,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Return from Darkness now decodes mission music one audio frame at a time.
   This fixes periodic **Sim + Audio** spikes that grew larger as a song
   played, including during fights in Retro mode.
+- Reduced first-hit and movement hitches in Return from Darkness. Blood,
+  weather and impact effects now use the stage's height grid directly
+  when finding nearby surfaces.
 
 ## 0.62.0 — 2026-12-20
 

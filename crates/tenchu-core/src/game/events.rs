@@ -168,6 +168,58 @@ impl Game {
             .then(|| self.events.time.unsigned_abs())
     }
 
+    fn end_defeat_alert(&mut self) -> Result<()> {
+        use crate::ids::*;
+        self.intelligence.clear_death_alert();
+        let mut ctx = crate::actor::Context {
+            mission: &mut self.mission,
+            math: &self.math,
+            body: &self.body,
+            cursor: &mut self.cursor,
+            random: &mut self.random,
+            effects: &mut self.effects,
+            scene: &mut self.scene,
+            collision: &mut self.collision,
+            camera: &mut self.camera,
+            drawing: &mut self.drawing,
+        };
+        // Suspended guards skip the controller. Clear their combat state too,
+        // without waking them or changing the current waypoint.
+        for actor in self.roster.actors.iter_mut().flatten() {
+            if actor.id == self.player_id
+                || actor.health <= 0
+                || actor.scripted
+                || actor.script_kind.unwrap_or(actor.kind) & 0xf0 == 0x80
+            {
+                continue;
+            }
+            let fighting = actor.attribute & (ATTR_PHASE | ATTR_SEARCH) != 0
+                || actor.heard_alert
+                || matches!(actor.status, ActorState::Attack | ActorState::Engage)
+                || actor.motion.action == MOT_STATE_DRAW;
+            if !fighting && actor.attribute & ATTR_WEAPON_DRAWN == 0 {
+                continue;
+            }
+            actor.target = None;
+            actor.heard_alert = false;
+            actor.attribute &= !(ATTR_SEARCH | ATTR_PHASE | ATTR_HIT | ATTR_PUSH);
+            if actor.motion.action == MOT_STATE_SHEATHE {
+                continue;
+            }
+            actor.clear_attack(&mut ctx, 3)?;
+            actor.pad = Default::default();
+            actor.brain = Default::default();
+            if actor.attribute & ATTR_SUSPEND != 0
+                || actor.attribute & ATTR_WEAPON_DRAWN == 0
+                || !actor.enter(&ctx, MOT_STATE_SHEATHE, true)
+            {
+                actor.equip(&ctx, false);
+                actor.enter(&ctx, MOT_NORMAL, true);
+            }
+        }
+        Ok(())
+    }
+
     pub fn observe_death(&mut self) -> Result<()> {
         if self.death_wait_ticks() != Some(1) || self.trial.is_some() {
             return Err("Post-death observation requires a finished death sequence".into());
@@ -176,6 +228,9 @@ impl Game {
         if player.status == ActorState::Dead && player.motion.loops < 0 && player.velocity[1] == 0 {
             let body = player.parts[0];
             self.collision.remove(&mut self.scene, body);
+        }
+        if self.events.dying {
+            self.end_defeat_alert()?;
         }
         let events = std::mem::replace(&mut self.events.enabled, false);
         let halt = std::mem::replace(&mut self.intelligence.action_halt, crate::ai::Halt::Running);

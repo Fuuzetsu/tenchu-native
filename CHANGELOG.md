@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Gaisen, ordinary guards disengage and put their weapons away after
+  a boss defeat scene instead of continuing to pursue the dead player.
 - **Player Model** lists all 50 RNK demo appearances when the PAPX-90029
   disc is mounted. The additional models use your selected fighting style.
 - Removing Kagami’s cape now keeps the skin between the neck and shoulders

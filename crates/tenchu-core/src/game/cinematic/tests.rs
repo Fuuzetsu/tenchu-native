@@ -387,8 +387,34 @@ fn boss_loss_defers_the_cut_and_releases_the_player() {
                 }
             }
             assert!(first.is_some());
+            let player = game.player().root_model;
+            let guard = game
+                .roster
+                .order
+                .iter()
+                .copied()
+                .find(|&id| {
+                    let guard = game.roster.get(id);
+                    guard.health > 0 && guard.kind & 0xf0 == 0x10 && !guard.scripted
+                })
+                .unwrap();
+            let witness = game.roster.get_mut(guard);
+            if witness.attribute & ATTR_WEAPON_DRAWN == 0 {
+                witness.weapons.swap(0, 2);
+            }
+            witness.attribute |= ATTR_SEARCH | ATTR_WEAPON_DRAWN | 2;
+            witness.heard_alert = true;
+            witness.target = Some(player);
+            game.roster.keep_all_active = true;
             for tick in 0..300 {
                 game.observe_death().unwrap();
+                let witness = game.roster.get(guard);
+                assert!(!witness.heard_alert);
+                assert_eq!(witness.attribute & (ATTR_SEARCH | ATTR_PHASE), 0);
+                assert_ne!(witness.status, crate::actor::State::Attack);
+                if tick > 90 {
+                    assert_eq!(witness.attribute & ATTR_WEAPON_DRAWN, 0);
+                }
                 let enemy = game.roster.get(boss);
                 assert_eq!(enemy.target, None);
                 assert_eq!(enemy.attribute & (ATTR_SEARCH | ATTR_PHASE), 0);

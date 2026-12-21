@@ -160,6 +160,7 @@ fn independent_equipment_and_voice_in_native_t2() {
             "tenchu2-jp:yorojyu",
             "tenchu2-jp:tatu2",
             "disc:1",
+            "disc:0:scabbard",
         ] {
             let position = session.world.actors[owner].actor.position;
             let motion = postcard::to_allocvec(&session.world.actors[owner].actor.motion).unwrap();

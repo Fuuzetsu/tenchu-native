@@ -312,6 +312,13 @@ fn show_on_screen(
                         && let Some(rules) = settings.environment_sight.controls(ui) {
                         edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
                     }
+                    if menu.page == Page::PlayerModel && runtime != Runtime::Darkness {
+                        let mut enabled = settings.model_transitions;
+                        if ui.add_enabled(!settings.model_moveset, egui::Checkbox::new(&mut enabled, "Use model’s draw and sheathe animations")).changed() {
+                            edits.push(Edit::Preference(Preference::ModelTransitions(enabled)));
+                        }
+                        ui.weak("Uses playable transitions when available. A selected moveset or custom mix takes priority.");
+                    }
                     if menu.page == Page::Weather {
                         if settings.graphics.weather.mode == super::WeatherMode::Random
                             && let Some(forecast) = settings.graphics.weather.forecast.controls(ui) {

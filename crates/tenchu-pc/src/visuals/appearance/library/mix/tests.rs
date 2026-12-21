@@ -247,3 +247,58 @@ fn mixed_style_gaisen_stance_preserves_rikimaru_attack_turns() {
     assert_ne!(t1, t2);
     assert_eq!(mixed, original);
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC and TENCHU2_DISC"]
+fn alternate_advance_sheath_and_body_transitions_are_independent() {
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&assets).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    for (id, expected) in [("disc:135", 109), ("style:gaisen-onikage-8a", 93)] {
+        let body = library.style(id).unwrap();
+        assert_eq!(
+            library.pick_move(body, MOT_CHASE).unwrap().clip.id,
+            expected
+        );
+    }
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    game.step(0).unwrap();
+    let original = game.player().definition;
+    let settings = Settings {
+        player_model: "tenchu2-jp:ayame".into(),
+        model_transitions: true,
+        weapon_model: "disc:0:scabbard".into(),
+        ..Default::default()
+    };
+    assert!(library.apply_player(&mut game, &settings).unwrap());
+    assert_eq!(game.player().definition, original);
+    assert_eq!(game.moveset.kind, None);
+    assert!(!library.apply_player(&mut game, &settings).unwrap());
+    for action in [MOT_STATE_DRAW, MOT_STATE_SHEATHE] {
+        let id = library
+            .pick_move(library.get(&settings.player_model).unwrap(), action)
+            .unwrap()
+            .clip
+            .id;
+        assert!(
+            game.mission
+                .weapons
+                .imported_weapon_frames
+                .contains_key(&id)
+        );
+        assert!(game.mission.clips.iter().any(|c| c.id == id));
+    }
+    let sheath = game.player().weapons[4].as_ref().unwrap();
+    let model = &game.mission.weapons.imported_models[&sheath.kind];
+    assert_eq!(model.geometry[0].faces.len(), 15);
+    assert!(
+        library
+            .apply_player(&mut game, &Default::default())
+            .unwrap()
+    );
+    assert!(game.player().weapons[4].is_none());
+    assert!(game.moveset.matches(None, Default::default()));
+}

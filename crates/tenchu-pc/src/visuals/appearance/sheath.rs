@@ -63,6 +63,24 @@ pub(super) fn remove_original(parts: &mut [model::Part]) -> bool {
     parts.get_mut(1).is_some_and(remove_torso)
 }
 
+fn scabbard_face(index: usize) -> bool {
+    matches!(index, 46 | 47 | 50 | 51 | 54..=64)
+}
+
+pub(crate) fn scabbard(parts: &[model::Part]) -> Option<model::Geometry> {
+    let mut torso = parts.get(1)?.geometry.first()?.clone();
+    if torso.vertices.len() != 37 || torso.faces.len() != 65 {
+        return None;
+    }
+    let mut index = 0;
+    torso.faces.retain(|_| {
+        let keep = scabbard_face(index);
+        index += 1;
+        keep
+    });
+    Some(torso)
+}
+
 pub(crate) fn remove_torso(part: &mut model::Part) -> bool {
     let Some(torso) = part.geometry.first_mut() else {
         return false;
@@ -85,7 +103,7 @@ pub(crate) fn remove_torso(part: &mut model::Part) -> bool {
     ];
     let mut index = 0;
     torso.faces.retain(|_| {
-        let keep = !matches!(index, 46 | 47 | 50 | 51 | 54..=64);
+        let keep = !scabbard_face(index);
         index += 1;
         keep
     });

@@ -9,6 +9,7 @@ pub enum Preference {
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
     PlayerModel(String),
+    ModelTransitions(bool),
     KagamiCostume { cape: bool, shoulders: bool },
     MovesetModel(String),
     SaveStyle(super::mix::Preset),
@@ -34,6 +35,7 @@ impl Preference {
             Self::EnvironmentSight(rules) => settings.environment_sight = rules,
             Self::Forecast(value) => settings.graphics.weather.forecast = value,
             Self::Sky(value) => settings.graphics.sky = value,
+            Self::ModelTransitions(enabled) => settings.model_transitions = enabled,
             Self::PlayerModel(id) => settings.player_model = id,
             Self::KagamiCostume { cape, shoulders } => {
                 settings.graphics.models.hide_kagami_cape = cape;
@@ -61,6 +63,7 @@ impl Preference {
             | Self::Blood(_)
             | Self::BloodLimit { .. } => None,
             Self::PlayerModel(_)
+            | Self::ModelTransitions(_)
             | Self::KagamiCostume { .. }
             | Self::MovesetModel(_)
             | Self::SaveStyle(_)

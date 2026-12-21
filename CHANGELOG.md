@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Player Model** offers Onikage’s alternate forward movement, Rikimaru’s
+  T1 sword with its own back sheath, and an optional **Use model’s draw
+  and sheathe animations** setting. Explicit styles take priority. Missing
+  or zero-length transitions keep the host animation.
+- Alternate deaths now wait for the death animation if the lethal hit
+  starts with a damage reaction in Gaisen or native Tenchu 2.
 - **Simulation → Light and weather affect enemy sight** is an optional
   gameplay edit in Gaisen and native Tenchu 2. With clear night as the
   baseline, daylight or nearby lamps add 10%, rain or snow subtract 10%,

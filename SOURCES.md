@@ -10718,3 +10718,15 @@ the four known actors. No behavior is inferred for unplaced meshes.
 For Kagami, compared the torso vertices in the JP and European T2 archives
 and in the converted picker mesh. The optional collar repair joins existing
 skin vertices with the original material. No extracted textures are stored.
+
+## Gaisen movement and equipment variants (2026-12-21)
+
+Gaisen actor registrations 0087 and 008A share HUMAN/NINJA.MAD but map
+the advance action 0600 to tracks 109 and 93 respectively. The second
+style uses the latter actor’s own registration table. The separate T1
+scabbard uses the same RIKIMARU torso faces identified by the existing
+sheath replacement, attached to the back independently of the sword.
+Imported draw and stow use the selected registration and its weapon event
+where available. The JP T2 disc gives Suzaku no 0700/0701 registrations
+and the related Tatsumaru track 163 has zero duration. Neither supplies
+a playable body-only weapon transition.

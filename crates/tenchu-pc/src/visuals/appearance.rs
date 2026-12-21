@@ -207,13 +207,18 @@ impl Appearance {
         graphics: &Graphics,
         library: Option<&library::Library>,
     ) -> Result<Option<Self>> {
+        let t1_scabbard = game.moveset.weapon_model == "disc:0:scabbard";
         let mut sheath = graphics
             .models
             .rikimaru_sheath
             .then(|| sheath::replacement(game, selection, library?))
             .flatten()
-            .or_else(|| sheath::equipped(game));
-        if selection.is_empty() && sheath.is_none() {
+            .or_else(|| sheath::equipped(game))
+            .filter(|_| !t1_scabbard);
+        if selection.is_empty()
+            && sheath.is_none()
+            && !(t1_scabbard && game.player().rendered_mesh_kind == 0)
+        {
             return Ok(None);
         }
         let body = library.and_then(|l| l.get(selection));
@@ -252,6 +257,12 @@ impl Appearance {
         } else {
             return Err("Unknown player model selection".into());
         };
+        if t1_scabbard
+            && (selection.is_empty() && game.player().rendered_mesh_kind == 0
+                || body.is_some_and(|b| b.resource == "HUMAN/RIKIMARU.MAD"))
+        {
+            sheath::remove_original(&mut parts);
+        }
         if sheath.is_some()
             && ((graphics.asset_pack && ids.iter().any(|id| pack.models.contains_key(id)))
                 || !sheath::remove_original(&mut parts))

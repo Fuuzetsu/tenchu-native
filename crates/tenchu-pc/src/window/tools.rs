@@ -422,7 +422,8 @@ impl Application {
             self.controls.clear();
             self.release_pointer();
         }
-        if (self.settings.model_moveset != previous.model_moveset
+        if (self.settings.model_transitions != previous.model_transitions
+            || self.settings.model_moveset != previous.model_moveset
             || self.settings.model_stealth_kills != previous.model_stealth_kills
             || self.settings.mix_stealth_kills != previous.mix_stealth_kills
             || self.settings.moveset_model != previous.moveset_model
@@ -511,6 +512,7 @@ impl Application {
             return Ok(());
         };
         if (self.settings.moveset_id().is_some_and(|id| !id.is_empty())
+            || self.settings.model_transitions && !self.settings.player_model.is_empty()
             || !self.settings.weapon_model.is_empty()
             || !self.settings.voice_model.is_empty())
             && view.model_library.is_none()

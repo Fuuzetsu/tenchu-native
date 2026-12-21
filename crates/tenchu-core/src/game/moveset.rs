@@ -298,6 +298,17 @@ impl Game {
             actor.definition = index;
         } else {
             actor.definition = original;
+            for (&action, movement) in mix {
+                if matches!(action, MOT_STATE_DRAW | MOT_STATE_SHEATHE)
+                    && !ctx
+                        .mission
+                        .clips
+                        .iter()
+                        .any(|clip| clip.id == movement.clip.id)
+                {
+                    std::sync::Arc::make_mut(&mut ctx.mission.clips).push(movement.clip.clone());
+                }
+            }
         }
         actor.mixed_attack_yaws.clear();
         if let Some(source) = character {

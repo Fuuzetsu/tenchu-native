@@ -96,6 +96,37 @@ impl Library {
         Ok(())
     }
 
+    pub(super) fn add_rikimaru_sword(&mut self) {
+        let Some(body) = self.bodies.iter().find(|body| body.id == "disc:0") else {
+            return;
+        };
+        let Some(scabbard) = crate::visuals::appearance::sheath::scabbard(&body.parts) else {
+            return;
+        };
+        let mut sword = body.clone();
+        let Some(equipment) = &mut sword.equipment else {
+            return;
+        };
+        Arc::make_mut(equipment)
+            .attachments
+            .push(tenchu_assets::weapon::Attachment {
+                part: 1,
+                slot: 4,
+                position: [0; 3],
+                melee: false,
+                model: Arc::new(tenchu_assets::weapon::ImportedModel {
+                    id: "gaisen:rikimaru/scabbard".into(),
+                    source_id: "actors/0000/1/scabbard".into(),
+                    geometry: vec![scabbard],
+                    vram: body.vram.clone(),
+                }),
+            });
+        sword.name = "Rikimaru · sword and back sheath (T1)".into();
+        sword.id = "disc:0:scabbard".into();
+        sword.character = None;
+        self.gaisen_variants.push(sword);
+    }
+
     pub fn weapon(&self, id: &str) -> Result<Option<&Body>> {
         if id.is_empty() {
             return Ok(None);
@@ -116,6 +147,11 @@ impl Library {
             .chain(
                 self.bodies
                     .iter()
+                    .chain(
+                        self.gaisen_variants
+                            .iter()
+                            .filter(|b| b.id == "disc:0:scabbard"),
+                    )
                     .filter(|body| body.equipment.is_some())
                     .map(|body| {
                         let name = if matches!(
@@ -164,7 +200,7 @@ impl Library {
         let weapon = self.weapon(&settings.weapon_model)?;
         let language = game.mission.scripts.language;
         let voice = self.voice_in(&settings.voice_model, language)?;
-        let mix = self.resolve_mix(settings.move_overrides());
+        let mix = self.resolve_mix(&settings.selected_moves());
         let changed_moves = !game.moveset.matches_style(
             moveset.and_then(|b| b.moveset_character()).map(|c| c.kind),
             settings.model_moveset_options,
@@ -174,7 +210,7 @@ impl Library {
             if let Some(body) = moveset {
                 body.apply_mix(game, settings.model_moveset_options, &mix)?;
             } else {
-                game.set_player_moveset(None, &[], settings.model_moveset_options)?;
+                game.set_player_style(None, &[], None, settings.model_moveset_options, &mix)?;
             }
             if let Some(sheathing) = game.player().sheathing.as_ref().map(|s| s.settings) {
                 let kind = crate::sheathing::fallback_kind(game);

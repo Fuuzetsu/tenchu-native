@@ -547,7 +547,8 @@ impl super::Application {
         let trial_open = self.trial.open;
         if self.multiplayer.client.is_none()
             && (self.settings.model_moveset
-                || self.campaign.game.moveset.kind.is_some()
+                || self.settings.model_transitions && !self.settings.player_model.is_empty()
+                || !self.campaign.game.moveset.matches(None, Default::default())
                 || self.settings.weapon_model != self.campaign.game.moveset.weapon_model
                 || self.settings.voice_model != self.campaign.game.moveset.voice_model)
             && !self.campaign.game.cinematic.active

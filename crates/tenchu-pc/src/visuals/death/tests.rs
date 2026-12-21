@@ -443,6 +443,13 @@ fn death_choice_is_stable_and_special_deaths_keep_their_motions() {
         assert!(deaths.frame.is_none());
     }
     kill(&mut game, MOT_DEAD);
+    deaths.reset();
+    kill(&mut game, MOT_DAMAGE_LAUNCH_BACK);
+    deaths.tick(&game, 100).unwrap();
+    assert!(deaths.frame.is_none());
+    kill(&mut game, MOT_DEAD);
+    deaths.tick(&game, 100).unwrap();
+    assert!(deaths.frame.is_some());
     for mode in [0, 1, 3] {
         deaths.reset();
         game.cinematic.active = mode == 0;

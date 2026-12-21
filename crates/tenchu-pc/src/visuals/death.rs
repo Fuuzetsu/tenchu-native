@@ -97,12 +97,16 @@ impl Deaths {
             self.reset();
         }
         if self.death.is_none() {
+            // Lethal damage can start with a reaction before the death action.
+            if actor.status != State::Dead
+                || !matches!(actor.motion.action, MOT_DEAD | MOT_DEAD_ALT)
+            {
+                return Ok(());
+            }
             let eligible = !game.cinematic.active
                 && !actor.scripted
                 && actor.parts.len() == 15
                 && matches!(actor.kind, 0 | 1)
-                && actor.status == State::Dead
-                && matches!(actor.motion.action, MOT_DEAD | MOT_DEAD_ALT)
                 && actor.map.height <= 0
                 && actor.map.attribute & 0x10c == 0;
             let random = roll(game.random.seed, game.tick);

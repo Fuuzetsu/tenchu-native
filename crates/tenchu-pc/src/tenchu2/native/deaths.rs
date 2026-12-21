@@ -131,7 +131,7 @@ impl Deaths {
             return Ok(());
         }
         let ordinary = (0xb01..=0xb05).contains(&actor.motion.action);
-        if !self.chosen {
+        if ordinary && !self.chosen {
             self.chosen = true;
             let random = crate::visuals::death::roll(world.random.seed, u64::from(world.tick));
             let available = self
@@ -144,7 +144,7 @@ impl Deaths {
                         .filter(|c| self.source.accepts(false) && Some(c.id) != actor.motion.clip),
                 )
                 .collect::<Vec<_>>();
-            if ordinary && random % 100 < u64::from(self.chance) && !available.is_empty() {
+            if random % 100 < u64::from(self.chance) && !available.is_empty() {
                 let clip = Clip::from_gaisen(
                     available[(random / 100 % available.len() as u64) as usize],
                     0,

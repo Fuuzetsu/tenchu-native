@@ -552,6 +552,7 @@ impl Application {
             && !self.settings.corpse_dragging
             && self.settings.enemy_executions.chance == 0
             && !self.settings.model_moveset
+            && !self.settings.model_transitions
             && self
                 .settings
                 .enemy_replacements

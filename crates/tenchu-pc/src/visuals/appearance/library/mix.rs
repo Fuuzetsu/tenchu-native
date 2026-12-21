@@ -16,6 +16,9 @@ impl Library {
         let imported = body.imported_moveset.as_deref();
         let clips = imported.map_or(body.clips.as_slice(), |m| m.clips.as_slice());
         let clip = clips.iter().find(|c| c.id == id)?;
+        if matches!(native, 0x700 | 0x701) && (clip.duration <= 0 || clip.bones.is_empty()) {
+            return None;
+        }
         let weapon = character.weapon;
         let hitboxes = self
             .melee_hitboxes

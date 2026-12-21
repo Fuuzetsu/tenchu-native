@@ -30,6 +30,23 @@ impl Settings {
             .map_or(&EMPTY, |p| &p.moves)
     }
 
+    pub(crate) fn selected_moves(&self) -> std::borrow::Cow<'_, BTreeMap<i16, String>> {
+        use tenchu_core::ids::{MOT_STATE_DRAW, MOT_STATE_SHEATHE};
+        if self.model_transitions
+            && !self.model_moveset
+            && !self.player_model.is_empty()
+            && !self.player_model.starts_with("pack:")
+        {
+            return std::borrow::Cow::Owned(
+                [MOT_STATE_DRAW, MOT_STATE_SHEATHE]
+                    .into_iter()
+                    .map(|action| (action, self.player_model.clone()))
+                    .collect(),
+            );
+        }
+        std::borrow::Cow::Borrowed(self.move_overrides())
+    }
+
     pub(crate) fn save_style(&mut self, mut style: Preset) {
         style.name = style.name.trim().to_owned();
         if style.name.is_empty()

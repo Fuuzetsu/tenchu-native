@@ -57,6 +57,55 @@ pub(in crate::tenchu2::native) fn native_sources(body: &Body, count: usize) -> V
     out
 }
 
+fn weapon_event(
+    clip: &tenchu_assets::motion::Clip,
+    imported: Option<&tenchu_core::game::moveset::Imported>,
+) -> tenchu_assets::weapon::WeaponTransition {
+    imported
+        .and_then(|moveset| {
+            moveset
+                .weapon_frames
+                .iter()
+                .find(|&&(source, _)| source == clip.id)
+        })
+        .map_or(
+            tenchu_assets::weapon::WeaponTransition {
+                frame: clip.duration / 2,
+                sound: true,
+            },
+            |&(_, event)| event,
+        )
+}
+
+pub(super) fn transitions(
+    mix: &tenchu_core::game::moveset::Mix<'_>,
+    definition: &mut registry::Actor,
+    assets: &mut Assets,
+) {
+    let mut events = Vec::new();
+    for &(action, native) in T2_ACTIONS {
+        if matches!(native, 0x700 | 0x701)
+            && let Some(movement) = mix.get(&action)
+        {
+            let id = -2 - events.len() as i16;
+            assets
+                .resources
+                .clips
+                .insert(id, gaisen_clip(movement.clip, id));
+            definition.motions.retain(|r| r.action != native);
+            definition.motions.push(registry::Registration {
+                action: native,
+                clip: id,
+            });
+            events.push((id, weapon_event(movement.clip, movement.imported)));
+        }
+    }
+    assets
+        .resources
+        .registry
+        .replace_imported_weapon_events(events);
+}
+
 pub(super) fn convert_moves(
     body: &Body,
     mix: &tenchu_core::game::moveset::Mix<'_>,
@@ -141,20 +190,7 @@ pub(super) fn convert_moves(
         let id = *mapped.entry((clip.id, weapon_kind)).or_insert(id);
         assets.resources.clips.insert(id, gaisen_clip(clip, id));
         if matches!(native, 0x700 | 0x701) {
-            let event = imported
-                .and_then(|moveset| {
-                    moveset
-                        .weapon_frames
-                        .iter()
-                        .find(|&&(source, _)| source == clip.id)
-                })
-                .map_or(
-                    tenchu_assets::weapon::WeaponTransition {
-                        frame: clip.duration / 2,
-                        sound: true,
-                    },
-                    |&(_, event)| event,
-                );
+            let event = weapon_event(clip, imported);
             weapon_frames.push((id, event));
         }
         if native >= 0x900 && native != 0x916 && !(native == 0x912 && imported.is_some()) {

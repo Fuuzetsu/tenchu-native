@@ -26,6 +26,7 @@ use tenchu_assets::{
 #[cfg(test)]
 use tenchu_core::actor::State as ActorState;
 
+#[derive(Clone)]
 pub struct Body {
     pub id: String,
     pub name: String,
@@ -45,6 +46,7 @@ pub struct Body {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
 pub struct Native {
     pub kind: i16,
     pub rig: tenchu_assets::tenchu2::characters::Rig,
@@ -55,6 +57,7 @@ pub struct Native {
 pub struct Library {
     pub bodies: Vec<Body>,
     pub extra_movesets: Vec<Body>,
+    gaisen_variants: Vec<Body>,
     melee_hitboxes: BTreeMap<i16, [Option<usize>; 2]>,
     pub(crate) melee_clips: BTreeMap<i16, tenchu_assets::weapon::Attack>,
     pub(crate) moveset_contacts: Vec<tenchu_assets::weapon::Hitbox>,
@@ -79,12 +82,18 @@ impl Library {
         self.aliases
             .get(id)
             .map(|&index| &self.bodies[index])
-            .or_else(|| self.extra_movesets.iter().find(|body| body.id == id))
+            .or_else(|| {
+                self.gaisen_variants
+                    .iter()
+                    .chain(&self.extra_movesets)
+                    .find(|body| body.id == id)
+            })
     }
 
     pub fn styles(&self) -> impl Iterator<Item = &Body> {
         self.bodies
             .iter()
+            .chain(&self.gaisen_variants)
             .chain(&self.extra_movesets)
             .filter(|body| body.has_moveset())
     }
@@ -275,6 +284,29 @@ impl Library {
         }
         library.load_voices(assets)?;
         library.load_equipment(assets)?;
+        // The castle and cave definitions share NINJA.MAD but register
+        // different forward tracks. Keep old disc aliases for body selection.
+        if let Some(body) = library.bodies.iter().find(|b| b.id == "disc:135")
+            && let Some(alternate) = definitions
+                .iter()
+                .find(|c| c.kind == 0x8a && c.model == "NINJA")
+        {
+            let mut moves = body.clone();
+            moves.id = "style:gaisen-onikage-8a".into();
+            moves.name = "Onikage · alternate advance (008A)".into();
+            moves.character = Some(alternate.clone());
+            let mut clips = (*moves.clips).clone();
+            for motion in &alternate.motions {
+                if !clips.iter().any(|c| c.id == motion.clip)
+                    && let Some(clip) = extra_clips.get(&motion.clip)
+                {
+                    clips.push(clip.clone());
+                }
+            }
+            moves.clips = Arc::new(clips);
+            library.gaisen_variants.push(moves);
+        }
+        library.add_rikimaru_sword();
         library.death_clips = crate::visuals::death::catalog::tenchu1(assets)?
             .into_iter()
             .map(|clip| (crate::visuals::death::Source::Tenchu1, clip))

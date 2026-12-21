@@ -146,6 +146,7 @@ pub struct Settings {
     pub rewind_speed: u16,
     pub player_model: String,
     pub model_moveset: bool,
+    pub model_transitions: bool,
     pub model_stealth_kills: bool,
     pub mix_stealth_kills: bool,
     pub moveset_model: String,
@@ -257,6 +258,7 @@ impl Default for Settings {
             rewind_speed: 200,
             player_model: String::new(),
             model_moveset: false,
+            model_transitions: false,
             model_stealth_kills: false,
             mix_stealth_kills: false,
             moveset_model: String::new(),
@@ -297,6 +299,7 @@ impl Settings {
         self.environment_sight = saved.environment_sight;
         self.player_model.clone_from(&saved.player_model);
         self.model_moveset = saved.model_moveset;
+        self.model_transitions = saved.model_transitions;
         self.model_stealth_kills = saved.model_stealth_kills;
         self.mix_stealth_kills = saved.mix_stealth_kills;
         self.moveset_model.clone_from(&saved.moveset_model);

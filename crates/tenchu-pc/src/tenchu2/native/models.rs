@@ -163,7 +163,7 @@ impl Override {
         };
         self.applied.body == body
             && self.applied.moveset == settings.moveset_id().unwrap_or_default()
-            && &self.applied.mix == settings.move_overrides()
+            && self.applied.mix == *settings.selected_moves()
             && self.applied.weapon == settings.weapon_model
             && self.applied.options == options
             && self.voice_id == settings.voice_model
@@ -280,7 +280,7 @@ impl Override {
             .cloned();
         if self.applied.body == body_id
             && self.applied.moveset == moveset_id
-            && &self.applied.mix == settings.move_overrides()
+            && self.applied.mix == *settings.selected_moves()
             && self.applied.weapon == settings.weapon_model
             && self.applied.options == options
         {
@@ -293,7 +293,7 @@ impl Override {
         let selection = Selection {
             body: body_id.into(),
             moveset: moveset_id.into(),
-            mix: settings.move_overrides().clone(),
+            mix: settings.selected_moves().into_owned(),
             weapon: settings.weapon_model.clone(),
             options,
         };
@@ -371,7 +371,11 @@ impl Override {
                 )?);
             }
         } else {
-            assets.resources.registry.replace_imported_weapon_events([]);
+            convert::transitions(
+                &library.resolve_mix(&selection.mix),
+                &mut definition,
+                assets,
+            );
         }
         if let Some(weapon) = weapon {
             let equipment_moveset = moveset.or_else(|| {
@@ -412,10 +416,12 @@ impl Override {
                 .any(|part| {
                     part.model.as_ref().is_some_and(|name| {
                         name == "ninC"
-                            || assets
-                                .weapon_imports
-                                .get(name)
-                                .is_some_and(|model| model.source_id == "tenchu2/weapons/ninC/0")
+                            || assets.weapon_imports.get(name).is_some_and(|model| {
+                                matches!(
+                                    model.source_id.as_str(),
+                                    "tenchu2/weapons/ninC/0" | "actors/0000/1/scabbard"
+                                )
+                            })
                     })
                 })
             {
